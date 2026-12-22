@@ -4603,7 +4603,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one, like those of a slide. When the notes part is not as this session last read it (another
       step of a save changed it), an object that was removed can stay in the file; a save warning
       says so (`SAVE_NOTES_OBJECTS_INCOMPLETE`). Of two objects with one id in a file, only the first
-      can be changed. Master edits are not sent
+      can be changed; a change to the second is not saved. In a room made before notes objects were
+      shared, two people who make the first such change at the same moment can lose one of them, and
+      an older client that moves a slide drops its notes objects from the room. Master edits are not sent
       to the other people in a shared session; the Notes and Handout Master tabs have no Page
       Setup, Placeholders, Theme or Fonts groups.
 - [ ] **P2** Slide Master edits (a shape moved, changed or deleted, a background) are on the undo list
@@ -4861,12 +4863,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       change, since saving updates that part but does not add one.
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
       (`runtime/paragraph-equation.ts`), but the notes editors show it as `[Equation]` and cannot
-      change it. In a shared session an equation a co-author sent is kept only when its markup is
-      nothing but an equation (`src/core/math/plain-equation.ts`).
+      change it. In a shared session an equation a co-author sent is saved without what is
+      not part of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
-      copies the source's notes master too, and lists both in `p:notesMasterIdLst`, which may hold
-      one (`import-slide-package.ts`, found by reading the code; what PowerPoint does with such a
-      file is not measured).
+      gives the pasted notes that deck's notes master, since a presentation has one
+      (`import-slide-package.ts`). Not yet confirmed in a test run or in PowerPoint.
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
       Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);
       Picture Layout converts the selected pictures into one of the built-in picture SmartArt

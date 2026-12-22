@@ -80,7 +80,7 @@ function entryIds(
 	return new Map(
 		elements.map((element) => {
 			const other =
-				known?.has(element.id) || isAddedNotesShape(element)
+				known?.has(element.id) || isAddedNotesShape(element) || /-at-\d+$/u.test(element.id)
 					? undefined
 					: byNode.get(nodeIdOf(element.rawXml));
 			return [element, other ?? element.id];
@@ -224,7 +224,10 @@ export function writeNotesPageShapes(
 ): KnownNotesShapes {
 	const next: KnownNotesShapes = new Map(known);
 	const lists = { 'p:sp': nodesOf(tree, 'p:sp'), 'p:pic': nodesOf(tree, 'p:pic') };
-	const byId = new Map([...lists['p:sp'], ...lists['p:pic']].map((node) => [nodeIdOf(node), node]));
+	const byId = new Map<string, XmlObject>();
+	// The first object with an id is the one the loader knows by it.
+	for (const node of [...lists['p:sp'], ...lists['p:pic']])
+		if (!byId.has(nodeIdOf(node))) byId.set(nodeIdOf(node), node);
 	const entries = entryIds(elements ?? [], known);
 	const ids = keptIds(elements, entries, known);
 	const removed = new Set<XmlObject>();

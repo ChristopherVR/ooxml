@@ -68,6 +68,33 @@ describe('objects of a notes page', () => {
 		expect(again.slide.notes).toBe('Notes');
 	});
 
+	it('moves and removes the first of two objects with one id, and leaves the second', async () => {
+		const zip = await JSZip.loadAsync(await deck());
+		const source = await zip.file(NOTES)!.async('string');
+		const box = source.slice(source.lastIndexOf('<p:sp>'), source.indexOf('</p:spTree>'));
+		const second = box.replace('name="Mine"', 'name="Other"').replace('<a:t>Mine', '<a:t>Other');
+		zip.file(NOTES, source.replace('</p:spTree>', `${second}</p:spTree>`));
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const nodeOf = (xml: string, name: string) =>
+			(xml.match(/<p:sp>.*?<\/p:sp>/gsu) ?? []).find((item) => item.includes(`name="${name}"`));
+
+		const moved = await open(bytes);
+		const target = mine(moved.slide);
+		moved.slide.notesShapes = moved.slide.notesShapes!.map((item) =>
+			item === target ? { ...item, x: 10 } : item,
+		);
+		const placed = await notesXml(await moved.handler.save(moved.slides));
+		expect(nodeOf(placed, 'Mine')).toContain('x="95250"');
+		expect(nodeOf(placed, 'Other')).toContain('x="952500"');
+
+		const removed = await open(bytes);
+		const first = mine(removed.slide);
+		removed.slide.notesShapes = removed.slide.notesShapes!.filter((item) => item !== first);
+		const left = await notesXml(await removed.handler.save(removed.slides));
+		expect(nodeOf(left, 'Mine')).toBeUndefined();
+		expect(nodeOf(left, 'Other')).toContain('x="952500"');
+	});
+
 	it('removes an object and brings it back when that is undone after a save', async () => {
 		const { handler, slides, slide } = await open(await deck());
 		const before = slide.notesShapes!;
