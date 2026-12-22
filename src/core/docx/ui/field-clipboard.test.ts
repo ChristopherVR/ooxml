@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
-import { Fragment, Schema, Slice } from 'prosemirror-model';
-import { fieldClipboardSlice } from './field-clipboard';
+import { describe, expect, it } from 'vitest';
+import { Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model';
+import { fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
 import { markSpecs } from './schema-marks';
 import {
 	fieldMarkerNodeSpec,
@@ -150,4 +150,97 @@ it('retains complete nested complex fields without retaining an unrelated result
 	expect(copied.content.firstChild!.lastChild!.marks.map((mark) => mark.type.name)).toEqual([
 		'bold',
 	]);
+});
+
+describe('pasted fields that reach outside the document', () => {
+	const code = (text: string, ...marks: Mark[]) =>
+		schema.node('fieldMarker', { kind: 'code', code: text }, undefined, marks);
+	const separate = () => schema.node('fieldMarker', { kind: 'separate' });
+	const shown = (instr: string, simple = false) =>
+		schema.text('AB', [schema.mark('field', { instr, simple })]);
+	const field = (instr: string, ...codes: Node[]) => [
+		marker('begin'),
+		...(codes.length ? codes : [code(instr)]),
+		separate(),
+		shown(instr),
+		marker('end'),
+	];
+	const paste = (...content: Node[]) => {
+		const paragraph = schema.node('paragraph', null, content);
+		const pasted = pastedFieldSlice(new Slice(Fragment.from(paragraph), 1, 1));
+		expect([pasted.openStart, pasted.openEnd]).toEqual([1, 1]);
+		return pasted.content.firstChild!;
+	};
+	const kinds = (paragraph: Node) => {
+		const found: string[] = [];
+		paragraph.forEach((node) => found.push(node.isText ? node.text! : String(node.attrs.kind)));
+		return found;
+	};
+	const fieldMarks = (paragraph: Node) =>
+		paragraph.children.filter((node) => node.marks.some((mark) => mark.type.name === 'field'));
+
+	it.each(['DDEAUTO app file', ' ddeauto app file ', '"INCLUDETEXT" "a"', 'RD "a"', 'PRINT "a"'])(
+		'keeps only the result of a complete field: %s',
+		(instr) => {
+			const paragraph = paste(schema.text('x'), ...field(instr), schema.text('y'));
+			expect(paragraph.textContent).toBe('xABy');
+			expect(kinds(paragraph)).toEqual(['xABy']);
+		},
+	);
+
+	it('keeps only the text of a simple field', () => {
+		expect(fieldMarks(paste(shown('LINK app file', true)))).toEqual([]);
+		expect(fieldMarks(paste(shown(' PAGE ', true)))).toHaveLength(1);
+	});
+
+	it.each([' PAGE ', '= 1 + 1', 'PRINTDATE', 'REF Target \\h'])(
+		'keeps an ordinary field: %s',
+		(instr) => {
+			const source = schema.node('paragraph', null, field(instr));
+			expect(paste(...field(instr)).eq(source)).toBe(true);
+		},
+	);
+
+	it('reads a name written in several pieces', () => {
+		const pieces = [code('DDE'), code('AUTO app file')];
+		expect(kinds(paste(...field('PAGE', ...pieces)))).toEqual(['AB']);
+	});
+
+	it('refuses a name that depends on which tracked changes are accepted', () => {
+		const deleted = schema.mark('deletion', { author: 'A', id: '1' });
+		const pieces = [code('X', deleted), code('DDEAUTO app file')];
+		expect(kinds(paste(...field('PAGE', ...pieces)))).toEqual(['AB']);
+	});
+
+	it('refuses a name that another field supplies, and a field holding one that is refused', () => {
+		const supplied = [code('D'), ...field('REF Target'), code('EAUTO app file')];
+		const outer = paste(...field('PAGE', ...supplied));
+		expect(kinds(outer).filter((kind) => kind === 'begin')).toHaveLength(1);
+		const held = [code('IF 1 = 1 '), ...field('INCLUDETEXT "a"')];
+		expect(kinds(paste(...field('IF', ...held)))).toEqual(['ABAB']);
+	});
+
+	it('keeps an ordinary field around the result of one that is refused', () => {
+		const paragraph = paste(
+			marker('begin'),
+			code('TOC'),
+			separate(),
+			...field('INCLUDETEXT "a"'),
+			marker('end'),
+		);
+		expect(kinds(paragraph)).toEqual(['begin', 'code', 'separate', 'AB', 'end']);
+	});
+
+	it('drops a field that a run property or a marker carries', () => {
+		const outside = { instr: 'DDEAUTO app file', simple: true };
+		const text = schema.text('x', [schema.mark('runProperties', { props: { field: outside } })]);
+		expect(inlineNodeRun(paste(text).firstChild!)?.field).toBeUndefined();
+		const begin = schema.node('fieldMarker', {
+			kind: 'begin',
+			format: JSON.stringify({ field: outside }),
+		});
+		const paragraph = paste(begin, ...field('PAGE').slice(1));
+		expect(paragraph.childCount).toBe(5);
+		expect(inlineNodeRun(paragraph.firstChild!)?.field).toBeUndefined();
+	});
 });

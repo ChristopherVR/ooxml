@@ -128,6 +128,9 @@ describe('inserting a field', () => {
 		// Older names Word 16 still reads as INCLUDETEXT and INCLUDEPICTURE.
 		['INCLUDE', 'INCLUDE "\\\\host\\share\\notes.docx"'],
 		['IMPORT', 'IMPORT "\\\\host\\share\\picture.png"'],
+		// No result of their own: RD names a file Word reads, PRINT sends codes to the printer.
+		['RD', 'RD "\\\\host\\share\\chapter.docx"'],
+		['PRINT', 'PRINT "codes"'],
 	])('refuses a %s field, whose result comes from outside the document', async (name, instr) => {
 		const { bytes, ids } = await docx([{ text: 'See ' }]);
 		const rest = instr.slice(name.length);

@@ -8,7 +8,7 @@ import {
 } from './field-atomic';
 import { AttrStep } from 'prosemirror-transform';
 import { changedRanges, type ChangedRange } from './changed-ranges';
-import { fieldClipboardSlice } from './field-clipboard';
+import { fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
 import { inlineNodeRun } from './run-adapter';
 import type { ExtraRunProperties } from './run-extra-mark';
 import {
@@ -54,6 +54,13 @@ export function fieldsBalanced(doc: ProseMirrorNode): boolean {
 }
 
 /**
+ * Refuses pasted and dropped fields that reach outside the document (`pastedFieldSlice`), for the
+ * editors without `fieldGuardPlugin`: headers, footers and notes.
+ */
+export const pastedFieldsPlugin = (): Plugin =>
+	new Plugin({ props: { transformPasted: pastedFieldSlice } });
+
+/**
  * Keeps complex fields structurally intact: an edit that would delete only part of a field (its
  * begin, separator or end marker) is rejected, while editing the result text or deleting a whole
  * field is allowed. Documents that arrive unbalanced are left alone. With `atomic` returning true,
@@ -78,10 +85,10 @@ export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
 				},
 			},
 			transformCopied: fieldClipboardSlice,
-			transformPasted: (slice, view) =>
-				atomic()
-					? fieldClipboardSlice(slice)
-					: simpleFieldPasteSlice(fieldClipboardSlice(slice), view?.state),
+			transformPasted: (slice, view) => {
+				const copied = fieldClipboardSlice(pastedFieldSlice(slice));
+				return atomic() ? copied : simpleFieldPasteSlice(copied, view?.state);
+			},
 			handleTextInput: (view, from, to, text) => {
 				const transaction =
 					(atomic() ? atomicFieldText(view.state, from, to, text) : null) ??

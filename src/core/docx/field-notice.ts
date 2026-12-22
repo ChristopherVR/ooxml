@@ -3,6 +3,7 @@
 // updated, and so does this package; the notice names only the fields of a document whose result
 // an update here does not recalculate as Word's would.
 import { COMPUTED_FIELD_NAMES } from './computed-fields';
+import { OUTSIDE } from './field-from-outside';
 import { fieldName } from './field-runs';
 import { formulaFieldResult } from './formula-field';
 import type { Block, Paragraph } from './model';
@@ -57,38 +58,6 @@ const NOTHING_TO_UPDATE: ReadonlySet<string> = new Set([
 	'GREETINGLINE',
 	'ADDRESSBLOCK',
 ]);
-
-/** Fields whose result comes from outside the document: a file, a link, the user or the machine. */
-const OUTSIDE: ReadonlySet<string> = new Set([
-	'INCLUDETEXT',
-	// Word still reads INCLUDE as INCLUDETEXT and IMPORT as INCLUDEPICTURE, their older names.
-	'INCLUDE',
-	'INCLUDEPICTURE',
-	'IMPORT',
-	'LINK',
-	'DDE',
-	'DDEAUTO',
-	'DATABASE',
-	'FILESIZE',
-	'TEMPLATE',
-	'USERNAME',
-	'USERINITIALS',
-	'USERADDRESS',
-	'INFO',
-]);
-
-/**
- * Whether an instruction names a field whose result comes from outside the document (`OUTSIDE`).
- * Updating some of them makes Word read a file (INCLUDETEXT, INCLUDEPICTURE), reach a network path
- * (a UNC path sends the user's credentials) or start another program (LINK, DDE, DDEAUTO), so the
- * tools that write field instructions refuse all of them. The name is the instruction's leading
- * letters, so a name glued to its argument (`INCLUDETEXT"path"`) is caught too, and so is one
- * after the quotes and backslash Word 16 skips there (`"INCLUDETEXT"`, `\INCLUDETEXT`,
- * `"INCLUDE"TEXT`, which it reads as INCLUDE).
- */
-export function fieldFromOutside(instr: string): boolean {
-	return OUTSIDE.has(/^[\s"\\]*([a-z]+)/iu.exec(instr)?.[1]?.toUpperCase() ?? '');
-}
 
 function visitParagraphs(blocks: readonly Block[], visit: (paragraph: Paragraph) => void): void {
 	for (const block of blocks) {
