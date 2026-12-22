@@ -295,6 +295,12 @@ describe('merged cells', () => {
 			[base[0]!, ['2A', 'typed', '2C'], base[2]!],
 			false,
 		],
+		[
+			'typing in the first of the merged cells',
+			across,
+			[base[0]!, ['typed', '2B', '2C'], base[2]!],
+			false,
+		],
 		['typing in another cell', across, [base[0]!, base[1]!, ['3A', 'typed', '3C']], true],
 	])('fit after a merge, or one version stays whole: %s', (_name, merged, other, both) => {
 		for (const [local, room] of [

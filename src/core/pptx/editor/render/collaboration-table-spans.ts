@@ -53,10 +53,25 @@ export function spansFit(rows: Rows): boolean {
 	return true;
 }
 
-/** The texts in cells that a merged one hides. */
-export const hiddenTexts = (rows: Rows): string[] =>
-	rows.flatMap((row) =>
-		(row.cells ?? []).flatMap((cell) =>
-			isCovered(cell) && typeof cell.text === 'string' && cell.text !== '' ? [cell.text] : [],
-		),
+const textOf = (cell: Cell): string => (typeof cell.text === 'string' ? cell.text : '');
+const isJoined = (cell: Cell, base: Cell): boolean =>
+	(['gridSpan', 'rowSpan', 'hMerge', 'vMerge'] as const).some(
+		(key) => (cell[key] ?? false) !== (base[key] ?? false),
 	);
+
+/**
+ * Whether two people's changes to one cell cannot both be kept: one merged it with others, which
+ * moves its text into the first of them, and the other typed in it.
+ */
+export function losesTyping(base: unknown, one: unknown, other: unknown): boolean {
+	const cells = [base, one, other].map((cell) => (cell ?? {}) as Cell) as [Cell, Cell, Cell];
+	const [old] = cells;
+	const isTyped = (cell: Cell): boolean => textOf(cell) !== textOf(old);
+	return [[cells[1], cells[2]] as const, [cells[2], cells[1]] as const].some(
+		([joined, typed]) =>
+			isJoined(joined, old) &&
+			!isJoined(typed, old) &&
+			isTyped(typed) &&
+			(isTyped(joined) || isCovered(joined)),
+	);
+}

@@ -19,7 +19,7 @@ import {
 } from './collaboration-grid-match';
 import type { Place } from './collaboration-rebase-sequence';
 import { placesOf } from './collaboration-rebase-sequence';
-import { hiddenTexts, spansFit } from './collaboration-table-spans';
+import { losesTyping, spansFit } from './collaboration-table-spans';
 
 type Merge = (base: unknown, local: unknown, room: unknown) => unknown;
 
@@ -35,6 +35,12 @@ const KINDS: Readonly<Record<string, Kind>> = {
 
 const at = (list: readonly unknown[], place: number | undefined): unknown =>
 	place === undefined ? undefined : list[place];
+
+const threeAt = (place: Place, [base, local, room]: readonly (readonly unknown[])[]): unknown[] => [
+	at(base!, place.base),
+	at(local!, place.local),
+	at(room!, place.room),
+];
 
 const mergeAt = (
 	place: Place,
@@ -118,6 +124,12 @@ export function rebaseGrid(
 		for (const [name, none] of Object.entries(kind.lists)) {
 			if (three.some((row) => Array.isArray(row[name]))) {
 				const cells = three.map((row) => listOf(row, name));
+				lost ||= columns.some(
+					(column) =>
+						name === 'cells' &&
+						[column.base, column.local, column.room].every((index) => index !== undefined) &&
+						losesTyping(...(threeAt(column, cells) as [unknown, unknown, unknown])),
+				);
 				const merged = columns.map((column) => mergeAt(column, cells, merge));
 				while (merged.length > 0 && merged.at(-1) === undefined) {
 					merged.pop();
@@ -153,11 +165,7 @@ export function rebaseGrid(
 	});
 }
 
-/** Merged cells that fit in every version fit in the result, and hide nothing anybody typed. */
+/** Merged cells that fit in every version fit in the result. */
 function cellsFit(grids: readonly Grid[], rows: readonly Rec[]): boolean {
-	if (!grids.every((grid) => spansFit(grid.rows))) {
-		return true;
-	}
-	const known = new Set(grids.flatMap((grid) => hiddenTexts(grid.rows)));
-	return spansFit(rows) && hiddenTexts(rows).every((text) => known.has(text));
+	return !grids.every((grid) => spansFit(grid.rows)) || spansFit(rows);
 }
