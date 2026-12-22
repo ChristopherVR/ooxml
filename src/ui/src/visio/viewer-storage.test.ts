@@ -306,6 +306,27 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 		},
 	);
 
+	it('asks again about an edit made while the storage of the host is choosing', async () => {
+		const bytes = await createVsdxFixture();
+		let choose!: () => void;
+		const open = vi.fn(
+			() =>
+				new Promise<{ bytes: Uint8Array; fileName: string }>(
+					(done) => (choose = () => done({ bytes, fileName: 'Opened.vsdx' })),
+				),
+		);
+		const { viewer, root } = await editable({ save: async () => undefined, open });
+		root.querySelector<HTMLButtonElement>('[data-backstage-action="open"]')!.click();
+		await answer(root, 'confirm');
+		await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+		await viewer.applyEdits([rectangle('21')]);
+		choose();
+		await vi.waitFor(() => expect(ask(root)).not.toBeNull());
+		await answer(root, 'cancel');
+		expect(viewer.element.fileName).toBe('Plan.vsdx');
+		viewer.destroy();
+	});
+
 	it('stays dirty when the drawing is edited while the host save runs', async () => {
 		const pending = deferred();
 		const save = vi.fn(() => pending.promise);

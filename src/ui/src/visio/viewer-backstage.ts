@@ -13,6 +13,7 @@ import { CloudPlaces } from './viewer-cloud-places';
 import { ConnectedServices } from './viewer-connected-services';
 import { isVisioTemplateId, type VisioTemplateId, type VsdxSource } from 'ooxml-core/visio/ui';
 import { backstageItems, type BackstagePage } from './backstage';
+import { questionBeforeChoosing } from '../files/replace-question';
 import { saveProgressLabel, saveProgressStepChanged } from '../files/save-progress-label';
 import { openFromStorage, saveDrawingResult, savedDrawingExtension } from './viewer-file-commands';
 import { fillTemplateThumbnails } from './template-thumbnails';
@@ -122,6 +123,8 @@ export class ViewerBackstage {
 	#urls = new Set<string>();
 	#saving = false;
 	#asking = false;
+	/** Asks again about what changed while the file picker was open. */
+	#pickedMayOpen: (() => Promise<boolean>) | undefined;
 	#newDrawing: ReturnType<typeof wireNewDrawing> | undefined;
 	#places: CloudPlaces | undefined;
 	#services: ConnectedServices | undefined;
@@ -276,13 +279,9 @@ export class ViewerBackstage {
 			() => {
 				const file = this.#input.files?.[0];
 				this.#input.value = '';
-				if (!file) return;
-				this.hide();
-				this.host
-					.load(file)
-					.catch((error: unknown) =>
-						this.host.announce(error instanceof Error ? error.message : String(error)),
-					);
+				const mayOpen = this.#pickedMayOpen;
+				this.#pickedMayOpen = undefined;
+				if (file) void this.#load(file, mayOpen);
 			},
 			options,
 		);
@@ -318,18 +317,33 @@ export class ViewerBackstage {
 	async #open(): Promise<void> {
 		if (!this.#announce('open')) return;
 		// Asked before the file is chosen, as Word and Excel do.
-		if (this.host.dirty?.() && !(await this.#discard('open another drawing'))) return;
+		const mayOpen = await questionBeforeChoosing({
+			mayLose: () => this.host.dirty?.() ?? false,
+			version: () => String(this.host.revision?.()),
+			ask: () => this.#discard('open another drawing'),
+		});
+		if (!mayOpen) return;
 		const storage = this.host.storage?.();
-		if (!storage?.open) return this.#input.click();
-		openFromStorage(storage, this.host.root.ownerDocument)
-			.then((file) => {
-				if (!file) return;
-				this.hide();
-				return this.host.load(file);
-			})
-			.catch((error: unknown) =>
-				this.host.announce(error instanceof Error ? error.message : String(error)),
-			);
+		if (!storage?.open) {
+			this.#pickedMayOpen = mayOpen;
+			return this.#input.click();
+		}
+		try {
+			const file = await openFromStorage(storage, this.host.root.ownerDocument);
+			if (file) await this.#load(file, mayOpen);
+		} catch (error) {
+			this.host.announce(error instanceof Error ? error.message : String(error));
+		}
+	}
+	/** Opens a chosen file unless `mayOpen` finds newer changes that the user keeps. */
+	async #load(file: File, mayOpen?: () => Promise<boolean>): Promise<void> {
+		try {
+			if (mayOpen && !(await mayOpen())) return;
+			this.hide();
+			await this.host.load(file);
+		} catch (error) {
+			this.host.announce(error instanceof Error ? error.message : String(error));
+		}
 	}
 	async #openCloud(file: CloudOpenedFile): Promise<void> {
 		if (this.#custom().commands.has('open') || !this.#announce('open')) return;
