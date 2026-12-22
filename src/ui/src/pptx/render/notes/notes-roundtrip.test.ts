@@ -2,8 +2,9 @@
 import JSZip from 'jszip';
 import { PptxHandler } from 'ooxml-core/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'ooxml-core/pptx';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { loadOnDemand } from '../../on-demand-loader';
 import { definePptxNotesPage } from '../../web-components/notes-page';
 import { updateSlideNotes } from '../editor-mutations';
 import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
@@ -48,6 +49,8 @@ async function save(handler: PptxHandler, slide: PptxSlide, notes: string, runs:
 	const text = /type="body".*?<p:txBody>.*?(?<text><a:p>.*)<\/p:txBody>/su.exec(xml)?.groups?.text;
 	return (text ?? '').replace(/<(?<tag>a:\w+)(?<rest>[^<>]*)><\/\k<tag>>/gu, '<$<tag>$<rest>/>');
 }
+
+beforeAll(async () => void (await loadOnDemand()), 120_000);
 
 /** The text node of the editor that spells `text`. */
 function textNode(editor: Node, text: string): Text {
