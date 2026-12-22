@@ -3,6 +3,7 @@
 import { first, getW, type XmlElement } from './xml';
 import type { Block, DocumentModel, Revision, Table, TableCell } from './model';
 import { documentRevisionBlockLists } from './document-paragraphs';
+import { dateOf } from './parse-revisions';
 
 export type CellRevisionKind = 'cellInsert' | 'cellDelete' | 'cellMerge';
 const CELL_MARKS: Record<string, CellRevisionKind> = {
@@ -23,7 +24,7 @@ export function parseCellRevision(props: XmlElement | undefined): Revision | und
 	for (const [name, kind] of Object.entries(CELL_MARKS)) {
 		const mark = first(props, name);
 		if (!mark) continue;
-		const date = getW(mark, 'date');
+		const date = dateOf(mark);
 		const original = MERGE[getW(mark, 'vMergeOrig') ?? ''];
 		return {
 			id: getW(mark, 'id') ?? '',

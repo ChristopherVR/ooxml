@@ -4,6 +4,7 @@ import type { Block, Revision, SectionColumns, SectionProperties } from './model
 import { children, elements, first, getW, named, type XmlElement } from './xml';
 import { getRelationshipId } from '../opc/relationships';
 import { flatBlocks } from './parse-content-control';
+import { dateOf } from './parse-revisions';
 import { parsePageBorders } from './page-borders';
 import {
 	isStDocGrid,
@@ -100,7 +101,7 @@ function sectionFormatRevision(section: XmlElement): Revision | undefined {
 	const change = first(section, 'sectPrChange');
 	if (!change) return undefined;
 	const author = getW(change, 'author') ?? '';
-	const date = getW(change, 'date');
+	const date = dateOf(change);
 	const dateUtc = change.getAttributeNS(
 		'http://schemas.microsoft.com/office/word/2023/wordml/word16du',
 		'dateUtc',

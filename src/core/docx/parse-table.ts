@@ -14,7 +14,7 @@ import { parseCellRevision } from './table-cell-revisions';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
 import { MAX_GRID_SPAN, tableGrid } from './table-grid';
 import { withoutHorizontalMerges } from './table-hmerge';
-import { rowRevision } from './parse-revisions';
+import { dateOf, rowRevision } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
 import { flatCells, flatChildren, flatRows } from './parse-content-control';
 import { blockBookmarkReader } from './block-bookmarks';
@@ -221,7 +221,7 @@ function parsePropertyChange(
 	const change = first(parent, changeTag);
 	if (!change) return undefined;
 	const author = getW(change, 'author') ?? '';
-	const date = getW(change, 'date');
+	const date = dateOf(change);
 	const dateUtc = change.getAttributeNS(
 		'http://schemas.microsoft.com/office/word/2023/wordml/word16du',
 		'dateUtc',

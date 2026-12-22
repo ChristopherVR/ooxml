@@ -78,7 +78,7 @@ export function isCommentReferenceRun(run: XmlElement): boolean {
 export const dateOf = (node: XmlElement): string | undefined =>
 	getW(node, 'date')
 		?.replace(/^\d{4}-\d\d-\d\d$/, '$&T00:00:00')
-		.replace(/(T.*[+-]\d\d)(\d\d)$/, '$1:$2');
+		.replace(/^(\d{4}-\d\d-\d\dT[\d:.]*[+-]\d\d)(\d\d)$/, '$1:$2');
 
 function revisionFrom(node: XmlElement, kind: Revision['kind']): Revision {
 	const revision: Revision = {
