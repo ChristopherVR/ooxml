@@ -3,11 +3,12 @@ import type JSZip from 'jszip';
 import { readPartText, readPartXml } from '../core/runtime/load-part-reader';
 import type { PptxTagCollection, XmlObject } from '../types';
 import { safeResolveZipPath } from './safe-path';
-import { removeTagsOwningElement, upsertTagsOwningElement } from './tag-package-owning-element';
-
-const TAG_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/tags';
-const TAG_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.tags+xml';
+import {
+	TAG_CONTENT_TYPE,
+	TAG_RELATIONSHIP_TYPE,
+	removeTagsOwningElement,
+	upsertTagsOwningElement,
+} from './tag-package-owning-element';
 
 interface XmlCodec {
 	parse(xml: string): XmlObject;

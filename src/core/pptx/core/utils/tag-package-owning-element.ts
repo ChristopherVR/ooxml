@@ -41,6 +41,27 @@ import {
 	removeIfEmpty,
 } from './cust-data-list-dom';
 
+export const TAG_RELATIONSHIP_TYPE =
+	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/tags';
+export const TAG_CONTENT_TYPE =
+	'application/vnd.openxmlformats-officedocument.presentationml.tags+xml';
+
+/** Makes `relationshipId` the tags of a container: a part's own element, or a shape's `p:nvPr`. */
+export function placeTagsElement(
+	doc: XmlDocument,
+	container: XmlElement,
+	relationshipId: string,
+): void {
+	const list = ensureCustDataList(doc, container);
+	// CT_CustomerDataList is `custData*, tags?`: one list owns at most one tags part.
+	for (const stale of listChildren(list, 'tags')) {
+		list.removeChild(stale);
+	}
+	const tags = createPresentationElement(doc, container, 'tags');
+	tags.setAttributeNS(NS.r, 'r:id', relationshipId);
+	list.appendChild(tags);
+}
+
 /** Every `p:tags` element in the part (part-level and shape-level alike). */
 function tagsElements(doc: XmlDocument): XmlElement[] {
 	return Array.from(doc.getElementsByTagNameNS(NS.p, 'tags')) as XmlElement[];
@@ -80,14 +101,7 @@ export async function upsertTagsOwningElement(
 	if (!container) {
 		return;
 	}
-	const list = ensureCustDataList(doc, container);
-	// CT_CustomerDataList is `custData*, tags?`: one list owns at most one tags part.
-	for (const stale of listChildren(list, 'tags')) {
-		list.removeChild(stale);
-	}
-	const tags = createPresentationElement(doc, container, 'tags');
-	tags.setAttributeNS(NS.r, 'r:id', relationshipId);
-	list.appendChild(tags);
+	placeTagsElement(doc, container, relationshipId);
 	zip.file(sourcePartPath, buildXml(doc));
 }
 

@@ -4,7 +4,10 @@
  *
  * @module render/ribbon-galleries/table-border-entries
  */
-export type Side = 'Top' | 'Bottom' | 'Left' | 'Right';
+import type { CellBorderEdge, CellSide } from 'ooxml-core/pptx';
+
+export type Side = CellSide;
+export type Diagonal = Exclude<CellBorderEdge, CellSide>;
 export type EdgeClass =
 	| 'outsideTop'
 	| 'outsideBottom'
@@ -31,7 +34,7 @@ export interface BorderEntry {
 	id: TableBorderId;
 	label: string;
 	edges: readonly EdgeClass[];
-	diagonal?: 'Down' | 'Up';
+	diagonal?: Diagonal;
 	/** Tile path in a 20 x 20 box, drawn over a dotted 2 x 2 grid. */
 	path: string;
 }
@@ -74,14 +77,14 @@ export const BORDER_ENTRIES: readonly BorderEntry[] = [
 		id: 'diagonalDownBorder',
 		label: 'Diagonal Down Border',
 		edges: [],
-		diagonal: 'Down',
+		diagonal: 'diagonalDown',
 		path: 'M2 2l16 16',
 	},
 	{
 		id: 'diagonalUpBorder',
 		label: 'Diagonal Up Border',
 		edges: [],
-		diagonal: 'Up',
+		diagonal: 'diagonalUp',
 		path: 'M2 18L18 2',
 	},
 ];

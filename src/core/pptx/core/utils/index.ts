@@ -403,6 +403,7 @@ export { computeDetailStatus, computeVerificationStatus } from './signature-insp
 
 export { parseSeriesTrendlines, parseSeriesErrBars, parseLineStyle } from './chart-advanced-parser';
 export { parseDataTable } from './chart-data-table-parser';
+export * from './table-cell-lines';
 
 export {
 	parseSeriesDataPoints,

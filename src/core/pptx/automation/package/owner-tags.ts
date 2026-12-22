@@ -1,4 +1,8 @@
-/** Programmable tags (`p:tagLst` parts) of a presentation, a slide or a shape. */
+/**
+ * Programmable tags (`p:tagLst` parts) of a presentation, a slide or a shape of a saved package.
+ * `core/utils/tag-package` writes the collections of a loaded deck; it knows neither the shape a
+ * collection belongs to nor parts that a copied slide shares, which this one has to.
+ */
 import type JSZip from 'jszip';
 
 import {
@@ -13,11 +17,13 @@ import {
 } from '../../../opc/index';
 import { NS, buildXml, elements, first, parseXml, relAttr } from '../../../xml/index';
 import type { PptxTag } from '../../index';
-import { createPresentationElement, removeIfEmpty } from '../../core/utils/cust-data-list-dom';
+import { removeIfEmpty } from '../../core/utils/cust-data-list-dom';
+import {
+	TAG_CONTENT_TYPE,
+	TAG_RELATIONSHIP_TYPE,
+	placeTagsElement,
+} from '../../core/utils/tag-package-owning-element';
 import { OwnerDocument, type PartOwner } from './part-owner';
-
-const TAGS_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/tags';
-const TAGS_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.tags+xml';
 
 interface TagsLink {
 	relationshipId: string;
@@ -109,18 +115,15 @@ export async function writeOwnerTags(
 	if (tags.length > 0) {
 		const part = nextTagsPart(zip);
 		zip.file(part, tagListXml(tags));
-		await ensureContentTypeOverride(zip, part, TAGS_CONTENT_TYPE);
+		await ensureContentTypeOverride(zip, part, TAG_CONTENT_TYPE);
 		const depth = target.part.split('/').length - 2;
 		const relationshipId = await ensureRelationship(
 			zip,
 			relationshipsPartFor(target.part),
-			TAGS_TYPE,
+			TAG_RELATIONSHIP_TYPE,
 			`${'../'.repeat(depth)}${part.slice('ppt/'.length)}`,
 		);
-		const element = createPresentationElement(owner.doc, owner.container, 'tags');
-		element.setAttributeNS(NS.r, 'r:id', relationshipId);
-		// CT_CustomerDataList is `custData*, tags?`, so the entry goes last.
-		owner.list().appendChild(element);
+		placeTagsElement(owner.doc, owner.container, relationshipId);
 	} else {
 		const list = first(owner.container, 'custDataLst', NS.p);
 		if (list) removeIfEmpty(list);
