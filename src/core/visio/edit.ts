@@ -45,6 +45,7 @@ import {
 	type VisioGeometryEdit,
 } from './edit-commands';
 import { applyGeometryEdit } from './edit-geometry';
+import { takesNewValue } from './edit-geometry-admission';
 import { rerouteBlockedConnectors } from './edit-connector-follow';
 import { obstacleBox } from './edit-connector-obstacles';
 import { topShape } from './edit-connector';
@@ -1132,10 +1133,21 @@ async function runTransaction(
 				command.type === 'flip-shape';
 			const obstacle = mayBlock ? topShape(root, command.shapeId) : undefined;
 			const previous = obstacle && obstacleBox(obstacle);
+			const writer = takesNewValue(obstacle)
+				? (await loadOnDemand()).visioFormulaWriter(roots, obstacle, command, check)
+				: undefined;
 			const changedPages =
 				instanceCommands.has(command) && isInstanceGeometryEdit(roots, command)
 					? await applyInstanceGeometryEdit(roots, command, masterTemplate(pkg), check)
-					: applyGeometryEdit(roots, document!, command, check, masterMovePins, formulaDiagnostics);
+					: applyGeometryEdit(
+							roots,
+							document!,
+							command,
+							check,
+							masterMovePins,
+							formulaDiagnostics,
+							writer,
+						);
 			for (const pageId of changedPages) dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 			// A shape moved, resized or turned onto a right-angle connector's path pushes it aside.
 			if (changedPages.length && mayBlock)

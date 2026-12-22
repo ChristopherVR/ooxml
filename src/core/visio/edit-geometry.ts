@@ -39,6 +39,7 @@ import {
 	assertLineTranslation,
 	sameLineCoordinate,
 } from './edit-line-move';
+import type { VisioFormulaWriter } from './edit-formula-writer';
 import { settleDrawnLine } from './edit-line-settle';
 import {
 	numeric,
@@ -60,7 +61,11 @@ export function applyGeometryEdit(
 	check: () => void,
 	masterMoveProof: MasterMoveProof = emptyMasterMoveProof(),
 	diagnostics?: { code: string; message: string }[],
+	/** Writes into the formulas of the shape that take a new value; without it they refuse. */
+	writer?: VisioFormulaWriter,
 ): readonly string[] {
+	const asked = edit;
+	if (writer) edit = writer.limited(edit);
 	const masterMovePins = masterMoveProof.pins,
 		masterDimensions = masterMoveProof.dimensions;
 	check();
@@ -95,7 +100,17 @@ export function applyGeometryEdit(
 		return [...result];
 	};
 	if (edit.type === 'resize-shape' && edit.anchor)
-		return reroute(resizeVisioShapeAtAnchor(roots, document, edit, check, glueShapes, diagnostics));
+		return reroute(
+			resizeVisioShapeAtAnchor(
+				roots,
+				document,
+				edit,
+				check,
+				glueShapes,
+				diagnostics,
+				writer && { ...writer, asked: asked as typeof edit },
+			),
+		);
 	const groupRotation = proveLocalGroupRotation(root, edit, check);
 	const changed: VisioCellKey[] = [];
 	let expected: { width: number; height: number; x: number; y: number } | undefined;
@@ -104,6 +119,16 @@ export function applyGeometryEdit(
 	let expectedAngle: number | undefined;
 	let expectedFlip: { cell: string; value: number } | undefined;
 	const add = (cell: string) => changed.push({ pageId: edit.pageId, shapeId: edit.shapeId, cell });
+	/** Writes `given` into the formula of the cell, or `value` in its place. */
+	const replaceValue = (shape: Element, name: string, value: number, given: number) => {
+		const planned = writer?.plan(name, given);
+		if (planned) planned.apply();
+		else {
+			replaceableCell(cells(shape).get(name));
+			setCell(shape, name, value);
+		}
+		add(planned?.cell ?? name);
+	};
 	if (edit.type === 'create-line') {
 		const line = planConnector(root, edit);
 		const shape = createLine(root, document, line);
@@ -210,8 +235,9 @@ export function applyGeometryEdit(
 			)
 				fail('EDIT_FORMULA_UNIT', 'Angle must use angular units.');
 			const retainAngle = edit.type === 'flip-shape' && (rotationLocked || guardedCell(angle));
-			if (!retainAngle) {
-				unlocked('LockRotate');
+			const turned = asked.type === 'rotate-shape' ? writer?.plan('Angle', asked.angle) : undefined;
+			if (!retainAngle) unlocked('LockRotate');
+			if (!retainAngle && !turned) {
 				editableTransformCell(roots, edit, angle, check, {
 					groupRotationCells: groupRotation.angleCells,
 				});
@@ -247,7 +273,10 @@ export function applyGeometryEdit(
 				y: numeric(local.get('PinY'), numeric(local.get('Height')) / 2),
 			};
 			expectedAngle = targetAngle;
-			if (!retainAngle && (numeric(angle, 0) !== targetAngle || replaceAngleFormula)) {
+			if (turned) {
+				turned.apply();
+				add(turned.cell);
+			} else if (!retainAngle && (numeric(angle, 0) !== targetAngle || replaceAngleFormula)) {
 				setCell(shape, 'Angle', targetAngle);
 				cells(shape).get('Angle')!.setAttribute('U', 'RAD');
 				add('Angle');
@@ -266,19 +295,18 @@ export function applyGeometryEdit(
 				fixedLine = translation.fixed;
 				lineEditShapes.add(shape);
 			} else
-				for (const [name, value, lock] of [
-					['PinX', edit.x, 'LockMoveX'],
-					['PinY', edit.y, 'LockMoveY'],
+				for (const [name, value, lock, given] of [
+					['PinX', edit.x, 'LockMoveX', (asked as typeof edit).x],
+					['PinY', edit.y, 'LockMoveY', (asked as typeof edit).y],
 				] as const) {
 					if (
+						value === given &&
 						numeric(local.get(name), name === 'PinX' ? expected.width / 2 : expected.height / 2) ===
-						value
+							value
 					)
 						continue;
 					unlocked(lock);
-					replaceableCell(local.get(name));
-					setCell(shape, name, value);
-					add(name);
+					replaceValue(shape, name, value, given);
 				}
 		} else if (edit.type === 'move-line-endpoint') {
 			if (!isLineSheet(local))
@@ -309,7 +337,8 @@ export function applyGeometryEdit(
 				x: numeric(local.get('PinX'), width / 2),
 				y: numeric(local.get('PinY'), height / 2),
 			};
-			if (width === edit.width && height === edit.height) return [];
+			const { width: givenWidth, height: givenHeight } = asked as typeof edit;
+			if (width === givenWidth && height === givenHeight) return [];
 			resizeGeometry(shape, roots, edit, check, lineEditShapes, glueShapes);
 			if (resizeLocks?.aspect && Math.abs(edit.width / width - edit.height / height) > 1e-9)
 				fail('EDIT_PROTECTED_CELL', 'LockAspect prevents changing the aspect ratio.');
@@ -319,15 +348,16 @@ export function applyGeometryEdit(
 				['PinY', height / 2],
 			] as const)
 				if (!local.has(name)) setCell(shape, name, value);
-			for (const [name, value, lock, locked] of [
-				['Width', edit.width, 'LockWidth', resizeLocks?.width],
-				['Height', edit.height, 'LockHeight', resizeLocks?.height],
+			for (const [name, value, lock, locked, given] of [
+				['Width', edit.width, 'LockWidth', resizeLocks?.width, givenWidth],
+				['Height', edit.height, 'LockHeight', resizeLocks?.height, givenHeight],
 			] as const) {
-				if (numeric(local.get(name)) === value) continue;
+				if (value === given && numeric(local.get(name)) === value) continue;
 				if (locked) fail('EDIT_PROTECTED_CELL', `${lock} prevents this operation.`);
-				if (!lineResize || name !== 'Width') replaceableCell(local.get(name));
-				setCell(shape, name, value);
-				add(name);
+				if (lineResize && name === 'Width') {
+					setCell(shape, name, value);
+					add(name);
+				} else replaceValue(shape, name, value, given);
 			}
 			for (const [name, dimension, value] of [
 				['LocPinX', 'Width', edit.width / 2],
@@ -368,11 +398,11 @@ export function applyGeometryEdit(
 	if (edit.type === 'move-line-endpoint') proveLocalLine(resultShape);
 	const result = cells(resultShape),
 		provenResult = masterDimensions.get(resultShape);
-	if (expectedAngle !== undefined && numeric(result.get('Angle')) !== expectedAngle)
+	const equal = fixedLine || writer ? sameLineCoordinate : (a: number, b: number) => a === b;
+	if (expectedAngle !== undefined && !equal(numeric(result.get('Angle')), expectedAngle))
 		fail('EDIT_UNSUPPORTED_DEPENDENCY', 'Dependent formulas would violate the requested rotation.');
 	if (expectedFlip && numeric(result.get(expectedFlip.cell), 0) !== expectedFlip.value)
 		fail('EDIT_UNSUPPORTED_DEPENDENCY', 'Dependent formulas would violate the requested flip.');
-	const equal = fixedLine ? sameLineCoordinate : (a: number, b: number) => a === b;
 	if (
 		expected &&
 		(!equal(numeric(result.get('Width'), provenResult?.width), expected.width) ||

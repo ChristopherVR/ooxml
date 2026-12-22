@@ -222,7 +222,17 @@ const table: [string, Drawing, Outcome][] = [
 	[
 		'a size with limits',
 		{ cells: { Width: 'BOUND(2 IN,0,FALSE,0 IN,9 IN)' } },
-		{ refused: 'EDIT_PROTECTED_CELL' },
+		{ saved: ['N="Width" V="4" F="BOUND(4IN,0,FALSE,0 IN,9 IN)"', 'V="2" F="Width*0.5"'] },
+	],
+	[
+		'a size with a limit that the resize meets',
+		{ cells: { Width: 'BOUND(2 IN,0,FALSE,0 IN,3 IN)' } },
+		{ saved: ['N="Width" V="3" F="BOUND(4IN,0,FALSE,0 IN,3 IN)"', 'V="1.5" F="Width*0.5"'] },
+	],
+	[
+		'a size redirected to a named cell',
+		{ cells: { Width: 'SETATREF(User.W)' }, rows: users(user('W', 2)) },
+		{ saved: ['N="Width" V="4" F="SETATREF(User.W)"', 'V="4" U="IN"'] },
 	],
 	[
 		'a reader in a cycle',

@@ -1,5 +1,6 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
+import type { VisioFormulaWrite } from './edit-formula-writer';
 
 export interface VisioResizeWrite {
 	/** Omitted for the top-level resize target. */
@@ -7,6 +8,8 @@ export interface VisioResizeWrite {
 	name: string;
 	value: number;
 	formula?: string;
+	/** A formula that takes the value itself: written by its plan, in the cell the plan names. */
+	planned?: VisioFormulaWrite | undefined;
 }
 
 /** Reject ambiguous spelling before trusting a transform or its protection caches. */

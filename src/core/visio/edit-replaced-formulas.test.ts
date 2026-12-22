@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../xml/index';
 import { editVsdx, type VisioEdit } from './edit';
+import { replaceFirstArgument } from './edit-formula-writer';
 import { attribute, children } from './sheet';
 import { cell, fixture, rectangle, section, shape } from './test-fixtures';
 
@@ -75,13 +76,15 @@ async function refused(bytes: Uint8Array, edits: VisioEdit[], code = 'EDIT_PROTE
 
 const title = (item: Case) => `${item.operation} ${item.name}`;
 const named = (items: Case[]) => items.map((item) => [title(item), item] as const);
-/** Visio keeps these formulas: as they are, redirected, or with the value inside the limits. */
-const kept = (item: Case) => /^(guard|setatref|bound-(inside|outside|constant))$/.test(item.name);
+/** Visio keeps these formulas and writes the value into them, or into the cell they name. */
+const takes = (item: Case) => /^(setatref|bound-(inside|outside|constant))$/.test(item.name);
+/** A formula as either side spells it: `4.25 in` and `4.25IN` are one value. */
+const plain = (formula: string | undefined) =>
+	formula?.replace(/\s+(?=(?:in|deg)\b)/gi, '').toUpperCase();
 
 describe('a plain edit of a cell that holds a formula', () => {
-	const bounded = cases.filter((item) => item.name.startsWith('bound-'));
 	const replaced = cases.filter(
-		(item) => !kept(item) && !bounded.includes(item) && item.operation !== 'rotate',
+		(item) => !takes(item) && item.name !== 'guard' && item.operation !== 'rotate',
 	);
 	it('has a recorded case for each formula kind', () => {
 		expect(replaced.map(title)).toEqual([
@@ -92,12 +95,14 @@ describe('a plain edit of a cell that holds a formula', () => {
 			'move guard-factor',
 			'move guard-branch',
 			'move guard-term',
+			'move bound-nested',
 			'resize own-cell',
 			'resize other-sheet',
 			'resize page-sheet',
 			'resize lookup',
 			'resize guard-factor',
 			'resize guard-branch',
+			'resize bound-nested',
 		]);
 		for (const item of replaced) expect(item.after[item.cell]!.formula).toMatch(/^[\d.]+ in$/);
 	});
@@ -116,16 +121,48 @@ describe('a plain edit of a cell that holds a formula', () => {
 		if (value(item.before, item.cell) !== value(item.after, item.cell))
 			expect((await read(bytes, item.shapeId, item.cell)).formula).toBeUndefined();
 	});
-	it.each(named(cases.filter((item) => kept(item) && !bounded.includes(item))))(
+	it.each(named(cases.filter((item) => item.name === 'guard')))(
 		'%s: refuses, as Visio keeps the formula',
 		async (_, item) => {
 			expect(item.after[item.cell]!.formula).toBe(item.before[item.cell]!.formula);
 			await refused(native(), [command(item)]);
 		},
 	);
-	it.each(named(bounded))('%s: refuses rather than drop the limits', async (_, item) => {
-		if (kept(item)) expect(item.after[item.cell]!.formula).toMatch(/^BOUND\((?:4\.25|3|55) /);
-		await refused(native(), [command(item)]);
+	it.each(named(cases.filter((item) => takes(item) && item.operation !== 'rotate')))(
+		'%s: writes the value where Visio writes it',
+		async (_, item) => {
+			const { bytes, diagnostics } = await editVsdx(native(), [command(item)]);
+			for (const name of ['PinX', 'PinY', 'Width', 'Height', 'LocPinX', 'LocPinY'])
+				expect((await read(bytes, item.shapeId, name)).value, name).toBeCloseTo(
+					value(item.after, name),
+					9,
+				);
+			expect(plain((await read(bytes, item.shapeId, item.cell)).formula)).toBe(
+				plain(item.after[item.cell]!.formula),
+			);
+			if (item.after['User.Target'])
+				expect(await read(bytes, item.shapeId, 'User.Target')).toEqual({
+					value: value(item.after, 'User.Target'),
+					formula: undefined,
+				});
+			for (const name of ['User.Follow', 'User.Next'])
+				expect((await read(bytes, item.readerId, name)).value, name).toBeCloseTo(
+					value(item.readerAfter, name),
+					9,
+				);
+			expect(diagnostics.filter((entry) => entry.code === 'FORMULA_STALE')).toEqual([]);
+		},
+	);
+	it('rotate bound-outside: turns as far as the limits allow', async () => {
+		const item = cases.find((entry) => title(entry) === 'rotate bound-outside')!;
+		const { bytes } = await editVsdx(native(), [command(item)]);
+		const saved = await read(bytes, item.shapeId, 'Angle');
+		expect(saved.value).toBeCloseTo(value(item.after, 'Angle'), 9);
+		expect(saved.formula).toBe(`BOUND(${Math.PI / 4}RAD,0,FALSE,0DEG,20DEG)`);
+		expect((await read(bytes, item.readerId, 'User.Follow')).value).toBeCloseTo(
+			value(item.readerAfter, 'User.Follow'),
+			9,
+		);
 	});
 
 	const sheet = (cells: Record<string, string> = {}, rows = '') =>
@@ -149,25 +186,93 @@ describe('a plain edit of a cell that holds a formula', () => {
 	};
 
 	it.each([
-		['PinX', 'BOUND(Width*1.5,0,FALSE,0,Width*4)', move],
 		['PinX', 'BOUND(3,0,FALSE,0,6)', move],
-		['PinY', 'ABS(BOUND(3,0,FALSE,0,6))', move],
+		['PinX', 'BOUND(3 IN,0,FALSE,0 IN,User.Missing)', move],
+		['PinX', 'GUARD(BOUND(3 IN,0,FALSE,0 IN,6 IN))', move],
+		['PinX', 'BOUND(SETATREF(User.X),0,FALSE,0 IN,6 IN)', move],
 		['Width', 'BOUND(2,0,FALSE,0,3)', resize],
 		['Height', 'BOUND(Width*0.5,0,FALSE,0,3)', resize],
 		['Width', 'BOUND(2,0,FALSE,0,3)', { ...resize, anchor: { x: 0, y: 0 } }],
 		['LocPinX', 'BOUND(Width*0.5,0,FALSE,0 IN,9 IN)', { ...resize, anchor: { x: 0, y: 0 } }],
 		['LocPinY', 'BOUND(0.5,0,FALSE,0,9)', { ...resize, anchor: { x: 0, y: 0 } }],
-		[
-			'Angle',
-			'BOUND(0.5 rad,0,FALSE,0 rad,1 rad)',
-			{ type: 'rotate-shape', pageId: '0', shapeId: '1', angle: 2 },
-		],
 	] as [string, string, VisioEdit][])(
-		'keeps %s F="%s" under its limits',
+		'refuses %s F="%s" when its limits cannot be applied',
 		async (name, formula, edit) => {
-			await refused(await page(shape('1', sheet({ [name]: formula }))), [edit]);
+			const bytes = await page(shape('1', sheet({ [name]: formula })));
+			const before = bytes.slice();
+			await expect(editVsdx(bytes, [edit])).rejects.toThrow();
+			expect(bytes).toEqual(before);
 		},
 	);
+	it('keeps a handle resize whose size meets its limit at the anchor', async () => {
+		const bytes = await page(
+			shape('1', sheet({ Width: 'BOUND(2 IN,0,FALSE,0 IN,3 IN)', LocPinX: 'Width*0.5' })),
+		);
+		const saved = await editVsdx(bytes, [{ ...resize, anchor: { x: 0, y: 0 } } as VisioEdit]);
+		expect(await read(saved.bytes, '1', 'Width')).toEqual({
+			value: 3,
+			formula: 'BOUND(4IN,0,FALSE,0 IN,3 IN)',
+		});
+		expect((await read(saved.bytes, '1', 'PinX')).value).toBe(3.5);
+		expect((await read(saved.bytes, '1', 'LocPinX')).value).toBe(1.5);
+	});
+	it('refuses a handle resize when limits would hold the pin away from the anchor', async () => {
+		const bytes = await page(shape('1', sheet({ PinX: 'BOUND(3 IN,0,FALSE,0 IN,3.5 IN)' })));
+		await refused(
+			bytes,
+			[{ ...resize, height: 1, anchor: { x: 0, y: 0 } } as VisioEdit],
+			'EDIT_UNSUPPORTED_DEPENDENCY',
+		);
+	});
+	it('takes a size limit that grows with another changed cell only when it still holds', async () => {
+		const bytes = await page(shape('1', sheet({ Width: 'BOUND(2 IN,0,FALSE,0 IN,Height*2)' })));
+		// The limit was 2 inches when the edit began and is 4 inches after it.
+		await refused(bytes, [resize], 'EDIT_UNSUPPORTED_DEPENDENCY');
+	});
+
+	// The example of Microsoft's SETATREF reference: a child that keeps its distance to a parent.
+	const follows = 'SETATREF(User.Delta,SETATREFEVAL(SETATREFEXPR()-Sheet.2!PinX))+Sheet.2!PinX';
+	it('redirects a value through the set expression of SETATREF', async () => {
+		const bytes = await page(
+			shape('1', sheet({ PinX: follows }, user('Delta', 0))),
+			shape('2', sheet()),
+		);
+		const { bytes: saved } = await editVsdx(bytes, [move]);
+		expect(await read(saved, '1', 'User.Delta')).toEqual({ value: 2, formula: undefined });
+		expect(await read(saved, '1', 'PinX')).toEqual({
+			value: 5,
+			formula: follows.replace('SETATREFEXPR()', 'SETATREFEXPR(5IN)'),
+		});
+		// The child then follows the parent.
+		const { bytes: later } = await editVsdx(saved, [{ ...move, shapeId: '2', x: 6 }]);
+		expect((await read(later, '1', 'PinX')).value).toBe(8);
+	});
+	it.each([
+		['a missing cell', 'SETATREF(User.Missing)', ''],
+		['another shape', 'SETATREF(Sheet.2!PinX)', ''],
+		['a guarded cell', 'SETATREF(User.To)', user('To', 3, 'GUARD(3 IN)')],
+		['a chain', 'SETATREF(User.To)', user('To', 3, 'SETATREF(User.Next)') + user('Next', 3)],
+		['an expression', 'SETATREF(User.To,SETATREFEXPR()-1 IN)', user('To', 3)],
+		['no value', 'SETATREF(User.To,,1)', user('To', 3)],
+		['two cells', 'SETATREF(User.To)+SETATREF(User.Next)', user('To', 3) + user('Next', 0)],
+	])('refuses to redirect a value to %s', async (_, formula, rows) => {
+		await refused(await page(shape('1', sheet({ PinX: formula }, rows)), shape('2', sheet())), [
+			move,
+		]);
+	});
+	it('refuses a redirect whose result is not the value asked for', async () => {
+		const bytes = await page(shape('1', sheet({ PinX: 'SETATREF(User.To)*2' }, user('To', 1.5))));
+		await refused(bytes, [move], 'EDIT_UNSUPPORTED_DEPENDENCY');
+	});
+	it('replaces an argument past quotes, nested calls and other calls', () => {
+		expect(replaceFirstArgument('BOUND(MAX(1,2),0,BOUND(1,0))', 'BOUND', '5IN', true)).toBe(
+			'BOUND(5IN,0,BOUND(1,0))',
+		);
+		expect(replaceFirstArgument('"F(1)"&F()+F( "a),b" ,2)+GF(1)', 'F', '9')).toBe(
+			'"F(1)"&F(9)+F(9,2)+GF(1)',
+		);
+		expect(replaceFirstArgument('F(', 'F', '9')).toBe('F(9');
+	});
 	it('refuses to move a stencil shape whose own pin has limits', async () => {
 		const bytes = await fixture({
 			pages: [

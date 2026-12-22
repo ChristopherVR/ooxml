@@ -14,6 +14,7 @@ import {
 import { assertVisioMasterIndependence } from './edit-master-scope';
 import { emptyMasterMoveProof, type MasterMoveProof } from './edit-master-move';
 import { applyShapeCreationStyles } from './edit-shape-create';
+import { takesNewValue } from './edit-geometry-admission';
 
 const admitted = (node: Element) =>
 	node.namespaceURI === VISIO_NS || node.namespaceURI === VISIO_LEGACY_NS;
@@ -112,13 +113,24 @@ export async function assertGeometryPackageScope(
 	check: () => void,
 	roots: ReadonlyMap<string, Element>,
 ): Promise<MasterMoveProof> {
-	const changed = commands.flatMap((command) =>
-		geometryChangedCells(command).map((cell) => ({
+	const changed = commands.flatMap((command) => {
+		const target = children(children(roots.get(command.pageId), 'Shapes')[0], 'Shape').find(
+			(shape) => attribute(shape, 'ID') === command.shapeId,
+		);
+		// A SETATREF formula sends the new value to the cell it names first.
+		const redirected = takesNewValue(target)
+			? children(target, 'Cell').flatMap((cell) =>
+					[...(attribute(cell, 'F') ?? '').matchAll(/\bSETATREF\s*\(\s*([\w.]+)/gi)].map(
+						(match) => match[1]!,
+					),
+				)
+			: [];
+		return [...geometryChangedCells(command), ...redirected].map((cell) => ({
 			pageId: command.pageId,
 			shapeId: command.shapeId,
 			cell,
-		})),
-	);
+		}));
+	});
 	// A group resize also changes its members, even on the first resize before parent-scaling
 	// formulas exist. Package/style dependencies must see those implicit writes too. This set
 	// only enables read-only dependency discovery here; the writer proves its own local tree.

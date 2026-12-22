@@ -4,6 +4,7 @@
 export { editVsdxDocumentMaster } from './edit-document-master';
 export { editVsdxMasterDrops } from './edit-master-drop';
 export { editVsdxMasterInstance } from './edit-master-instance';
+export { visioFormulaWriter } from './edit-formula-writer';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { readVisioShapeSheet } from './shape-sheet';

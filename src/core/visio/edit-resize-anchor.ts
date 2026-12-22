@@ -25,6 +25,7 @@ import { attribute, children, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 import { visioAnchoredResizeGeometry } from './resize-anchor';
 import { fail, type VisioPackageError } from './package-common';
 import { localGroupResize, planGroupResize } from './edit-group-resize';
+import type { VisioFormulaWriter } from './edit-formula-writer';
 import { assertCanonicalResizeCells, type VisioResizeWrite as Write } from './edit-resize-plan';
 
 type Resize = Extract<VisioGeometryEdit, { type: 'resize-shape' }>;
@@ -40,7 +41,10 @@ export function resizeVisioShapeAtAnchor(
 	check: () => void,
 	glueShapes: ReadonlySet<Element> = new Set(),
 	diagnostics?: { code: string; message: string }[],
+	/** Writes into formulas that take a new value; `asked` is the edit before their limits. */
+	writer?: VisioFormulaWriter & { asked: Resize },
 ): readonly string[] {
+	const asked = writer?.asked ?? edit;
 	check();
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
@@ -115,7 +119,7 @@ export function resizeVisioShapeAtAnchor(
 	}
 	if (![0, 1].includes(flipX) || ![0, 1].includes(flipY))
 		fail('EDIT_FORMULA_UNIT', 'Flip cells must be scalar booleans.');
-	if (width === edit.width && height === edit.height) return [];
+	if (width === asked.width && height === asked.height) return [];
 	if (
 		!group ||
 		children(shape, 'Section').some((section) => attribute(section, 'N') === 'Geometry')
@@ -146,16 +150,20 @@ export function resizeVisioShapeAtAnchor(
 		if (numeric(local.get(name), 0) !== 0)
 			fail('EDIT_PROTECTED_CELL', `${name} prevents this operation.`);
 	};
-	for (const [name, value, old, locked] of [
-		['Width', edit.width, width, resizeLocks.width],
-		['Height', edit.height, height, resizeLocks.height],
+	const replace = (name: string, value: number, given = value) => {
+		const planned = writer?.plan(name, given);
+		if (!planned) replaceableCell(local.get(name));
+		writes.push({ name, value, planned });
+	};
+	for (const [name, value, old, locked, given] of [
+		['Width', edit.width, width, resizeLocks.width, asked.width],
+		['Height', edit.height, height, resizeLocks.height, asked.height],
 	] as const)
-		if (value !== old) {
+		if (value !== old || given !== value) {
 			if (locked) fail('EDIT_PROTECTED_CELL', `Lock${name} prevents this operation.`);
-			replaceableCell(local.get(name));
-			writes.push({ name, value });
+			replace(name, value, given);
 		}
-	const changedDimensions = writes.map((write) => id(write.name));
+	const changedDimensions = writes.map((write) => id(write.planned?.cell ?? write.name));
 	const follows = dependentCells(graph, changedDimensions, options);
 	for (const [name, value, old] of [
 		['PinX', geometry.pinX, pinX],
@@ -172,8 +180,7 @@ export function resizeVisioShapeAtAnchor(
 				!guardedCell(local.get(name)))
 		) {
 			if (!close(value, old)) unlocked(name === 'PinX' ? 'LockMoveX' : 'LockMoveY');
-			replaceableCell(local.get(name));
-			writes.push({ name, value: close(value, old) ? old : value });
+			replace(name, close(value, old) ? old : value);
 		}
 	for (const [name, dimension, old, oldDimension, next] of [
 		['LocPinX', 'Width', locX, width, geometry.locPinX],
@@ -190,7 +197,7 @@ export function resizeVisioShapeAtAnchor(
 	const members = group && planGroupResize(group, roots, edit, source, check);
 	writes.push(...(members?.writes ?? []));
 	const changed = writes.map((write) => ({
-		...own(write.name),
+		...own(write.planned?.cell ?? write.name),
 		shapeId: attribute(write.shape ?? shape, 'ID')!,
 	}));
 	// What follows from the edit must agree with its formula first: a stale drawing is not resized.
@@ -199,7 +206,11 @@ export function resizeVisioShapeAtAnchor(
 		if (item && !item.keepCache) source(cellId);
 	}
 	const undo: (() => void)[] = [];
-	for (const { shape: owner = shape, name, value, formula } of writes) {
+	for (const { shape: owner = shape, name, value, formula, planned } of writes) {
+		if (planned) {
+			undo.push(planned.apply());
+			continue;
+		}
 		const before = cells(owner).get(name)?.cloneNode(true);
 		setCell(owner, name, value, formula);
 		const written = cells(owner).get(name)!;
@@ -229,7 +240,7 @@ export function resizeVisioShapeAtAnchor(
 			]),
 		});
 	} catch (error) {
-		for (const restore of undo) restore();
+		for (const restore of undo.reverse()) restore();
 		throw error;
 	}
 	for (const commit of members?.commits ?? []) commit();

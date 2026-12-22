@@ -122,7 +122,22 @@ describe('dependency-aware ShapeSheet cache writeback', () => {
 		expect(getCell(root, 'PinY').getAttribute('V')).toBe('2');
 		expect(diagnostics.map((d) => d.code)).toEqual(['FORMULA_STALE']);
 	});
-	it.each(['DEPENDSON(Width)', 'SETATREF(Width)'])(
+	it('reads a redirected cell through SETATREF', () => {
+		const root = page(
+			shape(
+				'1',
+				cell('Width', '8') +
+					cell('PinX', '1', 'SETATREF(Width)') +
+					cell('PinY', '1', 'SETATREF(Width,SETATREFEVAL(SETATREFEXPR(1)-PinX))+1 in'),
+			),
+		);
+		const diagnostics: { code: string; message: string }[] = [];
+		recalculateVisioCells(new Map([['0', root]]), widthChange, { diagnostics });
+		expect(getCell(root, 'PinX').getAttribute('V')).toBe('8');
+		expect(getCell(root, 'PinY').getAttribute('V')).toBe('9');
+		expect(diagnostics).toEqual([]);
+	});
+	it.each(['DEPENDSON(Width)', 'SETATREFEXPR(Width)', 'SETATREF(Width,,1)'])(
 		'keeps the cache of a function it cannot run: %s',
 		(formula) => {
 			const root = page(shape('1', cell('Width', '8') + cell('User', '1', formula)));

@@ -5,7 +5,7 @@ import { fail } from './package-common';
 import { forEachDescendantNS } from '../xml/index';
 import { editMaxCells } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
-import { parseVisioFormula, analyzeVisioFormula } from './formula';
+import { parseVisioFormula, analyzeVisioFormula, type VisioFormulaAst } from './formula';
 import {
 	executableCellFormula,
 	inertDoubleClickFormula,
@@ -47,6 +47,22 @@ export {
 
 import { DEFAULT_SHAPE_CELLS, followStoredFormula } from './edit-recalculate-stored';
 import { registerInheritedInputs } from './edit-recalculate-inherited';
+
+/**
+ * A formula with each `SETATREF(cell, ...)` replaced by the cell: that is what it evaluates to, and
+ * its second argument only runs when a new value is written (`edit-formula-writer.ts`).
+ * https://learn.microsoft.com/en-us/office/client-developer/visio/setatref-function
+ */
+function redirectedValue(node: VisioFormulaAst): VisioFormulaAst {
+	if (node.kind === 'unary') return { ...node, operand: redirectedValue(node.operand) };
+	if (node.kind === 'binary')
+		return { ...node, left: redirectedValue(node.left), right: redirectedValue(node.right) };
+	if (node.kind !== 'call') return node;
+	const target = node.args[0];
+	if (node.name === 'SETATREF')
+		return target?.kind === 'reference' && node.args.length < 3 ? target : node;
+	return { ...node, args: node.args.map(redirectedValue) };
+}
 
 const isVisioEl = (node: ChildNode): node is Element =>
 	node.nodeType === 1 &&
@@ -222,6 +238,8 @@ export function indexCells(
 					};
 					try {
 						item.formula = parseVisioFormula(source!, { qualified: true });
+						if (options.follow && !sheet.unsafe && /SETATREF\s*\(/i.test(source!))
+							item.formula = redirectedValue(item.formula);
 						if (canReadCategories && /\bHASCATEGORY\s*\(/i.test(source!)) {
 							if (categories === undefined) categories = literalShapeCategories(sheet.node) ?? null;
 							if (categories) item.shapeCategories = categories;

@@ -51,7 +51,7 @@ describe('scoped admission', () => {
 	it('keeps the cache, naming the cell, when an edit reaches an unevaluable formula', () => {
 		const root = page(
 			shape('1', cell('Width', '8') + cell('PinX', '1', 'Width*0.5')) +
-				shape('2', cell('LocPinX', '3', 'SETATREF(Sheet.1!Width)')),
+				shape('2', cell('LocPinX', '3', 'SETATREFEXPR(Sheet.1!Width)')),
 		);
 		const diagnostics: { code: string; message: string }[] = [];
 		recalculateVisioCells(new Map([['0', root]]), changed, { diagnostics });

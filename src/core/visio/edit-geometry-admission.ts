@@ -37,11 +37,7 @@ const failOverwrite = (): never =>
 		'EDIT_PROTECTED_CELL',
 		'Transform formulas, GUARD, BOUND limits and SETATREF redirection cannot be overwritten.',
 	);
-/**
- * The formula an edit is about to overwrite, if the cell has one. Visio writes a new value into the
- * first argument of `BOUND` and applies its limits. The editor does not rewrite the call yet, and a
- * constant in its place would leave the limits, so those refuse here.
- */
+/** The formula an edit is about to overwrite, if the cell has one. */
 function overwrittenFormula(node: Element | undefined): VisioFormulaAst | undefined {
 	if (!node) return;
 	if (node.hasAttribute('E')) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Cannot overwrite an error cell.');
@@ -50,10 +46,20 @@ function overwrittenFormula(node: Element | undefined): VisioFormulaAst | undefi
 		fail('EDIT_PROTECTED_CELL', 'Inherited transform formulas cannot be overwritten.');
 	const formula = executableCellFormula(source);
 	if (!formula) return;
-	const ast = parseVisioFormula(formula, { qualified: true });
-	if (analyzeVisioFormula(ast).bounded) failOverwrite();
-	return ast;
+	return parseVisioFormula(formula, { qualified: true });
 }
+/**
+ * An ordinary page shape with a transform formula that takes a new value instead of giving way to
+ * it: `BOUND` or `SETATREF`. Such a value is written by `edit-formula-writer.ts`, loaded on demand.
+ */
+export const takesNewValue = (shape: Element | undefined): shape is Element =>
+	!!shape &&
+	!shape.hasAttribute('Master') &&
+	!children(shape, 'Shapes').length &&
+	!isLineSheet(cells(shape)) &&
+	children(shape, 'Cell').some((cell) =>
+		/\b(BOUND|SETATREF)\s*\(/i.test(attribute(cell, 'F') ?? ''),
+	);
 export function editableCell(
 	node: Element | undefined,
 	resolve?: (reference: VisioFormulaReference) => VisioFormulaValue,
@@ -63,6 +69,7 @@ export function editableCell(
 	const analysis = analyzeVisioFormula(formula);
 	if (
 		analysis.guarded ||
+		analysis.bounded ||
 		analysis.dynamic ||
 		(analysis.references.length && !resolve) ||
 		analysis.unsupportedFunctions.length
@@ -77,7 +84,8 @@ export function editableCell(
  * A cell that a plain edit overwrites with a constant. Visio drops the formula the cell had,
  * including references to other sheets, functions this editor cannot run and a `GUARD` inside a
  * larger expression. Only a `GUARD` around the whole formula keeps it, `SETATREF` sends the value
- * to another cell, and `BOUND` takes it as its first argument. Recorded from Visio 16 for PinX with
+ * to another cell, and a `BOUND` that is the whole formula takes it as its first argument. Those two
+ * refuse here: `edit-formula-writer.ts` writes them where the edit gives it the cell. Recorded from Visio 16 for PinX with
  * `Shape.SetCenter` and for Width with `Shape.Resize` (`edit-replaced-formulas.test.ts`). The old
  * formula goes, so it needs no evaluation: what reads this cell is recalculated from the new value.
  */
@@ -85,7 +93,7 @@ export function replaceableCell(node: Element | undefined): void {
 	const formula = overwrittenFormula(node);
 	if (
 		formula &&
-		((formula.kind === 'call' && formula.name === 'GUARD') ||
+		((formula.kind === 'call' && ['GUARD', 'BOUND'].includes(formula.name)) ||
 			analyzeVisioFormula(formula).dynamicCalls.some((name) => name.startsWith('SETATREF')))
 	)
 		failOverwrite();
