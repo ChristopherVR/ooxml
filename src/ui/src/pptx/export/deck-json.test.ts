@@ -2,7 +2,8 @@ import type { PptxData } from 'ooxml-core/pptx';
 import { PptxJsonConverter } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { buildDeckJson, deckJsonFileName } from './deck-json';
+import { pendingSlide } from '../render/controller/progressive-deck-controller';
+import { buildDeckJson, deckJsonFileName, exportDeckJson } from './deck-json';
 
 const data = {
 	slides: [{ id: 's1', elements: [] }],
@@ -44,4 +45,10 @@ describe('buildDeckJson', () => {
 		expect(doc.slideCount).toBe(1);
 		expect(doc.generator).toBe('pptx-viewer');
 	});
+});
+
+it('writes no file of a deck of which a slide has not loaded', () => {
+	expect(() => exportDeckJson({ ...data, slides: [...data.slides, pendingSlide(1)] })).toThrow(
+		/not finished loading/u,
+	);
 });

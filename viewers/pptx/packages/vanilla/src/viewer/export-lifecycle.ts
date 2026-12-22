@@ -93,7 +93,10 @@ export interface ViewerExportApi {
 	exportVideo(options?: ExportVideoOptions): Promise<void>;
 	/** Open the assembled print document in a print window (`false` = blocked). */
 	print(options?: PrintOptions): Promise<boolean>;
-	/** Serialize the deck to `pptx-viewer-json` and trigger the download. */
+	/**
+	 * Serialize the deck to `pptx-viewer-json` and trigger the download. Throws while a deck that
+	 * opened early is still loading, and after that load has failed.
+	 */
 	exportJson(): void;
 }
 
@@ -223,7 +226,12 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 			if (selection === null) return;
 			await progressUi.runPdf(selection);
 		},
-		exportJson: () => controller.exportJson(),
+		exportJson: () => {
+			if (deps.store.get().deckLoading) {
+				throw new Error('The presentation has not finished loading.');
+			}
+			controller.exportJson();
+		},
 		exportGif: (options) => whole(() => progressUi.runGif(options)),
 		exportVideo: (options) => whole(() => progressUi.runVideo(options)),
 		print: (options) => whole(() => controller.print(options)),

@@ -9,6 +9,7 @@
 import { serializePptxToJson, PPTX_JSON_MIME_TYPE } from 'ooxml-core/pptx';
 import type { PptxData } from 'ooxml-core/pptx';
 
+import { isPendingSlide } from '../render/controller/progressive-deck-controller';
 import { presentationBaseName } from '../render/presentation-file-kinds';
 import { downloadBlob, sanitizeDownloadFilename } from './download-helpers';
 
@@ -31,9 +32,13 @@ export function buildDeckJson(data: PptxData): string {
 
 /**
  * Serialize the deck to `pptx-viewer-json` and trigger a browser download.
- * Returns the filename that was used.
+ * Returns the filename that was used. Throws for a deck of which not every slide has loaded: a
+ * placeholder in the file would read as an empty slide.
  */
 export function exportDeckJson(data: PptxData, sourceName?: string | null): string {
+	if (data.slides.some(isPendingSlide)) {
+		throw new Error('The presentation has not finished loading.');
+	}
 	const fileName = deckJsonFileName(sourceName);
 	const json = buildDeckJson(data);
 	downloadBlob(new Blob([json], { type: PPTX_JSON_MIME_TYPE }), fileName);

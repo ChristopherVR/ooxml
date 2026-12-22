@@ -319,10 +319,14 @@ export class ViewerFileIOService {
 	/**
 	 * File > Export > Export as JSON: serialise the live deck (templates merged
 	 * back in when editing) to `pptx-viewer-json` and trigger the download.
-	 * `sourceName` (the host `fileName` input) seeds the download filename.
+	 * `sourceName` (the host `fileName` input) seeds the download filename. Throws while a deck
+	 * that opened early is still loading, and after that load has failed.
 	 */
 	exportJson(sourceName?: string | null): void {
 		const host = this.requireHost();
+		if (this.loader.deckLoading()) {
+			throw new Error('The presentation has not finished loading.');
+		}
 		const data = this.loader.parsedData();
 		if (!data) {
 			return;
