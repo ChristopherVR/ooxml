@@ -1,5 +1,7 @@
 import type { Block, Paragraph, ParagraphFormatting, RunFormatting, TextRun } from '../model';
 import type { ImportedDocument } from './import-document';
+import type { RtfBookmarks } from './rtf-bookmarks';
+import type { RtfRevisionState } from './rtf-revisions';
 import { RtfRow } from './rtf-row';
 import { control, rtfBinaryData, type RtfControl, type RtfGroup } from './rtf-syntax';
 
@@ -17,6 +19,7 @@ export interface RtfState {
 	field?: TextRun['field'];
 	fieldInstanceId?: string;
 	link?: TextRun['link'];
+	revision?: RtfRevisionState;
 }
 
 export class RtfStory {
@@ -29,12 +32,13 @@ export class RtfStory {
 	constructor(
 		private readonly document: ImportedDocument,
 		readonly noteKind?: 'footnote' | 'endnote' | 'comment',
+		readonly bookmarks?: RtfBookmarks,
 	) {}
 
 	private row(depth: number): RtfRow {
 		if (!Number.isInteger(depth) || depth < 1 || depth > 32)
 			throw new Error('RTF table nesting exceeds the supported depth.');
-		while (this.levels.length < depth) this.levels.push(new RtfRow());
+		while (this.levels.length < depth) this.levels.push(new RtfRow(this.document.palette));
 		return this.levels[depth - 1]!;
 	}
 
@@ -43,6 +47,8 @@ export class RtfStory {
 	}
 
 	property(item: RtfControl, depth = 1): void {
+		// A paragraph's borders use the same controls: without a table there is no row to describe.
+		if (/^(?:br|box|ch)/.test(item.word) && this.levels.length < depth) return;
 		this.row(depth).property(item);
 	}
 
@@ -55,6 +61,11 @@ export class RtfStory {
 			...(state.style && { style: state.style }),
 			...(state.numId && { numbering: { numId: state.numId, level: state.level } }),
 		};
+		if (state.revision) {
+			const change = this.document.revisions?.of(state.revision);
+			if (change) paragraph.markRevision = change;
+		}
+		this.bookmarks?.paragraph(paragraph);
 		this.runs = [];
 		this.closeTo(depth);
 		if (depth) this.row(depth).cell.push(paragraph);
@@ -78,12 +89,17 @@ export class RtfStory {
 			const row = level.finish(this.document);
 			if (last?.type === 'table' && (parent || blocks.length > this.sectionStart)) {
 				last.rows.push(row);
+				last.rowProperties!.push(level.properties);
 			} else {
+				const { tableBorders: borders, alignment } = level;
 				blocks.push({
 					type: 'table',
 					id: this.document.id(),
 					rows: [row],
+					rowProperties: [level.properties],
 					structureEditable: true,
+					...(borders && { borders }),
+					...(alignment && { alignment }),
 				});
 			}
 		}

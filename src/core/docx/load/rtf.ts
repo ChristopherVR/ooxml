@@ -3,9 +3,12 @@ import { blocksText } from '../content-controls/controls';
 import { resolveDocxLimits, type DocxLoadLimits } from '../package-limits';
 import type { HeaderFooterSlots, SectionProperties } from '../section-model';
 import { ImportedDocument } from './import-document';
+import { RtfBookmarks } from './rtf-bookmarks';
+import { isRowWord } from './rtf-cell';
 import { COMMENT_GROUPS, RtfComments } from './rtf-comments';
-import { RtfFormatting, subgroups } from './rtf-format';
+import { RtfFormatting, rtfLabel, subgroups } from './rtf-format';
 import { rtfField } from './rtf-fields';
+import { RtfRevisions } from './rtf-revisions';
 import { RtfStory, rtfPicture, type RtfState } from './rtf-story';
 import {
 	control,
@@ -101,7 +104,11 @@ export async function readRtf(
 	const styles = rtfStyles(root, imported.model, formatting, decode);
 	const lists = rtfLists(root, imported.model, formatting, decode);
 	const state: RtfState = { run: {}, para: {}, uc: 1, level: 0, inTable: false };
-	const body = new RtfStory(imported);
+	imported.palette = formatting.colors;
+	const revisions = new RtfRevisions(root, decode);
+	if (!clipboard) imported.revisions = revisions;
+	const bookmarks = clipboard ? undefined : new RtfBookmarks();
+	const body = new RtfStory(imported, undefined, bookmarks);
 	const comments = clipboard ? undefined : new RtfComments(imported.model);
 	const sections: SectionProperties[] = [];
 	let headers: HeaderFooterSlots = {};
@@ -133,13 +140,17 @@ export async function readRtf(
 		};
 		const emit = (text: string) => {
 			text = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '\ufffd');
+			// A pasted or embedded fragment takes the text as if its changes were accepted.
+			if (clipboard && current.revision?.deleted) return;
 			if (text) {
+				const revision = imported.revisions?.of(current.revision);
 				append({
 					...current.run,
 					text,
 					...(current.characterStyle && { style: current.characterStyle }),
 					...(current.field && { field: current.field, fieldInstanceId: current.fieldInstanceId! }),
 					...(current.link && { link: current.link }),
+					...(revision && { revision }),
 				});
 			}
 		};
@@ -175,6 +186,9 @@ export async function readRtf(
 					} else if (!clipboard && dest === 'annotation') {
 						imported.model.warnings.push('An RTF comment outside the main text was skipped.');
 					}
+				} else if (dest === 'bkmkstart' || dest === 'bkmkend') {
+					const name = rtfLabel(item, decode, current.uc).trim();
+					story.bookmarks?.add(dest === 'bkmkstart' ? 'start' : 'end', name, story.runs.length);
 				} else if (dest === 'nesttableprops') {
 					// Nested definitions follow the cell contents. The surrounding
 					// paragraph may already have returned to the parent depth.
@@ -291,6 +305,7 @@ export async function readRtf(
 					break;
 				case 'plain':
 					current.run = {};
+					delete current.revision;
 					delete current.characterStyle;
 					break;
 				case 'pard':
@@ -326,18 +341,6 @@ export async function readRtf(
 				case 'page':
 				case 'column':
 					append({ text: '', break: word });
-					break;
-				case 'trowd':
-				case 'trleft':
-				case 'clmgf':
-				case 'clmrg':
-				case 'clvmgf':
-				case 'clvmrg':
-				case 'clvertalt':
-				case 'clvertalc':
-				case 'clvertalb':
-				case 'cellx':
-					story.property(item);
 					break;
 				case 'intbl':
 					current.inTable = value !== 0;
@@ -387,8 +390,15 @@ export async function readRtf(
 				case 'titlepg':
 					titlePage = value !== 0;
 					break;
-				default:
-					formatting.apply(item, current.run, current.para);
+				default: {
+					if (isRowWord(word)) {
+						story.property(item);
+						break;
+					}
+					const revision = revisions.read(item, current.revision);
+					if (revision) current.revision = revision;
+					else formatting.apply(item, current.run, current.para);
+				}
 			}
 		}
 		flush();
@@ -397,6 +407,7 @@ export async function readRtf(
 	walk(root, state, body);
 	body.finish(state);
 	comments?.finish();
+	bookmarks?.finish();
 	section();
 	imported.model.blocks = body.blocks;
 	if (sections.length) imported.model.sections = sections;

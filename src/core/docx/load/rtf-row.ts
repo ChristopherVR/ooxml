@@ -1,6 +1,8 @@
-import type { Block, TableCell } from '../model';
+import type { Block, Table, TableCell } from '../model';
+import type { TableBorders, TableRowProperties } from '../table-model';
 import { twips } from '../units';
 import type { ImportedDocument } from './import-document';
+import { RtfBorders, givenBorders, rowProperty, shadeCell, type RtfShading } from './rtf-cell';
 import type { RtfControl } from './rtf-syntax';
 
 interface CellDefinition {
@@ -8,6 +10,8 @@ interface CellDefinition {
 	horizontal?: 'restart' | 'continue';
 	vertical?: 'restart' | 'continue';
 	align?: TableCell['verticalAlign'];
+	borders?: TableBorders;
+	shading?: RtfShading;
 }
 
 /** Word can put the cell definitions after the cell contents, particularly
@@ -18,17 +22,59 @@ export class RtfRow {
 	private left = 0;
 	private definitions: CellDefinition[] = [];
 	private next: CellDefinition = {};
+	private borders: TableBorders | undefined;
+	private readonly lines: RtfBorders;
+	/** What the row says of itself, and of the table it belongs to. */
+	properties: TableRowProperties = {};
+	alignment: Table['alignment'];
+
+	constructor(private readonly palette: readonly (string | undefined)[]) {
+		this.lines = new RtfBorders(palette);
+	}
+
+	get tableBorders(): TableBorders | undefined {
+		return givenBorders(this.borders);
+	}
 
 	get pending(): boolean {
 		return !!(this.cells.length || this.cell.length);
 	}
 
-	property({ word, value }: RtfControl): void {
+	property(item: RtfControl): void {
+		const { word, value } = item;
+		if (
+			this.lines.read(item, (part) =>
+				part === 'cell' ? (this.next.borders ??= {}) : (this.borders ??= {}),
+			) ||
+			rowProperty(this.properties, item)
+		)
+			return;
 		switch (word) {
 			case 'trowd':
 				this.left = 0;
 				this.definitions = [];
 				this.next = {};
+				this.borders = undefined;
+				this.properties = {};
+				this.alignment = undefined;
+				break;
+			case 'trql':
+				this.alignment = 'left';
+				break;
+			case 'trqc':
+				this.alignment = 'center';
+				break;
+			case 'trqr':
+				this.alignment = 'right';
+				break;
+			case 'clcbpat':
+				this.next.shading = { ...this.next.shading, back: value ?? 0 };
+				break;
+			case 'clcfpat':
+				this.next.shading = { ...this.next.shading, fore: value ?? 0 };
+				break;
+			case 'clshdng':
+				this.next.shading = { ...this.next.shading, amount: value ?? 0 };
 				break;
 			case 'trleft':
 				if (value !== undefined && Math.abs(value) <= 31680) this.left = value;
@@ -87,6 +133,9 @@ export class RtfRow {
 			if (i > start) cell.gridSpan = i - start + 1;
 			if (definition?.vertical) cell.verticalMerge = definition.vertical;
 			if (definition?.align) cell.verticalAlign = definition.align;
+			const borders = givenBorders(definition?.borders);
+			if (borders) cell.borders = borders;
+			if (definition?.shading) shadeCell(cell, definition.shading, this.palette);
 			row.push(cell);
 		}
 		return row;

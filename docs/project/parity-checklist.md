@@ -1525,7 +1525,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Import OpenDocument Text comments, nested and merged tables, anchored pictures,
       list-item restarts and list label indentation (#527).
 - [ ] **P2** Extend import fidelity for complex fields, RTF annotations and nested tables,
-      floating text frames and advanced style and list options.
+      floating text frames and advanced style and list options. RTF import reads tracked
+      insertions, deletions and moves with their authors and dates, bookmarks of the main text,
+      and the borders, shading, height, header and keep-together of table rows, nested ones
+      included (`docx/load/rtf-revisions.ts`, `rtf-bookmarks.ts`, `rtf-cell.ts`). Still open:
+      comment replies (`\atnparent`), tracked formatting, cell margins and row indents, and
+      bookmarks in notes, headers and footers.
 
 - [x] **P2** Headless PDF/A export accepts an explicit part and level, with PDF/A-3 associated
       files and XMP extension descriptions (#486).

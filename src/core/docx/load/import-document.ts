@@ -20,6 +20,9 @@ export class ImportedDocument {
 	readonly model = createDocument();
 	readonly media = new Map<string, PendingMediaPart>();
 	readonly fonts: ImportedFonts;
+	/** The source's colour table and tracked changes, for the readers that have them. */
+	palette: readonly (string | undefined)[] = [];
+	revisions: import('./rtf-revisions').RtfRevisions | undefined;
 	private nextId = 0;
 
 	constructor(fontLimits: ResolvedDocxLimits['zip']) {
