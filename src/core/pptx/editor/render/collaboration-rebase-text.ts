@@ -52,27 +52,27 @@ function changesOf(base: readonly Char[], next: readonly Char[], budget: number)
 		}
 	};
 	for (const edit of edits) {
-		const isInsertion = edit.fromStart === edit.fromEnd;
+		const isInsertion = edit.start === edit.end;
 		// The letters that a changed word still has keep their place, and what others did to their format.
 		const inner =
 			isInsertion || edit.text === ''
 				? [
 						{
 							fromStart: 0,
-							fromEnd: edit.fromEnd - edit.fromStart,
+							fromEnd: edit.end - edit.start,
 							toStart: 0,
 							toEnd: edit.text.length,
 						},
 					]
-				: diffText(textOf(base.slice(edit.fromStart, edit.fromEnd)), edit.text, limit);
+				: diffText(textOf(base.slice(edit.start, edit.end)), edit.text, limit);
 		for (const change of inner) {
-			const [start, end] = [edit.fromStart + change.fromStart, edit.fromStart + change.fromEnd];
+			const [start, end] = [edit.start + change.fromStart, edit.start + change.fromEnd];
 			keepUntil(start);
 			for (let index = start; index < end; index++) {
 				kept.push(undefined);
 			}
 			if (change.toEnd > change.toStart) {
-				const order = isInsertion ? 1 : start > edit.fromStart ? 0 : 2;
+				const order = isInsertion ? 1 : start > edit.start ? 0 : 2;
 				const items = next.slice(edit.toStart + change.toStart, edit.toStart + change.toEnd);
 				added.set(start, { items, order });
 			}
@@ -83,7 +83,7 @@ function changesOf(base: readonly Char[], next: readonly Char[], budget: number)
 	return {
 		kept,
 		added,
-		edits: edits.map(({ fromStart, fromEnd, text }) => ({ start: fromStart, end: fromEnd, text })),
+		edits,
 	};
 }
 

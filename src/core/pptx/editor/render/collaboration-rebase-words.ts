@@ -157,8 +157,16 @@ export function settleWords(
 	for (const clash of wordClashes(base, ownWords, otherWords)) {
 		const [a, b] = [withoutHolders(clash.mine), withoutHolders(clash.theirs)];
 		const was = withoutHolders(base.slice(clash.start, clash.end));
-		const dropMine = () => takeBack(mine, ownEdits.slice(...clash.mineEdits));
-		const dropTheirs = () => takeBack(theirs, otherEdits.slice(...clash.theirsEdits));
+		const dropMine = () =>
+			takeBack(
+				mine,
+				ownEdits.filter((_edit, at) => clash.edits.includes(ownWords[at]!)),
+			);
+		const dropTheirs = () =>
+			takeBack(
+				theirs,
+				otherEdits.filter((_edit, at) => clash.edits.includes(otherWords[at]!)),
+			);
 		if (clash.kind === 'removed') {
 			continue;
 		}
