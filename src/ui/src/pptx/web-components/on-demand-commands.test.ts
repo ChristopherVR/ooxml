@@ -17,6 +17,7 @@ import type { RibbonGalleryContext } from '../render';
 import type { RibbonInsertState } from '../render';
 import { createGraphicInsert } from './ribbon-graphic-insert';
 import { registerPptxWebControls } from './index';
+import type { PptxUiRibbonHomeElement } from './ribbon-home';
 import type { PptxUiPdfExportDialogElement } from './index';
 
 const translate = (key: string) => translationsEn[key] ?? key;
@@ -119,7 +120,16 @@ it.each([
 	expect(tablePen.tool()).toBe(tool);
 });
 
-it('Convert to SmartArt: opens its picker after a retry', async () => {
+const homeState = (element: PptxElement | undefined) => ({
+	controls: withHomeGalleries(
+		paragraphHomeControls({ enabled: element !== undefined }),
+		homeGalleryControls('paragraph', { element: element ?? null }, element !== undefined),
+		element !== undefined,
+	),
+	translate,
+});
+
+function convertButton() {
 	const element = {
 		id: 't',
 		type: 'text',
@@ -130,18 +140,16 @@ it('Convert to SmartArt: opens its picker after a retry', async () => {
 		textSegments: [{ text: 'One', style: {} }],
 	} as PptxElement;
 	const host = document.createElement('pptx-ui-ribbon-home-paragraph');
-	host.state = {
-		controls: withHomeGalleries(
-			paragraphHomeControls({ enabled: true }),
-			homeGalleryControls('paragraph', { element }, true),
-			true,
-		),
-		translate,
-	};
+	host.state = homeState(element);
 	document.body.append(host);
 	const button = host.querySelector<HTMLButtonElement>(
 		'button[data-ribbon-control="home.paragraph.convertToSmartArt"]',
 	)!;
+	return { host, button };
+}
+
+it('Convert to SmartArt: opens its picker after a retry', async () => {
+	const { button } = convertButton();
 	button.click();
 	await answer('Convert to SmartArt', false);
 	await vi.waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('false'));
@@ -150,6 +158,26 @@ it('Convert to SmartArt: opens its picker after a retry', async () => {
 	button.click();
 	await answer('Convert to SmartArt', true);
 	await until(() => find('office-ui-smartart-picker'));
+});
+
+it.each([
+	['the deck closes', (host: PptxUiRibbonHomeElement) => (host.state = homeState(undefined))],
+	['the ribbon goes away', (host: PptxUiRibbonHomeElement) => host.remove()],
+])('Convert to SmartArt: opens nothing when %s while it loads', async (_, leave) => {
+	const { host, button } = convertButton();
+	let arrive = () => {};
+	download.mockReset();
+	download.mockImplementation(async () => {
+		await new Promise<void>((resolve) => (arrive = resolve));
+		return load();
+	});
+	button.click();
+	await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+	leave(host);
+	arrive();
+	await vi.waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('false'));
+	expect(find('office-ui-smartart-picker')).toBeNull();
+	expect(find('office-ui-message-dialog')).toBeNull();
 });
 
 function notesPage() {

@@ -43,7 +43,7 @@ export interface CommandLoadContext {
 	title: string;
 	/** Translates a key; the key itself or nothing when the dictionary misses it. */
 	translate: ((key: string) => string | undefined) | undefined;
-	/** Aborted when the command is no longer wanted: nothing is asked any more. */
+	/** Aborted when the command is no longer wanted: the load gives nothing and asks nothing. */
 	signal?: AbortSignal;
 }
 
@@ -58,7 +58,8 @@ export async function loadForCommand<T>(
 	};
 	for (;;) {
 		try {
-			return await load();
+			const code = await load();
+			return signal?.aborted ? undefined : code;
 		} catch {
 			if (signal?.aborted) return undefined;
 			const retry = await confirmDialog({

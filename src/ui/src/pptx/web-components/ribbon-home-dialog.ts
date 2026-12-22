@@ -17,6 +17,7 @@ export function buildDialogControl(
 	const key = homeControlKey(control);
 	let state: RibbonHomeViewState = { controls: {} };
 	let open = false;
+	let wanted = new AbortController();
 	const notice = () => {
 		const labelKey = state.controls[key]?.gallery?.descriptor?.noticeKey;
 		return labelKey ? homeLabel(state, labelKey, labelKey) : '';
@@ -31,9 +32,12 @@ export function buildDialogControl(
 				host: button,
 				title: homeLabel(state, control.labelKey, 'Convert to SmartArt'),
 				translate: (labelKey) => homeLabel(state, labelKey, labelKey),
+				signal: wanted.signal,
 			},
 		);
-		return code?.pickSmartArtLayout(
+		// The deck closed, or the ribbon went, while the code was loading.
+		if (!code || !button.isConnected) return undefined;
+		return code.pickSmartArtLayout(
 			button.parentElement ?? ctx.doc.body,
 			code.library,
 			(label, fallback) => homeLabel(state, label, fallback),
@@ -43,6 +47,7 @@ export function buildDialogControl(
 	const button = makeHomeButton(ctx.doc, control, () => {
 		if (open) return;
 		open = true;
+		wanted = new AbortController();
 		button.setAttribute('aria-expanded', 'true');
 		const closed = () => {
 			open = false;
@@ -74,6 +79,7 @@ export function buildDialogControl(
 				Boolean(current?.gallery?.disabled) ||
 				Boolean(current?.gallery?.descriptor?.disabled);
 			syncHomeButton(button, control, next, { ...current, disabled });
+			if (disabled) wanted.abort();
 		},
 	};
 }
