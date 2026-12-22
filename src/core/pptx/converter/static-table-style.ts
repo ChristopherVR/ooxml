@@ -9,6 +9,7 @@ import type {
 	PptxSlide,
 } from '../core/types';
 import { at } from '../../geometry/indexed';
+import { CELL_EDGES, CELL_EDGE_KEYS } from './svg-table-cell';
 import { tableStyleBorders } from './static-table-borders';
 import { resolveTableCellStyle, type ParsedTableStyle } from '../core/utils/table-style-resolver';
 import { buildThemeColorMap } from '../core/utils/theme-switching';
@@ -208,7 +209,13 @@ export function withStaticTableStyles(
 					},
 					({ color, schemeColor, tint, shade }) => resolveColor(color, schemeColor, tint, shade),
 				);
-				return { ...cell, style: { ...resolved, ...borders, ...cell.style } };
+				const tableStyleEdges = { ...borders.tableStyleEdges };
+				for (const edge of CELL_EDGES) {
+					const keys = CELL_EDGE_KEYS[edge];
+					if (cell.style?.[keys.width] !== undefined || cell.style?.[keys.color] !== undefined)
+						delete tableStyleEdges[edge];
+				}
+				return { ...cell, style: { ...resolved, ...borders, ...cell.style, tableStyleEdges } };
 			}),
 		}));
 		return {

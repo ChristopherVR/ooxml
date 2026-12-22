@@ -146,6 +146,10 @@ export function svgTextBaselines(lines: readonly SvgLine[], geometry: SvgTextGeo
 	});
 }
 
+/** The height of the lines themselves, without the body's insets. */
+export const svgTextHeight = (lines: readonly SvgLine[], geometry: SvgTextGeometry): number =>
+	lineMetrics(lines, geometry).reduce((sum, { height }) => sum + height, 0);
+
 /** Fit a text body whose normal autofit has no saved font scale. */
 export function fitSvgText(
 	geometry: SvgTextGeometry,

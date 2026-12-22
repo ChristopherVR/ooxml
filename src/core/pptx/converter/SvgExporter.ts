@@ -19,7 +19,7 @@ import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import { cssFontFamily } from '../../text/css-font-family';
 import type { ShapeStyle } from '../core/types/shape-style';
-import type { ParsedTableStyleFill, PptxTableCellStyle } from '../core/types/table';
+import type { ParsedTableStyleFill, PptxTableCell, PptxTableCellStyle } from '../core/types/table';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
@@ -30,7 +30,12 @@ import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgLineEndMarker } from './svg-line-ends';
 import { svgPictureFill } from './svg-picture-fill';
-import { hasSvgCellBorders, svgCellBorders } from './svg-table-cell';
+import {
+	hasSvgCellBorders,
+	svgCellDiagonals,
+	SvgTableEdges,
+	type CellSpan,
+} from './svg-table-cell';
 import { svgTextArea } from './svg-text-area';
 import {
 	svgBaselineSegments,
@@ -48,6 +53,7 @@ import { svgSymbolSegments } from './svg-symbol-text';
 import {
 	fitSvgText,
 	measureSvgTextRun,
+	svgTextHeight,
 	svgCharacterSpacing,
 	svgTextBaselines,
 	svgTextLines,
@@ -241,6 +247,34 @@ function admitMarkup(ctx: RenderContext, markup: string, firstDef: number): bool
 	ctx.used.elements += elements;
 	ctx.used.characters += characters;
 	return true;
+}
+
+/** Thrown while an object is drawn whose markup no longer fits on its slide. */
+class MarkupLimitError extends Error {}
+
+/** A tag with an attribute is never shorter. */
+const SHORTEST_ELEMENT = 16;
+
+/** Stops an object that holds many parts as soon as its markup outgrows what is left. */
+class MarkupBudget {
+	#elements: number;
+	#characters: number;
+
+	constructor({ limits, used }: RenderContext) {
+		this.#elements = limits.elements - used.elements;
+		this.#characters = limits.characters - used.characters;
+	}
+
+	/** Refuses parts that cannot fit before any of them is drawn. */
+	reserve(parts: number): void {
+		if (parts > this.#elements || parts * SHORTEST_ELEMENT > this.#characters)
+			throw new MarkupLimitError();
+	}
+
+	spend(markup: string): void {
+		this.#characters -= markup.length;
+		if (this.#characters < 0) throw new MarkupLimitError();
+	}
 }
 
 function registerGradient(
@@ -495,10 +529,20 @@ function mirrorsContent(el: PptxElement): boolean {
 	return flipX !== flipY;
 }
 
+/** The horizontal centre of the shape's text rectangle (`a:rect`), without the body insets. */
+function textRectCentre(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>): number {
+	const body = el.type === 'shape' || el.type === 'text' ? el.textStyle : undefined;
+	// WordArt fills the shape's whole box, and the plain layout knows no text rectangle.
+	const area = defaults.physicalTextSize && !body?.textWarpPreset ? svgTextArea(el) : undefined;
+	return area ? (area.left + el.width - area.right) / 2 : el.width / 2;
+}
+
 /**
  * The text of a shape whose flips (its own and its groups') mirror it. PowerPoint never mirrors
- * the glyphs or the insets: a horizontal flip leaves the text where it was, a vertical flip
- * turns the text box by half a turn. Mirroring the text back across the box does both.
+ * the glyphs: a horizontal flip leaves them readable and a vertical flip turns the text by half a
+ * turn. The text rectangle moves with the flipped geometry, but the left inset stays on the left
+ * (`flipped-text.pptx`, whose insets differ), so the text is mirrored back about the centre of the
+ * rectangle and not that of the shape or of the space between the insets.
  */
 function renderUnmirroredText(
 	el: PptxElement,
@@ -507,7 +551,7 @@ function renderUnmirroredText(
 ) {
 	const text = renderText(el, defaults, ctx);
 	return text
-		? `<g${attrs({ transform: `translate(${el.width},0) scale(-1,1)` })}>${text}</g>`
+		? `<g${attrs({ transform: `translate(${2 * textRectCentre(el, defaults)},0) scale(-1,1)` })}>${text}</g>`
 		: '';
 }
 
@@ -515,6 +559,8 @@ function renderText(
 	el: PptxElement,
 	defaults: ReturnType<typeof resolveDefaults>,
 	ctx?: RenderContext,
+	/** Told how high the text is, its insets included, when it is set horizontally. */
+	onHeight?: (height: number) => void,
 ): string {
 	if (el.type !== 'text' && el.type !== 'shape' && el.type !== 'connector') {
 		return '';
@@ -803,13 +849,18 @@ function renderText(
 	}
 	if (defaults.physicalTextSize) {
 		const lines = physicalLines(fontScale);
-		const baselines = svgTextBaselines(lines, {
+		const geometry = {
 			boxHeight: height,
 			defaultFontSize: fontSize,
 			defaultFontFamily: fontFamily,
 			bodyStyle: style,
 			lineSpacingReduction,
-		});
+		};
+		if (onHeight && !sideways)
+			onHeight(
+				svgTextHeight(lines, geometry) + (style?.bodyInsetTop ?? 0) + (style?.bodyInsetBottom ?? 0),
+			);
+		const baselines = svgTextBaselines(lines, geometry);
 		const drawRuns = (
 			runs: readonly TextSegment[],
 			x: number,
@@ -1360,144 +1411,213 @@ function renderTable(
 		return `<rect${attrs({ width: el.width, height: el.height, fill: '#F0F0F0', stroke: '#CCC', 'stroke-width': 1 })} />`;
 	}
 
-	const cols = tableData.columnWidths;
-	const numRows = tableData.rows.length;
-	const rowHeight = el.height / numRows;
+	const { rows, columnWidths } = tableData;
+	const cellCount = rows.reduce((sum, row) => sum + row.cells.length, 0);
+	const budget = new MarkupBudget(ctx);
+	budget.reserve(cellCount);
+	const columnCount = rows.reduce(
+		(most, row) => Math.max(most, row.cells.length),
+		columnWidths.length,
+	);
+	const columns = [0];
+	const columnWidth = (column: number) => {
+		const share = columnWidths[column] ?? 1 / columnCount;
+		return (Number.isFinite(share) ? share : 0) * el.width;
+	};
+	for (let ci = 0; ci < columnCount; ci++) columns.push(at(columns, ci) + columnWidth(ci));
+	const heights = rows.map(({ height }) =>
+		height !== undefined && Number.isFinite(height) ? height : el.height / rows.length,
+	);
+
+	const cells = rows.flatMap((row, ri) =>
+		row.cells.flatMap((cell, ci) => {
+			if (cell.vMerge || cell.hMerge) return [];
+			// A span cannot reach past the grid, whatever number the file gives.
+			const span: CellSpan = {
+				row: ri,
+				column: ci,
+				rows: clampSpan(cell.rowSpan, rows.length - ri),
+				columns: clampSpan(cell.gridSpan, columnCount - ci),
+			};
+			let width = 0;
+			for (let column = ci; column < ci + span.columns; column++) width += columnWidth(column);
+			return [{ cell, span, width }];
+		}),
+	);
+	const spanHeight = ({ row, rows: count }: CellSpan) =>
+		heights.slice(row, row + count).reduce((sum, height) => sum + height, 0);
+
+	// A row is at least as high as its text, as it is on screen; a file can hold a lower height.
+	const texts = new Map<object, { markup: string; height: number }>();
+	if (defaults.physicalTextSize) {
+		const lastRow = ({ row, rows: count }: CellSpan) => row + count - 1;
+		for (const { cell, span, width } of [...cells].sort((a, b) => a.span.rows - b.span.rows)) {
+			if (!cell.text && !cell.textSegments?.length) continue;
+			const height = spanHeight(span);
+			let needed = 0;
+			const fontSize = cellFontSize(cell.style, tableData.defaultCellFontSize, defaults);
+			const markup = renderCellText(
+				el,
+				cell,
+				fontSize,
+				{ width, height },
+				defaults,
+				ctx,
+				(total) => {
+					needed = total;
+				},
+			);
+			texts.set(cell, { markup, height });
+			budget.spend(markup);
+			// Less than half a line is a difference between font measurements, not another line.
+			if (needed - height > fontSize / 2) heights[lastRow(span)]! += needed - height;
+		}
+	}
+	const tops = [0];
+	for (const height of heights) tops.push(at(tops, tops.length - 1) + height);
 
 	const parts: string[] = [];
+	const add = (markup: string) => {
+		budget.spend(markup);
+		parts.push(markup);
+	};
 	const backdrop = tableBackdrop(tableData.tableFill, ctx);
-	if (backdrop !== 'none') {
-		const height = tableData.rows.reduce((sum, row) => sum + (row.height ?? rowHeight), 0);
-		parts.push(`<rect${attrs({ width: el.width, height, fill: backdrop })} />`);
-	}
+	if (backdrop !== 'none')
+		add(`<rect${attrs({ width: el.width, height: at(tops, rows.length), fill: backdrop })} />`);
 	/** Drawn after every fill, so that a neighbour's fill does not cover half a line. */
-	const borders: string[] = [];
-	let yOffset = 0;
+	const edges = new SvgTableEdges();
+	const diagonals: string[] = [];
 
-	for (let ri = 0; ri < tableData.rows.length; ri++) {
-		const row = at(tableData.rows, ri);
-		const h = row.height ?? rowHeight;
-		let xOffset = 0;
-
-		for (let ci = 0; ci < row.cells.length; ci++) {
-			const cell = at(row.cells, ci);
-			const colWidth = (cols[ci] ?? 1 / row.cells.length) * el.width;
-			if (cell.vMerge || cell.hMerge) {
-				xOffset += colWidth;
-				continue;
-			}
-
-			const colCount = Math.max(cols.length, row.cells.length);
-			// A span cannot reach past the grid, whatever number the file gives.
-			const spanCols = Math.min(colCount - ci, Math.max(1, cell.gridSpan ?? 1));
-			let cellWidth = 0;
-			for (let c = 0; c < spanCols; c++) {
-				cellWidth += (cols[ci + c] ?? cols[ci] ?? 1 / colCount) * el.width;
-			}
-			const spanRows = Math.max(1, cell.rowSpan ?? 1);
-			let cellHeight = 0;
-			for (let r = 0; r < spanRows && ri + r < tableData.rows.length; r++) {
-				cellHeight += tableData.rows[ri + r]?.height ?? rowHeight;
-			}
-			const bgColor = cellFill(cell.style, ctx);
-			const textColor = cell.style?.color ?? '#000000';
-			// Table-cell sizes are stored in points, while the SVG viewBox uses CSS pixels.
-			const fontSizePoints =
-				cell.style?.fontSize ??
-				(defaults.physicalTextSize ? tableData.defaultCellFontSize : undefined);
-			const fontSize =
-				fontSizePoints === undefined ? defaults.defaultFontSize : fontSizePoints * (96 / 72);
-			const bold = cell.style?.bold;
-			const box = { x: xOffset, y: yOffset, width: cellWidth, height: cellHeight };
-			// Without the deck's table styles a thin grid shows where the cells are.
-			const grid = !defaults.physicalTextSize && !hasSvgCellBorders(cell.style);
-			if (bgColor !== 'none' || grid) {
-				parts.push(
-					`<rect${attrs({
-						...box,
-						fill: bgColor,
-						stroke: grid ? (cell.style?.borderColor ?? '#CCCCCC') : 'none',
-						'stroke-width': grid ? 0.5 : undefined,
-					})} />`,
-				);
-			}
-			const picture = cell.style?.fillMode === 'image' && cell.style.backgroundImageFillData;
-			if (picture) {
-				const filled = svgPictureFill({
-					width: cellWidth,
-					height: cellHeight,
-					style: { fillMode: 'image', fillImageUrl: picture },
-					outline: `M0 0H${cellWidth}V${cellHeight}H0Z`,
-					id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
-					define: (markup) => ctx.defs.push(markup),
-				});
-				if (filled) parts.push(`<g transform="translate(${xOffset} ${yOffset})">${filled}</g>`);
-			}
-			if (cell.style?.fillMode === 'image' && !picture)
-				defaults.onUnpainted?.('A picture fill was left out.');
-			if (cell.style && !grid) borders.push(svgCellBorders(box, cell.style, strokeDashArray));
-
-			if (defaults.physicalTextSize && (cell.text || cell.textSegments?.length)) {
-				const style: TextStyle = {
-					fontSize,
-					fontFamily: cell.style?.fontFamily ?? defaults.defaultFontFamily,
-					color: textColor,
-					bold,
-					italic: cell.style?.italic,
-					...(cell.style?.textDirection && {
-						textDirection:
-							cell.style.textDirection === 'vert'
-								? 'vertical'
-								: cell.style.textDirection === 'vert270'
-									? 'vertical270'
-									: cell.style.textDirection,
-					}),
-					align: cell.style?.align,
-					...(cell.style?.vAlign && { vAlign: cell.style.vAlign }),
-					bodyInsetLeft: cell.style?.marginLeft ?? 9.6,
-					bodyInsetRight: cell.style?.marginRight ?? 9.6,
-					bodyInsetTop: cell.style?.marginTop ?? 4.8,
-					bodyInsetBottom: cell.style?.marginBottom ?? 4.8,
-				};
-				const content = renderText(
-					{
-						type: 'text',
-						id: el.id,
-						x: 0,
-						y: 0,
-						width: cellWidth,
-						height: cellHeight,
-						text: cell.text,
-						textStyle: style,
-						textSegments: cell.textSegments?.map((segment) => ({
-							...segment,
-							style: { ...style, ...segment.style },
-						})),
-					},
-					defaults,
-				);
-				parts.push(`<g transform="translate(${xOffset} ${yOffset})">${content}</g>`);
-			} else if (cell.text) {
-				parts.push(
-					`<text${attrs({
-						x: xOffset + 4,
-						y: yOffset + cellHeight / 2,
-						'dominant-baseline': 'central',
-						'font-family': defaults.defaultFontFamily,
-						'font-size': fontSize,
-						fill: textColor,
-						'font-weight': bold ? 'bold' : undefined,
-					})}>${escXml(cell.text)}</text>`,
-				);
-			}
-
-			xOffset += colWidth;
+	for (const { cell, span, width } of cells) {
+		const box = {
+			x: at(columns, span.column),
+			y: at(tops, span.row),
+			width,
+			height: spanHeight(span),
+		};
+		const place = (markup: string) =>
+			add(`<g transform="translate(${box.x} ${box.y})">${markup}</g>`);
+		const fill = cellFill(cell.style, ctx);
+		// Without the deck's table styles a thin grid shows where the cells are.
+		const grid = !defaults.physicalTextSize && !hasSvgCellBorders(cell.style);
+		if (fill !== 'none' || grid)
+			add(
+				`<rect${attrs({
+					...box,
+					fill,
+					stroke: grid ? (cell.style?.borderColor ?? '#CCCCCC') : 'none',
+					'stroke-width': grid ? 0.5 : undefined,
+				})} />`,
+			);
+		if (cell.style?.fillMode === 'image') {
+			const picture = svgPictureFill({
+				width: box.width,
+				height: box.height,
+				style: { fillMode: 'image', fillImageUrl: cell.style.backgroundImageFillData },
+				outline: `M0 0H${box.width}V${box.height}H0Z`,
+				id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
+				define: (markup) => ctx.defs.push(markup),
+			});
+			if (picture) place(picture);
+			else defaults.onUnpainted?.('A picture fill was left out.');
 		}
-
-		yOffset += h;
+		if (cell.style && !grid) {
+			edges.add(span, cell.style);
+			diagonals.push(svgCellDiagonals(box, cell.style));
+		}
+		const text = texts.get(cell);
+		if (text)
+			place(
+				text.height === box.height
+					? text.markup
+					: renderCellText(
+							el,
+							cell,
+							cellFontSize(cell.style, tableData.defaultCellFontSize, defaults),
+							box,
+							defaults,
+							ctx,
+						),
+			);
+		else if (cell.text && !defaults.physicalTextSize)
+			add(
+				`<text${attrs({
+					x: box.x + 4,
+					y: box.y + box.height / 2,
+					'dominant-baseline': 'central',
+					'font-family': defaults.defaultFontFamily,
+					'font-size': cellFontSize(cell.style, undefined, defaults),
+					fill: cell.style?.color ?? '#000000',
+					'font-weight': cell.style?.bold ? 'bold' : undefined,
+				})}>${escXml(cell.text)}</text>`,
+			);
 	}
+	return parts.join('') + edges.markup(columns, tops, strokeDashArray) + diagonals.join('');
+}
 
-	return parts.join('') + borders.join('');
+const clampSpan = (span: number | undefined, most: number) =>
+	Math.max(1, Math.min(most, Number.isFinite(span) ? Math.floor(span ?? 1) : 1));
+
+/** Table-cell sizes are stored in points, while the SVG viewBox uses CSS pixels. */
+function cellFontSize(
+	style: PptxTableCellStyle | undefined,
+	inherited: number | undefined,
+	defaults: ReturnType<typeof resolveDefaults>,
+): number {
+	const points = style?.fontSize ?? (defaults.physicalTextSize ? inherited : undefined);
+	return points === undefined ? defaults.defaultFontSize : points * (96 / 72);
+}
+
+function renderCellText(
+	table: PptxElement,
+	cell: PptxTableCell,
+	fontSize: number,
+	box: { width: number; height: number },
+	defaults: ReturnType<typeof resolveDefaults>,
+	ctx: RenderContext,
+	onHeight?: (height: number) => void,
+): string {
+	const own = cell.style;
+	const style: TextStyle = {
+		fontSize,
+		fontFamily: own?.fontFamily ?? defaults.defaultFontFamily,
+		color: own?.color ?? '#000000',
+		bold: own?.bold,
+		italic: own?.italic,
+		...(own?.textDirection && {
+			textDirection:
+				own.textDirection === 'vert'
+					? 'vertical'
+					: own.textDirection === 'vert270'
+						? 'vertical270'
+						: own.textDirection,
+		}),
+		align: own?.align,
+		...(own?.vAlign && { vAlign: own.vAlign }),
+		bodyInsetLeft: own?.marginLeft ?? 9.6,
+		bodyInsetRight: own?.marginRight ?? 9.6,
+		bodyInsetTop: own?.marginTop ?? 4.8,
+		bodyInsetBottom: own?.marginBottom ?? 4.8,
+	};
+	return renderText(
+		{
+			type: 'text',
+			id: table.id,
+			x: 0,
+			y: 0,
+			width: box.width,
+			height: box.height,
+			text: cell.text,
+			textStyle: style,
+			textSegments: cell.textSegments?.map((segment) => ({
+				...segment,
+				style: { ...style, ...segment.style },
+			})),
+		},
+		defaults,
+		ctx,
+		onHeight,
+	);
 }
 
 function renderGroup(
@@ -1573,6 +1693,26 @@ function renderPlaceholder(el: PptxElement): string {
 // Core element dispatcher
 // ────────────────────────────────────────────────────────────────────
 
+const TOO_LARGE = 'An object was left out: the slide is too large to draw in full.';
+
+/** A count of what the object draws at the very least, read without drawing it. */
+function fewestElements(el: PptxElement): number {
+	switch (el.type) {
+		case 'smartArt':
+			return Math.max(1, el.smartArtData?.drawingShapes?.length ?? 0);
+		case 'ink':
+			return Math.max(1, el.inkPaths.length);
+		case 'contentPart':
+			return Math.max(1, el.inkStrokes?.length ?? 0);
+		case 'text':
+		case 'shape':
+			// Text is written out in full.
+			return 1 + Math.floor((el.text?.length ?? 0) / SHORTEST_ELEMENT);
+		default:
+			return 1;
+	}
+}
+
 /** One object; with a listener for what is missing, a broken one does not cost the whole slide. */
 function renderElement(
 	el: PptxElement,
@@ -1580,14 +1720,19 @@ function renderElement(
 	ctx: RenderContext,
 ): string {
 	const { onUnpainted } = defaults;
-	if (!onUnpainted) return paintElement(el, defaults, ctx);
 	const firstDef = ctx.defs.length;
 	try {
+		if (el.type !== 'group' && !el.hidden) new MarkupBudget(ctx).reserve(fewestElements(el));
 		return paintElement(el, defaults, ctx);
-	} catch {
+	} catch (error) {
+		if (!onUnpainted && !(error instanceof MarkupLimitError)) throw error;
 		ctx.defs.length = firstDef;
 		ctx.markerCache.clear();
-		onUnpainted('An object could not be drawn and was left out.');
+		onUnpainted?.(
+			error instanceof MarkupLimitError
+				? TOO_LARGE
+				: 'An object could not be drawn and was left out.',
+		);
 		return '';
 	}
 }
@@ -1716,10 +1861,7 @@ function paintElement(
 		return '';
 	}
 	// A group's children were charged one by one.
-	if (el.type !== 'group' && !admitMarkup(ctx, inner, firstDef)) {
-		defaults.onUnpainted?.('An object was left out: the slide is too large to draw in full.');
-		return '';
-	}
+	if (el.type !== 'group' && !admitMarkup(ctx, inner, firstDef)) throw new MarkupLimitError();
 
 	return `<g${attrs({
 		transform,
