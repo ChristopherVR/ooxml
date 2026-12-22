@@ -7,6 +7,7 @@ import {
 	shapeFillChange,
 	shapeFillOptionsSections,
 	shapeFillPatch,
+	shapeFillStyleOf,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
@@ -50,9 +51,7 @@ const optionSections = computed(() => shapeFillOptionsSections(themeColorMap?.va
 
 const applicable = computed(() => hasShapeProperties(props.element));
 
-const style = computed<ShapeStyle | undefined>(() =>
-	hasShapeProperties(props.element) ? props.element.shapeStyle : undefined,
-);
+const style = computed<ShapeStyle | undefined>(() => shapeFillStyleOf(props.element));
 
 const view = computed(() => resolveShapeFillView(style.value));
 /** The picture fill preview: a linked picture only once this viewer allows linked content. */

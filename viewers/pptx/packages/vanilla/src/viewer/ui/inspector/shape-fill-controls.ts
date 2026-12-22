@@ -3,6 +3,7 @@ import {
 	SHAPE_FILL_MODE_SECTIONS,
 	shapeFillOptionsSections,
 	shapeFillPatch,
+	shapeFillStyleOf,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
 
@@ -249,7 +250,7 @@ export function createShapeFillControls(
 
 	return {
 		update(state) {
-			style = state.shapeStyle;
+			style = state.selectedElement ? shapeFillStyleOf(state.selectedElement) : state.shapeStyle;
 			themeColorMap = state.themeColorMap;
 			const disabled = !state.canShape;
 			const view = resolveShapeFillView(style);

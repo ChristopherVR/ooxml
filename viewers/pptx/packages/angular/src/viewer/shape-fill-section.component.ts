@@ -29,10 +29,10 @@ import {
 	SHAPE_FILL_MODE_SECTIONS,
 	shapeFillOptionsSections,
 	shapeFillPatch,
+	shapeFillStyleOf,
 	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
-import { hasShapeProperties } from 'pptx-viewer-core';
 
 import { injectLinkedContentAllowed } from './external-content.service';
 import { GradientPickerComponent } from './gradient-picker.component';
@@ -148,10 +148,9 @@ export class ShapeFillSectionComponent {
 	);
 
 	/** The element's shape style, the value the fill descriptors read. */
-	protected readonly style = computed<ShapeStyle | undefined>(() => {
-		const el = this.element();
-		return hasShapeProperties(el) ? el.shapeStyle : undefined;
-	});
+	protected readonly style = computed<ShapeStyle | undefined>(() =>
+		shapeFillStyleOf(this.element()),
+	);
 
 	protected readonly view = computed(() => resolveShapeFillView(this.style()));
 	private readonly linkedContentAllowed = injectLinkedContentAllowed();

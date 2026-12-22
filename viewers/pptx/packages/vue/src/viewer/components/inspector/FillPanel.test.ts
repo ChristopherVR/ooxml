@@ -114,6 +114,23 @@ describe('fillPanel', () => {
 		);
 	});
 
+	it('a loaded picture-filled shape shows and edits its own tile', async () => {
+		const wrapper = mount(FillPanel, {
+			props: {
+				element: shape({
+					type: 'picture',
+					shapeStyle: { fillMode: 'image' },
+					tileScaleX: 0.5,
+					rawXml: { 'p:nvSpPr': {} },
+				} as unknown as Parameters<typeof shape>[0]),
+			},
+		});
+		const scale = wrapper.find('[data-testid="fill-tile-scale-x"]');
+		expect((scale.element as HTMLInputElement).value).toBe('50');
+		await setControlValue(wrapper.find('[data-testid="fill-tile-alignment"]'), 'ctr');
+		expect(lastPatch(wrapper)).toMatchObject({ tileScaleX: 0.5, tileAlignment: 'ctr' });
+	});
+
 	it('an element already in gradient mode renders the stop rows, not the solid swatch', () => {
 		const wrapper = mount(FillPanel, {
 			props: { element: shape({ shapeStyle: { fillMode: 'gradient' } }) },

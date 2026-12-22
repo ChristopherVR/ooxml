@@ -70,6 +70,46 @@ function textElement(): PptxElement {
 }
 
 describe('shapeTextPanels', () => {
+	it('shows and edits the tile a loaded picture-filled shape keeps on its element', () => {
+		const onUpdateElementStyle = vi.fn();
+		act(() => {
+			root.render(
+				<RecentColorsProvider value={{ recentColors: [], pushColor: () => {} }}>
+					<ShapeTextPanels
+						part='fill'
+						selectedElement={
+							{
+								id: 'p',
+								type: 'picture',
+								x: 0,
+								y: 0,
+								width: 10,
+								height: 10,
+								shapeStyle: { fillMode: 'image' },
+								tileScaleX: 0.5,
+								rawXml: { 'p:nvSpPr': {} },
+							} as unknown as PptxElement
+						}
+						canEdit
+						onUpdateElement={() => {}}
+						onUpdateElementStyle={onUpdateElementStyle}
+						onUpdateTextStyle={() => {}}
+					/>
+				</RecentColorsProvider>,
+			);
+		});
+		const field = (id: string) =>
+			container.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!;
+		expect(field('fill-tile-scale-x').value).toBe('50');
+		act(() => {
+			field('fill-tile-alignment').value = 'ctr';
+			field('fill-tile-alignment').dispatchEvent(new Event('change', { bubbles: true }));
+		});
+		expect(onUpdateElementStyle).toHaveBeenCalledWith({
+			fillImageLayout: { tileScaleX: 0.5, tileAlignment: 'ctr' },
+		});
+	});
+
 	it('shows exact point sizes and converts edits back to model pixels', () => {
 		const onUpdateTextStyle = vi.fn();
 		const selectedElement = textElement();

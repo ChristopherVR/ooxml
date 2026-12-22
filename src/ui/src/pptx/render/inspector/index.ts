@@ -67,6 +67,7 @@ export {
 	pictureFillModeChange,
 	SHAPE_PICTURE_FILL_FIELDS,
 } from './shape-fill-picture-fields';
+export { isPictureFilledShape, shapeFillStyleOf } from './picture-shape-fill';
 export type { ShapeFillMode, ShapeFillSection, ShapeFillTarget } from './shape-fill-fields';
 export {
 	addShapeFillStop,

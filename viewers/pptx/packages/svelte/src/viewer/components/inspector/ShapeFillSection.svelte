@@ -11,7 +11,6 @@
 	 * a drag and commits it as one undo step (`live-color.ts`).
 	 */
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
-	import { hasShapeProperties } from 'pptx-viewer-core';
 	import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 	import {
 		fillColorOf,
@@ -22,6 +21,7 @@
 		shapeFillChange,
 		shapeFillOptionsSections,
 		shapeFillPatch,
+		shapeFillStyleOf,
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
@@ -37,7 +37,7 @@
 	const { editor, el }: { editor: EditorState; el: PptxElement } = $props();
 	const t = useTranslator();
 
-	const style = $derived(hasShapeProperties(el) ? el.shapeStyle : undefined);
+	const style = $derived(shapeFillStyleOf(el));
 	const view = $derived(resolveShapeFillView(style));
 	// The fill kind's fields; the Preset gradients follow the deck theme.
 	const optionSections = $derived(shapeFillOptionsSections(editor.themeColorMap));

@@ -162,6 +162,22 @@ describe('createFillSection fill kinds', () => {
 		});
 	});
 
+	it('shows the tile a loaded picture-filled shape keeps on its element', () => {
+		const { section } = mount();
+		section.update(
+			baseState({
+				selectedElement: {
+					id: 'p',
+					type: 'picture',
+					shapeStyle: { fillMode: 'image' },
+					tileScaleX: 0.5,
+					rawXml: { 'p:nvSpPr': {} },
+				},
+			} as unknown as Partial<InspectorState>),
+		);
+		expect(byTestId(section.el, 'fill-tile-scale-x')!.value).toBe('50');
+	});
+
 	it('shows the picture source and tiling for a picture fill', () => {
 		const { section, handlers } = mount();
 		section.update(

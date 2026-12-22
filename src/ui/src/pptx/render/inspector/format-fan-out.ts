@@ -14,7 +14,7 @@
  * conservative: only fields whose value the patch changed travel.
  *
  * What fans out: position, size, rotation, flips and opacity; shape style
- * (fill, outline, effects); text style including the runs; picture crop and
+ * (fill, outline, effects; the tile and stretch of a picture fill); text style including the runs; picture crop and
  * effects (pictures only); shape adjustments (same preset only); shape type
  * (shapes only); arrowheads (lines only). A picture replacement, relationship
  * id or media path never does. A locked element is skipped; the primary is
@@ -35,6 +35,7 @@ import { shapeStylePatch, strokeColorChange, wholeTextStylePatch } from '../insp
 import { describeFormatPatch, formatChangeOf } from './format-change';
 import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
+import { pictureShapeFillPatch } from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
 
 /** One element's share of a multi-selection edit. */
@@ -209,8 +210,11 @@ function planFor(
 	const next: Bag = { ...change.geometry };
 	if (hasShapeProperties(element)) {
 		const fields = shapeFieldsFor(change, element, isPrimary);
-		if (!isEmpty(fields)) {
-			Object.assign(next, shapeStylePatch(element, fields));
+		const picture = pictureShapeFillPatch(element, fields);
+		Object.assign(next, picture?.fields);
+		const style = picture?.style ?? fields;
+		if (!isEmpty(style)) {
+			Object.assign(next, shapeStylePatch(element, style));
 		}
 	}
 	if (hasTextProperties(element) && change.textStyle) {

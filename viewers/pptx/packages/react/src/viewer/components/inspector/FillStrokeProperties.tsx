@@ -1,3 +1,4 @@
+import { shapeFillStyleOf } from 'ooxml-ui/pptx';
 import React from 'react';
 
 import { isLineish } from './FillStrokeHelpers';
@@ -50,7 +51,7 @@ export function FillStrokeProperties({
 
 			<div className='grid grid-cols-2 gap-2'>
 				<ShapeFillSection
-					style={style}
+					style={shapeFillStyleOf(selectedElement)}
 					isLine={line}
 					onUpdateShapeStyle={onUpdateShapeStyle}
 					onSetFillColor={onSetFillColor}

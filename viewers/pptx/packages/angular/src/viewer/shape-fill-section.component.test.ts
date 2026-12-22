@@ -21,6 +21,8 @@ describe('shapeFillSectionComponent', () => {
 		expect(section.indexOf('<ng-content />')).toBeLessThan(
 			section.indexOf('[sections]="optionSections()"'),
 		);
+		// A picture-filled shape shows its own tile and stretch.
+		expect(section).toContain('shapeFillStyleOf(this.element())');
 		expect(section).toContain('@if (view().stops)');
 		expect(section).toContain('@if (view().pattern)');
 		expect(section).toContain("shapeFillPatch(this.style(), { type: 'imageUrl', url })");

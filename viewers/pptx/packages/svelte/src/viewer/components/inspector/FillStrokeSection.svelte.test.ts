@@ -287,6 +287,21 @@ describe('fillStrokeSection', () => {
 		expect(target.querySelector('.pptx-svelte-pattern')).toBeNull();
 	});
 
+	it('shows the tile a loaded picture-filled shape keeps on its element', () => {
+		const editor = makeEditor(
+			shapeEl({
+				type: 'picture',
+				shapeStyle: { fillMode: 'image' },
+				tileScaleX: 0.5,
+				rawXml: { 'p:nvSpPr': {} },
+			} as unknown as Parameters<typeof shapeEl>[0]),
+		);
+		const { target } = mountSection(editor, currentEl(editor));
+		expect(target.querySelector<HTMLInputElement>('[data-testid="fill-tile-scale-x"]')!.value).toBe(
+			'50',
+		);
+	});
+
 	it('shows the picture source for a picture fill', () => {
 		const editor = makeEditor(
 			shapeEl({ shapeStyle: { fillMode: 'image', fillImageUrl: 'data:x' } }),
