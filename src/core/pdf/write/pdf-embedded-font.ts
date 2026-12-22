@@ -58,6 +58,9 @@ export interface PdfFontFile {
 	data: Uint8Array;
 }
 
+/** An `OTTO` font draws with its CFF table, whatever other outline tables it carries. */
+const hasCffOutlines = (font: TrueTypeFont) => font.data[0] === 0x4f;
+
 export class PdfEmbeddedFont implements PdfCidFont {
 	readonly #cids = new Map<number | string, number>();
 	readonly #used: number[] = [];
@@ -82,7 +85,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		this.bold = !!file.bold || (font.weightClass ?? 400) >= 600;
 		// The host's flag, or the font's own slant (a non-zero italic angle in its `post` table).
 		this.italic = !!file.italic || font.italicAngle !== 0;
-		this.whole = font.tables.has('CFF ') && !font.tables.has('glyf');
+		this.whole = hasCffOutlines(font);
 		if (roundWidths) this.pdfWidth = (text) => roundWidths(this.width(text) * 1000);
 	}
 	/**
@@ -104,9 +107,9 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		const permission = embeddingPermission(font.embeddingFlags);
 		// A PDF carries a subset of the outlines: restricted, no-subsetting and bitmap-only faces
 		// may not be embedded that way. A CFF font is embedded whole, so subsetting is no matter.
-		const allowed = font.tables.has('glyf')
-			? mayEmbedFontSubset(permission)
-			: mayDisplayEmbeddedFont(permission) && !permission.bitmapOnly;
+		const allowed = hasCffOutlines(font)
+			? mayDisplayEmbeddedFont(permission) && !permission.bitmapOnly
+			: mayEmbedFontSubset(permission);
 		if (!allowed) return undefined;
 		return new PdfEmbeddedFont(
 			file,
