@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
 	compatibilityWarningToasts,
@@ -199,6 +199,16 @@ describe('takeSaveWarningToasts', () => {
 		expect([1, 2, 3, 4, 4].map(save)).toEqual([1, 1, 1, 1, 0]);
 		// Gone from one save, a loss is new when it comes back.
 		expect([0, 1].map(save)).toEqual([0, 1]);
+	});
+
+	it('counts the warnings as told only when they are shown', () => {
+		const deck = { getCompatibilityWarnings: vi.fn() };
+		rememberSaveWarnings(deck, new Uint8Array(1), [lost('SAVE_ANIMATION_TRIGGER_REMOVED')]);
+		expect(deck.getCompatibilityWarnings).not.toHaveBeenCalled();
+		const delivered = new Uint8Array(1);
+		rememberSaveWarnings(deck, delivered, [lost('SAVE_ANIMATION_TRIGGER_REMOVED')]);
+		expect(takeSaveWarningToasts(delivered)).toHaveLength(1);
+		expect(deck.getCompatibilityWarnings).toHaveBeenCalledExactlyOnceWith();
 	});
 
 	it('gives nothing for bytes that no save recorded', () => {

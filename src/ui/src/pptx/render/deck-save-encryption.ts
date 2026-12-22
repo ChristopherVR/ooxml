@@ -76,14 +76,14 @@ export async function saveDeckWithPassword(
 			: prepared;
 	const bytes = await saveDeckThroughPlan(serializer, slides, output, intent);
 	if (changed()) throw new Error('The presentation changed while saving.');
-	if (!recovery)
-		rememberSaveWarnings(serializer, bytes, serializer.getCompatibilityWarnings?.() ?? []);
+	// Only a look: a host that asks for the bytes shows no notice, so nobody has been told yet.
+	const warnings = serializer.getCompatibilityWarnings?.({ peek: true }) ?? [];
+	if (!recovery) rememberSaveWarnings(serializer, bytes, warnings);
 	const format = prepared?.outputFormat ?? serializer.getPresentationFormat?.() ?? project?.format;
 	if (format) presentationOutputFormats.set(bytes, format);
 	if (
 		serializer.requiresPresentationCopy?.() ||
-		(format === 'ppt' &&
-			serializer.getCompatibilityWarnings?.().some((warning) => warning.severity === 'warning')) ||
+		(format === 'ppt' && warnings.some((warning) => warning.severity === 'warning')) ||
 		project?.copyOnly ||
 		project?.untrusted ||
 		source?.suspicious ||

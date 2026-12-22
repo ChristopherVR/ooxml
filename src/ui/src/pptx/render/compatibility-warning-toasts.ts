@@ -164,7 +164,7 @@ export function compatibilityWarningToasts(
 }
 
 interface SavedWarnings {
-	readonly deck: object;
+	readonly deck: { getCompatibilityWarnings?: () => unknown };
 	readonly warnings: readonly CompatibilityWarningSource[];
 }
 
@@ -178,7 +178,7 @@ const lossKey = ({ code, slideId, elementId, xmlPath }: CompatibilityWarningSour
 
 /** Remember what a save of `deck` lost with the bytes it made, until they are delivered. */
 export function rememberSaveWarnings(
-	deck: object,
+	deck: SavedWarnings['deck'],
 	bytes: Uint8Array,
 	warnings: readonly (CompatibilityWarningSource & { readonly scope?: string })[],
 ): void {
@@ -195,6 +195,8 @@ export function takeSaveWarningToasts(bytes: Uint8Array): CompatibilityWarningTo
 	const saved = savedWarnings.get(bytes);
 	if (!saved) return [];
 	savedWarnings.delete(bytes);
+	// Reading them counts as told: the next save need not repeat them.
+	saved.deck.getCompatibilityWarnings?.();
 	const shown = shownLosses.get(saved.deck);
 	shownLosses.set(saved.deck, new Set(saved.warnings.map(lossKey)));
 	const fresh = saved.warnings.filter((warning) => !shown?.has(lossKey(warning)));
