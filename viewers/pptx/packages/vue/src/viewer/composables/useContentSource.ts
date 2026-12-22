@@ -25,6 +25,8 @@ export interface UseContentSourceOptions {
 	onDocumentReplaced?: () => void;
 	/** The shared question and order behind File > Open and Recent. */
 	replacement: DeckReplacement;
+	/** The host passed other content: another document, or only what the viewer gave it. */
+	onHostContent?: (content: Uint8Array | ArrayBuffer | null | undefined) => void;
 }
 
 export interface UseContentSourceResult {
@@ -48,9 +50,9 @@ export interface UseContentSourceResult {
 
 export function useContentSource(options: UseContentSourceOptions): UseContentSourceResult {
 	const internalContent = ref<Uint8Array | ArrayBuffer | null>(null);
-	watch(options.content, () => {
+	watch(options.content, (next) => {
 		internalContent.value = null;
-		options.onDocumentReplaced?.();
+		options.onHostContent?.(next);
 	});
 	const activeContent = computed(() => internalContent.value ?? options.content());
 	watch(activeContent, () => options.replacement.loadStarted(), { flush: 'sync' });

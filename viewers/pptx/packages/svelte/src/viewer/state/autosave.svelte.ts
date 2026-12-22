@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	AutosaveController as SharedAutosaveController,
 	AutosaveControllerState,
 	DeckSaveIntent,
@@ -101,6 +102,8 @@ export interface AutosaveDeps {
 	getInlineEditingId?: () => string | null;
 	/** Whether the deck has unsaved edits, read when a load or an arriving slide reseeds it. */
 	getDirty?: () => boolean;
+	/** Tells the document's own bytes when the host hands them back. */
+	trackOutput?: CloudDocumentController['track'];
 	/** Host callback with the freshly-serialized bytes on each successful save. */
 	onSaved?: (bytes: Uint8Array) => void;
 }
@@ -122,7 +125,8 @@ export class AutosaveController {
 			getActivation: () => ({ active: deps.getEnabled() }),
 			getFilePath: deps.getFilePath,
 			getIntervalMs: deps.getIntervalMs,
-			serialize: (draft) => this.#serialize(draft),
+			serialize: (draft) =>
+				deps.trackOutput ? deps.trackOutput(() => this.#serialize(draft)) : this.#serialize(draft),
 			...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
 			getStorage: () => deps.getStorage?.(),
 			onSaved: (bytes) => deps.onSaved?.(bytes),

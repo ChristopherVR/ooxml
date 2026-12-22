@@ -1258,6 +1258,23 @@ describe('useViewerBuildingBlocks', () => {
 		expect(autosaveInputs.at(-1)?.filePath).toBe('host/Host.pptx');
 	}, 15_000);
 
+	it('does not start a new presentation in a shared session', async () => {
+		releaseDocument.mockReset();
+		await act(async () => {
+			root.render(
+				React.createElement(Harness, {
+					content: twoSlideFixtureBytes,
+					collaboration: { roomId: 'room-1', userName: 'Ann', serverUrl: 'ws://127.0.0.1:1' },
+				}),
+			);
+		});
+		await flushUntil(() => latest?.loading === false);
+		const slides = latest!.slides.length;
+		await act(async () => latest!.toolbarProps.onCreatePresentation('blank'));
+		expect(releaseDocument).not.toHaveBeenCalled();
+		expect(latest!.slides).toHaveLength(slides);
+	}, 15_000);
+
 	it('does not report slide navigation as a document edit', async () => {
 		const handle = createRef<PowerPointViewerHandle>();
 		const dirtyChanges: boolean[] = [];

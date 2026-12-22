@@ -171,6 +171,7 @@ export class ViewerFileIOService {
 	private readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
 
 	constructor() {
+		this.loader.trackOutput = this.cloudDocument.track;
 		this.cloudDocument.subscribe(() => {
 			const { file, created } = this.cloudDocument.getSnapshot();
 			this.cloudFile.set(file);
@@ -311,7 +312,13 @@ export class ViewerFileIOService {
 		this.cloudDocument.startNew(host);
 	}
 
-	/** Another document was loaded (device, recent or a host content change). */
+	/** The host's `content` changed: another document, unless it hands back what it was given. */
+	hostContent(content: Uint8Array | ArrayBuffer | null | undefined): void {
+		this.contentOverride.set(null);
+		this.cloudDocument.hostContent(content);
+	}
+
+	/** Another document was loaded (device or recent). */
 	clearCloudFile(): void {
 		this.cloudDocument.clear();
 	}

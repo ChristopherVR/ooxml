@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	ViewerExternalContentBar,
 	GoogleFontsOption,
 	HostFontsOption,
@@ -61,6 +62,8 @@ export interface UseViewerBuildingBlocksStateInput {
 	filePath?: string;
 	/** File > New started the open document and it has no file yet. */
 	isNewDocument?: boolean;
+	/** Forwarded to `useViewerIntegration`. */
+	trackOutput?: CloudDocumentController['track'] | undefined;
 	/** Host `initialSlide`: the slide shown after each load; forwarded to `useViewerIntegration`. */
 	initialSlide?: number;
 	/** Host `googleFonts`: the Google Fonts fallback policy; forwarded to `useViewerIntegration`. */
@@ -292,6 +295,7 @@ export function useViewerBuildingBlocksState(
 		content,
 		filePath,
 		isNewDocument: input.isNewDocument ?? false,
+		trackOutput: input.trackOutput,
 		autosaveEnabled,
 		sharedSession: input.sharedSession,
 		initialSlide,

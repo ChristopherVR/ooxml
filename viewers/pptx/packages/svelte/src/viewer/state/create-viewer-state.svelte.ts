@@ -451,10 +451,12 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		providers: options.getFileProviders?.() ?? [],
 		open: openCloudFile,
 	}));
-	// A host content change replaces the cloud document (the first read is a no-op clear).
+	editor.trackOutput = cloudDocument.track;
+	// A host content change replaces the cloud document (the first read is a no-op clear), unless
+	// the host only hands back what `oncontentchange` gave it.
 	$effect(() => {
-		options.getSource();
-		untrack(() => cloudDocument.clear());
+		const source = options.getSource();
+		untrack(() => cloudDocument.hostContent(source));
 	});
 	const rawEditingApi = createEditingApi(
 		editor,
@@ -695,6 +697,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			editor,
 			autosave: collabCluster.autosaveCtl,
 			isProtectedView: isProtectedViewActive,
+			isShared: () => collabCluster.collab.active,
+			notify: (toast) => editorUi.compatToasts.notify(toast),
 			startNew: () =>
 				cloudDocument.startNew(
 					options.getHostDocumentName?.() ?? {

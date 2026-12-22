@@ -16,6 +16,8 @@ export const translations = {
 	'pptx.collaboration.status.connecting': '연결 중...',
 	'pptx.collaboration.status.disconnected': '연결 끊김',
 	'pptx.collaboration.status.error': '연결 오류',
+	'pptx.collaboration.newWhileShared':
+		'이 프레젠테이션은 공유 중이므로 새 프레젠테이션으로 바꿀 수 없습니다. 먼저 공유를 중지하세요.',
 	'pptx.collaboration.refused.tooLarge':
 		'공유 세션의 변경 내용이 너무 커서 여기에 적용할 수 없으므로 공유가 중지되었습니다. 사용자의 사본은 변경되지 않았습니다.',
 	'pptx.collaboration.refused.malformed':

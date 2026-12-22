@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	DocumentStorage,
 	GoogleFontsOption,
 	HostFontsOption,
@@ -134,6 +135,10 @@ export interface UseViewerIntegrationInput {
 	discardRecoveryOnHostSave?: () => void;
 	/** File > New started the open document and it has no file yet. */
 	isNewDocument?: boolean;
+	/** The name of an open document that is not the host's; `filePath` is only its recovery key. */
+	ownFileName?: string | undefined;
+	/** Forwarded to {@link useContentLifecycle}. */
+	trackOutput?: CloudDocumentController['track'] | undefined;
 	/** Additional insertion gate for a headless host's loaded read-only recommendation. */
 	canInsertElement?: boolean;
 	/**
@@ -363,6 +368,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		history,
 		ops: editorOps.ops,
 		transformCommittedText: input.transformCommittedText,
+		trackOutput: input.trackOutput,
 		actionSoundHandlerRef,
 		setIsEncryptedDialogOpen,
 		password: dialogs.presentationPassword ?? undefined,
@@ -408,7 +414,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		slides,
 		activeSlideIndex,
 		canvasSize,
-		filePath,
+		filePath: input.ownFileName ?? filePath,
 		storage,
 		onSaveError: input.onSaveError,
 		onSaveNotice: (toast) =>

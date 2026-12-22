@@ -254,6 +254,17 @@ export function remoteValueWarnings(
 	);
 }
 
+/**
+ * File > New in a shared session: the new slides would replace everyone's, and the others would
+ * save them over the shared file. The command does nothing but show this.
+ */
+export const NEW_WHILE_SHARED_TOAST: CompatibilityWarningToast = {
+	id: 'new-while-shared',
+	code: 'NEW_WHILE_SHARED',
+	severity: 'warning',
+	messageKey: 'pptx.collaboration.newWhileShared',
+};
+
 /** Toast code of a refused collaboration update; one toast at a time, whatever the reason. */
 export const COLLABORATION_REFUSED = 'COLLABORATION_UPDATE_REFUSED';
 

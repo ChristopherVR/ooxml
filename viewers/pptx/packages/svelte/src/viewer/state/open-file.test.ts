@@ -1,15 +1,20 @@
-import { createDeckReplacement, createSaveProgressController } from 'ooxml-ui/pptx';
+import {
+	createDeckReplacement,
+	createSaveProgressController,
+	NEW_WHILE_SHARED_TOAST,
+} from 'ooxml-ui/pptx';
 import { expect, it, vi } from 'vitest';
 
 import { createNewPresentation } from './open-file';
 import type { PresentationLoader } from './presentation-loader.svelte';
 
-function setup(deckLoading: boolean, dirty = false, protectedView = false) {
+function setup(deckLoading: boolean, dirty = false, protectedView = false, shared = false) {
 	const load = vi.fn(async () => undefined);
 	const setSlides = vi.fn();
 	const onReplaced = vi.fn();
 	const releaseDocument = vi.fn();
 	const startNew = vi.fn();
+	const notify = vi.fn();
 	const loader = { deckLoading, load } as unknown as PresentationLoader;
 	const replacement = createDeckReplacement({
 		isDirty: () => dirty,
@@ -23,12 +28,15 @@ function setup(deckLoading: boolean, dirty = false, protectedView = false) {
 		onReplaced,
 		releaseDocument,
 		startNew,
+		notify,
 		create: createNewPresentation({
 			loader,
 			replacement,
 			editor: { setSlides },
 			autosave: { releaseDocument },
 			isProtectedView: () => protectedView,
+			isShared: () => shared,
+			notify,
 			startNew,
 			onOpened: onReplaced,
 		}),
@@ -78,4 +86,12 @@ it('asks first when the deck has unsaved changes', async () => {
 	create('blank');
 	answer('confirm');
 	await vi.waitFor(() => expect(setSlides).toHaveBeenCalledOnce());
+});
+
+it('only says why not in a shared session, without a question', () => {
+	const { create, setSlides, releaseDocument, startNew, notify } = setup(false, true, false, true);
+	create('blank');
+	expect(notify).toHaveBeenCalledExactlyOnceWith(NEW_WHILE_SHARED_TOAST);
+	expect(document.querySelector('office-ui-message-dialog')).toBeNull();
+	for (const step of [releaseDocument, startNew, setSlides]) expect(step).not.toHaveBeenCalled();
 });

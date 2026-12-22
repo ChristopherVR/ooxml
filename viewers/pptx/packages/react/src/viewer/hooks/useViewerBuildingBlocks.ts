@@ -130,7 +130,8 @@ export function useViewerBuildingBlocks(
 	useEffect(() => {
 		setContent(incomingContent ?? null);
 		setLoadOrigin('bootstrap');
-		documentOrigin.clear();
+		// The host may only be handing back what `onContentChange` gave it.
+		documentOrigin.hostContent(incomingContent);
 	}, [incomingContent, documentOrigin]);
 
 	// File > Open and Recent ask before unsaved changes go. These blocks save through the host.
@@ -246,6 +247,7 @@ export function useViewerBuildingBlocks(
 		sharedSession: Boolean(collaborationConfig),
 		filePath,
 		isNewDocument: newDocument !== undefined,
+		trackOutput: documentOrigin.track,
 		initialSlide,
 		googleFonts,
 		fonts,
@@ -322,6 +324,8 @@ export function useViewerBuildingBlocks(
 		onOpenHeaderFooter,
 		onOpenShareDialog,
 		onNewPresentation: (templateId, swap) => {
+			// The new slides would replace those of everyone in the session.
+			if (collaborationConfig) return;
 			const startNew = () =>
 				documentOrigin.startNew({ fileName: hostFileName, filePath: hostFilePath });
 			void deckReplacement.create({

@@ -328,4 +328,25 @@ describe('PptxViewer opening from a cloud place', () => {
 		await viewer.loadFile(await deck(2));
 		expect(viewer.getFileName()).toBe('Host.pptx');
 	});
+
+	it('takes the name a new presentation was saved under', async () => {
+		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
+		const { viewer } = await mount({ save });
+		viewer.createPresentation('blank');
+		await viewer.downloadPptx(viewer.getFileName());
+		expect(viewer.getFileName()).toBe('Mine.pptx');
+		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
+		await viewer.downloadPptx(viewer.getFileName());
+		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
+	});
+
+	it('does not start a new presentation in a shared session', async () => {
+		const { viewer } = await mount({ save: vi.fn(async () => undefined) });
+		const state = viewer.getCollaborationState();
+		viewer.getCollaborationState = () => ({ ...state, active: true });
+		viewer.createPresentation('blank');
+		expect(viewer.getSlideCount()).toBe(2);
+		expect(viewer.getFileName()).toBe('Host.pptx');
+		expect(viewer.store.get().compatToasts.map((toast) => toast.id)).toEqual(['new-while-shared']);
+	});
 });

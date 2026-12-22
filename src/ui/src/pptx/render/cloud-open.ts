@@ -80,15 +80,24 @@ export interface CloudDocumentState {
 	readonly created?: CreatedDocument;
 }
 
-/** A document started with File > New: it belongs to no file until the user saves it as one. */
+/**
+ * A document started with File > New: it belongs to no file until a Save As gave it one
+ * ({@link CreatedDocument.savedName}). It ends only when another document takes its place, or when
+ * the host follows with the name it was saved under. A host that renames the replaced file, or
+ * whose path for it arrives late, does not end it.
+ */
 export interface CreatedDocument {
 	/** Its own recovery and version-history key, never the replaced document's. */
 	readonly key: string;
 	/** The replaced document was kept for recovery under a key, so this one is too. */
 	readonly keyed: boolean;
-	/** The host's name and path when it was created: different ones mean the host has named it. */
+	/** The host's name and path when it was created, to tell when the host follows. */
 	readonly hostFileName: string | undefined;
 	readonly hostFilePath: string | undefined;
+	/** The name the host's storage reported for a Save As: later saves go there. */
+	readonly savedName?: string;
+	/** The host's storage took the document as a file of its own, under this name. */
+	readonly saved: (fileName: string) => void;
 }
 
 export interface CloudDocumentController extends PptxController<CloudDocumentState> {
@@ -99,8 +108,49 @@ export interface CloudDocumentController extends PptxController<CloudDocumentSta
 	 * to the old one and no longer apply. Pass the host's own values.
 	 */
 	startNew(host: Pick<CloudDocumentHostValues, 'fileName' | 'filePath'>): void;
-	/** Another document was loaded (device, recent or a host content change). */
+	/** Another document was loaded (device or recent). */
 	clear(): void;
+	/**
+	 * The host passed content. That is another document, unless the host only hands back what the
+	 * viewer gave it: `onContentChange={setContent}` must not turn a new presentation, or a cloud
+	 * file, into the host's own file. Tells whether the open document stays.
+	 */
+	hostContent(content: ArrayBuffer | Uint8Array | null | undefined): boolean;
+	/** Remembers what `serialize` gives as bytes of the document that is open now. */
+	track<T extends Uint8Array | null>(serialize: () => Promise<T>): Promise<T>;
+}
+
+/** The latest bytes a document was serialised to; a host may hand any of them back. */
+const REMEMBERED_OUTPUTS = 16;
+
+/** FNV-1a: only told apart from outputs of the same length of the same document. */
+function contentHash(bytes: Uint8Array): number {
+	let hash = 0x811c9dc5;
+	for (let index = 0; index < bytes.length; index += 1) {
+		hash = Math.imul(hash ^ bytes[index]!, 0x01000193);
+	}
+	return hash >>> 0;
+}
+
+/** Recognises a document's own bytes, or a copy of them, without keeping them alive. */
+function createOutputMemory() {
+	const buffers = new WeakSet<ArrayBufferLike>();
+	const copies: { length: number; hash: number }[] = [];
+	return {
+		remember(bytes: Uint8Array): void {
+			buffers.add(bytes.buffer);
+			copies.push({ length: bytes.length, hash: contentHash(bytes) });
+			if (copies.length > REMEMBERED_OUTPUTS) copies.shift();
+		},
+		has(content: ArrayBuffer | Uint8Array): boolean {
+			const bytes = content instanceof Uint8Array ? content : new Uint8Array(content);
+			if (buffers.has(bytes.buffer)) return true;
+			const sameLength = copies.filter(({ length }) => length === bytes.length);
+			if (sameLength.length === 0) return false;
+			const hash = contentHash(bytes);
+			return sameLength.some((copy) => copy.hash === hash);
+		},
+	};
 }
 
 let createdDocuments = 0;
@@ -112,27 +162,55 @@ function createdDocumentKey(): string {
 
 export function createCloudDocumentController(): CloudDocumentController {
 	const store = createControllerStore<CloudDocumentState>({ file: null });
+	// Of the open document; the host's own needs none, its content always replaces it.
+	let outputs: ReturnType<typeof createOutputMemory> | undefined;
+	const clear = (): void => {
+		const { file, created } = store.getSnapshot();
+		outputs = undefined;
+		if (file || created) {
+			store.set({ file: null });
+		}
+	};
 	return {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
-		open: (file) => store.set({ file }),
+		open: (file) => {
+			outputs = createOutputMemory();
+			store.set({ file });
+		},
 		startNew: (host) => {
 			const { file, created } = store.getSnapshot();
+			const key = createdDocumentKey();
+			outputs = createOutputMemory();
 			store.set({
 				file: null,
 				created: {
-					key: createdDocumentKey(),
+					key,
 					keyed: Boolean(file || created?.keyed || host.filePath),
 					hostFileName: host.fileName,
 					hostFilePath: host.filePath,
+					saved: (savedName) => {
+						const current = store.getSnapshot().created;
+						// A slow save may land after the next New or Open.
+						if (current?.key === key && current.savedName !== savedName) {
+							store.set({ file: null, created: { ...current, savedName } });
+						}
+					},
 				},
 			});
 		},
-		clear: () => {
-			const { file, created } = store.getSnapshot();
-			if (file || created) {
-				store.set({ file: null });
-			}
+		clear,
+		hostContent: (content) => {
+			if (content && outputs?.has(content)) return true;
+			clear();
+			return false;
+		},
+		track: async (serialize) => {
+			// Read first: the bytes belong to the document that was open when this started.
+			const memory = outputs;
+			const bytes = await serialize();
+			if (bytes) memory?.remember(bytes);
+			return bytes;
 		},
 	};
 }
@@ -147,6 +225,8 @@ export interface CloudDocumentHostValues {
 export interface CloudDocumentView extends CloudDocumentHostValues {
 	/** The recovery key of a document started with File > New, while it has no file of its own. */
 	readonly newDocument?: string;
+	/** Its key as long as it is open, also once it was saved, so its recovery copy stays findable. */
+	readonly documentKey?: string;
 }
 
 /**
@@ -157,22 +237,52 @@ export function hasNamedSaveTarget(view: CloudDocumentView): boolean {
 	return !view.newDocument && Boolean(view.storage || view.fileName || view.filePath);
 }
 
-const newDocumentStorages = new WeakMap<DocumentStorage, DocumentStorage>();
+/** By document (its first state) and storage, so a re-render gets the same one. */
+const newDocumentStorages = new WeakMap<
+	CreatedDocument['saved'],
+	WeakMap<DocumentStorage, DocumentStorage>
+>();
 
-/** `storage` for a document without a file: every save is a Save As, so no old file is written. */
-function newDocumentStorage(storage: DocumentStorage): DocumentStorage {
-	let wrapper = newDocumentStorages.get(storage);
+/**
+ * `storage` for a document without a file: every save is a Save As, so no old file is written. A
+ * storage that reports the name it saved under has made the document that file.
+ */
+function newDocumentStorage(storage: DocumentStorage, created: CreatedDocument): DocumentStorage {
+	let wrappers = newDocumentStorages.get(created.saved);
+	if (!wrappers) {
+		wrappers = new WeakMap();
+		newDocumentStorages.set(created.saved, wrappers);
+	}
+	let wrapper = wrappers.get(storage);
 	if (!wrapper) {
 		wrapper = Object.create(storage, {
 			save: {
-				value: (bytes: Uint8Array, meta: DocumentSaveMeta) =>
-					storage.save(bytes, { ...meta, reason: 'saveAs' }),
+				value: async (bytes: Uint8Array, meta: DocumentSaveMeta) => {
+					const result = await storage.save(bytes, { ...meta, reason: 'saveAs' });
+					const name = result?.fileName?.trim();
+					if (name && !result?.keepOriginal && !meta.keepOriginal) created.saved(name);
+					return result;
+				},
 				enumerable: true,
 			},
 		}) as DocumentStorage;
-		newDocumentStorages.set(storage, wrapper);
+		wrappers.set(storage, wrapper);
 	}
 	return wrapper;
+}
+
+/** Documents whose host now passes the name they were saved under: its values apply from then on. */
+const followedDocuments = new WeakSet<CreatedDocument['saved']>();
+
+function hostFollows(created: CreatedDocument, host: CloudDocumentHostValues): boolean {
+	if (
+		created.savedName !== undefined &&
+		created.savedName === host.fileName &&
+		(created.hostFileName !== host.fileName || created.hostFilePath !== host.filePath)
+	) {
+		followedDocuments.add(created.saved);
+	}
+	return followedDocuments.has(created.saved);
 }
 
 /**
@@ -181,25 +291,23 @@ function newDocumentStorage(storage: DocumentStorage): DocumentStorage {
  *
  * A document started with File > New (`created`) keeps the host's storage and edit right only: it
  * has no name, its saves reach the storage as `saveAs`, and its recovery copy has its own key.
- * That ends when another document loads or the host passes another name or path.
+ * Once the storage reported the name of such a save, that is its name and saves are plain again.
  */
 export function resolveCloudDocumentView(
 	file: CloudOpenedFile | null,
 	host: CloudDocumentHostValues,
 	created?: CreatedDocument,
 ): CloudDocumentView {
-	if (
-		!file &&
-		created &&
-		created.hostFileName === host.fileName &&
-		created.hostFilePath === host.filePath
-	) {
+	if (!file && created && !hostFollows(created, host)) {
+		const { key, savedName } = created;
+		const isNew = savedName === undefined;
 		return {
-			storage: host.storage && newDocumentStorage(host.storage),
+			storage: isNew && host.storage ? newDocumentStorage(host.storage, created) : host.storage,
 			canEdit: host.canEdit,
-			fileName: undefined,
-			filePath: created.keyed ? created.key : undefined,
-			newDocument: created.key,
+			fileName: savedName,
+			filePath: created.keyed ? key : undefined,
+			documentKey: key,
+			...(isNew && { newDocument: key }),
 		};
 	}
 	if (!file) {

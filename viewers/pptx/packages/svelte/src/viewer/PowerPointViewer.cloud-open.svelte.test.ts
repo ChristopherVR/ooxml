@@ -283,6 +283,24 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		}
 	});
 
+	it('takes the name a new presentation was saved under', async () => {
+		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
+		const { target, instance } = await mountViewer({ save });
+		click([...ribbonTabButtons(target)].find((tab) => tab.textContent?.trim() === 'File'));
+		click(target.querySelector('.templates button'));
+		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(1), { timeout: 15000 });
+		flushSync();
+		saveButton(target).click();
+		await vi.waitFor(() => expect(save).toHaveBeenCalledOnce(), { timeout: 15000 });
+		await new Promise((resolve) => {
+			setTimeout(resolve, 0);
+		});
+		flushSync();
+		saveButton(target).click();
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2), { timeout: 15000 });
+		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
+	});
+
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
 		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
 		const cloudSave = vi.fn(async () => undefined);

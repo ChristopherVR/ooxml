@@ -302,4 +302,30 @@ describe('powerPointViewer opening from a cloud place', () => {
 			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
 		);
 	});
+
+	it('keeps a new presentation apart when the host echoes its content, until it is saved', async () => {
+		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
+		const viewer = await mountViewer({ save });
+		const root = mounted!.element.parentElement ?? document.body;
+		await click([...ribbonTabButtons(root)].find((tab) => tab.textContent?.trim() === 'File'));
+		await click(
+			[...document.querySelectorAll('button')].find((button) =>
+				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+			),
+		);
+		await settle(() => viewer.getSlideCount() === 1);
+		await mounted!.setProps({ content: await viewer.getContent() });
+		await flushPromises();
+		await settle(() => viewer.getSlideCount() === 1, 100);
+		saveButton().click();
+		await settle(() => save.mock.calls.length === 1, 100);
+		expect(save.mock.calls[0]?.[1]).toMatchObject({
+			reason: 'saveAs',
+			fileName: 'presentation.pptx',
+		});
+		await flushPromises();
+		saveButton().click();
+		await settle(() => save.mock.calls.length === 2, 100);
+		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
+	});
 });

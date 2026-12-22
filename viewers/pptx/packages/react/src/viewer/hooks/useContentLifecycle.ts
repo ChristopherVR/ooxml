@@ -24,7 +24,7 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useLoadContent } from './useLoadContent';
 import type { UseLoadContentInput } from './useLoadContent';
 import { useSerialize } from './useSerialize';
-import type { SerializeSlides } from './useSerialize';
+import type { SerializeSlides, UseSerializeInput } from './useSerialize';
 import type { ViewerState } from './useViewerState';
 
 // ---------------------------------------------------------------------------
@@ -65,6 +65,8 @@ export interface UseContentLifecycleInput {
 	setIsEncryptedDialogOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	password?: string;
 	transformCommittedText?: (text: string, previous?: string) => string;
+	/** Forwarded to {@link useSerialize}. */
+	trackOutput?: UseSerializeInput['trackOutput'];
 	/** Forwarded to {@link useLoadContent}: fires after a parse applies. */
 	onContentApplied?: () => void;
 	/** Forwarded to {@link useLoadContent}: a deck came on screen, early or whole. */
@@ -280,6 +282,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		inlineEditingSnapshotRef: state.inlineEditingSnapshotRef,
 		inlineEditingReaderRef: state.inlineEditingReaderRef,
 		transformCommittedText: input.transformCommittedText,
+		trackOutput: input.trackOutput,
 		password,
 		embedFonts,
 		sharedSession,

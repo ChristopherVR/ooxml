@@ -1,5 +1,5 @@
-import type { DeckReplacement, DocumentStorage } from 'ooxml-ui/pptx';
-import { createBackstagePresentation } from 'ooxml-ui/pptx';
+import type { CompatibilityWarningToast, DeckReplacement, DocumentStorage } from 'ooxml-ui/pptx';
+import { createBackstagePresentation, NEW_WHILE_SHARED_TOAST } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { PresentationLoader } from './presentation-loader.svelte';
@@ -58,6 +58,9 @@ export interface NewPresentationDeps {
 	autosave: { releaseDocument(discard?: boolean): void };
 	/** Protected View locks the slides, so they cannot be swapped. */
 	isProtectedView: () => boolean;
+	/** In a shared session the new slides would replace everyone's, so New only says why not. */
+	isShared: () => boolean;
+	notify: (toast: CompatibilityWarningToast) => void;
 	/** Let go of the old document's file, name and key, so no later save reaches them. */
 	startNew: () => void;
 	/** Gets the bytes of a presentation that opens like a file, before they load. */
@@ -72,6 +75,10 @@ export interface NewPresentationDeps {
 export function createNewPresentation(deps: NewPresentationDeps): (templateId: string) => void {
 	const { loader, replacement, editor, autosave, isProtectedView, startNew, onOpened } = deps;
 	return (templateId) => {
+		if (deps.isShared()) {
+			deps.notify(NEW_WHILE_SHARED_TOAST);
+			return;
+		}
 		void replacement.create({
 			templateId,
 			opensAsFile: () => loader.deckLoading || isProtectedView(),

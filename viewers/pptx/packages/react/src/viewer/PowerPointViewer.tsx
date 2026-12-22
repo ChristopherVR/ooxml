@@ -57,6 +57,7 @@ import {
 	saveFailureMessage,
 	savedPresentationRevision,
 	withSaveFailureToast,
+	NEW_WHILE_SHARED_TOAST,
 	readStoredViewerPrefs,
 	resolve3DRenderingFlags,
 	resolveAllowExternalContent,
@@ -330,6 +331,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			fileName,
 			filePath,
 			newDocument,
+			documentKey,
 			// `readOnly` takes editing away from a host that also allows it.
 			canEdit: hostCanEdit,
 		} = documentView;
@@ -413,8 +415,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			discardEdits: (): void => undefined,
 			root: (): HTMLElement | null => null,
 		});
-		const replacementHostRef = useRef({ t, onError });
-		replacementHostRef.current = { t, onError };
+		const replacementHostRef = useRef({ t, onError, refusesNew: (): boolean => false });
+		replacementHostRef.current = { ...replacementHostRef.current, t, onError };
 		const deckReplacement = useMemo(
 			() =>
 				createDeckReplacement({
@@ -433,7 +435,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		useEffect(() => {
 			setContent(incomingContent);
 			setLoadOrigin('bootstrap');
-			cloudDocument.clear();
+			// The host may only be handing back what `onContentChange` gave it.
+			cloudDocument.hostContent(incomingContent);
 		}, [incomingContent, cloudDocument]);
 
 		// An audience window whose host hands the deck over itself (`presenterSession.loadDeck`,
@@ -523,6 +526,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		);
 		const handleNewPresentation = useCallback(
 			(templateId: string, swap: () => void) => {
+				if (replacementHostRef.current.refusesNew()) return;
 				void deckReplacement.create({
 					templateId,
 					opensAsFile: () => replacedDeckRef.current.newOpensAsFile,
@@ -1300,6 +1304,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			fileName,
 			storage,
 			isNewDocument: newDocument !== undefined,
+			ownFileName: cloudFile || documentKey ? fileName : undefined,
+			trackOutput: cloudDocument.track,
 			// The host persisted the current revision: its work is in the file, so the recovery
 			// copy goes unless Options > Save asks to keep the last AutoRecover version.
 			discardRecoveryOnHostSave: () => {
@@ -1639,6 +1645,15 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// File > New swaps the slides: the last edits go to the old document's recovery copy, then
 		// its file, name and key are let go, so no later Save or autosave reaches them.
 		replacedDeckRef.current.discardEdits = () => releaseDocument(true);
+		replacementHostRef.current.refusesNew = () => {
+			// The new slides would replace those of everyone in the session.
+			if (!collaboration) return false;
+			compatToastsState.setToasts((toasts) => [
+				NEW_WHILE_SHARED_TOAST,
+				...toasts.filter(({ id }) => id !== NEW_WHILE_SHARED_TOAST.id),
+			]);
+			return true;
+		};
 		const beginNewPresentation = (): void => {
 			releaseDocument();
 			startNewDocument();

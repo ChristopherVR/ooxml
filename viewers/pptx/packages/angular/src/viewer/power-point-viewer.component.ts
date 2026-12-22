@@ -43,6 +43,7 @@ import {
 	masterViewCrudFailureKey,
 	observeElementHeight,
 	SAVE_FAILED_TOAST,
+	NEW_WHILE_SHARED_TOAST,
 	saveFailureMessage,
 	readStoredViewerPrefs,
 	findCanvasElementNode,
@@ -3087,9 +3088,7 @@ export class PowerPointViewerComponent
 
 		// A new host `content` input supersedes any in-place picked file.
 		effect(() => {
-			this.content();
-			this.fileIO.contentOverride.set(null);
-			this.fileIO.clearCloudFile();
+			this.fileIO.hostContent(this.content());
 		});
 
 		// The host's licensed fonts: one controller (EmbeddedFontsService.hostFonts) adds their
@@ -4170,6 +4169,10 @@ export class PowerPointViewerComponent
 	}
 
 	protected onCreatePresentation(templateId: string): void {
+		if (this.collab.active()) {
+			this.loadNotices.notify(NEW_WHILE_SHARED_TOAST);
+			return;
+		}
 		// While a deck loads, or after its load failed, there is no package whose slides could be
 		// swapped, and Protected View locks the ones that are there: the new presentation opens
 		// like a file.

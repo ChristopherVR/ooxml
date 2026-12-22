@@ -180,13 +180,121 @@ describe('cloud document', () => {
 		expect(hasNamedSaveTarget(resolveCloudDocumentView(null, host, created))).toBe(false);
 	});
 
-	it('ends when another document loads or the host names it', () => {
+	it('ends when another document loads, not when the host renames the replaced file', () => {
 		const controller = createCloudDocumentController();
 		controller.startNew(host);
-		const named = { ...host, fileName: 'Saved as.pptx' };
 		const { created } = controller.getSnapshot();
-		expect(resolveCloudDocumentView(null, named, created)).toBe(named);
+		for (const late of [
+			{ ...host, fileName: 'Renamed.pptx' },
+			{ ...host, filePath: 'host/late/path' },
+		]) {
+			expect(resolveCloudDocumentView(null, late, created).newDocument).toBeDefined();
+		}
 		controller.clear();
 		expect(controller.getSnapshot().created).toBeUndefined();
+	});
+
+	describe('once a new document was saved', () => {
+		const meta = { fileName: 'presentation.pptx', mimeType: 'x', reason: 'save' as const };
+		const save = async (result: { fileName?: string; keepOriginal?: boolean } | undefined) => {
+			const storage = { save: vi.fn(async () => result) };
+			const keyedHost = { ...host, storage };
+			const controller = createCloudDocumentController();
+			controller.startNew(keyedHost);
+			const view = (values = keyedHost) =>
+				resolveCloudDocumentView(null, values, controller.getSnapshot().created);
+			const key = view().documentKey;
+			await view().storage!.save(new Uint8Array([1]), meta);
+			return { controller, storage, keyedHost, view, key };
+		};
+
+		it('takes the name the storage reported, and saves there plainly', async () => {
+			const { storage, view, key } = await save({ fileName: ' New deck.pptx ' });
+			expect(view()).toMatchObject({ fileName: 'New deck.pptx', filePath: key, documentKey: key });
+			expect(view().newDocument).toBeUndefined();
+			expect(view().storage).toBe(storage);
+		});
+
+		it.each([undefined, {}, { fileName: 'Copy.pptx', keepOriginal: true }])(
+			'still has no file when the storage reported %j',
+			async (result) => {
+				const { view } = await save(result);
+				expect(view().newDocument).toBeDefined();
+				expect(view().fileName).toBeUndefined();
+			},
+		);
+
+		it('hands over to a host that follows with that name, for good', async () => {
+			const { keyedHost, view } = await save({ fileName: 'New deck.pptx' });
+			expect(view({ ...keyedHost, fileName: 'Renamed.pptx' }).fileName).toBe('New deck.pptx');
+			const followed = { ...keyedHost, fileName: 'New deck.pptx', filePath: 'host/new' };
+			expect(view(followed)).toBe(followed);
+			const later = { ...followed, fileName: 'Renamed later.pptx' };
+			expect(view(later)).toBe(later);
+		});
+
+		it('ignores a save that lands after the next New', async () => {
+			let finish: (result: { fileName: string }) => void = () => undefined;
+			const storage = {
+				save: () =>
+					new Promise<{ fileName: string }>((resolve) => {
+						finish = resolve;
+					}),
+			};
+			const keyedHost = { ...host, storage };
+			const controller = createCloudDocumentController();
+			controller.startNew(keyedHost);
+			const saved = resolveCloudDocumentView(
+				null,
+				keyedHost,
+				controller.getSnapshot().created,
+			).storage!.save(new Uint8Array([1]), meta);
+			controller.startNew(keyedHost);
+			finish({ fileName: 'First.pptx' });
+			await saved;
+			expect(controller.getSnapshot().created?.savedName).toBeUndefined();
+		});
+	});
+
+	describe('when the host passes content', () => {
+		const output = () => new Uint8Array([80, 75, 3, 4]);
+
+		it.each(['new', 'cloud'])('keeps the %s document for its own bytes', async (kind) => {
+			const controller = createCloudDocumentController();
+			if (kind === 'new') controller.startNew(host);
+			else controller.open(file(true));
+			const before = controller.getSnapshot();
+			const bytes = await controller.track(async () => output());
+			expect(controller.hostContent(bytes)).toBe(true);
+			expect(controller.hostContent(bytes.buffer)).toBe(true);
+			expect(controller.hostContent(output())).toBe(true);
+			expect(controller.getSnapshot()).toBe(before);
+
+			expect(controller.hostContent(new Uint8Array([80, 75, 3, 5]))).toBe(false);
+			expect(controller.getSnapshot()).toEqual({ file: null });
+		});
+
+		it('takes the bytes of the replaced document as another document', async () => {
+			const controller = createCloudDocumentController();
+			controller.startNew(host);
+			let finish: (bytes: Uint8Array) => void = () => undefined;
+			const old = controller.track(
+				() =>
+					new Promise<Uint8Array>((resolve) => {
+						finish = resolve;
+					}),
+			);
+			controller.startNew(host);
+			finish(output());
+			expect(controller.hostContent(await old)).toBe(false);
+			expect(controller.getSnapshot().created).toBeUndefined();
+		});
+
+		it('takes no content as no document', () => {
+			const controller = createCloudDocumentController();
+			controller.startNew(host);
+			expect(controller.hostContent(null)).toBe(false);
+			expect(controller.getSnapshot().created).toBeUndefined();
+		});
 	});
 });

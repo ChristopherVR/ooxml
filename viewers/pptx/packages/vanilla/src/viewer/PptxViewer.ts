@@ -56,6 +56,7 @@ import {
 	subtitleSettingsFromOptions,
 	THEME_CATALOG,
 	withSaveFailureToast,
+	NEW_WHILE_SHARED_TOAST,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
 	createPresenterSessionController,
@@ -591,6 +592,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.lifecycle.chrome.ribbon?.syncRibbonDisplay();
 		// The macro-format rows (File > Save As, the overflow menu) follow the open deck.
 		this.lifecycle.chrome.ribbon?.setHasMacros(this.store.get().hasMacros);
+		this.cloudDocument.subscribe(() => this.showSavedName());
 		this.editor = createEditorController({
 			doc: this.doc,
 			store: this.store,
@@ -1254,6 +1256,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		}
 	}
 
+	/** A Save As gave a new presentation its file: the title bar shows that name. */
+	private showSavedName(): void {
+		if (this.cloudDocument.getSnapshot().created?.savedName !== undefined) {
+			this.applyCloudDocument();
+		}
+	}
+
 	/** Push the document's name and edit right to the chrome after a cloud open or clear. */
 	private applyCloudDocument(): void {
 		const fileName = this.getFileName();
@@ -1318,6 +1327,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 
 	createPresentation(templateId: string): void {
+		if (this.getCollaborationState().active) {
+			this.store.set({
+				compatToasts: [
+					NEW_WHILE_SHARED_TOAST,
+					...this.store
+						.get()
+						.compatToasts.filter((toast) => toast.id !== NEW_WHILE_SHARED_TOAST.id),
+				],
+			});
+			return;
+		}
 		// The new presentation opens like a file while a deck loads or after its load failed (there
 		// is no package whose slides could be swapped), in Protected View, and when the open document
 		// has a file or name to save to, which Undo could not give back.
@@ -2612,7 +2632,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** IndexedDB key for this deck's AutoRecover snapshot. */
 	private autosaveFilePath(): string {
 		const view = this.documentView();
-		return resolveAutosaveFileKey(view.filePath ?? view.newDocument, view.fileName);
+		return resolveAutosaveFileKey(view.filePath ?? view.documentKey, view.fileName);
 	}
 
 	/** File > Options > Save > "cache retention": a one-time sweep on mount. */

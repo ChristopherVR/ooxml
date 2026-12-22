@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	DeckSaveIntent,
 	ElementBoxPatch,
 	ElementClipboardPayload,
@@ -164,6 +165,8 @@ export class EditorState {
 	readPendingInlineTextEdit?: () => PendingInlineTextEdit | undefined;
 	/** Whether the deck is open in a shared session; the viewer's collaboration wiring sets it. */
 	isSharedSession: () => boolean = () => false;
+	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
+	trackOutput?: CloudDocumentController['track'];
 	inlineListController?: InlineListController;
 	cancelInlineListEdit?: () => void;
 	/**

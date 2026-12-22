@@ -27,6 +27,7 @@ import {
 	slideSizeToCanvasPx,
 } from 'ooxml-ui/pptx';
 import type {
+	CloudDocumentController,
 	CanvasSize,
 	DeckSaveIntent,
 	DeckSaveState,
@@ -516,11 +517,25 @@ export class LoadContentService {
 	 * survive the save, mirroring React's `useSerialize` save options; core's
 	 * `PptxDocumentPropertiesUpdater` writes them back into the package.
 	 */
-	async saveSlides(
+	saveSlides(
 		slides: readonly PptxSlide[],
 		outputFormat?: PptxSaveFormat,
 		sections: readonly PptxSection[] = this.sections(),
 		password?: DeckSaveIntent | string | null,
+	): Promise<Uint8Array> {
+		const serialize = (): Promise<Uint8Array> =>
+			this.serializeSlides(slides, outputFormat, sections, password);
+		return this.trackOutput ? this.trackOutput(serialize) : serialize();
+	}
+
+	/** Tells the document's own bytes when the host hands them back (set by the file service). */
+	trackOutput: CloudDocumentController['track'] | undefined;
+
+	private async serializeSlides(
+		slides: readonly PptxSlide[],
+		outputFormat: PptxSaveFormat | undefined,
+		sections: readonly PptxSection[],
+		password: DeckSaveIntent | string | null | undefined,
 	): Promise<Uint8Array> {
 		if (!this.handler) {
 			throw new Error('No presentation is loaded.');

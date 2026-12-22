@@ -7,7 +7,7 @@
 import { BACKSTAGE_TEMPLATES, ribbonTabButtons } from 'ooxml-ui/pptx';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
-import React, { act, createRef } from 'react';
+import React, { act, createRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -399,5 +399,51 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		} finally {
 			localStorage.removeItem('pptx-viewer-prefs');
 		}
+	});
+
+	function newPresentation(): void {
+		click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
+		click(
+			[...container.querySelectorAll('button')].find((button) =>
+				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+			),
+		);
+	}
+
+	it('keeps a new presentation apart when the host echoes its content, until it is saved', async () => {
+		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
+		const ref = createRef<ViewerHandle>();
+		const first = await sampleDeck();
+		function Host() {
+			// The quick start of the documentation.
+			const [content, setContent] = useState<Uint8Array>(first);
+			return (
+				<PowerPointViewer
+					ref={ref}
+					content={content}
+					onContentChange={setContent}
+					canEdit
+					storage={{ save }}
+					fileName='Host.pptx'
+					filePath='host/Host.pptx'
+				/>
+			);
+		}
+		await act(async () => root.render(<Host />));
+		await until('the viewer to load its deck', () => (ref.current?.getSlideCount() ?? 0) > 0);
+		newPresentation();
+		await settle();
+		await act(async () => void (await ref.current!.getContent()));
+		await settle();
+		act(() => saveButton().click());
+		await until('the first save', () => save.mock.calls.length === 1);
+		expect(save.mock.calls[0]?.[1]).toMatchObject({
+			reason: 'saveAs',
+			fileName: 'presentation.pptx',
+		});
+		await settle();
+		act(() => saveButton().click());
+		await until('the second save', () => save.mock.calls.length === 2);
+		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
 	});
 });

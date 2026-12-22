@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	DeckSaveIntent,
 	DeckSavePurpose,
 	DeckWebfontProgress,
@@ -239,6 +240,8 @@ export interface UseLoadContentOptions {
 	/** Current list edit only; serialization does not blur or commit the editor. */
 	getPendingInlineEdit?: () => PendingInlineTextEdit | undefined;
 	/** The real deck while a Design gallery hover preview shows; save and recovery serialize it. */
+	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
+	trackOutput?: CloudDocumentController['track'];
 	getHeldDeck?: () =>
 		| { slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> }
 		| undefined;
@@ -689,7 +692,7 @@ export function useLoadContent(
 		}
 	};
 
-	const serialize = async (
+	const serializeDocument = async (
 		format: PptxSaveFormat | undefined,
 		purpose: DeckSavePurpose,
 		draft: InlineTextDraft | null = null,
@@ -775,6 +778,11 @@ export function useLoadContent(
 			{ ...options?.getSaveIntent?.(), purpose },
 		);
 	};
+
+	const serialize: typeof serializeDocument = (...args) =>
+		options?.trackOutput
+			? options.trackOutput(() => serializeDocument(...args))
+			: serializeDocument(...args);
 
 	// Never part of a deck: a save asked for while the rest still parses waits for it.
 	const saveAs = async (format?: PptxSaveFormat): Promise<Uint8Array> => {

@@ -268,6 +268,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		getSeedNonce: () => editor.seedNonce + editor.arrivalNonce,
 		getDirty: () => editor.dirty,
 		...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
+		trackOutput: (serialize) => (editor.trackOutput ? editor.trackOutput(serialize) : serialize()),
 		onSaved: (bytes) => options.onautosave?.(bytes),
 	});
 	// The public lifecycle, not the engine's own status (`disabled` reports as `idle`).

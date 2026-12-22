@@ -321,6 +321,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.collaboration.status.connecting': 'Connecting...',
 	'pptx.collaboration.status.disconnected': 'Disconnected',
 	'pptx.collaboration.status.error': 'Connection error',
+	'pptx.collaboration.newWhileShared':
+		'This presentation is being shared, so a new one cannot take its place. Stop sharing first.',
 	'pptx.collaboration.refused.tooLarge':
 		'A change from the shared session is too large to apply here, so sharing stopped. Your copy is unchanged.',
 	'pptx.collaboration.refused.malformed':

@@ -268,6 +268,11 @@ export async function serializeEditorState(
 	if (waiting) {
 		await waiting;
 	}
+	const serialize = (): Promise<Uint8Array> => serializeDocument(state, format);
+	return state.trackOutput ? state.trackOutput(serialize) : serialize();
+}
+
+async function serializeDocument(state: EditorState, format?: PptxSaveFormat): Promise<Uint8Array> {
 	const handler = state.getHandler();
 	if (!handler) {
 		throw new Error('No presentation is loaded.');

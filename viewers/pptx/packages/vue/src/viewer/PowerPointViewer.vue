@@ -73,6 +73,7 @@ import {
 	resolveAutosaveIntervalSeconds,
 	saveFailureMessage,
 	SAVE_FAILED_TOAST,
+	NEW_WHILE_SHARED_TOAST,
 	resolveHistoryDepth,
 	resolveAuthoredSlideRange,
 	resolveImageResolutionScale,
@@ -335,7 +336,7 @@ const cloudView = computed(() => {
 });
 const documentPath = () =>
 	cloudView.value.filePath ??
-	cloudView.value.newDocument ??
+	cloudView.value.documentKey ??
 	cloudView.value.fileName ??
 	'Untitled Presentation';
 
@@ -354,6 +355,7 @@ const source = useContentSource({
 	// File > Recent lists the host's recovery store, so it reads from it too.
 	storage: () => props.storage,
 	onDocumentReplaced: cloudDocument.clear,
+	onHostContent: cloudDocument.hostContent,
 });
 provide(ViewerStorageKey, () => props.storage);
 // The host's audience-window hand-off, for the slide show overlay that opens that window.
@@ -434,6 +436,7 @@ const deckStyleHeldDeck = shallowRef<import('ooxml-ui/pptx').HeldDeck | undefine
 // Host `fonts`: registered before the first load starts, which waits for them (bounded).
 const hostFonts = useHostFonts(() => props.fonts);
 const deck = useLoadContent(() => activeContent.value, {
+	trackOutput: cloudDocument.track,
 	preview: { getRoot: () => viewerRootRef.value, translate: (key, params) => t(key, params ?? {}) },
 	getInitialSlide: () => props.initialSlide,
 	getHeldDeck: () => deckStyleHeldDeck.value,
@@ -612,6 +615,10 @@ const compatToasts = useCompatibilityToasts({
 let createdContent: Uint8Array | null = null;
 
 function createPresentation(templateId: string): void {
+	if (collaboration.collabActive.value) {
+		compatToasts.notify(NEW_WHILE_SHARED_TOAST);
+		return;
+	}
 	const startNew = () =>
 		cloudDocument.startNew({ fileName: props.fileName, filePath: props.filePath });
 	void replacement.create({

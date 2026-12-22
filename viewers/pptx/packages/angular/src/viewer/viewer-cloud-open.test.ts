@@ -207,4 +207,22 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 		},
 		60_000,
 	);
+
+	it('keeps a new presentation apart when the host echoes its content, until it is saved', async () => {
+		const hostSave = vi.fn(async () => ({ fileName: 'Mine.pptx' }));
+		const { fileIO, view, load } = harness({ save: hostSave });
+		fileIO.contentOverride.set(await deck(2));
+		await load();
+		fileIO.startNewDocument({ fileName: 'Host.pptx', filePath: 'host/Host.pptx' });
+		fileIO.hostContent(await fileIO.getContent());
+		expect(view().newDocument).toBeDefined();
+		await fileIO.save();
+		await fileIO.save();
+		expect(hostSave.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
+			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+			expect.objectContaining({ reason: 'save', fileName: 'Mine.pptx' }),
+		]);
+		fileIO.hostContent(await deck(3));
+		expect(view().fileName).toBe('Host.pptx');
+	}, 60_000);
 });
