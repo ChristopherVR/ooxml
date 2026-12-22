@@ -18,8 +18,11 @@ it('drops the use when loading fails and tries again with the next one', async (
 		.mockResolvedValue('ready');
 	const withModule = lazyModule(load);
 	const use = vi.fn();
-	await withModule(use);
+	const failed = vi.fn();
+	await withModule(use, failed);
 	expect(use).not.toHaveBeenCalled();
-	await withModule(use);
+	expect(failed).toHaveBeenCalledExactlyOnceWith(new Error('offline'));
+	await withModule(use, failed);
 	expect(use).toHaveBeenCalledWith('ready');
+	expect(failed).toHaveBeenCalledTimes(1);
 });

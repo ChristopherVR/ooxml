@@ -408,6 +408,7 @@ function attachPrintEditing(core: EditorCore): void {
 		refreshControls: () => core.refreshControls(),
 		printActive: () => core.pages.viewMode === 'print',
 		holdLayout: (held, page) => shell.printLayout?.holdLayout(held, page),
+		reportError: (cause) => core.host.reportError(cause),
 	});
 	shell.printFloats = attachPrintFloatSelection({
 		pages: shell.printLayout.element,

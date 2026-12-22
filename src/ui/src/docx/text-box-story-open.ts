@@ -51,12 +51,13 @@ function frameOver(content: TextBoxContent, className: string): HTMLElement {
 	return frame;
 }
 
-/** The text box to open: its node and place, what it holds and the element it is drawn in. */
+/** The text box to open: its node and place, what it holds and where it is drawn. */
 export interface OpenedTextBox {
 	node: ProseMirrorNode;
 	pos: number;
 	content: TextBoxContent;
-	drawn: HTMLElement;
+	/** The element it is drawn in now: closing a story on a page draws the pages again. */
+	locate(): HTMLElement | undefined;
 	/** The class that marks the editor for the double-click listener. */
 	className: string;
 }
@@ -66,10 +67,14 @@ export function openTextBoxStory(
 	view: EditorView,
 	box: OpenedTextBox,
 ): void {
-	const { content, drawn } = box;
+	const { content } = box;
 	const { parts } = host;
-	if (!view.editable) return;
+	const shown = box.locate();
+	// Open already: a second double-click while this module was loading.
+	if (!view.editable || !shown || shown.dataset.textBoxEditing !== undefined) return;
 	parts.closeOpenStory(false);
+	const drawn = box.locate();
+	if (!drawn) return;
 	const print = host.printActive();
 	const page = Number(drawn.closest<HTMLElement>('.dve-print-page')?.dataset.pageIndex);
 	if (print) host.holdLayout(true, Number.isFinite(page) ? page : undefined);

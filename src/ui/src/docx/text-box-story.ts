@@ -41,6 +41,7 @@ export interface TextBoxStoryHost {
 	refreshControls(): void;
 	printActive(): boolean;
 	holdLayout(held: boolean, page?: number): void;
+	reportError(cause: unknown): void;
 }
 
 /** The element a selected text box is drawn in, when `event` is on it. */
@@ -58,6 +59,34 @@ function drawnBox(host: TextBoxStoryHost, view: EditorView, event: MouseEvent) {
 		return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 	};
 	return floatElements(host.pages, float.blockId, float.index).find(inside);
+}
+
+/**
+ * Finds the box drawn in `drawn` again after a layout has redrawn its page, on the same page if it
+ * is still there. Undefined when it is no longer drawn.
+ */
+function redrawnBox(host: TextBoxStoryHost, view: EditorView, drawn: HTMLElement) {
+	const pageOf = (element: HTMLElement) =>
+		element.closest<HTMLElement>('.dve-print-page')?.dataset.pageIndex;
+	const { blockId, floatIndex, sourceStart } = drawn.dataset;
+	const line = drawn.closest<HTMLElement>('.dve-print-line')?.dataset.blockId;
+	const page = pageOf(drawn);
+	return (): HTMLElement | undefined => {
+		if (drawn.isConnected) return drawn;
+		if (!host.printActive()) {
+			const dom = view.isDestroyed ? undefined : view.nodeDOM(view.state.selection.from);
+			return dom instanceof HTMLElement ? dom : undefined;
+		}
+		const found =
+			floatIndex === undefined
+				? [...host.pages.querySelectorAll<HTMLElement>('.dve-print-picture')].filter(
+						(picture) =>
+							picture.dataset.sourceStart === sourceStart &&
+							picture.closest<HTMLElement>('.dve-print-line')?.dataset.blockId === line,
+					)
+				: floatElements(host.pages, blockId ?? '', Number(floatIndex));
+		return found.find((element) => pageOf(element) === page) ?? found[0];
+	};
 }
 
 /**
@@ -83,21 +112,24 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		const { node } = selection;
+		const locate = redrawnBox(host, view, drawn);
 		void import('./text-box-story-open').then(
 			({ openTextBoxStory }) => {
 				// The document may have changed while the editor was loaded for the first time.
 				const now = view.isDestroyed ? undefined : view.state.selection;
-				if (controller.signal.aborted || !drawn.isConnected) return;
+				if (controller.signal.aborted) return;
 				if (now instanceof NodeSelection && now.node === node)
 					openTextBoxStory(host, view, {
 						node,
 						pos: now.from,
 						content,
-						drawn,
+						locate,
 						className: TEXT_BOX_EDITOR_CLASS,
 					});
 			},
-			() => undefined,
+			(cause: unknown) => {
+				if (!controller.signal.aborted) host.reportError(cause);
+			},
 		);
 	};
 	for (const surface of [host.pages, host.paper])
