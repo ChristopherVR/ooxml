@@ -12,6 +12,7 @@ import {
 } from '../render';
 import type { RibbonGalleryDescriptor, RibbonGalleryItem } from '../render';
 import type { TableDrawToolSession } from '../dom/table-draw-tool';
+import { loadForCommand, loadOnDemand, onDemand } from '../on-demand-loader';
 import { attachControlStyles } from './control-styles';
 import { bridgeCss } from './office-token-bridge';
 import { attachRibbonGalleryStyles } from './ribbon-gallery-styles';
@@ -122,6 +123,7 @@ interface RunningTool {
 }
 
 interface SharedGallery extends HTMLElement {
+	open: boolean;
 	readonly trigger: HTMLButtonElement;
 	triggerIcon(): Element | null;
 	attributeChangedCallback(): void;
@@ -198,8 +200,40 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 			super.disconnectedCallback();
 			this.#unwatch?.();
 			this.#unwatch = undefined;
+			this.#loading?.abort();
 			this.#descriptor?.command?.canvasTool?.end();
 			this.#stopTool();
+		}
+		#loading: AbortController | undefined;
+		/** Load the commands that are not in the page yet, offering Retry when that fails. */
+		async #load() {
+			this.#loading?.abort();
+			const { signal } = (this.#loading = new AbortController());
+			const code = await loadForCommand(loadOnDemand, {
+				host: this,
+				title: this.#descriptor
+					? caption(this.#t, this.#descriptor.labelKey, this.#descriptor.label)
+					: '',
+				translate: (key) => this.#t(key),
+				signal,
+			});
+			return { code, wanted: !signal.aborted };
+		}
+		override get open(): boolean {
+			return super.open;
+		}
+		override set open(value: boolean) {
+			const pending = value && !this.#descriptor?.disabled && this.#descriptor?.onDemand;
+			if (!pending) {
+				super.open = value;
+			} else if (onDemand()) {
+				this.descriptor = pending();
+				super.open = true;
+			} else {
+				void this.#load().then(({ code, wanted }) => {
+					if (code && wanted) this.open = true;
+				});
+			}
 		}
 		#unwatch: (() => void) | undefined;
 		/** Follow the viewer state a live descriptor shows (the Draw Borders pen). */
@@ -218,6 +252,7 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 		}
 		#tool: RunningTool | undefined;
 		#stopTool(): void {
+			if (this.#tool && !this.#tool.session) this.#loading?.abort();
 			this.#tool?.session?.stop();
 			this.#tool = undefined;
 		}
@@ -235,9 +270,8 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 			this.#stopTool();
 			const run: RunningTool = { name: wanted.tool };
 			this.#tool = run;
-			void import('../dom/table-draw-tool').then(({ startTableDrawTool }) => {
-				if (this.#tool !== run) return;
-				run.session = startTableDrawTool({
+			const start = (code: NonNullable<ReturnType<typeof onDemand>>) => {
+				run.session = code.startTableDrawTool({
 					anchor: this,
 					tool: wanted.tool,
 					color: this.#descriptor?.command?.canvasTool?.color ?? wanted.color,
@@ -256,6 +290,17 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 					},
 					onEnd: () => this.#descriptor?.command?.canvasTool?.end(),
 				});
+			};
+			const ready = onDemand();
+			if (ready) {
+				start(ready);
+				return;
+			}
+			void this.#load().then(({ code }) => {
+				if (this.#tool !== run) return;
+				if (code) start(code);
+				// The button must not stay pressed without a tool.
+				else this.#descriptor?.command?.canvasTool?.end();
 			});
 		}
 		/** The ribbon control's own artwork when it has one, else the named pptx glyph. */

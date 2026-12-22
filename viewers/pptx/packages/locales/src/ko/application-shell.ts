@@ -106,6 +106,8 @@ export const translations = {
 	'pptx.common.loading': '로드하는 중…',
 	'pptx.common.remove': '제거',
 	'pptx.common.cancel': '취소',
+	'pptx.common.loadFailed':
+		'편집기의 이 부분을 불러오지 못했습니다. 네트워크 연결을 확인한 후 다시 시도하세요.',
 	'pptx.common.insert': '삽입',
 	'pptx.toolbar.present': '발표',
 	'pptx.toolbar.save': '저장',

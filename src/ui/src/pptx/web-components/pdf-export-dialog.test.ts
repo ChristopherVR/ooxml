@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { loadOnDemand } from '../on-demand-loader';
 import { choosePdfExportSelection, registerPptxWebControls } from './index';
 import type { PptxUiPdfExportDialogElement } from './index';
 import type { PptxUiSelectElement } from './select-value';
 
-beforeAll(registerPptxWebControls);
+beforeAll(async () => {
+	registerPptxWebControls();
+	await loadOnDemand();
+});
 afterEach(() => document.body.replaceChildren());
 
 type Shadowed = HTMLElement & { shadowRoot: ShadowRoot };

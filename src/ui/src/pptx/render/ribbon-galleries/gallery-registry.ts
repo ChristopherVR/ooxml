@@ -33,7 +33,7 @@ import { SMARTART_COMMAND_MODULES } from './smartart-commands';
 import { SMARTART_LAYOUTS_GALLERY } from './smartart-layouts-gallery';
 import { SMARTART_STYLES_GALLERY } from './smartart-styles-gallery';
 import { TABLE_DRAW_TABLE_COMMAND, TABLE_ERASER_COMMAND } from './table-draw-galleries';
-import { TABLE_EFFECTS_GALLERY } from './table-effects-gallery';
+import { TABLE_EFFECTS_COMMAND } from './table-effects-command';
 import { TABLE_BORDERS_GALLERY } from './table-borders-gallery';
 import {
 	TABLE_PEN_COLOR_GALLERY,
@@ -82,7 +82,7 @@ const MODULES: Record<RibbonGalleryId, RibbonGalleryModule> = {
 	tablePenColor: TABLE_PEN_COLOR_GALLERY,
 	tableDrawTable: TABLE_DRAW_TABLE_COMMAND,
 	tableEraser: TABLE_ERASER_COMMAND,
-	tableEffects: TABLE_EFFECTS_GALLERY,
+	tableEffects: TABLE_EFFECTS_COMMAND,
 	chartStyles: CHART_STYLES_GALLERY,
 	chartColors: CHART_COLORS_GALLERY,
 	chartQuickLayout: CHART_QUICK_LAYOUT_GALLERY,

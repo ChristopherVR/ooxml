@@ -2,13 +2,14 @@
 import type { TablePptxElement } from 'ooxml-core/pptx';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
+import { loadOnDemand } from '../on-demand-loader';
 import { applyRibbonGalleryItem, buildRibbonGallery, createTableBorderPen } from '../render';
 import { registerPptxWebControls } from '../web-components';
 
 beforeAll(async () => {
 	registerPptxWebControls();
 	// The ribbon button loads the tool on first use; have it ready, however busy the machine is.
-	await import('./table-draw-tool');
+	await loadOnDemand();
 });
 afterEach(() => document.body.replaceChildren());
 

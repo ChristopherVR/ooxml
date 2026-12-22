@@ -48,4 +48,3 @@ export {
 export { buildNotesPrintHtml } from './notes-print';
 export { handleNotesFieldKey } from './notes-keys';
 export type { NotesPageChange, NotesPageLayout, NotesPageViewState } from './notes-page';
-export { isFaintOnNotesPage, notesPageLayout } from './notes-page';

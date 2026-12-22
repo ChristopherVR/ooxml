@@ -2,8 +2,8 @@
  * Home > Convert to SmartArt: the shared SmartArt picker over every built-in layout, by category,
  * without its items editor (the selected text box supplies the items).
  *
- * Loaded on demand from the Home strip, together with the built-in layout library (a separate
- * chunk), so a viewer that never opens it pays for neither.
+ * Loaded on demand from the Home strip (`on-demand.ts`); the strip loads the built-in layout
+ * library, a separate chunk, before it opens the picker.
  *
  * @module web-components/convert-to-smartart-dialog
  */
@@ -13,11 +13,12 @@ import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { defineSmartArtPicker, type OfficeUiSmartArtPicker } from '../../smartart/smartart-picker';
 import { smartArtLayoutNameKey } from '../render/ribbon-galleries/smartart-layouts-gallery';
 import { SMARTART_LAYOUT_LABEL_KEYS } from '../render/schema-label-keys';
-import { preloadSmartArtBuiltinLayouts } from '../render/smartart-builtin-layouts';
+import type { requireSmartArtBuiltinLayouts } from '../render/smartart-builtin-layouts';
 
 /** Resolves with the chosen built-in layout id, or `undefined` when the dialog is cancelled. */
 export function pickSmartArtLayout(
 	host: HTMLElement,
+	library: Awaited<ReturnType<typeof requireSmartArtBuiltinLayouts>>,
 	text: (key: string, fallback: string) => string,
 	notice = '',
 ): Promise<string | undefined> {
@@ -57,30 +58,20 @@ export function pickSmartArtLayout(
 		frame.dialog.addEventListener('keydown', (event) => event.stopPropagation());
 		picker.addEventListener('office-smartart-change', sync);
 		picker.addEventListener('office-smartart-activate', choose);
+		const entries = library.listBuiltinSmartArtLayouts();
+		picker.categories = DIAGRAM_NAMED_LAYOUT_CATEGORIES.filter(([id]) =>
+			entries.some((entry) => entry.category === id),
+		).map(([id, label]) => ({
+			id,
+			label: text(SMARTART_LAYOUT_LABEL_KEYS[id] ?? `pptx.smartart.category.${id}`, label),
+		}));
+		picker.layouts = entries.map((entry) => ({
+			id: entry.id,
+			category: entry.category,
+			label: text(smartArtLayoutNameKey(entry.title), entry.title),
+			family: entry.category,
+		}));
 		sync();
 		frame.dialog.show();
-		void preloadSmartArtBuiltinLayouts().then((library) => {
-			if (!library) {
-				status.textContent = text(
-					'pptx.gallery.convertToSmartArt.failed',
-					'This text could not be converted to SmartArt.',
-				);
-				return;
-			}
-			const entries = library.listBuiltinSmartArtLayouts();
-			picker.categories = DIAGRAM_NAMED_LAYOUT_CATEGORIES.filter(([id]) =>
-				entries.some((entry) => entry.category === id),
-			).map(([id, label]) => ({
-				id,
-				label: text(SMARTART_LAYOUT_LABEL_KEYS[id] ?? `pptx.smartart.category.${id}`, label),
-			}));
-			picker.layouts = entries.map((entry) => ({
-				id: entry.id,
-				category: entry.category,
-				label: text(smartArtLayoutNameKey(entry.title), entry.title),
-				family: entry.category,
-			}));
-			sync();
-		});
 	});
 }

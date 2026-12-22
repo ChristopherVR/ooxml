@@ -113,6 +113,8 @@ export const translations = {
 	'pptx.themes.gallery.ariaLabel': 'Galería temática',
 	'pptx.themes.gallery.importTheme': 'Importar tema',
 	'pptx.common.cancel': 'Cancelar',
+	'pptx.common.loadFailed':
+		'No se pudo cargar esta parte del editor. Compruebe la conexión de red y vuelva a intentarlo.',
 	'pptx.common.insert': 'Insertar',
 	'pptx.toolbar.present': 'Presentar',
 	'pptx.toolbar.save': 'Guardar',

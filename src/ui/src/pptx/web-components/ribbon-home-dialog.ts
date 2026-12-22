@@ -1,4 +1,6 @@
+import { loadForCommand, loadOnDemand } from '../on-demand-loader';
 import { homeControlKey, homeLabel } from '../render';
+import { requireSmartArtBuiltinLayouts } from '../render/smartart-builtin-layouts';
 import type { RibbonHomeControlSpec, RibbonHomeViewState } from '../render';
 import { addButtonContent, makeHomeButton, syncHomeButton } from './ribbon-home-button';
 import type { HomeControl, HomeControlContext } from './ribbon-home-controls';
@@ -19,6 +21,25 @@ export function buildDialogControl(
 		const labelKey = state.controls[key]?.gallery?.descriptor?.noticeKey;
 		return labelKey ? homeLabel(state, labelKey, labelKey) : '';
 	};
+	const pick = async () => {
+		const code = await loadForCommand(
+			async () => ({
+				...(await loadOnDemand()),
+				library: await requireSmartArtBuiltinLayouts(),
+			}),
+			{
+				host: button,
+				title: homeLabel(state, control.labelKey, 'Convert to SmartArt'),
+				translate: (labelKey) => homeLabel(state, labelKey, labelKey),
+			},
+		);
+		return code?.pickSmartArtLayout(
+			button.parentElement ?? ctx.doc.body,
+			code.library,
+			(label, fallback) => homeLabel(state, label, fallback),
+			notice(),
+		);
+	};
 	const button = makeHomeButton(ctx.doc, control, () => {
 		if (open) return;
 		open = true;
@@ -27,22 +48,15 @@ export function buildDialogControl(
 			open = false;
 			button.setAttribute('aria-expanded', 'false');
 		};
-		void import('./convert-to-smartart-dialog').then(
-			({ pickSmartArtLayout }) =>
-				pickSmartArtLayout(
-					button.parentElement ?? ctx.doc.body,
-					(label, fallback) => homeLabel(state, label, fallback),
-					notice(),
-				).then((layoutId) => {
-					closed();
-					if (layoutId && !button.disabled) {
-						ctx.request({ id: control.id, value: layoutId });
-					} else {
-						button.focus();
-					}
-				}),
-			closed,
-		);
+		void pick()
+			.then((layoutId) => {
+				if (layoutId && !button.disabled) {
+					ctx.request({ id: control.id, value: layoutId });
+				} else {
+					button.focus();
+				}
+			})
+			.finally(closed);
 	});
 	addButtonContent(ctx.doc, button, control);
 	button.dataset.ribbonControl = control.id;

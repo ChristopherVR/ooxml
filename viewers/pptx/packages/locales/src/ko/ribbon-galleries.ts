@@ -47,7 +47,6 @@ export const translations = {
 	'pptx.gallery.convertToSmartArt.needsText':
 		'SmartArt로 변환(텍스트가 있는 텍스트 상자를 선택하세요. 최대 300개 단락, 수식 제외)',
 	'pptx.gallery.convertToSmartArt.linksLost': '이 텍스트의 링크가 제거됩니다.',
-	'pptx.gallery.convertToSmartArt.failed': '이 텍스트를 SmartArt로 변환할 수 없습니다.',
 	'pptx.gallery.alignText.title': '텍스트 맞춤',
 	'pptx.gallery.alignText.top': '위쪽',
 	'pptx.gallery.alignText.middle': '중간',

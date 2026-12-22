@@ -1,0 +1,13 @@
+/**
+ * The commands that load on first use, as one module. Import it only through
+ * `on-demand-loader.ts`: a static import would put all of this in every page.
+ *
+ * @module on-demand
+ */
+export { startTableDrawTool } from './dom/table-draw-tool';
+export { convertTextToSmartArt } from './render/ribbon-galleries/convert-to-smartart';
+export { tableStrokePatch } from './render/ribbon-galleries/table-draw-stroke';
+export { TABLE_EFFECTS_GALLERY } from './render/ribbon-galleries/table-effects-gallery';
+export { pickSmartArtLayout } from './web-components/convert-to-smartart-dialog';
+export { NotesPageBody } from './web-components/notes-page-body';
+export { createPdfExportDialogView } from './web-components/pdf-export-dialog-view';

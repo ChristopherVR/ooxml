@@ -48,8 +48,6 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.convertToSmartArt.needsText':
 		'In SmartArt konvertieren (Textfeld mit Text auswählen, höchstens 300 Absätze und keine Formeln)',
 	'pptx.gallery.convertToSmartArt.linksLost': 'Die Links in diesem Text werden entfernt.',
-	'pptx.gallery.convertToSmartArt.failed':
-		'Dieser Text konnte nicht in SmartArt konvertiert werden.',
 	'pptx.gallery.alignText.title': 'Text ausrichten',
 	'pptx.gallery.alignText.top': 'Oben',
 	'pptx.gallery.alignText.middle': 'Mitte',

@@ -112,6 +112,8 @@ export const translations = {
 	'pptx.themes.gallery.ariaLabel': 'Galerie thématique',
 	'pptx.themes.gallery.importTheme': 'Importer un thème',
 	'pptx.common.cancel': 'Annuler',
+	'pptx.common.loadFailed':
+		'Cette partie de l’éditeur n’a pas pu être chargée. Vérifiez votre connexion réseau, puis réessayez.',
 	'pptx.common.insert': 'Insérer',
 	'pptx.toolbar.present': 'Présenter',
 	'pptx.toolbar.save': 'Sauvegarder',

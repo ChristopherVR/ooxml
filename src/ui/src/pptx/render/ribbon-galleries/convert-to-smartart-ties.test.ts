@@ -6,6 +6,7 @@ import { PptxHandler } from 'ooxml-core/pptx';
 import JSZip from 'jszip';
 import { beforeAll, expect, it } from 'vitest';
 
+import { loadOnDemand } from '../../on-demand-loader';
 import { preloadSmartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import { canConvertToSmartArt } from './convert-to-smartart-gallery';
 import { replaceElementInList } from './gallery-element-patch';
@@ -17,6 +18,7 @@ const buffer = (bytes: Uint8Array) =>
 	bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
 beforeAll(async () => {
+	await loadOnDemand();
 	await preloadSmartArtBuiltinLayouts();
 });
 

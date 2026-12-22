@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import type { PptxSlide } from 'ooxml-core/pptx';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadOnDemand } from '../on-demand-loader';
 import type { NotesPageViewState } from '../render';
 import { definePptxNotesPage } from './notes-page';
 
 definePptxNotesPage(customElements);
+beforeAll(async () => void (await loadOnDemand()));
 
 const slide = (id: string, notes: string): PptxSlide => ({
 	id,

@@ -1,6 +1,7 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { loadOnDemand } from '../../on-demand-loader';
 import { preloadSmartArtBuiltinLayouts, smartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import { canConvertToSmartArt, MAX_SMARTART_PARAGRAPHS } from './convert-to-smartart-gallery';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
@@ -26,6 +27,7 @@ const box = (extra: object = {}): PptxElement =>
 	}) as PptxElement;
 
 beforeAll(async () => {
+	await loadOnDemand();
 	await preloadSmartArtBuiltinLayouts();
 });
 

@@ -107,6 +107,8 @@ export const translations = {
 	'pptx.common.loading': '読み込んでいます…',
 	'pptx.common.remove': '削除',
 	'pptx.common.cancel': 'キャンセル',
+	'pptx.common.loadFailed':
+		'エディターのこの部分を読み込めませんでした。ネットワーク接続を確認してから、もう一度お試しください。',
 	'pptx.common.insert': '挿入',
 	'pptx.toolbar.present': '発表',
 	'pptx.toolbar.save': '保存',

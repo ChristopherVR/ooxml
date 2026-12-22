@@ -106,6 +106,7 @@ export const translations = {
 	'pptx.common.loading': '加载中…',
 	'pptx.common.remove': '移除',
 	'pptx.common.cancel': '取消',
+	'pptx.common.loadFailed': '无法加载编辑器的这一部分。请检查网络连接，然后重试。',
 	'pptx.common.insert': '插入',
 	'pptx.toolbar.present': '放映',
 	'pptx.toolbar.save': '保存',

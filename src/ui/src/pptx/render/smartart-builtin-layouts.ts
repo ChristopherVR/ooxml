@@ -24,6 +24,14 @@ export function preloadSmartArtBuiltinLayouts(): Promise<BuiltinLayouts | undefi
 	return loading;
 }
 
+/** Load the library for a command that needs it, trying again after an earlier failure. */
+export async function requireSmartArtBuiltinLayouts(): Promise<BuiltinLayouts> {
+	const library = await preloadSmartArtBuiltinLayouts();
+	if (library) return library;
+	loading = undefined;
+	throw new Error('The SmartArt layouts could not be loaded.');
+}
+
 /** The library when it has finished loading, else `undefined` (and a load is started). */
 export function smartArtBuiltinLayouts(): BuiltinLayouts | undefined {
 	if (!loaded) {

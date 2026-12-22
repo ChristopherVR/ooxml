@@ -46,7 +46,6 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.convertToSmartArt.needsText':
 		'转换为 SmartArt（请选择包含文字的文本框，最多 300 个段落且不含公式）',
 	'pptx.gallery.convertToSmartArt.linksLost': '此文本中的链接将被删除。',
-	'pptx.gallery.convertToSmartArt.failed': '无法将此文本转换为 SmartArt。',
 	'pptx.gallery.alignText.title': '对齐文本',
 	'pptx.gallery.alignText.top': '顶端对齐',
 	'pptx.gallery.alignText.middle': '中部对齐',

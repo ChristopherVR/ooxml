@@ -211,6 +211,11 @@ export interface RibbonGalleryDescriptor {
 	 * `rebuild()` when that state changes, so a binding need not rebuild its context for it.
 	 */
 	live?: RibbonGalleryLiveSource;
+	/**
+	 * Set while the gallery's entries have not been downloaded: opening it loads the commands of
+	 * `on-demand.ts` first and shows the descriptor this returns.
+	 */
+	onDemand?: () => RibbonGalleryDescriptor;
 }
 
 /** See {@link RibbonGalleryDescriptor.live}. */

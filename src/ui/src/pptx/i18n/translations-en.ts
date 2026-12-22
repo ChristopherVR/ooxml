@@ -1309,6 +1309,8 @@ export const translationsEn: Record<string, string> = {
 
 	// Common (pptx-prefixed namespace - distinct from the bare common.* used elsewhere)
 	'pptx.common.cancel': 'Cancel',
+	'pptx.common.loadFailed':
+		'This part of the editor could not be loaded. Check your network connection, then retry.',
 	'pptx.common.insert': 'Insert',
 
 	// Compare (additions)

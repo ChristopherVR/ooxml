@@ -1,6 +1,7 @@
 import type { PptxSlide, TablePptxElement } from 'ooxml-core/pptx';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { loadOnDemand } from '../../on-demand-loader';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
 import type { RibbonGalleryContext } from './gallery-types';
 import { createTableBorderPen } from './table-border-pen';
@@ -29,6 +30,8 @@ const cells = (result: ReturnType<typeof applyRibbonGalleryItem>) => {
 	const { tableData } = result.patch as TablePptxElement;
 	return { id: result.elementId, columns: tableData!.columnWidths, rows: tableData!.rows };
 };
+
+beforeAll(async () => void (await loadOnDemand()));
 
 describe('Table Design > Draw Table and Eraser', () => {
 	it('toggles the one tool that is on, and hands the element what to run', () => {

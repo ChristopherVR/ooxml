@@ -1,6 +1,7 @@
 import type { PptxThemeColorScheme, TablePptxElement } from 'ooxml-core/pptx';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
+import { loadOnDemand } from '../../on-demand-loader';
 import { tableFrameCss } from '../table-style';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
 import type { RibbonGalleryContext } from './gallery-types';
@@ -27,6 +28,8 @@ const applied = (element: TablePptxElement) =>
 	buildRibbonGallery('tableEffects', { element }).sections.flatMap((section) =>
 		section.items.filter((item) => item.applied).map((item) => item.id),
 	);
+
+beforeAll(async () => void (await loadOnDemand()));
 
 describe('Table Design > Effects', () => {
 	it('offers Cell Bevel, Shadow and Reflection, with nothing applied on a plain table', () => {
