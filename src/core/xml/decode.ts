@@ -1,8 +1,4 @@
-import {
-	decodeUtf16BeReplacing,
-	decodeUtf16LeReplacing,
-	decodeUtf8KeepingBom,
-} from './decode-replacing';
+import { decodeUtf8KeepingBom } from './decode-replacing';
 import { decodeXmlBytesStrict } from './decode-strict';
 import { XML_UTF16_BE, XML_UTF16_LE, xmlEncodingCode } from './xml-byte-order';
 
@@ -18,8 +14,6 @@ export function xmlEncodingOf(bytes: Uint8Array): 'utf-8' | 'utf-16le' | 'utf-16
 	return 'utf-8';
 }
 
-const UTF8_STRIP_BOM = new TextDecoder('utf-8');
-
 /**
  * {@link xmlEncodingOf} applied: the decoded text, without its byte order mark. Malformed bytes
  * throw unless `fatal` is false, when they read as U+FFFD (as a lenient loader wants).
@@ -28,11 +22,7 @@ export function decodeXmlBytes(
 	bytes: Uint8Array,
 	{ fatal = true }: { fatal?: boolean } = {},
 ): string {
-	if (fatal) return decodeXmlBytesStrict(bytes);
-	const encoding = xmlEncodingOf(bytes);
-	if (encoding === 'utf-16le') return decodeUtf16LeReplacing(bytes);
-	if (encoding === 'utf-16be') return decodeUtf16BeReplacing(bytes);
-	return UTF8_STRIP_BOM.decode(bytes);
+	return fatal ? decodeXmlBytesStrict(bytes) : new TextDecoder(xmlEncodingOf(bytes)).decode(bytes);
 }
 
 /** How many leading characters of a UTF-16 part are searched for its XML declaration. */
