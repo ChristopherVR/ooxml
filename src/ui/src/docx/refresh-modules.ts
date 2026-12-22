@@ -3,7 +3,7 @@
 // every keystroke's refresh, so each is imported once and its promise kept.
 
 /** `load`, run once; a load that fails is tried again on the next call. */
-function once<T>(load: () => Promise<T>): () => Promise<T> {
+export function once<T>(load: () => Promise<T>): () => Promise<T> {
 	let loading: Promise<T> | undefined;
 	return () =>
 		(loading ??= load().catch((cause: unknown) => {

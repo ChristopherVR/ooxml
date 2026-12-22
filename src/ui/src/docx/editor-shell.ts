@@ -319,12 +319,15 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	const body = document.createElement('div');
 	body.className = 'dve-body';
 	body.dataset.officeAddInDock = '';
-	shell.chartFormat = chartFormatPaneSlot({
-		view: () => core.targetView(),
-		theme: () => core.model.theme,
-		locale: () => core.locale,
-		canEdit: () => core.canEditBody(),
-	});
+	shell.chartFormat = chartFormatPaneSlot(
+		{
+			view: () => core.targetView(),
+			theme: () => core.model.theme,
+			locale: () => core.locale,
+			canEdit: () => core.canEditBody(),
+		},
+		core.host.reportError,
+	);
 	body.append(
 		shell.navigator.element,
 		shell.headings.element,
