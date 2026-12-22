@@ -10,6 +10,7 @@ import type { AlternateContentBlock } from '../../utils';
 import { applyActiveXControlsToSlide, SHAPE_TREE_ELEMENT_TAGS } from '../../utils';
 import { usesModernCommentFormat } from '../../utils/comment-thread-format';
 import { saveModernSlideComments } from '../../utils/modern-comment-package';
+import { MODERN_COMMENT_RELATIONSHIP } from '../../utils/modern-comment-xml';
 import { slideBackgroundGradientToWrite } from '../../utils/slide-background-gradient';
 import { saveSlideSynchronization } from '../../utils/slide-synchronization';
 import { buildClrMapOverrideXml } from '../../utils/theme-override-utils';
@@ -277,6 +278,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		);
 		const reportKeptPart = (path: string) =>
 			this.compatibilityService.reportWarning(refusedPartWarning(path, 'save', slide.id));
+		// New comments of a format whose part cannot be read go to a new part.
+		for (const format of ['legacy', 'modern'] as const) {
+			const path = keptComments[format];
+			const isNew = (comment: PptxComment) =>
+				usesModernCommentFormat(comment) === (format === 'modern') &&
+				(format === 'modern' || String(comment.text || '').trim() !== '');
+			if (!path || !slide.comments?.some(isNew)) continue;
+			reportKeptPart(path);
+			delete keptComments[format];
+			if (format === 'legacy')
+				slideRelationshipRegistry.removeCommentRelationships(
+					constants.slideCommentRelationshipType,
+				);
+			else slideRelationshipRegistry.removeRelationshipsByType(MODERN_COMMENT_RELATIONSHIP);
+		}
 		const existingCommentRelationship = keptComments.legacy
 			? undefined
 			: slideRelationshipRegistry.removeCommentRelationships(
@@ -468,13 +484,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}),
 		});
 
-		for (const [path, modern] of [
-			[keptComments.legacy, false],
-			[keptComments.modern, true],
-		] as const) {
-			if (path && slide.comments?.some((comment) => usesModernCommentFormat(comment) === modern))
-				reportKeptPart(path);
-		}
 		if (existingCommentRelationship)
 			this.slideCommentPartWriter.writeComments({
 				slide,

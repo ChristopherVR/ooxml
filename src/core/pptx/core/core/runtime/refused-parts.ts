@@ -3,8 +3,9 @@
  *
  * A deck opens without its comments, notes or theme variants, so such a part is treated as absent
  * and named in a warning. A save must not take "absent" for "deleted": it asks here whether a part
- * is refused, and then leaves the part, its relationship and its content type as they are. The
- * answer comes from the part itself, so it also holds for a copy that the save made of it.
+ * is refused, and then leaves the part, its relationship and its content type as they are. New
+ * notes or comments go to a new part instead, and the old bytes stay in that file without a
+ * relationship. The answer comes from the part itself, so it also holds for a copy of it.
  *
  * @module refused-parts
  */
@@ -42,8 +43,10 @@ export function refusedPartWarning(
 		code: when === 'load' ? 'OPTIONAL_PART_NOT_READ' : 'SAVE_UNREAD_PART_KEPT',
 		message:
 			when === 'load'
-				? 'A part does not start with markup and was not read. A save keeps it unchanged.'
-				: 'A part could not be read, so it was kept unchanged and new content for it was not saved.',
+				? 'A part does not start with markup and was not read. A save leaves it in the file unless new content takes its place.'
+				: path.toLowerCase().includes('authors')
+					? 'The list of comment authors could not be read. It was kept, and the names of new authors were not saved.'
+					: 'A part could not be read. New content was saved in a new part, and the old part stays in this file unused.',
 		scope: when === 'save' ? 'save' : slideId ? 'slide' : 'presentation',
 		...(slideId && { slideId }),
 		xmlPath: path,

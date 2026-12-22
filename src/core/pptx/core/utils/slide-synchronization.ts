@@ -80,7 +80,7 @@ export async function saveSlideSynchronization(input: {
 	nextRelationshipId: () => string;
 	relationshipType: string;
 	contentType?: string;
-	/** Called when the slide has a part that cannot be read, which is then kept. */
+	/** Called when the slide has a part that cannot be read, which a new part then replaces. */
 	refused?: (path: string) => void;
 }): Promise<void> {
 	const sync = input.slide.slideSynchronization;
@@ -90,11 +90,9 @@ export async function saveSlideSynchronization(input: {
 	let relationship = input.relationships.find(isSlideSyncRelationship);
 	const target = String(relationship?.['@_Target'] || '').trim();
 	const existing = target && resolvePartPath(input.slide.id, target);
-	if (existing && (await isRefusedPart(input.zip, existing))) {
-		input.refused?.(existing);
-		return;
-	}
-	const partPath = sync.partPath || nextSlideSyncPath(input.zip.files || {});
+	const refused = existing && (await isRefusedPart(input.zip, existing));
+	if (refused) input.refused?.(existing);
+	const partPath = (!refused && sync.partPath) || nextSlideSyncPath(input.zip.files || {});
 	if (!relationship) {
 		relationship = {};
 		input.relationships.push(relationship);

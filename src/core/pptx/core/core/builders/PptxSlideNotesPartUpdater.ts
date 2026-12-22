@@ -88,9 +88,13 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		}
 
 		if (!startsWithMarkup(notesXml)) {
-			init.compatibilityReporter.reportWarning(
-				refusedPartWarning(notesPath, 'save', init.slide.id),
-			);
+			// The part was not read, so new notes get a part of their own and no notes change nothing.
+			const written = init.slide.notes || init.slide.notesSegments?.some(({ text }) => text);
+			if (written && (await this.createNotesPart(init, String(notesRelationship['@_Type'])))) {
+				init.compatibilityReporter.reportWarning(
+					refusedPartWarning(notesPath, 'save', init.slide.id),
+				);
+			}
 			return;
 		}
 
@@ -146,14 +150,19 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		});
 	}
 
-	private async createNotesPart(init: PptxSlideNotesPartUpdaterInput): Promise<void> {
+	/** Writes the notes to a new part, in place of the slide's relationships of type `replaced`. */
+	private async createNotesPart(
+		init: PptxSlideNotesPartUpdaterInput,
+		replaced?: string,
+	): Promise<boolean> {
 		const notesMasterPath = Object.keys(init.zip.files).find((path) =>
 			/^ppt\/notesMasters\/notesMaster\d+\.xml$/u.test(path),
 		);
 		if (!notesMasterPath) {
 			this.reportMissingNotesRelationship(init);
-			return;
+			return false;
 		}
+		if (replaced) init.relationshipRegistry.removeRelationshipsByType(replaced);
 		const notesPath = this.nextNotesPartPath(init.zip);
 		const fileName = notesPath.slice(notesPath.lastIndexOf('/') + 1);
 		const strict = init.slideNotesRelationshipType.startsWith('http://purl.oclc.org/');
@@ -191,6 +200,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			this.buildRelationships(init, relationships),
 		);
 		await this.addNotesContentType(init, notesPath);
+		return true;
 	}
 
 	private nextNotesPartPath(zip: JSZip): string {

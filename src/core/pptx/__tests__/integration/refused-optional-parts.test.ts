@@ -8,7 +8,8 @@ import type { PptxComment, PptxSlide } from '../../core/types';
 
 /**
  * A part with text in front of its markup is refused. A deck can do without the parts below, so it
- * opens, says so, and a save keeps the part, its relationship and its content type.
+ * opens, says so, and a save keeps the part, its relationship and its content type. New notes and
+ * comments go to a new part.
  */
 type Parts = Record<string, Uint8Array>;
 
@@ -116,28 +117,84 @@ describe.each(cases)('a deck in which %s cannot be read', (_name, build, pattern
 	});
 });
 
+/** The paths of parts that `pattern` matches and that some relationship of the package names. */
+function linked(parts: Parts, pattern: RegExp): string[] {
+	const rels = Object.keys(parts)
+		.filter((name) => name.endsWith('.rels'))
+		.map((name) => strFromU8(parts[name]!))
+		.join('');
+	return Object.keys(parts).filter(
+		(name) => pattern.test(name) && rels.includes(`/${name.slice(name.lastIndexOf('/') + 1)}"`),
+	);
+}
+
 describe('new content for a part that cannot be read', () => {
-	it.each<[string, () => Promise<Parts>, RegExp, (slide: PptxSlide) => void]>([
+	const thread: PptxComment = { ...comment, id: 'new', format: 'modern' };
+	it.each<
+		[
+			string,
+			() => Promise<Parts>,
+			RegExp,
+			(slide: PptxSlide) => void,
+			(slide: PptxSlide) => unknown,
+		]
+	>([
 		[
 			'a comment',
 			withComments,
 			/^ppt\/comments\/comment\d+\.xml$/u,
 			(slide) => void (slide.comments = [comment]),
+			(slide) => slide.comments?.map(({ text }) => text),
 		],
 		[
-			'a comment of a new author',
-			withComments,
-			/^ppt\/commentAuthors\.xml$/u,
-			(slide) => slide.comments!.push({ ...comment, id: '1', author: 'Bo Example' }),
+			'a threaded comment',
+			withThreads,
+			/^ppt\/comments\/modernComment[^/]*\.xml$/u,
+			(slide) => void (slide.comments = [thread]),
+			(slide) => slide.comments?.map(({ text }) => text),
 		],
-		['notes', withNotes, /^ppt\/notesSlides\/[^/]+\.xml$/u, (slide) => void (slide.notes = 'New')],
-	])('is not saved over it, with a warning: %s', async (_name, build, pattern, change) => {
+		[
+			'notes',
+			withNotes,
+			/^ppt\/notesSlides\/notesSlide\d+\.xml$/u,
+			(slide) => void (slide.notes = 'Check this.'),
+			(slide) => [slide.notes],
+		],
+	])('goes to a new part, with a warning: %s', async (_name, build, pattern, change, read) => {
 		const { deck, path } = refuse(await build(), pattern);
 		const { handler, data } = await open(deck);
 		change(data.slides[0]!);
 		data.slides[0]!.isDirty = true;
+		const saved = unzipSync(await handler.save(data.slides));
+		expect(codes(handler, path)).toEqual(['SAVE_UNREAD_PART_KEPT']);
+		expect(strFromU8(saved[path]!)).toBe(strFromU8(deck[path]!));
+		const parts = linked(saved, pattern);
+		expect(parts).toHaveLength(1);
+		expect(parts).not.toContain(path);
+		expect(strFromU8(saved['[Content_Types].xml']!)).toContain(`PartName="/${parts[0]}"`);
+		const again = await open(saved);
+		expect(read(again.data.slides[0]!)).toEqual(['Check this.']);
+		expect(again.data.warnings).not.toContainEqual(
+			expect.objectContaining({ code: 'OPTIONAL_PART_NOT_READ' }),
+		);
+	});
+
+	it('leaves unread notes alone when the notes are only cleared', async () => {
+		const { deck, path } = refuse(await withNotes(), /^ppt\/notesSlides\/notesSlide\d+\.xml$/u);
+		const { handler, data } = await open(deck);
+		data.slides[0]!.notes = '';
+		data.slides[0]!.isDirty = true;
 		expectKept(await handler.save(data.slides), deck, path);
-		expect(codes(handler, path)).toContain('SAVE_UNREAD_PART_KEPT');
+		expect(codes(handler, path)).toEqual([]);
+	});
+
+	it('keeps an unread author list and warns that a new name is missing', async () => {
+		const { deck, path } = refuse(await withComments(), /^ppt\/commentAuthors\.xml$/u);
+		const { handler, data } = await open(deck);
+		data.slides[0]!.comments!.push({ ...comment, id: '1', author: 'Bo Example' });
+		data.slides[0]!.isDirty = true;
+		expectKept(await handler.save(data.slides), deck, path);
+		expect(codes(handler, path)).toEqual(['SAVE_UNREAD_PART_KEPT']);
 	});
 
 	it('keeps the author ids of the comments whose author list cannot be read', async () => {
