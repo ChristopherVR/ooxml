@@ -24,8 +24,22 @@ const WORD_MAIN = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 const WORD_PROPERTIES = new Set(['rFonts', 'b', 'bCs', 'color', 'sz', 'szCs', 'lang', 'noProof']);
 const TEXT_EFFECTS = new Set(['shadow', 'glow', 'reflection', 'textOutline', 'textFill']);
 
-/** Whether every run has the font, size and kinds of effects `wordArtRunProperties` writes. */
+const isCentred = (props: XmlElement | undefined): boolean =>
+	first(props, 'jc', WORD_MAIN)?.getAttributeNS(WORD_MAIN, 'val') === 'center';
+
+/** Whether a paragraph's properties are the alignment `write-text-box.ts` gives WordArt, alone. */
+export const isWordArtParagraph = (props: XmlElement | undefined): boolean =>
+	props !== undefined && elements(props).length === 1 && isCentred(props);
+
+/**
+ * Whether every paragraph is centred and every run has the font, size and kinds of effects
+ * `wordArtRunProperties` writes.
+ */
 function isOwnWordArt(box: XmlElement): boolean {
+	const centred = Array.from(box.getElementsByTagNameNS(WORD_MAIN, 'p')).every((paragraph) =>
+		isCentred(first(paragraph, 'pPr', WORD_MAIN)),
+	);
+	if (!centred) return false;
 	return Array.from(box.getElementsByTagNameNS(WORD_MAIN, 'r')).every((run) => {
 		const props = first(run, 'rPr', WORD_MAIN);
 		const word = (name: string, attribute: string) =>

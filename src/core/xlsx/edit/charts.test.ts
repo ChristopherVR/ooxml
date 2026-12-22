@@ -111,6 +111,9 @@ describe('charts and pictures', () => {
 				xml.replace('<a:latin', '<a:effectLst><a:glow rad="1"/></a:effectLst><a:latin'),
 			),
 		).toBeUndefined();
+		// WordArt is drawn centred.
+		expect(await read((xml) => xml.replace('algn="ctr"', 'algn="l"'))).toBeUndefined();
+		expect(await read((xml) => xml.replace('<a:pPr algn="ctr"/>', ''))).toBeUndefined();
 	});
 
 	it('adds a chart and a picture to a new workbook that survive a round trip', async () => {

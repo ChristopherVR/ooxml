@@ -34,6 +34,12 @@ function paragraphsFor(
 ): XmlElement[] {
 	return (lines.length ? lines : ['']).map((line, index) => {
 		const paragraph = makeW(doc, 'p');
+		if (wordArt) {
+			// The editor draws WordArt centred.
+			const justification = makeW(doc, 'jc');
+			justification.setAttributeNS(W_NS, 'w:val', 'center');
+			add(paragraph, add(makeW(doc, 'pPr'), justification));
+		}
 		if (line) {
 			const run = makeW(doc, 'r');
 			const text = makeW(doc, 't');

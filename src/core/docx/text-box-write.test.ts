@@ -44,6 +44,7 @@ describe('inserted text boxes', () => {
 		expect(xml).toContain('w14:textOutline');
 		expect(xml).toContain('w14:shadow');
 		expect(xml).toContain('prst="textArchUp"');
+		expect(xml).toContain('<w:pPr><w:jc w:val="center"/></w:pPr>');
 		const normalized = await JSZip.loadAsync(saved);
 		normalized.file(
 			'word/document.xml',
@@ -120,6 +121,8 @@ describe('inserted text boxes', () => {
 			[/(<w14:textOutline w14:w=")12700"/g, '$119050"'],
 			[/w14:dist="38100"/g, 'w14:dist="50800"'],
 			[/<w14:textFill/g, '<w14:props3d/><w14:textFill'],
+			[/<w:jc w:val="center"\/>/g, '<w:jc w:val="left"/>'],
+			[/<w:pPr><w:jc w:val="center"\/><\/w:pPr>/g, ''],
 		] as const) {
 			const other = await read((xml) => xml.replace(from, to));
 			expect(other.xml).not.toBe(await xmlOf(saved));

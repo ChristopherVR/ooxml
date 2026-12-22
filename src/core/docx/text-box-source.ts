@@ -1,6 +1,6 @@
 // What a text box drawing holds, for the parser; `write-text-box.ts` writes and edits the same form.
 import { isElement, type XmlElement } from './xml';
-import { readWordArtStyle } from './word-art';
+import { isWordArtParagraph, readWordArtStyle } from './word-art';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WPS_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
@@ -25,7 +25,10 @@ export function isSimpleTextBox(graphicData: XmlElement | undefined, anchored: b
 		plain(content, ['p']) &&
 		descendants(content, W_NS, 'p').every(
 			(paragraph) =>
-				plain(paragraph, ['r']) &&
+				plain(paragraph, wordArt ? ['pPr', 'r'] : ['r']) &&
+				Array.from(paragraph.childNodes)
+					.filter(isElement)
+					.every((child) => child.localName !== 'pPr' || isWordArtParagraph(child)) &&
 				(!wordArt || descendants(paragraph, W_NS, 'r').length <= 1) &&
 				descendants(paragraph, W_NS, 'r').every((run) =>
 					plain(run, wordArt ? ['t', 'rPr'] : ['t']),

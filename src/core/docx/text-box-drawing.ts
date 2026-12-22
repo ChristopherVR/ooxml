@@ -42,6 +42,7 @@ export function simpleTextBoxDrawing(
 	const blocks: Paragraph[] = (lines.length ? lines : ['']).map((line, index) => ({
 		type: 'paragraph',
 		id: `txbx-p${index}`,
+		...(wordArt && { alignment: 'center' as const }),
 		runs: [
 			wordArt
 				? {

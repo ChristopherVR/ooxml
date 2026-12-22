@@ -90,7 +90,8 @@ export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordA
 	const shadow = wordArtRgb(
 		a(a(a(props, 'effectLst'), 'outerShdw'), 'srgbClr')?.getAttribute('val'),
 	);
-	if (paint?.gradient?.stops && !isOwnRun(props)) return undefined;
+	const centred = a(paragraph, 'pPr')?.getAttribute('algn') === 'ctr';
+	if (paint?.gradient?.stops && !(centred && isOwnRun(props))) return undefined;
 	const warp = readWordArtWarp(bodyProperties);
 	return paint && (!line || outline)
 		? {
