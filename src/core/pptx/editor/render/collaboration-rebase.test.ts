@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PptxSlide } from '../../index';
+import type { PptxSlide, TextSegment } from '../../index';
 import { rebaseSlides } from './collaboration-rebase';
 
 const shape = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -450,8 +450,8 @@ describe('rebaseSlides in numbered lists', () => {
 		return [slide('s', [shape('a', { text: items.join('\n'), textSegments })])];
 	};
 	const shown = (slides: PptxSlide[]): string =>
-		(slides[0]!.elements[0] as unknown as { textSegments: { text: string }[] }).textSegments
-			.map((segment) => segment.text)
+		(slides[0]!.elements[0] as unknown as { textSegments: TextSegment[] }).textSegments
+			.map((segment) => (segment.isParagraphBreak ? '\n' : segment.text))
 			.join('');
 
 	it.each([

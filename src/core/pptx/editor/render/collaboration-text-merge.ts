@@ -8,7 +8,10 @@
  * applies a minimal edit script to the existing Y.Text:
  *
  *  - plain-text diff via common prefix/suffix (surrogate-pair safe): one
- *    delete + attributed inserts for the changed middle span
+ *    delete + attributed inserts for the changed middle span. A change that
+ *    crosses a paragraph break is found paragraph by paragraph instead
+ *    (collaboration-paragraphs.ts), so that it takes out or puts in whole
+ *    paragraphs and two peers' changes cannot tear one apart
  *  - attribute reconcile: walk the current and desired attribute runs by
  *    position and `format()` only the ranges whose attributes differ
  *
@@ -19,6 +22,7 @@
 
 import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { isYTextLike } from './collaboration-text-codec';
+import { matchParagraphs } from './collaboration-paragraphs';
 import { at } from '../../../geometry/indexed';
 
 /** Y.Text surface needed for in-place edits (delete/format on top of insert). */
@@ -71,6 +75,84 @@ export function commonSuffixLength(a: string, b: string, prefix: number): number
 		i--;
 	}
 	return i;
+}
+
+/** The text with every paragraph break as a character of its own, unlike a line break. */
+function opsParagraphs(ops: DeltaOp[]): string[] {
+	let text = '';
+	for (const op of ops) {
+		if (typeof op.insert === 'string') {
+			text += op.attributes?.pb ? op.insert.replaceAll('\n', '\u2029') : op.insert;
+		}
+	}
+	return text.split('\u2029');
+}
+
+/** `from.slice(at, end)` became `to.slice(toAt, toEnd)`. */
+interface Span {
+	at: number;
+	end: number;
+	toAt: number;
+	toEnd: number;
+}
+
+/** What differs between two texts, or between the parts of them that start at the offsets. */
+function changedSpan(from: string, to: string, offset = 0, toOffset = 0): Span {
+	const prefix = commonPrefixLength(from, to);
+	const suffix = commonSuffixLength(from, to, prefix);
+	return {
+		at: offset + prefix,
+		end: offset + from.length - suffix,
+		toAt: toOffset + prefix,
+		toEnd: toOffset + to.length - suffix,
+	};
+}
+
+/** The changes from one text to the other, whole paragraphs or inside one, in order. */
+function changedSpans(from: string[], to: string[]): Span[] {
+	const whole = changedSpan(from.join('\n'), to.join('\n'));
+	const startsOf = (paragraphs: readonly string[]): number[] => {
+		const starts = [0];
+		for (const text of paragraphs) {
+			starts.push(starts.at(-1)! + text.length + 1);
+		}
+		return starts;
+	};
+	const [starts, toStarts] = [startsOf(from), startsOf(to)];
+	const inside = (offsets: readonly number[], start: number, end: number): boolean =>
+		!offsets.some((offset) => offset > start && offset <= end);
+	if (inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd)) {
+		return [whole];
+	}
+	const spans: Span[] = [];
+	let [place, toPlace] = [0, 0];
+	for (const match of matchParagraphs(from, to)) {
+		// Each paragraph goes, or comes, with the break after it.
+		spans.push({
+			at: starts[place]!,
+			end: starts[match.from]!,
+			toAt: toStarts[toPlace]!,
+			toEnd: toStarts[match.to]!,
+		});
+		spans.push(
+			changedSpan(
+				from.slice(match.from, match.fromEnd).join('\n'),
+				to.slice(match.to, match.toEnd).join('\n'),
+				starts[match.from],
+				toStarts[match.to],
+			),
+		);
+		[place, toPlace] = [match.fromEnd, match.toEnd];
+	}
+	// The last ones have no break after them, so they take the one before.
+	const last = (offsets: number[], index: number): [number, number] => [
+		Math.max(offsets[index]! - (place > 0 ? 1 : 0), 0),
+		offsets.at(-1)! - 1,
+	];
+	const [at, end] = last(starts, place);
+	const [toAt, toEnd] = last(toStarts, toPlace);
+	spans.push({ at, end, toAt, toEnd });
+	return spans.filter((span) => span.end > span.at || span.toEnd > span.toAt);
 }
 
 /**
@@ -164,17 +246,20 @@ function reconcileAttributeRuns(ytext: YTextEditableLike, desiredOps: DeltaOp[])
  * Must be called inside a Y.Doc transaction when the text is integrated.
  */
 export function mergeDeltaIntoYText(ytext: YTextEditableLike, desiredOps: DeltaOp[]): boolean {
-	const currentText = opsText(ytext.toDelta());
+	const currentOps = ytext.toDelta();
 	const desiredText = opsText(desiredOps);
 
-	if (currentText !== desiredText) {
-		const prefix = commonPrefixLength(currentText, desiredText);
-		const suffix = commonSuffixLength(currentText, desiredText, prefix);
-		const deleteLen = currentText.length - prefix - suffix;
-		if (deleteLen > 0) {
-			ytext.delete(prefix, deleteLen);
+	if (opsText(currentOps) !== desiredText) {
+		for (const { at: from, end, toAt, toEnd } of changedSpans(
+			opsParagraphs(currentOps),
+			opsParagraphs(desiredOps),
+		)) {
+			// Everything before it is as desired already.
+			if (end > from) {
+				ytext.delete(toAt, end - from);
+			}
+			insertSpanWithAttrs(ytext, desiredOps, toAt, toEnd);
 		}
-		insertSpanWithAttrs(ytext, desiredOps, prefix, desiredText.length - suffix);
 		if (opsText(ytext.toDelta()) !== desiredText) {
 			return false;
 		}
