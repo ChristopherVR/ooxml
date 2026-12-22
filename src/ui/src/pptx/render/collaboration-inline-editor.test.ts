@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { TextPptxElement } from 'ooxml-core/pptx';
+import type { TextPptxElement, TextSegment } from 'ooxml-core/pptx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
@@ -44,9 +44,12 @@ function factories(doc: Y.Doc): YjsFactories {
 			}),
 	};
 }
-function peers(body = element.text ?? '') {
+function peers(
+	body = element.text ?? '',
+	textSegments: TextSegment[] = [{ text: body, style: {} }],
+) {
 	const docs = [new Y.Doc(), new Y.Doc()];
-	const source = { ...element, text: body, textSegments: [{ text: body, style: {} }] };
+	const source = { ...element, text: body, textSegments };
 	reconcileSlidesInYDoc(
 		[{ id: 's1', slideNumber: 1, elements: [structuredClone(source)] }],
 		docs[0],
@@ -140,6 +143,60 @@ describe('connected native inline editor', () => {
 			expect(editors[1].onCancel).not.toHaveBeenCalled();
 		},
 	);
+
+	it('keeps the later paragraph and its format for both people when the first is deleted', () => {
+		const spaced = (text: string, after: number): TextSegment => ({
+			text,
+			style: {},
+			paragraphProperties: { paragraphSpacingAfter: after },
+		});
+		const { docs, editors } = peers('First\nLast', [
+			spaced('First', 20),
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			spaced('Last', 10),
+		]);
+		const { root } = editors[0];
+		const [first, last] = root.children;
+		const range = document.createRange();
+		range.setStart(first.querySelector('span')!.firstChild!, 0);
+		range.setEnd(last, 0);
+		const inputType = 'deleteContentForward';
+		const before = new InputEvent('beforeinput', { bubbles: true, inputType });
+		Object.defineProperty(before, 'getTargetRanges', { value: () => [range.cloneRange()] });
+		root.dispatchEvent(before);
+		const [original, moved] = [[...first.childNodes], [...last.childNodes]];
+		// Chromium drops the run marker from the text it moves.
+		const text = document.createElement('span');
+		text.textContent = 'Last';
+		first.replaceChildren(text);
+		last.remove();
+		root.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }));
+		const model = (doc: Y.Doc) => {
+			const { textSegments = [] } = readSlidesFromYDoc(doc)[0].elements[0] as TextPptxElement;
+			return textSegments
+				.filter((segment) => !segment.isParagraphBreak)
+				.map((segment) => [segment.text, segment.paragraphProperties?.paragraphSpacingAfter]);
+		};
+		for (const doc of docs) {
+			expect(model(doc)).toStrictEqual([['Last', 10]]);
+		}
+		expect(editors[0].root.children[0]).toBe(first);
+
+		window.getSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 0);
+		root.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'historyUndo' }));
+		first.replaceChildren(...original);
+		last.replaceChildren(...moved);
+		root.append(last);
+		window.getSelection()!.setBaseAndExtent(first, 0, first, 0);
+		root.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'historyUndo' }));
+		for (const doc of docs) {
+			expect(model(doc)).toStrictEqual([
+				['First', 20],
+				['Last', 10],
+			]);
+		}
+		expect(editors[0].onCancel).not.toHaveBeenCalled();
+	});
 
 	it('tracks an explicit space trim before the following native Enter', () => {
 		const { editors } = peers();

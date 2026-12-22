@@ -177,6 +177,29 @@ test.describe('desktop manipulation (mouse)', () => {
 			// text, and takes the format of the first paragraph as in PowerPoint.
 			await page.keyboard.press('ControlOrMeta+Home');
 			await edit(page);
+			if (operation === 'first paragraph deletion') {
+				// Shown at once, and the editor's own Undo and Redo keep both paragraphs apart.
+				const gaps = () =>
+					editor
+						.locator('[data-pptx-list-paragraph]')
+						.evaluateAll((blocks) =>
+							blocks.map((block) => Number.parseFloat(getComputedStyle(block).marginBottom)),
+						);
+				await expect.poll(gaps).toStrictEqual([10]);
+				await page.keyboard.press('ControlOrMeta+z');
+				await expect.poll(gaps).toStrictEqual([20, 10]);
+				for (const key of ['Delete', 'Backspace', 'ControlOrMeta+x']) {
+					await page.keyboard.press('ControlOrMeta+Home');
+					await page.keyboard.press('Shift+ArrowDown');
+					await page.keyboard.press('Shift+Home');
+					await page.keyboard.press(key);
+					await expect.poll(gaps).toStrictEqual([10]);
+					await page.keyboard.press('ControlOrMeta+z');
+					await expect.poll(gaps).toStrictEqual([20, 10]);
+				}
+				await page.keyboard.press('ControlOrMeta+y');
+				await expect.poll(gaps).toStrictEqual([10]);
+			}
 			await source.click();
 			await expect(editor).toBeHidden();
 			await expect.poll(spacing).toBe(10);

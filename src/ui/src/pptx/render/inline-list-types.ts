@@ -53,6 +53,8 @@ export interface InlineListSession {
 	originalSegments: TextSegment[];
 	paragraphs: Array<{ segments: TextSegment[]; terminator?: TextSegment }>;
 	paragraphNodes: WeakMap<Node, number>;
+	/** A block that holds the text of another one, which a deletion joined with it. */
+	standIns: WeakMap<Node, Node>;
 	runNodes: WeakMap<Node, number>;
 	boundParagraphs: Set<number>;
 	boundRuns: Set<number>;

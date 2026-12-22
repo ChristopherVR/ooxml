@@ -8,6 +8,7 @@ import {
 
 import { resolveParagraphBullet } from './bullet-list';
 import { isBulletMarkerSegment } from './bullet-toggle';
+import { settleInlineListDeletions } from './inline-list-deletion';
 import { readInlineListProvenance, recordInlineListProvenance } from './inline-list-provenance';
 import { readInlineListRuns } from './inline-list-run-reader';
 import { inlineListParagraphMetadata, inlineListSession } from './inline-list-seed';
@@ -32,6 +33,7 @@ export function readInlineListSnapshot(
 	if (!session) {
 		return fallback('unknown-session');
 	}
+	settleInlineListDeletions(session, root);
 	const blocks = Array.from(root.childNodes).filter(
 		(node) => node.nodeType === 1 || (node.nodeType === 3 && Boolean(node.nodeValue)),
 	);
@@ -47,7 +49,8 @@ export function readInlineListSnapshot(
 	let unchanged = blocks.length === seed.paragraphs.length;
 	for (const [position, node] of blocks.entries()) {
 		const block = node as HTMLElement;
-		const original = session.paragraphNodes.get(block);
+		const identity = session.standIns.get(block) ?? block;
+		const original = session.paragraphNodes.get(identity);
 		const token = block.dataset.pptxListParagraph ?? '';
 		const format = session.formats.get(token);
 		if (!format) {
@@ -82,7 +85,7 @@ export function readInlineListSnapshot(
 				text: '',
 				style: structuredClone(carrier?.paragraphInsertionStyle ?? carrier?.style ?? {}),
 			});
-			body.origins.push(block);
+			body.origins.push(identity);
 		}
 		if (carrier) {
 			if (original !== undefined) {
@@ -134,7 +137,7 @@ export function readInlineListSnapshot(
 				delete first[key];
 			}
 			runs.unshift(marker);
-			body.origins.unshift(block);
+			body.origins.unshift(identity);
 		}
 		if (position > 0) {
 			segments.push({ text: '\n', style: {}, isParagraphBreak: true });
@@ -158,7 +161,8 @@ export function readInlineListSnapshot(
 		textSegments,
 		...(paragraphIndents ? { paragraphIndents } : {}),
 	};
-	recordInlineListProvenance(seed, root, snapshot, blocks, origins, unchanged);
+	const identities = blocks.map((node) => session.standIns.get(node) ?? node);
+	recordInlineListProvenance(seed, root, snapshot, identities, origins, unchanged);
 	return {
 		kind: 'supported',
 		snapshot,

@@ -134,6 +134,7 @@ export function createInlineListSeed(
 		originalSegments,
 		paragraphs,
 		paragraphNodes: new WeakMap(),
+		standIns: new WeakMap(),
 		runNodes: new WeakMap(),
 		boundParagraphs: new Set(),
 		boundRuns: new Set(),

@@ -4892,9 +4892,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       selected paragraphs and nothing where they disagree (`live-paragraph-state.ts`), an indent
       step moves each paragraph from its own indent (`paragraph-indent-step.ts`), and a paragraph
       started with Enter takes the level, indent, spacing and alignment of the one it was opened from
-      (`remap-text.ts`, `e2e/pptx/desktop-manipulation.spec.ts`). Open: clicking into a
-      field of the Format pane ends the text edit, so its paragraph fields then
-      change the whole box; use the ribbon for one paragraph.
+      (`remap-text.ts`). When a deletion runs from the start of one paragraph to the start of a later
+      one, the later paragraph keeps its own format (`inline-list-deletion.ts`; "inline first
+      paragraph deletion" in `e2e/pptx/desktop-manipulation.spec.ts`, all five bindings). Open:
+      clicking into a field of the Format pane ends the text edit, so its paragraph fields then
+      change the whole box; use the ribbon for one paragraph. Dragging a whole paragraph to
+      another place in the same box adds a block the list editor does not know: from reading the
+      code, paragraph formats then stop being drawn until the edit ends, and in a shared deck the
+      edit is cancelled (not tried yet).
 - [x] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is applied
       when the composition ends, as in a plain one (`src/ui/src/pptx/render/inline-composition.ts`,
       `inline-composition.test.ts`, "a format waits for an IME composition to end" in

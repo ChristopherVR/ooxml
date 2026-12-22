@@ -1,5 +1,6 @@
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
 import { followComposition } from './inline-composition';
+import { followInlineListDeletions } from './inline-list-deletion';
 import { reconcileInlineListFormatting } from './inline-list-format';
 import { inlineListPresentationCss } from './inline-list-presentation';
 import { inlineListSession } from './inline-list-seed';
@@ -255,6 +256,7 @@ export function attachInlineListController(
 			return;
 		}
 		disposed = true;
+		unfollowDeletions();
 		root.removeEventListener('input', refresh);
 		host.removeEventListener('compositionstart', startComposition);
 		host.removeEventListener('compositionend', endComposition);
@@ -272,6 +274,7 @@ export function attachInlineListController(
 	const controller = { read, readSelection, format, refresh, dispose };
 	active.set(root, controller);
 	tabHandlers.set(root, handleTab);
+	const unfollowDeletions = followInlineListDeletions(seed, root, host);
 	root.addEventListener('input', refresh);
 	host.addEventListener('compositionstart', startComposition);
 	host.addEventListener('compositionend', endComposition);
