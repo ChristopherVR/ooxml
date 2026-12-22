@@ -1,7 +1,7 @@
 // Incremental CSV (RFC 4180) reading: the same rules as `parseCsv` (quoted fields with doubled
 // quotes, embedded line breaks, CRLF/LF/CR, a leading byte-order mark, delimiter detection), fed
 // one chunk of text at a time so a large file never has to be held as one string.
-import { detectDelimiter } from './csv';
+import { detectDelimiter } from './csv-parse';
 
 export interface CsvRowReaderOptions {
 	/** A one-character field delimiter; detected from the first lines when omitted. */

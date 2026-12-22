@@ -1,4 +1,4 @@
-import { parseCsv } from '../../xlsx/load/csv';
+import { parseCsv } from '../../xlsx/load/csv-parse';
 import { readHeaders } from './record-headers';
 import type { ReadXlsxRowsOptions } from '../../xlsx/read/rows';
 
