@@ -11,10 +11,12 @@ import {
 	WordPasteStyles,
 	type DocumentModel,
 	type InlineImage,
+	type StyleCatalogs,
 	type WordPasteMode,
 } from 'ooxml-core/docx';
 import { Slice, type Node } from 'prosemirror-model';
-import { Plugin, PluginKey } from 'prosemirror-state';
+import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { isSharedDocument, NotePartsStep } from 'ooxml-core/docx/ui';
 import { PastedWordNotes } from './word-paste-notes';
 
@@ -48,18 +50,60 @@ export function wordHtmlForPaste(
 
 export const wordPasteKey = new PluginKey('dveWordPaste');
 
-/** Normalises pasted Word HTML for the body editor; `mode` is read at each paste. */
+/** Styles and notes a paste would add to the document, until the edit is accepted. */
+interface StagedParts {
+	doc: Node;
+	styles: WordPasteStyles;
+	notes?: PastedWordNotes | undefined;
+}
+
+/** The staged catalogs and notes the content between `from` and `to` of `doc` really uses. */
+function insertedParts(staged: StagedParts, doc: Node, from: number, to: number) {
+	// The slice can merge into the destination paragraph and lose its first style.
+	const used = new Set<string>();
+	const references = new Set<string>();
+	doc.nodesBetween(from, to, (node) => {
+		if (node.type.name === 'paragraph') used.add(node.attrs.style);
+		if (node.type.name === 'noteReference') references.add(`${node.attrs.kind}:${node.attrs.id}`);
+		for (const mark of node.marks) if (mark.type.name === 'characterStyle') used.add(mark.attrs.id);
+	});
+	const notes = staged.notes?.insertedParts(references, used);
+	return { notes, catalogs: staged.styles.insertedCatalogs(used) };
+}
+
+/**
+ * Normalises pasted Word HTML; `mode` is read at each paste. `documentParts` says where the styles
+ * and notes of the copied text go: `true` keeps both in this editor's own document (the body), a
+ * function receives the styles, just after the paste, for an editor of a header, footer or note
+ * (Word has no notes there, so theirs stay text), and `false` adds neither.
+ */
 export function wordPastePlugin(
 	model: () => DocumentModel,
 	mode: () => WordPasteMode = () => 'source',
 	pictures?: () => readonly (InlineImage | undefined)[] | undefined,
-	allowDocumentParts = false,
+	documentParts: boolean | ((catalogs: StyleCatalogs) => void) = false,
 ): Plugin {
 	let fromWord = false;
-	let pending: { doc: Node; styles: WordPasteStyles; notes: PastedWordNotes } | undefined;
+	let pending: StagedParts | undefined;
+	const story = typeof documentParts === 'function' ? documentParts : undefined;
 	return new Plugin({
 		key: wordPasteKey,
+		...(story && {
+			view: () => ({
+				update(view: EditorView, previous: EditorState) {
+					const staged = pending;
+					pending = undefined;
+					if (!staged || staged.doc !== previous.doc || view.state.doc === previous.doc) return;
+					const from = previous.selection.from;
+					const to = view.state.selection.to;
+					if (from > to) return;
+					const { catalogs } = insertedParts(staged, view.state.doc, from, to);
+					if (catalogs) story(catalogs);
+				},
+			}),
+		}),
 		appendTransaction(transactions, oldState, next) {
+			if (story) return null;
 			const staged = pending;
 			pending = undefined;
 			if (
@@ -71,23 +115,12 @@ export function wordPastePlugin(
 				!transactions.some((tr) => tr.docChanged && tr.getMeta('uiEvent') === 'paste')
 			)
 				return null;
-			// The slice can merge into the destination paragraph and lose its first style.
-			const used = new Set<string>();
-			const references = new Set<string>();
 			const from = oldState.selection.from;
 			const to = next.selection.to;
 			if (from > to) return null;
-			next.doc.nodesBetween(from, to, (node) => {
-				if (node.type.name === 'paragraph') used.add(node.attrs.style);
-				if (node.type.name === 'noteReference')
-					references.add(`${node.attrs.kind}:${node.attrs.id}`);
-				for (const mark of node.marks)
-					if (mark.type.name === 'characterStyle') used.add(mark.attrs.id);
-			});
-			const parts = staged.notes.insertedParts(references, used);
-			const catalogs = staged.styles.insertedCatalogs(used);
+			const { notes, catalogs } = insertedParts(staged, next.doc, from, to);
 			const tr = next.tr;
-			if (parts) tr.step(new NotePartsStep(parts));
+			if (notes) tr.step(new NotePartsStep(notes));
 			if (catalogs) tr.setDocAttribute('styleCatalogs', catalogs);
 			return tr.docChanged ? tr : null;
 		},
@@ -95,18 +128,19 @@ export function wordPastePlugin(
 			transformPastedHTML: (html, view) => {
 				pending = undefined;
 				const target = model();
-				const allowParts = allowDocumentParts && !target.protection?.enforced;
+				const allowParts = Boolean(documentParts) && !target.protection?.enforced;
 				const styles = new WordPasteStyles(styleCatalogsOf(target), allowParts);
-				const notes = allowParts
-					? new PastedWordNotes(
-							view.state.doc,
-							view.dom.ownerDocument,
-							target,
-							isSharedDocument(view.state),
-						)
-					: undefined;
+				const notes =
+					allowParts && !story
+						? new PastedWordNotes(
+								view.state.doc,
+								view.dom.ownerDocument,
+								target,
+								isSharedDocument(view.state),
+							)
+						: undefined;
 				const normalized = wordHtmlForPaste(html, target, mode(), pictures?.(), styles, notes);
-				if (notes && (styles.created.size || notes.size))
+				if (allowParts && (styles.created.size || notes?.size))
 					pending = { doc: view.state.doc, styles, notes };
 				fromWord = normalized !== null;
 				return normalized ?? html;

@@ -1,6 +1,13 @@
-import type { Block, DocumentModel, Note, NoteSelection, ReviewDisplayMode } from 'ooxml-core/docx';
+import type {
+	Block,
+	DocumentModel,
+	Note,
+	NoteSelection,
+	ReviewDisplayMode,
+	StyleCatalogs,
+} from 'ooxml-core/docx';
 import type { FindStory } from 'ooxml-core/docx/ui';
-import { TextSelection, type Plugin } from 'prosemirror-state';
+import { TextSelection, type Plugin, type Transaction } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
 import { editorRedo, editorUndo } from './editor-commands';
 import { runStylesPlugin } from './run-styles';
@@ -89,6 +96,9 @@ export class PartsController {
 	/** Story previews show pictures from the body's media cache, so they share its URLs. */
 	private readonly pictureUrl = (partName: string, contentType: string) =>
 		this.host.images().urlFor(partName, contentType);
+
+	/** Styles a paste in the open story brought, until its text is stored in the same edit. */
+	private pastedStyles?: StyleCatalogs | undefined;
 
 	/** Whether the previews repaint when the media cache refreshes (pictures arriving late). */
 	private watchingMedia = false;
@@ -262,6 +272,9 @@ export class PartsController {
 	private editorOptions(header = false): InlineEditorOptions {
 		return {
 			contextModel: () => this.host.model(),
+			addStyles: (catalogs) => {
+				this.pastedStyles = catalogs;
+			},
 			reviewDisplayMode: this.reviewMode,
 			pictureUrl: this.pictureUrl,
 			nodeViews: {
@@ -495,12 +508,19 @@ export class PartsController {
 			);
 	}
 
+	/** Adds the styles the story's last paste brought to the edit that stores the pasted text. */
+	private withPastedStyles(tr: Transaction): Transaction {
+		const styles = this.pastedStyles;
+		this.pastedStyles = undefined;
+		return styles ? tr.setDocAttribute('styleCatalogs', styles) : tr;
+	}
+
 	/** Replaces one footnote's or endnote's blocks. */
 	private updateNote(kind: NoteKind, id: string, blocks: Block[]): void {
 		const view = this.host.view();
 		if (!view || !this.canEditStory(blocks)) return;
 		const tr = notesTransaction(view.state, this.host.model(), kind, new Map([[id, blocks]]));
-		view.dispatch(tr.setMeta(HEADER_FOOTER_INPUT, true));
+		view.dispatch(this.withPastedStyles(tr).setMeta(HEADER_FOOTER_INPUT, true));
 	}
 
 	/** Applies header/footer edits to every section slot that shares the edited part. */
@@ -513,7 +533,7 @@ export class PartsController {
 		if (!view || !this.canEditStory(blocks)) return;
 		const model = this.host.model();
 		const tr = headerFooterTransaction(view.state, model, kind, slot, this.shownSection, blocks);
-		view.dispatch(tr.setMeta(HEADER_FOOTER_INPUT, true));
+		view.dispatch(this.withPastedStyles(tr).setMeta(HEADER_FOOTER_INPUT, true));
 	}
 
 	/** The footnote or endnote whose text editor is open, or undefined. */

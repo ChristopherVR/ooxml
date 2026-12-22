@@ -110,16 +110,67 @@ describe('pasting from Word', () => {
 		expect(run('red')).toMatchObject({ color: '#ff0000' });
 	});
 
-	it('pastes a field result as text, as the field guard pastes every field result', () => {
-		const { view, model } = editor();
-		view.pasteHTML(fixture('word-table-notes'));
-		const runs = docToModel(view.state.doc, model).blocks.flatMap((block) =>
+	const wordHtml = (body: string) =>
+		`<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><!--StartFragment-->${body}<!--EndFragment--></body></html>`;
+	const field = (code: string, result: string) =>
+		`<!--[if supportFields]><span style='mso-element:field-begin'></span> ${code} <span style='mso-element:field-separator'></span><![endif]-->${result}<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->`;
+	const bodyRuns = (view: EditorView, model: DocumentModel) =>
+		docToModel(view.state.doc, model).blocks.flatMap((block) =>
 			block.type === 'paragraph' ? block.runs : [],
 		);
+
+	it('keeps a whole field: its code, its result and its markers', async () => {
+		const { view, model } = editor();
+		view.pasteHTML(fixture('word-table-notes'));
+		const runs = bodyRuns(view, model);
 		expect(runs.map((r) => r.text).join('')).toContain('Page 1');
-		expect(runs.some((r) => r.field)).toBe(false);
+		expect(runs.flatMap((r) => (r.fieldChar ? [r.fieldChar] : []))).toEqual([
+			'begin',
+			'separate',
+			'end',
+		]);
+		expect(runs.find((r) => r.fieldCode !== undefined)?.fieldCode).toBe(' PAGE ');
+		expect(runs.find((r) => r.field)).toMatchObject({ text: '1', field: { instr: 'PAGE' } });
 		// The field code never reaches the text.
 		expect(runs.map((r) => r.text).join('')).not.toContain('PAGE');
+		const bytes = await saveDocx(docToModel(view.state.doc, model));
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toMatch(/<w:instrText[^>]*> PAGE <\/w:instrText>/);
+	});
+
+	it('pastes only the result of a cut-off field and of one that reaches outside the document', () => {
+		for (const html of [
+			field('DDEAUTO cmd "/c calc"', 'result'),
+			field('INCLUDEPICTURE "https://example.com/a.png"', 'result'),
+			field('PAGE', 'result').replace(/<!--(?:(?!-->).)*field-end(?:(?!-->).)*-->/, ''),
+		]) {
+			const { view, model } = editor();
+			view.pasteHTML(wordHtml(`<p class=MsoNormal>${html}</p>`));
+			const runs = bodyRuns(view, model);
+			expect(runs.map((r) => r.text).join('')).toBe('result');
+			expect(runs.some((r) => r.field || r.fieldChar || r.fieldCode !== undefined)).toBe(false);
+		}
+	});
+
+	it('hands a story editor the styles its paste brought, once, and only those in use', () => {
+		vi.stubGlobal('ClipboardEvent', Event);
+		const model = createDocument();
+		const added = vi.fn();
+		const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+			state: EditorState.create({
+				doc: modelToDoc(model),
+				plugins: [wordPastePlugin(() => model, undefined, undefined, added)],
+			}),
+		});
+		views.push(view);
+		view.pasteHTML(fixture('word-styles'));
+		expect(added).toHaveBeenCalledTimes(1);
+		const names = Object.values(added.mock.calls[0]![0].paragraphStyles.styles).map(
+			(style) => (style as { name?: string }).name,
+		);
+		expect(names).toContain('Callout Text');
+		view.dispatch(view.state.tr.insertText('x', 1));
+		expect(added).toHaveBeenCalledTimes(1);
 	});
 
 	it('leaves HTML from elsewhere to the normal parser', () => {

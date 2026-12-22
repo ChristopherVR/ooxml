@@ -89,7 +89,7 @@ export function attachPictureDrop(canvas: HTMLElement, host: PictureDropHost): (
 
 /**
  * Pastes a copied picture file (an image with no text or HTML alongside it) as a new picture, in
- * the views `accepts` (the body; headers and notes keep the default paste).
+ * the views `accepts` (the one the ribbon acts on: the body, or an open header, footer or note).
  */
 export function pictureClipboardPlugin(
 	accepts: (view: EditorView) => boolean,

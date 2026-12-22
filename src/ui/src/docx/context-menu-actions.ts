@@ -81,13 +81,18 @@ export interface ClipboardContents {
 	html: string | null;
 	text: string | null;
 	rtf?: { html: string; text: string };
+	/** The clipboard's picture, read only when it is asked for. */
+	picture?: File;
 }
+
+/** Picture types browsers let a page read from the clipboard, the scalable one first. */
+const CLIPBOARD_PICTURES = ['image/svg+xml', 'image/png'];
 
 /**
  * What the clipboard holds as HTML and as text, or `null` when the browser has no clipboard
- * API. Throws when it refuses to read (a denied permission).
+ * API, and with `pictures` its picture too. Throws when it refuses to read (a denied permission).
  */
-export async function readClipboardContents(): Promise<ClipboardContents | null> {
+export async function readClipboardContents(pictures = false): Promise<ClipboardContents | null> {
 	const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
 	if (!clipboard) return null;
 	if (!clipboard.read) return { html: null, text: await clipboard.readText() };
@@ -104,6 +109,15 @@ export async function readClipboardContents(): Promise<ClipboardContents | null>
 				if (rich?.html) contents.rtf = rich;
 			} catch {
 				// A browser may advertise but refuse the optional rich representation.
+			}
+		}
+		const image = CLIPBOARD_PICTURES.find((key) => item.types.includes(key));
+		if (pictures && image && !contents.picture) {
+			try {
+				const blob = await item.getType(image);
+				if (blob.size) contents.picture = new File([blob], 'clipboard', { type: image });
+			} catch {
+				// The other formats stay on offer when the picture cannot be read.
 			}
 		}
 	}

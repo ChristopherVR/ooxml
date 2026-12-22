@@ -62,6 +62,8 @@ export type FormatDialogKind =
 export interface FormatDialogsHost {
 	view(): EditorView | undefined;
 	reportError?(error: Error): void;
+	/** Inserts a picture at the selection, for Paste Special's picture formats. */
+	insertPicture?(this: void, file: File): Promise<boolean>;
 	/** Header/footer edits use the main document's history; notes use their own. */
 	historyView?(): EditorView | undefined;
 	/** Recording preferences always belong to the main document, including while editing a story. */
@@ -176,7 +178,7 @@ export class FormatDialogs {
 				loadSet().then((m) => m.createCellsDialog('insert', () => host.view())),
 			),
 			pasteSpecial: lazy(() =>
-				loadSet().then((m) => m.createPasteSpecialDialog(() => host.view())),
+				loadSet().then((m) => m.createPasteSpecialDialog(() => host.view(), host.insertPicture)),
 			),
 			watermark: lazy(() =>
 				import('./watermark-dialog').then((m) =>

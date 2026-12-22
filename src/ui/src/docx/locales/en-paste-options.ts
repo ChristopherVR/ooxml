@@ -9,6 +9,8 @@ export const enPasteOptions = {
 	'HTML Format': 'HTML Format',
 	'Formatted Text (RTF)': 'Formatted Text (RTF)',
 	'Unformatted Text': 'Unformatted Text',
+	'Picture (PNG)': 'Picture (PNG)',
+	'Picture (SVG)': 'Picture (SVG)',
 	'The browser did not let the editor read the clipboard. Press Ctrl+V to paste instead.':
 		'The browser did not let the editor read the clipboard. Press Ctrl+V to paste instead.',
 	'The clipboard holds nothing the editor can paste.':

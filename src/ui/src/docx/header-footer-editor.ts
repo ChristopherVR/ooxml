@@ -9,6 +9,7 @@ import {
 	type DocumentModel,
 	type HeaderFooterContent,
 	type ReviewDisplayMode,
+	type StyleCatalogs,
 } from 'ooxml-core/docx';
 import { pastedFieldsPlugin, positionalTabInputPlugin } from 'ooxml-core/docx/ui';
 import { REMOTE_TRANSACTION_META } from './track-changes-mode';
@@ -28,6 +29,8 @@ export type HeaderFooterSlotName = 'default' | 'first' | 'even';
 export interface InlineEditorOptions {
 	/** Owner document formatting for the preview after this editor closes. */
 	contextModel?(): DocumentModel;
+	/** Takes the styles a paste from Word brings, right before the `change` that uses them. */
+	addStyles?(catalogs: StyleCatalogs): void;
 	reviewDisplayMode?(): ReviewDisplayMode;
 	/** Pictures of the preview shown after this editor closes, through the editor's media cache. */
 	pictureUrl?: PictureSource;
@@ -121,6 +124,7 @@ export function openBlocksEditor(
 					() => options.contextModel?.() ?? model,
 					() => (paste.option === 'merge' ? 'merge' : 'source'),
 					() => paste.payload?.pictures,
+					options.addStyles,
 				),
 				pasteOptionsPlugin(paste),
 				pastedFieldsPlugin(),

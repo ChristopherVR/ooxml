@@ -5,7 +5,13 @@
  */
 import type { InlineImage, WordPasteMode } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
-import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
+import {
+	Fragment,
+	Slice,
+	type Mark,
+	type Node as ProseMirrorNode,
+	type ResolvedPos,
+} from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
@@ -43,17 +49,112 @@ export class PasteController {
 export const pasteOptionsKey = new PluginKey<PastedRange | null>('dvePasteOptions');
 const DISMISS = 'dismiss';
 
-/** The marks Merge Formatting keeps: emphasis and links, never fonts, colours or styles. */
-const MERGE_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'verticalAlign', 'link']);
+/** Emphasis, which Merge Formatting keeps where it is on a part of the pasted text only. */
+const EMPHASIS_MARKS = ['bold', 'italic', 'underline', 'strike'];
+/** What Merge Formatting always keeps, as it is more than the text's look. */
+const CONTENT_MARKS = ['verticalAlign', 'link', 'field'];
+/** Run properties that say what the text is (a symbol, a tab), or that belong to its field. */
+const CONTENT_PROPERTIES = new Set([
+	'symbol',
+	'symbols',
+	'positionalTab',
+	'literalSoftHyphens',
+	'fieldFlags',
+]);
+/** The marks the pasted text takes from the text before the caret. */
+const PRECEDING_MARKS = new Set([
+	...EMPHASIS_MARKS,
+	'verticalAlign',
+	'highlight',
+	'font',
+	'characterStyle',
+]);
+/** Run properties that record where a run came from, which another run must not repeat. */
+const RUN_RECORDS = new Set([
+	'fieldInstanceId',
+	'restoredRunPropertiesXml',
+	'sourceRunPropertiesXml',
+	'revisionSessionId',
+	'formattingSessionId',
+	'formatRevision',
+	'insertion',
+	'revision',
+]);
 
-function mergeFragment(fragment: Fragment, style: string): Fragment {
+/** `mark` with only the run properties `keep` accepts, or nothing when none is left. */
+function runProperties(mark: Mark, keep: (key: string) => boolean): Mark[] {
+	const props = Object.fromEntries(
+		Object.entries((mark.attrs.props ?? {}) as Record<string, unknown>).filter(([key]) =>
+			keep(key),
+		),
+	);
+	return Object.keys(props).length ? [mark.type.create({ ...mark.attrs, props })] : [];
+}
+
+/**
+ * The direct formatting and character style of the text right before `$from`: Word gives them to
+ * text pasted with Merge Formatting or Keep Text Only. At the start of a paragraph there is none.
+ */
+export function precedingFormat($from: ResolvedPos): readonly Mark[] | undefined {
+	const before = $from.nodeBefore;
+	if (!before?.isText) return undefined;
+	return before.marks.flatMap((mark) => {
+		if (mark.type.name === 'runProperties')
+			return runProperties(mark, (key) => !CONTENT_PROPERTIES.has(key) && !RUN_RECORDS.has(key));
+		return PRECEDING_MARKS.has(mark.type.name) ? [mark] : [];
+	});
+}
+
+/** The emphasis that is on some of the slice's text but not on all of it. */
+function partialEmphasis(fragment: Fragment): Set<string> {
+	const on = new Set<string>();
+	const all = new Set(EMPHASIS_MARKS);
+	fragment.descendants((node) => {
+		if (!node.isText || !node.text?.trim()) return;
+		for (const name of EMPHASIS_MARKS)
+			if (node.marks.some((mark) => mark.type.name === name)) on.add(name);
+			else all.delete(name);
+	});
+	return new Set([...on].filter((name) => !all.has(name)));
+}
+
+function mergeText(
+	node: ProseMirrorNode,
+	kept: ReadonlySet<string>,
+	before: readonly Mark[],
+): ProseMirrorNode {
+	let marks = before;
+	for (const mark of node.marks) {
+		if (kept.has(mark.type.name)) marks = mark.addToSet(marks);
+		else if (mark.type.name === 'runProperties')
+			for (const own of runProperties(mark, (key) => CONTENT_PROPERTIES.has(key))) {
+				const other = own.type.isInSet(marks);
+				const props = { ...other?.attrs.props, ...own.attrs.props };
+				marks = own.type.create({ ...own.attrs, props }).addToSet(marks);
+			}
+	}
+	// A property that switches emphasis off explicitly would contradict the emphasis kept.
+	for (const mark of marks)
+		if (mark.type.name === 'runProperties') {
+			const rest = runProperties(mark, (key) => !marks.some((other) => other.type.name === key));
+			marks = rest[0]?.addToSet(marks) ?? mark.removeFromSet(marks);
+		}
+	return node.mark(marks);
+}
+
+function mergeFragment(
+	fragment: Fragment,
+	style: string,
+	kept: ReadonlySet<string>,
+	before: readonly Mark[],
+): Fragment {
 	const nodes: ProseMirrorNode[] = [];
 	fragment.forEach((node) => {
 		if (node.isText) {
-			nodes.push(node.mark(node.marks.filter((mark) => MERGE_MARKS.has(mark.type.name))));
+			nodes.push(mergeText(node, kept, before));
 			return;
 		}
-		const content = mergeFragment(node.content, style);
+		const content = mergeFragment(node.content, style, kept, before);
 		if (node.type.name !== 'paragraph') {
 			nodes.push(node.copy(content));
 			return;
@@ -71,9 +172,30 @@ function mergeFragment(fragment: Fragment, style: string): Fragment {
 	return Fragment.from(nodes);
 }
 
-/** A pasted slice as Merge Formatting pastes it into a paragraph styled `style`. */
-export function mergeSlice(slice: Slice, style: string): Slice {
-	return new Slice(mergeFragment(slice.content, style), slice.openStart, slice.openEnd);
+/**
+ * A pasted slice as Merge Formatting pastes it into a paragraph styled `style`, after text
+ * formatted as `before`. Microsoft documents the rule: most direct formatting goes, emphasis on
+ * only a part of the selection stays, and the text takes the paragraph's style and the direct
+ * formatting or character style of the text right before the caret.
+ */
+export function mergeSlice(slice: Slice, style: string, before: readonly Mark[] = []): Slice {
+	const kept = new Set([...CONTENT_MARKS, ...partialEmphasis(slice.content)]);
+	return new Slice(
+		mergeFragment(slice.content, style, kept, before),
+		slice.openStart,
+		slice.openEnd,
+	);
+}
+
+/** Text pasted with Keep Text Only: its lines take the style and formatting of where they land. */
+function textSlice(slice: Slice, style: string, before: readonly Mark[] | undefined): Slice {
+	// With no text before the caret, ProseMirror's own choice stands: the emphasis found there.
+	const kept = new Set(before ? [] : [...EMPHASIS_MARKS, 'verticalAlign', 'link']);
+	return new Slice(
+		mergeFragment(slice.content, style, kept, before ?? []),
+		slice.openStart,
+		slice.openEnd,
+	);
 }
 
 /** Whether a transaction is an edit that ends the offer (typing, deleting, another paste). */
@@ -154,7 +276,11 @@ export function pasteOptionsPlugin(controller: PasteController): Plugin<PastedRa
 				let result = slice;
 				if (controller.option !== 'source') {
 					const style = controller.targetStyle ?? $from.parent.attrs.style;
-					result = mergeSlice(result, String(style ?? ''));
+					const before = precedingFormat($from);
+					result =
+						controller.option === 'text'
+							? textSlice(result, String(style ?? ''), before)
+							: mergeSlice(result, String(style ?? ''), before);
 				}
 				// Pasting again over a range that began a paragraph replaces that paragraph too, so
 				// its first paragraph takes the new choice's formatting rather than the old one's.

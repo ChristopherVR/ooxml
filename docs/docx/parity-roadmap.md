@@ -101,8 +101,13 @@ plain-text-only browser APIs still work. External HTML does not guarantee preser
 of unsupported OOXML properties or objects.
 After a Word paste, Ctrl then K, M or T re-applies the original formatting, merges formatting
 or keeps text only. Paste Special can also use RTF. Word 16 reopened browser samples with the
-selected paragraph styles, a footnote and an embedded picture (`word-paste.spec.ts`). Field
-results can still flatten and some destination formatting differs from Word.
+selected paragraph styles, a footnote and an embedded picture (`word-paste.spec.ts`). A whole
+Word field stays a field; fields that fetch files or run commands, form fields and fields the
+selection cuts paste their result. Merge Formatting follows Microsoft's description: it keeps
+emphasis that is on a part of the text and takes the formatting before the caret. Headers,
+footers and notes take the styles and pictures too, while copied notes stay text there. Paste
+Special offers a copied PNG or SVG picture. Pictures Word refers to by local path only cannot be
+recovered.
 
 ## Next implementation priorities
 

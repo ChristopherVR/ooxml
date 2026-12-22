@@ -13,7 +13,7 @@ afterEach(() => {
 	Reflect.deleteProperty(navigator, 'clipboard');
 });
 
-function setup(read: () => Promise<unknown>) {
+function setup(read: () => Promise<unknown>, insertPicture?: (file: File) => Promise<boolean>) {
 	vi.stubGlobal('ClipboardEvent', Event);
 	Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read } });
 	const host = document.body.appendChild(document.createElement('div'));
@@ -24,7 +24,7 @@ function setup(read: () => Promise<unknown>) {
 		handleScrollToSelection: () => true,
 	});
 	views.push(view);
-	const dialog = createPasteSpecialDialog(() => view);
+	const dialog = createPasteSpecialDialog(() => view, insertPicture);
 	document.body.append(dialog.element);
 	return { view, dialog };
 }
@@ -84,6 +84,31 @@ describe('Paste Special', () => {
 		expect(
 			view.state.doc.firstChild?.firstChild?.marks.some((mark) => mark.type.name === 'bold'),
 		).toBe(true);
+	});
+
+	it('offers a copied picture beside the text and inserts it', async () => {
+		const inserted: File[] = [];
+		const picture = new Blob(['png'], { type: 'image/png' });
+		const { view, dialog } = setup(
+			async () => [
+				{
+					types: ['text/plain', 'image/png'],
+					getType: async (type: string) =>
+						type === 'image/png' ? picture : { text: async () => 'Plain' },
+				},
+			],
+			async (file) => (inserted.push(file), true),
+		);
+		dialog.open();
+		await vi.waitFor(() =>
+			expect(dialog.element.querySelector('option[value="picture"]')?.textContent).toBe(
+				'Picture (PNG)',
+			),
+		);
+		dialog.element.querySelector('select')!.value = 'picture';
+		dialog.element.querySelector<HTMLButtonElement>('.dve-dialog-primary')!.click();
+		expect(inserted.map((file) => file.type)).toEqual(['image/png']);
+		expect(view.state.doc.textContent).toBe('');
 	});
 
 	it('says so when the browser will not read the clipboard', async () => {

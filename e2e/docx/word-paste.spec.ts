@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFile } from 'node:fs/promises';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
-import { newDocument } from './helpers';
+import { newDocument, reveal, waitForEditorFocus } from './helpers';
 import { savedDocument } from './saved-document';
 
 /** HTML Format data Word 16 put on the clipboard (src/core/docx/__fixtures__/clipboard). */
@@ -163,5 +163,44 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		// Typing ends the offer, as in Word.
 		await page.keyboard.type('x');
 		await expect(button).toBeHidden();
+	});
+}
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: a paste into a header brings its styles, fields and pictures`, async ({
+		page,
+	}) => {
+		await page.goto(`/?framework=${framework}`);
+		await newDocument(page);
+		const editor = page.locator('docx-editor');
+		await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
+		const insertHeader = editor.getByRole('combobox', { name: 'Header', exact: true });
+		await reveal(editor, insertHeader);
+		await insertHeader.selectOption('blank');
+		await insertHeader.selectOption('edit');
+		const header = editor.locator('.dve-header .ProseMirror');
+		await waitForEditorFocus(header);
+		await paste(header, await wordHtml('word-styles'), 'Plain words');
+		await expect(header).toContainText('Clipboard Heading');
+		const src = await page.evaluate(() => {
+			const canvas = document.createElement('canvas');
+			canvas.width = canvas.height = 12;
+			return canvas.toDataURL();
+		});
+		await paste(
+			header,
+			`<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><p class="MsoNormal">Page <!--[if supportFields]><span style='mso-element:field-begin'></span> PAGE <span style='mso-element:field-separator'></span><![endif]-->1<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]--> <img src="${src}"></p></body></html>`,
+			'Page 1',
+		);
+		await expect(header.locator('img[data-docx-image]')).toHaveCount(1);
+		const { bytes } = await savedDocument(page, 'header-paste.docx');
+		const zip = await JSZip.loadAsync(bytes);
+		const headers = await Promise.all(
+			zip.file(/^word\/header\d+\.xml$/u).map((file) => file.async('string')),
+		);
+		const xml = headers.find((part) => part.includes('Clipboard Heading'))!;
+		expect(xml).toMatch(/<w:instrText[^>]*> PAGE </u);
+		expect(zip.file(/^word\/media\/.+\.png$/iu)).toHaveLength(1);
+		expect(await zip.file('word/styles.xml')!.async('string')).toContain('Callout Text');
 	});
 }

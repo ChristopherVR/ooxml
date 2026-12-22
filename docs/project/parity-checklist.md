@@ -2710,8 +2710,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/ui/src/docx/search-results.test.ts`, `src/ui/src/docx/building-blocks.test.ts`,
       `e2e/docx/search.spec.ts`, 2026-12-17). Open: the story order is unconfirmed against Word's
       dialog; Word's Find In also selects every match of the story at once, where this editor only
-      limits the search; a comment match selects its thread's anchor, not the text inside the
-      comment; Replace changes only the reviewer's own plain-text comments, and none in a
+      limits the search; a comment match is marked inside the
+      comment in the pane, while the document's selection goes to its thread's anchor; Replace changes only the reviewer's own plain-text comments, and none in a
       collaboration room.
 - [x] **P1** Read Mode (columns and paging), Web Layout, Outline (levels, collapse, promote and
       demote with heading styles, branch moves) and Focus, in every binding (`docx/view-modes.ts`,
@@ -2776,10 +2776,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       editor accepts embedded picture bytes and a single clipboard bitmap for a local image
       reference. Word 16.0.20625 opened the browser's two samples with one footnote and one
       inline picture respectively (`docx/clipboard/`, `src/ui/src/docx/word-pictures.ts`).
-- [ ] **P1** Paste: field results can flatten to text, destination formatting under Merge
-      Formatting remains approximate, and local picture references without clipboard bytes cannot
-      be recovered. Header, footer and note editors lack the body's full style, note and picture
-      import. More Paste Special formats remain open.
+- [ ] **P1** Paste: a whole Word field keeps its code and markers (`docx/clipboard/word-fields.ts`).
+      Fields that run commands or fetch files, form fields, embedded objects, a field with another
+      in its code, and a field the selection cuts still paste as their result. Merge Formatting
+      follows Microsoft's published rule: emphasis on a part of the text stays and the text takes
+      the direct formatting and character style before the caret; it has not been compared with
+      Word's own output. Header, footer and note editors import styles and pictures; copied notes
+      stay text there, as Word has no notes in those stories. Paste Special adds a copied PNG or
+      SVG picture. Open: local picture references without clipboard bytes cannot be recovered, and
+      the formats a browser does not expose (OLE objects, metafiles, Paste Link).
 - [x] **P1** Picture formatting edits save as native DrawingML for inline and floating pictures.
       The 28 styles round-trip through DOCX with their shape guides, outline, mat, effects and
       3-D settings. Applying a style keeps the source image and crop. Word 16.0.20625 opened the

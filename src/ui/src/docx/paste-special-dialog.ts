@@ -17,20 +17,35 @@ import { pastePayload, type PasteOption } from './paste-options';
 /** The formats Paste Special offers for what the browser let the editor read. */
 export function pasteSpecialFormats(
 	contents: ClipboardContents,
-): Array<{ option: PasteOption | 'rtf'; label: LocalizationKey }> {
+): Array<{ option: PasteOption | 'rtf' | 'picture'; label: LocalizationKey }> {
 	return [
 		...(contents.html ? [{ option: 'source' as const, label: 'HTML Format' as const }] : []),
 		...(contents.rtf?.html
 			? [{ option: 'rtf' as const, label: 'Formatted Text (RTF)' as const }]
 			: []),
 		...(contents.text ? [{ option: 'text' as const, label: 'Unformatted Text' as const }] : []),
+		...(contents.picture
+			? [
+					{
+						option: 'picture' as const,
+						label:
+							contents.picture.type === 'image/svg+xml'
+								? ('Picture (SVG)' as const)
+								: ('Picture (PNG)' as const),
+					},
+				]
+			: []),
 	];
 }
 
-export function createPasteSpecialDialog(viewOf: () => EditorView | undefined): FormatDialog {
+/** `insertPicture` puts a picture at the selection; without it no picture format is offered. */
+export function createPasteSpecialDialog(
+	viewOf: () => EditorView | undefined,
+	insertPicture?: (file: File) => Promise<boolean>,
+): FormatDialog {
 	const element = createDialogShell('Paste Special', 'dve-format-dialog dve-paste-special');
 	const formats = document.createElement('select');
-	formats.size = 3;
+	formats.size = 4;
 	const note = document.createElement('p');
 	note.className = 'dve-paste-special-note';
 	const cancel = dialogButton('Cancel');
@@ -49,8 +64,14 @@ export function createPasteSpecialDialog(viewOf: () => EditorView | undefined): 
 	};
 	const submit = () => {
 		const view = currentTarget?.();
-		const option = formats.value as PasteOption | 'rtf';
+		const option = formats.value as PasteOption | 'rtf' | 'picture';
 		if (!view || !contents || !formats.value) return hide();
+		if (option === 'picture') {
+			const { picture } = contents;
+			hide();
+			if (picture) void insertPicture?.(picture);
+			return;
+		}
 		const payload =
 			option === 'rtf' ? contents.rtf : { html: contents.html, text: contents.text ?? '' };
 		hide();
@@ -98,7 +119,7 @@ export function createPasteSpecialDialog(viewOf: () => EditorView | undefined): 
 					: undefined;
 			const attempt = ++opening;
 			contents = null;
-			void readClipboardContents()
+			void readClipboardContents(Boolean(insertPicture))
 				.then((read) => (read ? { read } : { denied: true }))
 				.catch(() => ({ denied: true }))
 				.then((result) => {

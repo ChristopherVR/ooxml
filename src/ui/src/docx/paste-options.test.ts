@@ -112,6 +112,35 @@ describe('Paste Options', () => {
 		expect(paragraphs(view).filter((p) => p.text.startsWith('Step'))[0]?.numId).not.toBeNull();
 	});
 
+	it('merges into the formatting before the caret and keeps emphasis on a part only', () => {
+		const { view } = editor();
+		const { schema } = view.state;
+		const red = schema.mark('font', { color: '#ff0000' });
+		view.dispatch(view.state.tr.insert(1, schema.text('Before ', [red])));
+		view.dispatch(
+			view.state.tr.setSelection(TextSelection.create(view.state.doc, 'Before '.length + 1)),
+		);
+		const marksOf = (text: string) => {
+			let found: string[] | undefined;
+			view.state.doc.descendants((node) => {
+				if (node.isText && node.text === text) found = node.marks.map((mark) => mark.type.name);
+			});
+			return found;
+		};
+		pastePayload(view, { html: '<p>plain <b>part</b></p>', text: 'plain part' }, 'merge');
+		expect(marksOf('part')).toEqual(expect.arrayContaining(['bold', 'font']));
+		// All of the pasted text is bold, so none of it is emphasis.
+		pastePayload(view, { html: '<p><b> whole</b></p>', text: ' whole' }, 'source');
+		applyPasteOption(view, 'text');
+		expect(view.state.doc.textContent).toBe('Before plain part whole');
+	});
+
+	it('drops bold that covers everything pasted', () => {
+		const { view } = editor();
+		pastePayload(view, { html: '<p><b>All of it</b></p>', text: 'All of it' }, 'merge');
+		expect(paragraphs(view).find((p) => p.text === 'All of it')?.marks).toEqual([]);
+	});
+
 	it('ends the offer on typing or Escape, not on attribute repairs', () => {
 		const { view } = editor();
 		pastePayload(view, payload('word-styles'), 'source');
