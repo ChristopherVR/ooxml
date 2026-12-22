@@ -52,8 +52,9 @@ test('shared View ribbon exposes every canonical group and control id once', asy
 	for (const id of CONTROLS) {
 		await expect(view.locator(`[data-ribbon-control="${id}"]`)).toHaveCount(1);
 	}
+	// Both open their master in any editable deck.
 	for (const id of ['view.masterViews.handoutMaster', 'view.masterViews.notesMaster']) {
-		await expect(view.locator(`[data-ribbon-control="${id}"] button`)).toBeDisabled();
+		await expect(view.locator(`[data-ribbon-control="${id}"] button`)).toBeEnabled();
 	}
 	await expect(view.getByRole('button', { name: 'Macros', exact: true })).toBeEnabled();
 });
