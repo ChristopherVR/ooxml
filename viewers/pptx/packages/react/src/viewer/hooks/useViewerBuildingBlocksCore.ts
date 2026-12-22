@@ -172,6 +172,7 @@ export function useViewerBuildingBlocksCore(
 		loading,
 		error,
 		maxHistoryEntries: resolveHistoryDepth(viewerOptions),
+		masterViewOpen: mode === 'master',
 		hasActivePointerInteraction,
 		pointerCommitNonce: state.pointerCommitNonce,
 		onDirty: markDocumentDirty,
