@@ -3723,13 +3723,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `e2e/docx/picture-look.spec.ts`; not run yet). Sharpness, saturation, tone, artistic effects
       and the removal are drawn into a new image and recorded as Word's picture layer, with the
       untouched image kept beside it, so they can be changed again and Reset Picture and Reset
-      Picture & Size bring the original back. A double-click opens a text box that holds pictures,
+      Picture & Size bring the original back (for a look drawn here, or by Word over a PNG or JPEG
+      with effects that are read). A double-click opens a text box that holds pictures,
       tables or formatted text in place, where its pictures can be selected, and Compress with
       "Apply only to this picture" off covers headers, footers, notes and text boxes too. Open:
       the filters and the removal are our own approximations, not measured against Word; the
       original is kept as PNG or JPEG, where Word writes HD Photo, and whether Word itself edits
-      such a layer has not been checked; a layer that Word wrote as HD Photo is kept but not
-      re-edited; only PNG and JPEG up to 16 megapixels can be changed; the presets are lists in a
+      such a layer has not been checked; a picture whose layer Word wrote as HD Photo, or
+      with effects that are not modelled, keeps that layer: its drawn settings and Remove Background
+      are disabled with a reason and Reset Picture does not undo Word's look; Compress Pictures
+      removes every kept original, and says so before it runs; only PNG and JPEG up to 16 megapixels can be changed; the presets are lists in a
       dialog, without live previews; Picture Layout and direct frame edits on legacy VML pictures;
       pictures in comments, in drawing groups and in legacy VML or linked text boxes cannot be
       selected or compressed. Change Picture (file and clipboard) and Compress Pictures work
@@ -3779,8 +3782,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       PowerPoint uses (`src/ui/src/text-warp`, loaded with the first such WordArt; gradients then
       run across the whole text). Written and type-checked on 2026-12-22, not yet run (tick after
       the final test pass). Still open: 3-D effects; gradients along a path or with transparency,
-      and a solid theme-coloured fill (such text keeps its markup and is not
-      offered for editing as WordArt); handle places are ours, not measured in Office, and the
+      a solid theme-coloured fill, and a multi-stop or theme gradient in another font, size or with
+      other effects than this editor writes, so most WordArt made in Word or Excel (such text keeps
+      its markup and is not offered for editing as WordArt); handle places are ours, not measured in Office, and the
       arch-pour start angle and turned objects have none; the object itself redraws on release, not
       during the drag; the wrapping and insets of the envelope are measured in Word and PowerPoint
       but not in Excel; and PDF export of gradient WordArt in Word, and of WordArt in Excel, still
