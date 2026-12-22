@@ -1,4 +1,3 @@
-import { optionStrings } from 'ooxml-core/i18n';
 import { proofingCategory } from '../dialog/options-proofing';
 import { recoveryControls } from '../files/recovery-options';
 import { personalizeSection, userInterfaceSection } from '../controls-chrome';
@@ -11,7 +10,7 @@ import type {
 import { DISPLAY_LANGUAGES, MAX_UNDO_LEVELS, QUICK_ACCESS_COMMANDS } from './viewer-behaviour';
 import { visioTrustCategory } from './viewer-options-trust';
 import { addInOptionsCategory } from '../dialog/options-add-ins';
-import { translateRibbonText, type VisioLocale } from './ribbon-locale';
+import { sharedOptionText, translateRibbonText, type VisioLocale } from './ribbon-locale';
 
 export { MAX_UNDO_LEVELS };
 
@@ -19,7 +18,7 @@ const visio: OptionsContext = { product: 'Visio', t: (text) => text };
 const disabled = (reason: string) => ({ disabled: `Not available. ${reason}` });
 const visioProofing = (locale: VisioLocale = 'en'): OfficeOptionCategory =>
 	proofingCategory(
-		{ ...visio, t: (text) => optionStrings[locale][text] ?? text },
+		{ ...visio, t: (text) => sharedOptionText(locale, text) },
 		{ commonTypos: false, symbols: false },
 		{ key: 'checkSpelling', info: "Uses your browser's spell checker while you edit." },
 	);

@@ -159,7 +159,7 @@ The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-
 
 ## Localisation
 
-The interface ships in English, German, Spanish, French and Simplified Chinese. Set `locale` (for example `de` or `zh-CN`); left empty, the viewer uses the language chosen in File > Options, then the `lang` attribute, the page's language and the browser's. Diagram content is never translated.
+The interface ships in English, German, Spanish, French, Simplified Chinese, Japanese and Korean. Set `locale` (for example `de` or `zh-CN`); left empty, the viewer uses the language chosen in File > Options, then the `lang` attribute, the page's language and the browser's. Diagram content is never translated.
 
 ## Status and limits
 

@@ -5,13 +5,13 @@
  * handled by `{placeholder}` templates, the "label (shortcut)" and "label: reason" tooltip forms
  * and sentence-by-sentence lookup.
  */
-import { interpolate, normalizeLocale } from 'ooxml-core/i18n';
+import { interpolate, normalizeLocale, optionStrings } from 'ooxml-core/i18n';
 import { enCommands } from './locales/en-commands';
 import { enText } from './locales/en-text';
 import { enBackstage } from './locales/en-backstage';
 import { VISIO_TRUST_STRINGS } from './locales/trust-center';
 
-export const VISIO_LOCALES = ['en', 'de', 'es', 'fr', 'zh-CN'] as const;
+export const VISIO_LOCALES = ['en', 'de', 'es', 'fr', 'zh-CN', 'ja', 'ko'] as const;
 export type VisioLocale = (typeof VISIO_LOCALES)[number];
 type Dictionary = Readonly<Record<string, string>>;
 type TranslatedLocale = Exclude<VisioLocale, 'en'>;
@@ -22,6 +22,13 @@ const english: Dictionary = {
 	...enBackstage,
 	...VISIO_TRUST_STRINGS.en,
 };
+
+/** The options strings every product shares; Japanese and Korean arrive with their dictionaries. */
+const sharedOptions: Partial<Record<VisioLocale, Dictionary>> = { ...optionStrings };
+
+/** `text` in the wording the Office options share, English until the locale has loaded. */
+export const sharedOptionText = (locale: VisioLocale, text: string): string =>
+	sharedOptions[locale]?.[text] ?? text;
 
 /** Each translation's command, text and backstage tables, loaded with `loadVisioRibbonStrings`. */
 const loaders: Readonly<Record<TranslatedLocale, () => Promise<Dictionary[]>>> = {
@@ -49,6 +56,26 @@ const loaders: Readonly<Record<TranslatedLocale, () => Promise<Dictionary[]>>> =
 			import('./locales/zh-CN-text').then((m) => m.zhCNText),
 			import('./locales/zh-CN-backstage').then((m) => m.zhCNBackstage),
 		]),
+	ja: () =>
+		Promise.all([
+			import('./locales/ja-commands').then((m) => m.jaCommands),
+			import('./locales/ja-text').then((m) => m.jaText),
+			import('./locales/ja-backstage').then((m) => m.jaBackstage),
+			import('ooxml-core/i18n/japanese-korean').then((m) => {
+				sharedOptions.ja = m.jaOptionStrings;
+				return {};
+			}),
+		]),
+	ko: () =>
+		Promise.all([
+			import('./locales/ko-commands').then((m) => m.koCommands),
+			import('./locales/ko-text').then((m) => m.koText),
+			import('./locales/ko-backstage').then((m) => m.koBackstage),
+			import('ooxml-core/i18n/japanese-korean').then((m) => {
+				sharedOptions.ko = m.koOptionStrings;
+				return {};
+			}),
+		]),
 };
 const loaded: Partial<Record<TranslatedLocale, Dictionary>> = {};
 /** Each locale's `{name}` templates, built on first use (see `templatesOf`). */
@@ -73,6 +100,12 @@ export const VISIO_RIBBON_STRINGS: Readonly<Record<VisioLocale, Dictionary>> = {
 	},
 	get 'zh-CN'() {
 		return loaded['zh-CN'] ?? english;
+	},
+	get ja() {
+		return loaded.ja ?? english;
+	},
+	get ko() {
+		return loaded.ko ?? english;
 	},
 };
 

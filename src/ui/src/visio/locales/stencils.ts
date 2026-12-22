@@ -351,4 +351,150 @@ export const VISIO_STENCIL_STRINGS = {
 		'The selected shape uses a non-default font.': '所选形状使用非默认字体。',
 		'Another master entry uses this master part.': '另一个主控形状条目正在使用此部件。',
 	},
+	ja: {
+		'Shape to edit': '編集する図形',
+		'Resize the group as a whole.': 'グループ全体のサイズを変更してください。',
+		'The drawing changed. Open Edit Master again.':
+			'図面が変更されました。もう一度 [マスター シェイプの編集] を開いてください。',
+		'The master contains an unsupported or ambiguous member.':
+			'マスター シェイプに、サポートされていないか一意に特定できないメンバーが含まれています。',
+		'Delete the master “{name}”?': 'マスター シェイプ「{name}」を削除しますか?',
+		OK: 'OK',
+		Cancel: 'キャンセル',
+		'Legacy binary stencils (.vss, .vst) are not supported.':
+			'以前のバイナリ形式のステンシル (.vss、.vst) はサポートされていません。',
+		'This file has no shapes.': 'このファイルには図形がありません。',
+		'This file is too large to open.': 'このファイルは大きすぎて開けません。',
+		'Missing ZIP end record': 'ZIP の終端レコードがありません',
+		'Another part uses this master part.':
+			'別のパーツがこのマスター シェイプ パーツを使用しています。',
+		'Enter a name.': '名前を入力してください。',
+		'The stencil exceeded the isolated editing time limit.':
+			'ステンシルが分離編集の制限時間を超えました。',
+		'The Visio stencil worker failed.': 'Visio ステンシル ワーカーが失敗しました。',
+		'Stencil name': 'ステンシル名',
+		'Untitled Stencil': '無題のステンシル',
+		'Master name': 'マスター シェイプ名',
+		'New Master': '新しいマスター シェイプ',
+		'Default shape text': '図形の既定のテキスト',
+		'Open the drawing for editing to change its masters.':
+			'マスター シェイプを変更するには、図面を編集用に開いてください。',
+		'Width (in)': '幅 (インチ)',
+		'Height (in)': '高さ (インチ)',
+		'Fill colour': '塗りつぶしの色',
+		'Line colour': '線の色',
+		'Line weight (pt)': '線の太さ (pt)',
+		'Font size (pt)': 'フォント サイズ (pt)',
+		'Text colour': '文字の色',
+		Bold: '太字',
+		Italic: '斜体',
+		Underline: '下線',
+		'Text alignment': '文字の配置',
+		Unchanged: '変更なし',
+		Left: '左',
+		Center: '中央',
+		Right: '右',
+		Justify: '両端揃え',
+		'Shapes that inherit from this master change with it.':
+			'このマスター シェイプを継承する図形も一緒に変更されます。',
+		'Shapes on the drawing take their size from this master; resize them instead of the master.':
+			'図面の図形はこのマスター シェイプからサイズを取得します。マスター シェイプではなく図形のサイズを変更してください。',
+		'Edit Master changes a master with one top-level shape.':
+			'[マスター シェイプの編集] で変更できるのは、最上位の図形が 1 つのマスター シェイプです。',
+		'Enter a master name between 1 and 255 characters.':
+			'1 ～ 255 文字のマスター シェイプ名を入力してください。',
+		'A master already has that name.': '同じ名前のマスター シェイプが既にあります。',
+		'Enter plain text of up to 4096 characters.':
+			'4096 文字以内の書式なしテキストを入力してください。',
+		'Close another stencil before opening or editing this one.':
+			'このステンシルを開くか編集する前に、別のステンシルを閉じてください。',
+		'Editing requires a .vssx or .vssm stencil.':
+			'編集するには .vssx または .vssm ステンシルが必要です。',
+		'This master depends on another master in its original stencil.':
+			'このマスター シェイプは、元のステンシル内の別のマスター シェイプに依存しています。',
+		'Select a standalone shape or copy its original master.':
+			'独立した図形を選択するか、元のマスター シェイプをコピーしてください。',
+		'Select a standalone 2D shape without a layer.':
+			'レイヤーに属していない独立した 2-D 図形を選択してください。',
+		'The selected shape needs a positive width and height.':
+			'選択した図形には正の幅と高さが必要です。',
+		'The shape and stencil use different Visio namespaces.':
+			'図形とステンシルは異なる Visio 名前空間を使用しています。',
+		'The selected shape uses a non-default font.':
+			'選択した図形は既定以外のフォントを使用しています。',
+		'Another master entry uses this master part.':
+			'別のマスター シェイプのエントリがこのマスター シェイプ パーツを使用しています。',
+	},
+	ko: {
+		'Shape to edit': '편집할 셰이프',
+		'Resize the group as a whole.': '그룹 전체의 크기를 조정하세요.',
+		'The drawing changed. Open Edit Master again.':
+			'드로잉이 변경되었습니다. 마스터 셰이프 편집을 다시 여세요.',
+		'The master contains an unsupported or ambiguous member.':
+			'마스터 셰이프에 지원되지 않거나 모호한 구성원이 있습니다.',
+		'Delete the master “{name}”?': '"{name}" 마스터 셰이프를 삭제하시겠습니까?',
+		OK: '확인',
+		Cancel: '취소',
+		'Legacy binary stencils (.vss, .vst) are not supported.':
+			'이전 바이너리 스텐실(.vss, .vst)은 지원되지 않습니다.',
+		'This file has no shapes.': '이 파일에는 셰이프가 없습니다.',
+		'This file is too large to open.': '이 파일은 너무 커서 열 수 없습니다.',
+		'Missing ZIP end record': 'ZIP 끝 레코드가 없습니다',
+		'Another part uses this master part.': '다른 파트에서 이 마스터 셰이프 파트를 사용합니다.',
+		'Enter a name.': '이름을 입력하세요.',
+		'The stencil exceeded the isolated editing time limit.':
+			'스텐실이 격리 편집 시간 제한을 초과했습니다.',
+		'The Visio stencil worker failed.': 'Visio 스텐실 작업자가 실패했습니다.',
+		'Stencil name': '스텐실 이름',
+		'Untitled Stencil': '제목 없는 스텐실',
+		'Master name': '마스터 셰이프 이름',
+		'New Master': '새 마스터 셰이프',
+		'Default shape text': '셰이프 기본 텍스트',
+		'Open the drawing for editing to change its masters.':
+			'마스터 셰이프를 변경하려면 편집용으로 드로잉을 여세요.',
+		'Width (in)': '너비(인치)',
+		'Height (in)': '높이(인치)',
+		'Fill colour': '채우기 색',
+		'Line colour': '선 색',
+		'Line weight (pt)': '선 두께(pt)',
+		'Font size (pt)': '글꼴 크기(pt)',
+		'Text colour': '텍스트 색',
+		Bold: '굵게',
+		Italic: '기울임꼴',
+		Underline: '밑줄',
+		'Text alignment': '텍스트 맞춤',
+		Unchanged: '변경 안 됨',
+		Left: '왼쪽',
+		Center: '가운데',
+		Right: '오른쪽',
+		Justify: '양쪽',
+		'Shapes that inherit from this master change with it.':
+			'이 마스터 셰이프를 상속하는 셰이프도 함께 변경됩니다.',
+		'Shapes on the drawing take their size from this master; resize them instead of the master.':
+			'드로잉의 셰이프는 이 마스터 셰이프에서 크기를 가져옵니다. 마스터 셰이프 대신 셰이프의 크기를 조정하세요.',
+		'Edit Master changes a master with one top-level shape.':
+			'마스터 셰이프 편집은 최상위 셰이프가 하나인 마스터 셰이프를 변경합니다.',
+		'Enter a master name between 1 and 255 characters.':
+			'1자에서 255자 사이의 마스터 셰이프 이름을 입력하세요.',
+		'A master already has that name.': '같은 이름의 마스터 셰이프가 이미 있습니다.',
+		'Enter plain text of up to 4096 characters.': '최대 4096자의 일반 텍스트를 입력하세요.',
+		'Close another stencil before opening or editing this one.':
+			'이 스텐실을 열거나 편집하기 전에 다른 스텐실을 닫으세요.',
+		'Editing requires a .vssx or .vssm stencil.':
+			'편집하려면 .vssx 또는 .vssm 스텐실이 필요합니다.',
+		'This master depends on another master in its original stencil.':
+			'이 마스터 셰이프는 원본 스텐실의 다른 마스터 셰이프에 종속되어 있습니다.',
+		'Select a standalone shape or copy its original master.':
+			'독립 셰이프를 선택하거나 원본 마스터 셰이프를 복사하세요.',
+		'Select a standalone 2D shape without a layer.':
+			'레이어가 없는 독립 2차원 셰이프를 선택하세요.',
+		'The selected shape needs a positive width and height.':
+			'선택한 셰이프의 너비와 높이는 양수여야 합니다.',
+		'The shape and stencil use different Visio namespaces.':
+			'셰이프와 스텐실이 서로 다른 Visio 네임스페이스를 사용합니다.',
+		'The selected shape uses a non-default font.':
+			'선택한 셰이프에서 기본값이 아닌 글꼴을 사용합니다.',
+		'Another master entry uses this master part.':
+			'다른 마스터 항목에서 이 마스터 셰이프 파트를 사용합니다.',
+	},
 } satisfies Record<VisioLocale, Record<string, string>>;

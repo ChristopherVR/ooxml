@@ -50,6 +50,10 @@ describe('behaviour settings', () => {
 	it('clamps the undo depth and accepts only supported languages', () => {
 		expect(mergeBehaviour(DEFAULT_BEHAVIOUR, { undoLevels: 500 }).undoLevels).toBe(MAX_UNDO_LEVELS);
 		expect(mergeBehaviour(DEFAULT_BEHAVIOUR, { undoLevels: 0 }).undoLevels).toBe(1);
+		for (const displayLanguage of ['ja', 'ko'] as const)
+			expect(mergeBehaviour(DEFAULT_BEHAVIOUR, { displayLanguage }).displayLanguage).toBe(
+				displayLanguage,
+			);
 		expect(mergeBehaviour(DEFAULT_BEHAVIOUR, { displayLanguage: 'zh-CN' }).displayLanguage).toBe(
 			'zh-CN',
 		);

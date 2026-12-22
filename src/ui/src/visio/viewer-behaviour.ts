@@ -28,6 +28,8 @@ export const DISPLAY_LANGUAGES: readonly (readonly [code: VisioLocale, name: str
 	['es', 'Español'],
 	['fr', 'Français'],
 	['zh-CN', '简体中文'],
+	['ja', '日本語'],
+	['ko', '한국어'],
 ];
 
 /** The Quick Access Toolbar's commands, in the order the title bar shows them. */

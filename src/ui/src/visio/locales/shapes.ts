@@ -278,4 +278,118 @@ export const VISIO_SHAPES_STRINGS = {
 		'{name}: drag onto the page, or press Enter to add it at the centre.':
 			'{name}：拖动到页面上，或按 Enter 键将其添加到页面中央。',
 	},
+	ja: {
+		Shapes: '図形',
+		'Close Shapes': '図形ウィンドウを閉じる',
+		'Open Shapes': '図形ウィンドウを開く',
+		'Search shapes': '図形の検索',
+		'Search results': '検索結果',
+		'No shapes match your search.': '検索に一致する図形はありません。',
+		'More Shapes': 'その他の図形',
+		'More Shapes: open another stencil.': 'その他の図形: 別のステンシルを開きます。',
+		'Quick Shapes': 'クイック図形',
+		'Quick Shapes: favourite masters of every open stencil.':
+			'クイック図形: 開いているすべてのステンシルのお気に入りのマスター シェイプです。',
+		'No Quick Shapes. Right-click a master to add it.':
+			'クイック図形はありません。マスター シェイプを右クリックして追加してください。',
+		'Document Stencil': 'ドキュメント ステンシル',
+		'New Stencil': '新しいステンシル',
+		'Stencil actions': 'ステンシルの操作',
+		'My Shapes': '個人用図形',
+		Undo: '元に戻す',
+		'No stencil edit to undo.': '元に戻すステンシルの編集はありません。',
+		'Edit Stencil': 'ステンシルの編集',
+		'Turn on Edit Stencil to change its masters.':
+			'マスター シェイプを変更するには、[ステンシルの編集] をオンにしてください。',
+		'Save Stencil': 'ステンシルを保存',
+		'Add Selected Shape': '選択した図形を追加',
+		'Rename Master': 'マスター シェイプの名前変更',
+		'Delete Master': 'マスター シェイプを削除',
+		'Edit Master': 'マスター シェイプを編集',
+		'Add to My Shapes': '個人用図形に追加',
+		'Remove from My Shapes': '個人用図形から削除',
+		'Select one editable 2D shape in a drawing.':
+			'図面で編集可能な 2-D 図形を 1 つ選択してください。',
+		'Open the source drawing to copy this master.':
+			'このマスター シェイプをコピーするには、元の図面を開いてください。',
+		'Select a top-level shape with editable plain text.':
+			'編集可能な書式なしテキストを持つ最上位の図形を選択してください。',
+		'Open Stencil': 'ステンシルを開く',
+		'Open Stencil...': 'ステンシルを開く...',
+		'Open Stencil: a .vssx stencil file. Legacy .vss files are not supported.':
+			'ステンシルを開く: .vssx ステンシル ファイルを開きます。以前の .vss ファイルはサポートされていません。',
+		'Basic Shapes': '基本図形',
+		'Basic Flowchart Shapes': '基本フローチャート図形',
+		'Miscellaneous Flowchart Shapes': 'その他のフローチャート図形',
+		'Arrow Shapes': '矢印図形',
+		Master: 'マスター',
+		'Add to Quick Shapes': 'クイック図形に追加',
+		'Remove from Quick Shapes': 'クイック図形から削除',
+		'Showing the first {limit} masters; {omitted} more are not listed.':
+			'先頭の {limit} 個のマスター シェイプを表示しています。ほかの {omitted} 個は一覧にありません。',
+		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
+			'このステンシル ファイルはここでは使用できません。図面で使用済みの図形はドキュメント ステンシルにあります。',
+		'The master has no shapes to drop.': 'マスター シェイプにドロップする図形がありません。',
+		'A master that holds an embedded object cannot be dropped.':
+			'埋め込みオブジェクトを含むマスター シェイプはドロップできません。',
+		'{name}: drag onto the page, or press Enter to add it at the centre.':
+			'{name}: ページにドラッグするか、Enter キーを押して中央に追加します。',
+	},
+	ko: {
+		Shapes: '도형',
+		'Close Shapes': '셰이프 닫기',
+		'Open Shapes': '셰이프 열기',
+		'Search shapes': '셰이프 검색',
+		'Search results': '검색 결과',
+		'No shapes match your search.': '검색과 일치하는 셰이프가 없습니다.',
+		'More Shapes': '추가 셰이프',
+		'More Shapes: open another stencil.': '추가 셰이프: 다른 스텐실을 엽니다.',
+		'Quick Shapes': '빠른 셰이프',
+		'Quick Shapes: favourite masters of every open stencil.':
+			'빠른 셰이프: 열려 있는 모든 스텐실에서 즐겨 찾는 마스터 셰이프입니다.',
+		'No Quick Shapes. Right-click a master to add it.':
+			'빠른 셰이프가 없습니다. 마스터 셰이프를 마우스 오른쪽 단추로 클릭하여 추가하세요.',
+		'Document Stencil': '문서 스텐실',
+		'New Stencil': '새 스텐실',
+		'Stencil actions': '스텐실 작업',
+		'My Shapes': '내 셰이프',
+		Undo: '실행 취소',
+		'No stencil edit to undo.': '실행 취소할 스텐실 편집이 없습니다.',
+		'Edit Stencil': '스텐실 편집',
+		'Turn on Edit Stencil to change its masters.':
+			'마스터 셰이프를 변경하려면 스텐실 편집을 켜세요.',
+		'Save Stencil': '스텐실 저장',
+		'Add Selected Shape': '선택한 셰이프 추가',
+		'Rename Master': '마스터 셰이프 이름 바꾸기',
+		'Delete Master': '마스터 셰이프 삭제',
+		'Edit Master': '마스터 셰이프 편집',
+		'Add to My Shapes': '내 셰이프에 추가',
+		'Remove from My Shapes': '내 셰이프에서 제거',
+		'Select one editable 2D shape in a drawing.':
+			'드로잉에서 편집 가능한 2차원 셰이프 하나를 선택하세요.',
+		'Open the source drawing to copy this master.':
+			'이 마스터 셰이프를 복사하려면 원본 드로잉을 여세요.',
+		'Select a top-level shape with editable plain text.':
+			'편집 가능한 일반 텍스트가 있는 최상위 셰이프를 선택하세요.',
+		'Open Stencil': '스텐실 열기',
+		'Open Stencil...': '스텐실 열기...',
+		'Open Stencil: a .vssx stencil file. Legacy .vss files are not supported.':
+			'스텐실 열기: .vssx 스텐실 파일을 엽니다. 이전 .vss 파일은 지원되지 않습니다.',
+		'Basic Shapes': '기본 도형',
+		'Basic Flowchart Shapes': '기본 순서도 셰이프',
+		'Miscellaneous Flowchart Shapes': '기타 순서도 셰이프',
+		'Arrow Shapes': '화살표 셰이프',
+		Master: '마스터',
+		'Add to Quick Shapes': '빠른 셰이프에 추가',
+		'Remove from Quick Shapes': '빠른 셰이프에서 제거',
+		'Showing the first {limit} masters; {omitted} more are not listed.':
+			'처음 {limit}개의 마스터 셰이프를 표시합니다. {omitted}개는 목록에 없습니다.',
+		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
+			'이 스텐실 파일은 여기에서 사용할 수 없습니다. 드로잉에서 이미 사용한 셰이프는 문서 스텐실에 있습니다.',
+		'The master has no shapes to drop.': '마스터 셰이프에 놓을 셰이프가 없습니다.',
+		'A master that holds an embedded object cannot be dropped.':
+			'포함된 개체가 있는 마스터 셰이프는 놓을 수 없습니다.',
+		'{name}: drag onto the page, or press Enter to add it at the centre.':
+			'{name}: 페이지로 끌거나 Enter 키를 눌러 가운데에 추가합니다.',
+	},
 } satisfies Record<VisioLocale, Record<keyof typeof en, string>>;

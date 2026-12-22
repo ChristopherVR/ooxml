@@ -1416,6 +1416,8 @@ export class VisioViewerElement extends BaseElement {
 		if (this.#disposed || !this.#overflow) return;
 		// Another language's dictionary loads on first use; the ribbon is translated again then.
 		const locale = normalizeVisioLocale(this.#locale());
+		// The shared theme picks the Japanese, Korean and Chinese interface fonts by it.
+		this.dataset.officeLanguage = locale;
 		if (!hasVisioRibbonStrings(locale))
 			void loadVisioRibbonStrings(locale).then(
 				() => this.#localizeRibbon(),

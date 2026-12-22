@@ -9,6 +9,7 @@ import {
 	VISIO_LOCALES,
 	VISIO_RIBBON_STRINGS,
 	normalizeVisioLocale,
+	sharedOptionText,
 	translateRibbonText,
 } from './ribbon-locale';
 
@@ -32,7 +33,7 @@ it('keeps the Shapes pane, stencil and Issues window dictionaries complete in ev
 
 describe('Visio ribbon locales', () => {
 	it('has a dictionary for each supported locale', () => {
-		expect([...VISIO_LOCALES]).toEqual(['en', 'de', 'es', 'fr', 'zh-CN']);
+		expect([...VISIO_LOCALES]).toEqual(['en', 'de', 'es', 'fr', 'zh-CN', 'ja', 'ko']);
 		expect(Object.keys(VISIO_RIBBON_STRINGS).sort()).toEqual([...VISIO_LOCALES].sort());
 	});
 
@@ -61,11 +62,20 @@ describe('Visio ribbon locales', () => {
 		});
 	}
 
+	it('has the options wording every product shares in each locale', () => {
+		for (const locale of VISIO_LOCALES.filter((locale) => locale !== 'en'))
+			expect(sharedOptionText(locale, 'Check spelling as you type'), locale).not.toBe(
+				'Check spelling as you type',
+			);
+	});
+
 	it('normalizes locale tags', () => {
 		expect(normalizeVisioLocale('de-AT')).toBe('de');
 		expect(normalizeVisioLocale('zh-Hans')).toBe('zh-CN');
 		expect(normalizeVisioLocale('es_MX')).toBe('es');
-		expect(normalizeVisioLocale('ja')).toBe('en');
+		expect(normalizeVisioLocale('ja-JP')).toBe('ja');
+		expect(normalizeVisioLocale('ko')).toBe('ko');
+		expect(normalizeVisioLocale('ar')).toBe('en');
 		expect(normalizeVisioLocale(undefined)).toBe('en');
 	});
 

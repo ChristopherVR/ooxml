@@ -288,7 +288,128 @@ const zhCN: Strings = {
 	'Import Rules From: copy the rule sets of another drawing': '导入规则自：复制另一绘图的规则集',
 };
 
-export const VISIO_ISSUES_STRINGS = { en, de, es, fr, 'zh-CN': zhCN } satisfies Record<
-	VisioLocale,
-	Strings
->;
+const ja: Strings = {
+	Issues: '問題',
+	'Close the Issues window': '[問題] ウィンドウを閉じる',
+	'Diagram issues': 'ダイアグラムの問題',
+	'Show ignored issues': '無視した問題を表示',
+	"Generic checks first, then the drawing's own rules. What you ignore of the drawing's own rules is saved in an editable drawing; anything else is remembered until it is closed.":
+		'まず一般的な確認を行い、次に図面独自のルールを確認します。図面独自のルールで無視したものは編集可能な図面に保存されます。それ以外は図面を閉じるまで記憶されます。',
+	Document: 'ドキュメント',
+	'Saved earlier, not checked now': '以前に保存され、今回は未確認',
+	Ignored: '無視',
+	'Run Check Diagram to find issues.':
+		'問題を見つけるには [ダイアグラムの確認] を実行してください。',
+	"Checking the drawing's own rules…": '図面独自のルールを確認しています…',
+	'1 issue.': '1 件の問題。',
+	'{count} issues.': '{count} 件の問題。',
+	'1 issue, {ignored} ignored.': '1 件の問題、{ignored} 件を無視。',
+	'{count} issues, {ignored} ignored.': '{count} 件の問題、{ignored} 件を無視。',
+	'Check Diagram found no issues.': 'ダイアグラムの確認で問題は見つかりませんでした。',
+	'Check Diagram found 1 issue.': 'ダイアグラムの確認で 1 件の問題が見つかりました。',
+	'Check Diagram found {count} issues.': 'ダイアグラムの確認で {count} 件の問題が見つかりました。',
+	'1 rule was not checked.': '1 個のルールは確認されませんでした。',
+	'{count} rules were not checked.': '{count} 個のルールは確認されませんでした。',
+	'An add-in checks this rule with its own code.':
+		'このルールはアドインが独自のコードで確認します。',
+	'The rules need more work than one check does.':
+		'ルールには 1 回の確認で処理できる以上の作業が必要です。',
+	'It uses something this viewer cannot work out.':
+		'このビューアーでは計算できないものが使われています。',
+	'It uses something this viewer cannot work out: {detail}':
+		'このビューアーでは計算できないものが使われています: {detail}',
+	'The check failed: {reason}': '確認に失敗しました: {reason}',
+	'And {count} more.': 'ほか {count} 件。',
+	'The drawing changed during the check. Run Check Diagram again.':
+		'確認中に図面が変更されました。もう一度 [ダイアグラムの確認] を実行してください。',
+	"The drawing's own rules were not checked: {reason}":
+		'図面独自のルールは確認されませんでした: {reason}',
+	'Ignored: {issue}': '無視: {issue}',
+	'No longer ignored: {issue}': '無視を解除: {issue}',
+	'Ignored the rule: {rule}': 'ルールを無視しました: {rule}',
+	'The rule is used again: {rule}': 'ルールは再び使用されます: {rule}',
+	'Stop Ignoring Issue': '問題の無視を解除',
+	'Ignore Rule': 'ルールを無視',
+	'Stop Ignoring Rule': 'ルールの無視を解除',
+	'Ignore This Issue: select an issue in the Issues window first.':
+		'この問題を無視: まず [問題] ウィンドウで問題を選択してください。',
+	'Ignore This Issue (saved in the drawing)': 'この問題を無視 (図面に保存)',
+	'Ignore This Issue (for this session; not saved in the file)':
+		'この問題を無視 (このセッションのみ。ファイルには保存されません)',
+	'Check Diagram uses {name}.': 'ダイアグラムの確認は {name} を使用します。',
+	'Check Diagram no longer uses {name}.': 'ダイアグラムの確認は {name} を使用しなくなりました。',
+	'Open the drawing for editing to change its rule sets.':
+		'ルール セットを変更するには、図面を編集用に開いてください。',
+	'{file} is too large to open.': '{file} は大きすぎて開けません。',
+	'{file} could not be read.': '{file} を読み取れませんでした。',
+	'Imported the rule sets of {file}.': '{file} のルール セットをインポートしました。',
+	'Import Rules From: copy the rule sets of another drawing':
+		'ルールのインポート元: 別の図面のルール セットをコピー',
+};
+
+const ko: Strings = {
+	Issues: '문제',
+	'Close the Issues window': '문제 창 닫기',
+	'Diagram issues': '다이어그램 문제',
+	'Show ignored issues': '무시한 문제 표시',
+	"Generic checks first, then the drawing's own rules. What you ignore of the drawing's own rules is saved in an editable drawing; anything else is remembered until it is closed.":
+		'먼저 일반 검사를 수행한 다음 드로잉의 자체 규칙을 검사합니다. 드로잉의 자체 규칙에서 무시한 항목은 편집 가능한 드로잉에 저장되며, 그 밖의 항목은 닫을 때까지만 기억됩니다.',
+	Document: '문서',
+	'Saved earlier, not checked now': '이전에 저장됨, 지금은 검사 안 함',
+	Ignored: '무시됨',
+	'Run Check Diagram to find issues.': '문제를 찾으려면 다이어그램 검사를 실행하세요.',
+	"Checking the drawing's own rules…": '드로잉의 자체 규칙을 검사하는 중…',
+	'1 issue.': '문제 1개.',
+	'{count} issues.': '문제 {count}개.',
+	'1 issue, {ignored} ignored.': '문제 1개, {ignored}개 무시됨.',
+	'{count} issues, {ignored} ignored.': '문제 {count}개, {ignored}개 무시됨.',
+	'Check Diagram found no issues.': '다이어그램 검사에서 문제를 찾지 못했습니다.',
+	'Check Diagram found 1 issue.': '다이어그램 검사에서 문제 1개를 찾았습니다.',
+	'Check Diagram found {count} issues.': '다이어그램 검사에서 문제 {count}개를 찾았습니다.',
+	'1 rule was not checked.': '규칙 1개가 검사되지 않았습니다.',
+	'{count} rules were not checked.': '규칙 {count}개가 검사되지 않았습니다.',
+	'An add-in checks this rule with its own code.': '이 규칙은 추가 기능이 자체 코드로 검사합니다.',
+	'The rules need more work than one check does.':
+		'규칙을 처리하려면 한 번의 검사로 할 수 있는 것보다 많은 작업이 필요합니다.',
+	'It uses something this viewer cannot work out.': '이 뷰어에서 계산할 수 없는 항목을 사용합니다.',
+	'It uses something this viewer cannot work out: {detail}':
+		'이 뷰어에서 계산할 수 없는 항목을 사용합니다: {detail}',
+	'The check failed: {reason}': '검사에 실패했습니다: {reason}',
+	'And {count} more.': '그 외 {count}개.',
+	'The drawing changed during the check. Run Check Diagram again.':
+		'검사 중에 드로잉이 변경되었습니다. 다이어그램 검사를 다시 실행하세요.',
+	"The drawing's own rules were not checked: {reason}":
+		'드로잉의 자체 규칙이 검사되지 않았습니다: {reason}',
+	'Ignored: {issue}': '무시됨: {issue}',
+	'No longer ignored: {issue}': '더 이상 무시하지 않음: {issue}',
+	'Ignored the rule: {rule}': '규칙을 무시함: {rule}',
+	'The rule is used again: {rule}': '규칙을 다시 사용함: {rule}',
+	'Stop Ignoring Issue': '문제 무시 중지',
+	'Ignore Rule': '규칙 무시',
+	'Stop Ignoring Rule': '규칙 무시 중지',
+	'Ignore This Issue: select an issue in the Issues window first.':
+		'이 문제 무시: 먼저 문제 창에서 문제를 선택하세요.',
+	'Ignore This Issue (saved in the drawing)': '이 문제 무시(드로잉에 저장)',
+	'Ignore This Issue (for this session; not saved in the file)':
+		'이 문제 무시(이 세션에만 적용, 파일에 저장 안 함)',
+	'Check Diagram uses {name}.': '다이어그램 검사에서 {name}을(를) 사용합니다.',
+	'Check Diagram no longer uses {name}.':
+		'다이어그램 검사에서 {name}을(를) 더 이상 사용하지 않습니다.',
+	'Open the drawing for editing to change its rule sets.':
+		'규칙 집합을 변경하려면 편집용으로 드로잉을 여세요.',
+	'{file} is too large to open.': '{file}이(가) 너무 커서 열 수 없습니다.',
+	'{file} could not be read.': '{file}을(를) 읽을 수 없습니다.',
+	'Imported the rule sets of {file}.': '{file}의 규칙 집합을 가져왔습니다.',
+	'Import Rules From: copy the rule sets of another drawing':
+		'규칙 가져오기: 다른 드로잉의 규칙 집합 복사',
+};
+
+export const VISIO_ISSUES_STRINGS = {
+	en,
+	de,
+	es,
+	fr,
+	'zh-CN': zhCN,
+	ja: ja,
+	ko: ko,
+} satisfies Record<VisioLocale, Strings>;
