@@ -9,7 +9,7 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-22
 
-_Releases: pptx-react-viewer@5.19.0, pptx-vue-viewer@5.19.0, pptx-angular-viewer@5.19.0, pptx-svelte-viewer@5.19.0, pptx-vanilla-viewer@4.19.0_
+_Releases: pptx-react-viewer@5.19.1, pptx-react-viewer@5.19.0, pptx-vue-viewer@5.19.1, pptx-vue-viewer@5.19.0, pptx-angular-viewer@5.19.1, pptx-angular-viewer@5.19.0, pptx-svelte-viewer@5.19.1, pptx-svelte-viewer@5.19.0, pptx-vanilla-viewer@4.19.1, pptx-vanilla-viewer@4.19.0_
 
 ### Features
 
@@ -19,6 +19,8 @@ _Releases: pptx-react-viewer@5.19.0, pptx-vue-viewer@5.19.0, pptx-angular-viewer
 
 ### Bug Fixes
 
+- **text:** Merge two people's changes by whole words ([f05371f](https://github.com/ChristopherVR/ooxml/commit/f05371ff1f08eb452963db53675eabab80777ba5))
+- **text:** Ask when both rewrote one phrase differently ([a37a2ad](https://github.com/ChristopherVR/ooxml/commit/a37a2ad1f48286154db4ec43b8e5c894ed614a14))
 - **docx:** Keep fields that reach outside a document out of pastes ([7df497f](https://github.com/ChristopherVR/ooxml/commit/7df497f20473ec6040df34f25760d0d3c55efad9))
 - **pptx:** Never write a custom show entry without its slide ([04774c9](https://github.com/ChristopherVR/ooxml/commit/04774c9912925e11fb65321fb520103c5640af15))
 - **pptx:** Keep each kind of content in parts of its own ([2fc2958](https://github.com/ChristopherVR/ooxml/commit/2fc29585612a5e7757d388f59a94005bed87536e))
