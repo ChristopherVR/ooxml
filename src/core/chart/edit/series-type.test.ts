@@ -9,6 +9,16 @@ import { writeChartSpace } from '../write-space';
 import { chartSummaryFromSpace } from '../render/summary-from-space';
 import { renderChartSpaceSvg } from '../render/render-space';
 
+/** The column chart with a third series, in one group of `grouping`. */
+function threeColumns(grouping: string) {
+	const source = columnChart();
+	const group = source.plotArea.groups[0]!;
+	group.series.push({ ...structuredClone(group.series[1]!), index: 2, order: 2 });
+	group.grouping = grouping;
+	if (grouping === 'stacked') group.overlap = 100;
+	return source;
+}
+
 describe('one series combo type changes', () => {
 	it('uses the shared family conversion while retaining every document-order identity and axis', () => {
 		const source = columnChart(),
@@ -182,5 +192,48 @@ describe('one series combo type changes', () => {
 			['line', 1],
 		]);
 		expect(chartSeriesEntries(between).map((entry) => entry.series.index)).toEqual([0, 1, 2]);
+	});
+	it('takes a series out of the inside of a stack and joins the rest into one stack again', () => {
+		const source = threeColumns('stacked');
+		const split = setChartSeriesType(source, 1, { kind: 'line', grouping: 'standard' });
+		// Document order holds while edits still address series by position.
+		expect(chartSeriesEntries(split).map((entry) => entry.series.order)).toEqual([0, 1, 2]);
+		const joined = joinChartGroups(split, source);
+		expect(
+			joined.plotArea.groups.map((group) => [group.kind, group.grouping, group.series.length]),
+		).toEqual([
+			['bar', 'stacked', 2],
+			['line', 'standard', 1],
+		]);
+		// Converted back, it stacks between the two again.
+		const back = joinChartGroups(
+			setChartSeriesType(joined, 2, { kind: 'bar', grouping: 'stacked' }),
+			joined,
+		);
+		expect(back.plotArea.groups).toHaveLength(1);
+		expect(chartSeriesEntries(back).map((entry) => entry.series.order)).toEqual([0, 1, 2]);
+	});
+	it('keeps groups the loaded chart already had apart', () => {
+		const source = columnChart();
+		const [group] = source.plotArea.groups;
+		source.plotArea.groups = group!.series.map((series) => ({ ...group!, series: [series] }));
+		expect(joinChartGroups(source, source).plotArea.groups).toHaveLength(2);
+		expect(joinChartGroups(source).plotArea.groups).toHaveLength(1);
+	});
+	it('turns the axis pair of a series that is alone on it', () => {
+		const source = setChartSeriesSecondaryAxis(columnChart(), 1, true);
+		const pair = source.plotArea.groups[1]!.axisIds;
+		const sides = (space: typeof source) =>
+			pair.map((id) => space.plotArea.axes.find((axis) => axis.id === id)!.position);
+		expect(sides(source)).toEqual(['t', 'r']);
+		const turned = setChartSeriesType(source, 1, { kind: 'bar', barDirection: 'bar' });
+		expect(turned.plotArea.groups[1]).toMatchObject({ barDirection: 'bar', axisIds: pair });
+		expect(sides(turned)).toEqual(['r', 't']);
+		expect(turned.plotArea.axes).toHaveLength(4);
+		// With other series on the pair there is no third pair to turn onto.
+		const crowded = setChartSeriesSecondaryAxis(threeColumns('clustered'), 2, true);
+		expect(() => setChartSeriesType(crowded, 1, { kind: 'bar', barDirection: 'bar' })).toThrow(
+			'secondary axes',
+		);
 	});
 });

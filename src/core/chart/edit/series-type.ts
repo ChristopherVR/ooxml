@@ -1,15 +1,18 @@
 import type { ChartAxis, ChartPlotGroup, ChartSpace } from '../model';
 import type { ChartSpaceSeries } from '../model-series';
-import { chartSeriesEntryAt, editChartSpace } from './draft';
+import { assignOrDelete, chartSeriesEntryAt, editChartSpace } from './draft';
 import { setChartType, type ChartTypeTarget } from './type';
-import { convertChartAxis, defaultChartAxes } from './type-axes';
+import { convertChartAxis, defaultChartAxes, rotatedAxisPosition } from './type-axes';
+
+/** What a group says apart from its series: groups with the same key can be one group. */
+function groupSettingsKey(group: ChartPlotGroup): string {
+	const { series: _series, ...settings } = group;
+	return JSON.stringify(settings);
+}
 
 /** Whether two groups differ only in their series, so one group can hold both. */
-function sameGroupSettings(a: ChartPlotGroup, b: ChartPlotGroup): boolean {
-	const { series: _a, ...first } = a;
-	const { series: _b, ...second } = b;
-	return JSON.stringify(first) === JSON.stringify(second);
-}
+const sameGroupSettings = (a: ChartPlotGroup, b: ChartPlotGroup): boolean =>
+	groupSettingsKey(a) === groupSettingsKey(b);
 
 /**
  * The plot area with every group that differs from an earlier one only in its series joined into
@@ -18,15 +21,26 @@ function sameGroupSettings(a: ChartPlotGroup, b: ChartPlotGroup): boolean {
  * (`setChartSeriesType`, `setChartSeriesSecondaryAxis`, which split groups to keep flattened series
  * positions) is joined before it is written. The flattened series order changes when groups that
  * were not neighbours join, so this runs after the edits that address series by position.
+ *
+ * With `loaded`, the chart before the edits, groups that chart already kept apart stay apart, and
+ * each group lists its series by `c:order` again: a series converted back was added at the end.
  */
-export function joinChartGroups(space: ChartSpace): ChartSpace {
+export function joinChartGroups(space: ChartSpace, loaded?: ChartSpace): ChartSpace {
+	const keys = loaded?.plotArea.groups.map(groupSettingsKey) ?? [];
+	const apart = new Set(keys.filter((key, at) => keys.indexOf(key) !== at));
 	return editChartSpace(space, (draft) => {
 		const groups: ChartPlotGroup[] = [];
 		for (const group of draft.plotArea.groups) {
-			const same = groups.find((kept) => sameGroupSettings(kept, group));
+			const same = apart.has(groupSettingsKey(group))
+				? undefined
+				: groups.find((kept) => sameGroupSettings(kept, group));
 			if (same) same.series.push(...group.series);
 			else groups.push(group);
 		}
+		if (loaded)
+			for (const { series } of groups)
+				if (series.every((item) => item.order !== undefined))
+					series.sort((a, b) => a.order! - b.order!);
 		draft.plotArea.groups = groups;
 	});
 }
@@ -136,17 +150,21 @@ function categoryFromValueAxis(x: ChartAxis, y: ChartAxis): void {
  *   value axis into a category axis the remaining scatter series share, as Excel 16 does.
  * - A series that turns between horizontal bars and a vertical family moves to a secondary axis
  *   pair, as Excel 16 does; one that turns back joins the group of its orientation, and a pair
- *   nothing plots on any more goes.
+ *   nothing plots on any more goes. A series alone on its axis pair takes the pair with it: the
+ *   two axes swap sides, as when a whole chart turns.
  * - The series joins a group of the type it takes on the same axes, taking that group's settings,
  *   so a series converted back rejoins the group it left (Excel 16 writes one group again);
  *   neighbouring groups that then differ only in their series are joined.
+ * - A series leaving the inside of a group (a stack included) leaves the group in two parts, so
+ *   document-order positions hold for the next edit; `joinChartGroups` makes them one group again
+ *   before the chart is written.
  */
 export function setChartSeriesType(
 	space: ChartSpace,
 	index: number,
 	target: ChartTypeTarget,
 ): ChartSpace {
-	const { group, position } = chartSeriesEntryAt(space, index);
+	const { group } = chartSeriesEntryAt(space, index);
 	if (
 		group.kind === target.kind &&
 		group.is3D === (target.is3D ?? false) &&
@@ -172,12 +190,6 @@ export function setChartSeriesType(
 		throw new RangeError('Combo types need a coherent category/value axis pair');
 	if (group.series.length > 1 && group.extLst)
 		throw new RangeError('Cannot split an unknown group extension');
-	if (
-		position > 0 &&
-		position < group.series.length - 1 &&
-		['stacked', 'percentStacked'].includes(group.grouping ?? '')
-	)
-		throw new RangeError('Cannot split the remaining stack into separate groups');
 	// A group of the target orientation on another axis pair, which the series turns onto.
 	const across = turns
 		? space.plotArea.groups.find(
@@ -190,7 +202,13 @@ export function setChartSeriesType(
 					other.axisIds.join() !== group.axisIds.join(),
 			)
 		: undefined;
-	if (turns && !across && space.plotArea.axes.length > 2)
+	// Nothing else plots on the series' axis pair, so the pair itself can turn.
+	const alone =
+		group.series.length === 1 &&
+		space.plotArea.groups.every(
+			(other) => other === group || !other.axisIds.some((id) => group.axisIds.includes(id)),
+		);
+	if (turns && !across && !alone && space.plotArea.axes.length > 2)
 		throw new RangeError('A chart with secondary axes does not take another orientation here');
 	return editChartSpace(space, (draft) => {
 		const { group: current, groupIndex, position: at } = chartSeriesEntryAt(draft, index);
@@ -213,7 +231,10 @@ export function setChartSeriesType(
 			markerOnlyScatter(converted.series[0]!, current.series[at]!);
 		converted.axisIds = [...current.axisIds];
 		if (across) converted.axisIds = [...across.axisIds];
-		else if (turns) {
+		else if (turns && alone) {
+			for (const axis of [x, y])
+				assignOrDelete(axis, 'position', rotatedAxisPosition(axis.position));
+		} else if (turns) {
 			const axes = secondaryPair(draft, x, toHorizontal);
 			draft.plotArea.axes.push(...axes);
 			converted.axisIds = axes.map((axis) => axis.id!);

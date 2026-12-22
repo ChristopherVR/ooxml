@@ -26,11 +26,17 @@ export const NEUTRAL_CHART_TYPE_TARGETS: Readonly<Record<string, ChartTypeTarget
 	surface: { kind: 'surface', is3D: true },
 };
 
+/**
+ * Plans the chart type, the series types and the grouping. Returns whether a series changed type:
+ * the groups it left or joined are then one group per type and axis pair only after
+ * `joinChartGroups`, which runs once no edit addresses series by position any more.
+ */
 export function planNeutralChartType(
 	before: PptxChartData,
 	probe: PptxChartData,
 	edits: NeutralChartEdit[],
-): void {
+): boolean {
+	let seriesTypes = false;
 	// A single-type chart becoming `combo` (the SDK's `setChartSeriesChartType` promotes it once two
 	// series types differ) keeps its groups: only the series whose type changed are converted.
 	const toCombo =
@@ -43,7 +49,7 @@ export function planNeutralChartType(
 	const wholeChanged = probe.chartType !== before.chartType;
 	if (probe.chartType !== before.chartType) {
 		const target = NEUTRAL_CHART_TYPE_TARGETS[probe.chartType];
-		if (!target) return;
+		if (!target) return false;
 		const to = {
 			...target,
 			...(probe.chartType === 'surface' ? { is3D: !probe.surfaceTopView } : {}),
@@ -84,6 +90,7 @@ export function planNeutralChartType(
 					: {}),
 			};
 			edits.push((space) => setChartSeriesType(space, index, to));
+			seriesTypes = true;
 			if (old.seriesChartType === undefined) delete series.seriesChartType;
 			else series.seriesChartType = old.seriesChartType;
 		});
@@ -93,4 +100,5 @@ export function planNeutralChartType(
 		if (before.grouping === undefined) delete probe.grouping;
 		else probe.grouping = before.grouping;
 	}
+	return seriesTypes;
 }
