@@ -67,7 +67,7 @@ export const codecOf = (attr: string): ListCodec =>
 export function withParents(entries: Entry[], all: readonly Entry[]): Entry[] {
 	if (!entries.some(({ parentId }) => typeof parentId === 'string')) return entries;
 	const held = new Set(entries.map(({ id }) => id));
-	const known = new Map(all.toReversed().map((entry) => [entry.id, entry]));
+	const known = new Map([...all].reverse().map((entry) => [entry.id, entry]));
 	return entries.flatMap((entry) => {
 		const parent = known.get(entry.parentId as string);
 		if (!parent || held.has(parent.id)) return [entry];

@@ -112,7 +112,8 @@ describe('header and footer editing', () => {
 				...ids.map((id) => ({ type: 'paragraph' as const, id, runs: [{ text: id }] })),
 			);
 			const content = must(last[kind]?.[slot], kind);
-			const [old, own] = [content.partName, content.partName.replace('1', '2')];
+			const old = must(content.partName, 'part name');
+			const own = old.replace('1', '2');
 			model.sections = [
 				first,
 				...ids.map((id) => ({ ...structuredClone(last), endsAtBlockId: id })),
