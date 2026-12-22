@@ -140,15 +140,70 @@ describe('a branch that edits, adds and removes unkeyed items at once', () => {
 		const local = items('A2', 'B', 'D', 'E');
 		const remote = items('A', 'B', 'C2', 'D', 'E', 'new');
 		expect(texts(base, local, remote)).toBeUndefined();
-		// Removed by both, the item is gone; what each added beside it stays.
-		expect(texts(base, local, items('A', 'B', 'D', 'E', 'new'))).toEqual([
-			'A2',
-			'B',
-			'D',
-			'E',
+		// Removed by both, but perhaps moved and changed by one.
+		expect(texts(base, local, items('A', 'B', 'D', 'E', 'new'))).toBeUndefined();
+		// Without anything new in either, it is only removed.
+		expect(texts(base, items('A', 'B', 'D', 'E'), items('A', 'B', 'D'))).toEqual(['A', 'B', 'D']);
+	});
+
+	it('asks when both moved one item, with an edit or without', () => {
+		const four = items('A', 'B', 'C', 'D');
+		const last = items('B', 'C', 'D', 'A');
+		expect(texts(four, last, items('B', 'C', 'A', 'D'))).toBeUndefined();
+		expect(texts(four, last, items('B', 'C', 'A2', 'D'))).toBeUndefined();
+		expect(texts(four, last, items('B', 'C', 'D'))).toBeUndefined();
+		// The same move in both is one move.
+		expect(texts(four, last, last)).toEqual(['B', 'C', 'D', 'A']);
+	});
+
+	it('asks when one added text beside an item the other moved', () => {
+		const five = items('H', 'P', 'X', 'Y', 'Z');
+		const moved = items('X', 'Y', 'Z', 'H', 'P');
+		expect(texts(five, moved, items('H', 'P', 'P2', 'X', 'Y', 'Z'))).toBeUndefined();
+		expect(texts(five, moved, items('H', 'P', 'P2', 'P3', 'X', 'Y', 'Z'))).toBeUndefined();
+		expect(texts(five, moved, items('H0', 'H', 'P', 'X', 'Y', 'Z'))).toBeUndefined();
+		// Away from the moved items it is clear where the new one goes.
+		expect(texts(five, moved, items('H', 'P', 'X', 'Y', 'new', 'Z'))).toEqual([
+			'X',
+			'Y',
 			'new',
+			'Z',
+			'H',
+			'P',
 		]);
-		expect(texts(base, local, items('A', 'B', 'D', 'E2'))).toEqual(['A2', 'B', 'D', 'E2']);
+	});
+
+	it('asks when both add the same item, or move one to different lists', () => {
+		expect(texts(items('A', 'B'), items('A', 'x', 'B'), items('A', 'B', 'x'))).toBeUndefined();
+		const cells = (one: string[], two: string[], three: string[]) =>
+			wrapped(
+				[one, two, three]
+					.map((cell, at) => `<c id="${at}">${cell.map((v) => `<p>${v}</p>`).join('')}</c>`)
+					.join(''),
+			);
+		const from = cells(['A', 'B'], ['C'], ['D']);
+		const result = mergeXmlThreeWay(
+			from,
+			cells(['B'], ['C', 'A'], ['D']),
+			cells(['B'], ['C'], ['D', 'A']),
+			resize,
+		);
+		expect(result.status).toBe('unresolved');
+	});
+
+	it('asks when two versions bring one unique name', () => {
+		const named = {
+			...resize,
+			uniqueNames: (e: Element) => [e.getAttribute('n') ?? ''].filter(Boolean),
+		};
+		const from = wrapped('<p>A</p><p>B</p>');
+		const l = wrapped('<p n="mark">A</p><p>B</p>');
+		expect(mergeXmlThreeWay(from, l, wrapped('<p>A</p><p n="mark">B</p>'), named).status).toBe(
+			'unresolved',
+		);
+		expect(mergeXmlThreeWay(from, l, wrapped('<p>A</p><p n="other">B</p>'), named).status).toBe(
+			'merged',
+		);
 	});
 
 	it('asks when the item one branch removed may be back under a new identity', () => {

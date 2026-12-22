@@ -315,9 +315,11 @@ Word and PowerPoint combine independent source text/property edits and stable id
 same-position text insertions retain both strings in a deterministic order. One version may also
 have edited, added, removed and moved paragraphs or runs without an ID while the other changed
 different ones. Only paragraphs and runs that a version left as they were count as the same, so the
-merge asks instead of guessing when both versions changed, or one changed and the other removed, the
-same item, when both added something at the same place, and when equal items (empty paragraphs, for
-example) can be matched in more than one way. Incompatible replacements, colliding new relationship
+merge asks instead of guessing when both versions changed, moved or removed the same item, when both
+added something at the same place, when one added something beside an item the other moved or
+changed, when equal items (empty paragraphs, for example) can be matched in more than one way, and
+when the result would hold a paragraph, a bookmark or the id of a tracked change twice. A long
+document with many equal paragraphs, or with thousands of changed ones, therefore often asks. Incompatible replacements, colliding new relationship
 IDs and conflicting opaque parts stay unresolved too. Excel and Visio reuse their collaboration mappings, with additional
 three-way checks for overlapping fields and unsupported content. These files contain snapshots,
 so this process does not reconstruct a missing real-time CRDT operation history.

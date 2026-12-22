@@ -13,6 +13,8 @@ export interface XmlMergeOptions {
 	propertyGroup?: (element: Element) => boolean;
 	allowText?: (element: Element) => boolean;
 	resolveText?: (base: Element, local: Element, remote: Element) => string | undefined;
+	/** Names the element must have for itself in the part, such as a bookmark's id and name. */
+	uniqueNames?: (element: Element) => readonly string[];
 }
 export type XmlMergeResult =
 	| { status: 'merged'; xml: string }
@@ -92,6 +94,35 @@ function orderKeys(
 		}
 	}
 	return out.length === keys.length ? out : undefined;
+}
+
+/** How often the document has each unique name, and each text in a list that may grow or shrink. */
+function contentCounts(root: Element, options: XmlMergeOptions): Map<string, number> {
+	const counts = new Map<string, number>();
+	const count = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
+	const open = [root];
+	for (let parent = open.pop(); parent; parent = open.pop())
+		for (const child of elements(parent)) {
+			open.push(child);
+			for (const name of options.uniqueNames?.(child) ?? []) count(`name ${name}`);
+			const text = options.allowResize?.(parent, child) && child.textContent?.trim();
+			if (text) count(`text ${tag(child)} ${text}`);
+		}
+	return counts;
+}
+
+/**
+ * Whether the merged document has a unique name twice, or a text of the base more often than either
+ * version: a paragraph both moved, into different cells for example, would be there twice.
+ */
+function doubled(roots: readonly Element[], merged: Element, options: XmlMergeOptions): boolean {
+	if (!options.allowResize && !options.uniqueNames) return false;
+	const [base, local, remote] = roots.map((root) => contentCounts(root, options));
+	for (const [key, count] of contentCounts(merged, options)) {
+		if (count <= Math.max(local!.get(key) ?? 0, remote!.get(key) ?? 0)) continue;
+		if (key.startsWith('name ') || base!.has(key)) return true;
+	}
+	return false;
 }
 
 /** Conservative namespace-aware XML merge. Product adapters explicitly admit positional lists. */
@@ -275,6 +306,14 @@ export function mergeXmlThreeWay(
 		}
 		const root = merge(base.documentElement, local.documentElement, remote.documentElement, 'root');
 		if (!root || issues.length) return { status: 'unresolved', issues };
+		if (
+			doubled(
+				[base, local, remote].map((doc) => doc.documentElement),
+				root,
+				options,
+			)
+		)
+			return { status: 'unresolved', issues: ['Content would be in the document twice'] };
 		remote.replaceChild(root, remote.documentElement);
 		return { status: 'merged', xml: buildXml(remote) };
 	} catch {

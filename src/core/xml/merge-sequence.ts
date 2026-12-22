@@ -2,7 +2,7 @@ import { buildXml } from './xml';
 
 /** An insertion or deletion aligns only if every retained item has exactly one position.
  * Earliest and latest subsequence matches coincide iff the alignment is unique. */
-function positions(short: readonly string[], long: readonly string[]): number[] | undefined {
+function positions(short: readonly number[], long: readonly number[]): number[] | undefined {
 	const found: number[] = [];
 	let cursor = 0;
 	for (const value of short) {
@@ -27,17 +27,17 @@ const MAX_CELLS = 4_000_000;
  * undefined when more than one longest match exists, so that which item stayed is a guess.
  */
 function unchanged(
-	before: readonly string[],
-	current: readonly string[],
+	before: readonly number[],
+	current: readonly number[],
 ): (number | undefined)[] | undefined {
-	const counts = new Map<string, number>();
+	const counts = new Map<number, number>();
 	for (const list of [before, current]) {
-		const own = new Map<string, number>();
+		const own = new Map<number, number>();
 		for (const value of list) own.set(value, (own.get(value) ?? 0) + 1);
 		for (const [value, count] of own) counts.set(value, Math.max(count, counts.get(value) ?? 0));
 	}
 	// Equal ends whose items occur once can only match each other.
-	const single = (value: string) => counts.get(value) === 1;
+	const single = (value: number) => counts.get(value) === 1;
 	const shorter = Math.min(before.length, current.length);
 	let head = 0;
 	while (head < shorter && before[head] === current[head] && single(before[head]!)) head++;
@@ -83,30 +83,61 @@ function unchanged(
 	return result;
 }
 
-/** The items of the base one branch no longer has. */
-interface Gone {
-	all: Set<number>;
-	/** Those with something new in their place, so perhaps changed rather than removed. */
-	replaced: Set<number>;
+/** What one branch did to the base, by the items it kept. */
+interface Changes {
+	/** The items of the base it no longer has: removed, changed or moved. */
+	gone: Set<number>;
+	/** Whether it has items the base has not: changed, moved or really new. */
+	added: boolean;
+	/** The items of the base next to its new ones. */
+	beside: Set<number>;
 }
 
-function goneFrom(size: number, kept: readonly (number | undefined)[]): Gone {
-	const gone: Gone = { all: new Set(), replaced: new Set() };
+function changes(size: number, kept: readonly (number | undefined)[]): Changes {
+	const found: Changes = { gone: new Set(), added: false, beside: new Set() };
 	let next = 0;
-	let added = false;
+	let adding = false;
 	for (const position of [...kept, size]) {
 		if (position === undefined) {
-			added = true;
+			if (next) found.beside.add(next - 1);
+			found.added = adding = true;
 			continue;
 		}
-		for (; next < position; next++) {
-			gone.all.add(next);
-			if (added) gone.replaced.add(next);
-		}
+		for (; next < position; next++) found.gone.add(next);
+		if (adding && position < size) found.beside.add(position);
 		next = position + 1;
-		added = false;
+		adding = false;
 	}
-	return gone;
+	return found;
+}
+
+/**
+ * Whether the merged list holds every item as often as it should, whatever the alignment says: as
+ * often as the version that changed its number has it, or as both have it. An item that both
+ * versions changed in different ways is merged by its content, so its versions do not count.
+ */
+function balanced(rows: readonly ReadonlyMap<string, number>[]): boolean {
+	const counts = [0, 1, 2, 3].map(() => new Map<number, number>());
+	const count = (list: number, value: number | undefined) => {
+		if (value !== undefined) counts[list]!.set(value, (counts[list]!.get(value) ?? 0) + 1);
+	};
+	const values = new Set<number>();
+	for (const key of new Set(rows.flatMap((row) => [...row.keys()]))) {
+		const [base, local, remote] = rows.map((row) => row.get(key));
+		const taken = local === remote || base === remote ? local : base === local ? remote : NaN;
+		if (Number.isNaN(taken)) continue;
+		[base, local, remote, taken].forEach((value, list) => {
+			count(list, value);
+			if (value !== undefined) values.add(value);
+		});
+	}
+	for (const value of values) {
+		const [base, local, remote, merged] = counts.map((list) => list.get(value) ?? 0);
+		const wanted =
+			local === remote || base === remote ? local : base === local ? remote : undefined;
+		if (merged !== wanted) return false;
+	}
+	return true;
 }
 
 type Problem = 'reordered' | 'structural';
@@ -115,12 +146,12 @@ type Problem = 'reordered' | 'structural';
  * The base position of each item of a branch, undefined for a new one. A branch with as many items
  * as the base, none moved, changed them in place. One that only added or only removed items keeps
  * the others. In one that did more at once only the items it left as they were keep their
- * identity: the rest of the base counts as removed and the rest of the branch as new, so an edit
- * of the other branch to such an item is still a conflict.
+ * identity: the rest of the base counts as gone and the rest of the branch as new, so an edit of the
+ * other branch to such an item is still a conflict.
  */
 function keptPositions(
-	before: readonly string[],
-	current: readonly string[],
+	before: readonly number[],
+	current: readonly number[],
 	allowResize: boolean,
 ): (number | undefined)[] | Problem {
 	if (current.length === before.length) {
@@ -154,10 +185,19 @@ export function alignSequence(
 	allowResize: boolean,
 	identified: readonly boolean[] = [],
 ): Problem | undefined {
-	const values = rows.map((row) => row.map((child) => buildXml(child)));
+	// Equal items get one number, so that comparing them does not read their markup again.
+	const numbers = new Map<string, number>();
+	const values = rows.map((row) =>
+		row.map((child) => {
+			const markup = buildXml(child);
+			const known = numbers.get(markup) ?? numbers.size;
+			numbers.set(markup, known);
+			return known;
+		}),
+	);
 	const before = values[0]!;
-	const gone: Gone[] = [];
-	const same = (current: readonly string[]) =>
+	const branches: Changes[] = [];
+	const same = (current: readonly number[]) =>
 		current.length === values[1]!.length && current.every((v, i) => v === values[1]![i]);
 	for (const [branch, row] of rows.entries()) {
 		const current = values[branch]!;
@@ -165,15 +205,24 @@ export function alignSequence(
 		if (typeof kept === 'string') return kept;
 		const owner = same(current) ? 1 : branch;
 		row.forEach((child, i) => keys.set(child, String(kept[i] ?? `new-${owner}-${i}`)));
-		if (branch) gone.push(goneFrom(before.length, kept));
+		if (branch) branches.push(changes(before.length, kept));
 	}
-	const [local, remote] = gone;
+	const [local, remote] = branches;
 	if (!local || !remote || same(values[2]!)) return undefined;
-	// One branch may have removed what the other changed: neither intent may win unseen.
-	for (const index of local.all) {
-		if (!remote.all.has(index)) continue;
-		if (local.replaced.has(index) || remote.replaced.has(index)) return 'structural';
-		if (identified[1] || identified[2]) return 'structural';
-	}
-	return undefined;
+	const mayMove = [local, remote].map((branch, i) => branch.added || identified[i + 1] === true);
+	// An item both no longer have may be moved or changed in one and also in the other: which of
+	// their new items it is, if any, is a guess.
+	if ((mayMove[0] || mayMove[1]) && [...local.gone].some((index) => remote.gone.has(index)))
+		return 'structural';
+	// What one added next to an item belongs there, also where the other moved that item to.
+	for (const [branch, other, moves] of [
+		[local, remote, mayMove[1]],
+		[remote, local, mayMove[0]],
+	] as const)
+		if (moves && [...branch.beside].some((index) => other.gone.has(index))) return 'structural';
+	const resized = [local, remote].some(({ added, gone }) => added || gone.size > 0);
+	const byKey = rows.map(
+		(row, branch) => new Map(row.map((child, i) => [keys.get(child)!, values[branch]![i]!])),
+	);
+	return resized && !balanced(byKey) ? 'structural' : undefined;
 }

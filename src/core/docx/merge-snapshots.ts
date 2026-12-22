@@ -61,6 +61,21 @@ function keyElement(element: Element): string | undefined {
 	return id ? `${element.localName}:${id}` : undefined;
 }
 
+const CHANGES = new Set(['ins', 'del', 'moveFrom', 'moveTo']);
+
+/** A bookmark's id and name, and the id of a tracked change: one of each in a part. */
+function uniqueNames(element: Element): string[] {
+	if (!word(element)) return [];
+	const read = (name: string) => element.getAttributeNS(element.namespaceURI, name);
+	const id = read('id');
+	if (element.localName === 'bookmarkStart') {
+		const name = read('name')?.toLowerCase();
+		return [...(id ? [`bookmark id ${id}`] : []), ...(name ? [`bookmark ${name}`] : [])];
+	}
+	const change = CHANGES.has(element.localName) || element.localName.endsWith('Change');
+	return change && id ? [`change id ${id}`] : [];
+}
+
 /**
  * Three-way merge of independent edits to native DOCX snapshots with a common base. This reads
  * source XML rather than reconstructing a document model, so unsupported one-sided parts survive.
@@ -85,6 +100,7 @@ export function mergeDocxSnapshots(
 				decodeXmlPartText(input.remote, true),
 				{
 					keyElement,
+					uniqueNames,
 					childOrder,
 					propertyGroup: (element) =>
 						word(element) &&

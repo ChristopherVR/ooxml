@@ -127,6 +127,29 @@ describe('mergeDocxSnapshots', () => {
 		expect(xml).toContain('Base remote');
 	});
 
+	it('asks when both versions bring a bookmark or a tracked change with one id', async () => {
+		const p = (id: string, text: string, before = '') =>
+			paragraph(text, id).replace('<w:r>', `${before}<w:r>`);
+		const mark = (id: number, name: string) =>
+			`<w:bookmarkStart w:id="${id}" w:name="${name}"/><w:bookmarkEnd w:id="${id}"/>`;
+		const change = (id: number) =>
+			`<w:ins w:id="${id}" w:author="A"><w:r><w:t>new</w:t></w:r></w:ins>`;
+		const base = await docx(p('A', 'One') + p('B', 'Two'));
+		const status = async (local: string, remote: string) =>
+			(
+				await mergeDocxSnapshots(
+					base,
+					await docx(p('A', 'One', local) + p('B', 'Two')),
+					await docx(p('A', 'One') + p('B', 'Two', remote)),
+				)
+			).status;
+		expect(await status(mark(1, 'x'), mark(2, 'X'))).toBe('unresolved');
+		expect(await status(mark(1, 'x'), mark(1, 'y'))).toBe('unresolved');
+		expect(await status(change(1), change(1))).toBe('unresolved');
+		expect(await status(mark(1, 'x'), mark(2, 'y'))).toBe('merged');
+		expect(await status(change(1), mark(1, 'y'))).toBe('merged');
+	});
+
 	it('retains unknown XML extensions inside a paragraph being merged', async () => {
 		const decorate = (text: string) =>
 			paragraph(text).replace(
