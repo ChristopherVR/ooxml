@@ -2363,7 +2363,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ECMA-376 hash, written back on save).
 - [ ] **P2** Restrict Editing leftovers: only "Everyone" exceptions (no per-user list); an
       exception that continues across paragraphs or sits between blocks, and column-range
-      permissions (`w:colFirst`), are enforced but cannot be edited in the pane; formatting protection
+      permissions (`w:colFirst`), are enforced but cannot be edited in the pane (a range whose
+      extent cannot be read for certain opens nothing, `docx/permission-extents.test.ts`); deleting
+      part of a paragraph around an exception and undoing it leaves the exception over all the
+      restored text until the file is reopened; text typed at the very end of an exception that began
+      in another paragraph is outside it in the saved file; headers, footers and notes are closed whole, their exceptions included; the
+      automation and MCP tools edit a protected document without asking; formatting protection
       ("Limit formatting to a selection of styles")
       refuses direct character and paragraph formatting and locked styles (`w:locked` on styles and
       latent styles) in the body, headers, footers and notes, and disables those commands, but the pane
@@ -2673,9 +2678,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`w:permStart`) around a gallery control is saved around the last paragraph only when the
       chosen building block has several. A bookmark marker between two blocks stays in its place
       when they change order, so a bookmark over two swapped items ends before it starts (an
-      editable range follows its paragraphs, `docx/split-moved-ranges.test.ts`; in headers,
-      footers and notes it does not). An end marker of an editable range between two table rows
-      is not read, so the editor takes the range as going on after the table. Done:
+      editable range follows its paragraphs, `docx/split-moved-ranges.test.ts`). Done:
       items of block, table row and cell sections are added and deleted with the plus button and
       the context menu, Repeating section, Picture and Building block gallery are inserted from
       Insert > Content control, inline controls nested in inline controls are kept through every
