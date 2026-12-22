@@ -53,6 +53,16 @@ describe('File > Open', () => {
 		expect(load).toHaveBeenCalledExactlyOnceWith('cloud');
 	});
 
+	it('waits for a promise that is not the global one, as under zone.js', async () => {
+		const { replacement, load } = setup();
+		const read = () => {
+			const file = Promise.resolve('file');
+			return { then: file.then.bind(file) } as Promise<string>;
+		};
+		await replacement.open({ read, load });
+		expect(load).toHaveBeenCalledExactlyOnceWith('file');
+	});
+
 	it('asks once about unsaved changes, and shows no picker after a no', async () => {
 		const { replacement, read, load } = setup(true);
 		const kept = replacement.open({ read, load });

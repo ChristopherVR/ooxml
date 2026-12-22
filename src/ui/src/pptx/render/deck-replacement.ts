@@ -3,6 +3,7 @@ import type { DocumentStorage } from 'ooxml-core/embedding';
 import { forgetFailedRecovery } from './autosave-recovery';
 import { backstagePresentationBytes, readBackstageRecentFile } from './backstage';
 import type { SaveProgressController } from './controller/save-progress-controller';
+import { isThenable } from './is-thenable';
 import { openPptxFile } from './open-file-picker';
 import { rememberSessionDeck } from './session-restore';
 import { confirmDiscardChangesDialog, type ViewerDialogContext } from './viewer-dialogs';
@@ -116,7 +117,7 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			const before = loads;
 			const found = read();
 			// A file at hand loads in the same task.
-			const file = found instanceof Promise ? await found : found;
+			const file = isThenable<T | null | undefined>(found) ? await found : found;
 			if (file && loads === before) {
 				loads += 1;
 				opened = true;
