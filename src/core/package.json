@@ -104,6 +104,11 @@
 			"import": "./dist/geometry/index.mjs",
 			"require": "./dist/geometry/index.cjs"
 		},
+		"./geometry/preset-shapes": {
+			"types": "./dist/geometry/preset-shapes.d.ts",
+			"import": "./dist/geometry/preset-shapes.mjs",
+			"require": "./dist/geometry/preset-shapes.cjs"
+		},
 		"./chart": {
 			"types": "./dist/chart/index.d.ts",
 			"import": "./dist/chart/index.mjs",

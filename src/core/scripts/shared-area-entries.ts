@@ -49,6 +49,15 @@ export const SHARED_AREA_IMPORTERS: ReadonlyMap<string, ReadonlySet<string>> = n
 	['diagram', new Set(['pptx'])],
 ]);
 
+/**
+ * Entries that publish part of a shared area. A file one of them exports is taken from it, so a
+ * bundle that only draws preset shapes does not load the area's other code; both entries share
+ * their chunks.
+ */
+export const SHARED_AREA_PARTS: ReadonlyMap<string, readonly string[]> = new Map([
+	['geometry', ['preset-shapes']],
+]);
+
 /** The first path segment below the core root, or undefined outside it. */
 function areaOf(file: string): string | undefined {
 	const path = relative(coreRoot, file);
@@ -72,9 +81,9 @@ const NAMED_EXPORT = /^export\s*\{[^}]*\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gm;
  * of such a file fails `scripts/checks/check-area-entry-imports.mjs`; fix it by exporting the name
  * from the index or importing it through the index.
  */
-export function starExported(area: string): Set<string> {
+export function starExported(area: string, entry = 'index'): Set<string> {
 	const found = new Set<string>();
-	const pending = [join(coreRoot, area, 'index')];
+	const pending = [join(coreRoot, area, entry)];
 	while (pending.length) {
 		const file = pending.pop() as string;
 		if (found.has(file)) continue;
@@ -144,6 +153,10 @@ function redirected(areas: ReadonlyMap<string, RegExp | 'all'>): Map<string, Set
  */
 export function sharedAreaEntries(areas = SHARED_AREAS): EsbuildPlugin {
 	const files = redirected(areas);
+	const parts = new Map<string, string>();
+	for (const area of areas.keys())
+		for (const part of SHARED_AREA_PARTS.get(area) ?? [])
+			for (const file of starExported(area, part)) parts.set(file, `ooxml-core/${area}/${part}`);
 	return {
 		name: 'shared-area-entries',
 		setup(build) {
@@ -163,7 +176,7 @@ export function sharedAreaEntries(areas = SHARED_AREAS): EsbuildPlugin {
 					target === join(coreRoot, area, 'index') &&
 					args.importer === rootEntry;
 				if (!wholeArea && !files.get(area)?.has(target)) return undefined;
-				return { path: `ooxml-core/${area}`, external: true };
+				return { path: parts.get(target) ?? `ooxml-core/${area}`, external: true };
 			});
 		},
 	};

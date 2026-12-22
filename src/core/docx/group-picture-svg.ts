@@ -3,7 +3,7 @@
 // flipped and bordered in its box. Its `<image>` names the package part (`docx-part:`), which
 // Print Layout, the editor and PDF export resolve to the picture's bytes.
 import { appendSvg, type createSvg } from '../drawingml/svg-elements';
-import { imageRectFromCrop } from '../geometry/index';
+import { imageRectFromCrop } from '../geometry/picture-crop';
 import { appendPictureBorder, shapePathData } from './picture-frame-svg';
 import { resolvePictureLook } from './picture-look';
 import type { GroupPicture } from './shape-model';

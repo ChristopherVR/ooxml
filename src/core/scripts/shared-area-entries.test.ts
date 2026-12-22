@@ -32,6 +32,17 @@ describe('shared area entries', () => {
 		expect(exported).not.toContain('snap-guides-unlisted');
 	});
 
+	it('takes the shape evaluator from the entry that holds only the preset shapes', () => {
+		const files = names(starExported('geometry', 'preset-shapes'));
+		expect(files).toContain('preset-shape-evaluator');
+		expect(files).toContain('preset-geometry-names');
+		expect(files).not.toContain('connector-router');
+		// Both entries must offer it: PowerPoint and the root entry import it through the index.
+		expect(names(starExported('geometry'))).toEqual(
+			expect.arrayContaining(['preset-shape-evaluator']),
+		);
+	});
+
 	it('redirects the diagram files the PowerPoint interpreter imports deeply', () => {
 		const exported = names(starExported('diagram'), 'diagram');
 		expect(exported).toContain('engine/engine-to-result');

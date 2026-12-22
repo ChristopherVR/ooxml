@@ -97,7 +97,7 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
 				return { path: 'ooxml-core/chart', external: true };
 			}
 			if (area === 'geometry/preset-shape-evaluator') {
-				return { path: 'ooxml-core/geometry', external: true };
+				return { path: 'ooxml-core/geometry/preset-shapes', external: true };
 			}
 			return undefined;
 		});
@@ -295,6 +295,7 @@ const shared = {
 		'embedding/index': 'embedding/index.ts',
 		'embedding/onedrive/index': 'embedding/onedrive/index.ts',
 		'geometry/index': 'geometry/index.ts',
+		'geometry/preset-shapes': 'geometry/preset-shapes.ts',
 		'xml/index': 'xml/public.ts',
 		'xml/xpath-runtime': 'xml/xpath-runtime.ts',
 		'drawingml/inkml-runtime': 'drawingml/inkml/runtime.ts',
@@ -399,6 +400,8 @@ const shared = {
 const {
 	index,
 	'automation/add-ins/index': addIns,
+	'geometry/index': geometry,
+	'geometry/preset-shapes': presetShapes,
 	'drawingml/index': drawingml,
 	'docx/mail-merge/index': mailMerge,
 	'docx/content-controls/index': contentControls,
@@ -499,6 +502,17 @@ const configs: Options[] = [
 		splitting: false,
 	},
 	{ ...shared, format: ['cjs'], splitting: false },
+	// The preset shapes and the whole geometry entry share their code, so a page that loads both
+	// (Word beside PowerPoint) holds one copy of the shape definitions.
+	{
+		...shared,
+		entry: { 'geometry/index': geometry, 'geometry/preset-shapes': presetShapes },
+		format: ['esm'],
+		splitting: true,
+		esbuildOptions(options) {
+			options.chunkNames = 'geometry/chunks/[name]-[hash]';
+		},
+	},
 	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline], true),
 	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks', [docxWriterInline]),
 	ownChunks('docx/load/index', docxLoad, 'docx/load/chunks'),
