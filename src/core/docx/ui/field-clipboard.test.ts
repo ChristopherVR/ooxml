@@ -179,14 +179,19 @@ describe('pasted fields that reach outside the document', () => {
 	const fieldMarks = (paragraph: Node) =>
 		paragraph.children.filter((node) => node.marks.some((mark) => mark.type.name === 'field'));
 
-	it.each(['DDEAUTO app file', ' ddeauto app file ', '"INCLUDETEXT" "a"', 'RD "a"', 'PRINT "a"'])(
-		'keeps only the result of a complete field: %s',
-		(instr) => {
-			const paragraph = paste(schema.text('x'), ...field(instr), schema.text('y'));
-			expect(paragraph.textContent).toBe('xABy');
-			expect(kinds(paragraph)).toEqual(['xABy']);
-		},
-	);
+	it.each([
+		'DDEAUTO app file',
+		' ddeauto app file ',
+		'"INCLUDETEXT" "a"',
+		'RD "a"',
+		'PRINT "a"',
+		'MACROBUTTON Run AB',
+		'EMBED Package',
+	])('keeps only the result of a complete field: %s', (instr) => {
+		const paragraph = paste(schema.text('x'), ...field(instr), schema.text('y'));
+		expect(paragraph.textContent).toBe('xABy');
+		expect(kinds(paragraph)).toEqual(['xABy']);
+	});
 
 	it('keeps only the text of a simple field', () => {
 		expect(fieldMarks(paste(shown('LINK app file', true)))).toEqual([]);

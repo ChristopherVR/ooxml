@@ -103,7 +103,8 @@ After a Word paste, Ctrl then K, M or T re-applies the original formatting, merg
 or keeps text only. Paste Special can also use RTF. Word 16 reopened browser samples with the
 selected paragraph styles, a footnote and an embedded picture (`word-paste.spec.ts`). A whole
 Word field stays a field; fields that fetch files or run commands, form fields and fields the
-selection cuts paste their result. Merge Formatting follows Microsoft's description: it keeps
+selection cuts paste their result. That holds for the editor's own copies too: dragging or pasting
+an INCLUDETEXT, USERNAME, MACROBUTTON or EMBED field within the document leaves its result as text. Merge Formatting follows Microsoft's description: it keeps
 emphasis that is on a part of the text and takes the formatting before the caret. Headers,
 footers and notes take the styles and pictures too, while copied notes stay text there. Paste
 Special offers a copied PNG or SVG picture. Pictures Word refers to by local path only cannot be

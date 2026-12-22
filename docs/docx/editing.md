@@ -72,6 +72,14 @@ on your own comment changes the text around them. A line you delete stays as a b
 that joins two paragraphs is refused with your draft kept. A comment with fields, tracked changes,
 links, content controls or text boxes stays read-only.
 
+## Fields in pasted and dragged text
+
+A field that reads a file, names the user or runs a macro (such as INCLUDETEXT, INCLUDEPICTURE, LINK,
+USERNAME or MACROBUTTON) and an embedded object's EMBED field become plain text with their last
+result when they are pasted. Any web page can put such a field on the clipboard, so this also
+applies to text you copy or drag inside your own document. Undo brings a dragged field back; other
+fields, such as PAGE or REF, stay fields.
+
 ## Check accessibility
 
 **Review > Check Accessibility** opens the Accessibility pane. It checks the body,

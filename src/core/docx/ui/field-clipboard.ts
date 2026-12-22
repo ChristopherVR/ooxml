@@ -1,5 +1,5 @@
 import { Fragment, Slice, type Node } from 'prosemirror-model';
-import { fieldFromOutside } from '../field-from-outside';
+import { fieldRefusedInPaste } from '../field-from-outside';
 import { inlineRunProperties, updatedInlineRunAttributes } from './inline-run-properties';
 
 /**
@@ -70,7 +70,7 @@ function addCode(field: OpenField, node: Node, code: string): void {
 
 /**
  * The positions of the whole complex fields of `slice`: their markers and the objects in them.
- * With `refuseOutside`, a field that reaches outside the document is not one of them, nor one
+ * With `refuseOutside`, a field that a paste must not bring is not one of them, nor one
  * whose name another field supplies.
  */
 function wholeFields(slice: Slice, refuseOutside: boolean): Set<number> {
@@ -84,7 +84,7 @@ function wholeFields(slice: Slice, refuseOutside: boolean): Set<number> {
 				stack.push({ positions: [pos], result: false, valid: true, code: '', tracked: undefined });
 			} else if (node.attrs.kind === 'end') {
 				const open = stack.pop();
-				if (refuseOutside && open && fieldFromOutside(open.code)) open.valid = false;
+				if (refuseOutside && open && fieldRefusedInPaste(open.code)) open.valid = false;
 				if (open?.valid) {
 					complete.add(pos);
 					for (const child of open.positions) complete.add(child);
@@ -128,7 +128,7 @@ export function fieldClipboardSlice(slice: Slice): Slice {
 }
 
 /**
- * A pasted or dropped slice without the fields that reach outside the document (`fieldFromOutside`):
+ * A pasted or dropped slice without the fields a paste must not bring (`fieldRefusedInPaste`):
  * they leave their result as text, and so does a complex field that is not whole. It applies to any
  * slice, the editor's own copies included, because any page can write the same markup.
  */
@@ -137,7 +137,8 @@ export function pastedFieldSlice(slice: Slice): Slice {
 	return projectFields(
 		slice,
 		complete,
-		({ instr, simple }, pos) => !fieldFromOutside(instr) && (Boolean(simple) || complete.has(pos)),
+		({ instr, simple }, pos) =>
+			!fieldRefusedInPaste(instr) && (Boolean(simple) || complete.has(pos)),
 		(node) => node,
 	);
 }

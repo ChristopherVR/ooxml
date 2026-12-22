@@ -7,7 +7,7 @@
  * field cut off by the selection, or one that must not be pasted, leaves just its result.
  */
 import { parseDeclarations } from './css';
-import { fieldFromOutside } from '../field-from-outside';
+import { fieldRefusedInPaste } from '../field-from-outside';
 import { decodeEntities, escapeAttribute, tokenizeHtml } from './html-tokens';
 
 interface Field {
@@ -32,19 +32,17 @@ const MAX_DEPTH = 32;
 const MAX_MARKUP = 1_048_576;
 
 /**
- * Fields whose result alone is pasted, besides those `fieldFromOutside` refuses. The clipboard can
+ * Fields whose result alone is pasted, besides those `fieldRefusedInPaste` refuses. The clipboard can
  * be written by any web page, so fields that run commands stay out; the others need data the HTML
  * does not carry (form field settings, embedded objects), and a hyperlink arrives as a link already.
  */
 const RESULT_ONLY = new Set([
 	'CONTROL',
-	'EMBED',
 	'FORMCHECKBOX',
 	'FORMDROPDOWN',
 	'FORMTEXT',
 	'HTMLACTIVEX',
 	'HYPERLINK',
-	'MACROBUTTON',
 	'PRIVATE',
 	'SHAPE',
 ]);
@@ -147,7 +145,7 @@ export class FieldTracker {
 			cell === field.cell &&
 			type !== undefined &&
 			!RESULT_ONLY.has(type) &&
-			!fieldFromOutside(field.code);
+			!fieldRefusedInPaste(field.code);
 		this.marks.push({ at, kind: 'end', field });
 	}
 

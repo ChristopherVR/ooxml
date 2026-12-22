@@ -33,6 +33,17 @@ const REACHES_OUT: ReadonlySet<string> = new Set(['RD', 'PRINT']);
  * there (`"INCLUDETEXT"`, `\INCLUDETEXT`, `"INCLUDE"TEXT`, which it reads as INCLUDE).
  */
 export function fieldFromOutside(instr: string): boolean {
-	const name = /^[\s"\\]*([a-z]+)/iu.exec(instr)?.[1]?.toUpperCase() ?? '';
+	const name = fieldName(instr);
 	return OUTSIDE.has(name) || REACHES_OUT.has(name);
+}
+
+const fieldName = (instr: string): string =>
+	/^[\s"\\]*([a-z]+)/iu.exec(instr)?.[1]?.toUpperCase() ?? '';
+
+/**
+ * Whether a pasted field leaves only its result: one that reaches outside the document, one that
+ * runs a macro (MACROBUTTON) and one that stands for an object the clipboard does not hold (EMBED).
+ */
+export function fieldRefusedInPaste(instr: string): boolean {
+	return fieldFromOutside(instr) || ['MACROBUTTON', 'EMBED'].includes(fieldName(instr));
 }
