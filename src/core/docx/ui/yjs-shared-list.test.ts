@@ -161,6 +161,26 @@ it.each([0, 1] as const)(
 	},
 );
 
+it.each([0, 1] as const)(
+	'keeps the text of a header whose last section goes while the other adds one (%i)',
+	(who) => {
+		const part = { default: { partName: 'word/header1.xml', blocks: blocks('kept') } };
+		const start = [{ endsAtBlockId: 'a', headers: part }, { endsAtBlockId: 'z' }];
+		const room = two('sectionParts', start);
+		room.edit(who, ([, last]) => [last]);
+		room.edit(who ? 0 : 1, ([first, last]) => [first, { ...last, headers: part }]);
+		const sections: Section[] = room.end();
+		expect(sections.at(-1)!.headers.default.blocks[0]!.runs[0]!.text).toBe('kept');
+	},
+);
+
+it('drops a header that no section has any more', () => {
+	const headers = { default: { partName: 'word/header1.xml', blocks: blocks('gone') } };
+	const room = two('sectionParts', [{ endsAtBlockId: 'z', headers }]);
+	room.edit(0, () => [{ endsAtBlockId: 'z' }]);
+	expect(room.end()).toEqual([{ endsAtBlockId: 'z' }]);
+});
+
 it('takes no slot but the three that a section has', () => {
 	const part = { partName: 'word/header1.xml', blocks: blocks('x') };
 	const room = two('sectionParts', [

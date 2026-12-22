@@ -164,7 +164,9 @@ export class SharedList {
 		const after = this.textsOf(next).entries;
 		this.write(() => {
 			for (const [key, entry] of after) if (before.get(key) !== entry) this.records.set(key, entry);
-			for (const key of before.keys()) if (!after.has(key)) this.records.delete(key);
+			// The text of a header stays on record: someone else may give the header to a section meanwhile.
+			for (const key of before.keys())
+				if (!after.has(key) && listNameOf(key) !== 'content') this.records.delete(key);
 			this.writeAttribute(next);
 		});
 	}
