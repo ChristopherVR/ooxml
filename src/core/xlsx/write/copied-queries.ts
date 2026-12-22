@@ -1,7 +1,7 @@
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { queryRoot } from '../links/connections-read';
-import { patchQuerySettings } from '../links/connections-write';
+import { patchQuerySettings } from '../links/query-settings';
 import { relativePartTarget as relativeTarget } from '../../opc/clone-part-graph';
 import { RelationshipSet } from './package-writer';
 import type { SaveContext } from './sheet-parts';
