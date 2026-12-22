@@ -106,6 +106,7 @@ with `options.locale`, `\#`), and the result takes its formatting as described u
 | Option                  | Default    | Effect                                                                                                                                                                                                                         |
 | ----------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unlink`                | `false`    | `true` replaces each field by its result, as Word's Unlink Fields (Ctrl+Shift+F9). `false` keeps each field and gives it a new cached result.                                                                                  |
+| `lockResults`           | `false`    | `true` locks each kept merge field, so Word's Update Field leaves its result until the reader unlocks it.                                                                                                                      |
 | `missing`               | `'empty'`  | A field whose name has no value shows nothing; `'keep'` keeps the result it has (unlinked, that result becomes the text).                                                                                                      |
 | `removeEmptyParagraphs` | `false`    | Removes the paragraphs whose merge fields were all empty and that show nothing else (a table cell keeps one paragraph).                                                                                                        |
 | `updateFields`          | `true`     | Refreshes the computed fields afterwards (DOCPROPERTY, document information, IF, `=`, numbering fields). PAGE, NUMPAGES and TOC keep their saved results (they need page layout), and so does REF, which is not evaluated yet. |
@@ -119,7 +120,8 @@ own name, as `unsupported`. So is a MERGEBARCODE field, which keeps its saved re
 
 A kept field (`unlink: false`) holds the value as its cached result, and Word shows it on
 opening. Word's Update Field (F9) on such a document shows `«Name»`, because the document has no
-data source attached (checked with Word 16); unlink the fields when the output must survive F9.
+data source attached (checked with Word 16). When the output must survive F9, unlink the fields or
+set `lockResults: true`, which locks each kept field (`w:fldLock`) until the reader unlocks it.
 An IF containing a table is replaced by the selected branch as document blocks, including when
 `unlink: false`. Text typed in the field code inside those tables becomes visible text, as Word
 shows it.
@@ -148,7 +150,27 @@ show in the output.
 - An empty or missing row list removes the region with its markers. A table that loses every
   row is removed; the rest of a table stays valid.
 
-Regions inside other regions are not supported: the inner markers are only removed.
+A region may stand inside another. Give such a parent row as `{ values, regions }`: its `regions`
+are the child lists of that row only, and a child row falls back to the parent row's values. A
+child region the row has no list for reads the list of that name in the outer `regions`.
+
+```ts
+const regions = {
+	Orders: [
+		{ values: { No: '1' }, regions: { Lines: [{ Item: 'Pen' }, { Item: 'Ink' }] } },
+		{ values: { No: '2' }, regions: { Lines: [] } },
+	],
+};
+```
+
+All regions together write at most 100,000 rows; more throw a `RangeError`.
+
+### Pictures
+
+A value can be a picture: `{ bytes, widthPx?, heightPx?, altText? }` with the bytes of a PNG or
+JPEG file, never an address. One size gives the other from the picture's proportions; without a
+size it takes its own. The same picture is stored once. Bytes that are no PNG or JPEG throw a
+`TypeError`.
 
 ### HTML values
 
@@ -161,7 +183,8 @@ tables (`border` gives the table Word's default borders). `colspan` and `rowspan
 A row span stays within its row group; `rowspan="0"` runs to the end of that group. Cell, row
 and row-group formatting ends at the next sibling even if the HTML omits the closing tag.
 Every other element gives only its text; scripts, styles and comments are dropped,
-and pictures and other links are refused and reported. Invalid HTML gives its text, never a
+PNG and JPEG pictures are taken from `data:` URLs only, and every other picture and link is
+refused and reported. Invalid HTML gives its text, never a
 failed merge. One merge takes at most 1,024 distinct HTML values (more throw a `RangeError`)
 and reads at most 20,000 tokens of each; the rest of a longer value is kept as text.
 

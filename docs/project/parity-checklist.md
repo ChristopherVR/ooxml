@@ -2574,9 +2574,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       default formatting, and Word 16 opens the output without repair (#361). HTML `rowspan` and
       `colspan` round-trip together through the DOCX writer and reader, including `rowspan="0"`
       and optional cell, row and row-group end tags (`docx/mail-merge/headless-round-trip.test.ts`).
-      Open: nested regions, image fields, HTML pictures, and kept fields surviving Word's F9
-      (no data source is attached). IF branches containing complete tables merge as document
-      blocks (#675). Open: legacy VML-only text boxes, fields whose markers begin outside a table
+      Regions inside regions, picture values, PNG and JPEG `data:` pictures in HTML and
+      `lockResults`, which keeps results through Word's F9, are covered by
+      `docx/mail-merge/headless-nested.test.ts`. IF branches containing complete tables merge as
+      document blocks (#675). Open: legacy VML-only text boxes, fields whose markers begin outside a table
       and end inside it, recipient lists beyond the in-memory caps, and locale-specific number and
       date results checked against Word.
 - [x] **P1** Find & Replace supports wildcards, whole words, prefix and suffix, ignore options,
