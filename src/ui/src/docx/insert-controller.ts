@@ -619,7 +619,7 @@ export class InsertController {
 				close: t('Close'),
 			},
 			current?.settings.wordArt
-				? { text: current.settings.lines.join(' '), style: current.settings.wordArt }
+				? { text: current.settings.lines.join('\n'), style: current.settings.wordArt }
 				: undefined,
 		);
 		if (!selected || this.host.view() !== view || !view.editable) return;
@@ -627,7 +627,10 @@ export class InsertController {
 			if (view.state.doc.nodeAt(current.pos) === currentNode) {
 				updateTextBox(view, current.pos, {
 					...current.settings,
-					lines: [selected.text],
+					lines:
+						selected.text === current.settings.lines.join('\n')
+							? current.settings.lines
+							: selected.text.split('\n'),
 					wordArt: selected.style,
 				});
 			}

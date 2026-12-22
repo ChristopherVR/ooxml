@@ -74,6 +74,23 @@ describe('charts and pictures', () => {
 		);
 	});
 
+	it('does not offer WordArt with a line break for editing, and keeps the break', async () => {
+		const workbook = createWorkbook();
+		createEditSession(workbook).addWordArt(
+			0,
+			{ from: anchor.from, ext: { cx: 2100000, cy: 600000 } },
+			{ text: 'Summer', style: { fill: '1769A5' } },
+		);
+		const saved = await saveXlsx(workbook);
+		const name = 'xl/drawings/drawing1.xml';
+		const zip = await JSZip.loadAsync(saved);
+		zip.file(name, (await partText(saved, name))!.replace('</a:r></a:p>', '</a:r><a:br/></a:p>'));
+		const loaded = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		const [drawing] = loaded.sheets[0]!.drawings;
+		expect(drawing?.kind === 'unsupported' && drawing.shape?.wordArt).toBeUndefined();
+		expect(await partText(await saveXlsx(loaded), name)).toContain('<a:br/>');
+	});
+
 	it('adds a chart and a picture to a new workbook that survive a round trip', async () => {
 		const wb = createWorkbook();
 		const s = createEditSession(wb, { recalc: false });

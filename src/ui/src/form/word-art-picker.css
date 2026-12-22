@@ -4,6 +4,7 @@
 }
 
 .office-word-art input,
+.office-word-art textarea,
 .office-word-art select {
 	padding: 6px 8px;
 	font: inherit;
