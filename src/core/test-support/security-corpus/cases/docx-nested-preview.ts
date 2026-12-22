@@ -15,7 +15,7 @@ export const cases: readonly SecurityCase[] = [
 				null,
 			];
 			return [JSON.stringify([cells]), '5', '[null]'].map((rows) =>
-				JSON.stringify((nestedPreviewDom(rows) as unknown[])[2]),
+				JSON.stringify((nestedPreviewDom(rows) as readonly unknown[])[2]),
 			);
 		},
 		expected: [
