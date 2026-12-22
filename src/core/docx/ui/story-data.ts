@@ -75,6 +75,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 const every = (test: (item: unknown) => unknown) =>
 	when((value) => Array.isArray(value) && value.every((item) => test(item)));
+/** A list without the items that are not what it holds. */
+const only =
+	(test: (item: unknown) => boolean): Reader =>
+	(value) =>
+		Array.isArray(value) ? value.filter(test) : undefined;
 const structure = when(isObject);
 
 const paragraphXml = remembered(xml('pPr'));
@@ -123,9 +128,8 @@ const PARAGRAPH: Readonly<Record<string, Reader>> = {
 	...each(['sourceParagraphPropertiesXml', 'restoredParagraphPropertiesXml'], paragraphXml),
 	...each(['markRevision', 'markInsertion', 'numberingRevision'], revision),
 	...each(['frame', 'dropCap', 'numbering'], structure),
-	tabStops: (value) => (Array.isArray(value) ? value.filter(isObject) : undefined),
-	permissions: every(isObject),
-	bookmarks: every((name) => typeof name === 'string'),
+	...each(['tabStops', 'permissions'], only(isObject)),
+	bookmarks: only((name) => typeof name === 'string'),
 	bookmarkAnchors: when(
 		(value) =>
 			isObject(value) &&

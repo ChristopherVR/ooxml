@@ -92,6 +92,14 @@ describe('the blocks of notes, headers and footers', () => {
 		expect(checked!.runs.map((run) => run.image)).toEqual([image, ...Array(4).fill(undefined)]);
 	});
 
+	it('leaves out only the bad bookmarks and permissions of a paragraph', () => {
+		const permission = { id: '1', editor: 'a@example.com' };
+		const [checked] = checkedBlocks([
+			paragraph({ bookmarks: ['a', 5, null, 'b'], permissions: [null, permission, 'x'] }),
+		]);
+		expect(checked).toEqual(paragraph({ bookmarks: ['a', 'b'], permissions: [permission] }));
+	});
+
 	it('leaves out a cell span no file has, which saving would walk column by column', () => {
 		const [checked] = checkedBlocks([
 			table({ rowProperties: [{ gridBefore: 1e9, header: true }] }, { gridSpan: 1e9 }),
