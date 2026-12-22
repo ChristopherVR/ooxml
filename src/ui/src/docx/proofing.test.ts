@@ -83,6 +83,56 @@ it('starts at the caret and goes on after a change', async () => {
 	expect(words(view)).toBe('the one|the two the');
 });
 
+it('follows the paragraphs a co-author edits, adds and removes', async () => {
+	const { view, core } = editor(
+		[paragraph(text('teh one')), paragraph(text('teh two')), paragraph(text('teh three'))],
+		{ spelling },
+	);
+	runProofing(core, 'spelling');
+	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+	// The first paragraph gets a word before the one shown, the second new text, and one is added.
+	view.dispatch(view.state.tr.insertText('new ', 1));
+	view.dispatch(view.state.tr.insertText('!', view.state.doc.child(0).nodeSize + 8));
+	view.dispatch(view.state.tr.insert(view.state.doc.content.size, paragraph(text('teh four'))));
+	await press('Change');
+	expect(words(view)).toBe('new teh one|teh two!|teh three|teh four');
+	const { shadowRoot } = document.querySelector('office-ui-proofing-dialog')!;
+	expect(shadowRoot!.querySelector('[role="status"]')!.textContent).toContain('has changed since');
+	for (let turn = 0; turn < 4; turn++) await press('Change');
+	expect(words(view)).toBe('new the one|the two!|the three|the four');
+});
+
+it('says so when a protected range refuses the change', async () => {
+	const { view, core } = editor([paragraph(text('teh one'))], { spelling });
+	runProofing(core, 'spelling');
+	const dispatch = vi.spyOn(view, 'dispatch').mockImplementation(() => {});
+	await press('Change');
+	dispatch.mockRestore();
+	expect(words(view)).toBe('teh one');
+	const { shadowRoot } = document.querySelector('office-ui-proofing-dialog')!;
+	expect(shadowRoot!.querySelector('[role="status"]')!.textContent).toContain('has changed since');
+});
+
+it.each(['image', 'fieldMarker', 'equation', 'hardBreak'])(
+	'never offers to replace a selection that ends in a %s',
+	(name) => {
+		const atom = schema.nodes[name]!.create();
+		const { view, core } = editor([paragraph(text('hello'), atom)], {
+			translation: {
+				languages: [{ code: 'fr', name: 'French' }],
+				translate: async () => 'bonjour',
+			},
+		});
+		const end = view.state.doc.child(0).nodeSize - 1;
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, end)));
+		const before = view.state.doc;
+		runProofing(core, 'translate');
+		return press('Translate')
+			.then(() => press('Replace'))
+			.then(() => expect(view.state.doc).toBe(before));
+	},
+);
+
 it('looks up the word at the caret and replaces only that word', async () => {
 	const lookup = vi.fn(async () => ['quick']);
 	const { view, core } = editor([paragraph(text('a fast car'))], { thesaurus: { lookup } });

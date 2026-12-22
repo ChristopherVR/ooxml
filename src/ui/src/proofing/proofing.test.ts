@@ -58,6 +58,7 @@ function textDocument(...texts: string[]) {
 			for (const { piece, start, end } of [...spots].sort((a, b) => b.start - a.start))
 				texts[piece] = texts[piece]!.slice(0, start) + value + texts[piece]!.slice(end);
 			steps.push([...texts]);
+			return true;
 		},
 	};
 	return { document, texts, steps };
@@ -161,12 +162,52 @@ describe('Spelling', () => {
 		expect(steps).toHaveLength(1);
 	});
 
-	it('stops at the end when the document refuses a change', async () => {
+	it('says so and reads the piece again when the word is no longer there', async () => {
+		const { document: source, texts, steps } = textDocument('teh cat', 'teh dog');
+		const service = vi.fn(check);
+		openSpelling(context({ spelling: { check: service } }), source);
+		const shown = await dialog();
+		texts[0] = 'a wrod and teh cat';
+		service.mockImplementation(async () => ({ wrod: ['word'] }));
+		await shown.press('Change');
+		expect(steps).toEqual([]);
+		expect(shown.status()).toBe('The text has changed since, so nothing was replaced.');
+		// Only the words that are new were asked about.
+		expect(service.mock.lastCall![0]).toEqual(['wrod', 'and']);
+		expect(shown.inputs()).toEqual(['wrod', 'word']);
+		await shown.press('Change');
+		await shown.press('Change');
+		await shown.press('Change');
+		expect(texts).toEqual(['a word and the cat', 'the dog']);
+	});
+
+	it('checks pieces that were added meanwhile', async () => {
+		const texts = ['teh'];
+		const { document: source } = textDocument('');
+		openSpelling(context({ spelling: { check } }), {
+			...source,
+			get size() {
+				return texts.length;
+			},
+			text: (piece) => texts[piece],
+		});
+		const shown = await dialog();
+		texts.push('late teh');
+		await shown.press('Ignore Once');
+		expect(shown.inputs()).toEqual(['teh', 'the']);
+	});
+
+	it('goes past a word the document refuses to change', async () => {
 		const { document: source } = textDocument('teh');
-		openSpelling(context({ spelling: { check } }), { ...source, text: () => 'teh', replace() {} });
+		openSpelling(context({ spelling: { check } }), {
+			...source,
+			text: () => 'teh',
+			replace: () => false,
+		});
 		const shown = await dialog();
 		await shown.press('Change');
-		expect(shown.status()).toBe('The spelling check is complete.');
+		expect(shown.status()).toBe('The text has changed since, so nothing was replaced.');
+		expect(shown.inputs()[0]).toBe('');
 	});
 
 	it('adds a word to the dictionary of the service', async () => {

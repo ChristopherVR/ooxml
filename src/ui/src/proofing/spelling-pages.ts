@@ -3,16 +3,20 @@ import type { SpellingProvider } from 'ooxml-core/embedding';
 import { html } from 'lit';
 import type { ProofingLabel } from './proofing-strings';
 import type { ProofingPage, ProofingPageHost } from './proofing-dialog';
-import { ServiceRequest, wordList } from './service-request';
+import { CHANGED, ServiceRequest, wordList } from './service-request';
 
-/** One place in a piece's text. */
+/** One place in a piece's text, with the word found there. */
 export interface SpellingSpot {
 	readonly piece: number;
+	readonly word: string;
 	readonly start: number;
 	readonly end: number;
 }
 
-/** A document as Spelling walks it: numbered pieces of plain text, the caret's piece first. */
+/**
+ * A document as Spelling walks it: numbered pieces of plain text, the caret's piece first. Others
+ * may edit it meanwhile: a piece keeps its number, and new pieces take the next ones.
+ */
 export interface SpellingDocument {
 	readonly size: number;
 	readonly canEdit: boolean;
@@ -20,23 +24,23 @@ export interface SpellingDocument {
 	text(piece: number): string | undefined;
 	/** Shows the word in the document. */
 	reveal(spot: SpellingSpot): void;
-	/** Puts `value` at every spot, as one step to undo. */
-	replace(spots: readonly SpellingSpot[], value: string): void;
+	/** Puts `value` at every spot, as one step to undo. False when the document refused it. */
+	replace(spots: readonly SpellingSpot[], value: string): boolean;
 }
 
 /** Words sent to the service at once. */
 const CHUNK = 400;
 
-type Finding = SpellingSpot & { readonly word: string };
-
 /** Review > Spelling with a host's spelling service. */
 export class SpellingPage implements ProofingPage {
 	readonly heading = 'Spelling';
-	#unknown = new Map<string, string[]>();
+	readonly #unknown = new Map<string, string[]>();
+	/** The words the service has seen. */
+	readonly #asked = new Set<string>();
 	readonly #ignored = new Set<string>();
 	#piece = 0;
 	#offset = 0;
-	#current: Finding | undefined;
+	#current: SpellingSpot | undefined;
 	#change = '';
 	#failed: ProofingLabel | undefined;
 	readonly #request = new ServiceRequest();
@@ -49,7 +53,7 @@ export class SpellingPage implements ProofingPage {
 	) {}
 
 	/** Every word worth checking in one piece. */
-	#words(piece: number): Finding[] {
+	#words(piece: number): SpellingSpot[] {
 		return spellingTokens(this.document.text(piece) ?? '').map(({ word, start }) => ({
 			piece,
 			word,
@@ -63,52 +67,69 @@ export class SpellingPage implements ProofingPage {
 	}
 
 	open(host: ProofingPageHost): void {
-		const found = new Set<string>();
+		this.#next(host);
+	}
+
+	/** Asks the service about every word it has not seen, then goes on. */
+	#check(host: ProofingPageHost): void {
+		const ask = new Set<string>();
 		for (let piece = 0; piece < this.document.size; piece++)
-			for (const { word } of this.#words(piece)) found.add(word);
-		const words = [...found];
-		void this.#request.run(
-			host,
-			'Checking...',
-			async (signal) => {
-				const found = new Map<string, string[]>();
-				for (let at = 0; at < words.length && !signal.aborted; at += CHUNK) {
-					const answer = await this.provider.check(words.slice(at, at + CHUNK), {
-						language: this.language,
-						signal,
-					});
-					for (const [word, list] of Object.entries(answer ?? {})) found.set(word, wordList(list));
-				}
-				return found;
-			},
-			(found) => {
-				this.#unknown = found;
-				return this.#next();
-			},
-		);
+			for (const { word } of this.#words(piece)) if (!this.#asked.has(word)) ask.add(word);
+		const words = [...ask];
+		void this.#request
+			.run(
+				host,
+				'Checking...',
+				async (signal) => {
+					const found = new Map<string, string[]>();
+					for (let at = 0; at < words.length && !signal.aborted; at += CHUNK) {
+						const answer = await this.provider.check(words.slice(at, at + CHUNK), {
+							language: this.language,
+							signal,
+						});
+						for (const [word, list] of Object.entries(answer ?? {}))
+							found.set(word, wordList(list));
+					}
+					return found;
+				},
+				(found) => {
+					for (const word of words) this.#asked.add(word);
+					for (const [word, list] of found) this.#unknown.set(word, list);
+					return undefined;
+				},
+			)
+			.then(() => {
+				// Not after an error, nor when the dialog closed.
+				if (!host.signal.aborted && !this.#request.status) this.#next(host);
+			});
 	}
 
 	/** Goes to the next word to look at, and says when there is none. */
-	#next(): ProofingLabel | undefined {
+	#next(host: ProofingPageHost): void {
 		this.#current = undefined;
+		this.#request.status = undefined;
 		for (; this.#piece < this.document.size; this.#piece++, this.#offset = 0) {
 			const next = this.#words(this.#piece).find(
 				({ word, start }) =>
-					start >= this.#offset && this.#unknown.has(word) && !this.#ignored.has(word),
+					start >= this.#offset &&
+					!this.#ignored.has(word) &&
+					(this.#unknown.has(word) || !this.#asked.has(word)),
 			);
 			if (!next) continue;
+			// The document has text from after the last check.
+			if (!this.#asked.has(next.word)) return this.#check(host);
 			this.#current = next;
 			this.#change = this.#unknown.get(next.word)?.[0] ?? '';
 			this.document.reveal(next);
-			return undefined;
+			return host.refresh();
 		}
-		return 'The spelling check is complete.';
+		this.#request.status = 'The spelling check is complete.';
+		host.refresh();
 	}
 
 	#step(host: ProofingPageHost): void {
 		this.#failed = undefined;
-		this.#request.status = this.#next();
-		host.refresh();
+		this.#next(host);
 	}
 
 	#ignore(host: ProofingPageHost, all: boolean): void {
@@ -132,14 +153,19 @@ export class SpellingPage implements ProofingPage {
 						(found.piece !== current.piece || found.start !== current.start)
 					)
 						spots.push(found);
-		this.document.replace(spots, change);
+		// The word may have moved or gone since it was shown: its piece is read again then.
+		const { piece, start, end, word } = current;
+		const there = this.document.text(piece)?.slice(start, end) === word;
+		if (!there || !this.document.replace(spots, change)) {
+			this.#offset = there ? end : 0;
+			this.#failed = CHANGED;
+			this.#next(host);
+			return;
+		}
 		// The user chose this spelling. Places changed before this one moved it.
 		this.#ignored.add(change);
-		const before = spots.filter(
-			({ piece, start }) => piece === current.piece && start < current.start,
-		).length;
-		const growth = change.length - current.word.length;
-		this.#offset = current.end + growth * (before + 1);
+		const before = spots.filter((spot) => spot.piece === piece && spot.start < start).length;
+		this.#offset = end + (change.length - word.length) * (before + 1);
 		this.#step(host);
 	}
 

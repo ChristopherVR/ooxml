@@ -1,6 +1,8 @@
 import type { ProofingLabel } from './proofing-strings';
 import type { ProofingPageHost } from './proofing-dialog';
 
+export const CHANGED: ProofingLabel = 'The text has changed since, so nothing was replaced.';
+
 /** The newest request of a page to a host's service: a later one replaces it, closing ends it. */
 export class ServiceRequest {
 	status: ProofingLabel | undefined;

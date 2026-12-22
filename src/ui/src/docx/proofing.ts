@@ -38,13 +38,13 @@ function checkedText(block: ProseMirrorNode): string {
 		if (!node.isText || excluded(node)) return;
 		text = text.padEnd(pos, GAP) + node.text!;
 	});
-	return text;
+	return text.padEnd(block.content.size, GAP);
 }
 
 /** The view's paragraphs, starting with the one the caret is in. */
 class ViewSpelling implements SpellingDocument {
-	/** The paragraph each number stands for; it follows the paragraph through this dialog's edits. */
-	readonly #blocks: ProseMirrorNode[] = [];
+	/** The paragraph each number stands for; it follows the paragraph through every edit. */
+	#blocks: ProseMirrorNode[] = [];
 	#positions = new Map<ProseMirrorNode, number>();
 	#doc: ProseMirrorNode | undefined;
 
@@ -55,8 +55,7 @@ class ViewSpelling implements SpellingDocument {
 			0,
 			positions.findIndex(([block, pos]) => pos + block.nodeSize > from),
 		);
-		for (const [block] of [...positions.slice(first), ...positions.slice(0, first)])
-			this.#blocks.push(block);
+		this.#blocks = [...positions.slice(first), ...positions.slice(0, first)].map(([b]) => b);
 	}
 
 	/** Where each paragraph is now. A document's unchanged paragraphs stay the same objects. */
@@ -64,32 +63,64 @@ class ViewSpelling implements SpellingDocument {
 		const { doc } = this.view.state;
 		if (doc !== this.#doc) {
 			this.#doc = doc;
+			const before = this.#positions;
 			this.#positions = new Map();
 			doc.descendants((node, pos) => {
 				if (!node.isTextblock) return true;
 				this.#positions.set(node, pos);
 				return false;
 			});
+			if (this.#blocks.length) this.#follow(before);
 		}
 		return this.#positions;
 	}
 
+	/**
+	 * Takes over an edit of this dialog or of a co-author: between two paragraphs that stayed, the
+	 * ones that are gone became the new ones there, in order. Paragraphs beyond those are added.
+	 */
+	#follow(before: ReadonlyMap<ProseMirrorNode, number>): void {
+		const now = [...this.#positions.keys()];
+		const index = new Map(now.map((block, at) => [block, at]));
+		const became = new Map<ProseMirrorNode, ProseMirrorNode>();
+		const added: ProseMirrorNode[] = [];
+		let gone: ProseMirrorNode[] = [];
+		let at = 0;
+		const pair = (end: number) => {
+			const fresh = now.slice(at, end).filter((block) => !before.has(block));
+			gone.forEach((block, nth) => fresh[nth] && became.set(block, fresh[nth]));
+			added.push(...fresh.slice(gone.length));
+			gone = [];
+			at = end;
+		};
+		for (const block of before.keys()) {
+			const place = index.get(block);
+			if (place === undefined) gone.push(block);
+			else if (place >= at) pair(place);
+		}
+		pair(now.length);
+		this.#blocks = this.#blocks.map((block) => became.get(block) ?? block).concat(added);
+	}
+
 	get size(): number {
+		this.#places();
 		return this.#blocks.length;
 	}
 	get canEdit(): boolean {
-		return this.view.editable;
+		return !this.view.isDestroyed && this.view.editable;
 	}
 
 	text(piece: number): string | undefined {
+		const places = this.#places();
 		const block = this.#blocks[piece];
-		return block && this.#places().has(block) ? checkedText(block) : undefined;
+		return block && places.has(block) ? checkedText(block) : undefined;
 	}
 
 	/** The document range of a spot. */
 	#range({ piece, start, end }: SpellingSpot): [number, number] | undefined {
+		const places = this.#places();
 		const block = this.#blocks[piece];
-		const pos = block && this.#places().get(block);
+		const pos = block && places.get(block);
 		return pos === undefined ? undefined : [pos + 1 + start, pos + 1 + end];
 	}
 
@@ -100,7 +131,8 @@ class ViewSpelling implements SpellingDocument {
 		this.view.dispatch(tr.setSelection(TextSelection.create(doc, ...range)).scrollIntoView());
 	}
 
-	replace(spots: readonly SpellingSpot[], value: string): void {
+	replace(spots: readonly SpellingSpot[], value: string): boolean {
+		if (!this.canEdit) return false;
 		const { state } = this.view;
 		const ranges = spots
 			.flatMap((spot) => {
@@ -108,18 +140,12 @@ class ViewSpelling implements SpellingDocument {
 				return range ? [range] : [];
 			})
 			.sort((a, b) => b[0] - a[0]);
-		const before = [...this.#places().keys()];
 		const tr = closeHistory(state.tr);
 		for (const [from, to] of ranges) tr.insertText(value, from, to);
-		if (!tr.docChanged) return;
+		if (!tr.docChanged) return false;
 		this.view.dispatch(tr);
-		// Track Changes may have rewritten the edit, but no replacement adds or removes a paragraph.
-		const after = [...this.#places().keys()];
-		if (after.length !== before.length) return;
-		const now = new Map(before.map((block, index) => [block, after[index]!]));
-		this.#blocks.forEach((block, piece) => {
-			this.#blocks[piece] = now.get(block) ?? block;
-		});
+		// A protected range refuses the edit.
+		return this.view.state.doc !== state.doc;
 	}
 }
 

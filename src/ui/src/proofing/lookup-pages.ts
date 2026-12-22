@@ -2,7 +2,7 @@ import type { ThesaurusProvider, TranslationProvider } from 'ooxml-core/embeddin
 import { html } from 'lit';
 import type { ProofingLabel } from './proofing-strings';
 import type { ProofingPage, ProofingPageHost } from './proofing-dialog';
-import { ServiceRequest, wordList } from './service-request';
+import { CHANGED, ServiceRequest, wordList } from './service-request';
 
 /** The text a command works on, and how to put another in its place. */
 export interface ProofingSource {
@@ -11,7 +11,6 @@ export interface ProofingSource {
 	replace?: ((value: string) => boolean) | undefined;
 }
 
-const CHANGED: ProofingLabel = 'The text has changed since, so nothing was replaced.';
 const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement).value;
 
 /** Replaces the source and closes, or says why nothing happened. */

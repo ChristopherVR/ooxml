@@ -100,6 +100,20 @@ it('leaves text alone that someone else changed meanwhile', async () => {
 	expect(state.shown).toBe(theirs);
 });
 
+it('says so, reads the changed text again and goes on with the rest', async () => {
+	const { host, state } = deckHost([slide('a', ['teh cat']), slide('b', ['teh'])]);
+	open(host);
+	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+	// A co-author inserts a slide before both and edits the text shown.
+	state.shown = [slide('new', ['x']), state.shown[0]!, slide('b', ['new teh'])];
+	await press('Change');
+	const { shadowRoot } = document.querySelector('office-ui-proofing-dialog')!;
+	expect(shadowRoot!.querySelector('[role="status"]')!.textContent).toContain('has changed since');
+	await press('Change');
+	await press('Change');
+	expect(texts(state.shown)).toEqual([['x'], ['the cat'], ['new the']]);
+});
+
 it('leaves commands to the binding when the host has no service for them', () => {
 	const input = {
 		providers: {},

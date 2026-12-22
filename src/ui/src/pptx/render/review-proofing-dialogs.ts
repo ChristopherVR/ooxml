@@ -30,6 +30,8 @@ export interface ReviewProofingDialogInput {
 
 /** One text object of a slide: its text, and where its characters come from. */
 interface DeckText {
+	/** Names the object across edits of the deck. */
+	readonly key: string;
 	readonly slideIndex: number;
 	readonly text: string;
 	readonly target: Omit<FindTextTarget, 'runs'>;
@@ -49,14 +51,23 @@ function slideTexts(slide: PptxSlide, slideIndex: number): DeckText[] {
 				text += isFindBreak(run) ? '\n' : run.text;
 				if (!isFindBreak(run)) places.push({ index, start, end: text.length });
 			});
-			return { slideIndex, text, target, runs: places };
+			return {
+				key: JSON.stringify([slide.id, target]),
+				slideIndex,
+				text,
+				target,
+				runs: places,
+			};
 		});
 }
 
 /** The deck's text objects, the current slide first. */
 class DeckSpelling implements SpellingDocument {
-	readonly #first: number;
-	#texts: DeckText[];
+	/** The object each number stands for. */
+	readonly #keys: string[] = [];
+	#texts = new Map<string, DeckText>();
+	/** The slides `#texts` was read from. */
+	#read: readonly PptxSlide[] | undefined;
 	/** The slides last written, and the ones the host still shows until its state catches up. */
 	#written: { slides: readonly PptxSlide[]; over: readonly PptxSlide[] } | undefined;
 
@@ -64,47 +75,59 @@ class DeckSpelling implements SpellingDocument {
 		private readonly host: ReviewProofingDialogInput['host'],
 		readonly canEdit: boolean,
 	) {
-		this.#first = Math.max(0, host()?.currentSlide() ?? 0);
-		this.#texts = this.#read(host()?.deck?.slides() ?? []);
+		const first = Math.max(0, host()?.currentSlide() ?? 0);
+		this.#sync();
+		const slideOf = (key: string) => this.#texts.get(key)?.slideIndex ?? 0;
+		const before = this.#keys.filter((key) => slideOf(key) < first);
+		this.#keys.splice(0, this.#keys.length, ...this.#keys.slice(before.length), ...before);
 	}
 
-	#read(slides: readonly PptxSlide[]): DeckText[] {
-		const texts = slides.map(slideTexts);
-		return [...texts.slice(this.#first), ...texts.slice(0, this.#first)].flat();
+	/** Reads the deck again after an edit, by this dialog or by someone else. */
+	#sync(): readonly PptxSlide[] {
+		const live = this.host()?.deck?.slides() ?? [];
+		if (live !== this.#written?.over) this.#written = undefined;
+		const slides = this.#written?.slides ?? live;
+		if (slides !== this.#read) {
+			this.#read = slides;
+			const known = new Set(this.#keys);
+			this.#texts = new Map(slides.flatMap(slideTexts).map((text) => [text.key, text]));
+			for (const key of this.#texts.keys()) if (!known.has(key)) this.#keys.push(key);
+		}
+		return slides;
+	}
+
+	#text(piece: number): DeckText | undefined {
+		this.#sync();
+		return this.#texts.get(this.#keys[piece] ?? '');
 	}
 
 	get size(): number {
-		return this.#texts.length;
+		this.#sync();
+		return this.#keys.length;
 	}
 	text(piece: number): string | undefined {
-		return this.#texts[piece]?.text;
+		return this.#text(piece)?.text;
 	}
 
 	reveal({ piece }: SpellingSpot): void {
-		const text = this.#texts[piece];
+		const text = this.#text(piece);
 		if (text) this.host()?.goToSlide(text.slideIndex);
 	}
 
-	replace(spots: readonly SpellingSpot[], value: string): void {
+	replace(spots: readonly SpellingSpot[], value: string): boolean {
 		const deck = this.host()?.deck;
-		if (!deck) return;
-		const live = deck.slides();
-		const slides = this.#written && live === this.#written.over ? this.#written.slides : live;
-		// Text someone else changed meanwhile is left alone.
-		const texts = this.#read(slides);
-		if (texts.length !== this.#texts.length) return;
-		const same = spots.filter(({ piece }) => texts[piece]?.text === this.#texts[piece]?.text);
-		this.#texts = texts;
-		const matches = same.flatMap((spot) => this.#match(spot));
+		if (!deck) return false;
+		const slides = this.#sync();
+		const matches = spots.flatMap((spot) => this.#match(spot));
 		const result = applyFindReplacements(slides, matches, value);
-		if (!result.replacements) return;
-		this.#written = { slides: result.slides, over: live };
-		this.#texts = this.#read(result.slides);
+		if (!result.replacements) return false;
+		this.#written = { slides: result.slides, over: deck.slides() };
 		deck.commit(result.slides);
+		return true;
 	}
 
 	#match({ piece, start, end }: SpellingSpot): FindResult[] {
-		const text = this.#texts[piece];
+		const text = this.#text(piece);
 		const run = text?.runs.find((place) => start >= place.start && start < place.end);
 		if (!text || !run) return [];
 		return [
