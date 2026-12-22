@@ -130,12 +130,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (typeof el.imageData === 'string') {
 			const parsed = this.parseDataUrlToBytes(el.imageData);
 			if (parsed) {
-				if (!imagePath) {
+				const use = ctx.saveSession.media.use(imagePath, ctx.slide.id, el.imageData);
+				if (!imagePath || !use) {
 					imagePath = ctx.saveSession.nextMediaPath(parsed.extension);
 					// A replacement can share its previous relationship or image part with another picture.
 					relationshipId = undefined;
 				}
-				this.zip.file(imagePath, parsed.bytes);
+				if (use !== 'keep') this.zip.file(imagePath, parsed.bytes);
 			}
 		}
 		if (!imagePath) {

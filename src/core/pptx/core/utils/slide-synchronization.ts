@@ -1,5 +1,6 @@
 import { readPartXml } from '../core/runtime/load-part-reader';
 import { isRefusedPart, readOptionalPartText } from '../core/runtime/refused-parts';
+import { canWriteXmlPart, relatedParts } from './own-part';
 import type { PptxSlide, PptxSlideSyncProperties, XmlObject } from '../types';
 
 export const SLIDE_SYNC_CONTENT_TYPE =
@@ -92,13 +93,22 @@ export async function saveSlideSynchronization(input: {
 	const existing = target && resolvePartPath(input.slide.id, target);
 	const refused = existing && (await isRefusedPart(input.zip, existing));
 	if (refused) input.refused?.(existing);
-	const partPath = (!refused && sync.partPath) || nextSlideSyncPath(input.zip.files || {});
+	const related = refused
+		? new Set<string>()
+		: relatedParts(input.relationships, input.slide.id, (type) => type.endsWith('/slideSyncData'));
+	const partPath = canWriteXmlPart('slideSync', sync.partPath, related, input.zip)
+		? sync.partPath
+		: ([...related][0] ?? nextSlideSyncPath(input.zip.files || {}));
 	if (!relationship) {
 		relationship = {};
 		input.relationships.push(relationship);
 	}
+	const free =
+		sync.relationshipId &&
+		!input.relationships.some((entry) => entry['@_Id'] === sync.relationshipId);
 	const relationshipId =
-		sync.relationshipId || String(relationship['@_Id'] || '') || input.nextRelationshipId();
+		String(relationship['@_Id'] || '') ||
+		(free ? sync.relationshipId! : input.nextRelationshipId());
 	relationship['@_Id'] = relationshipId;
 	relationship['@_Type'] = input.relationshipType;
 	relationship['@_Target'] = relativeTarget(input.slide.id, partPath);

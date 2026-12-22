@@ -29,6 +29,7 @@ import { type CollaborationMedia, collaborationMedia } from './collaboration-med
 import { type EditPlace, isLoggedKey, type RoomEdits, roomEdits } from './collaboration-edits';
 import { forgetLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
+import { isRefusedSlideField } from './collaboration-remote-values';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import {
 	COMPLEX_ELEMENT_FIELDS,
@@ -94,9 +95,11 @@ function reconcileComplexFields(
 	fields: Readonly<Record<string, string>>,
 	place: EditPlace,
 	edits: RoomEdits | undefined,
+	isKept?: (field: string) => boolean,
 ): void {
 	for (const [original, prefixed] of Object.entries(fields)) {
 		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original]);
+		if (next === undefined && isKept?.(original)) continue;
 		if (edits && isLoggedKey(prefixed)) {
 			edits.write(ymap, place, prefixed, next);
 			continue;
@@ -322,7 +325,9 @@ export function reconcileSlideYMap(
 ): void {
 	const rec = slideFields(slide);
 	reconcileScalars(ymap, rec, SCALAR_SLIDE_KEYS);
-	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS, [slide.id], edits);
+	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS, [slide.id], edits, (field) =>
+		isRefusedSlideField(slide as unknown as Record<string, unknown>, field),
+	);
 
 	const listOf = (key: 'elements' | 'notesShapes'): YArrayLike => {
 		const existing = ymap.get(key);

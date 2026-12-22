@@ -135,6 +135,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			relationships,
 		});
 
+		await saveSession.media.prepare(elements, partPath, (data) => this.parseDataUrlToBytes(data));
 		const collectors = this.createMasterCollectors();
 		const slide: PptxSlide = {
 			id: partPath,

@@ -47,6 +47,10 @@
 			"rules": { "security/no-remote-media-fetch": "error" }
 		},
 		{
+			"files": ["**/pptx/core/**/*.ts"],
+			"rules": { "security/no-unchecked-part-write": "error" }
+		},
+		{
 			// Tests feed hostile input on purpose and never ship: only the rules about what a test
 			// itself does (prototype writes, identity replacements, message handlers) stay on, and
 			// URL substring checks, which code scanning reports in tests and test-support helpers
@@ -64,7 +68,8 @@
 				"security/no-remote-media-fetch": "off",
 				"security/no-raw-markup-attribute": "off",
 				"security/no-unchecked-pasted-json": "off",
-				"security/no-unguarded-dom-spec": "off"
+				"security/no-unguarded-dom-spec": "off",
+				"security/no-unchecked-part-write": "off"
 			}
 		},
 		{

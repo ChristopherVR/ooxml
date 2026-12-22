@@ -1,5 +1,6 @@
 import type { ContentPartPptxElement, InkPptxElement, XmlObject } from '../../types';
 import { buildInkMlContent, inkElementToStrokes, parseInkMlContent } from '../../utils';
+import { canWriteXmlPart, isOwnPartPlace, relatedParts } from '../../utils/own-part';
 import { resolveXfrmEmu } from '../../utils/xfrm-emu-resolution';
 import { ensureXmlChildOrCreate } from '../../utils/xml-access';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
@@ -63,7 +64,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return shape;
 		}
 		let relationshipId = String(shape?.['@_r:id'] ?? '').trim() || undefined;
-		let inkPath = el.inkPartPath ?? this.inkPathForRelationship(ctx, relationshipId);
+		const strokesUnchanged = this.inkPartMatchesStrokes(el);
+		let inkPath = this.ownInkPath(
+			el.inkPartPath ?? this.inkPathForRelationship(ctx, relationshipId),
+			strokesUnchanged,
+			ctx,
+		);
+		const isNew = !inkPath;
 		if (!inkPath) {
 			inkPath = ctx.saveSession.nextInkPath();
 		} else {
@@ -84,9 +91,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Captured before the rewrite below: once `el.inkPartRawXml` is
 		// replaced with data derived from `el.inkStrokes`, comparing the two
 		// again would trivially agree even after a real stroke edit.
-		const strokesUnchanged = this.inkPartMatchesStrokes(el);
-		if (!strokesUnchanged) {
-			const inkData = buildInkMlContent(el.inkStrokes, el.inkPartRawXml);
+		if (!strokesUnchanged || isNew) {
+			const inkData =
+				strokesUnchanged && el.inkPartRawXml
+					? el.inkPartRawXml
+					: buildInkMlContent(el.inkStrokes, el.inkPartRawXml);
 			this.zip.file(inkPath, this.builder.build(inkData));
 			el.inkPartRawXml = inkData;
 		}
@@ -145,6 +154,24 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		delete spTree['p:contentPart'];
 		const existing = this.ensureArray(spTree['mc:AlternateContent']) as XmlObject[];
 		spTree['mc:AlternateContent'] = [...existing, ...envelopes];
+	}
+
+	/**
+	 * `path` when this element's ink may be kept there: unchanged ink where the slide has it, an ink
+	 * part of the slide, a free name in the ink folder, or another ink part that is only shown.
+	 */
+	private ownInkPath(
+		path: string | undefined,
+		unchanged: boolean,
+		ctx: SaveSlideContext,
+	): string | undefined {
+		const related = relatedParts(ctx.slideRelationships, ctx.slide.id, (type) =>
+			/\/(?:customXml|ink)$/iu.test(type),
+		);
+		if (path && unchanged && related.has(path) && this.zip.file(path)) return path;
+		if (path && /^customXml\//iu.test(path)) return undefined;
+		if (canWriteXmlPart('ink', path, related, this.zip)) return path;
+		return unchanged && isOwnPartPlace('ink', path) && this.zip.file(path) ? path : undefined;
 	}
 
 	/** True when the loaded ink part still decodes to exactly the model strokes. */

@@ -15,6 +15,8 @@
 import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
+import { isCustomerDataType, isOwnPartPlace } from '../../core/utils/own-part';
+import { hasOnlyXmlNames } from '../../core/utils/raw-markup-names';
 import { shareModel } from '../../core/utils/shared-model';
 import { isPlainEquation } from '../../../math/plain-equation';
 import { safeIdToken } from '../../../opc/part-name';
@@ -220,6 +222,45 @@ function dropActingEquations(segments: readonly unknown[], rejected: RemoteValue
 	if (dropped) rejected.push({ field: 'notesSegments' });
 }
 
+/** The most characters of customer data a slide may bring, and the most items. */
+const MAX_CUSTOMER_DATA = 4_000_000;
+const MAX_CUSTOMER_DATA_ITEMS = 256;
+
+const isText = (value: unknown): boolean => value === undefined || typeof value === 'string';
+
+/** Whether every item is XML for a customer data part of its own, and nothing else of the file. */
+function isCustomerData(value: unknown): boolean {
+	if (!Array.isArray(value) || value.length > MAX_CUSTOMER_DATA_ITEMS) return false;
+	let size = 0;
+	return value.every((item: unknown) => {
+		if (!isRecord(item) || !isText(item.data) || !isText(item.relId)) return false;
+		size += typeof item.data === 'string' ? item.data.length : 0;
+		return (
+			size <= MAX_CUSTOMER_DATA &&
+			(item.id === undefined || isOwnPartPlace('customerData', item.id)) &&
+			(item.contentType === undefined || isCustomerDataType(item.contentType)) &&
+			(item.rawXml === undefined || (isRecord(item.rawXml) && hasOnlyXmlNames(item.rawXml)))
+		);
+	});
+}
+
+/**
+ * Whether this client left `field` of the slide out when it read the room. The room keeps such a
+ * value: another client may know it, and the deck of the person who shared it has it.
+ */
+export function isRefusedSlideField(slide: Record<string, unknown>, field: string): boolean {
+	const message = REJECTIONS.invalid.message(field);
+	return (
+		Array.isArray(slide.warnings) &&
+		(slide.warnings as PptxCompatibilityWarning[]).some(
+			(warning) =>
+				warning.code === REMOTE_VALUE_REJECTED &&
+				warning.scope === 'slide' &&
+				warning.message === message,
+		)
+	);
+}
+
 /**
  * Check the slide-level values of a slide read from the shared document, in place, and record
  * every rejection on it (its own and its elements') as a warning.
@@ -230,6 +271,11 @@ export function sanitizeRemoteSlide(
 	media?: CollaborationMedia,
 ): void {
 	dropInvalidResources(slide, SLIDE_RESOURCES, rejected, undefined, media);
+	// Left out as a whole: a slide without the field keeps the customer data its file has.
+	if (slide.customerData !== undefined && !isCustomerData(slide.customerData)) {
+		delete slide.customerData;
+		rejected.push({ field: 'customerData' });
+	}
 	if (Array.isArray(slide.notesShapes)) {
 		slide.notesShapes = sanitizeRemoteElements(slide.notesShapes, rejected, media);
 	}

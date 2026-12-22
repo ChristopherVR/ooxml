@@ -32,10 +32,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!parsed) {
 				return shape;
 			}
-			if (!modelPath?.toLowerCase().endsWith('.glb')) {
+			const use = modelPath?.toLowerCase().endsWith('.glb')
+				? ctx.saveSession.media.use(modelPath, ctx.slide.id, el.modelData)
+				: undefined;
+			if (!modelPath || !use) {
+				// The relationship it names can be another object's too.
+				if (modelPath) modelRelationshipId = undefined;
 				modelPath = ctx.saveSession.nextMediaPath('glb');
 			}
-			this.zip.file(modelPath, parsed.bytes);
+			if (use !== 'keep') this.zip.file(modelPath, parsed.bytes);
 		}
 		if (!modelPath) {
 			return shape;
@@ -129,8 +134,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (posterData) {
 			const parsed = this.parseDataUrlToBytes(posterData);
 			if (parsed) {
-				imagePath ??= ctx.saveSession.nextMediaPath(parsed.extension);
-				this.zip.file(imagePath, parsed.bytes);
+				const use = ctx.saveSession.media.use(imagePath, ctx.slide.id, posterData);
+				if (!imagePath || !use) {
+					if (imagePath) relationshipId = undefined;
+					imagePath = ctx.saveSession.nextMediaPath(parsed.extension);
+				}
+				if (use !== 'keep') this.zip.file(imagePath, parsed.bytes);
 			}
 		} else if (!imagePath && el.posterImage?.startsWith('ppt/')) {
 			imagePath = el.posterImage;

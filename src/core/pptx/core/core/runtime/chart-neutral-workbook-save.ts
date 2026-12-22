@@ -18,6 +18,8 @@ import { chartRangeOnlyCells, chartWorkbookHolds } from '../../../../chart/workb
 import type { ChartWorkbookWrite } from '../../../../chart/workbook/writer';
 import type { PptxChartData, XmlObject } from '../../types';
 import type { NeutralChartSave } from '../../utils/chart-neutral-save';
+import { partRelatesTo } from '../../utils/own-part';
+import { CHART_WORKBOOK } from './chart-external-workbook-save';
 import {
 	chartPartSheets,
 	ownChartDataSheets,
@@ -179,7 +181,8 @@ async function prepareWorkbook(
 	if (data.isExternal || !data.targetPath || !chart.chartPartPath)
 		throw new Error('Structural chart edits require an accessible embedded workbook.');
 	const path = resolve(chart.chartPartPath, data.targetPath);
-	const bytes = await zip.file(path)?.async('uint8array');
+	const own = await partRelatesTo(zip, chart.chartPartPath, path, CHART_WORKBOOK);
+	const bytes = own ? await zip.file(path)?.async('uint8array') : undefined;
 	if (!bytes) throw new Error('The embedded chart workbook is missing.');
 	const place = await placeChartData(zip, path, chart.chartPartPath, sheets);
 	let model: ChartSpace | undefined;
