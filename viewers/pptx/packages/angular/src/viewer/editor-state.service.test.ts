@@ -1,5 +1,6 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { buildInlineTextCommitPatch, SLIDE_TEMPLATES } from 'ooxml-ui/pptx';
+import type { DeckStyleHandler } from 'ooxml-ui/pptx';
+import { buildInlineTextCommitPatch, createDeckStyleHost, SLIDE_TEMPLATES } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { createChartElement } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -941,5 +942,49 @@ describe('updateElements', () => {
 		expect(xs()).toEqual([10, 20, 0]);
 		svc.undo();
 		expect(xs()).toEqual([0, 0, 0]);
+	});
+});
+
+describe('a collaborator during a Design gallery preview', () => {
+	it('changes the deck behind the preview, which is the one that is shared', () => {
+		const svc = new EditorStateService();
+		const filled = (backgroundColor: string, notes?: string): PptxSlide[] => [
+			{ ...slide('s1', []), backgroundColor, ...(notes ? { notes } : {}) },
+		];
+		svc.setSlides(filled('red'));
+		const handler = {
+			applyBackgroundStyleToSlides: (slides: PptxSlide[]) => ({
+				slides: slides.map((item) => ({ ...item, backgroundColor: 'blue' })),
+				templateElementsBySlideId: {},
+			}),
+		};
+		// As viewer-deck-style.service.ts puts it together.
+		const design = createDeckStyleHost(() => ({
+			read: () => ({
+				slides: svc.slides() as PptxSlide[],
+				templateElementsBySlideId: {},
+				theme: undefined,
+				themeColorMap: undefined,
+			}),
+			show: (state) => svc.slides.set(state.slides),
+			hold: (on, deck) => {
+				svc.heldDeck = deck;
+				svc.deckStyleHeld.set(on);
+			},
+			handler: () => handler as unknown as DeckStyleHandler,
+			selectedSlideIds: () => [],
+			apply: () => undefined,
+		}));
+		design.preview({ kind: 'backgroundStyle', styleIndex: 4, scope: 'all' });
+		expect(svc.slides()[0]).toMatchObject({ backgroundColor: 'blue' });
+		expect(svc.committedSlides()[0]).toMatchObject({ backgroundColor: 'red' });
+
+		svc.applyRemoteSlides(filled('green', 'theirs'));
+		expect(svc.slides()[0]).toMatchObject({ backgroundColor: 'blue', notes: 'theirs' });
+		expect(svc.committedSlides()[0]).toMatchObject({ backgroundColor: 'green', notes: 'theirs' });
+
+		design.endPreview();
+		expect(svc.slides()[0]).toMatchObject({ backgroundColor: 'green', notes: 'theirs' });
+		expect(svc.committedSlides()).toBe(svc.slides());
 	});
 });

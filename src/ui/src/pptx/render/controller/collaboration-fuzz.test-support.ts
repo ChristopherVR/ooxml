@@ -59,7 +59,7 @@ interface Shape {
 	type: string;
 	x: number;
 	text?: string;
-	textSegments?: { text: string; style: object }[];
+	textSegments?: { text: string; style: object; isParagraphBreak?: boolean }[];
 	altText?: string;
 	children?: Shape[];
 	tableData?: { columnWidths: number[]; rows: { cells: { text: string }[] }[] };
@@ -83,13 +83,19 @@ const models = (slides: readonly Page[]): PptxSlide[] => slides as unknown as Pp
 
 const setText = (shape: Shape, text: string): void => {
 	shape.text = text;
-	shape.textSegments = [{ text, style: {} }];
+	shape.textSegments = text
+		.split('\n')
+		.flatMap((line, index) => [
+			...(index > 0 ? [{ text: '', style: {}, isParagraphBreak: true }] : []),
+			{ text: line, style: {} },
+		]);
 };
 const textBox = (id: string): Shape => {
 	const shape: Shape = { id, type: 'text', x: 0 };
 	setText(shape, id);
 	return shape;
 };
+const ROWS = ['r1', 'r2', 'r3'];
 const page = (id: string): Page => ({
 	id,
 	elements: [
@@ -99,11 +105,11 @@ const page = (id: string): Page => ({
 			type: 'table',
 			x: 0,
 			tableData: {
-				columnWidths: [0.25, 0.25, 0.5],
+				columnWidths: [0.25, 0.25, 0.25, 0.25],
 				// The headings and names say which column a cell belongs to, whatever comes beside it.
 				rows: [
-					{ cells: ['0', '1', '2'].map((text) => ({ text })) },
-					...[1, 2, 3].map(() => ({ cells: [0, 1, 2].map(() => ({ text: '' })) })),
+					{ cells: ['', '0', '1', '2'].map((text) => ({ text })) },
+					...ROWS.map((name) => ({ cells: [name, '', '', ''].map((text) => ({ text })) })),
 				],
 			},
 		},
@@ -120,7 +126,7 @@ const page = (id: string): Page => ({
 	],
 });
 
-/** Puts a new item in a random place, or takes out one that was put in before. */
+/** Puts a new item in a random place, takes out one that was put in before, or does both. */
 function changeItems(
 	names: readonly string[],
 	value: number,
@@ -128,10 +134,12 @@ function changeItems(
 	splice: (at: number, remove: number, added: string[]) => void,
 ): void {
 	const extra = names.findIndex((name) => name.startsWith('new'));
-	if (extra >= 0 && below(2) === 0) {
+	const kind = extra >= 0 ? below(3) : 2;
+	if (kind < 2) {
 		splice(extra, 1, []);
-	} else {
-		splice(below(names.length + 1), 0, [`new${value}`]);
+	}
+	if (kind > 0) {
+		splice(below(names.length + (kind === 2 ? 1 : 0)), 0, [`new${value}`]);
 	}
 }
 
@@ -252,13 +260,24 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 				const heads = tableData.rows[0]!.cells.map((cell) => cell.text);
 				const kind = random();
 				if (kind < 0.3 && !mix.columns) {
-					const text = `row${person.index}.${value}`;
-					tableData.rows.push({
-						cells: heads.map((_head, column) => ({ text: column === 0 ? text : '' })),
+					const names = tableData.rows.slice(1).map((row) => row.cells[0]!.text);
+					changeItems(names, value, below, (at, remove, added) => {
+						const rows = added.map((name) => ({
+							cells: heads.map((_head, column) => ({ text: column === 0 ? name : '' })),
+						}));
+						const gone = tableData.rows.splice(at + 1, remove, ...rows);
+						gone.forEach((row) => deleted.add(`${key} ${row.cells[0]!.text}`));
+						added.forEach((name) =>
+							want(
+								`${key} ${name}`,
+								slide.id,
+								shape.id,
+								({ tableData: now }) =>
+									deleted.has(`${key} ${name}`) ||
+									now!.rows.some((row) => row.cells.some((cell) => cell.text === name)),
+							),
+						);
 					});
-					want(`${key} ${text}`, slide.id, shape.id, (now) =>
-						now.tableData!.rows.some((row) => row.cells.some((cell) => cell.text === text)),
-					);
 				} else if (kind < 0.3) {
 					// Only one person changes the columns: two who do keep one of the tables.
 					if (person.index === 0) {
@@ -274,15 +293,17 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 						});
 					}
 				} else {
-					const row = 1 + below(3);
+					const name = ROWS[below(3)]!;
+					const rowOf = (table: NonNullable<Shape['tableData']>) =>
+						table.rows.find((row) => row.cells.some((cell) => cell.text === name));
 					// Three columns, one for each person.
 					const column = heads.indexOf(String(person.index));
-					tableData.rows[row]!.cells[column]!.text = `c${value}`;
-					want(`${key} cell ${row}.${person.index}`, slide.id, shape.id, ({ tableData: now }) => {
+					rowOf(tableData)!.cells[column]!.text = `c${value}`;
+					want(`${key} cell ${name}.${person.index}`, slide.id, shape.id, ({ tableData: now }) => {
 						const place = now!.rows[0]!.cells.findIndex(
 							(cell) => cell.text === String(person.index),
 						);
-						return now!.rows[row]!.cells[place]!.text === `c${value}`;
+						return rowOf(now!)?.cells[place]!.text === `c${value}`;
 					});
 				}
 			} else if (chartData) {
@@ -303,6 +324,18 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 					);
 				}
 			} else if (shape.text !== undefined) {
+				if (random() < 0.3) {
+					// Paragraphs come and go: one somebody typed in is not taken out here.
+					const lines = shape.text.split('\n');
+					changeItems(
+						lines.slice(1).map((line) => (line.includes('<') ? '' : line)),
+						value,
+						below,
+						(at, remove, added) => lines.splice(at + 1, remove, ...added),
+					);
+					setText(shape, lines.join('\n'));
+					return;
+				}
 				const token = `<${person.index}:${value}>`;
 				const at = [0, /^[^<]*/u.exec(shape.text)![0].length, shape.text.length][person.index]!;
 				setText(shape, shape.text.slice(0, at) + token + shape.text.slice(at));
