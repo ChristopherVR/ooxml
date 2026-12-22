@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Two people who move the same text while apart leave it twice once they meet, each copy with the
 // id it had. Both editors must give the second copy the same new id, keep all text, and save.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { createDocument, loadDocx } from 'ooxml-core/docx';
 import {
@@ -15,6 +15,13 @@ import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { DocxEditorElement } from './index';
 import './index';
+
+// ProseMirror's focus() calls execCommand, which jsdom does not have: a drop then ends in an error
+// before it changes the document.
+beforeAll(() => {
+	Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+});
+afterAll(() => void Reflect.deleteProperty(document, 'execCommand'));
 
 const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
@@ -134,7 +141,9 @@ function drop(view: EditorView, name: string, target: string, move: boolean) {
 	view.posAtCoords = () => ({ pos: starts.get(target)!, inside: -1, affinity: 0 });
 	const event = new Event('drop', { bubbles: true, cancelable: true });
 	Object.assign(event, { dataTransfer: { getData: () => '' }, ctrlKey: !move, altKey: !move });
+	const before = view.state.doc;
 	view.dom.dispatchEvent(event);
+	expect(view.state.doc.eq(before)).toBe(false);
 }
 
 type Move = (ada: EditorView, bob: EditorView) => void;
@@ -295,9 +304,9 @@ describe('a paragraph one person drags', () => {
 	});
 
 	it('is the one renewed when it is dropped as a drag drops it, with its paragraph mark', async () => {
-		for (const [name, target] of [
-			['two', 'four'],
-			['three', 'one'],
+		for (const [name, target, order] of [
+			['two', 'four', ['one', 'three', 'two', 'four']],
+			['three', 'one', ['three', 'one', 'two', 'four']],
 		] as const)
 			for (const typed of ['one', 'two', 'three', 'four']) {
 				if (typed === name) continue;
@@ -307,6 +316,7 @@ describe('a paragraph one person drags', () => {
 				const ids = new Map(paragraphs(ada!).map(({ id, text }) => [text, id]));
 				leave();
 				drop(ada!, name, target, true);
+				expect(whole(ada!)).toEqual(order);
 				expect(new Map(paragraphs(ada!).map(({ id, text }) => [text, id]))).toEqual(ids);
 				const expected = whole(ada!).map((text) => (text === typed ? `${text}!` : text));
 				type(bob!, typed, '!');
