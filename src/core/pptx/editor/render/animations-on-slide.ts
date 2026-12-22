@@ -21,6 +21,20 @@ function onWholeObject(animation: PptxNativeAnimation): PptxNativeAnimation {
 	return whole;
 }
 
+/**
+ * The loader starts everything in a bookmark's sequence at the bookmark. Without the bookmark each
+ * effect starts as the file says: on a click, or with or after the one before.
+ */
+function withoutBookmark(animation: PptxNativeAnimation): PptxNativeAnimation {
+	const {
+		triggerBookmark: _bookmark,
+		startConditions: _start,
+		groupAutoStart: _auto,
+		...rest
+	} = animation;
+	return { ...rest, trigger: animation.startMode ?? 'withPrevious' };
+}
+
 /** `animations` as they apply to `elements` (group children included), in playing order. */
 export function animationsOnSlide(
 	elements: readonly PptxElement[],
@@ -42,7 +56,10 @@ export function animationsOnSlide(
 	const started = new Set<string>();
 	/** The click of an effect that is left out: what played with it still waits for that click. */
 	let click: Start | undefined;
-	for (const source of animations) {
+	for (const loaded of animations) {
+		const untriggeredNow = gone(loaded.triggerShapeId);
+		const source =
+			untriggeredNow && loaded.triggerBookmark !== undefined ? withoutBookmark(loaded) : loaded;
 		let animation = source;
 		const target = present.get(source.targetId ?? '');
 		let dropped = gone(source.targetId);
@@ -68,18 +85,12 @@ export function animationsOnSlide(
 			animation = { ...animation, trigger: click.trigger };
 			click = undefined;
 		}
-		if (!gone(source.triggerShapeId)) {
+		if (!untriggeredNow) {
 			kept.push(animation);
 			continue;
 		}
-		const { triggerShapeId, triggerBookmark, interactiveSequence, interactiveRestart, ...rest } =
-			animation;
-		const key = `${triggerShapeId}:${triggerBookmark ?? ''}`;
-		if (triggerBookmark !== undefined) {
-			delete rest.startConditions;
-			delete rest.groupAutoStart;
-			rest.trigger = 'withPrevious';
-		}
+		const { triggerShapeId, interactiveSequence, interactiveRestart, ...rest } = animation;
+		const key = `${triggerShapeId}:${loaded.triggerBookmark ?? ''}`;
 		if (!started.has(key) || isClick(rest)) rest.trigger = 'onClick';
 		started.add(key);
 		untriggered.push(rest);

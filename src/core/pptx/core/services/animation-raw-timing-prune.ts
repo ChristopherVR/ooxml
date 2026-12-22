@@ -36,6 +36,7 @@ const CONDITIONS = [...CONDITION_LISTS, 'p:endSync'];
 const TARGETS = ['p:spTgt', 'p14:bmkTgt'];
 const BUILDS = ['p:bldP', 'p:bldDgm', 'p:bldOleChart', 'p:bldGraphic'];
 const STRUCTURAL = new Set(['tmRoot', 'mainSeq']);
+const SEQUENCES = new Set(['mainSeq', 'interactiveSeq']);
 
 /** The time node of a list entry: its own (`p:par`), or its behaviour's or medium's. */
 function timeNodeOf(node: XmlObject): XmlObject | undefined {
@@ -96,6 +97,19 @@ function pruneTimeList(list: XmlObject, removed: ReadonlySet<string>): number {
 		left += kept.length;
 	}
 	return left;
+}
+
+/** The first effect of every click step, by the step's node. */
+function firstEffects(timing: XmlObject): Map<XmlObject, XmlObject> {
+	const first = new Map<XmlObject, XmlObject>();
+	for (const { cTn, chain } of indexEffectNodes(timing)) {
+		const sequence = chain.findIndex(({ node }) =>
+			SEQUENCES.has(String(timeNodeOf(node)?.['@_nodeType'])),
+		);
+		const step = chain[sequence + 1]?.node;
+		if (sequence >= 0 && step && !first.has(step)) first.set(step, cTn);
+	}
+	return first;
 }
 
 /** Drop start and end conditions that wait for a time node or a shape that is gone. */
@@ -257,10 +271,19 @@ export function pruneRawTiming(timing: XmlObject, targets: TimingTargets): Prune
 		);
 	if (!affected) return { timing, untriggered: 0 };
 	const next = structuredClone(timing);
+	const clickSteps = [...firstEffects(next)].flatMap(([step, effect]) =>
+		effect['@_nodeType'] === 'clickEffect' ? [step] : [],
+	);
 	mergeParagraphSteps(next, targets.textless);
 	const list = next['p:tnLst'];
 	if (isXmlObject(list) && pruneTimeList(list, targets.removed) === 0) {
 		return { timing: undefined, untriggered: 0 };
+	}
+	// A step whose click effect is gone still starts on that click, with the effect that is first now.
+	const first = firstEffects(next);
+	for (const step of clickSteps) {
+		const effect = first.get(step);
+		if (effect) effect['@_nodeType'] = 'clickEffect';
 	}
 	pruneConditions(next, targets.removed);
 	const untriggered = moveUntriggered(next);

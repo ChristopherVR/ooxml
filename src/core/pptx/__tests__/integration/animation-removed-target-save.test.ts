@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { shapeTreeIds } from '../../core/services/animation-raw-timing-prune';
 import { captureNativeAnimationTemplate } from '../../core/services/animation-paint-template';
+import { animationsOnSlide } from '../../editor/render/animations-on-slide';
 import { PptxHandler } from '../../index';
 import type { PptxElement, PptxSlide, TablePptxElement } from '../../index';
 
@@ -25,6 +26,12 @@ const box = (id: number, name: string) =>
 /** One click step: Appear on `target`, in PowerPoint's three nested containers. */
 const step = (id: number, target: string) =>
 	`<p:par><p:cTn id="${id}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${id + 1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${id + 2}" presetID="1" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${id + 3}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl>${target}</p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+/** The innermost container of {@link step} as With Previous. */
+const withEffect = (id: number, target: string) =>
+	step(id, target)
+		.replace(/^(?:<p:par><p:cTn[^>]*><p:stCondLst>.*?<\/p:stCondLst><p:childTnLst>){2}/u, '')
+		.replace(/(?:<\/p:childTnLst><\/p:cTn><\/p:par>){2}$/u, '')
+		.replace('clickEffect', 'withEffect');
 const paragraph = (id: number, index: number) =>
 	`<p:spTgt spid="${id}"><p:txEl><p:pRg st="${index}" end="${index}"/></p:txEl></p:spTgt>`;
 const main = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${step(3, paragraph(4, 0))}${step(7, paragraph(4, 1))}${step(11, '<p:spTgt spid="5"/>')}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`;
@@ -138,6 +145,39 @@ describe('timing of a deck animated in PowerPoint', () => {
 		expect(xml).not.toMatch(/bmkTgt|interactiveSeq/u);
 		expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);
 		expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
+	});
+
+	it('starts what played with a deleted shape on the same click', async () => {
+		// "Other" plays with the first effect of "Text", in the same click step.
+		const together = main.replace(
+			/(nodeType="clickEffect"[^]*?<\/p:set><\/p:childTnLst><\/p:cTn><\/p:par>)/u,
+			(first) => first + withEffect(30, '<p:spTgt spid="5"/>'),
+		);
+		const { slide, named, save } = await open(SLIDE.replace(main, together).replace(trigger, ''));
+		const { timing, reopened } = await save(slide.elements.filter((e) => e !== named('Text')));
+		expect(timing).not.toContain('withEffect');
+		expect(timing.match(/nodeType="clickEffect"/gu)).toHaveLength(2);
+		const live = animationsOnSlide(slide.elements, slide.nativeAnimations ?? []);
+		expect(live.map(({ trigger }) => trigger)).toEqual(
+			reopened.nativeAnimations?.map(({ trigger }) => trigger),
+		);
+	});
+
+	it('gives each step of a lost bookmark sequence its own click, in the show and in the file', async () => {
+		const steps = trigger.replace(
+			'</p:childTnLst></p:cTn><p:nextCondLst>',
+			`${step(40, '<p:spTgt spid="5"/>')}</p:childTnLst></p:cTn><p:nextCondLst>`,
+		);
+		const { slide, named, save } = await open(
+			atBookmark(SLIDE.replace(main, '').replace(trigger, steps)),
+		);
+		const { reopened } = await save(slide.elements.filter((e) => e !== named('Text')));
+		const live = animationsOnSlide(slide.elements, slide.nativeAnimations ?? []);
+		expect(live.map(({ trigger }) => trigger)).toEqual(['onClick', 'onClick']);
+		expect(reopened.nativeAnimations?.map(({ trigger }) => trigger)).toEqual([
+			'onClick',
+			'onClick',
+		]);
 	});
 
 	it('gives the slide painted effects with the tree as it was before pruning', async () => {

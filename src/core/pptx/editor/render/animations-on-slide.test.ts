@@ -75,8 +75,8 @@ describe('animationsOnSlide', () => {
 		} as const;
 		const all = ['a', 'b', 'c', 'd', 'e'].map((id) => element(id));
 		const animations = [
-			effect('a', byBookmark),
-			effect('b', byBookmark),
+			effect('a', { ...byBookmark, startMode: 'onClick' }),
+			effect('b', { ...byBookmark, startMode: 'withPrevious' }),
 			effect('c'),
 			effect('d', { ...byShape, trigger: 'onShapeClick' }),
 			effect('e', { ...byShape, trigger: 'withPrevious' }),
