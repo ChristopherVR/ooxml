@@ -4199,8 +4199,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `e2e/pptx/notes-page.spec.ts`, `e2e/pptx/master-views.spec.ts`, 2026-12-22).
 - [ ] **P3** Notes Page view edits the notes text only: objects on one slide's notes page cannot be
       moved, resized or added there, and the view has no zoom of its own. Edits in Notes Master and
-      Handout Master are not on the undo list, and the tabs have no Page Setup, Placeholders,
-      Theme or Fonts groups.
+      Handout Master are not on the undo list and, like all master edits, are not sent to the other
+      people in a shared session; the tabs have no Page Setup, Placeholders, Theme or Fonts groups.
 - [ ] **P2** View >
       Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the
       print filter to the slide and thumbnails of the editing view; PowerPoint's per-object
@@ -4537,8 +4537,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `smartart-builtin-layouts/text-layout.test.ts`, `e2e/pptx/convert-to-smartart.spec.ts`,
       2026-12-22).
 - [ ] **P3** Convert to SmartArt keeps the text only: run formatting (bold, colour, links) and
-      equations of the text box are not carried into the diagram, and PowerPoint's short gallery
-      in front of the full picker is not offered.
+      equations of the text box are not carried into the diagram, nor are its own fill and outline,
+      and PowerPoint's short gallery in front of the full picker is not offered. The diagram keeps
+      the text box's name, alternative text, click action, content placeholder and animations (a
+      build by paragraph becomes one effect). Text inside a group is not converted, and a threaded
+      comment anchored to the text box stays on the slide with its anchor still naming a shape.
 - [ ] **P2** Review: Thesaurus, Translate, Mark All as
       Read, Restrict Permission, Hide Ink. (Home > Align Text is done: Top, Middle and Bottom,
       each plain or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as
