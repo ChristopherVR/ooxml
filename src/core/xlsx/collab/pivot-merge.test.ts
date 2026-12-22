@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { unzipSync, strFromU8 } from 'fflate';
-import { rangeContains } from '../address';
+import { formatAddress, rangeContains } from '../address';
 import { forEachCell, getCell } from '../cells';
 import { createEditSession } from '../edit/session';
 import type { PivotTable, Workbook } from '../model';
@@ -549,6 +549,47 @@ describe('two people changing one PivotTable at the same moment', () => {
 		for (const p of [a, b])
 			old.forEach((line, r) => line.forEach((value, c) => expect(at(p, r, c)).toEqual(value)));
 		for (const p of [a, b]) expect(pivotOutputMixed(report(p))).toBe(false);
+	});
+
+	it('sees a cell of somebody else when a missing one keeps the count right', () => {
+		const [a, b] = room(2, 1) as [Peer, Peer];
+		b.edit.updatePivotTable(1, NAME, { columnField: 'Region', layout: 'tabular' });
+		const cells = pivotGrid(report(b)).values.flatMap((line, r) =>
+			line.map((value, c) => ({ address: formatAddress({ row: r, col: c }), value, r, c })),
+		);
+		// Beside the report A still sees, so A can type there; A has it before B's report arrives.
+		const blank = cells.find(({ value, r, c }) => value === null && r > 1 && c > 1)!;
+		a.edit.setCellInput(1, blank.r, blank.c, 'mine');
+		const filled = cells.find(({ value }) => typeof value === 'number')!;
+		const sheet = [...b.doc.getMap<Y.Map<Y.Map<unknown>>>('xlsx:sheets').values()].find(
+			(map) => map.get('props')?.get('name') === 'Summary',
+		)!;
+		b.doc.transact(() => sheet.get('cells')!.delete(filled.address));
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(at(p, blank.r, blank.c)).toBe('mine');
+			expect(at(p, filled.r, filled.c)).toBe(filled.value);
+			expect(pivotOutputMixed(report(p))).toBe(true);
+		}
+	});
+
+	it('stays marked for everybody when a row inserted above moves what somebody typed in it', () => {
+		// The higher id wins the cell both wrote, so what was typed is inside the moved report.
+		const [a, b] = room(2, 1) as [Peer, Peer];
+		a.edit.setCellInput(1, 12, 0, 'mine');
+		b.edit.updatePivotTable(1, NAME, { destination: { row: 10, col: 0 } });
+		sync(a, b);
+		expect(pivotOutputMixed(report(a))).toBe(true);
+		a.edit.insertRows(1, 8, 1);
+		const late = peer(createWorkbook(), a, 5);
+		sync(a, b, late);
+		for (const p of [a, b, late]) {
+			expect(at(p, 13, 0)).toBe('mine');
+			expect(pivotOutputMixed(report(p))).toBe(true);
+		}
+		a.edit.refreshPivotTable(1, NAME);
+		sync(a, b, late);
+		for (const p of [a, b, late]) expectDrawn(p);
 	});
 
 	it('does not walk a location as large as the sheet', () => {

@@ -135,7 +135,7 @@ function play(seed: number): void {
 	for (let step = 0; step < 30; step++) {
 		const n = next(3);
 		const p = peers[n]!;
-		const kind = next(12);
+		const kind = next(13);
 		/** An edit that wrote cells again made them that person's: they are followed from there. */
 		const from = Y.getState(p.doc.store, p.doc.clientID);
 		const follow = (): void => {
@@ -186,6 +186,30 @@ function play(seed: number): void {
 				follow();
 			} catch {
 				log.push('  refused'); // It would cut the report.
+			}
+		} else if (kind === 12) {
+			// The text the report showed, typed where it was, in the same step as the move.
+			const { location } = reportOf(p) ?? {};
+			if (!location) continue;
+			const old: { row: number; col: number; text: string }[] = [];
+			forEachCell(summary(p), (cell, row, col) => {
+				if (cell.value !== null && rangeContains(location, { row, col }))
+					old.push({ row, col, text: String(cell.value) });
+			});
+			const row = location.start.row > 8 ? 0 : 14;
+			log.push(`${n} moves to row ${row + 1} and types the old text`);
+			try {
+				p.edit.batch('Move and type', () => {
+					p.edit.updatePivotTable(1, NAME, { destination: { row, col: 0 } });
+					for (const cell of old) p.edit.setCellInput(1, cell.row, cell.col, cell.text);
+				});
+				for (const cell of old) {
+					const address = formatAddress(cell);
+					const value = getCell(summary(p), cell.row, cell.col)?.value;
+					typed.push({ address, id: idOf(cellsOf(p)._map.get(address)!.id), value });
+				}
+			} catch {
+				log.push('  refused'); // It would cover something.
 			}
 		} else {
 			const to = peers[(n + 1 + next(2)) % 3]!;
