@@ -154,7 +154,17 @@ export async function assertGeometryPackageScope(
 				changed.push({ pageId: command.pageId, shapeId: attribute(member, 'ID')!, cell });
 		}
 	}
-	const deleting = commands.filter((command) => command.type === 'delete-shape');
+	// A group takes its members along, so their IDs are freed as well.
+	const deleting = commands.flatMap((command) => {
+		if (command.type !== 'delete-shape') return [];
+		const target = children(children(roots.get(command.pageId), 'Shapes')[0], 'Shape').find(
+			(shape) => attribute(shape, 'ID') === command.shapeId,
+		);
+		const members = target ? descendantShapes(target) : [];
+		return [command.shapeId, ...members.map((shape) => attribute(shape, 'ID'))].flatMap((shapeId) =>
+			shapeId ? [{ pageId: command.pageId, shapeId }] : [],
+		);
+	});
 	const changedSet = new Set(
 		changed.map((target) => `${target.pageId}\0${target.shapeId}\0${target.cell.toLowerCase()}`),
 	);

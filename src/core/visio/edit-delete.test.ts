@@ -212,6 +212,31 @@ describe('atomic reference-closed deletion', () => {
 		const page = (await parseVsdx(result.bytes)).pages[0]!;
 		expect(page.shapes.map((node) => node.id)).toEqual(['3']);
 	});
+	it.each([
+		['a comment', '<CommentList><CommentEntry ShapeID="1" PageID="0"/></CommentList>'],
+		['a data row', '<DataRecordSets><RefreshableRow ShapeID="1" PageID="0"/></DataRecordSets>'],
+	])('keeps a group when %s names a member, whose ID would be given away', async (_, inner) => {
+		const zip = await JSZip.loadAsync(await source(grouped(member('1')) + control()));
+		zip.file('visio/extra.xml', xml('Extra', inner));
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		await expect(editVsdx(bytes, [remove('5')])).rejects.toMatchObject({
+			code: 'EDIT_REFERENCED_DELETE',
+		});
+	});
+	it('keeps a group when a page cell reads one of its members', async () => {
+		const bytes = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${grouped(member('1'))}${control()}</Shapes>`,
+					pageCells: section('User', `<Row N="Far">${cell('Value', 2, 'Sheet.1!PinX')}</Row>`),
+				},
+			],
+		});
+		await expect(editVsdx(bytes, [remove('5')])).rejects.toMatchObject({
+			code: 'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY',
+		});
+	});
 	it('keeps a group whose member is locked against deletion or read from outside', async () => {
 		const locked = grouped(member('1', cell('LockDelete', 1)));
 		await expect(editVsdx(await source(locked), [remove('5')])).rejects.toMatchObject({
