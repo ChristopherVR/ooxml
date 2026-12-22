@@ -31,6 +31,7 @@ import {
 } from './schema';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PrefixStore } from './keyed';
+import { isRange } from './part-specs';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { writeSettings } from './settings';
@@ -211,6 +212,7 @@ export function writeWorkbook(
 			pictures.refOf,
 			ranges,
 			results,
+			ranges ? [] : releasedAreas(shared, keys, key, sheet),
 		);
 		// A cell-range edit (typing, paste, format) cannot change drawings: skip charts and ink.
 		writeSheetParts(
@@ -258,6 +260,29 @@ const sameContent = (a: unknown, b: unknown): boolean => {
 	return contentOf(a).every((part, n) => part === other[n]);
 };
 
+/**
+ * Where the room still has a report of `sheet` that this write moves, shrinks or removes. What is
+ * there now was put there by the edit, even when it equals what the report had drawn.
+ */
+function releasedAreas(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	sheetKey: string,
+	sheet: Worksheet,
+): CellRange[] {
+	const out: CellRange[] = [];
+	for (const id of keys.ids(sheetKey, 'pivots').byKey.keys()) {
+		const entry = shared.parts.pivots.get(`${sheetKey}/${id}`);
+		const location = isRecord(entry) && isRecord(entry.d) ? entry.d.location : undefined;
+		if (!isRange(location)) continue;
+		if (!sheet.pivotTables?.some((pivot) => rangeInside(location, pivot.location)))
+			out.push(location);
+	}
+	return out;
+}
+const rangeInside = (inner: CellRange, outer: CellRange): boolean =>
+	rangeContains(outer, inner.start) && rangeContains(outer, inner.end);
+
 /** Returns the cells whose value or formula changed, not those that only got another format. */
 function writeCells(
 	sheet: Worksheet,
@@ -266,12 +291,17 @@ function writeCells(
 	refOf: PictureBridge['refOf'],
 	ranges: CellRange[] | undefined,
 	results: boolean,
+	released: readonly CellRange[],
 ): ReadonlySet<string> {
 	const written = new Set<string>();
 	const remove = (key: string): void => {
 		if (hasContent(cells.get(key))) written.add(key);
 		cells.delete(key);
 	};
+	/** Written again though equal: the old entry would pass for the drawing of the report. */
+	const retyped = (row: number, col: number): boolean =>
+		released.some((range) => rangeContains(range, { row, col })) &&
+		!sheet.pivotTables?.some(({ location }) => rangeContains(location, { row, col }));
 	const write = (row: number, col: number): string => {
 		const key = formatAddress({ row, col });
 		const cell = getCell(sheet, row, col);
@@ -287,7 +317,7 @@ function writeCells(
 			if (!sameContent(value, known)) written.add(key);
 			setIfChanged(cells, key, value);
 			cells.delete(cacheKey(key));
-		}
+		} else if (hasContent(value) && retyped(row, col)) cells.set(key, value);
 		return key;
 	};
 	if (!ranges) {
