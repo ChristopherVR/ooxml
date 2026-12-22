@@ -54,7 +54,19 @@ export interface WordArtColorGridOptions {
 	onPick(color: DrawingColor): void;
 }
 
-export function createWordArtColorGrid(doc: Document, options: WordArtColorGridOptions) {
+export interface WordArtColorGrid {
+	element: HTMLElement;
+	/** `RRGGBB` of a colour in the document's theme. */
+	rgb(color: DrawingColor): string;
+	hexOf(color: DrawingColor): string;
+	/** Marks `color` in the grid, which is named for what it colours. */
+	update(color: DrawingColor, name: 'fill' | 'color'): void;
+}
+
+export function createWordArtColorGrid(
+	doc: Document,
+	options: WordArtColorGridOptions,
+): WordArtColorGrid {
 	const t = (key: WordArtEditString, values?: Record<string, string | number>) =>
 		wordArtEditText(options.locale, key, values);
 	const rgb = wordArtColors(options.theme);
@@ -100,8 +112,7 @@ export function createWordArtColorGrid(doc: Document, options: WordArtColorGridO
 		element,
 		rgb,
 		hexOf,
-		/** Marks `color` in the grid, which is named for what it colours. */
-		update(color: DrawingColor, name: 'fill' | 'color'): void {
+		update(color, name) {
 			shown = color;
 			grid.label = t(name);
 			custom.setAttribute('aria-label', t(name));
