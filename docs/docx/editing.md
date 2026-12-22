@@ -60,10 +60,17 @@ stories are not part of the selection.
 
 **Replace** changes the current match; **Replace all** changes the document's
 matches in one undoable operation, across every story. A comment changes only when you
-could edit it yourself (your own, plain-text comment). Replacement text takes the first matched
+could edit it yourself (your own, unless it holds fields, tracked changes, links or text boxes). Replacement text takes the first matched
 character's formatting. Text outside the match retains its formatting. Searching
 works in read-only mode; replacement is disabled. Existing DOCX preservation checks
 still apply when exporting edits around unsupported source content.
+
+## Comments with pictures and tables
+
+The Comments pane shows the pictures and tables a comment holds, and marks a Find match in them. **Edit**
+on your own comment changes the text around them. A line you delete stays as a blank one, and an edit
+that joins two paragraphs is refused with your draft kept. A comment with fields, tracked changes,
+links, content controls or text boxes stays read-only.
 
 ## Check accessibility
 

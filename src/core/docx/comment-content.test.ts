@@ -4,6 +4,7 @@ import {
 	editedCommentParagraphs,
 	shownCommentContent,
 	splitCommentParagraphs,
+	withCommentParagraphs,
 } from './comment-paragraphs';
 import type { CommentBlock } from './comment-content-model';
 import type { Comment } from './model';
@@ -79,6 +80,29 @@ describe('comments with pictures and tables', () => {
 		expect(
 			editCommentText(comment!, 'Ada', comment!.text, 'See here\nonetwo\nend'),
 		).toBeUndefined();
+	});
+
+	it('blanks the paragraphs whose lines are deleted whole, and keeps the table', async () => {
+		const loaded = await loadDocx(await docx(RICH));
+		const [comment] = loaded.model.comments!;
+		const edited = editCommentText(comment!, 'Ada', comment!.text, 'See here\ntwo')!;
+		expect(edited.text).toBe('See here\n\ntwo\n');
+		expect(edited.fixedParagraphs).toEqual([8, 0, 3, 0]);
+		const saved = await loaded.save({ ...loaded.model, comments: [edited] });
+		const again = await loadDocx(saved);
+		expect(again.model.comments![0]!.text).toBe(edited.text);
+		expect(again.model.commentContent!['0']!.map(({ kind }) => kind)).toEqual([
+			'paragraph',
+			'table',
+			'paragraph',
+		]);
+	});
+
+	it('refuses to guess which of two equal lines was deleted', () => {
+		const comment: Comment = { id: '0', author: 'A', text: 'x\n1\n1', fixedParagraphs: [1, 1, 1] };
+		expect(withCommentParagraphs(comment, 'x\n1')).toBeUndefined();
+		const blank: Comment = { ...comment, text: 'x\n\n1', fixedParagraphs: [1, 0, 1] };
+		expect(withCommentParagraphs(blank, 'x\n1')).toBeUndefined();
 	});
 
 	it('keeps a comment with a field read only, and still shows its picture', async () => {

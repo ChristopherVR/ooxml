@@ -170,6 +170,30 @@ describe('office-ui-comments-pane rendering', () => {
 		expect(edits).toEqual(['good']);
 	});
 
+	it('marks a part of the text of a comment with a table, whose paragraphs count as lines', () => {
+		const line = (text: string) => ({ kind: 'paragraph' as const, items: [{ text }] });
+		const el = pane((p) => {
+			p.threads = [
+				{
+					id: 't',
+					resolved: false,
+					comments: [
+						{
+							id: 'c',
+							author: 'Ada',
+							text: 'tea\ntea\nend',
+							content: [line('tea'), { kind: 'table', rows: [[[line('tea')]]] }, line('end')],
+						},
+					],
+				},
+			];
+			p.highlight = { commentId: 'c', start: 4, length: 3 };
+		});
+		const marks = root(el).querySelectorAll('mark.match');
+		expect(marks).toHaveLength(1);
+		expect(marks[0]!.closest('td')?.textContent).toBe('tea');
+	});
+
 	it('takes every visible string from labels and shows the empty text', () => {
 		const el = pane((p) => {
 			p.threads = [];

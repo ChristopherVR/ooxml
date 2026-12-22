@@ -313,6 +313,8 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		refresh: () => core.refreshControls(),
 	});
 	shell.review = review;
+	// Pictures in comments get new URLs when their bytes arrive after the document.
+	core.imageMedia.onChange(() => review.commentsPanel.refresh());
 	review.setLocale(core.locale);
 	core.inserts.setLocale(core.locale);
 	core.formatDialogs.setLocale(core.locale);

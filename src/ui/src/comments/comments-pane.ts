@@ -20,8 +20,11 @@ import {
 
 /** Draws the next piece of a comment's text. */
 type MarkText = (text: string) => unknown;
-/** Stands for the line break between paragraphs in the comment's plain text. */
-const PARAGRAPH_END = { text: '\n' } satisfies OfficeCommentRun;
+/** Counts the line break between paragraphs in the comment's plain text, which nothing draws. */
+function lineEnd(next: MarkText): typeof nothing {
+	next('\n');
+	return nothing;
+}
 
 const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
 
@@ -300,17 +303,13 @@ export class OfficeUiCommentsPane extends OfficeElement {
 						></table
 					>`
 				: html`<p class="text"
-						>${[...block.items, PARAGRAPH_END].map((item) => {
-							if (item === PARAGRAPH_END) {
-								next('\n');
-								return nothing;
-							}
+						>${block.items.map((item) => {
 							if (!('picture' in item)) return this.renderRun(item, next);
 							const { url, alt, widthPx, heightPx } = item.picture;
 							return url
 								? html`<img src=${url} alt=${alt} width=${widthPx} height=${heightPx} />`
 								: html`<span class="object" role="img" aria-label=${alt}>${alt}</span>`;
-						})}</p
+						})}${lineEnd(next)}</p
 					>`,
 		);
 	}

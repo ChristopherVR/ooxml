@@ -2567,8 +2567,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Direct single, double, dotted, dashed and wavy underlines stay distinct in the Word
       Comments pane. Source formatting survives save and desktop Word reopen.
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
-      pane, and the text around them can be edited; their paragraphs cannot be removed or joined
-      (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`). A comment with fields, tracked
+      pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
+      paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
+      `docx/comment-content.test.ts`, not run yet). A comment with fields, tracked
       changes, links or content controls shows the same way but stays read only, and one with a
       text box shows its plain text. Still open: charts, SmartArt and shapes (named, not drawn),
       pictures and tables in the PDF balloons, authoring them, and run formatting in the comment

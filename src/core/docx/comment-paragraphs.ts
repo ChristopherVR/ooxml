@@ -80,13 +80,49 @@ export function editedCommentParagraphs(
 	return paragraphs.join('\n') === text ? paragraphs : undefined;
 }
 
-/** `comment` with `text`, or undefined when its paragraphs would not survive the edit. */
+/**
+ * The paragraphs `before` where `text` is all of them but some left out whole: those stay, blank,
+ * for the cell or picture they hold. Undefined when it is another edit, when equal paragraphs
+ * leave open which one went, or when only blank ones did, which nothing could show.
+ */
+function clearedParagraphs(before: readonly string[], text: string): string[] | undefined {
+	const lines = `${text}\n`;
+	const kept = new Set<number>();
+	let start = 0;
+	for (const [index, paragraph] of before.entries())
+		if (start < lines.length && lines.startsWith(`${paragraph}\n`, start)) {
+			kept.add(index);
+			start += paragraph.length + 1;
+		}
+	if (start !== lines.length) return undefined;
+	let end = lines.length;
+	for (let index = before.length - 1; index >= 0; index--) {
+		const from = end - before[index]!.length - 1;
+		const matches = from >= 0 && lines.startsWith(`${before[index]!}\n`, from);
+		if (matches !== kept.has(index)) return undefined;
+		if (matches) end = from;
+	}
+	const after = before.map((paragraph, index) => (kept.has(index) ? paragraph : ''));
+	return after.some((paragraph, index) => paragraph !== before[index]) ? after : undefined;
+}
+
+/**
+ * `comment` with `text`, or undefined when its paragraphs would not survive the edit. Paragraphs
+ * left out whole stay blank, so the comment's new text can hold blank lines `text` does not.
+ */
 export function withCommentParagraphs(comment: Comment, text: string): Comment | undefined {
 	const { fixedParagraphs } = comment;
 	if (!fixedParagraphs) return { ...comment, text };
 	const before = splitCommentParagraphs(comment.text, fixedParagraphs);
-	const after = before && editedCommentParagraphs(before, text);
-	return after && { ...comment, text, fixedParagraphs: after.map(({ length }) => length) };
+	const after =
+		before && (editedCommentParagraphs(before, text) ?? clearedParagraphs(before, text));
+	return (
+		after && {
+			...comment,
+			text: after.join('\n'),
+			fixedParagraphs: after.map(({ length }) => length),
+		}
+	);
 }
 
 const paragraphsOf = (blocks: readonly CommentBlock[]): CommentItem[][] =>

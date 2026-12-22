@@ -201,7 +201,7 @@ export function editCommentText(
 	if (comment.displayRuns) {
 		const values = editedTextRuns(
 			comment.displayRuns.map((run) => run.text),
-			text,
+			next.text,
 		);
 		next.displayRuns = comment.displayRuns
 			.map((run, i) => ({ ...run, text: values[i]! }))
