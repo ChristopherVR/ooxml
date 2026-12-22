@@ -80,7 +80,6 @@ import { editVsdxSubprocess } from './edit-subprocess';
 import { isVisioDiagramPartEdit } from './edit-diagram-parts-commands';
 import { applyContainerEdit, isVisioContainerEdit } from './edit-container-options';
 import { applyPictureEdit, isVisioPictureEdit } from './edit-picture-adjust';
-import { editPictureRaster } from './edit-picture-raster';
 import { insertVisioCallout, insertVisioContainer } from './edit-diagram-parts';
 import { isVisioSwimlaneEdit } from './edit-swimlane-commands';
 import { loadCffMasters } from './cff-masters';
@@ -1079,7 +1078,9 @@ async function runTransaction(
 		} else if (isVisioPictureEdit(command)) {
 			const edit =
 				command.type === 'compress-picture' || command.type === 'auto-balance-picture'
-					? await editPictureRaster(pkg, parts, pages, roots, command, dirty, limits, check)
+					? await (
+							await import('./edit-picture-raster')
+						).editPictureRaster(pkg, parts, pages, roots, command, dirty, limits, check)
 					: command;
 			if (typeof edit === 'string') changedMedia.add(edit);
 			else
