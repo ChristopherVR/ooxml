@@ -38,7 +38,6 @@ function colorKind(name: string): DrawingColor['kind'] | undefined {
 }
 
 type ColorAttribute = (element: XmlElement, name: string) => string | null | undefined;
-const plainAttribute: ColorAttribute = (element, name) => element.getAttribute(name);
 
 /** Reads the colour element held directly by `container` (`a:solidFill`, `dgm:fillClrLst` item...). */
 export function parseDrawingColorIn(container: XmlElement | undefined): DrawingColor | undefined {
@@ -57,7 +56,7 @@ export function parseDrawingColorIn(container: XmlElement | undefined): DrawingC
  */
 export function parseDrawingColor(
 	element: XmlElement,
-	attribute: ColorAttribute = plainAttribute,
+	attribute: ColorAttribute = (node, name) => node.getAttribute(name),
 ): DrawingColor | undefined {
 	const kind = colorKind(element.localName);
 	if (!kind) return undefined;
