@@ -153,6 +153,31 @@ describe('rows that come and go', () => {
 		expect(mergedRows(base, more, typed)).toStrictEqual(mergedRows(typed, typed, typed));
 	});
 
+	it('keeps what is typed in a blank row in place when a blank row is added at the end', () => {
+		const base = [
+			['H', 'K'],
+			['', ''],
+			['', ''],
+		];
+		const more = [...base, ['', '']];
+		const typed = [
+			['H', 'K'],
+			['', 'typed'],
+			['', ''],
+		];
+		const expected = ['H K', '- typed', '- -', '- -'];
+		expect(merge(base, more, typed)).toStrictEqual(expected);
+		expect(merge(base, typed, more)).toStrictEqual(expected);
+	});
+
+	it('says so when the row somebody typed in was moved and changed', () => {
+		const moved = [['c', '9'], rows[0]!, rows[1]!, rows[3]!];
+		const edited = [rows[0]!, rows[1]!, ['c', 'X'], rows[3]!];
+		const [slide] = rebaseSlides(table(rows), table(edited), table(moved));
+		expect(slide).toMatchObject(table(moved)[0]!);
+		expect(slide!.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, elementId: 't' }]);
+	});
+
 	it('merges a table too large to compare only where rows stayed in place', () => {
 		const large = Array.from({ length: 3000 }, (_, row) => [`r${row}`, 'v']);
 		const replace = (at: number, row: string[]) =>

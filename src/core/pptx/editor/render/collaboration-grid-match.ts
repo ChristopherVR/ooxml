@@ -175,7 +175,7 @@ function versionOf(
 			const named = first && first === next.texts[to]![0] ? 1 : 0;
 			return 2 * shared - Math.max(old.length, now.length) + named;
 		},
-		(row) => (changed.row(row) ? 1 : 0),
+		(row, to) => (changed.row(row) ? 2 : 0) + (row === to ? 1 : 0),
 	);
 	if (!rows) {
 		return undefined;
@@ -228,7 +228,9 @@ function versionOf(
 		},
 		// A column keeps its width beside a new one, which tells equal columns apart.
 		(column, to) =>
-			(changed.column(column) ? 1 : 0) + (close(base.header[column], next.header[to]) ? 2 : 0),
+			(changed.column(column) ? 1 : 0) +
+			(close(base.header[column], next.header[to]) ? 2 : 0) +
+			(column === to ? 1 : 0),
 	);
 	if (!columns) {
 		return undefined;
@@ -308,19 +310,19 @@ function isCertain(
 			return true;
 		}
 		const blank = isBlank(cells);
+		const own = cells.flatMap((text, at) =>
+			text !== '' && said.get(`${at} ${text}`) === 1 ? [at] : [],
+		);
 		if (found.guessed || (!blank && to === undefined && others.has(allOf(cells)))) {
 			return false;
 		}
 		if (to === undefined) {
-			// Taken out, unless it is one of several new ones in its place.
-			return !inGap.get(index)?.next.length;
+			// Taken out, unless it is one of several new ones in its place, or moved and changed.
+			return !inGap.get(index)?.next.length && !own.some((at) => others.has(`${at} ${cells[at]}`));
 		}
 		if (blank) {
 			return count === before.length && found.options(index).length < 2;
 		}
-		const own = cells.flatMap((text, at) =>
-			text !== '' && said.get(`${at} ${text}`) === 1 ? [at] : [],
-		);
 		const cellsNow = after[to]!;
 		if (own.length > 0 && cells[own[0]!] === cellsNow[own[0]!]) {
 			return true;
