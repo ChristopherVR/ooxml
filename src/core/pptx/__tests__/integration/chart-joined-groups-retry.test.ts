@@ -93,3 +93,35 @@ describe('joined chart groups while a workbook write is pending', () => {
 		});
 	});
 });
+
+describe('chart data published after a save joined groups', () => {
+	it('keeps every series its own values over a file with the groups apart', async () => {
+		const { handler, slides, chart } = await loadedChart();
+		chart.series.find(({ name }) => name === 'B')!.seriesChartType = 'line';
+		const bytes = await handler.save(slides);
+		const open = async () => {
+			const loader = new PptxHandler();
+			const loaded = await loader.load(bytes.slice().buffer as ArrayBuffer);
+			return { loader, slides: loaded.slides, chart: chartOf(loaded.slides) };
+		};
+		const owner = await open();
+		const peer = await open();
+		expect(peer.chart.series.map(({ name }) => name)).toEqual(['A', 'C', 'B']);
+
+		delete owner.chart.series.find(({ name }) => name === 'B')!.seriesChartType;
+		await owner.loader.save(owner.slides);
+		owner.chart.series.find(({ name }) => name === 'C')!.values = [50, 60];
+
+		// What a shared room hands the peer: the owner's whole chart, as JSON.
+		const published = JSON.parse(JSON.stringify(owner.chart)) as typeof owner.chart;
+		const element = peer.slides
+			.flatMap((slide) => slide.elements)
+			.find((item): item is ChartPptxElement => item.type === 'chart')!;
+		element.chartData = published;
+		expect(await valuesByIndex(peer.loader, peer.slides)).toEqual({
+			0: [1, 2],
+			1: [3, 4],
+			2: [50, 60],
+		});
+	});
+});

@@ -102,4 +102,44 @@ describe('classic per-series type save plan', () => {
 			['line', [1]],
 		]);
 	});
+	it('saves data listed for joined groups over a part that still has them apart', () => {
+		const source = columnChart();
+		const [group] = source.plotArea.groups;
+		const [plan, actual] = group!.series;
+		// The part: columns 0 and 2, then a line 1. The data comes from a file where all are columns.
+		source.plotArea.groups = [
+			{ ...group!, series: [plan!, { ...structuredClone(actual!), index: 2, order: 2 }] },
+			{ ...structuredClone(group!), kind: 'line', element: 'lineChart', series: [actual!] },
+		];
+		const named = (idx: number, values: number[], seriesChartType?: 'line') => ({
+			name: `S${idx}`,
+			values,
+			idx,
+			...(seriesChartType ? { seriesChartType } : {}),
+		});
+		const before = {
+			...chart(),
+			series: [named(0, [10, 20, 30]), named(2, [12, 18, 33]), named(1, [12, 18, 33], 'line')],
+		} as PptxChartData;
+		const after = structuredClone(before);
+		after.series = [named(0, [10, 20, 30]), named(1, [7, 8, 9], 'line'), named(2, [12, 18, 33])];
+		const saved = saveChartPartThroughNeutral(writeChartSpace(source), before, after)!;
+		const values = parseChartSpace(saved.xml).chartSpace.plotArea.groups.map((item) =>
+			item.series.map((series) => [
+				series.index,
+				series.values?.cache?.points.map((point) => Number(point.value)),
+			]),
+		);
+		expect(values).toEqual([
+			[
+				[0, [10, 20, 30]],
+				[2, [12, 18, 33]],
+			],
+			[[1, [7, 8, 9]]],
+		]);
+		// The caller's data still has its own order, and learns the part's.
+		expect(after.series.map(({ idx }) => idx)).toEqual([0, 1, 2]);
+		expect(saved.seriesIndexes).toEqual([0, 1, 2]);
+		expect(saved.seriesOrder).toEqual([0, 2, 1]);
+	});
 });

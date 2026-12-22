@@ -61,7 +61,7 @@ function listedSeries(space: ChartSpace, loaded: ChartSpace | undefined): ChartS
 	const flat = chartSpaceSeries(space);
 	const was = loaded ? chartSpaceSeries(loaded) : [];
 	if (was.length !== flat.length || was.some(({ index }, at) => index !== flat[at]!.index))
-		return flat;
+		return legendOrder(space.plotArea.groups);
 	const positions = new Map(was.map((series, at) => [series, at]));
 	return legendOrder(loaded!.plotArea.groups).map((series) => flat[positions.get(series)!]!);
 }

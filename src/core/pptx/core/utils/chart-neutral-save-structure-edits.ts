@@ -21,6 +21,10 @@ export function planNeutralStructureEdits(
 	if (!replayed?.length) return before;
 	const { structureEdits: _recorded, ...aligned } =
 		chartDataApplySheetEdits(before, replayed) ?? before;
+	// Data recorded while its series were in another order (a peer's, after a save joined groups)
+	// names other series by position: the planner of series by identity takes it then.
+	const left = new Set(probe.series.map(({ idx }) => idx));
+	if (aligned.series.some(({ idx }) => !left.has(idx))) return before;
 	const seriesCount = aligned.series.length;
 	edits.push((space) => {
 		const next = applyChartSpaceDataSheetEdits(space, replayed);

@@ -1,5 +1,6 @@
 import { chartWorkbookDataSignature } from '../../utils/chart-workbook-data-signature';
-import { reorderChartDataSeries } from '../../utils/chart-series-order';
+import { alignChartSeriesNodes } from '../../utils/chart-series-nodes';
+import { keepsSeriesOrder, reorderChartDataSeries } from '../../utils/chart-series-order';
 import { XmlObject } from '../../types';
 import type { ElementPart } from './element-part-binding';
 import type {
@@ -465,7 +466,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					(source ? revisionTree : undefined) ?? (this.parser.parse(chartXmlStr) as XmlObject);
 				// Read the original part before mutating its tree, so only
 				// format sections the user changed are written back.
-				const authoredFormats = chartData.elementFormats
+				let authoredFormats = chartData.elementFormats
 					? this.readAuthoredChartElementFormats(chartXmlData, chartData)
 					: undefined;
 				const chartSpace = this.xmlLookupService.getChildByLocalName(chartXmlData, 'chartSpace');
@@ -563,6 +564,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const plotArea = this.xmlLookupService.getChildByLocalName(chartRoot, 'plotArea');
 				if (!plotArea) {
 					continue;
+				}
+
+				// The writers below pair series by position, so the part's nodes and the data first
+				// take one order, each series found by its `c:idx`: values never land in another
+				// series' node.
+				const loadedSeries = new Map(baselineData?.series.map((item) => [item.idx, item]));
+				const seriesOrder = alignChartSeriesNodes(
+					plotArea,
+					chartData.series.map((item) => item.idx),
+					(key) => this.compatibilityService.getXmlLocalName(key),
+				);
+				if (seriesOrder) {
+					if (!keepsSeriesOrder(seriesOrder)) reorderChartDataSeries(chartData, seriesOrder);
+					if (chartData.elementFormats)
+						authoredFormats = this.readAuthoredChartElementFormats(chartXmlData, chartData);
 				}
 
 				// Combo charts load as several sibling chart-type containers whose
@@ -671,18 +687,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// The XML may still have the old filters. Reserve only slots in the edited model.
 				// Office may renumber idx while keeping order in its original plot position.
 				const hidden = chartData.filteredSeries ?? [];
-				const keepPositions =
+				const keepOrder =
 					hidden.length > 0 ||
 					collectFilteredSeriesIndices(chartTypeContainer, this.xmlLookupService).size > 0;
 				const seriesIndexAssignment = assignSeriesIndices(
 					chartData.series.length,
 					new Set(hidden.map((item) => item.idx)),
-					keepPositions ? chartData.series.map((item) => item.idx) : undefined,
+					// Aligned series keep their index: other copies of the chart name them by it.
+					keepOrder || seriesOrder ? chartData.series.map((item) => item.idx) : undefined,
 				);
 				const seriesOrderAssignment = assignSeriesIndices(
 					chartData.series.length,
 					new Set(hidden.map((item) => item.order)),
-					keepPositions ? chartData.series.map((item) => item.order ?? item.idx) : undefined,
+					keepOrder ? chartData.series.map((item) => item.order ?? item.idx) : undefined,
 				);
 
 				// Update existing series that are present in both XML and data
@@ -728,7 +745,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						this.xmlLookupService.getChildByLocalName(seriesNode, 'yVal');
 					if (valNode) {
 						const values = chartSeriesCacheValues(seriesData);
-						const previous = baselineData?.series[si];
+						const previous = seriesOrder
+							? loadedSeries.get(seriesData.idx)
+							: baselineData?.series[si];
 						const before = previous && chartSeriesCacheValues(previous);
 						this.updateChartCacheValues(valNode, true, values, before);
 					}

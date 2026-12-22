@@ -229,6 +229,15 @@ describe('one series combo type changes', () => {
 		const back = joinChartGroups(setChartSeriesType(joined, 2, { kind: 'bar' }), joined);
 		expect(entries(back)).toEqual([1, 3]);
 	});
+	it('counts legend entries by plot order in a file that lists its series in another one', () => {
+		const source = threeColumns('clustered');
+		const [group] = source.plotArea.groups;
+		group!.series.unshift(group!.series.pop()!);
+		source.legend = { entries: [{ index: 2, deleted: true }] };
+		// The entry names the series with the last order, which the file lists first.
+		expect(joinChartGroups(source).legend!.entries[0]!.index).toBe(2);
+		expect(joinChartGroups(source, columnChart()).legend!.entries[0]!.index).toBe(2);
+	});
 	it('keeps groups the loaded chart already had apart', () => {
 		const source = columnChart();
 		const [group] = source.plotArea.groups;

@@ -27,7 +27,12 @@ import {
 } from '../../../chart/keep-source';
 import type { PptxChartData } from '../types';
 import { planNeutralChartSave } from './chart-neutral-save-plan';
-import { movedSeriesOrder } from './chart-series-order';
+import {
+	keepsSeriesOrder,
+	movedSeriesOrder,
+	orderWithinGroups,
+	reorderChartDataSeries,
+} from './chart-series-order';
 
 /**
  * Chart part elements the package adapter encoded for a save: the print settings and pivot formats
@@ -46,10 +51,26 @@ export interface NeutralChartSave {
 	workbookModel?: ChartSpace;
 	/** The `c:idx` of each series of the edited data, whose order joined groups may not keep. */
 	seriesIndexes?: (number | undefined)[];
-	/** The edited data's position of each written series, when joined groups moved any. */
+	/**
+	 * The edited data's position of each written series, when the part lists them in another order:
+	 * joined groups moved some, or the data lists them as a part with other groups does.
+	 */
 	seriesOrder?: number[];
 	/** The workbook already holds the chart's data, on a sheet made for this save. */
 	workbookRebased?: boolean;
+}
+
+/** Whether `after` lists the series it shares with `before` in another order. */
+function movesSeries(before: PptxChartData, after: PptxChartData): boolean {
+	const positions = new Map(before.series.map(({ idx }, at) => [idx, at]));
+	let last = -1;
+	for (const { idx } of after.series) {
+		const at = idx === undefined ? undefined : positions.get(idx);
+		if (at === undefined) continue;
+		if (at < last) return true;
+		last = at;
+	}
+	return false;
 }
 
 /**
@@ -65,6 +86,24 @@ export function saveChartPartThroughNeutral(
 		readSource?: ((xml: string) => ChartSpaceSource) | undefined;
 	} = {},
 ): NeutralChartSave | undefined {
+	const read = options.readSource ?? readChartSpaceSource;
+	// Data that lists its series in another order than `before` may cross the part's groups.
+	let listed: number[] | undefined;
+	if (movesSeries(before, after)) {
+		try {
+			const { groups } = read(xml).chartSpace.plotArea;
+			listed = orderWithinGroups(
+				groups.map(({ series }) => series.map(({ index }) => index)),
+				after.series.map(({ idx }) => idx),
+			);
+		} catch {
+			return undefined;
+		}
+		if (listed && !keepsSeriesOrder(listed)) {
+			after = structuredClone(after);
+			reorderChartDataSeries(after, listed);
+		} else listed = undefined;
+	}
 	const plan = planNeutralChartSave(before, after);
 	if (!plan) return undefined;
 	const elements = options.elements ?? {};
@@ -75,7 +114,7 @@ export function saveChartPartThroughNeutral(
 	let seriesIndexes: (number | undefined)[];
 	let seriesOrder: number[] | undefined;
 	try {
-		const parsed = (options.readSource ?? readChartSpaceSource)(xml);
+		const parsed = read(xml);
 		if (chartIssuesLostOnWrite(parsed.issues).length > 0) return undefined;
 		space = parsed.chartSpace;
 		for (const edit of plan.edits) space = edit(space);
@@ -100,6 +139,15 @@ export function saveChartPartThroughNeutral(
 		// model the shared writer refuses to write, is left to the object-tree writers, which report
 		// or ignore it as they always have, instead of losing the whole part's save.
 		return undefined;
+	}
+	if (listed) {
+		// Both described the reordered copy; the caller's data still has its own order.
+		const from = listed;
+		const indexes = [...seriesIndexes];
+		from.forEach((at, position) => (indexes[at] = seriesIndexes[position]));
+		seriesIndexes = indexes;
+		const order = seriesOrder?.map((position) => from[position]!) ?? from;
+		seriesOrder = keepsSeriesOrder(order) ? undefined : order;
 	}
 	return {
 		xml: written,
