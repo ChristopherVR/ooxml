@@ -77,17 +77,21 @@ function matchItems(base: readonly unknown[], next: readonly unknown[]): (number
 	return to;
 }
 
-/** `room` with what `local` changed since `base`: items put in or taken out, and items edited. */
+/**
+ * `room` with what `local` changed since `base`: items put in or taken out, and items edited.
+ * `isTaken`: `room` took out an item that `local` edited.
+ */
 export function rebaseSequence(
 	base: readonly unknown[],
 	local: readonly unknown[],
 	room: readonly unknown[],
 	merge: (base: unknown, local: unknown, room: unknown) => unknown,
-): unknown[] {
-	return placesOf(
+): { items: unknown[]; isTaken: boolean } {
+	const [mine, theirs] = [matchItems(base, local), matchItems(base, room)];
+	const items = placesOf(
 		base.length,
-		[{ to: matchItems(base, local) }, local.length],
-		[{ to: matchItems(base, room) }, room.length],
+		[{ to: mine }, local.length],
+		[{ to: theirs }, room.length],
 	).map((place) =>
 		place.base === undefined
 			? place.local === undefined
@@ -95,4 +99,9 @@ export function rebaseSequence(
 				: local[place.local]
 			: merge(base[place.base], local[place.local!], room[place.room!]),
 	);
+	const isTaken = base.some((item, index) => {
+		const own = mine[index];
+		return own !== undefined && theirs[index] === undefined && !deepEqual(item, local[own]);
+	});
+	return { items, isTaken };
 }

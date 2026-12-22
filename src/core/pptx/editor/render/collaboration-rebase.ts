@@ -40,6 +40,8 @@ let dropped: string[] = [];
 let isConflict = false;
 /** Rows and columns that cannot be told apart are taken by place (`matchByPlace`). */
 let isPlaced = false;
+/** An item `room` took out while `local` changed it is a conflict, and does not go. */
+let isKept = false;
 /** Tells one notice from the next for the same table (`createRemoteValueNotifier`). */
 let notices = 0;
 
@@ -82,6 +84,13 @@ function rebaseList(
 		const old = before.get(item.id);
 		return own ? (old ? (rebaseRecord(old, own, item, carry) as Item) : own) : item;
 	};
+	// What an undo takes out has to be as it was.
+	isConflict ||=
+		isKept &&
+		base.some((item) => {
+			const own = theirs.has(item.id) ? undefined : mine.get(item.id);
+			return own !== undefined && !deepEqual(own, item);
+		});
 	const result = room
 		.filter((item) => !moved.has(item.id) && (mine.has(item.id) || !before.has(item.id)))
 		.map(merged);
@@ -154,7 +163,7 @@ function rebaseValue(
 		[base, local, room],
 		merge,
 		(old, own, item, lists) => rebaseRecord(old, own, item, undefined, lists),
-		isPlaced,
+		{ isPlaced, isKept },
 	);
 	if (grid === 'conflict') {
 		isConflict = true;
@@ -164,7 +173,9 @@ function rebaseValue(
 		return grid;
 	}
 	if (Array.isArray(base) && Array.isArray(local) && Array.isArray(room)) {
-		return rebaseSequence(base, local, room, merge);
+		const { items, isTaken } = rebaseSequence(base, local, room, merge);
+		isConflict ||= isKept && isTaken;
+		return items;
 	}
 	return isRecord(base) && isRecord(local) && isRecord(room)
 		? rebaseRecord(base, local, room)
@@ -230,19 +241,21 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 /**
  * One field that two people changed at the same moment (collaboration-edits.ts), merged like the
  * unpublished edits above: where both changed the same, `local` stays. Undefined when it cannot be.
- * `isByPlace`: for an undo in a table or chart that has the rows and columns it had, `room` being
- * the state the undo goes back to. Its cell is then the one in that place.
+ * `undo`: `room` is the state an undo or redo goes to. It takes nothing out that somebody else changed
+ * since. `byPlace`: in a table or chart that has the rows and columns it had, its cell is then the one
+ * in that place.
  */
 export function rebaseField(
 	key: string,
 	base: unknown,
 	local: unknown,
 	room: unknown,
-	isByPlace = false,
+	undo?: 'matched' | 'byPlace',
 ): { value: unknown } | undefined {
 	dropped = [];
 	isConflict = false;
-	isPlaced = isByPlace;
+	isPlaced = undo === 'byPlace';
+	isKept = undo !== undefined;
 	try {
 		const value = rebaseValue(key, base, local, room);
 		return !isConflict && dropped.length === 0 ? { value } : undefined;
@@ -250,6 +263,7 @@ export function rebaseField(
 		dropped = [];
 		isConflict = false;
 		isPlaced = false;
+		isKept = false;
 	}
 }
 

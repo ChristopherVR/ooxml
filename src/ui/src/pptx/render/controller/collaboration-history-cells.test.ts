@@ -226,6 +226,126 @@ describe.each(ORDERS)('undo beside somebody else (client ids %i, %i)', (...ids) 
 		histories.forEach((history) => history.destroy());
 	});
 
+	const setCommentText =
+		(id: string, text: string): Change =>
+		(page) => {
+			const { comments } = page as unknown as { comments: { id: string; text: string }[] };
+			comments.find((comment) => comment.id === id)!.text = text;
+		};
+	const said = (doc: Y.Doc) =>
+		(read(doc) as unknown as { comments?: { text: string }[] }).comments?.map(({ text }) => text) ??
+		[];
+	const labels = (doc: Y.Doc) =>
+		read(doc).elements[0].tableData.rows.map(({ cells }) =>
+			cells.map(({ text }) => text).join('|'),
+		);
+	const addRow =
+		(...texts: string[]): Change =>
+		(page) =>
+			void page.elements[0].tableData.rows.push({ cells: texts.map((text) => ({ text })) });
+
+	it.each<[string, Change, Change, (doc: Y.Doc) => unknown]>([
+		['a blank row they typed in', addRow('', '', ''), setCell(4, 1, 'theirs'), labels],
+		['a labelled row they typed in', addRow('r4', '', ''), setCell(4, 1, 'theirs'), labels],
+		[
+			'a column they typed in',
+			(page) =>
+				page.elements[0].tableData.rows.forEach(({ cells }, row) =>
+					cells.push({ text: row === 0 ? 'three' : '' }),
+				),
+			setCell(2, 3, 'theirs'),
+			labels,
+		],
+		[
+			'a series whose value they changed',
+			(page) => void page.elements[1].chartData.series.push({ name: 'C', values: [1, 2, 3] }),
+			(page) => (page.elements[1].chartData.series[2]!.values[1] = 9),
+			(doc) => read(doc).elements[1].chartData.series,
+		],
+		[
+			'a comment they edited',
+			(page) => Object.assign(page, { comments: [{ id: 'one', text: 'mine' }] }),
+			setCommentText('one', 'theirs'),
+			said,
+		],
+		[
+			'a shape in a group that they moved',
+			(page) =>
+				void page.elements[2].children.push({
+					...page.elements[2].children[0]!,
+					id: 'k3',
+				}),
+			(page) => (page.elements[2].children[2]!.x = 77),
+			(doc) => read(doc).elements[2].children,
+		],
+	])(
+		'keeps %s when its author undoes adding it, and redo adds nothing',
+		(_name, add, fill, seen) => {
+			const { docs, histories } = roomOf(ids);
+			const [alice, bob] = docs as [Y.Doc, Y.Doc];
+			edit(alice, add);
+			sync(alice, bob);
+			edit(bob, fill);
+			sync(alice, bob);
+			const kept = structuredClone(seen(bob));
+			histories[0]!.undo();
+			sync(alice, bob);
+			docs.forEach((doc) => expect(seen(doc)).toStrictEqual(kept));
+			expect(notices(alice)).toHaveLength(1);
+			expect(notices(bob)).toStrictEqual([]);
+			histories[0]!.redo();
+			sync(alice, bob);
+			docs.forEach((doc) => expect(seen(doc)).toStrictEqual(kept));
+			expect(notices(alice)).toStrictEqual([]);
+			// Once they take theirs back, it goes with the next undo.
+			histories[1]!.undo();
+			sync(alice, bob);
+			histories[0]!.undo();
+			sync(alice, bob);
+			docs.forEach((doc) => expect(seen(doc)).not.toStrictEqual(kept));
+			expect(notices(alice)).toStrictEqual([]);
+			histories.forEach((history) => history.destroy());
+		},
+	);
+
+	it('takes out a row of its own beside one they changed', () => {
+		const { docs, histories } = roomOf(ids);
+		const [alice, bob] = docs as [Y.Doc, Y.Doc];
+		edit(alice, addRow('r4', 'x', ''));
+		sync(alice, bob);
+		edit(bob, setCell(1, 1, 'theirs'));
+		sync(alice, bob);
+		histories[0]!.undo();
+		sync(alice, bob);
+		docs.forEach((doc) => {
+			expect(labels(doc)).toStrictEqual(['|one|two', 'r1|theirs|', 'r2||', 'r3||']);
+			expect(notices(doc)).toStrictEqual([]);
+		});
+		histories.forEach((history) => history.destroy());
+	});
+
+	it('clears no equal value in another row after they took one out and put one in', () => {
+		const { docs, histories } = roomOf(ids, [
+			['one', 'two'],
+			['', ''],
+			['x', ''],
+			['', ''],
+		]);
+		const [alice, bob] = docs as [Y.Doc, Y.Doc];
+		edit(alice, setCell(1, 0, 'x'));
+		sync(alice, bob);
+		edit(bob, (page) => {
+			page.elements[0].tableData.rows.splice(1, 1);
+			addRow('x', 'new')(page);
+		});
+		sync(alice, bob);
+		const kept = labels(bob);
+		histories[0]!.undo();
+		sync(alice, bob);
+		docs.forEach((doc) => expect(labels(doc)).toStrictEqual(kept));
+		histories.forEach((history) => history.destroy());
+	});
+
 	it('says so when an undo finds no place, until the next edit', () => {
 		const { docs, histories } = roomOf(ids, [
 			['one', 'two'],

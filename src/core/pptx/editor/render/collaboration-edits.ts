@@ -249,15 +249,14 @@ function comparisonsOf(field: string, base: string, others: readonly string[]): 
 
 /**
  * The change from `base` to `own`, made to `text`; undefined when there is no place for it. Where
- * both changed the same thing, `text` has the later one, which stays. `isByPlace`: see
- * `rebaseField`.
+ * both changed the same thing, `text` has the later one, which stays. `undo`: see `rebaseField`.
  */
 function carryOver(
 	field: string,
 	base: string,
 	text: string,
 	own: string,
-	isByPlace = false,
+	undo?: 'matched' | 'byPlace',
 ): string | undefined {
 	try {
 		const values = [base, text, own].map(parse);
@@ -267,7 +266,7 @@ function carryOver(
 		// No comments are an empty list next to some.
 		const isList = values.some(Array.isArray);
 		const [from, now, value] = values.map((item) => item ?? (isList ? [] : undefined));
-		const merged = rebaseField(field, from, now, value, isByPlace);
+		const merged = rebaseField(field, from, now, value, undo);
 		return merged && (JSON.stringify(merged.value) ?? '');
 	} catch {
 		return undefined;
@@ -405,6 +404,8 @@ interface OwnEdits {
 	merging: Set<string>;
 	/** By value, the last note of an undo that found no place, until the next edit. */
 	stuck: Map<string, string>;
+	/** Edits whose last undo or redo found no place: the next one has nothing to take back. */
+	idle: Set<string>;
 }
 const ownEdits = new WeakMap<object, OwnEdits>();
 
@@ -414,6 +415,7 @@ function ownEditsOf(ydoc: object): OwnEdits {
 		notes: new Map(),
 		merging: new Set(),
 		stuck: new Map(),
+		idle: new Set(),
 	};
 	ownEdits.set(ydoc, own);
 	return own;
@@ -627,10 +629,13 @@ export function roomEdits(
 		isRedo: boolean,
 	): { text: string; isStuck: boolean } => {
 		const texts = textsAround(notes, found.parents[0]!, raw);
-		const { merging } = ownEditsOf(ydoc);
+		const { merging, idle } = ownEditsOf(ydoc);
 		let { text } = found;
 		let isStuck = false;
 		for (const id of isRedo ? edits : [...edits].reverse()) {
+			if (idle.delete(id)) {
+				continue;
+			}
 			const [before, after] = [texts.before(id), texts.of(id)];
 			if (before === undefined || after === undefined) {
 				// Its note is gone, or an earlier editor wrote the text since: Yjs may still know. But
@@ -638,12 +643,16 @@ export function roomEdits(
 				const known =
 					left === raw || edits.some((edit) => merging.has(edit))
 						? undefined
-						: carryOver(field, raw, found.text, left);
+						: carryOver(field, raw, found.text, left, 'matched');
 				return { text: known ?? text, isStuck: known === undefined };
 			}
 			const [from, to] = isRedo ? [before, after] : [after, before];
-			const next = carryOver(field, from, text, to) ?? carryOver(field, from, text, to, true);
-			isStuck ||= next === undefined;
+			const next =
+				carryOver(field, from, text, to, 'matched') ?? carryOver(field, from, text, to, 'byPlace');
+			if (next === undefined) {
+				isStuck = true;
+				idle.add(id);
+			}
 			text = next ?? text;
 		}
 		return { text, isStuck };
@@ -780,6 +789,7 @@ export function roomEdits(
 					const changed = edits.flatMap(([id, value]) => (value === name ? [id] : []));
 					const raw = kept ?? '';
 					const left = textAt(ymap, key) ?? '';
+					ownEdits.get(ydoc)?.stuck.delete(name);
 					const { text: next, isStuck } = stepped(field, notes, found, raw, left, changed, isRedo);
 					if (next === found.text && !isStuck) {
 						put(ymap, key, kept);

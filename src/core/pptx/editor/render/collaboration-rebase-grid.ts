@@ -15,6 +15,7 @@ import {
 	listOf,
 	matchBoth,
 	matchByPlace,
+	takesChanged,
 } from './collaboration-grid-match';
 import type { Place } from './collaboration-rebase-sequence';
 import { placesOf } from './collaboration-rebase-sequence';
@@ -67,14 +68,15 @@ function wholeWidth(widths: readonly unknown[]): readonly unknown[] {
  * The merged table or chart data. 'conflict' when the changes cannot be put together: both changed
  * which columns there are, or one the columns and the other the rows, or it cannot be told where a
  * changed cell belongs now, or merged cells would no longer fit. Undefined for other data. With
- * `isPlaced`, every row and column is the one in its place.
+ * `isPlaced`, every row and column is the one in its place. With `isKept`, a row or column that `room`
+ * took out while `local` changed it is a conflict too.
  */
 export function rebaseGrid(
 	key: string,
 	values: readonly [unknown, unknown, unknown],
 	merge: Merge,
 	mergeRecord: (base: Rec, local: Rec, room: Rec, lists: Rec) => Rec,
-	isPlaced = false,
+	{ isPlaced = false, isKept = false } = {},
 ): Rec | 'conflict' | undefined {
 	const kind = KINDS[key];
 	if (!kind || values.some((value) => typeof value !== 'object' || value === null)) {
@@ -87,6 +89,9 @@ export function rebaseGrid(
 		return 'conflict';
 	}
 	const [mine, theirs] = found;
+	if (isKept && takesChanged(kind, base, mine, theirs)) {
+		return 'conflict';
+	}
 	const columns = placesOf(
 		base.columns,
 		[mine.columns, local.columns],

@@ -378,9 +378,38 @@ function changesIn(base: Grid, next: Version, kind: Kind): { rows: boolean[]; co
 }
 
 /**
+ * Whether `theirs` has no longer a row or column of `base` in which `mine` changed something. Rows
+ * are only taken out while all columns stayed, and the other way round (`matchBoth`).
+ */
+export function takesChanged(kind: Kind, base: Grid, mine: Version, theirs: Version): boolean {
+	const { grid } = mine;
+	const isTaken = (own: Alignment, other: Alignment, index: number): boolean =>
+		own.to[index] !== undefined && other.to[index] === undefined;
+	const inColumn = (row: Rec, column: number): unknown[] => [
+		...Object.keys(kind.lists).map((key) => listOf(row, key)[column]),
+		...kind.points.map((key) => listOf(row, key).find((item) => (item as Rec)?.idx === column)),
+	];
+	return (
+		base.rows.some(
+			(row, index) =>
+				isTaken(mine.rows, theirs.rows, index) && !deepEqual(row, grid.rows[mine.rows.to[index]!]),
+		) ||
+		mine.columns.to.some(
+			(_, index) =>
+				isTaken(mine.columns, theirs.columns, index) &&
+				(base.heads?.[index] !== grid.heads?.[index] ||
+					base.rows.some(
+						(row, at) => !deepEqual(inColumn(row, index), inColumn(grid.rows[at]!, index)),
+					)),
+		)
+	);
+}
+
+/**
  * Both versions with every row and column where it was, to undo in `local` the change from `room` to
  * `base`: undefined when the count of either differs anywhere, and when the change is in several rows
- * and columns, since it may have moved them.
+ * and columns, since it may have moved them. Nor may `local` differ elsewhere, but for blank cells
+ * filled beside the change: a row taken out and another put in leave the count as it was.
  */
 export function matchByPlace(base: Grid, local: Grid, room: Grid): [Version, Version] | undefined {
 	if (
@@ -392,17 +421,24 @@ export function matchByPlace(base: Grid, local: Grid, room: Grid): [Version, Ver
 	}
 	const linesOf = ({ texts, heads }: Grid): string[][] => [...texts, ...(heads ? [heads] : [])];
 	const before = linesOf(room);
+	const now = linesOf(local);
 	const columns = new Set<number>();
 	let lines = 0;
+	let isSame = true;
 	linesOf(base).forEach((line, index) => {
 		const changed = line.flatMap((text, column) =>
 			text === before[index]![column] ? [] : [column],
 		);
 		lines += changed.length > 0 ? 1 : 0;
 		changed.forEach((column) => columns.add(column));
+		isSame &&= line.every(
+			(text, column) =>
+				text === now[index]![column] ||
+				(changed.length > 0 && (text === '' || changed.includes(column))),
+		);
 	});
 	const inBase = { rows: inPlace(base.rows.length), columns: inPlace(base.columns) };
-	return Math.min(lines, columns.size) > 1
+	return !isSame || Math.min(lines, columns.size) > 1
 		? undefined
 		: [
 				{ grid: local, ...inBase },
