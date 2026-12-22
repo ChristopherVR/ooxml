@@ -112,10 +112,11 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
  * lazy evaluation and keep whole barrels it reaches, so there the imports stay static, as before:
  * the engines are in that bundle anyway. The `altChunk` and rich comment readers follow. Compare follows the same rule: its already-async public
  * entry loads the comparison engine on first use, without lifting shared dependency wrappers into
- * the non-splitting layout and UI packages. The accessibility checker does too.
+ * the non-splitting layout and UI packages. The accessibility checker and the three-way merge do
+ * too.
  */
 const DOCX_LAZY_LOADERS =
-	/[\\/]docx[\\/](?:(?:accessibility|chart-engine|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
+	/[\\/]docx[\\/](?:(?:accessibility|chart-engine|merge-snapshots-loader|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
 const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins']>[number] => ({
 	name: 'docx-lazy-engines-inline',
 	setup(build) {
@@ -125,7 +126,7 @@ const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/(?:accessibility-check|chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save|alt-chunks|comment-content|object-labels))'\)/g,
+				/(?<!typeof )import\('(\.\/(?:accessibility-check|chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|merge-snapshots|save|alt-chunks|comment-content|object-labels))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;
@@ -159,9 +160,24 @@ const docxChartPainterApart: NonNullable<Options['esbuildPlugins']> = [
 ];
 
 /**
+ * The three-way merge of saved copies (`docx/merge-snapshots-loader.ts`) is a file of its own beside
+ * the model entry: as a chunk it would split the package and XML modules it shares with that entry.
+ */
+const docxMergeApart: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'docx-merge-apart',
+	setup(build) {
+		build.onResolve({ filter: /^\.\/merge-snapshots$/ }, (args) =>
+			args.kind === 'dynamic-import' && /[\\/]docx[\\/]/.test(args.importer)
+				? { path: './merge-snapshots.mjs', external: true }
+				: undefined,
+		);
+	},
+};
+
+/**
  * `loadDocx` (`parse.ts`) imports Word's writer on the first save, so the loader entry
- * (`docx/load`) and the PDF importer do not download it. The model and embedded entries export
- * `saveDocx` themselves, so the writer is in their bundle anyway: there the import stays static
+ * (`docx/load`) and the PDF importer do not download it. The model, embedded and automation entries
+ * use `saveDocx` themselves, so the writer is in their bundle anyway: there the import stays static
  * rather than splitting the writer into a chunk of its own beside the entry.
  */
 const docxWriterInline: NonNullable<Options['esbuildPlugins']>[number] = {
@@ -492,9 +508,14 @@ const configs: Options[] = [
 		entry: { 'automation/index': automation },
 		format: ['esm'],
 		splitting: true,
-		esbuildPlugins: [...shared.esbuildPlugins, lazyHintedFaces('automation/index')],
+		esbuildPlugins: [
+			...shared.esbuildPlugins,
+			docxWriterInline,
+			lazyHintedFaces('automation/index'),
+		],
 		esbuildOptions(options) {
 			options.chunkNames = 'automation/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	{
@@ -515,7 +536,13 @@ const configs: Options[] = [
 			options.chunkNames = 'geometry/chunks/[name]-[hash]';
 		},
 	},
-	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline], true),
+	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline, docxMergeApart], true),
+	{
+		...shared,
+		entry: { 'docx/merge-snapshots': 'docx/merge-snapshots.ts' },
+		format: ['esm'],
+		splitting: false,
+	},
 	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks', [docxWriterInline]),
 	ownChunks('docx/load/index', docxLoad, 'docx/load/chunks'),
 	// The merge of two saved drawings is a chunk loaded on first use.

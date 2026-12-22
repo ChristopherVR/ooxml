@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-export { mergeDocxSnapshots } from './merge-snapshots';
+export { mergeDocxSnapshots } from './merge-snapshots-loader';
 // The mail-merge engine is the `ooxml-core/docx/mail-merge` subpath; only its settings live here.
 export type {
 	MailMergeFieldMapping,
