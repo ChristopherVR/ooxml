@@ -225,7 +225,8 @@ describe('combining the changes of three people', () => {
 	});
 
 	it("says so and keeps both reviewers' rows where a table cannot be merged", async () => {
-		const wide = tbl(['A', 'B', 'E', 'F'], ['C', 'D', 'G', 'H']);
+		// No column of the other copy has the same text, so which ones were added is not known.
+		const wide = tbl(['X', 'B', 'E', 'F'], ['C', 'Y', 'G', 'H']);
 		const { model, warnings, conflicts } = await combine(
 			table(FIRST, insRow('Ann', 'From Ann', '1'), LAST),
 			wide,
