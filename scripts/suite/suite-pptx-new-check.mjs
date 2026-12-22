@@ -23,7 +23,7 @@ try {
 	await page.goto(process.env.SUITE_URL || 'http://127.0.0.1:8123');
 
 	const files = page.locator('#tabs [role=tab][data-open]');
-	const slides = page.locator('.pptxv-thumb-item').filter({ visible: true });
+	const slides = page.locator('.pptxv-thumb').filter({ visible: true });
 	const newSlide = page.getByRole('button', { name: 'New Slide', exact: true });
 	const visible = (locator) => locator.filter({ visible: true }).first();
 

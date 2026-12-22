@@ -67,6 +67,14 @@ try {
 		});
 		await page.locator(selector).last().waitFor();
 	};
+	/** Waits for the refusal in the error list, then closes it: it covers the assistant's Send button. */
+	const refused = async () => {
+		await page
+			.locator('#workspace-errors li', { hasText: "showing the assistant's suggestions" })
+			.first()
+			.waitFor();
+		await page.locator('#dismiss-workspace-errors').click();
+	};
 	/** The suite's own commands refuse with a message naming the document. */
 	const suiteRefuses = async (selector) => {
 		for (const run of [
@@ -80,11 +88,8 @@ try {
 				await page.keyboard.press('Control+p');
 			},
 		]) {
-			await page.evaluate(() => {
-				document.getElementById('status').textContent = '';
-			});
 			await run();
-			await page.locator('#status', { hasText: "showing the assistant's suggestions" }).waitFor();
+			await refused();
 		}
 	};
 	/** The File tab entries of Word, Excel and Visio (the shared backstage's ids). */
@@ -175,7 +180,7 @@ try {
 					.shadowRoot.querySelector('[data-backstage-action="download"]')
 					.click();
 			});
-			await page.locator('#status', { hasText: "showing the assistant's suggestions" }).waitFor();
+			await refused();
 		}
 		assert.equal(downloads.length, before, `${product.name} downloaded nothing`);
 		await panel.getByRole('button', { name: product.end }).click();
