@@ -4,7 +4,13 @@ import {
 	WORD_ART_STYLES,
 	wordArtRgb,
 } from 'ooxml-core/drawingml';
-import { anchorToPixelBox, createGridMetrics, shapeColor } from 'ooxml-core/xlsx';
+import { resolveWordArtTheme } from 'ooxml-core/drawingml/word-art-edit';
+import {
+	anchorToPixelBox,
+	createGridMetrics,
+	drawingSchemeColors,
+	shapeColor,
+} from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, numberInput, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
@@ -154,7 +160,10 @@ export async function runDrawingFormat(
 				else return;
 			} else {
 				const isFill = id === 'drawing.text-fill';
-				const color = await paint(ctx, label, isFill ? previous.fill : previous.outline, !isFill);
+				// A theme gradient's own `fill` is the Office theme's colour, not this workbook's.
+				const scheme = drawingSchemeColors(workbook.theme);
+				const shown = resolveWordArtTheme(previous, { scheme: (name) => scheme[name] });
+				const color = await paint(ctx, label, isFill ? shown.fill : shown.outline, !isFill);
 				if (color === undefined) return;
 				const rgb = wordArtRgb(color);
 				if (isFill && rgb) {

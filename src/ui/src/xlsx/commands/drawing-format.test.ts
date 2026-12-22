@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { pictureAnchorAt } from 'ooxml-core/xlsx';
+import { expect, it, vi } from 'vitest';
+import { createWorkbook, pictureAnchorAt } from 'ooxml-core/xlsx';
 import { drawingFormatCommands, formatTabContext } from './drawing-format';
 import { createTestContext } from './test-support';
 
@@ -123,6 +123,43 @@ it('applies the Shape Effects glow, soft edge, inner shadow and reflection picks
 		// A malformed pick changes nothing.
 		await run('bevel', 'circle');
 		expect(kinds()).toHaveLength(4);
+	} finally {
+		ctx.host.remove();
+	}
+});
+
+it('opens Text Fill on the workbook theme’s colour of a theme gradient', async () => {
+	const workbook = createWorkbook();
+	// Slot 4 is accent1.
+	const colors = [...(workbook.theme?.colors ?? Array.from({ length: 12 }, () => '000000'))];
+	colors[4] = '808080';
+	workbook.theme = { ...workbook.theme, colors };
+	const ctx = createTestContext(workbook);
+	try {
+		ctx.commands.registerAll(drawingFormatCommands());
+		const session = ctx.session()!;
+		const stop = (position: number, value: string) => ({
+			position,
+			color: { kind: 'scheme' as const, value, transforms: [] },
+		});
+		const stops = [stop(0, 'accent1'), stop(100000, 'accent2')];
+		const art = session.addWordArt(0, pictureAnchorAt({ row: 0, col: 0 }, 100, 50), {
+			text: 'Sales',
+			style: { fill: '4472C4', gradient: { end: 'ED7D31', angle: 0, stops } },
+		});
+		ctx.selection.set({ drawing: art });
+		const pending = ctx.commands.run('drawing.text-fill');
+		const dialog = await vi.waitFor(() => {
+			const open = ctx.root.querySelector('[data-dialog="drawing-color"]');
+			expect(open).not.toBeNull();
+			return open!;
+		});
+		expect(dialog.querySelector<HTMLInputElement>('input[type="color"]')!.value).toBe('#808080');
+		dialog.querySelector<HTMLButtonElement>('button.xve-btn-primary')!.click();
+		await pending;
+		expect(session.workbook.sheets[0]?.drawings[art]).toMatchObject({
+			shape: { wordArt: { fill: '808080' } },
+		});
 	} finally {
 		ctx.host.remove();
 	}
