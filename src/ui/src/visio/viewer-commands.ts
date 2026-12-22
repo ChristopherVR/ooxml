@@ -27,6 +27,7 @@ import { ViewerPageOrder } from './viewer-page-order';
 import { ViewerPageRename } from './viewer-page-rename';
 import { ViewerPageDelete } from './viewer-page-delete';
 import { ViewerFormatting } from './viewer-formatting';
+import type { ViewerInlineText } from './viewer-inline-text';
 import { ViewerFormatPainter } from './viewer-format-painter';
 import { ViewerArrangement } from './viewer-arrangement';
 import { ViewerChangeShape } from './viewer-change-shape';
@@ -76,6 +77,8 @@ interface CommandHost {
 	/** Transient command feedback for the status bar; document text is never interpreted as markup. */
 	announce(message: string): void;
 	toolChanged?(): void;
+	/** The on-shape text editor, whose selection the text commands format. */
+	inlineText?(): ViewerInlineText;
 }
 const editable = (target: EventTarget | null) =>
 	target instanceof Element &&
@@ -149,9 +152,12 @@ export class ViewerCommands {
 		this.#changeShape = new ViewerChangeShape(host.root, host.controller, (run, message) => {
 			void this.#edit(run, message);
 		});
-		this.#formatting = new ViewerFormatting(host.root, host.controller, (run, success) => {
-			void this.#edit(run, success);
-		});
+		this.#formatting = new ViewerFormatting(
+			host.root,
+			host.controller,
+			(run, success) => void this.#edit(run, success),
+			() => host.inlineText?.(),
+		);
 		this.#insert = new ViewerInsert(
 			host.root,
 			host.controller,
@@ -603,6 +609,10 @@ export class ViewerCommands {
 				() => this.host.controller.applyEdits([command]),
 				action.type === 'rotate' ? `Rotated ${action.direction} 90°.` : `Flipped ${action.axis}.`,
 			);
+	}
+	/** The selection in the on-shape text editor changed: the text commands show its state. */
+	textSelectionChanged(): void {
+		this.#formatting.render(this.host.controller.state);
 	}
 	async #edit(action: () => Promise<void>, success?: string): Promise<void> {
 		// A preview only asks the controller for a picture of the result: no announcement, no

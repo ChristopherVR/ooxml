@@ -20,26 +20,28 @@ import {
 	tabStopWrites,
 } from './edit-formatting-text-extra';
 
+export const formatsCharacters = (edit: VisioTextFormatEdit): boolean =>
+	['fontSize', 'fontFamily', 'fontColor', 'bold', 'italic', 'underline', 'strikethrough'].some(
+		(key) => edit[key as keyof VisioTextFormatEdit] !== undefined,
+	) || hasCharacterExtras(edit);
+export const formatsParagraphs = (edit: VisioTextFormatEdit): boolean =>
+	edit.bullets !== undefined ||
+	edit.indentLeft !== undefined ||
+	edit.horizontalAlign !== undefined ||
+	hasParagraphExtras(edit);
+
 export function textFormattingWrites(
 	shape: Element,
 	document: Element,
 	edit: VisioTextFormatEdit,
 	check: () => void,
+	/** The rows of a formatted part of the text; other sections are written whole. */
+	only?: ReadonlyMap<string, ReadonlySet<string>>,
 ): { writes: FormattingWrite[]; rows: Map<string, FormattingRowContext> } {
 	const rows = new Map<string, FormattingRowContext>();
-	if (
-		['fontSize', 'fontFamily', 'fontColor', 'bold', 'italic', 'underline', 'strikethrough'].some(
-			(key) => edit[key as keyof VisioTextFormatEdit] !== undefined,
-		) ||
-		hasCharacterExtras(edit)
-	)
+	if (formatsCharacters(edit))
 		rows.set('Character', formattingRowContext(shape, document, 'Character'));
-	if (
-		edit.bullets !== undefined ||
-		edit.indentLeft !== undefined ||
-		edit.horizontalAlign !== undefined ||
-		hasParagraphExtras(edit)
-	)
+	if (formatsParagraphs(edit))
 		rows.set('Paragraph', formattingRowContext(shape, document, 'Paragraph'));
 	if (edit.tabStops !== undefined) rows.set('Tabs', formattingRowContext(shape, document, 'Tabs'));
 	const characters = rows.get('Character')?.source;
@@ -85,7 +87,9 @@ export function textFormattingWrites(
 	};
 	const font =
 		edit.fontFamily === undefined ? undefined : formattingFont(document, edit.fontFamily);
-	for (const index of characters ? new Set(['0', ...characters.keys()]) : []) {
+	for (const index of characters
+		? (only?.get('Character') ?? new Set(['0', ...characters.keys()]))
+		: []) {
 		check();
 		const name = (cell: string) => `Character.${index}.${cell}`;
 		if (edit.fontSize !== undefined) add(name('Size'), edit.fontSize / 72, 'PT');
@@ -117,7 +121,9 @@ export function textFormattingWrites(
 		}
 		characterExtraWrites(edit, name, add);
 	}
-	for (const index of paragraphs ? new Set(['0', ...paragraphs.keys()]) : []) {
+	for (const index of paragraphs
+		? (only?.get('Paragraph') ?? new Set(['0', ...paragraphs.keys()]))
+		: []) {
 		check();
 		const name = (cell: string) => `Paragraph.${index}.${cell}`;
 		if (edit.indentLeft !== undefined) add(name('IndLeft'), edit.indentLeft / 72, 'PT');

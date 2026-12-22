@@ -3,7 +3,8 @@ import type { VisioFormatEdit } from './edit-formatting-commands';
 import { attribute, children } from './sheet';
 import { fail, VisioPackageError } from './package-common';
 import { visioFormulaCachedValue } from './formula';
-import { textFormattingWrites } from './edit-formatting-text';
+import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './edit-formatting-text';
+import { splitFormattingRange, type FormattedTextRange } from './edit-formatting-range';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
 import { assertNoStaleParts, StalePartError } from './edit-formatting-siblings';
@@ -77,6 +78,8 @@ export async function applyFormattingEdit(
 	const format = (instance: FormattingInstance | undefined, lenient: boolean) =>
 		formatTarget(pkg, pagePaths, roots, document, edit, check, instance, root, lenient);
 	if (!instances || instances.length === 1) return format(instances?.[0], false);
+	if (edit.type === 'format-text' && edit.range)
+		fail('UNSUPPORTED_TEXT_RANGE', 'Select one part of the stencil group to format its text.');
 	// A group and its sub-shapes, as Visio formats them: a part that is protected or cannot take
 	// the formatting is passed over, and the command fails only when every part refused it.
 	let changed = false;
@@ -140,8 +143,13 @@ async function formatTarget(
 	);
 	let writes: FormattingWrite[] = [];
 	let rows: Map<string, FormattingRowContext> | undefined;
+	let part: FormattedTextRange | undefined;
 	if (edit.type === 'format-text') {
-		const plan = textFormattingWrites(shape, document, edit, check);
+		part = splitFormattingRange(shape, document, edit, [
+			...(formatsCharacters(edit) ? (['Character'] as const) : []),
+			...(formatsParagraphs(edit) ? (['Paragraph'] as const) : []),
+		]);
+		const plan = textFormattingWrites(shape, document, edit, check, part?.rows);
 		writes = plan.writes;
 		rows = plan.rows;
 	} else {
@@ -196,7 +204,10 @@ async function formatTarget(
 			continue;
 		changed.set(write.name, local);
 	}
-	if (!changed.size) return false;
+	if (!changed.size) {
+		part?.discard();
+		return false;
+	}
 	if (edit.type === 'format-shape')
 		await assertShapeFormattingPaintScope(pkg, document, shape, edit, changed, check);
 	await assertFormattingDependencies(
@@ -251,6 +262,12 @@ async function formatTarget(
 		if (write.formula) cell.setAttribute('F', write.formula);
 		else if (attribute(cell, 'F') !== 'No Formula') cell.removeAttribute('F');
 	}
-	if (instance) commitInstanceFormatting(instance, changed.keys());
+	if (instance) {
+		commitInstanceFormatting(
+			instance,
+			part ? new Set([...part.names(instance, changed.keys()), ...changed.keys()]) : changed.keys(),
+		);
+		if (part?.rows.size) part.commitText(instance);
+	}
 	return true;
 }

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { pointerViewer } from './__fixtures__/pointer-viewer';
+import { ViewerFormatting } from './viewer-formatting';
 import { ViewerInlineText } from './viewer-inline-text';
 
 afterEach(() => {
@@ -186,5 +187,40 @@ it('lets the frame follow its text again when auto-size is on', async () => {
 	view.editor.autoSize = true;
 	view.editor.input.dispatchEvent(new Event('input'));
 	expect(view.editor.input.style.overflowY).toBe('');
+	view.end();
+});
+
+it('formats the selected characters while the editor stays open', async () => {
+	const view = await setup();
+	const formatting = new ViewerFormatting(
+		document.createElement('div').attachShadow({ mode: 'open' }),
+		view.ui.controller,
+		(run) => void run(),
+		() => view.editor,
+	);
+	view.editor.onFormat = (property) => formatting.run({ type: 'text-toggle', property });
+	view.ui.select(['1']);
+	view.editor.start();
+	const { input } = view.editor;
+	input.value = 'Moved now';
+	input.setSelectionRange(0, 5);
+	view.key({ key: 'b', ctrlKey: true });
+	await vi.waitFor(() => expect(view.ui.edits).toHaveLength(2));
+	await view.ui.done();
+	expect(view.ui.edits.at(-1)).toEqual([
+		{
+			type: 'format-text',
+			pageId: '1',
+			shapeId: '1',
+			bold: true,
+			range: { start: 0, end: 5, expectedText: 'Moved now' },
+		},
+	]);
+	expect(view.editor.editing).toBe(true);
+	expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5]);
+	// Without a selection the key leaves the shape alone.
+	input.setSelectionRange(2, 2);
+	view.key({ key: 'i', ctrlKey: true });
+	expect(view.ui.edits).toHaveLength(2);
 	view.end();
 });

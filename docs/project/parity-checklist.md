@@ -5233,7 +5233,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       geometry of connectors and containers, or a formula that reads another sheet; it adds no sections
       or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
       has no Code, Controls, Shape Name, Protection, Behavior or Operations commands.
-- [ ] **P2** On-shape text editing is a plain text area.
+- [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and Ctrl+U
+      format the selected characters, and alignment, indents and bullets the paragraphs they are in
+      (`edit-formatting-range.ts`; written 2026-12-22, tests not run yet). The editor itself is still a
+      plain text area, so different formatting inside one text shows once the edit ends. A command
+      with no selected characters formats the whole shape instead of the text typed next, line
+      spacing, tabs and the Text dialog still act on the whole shape, and text that a numbered row of a
+      style formats, or a stencil part whose formatting comes from another part, is refused.
 - [x] **P2** Stencil drops take picture masters (the instance inherits the picture, and moves,
       resizes, turns, restacks and deletes) and masters with several top-level shapes of which some
       are turned, flipped, lines or connectors. A turned part is sized by both sides of the group,

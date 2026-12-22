@@ -520,7 +520,17 @@ export class VisioViewerElement extends BaseElement {
 		this.#rotationHandle = editing.rotation;
 		this.#resizeHandles = editing.resize;
 		// Selecting text in the editor shows the Mini Toolbar over it; collapsing the selection hides it.
-		this.#edit.onSelection = (at) => (at ? this.#mini.showAt(at.x, at.y) : this.#mini.hide());
+		let selected = '';
+		this.#edit.onSelection = (at) => {
+			if (at) this.#mini.showAt(at.x, at.y);
+			else this.#mini.hide();
+			const { start, end } = this.#edit.selection ?? { start: 0, end: 0 };
+			const next = start === end ? '' : `${start}:${end}`;
+			if (next === selected) return;
+			selected = next;
+			this.#commands.textSelectionChanged();
+		};
+		this.#edit.onFormat = (property) => this.#commands.run({ type: 'text-toggle', property });
 		this.#notes = this.#root.querySelector('.backstage-notes ul')!;
 		this.#canvas = new ViewerCanvas(
 			this.#viewport,
@@ -553,6 +563,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#presentation = new ViewerPresentation(this.#root, this.controller);
 		this.#commands = new ViewerCommands({
 			locale: () => this.#locale(),
+			inlineText: () => this.#edit,
 			macros: () => void this.#vba.open('macros'),
 			blocked: (action) => visioActionBlocked(this.#custom.resolved, action),
 			commandHidden: (id) => this.#custom.resolved.commands.has(id),

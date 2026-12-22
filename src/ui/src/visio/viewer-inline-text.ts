@@ -1,7 +1,7 @@
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
-import type { VisioShape } from 'ooxml-core/visio';
+import type { VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	editErrorMessage,
 	isEditCancellation,
@@ -10,6 +10,18 @@ import {
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { TextEditOutcome } from './text-edit-outcome';
+
+export interface InlineTextSelection {
+	shapeId: string;
+	start: number;
+	end: number;
+	saved: boolean;
+}
+const FORMAT_KEYS: Readonly<Record<string, 'bold' | 'italic' | 'underline'>> = {
+	b: 'bold',
+	i: 'italic',
+	u: 'underline',
+};
 
 interface Session {
 	pageId: string;
@@ -26,8 +38,9 @@ interface Session {
  * selected, and its text becomes editable where it is drawn. Esc, clicking elsewhere on the canvas
  * or selecting something else saves the change as one undoable edit (as in Visio, Esc keeps what
  * you typed); Enter starts a new line. Ribbon commands leave the editor open, and the draft
- * survives other edits to the same drawing. The editor is a plain textarea (`#edit-text`), so
- * Insert Symbol, Field and Spelling work on it.
+ * survives other edits to the same drawing. Character and paragraph commands format the selected
+ * text. The editor is a plain textarea (`#edit-text`), so Insert Symbol, Field and Spelling work on
+ * it, and it shows all of the text in one style until the edit ends.
  */
 export class ViewerInlineText {
 	readonly input: HTMLTextAreaElement;
@@ -64,8 +77,37 @@ export class ViewerInlineText {
 	 * non-empty, or `undefined` when it collapses: the Mini Toolbar follows it.
 	 */
 	onSelection: ((at: { x: number; y: number } | undefined) => void) | undefined;
+	/** Ctrl+B, Ctrl+I and Ctrl+U while typing. */
+	onFormat: ((property: 'bold' | 'italic' | 'underline') => void) | undefined;
 	get editing(): boolean {
 		return !!this.#session;
+	}
+	/** The selected part of the text being edited; `saved` is false while typing is not stored yet. */
+	get selection(): InlineTextSelection | undefined {
+		const session = this.#session;
+		return (
+			session && {
+				shapeId: session.shapeId,
+				start: this.input.selectionStart,
+				end: this.input.selectionEnd,
+				saved: this.input.value === session.initial,
+			}
+		);
+	}
+	/** Store what was typed so far and keep editing, so that a command can format part of it. */
+	async flush(): Promise<void> {
+		const session = this.#session;
+		if (!session || this.input.value === session.initial) return;
+		const page = this.controller.state.document?.pages.find((item) => item.id === session.pageId);
+		const edit = page && this.#draftEdit(page, session.shapeId, this.input.value);
+		if (edit) await this.controller.applyEdits([edit]);
+	}
+	/** A local shape with several formatting runs keeps them: only the changed span is replaced.
+	 * Typing over a stencil shape's inherited text replaces it whole, as in Visio. */
+	#draftEdit(page: VisioPage, shapeId: string, draft: string) {
+		const shape = visioTextShape(page, shapeId);
+		const rich = !!shape && shape.masterId === undefined && shape.text.runs.length > 1;
+		return visioTextDraftEdit(page, shapeId, draft, rich ? { ranges: true } : {});
 	}
 	wire(): () => void {
 		const Abort = this.viewport.ownerDocument.defaultView?.AbortController ?? AbortController;
@@ -90,6 +132,11 @@ export class ViewerInlineText {
 				if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
 					event.preventDefault();
 					void this.commit(true);
+				} else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+					const property = FORMAT_KEYS[event.key.toLowerCase()];
+					if (!property || !this.onFormat) return;
+					event.preventDefault();
+					if (input.selectionStart !== input.selectionEnd) this.onFormat(property);
 				}
 			},
 			options,
@@ -239,17 +286,8 @@ export class ViewerInlineText {
 			return this.#outcome('unchanged', { reason: 'same-text' }, session);
 		const request = ++this.#request;
 		try {
-			// A local shape with several formatting runs keeps them: only the changed span is
-			// replaced. Typing over a stencil shape's inherited text replaces it whole, as in Visio.
-			const shape = visioTextShape(page, session.shapeId);
-			const rich = !!shape && shape.masterId === undefined && shape.text.runs.length > 1;
 			const corrected = correctEditedText(draft, session.initial, this.autoCorrect);
-			const edit = visioTextDraftEdit(
-				page,
-				session.shapeId,
-				corrected,
-				rich ? { ranges: true } : {},
-			);
+			const edit = this.#draftEdit(page, session.shapeId, corrected);
 			if (!edit) return this.#outcome('unchanged', { reason: 'same-text' }, session);
 			await this.controller.applyEdits([edit]);
 			// Another source took over while the edit ran: report it as the old document's.
@@ -328,11 +366,13 @@ export class ViewerInlineText {
 	}
 	#close(): void {
 		const session = this.#session;
+		const selected = this.input.selectionStart !== this.input.selectionEnd;
 		this.#session = undefined;
 		session?.group?.removeAttribute('data-editing-text');
 		delete this.viewport.dataset.textEditing;
 		this.input.hidden = true;
 		this.input.remove();
+		if (session && selected && !this.controller.destroyed) this.onSelection?.(undefined);
 	}
 	/** Match the shape's text: family, size at this zoom, colour and alignment. */
 	#style(shape: VisioShape, zoom: number): void {

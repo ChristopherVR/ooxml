@@ -173,7 +173,17 @@ export function visioTextIndentCommand(
 	direction: 'increase' | 'decrease',
 ): VisioTextFormatEdit | undefined {
 	const shape = visioFormattingShape(page, shapeId);
-	if (!shape || !['increase', 'decrease'].includes(direction)) return undefined;
+	const indentLeft = shape && visioTextIndentStep(shape, direction);
+	return indentLeft === undefined
+		? undefined
+		: { type: 'format-text', pageId: page.id, shapeId, indentLeft };
+}
+/** The left indent one step on, in points, when the paragraphs share one. */
+export function visioTextIndentStep(
+	shape: VisioShape,
+	direction: 'increase' | 'decrease',
+): number | undefined {
+	if (!['increase', 'decrease'].includes(direction)) return undefined;
 	const paragraphs = shape.text.paragraphs ?? [];
 	const left = paragraphs[0]?.indentLeft ?? 0;
 	if (
@@ -183,8 +193,7 @@ export function visioTextIndentCommand(
 	)
 		return undefined;
 	const points = left * 72;
-	const indentLeft = Math.min(7200, Math.max(0, points + (direction === 'increase' ? 18 : -18)));
-	return { type: 'format-text', pageId: page.id, shapeId, indentLeft };
+	return Math.min(7200, Math.max(0, points + (direction === 'increase' ? 18 : -18)));
 }
 
 /** A size step requires a common rendered run size; absolute size changes admit mixed runs. */
@@ -194,7 +203,17 @@ export function visioTextFontStepCommand(
 	direction: 'increase' | 'decrease',
 ): VisioTextFormatEdit | undefined {
 	const shape = visioFormattingShape(page, shapeId);
-	if (!shape || !['increase', 'decrease'].includes(direction)) return undefined;
+	const fontSize = shape && visioTextFontStep(shape, direction);
+	return fontSize === undefined
+		? undefined
+		: { type: 'format-text', pageId: page.id, shapeId, fontSize };
+}
+/** The next font size, in points, when the runs share one. */
+export function visioTextFontStep(
+	shape: VisioShape,
+	direction: 'increase' | 'decrease',
+): number | undefined {
+	if (!['increase', 'decrease'].includes(direction)) return undefined;
 	const sizes = shape.text.runs.length
 		? shape.text.runs.map((run) => run.fontSize)
 		: [shape.text.fontSize];
@@ -204,10 +223,8 @@ export function visioTextFontStepCommand(
 	const current = size * 72;
 	if (current < 1 || current > 1000) return undefined;
 	const steps = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72];
-	const fontSize =
-		direction === 'increase'
-			? (steps.find((value) => value > current + 0.001) ?? Math.min(1000, Math.ceil(current * 1.2)))
-			: (steps.reverse().find((value) => value < current - 0.001) ??
+	return direction === 'increase'
+		? (steps.find((value) => value > current + 0.001) ?? Math.min(1000, Math.ceil(current * 1.2)))
+		: (steps.reverse().find((value) => value < current - 0.001) ??
 				Math.max(1, Math.floor(current / 1.2)));
-	return { type: 'format-text', pageId: page.id, shapeId, fontSize };
 }

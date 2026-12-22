@@ -513,3 +513,4 @@ export {
 	readVisioEmbeddedObject,
 	VISIO_EMBEDDED_OPEN_MAX_BYTES,
 } from './ole-object';
+export type { VisioFormatRange } from './edit-formatting-commands';

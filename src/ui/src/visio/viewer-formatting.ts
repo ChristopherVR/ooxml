@@ -1,5 +1,11 @@
 import { canEditDiagram } from './controller';
-import type { VisioEdit, VisioTextFormatEdit, VisioThemeColorRef } from 'ooxml-core/visio';
+import type {
+	VisioEdit,
+	VisioShape,
+	VisioTextFormatEdit,
+	VisioThemeColorRef,
+} from 'ooxml-core/visio';
+import type { ViewerInlineText } from './viewer-inline-text';
 import {
 	visioChangeCaseCommand,
 	visioChangeCaseShape,
@@ -9,9 +15,14 @@ import {
 	visioTextBlockFrame,
 	visioTextBlockShape,
 	visioOrderingShape,
+	visioFormatRange,
+	visioTextFontStep,
+	visioTextFontStepCommand,
 	visioTextFormattingState,
 	visioTextIndentCommand,
-	visioTextFontStepCommand,
+	visioTextIndentStep,
+	visioTextRangeShape,
+	type VisioTextFormattingState,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioFormattingAction } from './ribbon-action';
@@ -21,6 +32,7 @@ import { renderPaintMenus } from './viewer-paint-menu';
 import { pageAccentColor, renderShapeStyleControls } from './viewer-shape-styles';
 import { VISIO_GLOW_TRANSPARENCY } from 'ooxml-core/visio';
 
+type TextPatch = Omit<VisioTextFormatEdit, 'type' | 'pageId' | 'shapeId'>;
 type Combo = RibbonCommand & {
 	value: string;
 	options: { value: string; label: string; disabled?: boolean }[];
@@ -48,6 +60,8 @@ export class ViewerFormatting {
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly edit: (run: () => Promise<void>, success: string) => void,
+		/** The on-shape text editor: a selection in it takes the text commands. */
+		private readonly text: () => ViewerInlineText | undefined = () => undefined,
 	) {}
 	/** A ribbon tab was built: look the controls up again and give the combos their options. */
 	ribbonBuilt(): void {
@@ -127,6 +141,11 @@ export class ViewerFormatting {
 			this.edit(() => this.controller.applyEdits(edits), 'Rotated the text.');
 			return;
 		}
+		if (action.type === 'font-color' && action.value) {
+			this.#fontColor = action.value;
+			this.#fontColorTheme = action.theme;
+		}
+		if (this.#formatSelectedText(action)) return;
 		const candidates = selections.map(({ id }) =>
 			action.type === 'shape-order'
 				? visioOrderingShape(page, id)
@@ -137,10 +156,6 @@ export class ViewerFormatting {
 		if (candidates.some((shape) => !shape)) return;
 		const shapes = candidates.filter((shape) => !!shape);
 		const aggregate = visioTextFormattingState(shapes);
-		if (action.type === 'font-color' && action.value) {
-			this.#fontColor = action.value;
-			this.#fontColorTheme = action.theme;
-		}
 		if (action.type === 'text-outline' && action.value) this.#outline = action.value;
 		const commands: VisioEdit[] = shapes.map((shape) => {
 			const target = { pageId: page.id, shapeId: shape.id };
@@ -156,36 +171,7 @@ export class ViewerFormatting {
 					shape.id,
 					action.direction === 1 ? 'increase' : 'decrease',
 				)!;
-			const patch: Omit<VisioTextFormatEdit, 'type' | 'pageId' | 'shapeId'> = {};
-			switch (action.type) {
-				case 'text-outline':
-					patch.textOutline = this.#outline;
-					break;
-				case 'text-effect':
-					patch[action.effect] = action.enabled;
-					break;
-				case 'text-toggle':
-					patch[action.property] = !aggregate[action.property];
-					break;
-				case 'text-bullets':
-					patch.bullets = !aggregate.bullets;
-					break;
-				case 'font-color':
-					patch.fontColor = this.#fontColor;
-					if (this.#fontColorTheme) patch.fontColorTheme = this.#fontColorTheme;
-					break;
-				case 'font-family':
-					patch.fontFamily = action.value;
-					break;
-				case 'font-size':
-					patch.fontSize = action.value;
-					break;
-				case 'text-align':
-					if (action.axis === 'horizontal') patch.horizontalAlign = action.value;
-					else patch.verticalAlign = action.value;
-					break;
-			}
-			return { type: 'format-text', ...target, ...patch };
+			return { type: 'format-text', ...target, ...this.#textPatch(action, aggregate) };
 		});
 		if (commands.some((command) => !command)) return;
 		const current = this.controller.state;
@@ -205,6 +191,94 @@ export class ViewerFormatting {
 		);
 	}
 
+	/** The character or paragraph properties a ribbon action sets, given the state it changes. */
+	#textPatch(action: VisioFormattingAction, aggregate: VisioTextFormattingState): TextPatch {
+		const patch: TextPatch = {};
+		switch (action.type) {
+			case 'text-outline':
+				patch.textOutline = this.#outline;
+				break;
+			case 'text-effect':
+				patch[action.effect] = action.enabled;
+				break;
+			case 'text-toggle':
+				patch[action.property] = !aggregate[action.property];
+				break;
+			case 'text-bullets':
+				patch.bullets = !aggregate.bullets;
+				break;
+			case 'font-color':
+				patch.fontColor = this.#fontColor;
+				if (this.#fontColorTheme) patch.fontColorTheme = this.#fontColorTheme;
+				break;
+			case 'font-family':
+				patch.fontFamily = action.value;
+				break;
+			case 'font-size':
+				patch.fontSize = action.value;
+				break;
+			case 'text-align':
+				if (action.axis === 'horizontal') patch.horizontalAlign = action.value;
+				else patch.verticalAlign = action.value;
+				break;
+		}
+		return patch;
+	}
+	/** The selected text of the shape being edited, as a shape of its own. */
+	#selectedText(shape: VisioShape | undefined): VisioShape | undefined {
+		const at = this.text()?.selection;
+		return shape && at?.saved && at.shapeId === shape.id && at.end > at.start
+			? visioTextRangeShape(shape, at.start, at.end)
+			: undefined;
+	}
+	/**
+	 * While text is edited on the shape, a character command formats the selected characters and a
+	 * paragraph command the paragraphs they or the insertion point are in. What was typed is stored
+	 * first and the editor stays open. False when the command is for the shape.
+	 */
+	#formatSelectedText(action: VisioFormattingAction): boolean {
+		const text = this.text();
+		const at = text?.selection;
+		if (!text || !at) return false;
+		const paragraph =
+			action.type === 'text-bullets' ||
+			action.type === 'text-indent' ||
+			(action.type === 'text-align' && action.axis === 'horizontal');
+		const character = ['text-toggle', 'font-color', 'font-family', 'font-size', 'font-step'];
+		if (!paragraph && !(character.includes(action.type) && at.end > at.start)) return false;
+		this.edit(async () => {
+			// A preview shows the drawing as it is stored, so typing in progress is not in it.
+			if (this.controller.isPreviewing && !at.saved) return;
+			// Only then: a preview must ask for its edits before this function first waits.
+			if (!at.saved) await text.flush();
+			const { document, pageIndex } = this.controller.state;
+			const page = document?.pages[pageIndex];
+			const shape = page && visioFormattingShape(page, at.shapeId);
+			if (!page || !shape) return;
+			const part = visioTextRangeShape(shape, at.start, at.end);
+			let patch: TextPatch;
+			if (action.type === 'text-indent') {
+				const indentLeft = visioTextIndentStep(part, action.direction);
+				if (indentLeft === undefined) return;
+				patch = { indentLeft };
+			} else if (action.type === 'font-step') {
+				const fontSize = visioTextFontStep(part, action.direction === 1 ? 'increase' : 'decrease');
+				if (fontSize === undefined) return;
+				patch = { fontSize };
+			} else patch = this.#textPatch(action, visioTextFormattingState([part]));
+			await this.controller.applyEdits([
+				{
+					type: 'format-text',
+					pageId: page.id,
+					shapeId: shape.id,
+					...patch,
+					range: visioFormatRange(shape, at.start, at.end),
+				},
+			]);
+		}, 'Updated shape formatting.');
+		return true;
+	}
+
 	render(state: ViewerState): void {
 		const page = state.document?.pages[state.pageIndex];
 		const selections = state.selectedShapes;
@@ -216,7 +290,8 @@ export class ViewerFormatting {
 		const shape = shapes.length === selections.length ? shapes.at(-1) : undefined;
 		const styleShapes = shapes;
 		const styleShape = shape;
-		const aggregate = visioTextFormattingState(shapes);
+		const selected = this.#selectedText(shape);
+		const aggregate = visioTextFormattingState(selected ? [selected] : shapes);
 		const baseReason = state.loading
 			? 'Opening diagram.'
 			: state.edit.busy
@@ -260,7 +335,10 @@ export class ViewerFormatting {
 		);
 		const indentReason =
 			reason ||
-			(!page || !shapes.every((item) => visioTextIndentCommand(page, item.id, 'increase'))
+			(!page ||
+			!(selected
+				? visioTextIndentStep(selected, 'increase') !== undefined
+				: shapes.every((item) => visioTextIndentCommand(page, item.id, 'increase')))
 				? 'Indent requires uniform supported paragraph indents.'
 				: '');
 		set(button('indent-increase'), indentReason);
@@ -289,7 +367,10 @@ export class ViewerFormatting {
 			set(
 				button(id),
 				reason ||
-					(!page || !shapes.every((item) => visioTextFontStepCommand(page, item.id, direction))
+					(!page ||
+					!(selected
+						? visioTextFontStep(selected, direction) !== undefined
+						: shapes.every((item) => visioTextFontStepCommand(page, item.id, direction)))
 						? 'Font-size steps require uniform run sizes within the supported range of 1 to 1000 pt.'
 						: ''),
 			);

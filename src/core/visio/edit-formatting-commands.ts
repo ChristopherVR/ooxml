@@ -48,6 +48,18 @@ export interface VisioTextFormatEdit extends Target, VisioTextFormatExtras {
 	indentLeft?: number;
 	horizontalAlign?: 'left' | 'center' | 'right' | 'justify';
 	verticalAlign?: 'top' | 'middle' | 'bottom';
+	/**
+	 * Format only this part of the text: character properties between the offsets, paragraph
+	 * properties on the paragraphs they touch (an empty range is its paragraph). Properties of the
+	 * whole text block ignore it.
+	 */
+	range?: VisioFormatRange;
+}
+/** UTF-16 offsets into `expectedText`, the stored text (fields with their cached text). */
+export interface VisioFormatRange {
+	start: number;
+	end: number;
+	expectedText: string;
 }
 export interface VisioShapeFormatEdit extends Target {
 	type: 'format-shape';
@@ -254,5 +266,18 @@ export function snapshotFormatting(edit: VisioFormatEdit): VisioFormatEdit {
 	}
 	if (Object.keys(result).length === 3)
 		fail('INVALID_EDIT', 'Formatting requires at least one property.');
+	if (edit.type === 'format-text' && result.type === 'format-text' && edit.range !== undefined) {
+		const { start, end, expectedText } = edit.range ?? {};
+		if (
+			!Number.isSafeInteger(start) ||
+			!Number.isSafeInteger(end) ||
+			start < 0 ||
+			end < start ||
+			typeof expectedText !== 'string' ||
+			expectedText.length > 1_000_000
+		)
+			fail('INVALID_EDIT', 'The formatted text range is not valid.');
+		result.range = { start, end, expectedText };
+	}
 	return result;
 }
