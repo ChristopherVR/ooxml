@@ -4261,10 +4261,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`shape-fill-edit-save.test.ts`, `shape-fill-*-fields.test.ts`, each binding's Fill tests).
       A loaded picture-filled shape opens as a picture element, and the section now shows and edits
       that element's tile and stretch offsets (`picture-shape-fill.ts`); a shape whose fill comes
-      only from its theme style saves a switch to a picture (tests written, not yet run). Open:
-      choosing another picture in this section does not replace the picture of a loaded
-      picture-filled shape (Picture > Replace does), and the preset gradients are not compared
-      with PowerPoint's gallery.
+      only from its theme style saves a switch to a picture (tests written, not yet run).
+      Choosing another picture file in this section replaces that element's picture and keeps its
+      tile, offsets, crop and effects (tests written, not yet run). Open: an address typed there
+      changes nothing on such a shape, since only a file can be embedded; what PowerPoint itself
+      keeps on this command and the preset gradients are not compared with PowerPoint.
 - [ ] **P2** Stretched slide background pictures honour positive source `a:srcRect` insets or
       separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
       embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,

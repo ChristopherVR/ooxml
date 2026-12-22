@@ -1,4 +1,5 @@
 import type { XmlObject } from '../../types';
+import { ensureXmlChild } from '../../utils/xml-access';
 import {
 	attrByLocalName,
 	blipExtensionEntries,
@@ -18,7 +19,10 @@ export function pictureBlipFill(shape: XmlObject | undefined): XmlObject | undef
 /** Reuse the original picture tree, including non-visual properties and fill layout. */
 export function rebindPictureBlip(shape: XmlObject, relationshipId: string): XmlObject | undefined {
 	const edited = structuredClone(shape);
-	const blip = childByLocalName(pictureBlipFill(edited), 'blip');
+	const fill = pictureBlipFill(edited);
+	// An authored `<a:blip/>` parses to text; without it here the caller would drop the whole shape.
+	ensureXmlChild(fill, 'a:blip');
+	const blip = childByLocalName(fill, 'blip');
 	if (!blip) return undefined;
 	for (const key of Object.keys(blip)) {
 		if (key.startsWith('@_') && ['embed', 'link'].includes(localName(key.slice(2))))

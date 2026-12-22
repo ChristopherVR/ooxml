@@ -17,9 +17,9 @@
  * (fill, outline, effects; the tile and stretch of a picture fill); text style
  * including the runs (in a table, of every cell); picture crop and
  * effects (pictures only); shape adjustments (same preset only); shape type
- * (shapes only); arrowheads (lines only). A picture replacement, relationship
- * id or media path never does. A locked element is skipped; the primary is
- * edited whatever its lock.
+ * (shapes only); arrowheads (lines only). Replacing a picture, a relationship
+ * id or a media path never does; a picture chosen as a fill does, to shapes. A
+ * locked element is skipped; the primary is edited whatever its lock.
  *
  * @module render/inspector/format-fan-out
  */
@@ -36,7 +36,7 @@ import { shapeStylePatch, strokeColorChange, wholeTextStylePatch } from '../insp
 import { describeFormatPatch, formatChangeOf } from './format-change';
 import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
-import { pictureShapeFillPatch } from './picture-shape-fill';
+import { pictureShapeFillPatch, shapeFillStyleOf } from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
 import { tableTextStylePatch } from './table-text-style';
 
@@ -172,7 +172,8 @@ export function formatChangeFromPatch(
 
 /** The shape-style fields `change` sets on `element`, given what the element has now. */
 function shapeFieldsFor(change: FormatChange, element: PptxElement, isPrimary: boolean): Bag {
-	const style = hasShapeProperties(element) ? element.shapeStyle : undefined;
+	// A picture-filled shape shows its own tile or stretch, which a new picture keeps.
+	const style = shapeFillStyleOf(element);
 	const set: Bag = { ...change.shapeStyle };
 	if (change.shapeStyle?.fillMode !== undefined) {
 		// Each fill kind needs its defaults, and leaves a slide background fill.

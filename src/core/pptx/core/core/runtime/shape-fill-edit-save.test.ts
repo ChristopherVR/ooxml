@@ -11,6 +11,7 @@ import type { FillInput } from '../../builders/sdk/types';
 import { gradientStopBrightness, withGradientStopBrightness } from '../../color';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxElement, PptxImageLayout, PptxSlide, ShapeStyle } from '../../types';
+import { replacePicturePatch } from '../../utils/picture-edits';
 import {
 	applyExistingPictureLayout,
 	isSwitchedToPictureFill,
@@ -266,6 +267,32 @@ describe('a loaded picture-filled shape', () => {
 		};
 		expect(await editedPlacement(offset, { fillRectLeft: 0.2 })).toContain('l="20000"');
 		expect(await editedPlacement(offset, { fillRectLeft: 0 })).not.toContain('l="10000"');
+	});
+
+	it('saves another picture chosen for it in place, as a shape with the same tile', async () => {
+		const { handler, slides } = await loadedDeck({ type: 'image', url: PNG, mode: 'tile' });
+		const slide = slides[0]!;
+		const element = slide.elements[0] as Loaded;
+		const bytes = await handler.save([
+			{
+				...slide,
+				elements: [
+					{
+						...element,
+						tileScaleX: 0.5,
+						...replacePicturePatch(OTHER_PNG),
+					},
+				],
+			} as PptxSlide,
+		]);
+		const zip = await JSZip.loadAsync(bytes);
+		const xml = (await zip.file('ppt/slides/slide1.xml')?.async('string')) ?? '';
+		expect(xml).toContain('<p:sp>');
+		expect(xml).not.toContain('<p:pic>');
+		const reloaded = (await new PptxHandler().load(arrayBufferOf(bytes))).slides[0]!
+			.elements[0] as Loaded & { imagePath?: string };
+		expect(reloaded).toMatchObject({ type: 'picture', tileScaleX: 0.5 });
+		expect(await zip.file(reloaded.imagePath!)!.async('base64')).toBe(OTHER_PNG.split(',')[1]);
 	});
 });
 
