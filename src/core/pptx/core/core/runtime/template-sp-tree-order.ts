@@ -111,9 +111,10 @@ export function noteRemovedTemplateShape(
 	byPart.set(partPath, [...(byPart.get(partPath) ?? []), { tag, index }]);
 }
 
-/** Another file is loaded: what was removed from the last one says nothing about its parts. */
-export function forgetRemovedTemplateShapes(runtime: object): void {
+/** Another file is loaded: what was removed from or moved in the last one says nothing about it. */
+export function forgetTemplateShapeOrder(runtime: object): void {
 	removedByRuntime.delete(runtime);
+	positionsByRuntime.delete(runtime);
 }
 
 function sourcePlan(runtime: object, partPath: string, sourceXml: string): SpTreeChildPlan[] {

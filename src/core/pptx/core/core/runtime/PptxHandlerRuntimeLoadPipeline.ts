@@ -29,7 +29,7 @@ import {
 import { enrichEmptyPlaceholderPrompts } from './layout-switch-placeholder-prompts';
 import type { LoadPartReader } from './load-part-reader';
 import { continueMasterPartBackgrounds } from './master-part-background-cache';
-import { forgetRemovedTemplateShapes } from './template-sp-tree-order';
+import { forgetTemplateShapeOrder } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadSession';
 import { maxElementId } from './max-element-id';
 import { refusedPartWarning } from './refused-parts';
@@ -319,7 +319,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.masterCache.clear();
 		this.templateElementBaselines.reset();
 		this.addedTemplateShapes.reset();
-		forgetRemovedTemplateShapes(this);
+		forgetTemplateShapeOrder(this);
 		this.layoutXmlMap.clear();
 		this.masterXmlMap.clear();
 		this.dirtyTemplatePaths.clear();

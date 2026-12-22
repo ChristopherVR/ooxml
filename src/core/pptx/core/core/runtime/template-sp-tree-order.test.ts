@@ -30,7 +30,7 @@ import { describe, expect, it } from 'vitest';
 import { PptxHandler } from '../../PptxHandler';
 import type { XmlObject } from '../../types';
 import {
-	forgetRemovedTemplateShapes,
+	forgetTemplateShapeOrder,
 	noteRemovedTemplateShape,
 	orderedTemplatePartXml,
 } from './template-sp-tree-order';
@@ -221,7 +221,7 @@ describe('orderedTemplatePartXml', () => {
 		noteRemovedTemplateShape(runtime, LAYOUT_PART, 'p:sp', 0);
 		expect(order(afterRemoval(), SOURCE, runtime).slice(2)).toStrictEqual(['p:cxnSp', 'p:sp']);
 		noteRemovedTemplateShape(runtime, LAYOUT_PART, 'p:sp', 0);
-		forgetRemovedTemplateShapes(runtime);
+		forgetTemplateShapeOrder(runtime);
 		expect(order(afterRemoval(), SOURCE, runtime).slice(2)).toStrictEqual(['p:sp', 'p:cxnSp']);
 	});
 
