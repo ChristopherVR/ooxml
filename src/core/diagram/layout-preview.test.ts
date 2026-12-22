@@ -137,6 +137,31 @@ describe('uncached diagram previews', () => {
 		}
 	});
 
+	it('compares each named connection point once, however often a definition repeats it', () => {
+		const layoutXml = loadBuiltinSmartArtLayoutXml(
+			'urn:microsoft.com/office/officeart/2005/8/layout/hierarchy2',
+		);
+		const repeated = layoutXml.replace(/<[^<>]*"(?:beg|end)Pts"[^<>]*>/gu, (tag) =>
+			tag.replace(
+				/val="([^"]+)"/u,
+				(_, names: string) => `val="${`${names} `.repeat(20_000).trim()}"`,
+			),
+		);
+		expect(repeated.length).toBeGreaterThan(layoutXml.length + 100_000);
+		const draw = (xml: string) =>
+			previewDiagramLayout({
+				...input,
+				connectorLines: true,
+				nodes: [
+					{ id: 'a', text: 'Plan' },
+					{ id: 'b', text: 'Design', parentId: 'a' },
+					{ id: 'c', text: 'Build', parentId: 'a' },
+				],
+				source: { layoutXml: xml },
+			}).drawing;
+		expect(draw(repeated)).toEqual(draw(layoutXml));
+	}, 5_000);
+
 	it('runs the complete built-in corpus without silent empty or non-finite drawings', () => {
 		let interpreted = 0;
 		for (const entry of listBuiltinSmartArtLayouts()) {

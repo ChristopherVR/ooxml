@@ -80,7 +80,8 @@ function named<T extends Point>(
 	list: string | undefined,
 	find: (box: Box, name: string) => T | undefined,
 ): T[] | undefined {
-	const names = (list ?? '').split(/[\s,]+/u).filter(Boolean);
+	// The list comes from the file: repeated names must not multiply the pairs compared below.
+	const names = [...new Set((list ?? '').split(/[\s,]+/u).filter(Boolean))];
 	const found = names.flatMap((name) => find(box, name) ?? []);
 	return found.length > 0 && found.length === names.length ? found : undefined;
 }
