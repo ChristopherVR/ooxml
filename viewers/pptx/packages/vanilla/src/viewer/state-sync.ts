@@ -1,5 +1,6 @@
 import { INSPECTOR_PANEL_DEFAULT_WIDTH } from 'ooxml-ui/pptx';
 import type { ViewerMode } from 'ooxml-ui/pptx';
+import type { PptxElement } from 'pptx-viewer-core';
 
 import { getActiveElements } from './editor/editor-active-elements';
 import type { RenderController } from './render-controller';
@@ -23,8 +24,34 @@ export interface StateSyncDeps {
 	getChrome(): ViewerChrome;
 	renderer: RenderController;
 	callbacks: PptxViewerCallbacks;
+	/** Redraw the stage once that takes nothing away from the user (`stage-redraw-hold.ts`). */
+	requestStageRedraw(): void;
 	/** Whether the security bar for linked pictures and media shows in `state`. */
 	externalContentBarInChrome(state: ViewerState): boolean;
+}
+
+/** A slide zoom draws the slides it leads to, also one inside a group. */
+function drawsOtherSlides(elements: readonly PptxElement[]): boolean {
+	return elements.some(
+		(element) =>
+			element.type === 'zoom' || (element.type === 'group' && drawsOtherSlides(element.children)),
+	);
+}
+
+/** Whether the slide on the stage is drawn from the same content as before. */
+function keepsCurrentSlide(state: ViewerState, previous: ViewerState): boolean {
+	const slide = state.slides[state.currentSlide];
+	const before = previous.slides[previous.currentSlide];
+	return (
+		slide !== undefined &&
+		before !== undefined &&
+		state.currentSlide === previous.currentSlide &&
+		state.slides.length === previous.slides.length &&
+		state.templateElementsBySlideId[slide.id] === previous.templateElementsBySlideId[before.id] &&
+		// The end of a load copies each slide to add its warnings.
+		(slide === before || (slide.id === before.id && slide.elements === before.elements)) &&
+		!drawsOtherSlides(slide.elements)
+	);
 }
 
 /**
@@ -84,9 +111,15 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 		) {
 			renderer.renderThumbnails(thumbnailContextChanged);
 		}
+		// While a long deck loads, its slides arrive in batches that leave the one on the stage as
+		// it is. Drawing that again would close an editor open in it and break a double-click.
+		const loadedAround = previous.deckLoading && keepsCurrentSlide(state, previous);
+		const loadEnded = loadedAround && !state.deckLoading;
+		const outlinesLanded = state.outlineFontsTick !== previous.outlineFontsTick;
 		if (
-			state.slides !== previous.slides ||
-			state.templateElementsBySlideId !== previous.templateElementsBySlideId ||
+			(!loadedAround &&
+				(state.slides !== previous.slides ||
+					state.templateElementsBySlideId !== previous.templateElementsBySlideId)) ||
 			state.currentSlide !== previous.currentSlide ||
 			state.zoom !== previous.zoom ||
 			state.canvasSize !== previous.canvasSize ||
@@ -105,9 +138,6 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 			// The Find bar's marks are painted into the text.
 			state.findMatches !== previous.findMatches ||
 			state.findMatchIndex !== previous.findMatchIndex ||
-			// Glyph outlines landed: the canvas's WordArt envelope glyphs warp too,
-			// not only the thumbnails'. Not mid-gesture, as for the thumbnails.
-			(state.outlineFontsTick !== previous.outlineFontsTick && !state.interactionActive) ||
 			// A chart arms its on-canvas mark hit-testing only while selected (B3),
 			// so a chart entering/leaving the selection re-renders the stage to
 			// re-arm it. Only a chart: rebuilding on every selection change would
@@ -119,7 +149,16 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 				getActiveElements(state),
 			)
 		) {
-			renderer.renderStage();
+			// The masters and styles of the finished load change little that shows: they can wait.
+			if (loadEnded) {
+				deps.requestStageRedraw();
+			} else {
+				renderer.renderStage();
+			}
+		} else if (outlinesLanded && !state.interactionActive) {
+			// Glyph outlines landed: the canvas's WordArt envelope glyphs warp too,
+			// not only the thumbnails'. Not mid-gesture, as for the thumbnails.
+			deps.requestStageRedraw();
 		}
 		if (state.slides.length !== previous.slides.length) {
 			callbacks.onSlideCountChange?.(state.slides.length);

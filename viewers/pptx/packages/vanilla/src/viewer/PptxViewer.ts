@@ -159,6 +159,8 @@ import type { RulerController } from './ruler-controller';
 import { createRulerController } from './ruler-controller';
 import type { SessionControllers } from './session-controllers';
 import { createSessionControllers } from './session-controllers';
+import { createStageRedrawHold } from './stage-redraw-hold';
+import type { StageRedrawHold } from './stage-redraw-hold';
 import type { Store, ViewerState } from './state';
 import { createInitialViewerState, createStore } from './state';
 import { createStateSync } from './state-sync';
@@ -288,6 +290,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	private presenterView: PresenterViewHandle | null = null;
 	private pendingChromeRebuild = false;
 	private chromeRebuildTimer: ReturnType<typeof setTimeout> | undefined;
+	private readonly stageRedraw: StageRedrawHold;
 	private presenterCaptions: PresenterCaptions | null = null;
 	/**
 	 * Latch telling the fullscreen handler that the next exit is the audience
@@ -400,7 +403,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// paint); charts drawn before it arrives repaint when it does.
 		this.registry = options.registry ?? createLazyChartRegistry();
 		this.unsubscribeChartEngine = onPptxChartEngine(() => {
-			if (!this.destroyed) this.renderer.renderAll();
+			if (!this.destroyed) {
+				this.renderer.renderThumbnails();
+				this.stageRedraw.request();
+			}
 		});
 		this.store = createStore<ViewerState>(
 			createInitialViewerState(options.inspectorInitiallyOpen),
@@ -470,6 +476,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			shouldOpenProtectedView: () => this.optionsController?.isProtectedView() ?? false,
 			setEditableForLoad: (editable) => this.setEditable(editable),
 			onLoaded: () => this.replacement.loaded(),
+		});
+		this.stageRedraw = createStageRedrawHold({
+			container: this.container,
+			getStageWrap: () => this.lifecycle.chrome.stageWrap,
+			redraw: () => this.renderer.renderStage(),
 		});
 		this.renderer = createRenderController({
 			doc: this.doc,
@@ -858,6 +869,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				getChrome: () => this.lifecycle.chrome,
 				renderer: this.renderer,
 				callbacks: options,
+				requestStageRedraw: () => this.stageRedraw.request(),
 				externalContentBarInChrome: (state) =>
 					this.showsExternalContentBar() && this.externalContentViewOf(state).barVisible,
 			}),
@@ -2728,6 +2740,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		}
 		this.destroyed = true;
 		clearTimeout(this.chromeRebuildTimer);
+		this.stageRedraw.destroy();
 		this.unsubscribeSaveProgress?.();
 		this.unsubscribeChartEngine?.();
 		this.slidePackageClipboard.dispose();
@@ -2868,7 +2881,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		const busy = this.effectiveEditable()
 			? '[data-inline-editor], textarea:focus, [contenteditable]:focus, :active'
 			: ':active';
-		if (this.container.querySelector(busy)) {
+		if (this.stageRedraw.busy() || this.container.querySelector(busy)) {
 			this.chromeRebuildTimer = setTimeout(
 				() => this.rebuildChromeWhenIdle(),
 				CHROME_REBUILD_POLL_MS,
