@@ -67,6 +67,34 @@ describe('collaboration document identities', () => {
 		expect(after(state.tr.delete(5, 10).replace(1, 1, slice))).toEqual(['two:b', 'one:a', three]);
 	});
 
+	it('repairs ids that were repeated before the edit, whatever is typed', () => {
+		const paragraph = (id: string, value: string) =>
+			schema.nodes.paragraph.create({ id }, [schema.text(value)]);
+		const doc = schema.nodes.doc.create(null, [
+			paragraph('a', 'one'),
+			paragraph('b', 'two'),
+			paragraph('a', 'one'),
+		]);
+		const state = EditorState.create({ doc });
+		// Typing in the first, in the second and beside both; then the first one goes.
+		const edits = [
+			state.tr.insertText('!', 4),
+			state.tr.insertText('!', 14),
+			state.tr.insertText('!', 9),
+		];
+		for (const tr of edits) {
+			const edited = state.apply(tr);
+			const from = { doc, maps: tr.mapping.maps };
+			const repair = repairCollaborativeDocumentIds(edited, 'peer', undefined, from)!;
+			const ids = edited.apply(repair).doc.children.map((node) => node.attrs.id);
+			expect(ids.slice(0, 2)).toEqual(['a', 'b']);
+			expect(ids[2]).toMatch(/^dve-paragraph-/);
+		}
+		const tr = state.tr.delete(0, 5);
+		const from = { doc, maps: tr.mapping.maps };
+		expect(repairCollaborativeDocumentIds(state.apply(tr), 'peer', undefined, from)).toBeNull();
+	});
+
 	const text = (id: string, value: string): Paragraph => ({
 		type: 'paragraph',
 		id,

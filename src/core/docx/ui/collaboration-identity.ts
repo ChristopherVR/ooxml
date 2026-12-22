@@ -32,30 +32,39 @@ export interface EditFrom {
 
 const hasId = (node: Node) => node.type.name === 'paragraph' || node.type.name === 'table';
 
+interface Block {
+	node: Node;
+	pos: number;
+	id: string;
+}
+
 /**
- * Where the paragraphs and tables of the document before an edit are in `doc`: their ids, by the
- * position of the block each is now. A block is where it starts, unless all of its text is in a
- * later one (text put in at the start of a paragraph can end it there and leave the rest to a new
- * paragraph).
+ * Which of `blocks`, those of the document after an edit, are the paragraphs and tables of the one
+ * before: their ids, by position, each id once. A block is where it starts, unless all of its text
+ * is in a later one (text put in at the start of a paragraph can end it there and leave the rest to
+ * a new paragraph).
  */
-function idsAfter({ doc: before, maps }: EditFrom, doc: Node): Map<number, string> {
+function idsAfter({ doc: before, maps }: EditFrom, blocks: readonly Block[]): Map<number, string> {
 	const mapping = new Mapping([...maps]);
+	const starting = new Map(blocks.map((block) => [block.pos, block]));
+	const ending = new Map(blocks.map((block) => [block.pos + block.node.nodeSize - 1, block]));
 	const found = new Map<number, string>();
+	const given = new Set<string>();
 	before.descendants((node, pos) => {
-		if (!hasId(node) || !node.attrs.id) return;
-		const id = String(node.attrs.id);
+		const id = hasId(node) && String(node.attrs.id || '');
+		if (!id || given.has(id)) return;
 		const start = mapping.mapResult(pos, 1);
 		const end = mapping.mapResult(pos + node.nodeSize - 1, 1);
-		let at = start.deletedAfter ? undefined : start.pos;
-		const $end = end.deletedAfter ? undefined : doc.resolve(end.pos);
-		if ($end?.depth) {
-			const last = $end.before();
-			if (at === undefined || (node.content.size && mapping.map(pos + 1, 1) > last)) at = last;
-		}
-		const now = at === undefined ? null : doc.nodeAt(at);
-		if (at === undefined || now?.type !== node.type) return;
+		const last = end.deletedAfter ? undefined : ending.get(end.pos);
+		let now = start.deletedAfter ? undefined : starting.get(start.pos);
+		if (last && (!now || (node.content.size && mapping.map(pos + 1, 1) > last.pos))) now = last;
+		if (now?.node.type !== node.type) return;
 		// Of joined paragraphs, the one whose id the text has now.
-		if (!found.has(at) || now.attrs.id === id) found.set(at, id);
+		const other = found.get(now.pos);
+		if (other !== undefined && now.id !== id) return;
+		if (other !== undefined) given.delete(other);
+		found.set(now.pos, id);
+		given.add(id);
 	});
 	return found;
 }
@@ -71,7 +80,7 @@ export function repairCollaborativeDocumentIds(
 	idGenerator = createCollaborationIdGenerator(clientId),
 	from?: EditFrom,
 ): Transaction | null {
-	const blocks: { node: Node; pos: number; id: string }[] = [];
+	const blocks: Block[] = [];
 	const reserved = new Set<string>();
 	let repeated = false;
 	state.doc.descendants((node, pos) => {
@@ -82,7 +91,7 @@ export function repairCollaborativeDocumentIds(
 		reserved.add(id);
 	});
 	if (!repeated) return null;
-	const kept = from ? idsAfter(from, state.doc) : new Map<number, string>();
+	const kept = from ? idsAfter(from, blocks) : new Map<number, string>();
 	const taken = new Set(kept.values());
 	for (const id of taken) reserved.add(id);
 	const gone: Node[] = [];
