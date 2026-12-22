@@ -57,7 +57,7 @@ pptx export-svg deck.pptx ./svg-output
 pptx export-svg deck.pptx ./svg-output --include-hidden
 ```
 
-向输出目录写入 `slide_1.svg`、`slide_2.svg` 等文件，每个文件打印一条 `Written:`。目录默认是 `.`，不存在时自动创建。被省略或简化的内容会以 `Warning:` 行输出到标准错误。此命令封装 [`exportDeckSvg`](/zh/core/svg-export)。
+向输出目录写入 `slide_1.svg`、`slide_2.svg` 等文件，每个文件打印一条 `Written:`。编号是幻灯片在演示文稿中的位置，与警告中的编号一致，因此跳过隐藏页时编号会出现空缺。目录默认是 `.`，不存在时自动创建。被省略或简化的内容会以 `Warning:` 行输出到标准错误。此命令封装 [`exportDeckSvg`](/zh/core/svg-export)。
 
 | 选项               | 作用         |
 | ------------------ | ------------ |

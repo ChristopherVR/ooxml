@@ -33,19 +33,21 @@ for (const { message, slides } of warnings) console.warn(message, slides);
 | `defaultFontFamily` | the theme's body font | Font of text that names none.                                                   |
 | `defaultFontSize`   | 24                    | Size in CSS pixels of text that names none.                                     |
 | `now`               | the current time      | The date that date and time fields show.                                        |
+| `idPrefix`          | none                  | Becomes part of every id, so that slides of several decks fit in one page.      |
 | `limits`            | see below             | Lower `elements` and `characters` limits for the markup.                        |
 
 Compared with `SvgExporter.exportAll` it adds:
 
 - table style fills, borders and text, table backgrounds, cell gradients, patterns, pictures and diagonal lines;
 - charts drawn by the chart painter the PDF export uses, with axes, gridlines, legends and data labels;
+- each shared table edge drawn once, a cell's own line before one of the table style, and rows that grow to hold their text;
 - text placed inside the shape's text rectangle and insets, with vertical anchoring, autofit, paragraph spacing, indents and field values;
 - equations, superscripts and subscripts, highlights, text outlines and gradients, underline styles, and right-to-left lines;
 - fallback fonts, so that a missing Office font becomes a similar one.
 
-`warnings` lists what is known to be left out or simplified, with 1-based slide numbers: glow, soft edges, reflections, inner and text shadows, 3-D formatting, compound lines, text columns, stacked and East Asian vertical text, picture bullets, phonetic guides, linked pictures, EMF, WMF and TIFF pictures, and objects shown as a placeholder. A slide without a warning can still differ from PowerPoint, most often in line breaks when a font has no measured widths.
+`warnings` lists what is known to be left out or simplified, with 1-based slide numbers: glow, soft edges, reflections, inner and text shadows, 3-D formatting, compound lines, text columns, stacked and East Asian vertical text, picture bullets, phonetic guides, scaled and skewed shadows, shadows of lines and connectors, linked pictures, EMF, WMF and TIFF pictures, and objects shown as a placeholder. A slide without a warning can still differ from PowerPoint, most often in line breaks when a font has no measured widths.
 
-The files hold no script, event attribute, `foreignObject` or address outside the file. Linked pictures and link targets are left out. One slide is limited to 250,000 SVG elements and 128 Mi characters, and one export to 2 million elements and 512 Mi characters; objects past a limit are left out with a warning.
+The markup the exporter writes has no script, event attribute or `foreignObject` and names no address outside the file. Linked pictures and link targets are left out, and a paint is only written when it is a plain colour or one of the file's own gradients and patterns. An SVG picture in the deck is embedded unchanged in a `data:` address, with any script it holds. Browsers do not run that script while the picture is shown as part of the slide, but do not take the picture out and open it as a page of its own without checking it. One slide is limited to 250,000 SVG elements and 128 Mi characters, and one export to 2 million elements and 512 Mi characters; backgrounds and objects past a limit are left out with a warning. There is no time limit: run the export of files you do not trust in a process or worker you can stop.
 
 ## API
 
@@ -65,6 +67,7 @@ class SvgExporter {
 ```
 
 - `exportSlide` renders one slide to a complete `<svg>` document string with `xmlns`, `xmlns:xlink`, a `viewBox`, and explicit `width`/`height`. Pass the viewport in pixels (typically `data.width` / `data.height`).
+- `SvgExporter` writes the picture addresses it is given. In a browser the loader hands out `blob:` addresses, which stop working outside that page, so use `exportDeckSvg`, which embeds them, for files.
 - `exportAll` iterates `data.slides`, applies the `slideIndices` filter, skips hidden slides unless `includeHidden` is set, and returns one SVG string per exported slide. Filtering happens **only** in `exportAll`; `exportSlide` always renders the slide you give it.
 
 ## `SvgExportOptions`
@@ -172,7 +175,7 @@ const { slideCount, svgs, warnings } = await handleExportSvg(bytes, {
 :::
 
 ::: info In the browser
-Since each SVG is just a string, you can drop it into the DOM (`el.innerHTML = svg`), wrap it in a `Blob` of type `image/svg+xml` for download, or convert it to a data URL. Note that embedded images reference the data URLs the load pipeline produced, so the output is self-contained.
+Since each SVG is just a string, you can drop it into the DOM (`el.innerHTML = svg`), wrap it in a `Blob` of type `image/svg+xml` for download, or convert it to a data URL. `exportDeckSvg` embeds the pictures, so its output is self-contained.
 :::
 
 ## See also

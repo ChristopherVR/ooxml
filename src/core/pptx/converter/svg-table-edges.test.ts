@@ -105,6 +105,15 @@ it('settles two lines of one kind by the style part, then by the width', () => {
 	).toContain('0,100,100,100 #0000FF 6');
 });
 
+it('draws no diagonal line whose fill the file switched off', () => {
+	// The reader keeps the width of `<a:lnTlToBr w="12700"><a:noFill/>` and no colour.
+	const drawn = lines([[{ borderDiagDownWidth: 1.33, borderDiagUpWidth: 1.33 }]], {
+		columnWidths: [1],
+	});
+	expect(drawn.lines.filter((entry) => entry.startsWith('0,0,200,100'))).toEqual([]);
+	expect(drawn.svg).not.toContain('#CCCCCC');
+});
+
 it('makes room for text that needs more height than its row has', () => {
 	const words = 'many words that need several lines in a narrow cell '.repeat(3);
 	const { svg } = lines(

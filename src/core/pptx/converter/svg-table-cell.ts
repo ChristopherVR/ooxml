@@ -187,12 +187,11 @@ export function svgCellDiagonals(
 	{ x, y, width, height }: SvgCellBox,
 	style: PptxTableCellStyle,
 ): string {
-	const line = (y1: number, y2: number, color?: string, authored?: number) => {
-		const size = authored ?? (color ? 1 : 0);
-		const stroke = color ?? style.borderColor ?? '#CCCCCC';
-		if (!(size > 0) || stroke === 'none' || stroke === 'transparent') return '';
-		return `<line${attrs({ x1: x, y1, x2: x + width, y2, stroke, 'stroke-width': size })} />`;
-	};
+	// A width without a colour is what a diagonal with `a:noFill` leaves in the model.
+	const line = (y1: number, y2: number, stroke: string | undefined, size = 1) =>
+		stroke && stroke !== 'none' && stroke !== 'transparent' && size > 0
+			? `<line${attrs({ x1: x, y1, x2: x + width, y2, stroke, 'stroke-width': size })} />`
+			: '';
 	return (
 		line(y, y + height, style.borderDiagDownColor, style.borderDiagDownWidth) +
 		line(y + height, y, style.borderDiagUpColor, style.borderDiagUpWidth)

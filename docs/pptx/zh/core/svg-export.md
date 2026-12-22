@@ -140,7 +140,7 @@ const { slideCount, svgs } = await handleExportSvg(bytes, {
 :::
 
 ::: info 在浏览器中使用
-SVG 是字符串，可以插入 DOM（`el.innerHTML = svg`）、包装为 `image/svg+xml` 类型的 `Blob` 下载，或转换为 data URL。嵌入图片引用加载流程生成的 data URL，因此输出是自包含的。
+SVG 是字符串，可以插入 DOM（`el.innerHTML = svg`）、包装为 `image/svg+xml` 类型的 `Blob` 下载，或转换为 data URL。`exportDeckSvg` 会嵌入图片，因此输出是自包含的。浏览器中的 `SvgExporter` 会保留 `blob:` 地址，这些地址在页面之外无效。
 :::
 
 ## 相关内容 {#see-also}

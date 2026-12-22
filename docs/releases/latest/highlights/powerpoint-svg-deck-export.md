@@ -5,8 +5,9 @@ date: 2026-12-22
 ---
 
 `pptx export-svg` and the MCP SVG tools now draw slides with the deck around them. Tables keep their
-style, charts have axes, legends and labels, equations are drawn instead of printed as
-"[Equation]", Chinese and Japanese text wraps at its box, and Arabic text reads right to left.
+style and their rows grow for the text, charts have axes, legends and labels, equations are drawn instead of printed as
+"[Equation]", Chinese and Japanese text wraps at its box, and Arabic
+text reads right to left with its bullets at the right.
 
 The export also tells you what it left out, such as a glow or a 3-D bevel, slide by slide. The files
 load nothing from the web.
