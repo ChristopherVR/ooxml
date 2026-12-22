@@ -7,6 +7,7 @@ import {
 	parseCustomXml,
 	readCustomXmlParts,
 	removeCustomXmlPart,
+	replaceCustomXmlPart,
 	requireOneCustomXmlRef,
 	singleCustomXmlPart,
 } from './custom-xml-parts';
@@ -69,6 +70,28 @@ describe('custom XML parts of a package part', () => {
 		if (item) await removeCustomXmlPart(zip, SLIDE, item);
 		expect(await readCustomXmlParts(zip, SLIDE)).toEqual([]);
 		expect(await readCustomXmlParts(zip, 'ppt/slides/slide2.xml')).toHaveLength(1);
+	});
+
+	it('replaces a shared part for its owner only', async () => {
+		const zip = packageOf();
+		const added = await addCustomXmlPart(zip, SLIDE, data('one'));
+		const other = 'ppt/slides/slide2.xml';
+		zip.file(
+			'ppt/slides/_rels/slide2.xml.rels',
+			relationships(
+				`<Relationship Id="rId7" Type="${REL}/customXml" Target="../../${added.part}"/>`,
+			),
+		);
+		const [shared] = await readCustomXmlParts(zip, other);
+		if (!shared) throw new Error('No part');
+		const copy = await replaceCustomXmlPart(zip, other, shared, data('two'));
+		expect(copy.relationshipIds).toEqual(['rId7']);
+		expect(copy.storeId).not.toBe(added.storeId);
+		expect(await zip.file(added.part)?.async('string')).toBe(data('one'));
+		expect((await readCustomXmlParts(zip, other)).map(({ part }) => part)).toEqual([copy.part]);
+		// Now its own, so the next change stays in place.
+		await replaceCustomXmlPart(zip, other, copy, data('three'));
+		expect(await zip.file(copy.part)?.async('string')).toBe(data('three'));
 	});
 
 	it('writes the relationship types of a strict package', async () => {

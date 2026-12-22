@@ -42,7 +42,8 @@ export interface CustomXmlPart {
 
 /** A custom XML part as one owner part relates to it. */
 export interface OwnedCustomXmlPart extends CustomXmlPart {
-	relationshipId: string;
+	/** Its relationships to the part; usually one. */
+	relationshipIds: string[];
 	propsPart?: string;
 }
 
@@ -73,6 +74,11 @@ export async function readCustomXmlParts(zip: JSZip, owner: string): Promise<Own
 	for (const rel of parseRelationships(await text(zip, relationshipsPartFor(owner))).values()) {
 		if (!isInternal(rel, 'customXml')) continue;
 		const part = resolvePartPath(owner, rel.target);
+		const known = items.find((item) => item.part === part);
+		if (known) {
+			known.relationshipIds.push(rel.id);
+			continue;
+		}
 		const xml = await text(zip, part);
 		if (xml === undefined) continue;
 		const root = rootOf(xml);
@@ -89,7 +95,7 @@ export async function readCustomXmlParts(zip: JSZip, owner: string): Promise<Own
 			root: root?.localName ?? '',
 			...(storeId && { storeId }),
 			schemas: schemas.flatMap((ref) => ref.getAttributeNS(DATASTORE, 'uri') || []),
-			relationshipId: rel.id,
+			relationshipIds: [rel.id],
 			...(propsPart && { propsPart }),
 		});
 	}
@@ -134,13 +140,15 @@ export function parseCustomXml(xml: string): XmlElement {
 	return root;
 }
 
-/** Adds `xml` (checked by `parseCustomXml`) as a new part related to `owner`, with a store id. */
-export async function addCustomXmlPart(
+type NewPart = Required<Omit<OwnedCustomXmlPart, 'relationshipIds'>>;
+
+/** Writes `xml` as a new part with its properties and content types; nothing relates to it yet. */
+async function createPart(
 	zip: JSZip,
-	owner: string,
 	xml: string,
-	storeId: string = createOfficeGuid(saveEnvironmentOf(zip).ids),
-): Promise<OwnedCustomXmlPart> {
+	storeId: string,
+	relationshipBase: string,
+): Promise<NewPart> {
 	const root = parseCustomXml(xml);
 	const namespace = root.namespaceURI ?? '';
 	let number = 1;
@@ -157,21 +165,10 @@ export async function addCustomXmlPart(
 		propsPart,
 		`<?xml version="1.0" encoding="UTF-8" standalone="no"?><ds:datastoreItem xmlns:ds="${DATASTORE}" ds:itemID="${escapeXmlAttr(storeId)}"><ds:schemaRefs><ds:schemaRef ds:uri="${escapeXmlAttr(namespace)}"/></ds:schemaRefs></ds:datastoreItem>`,
 	);
-	const ownerRels = relationshipsPartFor(owner);
-	const strict = [...parseRelationships(await text(zip, ownerRels)).values()].some((rel) =>
-		rel.type.startsWith(`${STRICT_REL}/`),
-	);
-	const base = strict ? STRICT_REL : REL;
-	const relationshipId = await ensureRelationship(
-		zip,
-		ownerRels,
-		`${base}/customXml`,
-		relativeToOwner(owner, part),
-	);
 	await ensureRelationship(
 		zip,
 		relationshipsPartFor(part),
-		`${base}/customXmlProps`,
+		`${relationshipBase}/customXmlProps`,
 		`itemProps${number}.xml`,
 	);
 	await ensureContentTypeOverride(zip, propsPart, PROPS_CONTENT_TYPE);
@@ -179,15 +176,59 @@ export async function addCustomXmlPart(
 	const types = (await text(zip, '[Content_Types].xml')) ?? '';
 	if (!/<Default\b[^>]*\bExtension\s*=\s*["']xml["']/iu.test(types))
 		await ensureContentTypeOverride(zip, part, 'application/xml');
-	return {
-		part,
-		namespace,
-		root: root.localName,
-		storeId,
-		schemas: [namespace],
-		relationshipId,
-		propsPart,
-	};
+	return { part, namespace, root: root.localName, storeId, schemas: [namespace], propsPart };
+}
+
+/** The relationship types a part's own relationships use: transitional, or those of a strict file. */
+const relationshipBaseOf = (rels: ReadonlyMap<string, Relationship>) =>
+	[...rels.values()].some((rel) => rel.type.startsWith(`${STRICT_REL}/`)) ? STRICT_REL : REL;
+
+const newStoreId = (zip: JSZip) => createOfficeGuid(saveEnvironmentOf(zip).ids);
+
+/** Adds `xml` (checked by `parseCustomXml`) as a new part related to `owner`, with a store id. */
+export async function addCustomXmlPart(
+	zip: JSZip,
+	owner: string,
+	xml: string,
+	storeId: string = newStoreId(zip),
+): Promise<OwnedCustomXmlPart> {
+	const ownerRels = relationshipsPartFor(owner);
+	const base = relationshipBaseOf(parseRelationships(await text(zip, ownerRels)));
+	const created = await createPart(zip, xml, storeId, base);
+	const relationshipId = await ensureRelationship(
+		zip,
+		ownerRels,
+		`${base}/customXml`,
+		relativeToOwner(owner, created.part),
+	);
+	return { ...created, relationshipIds: [relationshipId] };
+}
+
+/**
+ * Gives `owner`'s part another content. A part that something else uses too stays as it is there:
+ * the owner's relationships then lead to a copy with a store id of its own, `copyId`.
+ */
+export async function replaceCustomXmlPart(
+	zip: JSZip,
+	owner: string,
+	item: OwnedCustomXmlPart,
+	xml: string,
+	copyId: string = newStoreId(zip),
+): Promise<OwnedCustomXmlPart> {
+	const root = parseCustomXml(xml);
+	if (!(await hasOtherOwner(zip, owner, item.part))) {
+		zip.file(item.part, xml);
+		return { ...item, root: root.localName, namespace: root.namespaceURI ?? '' };
+	}
+	const ownerRels = relationshipsPartFor(owner);
+	const rels = parseRelationships(await text(zip, ownerRels));
+	const created = await createPart(zip, xml, copyId, relationshipBaseOf(rels));
+	for (const id of item.relationshipIds) {
+		const rel = rels.get(id);
+		if (rel) rels.set(id, { ...rel, target: relativeToOwner(owner, created.part) });
+	}
+	zip.file(ownerRels, buildRelationshipsXml(rels));
+	return { ...created, relationshipIds: item.relationshipIds };
 }
 
 /** `part` as a target relative to the folder of `from` (`customXml/item1.xml` from `word/`). */
@@ -196,8 +237,8 @@ function relativeToOwner(from: string, part: string): string {
 	return `${'../'.repeat(depth)}${part}`;
 }
 
-/** Whether a part other than `owner` still relates to `part`. */
-async function hasOtherOwner(zip: JSZip, owner: string, part: string): Promise<boolean> {
+/** Whether a part other than `owner` relates to `part` too. */
+export async function hasOtherOwner(zip: JSZip, owner: string, part: string): Promise<boolean> {
 	for (const entry of zip.file(/\.rels$/u)) {
 		const source = relationshipSource(entry.name);
 		if (source === undefined || source === owner) continue;
@@ -208,7 +249,7 @@ async function hasOtherOwner(zip: JSZip, owner: string, part: string): Promise<b
 }
 
 /**
- * Drops `owner`'s relationship to the part. The part, its properties and their content types go
+ * Drops `owner`'s relationships to the part. The part, its properties and their content types go
  * with it, unless another part (a copy of the slide) still uses it.
  */
 export async function removeCustomXmlPart(
@@ -218,7 +259,7 @@ export async function removeCustomXmlPart(
 ): Promise<void> {
 	const rels = relationshipsPartFor(owner);
 	const kept = parseRelationships(await text(zip, rels));
-	kept.delete(item.relationshipId);
+	for (const id of item.relationshipIds) kept.delete(id);
 	zip.file(rels, buildRelationshipsXml(kept));
 	if (await hasOtherOwner(zip, owner, item.part)) return;
 	for (const part of [item.part, item.propsPart]) {

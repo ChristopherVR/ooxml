@@ -56,7 +56,7 @@ async function readItems(zip: JSZip): Promise<Item[]> {
 	}));
 }
 
-const publicView = ({ relationshipId: _id, propsPart: _props, ...item }: Item) => item;
+const publicView = ({ relationshipIds: _ids, propsPart: _props, ...item }: Item) => item;
 
 /** The custom XML parts of a Word document, with their namespace, store id and bound controls. */
 export async function listDocxCustomXmlParts(bytes: Uint8Array): Promise<DocxCustomXmlPart[]> {
