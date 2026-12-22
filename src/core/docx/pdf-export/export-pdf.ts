@@ -181,7 +181,8 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	 * Called with the number of pages so far before each page is laid out, and again before its
 	 * header and footer are placed and before it is written, for a caller that limits time or work:
 	 * the export rejects with what it throws. An `AbortSignal` cannot do this, as no timer runs
-	 * during the layout. A page can be laid out more than once.
+	 * during the layout, and it must throw itself, not reject later. The number can go down
+	 * again: a page can be laid out more than once, and a section on its own.
 	 */
 	onPage?: (pages: number) => void;
 	/** The time DATE and TIME fields show; now by default. */

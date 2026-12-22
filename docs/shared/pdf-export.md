@@ -171,7 +171,8 @@ is no limit by default; any other value than a positive integer or `Infinity` is
 
 To limit time or work, pass `onPage(pages)` to `exportDocxPdf` or `onSlide(slide)` to the PowerPoint
 exports and throw from it: the export rejects with that error. They are called before each page or slide
-(a Word page more than once, as it is laid out and written). An `AbortSignal` cannot stop the Word
+(a Word page more than once, as it is laid out and written). Throw synchronously: a returned promise
+is not awaited. The number of pages can go down again, as when a section is laid out by itself. An `AbortSignal` cannot stop the Word
 layout, which lets no timer run.
 
 Pass `fonts` with TrueType bytes and `fontSubstitutions` to control font selection. `pdfA: true`

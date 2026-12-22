@@ -47,7 +47,7 @@ export interface PptxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions
 	now?: Date;
 	/**
 	 * Called before each slide is drawn, for a caller that limits time or work: the export rejects
-	 * with what it throws.
+	 * with what it throws. It must throw itself: a promise it returns is not awaited.
 	 */
 	onSlide?: (slide: Readonly<PptxSlide>) => void;
 }
