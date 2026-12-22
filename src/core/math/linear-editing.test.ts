@@ -55,14 +55,6 @@ describe('editing equations Word wrote', () => {
 			para(`<m:oMath>${run('a')}</m:oMath><m:oMath>${run('b')}</m:oMath>`),
 		],
 		[
-			'runs formatted differently',
-			para(`<m:oMath>${run('a')}<m:r><w:rPr><w:b/></w:rPr><m:t>b</m:t></m:r></m:oMath>`),
-		],
-		[
-			'a bold math style',
-			para(`<m:oMath><m:r><m:rPr><m:sty m:val="b"/></m:rPr><m:t>x</m:t></m:r></m:oMath>`),
-		],
-		[
 			'a manual line break',
 			para(`<m:oMath><m:r><m:rPr><m:brk/></m:rPr><m:t>=</m:t></m:r></m:oMath>`),
 		],

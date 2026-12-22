@@ -26,12 +26,8 @@ it('embeds an OpenType font with CFF outlines whole, addressed by glyph id', asy
 });
 
 it('goes by the OTTO tag when a CFF font carries a stray glyf table', async () => {
-	const data = syntheticOpenType();
-	// `post` becomes `glyf`: a table the font does not draw with, and no `loca` beside it.
-	const view = new DataView(data.buffer, data.byteOffset);
-	const count = view.getUint16(4);
-	for (let entry = 12; entry < 12 + count * 16; entry += 16)
-		if (view.getUint32(entry) === 0x706f7374) view.setUint32(entry, 0x676c7966);
+	// A `glyf` with no `loca` beside it.
+	const data = syntheticOpenType(undefined, ['glyf', new Uint8Array(4)]);
 	const openType = await loadOpenTypeReader();
 	const font = new PdfFontSet([{ family: 'Synth', data }], { openType }).fonts[0]!;
 	expect(font.font.tables.has('glyf')).toBe(true);

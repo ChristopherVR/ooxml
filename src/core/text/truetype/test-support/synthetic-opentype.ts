@@ -17,12 +17,16 @@ export const NAMED = [28, 1, 44, 29, 0, 1, 0, 0, 30, 0x1a, 0x5f, 247, 0, 5, 139,
 /** `ROS`, which starts the Top DICT of a CID-keyed font. */
 export const KEYED = [139, 140, 139, 12, 30];
 
-export function syntheticOpenType(dictionary: readonly number[] = NAMED): Uint8Array {
+export function syntheticOpenType(
+	dictionary: readonly number[] = NAMED,
+	/** A table the font does not draw with. */
+	stray?: readonly [name: string, bytes: Uint8Array],
+): Uint8Array {
 	const font = parseTrueType(syntheticTrueType())!;
 	const tables = [...font.tables]
 		.filter(([name]) => name !== 'glyf' && name !== 'loca')
 		.map(([name, { offset, length }]) => [name, font.data.slice(offset, offset + length)] as const);
-	const bytes = writeSfnt([['CFF ', cffTable(dictionary)], ...tables]);
+	const bytes = writeSfnt([['CFF ', cffTable(dictionary)], ...tables, ...(stray ? [stray] : [])]);
 	bytes.set([0x4f, 0x54, 0x54, 0x4f]);
 	return bytes;
 }

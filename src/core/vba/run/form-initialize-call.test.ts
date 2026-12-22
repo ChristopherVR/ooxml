@@ -15,17 +15,19 @@ End Sub`;
 
 // VBA runs `UserForm_Initialize` like any procedure when code calls it.
 describe('UserForm_Initialize called from code', () => {
-	it.each(['UserForm_Initialize', 'Call UserForm_Initialize', 'Me.UserForm_Initialize'])(
-		'clears a loaded form with %s',
-		async (call) => {
-			const { run, control } = await setup(
-				work('Panel.Again\nPanel.Again'),
-				`${again(call)}\nPrivate ${FILL}`,
-			);
-			expect(await run('Work')).toEqual(['filled', 'filled', 'filled']);
-			expect(control('Cities').list).toEqual(['a']);
-		},
-	);
+	// `Me` is the form as other modules see it, so it reaches a handler that is not private.
+	it.each([
+		['UserForm_Initialize', 'Private'],
+		['Call UserForm_Initialize', 'Private'],
+		['Me.UserForm_Initialize', 'Public'],
+	])('clears a loaded form with %s', async (call, scope) => {
+		const { run, control } = await setup(
+			work('Panel.Again\nPanel.Again'),
+			`${again(call)}\n${scope} ${FILL}`,
+		);
+		expect(await run('Work')).toEqual(['filled', 'filled', 'filled']);
+		expect(control('Cities').list).toEqual(['a']);
+	});
 
 	it('runs from another module when it is not private, twice on a form not loaded', async () => {
 		const { run } = await setup(work('Panel.UserForm_Initialize'), `Public ${FILL}`);
@@ -51,7 +53,8 @@ Private ${FILL}`,
 		const frames: string[][] = [];
 		const { runner } = await setup(
 			work('Panel.Again'),
-			`${again('UserForm_Initialize: Note.Text = "x": Err.Raise 6')}
+			// A name before a colon at the start of a line would be a label.
+			`${again('Call UserForm_Initialize: Note.Text = "x": Err.Raise 6')}
 Private Sub UserForm_Initialize()
 Note.Text = "y"
 End Sub`,
@@ -65,7 +68,7 @@ End Sub`,
 		const result = await runner.run('Work', [], { breakOnEntry: true });
 		expect(result).toMatchObject({
 			ok: false,
-			error: { number: 6, module: 'Panel', procedure: 'Again', line: 4, column: 39 },
+			error: { number: 6, module: 'Panel', procedure: 'Again', line: 4, column: 44 },
 		});
 		expect(frames).toEqual([
 			['Work:3:1'],
@@ -73,8 +76,8 @@ End Sub`,
 			['Again:3:1', 'Work:3:1'],
 			['Again:4:1', 'Work:3:1'],
 			['UserForm_Initialize:7:1', 'Again:4:1', 'Work:3:1'],
-			['Again:4:22', 'Work:3:1'],
-			['Again:4:39', 'Work:3:1'],
+			['Again:4:27', 'Work:3:1'],
+			['Again:4:44', 'Work:3:1'],
 		]);
 		expect(JSON.stringify(frames)).not.toContain('FormInitialize_');
 	});
