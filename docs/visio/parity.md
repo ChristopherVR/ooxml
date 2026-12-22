@@ -42,9 +42,15 @@ legacy text fields or unresolved control characters.
 the document's sheet, inherited cells included, as formulas or values. The
 Developer tab is off until **File > Options > Customize Ribbon** shows it. Cells
 of a shape, group or picture directly on the page can be typed over with a value and its unit, or
-with a formula over the same shape's cells. Text, colour strings, Shape Data,
-events, actions, guarded cells and the placement and geometry of connectors and
-containers are read only, as are shapes in a group, the page and the document.
+with a formula over the same shape's cells. Text is typed in quotes, as in Visio: user-defined
+values and prompts, Shape Data labels, prompts, formats and text values, action menus and
+control tips. A fill, line, shadow or character colour takes `RGB(r,g,b)` or an index of the colour
+table. `EventDblClick` takes `OPENTEXTWIN()` or `DEFAULTEVENT()`, and an action takes
+`SETF(GetRef(cell),value)` steps on cells of the shape. A text or colour cell that another cell or
+a text field reads is refused, because that reader would keep its old result (added 2026-12-22,
+tests not run yet). Formulas that build text or colours, other events and commands, the type of a
+Shape Data row, date values, hyperlinks, guarded cells and the placement and geometry of connectors
+and containers are read only, as are shapes in a group, the page and the document.
 The width and height of a group are refused when its shapes keep a size of their
 own: resize the group on the drawing. The `Lock` cells of the Protection section
 do not stop a typed change, because in Visio locking

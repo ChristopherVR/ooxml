@@ -215,7 +215,7 @@ export class ShapeSheetWindow {
 		this.#message.textContent = !this.#sheet
 			? ''
 			: this.#editable
-				? t('Type a formula or a value with its unit, then press Enter.')
+				? t('Type a formula, a value with its unit or text in quotes, then press Enter.')
 				: this.#target && 'shapeId' in this.#target && this.controller.state.canEdit
 					? t('Read only: shapes inside a group cannot be changed here.')
 					: t('Read only.');

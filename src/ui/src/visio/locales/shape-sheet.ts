@@ -23,8 +23,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Reading the ShapeSheet…': 'ShapeSheet wird gelesen…',
 		'The ShapeSheet cannot be shown: {reason}':
 			'Das ShapeSheet kann nicht angezeigt werden: {reason}',
-		'Type a formula or a value with its unit, then press Enter.':
-			'Geben Sie eine Formel oder einen Wert mit Einheit ein, und drücken Sie die Eingabetaste.',
+		'Type a formula, a value with its unit or text in quotes, then press Enter.':
+			'Geben Sie eine Formel, einen Wert mit Einheit oder Text in Anführungszeichen ein, und drücken Sie die Eingabetaste.',
 		'Type a value or a formula.': 'Geben Sie einen Wert oder eine Formel ein.',
 		'Read only: shapes inside a group cannot be changed here.':
 			'Schreibgeschützt: Shapes in einer Gruppe können hier nicht geändert werden.',
@@ -87,8 +87,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		Document: 'Documento',
 		'Reading the ShapeSheet…': 'Leyendo el ShapeSheet…',
 		'The ShapeSheet cannot be shown: {reason}': 'No se puede mostrar el ShapeSheet: {reason}',
-		'Type a formula or a value with its unit, then press Enter.':
-			'Escriba una fórmula o un valor con su unidad y presione Entrar.',
+		'Type a formula, a value with its unit or text in quotes, then press Enter.':
+			'Escriba una fórmula, un valor con su unidad o texto entre comillas y presione Entrar.',
 		'Type a value or a formula.': 'Escriba un valor o una fórmula.',
 		'Read only: shapes inside a group cannot be changed here.':
 			'Solo lectura: las formas de un grupo no se pueden cambiar aquí.',
@@ -151,8 +151,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		Document: 'Document',
 		'Reading the ShapeSheet…': 'Lecture du ShapeSheet…',
 		'The ShapeSheet cannot be shown: {reason}': 'Impossible d’afficher le ShapeSheet : {reason}',
-		'Type a formula or a value with its unit, then press Enter.':
-			'Tapez une formule ou une valeur avec son unité, puis appuyez sur Entrée.',
+		'Type a formula, a value with its unit or text in quotes, then press Enter.':
+			'Tapez une formule, une valeur avec son unité ou un texte entre guillemets, puis appuyez sur Entrée.',
 		'Type a value or a formula.': 'Tapez une valeur ou une formule.',
 		'Read only: shapes inside a group cannot be changed here.':
 			'Lecture seule : les formes d’un groupe ne peuvent pas être modifiées ici.',
@@ -215,8 +215,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		Document: '文档',
 		'Reading the ShapeSheet…': '正在读取 ShapeSheet…',
 		'The ShapeSheet cannot be shown: {reason}': '无法显示 ShapeSheet：{reason}',
-		'Type a formula or a value with its unit, then press Enter.':
-			'键入公式或带单位的值，然后按 Enter。',
+		'Type a formula, a value with its unit or text in quotes, then press Enter.':
+			'键入公式、带单位的值或加引号的文本，然后按 Enter。',
 		'Type a value or a formula.': '键入值或公式。',
 		'Read only: shapes inside a group cannot be changed here.': '只读：无法在此处更改组内的形状。',
 		'Read only.': '只读。',

@@ -5224,8 +5224,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       cell writer (`core/visio/shape-sheet.ts`, `edit-sheet-cell-write.ts`,
       `ui/src/visio/shape-sheet-window.ts`; `shape-sheet.test.ts`, `shape-sheet-native.test.ts`,
       `viewer-shape-sheet.test.ts`, `e2e/visio/shape-sheet.spec.ts`).
-- [ ] **P2** The ShapeSheet window does not change text, colour strings, Shape Data, events and actions,
-      cells of shapes inside a group, of the page or of the document, the size of a group whose shapes
+- [ ] **P2** The ShapeSheet window changes quoted text, `RGB` colours, Shape Data values and labels,
+      `EventDblClick` and actions made of `SETF` steps when nothing else reads the cell
+      (`edit-sheet-cell-text.ts`; written 2026-12-22, tests not run yet). It does not change formulas
+      that build text or colours, other events, hyperlinks, cells of shapes inside a group, of the page or of the document, the size of a group whose shapes
       keep their own, guarded cells, placement and
       geometry of connectors and containers, or a formula that reads another sheet; it adds no sections
       or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab

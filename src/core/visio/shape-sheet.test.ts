@@ -181,12 +181,66 @@ describe('editing a ShapeSheet cell', () => {
 		expect(await refusal(set('LinePattern', '2 in'))).toBe('INVALID_FORMULA');
 		expect(await refusal(set('Width', 'Sheet.2!Width'))).toBe('UNSUPPORTED_FORMULA');
 		expect(await refusal(set('Width', 'NoSuchCell*1 in'))).toBe('UNSUPPORTED_FORMULA');
-		expect(await refusal(set('User.Ratio.Prompt', '1'))).toBe('UNSUPPORTED_SHEET_CELL');
+		expect(await refusal(set('User.Ratio.Prompt', '1'))).toBe('INVALID_FORMULA');
 		expect(await refusal(set('Nope', '1'))).toBe('EDIT_TARGET_NOT_FOUND');
 		expect(await refusal(set('Rounding', '1 in'), c('Rounding', 0, 'GUARD(0)'))).toBe(
 			'EDIT_PROTECTED_CELL',
 		);
 		expect(await refusal(set('PinX', '1 in'), c('ObjType', 2))).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
+	});
+
+	const data =
+		`<Section N="Property"><Row N="Owner">${c('Value', 'Ann', '', 'STR')}${c('Label', 'Owner')}${c('Type', 0)}</Row>` +
+		`<Row N="Cost">${c('Value', 5)}${c('Label', 'Cost')}${c('Type', 2)}${c('Invisible', 0)}</Row>` +
+		`<Row N="Done">${c('Value', 0, '', 'BOOL')}${c('Label', 'Done')}${c('Type', 3)}</Row></Section>`;
+	const action = `<Section N="Actions"><Row IX="0">${c('Menu', 'Reset')}${c('Action', 0, 'SETF(GetRef(Width),2)')}</Row></Section>`;
+	const colors = c('FillForegnd', '#112233') + c('LineColor', 0);
+	const rest = c('EventDblClick', 0, 'OPENTEXTWIN()') + colors + data + action;
+
+	it('stores text, colours, Shape Data, events and actions as Visio saves them', async () => {
+		const typed: [cell: string, formula: string, saved: string][] = [
+			['User.Ratio.Prompt', '"a ""new"" one"', '<Cell N="Prompt" V="a &quot;new&quot; one"/>'],
+			['User.Ratio', '"wide"', '<Cell N="Value" V="wide" U="STR"/>'],
+			['Prop.Owner', '"12"', '<Cell N="Value" V="12" U="STR"/>'],
+			['Prop.Owner.Label', '"Lead"', '<Cell N="Label" V="Lead"/>'],
+			['Prop.Cost', '7.50', '<Cell N="Value" V="7.5"/>'],
+			['Prop.Cost.Invisible', '1', '<Cell N="Invisible" V="1"/>'],
+			['Prop.Done', 'TRUE', '<Cell N="Value" V="1" U="BOOL"/>'],
+			['FillForegnd', 'RGB(255, 0, 16)', '<Cell N="FillForegnd" V="#ff0010" F="RGB(255, 0, 16)"/>'],
+			['LineColor', '3', '<Cell N="LineColor" V="3"/>'],
+			['EventDblClick', 'DEFAULTEVENT()', '<Cell N="EventDblClick" V="0" F="DEFAULTEVENT()"/>'],
+			['Actions.0.Menu', '"Back"', '<Cell N="Menu" V="Back"/>'],
+			['Actions.0.Action', 'SETF(GetRef(Height),1)', 'V="0" F="SETF(GetRef(Height),1)"/>'],
+		];
+		for (const [name, formula, saved] of typed) {
+			const result = await editVsdx(await source(rest), [set(name, formula)]);
+			expect(await page(result.bytes), name).toContain(saved);
+			const sheet = await readVisioShapeSheet(result.bytes, { pageId: '0', shapeId: '1' });
+			expect(sheet.sections.length, name).toBeGreaterThan(0);
+		}
+	});
+
+	it('refuses text, colours and commands it cannot keep right', async () => {
+		const field = `<Section N="Field"><Row IX="0">${c('Value', 'Ann', 'Prop.Owner', 'STR')}</Row></Section>`;
+		const code = (name: string, formula: string, extra = '') =>
+			refusal(set(name, formula), rest + extra);
+		expect(await code('Prop.Owner', 'Lead')).toBe('INVALID_FORMULA');
+		expect(await code('Prop.Cost', '"seven"')).toBe('INVALID_FORMULA');
+		expect(await code('Prop.Cost', '7 in')).toBe('INVALID_FORMULA');
+		expect(await code('Prop.Owner', '"Bo"', field)).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
+		expect(await code('Prop.Owner.Type', '2')).toBe('UNSUPPORTED_SHEET_CELL');
+		expect(await code('FillForegnd', 'RGB(300,0,0)')).toBe('UNSUPPORTED_FORMULA');
+		expect(await code('FillForegnd', 'THEMEVAL()')).toBe('UNSUPPORTED_FORMULA');
+		expect(await code('EventDblClick', 'RUNMACRO("Go")')).toBe('UNSUPPORTED_SHEET_CELL');
+		expect(await code('Actions.0.Action', 'SETF(GetRef(Nope),1)')).toBe('INVALID_FORMULA');
+		const reader = shape(
+			'3',
+			c('PinX', 1) +
+				`<Section N="User"><Row N="A">${c('Value', 0, 'Sheet.1!Prop.Owner')}</Row></Section>`,
+		);
+		expect(await refusal(set('Prop.Owner', '"Bo"'), rest, reader)).toBe(
+			'EDIT_UNSUPPORTED_DEPENDENCY',
+		);
 	});
 
 	it('refuses a cell another shape reads', async () => {

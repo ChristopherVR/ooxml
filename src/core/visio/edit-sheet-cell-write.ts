@@ -3,6 +3,7 @@ import { localScope, type InstanceScope } from './edit-instance-scope';
 import { effectiveFormula, effectiveNode, type InstanceCell } from './edit-instance-sheet';
 import { cellUnit } from './edit-recalculate-types';
 import type { VisioSheetCellEdit } from './edit-sheet-cell';
+import { commitPlainSheetCell, plainSheetCell } from './edit-sheet-cell-text';
 import { commitSheetCells, readScopeCell, sheetScope } from './edit-sheet-cells';
 import type { MasterTemplate } from './edit-text-instance';
 import {
@@ -18,7 +19,7 @@ import {
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
 
-/** Cells that hold text, links or commands: the numeric cell writer cannot store them. */
+/** Cells that hold text, links or commands, less those `edit-sheet-cell-text.ts` writes. */
 const TEXT_CELLS =
 	/^(prompt|label|format|menu|sortkey|description|address|subaddress|extrainfo|frame|comment|name|nameuniv|buttonface|action|tagname|bulletstr|bulletfont|font|langid|relationships|layermember|thedata|thetext|eventdblclick|eventxfmod|eventdrop|eventmultidrop|begtrigger|endtrigger)$/i;
 const PLACEMENT =
@@ -85,14 +86,13 @@ function assertEditable(
 	const saved = attribute(effectiveNode(cell), 'V') ?? '';
 	if (
 		TEXT_CELLS.test(cell.name) ||
-		['Property', 'Field', 'Hyperlink'].includes(cell.section?.name ?? '') ||
+		['Field', 'Hyperlink'].includes(cell.section?.name ?? '') ||
+		(cell.section?.name === 'Property' && !['Invisible', 'Verify'].includes(cell.name)) ||
 		(saved.trim() && !Number.isFinite(Number(saved)) && !/^(#|Themed$)/i.test(saved)) ||
 		/\b(NURBS|POLYLINE)\s*\(/i.test(`${saved} ${effectiveFormula(cell) ?? ''}`)
 	)
 		fail('UNSUPPORTED_SHEET_CELL', 'Text, data and command cells cannot be changed here.');
 	const sheet = scope.root;
-	if (/^user\.msv/.test(name))
-		fail('EDIT_PROTECTED_CELL', 'This cell tells Visio what the shape is and cannot be changed.');
 	if (!PLACEMENT.test(name)) return;
 	const id = attribute(sheet.instance, 'ID');
 	const objType = sheet.byName.get('objtype');
@@ -124,7 +124,8 @@ function assertEditable(
 }
 
 /**
- * Type a value or a formula into a ShapeSheet cell. The formula reads cells of the same shape;
+ * Type a value or a formula into a ShapeSheet cell. Text goes in quotes and a colour is
+ * `RGB(r,g,b)` (`edit-sheet-cell-text.ts`). A formula reads cells of the same shape;
  * whatever follows the cell is recalculated by the same writer that moves a control handle. A
  * guarded cell, one another sheet reads, a formula this editor cannot evaluate and one that would
  * read itself are refused with the reason, and nothing is written.
@@ -147,6 +148,10 @@ export async function applySheetCellEdit(
 	const cell =
 		scope.root.byName.get(edit.cell.toLowerCase()) ??
 		fail('EDIT_TARGET_NOT_FOUND', 'The shape has no such ShapeSheet cell.');
+	if (/^(user|prop)\.msv/.test(cell.names[0]!))
+		fail('EDIT_PROTECTED_CELL', 'This cell tells Visio what the shape is and cannot be changed.');
+	const plain = plainSheetCell(scope, cell, edit.formula);
+	if (plain) return commitPlainSheetCell(roots, edit.pageId, scope, cell, plain, check);
 	assertEditable(scope, root, cell, whole);
 	const unit = expected(cell);
 
