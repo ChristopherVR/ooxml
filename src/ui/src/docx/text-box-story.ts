@@ -3,6 +3,7 @@
 // picture in it can be selected and the ribbon acts on it. Its text is stored in the drawing's node,
 // so each edit is an edit of the document around it.
 import type { Block, TextBoxContent } from 'ooxml-core/docx';
+import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -146,6 +147,8 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 				const at = view.isDestroyed ? undefined : positionOf(view.state, node, pos);
 				if (at === undefined || !view.editable) return false;
 				const tr = view.state.tr.setNodeMarkup(at, undefined, textBoxStoryAttrs(node, blocks));
+				// The box's own editor records the revisions; the box itself is not replaced.
+				tr.setMeta(trackChangesPluginKey, { tracked: true });
 				view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
 				const written = view.state.doc.nodeAt(at);
 				if (!written || written === node) return false;

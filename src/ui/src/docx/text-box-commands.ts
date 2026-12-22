@@ -2,6 +2,7 @@ import { closeHistory } from 'prosemirror-history';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { simpleTextBoxDrawing } from 'ooxml-core/docx';
+import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import type { WordArtStyle } from 'ooxml-core/drawingml';
 import { normalizeWordArtGradient, wordArtRgb } from 'ooxml-core/drawingml';
@@ -115,8 +116,16 @@ export function insertTextBox(view: EditorView, settings: TextBoxSettings): bool
 	return true;
 }
 
-/** Applies new text, size and outline to the selected text box, as one undo step. */
-export function updateTextBox(view: EditorView, pos: number, settings: TextBoxSettings): boolean {
+/**
+ * Applies new text, size and outline to the selected text box, as one undo step. `formatting` is a
+ * change of its look alone, which Track Changes does not record as another box.
+ */
+export function updateTextBox(
+	view: EditorView,
+	pos: number,
+	settings: TextBoxSettings,
+	formatting = false,
+): boolean {
 	const node = view.state.doc.nodeAt(pos);
 	if (!view.editable || !node || node.type !== schema.nodes.image || !node.attrs.textBoxEditable)
 		return false;
@@ -124,6 +133,7 @@ export function updateTextBox(view: EditorView, pos: number, settings: TextBoxSe
 		...node.attrs,
 		...attrsFor(settings, node.attrs),
 	});
+	if (formatting) tr.setMeta(trackChangesPluginKey, { tracked: true });
 	view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
 	return true;
 }

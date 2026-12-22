@@ -54,7 +54,7 @@ export function mountWordArtHandles(view: EditorView, overlay: HTMLElement): voi
 		locale: localeOf(view.dom),
 		onCommit: (warp) => {
 			if (view.isDestroyed || !view.editable || view.state.doc.nodeAt(box.pos) !== node) return;
-			updateTextBox(view, box.pos, { ...box.settings, wordArt: { ...wordArt, warp } });
+			updateTextBox(view, box.pos, { ...box.settings, wordArt: { ...wordArt, warp } }, true);
 		},
 	});
 	control.element.style.inset = insets(node.attrs.textBoxContent);
