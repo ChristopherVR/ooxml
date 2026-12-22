@@ -220,6 +220,19 @@ export class EditorHistory<T> {
 	}
 
 	/**
+	 * Replace every stored snapshot with `map(snapshot)`, keeping the steps, their labels and
+	 * their order. For a change that is no edit but that every stored state must share, such as a
+	 * slide that finished parsing after the snapshot was taken.
+	 */
+	rewrite(map: (snapshot: T) => T): void {
+		for (const entries of [this._past, this._future]) {
+			for (const [index, entry] of entries.entries()) {
+				entries[index] = { snapshot: map(entry.snapshot), label: entry.label };
+			}
+		}
+	}
+
+	/**
 	 * Drop every step that would bring back a state `reaches` matches, keeping
 	 * both stacks linear: on the undo stack the newest matching entry and every
 	 * older one go, on the redo stack the nearest matching entry and every one

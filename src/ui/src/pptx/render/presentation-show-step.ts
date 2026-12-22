@@ -1,5 +1,6 @@
 import type { PptxSlide, PptxSlideTransition } from 'ooxml-core/pptx';
 
+import { isPendingSlide } from './controller/progressive-deck-controller';
 import { isClickAdvanceAllowed } from './presentation-setup';
 import {
 	firstShowSlideIndex,
@@ -41,6 +42,8 @@ export interface ShowForwardInput {
 	currentSlide: PptxSlide | undefined;
 	/** The deck indexes the show visits, in order (`resolveShowSlideIndexes`). */
 	showOrder: readonly number[];
+	/** The deck's slides: a show waits in front of one that has not parsed yet. */
+	slides?: readonly PptxSlide[] | undefined;
 	/** The black "End of slide show" screen is up. */
 	endOfShow: boolean;
 	/** A click, tap or swipe on the slide (keyboard and buttons are never gated). */
@@ -119,6 +122,9 @@ export function resolveShowForward(input: ShowForwardInput): ShowForwardStep {
 		return input.endWithBlackSlide ? { kind: 'end-screen' } : { kind: 'exit' };
 	}
 	const next = nextShowSlideIndex(current, order);
+	if (next !== undefined && isPendingSlide(input.slides?.[next])) {
+		return { kind: 'stay' };
+	}
 	return next === undefined || next === current ? { kind: 'stay' } : { kind: 'go', index: next };
 }
 

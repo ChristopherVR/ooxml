@@ -1,6 +1,7 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
+import { pendingSlide } from './controller/progressive-deck-controller';
 import { resolveShowBackward, resolveShowForward } from './presentation-show-step';
 import type { ShowForwardInput } from './presentation-show-step';
 
@@ -30,6 +31,13 @@ const forward = (over: Partial<ShowForwardInput> = {}) =>
 describe('resolveShowForward', () => {
 	it('steps to the next show slide, skipping a hidden one', () => {
 		expect(forward()).toStrictEqual({ kind: 'go', index: 3 });
+	});
+
+	it('waits in front of a slide that has not parsed yet', () => {
+		const slides = [slide(), slide(), slide(), pendingSlide(3), slide()];
+		expect(forward({ slides })).toStrictEqual({ kind: 'stay' });
+		slides[3] = slide();
+		expect(forward({ slides })).toStrictEqual({ kind: 'go', index: 3 });
 	});
 
 	it('reveals a remaining build before changing slide', () => {

@@ -121,6 +121,11 @@ export const translations = {
 	'pptx.toolbar.save': 'Speichern',
 	'pptx.settings.done': 'Erledigt',
 	'pptx.viewer.loading': 'Präsentation wird geladen…',
+	'pptx.viewer.loadingSlides': 'Folien werden geladen ({{loaded}} von {{total}})…',
+	'pptx.viewer.loadingSlidesQueued':
+		'Die Präsentation wird gespeichert, sobald alle Folien geladen sind.',
+	'pptx.viewer.loadingSlidesRefused':
+		'Dieser Befehl benötigt alle Folien. Versuchen Sie es erneut, wenn die Präsentation geladen ist.',
 	'pptx.viewer.loadingFonts': 'Schriftarten werden heruntergeladen ({{loaded}} von {{total}})…',
 	'pptx.viewer.encrypted':
 		'Diese Präsentation ist passwortgeschützt und kann nicht geöffnet werden.',

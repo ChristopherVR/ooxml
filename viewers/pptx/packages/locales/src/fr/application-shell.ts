@@ -121,6 +121,11 @@ export const translations = {
 	'pptx.toolbar.save': 'Sauvegarder',
 	'pptx.settings.done': 'Fait',
 	'pptx.viewer.loading': 'Chargement de la présentation…',
+	'pptx.viewer.loadingSlides': 'Chargement des diapositives ({{loaded}} sur {{total}})…',
+	'pptx.viewer.loadingSlidesQueued':
+		'La présentation sera enregistrée une fois toutes les diapositives chargées.',
+	'pptx.viewer.loadingSlidesRefused':
+		'Cette commande nécessite toutes les diapositives. Réessayez une fois la présentation chargée.',
 	'pptx.viewer.loadingFonts': 'Téléchargement des polices ({{loaded}} sur {{total}})…',
 	'pptx.viewer.encrypted':
 		'Cette présentation est protégée par mot de passe et ne peut pas être ouverte.',

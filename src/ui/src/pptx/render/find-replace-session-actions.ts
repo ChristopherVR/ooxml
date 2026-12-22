@@ -6,6 +6,7 @@
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 
+import { isPendingSlide } from './controller/progressive-deck-controller';
 import { applyFindReplacements } from './find-replace';
 import {
 	findReplaceTarget,
@@ -88,6 +89,10 @@ export function findReplaceSessionActions(
 	};
 	const replace = (scope: FindReplaceScope): number => {
 		const slides = host.slides();
+		// While a long deck still parses, Replace All would reach only the slides read so far.
+		if (scope === 'all' && slides.some(isPendingSlide)) {
+			return 0;
+		}
 		const plan = planFindReplace(store.get(), slides, scope);
 		if (!plan) {
 			return 0;

@@ -2167,6 +2167,10 @@ export const translationsEn: Record<string, string> = {
 
 	// Viewer root (loading/error states, notes/properties panel)
 	'pptx.viewer.loading': 'Loading presentation…',
+	'pptx.viewer.loadingSlides': 'Loading slides ({{loaded}} of {{total}})…',
+	'pptx.viewer.loadingSlidesQueued': 'The presentation is saved when every slide has loaded.',
+	'pptx.viewer.loadingSlidesRefused':
+		'That command needs every slide. Try again when the presentation has loaded.',
 	'pptx.viewer.loadingFonts': 'Downloading fonts ({{loaded}} of {{total}})…',
 	'pptx.viewer.encrypted': 'This presentation is password-protected and cannot be opened.',
 	'pptx.viewer.loadError': 'Failed to load presentation.',

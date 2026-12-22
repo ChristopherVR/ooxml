@@ -69,6 +69,11 @@ export interface EditorHistoryController<T> extends PptxController<EditorHistory
 	 * such as a Slide Master view command that removed a layout from the package.
 	 */
 	forget(reaches: (snapshot: T) => boolean): void;
+	/**
+	 * Replace every stored snapshot with `map(snapshot)` (the core `EditorHistory.rewrite`): no
+	 * step, label or revision changes. A progressive open fills arrived slides this way.
+	 */
+	rewrite(map: (snapshot: T) => T): void;
 	/** Apply File > Options "Maximum number of undos"; trims the oldest entries. */
 	setMaxDepth(maxDepth: number): void;
 	/**
@@ -205,6 +210,7 @@ export function createEditorHistoryController<T>(
 			stack.forget(reaches);
 			sync();
 		},
+		rewrite: (map) => stack.rewrite(map),
 		setMaxDepth(next) {
 			maxDepth = clampDepth(next);
 			stack.setMaxDepth(maxDepth);

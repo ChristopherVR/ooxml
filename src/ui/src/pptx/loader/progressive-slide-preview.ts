@@ -1,7 +1,8 @@
-import type { PptxHandler, PptxHandlerLoadOptions } from 'ooxml-core/pptx';
+import type { PptxHandler, PptxHandlerLoadOptions, PptxSlide } from 'ooxml-core/pptx';
 
 import type { Translator } from '../i18n/translator';
 import { resolveInitialSlideIndex } from '../render/viewer-root-options';
+import type { ProgressiveOpenHost, ProgressiveOpenSession } from './progressive-open-session';
 
 type MakePreview = typeof import('./progressive-slide-preview-view').makePreview;
 type SlideProgress = Parameters<NonNullable<PptxHandlerLoadOptions['onSlideLoaded']>>[0];
@@ -9,19 +10,31 @@ type SlideProgress = Parameters<NonNullable<PptxHandlerLoadOptions['onSlideLoade
 // The loading view is transient. Keep its render work bounded independently of deck size.
 export const PREVIEW_THUMBNAIL_COUNT = 6;
 const SLICE_MS = 8;
+/**
+ * A deck this long opens for editing while the rest of it parses, when the binding can do that
+ * (`editor`). A shorter one parses about as fast as an editor mounts, so it opens whole.
+ */
+export const PROGRESSIVE_OPEN_MIN_SLIDES = 40;
 
 interface PreviewOptions {
 	getRoot(): HTMLElement | null | undefined;
 	isCurrent(): boolean;
 	translate: Translator;
 	initialSlide?: number | undefined;
+	/** Lets a long deck open for editing early; its Blob URLs go into `blobUrls`. */
+	editor?: (ProgressiveOpenHost & { blobUrls: string[] }) | undefined;
 }
 
-/** Keep the opening view separate from the editable model until the entire load succeeds. */
+/**
+ * What a load shows before it has finished: an opening view kept apart from the editable model, or,
+ * for a long deck, the editor itself (`editor`, `progressive-open-session.ts`).
+ */
 export function createProgressiveSlidePreview(options: PreviewOptions) {
 	const pendingThumbnails: SlideProgress[] = [];
 	let preview: ReturnType<MakePreview> | undefined;
 	let sliceStart = 0;
+	/** Decided at the first slide; `null` keeps to the opening view. */
+	let session: ProgressiveOpenSession | null | undefined;
 
 	function checkCurrent(): void {
 		if (!options.isCurrent()) {
@@ -42,6 +55,30 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 			checkCurrent();
 			const { index, total } = progress;
 			if (total < 2) {
+				return;
+			}
+			if (session === undefined) {
+				const { editor } = options;
+				session = null;
+				if (editor && total >= PROGRESSIVE_OPEN_MIN_SLIDES && editor.allowed()) {
+					const { createProgressiveOpenSession } = await import('./progressive-open-session');
+					checkCurrent();
+					session = createProgressiveOpenSession({
+						handler,
+						host: editor,
+						blobUrls: editor.blobUrls,
+						getRoot: options.getRoot,
+						translate: options.translate,
+						total,
+						first: resolveInitialSlideIndex(options.initialSlide, total),
+						checkCurrent,
+					});
+				}
+			}
+			if (session) {
+				await session.arrive(progress);
+				checkCurrent();
+				await yieldIfNeeded(options.getRoot()?.ownerDocument.defaultView ?? window);
 				return;
 			}
 			if (!preview && index < resolveInitialSlideIndex(options.initialSlide, total)) {
@@ -78,9 +115,14 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 			}
 			checkCurrent();
 		},
+		/** See `ProgressiveOpenSession.settle`; `undefined` when the editor did not open early. */
+		async settle(loaded: readonly PptxSlide[]) {
+			return session?.settle(loaded);
+		},
 		dispose(): void {
 			pendingThumbnails.length = 0;
 			preview?.dispose();
+			session?.dispose();
 		},
 	};
 }

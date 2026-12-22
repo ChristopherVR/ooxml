@@ -80,3 +80,19 @@ describe('EditorHistory.forget', () => {
 		expect(reachable(history, 'b')).toStrictEqual(['a', 'b', 'c']);
 	});
 });
+
+describe('EditorHistory.rewrite', () => {
+	it('changes every stored state and keeps the steps and their labels', () => {
+		const history = new EditorHistory<string>();
+		history.record('a', 'one');
+		history.record('b', 'two');
+		history.undo('c');
+
+		history.rewrite((snapshot) => `${snapshot}!`);
+
+		expect(history.undoLabel).toBe('one');
+		expect(history.redoLabel).toBe('two');
+		expect(history.redo('b!')).toStrictEqual({ snapshot: 'c!', label: 'two' });
+		expect(reachable(history, 'c!')).toStrictEqual(['b!', 'a!', 'b!', 'c!']);
+	});
+});

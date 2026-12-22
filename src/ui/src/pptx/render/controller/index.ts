@@ -208,6 +208,8 @@ export {
 	isPendingSlide,
 	pendingSlide,
 	pendingSlideIndex,
+	pendingSlidesIntact,
+	settlePendingSlides,
 	progressiveSearchScope,
 	progressiveShowStep,
 } from './progressive-deck-controller';

@@ -116,6 +116,11 @@ export const translations = {
 	'pptx.toolbar.save': '保存',
 	'pptx.settings.done': '完了',
 	'pptx.viewer.loading': 'プレゼンテーションを読み込んでいます…',
+	'pptx.viewer.loadingSlides': 'スライドを読み込んでいます ({{loaded}}/{{total}})…',
+	'pptx.viewer.loadingSlidesQueued':
+		'すべてのスライドの読み込みが終わると、プレゼンテーションが保存されます。',
+	'pptx.viewer.loadingSlidesRefused':
+		'このコマンドにはすべてのスライドが必要です。プレゼンテーションの読み込みが終わってから、もう一度お試しください。',
 	'pptx.viewer.loadingFonts': 'フォントをダウンロードしています ({{loaded}}/{{total}})…',
 	'pptx.viewer.encrypted': 'このプレゼンテーションはパスワードで保護されているため、開けません。',
 	'pptx.viewer.loadError': 'プレゼンテーションを読み込めませんでした。',

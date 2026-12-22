@@ -115,6 +115,10 @@ export const translations = {
 	'pptx.toolbar.save': '저장',
 	'pptx.settings.done': '완료',
 	'pptx.viewer.loading': '프레젠테이션을 로드하는 중…',
+	'pptx.viewer.loadingSlides': '슬라이드를 로드하는 중 ({{loaded}}/{{total}})…',
+	'pptx.viewer.loadingSlidesQueued': '모든 슬라이드가 로드되면 프레젠테이션이 저장됩니다.',
+	'pptx.viewer.loadingSlidesRefused':
+		'이 명령을 실행하려면 모든 슬라이드가 필요합니다. 프레젠테이션이 로드된 후 다시 시도하세요.',
 	'pptx.viewer.loadingFonts': '글꼴 다운로드 중({{loaded}}/{{total}})…',
 	'pptx.viewer.encrypted': '이 프레젠테이션은 암호로 보호되어 있어 열 수 없습니다.',
 	'pptx.viewer.loadError': '프레젠테이션을 로드하지 못했습니다.',

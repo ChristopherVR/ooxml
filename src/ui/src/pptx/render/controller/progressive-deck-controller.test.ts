@@ -7,6 +7,8 @@ import {
 	fillPendingSlides,
 	isPendingSlide,
 	pendingSlide,
+	pendingSlidesIntact,
+	settlePendingSlides,
 	progressiveSearchScope,
 	progressiveShowStep,
 } from './progressive-deck-controller';
@@ -98,5 +100,66 @@ describe('progressive deck rules', () => {
 		expect(progressiveShowStep(slides, 0)).toBe('ready');
 		expect(progressiveShowStep(slides, 1)).toBe('wait');
 		expect(progressiveShowStep(slides, 3)).toBe('end');
+	});
+});
+
+describe('acceptSlides', () => {
+	const deck = () => [parsed(0), pendingSlide(1), pendingSlide(2)];
+
+	it('takes edits, moves and deletions', () => {
+		const controller = createProgressiveDeckController(3);
+		const [first, second, third] = deck() as [PptxSlide, PptxSlide, PptxSlide];
+		const current = [first, second, third];
+		const moved = [
+			{ ...third, slideNumber: 1 },
+			{ ...first, notes: 'edited' },
+		];
+		expect(controller.acceptSlides(current, moved)).toEqual(moved);
+		expect(controller.getSnapshot().refused).toBe(0);
+	});
+
+	it('refuses a change that reaches a placeholder as a whole', () => {
+		const controller = createProgressiveDeckController(3);
+		const current = deck();
+		const hidden = current.map((slide) => ({ ...slide, hidden: true }));
+		expect(controller.acceptSlides(current, hidden)).toBe(current);
+		const written = [current[0]!, { ...current[1]!, elements: [{ id: 'x' } as never] }];
+		expect(controller.acceptSlides(current, written)).toBe(current);
+		expect(controller.getSnapshot().refused).toBe(2);
+	});
+
+	it('refuses a copied placeholder, also under a new id and after the load', () => {
+		const controller = createProgressiveDeckController(3);
+		const current = deck();
+		expect(pendingSlidesIntact([...current, pendingSlide(1)])).toBe(false);
+		const copy = { ...structuredClone(current[1]!), id: 'slide-copy' };
+		expect(controller.acceptSlides(current, [...current, copy])).toBe(current);
+		controller.finish();
+		expect(controller.acceptSlides(current, [parsed(0), copy])).toBe(current);
+	});
+
+	it('fills a list computed before a slide arrived', () => {
+		const controller = createProgressiveDeckController(3);
+		const stale = deck();
+		controller.arrive(1, parsed(1, 'arrived'));
+		const [, second] = controller.acceptSlides(stale, stale);
+		expect(second?.notes).toBe('arrived');
+	});
+});
+
+describe('settlePendingSlides', () => {
+	it('drops slides the parser skipped, keeps edits and adds the load warnings', () => {
+		const edited = { ...parsed(0), notes: 'edited' };
+		const warning = { code: 'X', message: 'x', severity: 'warning' } as never;
+		const settled = settlePendingSlides(
+			[edited, pendingSlide(1), pendingSlide(2)],
+			new Map([[2, parsed(2)]]),
+			[
+				{ ...parsed(0), warnings: [warning] },
+				{ ...parsed(2), warnings: [] },
+			],
+		);
+		expect(settled.map((slide) => slide.id)).toEqual(['slide1', 'slide3']);
+		expect(settled[0]).toMatchObject({ notes: 'edited', warnings: [warning] });
 	});
 });

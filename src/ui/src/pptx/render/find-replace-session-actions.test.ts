@@ -1,6 +1,7 @@
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
+import { pendingSlide } from './controller/progressive-deck-controller';
 import { INITIAL_FIND_REPLACE_SESSION, findReplaceStatus } from './find-replace-session';
 import type { FindReplaceSession, FindReplaceTarget } from './find-replace-session';
 import { findReplaceSessionActions } from './find-replace-session-actions';
@@ -167,4 +168,19 @@ describe('findReplaceSessionActions', () => {
 		h.actions.search();
 		expect(findReplaceStatus(h.session())).toStrictEqual({ current: 1, total: 3 });
 	});
+});
+
+it('replaces one match but not all while slides are still parsing', () => {
+	const slides = [...deck(), pendingSlide(2)];
+	let session: FindReplaceSession = INITIAL_FIND_REPLACE_SESSION;
+	const commit = vi.fn<FindReplaceSessionHost['commit']>();
+	const actions = findReplaceSessionActions(
+		{ get: () => session, set: (next) => (session = next) },
+		{ slides: () => slides, commit, navigate: () => {} },
+	);
+	actions.search({ query: 'foo' });
+	actions.setReplacement('baz');
+	expect(actions.replaceAll()).toBe(0);
+	expect(commit).not.toHaveBeenCalled();
+	expect(actions.replaceCurrent()).toBe(1);
 });

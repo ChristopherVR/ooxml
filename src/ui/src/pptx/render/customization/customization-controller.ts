@@ -22,6 +22,7 @@ import { FONT_DOWNLOAD_SETTING_ID, hostFontDownloadLock } from '../options/font-
 import type { ViewerOptionPrimitive } from '../options/viewer-options';
 import type { RibbonContextualTabId, ToolbarButtonId, ToolbarTabId } from '../toolbar-actions';
 import { createViewerStore } from '../viewer-store';
+import { withDeckLoading } from './customization-deck-loading';
 import { mergeCustomization, toggleInList, withRecordEntry } from './customization-merge';
 import { resolveCustomization } from './customization-resolve';
 import type { ResolvedCustomization } from './customization-resolve';
@@ -125,6 +126,11 @@ export interface ViewerCustomizationController {
 	 * beside the customisation like {@link setAllowExternalContent}.
 	 */
 	setGoogleFonts(host: GoogleFontsOption | undefined): void;
+	/**
+	 * While a long deck is open for editing but still parsing, leave out the commands that need
+	 * all of it (`withDeckLoading`). `getCustomization` never shows them.
+	 */
+	setDeckLoading(loading: boolean): void;
 }
 
 /** The host switches folded into the resolved locks. */
@@ -132,6 +138,7 @@ interface HostLocks {
 	allowExternalContent: boolean | undefined;
 	/** From `hostFontDownloadLock`: the value the host `googleFonts` forces. */
 	allowFontDownloads: boolean | undefined;
+	deckLoading: boolean;
 }
 
 interface State extends HostLocks {
@@ -140,7 +147,9 @@ interface State extends HostLocks {
 }
 
 function stateOf(customization: ViewerCustomization, host: HostLocks): State {
-	const resolved = resolveCustomization(customization);
+	const resolved = resolveCustomization(
+		host.deckLoading ? withDeckLoading(customization) : customization,
+	);
 	const { allowExternalContent, allowFontDownloads } = host;
 	if (allowExternalContent === undefined && allowFontDownloads === undefined) {
 		return { customization, ...host, resolved };
@@ -156,6 +165,7 @@ function hostLocksOf(state: State): HostLocks {
 	return {
 		allowExternalContent: state.allowExternalContent,
 		allowFontDownloads: state.allowFontDownloads,
+		deckLoading: state.deckLoading,
 	};
 }
 
@@ -164,7 +174,10 @@ export function createCustomizationController(
 	initial?: ViewerCustomization,
 ): ViewerCustomizationController {
 	const store = createViewerStore<State>(
-		stateOf({ ...initial }, { allowExternalContent: undefined, allowFontDownloads: undefined }),
+		stateOf(
+			{ ...initial },
+			{ allowExternalContent: undefined, allowFontDownloads: undefined, deckLoading: false },
+		),
 	);
 	const current = (): ViewerCustomization => store.getState().customization;
 	const set = (next: ViewerCustomization): void =>
@@ -289,6 +302,11 @@ export function createCustomizationController(
 				store.setState(
 					stateOf(current(), { ...hostLocksOf(store.getState()), allowExternalContent: next }),
 				);
+			}
+		},
+		setDeckLoading: (deckLoading) => {
+			if (deckLoading !== store.getState().deckLoading) {
+				store.setState(stateOf(current(), { ...hostLocksOf(store.getState()), deckLoading }));
 			}
 		},
 		setGoogleFonts: (host) => {

@@ -122,6 +122,11 @@ export const translations = {
 	'pptx.toolbar.save': 'Guardar',
 	'pptx.settings.done': 'Hecho',
 	'pptx.viewer.loading': 'Cargando presentación…',
+	'pptx.viewer.loadingSlides': 'Cargando diapositivas ({{loaded}} de {{total}})…',
+	'pptx.viewer.loadingSlidesQueued':
+		'La presentación se guardará cuando se hayan cargado todas las diapositivas.',
+	'pptx.viewer.loadingSlidesRefused':
+		'Ese comando necesita todas las diapositivas. Inténtelo de nuevo cuando la presentación se haya cargado.',
 	'pptx.viewer.loadingFonts': 'Descargando fuentes ({{loaded}} de {{total}})…',
 	'pptx.viewer.encrypted': 'Esta presentación está protegida con contraseña y no se puede abrir.',
 	'pptx.viewer.loadError': 'No se pudo cargar la presentación.',
