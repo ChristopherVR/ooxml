@@ -199,10 +199,37 @@ function firstBeside(
 }
 
 /**
+ * The nearest element `accepts` takes to where removed content stood between `from` and `to`, the rows
+ * or cells beside it in the direction of the search: what stands between them comes first.
+ */
+function nearestTo(
+	from: XmlElement | undefined,
+	to: XmlElement | undefined,
+	forward: boolean,
+	accepts: (element: XmlElement) => boolean,
+): XmlElement | undefined {
+	if (from) return firstBeside(from, forward, accepts);
+	if (!to) return undefined;
+	const parent = to.parentNode!;
+	let node: Node | null = forward ? parent.firstChild : parent.lastChild;
+	for (; node; node = forward ? node.nextSibling : node.previousSibling) {
+		const found = firstIn(node, forward, accepts);
+		if (found) return found;
+		if (node === to) break;
+	}
+	return firstBeside(to, forward, accepts);
+}
+
+/** Whether an element is a paragraph, or the edge `local` of comment `id`. */
+const paragraphOrEdge = (local: string, id: string | null) => (node: XmlElement) =>
+	named(node, 'p') || (named(node, local) && markerId(node) === id);
+
+/**
  * Does the same for the comment ranges whose edges stand between paragraphs, which the paragraph
  * writer leaves alone: an edge moves beside the paragraph next to the removed content, and the
  * reference run that anchors the comment goes with its end. Where no row or cell is left on that
- * side, that is the next paragraph after the row or table, or the last one before it.
+ * side, that is the next paragraph after the row or table, or the last one before it. An edge never
+ * passes the other edge of its comment: it stops beside it, and the comment is then on no text.
  */
 export function moveCommentEdges(
 	doc: XmlDocument,
@@ -218,30 +245,34 @@ export function moveCommentEdges(
 		for (const marker of edges(element, 'commentRangeStart')) {
 			const id = markerId(marker);
 			if (insideParagraph(marker) || !survives('commentRangeEnd', id)) continue;
-			// Past the last row the range may end before the next paragraph: it stays in order.
-			const target =
-				(after && edgeParagraph(after, false)) ??
-				(before &&
-					firstBeside(
-						before,
-						true,
-						(node) => named(node, 'p') || (named(node, 'commentRangeEnd') && markerId(node) === id),
-					));
+			const target = nearestTo(before, after, true, paragraphOrEdge('commentRangeEnd', id));
 			target?.parentNode!.insertBefore(marker, target);
 		}
-		const last =
-			(before && edgeParagraph(before, true)) ??
-			(after && firstBeside(after, false, (node) => named(node, 'p')));
-		if (!last) continue;
-		for (const marker of edges(element, 'commentRangeEnd'))
-			if (!insideParagraph(marker) && survives('commentRangeStart', markerId(marker)))
-				last.parentNode!.insertBefore(marker, last.nextSibling);
+		for (const marker of edges(element, 'commentRangeEnd')) {
+			const id = markerId(marker);
+			if (insideParagraph(marker) || !survives('commentRangeStart', id)) continue;
+			const target = nearestTo(after, before, false, paragraphOrEdge('commentRangeStart', id));
+			target?.parentNode!.insertBefore(marker, target.nextSibling);
+		}
 		for (const reference of edges(element, 'commentReference')) {
 			const end = edges(root, 'commentRangeEnd').find(
 				(candidate) => markerId(candidate) === markerId(reference),
 			);
 			const run = reference.parentNode as XmlElement;
-			if (end && !insideParagraph(end) && isCommentReferenceRun(run)) last.appendChild(run);
+			if (!end || insideParagraph(end) || !isCommentReferenceRun(run)) continue;
+			// The reference follows the range: at the end of the paragraph the range ends after, or
+			// first in the next one when the range holds no text any more.
+			const last = firstBeside(
+				end,
+				false,
+				paragraphOrEdge('commentRangeStart', markerId(reference)),
+			);
+			if (last && named(last, 'p')) last.appendChild(run);
+			else {
+				const next = firstBeside(end, true, (node) => named(node, 'p'));
+				const properties = next && first(next, 'pPr');
+				next?.insertBefore(run, properties ? properties.nextSibling : next.firstChild);
+			}
 		}
 	}
 }

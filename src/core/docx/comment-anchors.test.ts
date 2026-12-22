@@ -354,4 +354,23 @@ describe('comment anchors at character precision', () => {
 			`${row('b')}</w:tbl>`;
 		expect(await without(first, 1, 0)).toEqual(['before[0]', 'b']);
 	});
+
+	it('keeps a comment that held only the deleted row off the text around it', async () => {
+		const cell = (text: string) => `<w:tc><w:p>${run(text)}</w:p></w:tc>`;
+		const reference = '<w:r><w:commentReference w:id="0"/></w:r>';
+		const loaded = await loadDocx(
+			await docx(
+				`<w:p>${run('before')}</w:p>${start(0)}<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>` +
+					`<w:tr>${cell('a')}${end(0)}<w:tc><w:p>${run('b')}${reference}</w:p></w:tc></w:tr>` +
+					`<w:tr>${cell('c')}${cell('d')}</w:tr></w:tbl><w:p>${run('after')}</w:p>`,
+			),
+		);
+		const blocks = [...loaded.model.blocks];
+		blocks[1] = deleteRow(blocks[1] as Table, 0)!;
+		const saved = await loaded.save({ ...loaded.model, blocks });
+		const xml = await bodyXml(saved);
+		expect(xml.indexOf('<w:commentRangeStart')).toBeLessThan(xml.indexOf('<w:commentRangeEnd'));
+		expect(xml.indexOf('<w:commentRangeEnd')).toBeLessThan(xml.indexOf('<w:commentReference'));
+		expect(shape((await loadDocx(saved)).model.blocks)).toEqual(['before', 'c', 'd', 'after']);
+	});
 });
