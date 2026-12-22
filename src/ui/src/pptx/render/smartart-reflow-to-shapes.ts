@@ -18,7 +18,11 @@ import type {
 	SmartArtLayout,
 	SmartArtStyle,
 } from 'ooxml-core/pptx';
-import { applySmartArtQuickStyle3d, reflowSmartArtPictures } from 'ooxml-core/pptx';
+import {
+	applySmartArtQuickStyle3d,
+	projectSmartArtNodeText,
+	reflowSmartArtPictures,
+} from 'ooxml-core/pptx';
 
 import { computeSmartArtElementLayout } from './smartart-layout';
 import { flattenNodes } from './smartart-layout-helpers';
@@ -157,7 +161,14 @@ export function reflowToDrawingShapes(
 		const rn = layoutResult.nodes[i];
 		const sourceNode = flat[i];
 		const nodeId = sourceNode?.id ?? rn.key;
-		shapes.push(renderedNodeToShape(rn, nodeId, family));
+		const shape = renderedNodeToShape(rn, nodeId, family);
+		// The drawing text is plain: words with a look of their own keep it in the segments.
+		if (sourceNode?.paragraphs?.length && shape.text === sourceNode.text) {
+			shape.textSegments = projectSmartArtNodeText(sourceNode, {
+				...(shape.fontSize !== undefined && { fontSize: shape.fontSize }),
+			});
+		}
+		shapes.push(shape);
 	}
 
 	return shapes;
