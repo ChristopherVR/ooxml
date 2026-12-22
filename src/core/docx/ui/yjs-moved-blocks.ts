@@ -5,6 +5,7 @@
 import type { Node, Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import * as Y from 'yjs';
+import { MOVED_BLOCKS_META } from './shared-document';
 
 /** The binding's record of the node that each element of the room shows. */
 type Mapping = Pick<Map<object, Node | Node[]>, 'get' | 'delete'>;
@@ -29,12 +30,24 @@ function longestRise(values: readonly number[]): Set<number> {
 	return kept;
 }
 
-/** Adds the ids of the blocks that the steps of `tr` put in: of two that changed places, the one dragged. */
+/**
+ * Adds the ids of the blocks that `tr` put in: of two that changed places, the one dragged. A block
+ * at an open end of a step only joins what is beside it.
+ */
 export function addPlacedBlocks(tr: Transaction, placed: Set<unknown>): void {
-	for (const step of tr.steps)
-		(step as { slice?: Slice }).slice?.content.forEach((block) => {
+	const moved = tr.getMeta(MOVED_BLOCKS_META) as readonly unknown[] | undefined;
+	if (moved) {
+		for (const id of moved) placed.add(id);
+		return;
+	}
+	for (const step of tr.steps) {
+		const { slice } = step as { slice?: Slice };
+		slice?.content.forEach((block, _offset, index) => {
+			if (index === 0 && slice.openStart) return;
+			if (index === slice.content.childCount - 1 && slice.openEnd) return;
 			if (block.isBlock && block.attrs.id) placed.add(block.attrs.id);
 		});
+	}
 }
 
 /** The place of each id in `ids`; undefined when one is missing or there twice. */
@@ -47,8 +60,9 @@ function placesOf(ids: readonly unknown[]): Map<unknown, number> | undefined {
 
 /**
  * Before the binding writes `doc` to `fragment`: gives each top-level block that moved a new, empty
- * element in its new place, for the binding to fill in the same transaction. `placed` holds the ids
- * of the blocks the edit put in (`addPlacedBlocks`). Returns how many moved.
+ * element in its new place, for the binding to fill in the same transaction. Blocks added or taken
+ * out in the same edit are too, so that the binding finds each block of `doc` in its own place.
+ * `placed` holds the ids of the blocks the edit put in (`addPlacedBlocks`). Returns how many moved.
  */
 export function renewMovedBlocks(
 	fragment: Y.XmlFragment,
@@ -79,22 +93,17 @@ export function renewMovedBlocks(
 	const others = common.filter((block) => !placed.has(block.attrs.id)).map(placeOf);
 	if (dragged.length === moved.length && longestRise(others).size === others.length)
 		moved = dragged;
-	for (const place of moved.map(placeOf).sort((a, b) => b - a)) {
+	if (!moved.length) return 0;
+	const renewed = new Set(moved);
+	const stay = new Set(common.filter((block) => !renewed.has(block)).map(placeOf));
+	for (let place = were.length - 1; place >= 0; place--) {
+		if (stay.has(place)) continue;
 		mapping.delete(were[place]!);
 		fragment.delete(left + place, 1);
 	}
-	if (!moved.length) return 0;
-	const renewed = new Set(moved);
-	const taken = new Set(moved.map(placeOf));
-	let at = left;
-	let reached = -1;
-	for (const block of common) {
-		if (renewed.has(block)) fragment.insert(at++, [new Y.XmlElement(block.type.name)]);
-		else {
-			// Blocks taken out in the same edit are still there, and count until the binding is done.
-			for (reached++; reached < placeOf(block); reached++) if (!taken.has(reached)) at++;
-			at++;
-		}
-	}
+	are.forEach((block, index) => {
+		if (!places.has(block.attrs.id) || renewed.has(block))
+			fragment.insert(left + index, [new Y.XmlElement(block.type.name)]);
+	});
 	return moved.length;
 }

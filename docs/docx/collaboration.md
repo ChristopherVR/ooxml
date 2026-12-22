@@ -149,6 +149,10 @@ A paragraph that is dragged in a Yjs room is taken out and put in again, as cutt
 pasting does. What others type in the paragraphs around it at the same time stays where
 they typed it. What they type in the dragged paragraph itself before the move reaches
 them is lost. A paragraph that two people move at the same time is there twice, whole.
+One that somebody moves while another deletes it stays, in its new place. Sorting places
+most of the selected paragraphs anew, so it counts as moving them; moving a heading up or
+down in the Outline view moves the part with fewer paragraphs of the two that change places. A copy
+leaves its source as it is, wherever the copy is put.
 In a table cell a dragged paragraph is still written as a change of the text in its place,
 so two people who do that at once can mix letters of two paragraphs.
 

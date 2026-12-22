@@ -34,7 +34,11 @@ const ORDERS = [
 	[2, 1, 3],
 ];
 
-function room(names: readonly string[], ids: readonly number[]) {
+function room(
+	names: readonly string[],
+	ids: readonly number[],
+	texts: readonly string[] = ['one', 'two', 'three', 'four'],
+) {
 	let online = true;
 	const hub = createMemoryHub({ filter: () => online });
 	const joined = names.map((name, index) => {
@@ -57,7 +61,7 @@ function room(names: readonly string[], ids: readonly number[]) {
 		editors.push(editor);
 		if (index === 0) {
 			const model = createDocument();
-			model.blocks = ['one', 'two', 'three', 'four'].map((text, at) => ({
+			model.blocks = texts.map((text, at) => ({
 				type: 'paragraph',
 				id: `p${at}`,
 				runs: [{ text }],
@@ -117,6 +121,22 @@ function drag(view: EditorView, from: number, to: number) {
 	view.dispatch(tr.insert(tr.mapping.map(starts[to]!), node));
 }
 
+/** Drops the paragraph `name` with its mark at the start of `target`, as the browser's drag does. */
+function drop(view: EditorView, name: string, target: string, move: boolean) {
+	const starts = new Map<string, number>();
+	view.state.doc.forEach((node, pos) => starts.set(node.textContent, pos + 1));
+	const from = starts.get(name)!;
+	view.dispatch(
+		view.state.tr.setSelection(TextSelection.create(view.state.doc, from, from + name.length + 2)),
+	);
+	view.dragging = { slice: view.state.selection.content(), move };
+	// jsdom has no layout and no DragEvent.
+	view.posAtCoords = () => ({ pos: starts.get(target)!, inside: -1, affinity: 0 });
+	const event = new Event('drop', { bubbles: true, cancelable: true });
+	Object.assign(event, { dataTransfer: { getData: () => '' }, ctrlKey: !move, altKey: !move });
+	view.dom.dispatchEvent(event);
+}
+
 type Move = (ada: EditorView, bob: EditorView) => void;
 const MOVES: [string, Move][] = [
 	[
@@ -148,9 +168,8 @@ const CASES = ORDERS.flatMap((ids) =>
 	MOVES.map(([name, move]) => [`${name}, ${ids[0]! < ids[1]! ? 'Ada' : 'Bob'} first`, move, ids]),
 ) as [name: string, move: Move, ids: number[]][];
 
-/** The moves of one paragraph by both, after which two have one id; a pasted one can get its own. */
+/** The moves of one paragraph by both, after which two have one id; a pasted one gets its own. */
 const REPEATS = [
-	'cut and pasted to the same place',
 	'dragged, 1 to 0 and 1 to 3',
 	'dragged, 1 to 3 and 1 to 3',
 	'dragged, 0 to 2 and 0 to 3',
@@ -213,15 +232,15 @@ describe('text two people moved while apart', () => {
 	});
 });
 
-describe('a paragraph one person drags', () => {
-	const whole = (view: EditorView) => paragraphs(view).map(({ text }) => text);
-	const type = (view: EditorView, name: string, text: string) => {
-		view.state.doc.forEach((node, pos) => {
-			if (node.textContent === name)
-				view.dispatch(view.state.tr.insertText(text, pos + 1 + node.content.size));
-		});
-	};
+const whole = (view: EditorView) => paragraphs(view).map(({ text }) => text);
+const type = (view: EditorView, name: string, text: string) => {
+	view.state.doc.forEach((node, pos) => {
+		if (node.textContent === name)
+			view.dispatch(view.state.tr.insertText(text, pos + 1 + node.content.size));
+	});
+};
 
+describe('a paragraph one person drags', () => {
 	it.each([
 		[1, 0],
 		[1, 3],
@@ -273,5 +292,101 @@ describe('a paragraph one person drags', () => {
 		await settle();
 		expect(bob!.state.selection.$head.parent.textContent).toBe('three');
 		expect(bob!.state.selection.$head.parentOffset).toBe(2);
+	});
+
+	it('is the one renewed when it is dropped as a drag drops it, with its paragraph mark', async () => {
+		for (const [name, target] of [
+			['two', 'four'],
+			['three', 'one'],
+		] as const)
+			for (const typed of ['one', 'two', 'three', 'four']) {
+				if (typed === name) continue;
+				const { editors: all, leave, meet } = room(['Ada', 'Bob'], [1, 2]);
+				const [ada, bob] = all.map(viewOf);
+				await settle();
+				const ids = new Map(paragraphs(ada!).map(({ id, text }) => [text, id]));
+				leave();
+				drop(ada!, name, target, true);
+				expect(new Map(paragraphs(ada!).map(({ id, text }) => [text, id]))).toEqual(ids);
+				const expected = whole(ada!).map((text) => (text === typed ? `${text}!` : text));
+				type(bob!, typed, '!');
+				await meet();
+				expect(whole(ada!)).toEqual(expected);
+				expect(whole(bob!)).toEqual(expected);
+			}
+	});
+
+	it('goes back on undo when it is empty, and leaves no other', async () => {
+		const { editors: all } = room(['Ada', 'Bob'], [1, 2], ['one', '', 'three', 'four']);
+		const [ada, bob] = all.map(viewOf);
+		await settle();
+		drag(ada!, 1, 3);
+		await settle();
+		const binding = wordYjsPluginKey.getState(ada!.state)!;
+		binding.undo();
+		await settle();
+		for (const view of [ada!, bob!]) expect(whole(view)).toEqual(['one', '', 'three', 'four']);
+		binding.redo();
+		await settle();
+		for (const view of [ada!, bob!]) expect(whole(view)).toEqual(['one', 'three', '', 'four']);
+	});
+
+	it.each([
+		['one goes', [2, 3, 0]],
+		['one is added', [1, 2, 'new', 3, 0]],
+		['one goes and one is added', [2, 'new', 3, 0]],
+	] as [string, (number | string)[]][])(
+		'leaves the others whole when in the same edit %s',
+		async (_name, order) => {
+			for (const name of ['three', 'four']) {
+				const { editors: all, leave, meet } = room(['Ada', 'Bob'], [1, 2]);
+				const [ada, bob] = all.map(viewOf);
+				await settle();
+				leave();
+				const { doc, schema, tr } = ada!.state;
+				const nodes = order.map((each) =>
+					typeof each === 'number'
+						? doc.child(each)
+						: schema.nodes.paragraph!.create({ id: each }, schema.text(each)),
+				);
+				ada!.dispatch(tr.replaceWith(0, doc.content.size, nodes));
+				const expected = whole(ada!).map((text) => (text === name ? `${text}!` : text));
+				type(bob!, name, '!');
+				await meet();
+				expect(whole(ada!)).toEqual(expected);
+				expect(whole(bob!)).toEqual(expected);
+			}
+		},
+	);
+});
+
+describe('a paragraph one person copies', () => {
+	const copies: [string, (view: EditorView) => void][] = [
+		['by an edit', (view) => void view.dispatch(view.state.tr.insert(0, view.state.doc.child(2)))],
+		['with Ctrl and a drag', (view) => drop(view, 'three', 'one', false)],
+	];
+	it.each(copies)('above itself %s leaves the source to the others', async (_name, copy) => {
+		const { editors: all, leave, meet } = room(['Ada', 'Bob'], [1, 2]);
+		const [ada, bob] = all.map(viewOf);
+		await settle();
+		const ids = paragraphs(bob!).map(({ id }) => id);
+		leave();
+		copy(ada!);
+		type(bob!, 'three', '!');
+		const at = paragraphs(bob!).findIndex(({ text }) => text === 'three!');
+		let start = 1;
+		for (let index = 0; index < at; index++) start += bob!.state.doc.child(index).nodeSize;
+		bob!.dispatch(bob!.state.tr.setSelection(TextSelection.create(bob!.state.doc, start + 2)));
+		await meet();
+		for (const view of [ada!, bob!]) {
+			const now = paragraphs(view);
+			expect(now.map(({ text }) => text)).toEqual(['three', 'one', 'two', 'three!', 'four']);
+			expect(now.slice(1).map(({ id }) => id)).toEqual(ids);
+		}
+		const { $head } = bob!.state.selection;
+		expect([$head.parent.textContent, $head.parentOffset]).toEqual(['three!', 2]);
+		wordYjsPluginKey.getState(bob!.state)!.undo();
+		await settle();
+		expect(paragraphs(ada!)[3]!.text).toBe('three');
 	});
 });

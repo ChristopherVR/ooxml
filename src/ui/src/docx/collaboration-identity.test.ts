@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Fragment, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { DocumentModel, Paragraph, Table } from 'ooxml-core/docx';
 import { createDocument } from 'ooxml-core/docx';
@@ -38,6 +39,32 @@ describe('collaboration document identities', () => {
 		expect(new Set(ids(rightDoc)).size).toBe(2);
 		expect(ids(leftDoc)[1]).not.toBe(ids(rightDoc)[1]);
 		expect(ids(leftDoc)[1]).toMatch(/^dve-paragraph-/);
+	});
+
+	it('leaves the id to the paragraph that had it, and to its text', () => {
+		const paragraph = (id: string, value: string) =>
+			schema.nodes.paragraph.create({ id }, value ? [schema.text(value)] : []);
+		const doc = schema.nodes.doc.create(null, [
+			paragraph('a', 'one'),
+			paragraph('b', 'two'),
+			paragraph('c', 'three'),
+		]);
+		const state = EditorState.create({ doc });
+		const after = (tr: typeof state.tr) => {
+			const edited = state.apply(tr);
+			const from = { doc, maps: tr.mapping.maps };
+			const repair = repairCollaborativeDocumentIds(edited, 'peer', undefined, from);
+			return (repair ? edited.apply(repair) : edited).doc.children.map(
+				(node) => `${node.textContent}:${node.attrs.id.length === 1 ? node.attrs.id : 'new'}`,
+			);
+		};
+		const three = 'three:c';
+		expect(after(state.tr.insert(0, doc.child(1)))).toEqual(['two:new', 'one:a', 'two:b', three]);
+		expect(after(state.tr.split(7))).toEqual(['one:a', 't:b', 'wo:new', three]);
+		expect(after(state.tr.split(6))).toEqual(['one:a', ':new', 'two:b', three]);
+		// "two" dragged with its mark to the start of "one", whose paragraph then begins with it.
+		const slice = new Slice(Fragment.from([doc.child(1), paragraph('c', '')]), 1, 1);
+		expect(after(state.tr.delete(5, 10).replace(1, 1, slice))).toEqual(['two:b', 'one:a', three]);
 	});
 
 	const text = (id: string, value: string): Paragraph => ({

@@ -5,6 +5,7 @@ import { paragraphStyleId, styleCatalogsOf, type StyleCatalogs } from '../edit-s
 import type { DocumentModel, Paragraph, ParagraphStyleCatalog } from '../model';
 import { resolveParagraphFormatting } from '../paragraph-styles';
 import { headingLevel } from '../table-of-contents';
+import { MOVED_BLOCKS_META } from './shared-document';
 
 export const OUTLINE_BODY = 10;
 
@@ -125,6 +126,11 @@ export function moveOutline(
 	const right = state.doc.slice(second.pos, end).content;
 	const shift = direction === 1 ? right.size : -left.size;
 	const tr = state.tr.replaceWith(first.pos, end, Fragment.empty.append(right).append(left));
+	const moved = direction === 1 ? left : right;
+	tr.setMeta(
+		MOVED_BLOCKS_META,
+		moved.content.map((block) => block.attrs.id),
+	);
 	return tr.setSelection(
 		TextSelection.between(tr.doc.resolve(anchor + shift), tr.doc.resolve(head + shift)),
 	);

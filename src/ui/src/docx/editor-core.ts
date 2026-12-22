@@ -731,6 +731,10 @@ export class EditorCore {
 							applied,
 							this.collab.client?.clientId ?? String(this.collab.yjs!.session.clientId),
 							this.collab.ids,
+							{
+								doc: previousDoc,
+								maps: result.transactions.flatMap(({ mapping }) => mapping.maps),
+							},
 						)
 					: assignMissingParagraphIds(applied, result.transactions);
 		const next = repaired ? applied.apply(repaired) : applied;

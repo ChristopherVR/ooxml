@@ -25,3 +25,6 @@ export function sharedNoteId(used: Iterable<string>): string {
 	if (taken.has(String(id))) throw new Error(`The document has more than ${MAX_NOTE_ID} notes.`);
 	return String(id);
 }
+
+/** On a transaction that puts more blocks in than it moves: the ids of those it moves. */
+export const MOVED_BLOCKS_META = 'dve-moved-blocks';

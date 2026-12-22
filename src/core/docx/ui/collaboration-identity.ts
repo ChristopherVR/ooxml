@@ -1,4 +1,6 @@
+import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import { Mapping, type StepMap } from 'prosemirror-transform';
 import { createIdGenerator } from '../../collab/identity';
 import { mapStoryBlocks } from '../cell-blocks';
 import { isCommentPoint } from '../comment-points';
@@ -13,6 +15,7 @@ import {
 import { commentIdsFromNode } from './comment-anchors';
 import { withoutCommentAnchors } from './comment-commands';
 import { CONTROL_EDIT_META } from './content-control-commands';
+import { MOVED_BLOCKS_META } from './shared-document';
 import { UNRECORDED_META } from './track-changes-mode';
 
 /** Generates collision-resistant document IDs within one unique client session. */
@@ -21,35 +24,101 @@ export function createCollaborationIdGenerator(clientId: string): (kind: string)
 	return createIdGenerator(clientId, 'dve');
 }
 
-/** Repairs missing or duplicate block IDs on local transactions. */
+/** An edit: the document before it, and the step maps that lead to the one after it. */
+export interface EditFrom {
+	doc: Node;
+	maps: readonly StepMap[];
+}
+
+const hasId = (node: Node) => node.type.name === 'paragraph' || node.type.name === 'table';
+
+/**
+ * Where the paragraphs and tables of the document before an edit are in `doc`: their ids, by the
+ * position of the block each is now. A block is where it starts, unless all of its text is in a
+ * later one (text put in at the start of a paragraph can end it there and leave the rest to a new
+ * paragraph).
+ */
+function idsAfter({ doc: before, maps }: EditFrom, doc: Node): Map<number, string> {
+	const mapping = new Mapping([...maps]);
+	const found = new Map<number, string>();
+	before.descendants((node, pos) => {
+		if (!hasId(node) || !node.attrs.id) return;
+		const id = String(node.attrs.id);
+		const start = mapping.mapResult(pos, 1);
+		const end = mapping.mapResult(pos + node.nodeSize - 1, 1);
+		let at = start.deletedAfter ? undefined : start.pos;
+		const $end = end.deletedAfter ? undefined : doc.resolve(end.pos);
+		if ($end?.depth) {
+			const last = $end.before();
+			if (at === undefined || (node.content.size && mapping.map(pos + 1, 1) > last)) at = last;
+		}
+		const now = at === undefined ? null : doc.nodeAt(at);
+		if (at === undefined || now?.type !== node.type) return;
+		// Of joined paragraphs, the one whose id the text has now.
+		if (!found.has(at) || now.attrs.id === id) found.set(at, id);
+	});
+	return found;
+}
+
+/**
+ * Repairs missing or duplicate block IDs on local transactions. Of blocks with one id, the one that
+ * had it before the edit `from` keeps it, wherever a copy was put; without `from`, the first does.
+ * With `from`, a paragraph that the edit took out and put in elsewhere has its own id there too.
+ */
 export function repairCollaborativeDocumentIds(
 	state: EditorState,
 	clientId: string,
 	idGenerator = createCollaborationIdGenerator(clientId),
+	from?: EditFrom,
 ): Transaction | null {
+	const blocks: { node: Node; pos: number; id: string }[] = [];
 	const reserved = new Set<string>();
-	const seen = new Set<string>();
-	state.doc.descendants((node) => {
-		if ((node.type.name === 'paragraph' || node.type.name === 'table') && node.attrs.id)
-			reserved.add(String(node.attrs.id));
-	});
-	let transaction = state.tr;
+	let repeated = false;
 	state.doc.descendants((node, pos) => {
-		if (node.type.name !== 'paragraph' && node.type.name !== 'table') return;
+		if (!hasId(node)) return;
 		const id = String(node.attrs.id || '');
-		if (id && !seen.has(id)) {
-			seen.add(id);
-			return;
-		}
-		let generated = '';
-		const kind = node.type.name === 'table' ? 'table' : 'paragraph';
-		do generated = idGenerator(kind);
-		while (reserved.has(generated));
-		reserved.add(generated);
-		seen.add(generated);
-		transaction = transaction.setNodeMarkup(pos, undefined, { ...node.attrs, id: generated });
+		blocks.push({ node, pos, id });
+		if (!id || reserved.has(id)) repeated = true;
+		reserved.add(id);
 	});
-	return transaction.docChanged ? transaction : null;
+	if (!repeated) return null;
+	const kept = from ? idsAfter(from, state.doc) : new Map<number, string>();
+	const taken = new Set(kept.values());
+	for (const id of taken) reserved.add(id);
+	const gone: Node[] = [];
+	from?.doc.descendants((node) => {
+		if (hasId(node) && node.attrs.id && !reserved.has(String(node.attrs.id))) gone.push(node);
+	});
+	const moved: string[] = [];
+	/** The id of the paragraph with this content that the edit took out. */
+	const back = (node: Node): string | undefined => {
+		const index = gone.findIndex(
+			(each) => each.type === node.type && each.content.eq(node.content),
+		);
+		if (index < 0) return undefined;
+		const id = String(gone.splice(index, 1)[0]!.attrs.id);
+		moved.push(id);
+		return id;
+	};
+	const { tr } = state;
+	for (const { node, pos, id } of blocks) {
+		let own = kept.get(pos);
+		if (own === undefined && id && !taken.has(id)) {
+			taken.add(id);
+			continue;
+		}
+		if (own === id) continue;
+		own ??= back(node);
+		if (own === undefined) {
+			const kind = node.type.name === 'table' ? 'table' : 'paragraph';
+			do own = idGenerator(kind);
+			while (reserved.has(own));
+		}
+		reserved.add(own);
+		taken.add(own);
+		tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: own });
+	}
+	return tr.docChanged ? tr.setMeta(MOVED_BLOCKS_META, moved) : null;
 }
 
 /** @deprecated Use repairCollaborativeDocumentIds to include table IDs as well. */

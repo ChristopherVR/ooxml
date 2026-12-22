@@ -243,6 +243,8 @@ export class WordYjsCollaboration {
 									renewMovedBlocks(this.fragment, doc, binding.mapping, this.placed);
 									this.placed.clear();
 									write.call(binding, doc);
+									// Here, not after: undo leaves a paragraph with a text it did not put in.
+									seedEmptyParagraphText(this.fragment);
 								}, ySyncPluginKey);
 						const added = ({ stackItem }: { stackItem: { meta: Map<unknown, unknown> } }) => {
 							const binding = ySyncPluginKey.getState(view.state)?.binding;
