@@ -9,6 +9,16 @@ definePptxNotesPage(customElements);
 beforeAll(async () => void (await loadOnDemand()), 120_000);
 afterEach(() => document.body.replaceChildren());
 
+/** Without a notes placeholder, a loose text box may be the notes of an older deck. */
+const body = {
+	id: 'body',
+	type: 'text',
+	placeholderType: 'body',
+	x: 72,
+	y: 480,
+	width: 576,
+	height: 180,
+};
 const box = { id: 'box', type: 'text', x: 100, y: 700, width: 200, height: 40, text: 'Box' };
 
 /** A page whose host applies what it reports, as every binding does. */
@@ -35,7 +45,14 @@ function mount(shapes: object[] = [box], canEdit = true) {
 	view.addEventListener('notes-page-close', closed);
 	view.state = {
 		slides: [
-			{ id: 's1', rId: '', slideNumber: 1, elements: [], notes: 'Notes', notesShapes: shapes },
+			{
+				id: 's1',
+				rId: '',
+				slideNumber: 1,
+				elements: [],
+				notes: 'Notes',
+				notesShapes: [body, ...shapes],
+			},
 		] as unknown as PptxSlide[],
 		slideIndex: 0,
 		canvasSize: { width: 960, height: 540 },

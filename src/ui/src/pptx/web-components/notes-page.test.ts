@@ -163,9 +163,12 @@ describe('pptx-ui-notes-page', () => {
 			);
 		for (const target of [$('[data-action="next"]'), document.body]) {
 			press(target, 'Delete');
-			press(target, 'z', { ctrlKey: true });
 		}
 		expect(seen).not.toHaveBeenCalled();
+		// Outside a text field, Undo is the editor's: moved objects come back with it.
+		press($('[data-action="next"]'), 'z', { ctrlKey: true });
+		expect(seen).toHaveBeenCalledOnce();
+		seen.mockClear();
 		press(document.body, 'PageDown');
 		expect(view.state!.slideIndex).toBe(1);
 		press(document.body, 's', { ctrlKey: true });

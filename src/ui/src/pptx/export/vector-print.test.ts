@@ -29,9 +29,12 @@ function planned(slides: PptxSlide[]): PrintJobPlan {
 
 const failureLabel = (slideNumber: number, failure: string) => `Slide ${slideNumber} ${failure}`;
 const notes = (html: string | undefined) =>
-	[...decodeURIComponent(html ?? '').matchAll(/>(Slide \d+ (?:failed|tooLarge))</gu)].map(
-		(match) => match[1],
-	);
+	// Only the pictures are encoded; a style sheet has a bare percent sign.
+	[
+		...(html ?? '')
+			.replaceAll(/(?:%[0-9a-f]{2})+/giu, (part) => decodeURIComponent(part))
+			.matchAll(/>(Slide \d+ (?:failed|tooLarge))</gu),
+	].map((match) => match[1]);
 
 const print = (slides: PptxSlide[], extra: object = {}, run?: object) =>
 	vectorPrintDocument(planned(slides), 'Slides', { slides, size, ...extra }, run);
@@ -52,8 +55,8 @@ describe('vectorPrintDocument', () => {
 		};
 		const html = await print(
 			[
-				{ ...slide('a', [field]), slideNumber: 5 },
-				{ ...slide('b', [field]), slideNumber: 6 },
+				{ ...slide('a', [field]), slideNumber: 1 },
+				{ ...slide('b', [field]), slideNumber: 2 },
 			],
 			{ theme: { fontScheme: { minorFont: { latin: 'Deck Body Font' } } }, firstSlideNumber: 5 },
 		);
@@ -64,7 +67,11 @@ describe('vectorPrintDocument', () => {
 	it('writes a picture held at a blob: address into the document', async () => {
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }))),
+			// The runtime's Response does not know jsdom's Blob.
+			vi.fn(
+				async () =>
+					new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }),
+			),
 		);
 		const picture = { id: 'p', type: 'picture', ...box, imageData: 'blob:https://app.test/1' };
 		const html = await print([slide('a', [picture])]);

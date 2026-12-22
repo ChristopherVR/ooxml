@@ -141,7 +141,11 @@ describe.each([
 
 	it('keeps an empty paragraph as one paragraph', () => {
 		const slide = { id: 's', rId: '', slideNumber: 1, elements: [], notes: 'One\n\nTwo' };
-		expect(surface(slide, () => undefined).notes).toBe('One\n\nTwo');
+		// Notes nobody typed in are not reported.
+		const { notes } = surface(slide, (editor) => {
+			textNode(editor, 'Two').data = 'Two!';
+		});
+		expect(notes).toBe('One\n\nTwo!');
 	});
 
 	it('changes only what a formatting command changed', async () => {
