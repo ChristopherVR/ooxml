@@ -18,6 +18,16 @@ import { VISIO_OPTION_CATEGORIES, visioOptionCategories } from './viewer-options
 import { openVisioAddIns } from './add-ins';
 import { FONT_DOWNLOADS_KEY } from './viewer-options-trust';
 import type { VisioLocale } from './ribbon-locale';
+import type { RibbonLayout } from '../ribbon/customize/layout';
+import {
+	applyRibbonLayout,
+	createRibbonPane,
+	hiddenTabs,
+	readRibbonLayout,
+	tabValues,
+	writeRibbonLayout,
+	type RibbonPaneHost,
+} from './viewer-ribbon-layout';
 
 export { VISIO_OPTION_CATEGORIES };
 export { DEFAULT_BEHAVIOUR, readBehaviour, type VisioBehaviour };
@@ -29,6 +39,8 @@ type OptionsDialog = HTMLElement & {
 	category: string;
 	show(): void;
 };
+/** What Customize Ribbon needs besides the behaviour settings kept here. */
+export type RibbonOptionsHost = Pick<RibbonPaneHost, 'ribbon' | 'locale'>;
 type Account = HTMLElement & { profile: OfficeProfile };
 
 /** The status bar's look: Visio's product colour ("Colorful") or the neutral suite bar. */
@@ -98,6 +110,8 @@ export class ViewerProfile {
 	#behaviour: VisioBehaviour = readBehaviour();
 	#locale: VisioLocale = 'en';
 	#fontDownloadsLocked: boolean | undefined;
+	/** The ribbon as it was when the dialog opened. */
+	#beforeRibbon: { layout: RibbonLayout; hidden: string[] } | undefined;
 	readonly #dialog: OptionsDialog;
 	readonly #account: Account | null;
 	constructor(
@@ -110,6 +124,8 @@ export class ViewerProfile {
 		},
 		/** Applies the behaviour Options, now and after each change. */
 		private readonly onBehaviour: (behaviour: VisioBehaviour) => void = () => {},
+		/** The ribbon Customize Ribbon arranges; without it the page stays empty. */
+		private readonly ribbon?: RibbonOptionsHost,
 	) {
 		this.#dialog = root.querySelector<OptionsDialog>('office-ui-options-dialog')!;
 		this.#account = root.querySelector<Account>('office-ui-account');
@@ -135,7 +151,42 @@ export class ViewerProfile {
 		this.#setCategories();
 		this.#dialog.values = this.#values();
 		this.#dialog.category = category;
+		this.#beforeRibbon = { layout: readRibbonLayout(), hidden: hiddenTabs(this.#behaviour) };
+		void this.#showRibbonPane();
 		this.#dialog.show();
+	}
+	/** Fills the Customize Ribbon page; its element loads when the dialog first opens. */
+	async #showRibbonPane(): Promise<void> {
+		const host = this.ribbon;
+		if (!host) return;
+		const { defineRibbonCustomizer } = await import('../ribbon/customize/customizer');
+		defineRibbonCustomizer();
+		const pane = createRibbonPane(this.#dialog.ownerDocument, {
+			...host,
+			behaviour: () => this.#behaviour,
+			hideTabs: (hidden) => this.#hideTabs(hidden),
+		});
+		pane.slot = 'pane-ribbon';
+		this.#dialog.querySelector('[slot="pane-ribbon"]')?.remove();
+		this.#dialog.append(pane);
+	}
+	#hideTabs(hidden: readonly string[]): void {
+		this.#setBehaviour(mergeBehaviour(this.#behaviour, tabValues(hidden)));
+	}
+	#setBehaviour(next: VisioBehaviour): void {
+		if (!behaviourChanged(next, this.#behaviour)) return;
+		this.#behaviour = next;
+		writeBehaviour(next);
+		this.onBehaviour({ ...next });
+	}
+	/** Customize Ribbon shows its edits at once, so Cancel puts the ribbon back. */
+	#restoreRibbon(): void {
+		const before = this.#beforeRibbon;
+		if (!before || !this.ribbon) return;
+		this.#beforeRibbon = undefined;
+		writeRibbonLayout(before.layout);
+		applyRibbonLayout(this.ribbon.ribbon);
+		this.#hideTabs(before.hidden);
 	}
 	#setCategories(): void {
 		this.#dialog.categories = visioOptionCategories(
@@ -165,11 +216,8 @@ export class ViewerProfile {
 						? values
 						: { ...values, [FONT_DOWNLOADS_KEY]: this.#behaviour.allowFontDownloads },
 				);
-				if (behaviourChanged(next, this.#behaviour)) {
-					this.#behaviour = next;
-					writeBehaviour(next);
-					this.onBehaviour({ ...next });
-				}
+				// Customize Ribbon sets the tabs itself, after the dialog took its values.
+				this.#setBehaviour(mergeBehaviour(next, tabValues(hiddenTabs(this.#behaviour))));
 				const initial = String(values.userInitials ?? '').trim();
 				this.#update({
 					displayName: String(values.userName ?? '').trim(),
@@ -179,6 +227,7 @@ export class ViewerProfile {
 			},
 			options,
 		);
+		this.#dialog.addEventListener('office-options-cancel', () => this.#restoreRibbon(), options);
 		this.#account?.addEventListener(
 			'office-profile-change',
 			(event) => this.#update((event as OfficeProfileChangeEvent).detail.profile),

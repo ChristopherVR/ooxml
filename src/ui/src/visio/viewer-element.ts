@@ -63,6 +63,7 @@ import { onFontSetChange, type HostFontsOption } from '../fonts/host-fonts';
 import { fontDownloadLock } from '../fonts/font-download-policy';
 import type { VisioTemplateId } from 'ooxml-core/visio/ui';
 import { ViewerBackstage } from './viewer-backstage';
+import { applyRibbonLayout, clearTabNames } from './viewer-ribbon-layout';
 import type { ViewerPointerGestures } from './viewer-pointer-gestures';
 import { createSizePosition, ViewerSizePosition } from './viewer-size-position';
 import { ViewerInlineSize } from './viewer-inline-size';
@@ -622,6 +623,7 @@ export class VisioViewerElement extends BaseElement {
 				this.#behaviour = behaviour;
 				this.#applyBehaviour();
 			},
+			{ ribbon: this.#toolbar, locale: () => this.#locale() },
 		);
 		this.#share = new ViewerShare(this.#root, this.controller, () => this.#profile.profile);
 		this.#share.onChange = (detail) => {
@@ -1325,7 +1327,9 @@ export class VisioViewerElement extends BaseElement {
 			);
 		// Translation rewrites tooltips from their full text, so the style is applied afterwards.
 		restoreScreenTips(this.#toolbar);
+		clearTabNames(this.#toolbar);
 		localizeRibbon(this.#toolbar, this.#locale());
+		applyRibbonLayout(this.#toolbar);
 		const tabMenu = this.#root.querySelector('[data-context-menu="page-tab"]');
 		if (tabMenu) localizeWording([tabMenu, ...tabMenu.querySelectorAll('*')], locale);
 		const shapes = this.#root.querySelector<HTMLElement>('#shapes-pane');

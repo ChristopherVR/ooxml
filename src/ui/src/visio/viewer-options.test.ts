@@ -191,10 +191,54 @@ describe('Visio File > Account and Options', () => {
 			ribbon(ctx).querySelector(`[data-ribbon-tab="${tab}"]`)!.hasAttribute('data-tab-hidden');
 		const stored = () => JSON.parse(localStorage.getItem('ooxml-visio-options') ?? '{}');
 
-		it('hides a ribbon tab and remembers it', () => {
+		/** Opens File > Options and gives the Customize Ribbon page once it has loaded. */
+		async function customizer(ctx: Ctx): Promise<ShadowRoot> {
+			ctx.file().click();
+			ctx.item('options').click();
+			(ctx.dialog as unknown as { category: string }).category = 'ribbon';
+			const root = () =>
+				ctx.dialog.querySelector('office-ui-ribbon-customizer')?.shadowRoot ?? undefined;
+			await vi.waitFor(() => expect(root()?.querySelector('section')).toBeTruthy());
+			return root()!;
+		}
+		const press = (ctx: Ctx, action: 'ok' | 'cancel') =>
+			ctx.dialog.shadowRoot!.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
+		async function hideTab(ctx: Ctx, tab: string) {
+			const pane = await customizer(ctx);
+			pane.querySelector<HTMLInputElement>(`[data-tab="${tab}"] h3 input`)!.click();
+			press(ctx, 'ok');
+		}
+
+		it('orders and names the tabs, puts them back on Cancel, and keeps them on OK', async () => {
+			const ctx = setup();
+			const label = () =>
+				ribbon(ctx).querySelector<HTMLElement>('[data-ribbon-tab="insert"]')!.dataset.label;
+			const first = () => ribbon(ctx).querySelector<HTMLElement>('[data-ribbon-tab]')!.dataset;
+			const edit = async () => {
+				const pane = await customizer(ctx);
+				pane.querySelector<HTMLButtonElement>('button[aria-label="Move Insert up"]')!.click();
+				pane.querySelector<HTMLButtonElement>('button[aria-label="Rename Insert"]')!.click();
+				const field = pane.querySelector<HTMLInputElement>('input[type="text"]')!;
+				field.value = 'Add';
+				field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			};
+			await edit();
+			expect([first().ribbonTab, label()]).toEqual(['insert', 'Add']);
+			press(ctx, 'cancel');
+			expect([first().ribbonTab, label()]).toEqual(['home', 'Insert']);
+			await edit();
+			press(ctx, 'ok');
+			expect([first().ribbonTab, label()]).toEqual(['insert', 'Add']);
+			change(ctx, 'language', 'displayLanguage', 'de');
+			expect(label()).toBe('Add');
+			ctx.viewer.destroy();
+			localStorage.removeItem('ooxml.visio.ribbonLayout');
+		});
+
+		it('hides a ribbon tab and remembers it', async () => {
 			const ctx = setup();
 			expect(tabHidden(ctx, 'insert')).toBe(false);
-			change(ctx, 'ribbon', 'tab-insert', false);
+			await hideTab(ctx, 'insert');
 			expect(tabHidden(ctx, 'insert')).toBe(true);
 			expect(stored()['tab-insert']).toBe(false);
 			ctx.viewer.destroy();
@@ -211,10 +255,10 @@ describe('Visio File > Account and Options', () => {
 			ctx.viewer.destroy();
 		});
 
-		it('moves off a tab that is hidden while it is open', () => {
+		it('moves off a tab that is hidden while it is open', async () => {
 			const ctx = setup();
 			ribbon(ctx).selected = 'view';
-			change(ctx, 'ribbon', 'tab-view', false);
+			await hideTab(ctx, 'view');
 			expect(ribbon(ctx).selected).not.toBe('view');
 			ctx.viewer.destroy();
 		});
