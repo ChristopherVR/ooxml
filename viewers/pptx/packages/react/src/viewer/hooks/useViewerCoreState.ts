@@ -110,7 +110,9 @@ export function useViewerCoreState(_input: UseViewerCoreStateInput): ViewerCoreS
 	const [loading, setLoading] = useState(true);
 	const [fontProgress, setFontProgress] = useState<DeckWebfontProgress | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const { slides, setSlides, slidesRef } = useSlideState();
+	const { slides, setSlides, slidesRef, progressiveDeckRef } = useSlideState();
+	// The editor is open, but the rest of a long deck still parses.
+	const [deckLoading, setDeckLoading] = useState(false);
 	const [templateElementsBySlideId, setTemplateElementsBySlideId] = useState<
 		Record<string, PptxElement[]>
 	>({});
@@ -243,6 +245,9 @@ export function useViewerCoreState(_input: UseViewerCoreStateInput): ViewerCoreS
 		setMode,
 		loading,
 		setLoading,
+		deckLoading,
+		setDeckLoading,
+		progressiveDeckRef,
 		fontProgress,
 		setFontProgress,
 		error,

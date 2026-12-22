@@ -185,6 +185,7 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			const step = resolveShowForward({
 				currentIndex: current,
 				currentSlide: slides[current],
+				slides,
 				showOrder,
 				endOfShow: false,
 				fromClick: trigger === 'click',

@@ -26,6 +26,8 @@ export interface ViewerCustomizationResult {
 	resolved: ResolvedCustomization;
 	/** The imperative helpers spread onto the component handle. */
 	api: ViewerCustomizationApi;
+	/** Leave out the commands that need a whole deck while one still parses. */
+	setDeckLoading: (loading: boolean) => void;
 	/** The legacy `hiddenActions` prop unioned with the customisation. */
 	hiddenActions: ToolbarActionId[] | undefined;
 }
@@ -97,5 +99,10 @@ export function useViewerCustomization(
 		[resolved, legacyHiddenActions],
 	);
 
-	return { resolved, api: controller.api, hiddenActions };
+	return {
+		resolved,
+		api: controller.api,
+		setDeckLoading: controller.setDeckLoading,
+		hiddenActions,
+	};
 }

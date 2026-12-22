@@ -11,7 +11,7 @@ import type { PptxHandler, PptxModifyVerifier, PptxSlide } from 'pptx-viewer-cor
  * useContentLifecycle: Composes content loading, font injection,
  * serialisation, and autosave into a single hook.
  */
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type React from 'react';
 
 import { useAutosave } from './useAutosave';
@@ -19,6 +19,7 @@ import type { AutosaveStatus } from './useAutosave';
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { ElementOperations } from './useElementOperations';
 import { useFontInjection } from './useFontInjection';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useLoadContent } from './useLoadContent';
 import type { UseLoadContentInput } from './useLoadContent';
 import { useSerialize } from './useSerialize';
@@ -75,6 +76,8 @@ export interface UseContentLifecycleInput {
 	limits?: PptxLoadLimits;
 	/** Forwarded to {@link useLoadContent}: the viewer's host fonts (`useHostFonts`). */
 	hostFonts?: UseLoadContentInput['hostFonts'];
+	/** Forwarded to {@link useLoadContent}: opens a long deck before all of it has parsed. */
+	earlyOpen?: UseLoadContentInput['earlyOpen'];
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
 	setReadOnlyRecommendation: React.Dispatch<React.SetStateAction<ReadOnlyRecommendation>>;
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
@@ -96,6 +99,11 @@ export interface ContentLifecycleResult {
 	serializeSlides: SerializeSlides;
 	/** The values a save is built from, read fresh (see `savedPresentationRevision`). */
 	getChangeSources: () => readonly unknown[];
+	/**
+	 * What a save waits for before it notes what it saves: the rest of a deck that opened early,
+	 * or `undefined` when nothing is missing. Rejects when that load fails.
+	 */
+	whenDeckLoaded: () => Promise<void> | undefined;
 	/**
 	 * Serialise for bytes the viewer reads back itself (autosave snapshot,
 	 * re-serialise-then-reload). Always plaintext, so recovery - which has no
@@ -136,8 +144,12 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		setCompatToasts,
 	} = input;
 
+	const { progressiveDeckRef, deckLoading } = state;
 	const { handlerRef } = useLoadContent({
 		content,
+		earlyOpen: input.earlyOpen,
+		progressiveDeckRef,
+		setDeckLoading: state.setDeckLoading,
 		previewRoot: state.containerRef,
 		clearSelection: ops.clearSelection,
 		history,
@@ -190,13 +202,13 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		limits,
 	});
 
-	// Sync the shared handler ref for action sounds. `state.loading` is not read
-	// in the body; it's a re-run trigger so the ref re-points to the freshly
+	// Sync the shared handler ref for action sounds. `state.loading` and
+	// `deckLoading` are not read in the body; they are re-run triggers so the ref re-points to the freshly
 	// loaded handler once loading finishes.
 	useEffect(() => {
 		actionSoundHandlerRef.current = handlerRef.current;
 		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- see comment above
-	}, [handlerRef, actionSoundHandlerRef, state.loading]);
+	}, [handlerRef, actionSoundHandlerRef, state.loading, deckLoading]);
 
 	useFontInjection({ embeddedFonts: state.embeddedFonts, slides, googleFonts });
 
@@ -244,7 +256,29 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		sharedSession,
 	};
 
-	const serializeSlides = useSerialize(serializeInput);
+	const serializeNow = useSerialize(serializeInput);
+	const serializeRef = useRef(serializeNow);
+	useIsomorphicLayoutEffect(() => {
+		serializeRef.current = serializeNow;
+	});
+	/** While a deck that opened early still parses: settles when all of it is installed. */
+	const whenDeckLoaded = useCallback((): Promise<void> | undefined => {
+		const deck = progressiveDeckRef.current;
+		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
+	}, [progressiveDeckRef]);
+	// Save, Save As and `getContent()` never write part of a deck. After the wait they read the
+	// deck as it is then, not as this render saw it.
+	const serializeSlides = useCallback<SerializeSlides>(
+		async (format) => {
+			const waiting = whenDeckLoaded();
+			if (!waiting) {
+				return serializeNow(format);
+			}
+			await waiting;
+			return serializeRef.current(format);
+		},
+		[serializeNow, whenDeckLoaded],
+	);
 
 	// The same deck, serialised for the viewer's own eyes only. Autosave used to
 	// reuse `serializeSlides`, so protecting a deck wrote an ENCRYPTED recovery
@@ -284,7 +318,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		filePath,
 		storage,
 		serializeSlides: serializeForRecovery,
-		enabled: autosaveEnabled,
+		enabled: autosaveEnabled && !deckLoading,
 		...(autosaveIntervalMs === undefined ? {} : { intervalMs: autosaveIntervalMs }),
 		onSaved: input.onAutosave,
 		inlineDraftSinkRef: state.autosaveDraftSinkRef,
@@ -292,5 +326,12 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		getChangeSources,
 	});
 
-	return { handlerRef, serializeSlides, serializeForRecovery, autosaveStatus, getChangeSources };
+	return {
+		handlerRef,
+		serializeSlides,
+		serializeForRecovery,
+		autosaveStatus,
+		getChangeSources,
+		whenDeckLoaded,
+	};
 }

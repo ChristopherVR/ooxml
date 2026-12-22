@@ -85,7 +85,16 @@ import { installSvgIdScope } from 'ooxml-ui/pptx';
 import { hostAudienceDeckSession, loadPresenterSessionDeck } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSaveFormat, PptxSlide, PptxTheme } from 'pptx-viewer-core';
 import { buildThemeColorMap } from 'pptx-viewer-core';
-import { forwardRef, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+	forwardRef,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+} from 'react';
 
 import {
 	THEME_CATALOG,
@@ -616,9 +625,13 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			rootRef: containerRef,
 		});
 
+		const { deckLoading } = state;
+		// Commands that need the whole deck are left out until it has parsed.
+		useLayoutEffect(() => custom.setDeckLoading(deckLoading), [custom.setDeckLoading, deckLoading]);
+
 		// Host `onLoad` / `onError` (the Svelte and vanilla bindings' load notifications).
 		useLoadNotifications({
-			loading,
+			loading: loading || deckLoading,
 			error,
 			slideCount: slides.length,
 			canvasSize,
@@ -1167,6 +1180,14 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// Merge Shapes + on-canvas picture crop, shared by ribbon, menu and canvas.
 		const shapeFormat = useShapeFormatCommands({ state, editorOps, history, canEdit, mode });
 
+		// A failed Save / Save As: the host's `onError`, and the save-failed notice for the user.
+		const onSaveError = (saveError: unknown): void => {
+			onError?.(saveFailureMessage(saveError));
+			compatToastsState.setToasts(withSaveFailureToast);
+		};
+		const onSaveErrorRef = useRef(onSaveError);
+		onSaveErrorRef.current = onSaveError;
+
 		// ── Integration (pointers, lifecycle, I/O, annotations, etc.) ─
 		const {
 			exportHandlers: rawExportHandlers,
@@ -1181,6 +1202,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			handleEnterRehearsalMode,
 			autosaveStatus,
 			getChangeSources,
+			whenDeckLoaded,
 			recovery,
 			isEncryptedDialogOpen,
 			setIsEncryptedDialogOpen,
@@ -1213,11 +1235,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					});
 				}
 			},
-			// A failed Save / Save As: the host's `onError`, and the save-failed notice for the user.
-			onSaveError: (saveError) => {
-				onError?.(saveFailureMessage(saveError));
-				compatToastsState.setToasts(withSaveFailureToast);
-			},
+			onSaveError,
 			autosaveEnabled: autosaveActivation.active,
 			autosaveAllowed: hostAutosave !== false,
 			sharedSession: Boolean(collaboration),
@@ -1231,6 +1249,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			// made where the deck is drawn (`LinkedContentContext`), so Enable Content only redraws.
 			allowExternalImages: true,
 			initialSlide,
+			earlyOpen: {
+				allowed: () => !collaboration,
+				isBusy: () => hasActivePointerInteraction() || Boolean(state.deckStyleHeldRef.current),
+			},
 			// Host `googleFonts` first, else Trust Center > "Download fonts"; read per render, so the
 			// managed webfont link follows the option and the next load never sees a stale value.
 			googleFonts: resolveEffectiveGoogleFonts(googleFonts, viewerOptions),
@@ -1430,6 +1452,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				format: PptxSaveFormat,
 				reason: DocumentSaveReason = 'saveAs',
 			): Promise<boolean> => {
+				try {
+					await whenDeckLoaded();
+				} catch (loadError) {
+					onSaveErrorRef.current(loadError);
+					return false;
+				}
 				const revision = savedPresentationRevision(changeSourcesRef.current());
 				// A failed save (or host storage rejection) must not discard the recovery copy, and
 				// leaves the document unsaved.
@@ -1452,7 +1480,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				handleSaveAsPpsx: () => void handleSaveAsFormat('ppsx'),
 				handleSaveAsPptm: () => void handleSaveAsFormat('pptm'),
 			};
-		}, [rawExportHandlers, viewerOptions, filePath, storage, setIsDirty]);
+		}, [rawExportHandlers, viewerOptions, filePath, storage, setIsDirty, whenDeckLoaded]);
 
 		// Route keyboard/end-of-show exits (Escape, the timed advance past the
 		// last slide) through the same keep/discard-ink-annotations dialog as the
@@ -2143,7 +2171,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											<LinkedContentContext.Provider value={externalContent.allowed}>
 												<ViewerThemeProvider theme={effectiveTheme}>
 													<CollaborationProvider
-														config={collaboration}
+														// A room never sees part of a deck.
+														config={deckLoading ? undefined : collaboration}
 														canvasWidth={canvasSize.width}
 														canvasHeight={canvasSize.height}
 													>

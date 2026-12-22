@@ -2,6 +2,7 @@ import {
 	createEditorHistoryController,
 	crossedHistoryTheme,
 	historyTheme,
+	pendingSlidesIntact,
 	restoreSlideMasters,
 } from 'ooxml-ui/pptx';
 import type { EditorHistoryController, HistoryTheme } from 'ooxml-ui/pptx';
@@ -137,6 +138,14 @@ export interface EditorHistoryResult {
 	 * behind them: a Slide Master view command removed a layout the package cannot get back.
 	 */
 	forgetHistory: (reaches: (snapshot: EditorHistorySnapshot) => boolean) => void;
+	/**
+	 * Slides of a deck that opened early arrived: bring every undo state up to date with `map`
+	 * and run `install`, which puts the same change on screen. Neither a step nor an edit.
+	 */
+	absorbArrival: (
+		map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot,
+		install: () => void,
+	) => void;
 	/** Route Undo and Redo through a room's history while attached (returns the detach). */
 	attachCollaboration: EditorHistoryController<EditorHistorySnapshot>['attachCollaboration'];
 	/**
@@ -463,12 +472,32 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 
 	// -- Public API ---------------------------------------------------------
 
+	const absorbArrival = useCallback(
+		(
+			map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot,
+			install: () => void,
+		): void => {
+			const { document, untracked: blocked } = renderedRef.current;
+			if (!blocked) {
+				tracker.settle(document, slidesRef?.current, editNonceRef.current);
+			}
+			history.rewrite(map);
+			tracker.absorb(map, nextEditNonce());
+			install();
+		},
+		[history, nextEditNonce, slidesRef, tracker],
+	);
+
 	const recordSlidesCommit = (
 		nextSlides: PptxSlide[],
 		label?: string,
 		beforeSlides = slides,
 		nextSlideMasters?: readonly PptxSlideMaster[],
 	): void => {
+		// It reached a slide that has not parsed yet: `setSlides` refuses it, so it is no step.
+		if (!pendingSlidesIntact(nextSlides)) {
+			return;
+		}
 		const before = { ...buildHistorySnapshot(), slides: beforeSlides.map(cloneSlide) };
 		const { theme: beforeTheme, ...unthemed } = before;
 		const afterTheme = nextSlideMasters ? historyTheme(theme, nextSlideMasters) : beforeTheme;
@@ -489,6 +518,9 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	): void => {
 		recordSlidesCommit(nextSlides, label, beforeSlides, nextSlideMasters);
 		setSlides(nextSlides);
+		if (!pendingSlidesIntact(nextSlides)) {
+			return;
+		}
 		onDirtyRef.current?.();
 	};
 
@@ -501,6 +533,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	}, [slidesRef, tracker]);
 
 	return {
+		absorbArrival,
 		commitSlides,
 		recordSlidesCommit,
 		holdTracking,

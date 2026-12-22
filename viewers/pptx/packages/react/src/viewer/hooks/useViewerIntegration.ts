@@ -20,6 +20,7 @@ import {
 	autosaveStatusKind,
 	clampZoomScale,
 	gateViewerEdits,
+	isPendingSlide,
 	createCustomizationController,
 	prepareElementForInsertion,
 	resolveReportedViewerMode,
@@ -52,6 +53,7 @@ import { useHostFonts } from './useHostFonts';
 import type { IOHandlersResult } from './useIOHandlers';
 import { useIOHandlers } from './useIOHandlers';
 import { useKeyboardShortcutWiring } from './useKeyboardShortcutWiring';
+import type { UseLoadContentInput } from './useLoadContent';
 import { usePointerHandlers } from './usePointerHandlers';
 import { usePowerPointVba } from './usePowerPointVba';
 import type { PresentationSetupResult } from './usePresentationSetup';
@@ -105,6 +107,8 @@ export interface UseViewerIntegrationInput {
 	sharedSession?: boolean;
 	/** File > Options > Trust Center > "Allow external content"; forwarded to `useContentLifecycle`. */
 	allowExternalImages?: boolean;
+	/** Lets a long deck open for editing before all of it has parsed (see `useLoadContent`). */
+	earlyOpen?: UseLoadContentInput['earlyOpen'];
 	/** Host `initialSlide` prop: the slide shown after each load; forwarded to `useContentLifecycle`. */
 	initialSlide?: number;
 	/** Host `googleFonts` prop: the Google Fonts fallback policy; forwarded to `useFontInjection`. */
@@ -204,6 +208,8 @@ export interface ViewerIntegrationResult {
 	autosaveStatus: AutosaveStatus;
 	/** The values a save is built from, read fresh (File > Save compares them before and after). */
 	getChangeSources: () => readonly unknown[];
+	/** What a save waits for first (see `ContentLifecycleResult`). */
+	whenDeckLoaded: () => Promise<void> | undefined;
 	/** The crash-recovery prompt (shared descriptor) plus its accept/decline actions. */
 	recovery: UseRecoveryDetectionResult;
 	isEncryptedDialogOpen: boolean;
@@ -322,40 +328,50 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	// ── Content lifecycle (load, font, serialize, autosave) ───────
 	const [isEncryptedDialogOpen, setIsEncryptedDialogOpen] = useState(false);
 	const [loadVersion, setLoadVersion] = useState(0);
-	const { handlerRef, serializeSlides, autosaveStatus, getChangeSources } = useContentLifecycle({
-		content,
-		filePath,
-		storage,
-		autosaveEnabled,
-		autosaveIntervalMs,
-		onAutosave,
-		// The File > Fonts toggle, finally reaching a save call.
-		embedFonts: dialogs.embedFontsEnabled,
-		sharedSession,
-		slides,
-		state,
-		history,
-		ops: editorOps.ops,
-		transformCommittedText: input.transformCommittedText,
-		actionSoundHandlerRef,
-		setIsEncryptedDialogOpen,
-		password: dialogs.presentationPassword ?? undefined,
-		onContentApplied: () => setLoadVersion((v) => v + 1),
-		allowExternalImages,
-		initialSlide,
-		googleFonts,
-		hostFonts: hostFonts.hostFontsRef,
-		limits,
-		setReadOnlyRecommendation,
-		setModifyVerifier,
-		setCompatToasts,
-	});
+	const { handlerRef, serializeSlides, autosaveStatus, getChangeSources, whenDeckLoaded } =
+		useContentLifecycle({
+			earlyOpen: input.earlyOpen,
+			content,
+			filePath,
+			storage,
+			autosaveEnabled,
+			autosaveIntervalMs,
+			onAutosave,
+			// The File > Fonts toggle, finally reaching a save call.
+			embedFonts: dialogs.embedFontsEnabled,
+			sharedSession,
+			slides,
+			state,
+			history,
+			ops: editorOps.ops,
+			transformCommittedText: input.transformCommittedText,
+			actionSoundHandlerRef,
+			setIsEncryptedDialogOpen,
+			password: dialogs.presentationPassword ?? undefined,
+			onContentApplied: () => setLoadVersion((v) => v + 1),
+			allowExternalImages,
+			initialSlide,
+			googleFonts,
+			hostFonts: hostFonts.hostFontsRef,
+			limits,
+			setReadOnlyRecommendation,
+			setModifyVerifier,
+			setCompatToasts,
+		});
+
+	// The render that shows the finished deck is committed: whatever waited for it runs now.
+	const { progressiveDeckRef } = state;
+	useEffect(() => {
+		progressiveDeckRef.current?.finish();
+		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- `loadVersion` is the trigger
+	}, [loadVersion, progressiveDeckRef]);
 
 	// ── I/O handlers (export, print, theme, properties) ───────────
 	// Observe another VBA edit even while the dirty flag is already set.
 	const [, refreshVba] = useState(0);
 	const updateElements = useElementUpdateBatch(input);
-	usePowerPointVba(state.containerRef, handlerRef, !state.loading && !state.error, loadVersion, {
+	const deckReady = !state.loading && !state.deckLoading && !state.error;
+	usePowerPointVba(state.containerRef, handlerRef, deckReady, loadVersion, {
 		name: () => input.fileName ?? filePath,
 		locale: () => state.containerRef.current?.closest<HTMLElement>('[lang]')?.lang || 'en',
 		readOnly: () => !canEdit,
@@ -427,7 +443,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		filePath,
 		fileName,
 		dirty: state.isDirty || !!state.inlineEditingElementId,
-		loading,
+		loading: loading || state.deckLoading,
 		error,
 		slideCount: slides.length,
 		autosaveAllowed,
@@ -448,6 +464,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		getSources: getChangeSources,
 		// Not `getContent`: that one announces `onContentChange`; a host save is not an edit feed.
 		serialize: async () => (await serializeSlides()) ?? new Uint8Array(0),
+		ready: whenDeckLoaded,
 		markClean: () => {
 			history.markSaved();
 			state.setIsDirty(false);
@@ -605,7 +622,8 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 						const inserted = prepareElementForInsertion(element, {
 							canEdit: canEdit && canInsertElement,
 							mode,
-							hasActiveSlide: !loading && !error && Boolean(activeSlide),
+							hasActiveSlide:
+								!loading && !error && Boolean(activeSlide) && !isPendingSlide(activeSlide),
 							editTemplateMode: state.editTemplateMode,
 						});
 						if (!inserted) {
@@ -736,6 +754,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		handleEnterRehearsalMode,
 		autosaveStatus,
 		getChangeSources,
+		whenDeckLoaded,
 		recovery,
 		isEncryptedDialogOpen,
 		setIsEncryptedDialogOpen,

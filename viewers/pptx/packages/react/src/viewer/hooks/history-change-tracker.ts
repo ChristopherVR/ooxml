@@ -214,6 +214,20 @@ export class HistoryChangeTracker {
 		this.#ahead = { nonce: editNonce, shown: true };
 	}
 
+	/**
+	 * Take `map` over the baseline without a step: slides of a deck that opened early arrived, and
+	 * the render with `editNonce` shows them. That render is still examined, for it may carry an
+	 * edit too. Call `settle` first, so an edit made before the arrival stays a step of its own.
+	 */
+	absorb(map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot, editNonce: number): void {
+		if (this.#baseline) {
+			this.rebase(map(this.#baseline));
+		}
+		this.#ahead = { nonce: editNonce, shown: false };
+		this.#gate = '';
+		this.#examined = null;
+	}
+
 	/** Record the explicit step from `before` to `after`, and first any change still pending. */
 	commit(
 		before: EditorHistorySnapshot,

@@ -1,3 +1,4 @@
+import type { ProgressiveDeckController } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useCallback, useRef, useState } from 'react';
 import type { SetStateAction } from 'react';
@@ -11,10 +12,13 @@ import type { SetStateAction } from 'react';
 export function useSlideState() {
 	const [renderedSlides, setRenderedSlides] = useState<PptxSlide[]>([]);
 	const slidesRef = useRef(renderedSlides);
+	/** The rules of a deck that opened before all of it had parsed; every write obeys them. */
+	const progressiveDeckRef = useRef<ProgressiveDeckController | null>(null);
 	const setSlides = useCallback((update: SetStateAction<PptxSlide[]>) => {
-		const next = typeof update === 'function' ? update(slidesRef.current) : update;
+		const asked = typeof update === 'function' ? update(slidesRef.current) : update;
+		const next = progressiveDeckRef.current?.acceptSlides(slidesRef.current, asked) ?? asked;
 		slidesRef.current = next;
 		setRenderedSlides(next);
 	}, []);
-	return { slides: renderedSlides, setSlides, slidesRef };
+	return { slides: renderedSlides, setSlides, slidesRef, progressiveDeckRef };
 }

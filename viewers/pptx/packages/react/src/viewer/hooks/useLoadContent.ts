@@ -2,6 +2,9 @@ import type {
 	CompatibilityWarningToast,
 	DeckWebfontProgress,
 	GoogleFontsOption,
+	ProgressiveAssets,
+	ProgressiveDeckController,
+	ProgressiveRewrite,
 	PptxHostFonts,
 	PptxLoadLimits,
 	ReadOnlyRecommendation,
@@ -13,6 +16,7 @@ import {
 	createPresentationLoadResources,
 	isRecoveredPresentation,
 	createProgressiveSlidePreview,
+	historyTheme,
 	pptxLoadErrorMessage,
 	prefetchDeckWebfonts,
 	prepareDeckWebfonts,
@@ -42,6 +46,7 @@ import type {
 	PptxTheme,
 	PptxThemeOption,
 	PptxCustomShow,
+	PptxData,
 	PptxSection,
 	PptxPresentationProperties,
 	PptxTagCollection,
@@ -60,7 +65,8 @@ import { useEffect, useRef } from 'react';
 
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from '../constants';
 import { useTranslation } from '../i18n/use-translation';
-import type { CanvasSize } from '../types';
+import type { CanvasSize, EditorHistorySnapshot } from '../types';
+import { cloneTemplateElementsBySlideId } from '../utils/clone';
 import { glyphOutlineFontCache } from '../utils/glyph-outline-cache';
 import { partitionTemplateElements } from '../utils/template-editing';
 import { collectImagePaths, buildInitialGuides } from './load-content-helpers';
@@ -149,6 +155,21 @@ export interface UseLoadContentInput {
 	 */
 	onContentApplied?: () => void;
 	/**
+	 * Lets a long deck open for editing while the rest of it parses (`progressive-open-session` in
+	 * `ooxml-ui/pptx`). Until `setDeckLoading(false)` the package handler stays `null`, so whatever
+	 * needs the package waits. Left out, every deck opens whole.
+	 */
+	earlyOpen?:
+		| {
+				/** Asked once per load; a collaboration room must never see part of a deck. */
+				allowed: () => boolean;
+				/** A gesture or a gallery preview is running: nothing is installed under it. */
+				isBusy: () => boolean;
+		  }
+		| undefined;
+	progressiveDeckRef?: React.MutableRefObject<ProgressiveDeckController | null>;
+	setDeckLoading?: (loading: boolean) => void;
+	/**
 	 * File > Options > Trust Center > "Allow external content". Forwarded to
 	 * `PptxHandler.load` as `allowExternalImages`; core defaults this to
 	 * `false` (drop `http(s)://` image sources) regardless of what this flag
@@ -229,6 +250,9 @@ export function useLoadContent({
 	allowExternalImages,
 	initialSlide,
 	limits,
+	earlyOpen,
+	progressiveDeckRef,
+	setDeckLoading,
 }: UseLoadContentInput): UseLoadContentResult {
 	const handlerRef = useRef<PptxHandler | null>(null);
 	const initialSlideRef = useRef(initialSlide);
@@ -243,6 +267,8 @@ export function useLoadContent({
 	const { t } = useTranslation();
 	const translateRef = useRef(t);
 	translateRef.current = t;
+	const earlyOpenRef = useRef(earlyOpen);
+	earlyOpenRef.current = earlyOpen;
 	const originalBufferRef = useRef<ArrayBuffer | null>(null);
 	const renderTokenRef = useRef(0);
 
@@ -257,13 +283,174 @@ export function useLoadContent({
 		// on unmount or when a new file is loaded.
 		const handler = new PptxHandler();
 		const resources = createPresentationLoadResources(handler);
+		const loadBlobUrls = resources.blobUrls;
+		/** A deck that opened early goes with its load: nothing half a deck stays behind. */
+		const dropProgressive = (): void => {
+			const deck = progressiveDeckRef?.current;
+			if (!progressiveDeckRef || !deck) {
+				return;
+			}
+			progressiveDeckRef.current = null;
+			if (!deck.getSnapshot().complete) {
+				deck.fail();
+				setSlides([]);
+				setTemplateElementsBySlideId({});
+				clearSelection();
+				setIsDirty(false);
+				history.resetHistory();
+			}
+			setDeckLoading?.(false);
+		};
+		dropProgressive();
+
+		/** Free the deck that was open and take over its media URLs. */
+		const releasePrevious = (nextMediaUrls: ReadonlyMap<string, string>): void => {
+			handlerRef.current?.dispose();
+			handlerRef.current = null;
+			for (const url of mediaDataUrls.values()) {
+				if (url.startsWith('blob:')) {
+					URL.revokeObjectURL(url);
+				}
+			}
+			mediaDataUrls.clear();
+			addMedia(nextMediaUrls);
+		};
+		const addMedia = (urls: ReadonlyMap<string, string>): void => {
+			for (const [path, url] of urls) {
+				mediaDataUrls.set(path, url);
+			}
+		};
+		/** Everything of a deck but its slides, their template shapes and the view over them. */
+		const installDeck = (
+			parsed: Omit<PptxData, 'slides'>,
+			nextTableStyleMap: PptxData['tableStyleMap'],
+		): void => {
+			// Keep the authored `p:sldSz` in EMU alongside the pixel canvas: the
+			// pixels are what the stage renders, the EMU is what a save writes.
+			setSlideSizeEmu(
+				typeof parsed.widthEmu === 'number' &&
+					typeof parsed.heightEmu === 'number' &&
+					parsed.widthEmu > 0 &&
+					parsed.heightEmu > 0
+					? {
+							widthEmu: parsed.widthEmu,
+							heightEmu: parsed.heightEmu,
+							type: parsed.slideSizeType ?? '',
+						}
+					: undefined,
+			);
+			setHeaderFooter(parsed.headerFooter ?? {});
+			setFirstSlideNumber(parsed.firstSlideNumber);
+			setLayoutOptions(parsed.layoutOptions ?? []);
+			setSlideMasters(parsed.slideMasters ?? []);
+			setModernCommentAuthors(parsed.modernCommentAuthors ?? []);
+			setRecentColors(seedRecentColors({ mruColors: parsed.mruColors }));
+			setTheme(parsed.theme);
+			setTableStyleMap(nextTableStyleMap);
+			setTableStylesDefaultId(parsed.tableStylesDefaultId);
+			setTableStylesToDelete([]);
+			setThemeOptions(parsed.themeOptions ?? []);
+			setCustomShows(parsed.customShows ?? []);
+			// "Set Up Slide Show > Custom show" is authored intent, not decoration:
+			// honour `p:showPr/p:custShow/@id` so the deck opens into the show it
+			// names. An id naming no surviving show falls back to the whole deck.
+			setActiveCustomShowId(
+				resolveAuthoredCustomShowId(parsed.presentationProperties, parsed.customShows) ?? null,
+			);
+			setSections(parsed.sections ?? []);
+			setPresentationProperties(parsed.presentationProperties ?? {});
+			setViewProperties(parsed.viewProperties);
+			setNotesMaster(parsed.notesMaster);
+			setHandoutMaster(parsed.handoutMaster);
+			if (
+				typeof parsed.notesWidthEmu === 'number' &&
+				typeof parsed.notesHeightEmu === 'number' &&
+				parsed.notesWidthEmu > 0 &&
+				parsed.notesHeightEmu > 0
+			) {
+				setNotesCanvasSize({
+					width: Math.round(parsed.notesWidthEmu / 9525),
+					height: Math.round(parsed.notesHeightEmu / 9525),
+				});
+			} else {
+				setNotesCanvasSize(undefined);
+			}
+			setCustomProperties(parsed.customProperties ?? []);
+			setTagCollections(parsed.tags ?? []);
+			setCoreProperties(parsed.coreProperties);
+			setAppProperties(parsed.appProperties);
+			setEmbeddedFonts(parsed.embeddedFonts ?? []);
+			setHasMacros(parsed.hasMacros === true);
+			setSignatures(parsed.signatures);
+		};
+		/** The slides, templates and canvas of a deck that replaces the one on screen. */
+		const showDeck = (deck: {
+			slides: PptxSlide[];
+			templates: Record<string, PptxElement[]>;
+			width: number | undefined;
+			height: number | undefined;
+			activeSlideIndex: number;
+		}): void => {
+			setSlides(deck.slides);
+			setTemplateElementsBySlideId(deck.templates);
+			setCanvasSize({
+				width: deck.width ?? DEFAULT_CANVAS_WIDTH,
+				height: deck.height ?? DEFAULT_CANVAS_HEIGHT,
+			});
+			setActiveSlideIndex(deck.activeSlideIndex);
+			clearSelection();
+			setIsDirty(false);
+			history.resetHistory();
+		};
+		/** Fill slides that arrived into the live deck and every undo state. */
+		const absorb = (
+			rewrite: ProgressiveRewrite,
+			assets: ProgressiveAssets,
+			{ sections: loadedSections, ...deckParts }: Partial<EditorHistorySnapshot> = {},
+		): void => {
+			addMedia(assets.mediaUrls);
+			history.absorbArrival(
+				({ sections, ...snapshot }) => ({
+					...snapshot,
+					...deckParts,
+					// Only a history that records sections gets the loaded ones.
+					...(sections && { sections: loadedSections ?? sections }),
+					slides: rewrite(snapshot.slides, true),
+					templateElementsBySlideId: {
+						...snapshot.templateElementsBySlideId,
+						...cloneTemplateElementsBySlideId(assets.templates),
+					},
+				}),
+				() => {
+					setSlides((current) => rewrite(current));
+					setTemplateElementsBySlideId((current) => ({ ...current, ...assets.templates }));
+				},
+			);
+		};
+
 		const preview = createProgressiveSlidePreview({
 			getRoot: () => previewRoot?.current,
 			isCurrent: () => !cancelled && token === renderTokenRef.current,
 			translate: translateRef.current,
 			initialSlide: initialSlideRef.current,
+			editor: progressiveDeckRef &&
+				setDeckLoading && {
+					blobUrls: loadBlobUrls,
+					allowed: () => earlyOpenRef.current?.allowed() ?? false,
+					isBusy: () => earlyOpenRef.current?.isBusy() ?? false,
+					open(opening) {
+						releasePrevious(opening.mediaUrls);
+						const { width, height, theme } = opening;
+						installDeck({ width, height, theme }, undefined);
+						setGuides([]);
+						showDeck(opening);
+						progressiveDeckRef.current = opening.controller;
+						setDeckLoading(true);
+						setLoading(false);
+					},
+					fill: absorb,
+				},
 		});
-		const loadBlobUrls = resources.blobUrls;
 		// Releases this deck's embedded fonts from the glyph-outline cache.
 		let releaseOutlineFonts: (() => void) | undefined;
 
@@ -286,12 +473,6 @@ export function useLoadContent({
 							`Loading may use significant memory.`,
 					);
 				}
-
-				// Capture the previous handler so we can dispose it AFTER the new
-				// load resolves. Disposing too early would yank Blob URLs that
-				// are still being painted by the previous render, causing flashes
-				// of broken images while the new file loads.
-				const previousHandler = handlerRef.current;
 
 				// ── The deck's Google Fonts webfonts ─────
 				// Started as soon as core has parsed the slides (`onSlidesParsed`), so the
@@ -340,25 +521,28 @@ export function useLoadContent({
 					allowExternalImages,
 					limits: limitsRef.current,
 					onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),
+					editableSlides: Boolean(earlyOpenRef.current),
 					onSlideLoaded: (progress) => preview.show(handler, progress),
 				});
 				if (cancelled || token !== renderTokenRef.current) {
 					return;
 				}
+				// The pictures and media of a deck that is already open came with each slide.
+				const loadedSlides = progressiveDeckRef?.current ? [] : parsed.slides;
 				// A JSON document is imported without the slide hook.
 				if (!webfonts) {
 					startWebfonts(parsed.slides, parsed.embeddedFonts ?? []);
 				}
 
 				// ── Media, transition and animation sound URLs ──────────────
-				const nextMediaUrls = await resolveMediaUrls(handler, parsed.slides, loadBlobUrls);
+				const nextMediaUrls = await resolveMediaUrls(handler, loadedSlides, loadBlobUrls);
 
 				// ── Resolve image Blob URLs (lazy-loaded pictures) ──────────
 				// With eagerDecodeImages=false (default), picture elements have
 				// imagePath but no imageData after parse.  Resolve them now
 				// using getImageData which returns Blob URLs in browsers.
-				const { paths: imagePaths, refs: imageRefs } = collectImagePaths(parsed.slides);
-				let nextSlides = parsed.slides;
+				const { paths: imagePaths, refs: imageRefs } = collectImagePaths(loadedSlides);
+				let nextSlides = loadedSlides;
 				if (imagePaths.size > 0) {
 					// Load unique paths in parallel, then fan out to all refs
 					const resolvedMap = new Map<string, string>();
@@ -378,7 +562,7 @@ export function useLoadContent({
 					// shared `applyImagePathPatches` / `walkAndPatchElements`
 					// (loader/element-patch-walker.ts), which every binding's
 					// `useLoadContent` used to hand-roll identically.
-					nextSlides = parsed.slides.map((s) => {
+					nextSlides = loadedSlides.map((s) => {
 						const newElements = applyImagePathPatches(s.elements, resolvedMap, imageRefs);
 						return newElements === s.elements ? s : { ...s, elements: newElements };
 					});
@@ -412,84 +596,20 @@ export function useLoadContent({
 				const partition = partitionTemplateElements(nextSlides);
 
 				await webfonts;
+				const early = await preview.settle(parsed.slides);
 
 				// Content can change while media, pictures, table fills or fonts are resolving.
 				if (cancelled || token !== renderTokenRef.current) {
 					return;
 				}
-				previousHandler?.dispose();
-				for (const url of mediaDataUrls.values()) {
-					if (url.startsWith('blob:')) {
-						URL.revokeObjectURL(url);
-					}
-				}
-				mediaDataUrls.clear();
-				for (const [path, url] of nextMediaUrls) {
-					mediaDataUrls.set(path, url);
-				}
 				resources.commit();
-				handlerRef.current = handler;
-				setSlides(partition.slides);
-				setTemplateElementsBySlideId(partition.templateElementsBySlideId);
-				setCanvasSize({
-					width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
-					height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
-				});
-				// Keep the authored `p:sldSz` in EMU alongside the pixel canvas: the
-				// pixels are what the stage renders, the EMU is what a save writes.
-				setSlideSizeEmu(
-					typeof parsed.widthEmu === 'number' &&
-						typeof parsed.heightEmu === 'number' &&
-						parsed.widthEmu > 0 &&
-						parsed.heightEmu > 0
-						? {
-								widthEmu: parsed.widthEmu,
-								heightEmu: parsed.heightEmu,
-								type: parsed.slideSizeType ?? '',
-							}
-						: undefined,
-				);
-				setHeaderFooter(parsed.headerFooter ?? {});
-				setFirstSlideNumber(parsed.firstSlideNumber);
-				setLayoutOptions(parsed.layoutOptions ?? []);
-				setSlideMasters(parsed.slideMasters ?? []);
-				setModernCommentAuthors(parsed.modernCommentAuthors ?? []);
-				setRecentColors(seedRecentColors({ mruColors: parsed.mruColors }));
-				setTheme(parsed.theme);
-				setTableStyleMap(nextTableStyleMap);
-				setTableStylesDefaultId(parsed.tableStylesDefaultId);
-				setTableStylesToDelete([]);
-				setThemeOptions(parsed.themeOptions ?? []);
-				setCustomShows(parsed.customShows ?? []);
-				// "Set Up Slide Show > Custom show" is authored intent, not decoration:
-				// honour `p:showPr/p:custShow/@id` so the deck opens into the show it
-				// names. An id naming no surviving show falls back to the whole deck.
-				setActiveCustomShowId(
-					resolveAuthoredCustomShowId(parsed.presentationProperties, parsed.customShows) ?? null,
-				);
-				setSections(parsed.sections ?? []);
-				setPresentationProperties(parsed.presentationProperties ?? {});
-				setViewProperties(parsed.viewProperties);
-				setNotesMaster(parsed.notesMaster);
-				setHandoutMaster(parsed.handoutMaster);
-				if (
-					typeof parsed.notesWidthEmu === 'number' &&
-					typeof parsed.notesHeightEmu === 'number' &&
-					parsed.notesWidthEmu > 0 &&
-					parsed.notesHeightEmu > 0
-				) {
-					setNotesCanvasSize({
-						width: Math.round(parsed.notesWidthEmu / 9525),
-						height: Math.round(parsed.notesHeightEmu / 9525),
-					});
+				if (early) {
+					addMedia(early.assets.mediaUrls);
 				} else {
-					setNotesCanvasSize(undefined);
+					releasePrevious(nextMediaUrls);
 				}
-				setCustomProperties(parsed.customProperties ?? []);
-				setTagCollections(parsed.tags ?? []);
-				setCoreProperties(parsed.coreProperties);
-				setAppProperties(parsed.appProperties);
-				setEmbeddedFonts(parsed.embeddedFonts ?? []);
+				handlerRef.current = handler;
+				installDeck(parsed, nextTableStyleMap);
 				// Synchronous, not an effect: registers this deck's embedded fonts'
 				// real outlines (see glyph-outline-cache.ts) BEFORE the first render
 				// that uses them. The font parser itself loads on the first envelope
@@ -498,12 +618,6 @@ export function useLoadContent({
 				releaseOutlineFonts = glyphOutlineFontCache.registerEmbeddedFonts(
 					parsed.embeddedFonts ?? [],
 				);
-				setHasMacros(parsed.hasMacros === true);
-				setSignatures(parsed.signatures);
-
-				// Initialize drawing guides from parsed presentation + slide data
-				setGuides(buildInitialGuides(parsed.presentationGuides, parsed.slides[0]?.guides));
-
 				// Whether this deck asks to be opened read-only, and the deck + slide
 				// compatibility-warning toast stack: both reset wholesale on every
 				// load, matching every other setter here.
@@ -516,15 +630,36 @@ export function useLoadContent({
 					]),
 				);
 
-				setActiveSlideIndex(
-					resolveInitialSlideIndex(initialSlideRef.current, parsed.slides.length),
-				);
-				clearSelection();
-				setIsDirty(false);
-				history.resetHistory();
+				const guides = buildInitialGuides(parsed.presentationGuides, parsed.slides[0]?.guides);
+				if (early) {
+					// The view, selection, undo steps and guides made meanwhile stay as they are.
+					const theme = historyTheme(parsed.theme, parsed.slideMasters ?? []);
+					absorb(early.rewrite, early.assets, {
+						width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
+						height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
+						sections: parsed.sections ?? [],
+						...(theme && { theme }),
+					});
+					setGuides((current) => [...guides, ...current]);
+					// `useViewerIntegration` runs what waited, once this is on screen.
+					setDeckLoading?.(false);
+				} else {
+					setGuides(guides);
+					showDeck({
+						slides: partition.slides,
+						templates: partition.templateElementsBySlideId,
+						width: parsed.width,
+						height: parsed.height,
+						activeSlideIndex: resolveInitialSlideIndex(
+							initialSlideRef.current,
+							parsed.slides.length,
+						),
+					});
+				}
 				onContentApplied?.();
 			} catch (err) {
 				if (!cancelled && token === renderTokenRef.current) {
+					dropProgressive();
 					if (err instanceof EncryptedFileError) {
 						setIsEncrypted(true);
 					} else {
@@ -548,6 +683,7 @@ export function useLoadContent({
 
 		return () => {
 			cancelled = true;
+			progressiveDeckRef?.current?.fail();
 			// Revoke media Blob URLs created during this load cycle
 			for (const url of loadBlobUrls) {
 				URL.revokeObjectURL(url);
