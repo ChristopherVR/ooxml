@@ -73,7 +73,7 @@ Der Vanilla-Mount-Adapter wird aus `docx-vanilla-viewer` exportiert und liefert 
 
 Framework-Pakete verwenden ihre eigene native Lebenszyklus- und Ref-API. Keine Framework-Vorlage enthält eine Werkzeugleiste, einen Seitenrenderer oder eine Implementierung von Dokumentbefehlen. SSR-Importe registrieren keine Elemente; das Einbinden ist eine clientseitige Operation. Der aktuelle Browservertrag prüft die installierten Versionen, nicht jede frühere Peer-Version.
 
-Setzen Sie die optionale Eigenschaft `locale` an jedem Framework-Editor, um die Multifunktionsleiste und die Suchsteuerelemente zu lokalisieren (`en`, `fr`, `de`, `es` oder `zh-CN`, zum Beispiel `locale="de"`). Das betrifft nur die Oberflächentexte und übersetzt keine Dokumentinhalte.
+Setzen Sie die optionale Eigenschaft `locale` an jedem Framework-Editor, um die Multifunktionsleiste und die Suchsteuerelemente zu lokalisieren (`en`, `fr`, `de`, `es`, `zh-CN`, `ja` oder `ko`, zum Beispiel `locale="de"`). Das betrifft nur die Oberflächentexte und übersetzt keine Dokumentinhalte.
 
 ## Fensterrahmen und Dateibefehle {#window-chrome-and-file-commands}
 

@@ -58,7 +58,7 @@ export const en: LandingCopy = {
 			},
 			{
 				title: 'Localization',
-				copy: 'The editor interface ships in English, French, German, Spanish, and Simplified Chinese through one locale option. It translates interface text only, never document content.',
+				copy: 'The editor interface ships in English, French, German, Spanish, Simplified Chinese, Japanese, and Korean through one locale option. It translates interface text only, never document content.',
 				link: { text: 'Bindings', href: '/bindings' },
 			},
 		],

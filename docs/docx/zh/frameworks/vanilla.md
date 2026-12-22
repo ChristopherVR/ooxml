@@ -47,7 +47,7 @@ editor.update({ documentModel: model, readOnly: true }); // 替换全部选项
 | `fileName`                    | `string`                                     | `Document1.docx`   | 标题栏中的名称，由保存和下载使用。设置或更改时会被转发。                                                        |
 | `reviewAuthor`                | `string`                                     | `Author`           | 修订和批注的作者。                                                                                              |
 | `reviewDisplay`               | `'all' \| 'simple' \| 'final' \| 'original'` | `'all'`            | 修订的显示方式。                                                                                                |
-| `locale`                      | `string`                                     | `'en'`             | 界面语言：`en`、`fr`、`de`、`es`、`zh-CN`，或映射到其中之一的语言标签。                                         |
+| `locale`                      | `string`                                     | `'en'`             | 界面语言：`en`、`fr`、`de`、`es`、`zh-CN`、`ja`、`ko` ，或映射到其中之一的语言标签。                            |
 | `theme`                       | `'light' \| 'dark' \| 'auto'`                | `'auto'`           | 界面配色方案；参见[主题](/zh/theming)。                                                                         |
 | `themeColors`                 | `Partial<EditorTheme>`                       | 无                 | 以 `--dve-*` 自定义属性形式应用的覆盖值。                                                                       |
 | `showToolbar`                 | `boolean`                                    | `true`             | 显示功能区。                                                                                                    |

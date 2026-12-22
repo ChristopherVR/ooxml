@@ -16,7 +16,7 @@ The home page embeds them with a framework switcher: [open the live demo section
 ## What you can do in a demo
 
 - Choose **Open the sample document**, or drop in a DOCX or legacy DOC file of your own. Files stay in the tab.
-- Add `?sample=1` to a demo URL to open the sample document straight away, and `?locale=de` (also `fr`, `es`, `zh-CN`) to start in another interface language.
+- Add `?sample=1` to a demo URL to open the sample document straight away, and `?locale=de` (also `fr`, `es`, `zh-CN`, `ja`, `ko`) to start in another interface language.
 - Use the demo's theme button, or the theme toggle on this site: all the demos follow the `vitepress-theme-appearance` preference live (see [theming](/theming)).
 
 ## Collaboration demo

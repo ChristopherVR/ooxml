@@ -53,6 +53,8 @@ const localeIds = new Map([
 	['it', 1040],
 	['nl', 1043],
 	['zh', 2052],
+	['ja', 1041],
+	['ko', 1042],
 ]);
 
 /** Word writes the field's language as an unquoted decimal Windows LCID. */

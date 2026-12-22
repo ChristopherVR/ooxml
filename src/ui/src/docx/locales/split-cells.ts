@@ -29,3 +29,17 @@ export const zhSplitCells = fromValues([
 	'行数',
 	'将单元格拆分为此数量的列和行。',
 ]);
+
+export const jaSplitCells = fromValues([
+	'セルを結合する',
+	'セルの分割',
+	'行数',
+	'セルをこの数の列と行に分割します。',
+]);
+
+export const koSplitCells = fromValues([
+	'셀 병합',
+	'셀 분할',
+	'행 개수',
+	'셀을 이 개수의 열과 행으로 분할합니다.',
+]);

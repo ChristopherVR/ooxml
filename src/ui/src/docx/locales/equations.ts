@@ -22,3 +22,13 @@ export const zhEquations: EquationStrings = {
 	...EQUATION_UI_STRINGS['zh-CN'],
 	'tab.equation': '公式',
 };
+
+export const jaEquations: EquationStrings = {
+	...EQUATION_UI_STRINGS.ja,
+	'tab.equation': '数式',
+};
+
+export const koEquations: EquationStrings = {
+	...EQUATION_UI_STRINGS.ko,
+	'tab.equation': '수식',
+};

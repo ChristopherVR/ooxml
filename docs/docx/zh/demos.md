@@ -16,7 +16,7 @@
 ## 在演示中可以做什么 {#what-you-can-do-in-a-demo}
 
 - 选择 **打开示例文档**（Open the sample document），或拖入你自己的 DOCX 或旧版 DOC 文件。文件只保留在当前标签页中。
-- 在演示 URL 后添加 `?sample=1`，可直接打开示例文档；添加 `?locale=de`（也可用 `fr`、`es`、`zh-CN`），可以以其他界面语言启动。
+- 在演示 URL 后添加 `?sample=1`，可直接打开示例文档；添加 `?locale=de`（也可用 `fr`、`es`、`zh-CN`、`ja`、`ko`），可以以其他界面语言启动。
 - 使用演示中的主题按钮，或本站的主题切换：所有演示都会实时跟随 `vitepress-theme-appearance` 的偏好设置（参见[主题](/zh/theming)）。
 
 ## 协作演示 {#collaboration-demo}

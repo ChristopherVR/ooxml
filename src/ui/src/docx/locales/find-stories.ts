@@ -59,3 +59,31 @@ export const zhFindStories = fromValues([
 	'{count} 个结果',
 	'1 个结果',
 ]);
+
+export const jaFindStories = fromValues([
+	'メイン文書',
+	'テキスト ボックス',
+	'-セクション {section}-',
+	'検索する場所',
+	'検索する範囲',
+	'文書全体',
+	'ヘッダーとフッター',
+	'文書の検索',
+	'結果',
+	'{count} 件の結果',
+	'1 件の結果',
+]);
+
+export const koFindStories = fromValues([
+	'주 문서',
+	'텍스트 상자',
+	'-{section}구역-',
+	'검색 위치',
+	'찾는 위치',
+	'전체 문서',
+	'머리글 및 바닥글',
+	'문서 검색',
+	'결과',
+	'결과 {count}개',
+	'결과 1개',
+]);

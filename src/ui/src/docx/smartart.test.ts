@@ -158,7 +158,7 @@ describe('SmartArt node view', () => {
 		expect(diagramNotes(diagram, counted, undefined, undefined, 'fr').join('\n')).toContain(
 			'3 formes 3D dessinées de façon approximative.',
 		);
-		for (const locale of ['de', 'es', 'zh-CN'] as const) {
+		for (const locale of ['de', 'es', 'zh-CN', 'ja', 'ko'] as const) {
 			const text = diagramNotes(diagram, counted, undefined, undefined, locale).join('\n');
 			expect(text).not.toContain('drawn');
 			expect(text).not.toContain('smartart.note');

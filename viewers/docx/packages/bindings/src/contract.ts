@@ -57,7 +57,7 @@ export interface EditorProps {
 	// Framework props are `T | undefined` when unset, so `undefined` means "not provided".
 	documentModel?: DocumentModel | undefined;
 	readOnly?: boolean | undefined;
-	/** Interface language: `en`, `fr`, `de`, `es`, `zh-CN`, or a tag such as `de-DE` that maps to one. */
+	/** Interface language: `en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko`, or a tag such as `de-DE` that maps to one. */
 	locale?: EditorLocaleInput | undefined;
 	/** `light`, `dark`, or `auto` (default) to follow the OS color scheme. */
 	theme?: EditorThemeMode | undefined;

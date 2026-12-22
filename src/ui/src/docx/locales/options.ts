@@ -1,6 +1,7 @@
 import { optionStrings } from 'ooxml-core/i18n';
+import { jaOptionStrings, koOptionStrings } from 'ooxml-core/i18n/japanese-korean';
 import type { enOptions } from './en-options';
-import { deTrust, esTrust, frTrust, zhTrust } from './trust';
+import { deTrust, esTrust, frTrust, zhTrust, jaTrust, koTrust } from './trust';
 
 export const frOptions: typeof enOptions = {
 	...optionStrings.fr,
@@ -79,4 +80,44 @@ export const zhOptions: typeof enOptions = {
 	'Show bookmarks': '显示书签',
 	'Printing options': '打印选项',
 	'Update fields before printing': '打印前更新域',
+};
+
+export const jaOptions: typeof enOptions = {
+	...jaOptionStrings,
+	...jaTrust,
+	'Choose how Word reads CSV recipient lists for mail merge.':
+		'差し込み印刷の CSV 宛先リストを Word が読み取る方法を選択します。',
+	'Mail Merge': '差し込み印刷',
+	'CSV field separator': 'CSV のフィールド区切り記号',
+	Comma: 'コンマ',
+	Semicolon: 'セミコロン',
+	Tab: 'タブ',
+	'Change how document content is displayed on the screen.':
+		'文書の内容を画面に表示する方法を変更します。',
+	'Page display options': 'ページ表示オプション',
+	'Formatting marks': '編集記号',
+	'Show document content': '文書の内容の表示',
+	'Show bookmarks': 'ブックマークを表示する',
+	'Printing options': '印刷オプション',
+	'Update fields before printing': '印刷する前にフィールドを更新する',
+};
+
+export const koOptions: typeof enOptions = {
+	...koOptionStrings,
+	...koTrust,
+	'Choose how Word reads CSV recipient lists for mail merge.':
+		'Word에서 편지 병합의 CSV 받는 사람 목록을 읽는 방법을 선택합니다.',
+	'Mail Merge': '편지 병합',
+	'CSV field separator': 'CSV 필드 구분 기호',
+	Comma: '쉼표',
+	Semicolon: '세미콜론',
+	Tab: '탭',
+	'Change how document content is displayed on the screen.':
+		'화면에 문서 내용이 표시되는 방식을 변경합니다.',
+	'Page display options': '페이지 표시 옵션',
+	'Formatting marks': '서식 기호',
+	'Show document content': '문서 내용 표시',
+	'Show bookmarks': '책갈피 표시',
+	'Printing options': '인쇄 옵션',
+	'Update fields before printing': '인쇄 전에 필드 업데이트',
 };

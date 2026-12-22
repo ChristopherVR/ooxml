@@ -102,6 +102,8 @@ for (const [locale, label] of [
 	['de', 'Kopf- und Fußzeile'],
 	['es', 'Encabezado y pie de página'],
 	['zh-CN', '页眉和页脚'],
+	['ja', 'ヘッダーとフッター'],
+	['ko', '머리글/바닥글'],
 ] as const) {
 	test(`Header & Footer fits at both ribbon widths in ${locale}`, async ({ page }) => {
 		await page.goto('/');

@@ -284,3 +284,143 @@ export const zhObjects: ObjectStrings = {
 	'Type a LaTeX equation to see a preview.': '输入 LaTeX 公式以查看预览。',
 	'This LaTeX could not be converted to an equation.': '无法将此 LaTeX 转换为公式。',
 };
+
+export const jaObjects: ObjectStrings = {
+	'Content control': 'コンテンツ コントロール',
+	'Rich text': 'リッチ テキスト',
+	'Plain text': 'テキスト',
+	'Check box': 'チェック ボックス',
+	'Drop-down list': 'ドロップダウン リスト',
+	'Combo box': 'コンボ ボックス',
+	'Date picker': '日付選択',
+	'Properties…': 'プロパティ…',
+	'Repeating section': '繰り返しセクション',
+	Picture: '図',
+	Item: '項目',
+	'Insert {item} Before': '前に {item} を挿入',
+	'Insert {item} After': '後に {item} を挿入',
+	'Delete {item}': '{item} を削除',
+	'Choose Picture…': '図の選択…',
+	'Building block gallery': '文書パーツ ギャラリー',
+	'Choose Building Block…': '文書パーツの選択…',
+	'A content control cannot be inserted here.': 'ここにはコンテンツ コントロールを挿入できません。',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'このギャラリーには文書パーツがありません。[挿入] > [クイック パーツ] で追加してください。',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'複数の段落を含む文書パーツには、段落全体を占めるコンテンツ コントロールが必要です。',
+	'Turn off Track Changes to insert this building block.':
+		'この文書パーツを挿入するには、変更履歴の記録をオフにしてください。',
+	'Part of the building block was left out, such as a list, a linked picture, an object or a comment.':
+		'文書パーツの一部 (リスト、リンクされた図、オブジェクト、コメントなど) は挿入されませんでした。',
+	'The section does not allow items to be added or deleted.':
+		'このセクションでは、項目の追加や削除はできません。',
+	'A locked content control does not allow this.':
+		'ロックされたコンテンツ コントロールでは、この操作は実行できません。',
+	'A repeating section keeps at least one item.':
+		'繰り返しセクションには、少なくとも 1 つの項目が残ります。',
+	'A merged cell runs past these rows.': '結合されたセルがこれらの行の外まで及んでいます。',
+	'The table in the same cell does not allow this.':
+		'同じセル内の表では、この操作は実行できません。',
+	'The rows of this table cannot be changed.': 'この表の行は変更できません。',
+	'The item holds a drawing that cannot be copied.':
+		'この項目には、コピーできない図形が含まれています。',
+	'The data bound to this section cannot be kept in step.':
+		'このセクションにバインドされたデータの同期を保つことができません。',
+	'Track Changes does not record added or deleted items.':
+		'追加または削除した項目は、変更履歴に記録されません。',
+	'Turn off Track Changes to add or delete items.':
+		'項目を追加または削除するには、変更履歴の記録をオフにしてください。',
+	'Select whole paragraphs or rows of one story.':
+		'同じ文章内の段落全体または行全体を選択してください。',
+	'Turn off Track Changes to insert this control.':
+		'このコントロールを挿入するには、変更履歴の記録をオフにしてください。',
+	'Content control properties': 'コンテンツ コントロールのプロパティ',
+	Tag: 'タグ',
+	'Content control cannot be deleted': 'コンテンツ コントロールは削除できません',
+	'Contents cannot be edited': '内容は編集できません',
+	'Drop-down list entries (one per line)': 'ドロップダウン リストの項目 (1 行に 1 つ)',
+	'Date display format': '日付の表示形式',
+	'Select a content control to edit its properties.':
+		'プロパティを編集するコンテンツ コントロールを選択してください。',
+	'Previous month': '前の月',
+	'Next month': '来月',
+	Today: '今日',
+	'Insert or Edit Equation…': '数式の挿入または編集…',
+	'Area of Circle': '円の面積',
+	'Quadratic Formula': '二次方程式の解の公式',
+	'Pythagorean Theorem': 'ピタゴラスの定理',
+	'Binomial Theorem': '二項定理',
+	'LaTeX equation': 'LaTeX 数式',
+	'Display equation on its own line': '数式を独立した行に表示する',
+	'Type a LaTeX equation to see a preview.': 'LaTeX 数式を入力すると、プレビューが表示されます。',
+	'This LaTeX could not be converted to an equation.': 'この LaTeX は数式に変換できませんでした。',
+};
+
+export const koObjects: ObjectStrings = {
+	'Content control': '콘텐츠 컨트롤',
+	'Rich text': '서식 있는 텍스트',
+	'Plain text': '일반 텍스트',
+	'Check box': '확인란',
+	'Drop-down list': '드롭다운 목록',
+	'Combo box': '콤보 상자',
+	'Date picker': '날짜 선택',
+	'Properties…': '속성…',
+	'Repeating section': '반복 구역',
+	Picture: '그림',
+	Item: '항목',
+	'Insert {item} Before': '앞에 {item} 삽입',
+	'Insert {item} After': '뒤에 {item} 삽입',
+	'Delete {item}': '{item} 삭제',
+	'Choose Picture…': '그림 선택…',
+	'Building block gallery': '문서 블록 갤러리',
+	'Choose Building Block…': '문서 블록 선택…',
+	'A content control cannot be inserted here.': '여기에는 콘텐츠 컨트롤을 삽입할 수 없습니다.',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'이 갤러리에는 문서 블록이 없습니다. 삽입 > 빠른 문서 요소에서 추가하세요.',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'여러 단락으로 된 문서 블록에는 단락을 채우는 콘텐츠 컨트롤이 필요합니다.',
+	'Turn off Track Changes to insert this building block.':
+		'이 문서 블록을 삽입하려면 변경 내용 추적을 끄세요.',
+	'Part of the building block was left out, such as a list, a linked picture, an object or a comment.':
+		'목록, 연결된 그림, 개체, 메모 등 문서 블록의 일부가 생략되었습니다.',
+	'The section does not allow items to be added or deleted.':
+		'이 구역에서는 항목을 추가하거나 삭제할 수 없습니다.',
+	'A locked content control does not allow this.':
+		'잠긴 콘텐츠 컨트롤에서는 이 작업을 할 수 없습니다.',
+	'A repeating section keeps at least one item.':
+		'반복 구역에는 항목이 하나 이상 남아 있어야 합니다.',
+	'A merged cell runs past these rows.': '병합된 셀이 이 행들을 벗어나 걸쳐 있습니다.',
+	'The table in the same cell does not allow this.':
+		'같은 셀에 있는 표에서는 이 작업을 할 수 없습니다.',
+	'The rows of this table cannot be changed.': '이 표의 행은 변경할 수 없습니다.',
+	'The item holds a drawing that cannot be copied.':
+		'이 항목에는 복사할 수 없는 그리기 개체가 있습니다.',
+	'The data bound to this section cannot be kept in step.':
+		'이 구역에 바인딩된 데이터를 일치하게 유지할 수 없습니다.',
+	'Track Changes does not record added or deleted items.':
+		'변경 내용 추적에서는 추가하거나 삭제한 항목을 기록하지 않습니다.',
+	'Turn off Track Changes to add or delete items.':
+		'항목을 추가하거나 삭제하려면 변경 내용 추적을 끄세요.',
+	'Select whole paragraphs or rows of one story.': '한 본문 영역의 전체 단락 또는 행을 선택하세요.',
+	'Turn off Track Changes to insert this control.':
+		'이 컨트롤을 삽입하려면 변경 내용 추적을 끄세요.',
+	'Content control properties': '콘텐츠 컨트롤 속성',
+	Tag: '태그',
+	'Content control cannot be deleted': '콘텐츠 컨트롤을 삭제할 수 없음',
+	'Contents cannot be edited': '내용을 편집할 수 없음',
+	'Drop-down list entries (one per line)': '드롭다운 목록 항목(한 줄에 하나)',
+	'Date display format': '날짜 표시 형식',
+	'Select a content control to edit its properties.': '속성을 편집할 콘텐츠 컨트롤을 선택하세요.',
+	'Previous month': '이전 달',
+	'Next month': '다음 달',
+	Today: '오늘',
+	'Insert or Edit Equation…': '수식 삽입 또는 편집…',
+	'Area of Circle': '원의 넓이',
+	'Quadratic Formula': '근의 공식',
+	'Pythagorean Theorem': '피타고라스 정리',
+	'Binomial Theorem': '이항 정리',
+	'LaTeX equation': 'LaTeX 수식',
+	'Display equation on its own line': '수식을 별도의 줄에 표시',
+	'Type a LaTeX equation to see a preview.': '미리 보려면 LaTeX 수식을 입력하세요.',
+	'This LaTeX could not be converted to an equation.': '이 LaTeX를 수식으로 변환할 수 없습니다.',
+};

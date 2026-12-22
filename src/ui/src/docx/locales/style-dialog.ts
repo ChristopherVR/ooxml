@@ -56,3 +56,31 @@ export const zhCNStyleDialog = {
 	On: '开启',
 	Off: '关闭',
 };
+
+export const jaStyleDialog = {
+	'Create a Style': 'スタイルの作成',
+	'Modify Style': 'スタイルの変更',
+	'Style name': 'スタイル名',
+	'Style type': '種類',
+	'Based on': '基準にするスタイル',
+	'Style for following paragraph': '次の段落のスタイル',
+	'Same style': '同じスタイル',
+	'Linked style': 'リンク スタイル',
+	'Enter a style name and valid formatting.': 'スタイル名と有効な書式を入力してください。',
+	On: 'オン',
+	Off: 'オフ',
+};
+
+export const koStyleDialog = {
+	'Create a Style': '스타일 만들기',
+	'Modify Style': '스타일 수정',
+	'Style name': '스타일 이름',
+	'Style type': '스타일 유형',
+	'Based on': '기준 스타일',
+	'Style for following paragraph': '다음 단락의 스타일',
+	'Same style': '같은 스타일',
+	'Linked style': '연결된 스타일',
+	'Enter a style name and valid formatting.': '스타일 이름과 올바른 서식을 입력하세요.',
+	On: '켬',
+	Off: '끔',
+};

@@ -65,3 +65,35 @@ export const zhChartGalleries: ChartGalleryStrings = {
 	'Muted Dark': '柔和深色',
 	Pastel: '粉彩',
 };
+
+export const jaChartGalleries: ChartGalleryStrings = {
+	'Chart Styles': 'グラフ スタイル',
+	'Change Colors': '色の変更',
+	'Quick Layout': 'クイック レイアウト',
+	Colorful: 'カラフル',
+	Monochromatic: 'モノクロ',
+	'Colorful Palette {n}': 'カラフルなパレット {n}',
+	'Monochromatic Palette {n}': 'モノクロ パレット {n}',
+	'Layout {n}': 'レイアウト {n}',
+	Monochrome: 'モノクロ',
+	'Colorful Light': 'カラフル (淡色)',
+	'Colorful Dark': 'カラフル (濃色)',
+	'Muted Dark': '落ち着いた濃色',
+	Pastel: 'パステル',
+};
+
+export const koChartGalleries: ChartGalleryStrings = {
+	'Chart Styles': '차트 스타일',
+	'Change Colors': '색 변경',
+	'Quick Layout': '빠른 레이아웃',
+	Colorful: '다양한 색상',
+	Monochromatic: '단색',
+	'Colorful Palette {n}': '다양한 색상표 {n}',
+	'Monochromatic Palette {n}': '단색 색상표 {n}',
+	'Layout {n}': '레이아웃 {n}',
+	Monochrome: '단색형',
+	'Colorful Light': '밝은 색상형',
+	'Colorful Dark': '어두운 색상형',
+	'Muted Dark': '어두운 차분한 색',
+	Pastel: '파스텔',
+};

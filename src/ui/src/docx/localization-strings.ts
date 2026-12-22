@@ -1,10 +1,11 @@
 import { SUPPORTED_OFFICE_LOCALES } from 'ooxml-core/i18n';
+import { loadShareDialogLabels } from '../dialog/share-dialog-locales';
 import { en, type LocaleStrings } from './locales/en';
 import { enOptions } from './locales/en-options';
 
 export type { LocaleStrings, LocalizationKey } from './locales/en';
 
-type TranslatedLocale = 'fr' | 'de' | 'es' | 'zh-CN';
+type TranslatedLocale = 'fr' | 'de' | 'es' | 'zh-CN' | 'ja' | 'ko';
 type Dictionary = Partial<LocaleStrings>;
 
 /**
@@ -15,7 +16,7 @@ type Dictionary = Partial<LocaleStrings>;
  */
 export const strings: { readonly en: LocaleStrings } & Readonly<
 	Record<TranslatedLocale, Dictionary>
-> = { en, fr: {}, de: {}, es: {}, 'zh-CN': {} };
+> = { en, fr: {}, de: {}, es: {}, 'zh-CN': {}, ja: {}, ko: {} };
 
 /** Canonical codes of the supported display locales, in menu order. */
 export const EDITOR_LOCALES = SUPPORTED_OFFICE_LOCALES;
@@ -25,6 +26,8 @@ const loaders: Readonly<Record<TranslatedLocale, () => Promise<Dictionary>>> = {
 	de: () => import('./locales/de').then(({ de }) => de),
 	es: () => import('./locales/es').then(({ es }) => es),
 	'zh-CN': () => import('./locales/zh-CN').then(({ zhCN }) => zhCN),
+	ja: () => import('./locales/ja').then(({ ja }) => ja),
+	ko: () => import('./locales/ko').then(({ ko }) => ko),
 };
 type OptionTexts = Readonly<Record<string, string>>;
 const optionTexts: Partial<Record<string, OptionTexts>> = { en: enOptions };
@@ -33,6 +36,8 @@ const optionLoaders: Readonly<Record<TranslatedLocale, () => Promise<OptionTexts
 	de: () => import('./locales/options').then(({ deOptions }) => deOptions),
 	es: () => import('./locales/options').then(({ esOptions }) => esOptions),
 	'zh-CN': () => import('./locales/options').then(({ zhOptions }) => zhOptions),
+	ja: () => import('./locales/options').then(({ jaOptions }) => jaOptions),
+	ko: () => import('./locales/options').then(({ koOptions }) => koOptions),
 };
 
 /**
@@ -59,7 +64,12 @@ export function loadEditorStrings(locale: string): Promise<void> {
 	const code = locale as TranslatedLocale;
 	const loading = pending.get(code);
 	if (loading) return loading;
-	const request = Promise.all([loaders[code](), optionLoaders[code]()])
+	const request = Promise.all([
+		loaders[code](),
+		optionLoaders[code](),
+		// File > Share shows the Share dialog's captions.
+		loadShareDialogLabels(),
+	])
 		.then(([dictionary, options]) => {
 			optionTexts[code] = options;
 			const table = strings[code];

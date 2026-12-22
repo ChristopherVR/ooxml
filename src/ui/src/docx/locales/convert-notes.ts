@@ -45,3 +45,25 @@ export const zhConvertNotes = fromValues([
 	'转换为尾注',
 	'转换为脚注',
 ]);
+
+export const jaConvertNotes = fromValues([
+	'脚注の変更',
+	'脚注の変更…',
+	'脚注の変更',
+	'すべての脚注を文末脚注に変更する',
+	'すべての文末脚注を脚注に変更する',
+	'脚注と文末脚注を入れ替える',
+	'文末脚注に変換',
+	'脚注に変換',
+]);
+
+export const koConvertNotes = fromValues([
+	'주석 변환',
+	'주석 변환…',
+	'주석 변환',
+	'모든 각주를 미주로 변환',
+	'모든 미주를 각주로 변환',
+	'각주와 미주 바꾸기',
+	'미주로 변환',
+	'각주로 변환',
+]);

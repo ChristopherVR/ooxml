@@ -5,6 +5,8 @@ import { deReferences } from '../locales/de-references';
 import { frReferences } from '../locales/fr-references';
 import { esReferences } from '../locales/es-references';
 import { zhCNReferences } from '../locales/zh-CN-references';
+import { jaReferences } from '../locales/ja-references';
+import { koReferences } from '../locales/ko-references';
 import type { ReferencesLabel } from '../locales/en-references';
 
 export type ReferencesText = ReferencesLabel | LocalizationKey;
@@ -15,6 +17,8 @@ const strings = {
 	fr: frReferences,
 	es: esReferences,
 	'zh-CN': zhCNReferences,
+	ja: jaReferences,
+	ko: koReferences,
 };
 
 const isReferencesLabel = (key: ReferencesText): key is ReferencesLabel =>

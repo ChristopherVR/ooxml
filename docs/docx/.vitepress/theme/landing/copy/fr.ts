@@ -58,7 +58,7 @@ export const fr: LandingCopy = {
 			},
 			{
 				title: 'Localisation',
-				copy: 'L’interface de l’éditeur est livrée en anglais, français, allemand, espagnol et chinois simplifié via une seule option de locale. Elle ne traduit que le texte de l’interface, jamais le contenu du document.',
+				copy: 'L’interface de l’éditeur est livrée en anglais, français, allemand, espagnol, chinois simplifié, japonais et coréen via une seule option de locale. Elle ne traduit que le texte de l’interface, jamais le contenu du document.',
 				link: { text: 'Adaptateurs', href: '/bindings' },
 			},
 		],

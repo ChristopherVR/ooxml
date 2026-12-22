@@ -19,6 +19,8 @@ describe('localized built-in style names', () => {
 		expect(localizedStyleName({ id: 'Heading1', name: 'heading 1' }, 'de')).toBe('Überschrift 1');
 		expect(localizedStyleName({ id: 'Quote', name: 'Quote' }, 'es')).toBe('Cita');
 		expect(localizedStyleName({ id: 'Strong', name: 'Strong' }, 'zh-CN')).toBe('要点');
+		expect(localizedStyleName({ id: 'Heading1', name: 'heading 1' }, 'ja')).toBe('見出し 1');
+		expect(localizedStyleName({ id: 'Heading1', name: 'heading 1' }, 'ko')).toBe('제목 1');
 		expect(localizedStyleName({ id: 'TOC2', name: 'toc 2' }, 'fr')).toBe('TM 2');
 		expect(localizedStyleName({ id: 'FootnoteText', name: 'footnote text' }, 'de')).toBe(
 			'Fußnotentext',

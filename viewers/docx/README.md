@@ -81,7 +81,7 @@ Choose a sample to open it in Word, or [download the files](https://christopherv
 - **Charts and SmartArt.** Insert and edit both through the shared Office pickers, data sheet and panes; an unedited chart or diagram keeps its parts byte for byte.
 - **File formats.** `.docx`, password-protected `.docx`, and legacy Word 97-2003 `.doc` and PDF files, which are converted to a Word document on open.
 - **Careful saving.** An unchanged document saves as its original bytes, supported edits keep the parts the model does not cover, and an edit that cannot be saved safely is refused. See the [preservation guarantee](../../docs/docx/preservation.md).
-- **Host control.** Hide ribbon controls or whole tabs, add your own ribbon tabs, backstage pages and context menu commands, route Save and Open to your storage, share a document over your own collaboration transport, theme with the shared `--office-*` tokens, and switch the interface between English, French, German, Spanish and Simplified Chinese.
+- **Host control.** Hide ribbon controls or whole tabs, add your own ribbon tabs, backstage pages and context menu commands, route Save and Open to your storage, share a document over your own collaboration transport, theme with the shared `--office-*` tokens, and switch the interface between English, French, German, Spanish, Simplified Chinese, Japanese and Korean.
 
 ## Status and limits
 

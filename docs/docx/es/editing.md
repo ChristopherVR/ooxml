@@ -89,13 +89,13 @@ red, el almacenamiento y la política de reconexión corresponden a la aplicaci�
 ## Idioma de la interfaz
 
 Establezca la propiedad `locale` del editor compartido (o la prop `locale` del
-adaptador) en `en`, `fr`, `de`, `es` o `zh-CN`. Las variantes regionales y de escritura
+adaptador) en `en`, `fr`, `de`, `es`, `zh-CN`, `ja` o `ko`. Las variantes regionales y de escritura
 se resuelven al idioma compatible más cercano (`fr-CA`, `de-DE`, `es-MX`, `zh-Hans`,
 `zh-SG`); los idiomas no compatibles, incluido el chino tradicional (`zh-TW`,
 `zh-Hant`), recurren al inglés. `EDITOR_LOCALES` enumera los códigos y
 `normalizeEditorLocale()` convierte cualquier etiqueta en uno de ellos. Cada idioma
 define todas las claves de texto (se comprueba en tiempo de compilación y con pruebas).
-Las cadenas en alemán, español y chino simplificado no han sido revisadas por hablantes
+Las cadenas en alemán, español, chino simplificado, japonés y coreano no han sido revisadas por hablantes
 nativos. Cambiar el idioma de la interfaz conserva el documento actual, la selección, el
 historial de deshacer y los metadatos de idioma del documento.
 

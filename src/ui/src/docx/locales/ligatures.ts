@@ -62,3 +62,7 @@ export const esLigatures = translated([
 	'Discrecionales',
 ]);
 export const zhLigatures = translated(['连字', '全部', '标准', '上下文', '历史', '任意']);
+
+export const jaLigatures = translated(['合字', 'すべて', '標準', '前後関係', '歴史的', '任意']);
+
+export const koLigatures = translated(['합자', '모두', '표준', '상황별', '기록', '임의']);

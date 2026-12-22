@@ -53,3 +53,27 @@ export const zhTrust: Trust = {
 		'开启时，浏览器会连接 fonts.googleapis.com 和 fonts.gstatic.com（或贵组织设置的字体服务器）以获取缺少的字体。关闭时，文本使用已安装、已嵌入或替代字体，因此换行可能与 Word 不同。',
 	'This setting is managed by your organization': '此设置由你的组织管理',
 };
+
+export const jaTrust: Trust = {
+	'Help keep your documents safe and secure.': 'ドキュメントの安全性とセキュリティを保護します。',
+	'Security settings': 'セキュリティ設定',
+	'These settings help keep the content you open safe. We recommend the defaults.':
+		'これらの設定は、開いたコンテンツの安全性を保つのに役立ちます。既定の設定をお勧めします。',
+	'Download fonts that are not installed or embedded (Google Fonts)':
+		'インストールも埋め込みもされていないフォントをダウンロードする (Google Fonts)',
+	'When on, your browser contacts fonts.googleapis.com and fonts.gstatic.com (or the font server your organisation set up) to get missing fonts. When off, text uses installed, embedded or substitute fonts, so line breaks can differ from Word.':
+		'オンの場合、ブラウザーは不足しているフォントを取得するために fonts.googleapis.com と fonts.gstatic.com (または組織が設定したフォント サーバー) に接続します。オフの場合、インストール済み、埋め込み、または代替のフォントが使用されるため、改行位置が Word と異なることがあります。',
+	'This setting is managed by your organization': 'この設定は組織によって管理されています',
+};
+
+export const koTrust: Trust = {
+	'Help keep your documents safe and secure.': '문서를 안전하게 보호합니다.',
+	'Security settings': '보안 설정',
+	'These settings help keep the content you open safe. We recommend the defaults.':
+		'이 설정은 여는 콘텐츠를 안전하게 유지하는 데 도움이 됩니다. 기본값을 사용하는 것이 좋습니다.',
+	'Download fonts that are not installed or embedded (Google Fonts)':
+		'설치되거나 포함되지 않은 글꼴 다운로드(Google Fonts)',
+	'When on, your browser contacts fonts.googleapis.com and fonts.gstatic.com (or the font server your organisation set up) to get missing fonts. When off, text uses installed, embedded or substitute fonts, so line breaks can differ from Word.':
+		'켜면 브라우저에서 누락된 글꼴을 가져오기 위해 fonts.googleapis.com 및 fonts.gstatic.com(또는 조직에서 설정한 글꼴 서버)에 연결합니다. 끄면 설치된 글꼴, 포함된 글꼴 또는 대체 글꼴을 사용하므로 줄 바꿈 위치가 Word와 다를 수 있습니다.',
+	'This setting is managed by your organization': '이 설정은 조직에서 관리합니다',
+};

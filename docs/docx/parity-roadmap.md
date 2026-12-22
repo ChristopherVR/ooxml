@@ -31,8 +31,8 @@ The current implemented subset includes:
 
 Charts inside drawing groups appear in the editor, Print Layout and exported PDFs.
 
-Five display locales are available: English, French, German, Spanish and
-Simplified Chinese. This is interface localization, separate from document
+Seven display locales are available: English, French, German, Spanish,
+Simplified Chinese, Japanese and Korean. This is interface localization, separate from document
 language and spelling. Spelling uses the browser service; there is no bundled
 Word-equivalent grammar or proofing engine.
 

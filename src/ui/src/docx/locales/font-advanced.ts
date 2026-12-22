@@ -45,3 +45,25 @@ export const zhFontAdvanced = values([
 	'磅及以上',
 	'请在打印布局中检查高级格式。',
 ]);
+
+export const jaFontAdvanced = values([
+	'詳細設定',
+	'倍率 (%)',
+	'上げる',
+	'下げる',
+	'位置 (pt)',
+	'カーニングを行う',
+	'pt 以上',
+	'印刷レイアウトで詳細な書式を確認してください。',
+]);
+
+export const koFontAdvanced = values([
+	'고급',
+	'장평(%)',
+	'올림',
+	'내림',
+	'위치 값(pt)',
+	'글꼴에 커닝 적용',
+	'pt 이상',
+	'인쇄 모양에서 고급 서식을 검토하세요.',
+]);

@@ -73,7 +73,7 @@ El adaptador de montaje vanilla se exporta desde `docx-vanilla-viewer` y devuelv
 
 Los paquetes de framework usan sus propias APIs nativas de ciclo de vida y de referencias. Ninguna plantilla de framework contiene una barra de herramientas, un renderizador de páginas ni una implementación de comandos de documento. Las importaciones de SSR no registran elementos; el montaje es una operación del cliente. El contrato actual del navegador valida las versiones instaladas, no todas las versiones históricas de las dependencias peer.
 
-Defina la propiedad opcional `locale` en cualquier editor de framework para localizar la cinta de opciones y los controles de búsqueda (`en`, `fr`, `de`, `es` o `zh-CN`; por ejemplo, `locale="de"`). Esto afecta solo al texto de la interfaz; no traduce el contenido del documento.
+Defina la propiedad opcional `locale` en cualquier editor de framework para localizar la cinta de opciones y los controles de búsqueda (`en`, `fr`, `de`, `es`, `zh-CN`, `ja` o `ko`; por ejemplo, `locale="de"`). Esto afecta solo al texto de la interfaz; no traduce el contenido del documento.
 
 ## Marco de la ventana y comandos de archivo {#window-chrome-and-file-commands}
 

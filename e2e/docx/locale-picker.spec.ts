@@ -22,6 +22,8 @@ test.describe('demo interface language', () => {
 	const picked: Array<[string, string, string]> = [
 		['es', 'Negrita', 'Insertar'],
 		['zh-CN', '加粗', '插入'],
+		['ja', '太字', '挿入'],
+		['ko', '굵게', '삽입'],
 		['fr', 'Gras', 'Insertion'],
 	];
 	for (const [locale, bold, insert] of picked)

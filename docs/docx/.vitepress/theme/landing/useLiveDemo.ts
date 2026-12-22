@@ -30,6 +30,8 @@ export const DEMO_LOCALES: { id: string; label: string }[] = [
 	{ id: 'de', label: 'Deutsch' },
 	{ id: 'es', label: 'Español' },
 	{ id: 'zh-CN', label: '简体中文' },
+	{ id: 'ja', label: '日本語' },
+	{ id: 'ko', label: '한국어' },
 ];
 
 export type LiveDemoMode = 'solo' | 'collab';

@@ -37,3 +37,21 @@ export const zhPictureWatermark = fromValues([
 	'冲蚀',
 	'请选择水印图片。',
 ]);
+
+export const jaPictureWatermark = fromValues([
+	'図の透かし',
+	'図の選択…',
+	'倍率',
+	'自動',
+	'ウォッシュアウト',
+	'透かしに使用する図を選択してください。',
+]);
+
+export const koPictureWatermark = fromValues([
+	'그림 워터마크',
+	'그림 선택…',
+	'배율',
+	'자동',
+	'희미하게',
+	'워터마크에 사용할 그림을 선택하세요.',
+]);

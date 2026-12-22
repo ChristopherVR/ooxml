@@ -73,7 +73,7 @@ L'adaptateur de montage vanilla est exporté depuis `docx-vanilla-viewer` et ren
 
 Les paquets de framework utilisent leur propre cycle de vie natif et leurs propres API de référence. Aucun modèle de framework ne contient de barre d'outils, de moteur de rendu des pages ni d'implémentation de commande de document. Les imports SSR n'enregistrent aucun élément ; le montage est une opération côté client. Le contrat actuel de navigateur valide les versions installées, et non chaque version historique des dépendances peer.
 
-Définissez la propriété facultative `locale` sur n'importe quel éditeur de framework pour localiser le ruban et les contrôles de recherche (`en`, `fr`, `de`, `es` ou `zh-CN` ; par exemple, `locale="de"`). Cela n'affecte que le texte de l'interface ; cela ne traduit pas le contenu du document.
+Définissez la propriété facultative `locale` sur n'importe quel éditeur de framework pour localiser le ruban et les contrôles de recherche (`en`, `fr`, `de`, `es`, `zh-CN`, `ja` ou `ko` ; par exemple, `locale="de"`). Cela n'affecte que le texte de l'interface ; cela ne traduit pas le contenu du document.
 
 ## Habillage de la fenêtre et commandes de fichier {#window-chrome-and-file-commands}
 

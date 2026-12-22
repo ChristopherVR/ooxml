@@ -31,8 +31,8 @@ El subconjunto implementado actualmente incluye:
 
 Los gráficos dentro de grupos de dibujo aparecen en el editor, en Diseño de impresión y en los PDF exportados.
 
-Hay cinco idiomas de visualización disponibles: inglés, francés, alemán, español y
-chino simplificado. Se trata de la localización de la interfaz, independiente del idioma del
+Hay siete idiomas de visualización disponibles: inglés, francés, alemán, español,
+chino simplificado, japonés y coreano. Se trata de la localización de la interfaz, independiente del idioma del
 documento y de la ortografía. La ortografía usa el servicio del navegador; no se incluye ningún
 motor de gramática ni de revisión equivalente al de Word.
 

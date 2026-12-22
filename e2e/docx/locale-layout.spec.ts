@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-const LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN'] as const;
+const LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko'] as const;
 const SHOTS =
 	process.env.LOCALE_SHOT_DIR ??
 	'/tmp/claude-0/-home-user-docx-viewer/cec0184c-692a-5fed-937f-11818dd0a964/scratchpad/ui';

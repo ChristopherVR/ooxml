@@ -31,8 +31,8 @@ Le sous-ensemble actuellement implémenté comprend :
 
 Les graphiques placés dans des groupes de dessins apparaissent dans l'éditeur, en Mise en page à l’impression et dans les PDF exportés.
 
-Cinq langues d'affichage sont disponibles : anglais, français, allemand, espagnol et
-chinois simplifié. Il s'agit de la localisation de l'interface, distincte de la langue
+Sept langues d'affichage sont disponibles : anglais, français, allemand, espagnol,
+chinois simplifié, japonais et coréen. Il s'agit de la localisation de l'interface, distincte de la langue
 du document et de l'orthographe. L'orthographe utilise le service du navigateur ; aucun moteur de
 grammaire ou de vérification linguistique équivalent à celui de Word n'est fourni.
 

@@ -58,7 +58,7 @@ export const de: LandingCopy = {
 			},
 			{
 				title: 'Lokalisierung',
-				copy: 'Die Editor-Oberfläche gibt es auf Englisch, Französisch, Deutsch, Spanisch und in vereinfachtem Chinesisch, über eine einzige Locale-Option. Sie übersetzt nur Oberflächentext, nie Dokumentinhalt.',
+				copy: 'Die Editor-Oberfläche gibt es auf Englisch, Französisch, Deutsch, Spanisch, in vereinfachtem Chinesisch, Japanisch und Koreanisch, über eine einzige Locale-Option. Sie übersetzt nur Oberflächentext, nie Dokumentinhalt.',
 				link: { text: 'Bindings', href: '/bindings' },
 			},
 		],

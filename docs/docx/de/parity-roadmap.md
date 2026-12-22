@@ -31,8 +31,8 @@ Der derzeit implementierte Umfang umfasst:
 
 Diagramme in Zeichnungsgruppen erscheinen im Editor, im Drucklayout und in exportierten PDFs.
 
-Fünf Anzeigesprachen stehen zur Verfügung: Englisch, Französisch, Deutsch, Spanisch und
-vereinfachtes Chinesisch. Dies ist die Lokalisierung der Oberfläche, getrennt von der Dokumentsprache
+Sieben Anzeigesprachen stehen zur Verfügung: Englisch, Französisch, Deutsch, Spanisch,
+vereinfachtes Chinesisch, Japanisch und Koreanisch. Dies ist die Lokalisierung der Oberfläche, getrennt von der Dokumentsprache
 und der Rechtschreibung. Die Rechtschreibprüfung verwendet den Dienst des Browsers; eine mitgelieferte,
 mit Word gleichwertige Grammatik- oder Korrekturhilfe gibt es nicht.
 

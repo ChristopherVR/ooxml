@@ -20,6 +20,8 @@ import { enInsertParts } from './locales/insert-parts';
 import { de } from './locales/de';
 import { es } from './locales/es';
 import { fr } from './locales/fr';
+import { ja } from './locales/ja';
+import { ko } from './locales/ko';
 import { zhCN } from './locales/zh-CN';
 import { RIBBON_ACTION_LABELS } from 'ooxml-core/docx/ui';
 import { createRibbon, setRibbonLocale } from './ribbon';
@@ -38,6 +40,8 @@ const strings: Readonly<Record<EditorLocale, LocaleStrings>> = {
 		...zhCN,
 		...base['zh-CN'],
 	},
+	ja: { ...tableTabTranslations.ja, ...insertPartsTranslations.ja, ...ja, ...base.ja },
+	ko: { ...tableTabTranslations.ko, ...insertPartsTranslations.ko, ...ko, ...base.ko },
 };
 const englishKeys = Object.keys(strings.en) as LocalizationKey[];
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
@@ -47,7 +51,7 @@ const MAY_MATCH_ENGLISH =
 
 describe('locale catalogue', () => {
 	it('lists every locale and one strings module for each', () => {
-		expect([...EDITOR_LOCALES]).toEqual(['en', 'fr', 'de', 'es', 'zh-CN']);
+		expect([...EDITOR_LOCALES]).toEqual(['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko']);
 		expect(Object.keys(strings).sort()).toEqual([...EDITOR_LOCALES].sort());
 	});
 
@@ -113,7 +117,9 @@ describe('normalizeEditorLocale', () => {
 		['zh-TW', 'en'],
 		['zh-Hant', 'en'],
 		['zh-HK', 'en'],
-		['ja', 'en'],
+		['ja', 'ja'],
+		['ko-KR', 'ko'],
+		['ar', 'en'],
 		['', 'en'],
 		[undefined, 'en'],
 		[null, 'en'],
@@ -127,6 +133,8 @@ describe('localized rendering', () => {
 		['de', 'Fett', 'Dokumenteditor'],
 		['es', 'Negrita', 'Editor de documentos'],
 		['zh-CN', '加粗', '文档编辑器'],
+		['ja', '太字', '文書エディター'],
+		['ko', '굵게', '문서 편집기'],
 	];
 	it.each(sample)('%s ribbon and shell labels follow the display locale', (locale, bold, host) => {
 		const editor = document.createElement('docx-editor') as DocxEditorElement;
@@ -257,6 +265,34 @@ describe('localized rendering', () => {
 				'帮助',
 				'表格设计',
 				'表格布局',
+			],
+			ja: [
+				'ホーム',
+				'挿入',
+				'描画',
+				'デザイン',
+				'レイアウト',
+				'参考資料',
+				'差し込み文書',
+				'校閲',
+				'表示',
+				'ヘルプ',
+				'テーブル デザイン',
+				'テーブル レイアウト',
+			],
+			ko: [
+				'홈',
+				'삽입',
+				'그리기',
+				'디자인',
+				'레이아웃',
+				'참조',
+				'편지',
+				'검토',
+				'보기',
+				'도움말',
+				'테이블 디자인',
+				'테이블 레이아웃',
 			],
 		} as const;
 		for (const locale of EDITOR_LOCALES) {

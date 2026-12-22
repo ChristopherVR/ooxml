@@ -16,7 +16,7 @@ Die Startseite bettet sie mit einem Framework-Umschalter ein: [zum Abschnitt der
 ## Was Sie in einer Demo tun können {#what-you-can-do-in-a-demo}
 
 - Wählen Sie **Beispieldokument öffnen** oder ziehen Sie eine eigene DOCX- oder ältere DOC-Datei hinein. Die Dateien bleiben im Tab.
-- Fügen Sie `?sample=1` an die URL einer Demo an, um das Beispieldokument sofort zu öffnen, und `?locale=de` (auch `fr`, `es`, `zh-CN`), um in einer anderen Oberflächensprache zu starten.
+- Fügen Sie `?sample=1` an die URL einer Demo an, um das Beispieldokument sofort zu öffnen, und `?locale=de` (auch `fr`, `es`, `zh-CN`, `ja`, `ko`), um in einer anderen Oberflächensprache zu starten.
 - Verwenden Sie die Designschaltfläche der Demo oder den Umschalter für Hell und Dunkel auf dieser Website: Alle Demos folgen der Einstellung `vitepress-theme-appearance` live (siehe [Theming](/de/theming)).
 
 ## Kollaborations-Demo {#collaboration-demo}

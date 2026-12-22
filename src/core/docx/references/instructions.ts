@@ -7,6 +7,8 @@ export const REFERENCE_LCID: Readonly<Record<string, number>> = {
 	es: 3082,
 	fr: 1036,
 	'zh-CN': 2052,
+	ja: 1041,
+	ko: 1042,
 	sv: 1053,
 };
 

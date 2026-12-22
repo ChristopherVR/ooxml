@@ -16,7 +16,7 @@ La page d'accueil les intègre avec un sélecteur de framework : [ouvrir la sect
 ## Ce que vous pouvez faire dans une démo {#what-you-can-do-in-a-demo}
 
 - Choisissez **Ouvrir le document d'exemple**, ou déposez un fichier DOCX ou DOC ancien de votre choix. Les fichiers restent dans l'onglet.
-- Ajoutez `?sample=1` à l'URL d'une démo pour ouvrir directement le document d'exemple, et `?locale=de` (également `fr`, `es`, `zh-CN`) pour démarrer dans une autre langue d'interface.
+- Ajoutez `?sample=1` à l'URL d'une démo pour ouvrir directement le document d'exemple, et `?locale=de` (également `fr`, `es`, `zh-CN`, `ja`, `ko`) pour démarrer dans une autre langue d'interface.
 - Utilisez le bouton de thème de la démo, ou le sélecteur de thème de ce site : toutes les démos suivent en direct la préférence `vitepress-theme-appearance` (voir [thèmes](/fr/theming)).
 
 ## Démo de collaboration {#collaboration-demo}

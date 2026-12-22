@@ -2,26 +2,76 @@
 // tab (`draw-tab.ts` merges them into the display locales), so an editor that never draws never
 // downloads them; the tab's own name is in the ribbon tables.
 const entries = [
-	['Draw', 'Dessin', 'Zeichnen', 'Dibujar', '绘图'],
-	['Drawing Tools', 'Outils de dessin', 'Zeichentools', 'Herramientas de dibujo', '绘图工具'],
-	['Touch', 'Tactile', 'Toucheingabe', 'Táctil', '触摸'],
-	['Convert', 'Convertir', 'Konvertieren', 'Convertir', '转换'],
-	['Replay', 'Relecture', 'Wiedergabe', 'Reproducción', '重播'],
-	['Lasso Select', 'Sélection par lasso', 'Lassoauswahl', 'Selección de lazo', '套索选择'],
-	['Thickness', 'Épaisseur', 'Stärke', 'Grosor', '粗细'],
-	['Add Pen', 'Ajouter un stylet', 'Stift hinzufügen', 'Agregar lápiz', '添加笔'],
-	['Pen', 'Stylet', 'Stift', 'Lápiz', '笔'],
-	['Pencil', 'Crayon', 'Bleistift', 'Lápiz de grafito', '铅笔'],
-	['Highlighter', 'Surligneur', 'Textmarker', 'Marcador de resaltado', '荧光笔'],
-	['Action Pen', 'Stylet d’action', 'Aktionsstift', 'Lápiz de acción', '操作笔'],
-	['Pens', 'Stylets', 'Stifte', 'Lápices', '笔'],
-	['Delete Pen', 'Supprimer le stylet', 'Stift löschen', 'Eliminar lápiz', '删除笔'],
+	['Draw', 'Dessin', 'Zeichnen', 'Dibujar', '绘图', '描画', '그리기'],
+	[
+		'Drawing Tools',
+		'Outils de dessin',
+		'Zeichentools',
+		'Herramientas de dibujo',
+		'绘图工具',
+		'描画ツール',
+		'그리기 도구',
+	],
+	['Touch', 'Tactile', 'Toucheingabe', 'Táctil', '触摸', 'タッチ', '터치'],
+	['Convert', 'Convertir', 'Konvertieren', 'Convertir', '转换', '変換', '변환'],
+	['Replay', 'Relecture', 'Wiedergabe', 'Reproducción', '重播', '再生', '재생'],
+	[
+		'Lasso Select',
+		'Sélection par lasso',
+		'Lassoauswahl',
+		'Selección de lazo',
+		'套索选择',
+		'なげなわ選択',
+		'올가미 선택',
+	],
+	['Thickness', 'Épaisseur', 'Stärke', 'Grosor', '粗细', '太さ', '두께'],
+	[
+		'Add Pen',
+		'Ajouter un stylet',
+		'Stift hinzufügen',
+		'Agregar lápiz',
+		'添加笔',
+		'ペンを追加',
+		'펜 추가',
+	],
+	['Pen', 'Stylet', 'Stift', 'Lápiz', '笔', 'ペン', '펜'],
+	['Pencil', 'Crayon', 'Bleistift', 'Lápiz de grafito', '铅笔', '鉛筆', '연필'],
+	[
+		'Highlighter',
+		'Surligneur',
+		'Textmarker',
+		'Marcador de resaltado',
+		'荧光笔',
+		'蛍光ペン',
+		'형광펜',
+	],
+	[
+		'Action Pen',
+		'Stylet d’action',
+		'Aktionsstift',
+		'Lápiz de acción',
+		'操作笔',
+		'アクション ペン',
+		'동작 펜',
+	],
+	['Pens', 'Stylets', 'Stifte', 'Lápices', '笔', 'ペン', '펜'],
+	[
+		'Delete Pen',
+		'Supprimer le stylet',
+		'Stift löschen',
+		'Eliminar lápiz',
+		'删除笔',
+		'ペンの削除',
+		'펜 삭제',
+	],
 	[
 		'Draw with Touch',
 		'Dessiner avec la fonction tactile',
 		'Mit Toucheingabe zeichnen',
 		'Dibujar con función táctil',
 		'用触摸进行绘图',
+		'タッチで描画',
+		'터치하여 그리기',
 	],
 	[
 		'Ink to Shape',
@@ -29,6 +79,8 @@ const entries = [
 		'Freihand in Form',
 		'Entrada de lápiz a forma',
 		'将墨迹转换为形状',
+		'インクを図形に変換',
+		'잉크를 도형으로 변환',
 	],
 	[
 		'Ink to Math',
@@ -36,6 +88,8 @@ const entries = [
 		'Freihand in Formel',
 		'Entrada de lápiz a matemáticas',
 		'将墨迹转换为数学公式',
+		'インクを数式に変換',
+		'잉크를 수식으로 변환',
 	],
 	[
 		'Ink Replay',
@@ -43,19 +97,39 @@ const entries = [
 		'Freihandwiedergabe',
 		'Reproducción de entrada de lápiz',
 		'墨迹重播',
+		'インクの再生',
+		'잉크 재생',
 	],
-	['Highlight Yellow', 'Jaune surligneur', 'Textmarkergelb', 'Amarillo de resaltado', '荧光黄'],
-	['Turquoise', 'Turquoise', 'Türkis', 'Turquesa', '青绿色'],
-	['Pink', 'Rose', 'Rosa', 'Rosa', '粉红色'],
-	['Gray', 'Gris', 'Grau', 'Gris', '灰色'],
-	['Ink', 'Encre', 'Freihand', 'Entrada de lápiz', '墨迹'],
-	['Drawing canvas', 'Zone de dessin', 'Zeichenbereich', 'Lienzo de dibujo', '绘图画布'],
+	[
+		'Highlight Yellow',
+		'Jaune surligneur',
+		'Textmarkergelb',
+		'Amarillo de resaltado',
+		'荧光黄',
+		'蛍光ペン (黄)',
+		'형광 노랑',
+	],
+	['Turquoise', 'Turquoise', 'Türkis', 'Turquesa', '青绿色', '青緑', '청록색'],
+	['Pink', 'Rose', 'Rosa', 'Rosa', '粉红色', 'ピンク', '분홍'],
+	['Gray', 'Gris', 'Grau', 'Gris', '灰色', '灰色', '회색'],
+	['Ink', 'Encre', 'Freihand', 'Entrada de lápiz', '墨迹', 'インク', '잉크'],
+	[
+		'Drawing canvas',
+		'Zone de dessin',
+		'Zeichenbereich',
+		'Lienzo de dibujo',
+		'绘图画布',
+		'描画キャンバス',
+		'그리기 캔버스',
+	],
 	[
 		'Select ink with Lasso Select or select an ink drawing.',
 		'Sélectionnez de l’encre avec la sélection par lasso ou sélectionnez un dessin à l’encre.',
 		'Wählen Sie Freihand mit der Lassoauswahl oder eine Freihandzeichnung aus.',
 		'Seleccione entrada de lápiz con Selección de lazo o seleccione un dibujo de entrada de lápiz.',
 		'请用套索选择墨迹，或选择一个墨迹绘图。',
+		'なげなわ選択でインクを選択するか、インクの描画を選択してください。',
+		'올가미 선택으로 잉크를 선택하거나 잉크 그림을 선택하세요.',
 	],
 	[
 		'Ink to Math needs a handwriting recognizer, which this editor does not include.',
@@ -63,6 +137,8 @@ const entries = [
 		'Freihand in Formel benötigt eine Handschrifterkennung, die dieser Editor nicht enthält.',
 		'Entrada de lápiz a matemáticas necesita un reconocedor de escritura a mano que este editor no incluye.',
 		'将墨迹转换为数学公式需要手写识别器，此编辑器未包含。',
+		'インクを数式に変換するには手書き認識エンジンが必要ですが、このエディターには含まれていません。',
+		'잉크를 수식으로 변환하려면 필기 인식기가 필요하지만 이 편집기에는 포함되어 있지 않습니다.',
 	],
 	[
 		'There is no ink on the pages to replay.',
@@ -70,6 +146,8 @@ const entries = [
 		'Auf den Seiten ist keine Freihand zum Wiedergeben vorhanden.',
 		'No hay entrada de lápiz en las páginas para reproducir.',
 		'页面上没有可重播的墨迹。',
+		'ページに再生できるインクがありません。',
+		'페이지에 재생할 잉크가 없습니다.',
 	],
 	[
 		'The pen gallery is full.',
@@ -77,14 +155,18 @@ const entries = [
 		'Der Stiftkatalog ist voll.',
 		'La galería de lápices está llena.',
 		'笔库已满。',
+		'ペン ギャラリーがいっぱいです。',
+		'펜 갤러리가 가득 찼습니다.',
 	],
-	['Stencils', 'Gabarits', 'Schablonen', 'Plantillas', '模具'],
+	['Stencils', 'Gabarits', 'Schablonen', 'Plantillas', '模具', 'ステンシル', '스텐실'],
 	[
 		'Show the ruler and draw straight lines along its edge.',
 		'Afficher la règle et tracer des lignes droites le long de son bord.',
 		'Das Lineal anzeigen und gerade Linien an seiner Kante zeichnen.',
 		'Mostrar la regla y dibujar líneas rectas a lo largo de su borde.',
 		'显示标尺并沿其边缘绘制直线。',
+		'ルーラーを表示し、その端に沿って直線を描きます。',
+		'눈금자를 표시하고 가장자리를 따라 직선을 그립니다.',
 	],
 	[
 		'Draw ink with this pen. Select it again to change its color and thickness.',
@@ -92,6 +174,8 @@ const entries = [
 		'Mit diesem Stift freihand zeichnen. Wählen Sie ihn erneut aus, um Farbe und Stärke zu ändern.',
 		'Dibuje con este lápiz. Vuelva a seleccionarlo para cambiar su color y grosor.',
 		'用此笔绘制墨迹。再次选择它可更改颜色和粗细。',
+		'このペンでインクを描画します。もう一度選択すると、色と太さを変更できます。',
+		'이 펜으로 잉크를 그립니다. 다시 선택하면 색과 두께를 변경할 수 있습니다.',
 	],
 	[
 		'Select objects and text instead of drawing.',
@@ -99,6 +183,8 @@ const entries = [
 		'Objekte und Text auswählen statt zu zeichnen.',
 		'Seleccione objetos y texto en lugar de dibujar.',
 		'选择对象和文本，而不是绘图。',
+		'描画せずに、オブジェクトやテキストを選択します。',
+		'그리는 대신 개체와 텍스트를 선택합니다.',
 	],
 	[
 		'Draw around ink to select it.',
@@ -106,6 +192,8 @@ const entries = [
 		'Zeichnen Sie um Freihand herum, um sie auszuwählen.',
 		'Dibuje alrededor de la entrada de lápiz para seleccionarla.',
 		'围绕墨迹绘制以将其选中。',
+		'インクを囲むように描いて選択します。',
+		'잉크 주위에 선을 그려 선택합니다.',
 	],
 	[
 		'Erase the ink strokes you touch.',
@@ -113,6 +201,8 @@ const entries = [
 		'Die berührten Freihandstriche löschen.',
 		'Borre los trazos de entrada de lápiz que toque.',
 		'擦除所触及的墨迹笔画。',
+		'触れたインク ストロークを消去します。',
+		'터치한 잉크 스트로크를 지웁니다.',
 	],
 	[
 		'Draw with your finger as well as a pen or mouse.',
@@ -120,6 +210,8 @@ const entries = [
 		'Mit dem Finger sowie mit Stift oder Maus zeichnen.',
 		'Dibuje con el dedo, además de con un lápiz o un mouse.',
 		'除了笔或鼠标，还可以用手指绘图。',
+		'ペンやマウスに加えて、指でも描画します。',
+		'펜이나 마우스뿐 아니라 손가락으로도 그립니다.',
 	],
 	[
 		'Turn ink you drew into a shape.',
@@ -127,6 +219,8 @@ const entries = [
 		'Gezeichnete Freihand in eine Form umwandeln.',
 		'Convierta la entrada de lápiz dibujada en una forma.',
 		'将绘制的墨迹转换为形状。',
+		'描いたインクを図形に変換します。',
+		'그린 잉크를 도형으로 바꿉니다.',
 	],
 	[
 		'Turn handwritten math into an equation.',
@@ -134,6 +228,8 @@ const entries = [
 		'Handschriftliche Mathematik in eine Formel umwandeln.',
 		'Convierta matemáticas escritas a mano en una ecuación.',
 		'将手写数学转换为公式。',
+		'手書きの数式を数式に変換します。',
+		'손으로 쓴 수식을 수식 개체로 변환합니다.',
 	],
 	[
 		'Watch the ink being drawn again, in the order it was drawn.',
@@ -141,16 +237,28 @@ const entries = [
 		'Die Freihand in der gezeichneten Reihenfolge erneut entstehen sehen.',
 		'Vea cómo se vuelve a dibujar la entrada de lápiz, en el orden en que se dibujó.',
 		'按绘制顺序重新观看墨迹的绘制过程。',
+		'描いた順にインクの描画を再生します。',
+		'잉크가 그려진 순서대로 다시 봅니다.',
 	],
-	['More Colors...', 'Plus de couleurs...', 'Weitere Farben...', 'Más colores...', '其他颜色...'],
+	[
+		'More Colors...',
+		'Plus de couleurs...',
+		'Weitere Farben...',
+		'Más colores...',
+		'其他颜色...',
+		'その他の色...',
+		'다른 색...',
+	],
 	// Word's own table eraser wording, kept the same (that table loads with the Table tabs only).
-	['Eraser', 'Gomme', 'Radierer', 'Borrador', '擦除'],
+	['Eraser', 'Gomme', 'Radierer', 'Borrador', '擦除', '消しゴム', '지우개'],
 	[
 		'Editing is unavailable.',
 		'La modification est indisponible.',
 		'Die Bearbeitung ist nicht verfügbar.',
 		'La edición no está disponible.',
 		'无法编辑。',
+		'編集できません。',
+		'편집할 수 없습니다.',
 	],
 	[
 		'Ink can only be drawn on a page with text.',
@@ -158,6 +266,8 @@ const entries = [
 		'Freihand kann nur auf einer Seite mit Text gezeichnet werden.',
 		'La entrada de lápiz solo se puede dibujar en una página con texto.',
 		'只能在有文字的页面上绘制墨迹。',
+		'インクは文字のあるページにのみ描画できます。',
+		'잉크는 텍스트가 있는 페이지에만 그릴 수 있습니다.',
 	],
 	[
 		'Ink to Shape did not recognize a shape in the selected ink.',
@@ -165,13 +275,15 @@ const entries = [
 		'Freihand in Form hat in der ausgewählten Freihand keine Form erkannt.',
 		'Entrada de lápiz a forma no reconoció ninguna forma en la entrada de lápiz seleccionada.',
 		'“将墨迹转换为形状”未在所选墨迹中识别出形状。',
+		'インクを図形に変換で、選択したインクから図形を認識できませんでした。',
+		'잉크를 도형으로 변환 기능이 선택한 잉크에서 도형을 인식하지 못했습니다.',
 	],
 ] as const;
 
 /** A Draw tab string (English text). */
 export type DrawKey = (typeof entries)[number][0];
 type Key = DrawKey;
-const dictionary = (col: 0 | 1 | 2 | 3 | 4): Record<Key, string> =>
+const dictionary = (col: 0 | 1 | 2 | 3 | 4 | 5 | 6): Record<Key, string> =>
 	Object.fromEntries(entries.map((row) => [row[0], row[col]])) as Record<Key, string>;
 
 export const enDraw = dictionary(0);
@@ -179,3 +291,7 @@ export const frDraw = dictionary(1);
 export const deDraw = dictionary(2);
 export const esDraw = dictionary(3);
 export const zhDraw = dictionary(4);
+
+export const jaDraw = dictionary(5);
+
+export const koDraw = dictionary(6);

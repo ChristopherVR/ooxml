@@ -64,6 +64,8 @@ const LANGUAGES: ReadonlyArray<readonly [string, string]> = [
 	['de', 'Deutsch'],
 	['es', 'Español'],
 	['zh-CN', '简体中文'],
+	['ja', '日本語'],
+	['ko', '한국어'],
 ];
 const BOOLEAN_KEYS: readonly BackstageOptionKey[] = [
 	...Object.keys(WORD_PROOFING_DEFAULTS).filter(isWordProofingKey),
