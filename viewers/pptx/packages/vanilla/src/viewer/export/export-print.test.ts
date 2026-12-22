@@ -83,8 +83,18 @@ describe('runPrint', () => {
 		expect(html).toContain('size: landscape');
 		expect(html.match(/print-slide-page/gu)?.length).toBeGreaterThanOrEqual(3);
 		expect(html).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
-		expect(html).toMatch(/>\s*Q1\s*</u);
+		expect(html).toContain('data-chart-mark="bar"');
 		expect(html).not.toContain(PNG_DATA_URL);
+	});
+
+	it('prints a chart with its labels in a surface that waits for the document', async () => {
+		const deps = makeDeps(1);
+		const print = vi.fn((_html: string) => true);
+
+		await runPrint(deps, { openPendingPrint: () => ({ print, cancel: () => {} }) });
+
+		expect(deps.rasterizeSlide).not.toHaveBeenCalled();
+		expect(print.mock.calls[0][0]).toMatch(/>\s*Q1\s*</u);
 	});
 
 	it('draws with the theme font, and captures a slide whose web picture is withheld', async () => {
@@ -271,7 +281,12 @@ describe('runPrint', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const deps = makeDeps(1);
 		const [slide] = deps.store.get().slides;
-		deps.store.set({ slides: [{ ...slide, elements: undefined } as unknown as PptxSlide] });
+		// A chart whose data is damaged: the SVG export cannot read it.
+		const elements = slide.elements.map((element) => ({
+			...element,
+			chartData: { chartType: 'bar', series: [{ name: 'Revenue', values: [12] }] },
+		}));
+		deps.store.set({ slides: [{ ...slide, elements } as unknown as PptxSlide] });
 		const openPrintWindow = vi.fn((_html: string) => true);
 
 		await expect(runPrint(deps, { openPrintWindow })).resolves.toBeTruthy();

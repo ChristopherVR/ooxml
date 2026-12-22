@@ -95,8 +95,19 @@ describe('printSlides', () => {
 		expect(html).toContain('<title>Slides</title>');
 		expect(html).toContain('size: landscape');
 		expect(html).toContain('class="print-slide-page"');
-		expect(html).toMatch(/>\s*Q1\s*</u);
+		expect(html).toContain('data-chart-mark="bar"');
 		expect(html).not.toContain('data:image/png');
+	});
+
+	it('prints a chart with its labels in a surface that waits for the document', async () => {
+		const print = vi.fn((_html: string) => true);
+		const harness = make({
+			getSlides: () => [makeChartSlide()],
+			openPendingPrint: () => ({ print, cancel: () => {} }),
+		});
+		await expect(printSlides(harness.deps)).resolves.toBeTruthy();
+		expect(harness.rasterizeSlide).not.toHaveBeenCalled();
+		expect(print.mock.calls[0][0]).toMatch(/>\s*Q1\s*</u);
 	});
 
 	it('draws the slides with the theme font of the deck', async () => {

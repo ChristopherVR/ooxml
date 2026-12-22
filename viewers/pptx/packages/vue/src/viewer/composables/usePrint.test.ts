@@ -210,8 +210,20 @@ describe('usePrint', () => {
 
 		expect(rasterizeSlide).not.toHaveBeenCalled();
 		const html = openPrintWindow.mock.calls[0][0] as string;
-		expect(html).toMatch(/>\s*A\s*</u);
+		expect(html).toContain('data-chart-mark="bar"');
 		expect(html).not.toContain('>chart</text>');
+
+		// A surface that waits for its document gets the chart with its labels.
+		const printed = vi.fn((_html: string) => true);
+		const { print: printWaiting } = usePrint({
+			slides: ref([chartSlide]),
+			activeSlideIndex: ref(0),
+			rasterizeSlide,
+			openPendingPrint: () => ({ print: printed, cancel: () => {} }),
+		});
+		await printWaiting(baseSettings());
+		expect(rasterizeSlide).not.toHaveBeenCalled();
+		expect(printed.mock.calls[0][0]).toMatch(/>\s*A\s*</u);
 	});
 
 	it('prints the outline without rasterising', async () => {
