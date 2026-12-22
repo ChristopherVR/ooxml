@@ -28,6 +28,7 @@ import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement } from './index';
 import './index';
 import { editorBindings } from './editor-commands';
+import type { EditorCore } from './editor-core';
 import { insertPicture } from './picture-commands';
 import { TextSelection } from 'prosemirror-state';
 import { toggleFormat } from './toggle-commands';
@@ -50,6 +51,18 @@ function mount(): DocxEditorElement {
 	return editor;
 }
 const viewOf = (editor: DocxEditorElement) => (editor as unknown as { view: EditorView }).view;
+/** The document with its lists of notes, sections, headers and footers read. */
+const contentOf = ({ state: { doc } }: EditorView) => {
+	const { attrs, ...rest } = doc.toJSON();
+	const lists = ['noteParts', 'sections', 'sectionParts'].map((name) => JSON.parse(attrs[name]));
+	return {
+		...rest,
+		attrs: { ...attrs, noteParts: null, sections: null, sectionParts: null },
+		lists,
+	};
+};
+const pagesOf = (editor: DocxEditorElement) =>
+	(editor as unknown as { core: EditorCore }).core.pages;
 function pair(viewer = false, filter?: () => boolean) {
 	const hub = createMemoryHub(filter ? { filter } : {});
 	const join = (name: string, readOnly: boolean) => {
@@ -85,7 +98,11 @@ describe('Word Yjs collaboration', () => {
 			const binding = wordYjsPluginKey.getState(viewOf(a).state)!;
 			const text = (binding.fragment.get(0) as Y.XmlElement).get(0) as Y.XmlText;
 			peers[0].doc.transact(() => {
-				peers[0].doc.getMap('docx:attributes').set('pageWidth', 900);
+				// The page setup is in the list of sections, which every editor writes with the width.
+				const attributes = peers[0].doc.getMap('docx:attributes');
+				const [layout] = JSON.parse(String(attributes.get('sections')));
+				attributes.set('sections', JSON.stringify([{ ...layout, pageWidthTwips: 900 * 15 }]));
+				attributes.set('pageWidth', 900);
 				text.insert(0, 'New ');
 			}, 'provider-batch');
 			for (const editor of [a, b]) {
@@ -254,7 +271,7 @@ describe('Word Yjs collaboration', () => {
 			await a.load(bytes);
 			await b.load(bytes);
 			start(a, b, peers);
-			const initial = viewOf(a).state.doc;
+			const before = contentOf(viewOf(a));
 			expect(listRevisions(a.documentModel!)).toHaveLength(5);
 			expect((mode === 'accept' ? acceptAllChanges : rejectAllChanges)(viewOf(a))).toBe(true);
 			const resolved = viewOf(a).state.doc;
@@ -266,7 +283,8 @@ describe('Word Yjs collaboration', () => {
 			const collab = wordYjsPluginKey.getState(viewOf(a).state)!;
 			expect(collab.undo()).toBe(true);
 			for (const editor of [a, b]) {
-				expect(viewOf(editor).state.doc.eq(initial)).toBe(true);
+				// Lists put together from their entries say the same in another order.
+				expect(contentOf(viewOf(editor))).toEqual(before);
 				expect(listRevisions(editor.documentModel!)).toHaveLength(5);
 			}
 			expect(collab.redo()).toBe(true);
@@ -929,18 +947,17 @@ describe('Word Yjs collaboration', () => {
 		const a = mount();
 		const b = mount();
 		start(a, b, peers);
-		viewOf(a).dispatch(
-			viewOf(a).state.tr.setDocAttribute('pageWidth', 1000).setDocAttribute('marginLeft', 120),
-		);
-		expect(viewOf(b).state.doc.attrs.pageWidth).toBe(1000);
-		expect(viewOf(b).state.doc.attrs.marginLeft).toBe(120);
+		const { width, height } = a.documentModel!.page;
+		pagesOf(a).changePageSetup('orientation', 'landscape');
+		expect(viewOf(b).state.doc.attrs.pageWidth).toBe(height);
+		expect(viewOf(b).state.doc.attrs.pageHeight).toBe(width);
 		wordYjsPluginKey.getState(viewOf(a).state)!.stopCapturing();
 		viewOf(a).dispatch(viewOf(a).state.tr.insertText('local', 1));
 		a.remove();
 		viewOf(b).dispatch(viewOf(b).state.tr.insertText(' remote', 6));
 		document.body.append(a);
 		expect(viewOf(a).state.doc.textContent).toBe('local remote');
-		expect(viewOf(a).state.doc.attrs.pageWidth).toBe(1000);
+		expect(viewOf(a).state.doc.attrs.pageWidth).toBe(height);
 		expect(editorBindings['Mod-z']!(viewOf(a).state, viewOf(a).dispatch, viewOf(a))).toBe(true);
 		expect(viewOf(b).state.doc.textContent).toBe(' remote');
 		a.reconnectCollaboration();
@@ -1034,10 +1051,10 @@ describe('Word Yjs collaboration', () => {
 		const a = mount();
 		const b = mount();
 		start(a, b, peers);
-		const width = viewOf(a).state.doc.attrs.pageWidth;
-		viewOf(a).dispatch(viewOf(a).state.tr.setDocAttribute('pageWidth', 1000));
+		const { width, height } = a.documentModel!.page;
+		pagesOf(a).changePageSetup('orientation', 'landscape');
 		expect(editorBindings['Mod-z']!(viewOf(a).state)).toBe(true);
-		expect(viewOf(a).state.doc.attrs.pageWidth).toBe(1000);
+		expect(viewOf(a).state.doc.attrs.pageWidth).toBe(height);
 		expect(editorBindings['Mod-z']!(viewOf(a).state, viewOf(a).dispatch, viewOf(a))).toBe(true);
 		expect(viewOf(b).state.doc.attrs.pageWidth).toBe(width);
 		viewOf(a).dispatch(
