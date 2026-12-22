@@ -42,9 +42,21 @@ const xmlOf = async (bytes: Uint8Array) =>
 describe('Word drawing arrangement', () => {
 	it('edits only the selected drawing description when a text box holds another drawing', () => {
 		const ns = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+		const image: InlineImage = {
+			relId: '',
+			partName: '',
+			contentType: '',
+			widthPx: 1,
+			heightPx: 1,
+		};
 		const xml = parseXml(`<drawing xmlns:wp="${ns}"><wp:anchor><wp:docPr descr="Outside"/>
 			<story><wp:inline><wp:docPr descr="Inside"/></wp:inline></story></wp:anchor></drawing>`);
-		updateDocPr(xml.documentElement!, 'New description', undefined);
+		updateDocPr(
+			xml,
+			xml.documentElement!,
+			{ ...image, altText: 'New description' },
+			{ ...image, altText: 'Outside' },
+		);
 		const descriptions = Array.from(xml.getElementsByTagNameNS(ns, 'docPr'), (node) =>
 			node.getAttribute('descr'),
 		);

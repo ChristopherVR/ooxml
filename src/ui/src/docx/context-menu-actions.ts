@@ -115,7 +115,8 @@ export async function readClipboardContents(pictures = false): Promise<Clipboard
 		if (pictures && image && !contents.picture) {
 			try {
 				const blob = await item.getType(image);
-				if (blob.size) contents.picture = new File([blob], 'clipboard', { type: image });
+				// Without a name: a file's name becomes the picture's alternative text.
+				if (blob.size) contents.picture = new File([blob], '', { type: image });
 			} catch {
 				// The other formats stay on offer when the picture cannot be read.
 			}

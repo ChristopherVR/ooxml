@@ -26,9 +26,9 @@ import { NodeSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { drawingGeometry } from './arrange-geometry';
 import { storyDrawings, toggleArrangePane } from './arrange-pane';
-import { arrangementDialog } from './arrange-dialog';
+import { altTextDialog, arrangementDialog } from './arrange-dialog';
 import { groupSelectedShapes } from './arrange-group';
-import { drawingPositions } from './arrange-selection';
+import { describedDrawing, drawingPositions, takesDecorativeMark } from './arrange-selection';
 import { isDrawingWrap, saveDrawingWrap } from './drawing-layout-default';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
@@ -234,6 +234,28 @@ function rotate(
 	);
 }
 
+/** The Alt Text dialog of the selected picture, shape, chart, SmartArt graphic or other object. */
+function openAltText(core: EditorCore, view: EditorView): void {
+	const node = describedDrawing(view.state.selection);
+	if (!node) return;
+	const pos = view.state.selection.from;
+	const before = String(node.attrs.altText ?? '');
+	const marked = Boolean(node.attrs.decorative);
+	altTextDialog(
+		core,
+		view,
+		pos,
+		before,
+		takesDecorativeMark(node) ? marked : undefined,
+		(text, decorative) => {
+			const tr = view.state.tr;
+			if (text !== before) tr.setNodeAttribute(pos, 'altText', text || null);
+			if (decorative !== marked) tr.setNodeAttribute(pos, 'decorative', decorative || null);
+			if (tr.docChanged) commit(view, tr);
+		},
+	);
+}
+
 export function runArrange(
 	core: EditorCore,
 	view: EditorView,
@@ -249,6 +271,7 @@ export function runArrange(
 			(key === 'wrap' && (value === 'move' || value === 'fix')))
 	)
 		return;
+	if (key === 'alt') return openAltText(core, view);
 	const { selection, doc } = view.state;
 	const positions = drawingPositions(view.state);
 	const pos = selection.from;
@@ -262,18 +285,9 @@ export function runArrange(
 	}
 	const image = drawingImage(node);
 	if (!node || !image) return;
-	if (
-		node.attrs.vmlFloat &&
-		((!node.attrs.vmlPicture && (key === 'alt' || key === 'rotate')) || value === 'inline')
-	)
+	if (node.attrs.vmlFloat && ((!node.attrs.vmlPicture && key === 'rotate') || value === 'inline'))
 		return;
 	const placement = image.placement;
-	if (key === 'alt') {
-		arrangementDialog(core, view, pos, 'alt', String(node.attrs.altText ?? ''), (text) =>
-			commit(view, view.state.tr.setNodeAttribute(pos, 'altText', text || null)),
-		);
-		return;
-	}
 	if (key === 'rotate') {
 		if (value === 'more') {
 			const shape = shapeSpecOf(node);

@@ -2,6 +2,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { isSharedDocument, selectedChart } from 'ooxml-core/docx/ui';
 import type { DrawingWrap } from 'ooxml-core/docx';
+import { describedDrawing } from './arrange-selection';
 import { linkAtSelection } from './link-commands';
 import { selectedFields } from './field-commands';
 import { pictureWrapOf, selectedPicturePos, VML_EDIT_REASON } from './picture-format-commands';
@@ -54,6 +55,8 @@ export interface MenuState {
 	onField?: boolean;
 	/** An editable chart is selected: Edit Data and Format Chart Area appear. */
 	onChart?: boolean;
+	/** An object that takes alternative text is selected. */
+	onDrawing?: boolean;
 	/** The Wrap Text choice of the selected picture; set only while a picture is selected. */
 	pictureWrap?: DrawingWrap;
 	vmlFloat?: true;
@@ -234,6 +237,13 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 				}),
 			],
 		);
+	if (state.onDrawing)
+		groups.push([
+			link('alt-text', 'Alt Text', {
+				kind: 'ribbon',
+				action: { type: 'arrange', key: 'alt', value: '' },
+			}),
+		]);
 	if (state.inTable)
 		groups.push(
 			TABLE_ITEMS.map(([key, label]) => {
@@ -289,6 +299,7 @@ export function menuStateFromView(
 		inTable: selectionInTable(view),
 		onField: selectedFields(view.state).length > 0,
 		onChart: Boolean(selectedChart(view.state)?.editable),
+		onDrawing: Boolean(describedDrawing(view.state.selection)),
 		...pictureWrapState(view),
 		repeatingItem: repeatingItemAt(view.state),
 		onPictureControl: Boolean(selectedPictureControl(view.state)),

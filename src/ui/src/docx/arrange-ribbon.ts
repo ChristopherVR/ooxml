@@ -1,6 +1,6 @@
 import type { EditorState } from 'prosemirror-state';
 import { drawingWrapOf } from 'ooxml-core/docx';
-import { drawingPositions } from './arrange-selection';
+import { describedDrawing, drawingPositions } from './arrange-selection';
 import type { RibbonAction } from './ribbon-action';
 import { isDrawingWrap } from './drawing-layout-default';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
@@ -249,10 +249,10 @@ export function syncArrange(
 		}
 	}
 	for (const button of toolbar.querySelectorAll<HTMLButtonElement>('button[data-arrange="alt"]')) {
-		button.disabled = !drawing || lockedVml;
+		button.disabled = !editable || !describedDrawing(state.selection);
 		button.title = lockedVml
 			? translate(locale, VML_EDIT_REASON)
-			: drawing
+			: !button.disabled
 				? (button.getAttribute('aria-label') ?? '')
 				: translate(locale, reason);
 		if (lockedVml) button.setAttribute('aria-description', button.title);

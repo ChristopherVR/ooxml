@@ -1,5 +1,5 @@
 import type { EditorView } from 'prosemirror-view';
-import { dialogButton, labelled, numberInput } from './dialog-fields';
+import { checkbox, dialogButton, labelled, numberInput } from './dialog-fields';
 import {
 	createDialogShell,
 	dialogActions,
@@ -9,6 +9,34 @@ import {
 } from './dialog-shell';
 import type { EditorCore } from './editor-core';
 
+/** `decorative` is the drawing's mark, or undefined where its markup has no place for one. */
+export function altTextDialog(
+	core: EditorCore,
+	view: EditorView,
+	pos: number,
+	value: string,
+	decorative: boolean | undefined,
+	apply: (value: string, decorative: boolean) => void,
+) {
+	const mark = checkbox('Mark as decorative');
+	mark.input.checked = Boolean(decorative);
+	arrangementDialog(
+		core,
+		view,
+		pos,
+		'alt',
+		value,
+		(text) => apply(text, mark.input.checked),
+		(input) => {
+			if (decorative === undefined) return [];
+			const sync = () => (input.disabled = mark.input.checked);
+			mark.input.addEventListener('change', sync);
+			sync();
+			return [mark.wrapper];
+		},
+	);
+}
+
 export function arrangementDialog(
 	core: EditorCore,
 	view: EditorView,
@@ -16,6 +44,7 @@ export function arrangementDialog(
 	kind: 'alt' | 'rotate',
 	value: string,
 	apply: (value: string) => void,
+	more: (input: HTMLInputElement | HTMLTextAreaElement) => readonly HTMLElement[] = () => [],
 ) {
 	const root = core.element.shadowRoot;
 	if (!root || root.querySelector('.dve-arrange-dialog')) return;
@@ -55,10 +84,11 @@ export function arrangementDialog(
 	});
 	dialog.append(
 		labelled(kind === 'alt' ? 'Description' : 'Rotation (degrees)', input),
+		...more(input),
 		dialogActions(cancel, ok),
 	);
 	root.append(dialog);
 	localizeDialog(dialog, core.locale);
 	setDialogOpen(dialog, true);
-	input.focus();
+	(input.disabled ? ok : input).focus();
 }

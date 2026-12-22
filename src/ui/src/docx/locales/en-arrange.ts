@@ -40,6 +40,7 @@ const labels = [
 	'More Rotation Options',
 	'Rotation (degrees)',
 	'Alt Text',
+	'Mark as decorative',
 	'Description',
 	'Text Direction',
 	'Horizontal',

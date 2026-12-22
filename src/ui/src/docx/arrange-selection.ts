@@ -9,6 +9,29 @@ export function isArrangeDrawing(
 	return Boolean(node?.type.name === 'image' && (node.attrs.shape || isPictureNode(node)));
 }
 
+/** Placeholders of VML or OLE markup, whose source has no drawing to describe. */
+const LEGACY_PLACEHOLDER = /^(?:Legacy|Horizontal line)/;
+
+/** The selected object, when alternative text can be written for it. */
+export function describedDrawing(selection: Selection): ProseMirrorNode | undefined {
+	if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'image')
+		return undefined;
+	const { attrs } = selection.node;
+	const locked =
+		(attrs.vmlFloat && !attrs.vmlPicture) ||
+		attrs.watermark ||
+		attrs.pictureWatermark ||
+		attrs.signatureLine ||
+		attrs.legacyInk ||
+		String(attrs.payload ?? '').includes('"kind":"officePackage"') ||
+		LEGACY_PLACEHOLDER.test(String(attrs.unsupported ?? ''));
+	return locked ? undefined : selection.node;
+}
+
+/** Whether the file has a place for Word's decorative mark: DrawingML has one, VML has none. */
+export const takesDecorativeMark = ({ attrs }: ProseMirrorNode): boolean =>
+	!attrs.vmlFloat && !attrs.vmlPicture && !String(attrs.shape ?? '').includes('"legacyVml":true');
+
 /** A node selection with additional drawings, remapped by the same transactions as its primary. */
 class DrawingSelection extends NodeSelection {
 	constructor(

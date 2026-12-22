@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, AllSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
-import { copyOrCut, pasteClipboard } from './context-menu-actions';
+import { copyOrCut, pasteClipboard, readClipboardContents } from './context-menu-actions';
 
 const views: EditorView[] = [];
 const makeView = (doc = schema.nodes.doc.create(null, schema.nodes.paragraph.create())) => {
@@ -41,6 +41,13 @@ describe('formatted ribbon and context-menu clipboard', () => {
 		expect(await pasteClipboard(view, true)).toBe(true);
 		expect(view.state.doc.textContent).toBe('flattened');
 		expect(view.state.doc.firstChild!.firstChild!.marks).toEqual([]);
+	});
+	it('reads a picture without a name, which would become its alternative text', async () => {
+		const blob = new Blob(['x'], { type: 'image/png' });
+		clipboard({ read: async () => [{ types: ['image/png'], getType: async () => blob }] });
+		const contents = await readClipboardContents(true);
+		expect(contents?.picture?.type).toBe('image/png');
+		expect(contents?.picture?.name).toBe('');
 	});
 	it('prefers HTML and retains formatting, links, paragraphs and table structure', async () => {
 		clipboard({

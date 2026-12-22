@@ -19,6 +19,7 @@ import {
 	type Relationship,
 } from './package-parts';
 import { definedProps } from './defined-props';
+import { isDecorative } from './drawing-decorative';
 import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
@@ -299,9 +300,6 @@ function unsupportedKindLabel(uri: string): string {
 	return 'Drawing object';
 }
 
-/** The drawing extension that marks an object as decorative, for assistive technology to skip. */
-const DECORATIVE_NS = 'http://schemas.microsoft.com/office/drawing/2017/decorative';
-
 /** Parses a `w:drawing` (inline or floating) element into an inline image model, or an honest placeholder. */
 function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineImage {
 	const inline = firstNS(node, WP_NS, 'inline');
@@ -313,8 +311,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const altText = docPr?.getAttribute('descr') || undefined;
 	const title = docPr?.getAttribute('title') || undefined;
 	const drawingName = docPr?.getAttribute('name') || undefined;
-	const flag = descendantNS(docPr, DECORATIVE_NS, 'decorative')?.getAttribute('val');
-	const decorative = flag === '1' || flag === 'true' || undefined;
+	const decorative = isDecorative(docPr) || undefined;
 	const anchored = Boolean(anchor && anchor !== inline) || undefined;
 	const placement = anchored && anchor ? parsePlacement(anchor) : undefined;
 	const graphicData = descendantNS(anchor, A_NS, 'graphicData');

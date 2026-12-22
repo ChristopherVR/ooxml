@@ -142,6 +142,13 @@ const entries = [
 	],
 	['Rotation (degrees)', 'Rotation (degrés)', 'Drehung (Grad)', 'Rotación (grados)', '旋转角度'],
 	['Alt Text', 'Texte de remplacement', 'Alternativtext', 'Texto alternativo', '替换文字'],
+	[
+		'Mark as decorative',
+		'Marquer comme décoratif',
+		'Als dekorativ markieren',
+		'Marcar como decorativo',
+		'标记为装饰性',
+	],
 	['Description', 'Description', 'Beschreibung', 'Descripción', '说明'],
 	['Text Direction', 'Orientation du texte', 'Textrichtung', 'Dirección del texto', '文字方向'],
 	['Horizontal', 'Horizontal', 'Horizontal', 'Horizontal', '横排'],

@@ -129,6 +129,7 @@ export const imageNodeSpec: NodeSpec = {
 				heightPx: Number((el as HTMLElement).dataset.heightPx) || 96,
 				altText: (el as HTMLElement).getAttribute('alt') || null,
 				title: (el as HTMLElement).getAttribute('title') || null,
+				decorative: (el as HTMLElement).dataset.decorative === '1' || null,
 				anchored: (el as HTMLElement).dataset.anchored === '1',
 				unsupported: (el as HTMLElement).dataset.unsupported || null,
 				...inkFromClipboard(el as HTMLElement),
@@ -174,6 +175,8 @@ export const imageNodeSpec: NodeSpec = {
 								.filter(Boolean)
 								.join(' '),
 							alt: node.attrs.altText || '',
+							// A decorative picture is skipped, whatever description it kept.
+							...(node.attrs.decorative ? { role: 'presentation', 'data-decorative': '1' } : {}),
 							title: node.attrs.title || '',
 							width: String(node.attrs.widthPx),
 							height: String(node.attrs.heightPx),

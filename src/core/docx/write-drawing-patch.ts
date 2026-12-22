@@ -3,11 +3,12 @@
 // the extent, the docPr alt text and title, a floating picture's position, and clearing a run
 // down to its properties and the drawing it keeps.
 import { writeDrawingTransform } from './drawing-transform';
+import { DECORATIVE_EXT_URI, DECORATIVE_NS, isDecorative } from './drawing-decorative';
 import type { DrawingTransform } from './drawing-arrange';
 import { WPG_NS } from './group-shape';
 import { WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './drawing';
-import type { PicturePlacement } from './model';
+import type { InlineImage, PicturePlacement } from './model';
 import { isElement, makeNS, named, type XmlDocument, type XmlElement } from './xml';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -41,20 +42,48 @@ export function updateExtent(drawing: XmlElement, widthPx: number, heightPx: num
 	});
 }
 
+function setDecorative(doc: XmlDocument, docPr: XmlElement, decorative: boolean): void {
+	const known = docPr.getElementsByTagNameNS(DECORATIVE_NS, 'decorative')[0];
+	if (known) {
+		known.setAttribute('val', decorative ? '1' : '0');
+		return;
+	}
+	const mark = makeNS(doc, DECORATIVE_NS, 'adec:decorative');
+	mark.setAttribute('val', '1');
+	const extension = makeNS(doc, A_NS, 'a:ext');
+	extension.setAttribute('uri', DECORATIVE_EXT_URI);
+	extension.appendChild(mark);
+	const lists = Array.from(docPr.childNodes).filter(isElement);
+	let list = lists.find((node) => node.namespaceURI === A_NS && node.localName === 'extLst');
+	if (!list) {
+		list = makeNS(doc, A_NS, 'a:extLst');
+		docPr.appendChild(list);
+	}
+	list.appendChild(extension);
+}
+
+/** Writes what changed of an object's description, title, name and decorative mark. */
 export function updateDocPr(
+	doc: XmlDocument,
 	drawing: XmlElement,
-	altText: string | undefined,
-	title: string | undefined,
-	drawingName?: string,
+	image: InlineImage,
+	base?: InlineImage,
 ): void {
 	// The holder's docPr precedes the graphic and any drawings in its text box story.
 	const node = drawing.getElementsByTagNameNS(WP_NS, 'docPr')[0];
 	if (!node) return;
-	if (altText) node.setAttribute('descr', altText);
-	else node.removeAttribute('descr');
-	if (title) node.setAttribute('title', title);
-	else node.removeAttribute('title');
-	if (drawingName) node.setAttribute('name', drawingName);
+	for (const [name, value, before] of [
+		['descr', image.altText, base?.altText],
+		['title', image.title, base?.title],
+	] as const) {
+		if (value === before) continue;
+		if (value) node.setAttribute(name, value);
+		else node.removeAttribute(name);
+	}
+	if (image.drawingName && image.drawingName !== base?.drawingName)
+		node.setAttribute('name', image.drawingName);
+	if (Boolean(image.decorative) !== isDecorative(node))
+		setDecorative(doc, node, Boolean(image.decorative));
 }
 
 /** Rewrites one `wp:positionH` or `wp:positionV` from the model's alignment or offset. */

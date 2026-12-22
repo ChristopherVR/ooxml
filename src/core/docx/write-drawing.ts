@@ -95,6 +95,14 @@ function sameUnderlyingImage(a: InlineImage, b: InlineImage): boolean {
 function el(doc: XmlDocument, ns: string, qualified: string): XmlElement {
 	return makeNS(doc, ns, qualified);
 }
+/** Whether a placeholder differs at most in its description, which a `w:drawing` can take. */
+function isSamePlaceholder(image: InlineImage, base: InlineImage, old: XmlElement): boolean {
+	const described = named(old, 'drawing');
+	const artwork = ({ altText, title, drawingName, decorative, ...rest }: InlineImage) =>
+		JSON.stringify(described ? rest : { ...rest, altText, title, drawingName, decorative });
+	return artwork(image) === artwork(base);
+}
+
 /** @xmldom/xmldom elements only implement `appendChild`, not the newer `append(...)` convenience. */
 function appendAll(parent: XmlElement, ...items: XmlElement[]): void {
 	for (const item of items) parent.appendChild(item);
@@ -185,12 +193,6 @@ function patchArrangement(
 	image: InlineImage,
 	base?: InlineImage,
 ): void {
-	if (
-		image.altText !== base?.altText ||
-		image.title !== base?.title ||
-		image.drawingName !== base?.drawingName
-	)
-		updateDocPr(drawing, image.altText, image.title, image.drawingName);
 	patchDrawingWrap(drawing, doc, image, base);
 	if (image.pictureFill) patchPictureExtent(doc, drawing, image, base);
 	if (
@@ -232,6 +234,9 @@ export function createImageRun(
 			? captureTextBoxFallback(drawingContainer(old), allocator?.describe)
 			: undefined;
 	const node = writeImageRun(doc, image, loaded, old, allocator, styles);
+	// Every kind of drawing (pictures, shapes, charts, SmartArt, ink) names itself the same way.
+	const drawing = findDrawingChild(node);
+	if (drawing && named(drawing, 'drawing')) updateDocPr(doc, drawing, image, loaded);
 	sync?.();
 	return node;
 }
@@ -351,7 +356,7 @@ function writeImageRun(
 		return node;
 	}
 	// A drawing this model only shows as a placeholder keeps its XML while the rest of the paragraph changes.
-	if (base && oldDrawing && image.unsupported && JSON.stringify(image) === JSON.stringify(base)) {
+	if (base && oldDrawing && image.unsupported && isSamePlaceholder(image, base, oldDrawing)) {
 		clearNonProperties(node, oldContainer);
 		return node;
 	}
@@ -405,12 +410,6 @@ function writeImageRun(
 	}
 	if (base && oldDrawing && image.shape?.editable && base.shape?.editable) {
 		const next = rebuildShapeDrawing(doc, image, oldDrawing);
-		if (
-			image.altText !== base.altText ||
-			image.title !== base.title ||
-			image.drawingName !== base.drawingName
-		)
-			updateDocPr(next, image.altText, image.title, image.drawingName);
 		if (image.textBoxContent?.vertical !== base.textBoxContent?.vertical)
 			updateTextBoxDirection(next, image.textBoxContent?.vertical);
 		const choice = oldDrawing.parentNode as XmlElement | null;
