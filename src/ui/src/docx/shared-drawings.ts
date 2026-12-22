@@ -7,8 +7,11 @@ type Image = NonNullable<TextRun['image']>;
 
 const digests = new WeakMap<object, string>();
 
-/** More lists and objects in one another than a drawing or a table has. */
-const MAX_DEPTH = 1000;
+/**
+ * More lists and objects in one another than a drawing or a table has, and few enough for the stack:
+ * each takes some calls, and the caller has used a part of it.
+ */
+const MAX_DEPTH = 250;
 
 /** The JSON of `value`; empty for one that is nested deeper than can be written. */
 function jsonOf(value: unknown): string {
