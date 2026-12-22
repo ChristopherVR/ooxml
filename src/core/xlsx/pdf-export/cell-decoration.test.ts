@@ -45,6 +45,33 @@ it('prints a column sparkline in the Excel profile', async () => {
 	expect(bars.map(({ color }) => color)).toEqual(['#376092', '#d00000', '#376092']);
 });
 
+it('reports a sparkline beyond the printed range unless a print area is set', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setRangeValues(0, { row: 0, col: 0 }, [[2, 1, 3]]);
+	edit.createSparklineGroup(0, 'Sheet1!A1:C1', parseRange('H1')!, { type: 'column' });
+	const kinds = async () => (await exportXlsxPdf(workbook)).report.omitted.map(({ kind }) => kind);
+	expect(await kinds()).toEqual(['cell decoration']);
+	edit.setPageSetup(0, { printArea: parseRange('A1:C1')! });
+	expect(await kinds()).toEqual([]);
+});
+
+it('prints a merge across pages with one picture, not one per page', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	putCell(workbook.sheets[0]!, 0, 0, { value: pictureResult(picture({ sizing: 1 })), styleId: 0 });
+	edit.merge(0, parseRange('A1:A100')!, 'merge');
+	const { bytes, report } = await exportXlsxPdf(workbook);
+	expect(report.pages).toBeGreaterThan(1);
+	const pdf = await openPdf(bytes);
+	const heights = [];
+	for (let i = 0; i < report.pages; i++)
+		heights.push((await pdf.page(i, { images: true })).images?.[0]?.height ?? 0);
+	// Every page places the same whole picture and clips it to its own part.
+	expect(new Set(heights.map(Math.round)).size).toBe(1);
+	expect(heights[0]).toBeGreaterThan(1000);
+});
+
 const picture = (over: Partial<CellPicture> = {}): CellPicture => ({
 	bytes: encodePng(2, 1, Uint8Array.of(0, 255, 0, 255, 0, 0)),
 	mimeType: 'image/png',

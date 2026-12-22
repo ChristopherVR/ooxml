@@ -44,27 +44,28 @@ export function cellDecorationPainter() {
 		if (!pictures.has(bytes)) pictures.set(bytes, pdfPictureResource(bytes));
 		return pictures.get(bytes);
 	};
-	const clipped = (page: PdfVectorPage, box: PixelBox, paint: () => void) => {
+	const clipped = (page: PdfVectorPage, clip: PixelBox, paint: () => void) => {
 		page.save();
-		page.rect(box.x, box.y, box.w, box.h);
+		page.rect(clip.x, clip.y, clip.w, clip.h);
 		page.op('W n');
 		paint();
 		page.restore();
 	};
-	return (page: PdfVectorPage, view: CellView, box: PixelBox): boolean => {
+	// `box` is the whole cell or merge; `clip` is the part of it on this page.
+	return (page: PdfVectorPage, view: CellView, box: PixelBox, clip = box): boolean => {
 		const { picture, sparkline, icon } = view;
-		if (!(box.w > 0 && box.h > 0)) return true;
+		if (!(box.w > 0 && box.h > 0 && clip.w > 0 && clip.h > 0)) return true;
 		const image = picture && pictureOf(picture.bytes);
 		if (picture && image) {
 			const at = cellPictureBox(picture, box);
 			if (at.w > 0 && at.h > 0 && Number.isFinite(at.w + at.h))
-				clipped(page, box, () => {
+				clipped(page, clip, () => {
 					page.concat([at.w, 0, 0, -at.h, at.x, at.y + at.h]);
 					page.drawImage(image);
 				});
 		}
 		if (sparkline)
-			clipped(page, box, () => {
+			clipped(page, clip, () => {
 				page.concat([1, 0, 0, 1, box.x, box.y]);
 				const shapes = sparklineShapes(sparkline, box.w, box.h);
 				const svg = parseXml(`<svg xmlns="http://www.w3.org/2000/svg">${shapes}</svg>`);
@@ -75,7 +76,7 @@ export function cellDecorationPainter() {
 			let svg = icons.get(key);
 			if (!svg) icons.set(key, (svg = parseXml(iconSvg(icon.set, icon.index)).documentElement));
 			const drawing = svg;
-			clipped(page, box, () => {
+			clipped(page, clip, () => {
 				page.concat([1, 0, 0, 1, box.x + ICON_INSET, box.y + (box.h - ICON_SIZE) / 2]);
 				drawSvgSubtree(page, drawing, NO_IMAGES);
 			});

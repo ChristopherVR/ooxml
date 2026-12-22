@@ -147,11 +147,15 @@ export type ExcelMenuCommand = HostMenuCommand<ExcelMenuContext>;
 
 /** The user's own sort lists, kept by the host instead of the browser. */
 export interface CustomListsProvider {
-	/** The lists the user has now, oldest first. Update the property when they change. */
+	/**
+	 * The lists the user has now, oldest first. Pass a new object when they change: a user's edit
+	 * is shown until these lists differ from the ones it started from. The editor
+	 * takes the first 255 and leaves out a list whose joined items pass 8,192 characters.
+	 */
 	readonly lists: readonly (readonly string[])[];
 	/**
 	 * Called with every list after the user adds, edits or deletes one. Without it the change lasts
-	 * as long as this object is the editor's provider; a rejection is shown to the user.
+	 * until the host passes other lists; a rejection is shown to the user.
 	 */
 	save?(lists: string[][]): void | Promise<void>;
 }

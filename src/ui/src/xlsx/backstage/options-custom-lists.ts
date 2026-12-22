@@ -3,6 +3,8 @@ import { BUILT_IN_SORT_LISTS, formatRange, parseRange, parseSortList } from 'oox
 import {
 	deleteUserSortList,
 	importSortListFromRange,
+	MAX_CUSTOM_LIST_TEXT,
+	MAX_CUSTOM_LISTS,
 	saveUserSortList,
 	updateUserSortList,
 	userSortLists,
@@ -117,6 +119,11 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 		}
 	};
 
+	const tooLarge = () =>
+		t('The list was not saved. Up to {lists} lists of {length} characters each can be kept.', {
+			lists: MAX_CUSTOM_LISTS,
+			length: MAX_CUSTOM_LIST_TEXT,
+		});
 	const rebuildList = () => {
 		const users = userSortLists(ctx);
 		listBox.replaceChildren();
@@ -151,10 +158,17 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 		}
 		if (selected === NEW_KEY) {
 			const idx = saveUserSortList(items, ctx);
-			if (idx >= 0) selected = userKey(idx);
+			if (idx < 0) {
+				status.textContent = tooLarge();
+				return;
+			}
+			selected = userKey(idx);
 		} else if (selected.startsWith('user:')) {
 			const idx = Number(selected.slice('user:'.length));
-			updateUserSortList(idx, items, ctx);
+			if (!updateUserSortList(idx, items, ctx)) {
+				status.textContent = tooLarge();
+				return;
+			}
 		}
 		status.textContent = '';
 		rebuildList();
@@ -188,7 +202,7 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 			selected = userKey(idx);
 			status.textContent = '';
 			rebuildList();
-		}
+		} else status.textContent = tooLarge();
 	});
 
 	rebuildList();

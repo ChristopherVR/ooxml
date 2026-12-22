@@ -763,7 +763,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       0.13 em and draws supported EMF header pictures (`src/core/xlsx/pdf-export/rich-print.test.ts`).
 - [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
       4 pt from Excel's baselines and leaves out some drawing effects. Icon sets, sparklines and
-      in-cell pictures print where the grid shows them, and plain outlines of rectangular
+      in-cell pictures inside the printed range print where the grid shows them (a sparkline
+      beyond it is reported as left out), and plain outlines of rectangular
       pictures print too (`src/core/xlsx/pdf-export/cell-decoration.test.ts`), none of them
       measured against Excel's PDF; other picture frames, shadows and image adjustments, and
       pictures and charts inside groups, are reported as left out.

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createWorkbook } from 'ooxml-core/xlsx';
+import { createEditSession, createWorkbook } from 'ooxml-core/xlsx';
 import type { CustomListsProvider } from 'ooxml-core/xlsx/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestContext } from '../commands/test-support';
@@ -7,6 +7,8 @@ import { provideCustomization, resolveExcelCustomization } from '../customizatio
 import {
 	clearUserSortLists,
 	deleteUserSortList,
+	importSortListFromRange,
+	MAX_CUSTOM_LISTS,
 	saveUserSortList,
 	updateUserSortList,
 	userSortLists,
@@ -50,6 +52,41 @@ describe('custom lists kept by the host', () => {
 		expect(userSortLists(setup(first))).toEqual([['a']]);
 		const broken = { lists: [[], [1], 'x', ['ok']] } as unknown as CustomListsProvider;
 		expect(userSortLists(setup(broken))).toEqual([['ok']]);
+	});
+
+	it('keeps an edit when the host recreates its provider with the old lists', () => {
+		const ctx = createTestContext(createWorkbook());
+		let lists = [['a', 'b']];
+		provideCustomization(ctx, () => resolveExcelCustomization({ customLists: { lists } }));
+		saveUserSortList(['c', 'd'], ctx);
+		lists = [['a', 'b']];
+		expect(userSortLists(ctx)).toHaveLength(2);
+		lists = [['z', 'y']];
+		expect(userSortLists(ctx)).toEqual([['z', 'y']]);
+	});
+
+	it('bounds the lists of a host, of the browser and of a typed list', () => {
+		const long = Array.from({ length: 2000 }, () => 'abcde');
+		const many = Array.from({ length: 400 }, (_, i) => [`a${i}`, 'b']);
+		const ctx = setup({ lists: [long, ...many] });
+		expect(userSortLists(ctx)).toHaveLength(MAX_CUSTOM_LISTS - 1);
+		expect(saveUserSortList(long, ctx)).toBe(-1);
+		expect(updateUserSortList(0, long, ctx)).toBe(false);
+		localStorage.setItem('ooxml.xlsx.customLists', JSON.stringify([long, ['ok']]));
+		expect(userSortLists()).toEqual([['ok']]);
+		const full = setup({ lists: many });
+		expect(saveUserSortList(['one', 'more'], full)).toBe(-1);
+	});
+
+	it('imports from a whole-sheet range by its cells, not its addresses', () => {
+		const workbook = createWorkbook();
+		const edit = createEditSession(workbook);
+		edit.setCellValue(0, 900_000, 5, 'last');
+		edit.setCellValue(0, 2, 7, 'b');
+		edit.setCellValue(0, 2, 1, 'a');
+		const sheet = workbook.sheets[0]!;
+		const range = { start: { row: 0, col: 0 }, end: { row: 1_048_575, col: 16_383 } };
+		expect(importSortListFromRange(sheet, range)).toEqual(['a', 'b', 'last']);
 	});
 
 	it('keeps a change for the session and says so when the host cannot save it', async () => {

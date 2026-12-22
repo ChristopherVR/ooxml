@@ -44,6 +44,7 @@ import {
 	calcCachedIntersectionError,
 	calcOperatorValues,
 } from './calc-formula-values';
+import type { CellRange } from '../address';
 import { getCell } from '../cells';
 import { isSpilledCell } from '../formula/spill';
 import {
@@ -289,7 +290,6 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			metafiles,
 		);
 		const sparklineGroups = sheetSparklineGroups(sheet);
-		// Whether Excel extends the printed range for a sparkline beyond the used cells is not known.
 		const sparklineBounds = (calcProfile ? sparklineGroups : []).flatMap(({ sparklines }) =>
 			sparklines.flatMap(({ host }) => {
 				const { row, col } = host.start;
@@ -403,6 +403,27 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		sheets.push({ index, name, pages: layout.pages.length });
 		for (const warning of layout.warnings)
 			if (warning !== 'Preview does not render drawings.') warn(warning);
+		// Not known whether Excel extends the printed range for them, so they are reported instead.
+		if (
+			!calcProfile &&
+			!explicitPrintArea &&
+			sparklineGroups.some(({ sparklines }) =>
+				sparklines.some(({ host: { start } }) => {
+					if (metrics.isRowHidden(start.row) || metrics.isColHidden(start.col)) return false;
+					return !layout.pages.some(
+						({ range }) =>
+							start.row >= range.start.row &&
+							start.row <= range.end.row &&
+							start.col >= range.start.col &&
+							start.col <= range.end.col,
+					);
+				}),
+			)
+		)
+			omit(
+				'cell decoration',
+				'Sparklines outside the printed range were left out. Set a print area to include them.',
+			);
 		if (!layout.pages.length) {
 			if (sheet.drawings.length)
 				omit('drawing', 'The sheet has drawings but no printable cell range.');
@@ -561,11 +582,22 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					})
 				: undefined;
 			const fills = calcProfile ? calcPrintFills(page) : undefined;
-			const paintSurface = (view: CellView, box: PixelBox) => {
+			/** The box of a whole merge around `box`, the part of it this page prints from (row, col). */
+			const wholeBox = ({ start, end }: CellRange, row: number, col: number, box: PixelBox) => {
+				const left = metrics.colLeft(start.col);
+				const top = metrics.rowTop(start.row);
+				return {
+					x: box.x + left - metrics.colLeft(col),
+					y: box.y + top - metrics.rowTop(row),
+					w: metrics.colLeft(end.col + 1) - left,
+					h: metrics.rowTop(end.row + 1) - top,
+				};
+			};
+			const paintSurface = (view: CellView, box: PixelBox, whole = box) => {
 				paintCellSurface(page, view, box, warn, calcProfile, fills);
 				const icon = view.icon;
 				if (icon && fills) fills.decoration(() => paintIcon(page, icon, view.font.sizePx, box));
-				if (calcProfile ? view.picture : !paintDecoration(page, view, box))
+				if (calcProfile ? view.picture : !paintDecoration(page, view, whole, box))
 					omit('cell decoration', 'An in-cell picture was left out.');
 			};
 			const plainText: (() => void)[] = [];
@@ -604,7 +636,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						}
 						continue;
 					}
-					paintSurface(view, box);
+					paintSurface(view, box, merge && wholeBox(merge.range, row, col, box));
 					if (merge) {
 						paintMergedBorders(
 							page,
@@ -624,30 +656,24 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 							firstCol === 0 &&
 							printed.rows[0] === printed.range.start.row
 						) {
-							const { start, end } = merge.range;
-							const left = metrics.colLeft(start.col);
-							const top = metrics.rowTop(start.row);
-							const mergedBox = {
-								x: box.x + left - metrics.colLeft(col),
-								y: box.y + top - metrics.rowTop(row),
-								w: metrics.colLeft(end.col + 1) - left,
-								h: metrics.rowTop(end.row + 1) - top,
-							};
-							textCells.push({ c, col, view, box: mergedBox, clip: box });
+							textCells.push({
+								c,
+								col,
+								view,
+								box: wholeBox(merge.range, row, col, box),
+								clip: box,
+							});
 						} else if (merge && !calcProfile) {
 							// Excel aligns a merge's text in the whole merge, hidden rows and columns taking no
 							// room, and clips it to the part this page prints: across page breaks, top-aligned
 							// text prints once on the merge's first page and bottom-aligned on its last.
-							const { start, end } = merge.range;
-							const left = metrics.colLeft(start.col);
-							const top = metrics.rowTop(start.row);
-							const mergedBox = {
-								x: box.x + left - metrics.colLeft(col),
-								y: box.y + top - metrics.rowTop(row),
-								w: metrics.colLeft(end.col + 1) - left,
-								h: metrics.rowTop(end.row + 1) - top,
-							};
-							textCells.push({ c, col, view, box: mergedBox, clip: box });
+							textCells.push({
+								c,
+								col,
+								view,
+								box: wholeBox(merge.range, row, col, box),
+								clip: box,
+							});
 						} else textCells.push({ c, col, view, box });
 					}
 				}
