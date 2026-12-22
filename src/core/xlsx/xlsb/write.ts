@@ -51,7 +51,7 @@ function lowerBound(sorted: readonly number[], target: number): number {
 	return lo;
 }
 
-/** Find edits inside shared/array formula rectangles, including cached cells
+/** Find edits inside array formula and data table rectangles, including cached cells
  * whose individual records look like ordinary scalar values. */
 function formulaGuard(edits: Edits) {
 	const rows = [...edits.keys()].sort((a, b) => a - b);
@@ -87,6 +87,9 @@ function patchSheet(
 ): void {
 	const seen = new Set<number>();
 	let guard: ReturnType<typeof formulaGuard> | undefined;
+	/** First cells of the shared formulas passed so far, as `PtgExp` names them. */
+	const shared = new Set<string>();
+	let owner: number | undefined;
 	let row = -1;
 	let inTable = false;
 	let metadata = false;
@@ -137,12 +140,23 @@ function patchSheet(
 		}
 		// BrtTable starts with an RfX too. Its cells hold cached results of
 		// the what-if calculation, even when encoded as plain scalar records.
+		// The range of a shared formula is only a bound. Its other cells can take a formula or value
+		// of their own; its first cell is followed by the formula itself and must stay.
+		if (type === RT.shrFmla && owner !== undefined) {
+			const edit = edits.get(row)?.get(owner);
+			if (edit && !edit.styleOnly) refuse();
+			shared.add(`${row},${owner}`);
+			owner = undefined;
+			continue;
+		}
 		if (type === RT.arrFmla || type === RT.shrFmla || type === RT.table) {
 			guard ??= formulaGuard(edits);
 			guard(cursor.rfx());
 			continue;
 		}
 		if (!cellRecord(type)) continue;
+		owner =
+			type >= RT.fmlaString && type <= RT.fmlaError ? new Cursor(data, part).u32() : undefined;
 		const tagged = metadata;
 		metadata = false;
 		const cells = edits.get(row);
@@ -160,7 +174,7 @@ function patchSheet(
 			seen.add(key);
 			continue;
 		}
-		const replacement = replaceCellRecord(part, type, data, edit, strings, sheets);
+		const replacement = replaceCellRecord(part, type, data, edit, strings, sheets, shared);
 		if (replacement) records.replace(start, offset, replacement);
 		seen.add(key);
 	}

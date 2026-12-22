@@ -88,9 +88,10 @@ export function replaceCellRecord(
 	edit: BinaryChange,
 	strings: SharedStringEdits,
 	sheets: SheetLinks,
+	shared: ReadonlySet<string>,
 ): Uint8Array | undefined {
 	if (edit.replacesFormula)
-		return newCellRecord(ordinaryFormulaHeader(type, data, part), edit, sheets);
+		return newCellRecord(ordinaryFormulaHeader(type, data, part, shared), edit, sheets);
 	if (type === RT.cellRString) {
 		if (edit.formula !== undefined) refuse();
 		return strings.inline(part, data, edit);

@@ -116,9 +116,10 @@ function tokens(text: string, sheets: SheetLinks): Uint8Array {
 				if (!cell && (!reference || end.row < start.row || end.col < start.col)) refuse();
 				if (node.prefix) {
 					const { sheet, sheet2, book } = node.prefix;
-					if (book !== undefined || !sheet || (sheet2 !== undefined && (!reference || !sheet2)))
+					if (!sheet || (sheet2 !== undefined && (!reference || !sheet2 || book !== undefined)))
 						refuse();
-					const key = sheet2 === undefined ? sheet : `${sheet}:${sheet2}`;
+					const local = sheet2 === undefined ? sheet : `${sheet}:${sheet2}`;
+					const key = book === undefined ? local : `[${book}]${sheet}`;
 					// PtgRef3d / PtgArea3d store the XTI index, never the sheet ID.
 					out.push(cell ? (reference ? 0x3a : 0x5a) : 0x3b);
 					word(sheets.get(key.toLowerCase()) ?? refuse());
@@ -182,9 +183,16 @@ function tokens(text: string, sheets: SheetLinks): Uint8Array {
 	return Uint8Array.from(out);
 }
 
-/** A shared or array member uses PtgExp. Refuse it even when the group
- * record is missing. Extra payloads can carry arrays and cached ranges. */
-export function ordinaryFormulaHeader(type: number, bytes: Uint8Array, part: string): Uint8Array {
+/** A shared or array member uses PtgExp, with the column of the group's first cell in its extra
+ * data. `shared` holds the first cells of the shared formulas read so far ("row,col"): only their
+ * members can leave the group, since BrtShrFmla gives bounds while every cell of a BrtArrFmla
+ * range "MUST use the array formula". Other extra payloads can carry arrays and cached ranges. */
+export function ordinaryFormulaHeader(
+	type: number,
+	bytes: Uint8Array,
+	part: string,
+	shared: ReadonlySet<string>,
+): Uint8Array {
 	if (type < RT.fmlaString || type > RT.fmlaError) refuse();
 	const cursor = new Cursor(bytes, part);
 	const cell = cursor.bytes(8);
@@ -192,8 +200,14 @@ export function ordinaryFormulaHeader(type: number, bytes: Uint8Array, part: str
 	else cursor.skip(type === RT.fmlaNum ? 8 : 1);
 	cursor.skip(2);
 	const code = cursor.bytes(cursor.u32());
-	if (!code.length || code.length > 16384 || code[0] === 1 || cursor.u32() || cursor.remaining)
-		refuse();
+	if (!code.length || code.length > 16384) refuse();
+	const extra = cursor.bytes(cursor.u32());
+	if (cursor.remaining) refuse();
+	if (code[0] === 1) {
+		if (code.length !== 5 || extra.length !== 4) refuse();
+		const row = new Cursor(code.subarray(1), part).u32();
+		if (!shared.has(`${row},${new Cursor(extra, part).u32()}`)) refuse();
+	} else if (extra.length) refuse();
 	return cell;
 }
 

@@ -36,6 +36,11 @@ export function formulaSheetIndexes(
 ) {
 	const indexes = new Map<string, number>();
 	const tabs = new Map<string, number>();
+	/** Sheets of the workbooks this one links to, keyed as formulas name them (`[1]feb`). */
+	const externals = new Map<string, { link: number; sheet: number }>();
+	for (const [link, { index, names: linked }] of book.externalBooks ?? [])
+		for (const [sheet, name] of linked.entries())
+			if (name) externals.set(`[${index}]${name.toLowerCase()}`, { link, sheet });
 	const names = book.sheets.map(({ name }) => (name.length <= 31 ? name.toLowerCase() : ''));
 	const seen = new Set<string>();
 	const duplicate = new Set<string>();
@@ -57,6 +62,13 @@ export function formulaSheetIndexes(
 	}
 	for (const [slot, { link, first, last }] of book.xti.entries()) {
 		if (slot >= 0xffff) break;
+		const linked = book.externalBooks?.get(link);
+		const external = first === last ? linked?.names[first] : undefined;
+		if (linked && external) {
+			const key = `[${linked.index}]${external.toLowerCase()}`;
+			if (!indexes.has(key)) indexes.set(key, slot);
+			continue;
+		}
 		if (
 			book.links[link] !== 'self' ||
 			first < 0 ||
@@ -68,7 +80,7 @@ export function formulaSheetIndexes(
 		const key = first === last ? names[first]! : `${names[first]}:${names[last]}`;
 		if (!indexes.has(key)) indexes.set(key, slot);
 	}
-	return { indexes, tabs, skipped, count: book.xti.length };
+	return { indexes, tabs, skipped, externals, count: book.xti.length };
 }
 
 export function worksheetIndexes(source: SourceIndex, sheets: Iterable<string>) {

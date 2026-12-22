@@ -130,6 +130,8 @@ export function readSheet(
 	};
 	const pending: Pending[] = [];
 	const groups = new Map<string, Group>();
+	/** The formula record a `BrtShrFmla` or `BrtArrFmla` belongs to: `PtgExp` names its cell. */
+	let owner: string | undefined;
 	const page: PageSetup = {};
 	const breaks = new PrintBreaks(sheet, report.unsupported);
 	let row = -1;
@@ -167,6 +169,7 @@ export function readSheet(
 		const rgce = cursor.bytes(cursor.u32());
 		const extra = cursor.bytes(cursor.u32());
 		pending.push({ row, col, cell, rgce, extra });
+		owner = `${row},${col}`;
 		put(col, cell);
 	};
 	const text = (value: XlsbString, cell: Cell) => {
@@ -253,7 +256,8 @@ export function readSheet(
 				const rgce = cursor.bytes(cursor.u32());
 				const extra = cursor.bytes(cursor.u32());
 				if (onGrid(range))
-					groups.set(`${range.r1},${range.c1}`, {
+					// A shared formula's range is only a bound; its first cell may lie elsewhere in it.
+					groups.set((record.type === RT.shrFmla && owner) || `${range.r1},${range.c1}`, {
 						range,
 						rgce,
 						extra,

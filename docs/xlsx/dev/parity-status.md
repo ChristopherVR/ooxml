@@ -290,7 +290,7 @@ Excel options, interactions or visual details in that area are implemented.
     validation rules, conditional formats, charts, pictures,
     pivot reports, filters, groups, protection and print settings. The ODS path keeps
     Excel-compatible repeated print rows and columns as sheet-scoped print titles.
-    Passwords, VBA projects,
+    Passwords from other formats, VBA projects,
     add-in behavior and other named sheet views do not transfer. The writer reports losses
     through `onLoss`. These conversions still need native comparisons.
 

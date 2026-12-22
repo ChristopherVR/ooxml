@@ -858,8 +858,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Ordinary formulas with cached scalar results can be added or changed. Dependency edits
       discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
       The writer supports arithmetic, comparisons, selected functions and whole rows
-      and columns in aggregates. External workbook references, shared, array and table formula
-      authoring and broader native checks remain open.
+      and columns in aggregates. A cell of a shared formula can take its own formula or value,
+      except the first cell, which carries the shared one. New formulas can refer to sheets of a
+      workbook the file already links to (`xlsx/xlsb/write-shared-links.test.ts`). Array formulas
+      stay refused: [MS-XLSB] accepts both the value and the array operand type and does not say
+      which one Excel needs. Table formulas, new links, spans of linked sheets, new shared groups
+      (written as ordinary formulas) and broader native checks remain open.
       Converted copies can omit records or use cached values for undecoded formulas.
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and

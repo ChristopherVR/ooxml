@@ -63,14 +63,30 @@ function linkTable(records: readonly XlsbRecord[], count: number) {
 /** One save's append-only BrtExternSheet slots. A failed save, undo or second
  * Save As must never see speculative allocations from another copy. */
 export class SheetLinks {
-	private readonly added = new Map<string, { slot: number; first: number; last: number }>();
+	private readonly added = new Map<
+		string,
+		/** `link` is the supporting link of another workbook; absent for this workbook. */
+		{ slot: number; first: number; last: number; link?: number }
+	>();
 
 	constructor(private readonly source: BinaryPackage) {}
 
 	get(key: string): number | undefined {
-		const { indexes, tabs, skipped, count } = this.source.formulaSheets;
+		const { indexes, tabs, skipped, externals, count } = this.source.formulaSheets;
 		const prior = indexes.get(key) ?? this.added.get(key)?.slot;
 		if (prior !== undefined) return prior;
+		const external = externals.get(key);
+		if (external) {
+			const slot = count + this.added.size;
+			if (slot >= 0xffff) return undefined;
+			this.added.set(key, {
+				slot,
+				first: external.sheet,
+				last: external.sheet,
+				link: external.link,
+			});
+			return slot;
+		}
 		const [from, to = from, extra] = key.split(':');
 		const first = tabs.get(from!);
 		const last = tabs.get(to!);
@@ -98,25 +114,28 @@ export class SheetLinks {
 		const bytes = changed.get(main) ?? (await zip.file(main)?.async('uint8array')) ?? refuse();
 		const records = readRecords(bytes, main, limits.maxXmlElements);
 		const { create, index, self, links } = linkTable(records, count);
+		const entries = [...this.added.values()];
+		// A link to another workbook must be there already; only this workbook's own is appended.
+		if (entries.some(({ link }) => link !== undefined && link >= links)) refuse();
+		const append = self === undefined && entries.some(({ link }) => link === undefined);
 		const chunks = [bytes.subarray(0, recordStart(records, bytes, index))];
 		if (create) chunks.push(binaryRecord(RT.beginExternals, 0).bytes);
-		if (self === undefined) chunks.push(binaryRecord(RT.supSelf, 0).bytes);
+		if (append) chunks.push(binaryRecord(RT.supSelf, 0).bytes);
 		// BrtExternSheet (2.4.672) has a count followed by 12-byte Xti entries.
 		const length = count + this.added.size;
 		const table = binaryRecord(RT.externSheet, 4 + length * 12);
 		if (!create) new Uint8Array(table.data.buffer, table.data.byteOffset).set(records[index]!.data);
 		table.data.setUint32(0, length, true);
-		for (const { slot, first, last } of this.added.values()) {
+		for (const { slot, first, last, link } of entries) {
 			const offset = 4 + slot * 12;
-			table.data.setUint32(offset, self ?? links, true);
+			table.data.setUint32(offset, link ?? self ?? links, true);
 			table.data.setInt32(offset + 4, first, true);
 			table.data.setInt32(offset + 8, last, true);
 		}
 		chunks.push(table.bytes);
 		if (create) chunks.push(binaryRecord(RT.endExternals, 0).bytes);
 		chunks.push(bytes.subarray(recordStart(records, bytes, create ? index : index + 1)));
-		if (records.length + (create ? 4 : Number(self === undefined)) > limits.maxXmlElements)
-			refuse();
+		if (records.length + (create ? 4 : Number(append)) > limits.maxXmlElements) refuse();
 		changed.set(main, recordBytes(chunks));
 	}
 }

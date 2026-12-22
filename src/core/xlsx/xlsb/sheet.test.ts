@@ -86,6 +86,29 @@ describe('readSheet', () => {
 		expect(report.undecodedFormulas).toBe(0);
 	});
 
+	it('finds a shared formula whose first cell is not the corner of its range', () => {
+		const exp = parsed([0x01, ...u32(1)], u32(2));
+		const bytes = part(
+			record(RT.rowHdr, row(1)),
+			record(RT.fmlaNum, cell(2), f64(4), u16(0), exp),
+			// The range B2:C3 is a bound: B2 has no formula and C2 carries the shared one.
+			record(
+				RT.shrFmla,
+				u32(1),
+				u32(2),
+				u32(1),
+				u32(2),
+				parsed([...refN(0, 0xffff), 0x1e, ...u16(1), 0x03]),
+			),
+			record(RT.rowHdr, row(2)),
+			record(RT.fmlaNum, cell(1), f64(5), u16(0), exp),
+		);
+		const { sheet, report } = readSheet(bytes, 'S', 1, context());
+		expect(sheet.rows.get(1)?.get(2)?.formula).toBe('B2+1');
+		expect(sheet.rows.get(2)?.get(1)?.formula).toBe('A3+1');
+		expect(report.undecodedFormulas).toBe(0);
+	});
+
 	it('keeps the cached value of a formula it cannot decode and counts it', () => {
 		const bytes = part(
 			record(RT.rowHdr, row(0)),
