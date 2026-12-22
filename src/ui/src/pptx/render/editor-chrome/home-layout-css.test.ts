@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it } from 'vitest';
+
+import { EDITOR_CHROME_CSS } from './index';
+
+afterEach(() => {
+	document.head.replaceChildren();
+	document.body.replaceChildren();
+});
+
+/** The list galleries, a 28px button and a caret with its borders, and the Line Spacing drop-down. */
+const LIST_WIDTH = 28 + 17;
+const LINE_SPACING_WIDTH = 28;
+
+it('keeps the first Paragraph row within the width of the group', () => {
+	// The rules are for a wide window, which jsdom has no layout to tell: read them unconditionally.
+	const style = document.createElement('style');
+	style.textContent = EDITOR_CHROME_CSS;
+	document.head.append(style);
+	const css = [...style.sheet!.cssRules]
+		.flatMap((rule) =>
+			rule instanceof CSSMediaRule && rule.conditionText === '(min-width: 768px)'
+				? [...rule.cssRules]
+				: [],
+		)
+		.map((rule) => rule.cssText);
+	style.textContent = css.join('\n');
+	const ids = ['decreaseIndent', 'increaseIndent', 'convertToSmartArt'];
+	document.body.innerHTML = `<div data-pptx-editor-chrome><div data-pptx-chrome="ribbon-content">
+		<div data-ribbon-group="home.paragraph"><div data-pptx-chrome="paragraph-controls">
+			${ids.map((id) => `<button data-ribbon-control="home.paragraph.${id}"></button>`).join('')}
+		</div></div></div></div>`;
+	const row = document.querySelector('[data-pptx-chrome="paragraph-controls"]')!;
+	const buttons = [...row.querySelectorAll('button')].map((button) => {
+		const { width, minWidth } = getComputedStyle(button);
+		expect(minWidth).toBe(width);
+		return Number.parseFloat(width);
+	});
+	const used = buttons.reduce((sum, width) => sum + width, 2 * LIST_WIDTH + LINE_SPACING_WIDTH);
+	expect(used).toBeLessThanOrEqual(Number.parseFloat(getComputedStyle(row).width));
+});

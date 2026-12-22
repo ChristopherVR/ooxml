@@ -22,6 +22,9 @@ const GROUPS = [
 /** Two-row groups: the first row, a zero-height line break, then the second row (ordered by id). */
 const BREAK = 'content: ""; flex: 0 0 100%; height: 0; order: 6;';
 const LISTS = `:is([data-ribbon-control="home.paragraph.bullets"], [data-ribbon-control="home.paragraph.numbering"])`;
+/** The attribute twice outranks the size every Home button gets. */
+const INDENTS = `:is([data-ribbon-control="home.paragraph.decreaseIndent"], [data-ribbon-control="home.paragraph.increaseIndent"])[data-ribbon-control]`;
+const SMART_ART = '[data-ribbon-control="home.paragraph.convertToSmartArt"][data-ribbon-control]';
 const FILL_IDS = ['shapeFill', 'shapeOutline', 'shapeEffects'].map(
 	(id) => `[data-ribbon-control="home.drawing.${id}"]`,
 );
@@ -86,8 +89,10 @@ export const EDITOR_HOME_LAYOUT_CSS = `
   ${R} [data-ribbon-control="home.paragraph.decreaseIndent"] { order: 3; }
   ${R} [data-ribbon-control="home.paragraph.increaseIndent"] { order: 4; }
   ${R} [data-ribbon-control="home.paragraph.lineSpacing"] { order: 5; }
-  /* What is left of the 196px row beside the two list galleries. */
-  ${R} [data-ribbon-control="home.paragraph.convertToSmartArt"] { order: 6; width: 24px; min-width: 24px; padding: 0; }
+  ${R} [data-ribbon-control="home.paragraph.convertToSmartArt"] { order: 6; }
+  /* One row of 196px: two lists of 45px, these, and Line Spacing (28px). A wider one wraps and makes the ribbon taller. */
+  ${R} button${INDENTS} { width: 27px; min-width: 27px; padding: 0; }
+  ${R} button${SMART_ART} { width: 24px; min-width: 24px; padding: 0; }
   ${R} [data-ribbon-control="home.paragraph.alignLeft"] { order: 10; }
   ${R} [data-ribbon-control="home.paragraph.alignCenter"] { order: 11; }
   ${R} [data-ribbon-control="home.paragraph.alignRight"] { order: 12; }
