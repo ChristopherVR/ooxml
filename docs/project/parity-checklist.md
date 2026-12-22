@@ -2584,10 +2584,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `commentsExtensible` entries (the people part stays), in the model's accept and reject
       commands as in the editor; part of the range keeps the comment on the text left (Word 16
       COM measurements, 2026-12-10; `docx/revision-comments.test.ts`).
-- [ ] **P2** In a shared document (a Yjs room), two people who drag the same paragraph while apart
-      lose letters of the text once they meet: the room merges the two moves letter by letter, so
-      "three" can become "hree". Cutting and pasting the paragraph keeps all text, once for each
-      person who moved it (`ui/src/docx/collaboration-duplicate-moves.test.ts`).
+- [x] **P2** In a shared document (a Yjs room), paragraphs that people drag while apart stay whole:
+      the dragged one is put in anew (`docx/ui/yjs-moved-blocks.ts`), and what others type in the
+      paragraphs around it stays there. One that two people drag or cut and paste is there once for
+      each of them (`ui/src/docx/collaboration-duplicate-moves.test.ts`).
+- [ ] **P3** In a shared document (a Yjs room), what one person types in a paragraph at the moment
+      another drags or cuts that same paragraph is lost: Yjs has no move, so the paragraph is taken
+      out and put in again as the mover had it. A paragraph dragged within a table cell can still
+      get letters of another when two people do this at once.
 - [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons or a building
       block sends the others its number but not its definition (`docs/docx/collaboration.md`: numbering
       definitions are not shared), so their editors do not show it as the list it is.

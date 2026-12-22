@@ -10,6 +10,7 @@ import {
 	transportProvider,
 	type CollabSession,
 } from 'ooxml-core/collab';
+import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { DocxEditorElement } from './index';
@@ -147,14 +148,12 @@ const CASES = ORDERS.flatMap((ids) =>
 	MOVES.map(([name, move]) => [`${name}, ${ids[0]! < ids[1]! ? 'Ada' : 'Bob'} first`, move, ids]),
 ) as [name: string, move: Move, ids: number[]][];
 
-/** The moves after which two paragraphs have one id; Yjs merges the others into what was there. */
+/** The moves of one paragraph by both, after which two have one id; a pasted one can get its own. */
 const REPEATS = [
-	'cut and pasted to the same place, Ada first',
-	'cut and pasted to the same place, Bob first',
-	'dragged, 1 to 0 and 1 to 3, Ada first',
-	'dragged, 1 to 0 and 1 to 3, Bob first',
-	'dragged, 2 to 0 and 1 to 3, Ada first',
-	'dragged, 0 to 2 and 0 to 3, Bob first',
+	'cut and pasted to the same place',
+	'dragged, 1 to 0 and 1 to 3',
+	'dragged, 1 to 3 and 1 to 3',
+	'dragged, 0 to 2 and 0 to 3',
 ];
 
 describe('a room where only a viewer is left', () => {
@@ -171,7 +170,9 @@ describe('a room where only a viewer is left', () => {
 			await settle();
 			const editor = all[2]!;
 			const shown = paragraphs(viewOf(editor));
-			expect(new Set(shown.map(({ id }) => id)).size < shown.length).toBe(REPEATS.includes(name));
+			expect(new Set(shown.map(({ id }) => id)).size < shown.length).toBe(
+				REPEATS.some((repeat) => name.startsWith(repeat)),
+			);
 			const before = Y.encodeStateVector(viewer!);
 			for (let time = 0; time < 2; time++) {
 				const { model } = await loadDocx(await editor.saveBytes());
@@ -188,7 +189,7 @@ describe('a room where only a viewer is left', () => {
 });
 
 describe('text two people moved while apart', () => {
-	it.each(CASES)('is kept with ids of its own and can be saved: %s', async (name, move, ids) => {
+	it.each(CASES)('is kept with ids of its own and can be saved: %s', async (_name, move, ids) => {
 		const { editors: all, leave, meet } = room(['Ada', 'Bob', 'Viewer'], ids);
 		const [ada, bob] = all.map(viewOf);
 		await settle();
@@ -199,10 +200,8 @@ describe('text two people moved while apart', () => {
 		expect(paragraphs(bob!)).toEqual(now);
 		expect(paragraphs(viewOf(all[2]!))).toEqual(now);
 		expect(new Set(now.map(({ id }) => id)).size, JSON.stringify(now)).toBe(now.length);
-		// Yjs merges paragraphs that were dragged in one step letter by letter, whatever their ids.
-		if (name.startsWith('cut'))
-			for (const text of ['one', 'two', 'three', 'four'])
-				expect(now.map((each) => each.text)).toContain(text);
+		// Every paragraph is whole: none is lost, and none has letters of another.
+		expect(new Set(now.map((each) => each.text))).toEqual(new Set(['one', 'two', 'three', 'four']));
 		for (const editor of all) {
 			const { model } = await loadDocx(await editor.saveBytes());
 			expect(
@@ -211,5 +210,68 @@ describe('text two people moved while apart', () => {
 				),
 			).toEqual(now.map(({ text }) => text));
 		}
+	});
+});
+
+describe('a paragraph one person drags', () => {
+	const whole = (view: EditorView) => paragraphs(view).map(({ text }) => text);
+	const type = (view: EditorView, name: string, text: string) => {
+		view.state.doc.forEach((node, pos) => {
+			if (node.textContent === name)
+				view.dispatch(view.state.tr.insertText(text, pos + 1 + node.content.size));
+		});
+	};
+
+	it.each([
+		[1, 0],
+		[1, 3],
+		[2, 0],
+		[0, 2],
+		[0, 3],
+		[3, 1],
+	])('leaves what another types in the others where it is: %i to %i', async (from, to) => {
+		for (const ids of ORDERS)
+			for (const name of ['one', 'two', 'three', 'four']) {
+				if (name === ['one', 'two', 'three', 'four'][from]) continue;
+				const { editors: all, leave, meet } = room(['Ada', 'Bob'], ids);
+				const [ada, bob] = all.map(viewOf);
+				await settle();
+				leave();
+				drag(ada!, from, to);
+				const expected = whole(ada!).map((text) => (text === name ? `${text}!` : text));
+				type(bob!, name, '!');
+				await meet();
+				expect(whole(ada!)).toEqual(expected);
+				expect(whole(bob!)).toEqual(expected);
+			}
+	});
+
+	it('goes back on undo and again on redo, and keeps what another typed', async () => {
+		const { editors: all } = room(['Ada', 'Bob'], [1, 2]);
+		const [ada, bob] = all.map(viewOf);
+		await settle();
+		drag(ada!, 1, 3);
+		await settle();
+		type(bob!, 'three', '!');
+		await settle();
+		const binding = wordYjsPluginKey.getState(ada!.state)!;
+		binding.undo();
+		await settle();
+		for (const view of [ada!, bob!]) expect(whole(view)).toEqual(['one', 'two', 'three!', 'four']);
+		binding.redo();
+		await settle();
+		for (const view of [ada!, bob!]) expect(whole(view)).toEqual(['one', 'three!', 'two', 'four']);
+	});
+
+	it('keeps the caret of another in the paragraph it is in', async () => {
+		const { editors: all } = room(['Ada', 'Bob'], [1, 2]);
+		const [ada, bob] = all.map(viewOf);
+		await settle();
+		const at = bob!.state.doc.child(0).nodeSize + bob!.state.doc.child(1).nodeSize + 3;
+		bob!.dispatch(bob!.state.tr.setSelection(TextSelection.create(bob!.state.doc, at)));
+		drag(ada!, 1, 3);
+		await settle();
+		expect(bob!.state.selection.$head.parent.textContent).toBe('three');
+		expect(bob!.state.selection.$head.parentOffset).toBe(2);
 	});
 });

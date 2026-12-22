@@ -9,6 +9,7 @@ import type { Comment, PendingMediaPart } from '../model';
 import { WordYjsComments } from './yjs-comments';
 import { wordInlinePropertyCodec } from './inline-run-properties';
 import { independentCommentAnchors, seedEmptyParagraphText } from './yjs-bootstrap';
+import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
 import { pageCorrections, usualLayout } from './section-part-data';
@@ -71,6 +72,8 @@ export class WordYjsCollaboration {
 	private readonly undoManager: Y.UndoManager;
 	private destroyed = false;
 	private view: EditorView | undefined;
+	/** The blocks put in by the edits that are not in the room yet. */
+	private readonly placed = new Set<unknown>();
 	private readonly selectionKey = Symbol('word-undo-selection');
 	private previousSelection: ReturnType<typeof getRelativeSelection> | null = null;
 	private readonly ensureTextContainers = (transaction: Y.Transaction): void => {
@@ -213,7 +216,8 @@ export class WordYjsCollaboration {
 					...SHARED_DOCUMENT,
 					state: {
 						init: () => this,
-						apply: (_tr, value, oldState, state) => {
+						apply: (tr, value, oldState, state) => {
+							if (!isWordYjsRemoteTransaction(tr)) addPlacedBlocks(tr, this.placed);
 							const binding = ySyncPluginKey.getState(state)?.binding;
 							if (binding) this.previousSelection = getRelativeSelection(binding, oldState);
 							return value;
@@ -232,6 +236,14 @@ export class WordYjsCollaboration {
 						const originalVisibility = binding?._isDomSelectionInView;
 						if (binding && options.selectionVisible)
 							binding._isDomSelectionInView = () => options.selectionVisible!(view);
+						const write = binding?._prosemirrorChanged;
+						if (binding && write)
+							binding._prosemirrorChanged = (doc: Node) =>
+								this.session.doc.transact(() => {
+									renewMovedBlocks(this.fragment, doc, binding.mapping, this.placed);
+									this.placed.clear();
+									write.call(binding, doc);
+								}, ySyncPluginKey);
 						const added = ({ stackItem }: { stackItem: { meta: Map<unknown, unknown> } }) => {
 							const binding = ySyncPluginKey.getState(view.state)?.binding;
 							if (binding) stackItem.meta.set(this.selectionKey, this.previousSelection);
@@ -252,6 +264,7 @@ export class WordYjsCollaboration {
 							destroy: () => {
 								if (this.view === view) this.view = undefined;
 								unguard();
+								if (binding && write) binding._prosemirrorChanged = write;
 								if (binding && originalVisibility)
 									binding._isDomSelectionInView = originalVisibility;
 								for (const off of unsubscribe) off();

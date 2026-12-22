@@ -143,6 +143,17 @@ has merged cells. Every other table command is off, with its reason: it would bu
 the table anew or take cells out, and with them what a co-author is typing there.
 Undoing an added row removes the text others typed in it.
 
+### Moved paragraphs
+
+A paragraph that is dragged in a Yjs room is taken out and put in again, as cutting and
+pasting does. What others type in the paragraphs around it at the same time stays where
+they typed it. What they type in the dragged paragraph itself before the move reaches
+them is lost. A paragraph that two people move at the same time is there twice, whole.
+In a table cell a dragged paragraph is still written as a change of the text in its place,
+so two people who do that at once can mix letters of two paragraphs.
+
+### Values that are checked
+
 What a co-author's editor sends is checked, in the body as in a note, header, footer or
 page setup. A value the document cannot hold is left out of the model, and with it of
 what you save or print, and the editor says so once in a session with a
