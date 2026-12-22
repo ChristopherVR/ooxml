@@ -266,6 +266,7 @@ export async function prepareDrawings(
 				optimize,
 				onDownsampled,
 				calcPrint,
+				workbook.theme,
 				metafiles,
 			);
 			if (paint) results.push({ box, bounds: rotatedBounds(box, rotation), paint });

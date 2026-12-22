@@ -4,6 +4,7 @@ import {
 	collectSvgImages,
 	drawSvgSubtree,
 	optimizePdfPicture,
+	parseColor,
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	PdfFallback,
@@ -15,7 +16,8 @@ import {
 	type PdfOptimizeOptions,
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
-import type { DrawingObject } from '../model';
+import { shapeStroke } from '../layout/shape-paint';
+import type { DrawingObject, ThemePalette } from '../model';
 import { CALC_PRINT_UNIT } from './calc-print';
 import type { WorksheetDrawing } from './paint-drawing';
 
@@ -37,6 +39,19 @@ function calcPngSize(bytes: Uint8Array, image: PdfImageResource) {
 	return { width: Math.round(naturalWidth), height: Math.round(naturalHeight) };
 }
 
+/** The solid, single, rectangular outline of a picture; anything richer is reported instead. */
+function pictureOutline(
+	drawing: Extract<DrawingObject, { kind: 'image' }>,
+	theme: ThemePalette | undefined,
+) {
+	if (!drawing.line || (drawing.geometry && drawing.geometry !== 'rect')) return undefined;
+	if (drawing.line.fill?.kind === 'none') return undefined;
+	const { stroke, width, dash, compound } = shapeStroke(drawing, 1, theme);
+	const ink = parseColor(stroke);
+	if (!ink || ink.a < 1 || dash || (compound && compound !== 'sng')) return undefined;
+	return { ink, width };
+}
+
 export async function prepareWorksheetPicture(
 	drawing: Extract<DrawingObject, { kind: 'image' }>,
 	parts: ReadonlyMap<string, Uint8Array> | undefined,
@@ -45,6 +60,7 @@ export async function prepareWorksheetPicture(
 	optimize: PdfOptimizeOptions,
 	onDownsampled?: () => void,
 	calcPrint = false,
+	theme?: ThemePalette,
 	metafiles?: import('./metafile-pictures').WorksheetMetafiles,
 ): Promise<WorksheetDrawing['paint'] | undefined> {
 	const vector = parts?.get(drawing.svgPartName ?? drawing.partName);
@@ -90,8 +106,16 @@ export async function prepareWorksheetPicture(
 	const bottom = quantize(crop?.cropBottom, naturalSize?.height);
 	const width = box.w / Math.max(0.01, 1 - left - right);
 	const height = box.h / Math.max(0.01, 1 - top - bottom);
+	// A plain outline of a rectangular picture prints inside its edges, as the grid paints it.
+	const outline = calcPrint ? undefined : pictureOutline(drawing, theme);
+	const shaped = !!drawing.geometry && drawing.geometry !== 'rect';
 	return (page, x, y, warn) => {
-		if (drawing.effects?.length || drawing.shadow || drawing.line)
+		if (
+			drawing.effects?.length ||
+			drawing.shadow ||
+			(drawing.line && drawing.line.fill?.kind !== 'none' && !outline) ||
+			(!calcPrint && (drawing.frameEffects?.length || shaped))
+		)
 			warn('Some worksheet picture effects were left out.');
 		page.save();
 		if (drawing.rotation || drawing.flipH || drawing.flipV) {
@@ -109,6 +133,16 @@ export async function prepareWorksheetPicture(
 			x = -box.w / 2;
 			y = -box.h / 2;
 		}
+		// Drawn after the picture, outside its clip and scale but inside its rotation.
+		const paintOutline = () => {
+			if (!outline) return;
+			const { ink, width: line } = outline;
+			page.strokeColor(ink.r, ink.g, ink.b);
+			page.lineStyle(line, 0, 0);
+			page.rect(x + line / 2, y + line / 2, Math.max(0, box.w - line), Math.max(0, box.h - line));
+			page.op('S');
+		};
+		page.save();
 		page.rect(x, y, box.w, box.h);
 		page.op('W n');
 		if (svg) {
@@ -120,6 +154,8 @@ export async function prepareWorksheetPicture(
 					for (const note of drawSvgSubtree(page, svg, images, fonts)) warn(PDF_SVG_NOTES[note]);
 					page.restore();
 				});
+				page.restore();
+				paintOutline();
 				page.restore();
 				return;
 			} catch (error) {
@@ -135,6 +171,8 @@ export async function prepareWorksheetPicture(
 				downsampled = false;
 			}
 		}
+		page.restore();
+		paintOutline();
 		page.restore();
 	};
 }

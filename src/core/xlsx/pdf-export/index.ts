@@ -55,6 +55,7 @@ import {
 	type PdfCellView,
 } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
+import { cellDecorationPainter, ICON_SLOT } from './paint-cell-decoration';
 import { calcIconPainter } from './paint-conditional-icon';
 import { countsPages, paintPrintHeaders } from './paint-header';
 import { WorksheetMetafiles } from './metafile-pictures';
@@ -170,6 +171,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	// only for a workbook whose formats wrap.
 	if (workbookWrapsText(input)) await loadHintedAdvances();
 	const paintIcon = calcIconPainter();
+	const paintDecoration = cellDecorationPainter();
 	const calcProfile = options.printProfile === 'calc';
 	const theme = calcProfile ? calcPrintingTheme(input.theme) : input.theme;
 	const workbook = theme === input.theme ? input : { ...input, theme };
@@ -286,8 +288,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			calcProfile ? displayScale : undefined,
 			metafiles,
 		);
-		const sparklineGroups = calcProfile ? sheetSparklineGroups(sheet) : [];
-		const sparklineBounds = sparklineGroups.flatMap(({ sparklines }) =>
+		const sparklineGroups = sheetSparklineGroups(sheet);
+		// Whether Excel extends the printed range for a sparkline beyond the used cells is not known.
+		const sparklineBounds = (calcProfile ? sparklineGroups : []).flatMap(({ sparklines }) =>
 			sparklines.flatMap(({ host }) => {
 				const { row, col } = host.start;
 				if (metrics.isRowHidden(row) || metrics.isColHidden(col)) return [];
@@ -444,6 +447,11 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				printIndent ??= printIndentUnit(workbook, fonts);
 				view.printIndent = Math.round(view.indentPx / INDENT_PX_PER_LEVEL) * printIndent;
 			}
+			// The text of a left-aligned cell starts after its icon, as in the grid.
+			if (!calcProfile && view.icon && view.text && view.hAlign === 'left') {
+				view.indentPx += ICON_SLOT;
+				if (view.wrap) view.printIndent = (view.printIndent ?? 0) + ICON_SLOT;
+			}
 			return view;
 		};
 		const viewAt = (row: number, col: number, merged: boolean) =>
@@ -557,8 +565,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				paintCellSurface(page, view, box, warn, calcProfile, fills);
 				const icon = view.icon;
 				if (icon && fills) fills.decoration(() => paintIcon(page, icon, view.font.sizePx, box));
-				if ((!calcProfile && (icon || view.sparkline)) || view.picture)
-					omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
+				if (calcProfile ? view.picture : !paintDecoration(page, view, box))
+					omit('cell decoration', 'An in-cell picture was left out.');
 			};
 			const plainText: (() => void)[] = [];
 			const editText: (() => void)[] = [];

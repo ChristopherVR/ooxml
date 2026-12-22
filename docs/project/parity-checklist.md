@@ -762,7 +762,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       measured in Excel 16. The Excel print profile also widens pictures after header text by
       0.13 em and draws supported EMF header pictures (`src/core/xlsx/pdf-export/rich-print.test.ts`).
 - [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
-      4 pt from Excel's baselines and leaves out some cell decorations and drawing effects.
+      4 pt from Excel's baselines and leaves out some drawing effects. Icon sets, sparklines and
+      in-cell pictures print where the grid shows them, and plain outlines of rectangular
+      pictures print too (`src/core/xlsx/pdf-export/cell-decoration.test.ts`), none of them
+      measured against Excel's PDF; other picture frames, shadows and image adjustments, and
+      pictures and charts inside groups, are reported as left out.
       The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.

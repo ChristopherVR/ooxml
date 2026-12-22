@@ -84,6 +84,7 @@ export {
 	type SparklineScale,
 	type SparklineView,
 } from './sparkline-view';
+export { sparklineShapes } from './sparkline-markup';
 export {
 	hasSparklineAt,
 	readSparklineValues,
