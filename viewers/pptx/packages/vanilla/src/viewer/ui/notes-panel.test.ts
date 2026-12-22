@@ -113,6 +113,30 @@ describe('createNotesPanel', () => {
 		]);
 	});
 
+	it('shows an undo or an edit made elsewhere, and a blur without an edit commits nothing', () => {
+		const onCommit = vi.fn();
+		const panel = createNotesPanel(document, createTranslator(), vi.fn(), onCommit);
+		panel.update({ slide: buildSlide({ notes: 'Old notes' }), editable: true });
+		panel.update({ slide: buildSlide({ notes: 'From the Notes Page' }), editable: true });
+		expect(richEditor(panel.el).textContent).toBe('From the Notes Page');
+		expect(textarea(panel.el).value).toBe('From the Notes Page');
+		richEditor(panel.el).dispatchEvent(new Event('blur'));
+		textarea(panel.el).dispatchEvent(new Event('blur'));
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	it('commits one plain edit once, though it fires change and blur', () => {
+		const onCommit = vi.fn();
+		const panel = createNotesPanel(document, createTranslator(), vi.fn(), onCommit);
+		panel.update({ slide: buildSlide({ notes: 'Old notes' }), editable: true });
+		const ta = textarea(panel.el);
+		ta.value = 'One edit';
+		for (const type of ['input', 'change', 'blur']) {
+			ta.dispatchEvent(new Event(type));
+		}
+		expect(onCommit).toHaveBeenCalledOnce();
+	});
+
 	it('commits rich content as plain text and segments on blur', () => {
 		const onCommit = vi.fn();
 		const panel = createNotesPanel(document, createTranslator(), vi.fn(), onCommit);
@@ -177,7 +201,11 @@ describe('createNotesPanel', () => {
 
 	it('commits an inline command and a typed list change from the live editor', () => {
 		const onCommit = vi.fn();
-		const exec = vi.fn(() => true);
+		const exec = vi.fn(() => {
+			const editor = richEditor(panel.el);
+			editor.innerHTML = `<b>${editor.textContent}</b>`;
+			return true;
+		});
 		document.execCommand = exec;
 		const t = createTranslator();
 		const panel = createNotesPanel(document, t, vi.fn(), onCommit);

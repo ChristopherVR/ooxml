@@ -5,12 +5,11 @@
  */
 import { html } from 'lit';
 import type { LitElement } from 'lit';
-import type { TextSegment } from 'ooxml-core/pptx';
 import { withTokens } from '../../base';
 import { emit } from '../../registry';
 import type { NotesPageArtwork } from '../dom/notes-page-artwork';
 import { loadForCommand } from '../on-demand-loader';
-import { DEBOUNCE_MS, readEditorSegments, resolveNotesSegments, seedNotesEditor } from '../render';
+import { DEBOUNCE_MS, NotesFieldSession } from '../render';
 import type { NotesPageLayout, NotesPageViewState } from '../render';
 import { isFaintOnNotesPage, notesPageLayout } from '../render/notes/notes-page';
 import { attachControlStyles } from './control-styles';
@@ -36,8 +35,8 @@ export class NotesPageBody {
 	#layout: NotesPageLayout | undefined;
 	#observer: ResizeObserver | undefined;
 	#timer: ReturnType<typeof setTimeout> | undefined;
-	/** The slide whose notes are in the editor, and those notes as they were seeded or reported. */
-	#seeded: { index: number; id: string; notes: string } | undefined;
+	/** The notes in the editor, and the slide they belong to. */
+	#notes = new NotesFieldSession();
 	#painted: unknown[] = [];
 
 	constructor(private readonly host: NotesPageHost) {
@@ -63,7 +62,7 @@ export class NotesPageBody {
 		this.#artwork?.dispose();
 		this.#artwork = undefined;
 		this.#painted = [];
-		this.#seeded = undefined;
+		this.#notes = new NotesFieldSession();
 	}
 
 	render() {
@@ -170,18 +169,11 @@ export class NotesPageBody {
 	/** Put the slide's notes in the editor, unless they are what the reader is typing. */
 	#seed(state: NotesPageViewState, layout: NotesPageLayout): void {
 		const slide = state.slides[state.slideIndex]!;
-		const segments = resolveNotesSegments(slide);
-		const notes = JSON.stringify(segments);
-		const same = this.#seeded?.id === slide.id;
-		if (same && (this.#timer !== undefined || this.#seeded?.notes === notes)) {
-			this.#seeded = { index: state.slideIndex, id: slide.id, notes: this.#seeded!.notes };
-			return;
-		}
 		// Another slide came up under the reader (one was added or moved): keep what was typed.
-		this.commit();
-		this.#seeded = { index: state.slideIndex, id: slide.id, notes };
+		if (this.#notes.slideId !== slide.id) this.commit();
+		if (!this.#notes.sync(slide)) return;
 		const editor = this.#part('.notes');
-		seedNotesEditor(editor, segments, state.notesMaster?.notesStyle);
+		this.#notes.fill(editor, state.notesMaster?.notesStyle);
 		for (const run of editor.querySelectorAll<HTMLElement>('span[style]')) {
 			run.toggleAttribute(
 				'data-faint',
@@ -249,25 +241,23 @@ export class NotesPageBody {
 
 	#edited = (): void => {
 		this.#markEmpty();
+		this.#notes.read(this.#part('.notes'));
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(this.commit, DEBOUNCE_MS);
 	};
 
 	commit = (): void => {
-		if (this.#timer === undefined) return;
 		clearTimeout(this.#timer);
-		this.#timer = undefined;
-		const seeded = this.#seeded;
-		const slideIndex = this.host.state?.slides.findIndex(({ id }) => id === seeded?.id) ?? -1;
-		if (!seeded || slideIndex < 0 || !this.host.state?.canEdit) return;
-		const { segments, text } = readEditorSegments(this.#part('.notes'));
-		// Hosts keep the old runs when they get none, so cleared notes are one empty run.
-		const runs: TextSegment[] = segments.length ? segments : [{ text: '', style: {} }];
-		this.#seeded = { ...seeded, notes: JSON.stringify(runs) };
+		const { state } = this.host;
+		if (!state?.canEdit) return;
+		this.#notes.read(this.#part('.notes'));
+		const edit = this.#notes.take();
+		const slideIndex = state.slides.findIndex(({ id }) => id === this.#notes.slideId);
+		if (!edit || slideIndex < 0) return;
 		emit(this.host, 'notes-page-change', {
 			slideIndex,
-			notes: text,
-			segments: runs,
+			notes: edit.text,
+			segments: edit.segments,
 		});
 	};
 

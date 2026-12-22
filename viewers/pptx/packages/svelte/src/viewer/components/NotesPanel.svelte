@@ -14,28 +14,20 @@
 	 *
 	 * Touch / focus correctness
 	 * --------------------------
-	 * The textarea is UNCONTROLLED while focused: its `value` is seeded from a
-	 * local `$state` that is only reassigned inside an `$effect` gated on the
-	 * slide id changing, never on every reactive tick. Edits commit on
-	 * `change` / `blur` (not `input`), so an in-progress keystroke never gets
-	 * fought by a reactive re-seed (mirrors Vue's `useNotesEditor` rationale).
+	 * Both surfaces are UNCONTROLLED: the shared `NotesFieldSession` says when the
+	 * slide's notes changed elsewhere and the field must be filled again, never
+	 * while an edit is in progress. Plain edits commit on `change` / `blur`.
 	 */
-	import type { TextSegment } from 'pptx-viewer-core';
 	import {
+		NotesFieldSession,
 		applyInlineCommand,
-		applyParagraphCommand,
 		buildNotesPrintHtml,
 		printHtmlDocument,
 		defaultRichEnabled,
-		editPlainNotes,
 		handleEditorAnchorClick,
 		handleNotesFieldKey,
 		insertHyperlinkAtSelection,
 		observeElementHeight,
-		readEditorSegments,
-		resolveNotesSegments,
-		seedNotesEditor,
-		segmentsToPlainText,
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
@@ -52,11 +44,14 @@
 	/** No `onupdate` handler wired up: render a read-only surface. */
 	const readonly = $derived(!onupdate);
 
-	let text = $state('');
-	let seededId: string | null = null;
+	const session = new NotesFieldSession();
+	/** The surface that shows the notes; a new one starts empty. */
+	let filledEl: HTMLElement | undefined;
 	let rich = $state(defaultRichEnabled());
 	// eslint-disable-next-line prefer-const
 	let editorEl: HTMLDivElement | undefined = $state();
+	// eslint-disable-next-line prefer-const
+	let textareaEl: HTMLTextAreaElement | undefined = $state();
 	// eslint-disable-next-line prefer-const
 	let rootEl: HTMLElement | undefined = $state();
 	const notesBarSink = useNotesBarHeightSink();
@@ -74,32 +69,35 @@
 			notesBarSink.report(0);
 		};
 	});
-	let segments: TextSegment[] = [];
 
 	$effect(() => {
-		const nextId = slide?.id ?? null;
-		if (nextId === seededId) {
-			return;
+		const field = rich && !readonly ? editorEl : textareaEl;
+		const changed = session.sync(slide);
+		if (field && (changed || field !== filledEl)) {
+			filledEl = field;
+			session.fill(field, notesStyle);
 		}
-		seededId = nextId;
-		segments = resolveNotesSegments(slide);
-		text = segmentsToPlainText(segments);
-		if (editorEl) {seedNotesEditor(editorEl, segments, notesStyle);}
 	});
 
+	/** Keep what is typed, so an undo elsewhere cannot replace it before it is committed. */
+	function keep(event: Event): void {
+		session.read(event.currentTarget as HTMLTextAreaElement);
+	}
+
+	function report(): void {
+		const edit = onupdate && session.take();
+		if (edit) {onupdate(edit.text, edit.segments);}
+	}
+
 	function commit(event: Event): void {
-		const value = (event.currentTarget as HTMLTextAreaElement).value;
-		text = value;
-		segments = editPlainNotes(segments, value);
-		onupdate?.(value, segments);
+		keep(event);
+		report();
 	}
 
 	function commitRich(): void {
 		if (!editorEl) {return;}
-		const next = readEditorSegments(editorEl);
-		segments = next.segments;
-		text = next.text;
-		onupdate?.(next.text, next.segments);
+		session.read(editorEl);
+		report();
 	}
 
 	function inline(command: 'bold' | 'italic' | 'underline' | 'strikeThrough'): void {
@@ -110,11 +108,8 @@
 
 	function paragraph(command: 'bullet' | 'numbered' | 'indent' | 'outdent'): void {
 		if (!editorEl) {return;}
-		const next = applyParagraphCommand(editorEl, segments, command);
-		segments = next.segments;
-		text = next.text;
-		seedNotesEditor(editorEl, segments, notesStyle);
-		onupdate?.(next.text, next.segments);
+		session.command(editorEl, command, notesStyle);
+		report();
 		editorEl.focus();
 	}
 
@@ -126,8 +121,8 @@
 	}
 
 	function toggleMode(): void {
+		if (filledEl) {session.read(filledEl);}
 		rich = !rich;
-		if (rich && editorEl) {seedNotesEditor(editorEl, segments, notesStyle);}
 	}
 
 	/**
@@ -167,7 +162,7 @@
 		{#if rich && !readonly}
 			<div class="pptx-svelte-notes-rich" bind:this={editorEl} contenteditable={hasSlide} role="textbox" tabindex="0" aria-multiline="true" aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={commitRich} onblur={commitRich} onclick={(event) => handleEditorAnchorClick(event.target, event.ctrlKey || event.metaKey)} onkeydown={(event) => handleNotesFieldKey(event, commitRich)}></div>
 		{:else}
-			<textarea class="pptx-svelte-notes-textarea" name="slide-notes" value={text} disabled={!hasSlide} {readonly} placeholder={hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide')} aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" onchange={commit} onblur={commit} onkeydown={(event) => handleNotesFieldKey(event)}></textarea>
+			<textarea class="pptx-svelte-notes-textarea" name="slide-notes" bind:this={textareaEl} disabled={!hasSlide} {readonly} placeholder={hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide')} aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={keep} onchange={commit} onblur={commit} onkeydown={(event) => handleNotesFieldKey(event)}></textarea>
 		{/if}
 	</div>
 </section>

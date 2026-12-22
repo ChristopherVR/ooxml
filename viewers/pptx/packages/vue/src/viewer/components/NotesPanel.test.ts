@@ -84,6 +84,20 @@ describe('notesPanel', () => {
 		expect(wrapper.get('.pptx-vue-notes-rich').element.innerHTML).toContain('second');
 	});
 
+	it('shows notes changed elsewhere, and a blur without an edit emits nothing', async () => {
+		const wrapper = mount(NotesPanel, { props: { slide: makeSlide({ notes: 'Old notes' }) } });
+		await nextTick();
+		await wrapper.setProps({ slide: makeSlide({ notes: 'From the Notes Page' }) });
+		await nextTick();
+		const rich = wrapper.get('.pptx-vue-notes-rich');
+		expect(rich.element.textContent).toBe('From the Notes Page');
+		await rich.trigger('blur');
+		toggleButton(wrapper)?.click();
+		await nextTick();
+		await wrapper.get('textarea').trigger('blur');
+		expect(wrapper.emitted('update')).toBeUndefined();
+	});
+
 	it('falls back to a disabled textarea when no slide is selected', () => {
 		const wrapper = mount(NotesPanel, { props: { slide: undefined } });
 		const textarea = wrapper.get('textarea');

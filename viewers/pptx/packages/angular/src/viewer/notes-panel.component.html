@@ -54,6 +54,7 @@
 				"
 				[attr.aria-label]="'pptx.notes.speakerNotes' | translate"
 				spellcheck="true"
+				(input)="onPlainInput($event)"
 				(change)="onPlainCommit($event)"
 				(blur)="onPlainCommit($event)"
 				(keydown)="onPlainKeydown($event)"

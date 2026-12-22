@@ -155,6 +155,22 @@ describe('notesPanel', () => {
 		expect(textarea.value).toBe('In-progress edit');
 	});
 
+	it('shows notes changed elsewhere, and a blur without an edit commits nothing', () => {
+		const onupdate = vi.fn();
+		const { target, textarea, setProps } = mountPanel({ slide: slide(), expanded: true, onupdate });
+		setProps({ slide: slide({ notes: 'From the Notes Page' }) });
+		expect(textarea.value).toBe('From the Notes Page');
+		textarea.dispatchEvent(new Event('blur'));
+
+		// Back to the rich editor: it holds the notes too, instead of starting empty.
+		toolbarRoot(target)?.querySelector<HTMLButtonElement>('.mode')?.click();
+		flushSync();
+		const rich = target.querySelector<HTMLElement>('.pptx-svelte-notes-rich')!;
+		expect(rich.textContent).toBe('From the Notes Page');
+		rich.dispatchEvent(new Event('blur'));
+		expect(onupdate).not.toHaveBeenCalled();
+	});
+
 	it('re-seeds the textarea when the slide id changes', () => {
 		const { textarea, setProps } = mountPanel({ slide: slide(), expanded: true });
 		expect(textarea.value).toBe('Remember to mention quarterly goals.');

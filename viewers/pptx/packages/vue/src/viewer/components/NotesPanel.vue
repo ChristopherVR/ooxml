@@ -31,8 +31,8 @@ import ViewerRegion from './ViewerRegion.vue';
  *
  * Touch / focus correctness
  * -------------------------
- * Both surfaces are UNCONTROLLED: their content is seeded imperatively (once per
- * slide, keyed by slide id) and never re-bound while the user types. Rich edits
+ * Both surfaces are UNCONTROLLED: their content is seeded imperatively (when the
+ * slide's notes changed elsewhere) and never re-bound while the user types. Rich edits
  * are debounced; plain edits commit on `change` / `blur`. This keeps the host's
  * per-keystroke history-aware reassignment from remounting the field mid-typing,
  * which on mobile would dismiss the keyboard and jump the caret.
@@ -95,6 +95,7 @@ const {
 	onRichKeydown,
 	onEditorClick,
 	insertLink,
+	onPlainInput,
 	onPlainCommit,
 	toggleRich,
 	printNotes,
@@ -188,6 +189,7 @@ function toggle(): void {
 				:placeholder="hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide')"
 				:aria-label="t('pptx.presenter.speakerNotes')"
 				spellcheck="true"
+				@input="onPlainInput"
 				@change="onPlainCommit"
 				@blur="onPlainCommit"
 				@keydown="handleNotesFieldKey($event)"

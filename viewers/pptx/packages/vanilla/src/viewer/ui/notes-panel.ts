@@ -1,17 +1,12 @@
 import {
+	NotesFieldSession,
 	applyInlineCommand,
-	applyParagraphCommand,
 	buildNotesPrintHtml,
 	printHtmlDocument,
-	editPlainNotes,
 	defaultRichEnabled,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
 	registerPptxWebControls,
-	readEditorSegments,
-	resolveNotesSegments,
-	seedNotesEditor,
-	segmentsToPlainText,
 } from 'ooxml-ui/pptx';
 import type { NotesToolbarRequestEvent } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
@@ -30,9 +25,9 @@ export interface NotesPanelUpdate {
 export interface NotesPanel {
 	el: HTMLElement;
 	/**
-	 * Sync the panel to the given slide/editable state. The textarea's value is
-	 * only reseeded when the slide id actually changes (never on every render),
-	 * so an in-progress edit is never interrupted mid-typing.
+	 * Sync the panel to the given slide/editable state. The field is filled again
+	 * only when the slide's notes changed elsewhere (never on every render), so an
+	 * in-progress edit is never interrupted mid-typing.
 	 */
 	update(update: NotesPanelUpdate): void;
 	/** Expand or collapse the notes body (header stays visible either way). */
@@ -45,10 +40,9 @@ export interface NotesPanel {
  * plain `<textarea>` surface only; there is no rich contentEditable chrome
  * here (that is out of scope for this binding).
  *
- * The textarea is uncontrolled: its `value` is set imperatively and only
- * re-seeded on a genuine slide swap (keyed by slide id), matching the
- * mobile-safe rationale documented on the Vue editor. Edits commit on
- * `change` / `blur`, never per keystroke.
+ * Both surfaces are uncontrolled: the shared `NotesFieldSession` says when to fill
+ * them again and whether there is an edit to commit. Edits commit on `change` /
+ * `blur`, never per keystroke.
  */
 export function createNotesPanel(
 	doc: Document,
@@ -103,10 +97,9 @@ export function createNotesPanel(
 	body.appendChild(textarea);
 
 	let expanded = false;
-	let seededSlideId: string | null = null;
 	let editable = false;
 	let richEnabled = defaultRichEnabled();
-	let segments: TextSegment[] = [];
+	const session = new NotesFieldSession();
 	let currentSlide: PptxSlide | undefined;
 	let currentNotesStyle: PptxTextStyleLevels | undefined;
 
@@ -127,20 +120,19 @@ export function createNotesPanel(
 		syncToolbar();
 	};
 
-	const commitRich = (): void => {
+	/** Report an edit made in `field`, if there is one. */
+	const commit = (field: HTMLElement): void => {
 		if (!editable) {
 			return;
 		}
-		const result = readEditorSegments(richEditor);
-		segments = result.segments;
-		onCommit(result.text, result.segments);
+		session.read(field);
+		const edit = session.take();
+		if (edit) {
+			onCommit(edit.text, edit.segments);
+		}
 	};
-	const paragraph = (command: 'bullet' | 'numbered' | 'indent' | 'outdent'): void => {
-		// Read the live DOM first: typing is only committed on blur.
-		segments = readEditorSegments(richEditor).segments;
-		segments = applyParagraphCommand(richEditor, segments, command).segments;
-		seedNotesEditor(richEditor, segments, currentNotesStyle);
-	};
+	const commitRich = (): void => commit(richEditor);
+	const commitPlain = (): void => commit(textarea);
 	/**
 	 * Print the current slide's speaker notes via the browser's native print
 	 * dialog. Builds the document with the shared `buildNotesPrintHtml`
@@ -168,13 +160,9 @@ export function createNotesPanel(
 			return;
 		}
 		if (intent.kind === 'toggle-rich') {
-			if (richEnabled) {
-				commitRich();
-				textarea.value = segmentsToPlainText(segments);
-			} else {
-				segments = editPlainNotes(segments, textarea.value);
-				seedNotesEditor(richEditor, segments, currentNotesStyle);
-			}
+			const [from, to] = richEnabled ? [richEditor, textarea] : [textarea, richEditor];
+			commit(from);
+			session.fill(to, currentNotesStyle);
 			setMode(!richEnabled);
 			return;
 		}
@@ -185,22 +173,18 @@ export function createNotesPanel(
 		if (intent.kind === 'inline') {
 			applyInlineCommand(intent.command);
 		} else if (intent.kind === 'paragraph') {
-			paragraph(intent.command);
+			session.command(richEditor, intent.command, currentNotesStyle);
 		} else {
 			insertHyperlinkAtSelection(intent.url, intent.text);
 		}
 		commitRich();
 	});
 
-	const commit = (): void => {
-		if (!editable) {
-			return;
-		}
-		segments = editPlainNotes(segments, textarea.value);
-		onCommit(textarea.value, segments);
-	};
-	textarea.addEventListener('change', commit);
-	textarea.addEventListener('blur', commit);
+	// Keep what is typed, so an undo elsewhere cannot replace it before it is committed.
+	richEditor.addEventListener('input', () => session.read(richEditor));
+	textarea.addEventListener('input', () => session.read(textarea));
+	textarea.addEventListener('change', commitPlain);
+	textarea.addEventListener('blur', commitPlain);
 	richEditor.addEventListener('blur', commitRich);
 	textarea.addEventListener('keydown', (event) => handleNotesFieldKey(event));
 	richEditor.addEventListener('keydown', (event) => handleNotesFieldKey(event, commitRich));
@@ -227,14 +211,10 @@ export function createNotesPanel(
 			richEditor.contentEditable = String(editable && hasSlide);
 			textarea.placeholder = hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide');
 
-			const slideId = slide?.id ?? null;
-			if (slideId === seededSlideId) {
-				return;
+			if (session.sync(slide)) {
+				session.fill(textarea);
+				session.fill(richEditor, currentNotesStyle);
 			}
-			seededSlideId = slideId;
-			segments = resolveNotesSegments(slide);
-			textarea.value = segmentsToPlainText(segments);
-			seedNotesEditor(richEditor, segments, currentNotesStyle);
 		},
 		setExpanded(next) {
 			expanded = next;

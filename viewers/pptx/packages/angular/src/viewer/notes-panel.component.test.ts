@@ -69,10 +69,10 @@ describe('notes panel notesStyle source wiring', () => {
 	});
 
 	it('shows the runs with notesStyle() and never edits them with it', () => {
-		const calls = componentSource.match(/seedNotesEditor\([^)]*\)/g) ?? [];
+		const calls = componentSource.match(/session\.(?:fill|command)\([^;]*;/g) ?? [];
 		expect(calls.length).toBeGreaterThan(0);
 		for (const call of calls) {
-			expect(call).toContain('this.notesStyle()');
+			expect(call).toMatch(/this\.notesStyle/);
 		}
 		expect(componentSource).not.toMatch(/resolveNotesSegments\([^)]*notesStyle/);
 	});
@@ -100,12 +100,18 @@ describe('notes panel commit wiring', () => {
 
 	it('commits the plain text together with the rich segments', () => {
 		expect(componentSource).toContain('readonly notesCommit = output<');
-		expect(componentSource).toContain('segments: this.draftSegments');
+		expect(componentSource).toContain('segments: edit.segments');
 	});
 
 	it('flushes the rich editor on blur instead of waiting for the debounce', () => {
 		const template = readFileSync(join(HERE, 'notes-panel.component.html'), 'utf-8');
 		expect(template).toContain('(blur)="onRichBlur()"');
+	});
+
+	it('follows the notes of the slide and reports only an edit, through the shared session', () => {
+		expect(componentSource).toContain('this.session.sync(this.slide())');
+		expect(componentSource).toContain('const edit = this.session.take();');
+		expect(componentSource.match(/notesCommit\.emit\(/g)).toHaveLength(1);
 	});
 
 	it('routes both docked and mobile panels to the segment-aware host handler', () => {

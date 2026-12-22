@@ -20,14 +20,13 @@
  *
  * Touch / focus correctness
  * -------------------------
- * Both surfaces are UNCONTROLLED: content is seeded imperatively (once per
- * slide, keyed by slide id) and never re-bound while the user types. Rich edits
+ * Both surfaces are UNCONTROLLED: content is seeded imperatively (when the slide's
+ * notes changed elsewhere) and never re-bound while the user types. Rich edits
  * are debounced; plain edits commit on `change` / `blur`. This keeps the host's
  * per-keystroke history-aware update from remounting the field mid-typing.
  */
 
 import {
-	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -37,6 +36,7 @@ import {
 	input,
 	output,
 	signal,
+	untracked,
 	viewChild,
 } from '@angular/core';
 import { LucideChevronDown, LucideChevronRight } from '@lucide/angular';
@@ -44,20 +44,15 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { NotesInlineCommand, NotesParagraphCommand } from 'ooxml-ui/pptx';
 import {
 	DEBOUNCE_MS,
+	NotesFieldSession,
 	applyInlineCommand,
-	applyParagraphCommand,
 	buildNotesPrintHtml,
 	printHtmlDocument,
-	editPlainNotes,
 	defaultRichEnabled,
 	handleEditorAnchorClick,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
 	normalizeNotesLinkUrl,
-	readEditorSegments,
-	resolveNotesSegments,
-	seedNotesEditor,
-	segmentsToPlainText,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 
@@ -113,64 +108,46 @@ export class NotesPanelComponent {
 		return this.isRichEnabled() && this.slide() !== undefined;
 	}
 
-	private draftSegments: TextSegment[] = resolveNotesSegments(undefined);
-	private draftText = '';
-	private seededId: string | null = null;
+	/** The notes as typed, when to fill the field again and what to commit. */
+	private readonly session = new NotesFieldSession();
+	private filled: HTMLElement | undefined;
 	private debounceId: ReturnType<typeof setTimeout> | null = null;
 
 	constructor() {
-		// Re-seed the uncontrolled surface exactly once per slide (keyed by id), so
-		// an in-progress edit is never overwritten on an unrelated change pass.
+		// Uncontrolled: filled again only when the slide's notes changed elsewhere, never while
+		// typing. Expanding the panel or switching the surface brings an empty field.
 		effect(() => {
-			const slide = this.slide();
-			const id = slide?.id ?? null;
-			if (id === this.seededId) {
-				return;
+			const field = this.activeField();
+			const changed = this.session.sync(this.slide());
+			if (field && (changed || field !== this.filled)) {
+				this.filled = field;
+				this.session.fill(field, untracked(this.notesStyle));
 			}
-			this.seededId = id;
-			this.draftSegments = resolveNotesSegments(slide);
-			this.draftText = segmentsToPlainText(this.draftSegments);
-			queueMicrotask(() => this.seedActiveSurface());
 		});
-
-		afterNextRender(() => this.seedActiveSurface());
 	}
 
-	private seedActiveSurface(): void {
-		if (this.isRichEnabled()) {
-			const el = this.richEditor()?.nativeElement;
-			if (el) {
-				seedNotesEditor(el, this.draftSegments, this.notesStyle());
-			}
-		} else {
-			const el = this.textarea()?.nativeElement;
-			if (el) {
-				el.value = this.draftText;
-			}
-		}
+	private activeField(): HTMLElement | undefined {
+		return (this.isRichEnabled() ? this.richEditor() : this.textarea())?.nativeElement;
 	}
 
-	private emit(text: string): void {
-		this.update.emit(text);
-		this.notesCommit.emit({ notes: text, segments: this.draftSegments });
-	}
-
-	private emitNow(text: string): void {
+	/** Report an edit, if there is one. */
+	private readonly commit = (): void => {
 		if (this.debounceId) {
 			clearTimeout(this.debounceId);
 			this.debounceId = null;
 		}
-		this.emit(text);
-	}
+		const edit = this.session.take();
+		if (edit) {
+			this.update.emit(edit.text);
+			this.notesCommit.emit({ notes: edit.text, segments: edit.segments });
+		}
+	};
 
-	private scheduleSave(text: string): void {
+	private scheduleSave(): void {
 		if (this.debounceId) {
 			clearTimeout(this.debounceId);
 		}
-		this.debounceId = setTimeout(() => {
-			this.emit(text);
-			this.debounceId = null;
-		}, DEBOUNCE_MS);
+		this.debounceId = setTimeout(this.commit, DEBOUNCE_MS);
 	}
 
 	toggle(): void {
@@ -181,25 +158,19 @@ export class NotesPanelComponent {
 
 	onRichInput(): void {
 		const el = this.richEditor()?.nativeElement;
-		if (!el) {
-			return;
+		if (el) {
+			this.session.read(el);
+			this.scheduleSave();
 		}
-		const next = readEditorSegments(el);
-		this.draftSegments = next.segments;
-		this.draftText = next.text;
-		this.scheduleSave(next.text);
 	}
 
 	/** Commit now: leaving the editor (for example to another slide) must not wait for the debounce. */
 	onRichBlur(): void {
 		const el = this.richEditor()?.nativeElement;
-		if (!el) {
-			return;
+		if (el) {
+			this.session.read(el);
+			this.commit();
 		}
-		const next = readEditorSegments(el);
-		this.draftSegments = next.segments;
-		this.draftText = next.text;
-		this.emitNow(next.text);
 	}
 
 	inlineCommand(command: NotesInlineCommand): void {
@@ -213,17 +184,13 @@ export class NotesPanelComponent {
 		if (!el) {
 			return;
 		}
-		const next = applyParagraphCommand(el, this.draftSegments, command);
-		this.draftSegments = next.segments;
-		this.draftText = next.text;
-		// List/indent changes block structure, so re-seed the DOM.
-		seedNotesEditor(el, next.segments, this.notesStyle());
-		this.scheduleSave(next.text);
+		this.session.command(el, command, this.notesStyle());
+		this.scheduleSave();
 		el.focus();
 	}
 
 	onRichKeydown(event: KeyboardEvent): void {
-		handleNotesFieldKey(event, () => this.emitNow(this.draftText));
+		handleNotesFieldKey(event, this.commit);
 	}
 
 	onEditorClick(event: MouseEvent): void {
@@ -251,28 +218,24 @@ export class NotesPanelComponent {
 		handleNotesFieldKey(event);
 	}
 
+	/** Keep what is typed, so an undo elsewhere cannot replace it before it is committed. */
+	onPlainInput(event: Event): void {
+		this.session.read(event.target as HTMLTextAreaElement);
+	}
+
 	onPlainCommit(event: Event): void {
-		const value = (event.target as HTMLTextAreaElement).value;
-		this.draftText = value;
-		this.draftSegments = editPlainNotes(this.draftSegments, value);
-		this.emitNow(value);
+		this.onPlainInput(event);
+		this.commit();
 	}
 
 	/* --- Toggle + print --- */
 
 	toggleRich(): void {
-		const richEl = this.richEditor()?.nativeElement;
-		const plainEl = this.textarea()?.nativeElement;
-		if (this.isRichEnabled() && richEl) {
-			const next = readEditorSegments(richEl);
-			this.draftSegments = next.segments;
-			this.draftText = next.text;
-		} else if (!this.isRichEnabled() && plainEl) {
-			this.draftText = plainEl.value;
-			this.draftSegments = editPlainNotes(this.draftSegments, this.draftText);
+		const field = this.activeField();
+		if (field) {
+			this.session.read(field);
 		}
 		this.isRichEnabled.update((v) => !v);
-		queueMicrotask(() => this.seedActiveSurface());
 	}
 
 	printNotes(): void {

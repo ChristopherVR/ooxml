@@ -1,20 +1,15 @@
 import type { NotesInlineCommand, NotesParagraphCommand } from 'ooxml-ui/pptx';
 import {
 	DEBOUNCE_MS,
+	NotesFieldSession,
 	applyInlineCommand,
-	applyParagraphCommand,
 	buildNotesPrintHtml,
 	printHtmlDocument,
-	editPlainNotes,
 	defaultRichEnabled,
 	handleEditorAnchorClick,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
 	normalizeNotesLinkUrl,
-	readEditorSegments,
-	resolveNotesSegments,
-	seedNotesEditor,
-	segmentsToPlainText,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import type { Ref } from 'vue';
@@ -47,70 +42,56 @@ export function useNotesEditor(
 
 	const isRichEnabled = ref<boolean>(defaultRichEnabled());
 
-	// Plain-text + segment drafts. The active surface (contentEditable or
-	// textarea) owns the live content during an edit; these mirror it for
-	// seeding and for the toggle between surfaces.
-	let draftText = '';
-	let draftSegments = resolveNotesSegments(getSlide());
-	draftText = segmentsToPlainText(draftSegments);
+	// The notes as typed, when to fill the field again and what to commit.
+	const session = new NotesFieldSession();
+	session.sync(getSlide());
 
 	let debounceId: ReturnType<typeof setTimeout> | null = null;
-	let seededId: string | null = getSlide()?.id ?? null;
 
-	function emitNow(text: string): void {
+	const activeField = (): HTMLElement | null =>
+		isRichEnabled.value ? richEditorRef.value : textareaRef.value;
+
+	/** Report an edit, if there is one. */
+	function commit(): void {
 		if (debounceId) {
 			clearTimeout(debounceId);
 			debounceId = null;
 		}
-		emitUpdate(text, draftSegments);
+		const edit = session.take();
+		if (edit) {
+			emitUpdate(edit.text, edit.segments);
+		}
 	}
 
-	function scheduleSave(text: string): void {
+	function scheduleSave(): void {
 		if (debounceId) {
 			clearTimeout(debounceId);
 		}
-		debounceId = setTimeout(() => {
-			emitUpdate(text, draftSegments);
-			debounceId = null;
-		}, DEBOUNCE_MS);
+		debounceId = setTimeout(commit, DEBOUNCE_MS);
 	}
 
-	/** Seed the currently active surface from the current drafts. */
+	/** Show the notes in the surface in use. */
 	function seedActiveSurface(): void {
-		if (isRichEnabled.value) {
-			if (richEditorRef.value) {
-				seedNotesEditor(richEditorRef.value, draftSegments, getNotesStyle());
-			}
-		} else if (textareaRef.value) {
-			textareaRef.value.value = draftText;
+		const field = activeField();
+		if (field) {
+			session.fill(field, getNotesStyle());
 		}
-	}
-
-	function reseedFromSlide(): void {
-		draftSegments = resolveNotesSegments(getSlide());
-		draftText = segmentsToPlainText(draftSegments);
-		void nextTick(seedActiveSurface);
 	}
 
 	onMounted(() => {
 		void nextTick(seedActiveSurface);
 	});
 
-	// Re-seed only on a genuine slide swap (keyed by id), never on each keystroke,
-	// so an in-progress edit is never remounted (which on touch dismisses the
-	// keyboard / jumps the caret). Mirrors the uncontrolled-field rationale of the
-	// original plain textarea.
-	watch(
-		() => getSlide()?.id,
-		(id) => {
-			const nextId = id ?? null;
-			if (nextId === seededId) {
-				return;
-			}
-			seededId = nextId;
-			reseedFromSlide();
-		},
-	);
+	// A surface that comes into use shows the notes as they are now.
+	watch(activeField, seedActiveSurface, { flush: 'post' });
+
+	// Uncontrolled: filled again only when the slide's notes changed elsewhere, never while
+	// typing (which on touch dismisses the keyboard and jumps the caret).
+	watch(getSlide, (slide) => {
+		if (session.sync(slide)) {
+			void nextTick(seedActiveSurface);
+		}
+	});
 
 	onBeforeUnmount(() => {
 		if (debounceId) {
@@ -121,26 +102,18 @@ export function useNotesEditor(
 	/* --- Rich editor handlers --- */
 
 	function onRichInput(): void {
-		const editor = richEditorRef.value;
-		if (!editor) {
-			return;
+		if (richEditorRef.value) {
+			session.read(richEditorRef.value);
+			scheduleSave();
 		}
-		const next = readEditorSegments(editor);
-		draftSegments = next.segments;
-		draftText = next.text;
-		scheduleSave(next.text);
 	}
 
 	/** Commit now: leaving the editor (for example to another slide) must not wait for the debounce. */
 	function onRichBlur(): void {
-		const editor = richEditorRef.value;
-		if (!editor) {
-			return;
+		if (richEditorRef.value) {
+			session.read(richEditorRef.value);
+			commit();
 		}
-		const next = readEditorSegments(editor);
-		draftSegments = next.segments;
-		draftText = next.text;
-		emitNow(next.text);
 	}
 
 	function inlineCommand(command: NotesInlineCommand): void {
@@ -154,18 +127,13 @@ export function useNotesEditor(
 		if (!editor) {
 			return;
 		}
-		const next = applyParagraphCommand(editor, draftSegments, command);
-		draftSegments = next.segments;
-		draftText = next.text;
-		// List/indent changes the block structure, so re-seed the DOM (unlike inline
-		// typing, where the live DOM is already correct).
-		seedNotesEditor(editor, next.segments, getNotesStyle());
-		scheduleSave(next.text);
+		session.command(editor, command, getNotesStyle());
+		scheduleSave();
 		editor.focus();
 	}
 
 	function onRichKeydown(event: KeyboardEvent): void {
-		handleNotesFieldKey(event, () => emitNow(draftText));
+		handleNotesFieldKey(event, commit);
 	}
 
 	function onEditorClick(event: MouseEvent): void {
@@ -189,28 +157,25 @@ export function useNotesEditor(
 
 	/* --- Plain textarea handlers --- */
 
+	/** Keep what is typed, so an undo elsewhere cannot replace it before it is committed. */
+	function onPlainInput(event: Event): void {
+		session.read(event.target as HTMLTextAreaElement);
+	}
+
 	function onPlainCommit(event: Event): void {
-		const value = (event.target as HTMLTextAreaElement).value;
-		draftText = value;
-		draftSegments = editPlainNotes(draftSegments, value);
-		emitNow(value);
+		session.read(event.target as HTMLTextAreaElement);
+		commit();
 	}
 
 	/* --- Toggle + print --- */
 
 	function toggleRich(): void {
-		// Capture the live content from the surface we are leaving so the drafts
-		// stay in sync across the switch.
-		if (isRichEnabled.value && richEditorRef.value) {
-			const next = readEditorSegments(richEditorRef.value);
-			draftSegments = next.segments;
-			draftText = next.text;
-		} else if (!isRichEnabled.value && textareaRef.value) {
-			draftText = textareaRef.value.value;
-			draftSegments = editPlainNotes(draftSegments, draftText);
+		// Keep the live content of the surface we are leaving.
+		const field = activeField();
+		if (field) {
+			session.read(field);
 		}
 		isRichEnabled.value = !isRichEnabled.value;
-		void nextTick(seedActiveSurface);
 	}
 
 	function printNotes(): void {
@@ -234,6 +199,7 @@ export function useNotesEditor(
 		onRichKeydown,
 		onEditorClick,
 		insertLink,
+		onPlainInput,
 		onPlainCommit,
 		toggleRich,
 		printNotes,

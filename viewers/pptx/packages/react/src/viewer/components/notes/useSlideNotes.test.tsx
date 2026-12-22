@@ -77,6 +77,37 @@ describe('useSlideNotes slide changes', () => {
 });
 
 describe('useSlideNotes commits', () => {
+	it('a blur without an edit commits nothing, after an undo or a format change elsewhere', () => {
+		const { latest, onUpdateNotes, show } = mountHook(slide('a', 'Alpha'));
+		act(() => {
+			latest.current!.handlePlainChange({
+				target: { value: 'Beta' },
+			} as React.ChangeEvent<HTMLTextAreaElement>);
+			latest.current!.handleBlur();
+		});
+		expect(onUpdateNotes).toHaveBeenCalledOnce();
+		// The same text as last saved, made bold on the Notes Page.
+		show({ ...slide('a', 'Beta'), notesSegments: [{ text: 'Beta', style: { bold: true } }] });
+		expect(latest.current!.draftSegments[0]?.style.bold).toBe(true);
+		act(() => latest.current!.handleBlur());
+		show(slide('a', 'Alpha'));
+		expect(latest.current!.draft).toBe('Alpha');
+		act(() => latest.current!.handleBlur());
+		expect(onUpdateNotes).toHaveBeenCalledOnce();
+	});
+
+	it('saves what is still pending to its own slide when another slide comes up', () => {
+		const { latest, onUpdateNotes, show } = mountHook(slide('a', 'Alpha'));
+		act(() => {
+			latest.current!.handlePlainChange({
+				target: { value: 'Beta' },
+			} as React.ChangeEvent<HTMLTextAreaElement>);
+		});
+		show(slide('b', 'Other'));
+		expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('Beta', expect.any(Array));
+		expect(latest.current!.draft).toBe('Other');
+	});
+
 	it('a blur before the next render commits the edit, not the rendered draft', () => {
 		const { latest, onUpdateNotes } = mountHook(slide('a', 'Alpha'));
 		// Read the handlers once: a blur that lands before React re-renders still holds these.
