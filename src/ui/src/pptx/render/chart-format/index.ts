@@ -6,6 +6,7 @@
  * @module render/chart-format
  */
 export * from './chart-format-targets';
+export * from './chart-series-selection';
 export * from './chart-format-pane-types';
 export * from './chart-format-pane-model';
 export * from './chart-format-pane-edit';

@@ -1,6 +1,7 @@
 import {
 	autoFitModeOf,
 	canInteractWithElement,
+	currentChartPart,
 	hasImageOverrides,
 	isElementLocked,
 	shouldShowAccessibilitySection,
@@ -76,6 +77,11 @@ export function buildInspectorState(
 			? el.tableData?.rows[selectedTableCell.row]?.cells[selectedTableCell.column]
 			: undefined;
 
+	const chartPart =
+		el?.type === 'chart' && chartPartSelection?.elementId === el.id
+			? currentChartPart(el.chartData, chartPartSelection.part)
+			: null;
+
 	return {
 		hasSelection: el !== undefined,
 		...(el ? { elementId: el.id } : {}),
@@ -127,13 +133,10 @@ export function buildInspectorState(
 		imageArtisticEffect:
 			el && isImageLikeElement(el) ? (el.imageEffects?.artisticEffect ?? 'none') : 'none',
 		showAccessibilitySection: el !== undefined && shouldShowAccessibilitySection(el),
-		chartHighlightCell:
-			el?.type === 'chart' && chartPartSelection?.elementId === el.id
-				? {
-						seriesIndex: chartPartSelection.part.seriesIndex,
-						pointIndex: chartPartSelection.part.pointIndex,
-					}
-				: null,
+		chartHighlightCell: chartPart && {
+			seriesIndex: chartPart.seriesIndex,
+			pointIndex: chartPart.pointIndex,
+		},
 		actionClick: el?.actionClick ? pptxActionToElementAction(el.actionClick, 'click') : undefined,
 		actionHover: el?.actionHover ? pptxActionToElementAction(el.actionHover, 'hover') : undefined,
 		chartData: el?.type === 'chart' ? el.chartData : undefined,

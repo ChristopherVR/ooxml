@@ -2,6 +2,7 @@ import {
 	chartGridlinesPatch,
 	chartGridlinesState,
 	collapseChartTitleRunsForEdit,
+	currentChartPart,
 	hideChartSeries,
 	patchChartData,
 	restoreFilteredSeries,
@@ -72,7 +73,10 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 	const followDataPoint = useViewerOptionsContext().advanced.chartPropertiesFollowDataPoint;
 	// Part selected by clicking a mark on the canvas chart, if it is this chart's.
 	const { selection: partSelection } = useChartPartSelection();
-	const canvasPart = partSelection?.elementId === selectedElement.id ? partSelection.part : null;
+	const canvasPart =
+		partSelection?.elementId === selectedElement.id
+			? currentChartPart(chartData, partSelection.part)
+			: null;
 	const title = chartData?.title;
 	const chartType = chartData?.chartType;
 	const categories = chartData?.categories;

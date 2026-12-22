@@ -108,6 +108,27 @@ describe('vanilla chart Format pane host', () => {
 		unsubscribe();
 	});
 
+	it('follows the picked series when a save or an undo reorders them', () => {
+		const ordered = (...ids: number[]) =>
+			({
+				...chart,
+				chartData: {
+					...chart.chartData!,
+					series: ids.map((idx) => ({ name: `S${idx}`, values: [1, 2], idx })),
+				},
+			}) as PptxElement;
+		const { store, actions, patches, unsubscribe } = setup(ordered(0, 1, 2));
+		actions.selectChartFormatTarget('series:1');
+		store.set({
+			slides: [{ ...store.get().slides[0]!, elements: [ordered(0, 2, 1)] }],
+		});
+		expect(chartFormatTargetOf(store.get())).toBe('series:2');
+		actions.resetChartFormatSelection();
+		const data = (patches[0] as Partial<ChartPptxElement>).chartData!;
+		expect(data.elementFormats).toStrictEqual({ 'series:2': { reset: true } });
+		unsubscribe();
+	});
+
 	it('ignores requests for another element and shows nothing for a non-chart', async () => {
 		const shape = {
 			id: 'shape-1',

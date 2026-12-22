@@ -22,8 +22,8 @@ export interface ChartFormatCommands {
 	target: string;
 	/** The Format pane is open. */
 	paneOpen: boolean;
-	/** Make `target` current; `chartId` names the chart when it is not selected yet. */
-	setTarget: (target: string, chartId?: string) => void;
+	/** Make `target` current; `chart` is the chart when it is not selected yet. */
+	setTarget: (target: string, chart?: PptxElement) => void;
 	/** Open the pane, optionally on another element first. */
 	openPane: (target?: string) => void;
 	closePane: () => void;

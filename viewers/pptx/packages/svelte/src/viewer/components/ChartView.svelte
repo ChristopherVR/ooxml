@@ -204,7 +204,7 @@
 			<ThreeView
 				spec={threeSpec}
 				interactive={interactiveArmed}
-				selectedPart={drag.selectedPart}
+				selectedPart={drag.currentPart()}
 				textStyle={animationState?.textStyle}
 				onselect={(part) => applyChart3DSelect(chart3DBridge(), part)}
 				ondrag={(detail) => applyChart3DDrag(chart3DBridge(), detail)}

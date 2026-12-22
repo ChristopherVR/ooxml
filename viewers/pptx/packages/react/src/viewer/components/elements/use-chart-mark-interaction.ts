@@ -6,6 +6,7 @@ import {
 	buildChartMarkDragGeometry,
 	findChartPartTarget,
 	resolveChartKind,
+	pickChartPart,
 } from 'ooxml-ui/pptx';
 import type { ChartMarkDragState, ChartValueDragState, ChartViewModel } from 'ooxml-ui/pptx';
 /**
@@ -104,7 +105,7 @@ export function useChartMarkInteraction({
 			return;
 		}
 		e.stopPropagation();
-		setSelection({ elementId: element.id, part });
+		setSelection({ elementId: element.id, part: pickChartPart(element.chartData, part) });
 		if (!viewModel || !element.chartData) {
 			return;
 		}

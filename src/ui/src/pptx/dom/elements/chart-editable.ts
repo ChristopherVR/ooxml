@@ -12,9 +12,11 @@ import {
 	canDrillDown,
 	CHART_INTERACTIVE_CLASS,
 	chartFormatTargetFromEvent,
+	currentChartPart,
 	ensureChartInteractionStyles,
 	findChartPartTarget,
 	formatAxisValue,
+	pickChartPart,
 	resolveChartKind,
 	TOUCH_PRESS_ATTRIBUTE,
 	withChartTitle,
@@ -95,7 +97,9 @@ export function attachChartEditing(
 	// an unrelated edit, e.g. a value typed into the inspector grid), not just
 	// from an in-progress gesture on THIS render's container.
 	let selected: ChartPartRef | null =
-		context.chartPartSelection?.elementId === element.id ? context.chartPartSelection.part : null;
+		context.chartPartSelection?.elementId === element.id
+			? currentChartPart(chart.chartData, context.chartPartSelection.part)
+			: null;
 	let badge: HTMLElement | null = null;
 	applyChartPartHighlight(container, selected);
 
@@ -240,9 +244,9 @@ export function attachChartEditing(
 		// Keep the press off the element-level move handler, or dragging a bar
 		// would drag the whole chart frame with it.
 		event.stopPropagation();
-		selected = part;
+		selected = pickChartPart(chart.chartData, part);
 		applyChartPartHighlight(container, selected);
-		context.onChartPartSelect?.(element, part);
+		context.onChartPartSelect?.(element, selected);
 		// Built from the COMMITTED data so the axis cannot rescale under the
 		// pointer mid-drag and carry the mark away from the cursor.
 		const vm = buildChartViewModel(chart);

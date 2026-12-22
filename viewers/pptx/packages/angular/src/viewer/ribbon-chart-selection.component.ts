@@ -56,7 +56,7 @@ export class RibbonChartSelectionComponent {
 		return {
 			controls: chartSelectionHomeControls({
 				chartData: chart?.chartData,
-				targetKey: this.pane?.targetFor(chart?.id),
+				targetKey: this.pane?.targetFor(chart),
 				editable: this.canEdit(),
 				translate: ngxTranslate(this.translation),
 			}),
@@ -70,15 +70,15 @@ export class RibbonChartSelectionComponent {
 			return;
 		}
 		dispatchChartSelectionRequest((event as RibbonHomeRequestEvent).detail, {
-			select: (target) => this.pane?.setTarget(chart.id, target),
-			formatSelection: () => this.pane?.openOn(chart.id, this.pane.targetFor(chart.id)),
+			select: (target) => this.pane?.setTarget(chart, target),
+			formatSelection: () => this.pane?.openOn(chart, this.pane.targetFor(chart)),
 			reset: () => {
 				if (!this.canEdit() || !chart.chartData) {
 					return;
 				}
 				const chartData = resetChartFormatTarget(
 					chart.chartData,
-					this.pane?.targetFor(chart.id) ?? 'chartArea',
+					this.pane?.targetFor(chart) ?? 'chartArea',
 				);
 				this.editor.updateElement(this.slideIndex(), chart.id, {
 					chartData,

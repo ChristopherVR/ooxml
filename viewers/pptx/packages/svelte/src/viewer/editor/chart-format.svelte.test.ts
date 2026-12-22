@@ -45,17 +45,28 @@ afterEach(() => document.body.replaceChildren());
 describe('chart format state', () => {
 	it('keeps a target per chart and reads the chart area for any other chart', () => {
 		const state = new ChartFormatState();
-		expect(state.targetFor('a')).toBe('chartArea');
-		state.setTarget('a', 'series:1');
-		expect(state.targetFor('a')).toBe('series:1');
-		expect(state.targetFor('b')).toBe('chartArea');
-		state.openPane('b');
+		expect(state.targetFor({ id: 'a' })).toBe('chartArea');
+		state.setTarget({ id: 'a' }, 'series:1');
+		expect(state.targetFor({ id: 'a' })).toBe('series:1');
+		expect(state.targetFor({ id: 'b' })).toBe('chartArea');
+		state.openPane({ id: 'b' });
 		expect(state.open).toBe(true);
-		expect(state.targetFor('b')).toBe('chartArea');
-		state.openPane('b', 'legend');
-		expect(state.targetFor('b')).toBe('legend');
+		expect(state.targetFor({ id: 'b' })).toBe('chartArea');
+		state.openPane({ id: 'b' }, 'legend');
+		expect(state.targetFor({ id: 'b' })).toBe('legend');
 		state.close();
 		expect(state.open).toBe(false);
+	});
+
+	it('follows the picked series when a save or an undo reorders them', () => {
+		const chart = (...ids: number[]) => ({
+			id: 'a',
+			chartData: { series: ids.map((idx) => ({ idx })) },
+		});
+		const state = new ChartFormatState();
+		state.setTarget(chart(0, 1, 2), 'series:1');
+		expect(state.targetFor(chart(0, 2, 1))).toBe('series:2');
+		expect(state.targetFor(chart(0, 2))).toBe('chartArea');
 	});
 });
 
@@ -72,20 +83,20 @@ describe('chart context menu', () => {
 			clientX: 0,
 			clientY: 0,
 		});
-		expect(editor.chartFormat.targetFor('chart1')).toBe('series:1');
+		expect(editor.chartFormat.targetFor(CHART)).toBe('series:1');
 		const entry = buildEditorContextMenuEntries({ editor }).find(
 			(e) => e.id === 'format-chart-element',
 		);
 		expect(entry?.labelKey).toBe('pptx.contextMenu.formatDataSeries');
 		runContextMenuCommand('format-chart-element', { editor });
 		expect(editor.chartFormat.open).toBe(true);
-		expect(editor.chartFormat.targetFor('chart1')).toBe('series:1');
+		expect(editor.chartFormat.targetFor(CHART)).toBe('series:1');
 	});
 
 	it('ignores a right-click on anything but a chart', () => {
 		const editor = makeEditor();
 		recordChartContextTarget(editor, 'missing', { target: null, clientX: 0, clientY: 0 });
-		expect(editor.chartFormat.targetFor('missing')).toBe('chartArea');
+		expect(editor.chartFormat.targetFor({ id: 'missing' })).toBe('chartArea');
 	});
 });
 
@@ -108,7 +119,7 @@ describe('chart canvas pointer', () => {
 			},
 		});
 		chartFormatPointerDown(event(mark), root, CHART, state);
-		expect(state.targetFor('chart1')).toBe('series:0');
+		expect(state.targetFor(CHART)).toBe('series:0');
 		const onTitle = event(title);
 		expect(chartFormatDoubleClick(onTitle, root, CHART, state)).toBe(false);
 		expect(onTitle.stopped).toBe(false);

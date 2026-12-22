@@ -34,7 +34,9 @@ import {
 	beginChartValueDrag,
 	buildChartMarkDragGeometry,
 	chartFormatTargetFromEvent,
+	currentChartPart,
 	findChartPartTarget,
+	pickChartPart,
 	resolveChartThreeViewSpec,
 	resolveRevealedChartData,
 	withChartTitle,
@@ -187,7 +189,9 @@ export class ChartElementViewComponent {
 	 * highlight. */
 	protected readonly selectedPart = computed(() => {
 		const sel = this.partSelection?.selection() ?? null;
-		return sel && sel.elementId === this.element().id ? sel.part : null;
+		return sel && sel.elementId === this.element().id
+			? currentChartPart(this.chartData(), sel.part)
+			: null;
 	});
 
 	/** Active font-style emphasis override for the 3D scene's own labels. */
@@ -262,7 +266,7 @@ export class ChartElementViewComponent {
 	 */
 	protected onContextMenu(event: MouseEvent): void {
 		if (this.editor) {
-			this.formatPane?.setTarget(this.element().id, this.formatTargetOf(event));
+			this.formatPane?.setTarget(this.element(), this.formatTargetOf(event));
 		}
 	}
 
@@ -270,13 +274,16 @@ export class ChartElementViewComponent {
 		if (!this.canEdit()) {
 			return;
 		}
-		this.formatPane?.setTarget(this.element().id, this.formatTargetOf(event));
+		this.formatPane?.setTarget(this.element(), this.formatTargetOf(event));
 		const part = findChartPartTarget(event.target);
 		if (!part) {
 			return;
 		}
 		event.stopPropagation();
-		this.partSelection?.select({ elementId: this.element().id, part });
+		this.partSelection?.select({
+			elementId: this.element().id,
+			part: pickChartPart(this.chartData(), part),
+		});
 		const chartData = this.chartData();
 		const vm = this.viewModel();
 		if (!chartData || !vm) {
@@ -449,7 +456,7 @@ export class ChartElementViewComponent {
 		// Any other chart element opens PowerPoint's Format pane on it (a mark
 		// double-click must also stay out of the canvas inline-text-edit handler).
 		event.stopPropagation();
-		this.formatPane?.openOn(this.element().id, this.formatTargetOf(event));
+		this.formatPane?.openOn(this.element(), this.formatTargetOf(event));
 	}
 
 	protected onTitleInput(event: Event): void {

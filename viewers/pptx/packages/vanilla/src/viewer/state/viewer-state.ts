@@ -1,6 +1,7 @@
 import { initialInspectorOpen } from 'ooxml-ui/pptx';
 import type { HeldDeck } from 'ooxml-ui/pptx';
 import type {
+	ChartFormatSelection,
 	DeckWebfontProgress,
 	CanvasSize,
 	CompatibilityWarningToast,
@@ -276,10 +277,10 @@ export interface ViewerState {
 	/**
 	 * The chart element Chart Format > Current Selection and the chart Format pane
 	 * target (`chartArea`, `series:0`, ...), for the chart `elementId`. Read it
-	 * through `chartFormatTargetOf`, which falls back to the chart area once
+	 * through `chartFormatTargetOf`, which finds a moved series again and falls back to the chart area once
 	 * another element is selected.
 	 */
-	chartFormat: { elementId: string; target: string } | null;
+	chartFormat: ChartFormatSelection | null;
 	/** The chart Format task pane is open (only shown while a chart is selected). */
 	chartFormatPaneOpen: boolean;
 	/** Source element id while the one-shot Format Painter is armed. */

@@ -7,7 +7,14 @@ import {
 	type ChartFormatEditDetail,
 } from '../../chart/format-pane';
 import type { ChartFormatTranslate } from '../../chart/format-pane-common';
-import { applyChartFormatEdit, pptxChartFormatKey, pptxChartFormatSource } from '../render';
+import {
+	applyChartFormatEdit,
+	currentChartFormatTarget,
+	pickChartFormatTarget,
+	pptxChartFormatKey,
+	pptxChartFormatSource,
+} from '../render';
+import type { ChartSeriesIndexes } from '../render';
 import { CHART_FORMAT_PANE_STYLES } from './chart-format-pane-styles';
 import { attachControlStyles } from './control-styles';
 import { attachThemeEditorDock } from './theme-editor-dock';
@@ -63,6 +70,8 @@ export function definePptxChartFormatPane(registry: CustomElementRegistry): void
 		};
 		static override replayed = [...Base.replayed, 'chartData'];
 		#data: PptxChartData | undefined;
+		/** The indexes of the series as shown: a save may reorder the live model under the pane. */
+		#shown: ChartSeriesIndexes = { series: [] };
 		#t: ChartFormatPaneTranslate = echo;
 		#undock?: () => void;
 		constructor() {
@@ -76,6 +85,7 @@ export function definePptxChartFormatPane(registry: CustomElementRegistry): void
 		}
 		set chartData(value: PptxChartData | undefined) {
 			this.#data = value;
+			this.#shown = { series: value?.series.map(({ idx }) => ({ idx })) ?? [] };
 			this.source = value && pptxChartFormatSource(value);
 		}
 		override get translateLabel(): ChartFormatPaneTranslate {
@@ -98,18 +108,53 @@ export function definePptxChartFormatPane(registry: CustomElementRegistry): void
 			super.disconnectedCallback();
 			this.#undock?.();
 		}
+		override get target(): string {
+			return super.target;
+		}
+		override set target(value: string) {
+			// The host names the element in the model as it is now, so the pane reads that one too.
+			this.#refresh();
+			super.target = value;
+		}
+		/** Lists the series again when a save reordered them in the model the pane shows. */
+		#refresh(): void {
+			const series = this.#data?.series;
+			const shown = this.#shown.series;
+			if (
+				series &&
+				(series.length !== shown.length || series.some(({ idx }, at) => idx !== shown[at]?.idx))
+			) {
+				this.chartData = this.#data;
+			}
+		}
+		/** The key now of an element named as the pane shows it. */
+		#current(target: string): string {
+			const picked = pickChartFormatTarget({ id: '', chartData: this.#shown }, target);
+			return currentChartFormatTarget(picked, { id: '', chartData: this.#data });
+		}
+		protected override pickTarget(target: string): void {
+			const current = this.#current(target);
+			this.#refresh();
+			super.pickTarget(current);
+		}
 		protected override commit(edit: ChartFormatEditDetail): void {
 			if (!this.#data) {
 				return;
 			}
-			const next = applyChartFormatEdit(this.#data, edit);
+			const target = this.#current(edit.target);
+			// An edit of a series the model no longer has is dropped, not made on the chart area.
+			const lost = target === 'chartArea' && edit.target !== target;
+			const next = lost ? null : applyChartFormatEdit(this.#data, { ...edit, target });
 			if (!next) {
 				return;
+			}
+			if (target !== this.target) {
+				super.target = target;
 			}
 			this.chartData = next;
 			this.dispatchEvent(
 				new CustomEvent('chart-format-change', {
-					detail: { chartData: next, target: edit.target },
+					detail: { chartData: next, target },
 					bubbles: true,
 					composed: true,
 				}),

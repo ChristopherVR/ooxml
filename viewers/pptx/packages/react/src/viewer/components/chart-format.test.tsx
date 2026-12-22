@@ -141,6 +141,36 @@ describe('useChartFormatCommands', () => {
 	});
 });
 
+describe('the current element after a save reorders the series', () => {
+	it('shows and resets the picked series, not the one now at its place', () => {
+		const update = vi.fn();
+		let latest: ChartFormatCommands | undefined;
+		const ordered = (...ids: number[]) =>
+			({
+				...chart,
+				chartData: {
+					...chartData,
+					series: ids.map((idx) => ({ name: `S${idx}`, values: [1, 2], idx })),
+				},
+			}) as PptxElement;
+		function Probe({ selected }: { selected: PptxElement }) {
+			latest = useChartFormatCommands({
+				selectedElement: selected,
+				editable: true,
+				updateElementById: update,
+			});
+			return null;
+		}
+		act(() => root.render(<Probe selected={ordered(0, 1, 2)} />));
+		act(() => latest!.setTarget('series:1'));
+		act(() => root.render(<Probe selected={ordered(0, 2, 1)} />));
+		expect(latest!.target).toBe('series:2');
+		act(() => latest!.reset());
+		const patch = update.mock.calls[0]![1] as { chartData: PptxChartData };
+		expect(patch.chartData.elementFormats).toStrictEqual({ 'series:2': { reset: true } });
+	});
+});
+
 describe('chart context menu entry', () => {
 	it('names the entry after the element and opens the pane', () => {
 		const value = commands({ target: 'series:0' });

@@ -63,7 +63,7 @@ describe('chart Format > Current Selection (Svelte)', () => {
 	it('selects an element, opens the pane and resets the element to match the style', () => {
 		const { editor, request } = setup();
 		request('chartFormat.currentSelection.chartElements', 'series:0');
-		expect(editor.chartFormat.targetFor('chart1')).toBe('series:0');
+		expect(editor.chartFormat.targetFor(editor.selectedElement)).toBe('series:0');
 		request('chartFormat.currentSelection.formatSelection');
 		expect(editor.chartFormat.open).toBe(true);
 		request('chartFormat.currentSelection.resetToMatchStyle');

@@ -34,7 +34,7 @@ import {
 	output,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { seriesColorClearState } from 'ooxml-ui/pptx';
+import { currentChartPart, seriesColorClearState } from 'ooxml-ui/pptx';
 import type {
 	ChartDataSheetChangeEvent,
 	ChartDataSheetViewState,
@@ -189,7 +189,8 @@ export class ChartDataEditorComponent {
 			if (!sel || sel.elementId !== this.element().id) {
 				return null;
 			}
-			return { seriesIndex: sel.part.seriesIndex, pointIndex: sel.part.pointIndex };
+			const part = currentChartPart(this.element().chartData, sel.part);
+			return part && { seriesIndex: part.seriesIndex, pointIndex: part.pointIndex };
 		},
 	);
 

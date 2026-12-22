@@ -1,6 +1,7 @@
 import {
 	applyChart3DDrag,
 	applyChart3DSelect,
+	currentChartPart,
 	formatAxisValue,
 	resolveChartThreeViewSpec,
 } from 'ooxml-ui/pptx';
@@ -57,7 +58,10 @@ export function useChart3DView(
 	const spec = computed(() => resolveChartThreeViewSpec(element(), flags.value));
 	const selectedPart = computed(() => {
 		const selection = ctx?.selection.value;
-		return selection && selection.elementId === element().id ? selection.part : null;
+		const el = element();
+		return selection && selection.elementId === el.id && el.type === 'chart'
+			? currentChartPart(el.chartData, selection.part)
+			: null;
 	});
 
 	const editable = computed(() => interactive() && Boolean(ctx?.canEditChart(element().id)));

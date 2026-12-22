@@ -11,6 +11,7 @@ import {
 	applyChart3DDrag,
 	applyChart3DSelect,
 	canDrillDown,
+	currentChartPart,
 	defineThreeViewElement,
 	formatAxisValue,
 	THREE_VIEW_EVENTS,
@@ -99,8 +100,8 @@ export function selectedChartPartOf(
 	element: PptxElement,
 	context: ElementRenderContext,
 ): ChartPartRef | null {
-	return context.chartPartSelection?.elementId === element.id
-		? context.chartPartSelection.part
+	return element.type === 'chart' && context.chartPartSelection?.elementId === element.id
+		? currentChartPart(element.chartData, context.chartPartSelection.part)
 		: null;
 }
 

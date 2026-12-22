@@ -3,7 +3,12 @@
  * element, open flag) and builds the {@link ChartFormatCommands} the viewer
  * provides. Edits go through `updateElementById`, which records history.
  */
-import { resetChartFormatTarget } from 'ooxml-ui/pptx';
+import {
+	currentChartFormatTarget,
+	pickChartFormatTarget,
+	resetChartFormatTarget,
+} from 'ooxml-ui/pptx';
+import type { ChartFormatSelection } from 'ooxml-ui/pptx';
 import type { PptxChartData, PptxElement } from 'pptx-viewer-core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -21,21 +26,21 @@ export function useChartFormatCommands(input: UseChartFormatCommandsInput): Char
 	const chartId = chart?.id ?? null;
 	// The element is remembered per chart, so another selection starts on the
 	// chart area, while a right-click that selects a chart can name its element first.
-	const [picked, setPicked] = useState<{ chartId: string | null; target: string }>({
-		chartId: null,
-		target: 'chartArea',
-	});
+	const [picked, setPicked] = useState<ChartFormatSelection | null>(null);
 	const [paneOpen, setPaneOpen] = useState(false);
-	const target = picked.chartId === chartId ? picked.target : 'chartArea';
+	// The key the picked element has in the data now: a save or an undo may move its series.
+	const target = currentChartFormatTarget(picked, chart);
 	useEffect(() => {
 		if (!chartId) {
 			setPaneOpen(false);
 		}
 	}, [chartId]);
 	const setTarget = useCallback(
-		(next: string, forChartId?: string) =>
-			setPicked({ chartId: forChartId ?? chartId, target: next }),
-		[chartId],
+		(next: string, forChart?: PptxElement) => {
+			const owner = forChart ?? chart;
+			setPicked(owner && pickChartFormatTarget(owner, next));
+		},
+		[chart],
 	);
 	const openPane = useCallback(
 		(next?: string) => {
@@ -58,9 +63,9 @@ export function useChartFormatCommands(input: UseChartFormatCommandsInput): Char
 	const chartData = chart?.type === 'chart' ? chart.chartData : undefined;
 	const reset = useCallback(() => {
 		if (chartData) {
-			applyChartData(resetChartFormatTarget(chartData, target));
+			applyChartData(resetChartFormatTarget(chartData, currentChartFormatTarget(picked, chart)));
 		}
-	}, [chartData, target, applyChartData]);
+	}, [chartData, picked, chart, applyChartData]);
 	return useMemo(
 		() => ({
 			chart,

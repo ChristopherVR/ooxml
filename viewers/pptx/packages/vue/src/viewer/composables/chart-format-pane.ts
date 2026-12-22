@@ -1,7 +1,12 @@
-import { resetChartFormatTarget } from 'ooxml-ui/pptx';
+import {
+	currentChartFormatTarget,
+	pickChartFormatTarget,
+	resetChartFormatTarget,
+} from 'ooxml-ui/pptx';
+import type { ChartFormatSelection } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxChartData, PptxElement } from 'pptx-viewer-core';
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
-import { computed, inject, provide, ref, watch } from 'vue';
+import { computed, inject, provide, ref, shallowRef, watch } from 'vue';
 
 /**
  * chart-format-pane (Vue): state of PowerPoint's chart Format task pane and of
@@ -19,7 +24,7 @@ export interface ChartFormatController {
 	/** Editable deck and a chart selected. */
 	editable: ComputedRef<boolean>;
 	/** The current chart element (`chartArea`, `series:0`, `axis:1`, ...). */
-	target: Ref<string>;
+	target: Readonly<Ref<string>>;
 	/** Whether the Format pane is open. */
 	open: Ref<boolean>;
 	setTarget: (target: string) => void;
@@ -50,14 +55,20 @@ export function useChartFormatPane(input: UseChartFormatPaneInput): ChartFormatC
 		return el?.type === 'chart' && el.chartData ? (el as ChartPptxElement) : null;
 	});
 	const editable = computed(() => Boolean(chart.value) && input.canEdit());
-	const target = ref('chartArea');
+	const picked = shallowRef<ChartFormatSelection | null>(null);
+	/** The key the picked element has in the data now: a save or an undo may move its series. */
+	const currentTarget = () => currentChartFormatTarget(picked.value, chart.value);
+	const target = computed(currentTarget);
+	function setTarget(next: string): void {
+		picked.value = chart.value && pickChartFormatTarget(chart.value, next);
+	}
 	const open = ref(false);
 	// A different chart (or none) starts again at its chart area; no chart closes the pane.
 	watch(
 		() => chart.value?.id,
 		(id, previous) => {
 			if (id !== previous) {
-				target.value = 'chartArea';
+				picked.value = null;
 			}
 			if (!id) {
 				open.value = false;
@@ -75,12 +86,10 @@ export function useChartFormatPane(input: UseChartFormatPaneInput): ChartFormatC
 		editable,
 		target,
 		open,
-		setTarget: (next) => {
-			target.value = next;
-		},
+		setTarget,
 		openPane: (next) => {
 			if (next) {
-				target.value = next;
+				setTarget(next);
 			}
 			if (chart.value) {
 				open.value = true;
@@ -93,7 +102,7 @@ export function useChartFormatPane(input: UseChartFormatPaneInput): ChartFormatC
 		reset: () => {
 			const data = chart.value?.chartData;
 			if (data) {
-				applyChartData(resetChartFormatTarget(data, target.value));
+				applyChartData(resetChartFormatTarget(data, currentTarget()));
 			}
 		},
 	};

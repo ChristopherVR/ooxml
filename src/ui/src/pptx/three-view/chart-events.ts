@@ -13,6 +13,7 @@
  */
 import type { PptxChartData } from 'ooxml-core/pptx';
 
+import { pickChartPart } from '../render/chart-format/chart-series-selection';
 import { withChartPointValue } from '../render/chart-interaction';
 import type { ChartPartRef } from '../render/chart-view-model';
 import type { ThreeViewDragDetail, ThreeViewState } from './types';
@@ -60,7 +61,10 @@ export function applyChart3DSelect(
 		return;
 	}
 	if (part) {
-		bridge.setSelection({ elementId: bridge.elementId, part });
+		bridge.setSelection({
+			elementId: bridge.elementId,
+			part: pickChartPart(bridge.chartData, part),
+		});
 	} else if (bridge.selectedElementId === bridge.elementId) {
 		bridge.setSelection(null);
 	}

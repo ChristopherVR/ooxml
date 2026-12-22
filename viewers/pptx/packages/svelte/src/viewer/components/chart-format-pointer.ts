@@ -16,7 +16,7 @@ export function chartFormatPointerDown(
 	state: ChartFormatState | undefined,
 ): void {
 	if (state && root && element.type === 'chart') {
-		state.setTarget(element.id, chartFormatTargetFromEvent(event, root, element));
+		state.setTarget(element, chartFormatTargetFromEvent(event, root, element));
 	}
 }
 
@@ -39,6 +39,6 @@ export function chartFormatDoubleClick(
 		return false;
 	}
 	event.stopPropagation();
-	state.openPane(element.id, target);
+	state.openPane(element, target);
 	return true;
 }

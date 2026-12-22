@@ -88,6 +88,11 @@ export interface ChartPartRef {
 	seriesIndex: number;
 	/** Category/point index. Absent when the primitive spans the whole series. */
 	pointIndex?: number;
+	/**
+	 * `c:idx` of the series of a picked mark, which finds it again once the
+	 * series moved (`render/chart-format/chart-series-selection`).
+	 */
+	seriesIdx?: number;
 }
 
 /**

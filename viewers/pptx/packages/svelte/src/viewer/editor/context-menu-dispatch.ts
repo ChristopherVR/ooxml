@@ -127,7 +127,7 @@ export function recordChartContextTarget(
 	while (host && host.getAttribute('data-element-id') !== elementId) {
 		host = host.parentElement?.closest('[data-element-id]') ?? null;
 	}
-	editor.chartFormat.setTarget(elementId, chartFormatTargetFromEvent(event, host, element));
+	editor.chartFormat.setTarget(element, chartFormatTargetFromEvent(event, host, element));
 }
 
 /** The selected element's table model, or undefined when it is not a table. */
@@ -181,7 +181,7 @@ export function buildEditorContextMenuEntries(deps: ContextMenuDispatchDeps): Co
 		canCrop: canCropElement(editor.selectedElement),
 		chartFormatTarget:
 			editor.selectedElement?.type === 'chart'
-				? editor.chartFormat.targetFor(editor.selectedElement.id)
+				? editor.chartFormat.targetFor(editor.selectedElement)
 				: null,
 	});
 }
@@ -368,7 +368,7 @@ export function runContextMenuCommand(
 		case 'format-chart-element': {
 			const chart = editor.selectedElement;
 			if (chart?.type === 'chart') {
-				editor.chartFormat.openPane(chart.id, editor.chartFormat.targetFor(chart.id));
+				editor.chartFormat.openPane(chart, editor.chartFormat.targetFor(chart));
 			}
 			return;
 		}

@@ -34,7 +34,7 @@
 
 	function retarget(event: Event): void {
 		if (chart) {
-			editor.chartFormat.setTarget(chart.id, (event as ChartFormatTargetEvent).detail.target);
+			editor.chartFormat.setTarget(chart, (event as ChartFormatTargetEvent).detail.target);
 		}
 	}
 </script>
@@ -42,7 +42,7 @@
 {#if editor.chartFormat.open && chart?.chartData}
 	<pptx-ui-chart-format-pane
 		chartData={chart.chartData}
-		target={editor.chartFormat.targetFor(chart.id)}
+		target={editor.chartFormat.targetFor(chart)}
 		translateLabel={t}
 		disabled={!editor.editable}
 		onchart-format-change={change}

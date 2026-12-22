@@ -61,7 +61,7 @@ export class ChartFormatPaneHostComponent {
 	protected readonly chart = computed(() =>
 		this.active() && this.pane?.open() ? this.selectedChart() : null,
 	);
-	protected readonly target = computed(() => this.pane?.targetFor(this.chart()?.id) ?? 'chartArea');
+	protected readonly target = computed(() => this.pane?.targetFor(this.chart()) ?? 'chartArea');
 	protected readonly translate = computed(() => {
 		this.language();
 		return ngxTranslate(this.translation);
@@ -82,14 +82,14 @@ export class ChartFormatPaneHostComponent {
 			return;
 		}
 		const { chartData, target } = (event as ChartFormatChangeEvent).detail;
-		this.pane?.setTarget(chart.id, target);
+		this.pane?.setTarget({ id: chart.id, chartData }, target);
 		this.editor.updateElement(this.slideIndex(), chart.id, { chartData } as Partial<PptxElement>);
 	}
 
 	protected onTarget(event: Event): void {
 		const chart = this.chart();
 		if (chart) {
-			this.pane?.setTarget(chart.id, (event as ChartFormatTargetEvent).detail.target);
+			this.pane?.setTarget(chart, (event as ChartFormatTargetEvent).detail.target);
 		}
 	}
 }

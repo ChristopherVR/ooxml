@@ -112,6 +112,39 @@ describe('pptx-ui-chart-format-pane', () => {
 		expect(q(node, '[data-chart-format-choice="solid"]')).toBe(before);
 	});
 
+	it('edits the series it shows after a save reordered them in the same model', () => {
+		const node = pane('series:0');
+		const data = node.chartData!;
+		data.series.forEach((series, idx) => (series.idx = idx));
+		node.chartData = data;
+		const [first] = data.series;
+		data.series.reverse();
+		const change = vi.fn();
+		node.addEventListener('chart-format-change', change);
+		const solid = q<HTMLElement & { checked: boolean }>(node, '[data-chart-format-choice="solid"]');
+		solid.checked = true;
+		solid.dispatchEvent(new Event('change'));
+		const at = data.series.indexOf(first!);
+		const detail = (change.mock.calls[0]![0] as ChartFormatChangeEvent).detail;
+		expect(detail.target).toBe(`series:${at}`);
+		expect(Object.keys(detail.chartData.elementFormats ?? {})).toContain(`series:${at}`);
+		expect(node.target).toBe(`series:${at}`);
+	});
+
+	it('drops an edit of a series the model no longer has', () => {
+		const node = pane('series:0');
+		const data = node.chartData!;
+		data.series.forEach((series, idx) => (series.idx = idx));
+		node.chartData = data;
+		data.series.shift();
+		const change = vi.fn();
+		node.addEventListener('chart-format-change', change);
+		const solid = q<HTMLElement & { checked: boolean }>(node, '[data-chart-format-choice="solid"]');
+		solid.checked = true;
+		solid.dispatchEvent(new Event('change'));
+		expect(change).not.toHaveBeenCalled();
+	});
+
 	it('switches to Text Options and back, only for elements with text', () => {
 		const node = pane('title');
 		const toggle = q<HTMLButtonElement>(node, '[data-chart-format-text-options]');

@@ -37,7 +37,7 @@ function setup(selectChart = true) {
 	editor.setSlides([{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [CHART] }]);
 	if (selectChart) {
 		editor.select('chart1');
-		editor.chartFormat.openPane('chart1', 'legend');
+		editor.chartFormat.openPane(editor.selectedElement!, 'legend');
 	}
 	const target = document.createElement('div');
 	document.body.append(target);
@@ -75,7 +75,7 @@ describe('chart Format pane Svelte adapter', () => {
 		expect(updated.chartData?.style?.legendPosition).toBe('b');
 		node.dispatchEvent(new CustomEvent('chart-format-target', { detail: { target: 'axis:1' } }));
 		flushSync();
-		expect(editor.chartFormat.targetFor('chart1')).toBe('axis:1');
+		expect(editor.chartFormat.targetFor(editor.selectedElement)).toBe('axis:1');
 		node.dispatchEvent(new CustomEvent('chart-format-close'));
 		flushSync();
 		expect(editor.chartFormat.open).toBe(false);
@@ -84,7 +84,7 @@ describe('chart Format pane Svelte adapter', () => {
 
 	it('renders nothing and closes when no chart is selected', () => {
 		const { editor, target } = setup(false);
-		editor.chartFormat.openPane('chart1');
+		editor.chartFormat.openPane(CHART);
 		flushSync();
 		expect(pane(target)).toBeNull();
 		expect(editor.chartFormat.open).toBe(false);

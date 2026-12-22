@@ -22,6 +22,7 @@ import {
 	customizeContextMenuEntries,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	isElementIdInteractive,
+	pickChartFormatTarget,
 	resolveContextMenuElementId,
 	resolveEditPointsAvailability,
 } from 'ooxml-ui/pptx';
@@ -160,8 +161,8 @@ export function mountElementContextMenu(deps: ElementContextMenuDeps): ElementCo
 						clicked,
 					)
 				: null;
-		if (chartFormatTarget) {
-			store.set({ chartFormat: { elementId: id, target: chartFormatTarget } });
+		if (clicked && chartFormatTarget) {
+			store.set({ chartFormat: pickChartFormatTarget(clicked, chartFormatTarget) });
 		}
 
 		const next = store.get();

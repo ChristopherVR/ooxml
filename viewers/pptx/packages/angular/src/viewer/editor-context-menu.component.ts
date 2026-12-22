@@ -146,7 +146,7 @@ export class EditorContextMenuComponent {
 			canCrop: canCropElement(this.selectedElement()),
 			chartFormatTarget:
 				this.selectedElement()?.type === 'chart'
-					? (this.chartFormat?.targetFor(this.selectedElement()?.id) ?? null)
+					? (this.chartFormat?.targetFor(this.selectedElement()) ?? null)
 					: null,
 		});
 		return customizeContextMenuEntries(built, this.customization(), {
@@ -185,7 +185,7 @@ export class EditorContextMenuComponent {
 		formatChartElement: () => {
 			const chart = this.selectedElement();
 			if (chart?.type === 'chart') {
-				this.chartFormat?.openOn(chart.id, this.chartFormat.targetFor(chart.id));
+				this.chartFormat?.openOn(chart, this.chartFormat.targetFor(chart));
 			}
 		},
 		applyTable: (op) => this.applyTable(op),

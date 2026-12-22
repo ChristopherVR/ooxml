@@ -24,7 +24,7 @@
 	const state = $derived({
 		controls: chartSelectionHomeControls({
 			chartData: chart?.chartData,
-			targetKey: editor.chartFormat.targetFor(chart?.id),
+			targetKey: editor.chartFormat.targetFor(chart),
 			editable: editor.editable,
 			translate: t,
 		}),
@@ -37,14 +37,14 @@
 			return;
 		}
 		dispatchChartSelectionRequest(event.detail, {
-			select: (target) => editor.chartFormat.setTarget(current.id, target),
-			formatSelection: () => editor.chartFormat.openPane(current.id),
+			select: (target) => editor.chartFormat.setTarget(current, target),
+			formatSelection: () => editor.chartFormat.openPane(current),
 			reset: () => {
 				if (current.chartData && editor.editable) {
 					editor.applyElementPatch(current.id, {
 						chartData: resetChartFormatTarget(
 							current.chartData,
-							editor.chartFormat.targetFor(current.id),
+							editor.chartFormat.targetFor(current),
 						),
 					});
 				}

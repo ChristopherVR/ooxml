@@ -1,3 +1,5 @@
+import { currentChartFormatTarget, pickChartFormatTarget } from 'ooxml-ui/pptx';
+import type { ChartFormatSelection, ChartSelectionOwner } from 'ooxml-ui/pptx';
 import { getContext, setContext } from 'svelte';
 
 /**
@@ -11,28 +13,26 @@ import { getContext, setContext } from 'svelte';
  * the chart area again, as in PowerPoint, without an effect to reset it.
  */
 export class ChartFormatState {
-	#owner = $state<string | null>(null);
-	#target = $state('chartArea');
+	#picked = $state.raw<ChartFormatSelection | null>(null);
 	/** The pane was opened (and not closed since). */
 	open = $state(false);
 
-	/** The current target of chart `elementId`. */
-	targetFor(elementId: string | null | undefined): string {
-		return elementId && elementId === this.#owner ? this.#target : 'chartArea';
+	/** The current target of `chart` in its data now. */
+	targetFor(chart: ChartSelectionOwner | null | undefined): string {
+		return currentChartFormatTarget(this.#picked, chart);
 	}
 
-	/** Make `target` the current element of chart `elementId`. */
-	setTarget(elementId: string, target: string): void {
-		this.#owner = elementId;
-		this.#target = target || 'chartArea';
+	/** Make `target` the current element of `chart`. */
+	setTarget(chart: ChartSelectionOwner, target: string): void {
+		this.#picked = pickChartFormatTarget(chart, target);
 	}
 
-	/** Open the pane on chart `elementId`, optionally retargeting it first. */
-	openPane(elementId: string, target?: string): void {
+	/** Open the pane on `chart`, optionally retargeting it first. */
+	openPane(chart: ChartSelectionOwner, target?: string): void {
 		if (target !== undefined) {
-			this.setTarget(elementId, target);
-		} else if (this.#owner !== elementId) {
-			this.setTarget(elementId, 'chartArea');
+			this.setTarget(chart, target);
+		} else if (this.#picked?.elementId !== chart.id) {
+			this.setTarget(chart, 'chartArea');
 		}
 		this.open = true;
 	}

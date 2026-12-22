@@ -81,6 +81,24 @@ describe('chart Format > Current Selection', () => {
 		expect(pane()?.shadowRoot?.querySelector('h3')?.textContent).toBe('Format Legend');
 	});
 
+	it('follows the picked series when a save or an undo reorders them', () => {
+		const { controller, element } = mountStrip();
+		const ordered = (...ids: number[]) =>
+			({
+				...chart(),
+				chartData: {
+					...chart().chartData,
+					series: ids.map((idx) => ({ name: `S${idx}`, values: [1, 2], idx })),
+				},
+			}) as PptxElement;
+		element.value = ordered(0, 1, 2);
+		controller.setTarget('series:1');
+		element.value = ordered(0, 2, 1);
+		expect(controller.target.value).toBe('series:2');
+		element.value = ordered(0, 2);
+		expect(controller.target.value).toBe('chartArea');
+	});
+
 	it('commits a pane edit and Reset to Match Style through the update path', async () => {
 		const { wrapper, controller, updateElement } = mountStrip();
 		controller.openPane('series:0');

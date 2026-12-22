@@ -2,6 +2,7 @@
 import type { ChartTypeSelectValue } from 'ooxml-ui/pptx';
 import {
 	collapseChartTitleRunsForEdit,
+	currentChartPart,
 	GROUPING_OPTIONS,
 	GROUPING_SUPPORTED_TYPES,
 	CHART_TYPE_OPTIONS,
@@ -90,7 +91,8 @@ const highlightCell = computed<{ seriesIndex: number; pointIndex?: number } | nu
 	if (!selection || selection.elementId !== props.element.id) {
 		return null;
 	}
-	return { seriesIndex: selection.part.seriesIndex, pointIndex: selection.part.pointIndex };
+	const part = currentChartPart(chartData.value ?? undefined, selection.part);
+	return part && { seriesIndex: part.seriesIndex, pointIndex: part.pointIndex };
 });
 
 function emitChartData(next: PptxChartData): void {

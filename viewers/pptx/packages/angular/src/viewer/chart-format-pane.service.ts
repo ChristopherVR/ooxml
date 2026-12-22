@@ -11,30 +11,28 @@
  * Provided at the viewer level; consumers inject it `optional`.
  */
 import { Injectable, signal } from '@angular/core';
+import { currentChartFormatTarget, pickChartFormatTarget } from 'ooxml-ui/pptx';
+import type { ChartFormatSelection, ChartSelectionOwner } from 'ooxml-ui/pptx';
 
 @Injectable()
 export class ChartFormatPaneService {
-	private readonly state = signal<{ elementId: string | null; target: string }>({
-		elementId: null,
-		target: 'chartArea',
-	});
+	private readonly state = signal<ChartFormatSelection | null>(null);
 	/** Whether the Format pane is open. */
 	readonly open = signal(false);
 
-	/** The current target of `elementId` (the chart area for any other element). */
-	targetFor(elementId: string | null | undefined): string {
-		const current = this.state();
-		return elementId && current.elementId === elementId ? current.target : 'chartArea';
+	/** The current target of `chart` in its data now (the chart area for any other element). */
+	targetFor(chart: ChartSelectionOwner | null | undefined): string {
+		return currentChartFormatTarget(this.state(), chart);
 	}
 
-	/** Make `target` the current element of chart `elementId`. */
-	setTarget(elementId: string, target: string): void {
-		this.state.set({ elementId, target: target || 'chartArea' });
+	/** Make `target` the current element of `chart`. */
+	setTarget(chart: ChartSelectionOwner, target: string): void {
+		this.state.set(pickChartFormatTarget(chart, target));
 	}
 
-	/** Open the pane on `target` of chart `elementId`. */
-	openOn(elementId: string, target: string): void {
-		this.setTarget(elementId, target);
+	/** Open the pane on `target` of `chart`. */
+	openOn(chart: ChartSelectionOwner, target: string): void {
+		this.setTarget(chart, target);
 		this.open.set(true);
 	}
 

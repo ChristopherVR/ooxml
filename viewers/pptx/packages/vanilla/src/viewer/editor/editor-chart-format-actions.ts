@@ -1,7 +1,12 @@
-import { resetChartFormatTarget } from 'ooxml-ui/pptx';
+import {
+	currentChartFormatTarget,
+	pickChartFormatTarget,
+	resetChartFormatTarget,
+} from 'ooxml-ui/pptx';
 import type { PptxChartData } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
+import { findActiveElement } from './editor-active-elements';
 import type { ApplyToSelected } from './editor-apply-to-selected';
 
 /**
@@ -25,8 +30,9 @@ export interface ChartFormatActions {
 
 /** The current chart element of the selected chart (the chart area by default). */
 export function chartFormatTargetOf(state: ViewerState): string {
-	return state.chartFormat && state.chartFormat.elementId === state.selectedElementId
-		? state.chartFormat.target
+	const id = state.selectedElementId;
+	return id && state.chartFormat?.elementId === id
+		? currentChartFormatTarget(state.chartFormat, findActiveElement(state, id))
 		: 'chartArea';
 }
 
@@ -38,7 +44,8 @@ export function createChartFormatActions(deps: {
 	const select = (target: string): void => {
 		const id = store.get().selectedElementId;
 		if (id) {
-			store.set({ chartFormat: { elementId: id, target } });
+			const chart = findActiveElement(store.get(), id) ?? { id };
+			store.set({ chartFormat: pickChartFormatTarget(chart, target) });
 		}
 	};
 	return {

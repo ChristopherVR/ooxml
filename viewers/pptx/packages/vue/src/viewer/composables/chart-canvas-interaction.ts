@@ -1,8 +1,10 @@
 import {
 	canDrillDown,
 	chartFormatTargetFromEvent,
+	currentChartPart,
 	findChartPartTarget,
 	formatAxisValue,
+	pickChartPart,
 	resolveChartKind,
 	withChartTitle,
 } from 'ooxml-ui/pptx';
@@ -129,7 +131,10 @@ export function useChartCanvasInteraction(
 	/** The selected part when it belongs to THIS chart, else null. */
 	const selectedPart = computed<ChartPartRef | null>(() => {
 		const selection = ctx?.selection.value;
-		return selection && selection.elementId === input.element().id ? selection.part : null;
+		const element = input.element();
+		return selection && selection.elementId === element.id && element.type === 'chart'
+			? currentChartPart(element.chartData, selection.part)
+			: null;
 	});
 
 	// -- Escape cancels an in-flight value drag ------------------------------
@@ -180,7 +185,7 @@ export function useChartCanvasInteraction(
 		}
 		event.stopPropagation();
 		const element = input.element() as ChartPptxElement;
-		ctx?.setSelection({ elementId: element.id, part });
+		ctx?.setSelection({ elementId: element.id, part: pickChartPart(element.chartData, part) });
 		if (!element.chartData) {
 			return;
 		}

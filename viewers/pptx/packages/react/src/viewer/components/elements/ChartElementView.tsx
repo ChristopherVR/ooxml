@@ -2,6 +2,7 @@ import {
 	applyChartPartHighlight,
 	canDrillDown,
 	chartFormatTargetFromEvent,
+	currentChartPart,
 	ensureChartInteractionStyles,
 	findChartPartTarget,
 	getBarFacePicturePixelSampleVersion,
@@ -65,7 +66,10 @@ export function ChartElementView({
 	const { selection, setSelection } = useChartPartSelection();
 	const [titleDraft, setTitleDraft] = useState<string | null>(null);
 
-	const selectedPart = selection?.elementId === element.id ? selection.part : null;
+	const selectedPart =
+		selection?.elementId === element.id
+			? currentChartPart(element.chartData, selection.part)
+			: null;
 	const canEdit = editable && Boolean(onUpdateElement);
 	// Chart Format pane: only the canvas copy of the selected chart drives it.
 	const chartFormat = useChartFormatContext();
@@ -225,7 +229,7 @@ export function ChartElementView({
 				if (onUpdateElement && chartFormat) {
 					chartFormat.setTarget(
 						chartFormatTargetFromEvent(e.nativeEvent, wrapperRef.current, element),
-						element.id,
+						element,
 					);
 				}
 			}}

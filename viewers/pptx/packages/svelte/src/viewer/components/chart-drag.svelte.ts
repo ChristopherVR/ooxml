@@ -6,9 +6,11 @@ import {
 	beginChartValueDrag,
 	buildChartMarkDragGeometry,
 	buildChartViewModel,
+	currentChartPart,
 	ensureChartInteractionStyles,
 	findChartPartTarget,
 	formatAxisValue,
+	pickChartPart,
 	resolveChartKind,
 	withChartTitle,
 } from 'ooxml-ui/pptx';
@@ -71,9 +73,14 @@ export class ChartDragController {
 		return this.preview ? ({ ...element, chartData: this.preview } as PptxElement) : element;
 	}
 
+	/** {@link selectedPart} where its series is now; a save or an undo may move it. */
+	currentPart(): ChartPartRef | null {
+		return currentChartPart(this.#element().chartData, this.selectedPart);
+	}
+
 	/** Re-apply the selected-mark highlight; the SVG is re-created every render. */
 	syncHighlight(): void {
-		applyChartPartHighlight(this.#root(), this.selectedPart);
+		applyChartPartHighlight(this.#root(), this.currentPart());
 	}
 
 	onpointerdown = (event: PointerEvent): void => {
@@ -84,8 +91,8 @@ export class ChartDragController {
 		// Stop the press reaching the element-level drag handler, or moving a bar
 		// would also move the whole chart frame.
 		event.stopPropagation();
-		this.selectedPart = part;
 		const element = this.#element();
+		this.selectedPart = pickChartPart(element.chartData, part);
 		if (!element.chartData) {
 			return;
 		}
