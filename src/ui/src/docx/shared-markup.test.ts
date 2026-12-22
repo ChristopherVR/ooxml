@@ -136,12 +136,18 @@ describe('markup of a comment in a shared document', () => {
 		editor.shadowRoot!.querySelector<OfficeUiMessageBar>('.dve-left-out');
 
 	it('is told in a bar that stays until it is closed or another document is shown', async () => {
+		// The live region is there before its text, so that a screen reader announces it. Asked at
+		// once: a save can take longer than the text waits.
+		const early = shared();
+		reportLeftOut((early as unknown as { core: EditorCore }).core, [LEFT_OUT_MESSAGE]);
+		await bar(early)!.updateComplete;
+		expect(bar(early)!.shadowRoot!.querySelector('[role=status]')!.textContent).not.toContain(
+			'left out',
+		);
+
 		const editor = shared();
 		await editor.saveBytes();
 		const live = bar(editor)!;
-		await live.updateComplete;
-		// The live region is there before its text, so that a screen reader announces it.
-		expect(live.shadowRoot!.querySelector('[role=status]')!.textContent).not.toContain('left out');
 		await vi.waitFor(() => expect(live.state.message).toBe(LEFT_OUT_MESSAGE));
 		await live.updateComplete;
 		expect(live.shadowRoot!.querySelector('[role=status]')!.textContent).toContain(
