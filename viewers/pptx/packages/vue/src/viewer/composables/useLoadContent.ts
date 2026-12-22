@@ -250,6 +250,8 @@ export interface UseLoadContentOptions {
 	 * owns the flag, and the answer must be the current one.
 	 */
 	getEmbedFonts?: () => boolean;
+	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	isSharedSession?: () => boolean;
 	/**
 	 * Whether the parsed deck keeps its linked (`http://`/`https://`) picture
 	 * and media addresses; omitted or `false` (core's own default) leaves them
@@ -663,6 +665,7 @@ export function useLoadContent(
 				// The Fonts panel's toggle used to move and change nothing; it now
 				// decides whether the deck's embedded font data survives the save.
 				embedFonts: options?.getEmbedFonts?.() ?? true,
+				sharedSession: options?.isSharedSession?.(),
 			}),
 			{ ...options?.getSaveIntent?.(), purpose },
 		);

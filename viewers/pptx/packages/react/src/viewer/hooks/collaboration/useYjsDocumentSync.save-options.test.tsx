@@ -221,6 +221,9 @@ describe('useYjsDocumentSync write-back getSaveOptions wiring', () => {
 			await vi.runAllTimersAsync();
 		});
 
-		expect(saveMock).toHaveBeenCalledWith(expect.anything(), saveOptions);
+		expect(saveMock).toHaveBeenCalledWith(expect.anything(), {
+			...saveOptions,
+			sharedSession: true,
+		});
 	});
 });

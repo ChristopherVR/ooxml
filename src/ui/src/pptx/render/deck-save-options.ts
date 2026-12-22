@@ -77,6 +77,8 @@ export interface DeckSaveState {
 	 * other {@link outputFormat}. See `PptxHandlerSaveOptions.pptPassword`.
 	 */
 	pptPassword?: string | undefined;
+	/** The deck is open in a shared session. See `PptxHandlerSaveOptions.sharedSession`. */
+	sharedSession?: boolean | undefined;
 	/** File > Fonts > "Embed fonts in the file". Defaults to `true`. */
 	embedFonts?: boolean | undefined;
 	tableStyleMap: TableStyleSaveOptionsState['tableStyleMap'];
@@ -108,6 +110,7 @@ export function buildDeckSaveOptions(state: DeckSaveState): PptxHandlerSaveOptio
 		slideSize: state.slideSize,
 		...(state.firstSlideNumber === undefined ? {} : { firstSlideNumber: state.firstSlideNumber }),
 		outputFormat: state.outputFormat,
+		...(state.sharedSession ? { sharedSession: true } : {}),
 		renderZoomPreview: typeof document === 'undefined' ? undefined : renderBrowserZoomPreview,
 		pptPassword: state.pptPassword,
 		...tableStyleSaveOptions({

@@ -214,7 +214,10 @@ describe('createWriteBackScheduler getSaveOptions wiring', () => {
 		scheduler.schedule(config());
 		await vi.runAllTimersAsync();
 
-		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], saveOptions);
+		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			...saveOptions,
+			sharedSession: true,
+		});
 		vi.useRealTimers();
 	});
 
@@ -227,7 +230,9 @@ describe('createWriteBackScheduler getSaveOptions wiring', () => {
 		scheduler.schedule(config());
 		await vi.runAllTimersAsync();
 
-		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], undefined);
+		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			sharedSession: true,
+		});
 		vi.useRealTimers();
 	});
 

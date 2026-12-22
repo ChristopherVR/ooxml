@@ -42,13 +42,18 @@ describe('serializeWriteBack getSaveOptions wiring', () => {
 		const saveOptions: PptxHandlerSaveOptions = { viewProperties: { showComments: true } };
 		await serializeWriteBack({} as never, new Uint8Array([1, 2, 3]), {}, saveOptions);
 
-		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], saveOptions);
+		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			...saveOptions,
+			sharedSession: true,
+		});
 	});
 
-	it('passes undefined when no saveOptions are given (pre-existing behaviour)', async () => {
+	it('passes only the shared session flag when no saveOptions are given', async () => {
 		await serializeWriteBack({} as never, new Uint8Array([1, 2, 3]), {});
 
-		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], undefined);
+		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			sharedSession: true,
+		});
 	});
 });
 
@@ -74,7 +79,10 @@ describe('writeBackScheduler getSaveOptions wiring', () => {
 		);
 		await vi.runAllTimersAsync();
 
-		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], saveOptions);
+		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			...saveOptions,
+			sharedSession: true,
+		});
 		vi.useRealTimers();
 	});
 

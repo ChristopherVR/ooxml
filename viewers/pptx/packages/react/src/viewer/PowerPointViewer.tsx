@@ -1219,6 +1219,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			},
 			autosaveEnabled: autosaveActivation.active,
 			autosaveAllowed: hostAutosave !== false,
+			sharedSession: Boolean(collaboration),
 			// Host prop first (an explicit policy), else File > Options > Save >
 			// "Save AutoRecover information every N minutes", else the shared 120s.
 			autosaveIntervalMs: resolveAutosaveIntervalMs({

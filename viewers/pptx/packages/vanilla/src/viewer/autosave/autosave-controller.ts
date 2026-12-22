@@ -52,6 +52,8 @@ export interface AutosaveControllerDeps {
 	store: Store<ViewerState>;
 	/** Live core handler used to serialize the current slides to `.pptx` bytes. */
 	getHandler: () => PptxHandler | null;
+	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	isSharedSession?: () => boolean;
 	/** IndexedDB key for the recovery snapshot (usually the open file's name). */
 	filePath: string;
 	/** Public document name rendered in the recovery message. */
@@ -132,7 +134,7 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 				handler,
 				// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
 				[...applyInlineTextDraft(store.get().slides, draft)],
-				undefined,
+				deps.isSharedSession?.() ? { sharedSession: true } : undefined,
 				recoverySnapshotIntent(deps.getSaveIntent?.()),
 			);
 		},

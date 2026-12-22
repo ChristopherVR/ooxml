@@ -128,7 +128,7 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 		const merged = deps.mergeTemplateElements
 			? deps.mergeTemplateElements(slides, deps.getTemplateElements?.() ?? {})
 			: slides;
-		const bytes = await handler.save(merged, deps.getSaveOptions?.());
+		const bytes = await handler.save(merged, { ...deps.getSaveOptions?.(), sharedSession: true });
 		return isCurrent() ? bytes : null;
 	}
 

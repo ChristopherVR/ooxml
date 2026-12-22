@@ -3557,6 +3557,7 @@ export class PowerPointViewerComponent
 		this.loader.bindHostLimits(() => this.limits());
 		this.loader.bindHostGoogleFonts(() => this.effectiveGoogleFonts());
 		this.loader.bindHostFonts(() => this.fonts.hostFonts);
+		this.loader.bindSharedSession(() => this.collab.active());
 		this.loader.bindPendingInlineEdit(() => {
 			if (!this.canEdit()) {
 				return undefined;

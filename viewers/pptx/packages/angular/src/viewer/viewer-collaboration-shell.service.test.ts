@@ -56,6 +56,7 @@ function harness() {
 		saveSlides: vi.fn(async () => new Uint8Array([8])),
 		getSaveOptions: vi.fn(() => ({ embedFonts: false })),
 		bindPendingInlineEdit: vi.fn(),
+		bindSharedSession: vi.fn(),
 	};
 	const canvas = {
 		bind: vi.fn(),

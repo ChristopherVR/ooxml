@@ -61,6 +61,11 @@ describe('loadContentService document-property persistence', () => {
 			expect(base.sections).toBeUndefined();
 			expect(base.customShows).toBeUndefined();
 			expect(base.customProperties).toBeUndefined();
+			expect(base).not.toHaveProperty('sharedSession');
+			let shared = true;
+			svc.bindSharedSession(() => shared);
+			expect(svc.getSaveOptions().sharedSession).toBeTruthy();
+			shared = false;
 			expect(svc.getSaveOptions({ sections: [], outputFormat: 'ppsx' })).toStrictEqual({
 				...base,
 				outputFormat: 'ppsx',

@@ -156,6 +156,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		onStart: (config) => options.onstartcollaboration?.(config),
 		onStop: () => options.onstopcollaboration?.(),
 	});
+	editor.isSharedSession = () => collab.active;
 	const shellState = $derived(
 		resolveCollaborationShellState({
 			authorizedCanEdit: deps.getEditable(),
@@ -239,6 +240,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 	);
 	const autosaveActive = $derived(autosaveActivation.active);
 	const autosaveCtl = new AutosaveController({
+		isSharedSession: () => collab.active,
 		getEnabled: () => autosaveActive,
 		getIntervalMs: () =>
 			resolveAutosaveIntervalMs({

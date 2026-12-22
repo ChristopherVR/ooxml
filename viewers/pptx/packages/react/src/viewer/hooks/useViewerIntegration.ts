@@ -101,6 +101,8 @@ export interface UseViewerIntegrationInput {
 	 * Optional: omitting it keeps the shared 120s AutoRecover default.
 	 */
 	autosaveIntervalMs?: number;
+	/** The deck is open in a shared session; forwarded to `useContentLifecycle` -> `useSerialize`. */
+	sharedSession?: boolean;
 	/** File > Options > Trust Center > "Allow external content"; forwarded to `useContentLifecycle`. */
 	allowExternalImages?: boolean;
 	/** Host `initialSlide` prop: the slide shown after each load; forwarded to `useContentLifecycle`. */
@@ -242,6 +244,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		autosaveEnabled,
 		autosaveAllowed = true,
 		autosaveIntervalMs,
+		sharedSession,
 		allowExternalImages,
 		initialSlide,
 		googleFonts,
@@ -328,6 +331,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		onAutosave,
 		// The File > Fonts toggle, finally reaching a save call.
 		embedFonts: dialogs.embedFontsEnabled,
+		sharedSession,
 		slides,
 		state,
 		history,

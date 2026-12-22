@@ -45,7 +45,7 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 			}
 			// Like every other save, after the theme part writes queued on the live handler.
 			return settleThemeWrites(handler).then(() =>
-				handler.save(readSlidesFromYDoc(ydoc), deps.getSaveOptions?.()),
+				handler.save(readSlidesFromYDoc(ydoc), { ...deps.getSaveOptions?.(), sharedSession: true }),
 			);
 		},
 	});

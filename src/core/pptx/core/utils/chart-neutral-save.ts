@@ -60,6 +60,10 @@ export interface NeutralChartSave {
 	workbookRebased?: boolean;
 }
 
+/** Whether every series has an index no other has. */
+const identified = (indexes: readonly (number | undefined)[]): boolean =>
+	!indexes.includes(undefined) && new Set(indexes).size === indexes.length;
+
 /** Whether `after` lists the series it shares with `before` in another order. */
 function movesSeries(before: PptxChartData, after: PptxChartData): boolean {
 	const positions = new Map(before.series.map(({ idx }, at) => [idx, at]));
@@ -84,6 +88,11 @@ export function saveChartPartThroughNeutral(
 	options: {
 		elements?: NeutralChartPackageElements | undefined;
 		readSource?: ((xml: string) => ChartSpaceSource) | undefined;
+		/**
+		 * The caller keeps the data in its own series order (a shared session) and finds each series
+		 * by its `c:idx`: chart groups are not joined where series lack one or share it.
+		 */
+		keepSeriesOrder?: boolean;
 	} = {},
 ): NeutralChartSave | undefined {
 	const read = options.readSource ?? readChartSpaceSource;
@@ -119,7 +128,7 @@ export function saveChartPartThroughNeutral(
 		space = parsed.chartSpace;
 		for (const edit of plan.edits) space = edit(space);
 		seriesIndexes = chartSpaceSeries(space).map((series) => series.index);
-		if (plan.joinGroups) {
+		if (plan.joinGroups && (!options.keepSeriesOrder || identified(seriesIndexes))) {
 			space = joinChartGroups(space, parsed.chartSpace);
 			seriesOrder = movedSeriesOrder(
 				seriesIndexes,

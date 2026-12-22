@@ -201,6 +201,8 @@ export class PptxHandlerRuntime {
 	>();
 	/** The states each classic chart part was saved in, for chart data that undo brings back. */
 	protected chartPartRevisions = new ChartPartRevisions();
+	/** The running save is of a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	protected saveSharedSession = false;
 	/** Embedded workbook sheets this session allocated for chart data, which it may reuse or remove. */
 	protected chartDataSheets: ChartDataSheets['allocated'] = new Map();
 

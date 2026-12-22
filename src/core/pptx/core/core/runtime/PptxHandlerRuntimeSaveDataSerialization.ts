@@ -2,6 +2,7 @@ import { chartWorkbookDataSignature } from '../../utils/chart-workbook-data-sign
 import { alignChartSeriesNodes } from '../../utils/chart-series-nodes';
 import { keepsSeriesOrder, reorderChartDataSeries } from '../../utils/chart-series-order';
 import { XmlObject } from '../../types';
+import { beginChartSave, endChartSave } from './chart-live-order';
 import type { ElementPart } from './element-part-binding';
 import type {
 	PptxChartChrome,
@@ -396,7 +397,41 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			for (const slide of slides) visit(slide.elements, slide.id);
 			this.pendingChartUpdates = [...current.values()];
 		}
-		for (const pending of this.pendingChartUpdates) {
+		// Data a shared session keeps in its own series order is saved from a copy in the part's.
+		const shared = this.saveSharedSession;
+		const saves = this.pendingChartUpdates.map(({ chartData, slidePath }) => {
+			const path = chartData.chartPartPath;
+			const listing = path ? this.chartPartRevisions.listing(path, chartData) : undefined;
+			return { slidePath, save: beginChartSave(chartData, listing, shared) };
+		});
+		try {
+			await this.writePendingCharts(
+				saves.map(({ slidePath, save }) => ({ slidePath, chartData: save.work })),
+			);
+		} finally {
+			for (const { save } of saves) {
+				const { live, work } = save;
+				const path = live.chartPartPath;
+				// A part regenerated in the other family lists its series as the writers had them.
+				const replaced = !path || !this.chartPartRevisions.tracks(path);
+				const saved = replaced || work.savedRevision !== live.savedRevision;
+				const listing = endChartSave(save, saved, shared && !replaced);
+				if (listing && path) this.chartPartRevisions.list(path, listing);
+			}
+		}
+
+		this.pendingChartUpdates = this.pendingChartUpdates.filter(
+			({ chartData }) =>
+				chartData.chartPartPath &&
+				this.chartWorkbookDataBaselines.get(chartData.chartPartPath)?.retry,
+		);
+	}
+
+	/** Writes the parts of the charts of one save (see {@link processPendingChartUpdates}). */
+	private async writePendingCharts(
+		charts: readonly { chartData: PptxChartData; slidePath: string }[],
+	): Promise<void> {
+		for (const pending of charts) {
 			const { slidePath } = pending;
 			let { chartData } = pending;
 			// An untouched chart's `chartData` is byte-identical (as JSON) to what
@@ -516,6 +551,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					? saveChartPartThroughNeutral(chartXmlStr, baselineData, chartData, {
 							elements: packageElements,
 							readSource,
+							keepSeriesOrder: this.saveSharedSession,
 						})
 					: undefined;
 				if (neutralSave) {
@@ -1427,12 +1463,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				console.warn(`[pptx-save] Failed to serialize chart data for ${chartPartPath}:`, e);
 			}
 		}
-
-		this.pendingChartUpdates = this.pendingChartUpdates.filter(
-			({ chartData }) =>
-				chartData.chartPartPath &&
-				this.chartWorkbookDataBaselines.get(chartData.chartPartPath)?.retry,
-		);
 	}
 
 	/**

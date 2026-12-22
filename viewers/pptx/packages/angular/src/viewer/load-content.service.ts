@@ -146,6 +146,11 @@ export class LoadContentService {
 			return options ? resolveAllowExternalContent(host, options) : host === true;
 		});
 	}
+	/** Tells every save whether the deck is open in a shared session. */
+	bindSharedSession(reader: () => boolean): void {
+		this.isSharedSession = reader;
+	}
+	private isSharedSession: () => boolean = () => false;
 	/** Viewer-scoped current list session. Saving never commits or blurs it. */
 	bindPendingInlineEdit(reader: () => PendingInlineTextEdit | undefined): void {
 		this.pendingInlineEditReader = reader;
@@ -390,6 +395,7 @@ export class LoadContentService {
 			// The Fonts panel's toggle used to move and change nothing; it now
 			// decides whether the deck's embedded font data survives the save.
 			embedFonts: this.embedFonts(),
+			sharedSession: this.isSharedSession(),
 			...overrides,
 		});
 	}

@@ -187,6 +187,7 @@ export function useViewerBuildingBlocks(
 		core,
 		content,
 		canEdit,
+		sharedSession: Boolean(collaborationConfig),
 		filePath,
 		initialSlide,
 		googleFonts,

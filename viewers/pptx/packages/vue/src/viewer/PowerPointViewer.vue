@@ -468,6 +468,8 @@ const deck = useLoadContent(() => activeContent.value, {
 	// loaded deck's embedded fonts), so this getter reads it lazily at save
 	// time, exactly like `getSaveIntent` reads the password.
 	getEmbedFonts: () => fontEmbedding.embedFontsEnabled.value,
+	// Read at save time too: `collaboration` is declared further down.
+	isSharedSession: () => collaboration.collabActive.value,
 });
 const {
 	slides,

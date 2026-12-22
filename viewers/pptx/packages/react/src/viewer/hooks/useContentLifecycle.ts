@@ -53,6 +53,8 @@ export interface UseContentLifecycleInput {
 	 * turning it off actually strips the embedded font data on the next save.
 	 */
 	embedFonts?: boolean;
+	/** The deck is open in a shared session. Forwarded to `useSerialize`. */
+	sharedSession?: boolean;
 	slides: PptxSlide[];
 	state: ViewerState;
 	history: EditorHistoryResult;
@@ -115,6 +117,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		autosaveIntervalMs,
 		storage,
 		embedFonts = true,
+		sharedSession,
 		slides,
 		state,
 		history,
@@ -238,6 +241,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		transformCommittedText: input.transformCommittedText,
 		password,
 		embedFonts,
+		sharedSession,
 	};
 
 	const serializeSlides = useSerialize(serializeInput);

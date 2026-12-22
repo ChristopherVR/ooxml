@@ -713,6 +713,19 @@ describe('editorState save', () => {
 		});
 	});
 
+	it('marks the saves of a shared session', async () => {
+		const { editor, save } = make();
+		editor.setSlides([slide('a', [])]);
+		editor.isSharedSession = () => true;
+
+		await editor.save();
+
+		expect(save).toHaveBeenCalledWith(
+			editor.slides,
+			expect.objectContaining({ sharedSession: true }),
+		);
+	});
+
 	it('rejects when no presentation is loaded', async () => {
 		const editor = new EditorState({
 			getCurrent: () => 0,

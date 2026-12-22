@@ -56,6 +56,8 @@ export interface UseViewerBuildingBlocksStateInput {
 	core: ViewerBuildingBlocksCore;
 	content: ArrayBuffer | Uint8Array | null;
 	canEdit: boolean;
+	/** The deck is open in a shared session. */
+	sharedSession: boolean;
 	filePath?: string;
 	/** Host `initialSlide`: the slide shown after each load; forwarded to `useViewerIntegration`. */
 	initialSlide?: number;
@@ -282,6 +284,7 @@ export function useViewerBuildingBlocksState(
 		content,
 		filePath,
 		autosaveEnabled,
+		sharedSession: input.sharedSession,
 		initialSlide,
 		// Host `googleFonts` first, else Trust Center > "Download fonts", as in `PowerPointViewer`.
 		googleFonts: resolveEffectiveGoogleFonts(googleFonts, viewerOptions),

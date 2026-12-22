@@ -13,6 +13,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import type { PptxChartData, PptxChartSavedRevision } from '../../types';
 import { chartPartSheets } from '../../utils/chart-workbook-sheets';
+import type { ChartSeriesListing } from './chart-live-order';
 
 /** Compressed bytes of earlier saved states a handler keeps for undo before releasing the oldest. */
 export const CHART_PART_REVISION_BUDGET = 32 * 1024 * 1024;
@@ -23,6 +24,8 @@ class ChartPartRevision implements PptxChartSavedRevision {
 	#part: Uint8Array | undefined;
 	/** The workbook sheets the kept part reads, lower case. */
 	#sheets: readonly string[] = [];
+	/** Set when the data of this state lists its series in another order than the part. */
+	#listing: ChartSeriesListing | undefined;
 
 	constructor(id: number, path: string) {
 		this.id = id;
@@ -34,6 +37,14 @@ class ChartPartRevision implements PptxChartSavedRevision {
 
 	get size(): number {
 		return this.#part?.byteLength ?? 0;
+	}
+
+	get listing(): ChartSeriesListing | undefined {
+		return this.#listing;
+	}
+
+	list(listing: ChartSeriesListing): void {
+		this.#listing = listing;
 	}
 
 	belongsTo(path: string): boolean {
@@ -95,9 +106,31 @@ export class ChartPartRevisions {
 		const latest = this.#latest.get(path);
 		const from = data.savedRevision;
 		if (!latest || !this.#saved.has(path) || from?.id === latest.id) return undefined;
-		const state =
-			from instanceof ChartPartRevision ? from : from && this.#states.get(from.id)?.deref();
+		const state = this.#state(from);
 		return state?.belongsTo(path) ? (state.xml() ?? null) : null;
+	}
+
+	#state(from: PptxChartSavedRevision | undefined): ChartPartRevision | undefined {
+		return from instanceof ChartPartRevision ? from : from && this.#states.get(from.id)?.deref();
+	}
+
+	/**
+	 * The two series orders of the state `data` was edited from, when they differ. Data whose state
+	 * is not known (a peer's, or one that is gone) is saved over the part as it is now.
+	 */
+	listing(path: string, data: PptxChartData): ChartSeriesListing | undefined {
+		const state = this.#state(data.savedRevision);
+		return (state?.belongsTo(path) ? state : this.#latest.get(path))?.listing;
+	}
+
+	/** Whether the part at `path` has a state: false once another writer replaced it. */
+	tracks(path: string): boolean {
+		return this.#latest.has(path);
+	}
+
+	/** Records that the state just saved to `path` is listed in another order by its data. */
+	list(path: string, listing: ChartSeriesListing): void {
+		this.#latest.get(path)?.list(listing);
 	}
 
 	/**

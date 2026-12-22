@@ -106,6 +106,7 @@ export async function saveEditorDocument(
 	viewProperties?: PptxViewProperties,
 	tableStyleOptions?: TableStyleSaveOptions,
 	firstSlideNumber?: number,
+	sharedSession = false,
 ): Promise<Uint8Array> {
 	const metadata = {
 		...buildDeckSaveOptions({
@@ -130,6 +131,7 @@ export async function saveEditorDocument(
 			// Number slides from; omitted keeps the load-time value.
 			firstSlideNumber,
 			embedFonts,
+			sharedSession,
 			// Table styles are handled below via the caller's already-picked
 			// `tableStyleOptions` (spread after this call), not through the raw
 			// map/id/delete-list shape this builder otherwise expects.

@@ -256,7 +256,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			// The audience gets the deck as edited, not as loaded.
 			getSource: () => {
 				const handler = this.loading.getHandler();
-				return handler ? handler.save(this.store.get().slides) : null;
+				const sharedSession = this.sessions.getCollaborationState().active;
+				return handler ? handler.save(this.store.get().slides, { sharedSession }) : null;
 			},
 			onAudienceSnapshot: (snapshot) => this.renderAudienceMirror(snapshot),
 			onAudienceSlide: (index) => this.goToSlide(index),
@@ -586,6 +587,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				}),
 			discardRecoveryOnHostSave: () => this.discardRecoveryAfterHostSave(),
 			getHandler: () => this.loading.getHandler(),
+			isSharedSession: () => this.sessions.getCollaborationState().active,
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
 			getUserName: () =>
 				options.authorName || this.optionsController?.getOptions().general.userName,

@@ -70,6 +70,8 @@ import {
 export interface EditorOpsDeps {
 	store: Store<ViewerState>;
 	getHandler(): PptxHandler | null;
+	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	isSharedSession?: (() => boolean) | undefined;
 	/** Host `onChange` callback: fired after every committed mutation. */
 	onChange?: () => void;
 	/** Host `onNotesUpdate` callback: the new text after a speaker-notes edit lands. */
@@ -675,6 +677,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 					// embedded font data from the written package. The toggle reached
 					// no save call at all before this, so it changed nothing.
 					embedFonts: state.embedFonts,
+					sharedSession: deps.isSharedSession?.(),
 				}),
 				{
 					password: state.presentationPassword,

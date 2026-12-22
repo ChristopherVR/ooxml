@@ -170,6 +170,8 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		doc: deps.doc,
 		store: deps.store,
 		getHandler: deps.getHandler,
+		// `collaboration` is created below; a snapshot is only written after both exist.
+		isSharedSession: () => collaboration.isActive(),
 		getTranslator: deps.getTranslator,
 		hostAutosave: options.autosave,
 		hostIntervalMs: options.autosaveIntervalMs,

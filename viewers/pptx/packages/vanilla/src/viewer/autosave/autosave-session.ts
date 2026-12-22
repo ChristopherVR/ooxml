@@ -44,6 +44,8 @@ export interface AutosaveSessionDeps {
 	doc: Document;
 	store: Store<ViewerState>;
 	getHandler: () => PptxHandler | null;
+	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	isSharedSession?: () => boolean;
 	getTranslator: () => Translator;
 	/** The host's `autosave` option: the policy ceiling (`undefined` = permitted). */
 	hostAutosave: boolean | undefined;
@@ -174,6 +176,7 @@ export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSessio
 	const controller: AutosaveController = createAutosaveController({
 		store: deps.store,
 		getHandler: deps.getHandler,
+		...(deps.isSharedSession ? { isSharedSession: deps.isSharedSession } : {}),
 		filePath: deps.filePath,
 		fileName: deps.fileName,
 		...(deps.getDocument ? { getDocument: deps.getDocument } : {}),

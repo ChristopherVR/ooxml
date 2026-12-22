@@ -38,6 +38,13 @@ describe('buildDeckSaveOptions', () => {
 		expect(options.slideMasters).toStrictEqual([]);
 	});
 
+	it('marks a save of a shared session, and only that one', () => {
+		expect(buildDeckSaveOptions(baseState({ sharedSession: true })).sharedSession).toBe(true);
+		expect(buildDeckSaveOptions(baseState({ sharedSession: false }))).not.toHaveProperty(
+			'sharedSession',
+		);
+	});
+
 	it('passes populated array fields through', () => {
 		const options = buildDeckSaveOptions(
 			baseState({

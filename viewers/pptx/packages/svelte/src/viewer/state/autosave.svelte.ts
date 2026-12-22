@@ -69,6 +69,8 @@ export interface AutosaveDeps {
 	getSections?: () => PptxSection[];
 	/** The live core handler used to serialize slides to `.pptx` bytes. */
 	getHandler: () => PptxHandler | null;
+	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	isSharedSession?: () => boolean;
 	/**
 	 * The Protect-Presentation state, forwarded to the shared save decision.
 	 * Optional, and deliberately inert: a recovery snapshot is written in the
@@ -208,14 +210,11 @@ export class AutosaveController {
 			handler,
 			// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
 			[...applyInlineTextDraft(this.#deps.getSlides(), draft)],
-			hasMasters
-				? {
-						slideMasters,
-						notesMaster,
-						handoutMaster,
-						sections: sections?.length ? sections : undefined,
-					}
-				: { sections: sections?.length ? sections : undefined },
+			{
+				...(hasMasters ? { slideMasters, notesMaster, handoutMaster } : {}),
+				sections: sections?.length ? sections : undefined,
+				...(this.#deps.isSharedSession?.() ? { sharedSession: true } : {}),
+			},
 			recoverySnapshotIntent(this.#deps.getSaveIntent?.()),
 		);
 	}

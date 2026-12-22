@@ -110,6 +110,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		validateSlideGeometry(slides);
 		this.saveFixedDate = validFixedDate(options?.fixedDate);
 		this.saveReproducible = Boolean(this.saveFixedDate || options?.ids);
+		this.saveSharedSession = options?.sharedSession === true;
 		// Every writer of this save reads its clock and id source from the package
 		// (`saveEnvironmentOf(this.zip)`); `fixedDate` is shorthand for all three.
 		const minorFont = this.resolveThemeTypeface('+mn-lt');

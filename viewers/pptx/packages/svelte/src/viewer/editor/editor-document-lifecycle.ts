@@ -304,5 +304,6 @@ export async function serializeEditorState(
 		state.getTableStyleOptions(),
 		// Design ▸ Slide Size ▸ Number slides from (`p:presentation/@firstSlideNum`).
 		state.getFirstSlideNumber(),
+		state.isSharedSession(),
 	);
 }

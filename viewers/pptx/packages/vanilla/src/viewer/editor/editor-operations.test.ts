@@ -260,6 +260,25 @@ describe('createEditorOps save formats', () => {
 		);
 	});
 
+	it('marks the saves of a shared session', async () => {
+		const store = createStore({ ...createInitialViewerState(), slides: [buildSlide('a')] });
+		const save = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]));
+		let shared = true;
+		const ops = createEditorOps({
+			store,
+			getHandler: () => ({ save }) as unknown as PptxHandler,
+			isSharedSession: () => shared,
+			onHistoryChange: vi.fn(),
+		});
+
+		await ops.save();
+		shared = false;
+		await ops.save();
+
+		expect(save.mock.calls[0]![1]).toMatchObject({ sharedSession: true });
+		expect(save.mock.calls[1]![1]).not.toHaveProperty('sharedSession');
+	});
+
 	it('updates document properties as one undoable change', () => {
 		const store = createStore({
 			...createInitialViewerState(),

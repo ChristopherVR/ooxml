@@ -103,6 +103,7 @@ export class ViewerCollaborationShellService {
 			canvasSize: () => this.loader.canvasSize(),
 			activeSlideIndex: this.activeSlideIndex,
 		});
+		this.loader.bindSharedSession(() => this.collaboration.active());
 		this.loader.bindPendingInlineEdit(() => {
 			if (this.canEdit() && this.canvasEditing.isInlineInputPending()) {
 				throw new Error('Finish the current text input before saving.');

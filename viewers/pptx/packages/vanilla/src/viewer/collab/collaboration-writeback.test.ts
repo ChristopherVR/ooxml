@@ -47,11 +47,14 @@ describe('vanilla createWriteBackScheduler getSaveOptions wiring', () => {
 		scheduler.schedule(config({ onWriteBack }));
 		await vi.runAllTimersAsync();
 
-		expect(save).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], saveOptions);
+		expect(save).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			...saveOptions,
+			sharedSession: true,
+		});
 		vi.useRealTimers();
 	});
 
-	it('calls handler.save with undefined options when getSaveOptions is not supplied', async () => {
+	it('passes only the shared session flag when getSaveOptions is not supplied', async () => {
 		const save = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]));
 		const handler = { save } as unknown as PptxHandler;
 		const scheduler = createWriteBackScheduler({
@@ -62,7 +65,9 @@ describe('vanilla createWriteBackScheduler getSaveOptions wiring', () => {
 		scheduler.schedule(config());
 		await vi.runAllTimersAsync();
 
-		expect(save).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], undefined);
+		expect(save).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
+			sharedSession: true,
+		});
 		vi.useRealTimers();
 	});
 

@@ -123,6 +123,8 @@ export interface UseSerializeInput {
 	 * save call at all and the saved bytes were identical either way.
 	 */
 	embedFonts?: boolean;
+	/** The deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
+	sharedSession?: boolean;
 	/**
 	 * Why these bytes are being produced. Defaults to `'user-file'` (Save, Save
 	 * As, Export, the imperative `getContent()`), which honours `password`.
@@ -185,6 +187,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 		transformCommittedText,
 		password,
 		embedFonts = true,
+		sharedSession,
 		purpose,
 	} = input;
 
@@ -266,6 +269,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 				tableStylesDefaultId,
 				tableStylesToDelete,
 				embedFonts,
+				sharedSession,
 				...(format && { outputFormat: format }),
 			});
 
@@ -308,6 +312,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 			transformCommittedText,
 			password,
 			embedFonts,
+			sharedSession,
 			purpose,
 		],
 	);

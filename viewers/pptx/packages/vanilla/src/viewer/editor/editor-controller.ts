@@ -91,6 +91,8 @@ export interface EditorControllerDeps {
 	getScale(): number;
 	getLivePatcher?(): import('ooxml-ui/pptx').CollaborationLivePatcher | undefined;
 	getHandler(): PptxHandler | null;
+	/** Whether the deck is open in a shared session: its saves say so. */
+	isSharedSession?: (() => boolean) | undefined;
 	/** Host `storage` option: Save / Save As go to `storage.save()` instead of a download. */
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
 	getSourceName?(): string | undefined;
@@ -229,6 +231,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	const ops = createEditorOps({
 		store,
 		getHandler: deps.getHandler,
+		isSharedSession: deps.isSharedSession,
 		onChange: deps.onChange,
 		onNotesUpdate: deps.onNotesUpdate,
 		onHistoryChange: () => updateToolbar(),

@@ -171,6 +171,13 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	 * produce the same bytes.
 	 */
 	fixedDate?: Date;
+	/**
+	 * The deck is open in a shared session. A chart whose groups this save joins then keeps the
+	 * series order it has in memory (the file lists them group by group), so the save publishes no
+	 * new order to peers that still save from the file they opened. Absent, a save puts the chart's
+	 * series in the order of the file.
+	 */
+	sharedSession?: boolean;
 	headerFooter?: PptxHeaderFooter | undefined;
 	presentationProperties?: PptxPresentationProperties | undefined;
 	customShows?: PptxCustomShow[] | undefined;

@@ -200,7 +200,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Office 16 draws it empty until Office itself adds map data through its online service; this
       code never fetches geodata. A region is found by its code, its English name or its name in the
       chart's own culture (`region-map/alias.ts`, tests written, not yet run); 22 countries have an
-      outline, other places are listed under the map. Exact shapes need a cache Office wrote.
+      outline, other places are listed under the map (up to five, then their number), and so is a
+      row that a later one for the same country replaces. Exact shapes need a cache Office wrote.
 - [x] **P1** Visio ChartEx path: embedded Excel ChartEx workbooks (all 8 families, including
       standalone `xl/charts/chartEx*.xml`) are read, rendered via the shared SVG painter, and
       insertable/editable in Visio's Insert Chart dialog (`visio/prepare-embedded.ts`,
@@ -3980,7 +3981,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a chart that already has secondary axes, and groups of one type, settings and axes that a
       conversion leaves apart join again (`joinChartGroups`; tests written, not yet run).
       The Format pane and chart part selection follow the picked series by `c:idx` when a save or
-      an undo reorders them (tests written, not yet run). Open:
+      an undo reorders them, and an edit in a panel reaches the series its row shows. While a
+      PowerPoint session is shared, a save writes joined groups into the file and leaves the order
+      of the live data alone, so peers are sent no new one (`chart-live-order.ts`; tests written,
+      not yet run). Open: series without a `c:idx` of their own (missing or repeated) cannot be told
+      apart that way, so such a chart keeps its groups apart in a shared session, until a later
+      type change outside one;
       groups with unknown extensions and a turn when other series occupy both axis pairs keep the
       object-tree path; 3-D or bubble series types switch the whole chart, as Office does.
 - [x] `a:linkedTxbx` (Word-style linked text boxes) is not flowed: PowerPoint ignores it (measured
