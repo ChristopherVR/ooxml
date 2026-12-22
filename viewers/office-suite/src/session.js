@@ -93,6 +93,8 @@ export class SuiteSessions {
 						const wasClean = session.version === session.saved;
 						session.version++;
 						if (wasClean) this.update();
+						// Undo and redo change what the bar shows without moving to another slide or page.
+						else this.moved?.();
 					}
 				},
 				(command, detail) => this.command(command, doc.id, detail),

@@ -102,6 +102,7 @@ try {
 		(count) => document.getElementById('doc-position').textContent.endsWith(`/ ${count}`),
 		total,
 	);
+	assert.equal(await page.locator('#doc-redo').isDisabled(), false, 'Redo follows an undo');
 	console.log('The ribbon comes and goes without reloading the deck');
 
 	// PowerPoint's Ribbon Display Options: the suite remembers "Show tabs only"; Full-screen
