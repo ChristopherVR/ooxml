@@ -9,7 +9,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 	}) => {
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
-		await page.setViewportSize({ width: 3200, height: 1000 });
+		// Wide enough that the Review tab of each of the two editors keeps its Changes group unfolded.
+		await page.setViewportSize({ width: 4400, height: 1000 });
 		await page.goto(`/collaboration.html?framework=${framework}&mode=yjs`);
 		const a = page.locator('#peer-a docx-editor');
 		const b = page.locator('#peer-b docx-editor');

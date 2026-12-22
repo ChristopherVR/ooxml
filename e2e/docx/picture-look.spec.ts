@@ -104,9 +104,18 @@ test('galleries and Picture Look show an entry on the picture without changing t
 	const view = editor.locator('.ProseMirror .dve-picture');
 	const xml = async () => (await saved()).file('word/document.xml')!.async('string');
 	const source = await xml();
-	await editor.getByRole('combobox', { name: 'Color', exact: true }).press('Enter');
-	await editor.getByRole('menuitemradio', { name: 'Grayscale' }).hover();
-	await expect(view.locator('svg')).toHaveCount(1);
+	const hoverGrayscale = async () => {
+		await editor.getByRole('combobox', { name: 'Color', exact: true }).press('Enter');
+		await editor.getByRole('menuitemradio', { name: 'Grayscale' }).hover();
+		await expect(view.locator('svg')).toHaveCount(1);
+	};
+	await hoverGrayscale();
+	await page.keyboard.press('Escape');
+	await expect(view.locator('svg')).toHaveCount(0);
+	// A new document opens in Draft, which has no pages.
+	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+	await expect(editor.locator('.dve-print-picture')).toBeVisible();
+	await hoverGrayscale();
 	// The page on screen in Print Layout, which the view of the text is hidden behind.
 	const onPage = editor.locator('.dve-print-picture-preview');
 	await expect(onPage).toBeVisible();

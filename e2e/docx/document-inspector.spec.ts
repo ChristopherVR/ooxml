@@ -14,7 +14,7 @@ async function inspect(page: Page) {
 	await host.getByRole('button', { name: 'Check for Issues' }).click();
 	const dialog = dialogByHeading(host, 'Document Inspector');
 	await expect(dialog).toBeVisible();
-	await expect(dialog.getByRole('checkbox')).toHaveCount(5);
+	await expect(dialog.getByRole('checkbox')).toHaveCount(6);
 	await dialog.getByRole('button', { name: 'Inspect', exact: true }).click();
 	const row = (category: string) =>
 		dialog.locator(`.dve-inspector-result[data-category="${category}"]`);
