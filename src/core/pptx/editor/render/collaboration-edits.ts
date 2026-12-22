@@ -664,6 +664,15 @@ export function roomEdits(
 			ymap.set(key, value);
 		}
 	};
+	/**
+	 * A value and the note of it, both set anew and never deleted: of two people who write at one
+	 * moment, Yjs then keeps both of the same one. A deletion would lose to their value, but its note
+	 * could win, and a value beside another's note counts as an earlier editor's. '' is no value.
+	 */
+	const putNoted = (ymap: YMapLike, key: string, value: string | undefined, id: string): void => {
+		ymap.set(key, value ?? '');
+		ymap.set(noteKey(key), id);
+	};
 	const add = (name: string, raw: string, found: State, next: string): string => {
 		unread.splice(0).forEach(erase);
 		const notes = byValue.get(name) ?? new Map<string, Note>();
@@ -695,7 +704,7 @@ export function roomEdits(
 			const raw = textAt(ymap, key);
 			const found = state(ymap, valueKey(place, key), key);
 			if (!found) {
-				return raw;
+				return raw || undefined;
 			}
 			const own = ownEdits.get(ydoc);
 			const name = valueKey(place, key);
@@ -707,7 +716,7 @@ export function roomEdits(
 			];
 			// One notice for one value, however many of its changes were left out.
 			lost.push(...left.filter((id) => own?.notes.has(id)).slice(-1));
-			return found.text === (raw ?? '') ? raw : found.text || undefined;
+			return found.text || undefined;
 		},
 		write(ymap, place, key, next, isNew = false) {
 			const name = valueKey(place, key);
@@ -734,13 +743,10 @@ export function roomEdits(
 			} else if (!isNew) {
 				return;
 			}
-			if (next !== undefined) {
-				ymap.set(key, next);
-			} else if (!isNew) {
-				ymap.delete(key);
-			}
 			if (id !== undefined) {
-				ymap.set(noteKey(key), id);
+				putNoted(ymap, key, next, id);
+			} else if (next !== undefined) {
+				ymap.set(key, next);
 			}
 		},
 		clear() {
@@ -800,8 +806,7 @@ export function roomEdits(
 						if (isStuck) {
 							ownEditsOf(ydoc).stuck.set(name, id);
 						}
-						put(ymap, mark, id);
-						put(ymap, key, next || undefined);
+						putNoted(ymap, key, next, id);
 					}
 				}
 			});

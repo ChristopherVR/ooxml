@@ -281,8 +281,11 @@ describe('collaboration history', () => {
 			history.destroy();
 		});
 
-		it('undoes and redoes an edit while theirs is still on its way', () => {
-			const { alice, bob, history, edit, sync } = pair();
+		it.each([
+			[10, 11],
+			[11, 10],
+		])('undoes and redoes an edit while theirs is still on its way (ids %i, %i)', (...ids) => {
+			const { alice, bob, history, edit, sync } = pair(ids as [number, number]);
 			edit(alice, say('mine'));
 			sync();
 			edit(bob, say('theirs'));
