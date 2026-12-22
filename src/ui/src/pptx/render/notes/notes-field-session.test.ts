@@ -84,6 +84,14 @@ describe('NotesFieldSession', () => {
 		},
 	);
 
+	it('keeps the number in the field whole when a collaborator changed it too', () => {
+		const { field, session } = open(slide('Total 120 euro'), 'textarea');
+		(field as HTMLTextAreaElement).value = 'Total 150 euro';
+		session.read(field);
+		expect(session.sync(slide('Our total: Total 125 euro'))).toBe(false);
+		expect(session.take()!.text).toBe('Our total: Total 150 euro');
+	});
+
 	it('keeps the caret in the words it was in when the notes are filled again', () => {
 		const { field, session } = open(slide('One\nTwo'), 'textarea');
 		document.body.append(field);

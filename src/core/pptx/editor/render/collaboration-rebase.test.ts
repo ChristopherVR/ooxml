@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PptxSlide, TextSegment } from '../../index';
+import { inventedWords, randomTexts } from '../../../test-support/random-words';
 import { rebaseSlides } from './collaboration-rebase';
+import { REMOTE_EDIT_DROPPED } from './collaboration-remote-values';
 
 const shape = (id: string, extra: Record<string, unknown> = {}) => ({
 	id,
@@ -86,11 +88,8 @@ describe('rebaseSlides', () => {
 	it.each([
 		['Hello world', 'Hello big world', 'Oh, Hello world', 'Oh, Hello big world'],
 		['Hello world', 'Hello', 'Hello world!', 'Hello!'],
-		['', 'mine', 'theirs', 'theirsmine'],
-		['ab', 'aXb', 'aYb', 'aYXb'],
-		// One person's letters within the other's: both typed them.
-		['Hi', 'Hia', 'Hicat', 'Hicata'],
-		['Hi', 'Hicat', 'Hia', 'Hiacat'],
+		// Not run together into one word.
+		['', 'mine', 'theirs', 'theirs mine'],
 		['a\u{1F600}b', 'a\u{1F601}b', 'a\u{1F600}bc', 'a\u{1F601}bc'],
 	])('merges typing: %s as %s and %s', (base, local, room, expected) => {
 		const deck = (text: string) => [slide('a', [shape('s', typed(text))])];
@@ -481,41 +480,132 @@ it('never leaves half an emoji when two people type emoji beside each other', ()
 	expect(merged).toMatchObject([{ elements: [{ text: third + first + second }] }]);
 });
 
-it('keeps every letter two people type, however alike the letters are', () => {
-	let state = 7;
-	const below = (count: number): number => {
-		state = (state * 1103515245 + 12345) & 0x7fffffff;
-		return (state >> 8) % count;
-	};
-	const letters = (count: number): string =>
-		Array.from({ length: count }, () => 'aab: '.charAt(below(5))).join('');
-	const typeInto = (text: string): string => {
-		let next = text;
-		for (let times = 1 + below(3); times > 0; times--) {
-			const at = below(next.length + 1);
-			next = next.slice(0, at) + letters(1 + below(6)) + next.slice(at);
-		}
-		return next;
-	};
-	const sorted = (text: string): string => [...text].sort().join('');
-	const wrong: string[][] = [];
-	const check = (base: string, mine: string, theirs: string): void => {
+describe('typing by two people in one paragraph', () => {
+	const merge = (base: string, mine: string, theirs: string) => {
 		const [merged] = rebaseSlides(
 			[slide('s', [shape('a', typed(base))])],
 			[slide('s', [shape('a', typed(mine))])],
 			[slide('s', [shape('a', typed(theirs))])],
 		);
 		const { text } = merged!.elements[0] as { text: string };
-		// The same typing by both counts once.
-		const alike = mine === theirs || base === '';
-		if (!alike && sorted(text + base) !== sorted(mine + theirs)) {
-			wrong.push([base, mine, theirs, text]);
-		}
+		const isTold = merged!.warnings?.some(({ code }) => code === REMOTE_EDIT_DROPPED) ?? false;
+		return { text, isTold };
 	};
-	check('<0:19>s1c<1:15>', '<1:105><0:19>s1c<1:43><1:15>', '<0:75><0:19>s1c<1:15><2:50>');
-	for (let round = 0; round < 3000; round++) {
-		const base = letters(below(10));
-		check(base, typeInto(base), typeInto(base));
-	}
-	expect(wrong).toStrictEqual([]);
+
+	it.each([
+		// Both changed one word: the room's stays, and the person whose word went is told.
+		['Total 120 euro', 'Total 150 euro', 'Total 125 euro', 'Total 125 euro', true],
+		['Due 12 March', 'Due 14 March', 'Due 22 March', 'Due 22 March', true],
+		['The price is 16 17', 'The price is 17', 'The price is 66 17', 'The price is 66 17', false],
+		['ab', 'aXb', 'aYb', 'aYb', true],
+		['Hi', 'Hia', 'Hicat', 'Hicat', true],
+		['Hi', 'Hicat', 'Hia', 'Hia', true],
+		// Its neighbours are merged all the same.
+		['Due 12 March', 'Now Due 14 March', 'Due 22 March, noon', 'Now Due 22 March, noon', true],
+		// The same words put in by both are there once, and different ones both stay.
+		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann and Bob today', 'Meet Ann and Bob today', false],
+		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann at one', 'Meet Ann at one and Bob', false],
+		// What one typed stays in the words that the other took out.
+		['note', '', 'note more', 'note more', false],
+		['note', 'note more', '', 'note more', false],
+		['a long sentence', '', 'a very long sentence', 'a very long sentence', false],
+		['one two three four', 'one three four', 'one two four', 'one four', false],
+	])('of %s as %s and %s makes %s', (base, mine, theirs, text, isTold) => {
+		expect(merge(base, mine, theirs)).toStrictEqual({ text, isTold });
+	});
+
+	it('keeps the formatting of the letters a changed word still has', () => {
+		const deck = (...runs: unknown[]) => [slide('a', [shape('s', { textSegments: runs })])];
+		const merged = rebaseSlides(
+			deck({ text: 'one two', style: {} }),
+			deck({ text: 'one two', style: { bold: true } }),
+			deck({ text: 'one twofold', style: {} }),
+		);
+		expect(merged[0]!.elements[0]).toMatchObject({
+			textSegments: [
+				{ text: 'one two', style: { bold: true } },
+				{ text: 'fold', style: {} },
+			],
+		});
+	});
+
+	const random = (seed: number) => {
+		let state = seed;
+		return (count: number): number => {
+			state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
+			return (state >> 8) % count;
+		};
+	};
+	const sorted = (text: string): string => [...text.replaceAll(' ', '')].sort().join('');
+
+	it('keeps every word two people type, however alike the words are', () => {
+		const below = random(7);
+		let count = 0;
+		const word = (): string =>
+			`${Array.from({ length: 1 + below(4) }, () => 'aab'.charAt(below(3))).join('')}${++count}`;
+		const typeInto = (words: readonly string[]): string => {
+			const next = [...words];
+			for (let times = 1 + below(3); times > 0; times--) {
+				next.splice(below(next.length + 1), 0, ...Array.from({ length: 1 + below(3) }, word));
+			}
+			return next.join(' ');
+		};
+		const wrong: unknown[] = [];
+		const check = (base: string, mine: string, theirs: string): void => {
+			const { text, isTold } = merge(base, mine, theirs);
+			if (isTold || sorted(text + base) !== sorted(mine + theirs)) {
+				wrong.push([base, mine, theirs, text]);
+			}
+		};
+		check('<0:19>s1c<1:15>', '<1:105><0:19>s1c<1:43><1:15>', '<0:75><0:19>s1c<1:15><2:50>');
+		for (let round = 0; round < 3000; round++) {
+			const base = Array.from({ length: below(6) }, word);
+			check(base.join(' '), typeInto(base), typeInto(base));
+		}
+		expect(wrong).toStrictEqual([]);
+	});
+
+	it('loses no letter without saying so, wherever they are typed', () => {
+		const below = random(7);
+		const letters = (count: number): string =>
+			Array.from({ length: count }, () => 'aab: '.charAt(below(5))).join('');
+		const typeInto = (text: string): string => {
+			let next = text;
+			for (let times = 1 + below(3); times > 0; times--) {
+				const at = below(next.length + 1);
+				next = next.slice(0, at) + letters(1 + below(6)) + next.slice(at);
+			}
+			return next;
+		};
+		const count = (text: string, letter: string): number => text.split(letter).length - 1;
+		const wrong: unknown[] = [];
+		for (let round = 0; round < 3000; round++) {
+			const base = letters(below(10));
+			const [mine, theirs] = [typeInto(base), typeInto(base)];
+			const { text, isTold } = merge(base, mine, theirs);
+			const isKept = ['a', 'b'].every((letter) => {
+				// What both typed alike is there once.
+				return count(text, letter) >= Math.max(count(mine, letter), count(theirs, letter));
+			});
+			if (!isTold && !isKept) {
+				wrong.push([base, mine, theirs, text]);
+			}
+		}
+		expect(wrong).toStrictEqual([]);
+	});
+
+	it('never makes a word that is in none of the versions', () => {
+		const { below, change, sentence } = randomTexts(23);
+		const wrong: unknown[] = [];
+		for (let round = 0; round < 5000; round++) {
+			const base = sentence(below(7));
+			const [mine, theirs] = [change(base), change(base)];
+			const { text } = merge(base, mine, theirs);
+			const made = inventedWords(text, [base, mine, theirs]);
+			if (made.length > 0) {
+				wrong.push([base, mine, theirs, text, made]);
+			}
+		}
+		expect(wrong).toStrictEqual([]);
+	});
 });

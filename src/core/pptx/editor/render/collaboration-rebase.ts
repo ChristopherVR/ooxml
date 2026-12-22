@@ -12,7 +12,8 @@
  * - The same field changed by both: the local value is kept (it is the later write).
  * - A slide or element the room no longer has stays deleted.
  * - Only what this person moved changes place.
- * - Text edits merge by character, so both people's typing survives.
+ * - Text edits merge by word, so both people's typing survives. Of a word that both changed, the room's
+ *   version stays, and the slide gets the warning below.
  * - A table or chart whose changes cannot be put together stays the room's, and its slide gets a
  *   `COLLABORATION_EDIT_DROPPED` warning, which the bindings show.
  * - Grouping and ungrouping: see collaboration-rebase-groups.ts.
@@ -35,11 +36,16 @@ import { segmentsToPlainText } from './notes-segments';
 
 type Rec = Record<string, unknown>;
 
-/** Elements of the slide being merged whose table or chart stayed the room's. */
-let dropped: string[] = [];
+/**
+ * Elements of the slide being merged of which something stayed the room's; undefined for its notes.
+ */
+let dropped: (string | undefined)[] = [];
 let isConflict = false;
 /** Rows and columns that cannot be told apart are taken by place (`matchByPlace`). */
 let isPlaced = false;
+/** Of a word both changed, which version stays; the other is told of in `dropped`. */
+let isTextRooms = false;
+let isTextLost = false;
 /** An item `room` took out while `local` changed it is a conflict, and does not go. */
 let isKept = false;
 /** Tells one notice from the next for the same table (`createRemoteValueNotifier`). */
@@ -145,7 +151,16 @@ function rebaseValue(
 		(key === 'textSegments' || key === 'notesSegments') &&
 		[base, local, room].every(Array.isArray)
 	) {
-		return rebaseTextSegments(base as TextSegment[], local as TextSegment[], room as TextSegment[]);
+		return rebaseTextSegments(
+			base as TextSegment[],
+			local as TextSegment[],
+			room as TextSegment[],
+			{
+				wins: isTextRooms ? 'room' : 'local',
+				isUndo: isKept,
+				onLost: () => (isTextLost = true),
+			},
+		);
 	}
 	// Source XML is only valid as a whole.
 	if (isXml(key)) {
@@ -198,6 +213,10 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 			dropped.push(String(local.id));
 			hasConflict = true;
 		}
+		if (isTextLost && isTextRooms) {
+			isTextLost = false;
+			dropped.push(Array.isArray(room.elements) ? undefined : String(local.id));
+		}
 		if (value === room[key]) {
 			continue;
 		}
@@ -243,7 +262,7 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
  * unpublished edits above: where both changed the same, `local` stays. Undefined when it cannot be.
  * `undo`: `room` is the state an undo or redo goes to. It takes nothing out that somebody else changed
  * since. `byPlace`: in a table or chart that has the rows and columns it had, its cell is then the one
- * in that place.
+ * in that place. `isLost`: a word of `room` is not in the value, since `local` has another one there.
  */
 export function rebaseField(
 	key: string,
@@ -251,19 +270,21 @@ export function rebaseField(
 	local: unknown,
 	room: unknown,
 	undo?: 'matched' | 'byPlace',
-): { value: unknown } | undefined {
+): { value: unknown; isLost: boolean } | undefined {
 	dropped = [];
 	isConflict = false;
+	isTextLost = false;
 	isPlaced = undo === 'byPlace';
 	isKept = undo !== undefined;
 	try {
 		const value = rebaseValue(key, base, local, room);
-		return !isConflict && dropped.length === 0 ? { value } : undefined;
+		return !isConflict && dropped.length === 0 ? { value, isLost: isTextLost } : undefined;
 	} finally {
 		dropped = [];
 		isConflict = false;
 		isPlaced = false;
 		isKept = false;
+		isTextLost = false;
 	}
 }
 
@@ -279,6 +300,8 @@ export function rebaseSlides(
 	const lists: unknown[] = [base, local, room];
 	dropped = [];
 	isConflict = false;
+	isTextLost = false;
+	isTextRooms = true;
 	try {
 		if (deepEqual(base, local) || !lists.every(isKeyedList)) {
 			return room;
@@ -290,5 +313,7 @@ export function rebaseSlides(
 		) as unknown as PptxSlide[];
 	} catch {
 		return room;
+	} finally {
+		isTextRooms = false;
 	}
 }

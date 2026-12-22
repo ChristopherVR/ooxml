@@ -210,9 +210,10 @@ it.each([
 					// At once, typing at the very place of a new paragraph can end up on either side.
 					const next = live
 						? text.charAt(0) + marks + text.slice(1)
-						: who === 0
-							? text + marks
-							: marks + text;
+						: // As words of their own: of a word that both change only one version stays.
+							who === 0
+							? `${text} ${marks}`
+							: `${marks} ${text}`;
 					edited[who]!.push([text, next]);
 					typedIn[who]!.add(index);
 					result.push(next);

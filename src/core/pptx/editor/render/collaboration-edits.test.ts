@@ -191,10 +191,34 @@ describe('two people change one value at the same moment', () => {
 		expect(slide.comments!.map((item) => item.id).sort()).toStrictEqual(['one', 'two']);
 	});
 
-	it('merges speaker notes letter by letter', () => {
+	it('merges speaker notes word by word', () => {
 		const slide = together(notes('Hello there'), notes('Oh Hello'));
 		expect(slide.notes).toBe('Oh Hello there');
 		expect(slide.notesSegments!.map((item) => item.text).join('')).toBe('Oh Hello there');
+	});
+
+	it.each([
+		['Hallo', 'Hullo', ['Hallo', 'Hullo'], true],
+		['', 'Hello more', ['Hello more'], false],
+		['Hello and Bob', 'Hello and Bob today', ['Hello and Bob today'], false],
+	])('keeps whole words of notes: %s and %s', (mine, theirs, allowed, isTold) => {
+		for (const ids of ORDERS) {
+			const [a, b] = roomOf(ids);
+			edit(a, notes(mine));
+			edit(b, notes(theirs));
+			sync(a, b);
+			const [seenByA, seenByB] = [read(a)[0]!, read(b)[0]!];
+			expect(seenByA.notesSegments).toStrictEqual(seenByB.notesSegments);
+			expect(allowed).toContain(seenByA.notes);
+			// Only the person whose word went is told.
+			const [kept, lost] = seenByA.notes === mine ? [seenByA, seenByB] : [seenByB, seenByA];
+			expect(kept.warnings).toBeUndefined();
+			if (isTold) {
+				expect(lost.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, scope: 'slide' }]);
+			} else {
+				expect(lost.warnings).toBeUndefined();
+			}
+		}
 	});
 
 	it('keeps a comment on a slide that someone moves', () => {
@@ -262,7 +286,7 @@ describe('a change made to a state that the kept value already holds', () => {
 			return seen[0]!;
 		});
 
-	it('keeps notes letter by letter, each once', () => {
+	it('keeps notes word by word, each once', () => {
 		const pages = chained(
 			notes('Hello A'),
 			notes('B Hello'),

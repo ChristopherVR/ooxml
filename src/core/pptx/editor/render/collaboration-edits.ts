@@ -250,6 +250,7 @@ function comparisonsOf(field: string, base: string, others: readonly string[]): 
 /**
  * The change from `base` to `own`, made to `text`; undefined when there is no place for it. Where
  * both changed the same thing, `text` has the later one, which stays. `undo`: see `rebaseField`.
+ * `onLost`: a word of the change is left out, since `text` has another one in its place.
  */
 function carryOver(
 	field: string,
@@ -257,6 +258,7 @@ function carryOver(
 	text: string,
 	own: string,
 	undo?: 'matched' | 'byPlace',
+	onLost?: () => void,
 ): string | undefined {
 	try {
 		const values = [base, text, own].map(parse);
@@ -267,6 +269,9 @@ function carryOver(
 		const isList = values.some(Array.isArray);
 		const [from, now, value] = values.map((item) => item ?? (isList ? [] : undefined));
 		const merged = rebaseField(field, from, now, value, undo);
+		if (merged?.isLost) {
+			onLost?.();
+		}
 		return merged && (JSON.stringify(merged.value) ?? '');
 	} catch {
 		return undefined;
@@ -338,10 +343,11 @@ function mergeOpen(
 			continue;
 		}
 		let merged: string | undefined;
+		let isLost = false;
 		if (own !== undefined && base !== undefined) {
 			const isFree = text === base;
 			if (isFree || (merges < MAX_MERGES && compared < MAX_COMPARED)) {
-				merged = carryOver(field, base, text, own);
+				merged = carryOver(field, base, text, own, undefined, () => (isLost = true));
 			}
 			// Counted afterwards, so that one merge is always made, however large.
 			if (merged !== undefined && !isFree) {
@@ -352,6 +358,9 @@ function mergeOpen(
 		if (merged === undefined) {
 			dropped.push(last);
 		} else {
+			if (isLost) {
+				dropped.push(last);
+			}
 			text = merged;
 		}
 	}

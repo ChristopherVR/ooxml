@@ -4257,6 +4257,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       letter or two, an edit can end up in the wrong one when the other person took one out, changed
       one and added one before sharing. Rows, columns and paragraphs have no id in the room to merge
       them by (`src/core/pptx/editor/render/collaboration-grid-match.ts`, `docs/shared/collab.md`).
+- [ ] **P2** In a shared deck, two people who change the same word or number of a text box at the
+      same moment can get a mix of both (150 and 125 become 155): Yjs merges that text letter by
+      letter. Speaker notes, edits not published yet and merges of saved files keep one whole
+      version of the word, or ask (`text/merge-three-way.test.ts`,
+      `pptx/editor/render/collaboration-rebase.test.ts`; `docs/shared/collab.md`).
 - [ ] **P2** Presentation properties > Theme no longer takes back a collaborator's change that
       arrives while the theme part loads: `applyThemeByPath` reads the slides once the part is
       there, through a getter in every binding (`theme-by-path.test.ts`; not tried in a room yet).
