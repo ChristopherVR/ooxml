@@ -270,6 +270,25 @@ describe('shapes', () => {
 		});
 	});
 
+	it('keeps a move of less than a pixel', async () => {
+		const session = await open(1);
+		const add = { left: 10, top: 20, width: 144, height: 72 };
+		await session.run((context) => {
+			firstShapes(context).addGeometricShape('Rectangle', add).name = 'Card';
+		});
+		const card = async (left?: number) =>
+			read(session, async (context) => {
+				const shapes = firstShapes(context).load('name, left');
+				await context.sync();
+				const shape = shapes.items.find(({ name }) => name === 'Card')!;
+				if (left !== undefined) shape.left = left;
+				return shape.left;
+			});
+		expect(await card()).toBe(10);
+		await card(10.1);
+		expect(await card()).toBeCloseTo(10.1, 5);
+	});
+
 	it('reads an angle in degrees', async () => {
 		const session = await open(1);
 		await session.run(async (context) => {

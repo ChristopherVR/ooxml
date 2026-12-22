@@ -5,7 +5,9 @@ import {
 	createTableElement,
 	createTextElement,
 } from '../../../core/builders/sdk/ElementFactory';
+import { resolveXfrmEmu } from '../../../core/utils/xfrm-emu-resolution';
 import type { PptxElement } from '../../../index';
+import { EMU_PER_PIXEL } from '../../../../units';
 import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
 import { applyElementAltText, applyElementTitle } from '../../tools/style-tools';
 import { invalid, notFound, unsupported } from '../errors';
@@ -66,10 +68,16 @@ export class Adjustments extends ClientObject {
 	}
 }
 
+/** A model rounds what it loads to whole pixels, and keeps beside it what the file says exactly. */
 const length = (key: 'x' | 'y' | 'width' | 'height', min?: number): PropertyMember<ShapeModel> => ({
-	get: ({ element }) => pixelsToPoints(element[key]),
+	get: ({ element }) =>
+		pixelsToPoints(
+			resolveXfrmEmu(element[key], element[`${key}Emu`], EMU_PER_PIXEL) / EMU_PER_PIXEL,
+		),
 	set: ({ element }, value) => {
 		element[key] = pointsToPixels(numberValue(value, min));
+		// A move within the same pixel would otherwise be saved as no move at all.
+		delete element[`${key}Emu`];
 	},
 });
 
