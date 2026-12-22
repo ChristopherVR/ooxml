@@ -170,6 +170,26 @@ describe('collaboration document identities', () => {
 		expect(state.applyTransaction(more).transactions).toEqual([]);
 	});
 
+	it('separates copies that formatting protection would not let anyone write', () => {
+		const bold = (value: string): Paragraph => ({
+			...text('a', value),
+			align: 'center',
+			runs: [{ text: value, bold: true, commentIds: ['c1'] }],
+		});
+		const state = EditorState.create({
+			doc: modelToDoc(modelOf(text('z', 'plain'), bold('one'), bold('two'))),
+			plugins: [
+				editRestrictionPlugin(
+					() => ({ edit: 'none', enforced: true, formatting: true }),
+					() => undefined,
+					() => ({ locked: () => false }),
+				),
+			],
+		});
+		const { doc } = state.applyTransaction(separateDuplicateIds(state)!).state;
+		expect(doc.child(2).attrs).toMatchObject({ id: 'a-2', align: 'center' });
+	});
+
 	it('returns a model without duplicates as it is', () => {
 		const model = modelOf(text('a', 'one'), table('t', text('b', 'two')));
 		expect(withSeparateIds(model)).toBe(model);

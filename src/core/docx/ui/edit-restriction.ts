@@ -225,14 +225,21 @@ export const editableRanges = (
 ): EditableRange[] =>
 	(editRestrictionKey.getState(state) ?? []).filter((range) => rangeAllows(range, user));
 
-/** Whether every range of `all` is still on a paragraph after `tr`, unless its paragraph went. */
+/**
+ * Whether undo or redo leaves the exceptions to the protection: each of `all` is still on a paragraph
+ * after `tr`, unless its paragraph went, and `tr` does more than change which text they cover.
+ */
 function keepsRanges(tr: Transaction, all: readonly EditableRange[]): boolean {
-	const after = permissionRanges(tr.doc);
+	if (tr.steps.every((step) => step instanceof AttrStep && step.attr === 'permissions'))
+		return false;
+	const terms = ({ id, group, user }: EditableRange) =>
+		JSON.stringify([id, group?.toLowerCase(), user?.toLowerCase()]);
+	const after = new Set(permissionRanges(tr.doc).map(terms));
 	return all.every(
 		(range) =>
 			!inParagraph(tr.before, range.from) ||
 			!inParagraph(tr.doc, tr.mapping.map(range.from, -1)) ||
-			after.some((other) => other.id === range.id && sameTerms(other, range)),
+			after.has(terms(range)),
 	);
 }
 
@@ -248,7 +255,12 @@ export function transactionAllowed(
 	allows: (range: PermissionRange) => boolean = () => false,
 ): boolean {
 	// Undoing what was done before the protection started must not take an exception away.
-	if (restriction !== 'trackedChanges' && isHistoryTransaction(tr) && !keepsRanges(tr, all))
+	if (
+		restriction !== 'trackedChanges' &&
+		tr.docChanged &&
+		isHistoryTransaction(tr) &&
+		!keepsRanges(tr, all)
+	)
 		return false;
 	return tr.steps.every((step, index) => {
 		if (step instanceof DocAttrStep) {
@@ -410,12 +422,13 @@ export function editRestrictionPlugin(
 			return tr.docChanged ? tr : null;
 		},
 		filterTransaction: (tr, state) => {
+			// Everybody in a room gives copies of a block the same ids: no edit, and no formatting.
+			if (separatesDuplicates(tr, state)) return true;
 			const restriction = editRestrictionOf(protection());
 			if (
 				restriction &&
 				tr.docChanged &&
 				!isRemote(tr) &&
-				!separatesDuplicates(tr, state) &&
 				!transactionAllowed(
 					tr,
 					restriction,

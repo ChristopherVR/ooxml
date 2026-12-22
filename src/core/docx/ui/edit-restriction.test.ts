@@ -357,6 +357,17 @@ describe('undo around an exception', () => {
 			added.doc.firstChild!.attrs.permissions,
 		);
 	});
+	it('keeps an exception as wide as it was when the protection started', () => {
+		restrict.on = false;
+		const state = begin();
+		const wider = setEditableRegion(state, true, at(3), at(11));
+		if (!('tr' in wider)) throw new Error('expected a transaction');
+		const widened = state.applyTransaction(wider.tr).state;
+		const covered = open(widened);
+		expect(covered.join('')).toContain('lo');
+		restrict.on = true;
+		expect(open(run(widened, undo))).toEqual(covered);
+	});
 	it('undoes and redoes a split in an exception of a protected document', () => {
 		restrict.on = true;
 		const state = begin();
