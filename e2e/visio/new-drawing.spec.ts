@@ -70,6 +70,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		expect(exported.pages[0]!.shapes[0]!.text?.plainText).toBe('New source edit');
 		await viewer.locator('.viewport').focus();
 		await page.keyboard.press('Control+n');
+		await viewer.getByRole('button', { name: 'Discard', exact: true }).click();
 		await expect(viewer.locator('svg.paper [data-shape-id]')).toHaveCount(0);
 		await expect
 			.poll(() =>

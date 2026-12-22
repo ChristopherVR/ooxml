@@ -696,6 +696,7 @@ export class VisioViewerElement extends BaseElement {
 			openCloudFile: (file) => this.openCloudFile(file),
 			sourceGeneration: () => this.controller.sourceGeneration,
 			revision: () => this.#saveRevision(),
+			dirty: () => this.controller.state.edit.dirty || this.#vbaDirty,
 			savedToStorage: (name, revision) => {
 				const { state } = this.controller;
 				// The host stored it: the drawing is saved, unless it was edited while the save ran.

@@ -65,6 +65,14 @@ export const frText: Readonly<Record<string, string>> = {
 		'Les graphiques Excel incorporés ne sont pas pris en charge.',
 	'Insert Object': 'Insérer un objet',
 	Cancel: 'Annuler',
+	'Unsaved changes': 'Modifications non enregistrées',
+	Discard: 'Abandonner',
+	'Discard unsaved changes and start a new drawing?':
+		'Abandonner les modifications non enregistrées et créer un dessin ?',
+	'Discard unsaved changes and open another drawing?':
+		'Abandonner les modifications non enregistrées et ouvrir un autre dessin ?',
+	'Discard unsaved changes and close this drawing?':
+		'Abandonner les modifications non enregistrées et fermer ce dessin ?',
 	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
 		'Choisissez un fichier DOCX, XLSX ou PPTX sans macros de 16 Mio maximum.',
 	'Document embedded as an icon.': 'Document incorporé sous forme d’icône.',

@@ -1,6 +1,6 @@
 import type { ViewerState } from './controller';
 import type { LegacyVsdEdit } from 'ooxml-core/visio/load';
-import { promptDialog } from '../dialog/message-dialogs';
+import { confirmDialog, promptDialog } from '../dialog/message-dialogs';
 import { documentMimeType } from 'ooxml-core/embedding';
 import type {
 	CloudFileProvider,
@@ -74,6 +74,8 @@ export interface BackstageHost {
 	openCloudFile?(file: CloudOpenedFile): Promise<void>;
 	/** What the drawing is now; compared after an awaited save to see whether it changed. */
 	revision?(): unknown;
+	/** Whether the drawing has unsaved changes; it keeps them until a save has succeeded. */
+	dirty?(): boolean;
 	sourceGeneration?(): number;
 	/** The drawing (as it was at `revision`) was saved to host storage under `fileName`. */
 	savedToStorage?(fileName: string, revision: unknown): void;
@@ -105,6 +107,12 @@ type Ribbon = HTMLElement & { focusFile(): void };
 /** The English wording of the backstage's own `back-label`, translated with the rest of the page. */
 const BACK_LABEL = 'Back to the drawing';
 
+const DISCARD = {
+	'start a new drawing': 'Discard unsaved changes and start a new drawing?',
+	'open another drawing': 'Discard unsaved changes and open another drawing?',
+	'close this drawing': 'Discard unsaved changes and close this drawing?',
+} as const;
+
 export class ViewerBackstage {
 	readonly #root: Backstage;
 	readonly #ribbon: Ribbon;
@@ -113,6 +121,7 @@ export class ViewerBackstage {
 	#items = '';
 	#urls = new Set<string>();
 	#saving = false;
+	#asking = false;
 	#newDrawing: ReturnType<typeof wireNewDrawing> | undefined;
 	#places: CloudPlaces | undefined;
 	#services: ConnectedServices | undefined;
@@ -202,6 +211,7 @@ export class ViewerBackstage {
 				// Ctrl+N as well as the button: a host that removed New (`open: false`) gets neither.
 				if (this.#custom().commands.has('new-blank')) return;
 				if (!this.#announce('new')) return;
+				if (this.host.dirty?.() && !(await this.#discard('start a new drawing'))) return;
 				if (template && template !== 'blank') await this.host.createFromTemplate(template);
 				else await this.host.createBlankDrawing();
 			},
@@ -213,7 +223,11 @@ export class ViewerBackstage {
 		this.#services.setProviders(this.#providers);
 		const openSection = this.#root.querySelector<HTMLElement>('[data-backstage-page="open"]');
 		if (openSection) {
-			this.#places = new CloudPlaces(openSection, (file) => this.#openCloud(file), events.signal);
+			this.#places = new CloudPlaces(
+				openSection,
+				(file) => void this.#openCloud(file),
+				events.signal,
+			);
 			this.#places.setLocale(this.#locale());
 			this.#places.setProviders(this.#providers);
 		}
@@ -228,7 +242,7 @@ export class ViewerBackstage {
 				const id = (event as CustomEvent<{ id: string }>).detail.id;
 				if (this.#hostPages.show(id)) return;
 				if (id === 'save') this.#download();
-				else if (id === 'close') this.#close();
+				else if (id === 'close') void this.#close();
 				else if (id === 'options') {
 					// Visio opens its Options dialog over the drawing, not a backstage page.
 					this.hide();
@@ -283,8 +297,28 @@ export class ViewerBackstage {
 	#announce(command: VisioFileCommand): boolean {
 		return this.host.fileCommand?.(command) ?? true;
 	}
-	#open(): void {
+	/** Asks whether the unsaved changes may go, so that the user can do `next`. */
+	async #discard(next: keyof typeof DISCARD): Promise<boolean> {
+		// Ctrl+N still arrives while the question shows.
+		if (this.#asking) return false;
+		this.#asking = true;
+		try {
+			return await confirmDialog({
+				host: this.host.root,
+				title: this.#t('Unsaved changes'),
+				message: this.#t(DISCARD[next]),
+				confirmLabel: this.#t('Discard'),
+				cancelLabel: this.#t('Cancel'),
+				tone: 'danger',
+			});
+		} finally {
+			this.#asking = false;
+		}
+	}
+	async #open(): Promise<void> {
 		if (!this.#announce('open')) return;
+		// Asked before the file is chosen, as Word and Excel do.
+		if (this.host.dirty?.() && !(await this.#discard('open another drawing'))) return;
 		const storage = this.host.storage?.();
 		if (!storage?.open) return this.#input.click();
 		openFromStorage(storage, this.host.root.ownerDocument)
@@ -297,9 +331,10 @@ export class ViewerBackstage {
 				this.host.announce(error instanceof Error ? error.message : String(error)),
 			);
 	}
-	#openCloud(file: CloudOpenedFile): void {
+	async #openCloud(file: CloudOpenedFile): Promise<void> {
 		if (this.#custom().commands.has('open') || !this.#announce('open')) return;
 		if (!this.host.openCloudFile) return;
+		if (this.host.dirty?.() && !(await this.#discard('open another drawing'))) return;
 		this.host
 			.openCloudFile(file)
 			.then(() => this.hide())
@@ -309,7 +344,7 @@ export class ViewerBackstage {
 	}
 	#run(action: string): void {
 		if (this.#custom().commands.has(action)) return;
-		if (action === 'open') this.#open();
+		if (action === 'open') void this.#open();
 		else if (action === 'new-blank') this.#newDrawing?.run();
 		else if (action.startsWith('new-template:')) {
 			const id = action.slice('new-template:'.length);
@@ -618,8 +653,9 @@ export class ViewerBackstage {
 		if (fonts) void fonts.ready.then(print);
 		else print();
 	}
-	#close(): void {
+	async #close(): Promise<void> {
 		if (!this.#state?.document) return;
+		if (this.host.dirty?.() && !(await this.#discard('close this drawing'))) return;
 		this.hide();
 		this.host.closeDocument();
 	}

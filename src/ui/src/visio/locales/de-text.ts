@@ -66,6 +66,14 @@ export const deText: Readonly<Record<string, string>> = {
 		'Eingebettete Excel-Diagramme werden nicht unterstützt.',
 	'Insert Object': 'Objekt einfügen',
 	Cancel: 'Abbrechen',
+	'Unsaved changes': 'Nicht gespeicherte Änderungen',
+	Discard: 'Verwerfen',
+	'Discard unsaved changes and start a new drawing?':
+		'Nicht gespeicherte Änderungen verwerfen und eine neue Zeichnung beginnen?',
+	'Discard unsaved changes and open another drawing?':
+		'Nicht gespeicherte Änderungen verwerfen und eine andere Zeichnung öffnen?',
+	'Discard unsaved changes and close this drawing?':
+		'Nicht gespeicherte Änderungen verwerfen und diese Zeichnung schließen?',
 	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
 		'Wählen Sie eine DOCX-, XLSX- oder PPTX-Datei ohne Makros mit höchstens 16 MiB aus.',
 	'Document embedded as an icon.': 'Dokument als Symbol eingebettet.',

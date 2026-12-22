@@ -266,6 +266,46 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 		viewer.destroy();
 	});
 
+	const ask = (root: ShadowRoot) => root.querySelector('office-ui-message-dialog');
+	const answer = async (root: ShadowRoot, button: 'cancel' | 'confirm') => {
+		ask(root)!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+		await vi.waitFor(() => expect(ask(root)).toBeNull());
+	};
+
+	it.each(['new', 'open', 'close'] as const)(
+		'asks before %s loses unsaved changes, also while a save runs',
+		async (command) => {
+			const save = vi.fn(() => new Promise<undefined>(() => {}));
+			const open = vi.fn(async () => undefined);
+			const { viewer, root } = await editable({ save, open });
+			const drawing = viewer.element.document;
+			const run = () => {
+				if (command === 'close')
+					root
+						.querySelector('office-ui-backstage')!
+						.dispatchEvent(new CustomEvent('office-backstage-select', { detail: { id: 'close' } }));
+				else
+					root
+						.querySelector<HTMLButtonElement>(
+							`[data-backstage-action="${command === 'new' ? 'new-blank' : 'open'}"]`,
+						)!
+						.click();
+			};
+			clickSave(root);
+			await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+			run();
+			expect(ask(root)!.shadowRoot!.textContent).toContain('Discard unsaved changes and');
+			await answer(root, 'cancel');
+			expect(viewer.element.document).toBe(drawing);
+			expect(open).not.toHaveBeenCalled();
+			run();
+			await answer(root, 'confirm');
+			if (command === 'open') await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+			else await vi.waitFor(() => expect(viewer.element.document).not.toBe(drawing));
+			viewer.destroy();
+		},
+	);
+
 	it('stays dirty when the drawing is edited while the host save runs', async () => {
 		const pending = deferred();
 		const save = vi.fn(() => pending.promise);
