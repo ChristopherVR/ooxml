@@ -97,6 +97,128 @@ describe('the blocks of notes, headers and footers', () => {
 		expect(checked).toEqual(paragraph({ align: 'center', bookmarks: ['a'], keepNext: true }));
 	});
 
+	it('keeps a tracked change whose date is none, without the date', async () => {
+		const deleted = { kind: 'delete', author: 'Ada', id: '7' };
+		const dated = { ...deleted, date: 'yesterday' };
+		const [checked] = checkedBlocks([
+			paragraph({ markRevision: dated, runs: [{ text: 'gone', revision: dated }] }),
+		]);
+		expect(checked).toEqual(
+			paragraph({ markRevision: deleted, runs: [{ text: 'gone', revision: deleted }] }),
+		);
+		const { model } = await loadDocx(await saveDocx(noted([checked!, paragraph()])));
+		const [first] = model.footnotes![0]!.blocks as Paragraph[];
+		expect(first!.runs.find(({ text }) => text === 'gone')?.revision).toMatchObject({
+			kind: 'delete',
+			author: 'Ada',
+		});
+	});
+
+	it('leaves out only the innermost value that is wrong, and what is nothing without it', () => {
+		const good = { posTwips: 720, align: 'left' };
+		const value = paragraph({
+			frame: { widthTwips: -1, heightTwips: 300 },
+			dropCap: { style: 'drop', lines: 3, distanceTwips: -1 },
+			numbering: { numId: -1, level: 0 },
+			shadingThemeFill: { token: 'accent1', tint: 0.5 },
+			tabStops: [
+				{ posTwips: 1.5, align: 'x', leader: 'x' },
+				{ ...good, leader: 'x' },
+				null,
+				{ posTwips: 'x', align: 'left' },
+				{ ...good, leader: 'dot' },
+			],
+			runs: [{ text: 'note', bold: true, colorTheme: { token: 'x', tint: 0.5 } }],
+		});
+		const before = JSON.stringify(value);
+		expect(checkedBlocks([value])).toEqual([
+			paragraph({
+				frame: { heightTwips: 300 },
+				dropCap: { style: 'drop', lines: 3 },
+				shadingThemeFill: { token: 'accent1', tint: 0.5 },
+				tabStops: [good, { ...good, leader: 'dot' }],
+				runs: [{ text: 'note', bold: true }],
+			}),
+		]);
+		expect(JSON.stringify(value)).toBe(before);
+	});
+
+	it('keeps the other sides, margins and rows of a table next to a wrong one', () => {
+		const line = { style: 'single', color: '112233' };
+		const [checked] = checkedBlocks([
+			table(
+				{
+					borders: { top: { ...line, sizeEighthPoints: -1 }, left: line },
+					cellMargins: { left: 100, right: 1.5 },
+					rowProperties: [{ heightTwips: -1, header: true }, { heightTwips: 400 }],
+				},
+				{ borders: { top: { ...line, style: 'x' }, bottom: line } },
+			),
+		]);
+		expect(checked).toEqual(
+			table(
+				{
+					borders: { top: line, left: line },
+					cellMargins: { left: 100 },
+					rowProperties: [{ header: true }, { heightTwips: 400 }],
+				},
+				{ borders: { top: { color: '112233' }, bottom: line } },
+			),
+		);
+	});
+
+	it.each([
+		['2024-01-31', '2024-01-31T00:00:00'],
+		['2024-01-31T09:30:00+0000', '2024-01-31T09:30:00+00:00'],
+		['2024-01-31T09:30:00Z', '2024-01-31T09:30:00Z'],
+	])('keeps a deletion dated %s in a file, and the date', async (written, read) => {
+		const model = noted([paragraph()]);
+		const revision = {
+			kind: 'delete' as const,
+			author: 'Ada',
+			id: '7',
+			date: '2000-01-01T00:00:00Z',
+		};
+		(model.blocks[0] as Paragraph).runs[0]!.revision = revision;
+		(model.footnotes![0]!.blocks[0] as Paragraph).runs[0]!.revision = revision;
+		const zip = await JSZip.loadAsync(await saveDocx(model));
+		for (const name of ['word/document.xml', 'word/footnotes.xml']) {
+			const xml = await zip.file(name)!.async('string');
+			expect(xml).toContain('"2000-01-01T00:00:00Z"');
+			zip.file(name, xml.replaceAll('2000-01-01T00:00:00Z', written));
+		}
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const [body] = loaded.model.blocks as Paragraph[];
+		expect(body!.runs[0]!.revision).toMatchObject({ kind: 'delete', date: read });
+		const { footnotes } = parseNoteParts(notePartsJson(loaded.model));
+		const [note] = footnotes![0]!.blocks as Paragraph[];
+		expect(note!.runs.find(({ text }) => text === 'note')?.revision).toMatchObject({
+			kind: 'delete',
+			date: read,
+		});
+		await expect(saveDocx({ ...loaded.model, footnotes: footnotes! })).resolves.toBeDefined();
+	});
+
+	it('leaves out previews of tables in a cell that hold anything but texts', () => {
+		const rows = [[{ text: 'a' }]];
+		for (const wrong of [[null], [[null]], [[{ text: 5 }]], [{}], 5]) {
+			const [checked] = checkedBlocks([table({}, { nestedTables: [{ rows }, { rows: wrong }] })]);
+			expect(checked).toEqual(table());
+		}
+		const kept = table({}, { nestedTables: [{ rows }] });
+		expect(checkedBlocks([kept])).toEqual([kept]);
+	});
+
+	it('leaves out a note whose tables in tables never end', () => {
+		const nested = (depth: number) => {
+			let block: Block = paragraph();
+			for (let level = 0; level < depth; level++) block = table({}, { sourceBlocks: [block] });
+			return parseNoteParts(JSON.stringify({ footnotes: [{ id: '1', blocks: [block] }] }));
+		};
+		expect(nested(20).footnotes).toHaveLength(1);
+		expect(nested(1000).footnotes).toEqual([]);
+	});
+
 	it('keeps tables and paragraphs in controls in a cell, and controls of rows', async () => {
 		const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
 		const sdt = (id: number, content: string) =>

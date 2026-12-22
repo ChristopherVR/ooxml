@@ -2754,8 +2754,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       each other. In a room, deleting a comment hides an answer written at the same time until the
       deletion is undone, and typing within half a second of a command that ends only the local
       history group (the Font dialog, for one) can join its undo step.
-      Values a co-author's editor puts in a note, header or footer that a save would refuse are left
-      out (`docx/ui/story-data.ts`), but nobody is told (Excel and PowerPoint show
+      Of what a co-author's editor puts in a note, header or footer, only the value itself that a
+      save would refuse is left out (`docx/ui/story-data.ts`): a tracked change with a bad date
+      stays a tracked change, without the date. But nobody is told (Excel and PowerPoint show
       `LEFT_OUT_MESSAGE`); a picture there whose image never arrives, a new header part with a name
       the writer does not take, and bad values in the body, still stop the save.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and

@@ -2,6 +2,7 @@
 import type { Comment } from './model';
 import { getW, isElement, parseReadOnly, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
 import { commentDisplayRuns } from './comment-text-runs';
+import { dateOf } from './parse-revisions';
 import { paragraphText, plainParagraphEditable } from './paragraph-text';
 import { W14_NS, W15_NS, W16CID_NS, W16CEX_NS } from './comment-parts';
 
@@ -45,7 +46,7 @@ export function parseComments(
 		if (initials) comment.initials = initials;
 		const dateUtc = element.getAttributeNS(WORD_DATE_UTC_NS, 'dateUtc');
 		if (dateUtc) modernDates.add(id);
-		const date = dateUtc || getW(element, 'date');
+		const date = dateUtc || dateOf(element);
 		if (date) comment.date = date;
 		const paraId = commentParagraphId(element);
 		if (paraId) paraIdToCommentId.set(paraId.toUpperCase(), id);

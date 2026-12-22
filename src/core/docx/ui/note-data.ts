@@ -9,18 +9,22 @@ export type NoteParts = Pick<DocumentModel, (typeof NOTE_KINDS)[number]>;
 const each = (value: unknown, test: (item: unknown) => boolean): boolean =>
 	Array.isArray(value) && value.every(test);
 
-function isBlock(value: unknown): value is Block {
+/** Tables in tables: more than any page has room for, and few enough to go through them all. */
+const MAX_DEPTH = 100;
+
+function isBlock(value: unknown, depth = 0): value is Block {
 	const block = value as Partial<Record<'type' | 'runs' | 'rows', unknown>> | null;
 	if (block?.type === 'paragraph')
 		return each(block.runs, (run) => typeof (run as { text?: unknown } | null)?.text === 'string');
 	return (
 		block?.type === 'table' &&
+		depth < MAX_DEPTH &&
 		each(block.rows, (row) =>
 			each(row, (cell) => {
 				const { paragraphs, sourceBlocks } = (cell ?? {}) as Record<string, unknown>;
 				return (
-					each(paragraphs, (item) => isBlock(item) && item.type === 'paragraph') &&
-					(sourceBlocks === undefined || each(sourceBlocks, isBlock))
+					each(paragraphs, (item) => isBlock(item, depth) && item.type === 'paragraph') &&
+					(sourceBlocks === undefined || each(sourceBlocks, (item) => isBlock(item, depth + 1)))
 				);
 			}),
 		)
@@ -28,7 +32,8 @@ function isBlock(value: unknown): value is Block {
 }
 
 export const isNote = (value: unknown): value is Note =>
-	typeof (value as Note | null)?.id === 'string' && each((value as Note).blocks, isBlock);
+	typeof (value as Note | null)?.id === 'string' &&
+	each((value as Note).blocks, (block) => isBlock(block));
 
 /** The value of a JSON text, undefined for anything else. */
 export function parseJson(text: unknown): unknown {

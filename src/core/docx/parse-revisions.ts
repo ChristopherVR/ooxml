@@ -71,13 +71,22 @@ export function isCommentReferenceRun(run: XmlElement): boolean {
 	);
 }
 
+/**
+ * `w:date`, as a save may write it (`xsd:dateTime`): some files hold a day without a time, or an
+ * offset without its colon. The source keeps what it says until its change is written anew.
+ */
+export const dateOf = (node: XmlElement): string | undefined =>
+	getW(node, 'date')
+		?.replace(/^\d{4}-\d\d-\d\d$/, '$&T00:00:00')
+		.replace(/(T.*[+-]\d\d)(\d\d)$/, '$1:$2');
+
 function revisionFrom(node: XmlElement, kind: Revision['kind']): Revision {
 	const revision: Revision = {
 		kind,
 		author: getW(node, 'author') || 'Unknown',
 		id: getW(node, 'id') ?? '0',
 	};
-	const date = getW(node, 'date');
+	const date = dateOf(node);
 	if (date) revision.date = date;
 	const dateUtc = node.getAttributeNS(WORD_DATE_UTC_NS, 'dateUtc');
 	if (dateUtc) revision.dateUtc = dateUtc;

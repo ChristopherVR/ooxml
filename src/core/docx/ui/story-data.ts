@@ -8,7 +8,7 @@ import type { ContentControl } from '../content-control-model';
 import { parseRuby } from '../ruby';
 import { MAX_GRID_SPAN } from '../table-grid';
 import { checkedTextEffects } from '../text-effect-data';
-import { Checker, type ValidationIssue } from '../validate-issues';
+import { Checker, isUnsignedInteger, type ValidationIssue } from '../validate-issues';
 import { validateParagraph, validateRun } from '../validate-paragraph';
 import { validateCell, validateTable } from '../validate-structure';
 import { parseXml } from '../xml';
@@ -116,7 +116,7 @@ const PARAGRAPH: Readonly<Record<string, Reader>> = {
 	...each(['sourceParagraphPropertiesXml', 'restoredParagraphPropertiesXml'], paragraphXml),
 	...each(['markRevision', 'markInsertion', 'numberingRevision'], revision),
 	...each(['frame', 'dropCap', 'numbering'], structure),
-	tabStops: every(isObject),
+	tabStops: (value) => (Array.isArray(value) ? value.filter(isObject) : undefined),
 	permissions: every(isObject),
 	bookmarks: every((name) => typeof name === 'string'),
 	bookmarkAnchors: when(
@@ -140,16 +140,18 @@ const TABLE: Readonly<Record<string, Reader>> = {
 	...SHARED,
 	...each(['look', 'cellMargins', 'floating'], structure),
 	gridRevision: revision,
-	grid: every(Number.isFinite),
+	grid: every(isUnsignedInteger),
 	rowProperties: when(Array.isArray),
 };
+const previewRows = every(every((cell) => isObject(cell) && typeof cell.text === 'string'));
 const CELL: Readonly<Record<string, Reader>> = {
 	...SHARED,
 	...controls('cell'),
 	cellRevision: revision,
 	gridSpan: columns,
 	margins: structure,
-	nestedTables: every((table) => isObject(table) && Array.isArray(table.rows)),
+	// Only this much of them is drawn, however deep the tables in them go.
+	nestedTables: every((table) => isObject(table) && previewRows(table.rows)),
 };
 
 /** `value` without the `fields` that do not hold what they may. */
@@ -165,14 +167,27 @@ function readable<T extends object>(value: T, fields: Readonly<Record<string, Re
 	return kept as T;
 }
 
-/** `value` without the fields a save refuses. */
+/** What a tab stop, dropped capital, list number or theme colour is nothing without. */
+const ESSENTIAL = /(\]\.(posTwips|align)|Cap\.(style|lines)|numbering\.\w+|\.token)$/;
+
+/** `value` without the fields a save refuses: whatever holds such a field keeps the others. */
 function savable<T extends object>(value: T, validate: (at: Checker, value: T) => void): T {
 	const issues: ValidationIssue[] = [];
 	validate(new Checker(issues, ''), value);
 	if (!issues.length) return value;
-	const kept = { ...value } as Record<string, unknown>;
-	for (const { path, field } of issues) delete kept[/^\.(\w+)/.exec(path)?.[1] ?? field];
-	return kept as T;
+	const kept = structuredClone(value) as T & Pick<Paragraph, 'tabStops'>;
+	for (const { path, field } of issues) {
+		const place = `${path}.${field}`;
+		const names = place.match(/\w+/g)!;
+		if (ESSENTIAL.test(place)) names.pop();
+		const last = names.pop()!;
+		let holder: unknown = kept;
+		for (const name of names) holder = (holder as Record<string, unknown> | undefined)?.[name];
+		if (holder) delete (holder as Record<string, unknown>)[last];
+	}
+	// Those left out are gaps in the list, which this passes over.
+	if (kept.tabStops) kept.tabStops = kept.tabStops.filter(isObject);
+	return kept;
 }
 
 function checkedRun(run: TextRun): TextRun {
