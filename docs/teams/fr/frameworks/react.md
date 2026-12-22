@@ -44,7 +44,7 @@ Les propriétés sont appliquées après chaque rendu, et seules les valeurs mod
 | `workspaceId` | `string`                                              | La salle partagée. Par défaut `demo`.                                                    |
 | `userName`    | `string`                                              | Nom affiché.                                                                             |
 | `userId`      | `string`                                              | Identifiant stable ; par défaut, un identifiant mémorisé dans ce navigateur.             |
-| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN` ; vide ou inconnue, c’est l’anglais.                           |
+| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`, `ja`, `ko` ; vide ou inconnue, c’est l’anglais.               |
 | `config`      | `TeamsServerConfig \| null`                           | Paramètres du serveur ; `null` les efface, l’omettre conserve le choix de l’application. |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Destination des pièces jointes.                                                          |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | Ouvrir vous-même un type de fichier.                                                     |

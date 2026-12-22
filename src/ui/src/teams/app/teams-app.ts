@@ -140,6 +140,8 @@ const knownTheme = (theme: string | null): TeamsTheme =>
 export class TeamsApp extends TeamsLitElement {
 	static override styles = [unsafeCSS(LOCAL_THEME), unsafeCSS(withTokens(css))];
 	static override properties = {
+		// Reflected: the shared theme picks the Japanese, Korean and Chinese interface fonts by it.
+		locale: { reflect: true },
 		workspaceId: { type: String, attribute: 'workspace-id' },
 		userName: { type: String, attribute: 'user-name' },
 		userId: { type: String, attribute: 'user-id' },

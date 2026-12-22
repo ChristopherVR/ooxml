@@ -89,7 +89,7 @@ export class TeamsWorkspaceComponent implements AfterViewInit, OnDestroy {
 	@SignalInput() readonly workspaceId = input<string>();
 	@SignalInput() readonly userName = input<string>();
 	@SignalInput() readonly userId = input<string>();
-	/** Display language: de, es, fr, zh-CN or en (the default). */
+	/** Display language: de, es, fr, zh-CN, ja, ko or en (the default). */
 	@SignalInput() readonly locale = input<string>();
 	/** Wins over the theme the person saved, which applies again once this is undefined. */
 	@SignalInput() readonly theme = input<TeamsProps['theme']>();

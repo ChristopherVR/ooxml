@@ -100,7 +100,7 @@ Open [Ada in Vue](https://christophervr.github.io/ooxml/teams/demo-vue/?name=Ada
 - **Local mode:** `mode: 'local'` needs no server; tabs of one browser share the workspace over
   `BroadcastChannel`. The live demos run this way.
 - **Accessible and localised:** F6 moves between regions and dialogs keep focus (checked with
-  axe-core); English, German, Spanish, French and Simplified Chinese (`locale`).
+  axe-core); English, German, Spanish, French, Simplified Chinese, Japanese and Korean (`locale`).
 
 ## Status and limits
 

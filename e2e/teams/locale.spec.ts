@@ -20,11 +20,13 @@ test('the locale prop translates the app shell, the rail and the composer', asyn
 	await expect(page.getByRole('button', { name: 'Settings and more' })).toHaveCount(0);
 });
 
-test('Simplified Chinese, French and Spanish ship too, and an unknown tag falls back to English', async ({
+test('Simplified Chinese, Japanese, Korean, French and Spanish ship too, and an unknown tag falls back to English', async ({
 	page,
 }) => {
 	for (const [locale, name] of [
 		['zh-CN', '应用栏'],
+		['ja', 'アプリ バー'],
+		['ko', '앱 바'],
 		['fr', "Barre d'applications"],
 		['es', 'Barra de aplicaciones'],
 		['en-GB', 'App bar'],

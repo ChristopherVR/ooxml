@@ -42,7 +42,7 @@ Las props se aplican después de cada render y solo llegan al elemento los valor
 | `workspaceId` | `string`                                              | La sala compartida. Por defecto `demo`.                                                   |
 | `userName`    | `string`                                              | Nombre para mostrar.                                                                      |
 | `userId`      | `string`                                              | Id estable; por defecto, uno recordado en este navegador.                                 |
-| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`; vacío o desconocido equivale al inglés.                        |
+| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`, `ja`, `ko`; vacío o desconocido equivale al inglés.            |
 | `config`      | `TeamsServerConfig \| null`                           | Ajustes del servidor; `null` los borra, y omitirlo mantiene la elección de la aplicación. |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Adónde van los adjuntos.                                                                  |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | Abre tú un tipo de archivo.                                                               |

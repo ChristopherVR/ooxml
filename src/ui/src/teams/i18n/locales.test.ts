@@ -9,8 +9,8 @@ const english = TEAMS_MESSAGES.en;
 const others = TEAMS_LOCALES.filter((locale) => locale !== 'en');
 
 describe('Teams dictionaries', () => {
-	it('ships English plus de, es, fr and zh-CN', () => {
-		expect([...TEAMS_LOCALES].sort()).toEqual(['de', 'en', 'es', 'fr', 'zh-CN']);
+	it('ships English plus de, es, fr, ja, ko and zh-CN', () => {
+		expect([...TEAMS_LOCALES].sort()).toEqual(['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-CN']);
 	});
 
 	it.each(others)('%s defines every English key and nothing else', (locale) => {
@@ -70,6 +70,8 @@ describe('teamsI18n', () => {
 		expect(normalizeTeamsLocale('zh-Hans')).toBe('zh-CN');
 		expect(normalizeTeamsLocale('fr_CA')).toBe('fr');
 		expect(normalizeTeamsLocale('zh-TW')).toBe('en');
+		expect(normalizeTeamsLocale('ja-JP')).toBe('ja');
+		expect(normalizeTeamsLocale('ko-KR')).toBe('ko');
 		expect(normalizeTeamsLocale('xx')).toBe('en');
 		expect(normalizeTeamsLocale('')).toBe('en');
 	});
@@ -87,6 +89,8 @@ describe('teamsI18n', () => {
 		expect(teamsI18n('de').tn('chat.replies', 1)).toBe('1 Antwort');
 		expect(teamsI18n('fr').tn('chat.replies', 0)).toBe('0 réponse');
 		expect(teamsI18n('zh-CN').tn('chat.replies', 5)).toBe('5 条回复');
+		expect(teamsI18n('ja').tn('chat.replies', 1)).toBe('1 件の返信');
+		expect(teamsI18n('ko').tn('chat.replies', 5)).toBe('회신 5개');
 	});
 
 	it('uses the browser date conventions until a locale is asked for', () => {

@@ -193,8 +193,8 @@ System, Light or Dark in its settings. See
 
 ## Localisation
 
-The UI ships in English, German, Spanish, French and Simplified Chinese: set `locale` (or the
-`locale` attribute) to `de`, `es`, `fr` or `zh-CN`; an empty or unknown tag means English. Text
+The UI ships in English, German, Spanish, French, Simplified Chinese, Japanese and Korean: set `locale` (or the
+`locale` attribute) to `de`, `es`, `fr`, `zh-CN`, `ja` or `ko`; an empty or unknown tag means English. Text
 people wrote is never translated.
 
 ## Status and limits

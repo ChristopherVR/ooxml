@@ -44,7 +44,7 @@ füllt seinen Container, daher braucht der Container eine Höhe.
 | `workspaceId` | `string`                                              | Der gemeinsame Raum. Standard `demo`.                                                    |
 | `userName`    | `string`                                              | Anzeigename.                                                                             |
 | `userId`      | `string`                                              | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                   |
-| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`; leer oder unbekannt bedeutet Englisch.                        |
+| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`, `ja`, `ko`; leer oder unbekannt bedeutet Englisch.            |
 | `config`      | `TeamsServerConfig \| null`                           | Servereinstellungen; `null` löscht sie, lässt man die Prop weg, bleibt die Wahl der App. |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Wohin Anhänge gehen.                                                                     |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | Einen Dateityp selbst öffnen.                                                            |

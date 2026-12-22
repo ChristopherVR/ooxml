@@ -199,7 +199,7 @@ clients credentials. TURN entries without credentials are rejected by `parseServ
 
 `<teams-app>` and every element in `src/ui/src/teams` take a `locale` (a BCP 47 tag such as `de`
 or `zh-CN`; the bindings pass it as the `locale` prop or input, the demos read `?locale=de`).
-English, German, Spanish, French and Simplified Chinese ship; an empty or unknown tag means
+English, German, Spanish, French, Simplified Chinese, Japanese and Korean ship; an empty or unknown tag means
 English. A Teams element without its own `locale` takes the nearest enclosing Teams element's, and
 a change on `<teams-app>` reaches everything it rendered.
 

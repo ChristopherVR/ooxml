@@ -163,6 +163,7 @@ describe('<teams-app locale>', () => {
 		el.locale = 'fr';
 		await settle(el);
 		expect(rail.getAttribute('aria-label')).toBe("Barre d'applications");
+		expect(el.getAttribute('locale')).toBe('fr');
 		el.setAttribute('locale', 'zh-CN');
 		await settle(el);
 		expect(rail.getAttribute('aria-label')).toBe('应用栏');

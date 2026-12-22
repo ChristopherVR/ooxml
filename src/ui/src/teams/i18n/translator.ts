@@ -45,6 +45,8 @@ const loaders: Readonly<Record<TranslatedLocale, () => Promise<MessageDictionary
 	es: () => import('./locales/es').then((m) => m.es),
 	fr: () => import('./locales/fr').then((m) => m.fr),
 	'zh-CN': () => import('./locales/zh-CN').then((m) => m.zhCN),
+	ja: () => import('./locales/ja').then((m) => m.ja),
+	ko: () => import('./locales/ko').then((m) => m.ko),
 };
 const loaded: Partial<Record<TranslatedLocale, MessageDictionary>> = {};
 const pending = new Map<TranslatedLocale, Promise<void>>();
@@ -68,6 +70,12 @@ export const TEAMS_MESSAGES: Readonly<Record<TeamsLocale, MessageDictionary>> = 
 	},
 	get 'zh-CN'() {
 		return loaded['zh-CN'] ?? en;
+	},
+	get ja() {
+		return loaded.ja ?? en;
+	},
+	get ko() {
+		return loaded.ko ?? en;
 	},
 };
 

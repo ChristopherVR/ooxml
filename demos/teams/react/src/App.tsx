@@ -10,7 +10,7 @@ const params = new URLSearchParams(location.search);
 const name = params.get('name') ?? 'Ada';
 const userId = params.get('id') ?? `demo-${name.toLowerCase()}`;
 const workspaceId = params.get('room') ?? 'react-demo';
-// ?locale=de shows the whole app in German; en, de, es, fr and zh-CN ship.
+// ?locale=de shows the whole app in German; en, de, es, fr, zh-CN, ja and ko ship.
 const locale = params.get('locale') ?? '';
 const panelDemo = params.get('panel') === '1';
 const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];

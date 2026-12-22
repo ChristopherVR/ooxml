@@ -1,0 +1,38 @@
+// 核心以英文表述的通知和错误的简体中文版本。
+import type { enCore } from '../en/core';
+
+export const koCore: Record<keyof typeof enCore, string> = {
+	'core.callFull': '통화가 가득 찼습니다(참가자 최대 {max}명)',
+	'core.cameraUnavailable': '카메라를 사용할 수 없습니다',
+	'core.cannotPin': '이 메시지는 고정할 수 없습니다',
+	'core.cannotSaveFile': '이 파일은 채널에 저장할 수 없습니다',
+	'core.channelGone': '이 채널은 더 이상 사용할 수 없습니다',
+	'core.channelGoneUploaded':
+		'이 채널은 더 이상 사용할 수 없습니다. 업로드한 파일이 공유되지 않았습니다',
+	'core.chatNotCreated': '채팅을 만들 수 없습니다',
+	'core.chooseFiles': '1개에서 {max}개 사이의 파일을 선택하세요',
+	'core.configureStorage': '파일을 공유하기 전에 파일 저장소를 구성하세요',
+	'core.editNotApplied': '편집 내용이 적용되지 않았습니다. 임시 메시지는 유지됩니다',
+	'core.fileGone': '이 파일은 더 이상 사용할 수 없습니다',
+	'core.fileNotUploaded': '파일을 업로드할 수 없습니다',
+	'core.filesNotShared': '파일을 공유할 수 없습니다',
+	'core.invalidFileUrl': '서버에서 잘못된 파일 URL을 반환했습니다',
+	'core.linkFailed': '링크 실패({status})',
+	'core.loadFailed': '콘텐츠를 로드할 수 없습니다({status})',
+	'core.meetingInvalid': '모임에는 제목과 시작 이후의 종료 시간이 필요합니다(최대 24시간)',
+	'core.meetingUnavailable': '이 모임을 사용할 수 없습니다',
+	'core.openFailed': '파일을 열 수 없습니다',
+	'core.organizerCancel': '구성 도우미만 모임을 취소할 수 있습니다',
+	'core.organizerCancelOccurrence': '구성 도우미만 모임의 한 일정을 취소할 수 있습니다',
+	'core.organizerChange': '구성 도우미만 모임을 변경할 수 있습니다',
+	'core.organizerChangeOccurrence': '구성 도우미만 모임의 한 일정을 변경할 수 있습니다',
+	'core.personUnavailable': '이 사람과는 채팅할 수 없습니다',
+	'core.pickPerson': '한 명 이상을 선택하세요',
+	'core.reattachDrafts': '보내기 전에 누락된 임시 첨부 파일을 다시 첨부하거나 삭제하세요',
+	'core.sendCanceled': '메시지 보내기가 취소되었습니다. 메시지는 임시 메시지에 저장되었습니다.',
+	'core.sendFailed': '메시지가 전송되지 않았습니다: {reason}. 임시 메시지에 저장되었습니다.',
+	'core.streamingUnavailable': '콘텐츠 스트리밍을 사용할 수 없습니다',
+	'core.tooLarge': '콘텐츠가 너무 커서 미리 볼 수 없습니다',
+	'core.uploadFailed': '업로드 실패({status})',
+	'core.workbookName': '통합 문서 이름을 입력하세요',
+};

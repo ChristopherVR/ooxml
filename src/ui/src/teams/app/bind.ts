@@ -38,7 +38,7 @@ export interface TeamsProps {
 	userName?: string;
 	/** Stable id for authorship. Defaults to one remembered in this browser. */
 	userId?: string;
-	/** Display language: a BCP 47 tag such as `de` or `zh-CN`. English, German, Spanish, French and Simplified Chinese ship; empty or unknown means English. */
+	/** Display language: a BCP 47 tag such as `de` or `zh-CN`. English, German, Spanish, French, Simplified Chinese, Japanese and Korean ship; empty or unknown means English. */
 	locale?: string;
 	/**
 	 * The host's theme; `auto` follows the page. It wins over the theme the person saved in the

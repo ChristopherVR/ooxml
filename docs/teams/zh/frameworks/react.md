@@ -41,7 +41,7 @@ export function Workspace({ config }) {
 | `workspaceId` | `string`                                              | 共享房间。默认为 `demo`。                                           |
 | `userName`    | `string`                                              | 显示名称。                                                          |
 | `userId`      | `string`                                              | 稳定的 id；默认使用此浏览器中记住的 id。                            |
-| `locale`      | `string`                                              | `de`、`es`、`fr`、`zh-CN`；为空或未知时使用英语。                   |
+| `locale`      | `string`                                              | `de`、`es`、`fr`、`zh-CN`、`ja`、`ko`；为空或未知时使用英语。       |
 | `config`      | `TeamsServerConfig \| null`                           | 服务器设置；`null` 会清除设置，省略该属性则保留应用中的选择。       |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | 附件的去向。                                                        |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | 由你自行打开某种文件类型。                                          |

@@ -44,7 +44,7 @@ fills its container, so give the container a height.
 | `workspaceId` | `string`                                              | The shared room. Default `demo`.                                                |
 | `userName`    | `string`                                              | Display name.                                                                   |
 | `userId`      | `string`                                              | Stable id; by default one remembered in this browser.                           |
-| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`; empty or unknown means English.                      |
+| `locale`      | `string`                                              | `de`, `es`, `fr`, `zh-CN`, `ja`, `ko`; empty or unknown means English.          |
 | `config`      | `TeamsServerConfig \| null`                           | Server settings; `null` clears them, leaving it out keeps the app's choice.     |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Where attachments go.                                                           |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | Open a file kind yourself.                                                      |

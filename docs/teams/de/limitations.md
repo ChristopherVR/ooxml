@@ -75,7 +75,7 @@ nativen Vorschau; ein Host kann stattdessen eine eingebettete Viewer-Seite berei
 Das Öffnen einer Datei in der Vorschau des Hauptarbeitsbereichs setzt den Fokus auf ihren Dateinamen. Das Laden des Inhalts verschiebt den Fokus nicht erneut.
 Das Schließen einer aus Geteilt oder Dateien geöffneten Vorschau setzt den Fokus auf die Zeile dieser Datei zurück oder auf die Suche, wenn die Zeile nicht mehr vorhanden ist.
 In einer Präsentationsvorschau bleibt der Fokus auf dem Navigationselement, wenn die erste oder letzte Folie erreicht ist.
-Textlesevorgänge sind auf 2 MiB und native Office-Lesevorgänge auf 32 MiB begrenzt. Die Oberfläche gibt es auf Englisch, Deutsch, Spanisch, Französisch und in vereinfachtem Chinesisch (Eigenschaft `locale`); von Personen geschriebener Text wird nie übersetzt.
+Textlesevorgänge sind auf 2 MiB und native Office-Lesevorgänge auf 32 MiB begrenzt. Die Oberfläche gibt es auf Englisch, Deutsch, Spanisch, Französisch, in vereinfachtem Chinesisch, Japanisch und Koreanisch (Eigenschaft `locale`); von Personen geschriebener Text wird nie übersetzt.
 
 Die Dateiansichten unterstützen direktes Hochladen, das Anlegen leerer Excel-Dateien und die Metadatensuche, wenn
 Speicher konfiguriert ist. In Geteilt zeigt die aktuelle Sortierspalte Hilfstechnologien ihre Richtung an.

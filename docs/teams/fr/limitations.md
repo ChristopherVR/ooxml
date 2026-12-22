@@ -77,7 +77,7 @@ aperçu natif ; un hôte peut aussi fournir une page de visionneuse intégrée. 
 volet. L’ouverture d’un fichier dans l’aperçu de l’espace de travail principal place le focus sur son nom de fichier. Le chargement du contenu ne déplace plus le focus.
 Fermer un aperçu ouvert depuis Partagés ou Fichiers rend le focus à la ligne de son fichier, ou à la Recherche si la ligne n’existe plus.
 Dans l’aperçu d’une présentation, atteindre la première ou la dernière diapositive garde le focus sur le contrôle de navigation.
-La lecture de texte est limitée à 2 Mio et celle des fichiers Office natifs à 32 Mio. L’interface existe en anglais, allemand, espagnol, français et chinois simplifié (propriété `locale`) ; le texte écrit par les personnes n’est jamais traduit.
+La lecture de texte est limitée à 2 Mio et celle des fichiers Office natifs à 32 Mio. L’interface existe en anglais, allemand, espagnol, français, chinois simplifié, japonais et coréen (propriété `locale`) ; le texte écrit par les personnes n’est jamais traduit.
 
 Les vues Fichiers permettent l’envoi direct, la création d’un classeur Excel vierge et la recherche
 dans les métadonnées lorsque le stockage est configuré. Dans Partagés, la colonne de tri actuelle expose son sens aux technologies d’assistance.

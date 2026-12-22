@@ -112,7 +112,7 @@ const TeamsBinding = defineVueBinding({
 		workspaceId: String,
 		userName: String,
 		userId: String,
-		/** Display language: de, es, fr, zh-CN or en (the default). */
+		/** Display language: de, es, fr, zh-CN, ja, ko or en (the default). */
 		locale: String,
 		/** Wins over the theme the person saved, which applies again once this is undefined. */
 		theme: String as PropType<TeamsProps['theme']>,

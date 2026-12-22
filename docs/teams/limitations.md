@@ -76,7 +76,7 @@ Opening a file in the main workspace preview focuses its filename. Loading the c
 Closing a preview opened from Shared or Files restores focus to its file row, or to Search if the row is gone.
 In a presentation preview, reaching the first or last slide keeps focus on the navigation control.
 Text reads are limited to 2 MiB and native Office reads to 32 MiB. The interface is available in
-English, German, Spanish, French and Simplified Chinese (the `locale` prop); text people wrote is
+English, German, Spanish, French, Simplified Chinese, Japanese and Korean (the `locale` prop); text people wrote is
 never translated.
 
 Files views support direct upload, blank Excel creation and metadata search when
