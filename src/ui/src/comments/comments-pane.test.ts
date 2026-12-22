@@ -48,6 +48,32 @@ function key(target: HTMLElement, name: string) {
 }
 
 describe('office-ui-comments-pane rendering', () => {
+	it('marks a part of one comment, across its formatted runs, and leaves the text as it was', () => {
+		const el = pane((p) => {
+			p.threads = [
+				{
+					id: 't',
+					resolved: false,
+					comments: [
+						{
+							id: 'c1',
+							author: 'Ada',
+							text: 'one two three',
+							displayRuns: [{ text: 'one t', bold: true }, { text: 'wo three' }],
+						},
+						{ id: 'c2', author: 'Ada', text: 'one two three' },
+					],
+				},
+			];
+			p.highlight = { commentId: 'c1', start: 4, length: 3 };
+		});
+		const marks = [...root(el).querySelectorAll('mark.match')];
+		expect(marks.map((mark) => mark.textContent)).toEqual(['t', 'wo']);
+		expect(marks[0]!.closest('strong')).not.toBeNull();
+		const texts = [...root(el).querySelectorAll('.text')].map((text) => text.textContent);
+		expect(texts).toEqual(['one two three', 'one two three']);
+	});
+
 	it('draws threads with avatar, author, time, text and replies, keeping text as text', () => {
 		const el = pane((p) => (p.locale = 'en-US'));
 		expect(cards(el).map((card) => card.dataset.threadId)).toEqual(['t1', 't2', 't3']);

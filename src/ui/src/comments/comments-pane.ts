@@ -11,11 +11,17 @@ import {
 	formatCommentTime,
 	type OfficeComment,
 	type OfficeCommentBlock,
+	type OfficeCommentHighlight,
 	type OfficeCommentRun,
 	type OfficeCommentThread,
 	type OfficeCommentsClassNames,
 	type OfficeCommentsLabels,
 } from './types';
+
+/** Draws the next piece of a comment's text. */
+type MarkText = (text: string) => unknown;
+/** Stands for the line break between paragraphs in the comment's plain text. */
+const PARAGRAPH_END = { text: '\n' } satisfies OfficeCommentRun;
 
 const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
 
@@ -28,6 +34,7 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  * (`thread-select`) so the product can go to its anchor. Escape is left to the host.
  *
  * Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled),
+ * `highlight` (a part of a comment's text to mark; `revealHighlight()` scrolls to it),
  * `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`,
  * `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out),
  * `checkEdit` (host hook: why an edit cannot be saved; the draft stays open),
@@ -42,6 +49,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	static override properties = {
 		threads: { attribute: false },
 		activeThreadId: { attribute: 'active-thread-id', type: String },
+		highlight: { attribute: false },
 		readOnly: { attribute: 'read-only', ...flag },
 		listOnly: { attribute: 'list-only', ...flag },
 		closable: flag,
@@ -56,6 +64,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	};
 	declare threads: readonly OfficeCommentThread[];
 	declare activeThreadId: string | null;
+	declare highlight: OfficeCommentHighlight | null;
 	declare readOnly: boolean;
 	declare listOnly: boolean;
 	declare closable: boolean;
@@ -78,6 +87,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		super();
 		this.threads = [];
 		this.activeThreadId = null;
+		this.highlight = null;
 		this.readOnly = false;
 		this.listOnly = false;
 		this.closable = false;
@@ -122,6 +132,13 @@ export class OfficeUiCommentsPane extends OfficeElement {
 			this.card(this.rovingId) ?? this.renderRoot.querySelector<HTMLElement>('textarea');
 		if (target) target.focus(options);
 		else super.focus(options);
+	}
+
+	/** Scrolls the highlighted text into view. */
+	revealHighlight(): void {
+		this.renderRoot
+			.querySelector<HTMLElement>('mark.match')
+			?.scrollIntoView?.({ block: 'nearest' });
 	}
 
 	/** Start composing even when the pane already has a selected thread. */
@@ -260,8 +277,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		>`;
 	}
 
-	private renderRun(run: OfficeCommentRun): string | TemplateResult {
-		let value: string | TemplateResult = run.text;
+	private renderRun(run: OfficeCommentRun, next: MarkText): unknown {
+		let value = next(run.text);
 		if (run.bold) value = html`<strong>${value}</strong>`;
 		if (run.italic) value = html`<em>${value}</em>`;
 		if (run.underline)
@@ -274,17 +291,21 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		return value;
 	}
 
-	private renderBlocks(blocks: readonly OfficeCommentBlock[]): TemplateResult[] {
+	private renderBlocks(blocks: readonly OfficeCommentBlock[], next: MarkText): TemplateResult[] {
 		return blocks.map((block) =>
 			block.kind === 'table'
 				? html`<table
 						><tbody
-							>${block.rows.map((row) => html`<tr>${row.map((cell) => html`<td>${this.renderBlocks(cell)}</td>`)}</tr>`)}</tbody
+							>${block.rows.map((row) => html`<tr>${row.map((cell) => html`<td>${this.renderBlocks(cell, next)}</td>`)}</tr>`)}</tbody
 						></table
 					>`
 				: html`<p class="text"
-						>${block.items.map((item) => {
-							if (!('picture' in item)) return this.renderRun(item);
+						>${[...block.items, PARAGRAPH_END].map((item) => {
+							if (item === PARAGRAPH_END) {
+								next('\n');
+								return nothing;
+							}
+							if (!('picture' in item)) return this.renderRun(item, next);
 							const { url, alt, widthPx, heightPx } = item.picture;
 							return url
 								? html`<img src=${url} alt=${alt} width=${widthPx} height=${heightPx} />`
@@ -294,18 +315,43 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		);
 	}
 
+	/** `text`, which starts at `offset` of the comment, with the highlighted part marked. */
+	private marked(comment: OfficeComment, text: string, offset: number): unknown {
+		const highlight = this.highlight;
+		if (highlight?.commentId !== comment.id) return text;
+		const from = Math.max(highlight.start - offset, 0);
+		const to = Math.min(highlight.start + highlight.length - offset, text.length);
+		if (from >= to) return text;
+		return [
+			text.slice(0, from),
+			html`<mark class="match">${text.slice(from, to)}</mark>`,
+			text.slice(to),
+		];
+	}
+
+	/** Marks the highlighted part in the text of `comment`, given piece by piece from its start. */
+	private marker(comment: OfficeComment): MarkText {
+		let offset = 0;
+		return (text) => {
+			const part = this.marked(comment, text, offset);
+			offset += text.length;
+			return part;
+		};
+	}
+
 	/** Use the plain text if the displayed runs are stale. */
 	private commentBody(comment: OfficeComment): unknown {
+		const next = this.marker(comment);
 		if (
 			!comment.mentions?.length &&
 			comment.displayRuns?.map((run) => run.text).join('') === comment.text
 		)
-			return comment.displayRuns.map((run) => this.renderRun(run));
-		if (!comment.mentions?.length) return comment.text;
+			return comment.displayRuns.map((run) => this.renderRun(run, next));
+		if (!comment.mentions?.length) return next(comment.text);
 		return commentSegments(comment.text, comment.mentions).map((segment) =>
 			segment.kind === 'mention'
-				? html`<span class="mention" data-mention="">${segment.text}</span>`
-				: segment.text,
+				? html`<span class="mention" data-mention="">${next(segment.text)}</span>`
+				: next(segment.text),
 		);
 	}
 
@@ -339,7 +385,9 @@ export class OfficeUiCommentsPane extends OfficeElement {
 						></div
 					>`
 				: comment.content
-					? html`<div class="content">${this.renderBlocks(comment.content)}</div>`
+					? html`<div class="content"
+							>${this.renderBlocks(comment.content, this.marker(comment))}</div
+						>`
 					: html`<p class="text">${this.commentBody(comment)}</p>`;
 		return html`<div
 			class="comment ${first ? 'root' : 'reply'} ${this.classNames.comment ?? ''}"

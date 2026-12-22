@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, undoDepth } from 'prosemirror-history';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { scopeLabel, storyLabel } from './search-panel-options';
@@ -55,13 +55,28 @@ describe('Find across stories', () => {
 		const { search, host, view } = fixture();
 		search.search('zq');
 		for (let step = 0; step < 8; step++) search.findNext();
-		expect(host.showComment).toHaveBeenLastCalledWith('10');
+		expect(host.showComment).toHaveBeenLastCalledWith('10', { start: 0, length: 2 });
 		expect(search.status).toMatchObject({ active: 8, story: { kind: 'comment' } });
 		search.refresh();
 		expect(search.status.active).toBe(8);
 		search.findNext();
-		expect(host.showComment).toHaveBeenLastCalledWith('11');
+		expect(host.showComment).toHaveBeenLastCalledWith('11', { start: 0, length: 2 });
 		expect(search.status.active).toBe(9);
+		view.destroy();
+	});
+
+	it('says where in a comment of several lines the match is, and withdraws the mark', () => {
+		const { search, host, view } = fixture();
+		const clearComment = vi.fn();
+		host.clearComment = clearComment;
+		search.search('line');
+		search.findNext();
+		// "zq mine", a line break, "second ", then the match.
+		expect(host.showComment).toHaveBeenLastCalledWith('10', { start: 15, length: 4 });
+		expect(clearComment).toHaveBeenCalledTimes(1);
+		search.search('body');
+		search.findNext();
+		expect(clearComment).toHaveBeenCalledTimes(3);
 		view.destroy();
 	});
 

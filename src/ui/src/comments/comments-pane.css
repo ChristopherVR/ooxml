@@ -186,6 +186,10 @@ u.underline-wavy {
 	color: var(--office-accent, #0f6cbd);
 	font-weight: var(--office-font-weight-medium);
 }
+mark.match {
+	background: var(--office-accent);
+	color: var(--office-accent-foreground);
+}
 .actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -207,5 +211,10 @@ button:focus-visible {
 	}
 	.avatar {
 		border: var(--office-border-width) solid CanvasText;
+	}
+	mark.match {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
 	}
 }

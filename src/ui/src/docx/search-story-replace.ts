@@ -39,8 +39,13 @@ export interface SearchStoryHost {
 	closeStory(): void;
 	/** Headers, footers and notes are locked in collaboration and forms protection. */
 	canEditStories(): boolean;
-	/** Shows a comment (the Comments pane on its thread, its anchor selected). */
-	showComment?(id: string): void;
+	/**
+	 * Shows a comment (the Comments pane on its thread, its anchor selected) with `match`, a range of
+	 * the comment's text, marked.
+	 */
+	showComment?(id: string, match: { start: number; length: number }): void;
+	/** Takes the mark `showComment` left away. */
+	clearComment?(): void;
 	/**
 	 * The reviewer Replace changes comments as: a comment changes only when this author may edit it.
 	 * Undefined while comments are locked.

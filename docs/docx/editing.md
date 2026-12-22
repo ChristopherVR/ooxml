@@ -31,6 +31,8 @@ character) into the focused field. Escape closes the panel and returns focus to 
 document. In a plain search, White Space (`^w`) matches a run of spaces, nonbreaking spaces
 and tabs. It is not available with **Use wildcards**.
 
+A match in a comment opens the Comments pane and marks the found text in that comment.
+
 Wildcards follow Word's syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`,
 `{n,m}`, `( )` groups and `\` escapes). With wildcards on, the whole-word, prefix,
 suffix and ignore options are disabled, as in Word. In **Replace with**, `\1` to `\9`

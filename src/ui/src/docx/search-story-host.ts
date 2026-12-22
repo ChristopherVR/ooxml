@@ -4,7 +4,7 @@ import type { SearchStoryHost } from './search-story-replace';
 /**
  * The editor's stories for Find. Headers, footers and notes open on the continuous surface (the
  * Draft view), so a match in one switches Print Layout to it, as the Navigation pane's headings do.
- * A comment match opens the Comments pane on its thread.
+ * A comment match opens the Comments pane on its thread, with the match marked in the comment.
  */
 export function editorSearchStories(core: EditorCore): SearchStoryHost {
 	const { parts } = core;
@@ -23,7 +23,8 @@ export function editorSearchStories(core: EditorCore): SearchStoryHost {
 			if (parts.activeView()) parts.closeOpenStory(false);
 		},
 		canEditStories: () => core.host.canEditOutsideBody(),
-		showComment: (id) => core.shell.review?.showComment(id),
+		showComment: (id, match) => core.shell.review?.showComment(id, match),
+		clearComment: () => core.shell.review?.clearCommentMatch(),
 		// Comments shared through a collaboration room change through the room, not the body's history.
 		commentAuthor: () =>
 			core.canEditBody() && !core.collab.active ? core.reviewAuthor : undefined,

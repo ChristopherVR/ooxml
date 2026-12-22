@@ -136,13 +136,19 @@ export class ReviewController {
 
 	/**
 	 * Find's way to a comment: the caret goes to its thread's anchored text, so the Comments pane,
-	 * opened, marks that thread.
+	 * opened, marks that thread, and `match` (characters of the comment's text) is marked in it.
 	 */
-	showComment(id: string): void {
+	showComment(id: string, match?: { start: number; length: number }): void {
 		const comment = (this.host.getModel().comments ?? []).find((entry) => entry.id === id);
 		this.goToAnchor(comment?.parentId ?? id);
 		this.commentsPanel.open();
 		this.host.refresh();
+		this.commentsPanel.highlight(match ? { commentId: id, ...match } : null);
+	}
+
+	/** Takes away the mark `showComment` left on a comment's text. */
+	clearCommentMatch(): void {
+		this.commentsPanel.highlight(null);
 	}
 
 	/** Moves the caret to the start of a thread's anchored text (the pane keeps focus). */

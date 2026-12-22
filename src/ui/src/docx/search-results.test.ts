@@ -86,7 +86,7 @@ describe('Find In and the Navigation pane results', () => {
 		expect(results[0]?.querySelector('strong')?.textContent).toBe('zq');
 		expect(results[0]?.textContent).toBe('zq body ');
 		results[7]!.click();
-		expect(host.showComment).toHaveBeenLastCalledWith('10');
+		expect(host.showComment).toHaveBeenLastCalledWith('10', { start: 0, length: 2 });
 		expect(results[7]?.getAttribute('aria-current')).toBe('true');
 		input.value = '';
 		input.dispatchEvent(new Event('input'));

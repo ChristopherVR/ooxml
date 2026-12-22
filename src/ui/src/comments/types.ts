@@ -47,6 +47,14 @@ export type OfficeCommentBlock =
 	| { kind: 'table'; rows: readonly (readonly (readonly OfficeCommentBlock[])[])[] };
 
 /** A conversation anchored to one place in the document: its first comment and the replies. */
+/** A part of one comment's text the pane marks, such as a Find match. */
+export interface OfficeCommentHighlight {
+	commentId: string;
+	/** Characters of the comment's plain text. */
+	start: number;
+	length: number;
+}
+
 export interface OfficeCommentThread {
 	id: string;
 	/** Where the thread is anchored, shown above it (a cell address, a slide, a quote). */

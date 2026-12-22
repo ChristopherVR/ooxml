@@ -4,6 +4,7 @@ import { shownCommentContent, withCommentParagraphs, type CommentBlock } from 'o
 import { defineCommentsPane, type OfficeUiCommentsPane } from '../comments/comments-pane';
 import type {
 	OfficeCommentBlock,
+	OfficeCommentHighlight,
 	OfficeCommentThread,
 	OfficeCommentsLabels,
 } from '../comments/types';
@@ -35,6 +36,8 @@ export interface CommentsPanelHandle {
 	open(compose?: boolean): void;
 	close(): void;
 	refresh(): void;
+	/** Marks a part of one comment's text and scrolls to it; `null` takes the mark away. */
+	highlight(range: OfficeCommentHighlight | null): void;
 	setLocale(locale: string): void;
 	readonly isOpen: boolean;
 }
@@ -164,6 +167,10 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	panel.addEventListener('comments-close', () => close());
 
 	let isOpen = false;
+	/** The text the marked comment had, so an edit of it takes the mark away. */
+	let markedText: string | undefined;
+	const textOf = (id: string) =>
+		(options.getModel().comments ?? []).find((comment) => comment.id === id)?.text;
 	function close() {
 		isOpen = false;
 		panel.hidden = true;
@@ -189,6 +196,7 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 				: undefined;
 		};
 		panel.activeThreadId = options.activeId?.() ?? null;
+		if (panel.highlight && textOf(panel.highlight.commentId) !== markedText) panel.highlight = null;
 		panel.threads = wordCommentThreads(comments, (comment) => {
 			// A pasted copy has an id of its own and shows what it was copied from.
 			const source = [comment.id, comment.copiedFromId].find(
@@ -212,6 +220,11 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 		},
 		close,
 		refresh,
+		highlight(range) {
+			markedText = range ? textOf(range.commentId) : undefined;
+			panel.highlight = range;
+			if (range) panel.revealHighlight();
+		},
 		setLocale(value: string) {
 			locale = normalizeEditorLocale(value);
 			panel.setAttribute('aria-label', translate(locale, 'Comments'));

@@ -123,6 +123,7 @@ export class SearchController {
 	}
 
 	search(query: string, options: SearchOptions = this.options): SearchStatus {
+		if (query !== this.query) this.stories?.clearComment?.();
 		this.query = query;
 		this.options = options;
 		return this.refresh();
@@ -152,6 +153,11 @@ export class SearchController {
 		}
 		this.activeIndex = this.indexAtSelection();
 		return this.status;
+	}
+
+	/** Takes away the mark on a comment match; Find closing leaves nothing marked. */
+	clearMarks(): void {
+		this.stories?.clearComment?.();
 	}
 
 	findNext(): SearchMatch | null {
@@ -269,9 +275,10 @@ export class SearchController {
 		// Selecting re-enters `refresh` through the editor's change handlers, so the placed match is
 		// recorded before the next refresh reads it and the active index is settled afterwards.
 		const { story } = unit;
+		if (story.kind !== 'comment') this.stories?.clearComment?.();
 		if (unit.key === 'main' || story.kind === 'textBoxes' || story.kind === 'comment') {
 			this.stories?.closeStory();
-			if (story.kind === 'comment') this.stories?.showComment?.(story.id);
+			if (story.kind === 'comment') this.stories?.showComment?.(story.id, commentRange(match));
 			else {
 				const { doc } = view.state;
 				const selection =
@@ -317,6 +324,12 @@ export class SearchController {
 			return 0;
 		}
 	}
+}
+
+/** A comment match as characters of the comment's text, whose lines are the unit's paragraphs. */
+function commentRange({ unit, from, to }: StoryMatch): { start: number; length: number } {
+	const start = unit.doc.textBetween(0, from, '\n').length;
+	return { start, length: unit.doc.textBetween(0, to, '\n').length - start };
 }
 
 /** Every match of a query in the document, as ranges (Find without its replacement details). */

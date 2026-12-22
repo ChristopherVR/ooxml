@@ -311,6 +311,7 @@ for (const framework of ['vanilla', 'react']) {
 		await expect(
 			editor.getByRole('complementary', { name: 'Comments', exact: true }),
 		).toBeVisible();
+		await expect(editor.locator('.dve-comments-panel mark.match')).toHaveText('zq');
 		await scope.selectOption('headersFooters');
 		await expect(status).toHaveText('2 matches');
 		// The text box inside the header is searched with it, and opens the header.

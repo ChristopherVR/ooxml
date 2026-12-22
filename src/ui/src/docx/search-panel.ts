@@ -285,6 +285,7 @@ export function createSearchPanel(
 	const closePanel = () => {
 		isOpen = false;
 		panel.hidden = true;
+		controller.clearMarks();
 		options.onClose?.();
 	};
 	close.addEventListener('click', closePanel);
