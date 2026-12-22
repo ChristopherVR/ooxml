@@ -27,11 +27,20 @@ afterEach(() => {
 const viewOf = (editor: DocxEditorElement) => (editor as unknown as { view: EditorView }).view;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-function room(names: readonly string[]) {
+/** Who comes first in the room: Yjs puts what two people wrote in one place in this order. */
+const ORDERS = [
+	[1, 2, 3],
+	[2, 1, 3],
+];
+
+function room(names: readonly string[], ids: readonly number[]) {
 	let online = true;
 	const hub = createMemoryHub({ filter: () => online });
-	const joined = names.map((name) => {
+	const joined = names.map((name, index) => {
+		const doc = new Y.Doc();
+		doc.clientID = ids[index]!;
 		const session = createCollabSession({
+			doc,
 			roomId: 'word',
 			provider: transportProvider({ transport: hub.createTransport('word') }),
 			user: { name, ...(name === 'Viewer' && { role: 'viewer' as const }) },
@@ -134,11 +143,25 @@ const MOVES: [string, Move][] = [
 	]),
 ];
 
+const CASES = ORDERS.flatMap((ids) =>
+	MOVES.map(([name, move]) => [`${name}, ${ids[0]! < ids[1]! ? 'Ada' : 'Bob'} first`, move, ids]),
+) as [name: string, move: Move, ids: number[]][];
+
+/** The moves after which two paragraphs have one id; Yjs merges the others into what was there. */
+const REPEATS = [
+	'cut and pasted to the same place, Ada first',
+	'cut and pasted to the same place, Bob first',
+	'dragged, 1 to 0 and 1 to 3, Ada first',
+	'dragged, 1 to 0 and 1 to 3, Bob first',
+	'dragged, 2 to 0 and 1 to 3, Ada first',
+	'dragged, 0 to 2 and 0 to 3, Bob first',
+];
+
 describe('a room where only a viewer is left', () => {
-	it.each(MOVES)(
+	it.each(CASES)(
 		'gives the saved copy ids of its own and leaves the room as it is: %s',
-		async (_name, move) => {
-			const { editors: all, sessions: joined, leave } = room(['Ada', 'Bob', 'Viewer']);
+		async (name, move, ids) => {
+			const { editors: all, sessions: joined, leave } = room(['Ada', 'Bob', 'Viewer'], ids);
 			await settle();
 			leave();
 			move(viewOf(all[0]!), viewOf(all[1]!));
@@ -148,7 +171,7 @@ describe('a room where only a viewer is left', () => {
 			await settle();
 			const editor = all[2]!;
 			const shown = paragraphs(viewOf(editor));
-			expect(new Set(shown.map(({ id }) => id)).size).toBeLessThan(shown.length);
+			expect(new Set(shown.map(({ id }) => id)).size < shown.length).toBe(REPEATS.includes(name));
 			const before = Y.encodeStateVector(viewer!);
 			for (let time = 0; time < 2; time++) {
 				const { model } = await loadDocx(await editor.saveBytes());
@@ -165,8 +188,8 @@ describe('a room where only a viewer is left', () => {
 });
 
 describe('text two people moved while apart', () => {
-	it.each(MOVES)('is kept with ids of its own and can be saved: %s', async (name, move) => {
-		const { editors: all, leave, meet } = room(['Ada', 'Bob', 'Viewer']);
+	it.each(CASES)('is kept with ids of its own and can be saved: %s', async (name, move, ids) => {
+		const { editors: all, leave, meet } = room(['Ada', 'Bob', 'Viewer'], ids);
 		const [ada, bob] = all.map(viewOf);
 		await settle();
 		leave();
