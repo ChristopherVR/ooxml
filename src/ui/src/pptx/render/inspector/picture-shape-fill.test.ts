@@ -48,6 +48,15 @@ describe('the Fill section of a picture-filled shape', () => {
 		expect(patch).not.toHaveProperty('shapeStyle');
 	});
 
+	it('leaves a mark of a switch to stretch that a room keeps', () => {
+		const element = shape({ tileScaleX: 1, tileScaleY: 1 });
+		const patch = formatEditPatch(element, {
+			shapeStyle: pictureFillModeChange(shapeFillStyleOf(element), 'stretch'),
+		});
+		expect(patch).toMatchObject({ fillRectLeft: 0 });
+		expect('tileScaleX' in patch && patch.tileScaleX).toBeUndefined();
+	});
+
 	it('takes the edit to the other shapes of a selection', () => {
 		const element = shape({ tileScaleX: 1 });
 		const other = shape({ id: 'b' });

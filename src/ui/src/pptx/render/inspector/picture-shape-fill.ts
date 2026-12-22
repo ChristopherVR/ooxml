@@ -110,6 +110,11 @@ export function pictureShapeFillPatch(
 		for (const key of LAYOUT_KEYS) {
 			fields[key] = layout[key];
 		}
+		// A room drops cleared fields. The inset still tells a picture that was stretched from one
+		// whose tile an older version did not read, which is saved as the file has it.
+		if (_mode === 'stretch' && LAYOUT_KEYS.every((key) => fields[key] === undefined)) {
+			fields.fillRectLeft = 0;
+		}
 	}
 	if (replaces) {
 		Object.assign(fields, replacedPictureFields(element, changes.fillImageUrl as string));

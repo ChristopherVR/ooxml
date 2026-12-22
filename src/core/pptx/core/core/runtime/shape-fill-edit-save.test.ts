@@ -331,6 +331,12 @@ describe('applyExistingPictureLayout', () => {
 		expect(bare).toEqual({ 'a:blip': {}, 'a:stretch': stretch });
 	});
 
+	it('keeps a bare tile for an element an older version put in a room without its fields', () => {
+		const bare = { 'a:blip': {}, 'a:tile': '' };
+		applyExistingPictureLayout(bare as never, {}, ctx);
+		expect(bare).toEqual({ 'a:blip': {}, 'a:tile': '' });
+	});
+
 	it('keeps an unedited bare tile and an unedited stretch as written', () => {
 		const bare = { 'a:blip': {}, 'a:tile': '' };
 		applyExistingPictureLayout(bare as never, readPictureTile(bare as never, 9525), {

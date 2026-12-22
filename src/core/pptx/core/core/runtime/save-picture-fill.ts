@@ -356,6 +356,20 @@ function updateTile(sourceTile: XmlObject, patch: XmlObject): void {
 }
 
 /**
+ * Whether a bare `a:tile` meets a layout without a single placement field. Before a bare tile was
+ * read as tiled its picture was loaded that way, and a room can still hold it; a switch to stretch
+ * leaves its fields behind, cleared or as insets of 0.
+ */
+function saysNothing(blipFill: XmlObject, layout: PptxImageLayout): boolean {
+	const tile = xmlChild(blipFill, 'a:tile');
+	const placed = ['@_tx', '@_ty', '@_sx', '@_sy', '@_algn', '@_flip'].some((key) => tile?.[key]);
+	return (
+		!placed &&
+		![...TILE_KEYS, ...FILL_RECT_SIDES.map(([, field]) => field)].some((key) => key in layout)
+	);
+}
+
+/**
  * Save the tile or stretch insets of a loaded picture (or picture-filled shape) that an edit
  * changed, or its switch between the two. The blip, the crop and an unedited placement stay as
  * they were written.
@@ -369,6 +383,7 @@ export function applyExistingPictureLayout(
 	const wanted = drawingPictureLayout(layout, ctx.emuPerPx);
 	const tiled = xmlHasChild(blipFill, 'a:tile');
 	if (!wanted?.tile && !tiled && sameFillRect(blipFill, layout)) return;
+	if (tiled && !wanted && saysNothing(blipFill, layout)) return;
 
 	let built: XmlObject;
 	try {
