@@ -191,6 +191,8 @@ export const translations = {
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'저장할 때 슬라이드 노트를 이 슬라이드에 연결할 수 없습니다.',
 	'pptx.compatibility.saveNotesPartMissing': '이 슬라이드의 슬라이드 노트를 저장할 수 없습니다.',
+	'pptx.compatibility.saveAnimationTriggerRemoved':
+		'애니메이션을 시작하던 개체가 더 이상 슬라이드에 없습니다. 이제 클릭할 때 시작됩니다.',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'이 슬라이드의 슬라이드 노트 변경 내용이 저장되지 않았습니다.',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

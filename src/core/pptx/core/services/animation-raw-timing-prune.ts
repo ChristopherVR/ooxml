@@ -4,13 +4,21 @@
  * The timing a deck was loaded with is written back as it was read. A shape that was deleted, or
  * replaced by a graphic (text converted to SmartArt keeps its `p:cNvPr/@id`), leaves targets there
  * that no longer exist: an effect on a missing `@spid`, or one on a paragraph of something without
- * paragraphs. The editor's own list does not cover them, so this pass works on the tree.
+ * paragraphs. The editor's own list does not cover them, so this pass works on the tree. An effect
+ * goes with the shape it animates; one that a missing shape started stays, and starts on a click.
  *
  * @module services/animation-raw-timing-prune
  */
 import type { XmlObject } from '../types';
 import type { EffectNodeRef } from './animation-timing-tree';
-import { indexEffectNodes, removeEffectNode } from './animation-timing-tree';
+import {
+	appendContainer,
+	ensureMainSequence,
+	indexEffectNodes,
+	maxTimeNodeId,
+	removeEffectNode,
+} from './animation-timing-tree';
+import { buildMainSequenceNode } from './animation-write-sequence-builders';
 import { ensureArray, isXmlObject } from './native-animation-helpers';
 
 /** What the timing may still name. */
@@ -23,6 +31,9 @@ export interface TimingTargets {
 
 const TIME_LISTS = ['p:childTnLst', 'p:subTnLst'];
 const CONDITION_LISTS = ['p:stCondLst', 'p:endCondLst', 'p:prevCondLst', 'p:nextCondLst'];
+/** Conditions say when a node plays, not what it plays on. */
+const CONDITIONS = [...CONDITION_LISTS, 'p:endSync'];
+const TARGETS = ['p:spTgt', 'p14:bmkTgt'];
 const BUILDS = ['p:bldP', 'p:bldDgm', 'p:bldOleChart', 'p:bldGraphic'];
 const STRUCTURAL = new Set(['tmRoot', 'mainSeq']);
 
@@ -34,11 +45,11 @@ function timeNodeOf(node: XmlObject): XmlObject | undefined {
 	return undefined;
 }
 
-/** Every `p:spTgt` of `node`, without those of the nodes listed inside it. */
+/** What `node` itself plays on: not its conditions, nor the nodes listed inside it. */
 function ownTargets(node: XmlObject): XmlObject[] {
 	const found: XmlObject[] = [];
 	for (const [key, value] of Object.entries(node)) {
-		if (TIME_LISTS.includes(key)) continue;
+		if (TIME_LISTS.includes(key) || CONDITIONS.includes(key)) continue;
 		for (const child of ensureArray(value)) {
 			if (!isXmlObject(child)) continue;
 			if (key === 'p:spTgt') found.push(child);
@@ -48,12 +59,12 @@ function ownTargets(node: XmlObject): XmlObject[] {
 	return found;
 }
 
-/** Every `p:spTgt` anywhere in `node`. */
+/** Every shape or bookmark target anywhere in `node`. */
 function allTargets(node: XmlObject): XmlObject[] {
 	return Object.entries(node).flatMap(([key, value]) =>
 		ensureArray(value)
 			.filter(isXmlObject)
-			.flatMap((child) => (key === 'p:spTgt' ? [child] : allTargets(child))),
+			.flatMap((child) => (TARGETS.includes(key) ? [child] : allTargets(child))),
 	);
 }
 
@@ -62,7 +73,7 @@ function setList(holder: XmlObject, key: string, entries: readonly XmlObject[]):
 	else holder[key] = entries.length === 1 ? entries[0]! : [...entries];
 }
 
-/** Drop the entries of a time node list that need a removed shape. Returns what is left. */
+/** Drop the entries of a time node list that play on a removed shape. Returns what is left. */
 function pruneTimeList(list: XmlObject, removed: ReadonlySet<string>): number {
 	let left = 0;
 	for (const key of Object.keys(list).filter((name) => !name.startsWith('@_'))) {
@@ -87,8 +98,8 @@ function pruneTimeList(list: XmlObject, removed: ReadonlySet<string>): number {
 	return left;
 }
 
-/** Drop start and end conditions that wait for a time node that is gone. */
-function pruneConditions(root: XmlObject): void {
+/** Drop start and end conditions that wait for a time node or a shape that is gone. */
+function pruneConditions(root: XmlObject, removed: ReadonlySet<string>): void {
 	const ids = new Set<string>();
 	const visit = (node: XmlObject, each: (node: XmlObject) => void): void => {
 		each(node);
@@ -107,6 +118,9 @@ function pruneConditions(root: XmlObject): void {
 			const conditions = ensureArray(list['p:cond']).filter(isXmlObject);
 			const kept = conditions.filter((condition) => {
 				const waitsFor = condition['p:tn'];
+				if (allTargets(condition).some((target) => removed.has(String(target['@_spid'])))) {
+					return false;
+				}
 				return !isXmlObject(waitsFor) || ids.has(String(waitsFor['@_val']));
 			});
 			if (kept.length === conditions.length) continue;
@@ -114,6 +128,49 @@ function pruneConditions(root: XmlObject): void {
 			if (kept.length === 0) delete node[key];
 		}
 	});
+}
+
+/**
+ * Effects that waited for a click on a shape, or a bookmark, that is gone join the main sequence as
+ * On Click steps. Runs after {@link pruneConditions}, which left their sequences without a start.
+ * Returns how many steps moved.
+ */
+function moveUntriggered(timing: XmlObject): number {
+	const list = timing['p:tnLst'];
+	const holders = isXmlObject(list)
+		? [list, ...ensureArray(list['p:par']).map((node) => timeNodeOf(node)?.['p:childTnLst'])]
+		: [];
+	const steps: XmlObject[] = [];
+	for (const holder of holders) {
+		if (!isXmlObject(holder)) continue;
+		const sequences = ensureArray(holder['p:seq']);
+		const kept = sequences.filter((sequence) => {
+			const cTn = timeNodeOf(sequence);
+			if (cTn?.['@_nodeType'] !== 'interactiveSeq' || 'p:stCondLst' in cTn) return true;
+			const children = cTn['p:childTnLst'];
+			if (isXmlObject(children)) steps.push(...ensureArray(children['p:par']));
+			return false;
+		});
+		if (kept.length !== sequences.length) setList(holder, 'p:seq', kept);
+	}
+	if (steps.length === 0) return 0;
+	let id = maxTimeNodeId(timing);
+	const main = ensureMainSequence(
+		timing,
+		() => (id += 1),
+		(mainId) => buildMainSequenceNode(mainId, []),
+	);
+	if (!main) return 0;
+	const children = isXmlObject(main['p:childTnLst']) ? main['p:childTnLst'] : {};
+	main['p:childTnLst'] = children;
+	for (const step of steps) {
+		const cTn = timeNodeOf(step);
+		if (cTn) cTn['p:stCondLst'] = { 'p:cond': { '@_delay': 'indefinite' } };
+		const [first] = indexEffectNodes({ 'p:tnLst': { 'p:par': step } });
+		if (first) first.cTn['@_nodeType'] = 'clickEffect';
+		appendContainer(children, 'p:par', step);
+	}
+	return steps.length;
 }
 
 /** The effects that built a text paragraph by paragraph become one effect on the whole graphic. */
@@ -170,11 +227,19 @@ function pruneBuilds(timing: XmlObject, { removed, textless }: TimingTargets): v
 	if (!BUILDS.some((key) => key in list)) delete timing['p:bldLst'];
 }
 
+/** What {@link pruneRawTiming} made of a slide's timing. */
+export interface PrunedTiming {
+	/** The same object when nothing had to change; undefined when no time node is left. */
+	timing: XmlObject | undefined;
+	/** How many steps lost the shape or bookmark that started them, and start on a click now. */
+	untriggered: number;
+}
+
 /**
- * `timing` without what `targets` rules out: the same object when nothing had to change, else a
- * changed copy (undo history shares the loaded tree). Undefined when no time node is left.
+ * `timing` without what `targets` rules out. A change is made on a copy, because undo history shares
+ * the loaded tree.
  */
-export function pruneRawTiming(timing: XmlObject, targets: TimingTargets): XmlObject | undefined {
+export function pruneRawTiming(timing: XmlObject, targets: TimingTargets): PrunedTiming {
 	const builds = isXmlObject(timing['p:bldLst']) ? timing['p:bldLst'] : {};
 	const affected =
 		allTargets(timing).some((target) => {
@@ -190,14 +255,17 @@ export function pruneRawTiming(timing: XmlObject, targets: TimingTargets): XmlOb
 				return targets.removed.has(id) || (key === 'p:bldP' && targets.textless.has(id));
 			}),
 		);
-	if (!affected) return timing;
+	if (!affected) return { timing, untriggered: 0 };
 	const next = structuredClone(timing);
 	mergeParagraphSteps(next, targets.textless);
 	const list = next['p:tnLst'];
-	if (isXmlObject(list) && pruneTimeList(list, targets.removed) === 0) return undefined;
-	pruneConditions(next);
+	if (isXmlObject(list) && pruneTimeList(list, targets.removed) === 0) {
+		return { timing: undefined, untriggered: 0 };
+	}
+	pruneConditions(next, targets.removed);
+	const untriggered = moveUntriggered(next);
 	pruneBuilds(next, targets);
-	return next;
+	return { timing: next, untriggered };
 }
 
 const NON_VISUAL = /^\w+:nv\w+Pr$/u;
@@ -206,6 +274,7 @@ const NON_VISUAL = /^\w+:nv\w+Pr$/u;
 export function shapeTreeIds(tree: XmlObject): { all: Set<string>; textless: Set<string> } {
 	const all = new Set<string>();
 	const textless = new Set<string>();
+	const shapes = new Set<string>();
 	const visit = (node: XmlObject): void => {
 		for (const [key, value] of Object.entries(node)) {
 			for (const child of ensureArray(value)) {
@@ -215,7 +284,7 @@ export function shapeTreeIds(tree: XmlObject): { all: Set<string>; textless: Set
 					const id = isXmlObject(props) ? props['@_id'] : undefined;
 					if (id === undefined) continue;
 					all.add(String(id));
-					if (key !== 'p:nvSpPr') textless.add(String(id));
+					(key === 'p:nvSpPr' ? shapes : textless).add(String(id));
 				} else if (key.startsWith('p') || key.startsWith('mc:')) {
 					visit(child);
 				}
@@ -223,5 +292,7 @@ export function shapeTreeIds(tree: XmlObject): { all: Set<string>; textless: Set
 		}
 	};
 	visit(tree);
+	// Two things can share an id in a damaged file: a text box among them still has paragraphs.
+	for (const id of shapes) textless.delete(id);
 	return { all, textless };
 }

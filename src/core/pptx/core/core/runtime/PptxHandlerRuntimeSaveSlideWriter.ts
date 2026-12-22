@@ -304,9 +304,24 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				slideAudioRelationshipType: constants.slideAudioRelationshipType,
 			});
 		}
+		const knownShapeIds = this.slideShapeIds.get(slide.id) ?? new Set<string>();
+		for (const id of shapeTreeIds(spTree).all) knownShapeIds.add(id);
+		this.slideShapeIds.set(slide.id, knownShapeIds);
+		// A new shape never takes the id of one that was deleted: the timing may still name that one,
+		// and an undo brings it back.
+		const reservedShapeId = [...knownShapeIds].reduce((max, id) => {
+			const value = Number(id);
+			return Number.isSafeInteger(value) && value <= 0xffffffff ? Math.max(max, value) : max;
+		}, this.maxCnvPrId(spTree));
+		let triggerLost = false;
 		const shapeIdAnimations =
 			slide.animations !== undefined
-				? remapEditorAnimationsToShapeIds(slide.elements, slide.animations, this.maxCnvPrId(spTree))
+				? remapEditorAnimationsToShapeIds(
+						slide.elements,
+						slide.animations,
+						reservedShapeId,
+						() => (triggerLost = true),
+					)
 				: undefined;
 		if (shapeIdAnimations !== undefined) {
 			this.applyEditorAnimations(slideNode, shapeIdAnimations);
@@ -318,9 +333,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// (any tree using p14 markup, e.g. a media-bookmark trigger), so it is
 		// written through `reconcileSlideTiming` rather than assigned: that keeps
 		// exactly one copy and re-envelopes a tree that needs it.
-		const knownShapeIds = this.slideShapeIds.get(slide.id) ?? new Set<string>();
-		for (const id of shapeTreeIds(spTree).all) knownShapeIds.add(id);
-		this.slideShapeIds.set(slide.id, knownShapeIds);
 		let timingToWrite: XmlObject | undefined;
 		if (shapeIdAnimations !== undefined) {
 			// When rawTiming exists, surgical update preserves complex structures
@@ -333,7 +345,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		} else {
 			timingToWrite = slide.rawTiming;
 		}
-		const nativeShapeIds = resolveConnectorShapeIds(slide.elements, this.maxCnvPrId(spTree));
+		const nativeShapeIds = resolveConnectorShapeIds(slide.elements, reservedShapeId);
 		timingToWrite = this.applyMediaTimingToRawTiming(timingToWrite, slide.elements, nativeShapeIds);
 		if (timingToWrite || slide.rawTiming) {
 			reconcileSlideTiming({
@@ -589,7 +601,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// a graphic now.
 		const { all: shapeIds, textless } = shapeTreeIds(spTree);
 		const removed = new Set([...knownShapeIds].filter((id) => !shapeIds.has(id)));
-		const prunedTiming = timingToWrite && pruneRawTiming(timingToWrite, { removed, textless });
+		const { timing: prunedTiming, untriggered } = timingToWrite
+			? pruneRawTiming(timingToWrite, { removed, textless })
+			: { timing: undefined, untriggered: 0 };
+		if (triggerLost || untriggered > 0) {
+			this.compatibilityService.reportWarning({
+				code: 'SAVE_ANIMATION_TRIGGER_REMOVED',
+				message:
+					'An animation was started by a shape or bookmark that is no longer on the slide. It now starts on a click.',
+				scope: 'save',
+				slideId: slide.id,
+			});
+		}
 		if (prunedTiming !== timingToWrite) {
 			reconcileSlideTiming({
 				slideNode,
@@ -597,8 +620,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				sourceNode: timingToWrite,
 				getLocalName: (key) => this.compatibilityService.getXmlLocalName(key),
 			});
-			// Later saves start from this tree, so a new shape that takes a freed id is not animated.
-			slide.rawTiming = prunedTiming;
+			// The slide keeps the tree it has: in a room the next edit would share the pruned one, and
+			// the effects would be gone when somebody undoes the deletion.
 			timingToWrite = prunedTiming;
 		}
 
@@ -611,6 +634,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			spTree,
 			(v) => this.ensureArray(v),
 			xmlObj,
+			reservedShapeId,
 		);
 		if (reassigned > 0) {
 			applyShapeIdMapToSlide(slide, reassignedIds);

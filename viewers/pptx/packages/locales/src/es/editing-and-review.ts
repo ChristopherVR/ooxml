@@ -306,6 +306,8 @@ export const translations = {
 		'Las notas del orador no se pudieron vincular a esta diapositiva al guardar.',
 	'pptx.compatibility.saveNotesPartMissing':
 		'No se pudieron guardar las notas del orador de esta diapositiva.',
+	'pptx.compatibility.saveAnimationTriggerRemoved':
+		'Una animación se iniciaba con un objeto que ya no está en la diapositiva. Ahora se inicia al hacer clic.',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'Los cambios en las notas del orador no se guardaron para esta diapositiva.',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

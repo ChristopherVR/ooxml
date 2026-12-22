@@ -90,6 +90,7 @@ export interface IPptxShapeIdValidator {
 		spTree: XmlObject,
 		ensureArray: (value: unknown) => unknown[],
 		referenceRoot?: XmlObject,
+		reservedMaxId?: number,
 	): ShapeIdRepairResult;
 }
 
@@ -138,12 +139,14 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 	/**
 	 * Same repair, but also returns the old-id -> new-id map so a caller can
 	 * replay it onto state that lives outside `referenceRoot` (the live element
-	 * model, a cached `rawTiming`, typed ActiveX controls).
+	 * model, a cached `rawTiming`, typed ActiveX controls). Fresh ids start above
+	 * `reservedMaxId`, for ids that shapes deleted in this session had.
 	 */
 	public repairShapeIds(
 		spTree: XmlObject,
 		ensureArray: (value: unknown) => unknown[],
 		referenceRoot: XmlObject = spTree,
+		reservedMaxId = 0,
 	): ShapeIdRepairResult {
 		const ids = new Map<string, string>();
 		const cNvPrNodes: XmlObject[] = [];
@@ -160,7 +163,7 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 		// invalid ids.
 		const usedIds = new Set<number>();
 		const invalid: XmlObject[] = [];
-		let maxId = 0;
+		let maxId = reservedMaxId;
 
 		for (const cNvPr of cNvPrNodes) {
 			const id = parseShapeId(cNvPr['@_id'], true);

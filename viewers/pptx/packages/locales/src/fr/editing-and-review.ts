@@ -307,6 +307,8 @@ export const translations = {
 		"Les notes du présentateur n'ont pas pu être liées à cette diapositive lors de l'enregistrement.",
 	'pptx.compatibility.saveNotesPartMissing':
 		"Les notes du présentateur n'ont pas pu être enregistrées pour cette diapositive.",
+	'pptx.compatibility.saveAnimationTriggerRemoved':
+		'Une animation était déclenchée par un objet qui n’est plus sur la diapositive. Elle démarre maintenant au clic.',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		"Les modifications des notes du présentateur n'ont pas été enregistrées pour cette diapositive.",
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

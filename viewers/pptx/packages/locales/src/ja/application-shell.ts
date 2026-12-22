@@ -192,6 +192,8 @@ export const translations = {
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'保存時に、ノートをこのスライドにリンクできませんでした。',
 	'pptx.compatibility.saveNotesPartMissing': 'このスライドのノートを保存できませんでした。',
+	'pptx.compatibility.saveAnimationTriggerRemoved':
+		'アニメーションの開始に使われていたオブジェクトがスライドにありません。クリック時に開始するように変更されました。',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'このスライドのノートへの変更は保存されませんでした。',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

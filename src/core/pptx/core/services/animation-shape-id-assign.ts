@@ -31,17 +31,19 @@ import { createShapeIdResolver } from './shape-id-resolver';
  *        `p:cNvPr/@id`, conventionally `1`). Freshly minted ids start above both
  *        this and any existing element `shapeId`, so a minted id can never
  *        collide with a reserved id and survive the save-side id validator.
+ * @param onTriggerLost - Called for each effect whose trigger is no longer on the slide.
  * @returns A new animation array with `elementId` / `triggerShapeId` rewritten
- *          to native cNvPr ids. An effect of (or started by) an element that is
- *          no longer on the slide is left out: its runtime id is not a legal
- *          `@spid`, and on the next load it would name whichever element took
- *          that position. A build by paragraph on an element without text
+ *          to native cNvPr ids. An effect of an element that is no longer on the
+ *          slide is left out: its runtime id is not a legal `@spid`, and on the
+ *          next load it would name whichever element took that position. An
+ *          effect started by such an element starts on a click instead. A build by paragraph on an element without text
  *          becomes one effect on the whole element.
  */
 export function remapEditorAnimationsToShapeIds(
 	elements: readonly PptxElement[],
 	animations: readonly PptxElementAnimation[],
 	reservedMaxId: number = 0,
+	onTriggerLost?: () => void,
 ): PptxElementAnimation[] {
 	const resolve = createShapeIdResolver(elements, reservedMaxId);
 
@@ -54,8 +56,13 @@ export function remapEditorAnimationsToShapeIds(
 	const gone = (id: string | undefined): boolean =>
 		id !== undefined && !/^\d+$/u.test(id) && resolve(id) === undefined;
 
-	return animations.flatMap((anim) => {
-		if (gone(anim.elementId) || gone(anim.triggerShapeId)) return [];
+	const assign = (anim: PptxElementAnimation): PptxElementAnimation[] => {
+		if (gone(anim.elementId)) return [];
+		if (gone(anim.triggerShapeId)) {
+			onTriggerLost?.();
+			const { triggerShapeId: _shape, triggerBookmark: _bookmark, ...rest } = anim;
+			return assign({ ...rest, trigger: 'onClick' });
+		}
 		const wholeOnly = plain.has(anim.elementId) && anim.sequence !== undefined;
 		const resolvedElement = resolve(anim.elementId);
 		const resolvedTrigger =
@@ -71,5 +78,6 @@ export function remapEditorAnimationsToShapeIds(
 				triggerShapeId: resolvedTrigger ?? anim.triggerShapeId,
 			},
 		];
-	});
+	};
+	return animations.flatMap(assign);
 }

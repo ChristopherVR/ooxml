@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
+import { shapeTreeIds } from '../../core/services/animation-raw-timing-prune';
 import { PptxHandler } from '../../index';
 import type { PptxElement, TablePptxElement } from '../../index';
 
@@ -27,15 +28,15 @@ const paragraph = (id: number, index: number) =>
 	`<p:spTgt spid="${id}"><p:txEl><p:pRg st="${index}" end="${index}"/></p:txEl></p:spTgt>`;
 const main = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${step(3, paragraph(4, 0))}${step(7, paragraph(4, 1))}${step(11, '<p:spTgt spid="5"/>')}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`;
 /** "Other" appears when "Text" is clicked. */
-const trigger = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="15" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst>${step(16, '<p:spTgt spid="5"/>')}</p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`;
+const trigger = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="15" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst>${step(16, '<p:spTgt spid="5"/>').replace('indefinite', '0')}</p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`;
 const SLIDE = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${box(4, 'Text')}${box(5, 'Other')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>${main}${trigger}</p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="4" grpId="0" build="p"/><p:bldP spid="5" grpId="0"/></p:bldLst></p:timing></p:sld>`;
 
 const buffer = (bytes: Uint8Array) =>
 	bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
-async function open() {
+async function open(source = SLIDE) {
 	const zip = await JSZip.loadAsync(readFileSync(fixture));
-	zip.file(PATH, SLIDE);
+	zip.file(PATH, source);
 	const handler = new PptxHandler();
 	const { slides } = await handler.load(buffer(await zip.generateAsync({ type: 'uint8array' })));
 	const slide = slides[0]!;
@@ -48,7 +49,8 @@ async function open() {
 		return { xml, timing, reopened: (await new PptxHandler().load(buffer(bytes))).slides[0]! };
 	};
 	const named = (name: string) => slide.elements.find((element) => element.name === name)!;
-	return { slide, named, save };
+	const warnings = () => handler.getCompatibilityWarnings().map(({ code }) => code);
+	return { slide, named, save, warnings };
 }
 
 const table = ({ id, shapeId, name, x, y, width, height }: PptxElement): TablePptxElement =>
@@ -72,21 +74,86 @@ describe('timing of a deck animated in PowerPoint', () => {
 		expect(timing).toContain('<p:pRg st="1" end="1"');
 	});
 
-	it('drops the effects, builds and triggers of a deleted shape, also on a later save', async () => {
-		const { slide, named, save } = await open();
+	it('drops the effects and builds of a deleted shape, also on a later save', async () => {
+		const { slide, named, save, warnings } = await open();
 		const loaded = slide.rawTiming;
 		const others = slide.elements.filter((element) => element !== named('Text'));
 		for (const round of [1, 2]) {
 			const { timing, reopened } = await save(others);
 			expect(timing, `save ${round}`).not.toContain('spid="4"');
-			expect(timing.match(/presetClass="entr"/gu)).toHaveLength(1);
+			// "Other" keeps both effects; the one that a click on "Text" started is a click step now.
+			expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);
 			expect(timing).not.toContain('interactiveSeq');
+			expect(timing.match(/<p:cond delay="indefinite"/gu)).toHaveLength(2);
+			expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
 			expect(timing).toMatch(/<p:bldP\b[^>]*spid="5"/u);
-			expect(reopened.nativeAnimations).toHaveLength(1);
-			// Undo gives the slide the tree it was loaded with.
-			slide.rawTiming = loaded;
+			expect(reopened.nativeAnimations?.map(({ trigger }) => trigger)).toEqual([
+				'onClick',
+				'onClick',
+			]);
+			// The slide keeps its tree: a room shares it, and an undo needs it.
+			expect(slide.rawTiming).toBe(loaded);
 		}
 		expect(JSON.stringify(loaded)).toContain('"@_spid":"4"');
+	});
+
+	it('writes every effect again once the deletion is undone after a save', async () => {
+		const { slide, named, save } = await open();
+		const all = slide.elements;
+		await save(all.filter((element) => element !== named('Text')));
+		const { timing } = await save(all);
+		expect(timing.match(/presetClass="entr"/gu)).toHaveLength(4);
+		expect(timing).toContain('interactiveSeq');
+	});
+
+	it('does not animate a new shape with the effects of a deleted one', async () => {
+		const { slide, named, save } = await open();
+		const { shapeId: _shapeId, ...added } = { ...table(named('Other')), id: 'new', name: 'New' };
+		const kept = slide.elements.filter((element) => element !== named('Other'));
+		for (const round of [1, 2]) {
+			const { xml, timing } = await save([...kept, added as TablePptxElement]);
+			const id = /<p:cNvPr\b[^>]*name="New"[^>]*>/u.exec(xml)?.[0].match(/ id="(\d+)"/u)?.[1];
+			expect(Number(id), `save ${round}`).toBeGreaterThan(5);
+			expect(timing).not.toContain('spid="5"');
+			expect(timing).not.toContain(`spid="${id}"`);
+		}
+	});
+
+	it('keeps an effect started by a bookmark of deleted media, on a click', async () => {
+		const bookmark = SLIDE.replaceAll('evt="onClick"', 'evt="onMediaBookmark"').replaceAll(
+			'<p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond>',
+			'<p:tgtEl><p14:bmkTgt xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" spid="4" bmkName="Bookmark 1"/></p:tgtEl></p:cond>',
+		);
+		const { slide, named, save, warnings } = await open(bookmark);
+		const { xml, timing } = await save(slide.elements.filter((e) => e !== named('Text')));
+		expect(xml).not.toMatch(/bmkTgt|interactiveSeq/u);
+		expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);
+		expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
+	});
+
+	it('makes a main sequence for an effect that only a deleted shape started', async () => {
+		const { slide, named, save } = await open(SLIDE.replace(main, ''));
+		const { timing, reopened } = await save(slide.elements.filter((e) => e !== named('Text')));
+		expect(timing).toMatch(/nodeType="mainSeq"[^]*presetClass="entr"/u);
+		const ids = [...timing.matchAll(/<p:cTn\b[^>]*? id="(\d+)"/gu)].map(([, id]) => id);
+		expect(new Set(ids).size).toBe(ids.length);
+		expect(reopened.nativeAnimations).toHaveLength(1);
+	});
+
+	it('does not warn when only animated shapes are deleted', async () => {
+		const { slide, named, save, warnings } = await open();
+		await save(slide.elements.filter((element) => element !== named('Other')));
+		expect(warnings()).not.toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
+	});
+
+	it('treats an id that a text box shares with a picture as text', () => {
+		const props = (id: string) => ({ 'p:cNvPr': { '@_id': id } });
+		const { all, textless } = shapeTreeIds({
+			'p:sp': { 'p:nvSpPr': props('4') },
+			'p:pic': [{ 'p:nvPicPr': props('4') }, { 'p:nvPicPr': props('5') }],
+		});
+		expect([...all]).toEqual(['4', '5']);
+		expect([...textless]).toEqual(['5']);
 	});
 
 	it('writes no timing at all when nothing animated is left', async () => {

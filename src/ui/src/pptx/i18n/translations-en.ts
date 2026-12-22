@@ -4405,6 +4405,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'Speaker notes could not be linked to this slide when saving.',
 	'pptx.compatibility.saveNotesPartMissing': 'Speaker notes could not be saved for this slide.',
+	'pptx.compatibility.saveAnimationTriggerRemoved':
+		'An animation was started by an object that is no longer on the slide. It now starts on a click.',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'Changes to speaker notes were not saved for this slide.',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

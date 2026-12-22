@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { PptxElement, PptxElementAnimation } from '../types';
 import { remapEditorAnimationsToShapeIds } from './animation-shape-id-assign';
@@ -61,12 +61,30 @@ describe('remapEditorAnimationsToShapeIds', () => {
 		const anims: PptxElementAnimation[] = [{ elementId: 'does-not-exist', entrance: 'fadeIn' }];
 		const out = remapEditorAnimationsToShapeIds(elements, anims);
 		expect(out).toEqual([]);
-		const triggered = [{ elementId: 'slide1-shape-0', triggerShapeId: 'does-not-exist' }];
-		expect(remapEditorAnimationsToShapeIds(elements, triggered)).toEqual([]);
 		// A native id the editor never mapped is kept as it was loaded.
 		expect(remapEditorAnimationsToShapeIds(elements, [{ elementId: '9' }])).toEqual([
 			{ elementId: '9' },
 		]);
+	});
+
+	it('starts an effect on a click when its trigger is no longer on the slide', () => {
+		const lost = vi.fn();
+		const out = remapEditorAnimationsToShapeIds(
+			[el('slide1-shape-0', '2')],
+			[
+				{
+					elementId: 'slide1-shape-0',
+					entrance: 'fadeIn',
+					trigger: 'onMediaBookmark',
+					triggerShapeId: 'does-not-exist',
+					triggerBookmark: 'Bookmark 1',
+				},
+			],
+			0,
+			lost,
+		);
+		expect(out).toEqual([{ elementId: '2', entrance: 'fadeIn', trigger: 'onClick' }]);
+		expect(lost).toHaveBeenCalledOnce();
 	});
 
 	it('plays a paragraph build as one effect on an element without text', () => {

@@ -182,6 +182,8 @@ export const translations = {
 		'一组形状的嵌套深度超出了该查看器支持的深度，并且被展平。',
 	'pptx.compatibility.saveNotesRelationshipMissing': '保存时，演讲者备注无法链接到此幻灯片。',
 	'pptx.compatibility.saveNotesPartMissing': '无法保存此幻灯片的演讲者备注。',
+	'pptx.compatibility.saveAnimationTriggerRemoved':
+		'触发某个动画的对象已不在幻灯片上。该动画现在改为单击时开始。',
 	'pptx.compatibility.saveNotesUpdateSkipped': '此幻灯片未保存对演讲者备注的更改。',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':
 		'此图表使用此查看器无法更新的外部数据。',

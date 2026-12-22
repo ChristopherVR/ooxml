@@ -4241,6 +4241,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Slide Master edits are on the undo list in the vanilla and Svelte bindings only. In
       React, Vue and Angular, Undo in that view takes back the last slide edit instead (Notes and
       Handout Master edits are undone in all five).
+- [ ] **P3** Deleting a shape or a bookmark that started animations of other shapes: the save keeps
+      those effects and starts them on a click, after the slide's other effects, with a warning
+      (`SAVE_ANIMATION_TRIGGER_REMOVED`). What PowerPoint does instead is not measured.
 - [ ] **P2** View >
       Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the
       print filter to the slide and thumbnails of the editing view; PowerPoint's per-object
