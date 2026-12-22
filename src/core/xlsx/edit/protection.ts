@@ -84,7 +84,8 @@ export function verifySheetPassword(
 	const protection = protectionOf(sheet);
 	if (!protection?.sheet) return true;
 	const { modernHash, passwordHash, odfKey } = protection;
-	if (odfKey && !modernHash && passwordHash === undefined) return matchesOdfKey(odfKey, password);
+	// The 16-bit hash beside a digest matches many wrong passwords, so it does not decide.
+	if (odfKey && !modernHash) return matchesOdfKey(odfKey, password);
 	return matchesHashes(modernHash, passwordHash, password);
 }
 

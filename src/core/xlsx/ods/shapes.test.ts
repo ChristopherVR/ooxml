@@ -2,7 +2,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { digestSync, encodeBase64 } from '../../digest/index';
-import { verifySheetPassword } from '../edit/protection';
+import { legacyPasswordHash, verifySheetPassword } from '../edit/protection';
 import { createEditSession } from '../edit/session';
 import type { UnsupportedDrawingObject } from '../model';
 import { createWorkbook } from '../workbook';
@@ -132,6 +132,16 @@ describe('OpenDocument sheet passwords', () => {
 		const wide = Uint8Array.from([...'abc'].flatMap((c) => [c.charCodeAt(0), 0]));
 		const book = await open(` table:protection-key="${key('SHA-1', wide)}"`);
 		expect(verifySheetPassword(book.sheets[0], 'abc')).toBe(true);
+	});
+
+	it('lets the digest decide when the 16-bit hash is there too', () => {
+		const protection = {
+			sheet: true,
+			passwordHash: legacyPasswordHash('wrong'),
+			odfKey: { algorithm: 'SHA-1' as const, key: key('SHA-1', utf8) },
+		};
+		expect(verifySheetPassword(protection, 'wrong')).toBe(false);
+		expect(verifySheetPassword(protection, 'p\u00e4ss')).toBe(true);
 	});
 
 	it('does not keep a key of another procedure or the wrong length', async () => {
