@@ -8,7 +8,7 @@ import { clampUnitInterval } from '../color/color-primitives';
 import { EMU_PER_PIXEL } from '../units/constants';
 import { buildWarpPath, WARP_PATH_GENERATORS } from './text-warp-path';
 import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW, wordArtRgb, type WordArtStyle } from './word-art';
-import { wordArtGradientPaint, type WordArtGradientPaint } from './word-art-gradient-paint';
+import { wordArtGradientPaint, type WordArtGradientPaint } from './word-art-gradient';
 
 /** WordArt's outer shadow in pixels: offset, CSS blur radius (twice the deviation) and alpha. */
 export interface WordArtShadowGeometry {
@@ -35,6 +35,11 @@ export interface WordArtReflectionGeometry {
 	scaleY: number;
 }
 
+/** A length in EMU as pixels at `scale`. */
+const px = (emu: number, scale: number) => (emu / EMU_PER_PIXEL) * scale;
+/** A value in 1/100000 units as a part of 1. */
+const part = (value: number) => clampUnitInterval(value / 100000);
+
 export function wordArtGlowGeometry(
 	style: WordArtStyle,
 	scale = 1,
@@ -44,8 +49,8 @@ export function wordArtGlowGeometry(
 	if (!glow || !color || !(glow.radiusEmu > 0)) return undefined;
 	return {
 		color,
-		radius: (glow.radiusEmu / EMU_PER_PIXEL) * scale,
-		opacity: clampUnitInterval((glow.opacity ?? 40000) / 100000),
+		radius: px(glow.radiusEmu, scale),
+		opacity: part(glow.opacity ?? 40000),
 	};
 }
 
@@ -55,13 +60,12 @@ export function wordArtReflectionGeometry(
 ): WordArtReflectionGeometry | undefined {
 	const reflection = style.reflection;
 	if (!reflection) return undefined;
-	const rawScaleY = reflection.scaleY !== undefined ? reflection.scaleY / 100000 : -1;
 	return {
-		blur: ((reflection.blurRadiusEmu ?? 0) / EMU_PER_PIXEL) * scale,
-		startOpacity: clampUnitInterval((reflection.startOpacity ?? 50000) / 100000),
-		endOpacity: clampUnitInterval((reflection.endOpacity ?? 0) / 100000),
-		distance: ((reflection.distanceEmu ?? 0) / EMU_PER_PIXEL) * scale,
-		scaleY: rawScaleY === 0 ? -1 : -Math.abs(rawScaleY),
+		blur: px(reflection.blurRadiusEmu ?? 0, scale),
+		startOpacity: part(reflection.startOpacity ?? 50000),
+		endOpacity: part(reflection.endOpacity ?? 0),
+		distance: px(reflection.distanceEmu ?? 0, scale),
+		scaleY: -Math.abs(reflection.scaleY || 100000) / 100000,
 	};
 }
 
@@ -71,13 +75,13 @@ export function wordArtShadowGeometry(
 ): WordArtShadowGeometry | undefined {
 	const color = wordArtRgb(style.shadow);
 	if (!color) return undefined;
-	const offset = Math.SQRT1_2 * (WORD_ART_SHADOW.dist / EMU_PER_PIXEL) * scale;
+	const offset = Math.SQRT1_2 * px(WORD_ART_SHADOW.dist, scale);
 	return {
 		color,
 		dx: offset,
 		dy: offset,
-		blur: (WORD_ART_SHADOW.blurRad / EMU_PER_PIXEL) * scale,
-		opacity: WORD_ART_SHADOW.opacity / 100000,
+		blur: px(WORD_ART_SHADOW.blurRad, scale),
+		opacity: part(WORD_ART_SHADOW.opacity),
 	};
 }
 
@@ -119,9 +123,8 @@ export function wordArtLayout(options: WordArtLayoutOptions): WordArtLayout | un
 	const usePath = preset !== undefined && Object.hasOwn(WARP_PATH_GENERATORS, preset);
 	const adjustment = (name: string) => {
 		const formula = style.warp?.guides?.find((guide) => guide.name === name)?.formula;
-		const parsed = /^val\s+(-?\d+)$/u.exec(formula ?? '')?.[1];
-		const value = Number(parsed);
-		return Number.isFinite(value) ? value : undefined;
+		const value = /^val\s+(-?\d+)$/u.exec(formula ?? '')?.[1];
+		return value === undefined ? undefined : Number(value);
 	};
 	const longest = Math.max(1, ...lines.map((text) => Array.from(text).length));
 	const size = Math.min(fontPx, (width - 4) / (longest * 0.61), height / (lines.length + 0.5));
@@ -134,9 +137,7 @@ export function wordArtLayout(options: WordArtLayoutOptions): WordArtLayout | un
 		preset: usePath ? preset : undefined,
 		fill: wordArtRgb(style.fill) ?? '26374A',
 		gradient: wordArtGradientPaint(style),
-		outline: outline
-			? { color: outline, width: (WORD_ART_OUTLINE_EMU / EMU_PER_PIXEL) * scale }
-			: undefined,
+		outline: outline ? { color: outline, width: px(WORD_ART_OUTLINE_EMU, scale) } : undefined,
 		shadow: wordArtShadowGeometry(style, scale),
 		glow: wordArtGlowGeometry(style, scale),
 		reflection: wordArtReflectionGeometry(style, scale),

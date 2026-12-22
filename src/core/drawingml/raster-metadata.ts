@@ -4,7 +4,8 @@
 // Loaded when a picture is compressed, not with the entry points that can.
 import { unzlibSync, zlibSync } from 'fflate';
 import { pngChunks, type DecodedRaster } from './raster-decode';
-import { joinBytes as join, pngChunk } from './raster-encode';
+import { joinBytes as join } from './join-bytes';
+import { pngChunk } from './raster-encode';
 
 export interface RasterMetadata {
 	/** The Exif orientation (2 to 8) when the picture is stored turned or mirrored. */

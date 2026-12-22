@@ -1,7 +1,7 @@
 /**
  * WordArt's linear gradient: its stops, each an sRGB or theme colour at a position, read from
- * DrawingML (`a:gradFill`) and Word 2010 (`w14:gradFill`). `word-art-gradient-paint.ts` resolves it
- * for painting and `word-art-write.ts` writes it, so a loader takes neither.
+ * DrawingML (`a:gradFill`) and Word 2010 (`w14:gradFill`). `word-art-theme.ts` resolves its
+ * theme colours and `word-art-write.ts` writes it, so a loader takes neither.
  * A plain two-colour gradient keeps the short form (`fill` to `end`); anything else lists `stops`,
  * and `fill` and `end` are then its first and last colours, for callers that show one colour.
  */
@@ -26,6 +26,7 @@ export interface WordArtGradient {
 }
 
 export const MAX_WORD_ART_GRADIENT_STOPS = 32;
+/** At most this many changes to one colour. */
 const MAX_TRANSFORMS = 8;
 /** The theme colours either namespace names; `word-art-theme.ts` has the Office theme's values. */
 const SCHEME = /^(?:(?:bg|tx|lt|dk)[12]|accent[1-6]|(?:folH|h)link)$/;
@@ -54,20 +55,19 @@ export const plainWordArtColor: WordArtColors = ({ kind, value }) =>
 export const isPlainWordArtColor = ({ kind, transforms }: DrawingColor): boolean =>
 	kind === 'srgb' && !transforms.length;
 
+/** Whether `value` is a whole number from 0 to `max`. */
+const within = (value: number | undefined, max: number): boolean =>
+	Number.isInteger(value) && value! >= 0 && value! <= max;
+
 function normalizeColor(color: DrawingColor | undefined): DrawingColor | undefined {
-	if (!color || !Array.isArray(color.transforms) || color.transforms.length > MAX_TRANSFORMS)
-		return undefined;
-	const { kind } = color;
-	const transforms = color.transforms.map(({ name, value }) => ({ name, value }));
-	const value =
-		kind === 'srgb'
-			? wordArtRgb(color.value)
-			: kind === 'scheme' && SCHEME.test(color.value)
-				? color.value
-				: undefined;
-	return value &&
+	const { kind, value = '', transforms } = color ?? {};
+	const known = kind === 'srgb' ? wordArtRgb(value) : SCHEME.test(value) && value;
+	return (kind === 'srgb' || kind === 'scheme') &&
+		known &&
+		Array.isArray(transforms) &&
+		transforms.length <= MAX_TRANSFORMS &&
 		transforms.every((item) => TRANSFORMS.test(item.name) && /^-?\d{1,9}$/.test(item.value))
-		? { kind, value, transforms }
+		? { kind, value: known, transforms }
 		: undefined;
 }
 
@@ -76,19 +76,14 @@ function normalizeStops(
 ): WordArtGradientStop[] | undefined {
 	if (!Array.isArray(stops) || stops.length < 2 || stops.length > MAX_WORD_ART_GRADIENT_STOPS)
 		return undefined;
-	const result: WordArtGradientStop[] = [];
-	for (const stop of stops) {
+	const result = stops.flatMap((stop) => {
 		const color = normalizeColor(stop?.color);
-		const position = stop?.position;
-		if (!color || !Number.isInteger(position) || position < 0 || position > 100000)
-			return undefined;
-		result.push({ position, color });
-	}
-	return sortGradientStops(result);
+		return color && within(stop.position, 100000) ? [{ position: stop.position, color }] : [];
+	});
+	return result.length === stops.length ? sortGradientStops(result) : undefined;
 }
 
-const isAngle = (angle: number): boolean =>
-	Number.isInteger(angle) && angle >= 0 && angle < 21600000;
+const isAngle = (angle: number): boolean => within(angle, 21599999);
 
 /** A valid gradient, or `undefined`. A bad stop list makes the whole gradient invalid. */
 export function normalizeWordArtGradient(
@@ -160,4 +155,41 @@ export function readWordArtFill(
 	return angle
 		? wordArtGradientFrom(stops as WordArtGradientStop[], Number(angle), rgb)
 		: undefined;
+}
+
+/** A gradient ready to paint: sRGB `RRGGBB` colours at offsets from 0 to 1. */
+export interface WordArtGradientPaint {
+	angle: number;
+	stops: { offset: number; color: string }[];
+}
+
+export interface GradientPaintSource {
+	fill: string;
+	gradient?: WordArtGradient;
+}
+
+/** The style's stops, including those of the two-colour form; one stop and no angle when solid. */
+export function wordArtGradientStops(style: GradientPaintSource): {
+	angle?: number;
+	stops: WordArtGradientStop[];
+} {
+	const gradient = normalizeWordArtGradient(style.gradient);
+	const stop = (position: number, rgb: string) => ({ position, color: wordArtSrgb(rgb) });
+	const from = stop(0, wordArtRgb(style.fill) ?? '26374A');
+	return gradient
+		? { angle: gradient.angle, stops: gradient.stops ?? [from, stop(100000, gradient.end)] }
+		: { stops: [from] };
+}
+
+/** The gradient's colours and offsets; resolve theme colours before (`resolveWordArtTheme`). */
+export function wordArtGradientPaint(style: GradientPaintSource): WordArtGradientPaint | undefined {
+	const { angle, stops } = wordArtGradientStops(style);
+	if (angle === undefined) return undefined;
+	return {
+		angle,
+		stops: stops.map(({ position, color }) => ({
+			offset: position / 100000,
+			color: plainWordArtColor(color),
+		})),
+	};
 }

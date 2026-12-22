@@ -57,11 +57,8 @@ export const WORD_ART_OUTLINE_EMU = 12700;
 export const WORD_ART_SHADOW = { blurRad: 25400, dist: 38100, dir: 2700000, opacity: 55000 };
 
 export function wordArtPaintEquals(a: WordArtStyle, b: WordArtStyle): boolean {
-	const paint = ({ fill, outline, shadow, gradient, glow, reflection }: WordArtStyle) =>
-		JSON.stringify([
-			[fill, outline, shadow, gradient?.end, gradient?.angle],
-			[gradient?.stops, glow, reflection],
-		]);
+	const paint = ({ fill, outline, shadow, gradient: g, glow, reflection }: WordArtStyle) =>
+		JSON.stringify([fill, outline, shadow, g?.end, g?.angle, g?.stops, glow, reflection]);
 	return paint(a) === paint(b);
 }
 

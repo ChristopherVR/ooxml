@@ -8,11 +8,22 @@ export function drawingElement(doc: XmlDocument, local: string): XmlElement {
 	return doc.createElementNS(NS.a, `a:${local}`);
 }
 
-/** Removes declarations of namespaces already in scope at the target (`a`, `r`). */
-function dropRedundantDeclarations(element: XmlElement): void {
-	if (element.getAttribute('xmlns:a') === NS.a) element.removeAttribute('xmlns:a');
-	if (element.getAttribute('xmlns:r') === NS.r) element.removeAttribute('xmlns:r');
-	for (const child of elements(element)) dropRedundantDeclarations(child);
+/**
+ * Removes the `xmlns:p` declarations an imported fragment brought along when the root already
+ * declares the same prefix with the same namespace (every colour fragment repeats `xmlns:a`).
+ */
+export function dropRedundantDeclarations(root: XmlElement): void {
+	const declared = new Map<string, string>();
+	for (const attribute of Array.from(root.attributes)) {
+		if (attribute.name.startsWith('xmlns:')) declared.set(attribute.name, attribute.value);
+	}
+	const visit = (element: XmlElement) => {
+		for (const attribute of Array.from(element.attributes)) {
+			if (declared.get(attribute.name) === attribute.value) element.removeAttribute(attribute.name);
+		}
+		for (const child of elements(element)) visit(child);
+	};
+	for (const child of elements(root)) visit(child);
 }
 
 /** Imports one element written as XML (a kept child, or a fragment from another writer). */
@@ -20,9 +31,8 @@ export function importDrawingXml(doc: XmlDocument, xml: string): XmlElement {
 	const wrapper = parseXml(`<w xmlns:a="${NS.a}" xmlns:r="${NS.r}">${xml}</w>`).documentElement;
 	const node = elements(wrapper)[0];
 	if (!node) throw new Error('Empty DrawingML fragment');
-	const imported = doc.importNode(node, true) as XmlElement;
-	dropRedundantDeclarations(imported);
-	return imported;
+	dropRedundantDeclarations(wrapper);
+	return doc.importNode(node, true) as XmlElement;
 }
 
 /** One child to place, by local name. */

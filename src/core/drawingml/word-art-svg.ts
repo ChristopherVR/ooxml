@@ -17,14 +17,11 @@ const alphaHex = (opacity: number) =>
 function shadowValues(style: WordArtStyle, scale?: number): string[] {
 	const glow = wordArtGlowGeometry(style, scale);
 	const shadow = wordArtShadowGeometry(style, scale);
-	return [
-		...(glow ? [`0px 0px ${glow.radius}px #${glow.color}${alphaHex(glow.opacity)}`] : []),
-		...(shadow
-			? [
-					`${shadow.dx}px ${shadow.dy}px ${shadow.blur}px #${shadow.color}${alphaHex(shadow.opacity)}`,
-				]
-			: []),
-	];
+	return [glow && { dx: 0, dy: 0, blur: glow.radius, ...glow }, shadow].flatMap((item) =>
+		item
+			? [`${item.dx}px ${item.dy}px ${item.blur}px #${item.color}${alphaHex(item.opacity)}`]
+			: [],
+	);
 }
 
 /** The same outer shadow (and glow, if any) in the style picker, worksheet drawing and document. */
@@ -49,7 +46,7 @@ export interface WordArtSvgOptions {
 
 /** Renders a shared SVG preview. Native saves carry the preset and adjustment guides. */
 export function renderWordArtSvg(options: WordArtSvgOptions): string {
-	const { width, height, x = 0, y = 0 } = options;
+	const { width, height, x = 0, y = 0, insets, fontPx, wrap } = options;
 	if (![x, y].every(Number.isFinite)) return '';
 	const layout = wordArtLayout(options);
 	if (!layout) return '';
@@ -64,14 +61,11 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 		height,
 		viewBox: `0 0 ${width} ${height}`,
 		'data-word-art-transform': layout.preset ?? 'textNoShape',
+		// What the glyph envelope (`word-art-envelope.ts` in ooxml-ui) needs to bend this text itself.
+		...(layout.preset && {
+			'data-word-art-envelope': JSON.stringify({ warp: options.style.warp, insets, fontPx, wrap }),
+		}),
 	});
-	// What the glyph envelope (`word-art-envelope.ts` in ooxml-ui) needs to bend this text itself.
-	if (layout.preset) {
-		const { style, insets, fontPx, wrap } = options;
-		setSvgAttributes(svg, {
-			'data-word-art-envelope': JSON.stringify({ warp: style.warp, insets, fontPx, wrap }),
-		});
-	}
 	if (gradient) {
 		const angle = (gradient.angle / 10800000) * Math.PI;
 		const dx = Math.cos(angle) / 2;

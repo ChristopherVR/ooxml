@@ -8,9 +8,9 @@ import {
 	normalizeWordArtGradient,
 	wordArtGradientFrom,
 	wordArtSrgb,
+	type GradientPaintSource,
 	type WordArtColors,
 } from './word-art-gradient';
-import type { GradientPaintSource } from './word-art-gradient-paint';
 import { officeThemeColor } from './word-art-office-color';
 
 /** The colours of `theme` as `RRGGBB`, with the Office theme's for a name it lacks. */

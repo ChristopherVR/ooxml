@@ -7,8 +7,8 @@ import {
 	wordArtGradientFrom,
 	wordArtSrgb,
 	type WordArtGradientStop,
+	wordArtGradientPaint,
 } from './word-art-gradient';
-import { wordArtGradientPaint } from './word-art-gradient-paint';
 import { resolveWordArtTheme, wordArtColors } from './word-art-theme';
 import { wordArtFillElement } from './word-art-write';
 import { wordArtPaintEquals } from './word-art';

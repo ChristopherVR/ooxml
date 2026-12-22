@@ -9,7 +9,7 @@ import {
 	type WordArtGlow,
 	type WordArtReflection,
 } from './word-art';
-import { wordArtGradientStops, type GradientPaintSource } from './word-art-gradient-paint';
+import { wordArtGradientStops, type GradientPaintSource } from './word-art-gradient';
 import { writeDrawingTextWarp } from './write-text-body';
 
 type Attributes = Record<string, string | number | undefined>;
