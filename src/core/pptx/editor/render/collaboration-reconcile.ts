@@ -28,7 +28,6 @@ import { getAssetsMap, reconcileAssetFields } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
 import { forgetLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
-import { sharedSlideRecord } from './collaboration-remote-values';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import {
 	COMPLEX_ELEMENT_FIELDS,
@@ -36,6 +35,7 @@ import {
 	SCALAR_ELEMENT_KEYS,
 	SCALAR_SLIDE_KEYS,
 	sharedElementRecord,
+	slideFields,
 	writeElementToYMap,
 	writeSlideToYMap,
 	YDOC_SLIDES_KEY,
@@ -309,16 +309,18 @@ export function reconcileSlideYMap(
 	assets: YMapLike,
 	media?: CollaborationMedia,
 ): void {
-	const rec = sharedSlideRecord(slide);
+	const rec = slideFields(slide);
 	reconcileScalars(ymap, rec, SCALAR_SLIDE_KEYS);
 	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS);
 
-	let elements = ymap.get('elements');
-	if (!isYArrayLike(elements)) {
-		elements = factories.createArray();
-		ymap.set('elements', elements);
-	}
-	reconcileYArrayById<PptxElement>(elements as YArrayLike, slide.elements, {
+	const listOf = (key: 'elements' | 'notesShapes'): YArrayLike => {
+		const existing = ymap.get(key);
+		if (isYArrayLike(existing)) return existing;
+		const created = factories.createArray();
+		ymap.set(key, created);
+		return created;
+	};
+	const adapter: ReconcileAdapter<PptxElement> = {
 		idOf: (el) => (typeof el.id === 'string' ? el.id : undefined),
 		create: (el) => {
 			const map = factories.createMap();
@@ -326,7 +328,13 @@ export function reconcileSlideYMap(
 			return map;
 		},
 		update: (map, el) => reconcileElementYMap(map, el, factories, assets, media, slide.id),
-	});
+	};
+	reconcileYArrayById(listOf('elements'), slide.elements, adapter);
+	const { notesShapes = [] } = slide;
+	// A slide of an older room has no such list until its notes page has an object.
+	if (notesShapes.length > 0 || ymap.get('notesShapes') !== undefined) {
+		reconcileYArrayById(listOf('notesShapes'), notesShapes, adapter);
+	}
 }
 
 /**

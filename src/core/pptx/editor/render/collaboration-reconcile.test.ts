@@ -54,6 +54,55 @@ function syncDocs(a: Y.Doc, b: Y.Doc): void {
 	Y.applyUpdate(a, Y.encodeStateAsUpdate(b, Y.encodeStateVector(a)));
 }
 
+describe('objects of a notes page', () => {
+	const page = (...shapes: PptxElement[]) => [makeSlide('s1', [], { notesShapes: shapes })];
+	const shapesIn = (doc: Y.Doc) => readSlidesFromYDoc(asDoc(doc))[0]!.notesShapes;
+
+	it('keeps what two people did to different objects at the same time', () => {
+		const [a, b] = [new Y.Doc(), new Y.Doc()];
+		const [one, two] = [makeElement('one', '1'), makeElement('two', '2')];
+		writeSlidesToYDoc(page(one, two), asDoc(a), factories);
+		syncDocs(a, b);
+		reconcileSlidesInYDoc(page({ ...one, x: 50 }, two), asDoc(a), factories);
+		const mine = makeElement('notes-added-x', 'New');
+		reconcileSlidesInYDoc(page(one, { ...two, x: 70 }, mine), asDoc(b), factories);
+		syncDocs(a, b);
+		for (const doc of [a, b])
+			expect(shapesIn(doc)).toMatchObject([
+				{ id: 'one', x: 50 },
+				{ id: 'two', x: 70 },
+				{ id: 'notes-added-x' },
+			]);
+	});
+
+	it('lets two people each add the first object of a page', () => {
+		const [a, b] = [new Y.Doc(), new Y.Doc()];
+		writeSlidesToYDoc([makeSlide('s1', [])], asDoc(a), factories);
+		syncDocs(a, b);
+		expect(shapesIn(b)).toBeUndefined();
+		reconcileSlidesInYDoc(page(makeElement('notes-added-a', 'A')), asDoc(a), factories);
+		reconcileSlidesInYDoc(page(makeElement('notes-added-b', 'B')), asDoc(b), factories);
+		syncDocs(a, b);
+		expect(
+			shapesIn(a)!
+				.map(({ id }) => id)
+				.sort(),
+		).toEqual(['notes-added-a', 'notes-added-b']);
+	});
+
+	it('reads the list of an older room, and replaces it with the next change', () => {
+		const doc = new Y.Doc();
+		writeSlidesToYDoc([makeSlide('s1', [])], asDoc(doc), factories);
+		const map = doc.getArray(YDOC_SLIDES_KEY).get(0) as Y.Map<unknown>;
+		map.delete('notesShapes');
+		map.set('_nsh', JSON.stringify([{ id: 'old', type: 'text', x: 1 }]));
+		expect(shapesIn(doc)).toMatchObject([{ id: 'old', x: 1 }]);
+		reconcileSlidesInYDoc(page(makeElement('old', 'Old')), asDoc(doc), factories);
+		expect(map.get('_nsh')).toBeUndefined();
+		expect(shapesIn(doc)).toMatchObject([{ id: 'old', x: 10 }]);
+	});
+});
+
 describe('reconcileSlidesInYDoc', () => {
 	it('keeps URL-like speaker notes as text during seeding and reconciliation', () => {
 		const doc = new Y.Doc();

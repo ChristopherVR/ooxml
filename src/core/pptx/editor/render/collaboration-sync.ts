@@ -13,7 +13,8 @@
  *
  * Y.Doc schema:
  *   pptx:slides  - Y.Array of slide Y.Maps
- *   Each slide Y.Map has scalar keys + `_`-prefixed JSON blobs + `elements`
+ *   Each slide Y.Map has scalar keys + `_`-prefixed JSON blobs + `elements` + `notesShapes`
+ *   (the objects of its notes page, in the same form as its elements)
  *   Each element Y.Map has scalar keys + `_`-prefixed JSON blobs + `textBody`
  *   textBody is a Y.Text with one delta-op per TextSegment
  *
@@ -341,6 +342,7 @@ export const COMPLEX_SLIDE_FIELDS: Readonly<Record<string, string>> = {
 	nativeAnimations: '_na',
 	rawTiming: '_rt',
 	notesSegments: '_ns',
+	// Read from older rooms only: these are elements of their own now, see `writeSlideToYMap`.
 	notesShapes: '_nsh',
 	notesClrMapOverride: '_ncm',
 	comments: '_cm',
@@ -481,6 +483,27 @@ export function readElementFromYMap(
 // Slide serialization
 // ---------------------------------------------------------------------------
 
+/** The slide's own fields. The objects of its notes page are written as elements, one by one. */
+export function slideFields(slide: PptxSlide): Record<string, unknown> {
+	return { ...sharedSlideRecord(slide), notesShapes: undefined };
+}
+
+function writeElements(
+	elements: readonly PptxElement[],
+	factories: YjsFactories,
+	assets: YMapLike,
+	media: CollaborationMedia | undefined,
+	slideId: string,
+): YArrayLike {
+	const array = factories.createArray();
+	for (const el of elements) {
+		const map = factories.createMap();
+		writeElementToYMap(el, map, factories, assets, media, slideId);
+		array.push([map]);
+	}
+	return array;
+}
+
 export function writeSlideToYMap(
 	slide: PptxSlide,
 	ymap: YMapLike,
@@ -488,7 +511,7 @@ export function writeSlideToYMap(
 	assets: YMapLike,
 	media?: CollaborationMedia,
 ): void {
-	const rec = sharedSlideRecord(slide);
+	const rec = slideFields(slide);
 	for (const key of SCALAR_SLIDE_KEYS) {
 		if (rec[key] !== undefined) {
 			ymap.set(key, sharedValue(rec[key], key));
@@ -499,13 +522,40 @@ export function writeSlideToYMap(
 			ymap.set(prefixed, stringifyShared(rec[original]));
 		}
 	}
-	const elemArr = factories.createArray();
-	for (const el of slide.elements) {
-		const elemMap = factories.createMap();
-		writeElementToYMap(el, elemMap, factories, assets, media, slide.id);
-		elemArr.push([elemMap]);
+	const write = (elements: readonly PptxElement[]) =>
+		writeElements(elements, factories, assets, media, slide.id);
+	ymap.set('elements', write(slide.elements));
+	// Also when there are none: two people who each add the first one add to the same list.
+	ymap.set('notesShapes', write(slide.notesShapes ?? []));
+}
+
+/** Read a list of elements; what `media` had to leave out is added to `rejected`. */
+function readElements(
+	array: YArrayLike | undefined,
+	assets: YMapLike,
+	media: CollaborationMedia | undefined,
+	rejected: RemoteValueRejection[],
+): PptxElement[] {
+	const elements: PptxElement[] = [];
+	const seen = new Set<string>();
+	for (let i = 0; i < (array?.length ?? 0); i++) {
+		const issues: MediaValueIssue[] = [];
+		const element = readElementFromYMap(array!.get(i) as YMapLike, assets, media, issues);
+		const id = (element as { id?: unknown }).id;
+		// Two people undoing one deletion leave the shape twice. The first copy counts, which is
+		// also the one the next write keeps (`reconcileYArrayById`).
+		if (typeof id === 'string') {
+			if (seen.has(id)) {
+				continue;
+			}
+			seen.add(id);
+		}
+		for (const { field, reason } of issues) {
+			rejected.push(typeof id === 'string' ? { elementId: id, field, reason } : { field, reason });
+		}
+		elements.push(element);
 	}
-	ymap.set('elements', elemArr);
+	return elements;
 }
 
 /**
@@ -542,31 +592,13 @@ export function readSlideFromYMap(
 		field,
 		reason,
 	}));
-	const elemArr = ymap.get('elements') as YArrayLike | undefined;
-	const elements: PptxElement[] = [];
-	if (elemArr) {
-		const seen = new Set<string>();
-		for (let i = 0; i < elemArr.length; i++) {
-			const issues: MediaValueIssue[] = [];
-			const element = readElementFromYMap(elemArr.get(i) as YMapLike, assets, media, issues);
-			const id = (element as { id?: unknown }).id;
-			// Two people undoing one deletion leave the shape twice. The first copy counts, which is
-			// also the one the next write keeps (`reconcileYArrayById`).
-			if (typeof id === 'string') {
-				if (seen.has(id)) {
-					continue;
-				}
-				seen.add(id);
-			}
-			for (const { field, reason } of issues) {
-				rejected.push(
-					typeof id === 'string' ? { elementId: id, field, reason } : { field, reason },
-				);
-			}
-			elements.push(element);
-		}
+	const read = (key: string) =>
+		readElements(ymap.get(key) as YArrayLike | undefined, assets, media, rejected);
+	slide.elements = sanitizeRemoteElements(read('elements'), rejected, media);
+	const notesShapes = read('notesShapes');
+	if (notesShapes.length > 0) {
+		slide.notesShapes = notesShapes;
 	}
-	slide.elements = sanitizeRemoteElements(elements, rejected, media);
 	sanitizeRemoteSlide(slide, rejected, media);
 	return shareModel(slide as unknown as PptxSlide);
 }
