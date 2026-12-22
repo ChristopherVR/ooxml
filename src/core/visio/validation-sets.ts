@@ -49,7 +49,8 @@ function hasAncestor(shape: RuleShape, id: string): boolean {
 /**
  * A connector that begins at a connection point of a plain line. Visio counts it as coming in to
  * that line, although it begins there, and does not name the line among the connector's 2-D shapes
- * (`Rail` and `ConnTap` of `validation-rules-native.vsdx`). Other glue between lines was not seen.
+ * (`Rail` and `ConnTap` of `validation-rules-native.vsdx`); the line is one of the connector's
+ * outgoing 1-D shapes. Other glue between lines was not seen.
  */
 const tapsLine = (from: RuleShape, to: RuleShape, connection: VisioConnection): boolean =>
 	from !== to &&
@@ -149,8 +150,10 @@ export function gluedShapes(shape: RuleShape, direction: number): RuleShape[] {
 	if (glue.unclear.has(shape)) return unproven('GLUEDSHAPES');
 	const incoming = direction === 1 || direction === 4,
 		outgoing = direction === 2 || direction === 5;
-	if (direction < 3)
-		return [...(glue.at.get(shape) ?? [])]
+	if (direction < 3) {
+		// A connector that begins at a plain line has that line as an outgoing one.
+		const tapped = incoming ? undefined : glue.lines.get(shape)?.begin;
+		const lines = [...(glue.at.get(shape) ?? [])]
 			.filter(
 				(line) =>
 					(!incoming && !outgoing) ||
@@ -158,6 +161,8 @@ export function gluedShapes(shape: RuleShape, direction: number): RuleShape[] {
 					(outgoing && !shape.oneD && line.begin === shape),
 			)
 			.map((line) => line.line);
+		return tapped?.oneD ? [...lines, tapped] : lines;
+	}
 	if (shape.oneD) {
 		const line = glue.lines.get(shape);
 		return [
