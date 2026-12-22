@@ -186,7 +186,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			try {
 				const file = this.zip.file(resolvedPath);
 				if (file) {
-					data = await this.readPartText(resolvedPath);
+					data = await this.readPartText(resolvedPath, true);
 				}
 			} catch {
 				// Non-critical — data may not be resolvable

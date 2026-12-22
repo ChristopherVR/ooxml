@@ -54,6 +54,17 @@ async function textOf(file: TextPartFile): Promise<string> {
 	return decodeXmlBytes(await file.async('uint8array'), { fatal: false });
 }
 
+/**
+ * The parser skips any text in front of the root element, so a part that starts with something else
+ * (a picture's signature, a letter) would still be read as slides and shapes, unseen by a check
+ * that takes it for what it starts with. No writer makes such a part.
+ */
+function markup(text: string): string {
+	if (text && !/^\uFEFF?[\t\n\r ]*(?:<|$)/u.test(text))
+		throw new Error('An XML part of the presentation does not start with markup.');
+	return text;
+}
+
 interface TextPartStore {
 	file(path: string): TextPartFile | null;
 }
@@ -83,7 +94,7 @@ interface ChartPartXml {
 }
 
 function parseChartXml(parser: PartParser, text: string): ChartPartXml | undefined {
-	if (!text) return undefined;
+	if (!markup(text)) return undefined;
 	const original = readOriginalChartPart(text);
 	let fallback: XmlObject | undefined;
 	return {
@@ -185,8 +196,10 @@ export class LoadPartReader {
 		return value;
 	}
 
-	readText(path: string): Promise<string | undefined> {
-		return this.entry(path)?.text ?? Promise.resolve(undefined);
+	/** The text of an XML part, or with `any` of a part of whatever kind. */
+	async readText(path: string, any = false): Promise<string | undefined> {
+		const text = await this.entry(path)?.text;
+		return any || text === undefined ? text : markup(text);
 	}
 
 	readChartXml(parser: PartParser, path: string): Promise<ChartPartXml | undefined> {
@@ -272,20 +285,27 @@ export function copyParsedXmlWithOrder(tree: XmlObject, source: string): XmlObje
 }
 
 function parseText(parser: PartParser, text: string): XmlObject | undefined {
-	return text ? (parser.parse(text) as XmlObject) : undefined;
+	return markup(text) ? (parser.parse(text) as XmlObject) : undefined;
 }
 
 /**
  * The text of a package part, or `undefined` when the package has no such
- * part. Shared with the open load's reader when there is one.
+ * part. Shared with the open load's reader when there is one. It must start with markup, unless
+ * `any` is set, for data that an application stored in a format of its own.
  */
-export function readPartText(zip: TextPartStore, path: string): Promise<string | undefined> {
+export async function readPartText(
+	zip: TextPartStore,
+	path: string,
+	any = false,
+): Promise<string | undefined> {
 	const reader = openReaders.get(zip);
 	if (reader) {
-		return reader.readText(path);
+		return reader.readText(path, any);
 	}
 	const file = zip.file(path);
-	return file ? textOf(file) : Promise.resolve(undefined);
+	if (!file) return undefined;
+	const text = await textOf(file);
+	return any ? text : markup(text);
 }
 
 /** Share chart XML input within a load. Every chart model gets its own compatibility tree. */

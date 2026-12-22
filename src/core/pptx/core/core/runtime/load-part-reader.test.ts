@@ -218,3 +218,31 @@ describe('load part reader limits', () => {
 		reader.close();
 	});
 });
+
+describe('a part that does not start with markup', () => {
+	const xml = '<root><child/></root>';
+	it.each(['x', '\u0089PNG\r\n', '\u00a0'])('is refused with %j in front', async (start) => {
+		for (const open of [false, true]) {
+			const zip = new JSZip().file('part.xml', start + xml).file(relsPath, start + relsXml);
+			const parser = new XMLParser({ ignoreAttributes: false });
+			const reader = open ? new LoadPartReader(zip) : undefined;
+			await expect(readPartText(zip, 'part.xml')).rejects.toThrow('start with markup');
+			await expect(readPartXml(zip, parser, 'part.xml')).rejects.toThrow('start with markup');
+			await expect(readPartXml(zip, parser, relsPath)).rejects.toThrow('start with markup');
+			await expect(readChartXml(zip, parser, 'part.xml')).rejects.toThrow('start with markup');
+			// Data that an application stored is read as it is.
+			expect(await readPartText(zip, 'part.xml', true)).toBe(start + xml);
+			reader?.close();
+		}
+	});
+
+	it('is read after a byte order mark and white space, and when it is empty', async () => {
+		const zip = new JSZip()
+			.file('a.xml', `\ufeff\r\n\t ${xml}`)
+			.file('b.xml', '')
+			.file('c.xml', '\n');
+		expect(await readPartText(zip, 'a.xml')).toContain(xml);
+		expect(await readPartText(zip, 'b.xml')).toBe('');
+		expect(await readPartText(zip, 'c.xml')).toBe('\n');
+	});
+});

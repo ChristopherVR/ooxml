@@ -117,8 +117,8 @@ export class PptxHandlerRuntime {
 	}
 
 	/** The text of a package part, shared within a load. */
-	protected readPartText(path: string): Promise<string | undefined> {
-		return readPartText(this.zip, path);
+	protected readPartText(path: string, any = false): Promise<string | undefined> {
+		return readPartText(this.zip, path, any);
 	}
 
 	/** A parsed package part; relationship parts are parsed once per load. */
