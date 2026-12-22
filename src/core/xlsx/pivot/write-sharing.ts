@@ -40,6 +40,10 @@ export function splitIdentities(
 	const used = [...(workbook.source?.preservedSlicerCacheIds ?? []), 1_000_000];
 	for (const sheet of workbook.sheets)
 		for (const pivot of sheet.pivotTables ?? []) used.push(pivot.slicerCacheId ?? 0);
+	// A slicer or timeline can outlast the reports it filtered.
+	for (const { source } of workbook.slicers?.caches ?? [])
+		if ('pivotCacheId' in source) used.push(source.pivotCacheId);
+	for (const { pivotCacheId } of workbook.slicers?.timelineCaches ?? []) used.push(pivotCacheId);
 	const connected = (pivot: PivotTable) => {
 		const sheet = workbook.sheets.find((entry) => entry.pivotTables?.includes(pivot));
 		return !!sheet && pivotHasSlicers(workbook, sheet.sheetId, pivot.name);
