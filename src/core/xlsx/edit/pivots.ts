@@ -11,12 +11,10 @@ import { forEachCellInRange, putCell, deleteCell } from '../cells';
 import type { PivotTable, PivotTableOptions, Workbook } from '../model';
 import { pivotGrid } from '../pivot/aggregate';
 import { intersectsPivot } from '../pivot/regions';
-import { pivotFormatter } from './pivot-formats';
+import { pivotStyler } from './pivot-formats';
 import { pivotCaption, pivotSourceData, validatePivotFields } from '../pivot/data';
 import { pivotSourceRange } from '../pivot/source';
 import { type EditContext, sheetAt } from './context';
-import { stylePatcher } from './format';
-import { styleAt } from '../styles';
 import { authoredCaptions } from '../pivot/captions';
 import { normalizedPivotMeasures } from '../pivot/measures';
 import { pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
@@ -164,19 +162,7 @@ export function writePivot(
 			...(inside ? [{ kind: 'meta' as const }] : []),
 		],
 		() => {
-			const compact = pivot.layout === 'compact';
-			const indents = new Map(
-				[...new Set([0, ...(grid.indents ?? [])])].map(
-					(indent) =>
-						[
-							indent,
-							stylePatcher(ctx.workbook, {
-								alignment: { indent, ...(compact || indent > 0 ? { horizontal: 'left' } : {}) },
-							}),
-						] as const,
-				),
-			);
-			const formats = pivotFormatter(ctx.workbook, next, grid, location, old);
+			const formats = pivotStyler(ctx.workbook, next, grid, location, old);
 			const styles = new Map<string, number>();
 			forEachCellInRange(sheet, location, (cell, row, col) => {
 				if (cell.styleId !== undefined) styles.set(`${row}:${col}`, cell.styleId);
@@ -200,17 +186,7 @@ export function writePivot(
 				line.forEach((value, col) => {
 					const r = startRow(location, row);
 					const c = location.start.col + col;
-					let styleId = styles.get(`${r}:${c}`);
-					if (col < (grid.rowLabelColumns ?? 1)) {
-						const indent = col === 0 ? (grid.indents?.[row] ?? 0) : 0;
-						const alignment = styleAt(ctx.workbook, styleId).alignment;
-						if (
-							(alignment?.indent ?? 0) !== indent ||
-							(compact && alignment?.horizontal !== 'left')
-						)
-							styleId = indents.get(indent)!(styleId);
-					}
-					styleId = formats.place(styleId, row, col);
+					const styleId = formats.place(styles.get(`${r}:${c}`), row, col);
 					putCell(sheet, r, c, { value, ...(styleId !== undefined ? { styleId } : {}) });
 				}),
 			);

@@ -5,6 +5,8 @@ import { pivotCellFormats } from '../pivot/cell-formats';
 import { styleAt } from '../styles';
 import { stylePatcher } from './format';
 
+export type PivotStyler = Pick<PivotFormatter, 'place' | 'release'>;
+
 export interface PivotFormatter {
 	/** The style of a cell of the new report: its data field's format, or General if it had one only from the old layout. */
 	place(styleId: number | undefined, gridRow: number, gridCol: number): number | undefined;
@@ -63,5 +65,41 @@ export function pivotFormatter(
 		},
 		release: (styleId, row, col) =>
 			taken(styleId, row, col) ? patch(styleId, 'General') : styleId,
+	};
+}
+
+/** The whole style of a report's cells: the indents and alignment of its labels and the formats. */
+export function pivotStyler(
+	workbook: Workbook,
+	pivot: PivotTable,
+	grid: PivotGrid,
+	location: CellRange,
+	old?: PivotTable,
+): PivotStyler {
+	const compact = pivot.layout === 'compact';
+	const indents = new Map(
+		[...new Set([0, ...(grid.indents ?? [])])].map(
+			(indent) =>
+				[
+					indent,
+					stylePatcher(workbook, {
+						alignment: { indent, ...(compact || indent > 0 ? { horizontal: 'left' } : {}) },
+					}),
+				] as const,
+		),
+	);
+	const formats = pivotFormatter(workbook, pivot, grid, location, old);
+	return {
+		place(id, row, col) {
+			let styleId = id;
+			if (col < (grid.rowLabelColumns ?? 1)) {
+				const indent = col === 0 ? (grid.indents?.[row] ?? 0) : 0;
+				const alignment = styleAt(workbook, styleId).alignment;
+				if ((alignment?.indent ?? 0) !== indent || (compact && alignment?.horizontal !== 'left'))
+					styleId = indents.get(indent)!(styleId);
+			}
+			return formats.place(styleId, row, col);
+		},
+		release: formats.release,
 	};
 }

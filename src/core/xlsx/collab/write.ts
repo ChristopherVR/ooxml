@@ -12,6 +12,7 @@ import {
 } from '../address';
 import { forEachCell, forEachCellInRange, getCell } from '../cells';
 import type { Workbook, Worksheet } from '../model';
+import { filledCells, isPivotFill } from '../pivot/output-marks';
 import { PictureBridge } from './cell-pictures';
 import { encodeCell, withoutResult } from './codec';
 import { cacheAddress, cacheKey, readSharedCell, writeSettledCell } from './cached-cell';
@@ -21,6 +22,7 @@ import {
 	LIST_PARTS,
 	SCHEMA_VERSION,
 	type SharedWorkbook,
+	changedKeys,
 	childMap,
 	isRecord,
 	jsonEqual,
@@ -77,6 +79,39 @@ export function writeDeferredCalculation(
 			const entry = encodeCell(cell, styles.keyOf, pictures.refOf);
 			if (entry) writeSettledCell(cells, formatAddress({ row, col }), entry);
 		});
+	}
+}
+
+const cellsOf = (shared: SharedWorkbook, keys: SheetKeys, workbook: Workbook, index: number) => {
+	const sheet = workbook.sheets[index];
+	const key = sheet && keys.find(sheet, sheetEntries(shared.sheets));
+	const map = key === undefined ? undefined : childMap(shared.sheets, key);
+	return map && childMap(map, 'cells');
+};
+
+const hasContent = (entry: unknown): boolean => isRecord(entry) && ('v' in entry || 'f' in entry);
+
+/** Whether the room has no value in a cell of a sheet, by its index. */
+export const isEmptyCell = (
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+	index: number,
+	address: string,
+): boolean => !hasContent(cellsOf(shared, keys, workbook, index)?.get(address));
+
+/** Removes only the named cells of one sheet, by its index. */
+export function deleteSharedCells(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+	index: number,
+	addresses: readonly string[],
+): void {
+	const cells = cellsOf(shared, keys, workbook, index);
+	for (const address of cells ? addresses : []) {
+		cells?.delete(address);
+		cells?.delete(cacheKey(address));
 	}
 }
 
@@ -172,9 +207,15 @@ export function writeWorkbook(
 		const ranges = !full && scope.kind === 'sheet' ? scope.ranges : undefined;
 		writeCells(sheet, sheetPart(map, 'cells'), styles.keyOf, pictures.refOf, ranges, results);
 		// A cell-range edit (typing, paste, format) cannot change drawings: skip charts and ink.
-		writeSheetParts(sheet, partHost(shared, keys, key, pictures), {
-			charts: ranges === undefined,
-		});
+		const written = changedKeys(map.doc?._transaction, sheetPart(map, 'cells'));
+		writeSheetParts(
+			sheet,
+			{
+				...partHost(shared, keys, key, pictures),
+				cells: { written, filled: (range) => filledCells(sheet, range) },
+			},
+			{ charts: ranges === undefined },
+		);
 	});
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
@@ -218,6 +259,8 @@ function writeCells(
 		const cell = getCell(sheet, row, col);
 		let value = cell && encodeCell(cell, keyOf, refOf);
 		const known = readSharedCell(cells, key);
+		// Each peer draws these itself; see `pivotFills`.
+		if (isPivotFill(sheet, key, cell) && !hasContent(known)) return key;
 		if (!results && value?.f !== undefined) {
 			value = withoutResult(value);
 			if (isRecord(known) && jsonEqual(value, withoutResult(known))) return key;

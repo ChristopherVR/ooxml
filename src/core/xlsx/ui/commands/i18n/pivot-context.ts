@@ -18,6 +18,24 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 			'このピボットテーブルは 1 つのフィールドにタイムラインと日付フィルターがあるため、共有されません。編集するには共有を停止してください。',
 			'이 피벗 테이블은 한 필드에 시간 표시 막대와 날짜 필터가 있어 공유되지 않습니다. 편집하려면 공유를 중지하세요.',
 		],
+	'People changed this PivotTable at the same time and some cells do not match its layout. Copy anything you need from it, then refresh it before you save.':
+		[
+			'Plusieurs personnes ont modifié ce tableau croisé dynamique en même temps et certaines cellules ne correspondent pas à sa disposition. Copiez ce dont vous avez besoin, puis actualisez-le avant d’enregistrer.',
+			'Mehrere Personen haben diese PivotTable gleichzeitig geändert, und einige Zellen passen nicht zu ihrem Layout. Kopieren Sie, was Sie daraus brauchen, und aktualisieren Sie sie vor dem Speichern.',
+			'Varias personas cambiaron esta tabla dinámica al mismo tiempo y algunas celdas no coinciden con su diseño. Copie lo que necesite de ella y actualícela antes de guardar.',
+			'多人同时更改了此数据透视表，部分单元格与其布局不符。请先复制需要的内容，然后在保存前刷新。',
+			'複数のユーザーがこのピボットテーブルを同時に変更したため、一部のセルがレイアウトと一致しません。必要な内容をコピーし、保存する前に更新してください。',
+			'여러 사용자가 이 피벗 테이블을 동시에 변경하여 일부 셀이 레이아웃과 일치하지 않습니다. 필요한 내용을 복사한 다음 저장하기 전에 새로 고치세요.',
+		],
+	'PivotTable needs a refresh: {names}. People changed it at the same time and some cells do not match its layout. Refresh it before you save.':
+		[
+			'Tableau croisé dynamique à actualiser : {names}. Plusieurs personnes l’ont modifié en même temps et certaines cellules ne correspondent pas à sa disposition. Actualisez-le avant d’enregistrer.',
+			'PivotTable muss aktualisiert werden: {names}. Mehrere Personen haben sie gleichzeitig geändert, und einige Zellen passen nicht zu ihrem Layout. Aktualisieren Sie sie vor dem Speichern.',
+			'Hay que actualizar la tabla dinámica: {names}. Varias personas la cambiaron al mismo tiempo y algunas celdas no coinciden con su diseño. Actualícela antes de guardar.',
+			'数据透视表需要刷新：{names}。多人同时更改了它，部分单元格与其布局不符。请在保存前刷新。',
+			'ピボットテーブルの更新が必要です: {names}。複数のユーザーが同時に変更したため、一部のセルがレイアウトと一致しません。保存する前に更新してください。',
+			'피벗 테이블을 새로 고쳐야 합니다: {names}. 여러 사용자가 동시에 변경하여 일부 셀이 레이아웃과 일치하지 않습니다. 저장하기 전에 새로 고치세요.',
+		],
 	'Not refreshed: {names}. {reason}': [
 		'Non actualisé : {names}. {reason}',
 		'Nicht aktualisiert: {names}. {reason}',

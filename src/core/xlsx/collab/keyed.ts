@@ -4,8 +4,24 @@
 // the key it was written or read with (`PartIds`); a copy of an item (history restores clones) is
 // matched by exact content, then by a natural key (a part name, a cell address). An entry is
 // `{ i, d }`: `i` the position (ties broken by key) and `d` the plain JSON item.
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
+import type { CellRange } from '../address';
 import { isRecord, jsonEqual } from './schema';
+
+/** The writer's Yjs client, and its clock when the transaction began and now. */
+export interface WriteClocks {
+	client: number;
+	from: number;
+	to: number;
+}
+
+/** What the running transaction did to the cells of the sheet the items are on. */
+export interface WrittenCells {
+	/** By address. */
+	written: ReadonlySet<string | null>;
+	/** How many cells of a range have a value. */
+	filled: (range: CellRange) => number;
+}
 
 export interface PartSpec<T extends object> {
 	/** The plain JSON of an item; undefined leaves the item out of the shared state. */
@@ -19,6 +35,18 @@ export interface PartSpec<T extends object> {
 	fixedKey?: (encoded: unknown) => string;
 	/** Matches a copy to its entry when neither identity nor content do. */
 	natural?: (encoded: unknown) => string | undefined;
+	/**
+	 * The value to store for `encoded` where the room has `known`, given the clocks the running
+	 * transaction used so far. It may note them on the item, so that encoding it again is equal.
+	 */
+	stamp?: (
+		encoded: unknown,
+		known: unknown,
+		item: T,
+		clocks: WriteClocks & Partial<WrittenCells>,
+	) => unknown;
+	/** Takes over from the room what `stamp` noted, when `item` is the same as `raw` but for that. */
+	follow?: (item: T, encoded: unknown, raw: unknown) => boolean;
 	/** Carries what only the local package knows (a part name) onto a decoded item. */
 	adopt?: (decoded: T, local: T | undefined) => void;
 }
@@ -45,6 +73,16 @@ export class PrefixStore {
 
 	keys(): string[] {
 		return [...this.entries()].map(([key]) => key);
+	}
+
+	clocks(): WriteClocks {
+		const { doc } = this.map;
+		if (!doc) return { client: 0, from: 0, to: 0 };
+		const client = doc.clientID;
+		const to = Y.getState(doc.store, client);
+		// A client that has written nothing yet is not in the state.
+		const from = doc._transaction ? (doc._transaction.beforeState.get(client) ?? 0) : to;
+		return { client, from, to };
 	}
 
 	delete(key: string): void {
@@ -130,6 +168,7 @@ export function writeKeyed<T extends object>(
 	spec: PartSpec<T>,
 	mint: () => string,
 	keep?: ReadonlySet<string>,
+	cells?: WrittenCells,
 ): void {
 	const existing = new Map<string, unknown>();
 	const position = new Map<string, number>();
@@ -214,7 +253,12 @@ export function writeKeyed<T extends object>(
 		const key = keys[n];
 		if (key === undefined) return;
 		ids.set(item, key);
-		map.setIfChanged(key, { i: order[n] ?? n, d: encoded });
+		const d =
+			spec.stamp?.(encoded, existing.get(key), item, {
+				...map.clocks(),
+				...cells,
+			}) ?? encoded;
+		map.setIfChanged(key, { i: order[n] ?? n, d });
 	});
 	for (const key of map.keys()) if (!used.has(key) && !keep?.has(key)) map.delete(key);
 }
@@ -270,7 +314,12 @@ export function readKeyed<T extends object>(
 				claim(nat === undefined ? undefined : loose?.get(nat));
 		}
 		let item: T | undefined;
-		if (counterpart && jsonEqual(encode(counterpart), entry.d)) item = counterpart;
+		if (
+			counterpart &&
+			(jsonEqual(encode(counterpart), entry.d) ||
+				spec.follow?.(counterpart, encode(counterpart), entry.d))
+		)
+			item = counterpart;
 		else {
 			item = spec.decode(entry.d, refuse);
 			if (!item) {

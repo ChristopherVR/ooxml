@@ -10,6 +10,7 @@ import { pivotCacheData, pivotCacheDefinitionXml, pivotCacheRecordsXml } from '.
 import { pivotTableXml } from './table-xml';
 import { pivotChartTable, pivotComboIndices, pivotUsesPlotMapping } from './chart-binding';
 import type { PivotChartFormats } from './chart-formats';
+import { pivotOutputMatches } from './output-match';
 import { addCacheSiblings, splitIdentities } from './write-sharing';
 
 const TYPES = {
@@ -100,6 +101,8 @@ export class PivotWritePlan {
 			) + 1;
 		// Reports that shared a cache when loaded share one again when their caches still match.
 		const written = new Map<string, { definition: string; cacheId: number }>();
+		/** Reports whose cells are not what they define: Excel is told to refresh them on opening. */
+		const outdated = new Set<string | PivotTable>();
 		const plans: {
 			pivot: PivotTable;
 			cache: ReturnType<typeof pivotCacheData>;
@@ -143,8 +146,16 @@ export class PivotWritePlan {
 					numberFormatId,
 				);
 			}
+		for (const sheet of workbook.sheets)
+			for (const pivot of sheet.pivotTables ?? []) {
+				const plan = planOf.get(pivot);
+				if (plan && !pivotOutputMatches(sheet, pivot)) outdated.add(keyOf(plan) ?? pivot);
+			}
 		for (const plan of plans) {
-			const { pivot, cache, recordsXml, definitionXml } = plan;
+			const { pivot, cache, recordsXml } = plan;
+			const definitionXml = outdated.has(keyOf(plan) ?? pivot)
+				? plan.definitionXml.replace('<pivotCacheDefinition ', '$&refreshOnLoad="1" ')
+				: plan.definitionXml;
 			const table =
 				pivot.partName ?? writer.uniqueName((n) => `xl/pivotTables/pivotTable${n}.xml`, reserved);
 			const key = keyOf(plan);

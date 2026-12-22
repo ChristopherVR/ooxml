@@ -6,17 +6,25 @@ import * as Y from 'yjs';
 import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
+import type { ExternalChange } from '../edit/external';
+import type { PivotTable } from '../model';
+import { REDRAW_PIVOTS } from '../edit/context-key';
+import type { redrawPivots, RedrawResult } from '../edit/pivot-redraw';
 import type { EditSession, WorkbookChange } from '../edit/types';
+import { trimPivotFills } from '../pivot/output-marks';
 import { bindSharedView, requireDefaultView } from '../shared-view';
 import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
 import { collectDirty, emptyDirty, isDirty } from './dirty';
+import { mergedPivots, restoreUndonePivots, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
-import { SHARED_TOPS, sharedTypes, sharedWorkbook } from './schema';
+import { SHARED_TOPS, changedKeys, sharedTypes, sharedWorkbook } from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
 import {
+	deleteSharedCells,
+	isEmptyCell,
 	type WriteScope,
 	writeDeferredCalculation,
 	writeSharedViews,
@@ -42,6 +50,11 @@ export interface WorkbookBindingOptions {
 	 * cell) were left out of a remote change, listed once per change.
 	 */
 	onLeftOut?: (values: readonly LeftOutValue[]) => void;
+	/**
+	 * After people changed one PivotTable at the same moment, these still show cells that their
+	 * definition does not give (somebody's own content is in the way): they need a refresh.
+	 */
+	onMixedPivots?: (names: readonly string[]) => void;
 }
 
 export interface WorkbookBinding {
@@ -92,6 +105,7 @@ export function bindWorkbookSession(
 	let unsent = false;
 	let unsentCalculation = false;
 	let replaying: 'undo' | 'redo' | undefined;
+	let undone: UndoneStep | undefined;
 	let dirty = emptyDirty();
 	/** The room was empty but an earlier writer is present: wait for its workbook, then adopt. */
 	let waiting = false;
@@ -133,7 +147,54 @@ export function bindWorkbookSession(
 		if (unsentCalculation) return;
 		doc.transact(() => writeDeferredCalculation(shared, keys, workbook), XLSX_SYNC_ORIGIN);
 	};
-	const apply = (all: boolean, kind: 'remote' | 'undo' | 'redo' = 'remote'): void => {
+	/** The PivotTable an entry of `xlsx:pivots` stands for now. */
+	const pivotOf = (key: string): PivotTable | undefined => {
+		const cut = key.indexOf('/');
+		return keys.ids(key.slice(0, cut), 'pivots').byKey.get(key.slice(cut + 1)) as
+			| PivotTable
+			| undefined;
+	};
+	/** The same, unless it was deleted here. */
+	const shownPivot = (key: string): PivotTable | undefined => {
+		const pivot = pivotOf(key);
+		return pivot && workbook.sheets.some((sheet) => sheet.pivotTables?.includes(pivot))
+			? pivot
+			: undefined;
+	};
+	const redraw = (
+		change: ExternalChange | undefined,
+		before: ReadonlyMap<string, PivotTable | undefined>,
+		transaction: Y.Transaction | undefined,
+	): RedrawResult | undefined => {
+		const draw = (edit as unknown as Record<symbol, typeof redrawPivots | undefined>)[
+			REDRAW_PIVOTS
+		];
+		if (!draw) return undefined;
+		const merged = mergedPivots({
+			shared,
+			keys,
+			workbook,
+			transaction,
+			step: undone,
+			before,
+			change,
+		});
+		return merged.length || before.size
+			? draw(workbook, change, merged, before.size > 0, (index, address) =>
+					isEmptyCell(shared, keys, workbook, index, address),
+				)
+			: undefined;
+	};
+	const apply = (
+		all: boolean,
+		kind: 'remote' | 'undo' | 'redo' = 'remote',
+		transaction?: Y.Transaction,
+	): void => {
+		let redrawn: RedrawResult | undefined;
+		const { pivots } = shared.parts;
+		const before = new Map<string, PivotTable | undefined>();
+		for (const key of transaction ? changedKeys(transaction, pivots) : pivots.keys())
+			if (key !== null) before.set(key, transaction && shownPivot(key));
 		const pending = all ? emptyDirty(true) : dirty;
 		dirty = emptyDirty();
 		const leftOut: LeftOutValue[] = [];
@@ -153,13 +214,16 @@ export function bindWorkbookSession(
 					(value) => leftOut.push(value),
 					unsentViews,
 				);
-				if (change) change.kind = kind;
-				return change;
+				redrawn = redraw(change, before, transaction);
+				const whole = redrawn ? redrawn.change : change;
+				if (whole) whole.kind = kind;
+				return whole;
 			});
 		} catch (error) {
 			options.onError?.(error);
 		}
 		if (leftOut.length) options.onLeftOut?.(leftOut);
+		publishRedrawn(redrawn);
 		if (!unsentViews.size) return;
 		if (!host.canWrite()) {
 			unsent = true;
@@ -167,6 +231,17 @@ export function bindWorkbookSession(
 		}
 		unsentViews.clear();
 		doc.transact(() => writeSharedViews(shared, keys, workbook), XLSX_SYNC_ORIGIN);
+	};
+
+	/** Only removals are sent (see `edit/pivot-redraw.ts`); a peer that may not write sends none. */
+	const publishRedrawn = (result: RedrawResult | undefined): void => {
+		if (!result) return;
+		if (result.cleared.size && host.canWrite())
+			doc.transact(() => {
+				for (const [index, addresses] of result.cleared)
+					deleteSharedCells(shared, keys, workbook, index, addresses);
+			}, XLSX_SYNC_ORIGIN);
+		if (result.mixed.length) options.onMixedPivots?.(result.mixed);
 	};
 
 	const settle = (): void => {
@@ -200,14 +275,18 @@ export function bindWorkbookSession(
 		return () => type.unobserveDeep(observer);
 	});
 	const afterTransaction = (transaction: Y.Transaction): void => {
-		if (disposed || !isDirty(dirty)) return;
+		const { origin } = transaction;
+		if (disposed || origin === XLSX_EDIT_ORIGIN || origin === XLSX_SYNC_ORIGIN) return;
+		const changed = changedKeys(transaction, shared.parts.pivots);
+		// A definition that lost to the one held here changes no value, so nothing is marked.
+		if (!isDirty(dirty) && !changed.size) return;
 		if (!settled) {
 			dirty = emptyDirty(); // Adoption reads the whole room.
 			if (waiting && shared.sheets.size > 0) settle();
 			return;
 		}
 		const kind = transaction.origin === undoManager ? (replaying ?? 'undo') : 'remote';
-		apply(false, kind);
+		apply(false, kind, transaction);
 	};
 	doc.on('afterTransaction', afterTransaction);
 
@@ -236,6 +315,7 @@ export function bindWorkbookSession(
 	});
 	const stopEdits = edit.onChange((change) => {
 		if (disposed || change.external || change.viewOnly || !settled) return;
+		trimPivotFills(workbook);
 		if (change.deferredCalculation) {
 			if (host.canWrite()) publishCalculation();
 			else unsentCalculation = true;
@@ -286,11 +366,24 @@ export function bindWorkbookSession(
 		const stack = kind === 'undo' ? undoManager.undoStack : undoManager.redoStack;
 		if (disposed || !stack.length) return false;
 		replaying = kind;
+		const popped = ({ stackItem }: { stackItem: UndoneStep }): void => {
+			undone = stackItem;
+		};
+		undoManager.on('stack-item-popped', popped);
 		try {
-			if (kind === 'undo') undoManager.undo();
-			else undoManager.redo();
+			// One transaction with the undo, which the undo manager then records as its reverse step.
+			doc.transact((transaction) => {
+				if (kind === 'undo') undoManager.undo();
+				else undoManager.redo();
+				if (undone) restoreUndonePivots(shared.parts.pivots, transaction, undone);
+				undoManager[kind === 'undo' ? 'undoing' : 'redoing'] = true;
+			}, undoManager);
 		} finally {
+			undoManager.undoing = false;
+			undoManager.redoing = false;
+			undoManager.off('stack-item-popped', popped);
 			replaying = undefined;
+			undone = undefined;
 		}
 		return true;
 	};

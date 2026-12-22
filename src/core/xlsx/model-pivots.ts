@@ -332,8 +332,16 @@ export interface OpenDocumentReport {
 }
 
 /** A worksheet-range pivot with any number of row and column fields and sixteen measures. */
+/** The Yjs client and the clocks (from, before) of one transaction that drew a report. */
+export type DrawnRange = [client: number, from: number, to: number];
+
 export interface PivotTable {
 	name: string;
+	/**
+	 * Only in a room: the transactions that drew the cells, newest last, and how many cells got a
+	 * value (`collab/pivot-merges.ts`). It is never saved.
+	 */
+	drawn?: { by: DrawnRange[]; cells: number };
 	display?: PivotDisplayOptions;
 	condition?: PivotCondition;
 	/** Filters on further row fields (one per field, each naming its `field`), applied in order. */

@@ -1,4 +1,4 @@
-import { EDIT_CONTEXT } from './context-key';
+import { EDIT_CONTEXT, REDRAW_PIVOTS } from './context-key';
 import { changeDefaultViews } from './default-views';
 import { ArrayAreas } from './array-areas';
 import { guardViewOrder } from './view-sort';
@@ -62,6 +62,7 @@ import * as drawings from './drawings';
 import { insertLocalObject } from './local-object';
 import * as sparklines from './sparklines';
 import * as pivots from './pivots';
+import { redrawPivots } from './pivot-redraw';
 import { refreshAllPivotTables, refreshPivotTable, updatePivotTable } from './pivot-refresh';
 import * as slicers from './slicers';
 import * as timelines from './timelines';
@@ -712,5 +713,6 @@ export function createEditSession(
 	};
 	// The lazily loaded `ooxml-core/xlsx/links` entry edits links and connections through this.
 	Object.defineProperty(session, EDIT_CONTEXT, { value: ctx });
+	Object.defineProperty(session, REDRAW_PIVOTS, { value: redrawPivots });
 	return session;
 }

@@ -265,7 +265,7 @@ describe('sharing PivotTables', () => {
 		const reopened = await loadXlsx(await saveXlsx(b.edit.workbook));
 		expect(timeline(reopened).selection).toEqual(RANGE);
 		b.edit.setTimelineSelection(timeline(b.edit.workbook).name, null);
-		// Without this the output could mix the rows of both, which the reader does not take.
+		// Both at the same moment is in pivot-merge.test.ts.
 		sync(a, b);
 		a.edit.setSlicerSelection(slicer, [pivotValueKey('Fruit')]);
 		sync(a, b);

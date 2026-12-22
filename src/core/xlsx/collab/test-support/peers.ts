@@ -12,9 +12,11 @@ export interface Peer {
 	errors: unknown[];
 	leftOut: string[];
 	changes: WorkbookChange[];
+	/** Each call names the PivotTables that need a refresh. */
+	mixed: (readonly string[])[];
 }
 
-export function peer(workbook: Workbook, from?: Peer, clientID?: number): Peer {
+export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrite = true): Peer {
 	const doc = new Y.Doc();
 	// Which of two concurrent writes wins depends on the ids, so tests that care fix them.
 	if (clientID !== undefined) doc.clientID = clientID;
@@ -22,7 +24,7 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number): Peer {
 	const host = {
 		doc,
 		synced: true,
-		canWrite: () => true,
+		canWrite: () => canWrite,
 		on: () => () => undefined,
 		updatePresence: () => undefined,
 		peers: () => [],
@@ -31,12 +33,14 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number): Peer {
 	const errors: unknown[] = [];
 	const leftOut: string[] = [];
 	const changes: WorkbookChange[] = [];
+	const mixed: (readonly string[])[] = [];
 	const room = bindWorkbookSession(host, edit, {
 		onError: (error) => errors.push(error),
 		onLeftOut: (values) => leftOut.push(...values.map((v) => `${v.part}.${v.field}`)),
+		onMixedPivots: (names) => mixed.push(names),
 	});
 	edit.onChange((change) => changes.push(change));
-	return { doc, edit, room, errors, leftOut, changes };
+	return { doc, edit, room, errors, leftOut, changes, mixed };
 }
 
 export function sync(...peers: Peer[]): void {

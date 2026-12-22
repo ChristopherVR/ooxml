@@ -3,7 +3,14 @@
 // part-specs.ts and picture-spec.ts for the mapping.
 import { formatAddress } from '../address';
 import type { Comment, DrawingObject, ImageObject, InkObject, Worksheet } from '../model';
-import { type PartIds, type PartSpec, type PrefixStore, readKeyed, writeKeyed } from './keyed';
+import {
+	type PartIds,
+	type PartSpec,
+	type PrefixStore,
+	type WrittenCells,
+	readKeyed,
+	writeKeyed,
+} from './keyed';
 import {
 	chartSpec,
 	commentSpec,
@@ -25,6 +32,7 @@ export interface PartHost {
 	store: (part: ListPart) => PrefixStore;
 	ids: (part: ListPart) => PartIds;
 	mint: () => string;
+	cells?: WrittenCells;
 	/** The workbook's picture bytes by content hash (floating pictures). */
 	media: PictureMedia;
 	/** Told about each value a peer wrote that reading left out. */
@@ -60,7 +68,7 @@ export function writeSheetParts(
 	options: { charts: boolean },
 ): void {
 	const put = <T extends object>(part: ListPart, items: readonly T[], spec: PartSpec<T>): void =>
-		writeKeyed(host.store(part), items, host.ids(part), spec, host.mint);
+		writeKeyed(host.store(part), items, host.ids(part), spec, host.mint, undefined, host.cells);
 	put('comments', sheet.comments, commentSpec);
 	put('replies', allReplies(sheet.comments), replySpec(repliesOwners(sheet.comments), new Map()));
 	put('cf', sheet.conditionalFormats, conditionalSpec);

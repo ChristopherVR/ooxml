@@ -1478,9 +1478,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`xlsx/collab/pivot-spec.ts`): create, refresh, field changes, layout, totals, styles and
       filters sync, last writer wins per PivotTable, so the PivotTable commands stay enabled while
       shared. Remaining: a PivotTable over 4 Mi characters of JSON stays local (its commands say
-      why while shared), and concurrent edits to one PivotTable keep only the last;
-      its output cells merge one by one, so they can mix both results until someone refreshes it. A
-      file saved before that opens with the report and its slicers kept but not editable.
+      why while shared), and concurrent edits to one PivotTable keep only the last. Cells the losing
+      change is proven to have drawn are removed and each peer draws the report from the definition
+      that won (`xlsx/edit/pivot-redraw.ts`). Cells that cannot be proven stay (somebody typed there,
+      the report now lies over something else, or an undo brought them back): a notice and the
+      Fields pane say it needs a refresh before saving, and an .xlsx saved before that asks Excel to
+      refresh it on opening (this editor keeps such a report but cannot edit it). A report with a
+      volatile calculated field is not compared, and a PivotChart of the report is not redrawn.
 - [x] **P1** PivotTable Analyze > Field List toggles a docked PivotTable Fields pane:
       it opens when the active cell enters a report and closes when it leaves, until closed with
       its X, and offers a searchable field checklist (text to Rows, numbers to Values), the

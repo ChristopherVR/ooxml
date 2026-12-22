@@ -146,3 +146,11 @@ export function setIfChanged(map: Y.Map<unknown>, key: string, value: unknown): 
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The keys of `map` a transaction wrote or deleted, lost writes included. */
+export const changedKeys = (
+	transaction: Y.Transaction | null | undefined,
+	map: Y.Map<unknown>,
+): ReadonlySet<string | null> =>
+	transaction?.changed.get(map as unknown as Parameters<typeof transaction.changed.get>[0]) ??
+	new Set();
