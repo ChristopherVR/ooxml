@@ -52,3 +52,40 @@ it('allows one oversized grapheme and trims separators at automatic line edges',
 		'😀',
 	]);
 });
+
+const JAPANESE = { noStart: '。', noEnd: '「' };
+
+it('asks for the East Asian breaks of a run once, however many words it holds', () => {
+	let asked = 0;
+	const text = 'word 漢字 '.repeat(200);
+	const eastAsianBreaks = () => (asked++, JAPANESE);
+	wrapStyledRuns([{ text }, { text }], 40, measure, { eastAsianBreaks });
+	expect(asked).toBe(2);
+});
+
+it('measures one long line in proportion to its length', () => {
+	const measured = (text: string) => {
+		let characters = 0;
+		const lines = wrapStyledRuns(
+			[{ text }],
+			1e9,
+			(content) => ((characters += content.length), content.length),
+			{ eastAsianBreaks: () => JAPANESE },
+		);
+		expect(strings(lines)).toEqual([text]);
+		return characters / text.length;
+	};
+	expect(measured('漢'.repeat(8_000))).toBeLessThan(10);
+	expect(measured('漢'.repeat(16_000))).toBeLessThan(10);
+	// Latin words measure whole lines up to a length no slide line reaches.
+	expect(measured('word '.repeat(4_000).trim())).toBeLessThan(60);
+});
+
+it('breaks a long line where measuring it from its start would', () => {
+	const advance = (text: string) =>
+		[...text].reduce((sum, character) => sum + (character === 'i' ? 1 : 2), 0);
+	const word = 'mint ';
+	const lines = strings(wrapStyledRuns([{ text: word.repeat(500) }], 1_000, advance));
+	const each = advance(word);
+	expect(lines[0]).toBe(word.repeat(Math.floor((1_000 + 2) / each)).trim());
+});

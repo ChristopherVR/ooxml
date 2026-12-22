@@ -29,6 +29,9 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const firstOf = (text: string) => (text ? String.fromCodePoint(text.codePointAt(0) ?? 0) : '');
 const lastCharacter = (text: string) => Array.from(text.slice(-2)).at(-1) ?? '';
 
+/** A run on one line longer than this is measured by the text it gains, not from its start. */
+const WHOLE_MEASURE_CHARACTERS = 256;
+
 /** Whether a line may end between two adjacent characters, one of them East Asian. */
 function breaksBetween(before: string, after: string, sets: KinsokuSets): boolean {
 	return (
@@ -44,15 +47,16 @@ function breaksBetween(before: string, after: string, sets: KinsokuSets): boolea
 function splitEastAsian(token: string, sets: KinsokuSets): string[] {
 	if (!Array.from(token).some(isEastAsianChar)) return [token];
 	const parts: string[] = [];
-	let part = '';
-	for (const { segment } of graphemes.segment(token)) {
-		if (part && breaksBetween(lastCharacter(part), segment, sets)) {
-			parts.push(part);
-			part = '';
+	let start = 0;
+	let previous = '';
+	for (const { segment, index } of graphemes.segment(token)) {
+		if (previous && breaksBetween(lastCharacter(previous), segment, sets)) {
+			parts.push(token.slice(start, index));
+			start = index;
 		}
-		part += segment;
+		previous = segment;
 	}
-	return [...parts, part];
+	return [...parts, token.slice(start)];
 }
 
 /**
@@ -67,15 +71,15 @@ export function wrapStyledRuns<T extends { text: string }>(
 	options: WrapStyledRunsOptions<T> = {},
 ): T[][] {
 	const groups: Group<T>[] = [];
-	// Unwrapped text needs no widths, whose cost grows with the square of the line.
+	// Unwrapped text needs no widths.
 	const wraps = maxWidth !== Infinity || (options.firstLineWidth ?? maxWidth) !== Infinity;
 	const { eastAsianBreaks } = options;
 	const separators = options.breakAfterHyphen
 		? /(\r\n|[\r\n]|[ \t]+)|(?<=-)/u
 		: /(\r\n|[\r\n]|[ \t]+)/u;
 	for (const [source, run] of runs.entries()) {
+		const sets = wraps ? eastAsianBreaks?.(run) : undefined;
 		for (const token of run.text.split(separators).filter(Boolean)) {
-			const sets = wraps ? eastAsianBreaks?.(run) : undefined;
 			const kind = /^[\r\n]+$/u.test(token) ? 'break' : /^[ \t]+$/u.test(token) ? 'space' : 'word';
 			let group = groups.at(-1);
 			const previous = group?.pieces.at(-1)?.text ?? '';
@@ -103,27 +107,12 @@ export function wrapStyledRuns<T extends { text: string }>(
 			for (const text of rest) groups.push({ kind, pieces: [{ run, source, text }] });
 		}
 	}
-	const merged = (left: Piece<T>[], right: Piece<T>[]): Piece<T>[] => {
-		const result = left.map((piece) => ({ ...piece }));
-		for (const piece of right) {
-			const last = result.at(-1);
-			if (last?.source === piece.source) last.text += piece.text;
-			else result.push({ ...piece });
-		}
-		return result;
-	};
-	const width = (pieces: Piece<T>[]): number =>
-		pieces.reduce((sum, piece) => {
-			const advance = measure(piece.text, piece.run);
-			return sum + (Number.isFinite(advance) && advance >= 0 ? advance : 0);
-		}, 0);
 	const result: T[][] = [];
 	const lineWidth = () => (result.length ? maxWidth : (options.firstLineWidth ?? maxWidth));
-	let line: Piece<T>[] = [];
+	const line = new StyledLine(measure);
 	let spaces: Piece<T>[] = [];
 	const flush = () => {
-		result.push(line.map((piece) => ({ ...piece.run, text: piece.text })));
-		line = [];
+		result.push(line.take());
 		spaces = [];
 	};
 	if (!wraps) {
@@ -131,11 +120,7 @@ export function wrapStyledRuns<T extends { text: string }>(
 			if (kind === 'break') flush();
 			else if (kind === 'space') spaces = pieces;
 			else {
-				for (const piece of [...(line.length ? spaces : []), ...pieces]) {
-					const last = line.at(-1);
-					if (last?.source === piece.source) last.text += piece.text;
-					else line.push({ ...piece });
-				}
+				line.append([...(line.empty ? [] : spaces), ...pieces]);
 				spaces = [];
 			}
 		}
@@ -151,21 +136,103 @@ export function wrapStyledRuns<T extends { text: string }>(
 			spaces = group.pieces;
 			continue;
 		}
-		const separator = line.length ? spaces : [];
-		const wordWidth = width(group.pieces);
-		if (line.length && width(merged(line, [...separator, ...group.pieces])) > lineWidth()) flush();
-		else line = merged(line, separator);
+		const separator = line.empty ? [] : spaces;
+		const wordWidth = options.breakWords ? line.widthOf(group.pieces) : 0;
+		const extended = line.with([...separator, ...group.pieces]);
 		spaces = [];
-		if (options.breakWords && wordWidth > lineWidth()) {
+		if (!line.empty && extended.total > lineWidth()) flush();
+		else if (wordWidth <= lineWidth()) {
+			line.append([...separator, ...group.pieces], extended);
+			continue;
+		} else line.append(separator, line.with(separator));
+		if (wordWidth > lineWidth()) {
 			for (const piece of group.pieces) {
 				for (const { segment } of graphemes.segment(piece.text)) {
-					const next = { ...piece, text: segment };
-					if (line.length && width(merged(line, [next])) > lineWidth()) flush();
-					line = merged(line, [next]);
+					const next = [{ ...piece, text: segment }];
+					if (!line.empty && line.with(next).total > lineWidth()) flush();
+					line.append(next, line.with(next));
 				}
 			}
-		} else line = merged(line, group.pieces);
+		} else line.append(group.pieces, line.with(group.pieces));
 	}
 	flush();
 	return result;
+}
+
+/** The width of a line: its last run, which more text can still join, and everything before it. */
+interface LineWidths {
+	before: number;
+	last: number;
+	total: number;
+}
+
+/** The line being filled, with a running width so that a long one is not measured from its start. */
+class StyledLine<T extends { text: string }> {
+	#pieces: Piece<T>[] = [];
+	#widths: LineWidths = { before: 0, last: 0, total: 0 };
+	/** The last character, kept apart: reading it from a growing string would copy the string. */
+	#tail = '';
+	readonly #measure: (text: string, run: T) => number;
+
+	constructor(measure: (text: string, run: T) => number) {
+		this.#measure = (text, run) => {
+			const advance = measure(text, run);
+			return Number.isFinite(advance) && advance >= 0 ? advance : 0;
+		};
+	}
+
+	get empty(): boolean {
+		return !this.#pieces.length;
+	}
+
+	widthOf(pieces: readonly Piece<T>[]): number {
+		return pieces.reduce((sum, { text, run }) => sum + this.#measure(text, run), 0);
+	}
+
+	/** The widths the line would have with `pieces` at its end. */
+	with(pieces: readonly Piece<T>[]): LineWidths {
+		let { before, last } = this.#widths;
+		const end = this.#pieces.at(-1);
+		let source = end?.source;
+		let text = end?.text ?? '';
+		let tail = this.#tail;
+		for (const piece of pieces) {
+			if (piece.source === source) {
+				last = this.#joined(text, last, tail, piece);
+				text += piece.text;
+			} else {
+				before += last;
+				last = this.#measure(piece.text, piece.run);
+				({ source, text } = piece);
+			}
+			tail = lastCharacter(piece.text);
+		}
+		return { before, last, total: before + last };
+	}
+
+	#joined(text: string, width: number, tail: string, { text: added, run }: Piece<T>): number {
+		// Full-width characters neither kern nor join, so their advances add up.
+		const separate = isEastAsianChar(tail) && isEastAsianChar(firstOf(added));
+		if (!separate && text.length < WHOLE_MEASURE_CHARACTERS) return this.#measure(text + added, run);
+		return width + Math.max(0, this.#measure(tail + added, run) - this.#measure(tail, run));
+	}
+
+	append(pieces: readonly Piece<T>[], widths?: LineWidths): void {
+		for (const piece of pieces) {
+			const last = this.#pieces.at(-1);
+			if (last?.source === piece.source) last.text += piece.text;
+			else this.#pieces.push({ ...piece });
+			this.#tail = lastCharacter(piece.text);
+		}
+		if (widths) this.#widths = widths;
+	}
+
+	/** The finished line; the next one starts empty. */
+	take(): T[] {
+		const line = this.#pieces.map(({ run, text }) => ({ ...run, text }));
+		this.#pieces = [];
+		this.#widths = { before: 0, last: 0, total: 0 };
+		this.#tail = '';
+		return line;
+	}
 }
