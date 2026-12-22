@@ -57,10 +57,12 @@ async function textOf(file: TextPartFile): Promise<string> {
 /**
  * The parser skips any text in front of the root element, so a part that starts with something else
  * (a picture's signature, a letter) would still be read as slides and shapes, unseen by a check
- * that takes it for what it starts with. No writer makes such a part.
+ * that takes it for what it starts with. No known writer makes such a part.
  */
+export const startsWithMarkup = (text: string): boolean => /^\uFEFF*[\t\n\r ]*(?:<|$)/u.test(text);
+
 function markup(text: string): string {
-	if (text && !/^\uFEFF?[\t\n\r ]*(?:<|$)/u.test(text))
+	if (!startsWithMarkup(text))
 		throw new Error('An XML part of the presentation does not start with markup.');
 	return text;
 }

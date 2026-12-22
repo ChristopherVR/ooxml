@@ -240,8 +240,10 @@ describe('a part that does not start with markup', () => {
 		const zip = new JSZip()
 			.file('a.xml', `\ufeff\r\n\t ${xml}`)
 			.file('b.xml', '')
-			.file('c.xml', '\n');
+			.file('c.xml', '\n')
+			.file('d.xml', `\ufeff\ufeff\ufeff${xml}`);
 		expect(await readPartText(zip, 'a.xml')).toContain(xml);
+		expect(await readPartText(zip, 'd.xml')).toContain(xml);
 		expect(await readPartText(zip, 'b.xml')).toBe('');
 		expect(await readPartText(zip, 'c.xml')).toBe('\n');
 	});
