@@ -443,6 +443,8 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 		const { viewer, root } = await editable();
 		const opened = viewer.element.document;
 		press(root, 'new-blank');
+		await vi.waitFor(() => expect(ask(root)).not.toBeNull());
+		await answer(root, 'confirm');
 		await vi.waitFor(() => expect(viewer.element.document).not.toBe(opened));
 		await vi.waitFor(() => expect(viewer.element.fileName).toBe('New drawing.vsdx'));
 		const page = viewer.element.document!.pages[0]!;

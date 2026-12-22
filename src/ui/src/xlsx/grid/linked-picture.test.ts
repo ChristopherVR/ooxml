@@ -41,7 +41,7 @@ it('draws its outline and shadow around the picture', () => {
 	const resolved = resolveExcelCustomization({ allowExternalContent: true });
 	provideCustomization(ctx, () => resolved);
 	const node = document.createElement('div');
-	const color = { kind: 'rgb', value: '#ff0000' } as const;
+	const color = { kind: 'srgb', value: 'FF0000', transforms: [] } as const;
 	const frame = {
 		geometry: 'rect',
 		line: { widthEmu: 38_100, fill: { kind: 'solid', color } },
