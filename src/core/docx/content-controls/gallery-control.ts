@@ -76,10 +76,13 @@ export function galleryEntries(
 ): GlossaryEntry[] {
 	const { gallery, category } = controlGallery(control);
 	const seen = new Set<string>();
-	return lists.flat().filter((entry) => {
-		const key = glossaryEntryKey(entry);
-		if (seen.has(key)) return false;
-		seen.add(key);
+	const offered = lists.flatMap((list) => {
+		// Two entries of one list can share a name: both are offered.
+		const own = list.filter((entry) => !seen.has(glossaryEntryKey(entry)));
+		for (const entry of own) seen.add(glossaryEntryKey(entry));
+		return own;
+	});
+	return offered.filter((entry) => {
 		const [first, ...others] = entry.blocks;
 		return (
 			(entry.gallery === gallery || GALLERIES[entry.gallery] === gallery) &&

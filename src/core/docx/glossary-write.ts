@@ -11,6 +11,7 @@ import {
 	partKey,
 	type GlossaryEntry,
 } from './glossary-document';
+import { withGlossaryLists } from './glossary-lists';
 import type { DocumentModel } from './model';
 import { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
@@ -102,12 +103,18 @@ export async function writeGlossaryEntries(
 			return key === undefined ? [] : [key];
 		}),
 	);
-	for (const entry of added) {
+	const blocks = await withGlossaryLists(
+		zip,
+		partName,
+		added.map((entry) => entry.blocks),
+		model.numberingCatalog,
+	);
+	for (const [index, entry] of added.entries()) {
 		// Saving a selection under a name already in the gallery replaces that entry.
 		if (present.has(glossaryEntryKey(entry)))
 			for (const part of children(parts, 'docPart'))
 				if (partKey(part) === glossaryEntryKey(entry)) parts.removeChild(part);
-		parts.appendChild(docPartElement(doc, entry));
+		parts.appendChild(docPartElement(doc, { ...entry, blocks: blocks[index]! }));
 	}
 	zip.file(partName, buildXml(doc));
 	if (!file && !model.glossaryPart) {

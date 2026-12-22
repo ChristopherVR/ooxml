@@ -49,7 +49,7 @@ const QUICK_PARTS_DIALOGS = {
 } as const;
 
 export function quickPartsMenuAction(value: string): RibbonAction {
-	const [kind = '', rest = ''] = value.split(':');
+	const [kind = '', rest = '', nth] = value.split(':');
 	if (kind in QUICK_PARTS_DIALOGS)
 		return {
 			type: 'insertParts',
@@ -63,6 +63,7 @@ export function quickPartsMenuAction(value: string): RibbonAction {
 						kind: 'entry',
 						key: decodeURIComponent(rest),
 						...(kind === 'shared' ? { shared: true } : {}),
+						...(nth ? { nth: Number(nth) } : {}),
 					}
 				: { kind: 'property', id: rest as DocumentPropertyId },
 	};
@@ -247,11 +248,12 @@ export function syncInsertParts(
 	select.dataset.entries = signature;
 	for (const old of select.querySelectorAll('option[data-entry]')) old.remove();
 	const first = select.options[0] ?? null;
+	const counts = new Map<string, number>();
 	for (const { entry, source } of entries) {
-		const option = new Option(
-			entry.name,
-			`${source}:${encodeURIComponent(glossaryEntryKey(entry))}`,
-		);
+		const value = `${source}:${encodeURIComponent(glossaryEntryKey(entry))}`;
+		const nth = counts.get(value) ?? 0;
+		counts.set(value, nth + 1);
+		const option = new Option(entry.name, nth ? `${value}:${nth}` : value);
 		option.dataset.entry = '';
 		if (entry.description) option.title = entry.description;
 		select.insertBefore(option, first);

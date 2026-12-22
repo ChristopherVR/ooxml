@@ -16,12 +16,13 @@ import {
 	type GlossaryEntry,
 } from './glossary-document';
 import { GlossaryCopy, withLink, type GlossaryCopyOptions } from './glossary-copy';
+import { levelsForCopy } from './list-levels';
 import { isWordNavigableHref } from './hyperlink';
 import type { InlineImage } from './inline-model';
 import type { Block, Comment, DocumentModel, Note, TextRun } from './model';
 import { parseNotesPart } from './notes';
 import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
-import { parseNumberingCatalog, resolveNumberingLevel } from './numbering-parse';
+import { parseNumberingCatalog } from './numbering-parse';
 import {
 	contentTypeForPart,
 	parseContentTypes,
@@ -248,24 +249,6 @@ interface EntrySource {
 	lists?: NumberingCatalog;
 }
 
-/** The levels of the glossary's list `numId`, for one of the document's; undefined without any. */
-function levelsOf(lists: NumberingCatalog, numId: number): NumberingLevelDefinition[] | undefined {
-	const levels = Array.from({ length: 9 }, (_, level) =>
-		resolveNumberingLevel(lists, String(numId), level),
-	).flatMap((level) => {
-		if (!level) return [];
-		// The styles of the document keep their own lists, and a picture bullet shows its character.
-		const { paragraphStyleId: _style, pictureBulletId: _bullet, ...own } = level;
-		return [own];
-	});
-	return levels.length ? levels : undefined;
-}
-
-const usesPictureBullet = (lists: NumberingCatalog, numId: number): boolean =>
-	Array.from({ length: 9 }, (_, level) => level).some(
-		(level) => resolveNumberingLevel(lists, String(numId), level)?.pictureBulletId !== undefined,
-	);
-
 function place(
 	{ blocks, notes, threads, bytes, left, lists }: EntrySource,
 	placement: GlossaryPlacement,
@@ -285,9 +268,9 @@ function place(
 	const numIds = new Map<number, number | undefined>();
 	const copy = new GlossaryCopy(prefix, placement, (numId) => {
 		if (!numIds.has(numId)) {
-			const levels = lists && levelsOf(lists, numId);
-			if (levels && usesPictureBullet(lists, numId)) placed.partial = true;
-			numIds.set(numId, levels && newList?.(levels));
+			const list = lists && levelsForCopy(lists, numId);
+			if (list?.lossy) placed.partial = true;
+			numIds.set(numId, list && newList?.(list.levels));
 		}
 		return numIds.get(numId);
 	});

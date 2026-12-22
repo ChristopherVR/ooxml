@@ -9,29 +9,84 @@ import {
 	type GlossaryCopyOptions,
 	type GlossaryEntry,
 } from 'ooxml-core/docx';
-import { pastedFieldSlice } from 'ooxml-core/docx/ui';
-import { Slice, type Fragment } from 'prosemirror-model';
+import {
+	anchorsCurrentIn,
+	markAnchorsCurrent,
+	pastedFieldSlice,
+	type TextAnchor,
+} from 'ooxml-core/docx/ui';
+import { Fragment, Slice, type Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 import { docToModel, modelToDoc } from './model-adapter';
 
-/** `content` without the fields that reach outside the document: their result stays as text. */
-export const withoutOutsideFields = (content: Fragment): Fragment =>
-	pastedFieldSlice(new Slice(content, 0, 0)).content;
-
-/** {@link withoutOutsideFields} for a note or a text box, which is not in the editor's document. */
-function checkStory(blocks: Block[]): Block[] {
-	const model = { ...createDocument(), blocks };
-	const doc = modelToDoc(model);
-	const content = withoutOutsideFields(doc.content);
-	return content.eq(doc.content) ? blocks : docToModel(doc.copy(content), model).blocks;
+/** How many of the first `at` positions of `was` hold field markers that `now` lacks, for each `at`. */
+function removedMarkers(was: Node, now: Node): Uint32Array {
+	const removed = new Uint32Array(was.content.size + 1);
+	let kept = 0;
+	was.forEach((node, offset) => {
+		const gone =
+			node.type.name === 'fieldMarker' &&
+			(kept >= now.content.size || !now.nodeAt(kept)!.hasMarkup(node.type, node.attrs, node.marks));
+		const before = removed[offset]!;
+		for (let at = 1; at <= node.nodeSize; at++) removed[offset + at] = before + (gone ? at : 0);
+		if (!gone) kept += node.nodeSize;
+	});
+	return removed;
 }
 
-/** The options for a copy that goes into `view`; `asText` when only the text of a paragraph does. */
+/** `now`, which is `was` without some field markers, with the bookmarks of `was` where they stood. */
+function withBookmarksOf(was: Node, now: Node): Node {
+	if (was.isLeaf) return now;
+	if (!was.isTextblock) {
+		const children: Node[] = [];
+		now.forEach((child, _offset, index) => children.push(withBookmarksOf(was.child(index), child)));
+		return now.copy(Fragment.fromArray(children));
+	}
+	const anchors = was.attrs[BOOKMARK_ANCHORS] as TextAnchor[] | null | undefined;
+	let node = now;
+	if (anchors?.length) {
+		const removed = removedMarkers(was, now);
+		const moved = anchors.map((anchor) => ({
+			...anchor,
+			offset: anchor.offset - removed[anchor.offset]!,
+		}));
+		node = now.type.create({ ...now.attrs, [BOOKMARK_ANCHORS]: moved }, now.content, now.marks);
+	}
+	if (anchorsCurrentIn(was, BOOKMARK_ANCHORS)) markAnchorsCurrent(node, BOOKMARK_ANCHORS);
+	return node;
+}
+
+/**
+ * `content` without the fields that reach outside the document: their result stays as text, and
+ * `onReduced` is told.
+ */
+export function withoutOutsideFields(content: Fragment, onReduced: () => void): Fragment {
+	const kept = pastedFieldSlice(new Slice(content, 0, 0)).content;
+	if (kept.eq(content)) return content;
+	onReduced();
+	const nodes: Node[] = [];
+	kept.forEach((node, _offset, index) => nodes.push(withBookmarksOf(content.child(index), node)));
+	return Fragment.fromArray(nodes);
+}
+
+/** {@link withoutOutsideFields} for a note or a text box, which is not in the editor's document. */
+function checkStory(blocks: Block[], onReduced: () => void): Block[] {
+	const model = { ...createDocument(), blocks };
+	const doc = modelToDoc(model);
+	const content = withoutOutsideFields(doc.content, onReduced);
+	return content === doc.content ? blocks : docToModel(doc.copy(content), model).blocks;
+}
+
+/**
+ * The options for a copy that goes into `view`; `asText` when only the text of a paragraph does.
+ * `onReduced` is told of a field in a note or text box that leaves only its result.
+ */
 export function entryCopyOptions(
 	view: EditorView,
 	model: DocumentModel,
 	asText: boolean,
+	onReduced: () => void,
 ): GlossaryCopyOptions {
 	const usedBookmarks = modelBookmarkNames(model);
 	const add = (name: string) => usedBookmarks.add(name.toLowerCase());
@@ -42,7 +97,7 @@ export function entryCopyOptions(
 		(node.attrs[BOOKMARK_ANCHORS] as { name: string }[] | null)?.forEach(({ name }) => add(name));
 		return false;
 	});
-	return { usedBookmarks, asText, checkStory };
+	return { usedBookmarks, asText, checkStory: (blocks) => checkStory(blocks, onReduced) };
 }
 
 /** A copy of the entry as listed, without what its part of a file keeps beside it. */

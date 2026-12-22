@@ -4,6 +4,7 @@ import type { DocumentModel, PendingMediaPart } from './model';
 import { addedPictureBullets, writePictureBullets } from './numbering-picture-save';
 import type {
 	AbstractNumDefinition,
+	NumberingCatalog,
 	NumberingLevelDefinition,
 	NumDefinition,
 } from './numbering-model';
@@ -170,6 +171,24 @@ function buildNumElement(doc: XmlDocument, def: NumDefinition): XmlElement {
 	return element;
 }
 
+/** Adds the definitions and lists that `next` has and `prior` has not to a numbering part. */
+export function appendDefinitions(
+	doc: XmlDocument,
+	prior: NumberingCatalog | undefined,
+	next: NumberingCatalog,
+): void {
+	const root = doc.documentElement;
+	const cleanup = children(root, 'numIdMacAtCleanup')[0] ?? null;
+	// CT_Numbering: abstractNum* precede num*, which precede numIdMacAtCleanup.
+	const firstNum = children(root, 'num')[0] ?? cleanup;
+	for (const id of addedAbstractIds(prior, next)) {
+		const abstractNum = next.abstractNums[id];
+		if (abstractNum) root.insertBefore(buildAbstractNumElement(doc, abstractNum), firstNum);
+	}
+	for (const [id, num] of Object.entries(next.nums))
+		if (!prior?.nums[id]) root.insertBefore(buildNumElement(doc, num), cleanup);
+}
+
 /**
  * Applies additive definitions and supported instance start changes to `word/numbering.xml`.
  * Existing abstract definitions and full level overrides remain read-only. Other mutations are
@@ -224,16 +243,7 @@ export async function applyNumberingCatalog(
 		children(root, 'abstractNum')[0] ?? children(root, 'num')[0] ?? cleanup,
 		pendingMedia,
 	);
-	// CT_Numbering: abstractNum* precede num*, which precede numIdMacAtCleanup.
-	const firstNum = children(root, 'num')[0] ?? cleanup;
-	for (const id of newAbstractIds) {
-		const abstractNum = next.abstractNums[id];
-		if (abstractNum) root.insertBefore(buildAbstractNumElement(doc, abstractNum), firstNum);
-	}
-	for (const id of newNumIds) {
-		const num = next.nums[id];
-		if (num) root.insertBefore(buildNumElement(doc, num), cleanup);
-	}
+	appendDefinitions(doc, prior, next);
 	zip.file(numberingPart, buildXml(doc));
 	if (!existingFile) await registerNumberingPart(zip, numberingPart);
 }

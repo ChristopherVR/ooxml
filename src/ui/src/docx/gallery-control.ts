@@ -269,13 +269,20 @@ function insertInControl(
 						];
 	const used = new Set(everyControlSpan(doc).map((other) => other.control.id));
 	const prefix = `bb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}-${copies++}-`;
-	const options = entryCopyOptions(view, host.model(), inline);
+	let reduced = false;
+	const onReduced = () => {
+		reduced = true;
+	};
+	const options = entryCopyOptions(view, host.model(), inline, onReduced);
 	const placed = whole?.parts.placeEntry(view, host, whole.content, prefix, options);
 	const copy = placed ?? copyListedEntry(entry, prefix, host.liveModel(), options);
 	const blocks = core.blocksInControls(copy.blocks, around, inline, used);
 	let content: Fragment;
 	try {
-		content = withoutOutsideFields(host.tools.modelToDoc({ ...host.model(), blocks }).content);
+		content = withoutOutsideFields(
+			host.tools.modelToDoc({ ...host.model(), blocks }).content,
+			onReduced,
+		);
 	} catch {
 		// A shared entry another editor version wrote may not fit this schema; nothing is inserted.
 		return 'A content control cannot be inserted here.';
@@ -328,5 +335,7 @@ function insertInControl(
 	if (span.level === 'cell') tr.setMeta(RESTRUCTURE_TABLE_META, true);
 	view.dispatch(tr.setMeta(CONTROL_EDIT_META, true).scrollIntoView());
 	history?.stopCapturing();
-	return view.state.doc === doc ? 'Editing is restricted by document protection' : copy.partial;
+	return view.state.doc === doc
+		? 'Editing is restricted by document protection'
+		: copy.partial || reduced;
 }

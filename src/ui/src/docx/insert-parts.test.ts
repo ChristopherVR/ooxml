@@ -201,6 +201,11 @@ describe('quick parts', () => {
 		select.value = select.options[0]!.value;
 		select.dispatchEvent(new Event('change'));
 		expect(seen[0]).toMatchObject({ type: 'quickPart', command: { kind: 'entry' } });
+		// Two entries of one name are two choices.
+		syncInsertParts(ribbon, [entry, { ...entry }], []);
+		const commands = [0, 1].map((at) => quickPartsMenuAction(select.options[at]!.value));
+		expect(commands[0]).not.toHaveProperty('command.nth');
+		expect(commands[1]).toMatchObject({ command: { kind: 'entry', nth: 1 } });
 		expect(quickPartsMenuAction('organizer')).toEqual({
 			type: 'insertParts',
 			kind: 'buildingBlocks',

@@ -70,12 +70,16 @@ export function insertGlossaryEntry(
 	if (!view.editable || !entry.blocks.length) return false;
 	const prefix = `qp${Date.now().toString(36)}-${counter++}-`;
 	const asText = entry.blocks.length === 1 && entry.blocks[0]!.type === 'paragraph';
-	const options = entryCopyOptions(view, model, asText);
+	let reduced = false;
+	const onReduced = () => {
+		reduced = true;
+	};
+	const options = entryCopyOptions(view, model, asText, onReduced);
 	const placed = whole?.parts.placeEntry(view, whole.host, whole.content, prefix, options);
 	const { blocks, partial } = placed ?? copyListedEntry(entry, prefix, model, options);
 	let content: Fragment;
 	try {
-		content = withoutOutsideFields(modelToDoc({ ...model, blocks }).content);
+		content = withoutOutsideFields(modelToDoc({ ...model, blocks }).content, onReduced);
 	} catch {
 		// A shared entry another editor version wrote may not fit this schema; nothing is inserted.
 		return false;
@@ -88,7 +92,7 @@ export function insertGlossaryEntry(
 	const tr = closeHistory(view.state.tr.replaceSelection(slice));
 	if (placed) whole!.parts.addEntryParts(tr, whole!.host, placed);
 	view.dispatch(tr.scrollIntoView());
-	if (locale && partial && !view.state.doc.eq(doc))
+	if (locale && (partial || reduced) && !view.state.doc.eq(doc))
 		showProtectionNotice(view, translate(locale, PARTIAL_ENTRY));
 	return true;
 }
@@ -115,8 +119,9 @@ export async function insertWholeEntry(
 		whole = content && { host, content, parts };
 		if (view.isDestroyed) return false;
 		// What the person selected meanwhile is not what they chose to replace: only its caret counts.
+		// The same content is the same selection, which a co-author's edit before it can have moved.
 		const now = view.state;
-		if (!now.selection.eq(selection))
+		if (!now.selection.content().eq(selection.content()))
 			view.dispatch(now.tr.setSelection(Selection.near(now.selection.$head)));
 	}
 	return insertGlossaryEntry(view, host.model(), entry, locale, whole);
@@ -147,7 +152,7 @@ export async function runQuickPart(
 	if (command.kind === 'property') insertDocumentProperty(view, host.model(), command.id, locale);
 	else {
 		const source = command.shared ? shared : (host.model().glossary ?? []);
-		const entry = source.find((item) => glossaryEntryKey(item) === command.key);
+		const entry = source.filter((item) => glossaryEntryKey(item) === command.key)[command.nth ?? 0];
 		if (entry) await insertWholeEntry(view, host, entry, locale);
 	}
 	view.focus();

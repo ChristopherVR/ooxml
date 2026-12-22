@@ -282,5 +282,7 @@ export type QuickPartCommand =
 	| {
 			kind: 'entry';
 			key: string;
+			/** Which of the entries with this key, from 0 (the default). */
+			nth?: number;
 			/** From the shared building blocks, not the document. */ shared?: true;
 	  };

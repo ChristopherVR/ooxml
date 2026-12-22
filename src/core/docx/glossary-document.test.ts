@@ -5,8 +5,10 @@ import {
 	glossaryBlocksCopy,
 	glossaryBlocksWritable,
 	glossaryEntryKey,
+	createListDefinition,
 	glossaryPreview,
 	loadDocx,
+	readGlossaryEntryContent,
 } from './index';
 import { createDocument, type Block, type Paragraph } from './model';
 import { saveDocx } from './save';
@@ -81,6 +83,65 @@ describe('glossary building blocks', () => {
 		expect(xml).toContain('w:val="Two"');
 		expect(xml).toContain('w:val="Three"');
 		expect(glossaryEntryKey({ name: 'a', gallery: 'g', category: 'c' })).toContain('a');
+	});
+
+	it('writes the list of a saved selection beside it, and reads it back', async () => {
+		const made = createListDefinition(undefined, [
+			{ level: 0, start: 3, numFmt: 'upperRoman', lvlText: '%1.' },
+		]);
+		const first = createDocument();
+		first.numberingCatalog = made.catalog;
+		const item = (id: string, numId: number): Paragraph => ({
+			type: 'paragraph',
+			id,
+			runs: [{ text: id }],
+			numbering: { numId, level: 0 },
+		});
+		const listed = (name: string, numId: number) => ({
+			name,
+			gallery: 'docParts',
+			category: 'General',
+			blocks: [item('a', numId), item('b', numId)],
+		});
+		// The document has no list 99.
+		first.glossary = [listed('One', made.numId), listed('Two', made.numId), listed('Lost', 99)];
+		const bytes = await saveDocx(first);
+		const zip = await JSZip.loadAsync(bytes);
+		expect(await must(zip.file('word/glossary/_rels/document.xml.rels')).async('string')).toContain(
+			'Target="numbering.xml"',
+		);
+		expect(await must(zip.file('[Content_Types].xml')).async('string')).toContain(
+			'/word/glossary/numbering.xml',
+		);
+		const { model } = await loadDocx(bytes);
+		const place = async (index: number) => {
+			const content = must(await readGlossaryEntryContent(model, must(model.glossary?.[index])));
+			const added: unknown[] = [];
+			const placed = content.place({
+				prefix: 'x',
+				newPartName: () => '',
+				newList: (levels) => 70 + added.push(levels),
+			});
+			return { added, placed };
+		};
+		const { added, placed } = await place(0);
+		expect(added).toMatchObject([[{ level: 0, start: 3, numFmt: 'upperRoman', lvlText: '%1.' }]]);
+		expect(placed).toMatchObject({
+			partial: false,
+			blocks: [{ numbering: { numId: 71 } }, { numbering: { numId: 71 } }],
+		});
+		const numIds = must(model.glossary).map(
+			({ blocks }) => (blocks[0] as Paragraph).numbering?.numId,
+		);
+		expect(new Set(numIds.slice(0, 2)).size).toBe(2);
+		expect(numIds[2]).toBeUndefined();
+
+		// A second list joins the part and leaves the definitions there as they are.
+		const again = await loadDocx(bytes);
+		again.model.glossary = [...must(again.model.glossary), listed('Three', made.numId)];
+		const later = await JSZip.loadAsync(await again.save(again.model));
+		const numbering = await must(later.file('word/glossary/numbering.xml')).async('string');
+		expect(numbering.match(/<w:num /g)).toHaveLength(3);
 	});
 
 	it('replaces the entry of the same name, gallery and category when a selection is saved', async () => {

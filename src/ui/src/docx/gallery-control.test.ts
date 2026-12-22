@@ -429,6 +429,34 @@ describe('a building block of a hostile file', () => {
 		await pick(editor, 'Evil');
 		await vi.waitFor(() => expect(viewOf(editor).state.doc.textContent).toContain('shown'));
 		expect((await saved(editor)).xml).not.toMatch(/DDEAUTO|INCLUDETEXT|fldChar|fldSimple/);
+		await vi.waitFor(() => expect(notice(editor)).toContain('was left out'));
+	});
+
+	it('replaces what was selected when a co-author typed before it meanwhile', async () => {
+		const link = `<w:hyperlink r:id="rId2">${run('link')}</w:hyperlink>`;
+		const editor = await open(p(run('Here stays')), evil(p(run('text') + link)));
+		const core = coreOf(editor);
+		const view = viewOf(editor);
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6, 11)));
+		const { insertWholeEntry } = await import('./quick-parts-commands');
+		const { glossaryPartsHost } = await import('./insert-parts-host');
+		const entry = core.model.glossary![0]!;
+		const inserted = insertWholeEntry(view, glossaryPartsHost(core), entry, core.locale);
+		view.dispatch(view.state.tr.insertText('Now ', 1));
+		expect(await inserted).toBe(true);
+		expect(view.state.doc.textContent).toBe('Now Here textlink');
+	});
+
+	it('offers two building blocks of one name, and inserts the chosen one', async () => {
+		const two = evil(p(run('first'))).replace(
+			/<w:docPart>.*<\/w:docPart>/,
+			(part) => part + part.replace('first', 'second'),
+		);
+		const editor = await open(p(gallery(run('Pick'))), two);
+		caretIn(viewOf(editor), 'Pick');
+		expect(await list_(editor)).toEqual(['Evil', 'Evil']);
+		options(editor)[1]!.click();
+		expect((await saved(editor)).xml).toContain('second');
 	});
 
 	it('replaces only the caret when the selection changed while Quick Parts read the entry', async () => {

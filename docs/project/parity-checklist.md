@@ -2539,6 +2539,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       lose letters of the text once they meet: the room merges the two moves letter by letter, so
       "three" can become "hree". Cutting and pasting the paragraph keeps all text, once for each
       person who moved it (`ui/src/docx/collaboration-duplicate-moves.test.ts`).
+- [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons or a building
+      block sends the others its number but not its definition (`docs/docx/collaboration.md`: numbering
+      definitions are not shared), so their editors do not show it as the list it is.
 - [ ] **P3** A comment anchor written directly inside a table row or cell (outside its paragraphs,
       which Word does not write) is not tracked, and a comment anchored only to a picture or other
       object is not copied by a paste.
