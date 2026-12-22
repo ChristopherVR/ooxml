@@ -161,9 +161,7 @@ describe('paragraph style catalog', () => {
 		});
 		expect(styled).toMatchObject({ style: 'Derived', spacingAfterTwips: 480 });
 		expect(styled.align).toBeUndefined();
-		expect(loaded.model.warnings.join(' ')).toContain(
-			'Paragraph and character styles resolve supported formatting',
-		);
+		expect(loaded.model.warnings).toEqual([]);
 	});
 
 	it('returns original bytes unchanged and does not flatten inherited values after a text edit', async () => {

@@ -42,6 +42,10 @@ describe('new document styles', () => {
 		expect(reloaded.model.paragraphStyles?.styles.Heading1).toBeDefined();
 	});
 
+	it('has nothing to report about a blank document', async () => {
+		expect((await loadDocx(await saveDocx(createDocument()))).model.warnings).toEqual([]);
+	});
+
 	it('uses the implicit Normal defaults only when the style catalog omits docDefaults', async () => {
 		const source = await saveDocx(createDocument());
 		const normal = '<w:style w:type="paragraph" w:styleId="Normal" w:default="1"/>';
