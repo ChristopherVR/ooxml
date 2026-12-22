@@ -29,16 +29,21 @@ export class WordYjsComments {
 		this.inlineAnchors = new WordYjsInlineCommentAnchors(fragment, this.deleted);
 	}
 
+	/** A record that is a comment: a co-author's editor can store anything. */
+	private record(id: string): Comment | undefined {
+		return checkedComments(this.records.get(id))[0];
+	}
+
 	/** Starts a thread: also a reply that came from a file without the comment it answers. */
 	private isRoot({ parentId }: Comment): boolean {
-		return !parentId || !this.records.has(parentId);
+		return !parentId || !this.record(parentId);
 	}
 
 	all(): Comment[] {
 		const visible = (comment: Comment): boolean => {
 			if (this.deleted.get(comment.id)) return false;
 			if (this.isRoot(comment)) return true;
-			const root = this.records.get(comment.parentId!)!;
+			const root = this.record(comment.parentId!)!;
 			return this.isRoot(root) && !this.deleted.get(root.id);
 		};
 		return [...this.records.values()]
@@ -95,7 +100,7 @@ export class WordYjsComments {
 		text: string,
 		idGenerator: (kind: string) => string,
 	): boolean {
-		const root = this.records.get(parentId);
+		const root = this.record(parentId);
 		if (!root || !this.isRoot(root) || this.deleted.get(parentId)) return false;
 		const id = idGenerator('comment');
 		if (!id || this.records.has(id)) return false;
@@ -103,7 +108,7 @@ export class WordYjsComments {
 	}
 
 	edit(id: string, author: string, previous: string, text: string): boolean {
-		const current = this.records.get(id);
+		const current = this.record(id);
 		if (!current || this.deleted.get(id)) return false;
 		if (this.deleted.get(current.parentId ?? id)) return false;
 		const changed = editCommentText(current, author, previous, text);
@@ -111,7 +116,7 @@ export class WordYjsComments {
 	}
 
 	resolve(id: string, resolved: boolean): boolean {
-		const root = this.records.get(id);
+		const root = this.record(id);
 		if (!root || !this.isRoot(root) || this.deleted.get(id)) return false;
 		return this.change(() => this.resolved.set(id, resolved));
 	}

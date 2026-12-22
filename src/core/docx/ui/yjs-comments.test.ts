@@ -89,6 +89,24 @@ describe('DOM-free Word Yjs thread records', () => {
 		snapshot[0]!.text = 'External mutation';
 		expect(a.comments.all()[0]!.text).toBe('B reply');
 	});
+	it('shows a reply without its comment, and leaves out records that are no comment', () => {
+		const { a, b } = pair();
+		const records = a.session.doc.getMap<unknown>('docx:comments');
+		records.set('bad', null);
+		records.set('toBad', { id: 'toBad', author: 'M', text: 'x', parentId: 'bad' });
+		records.set('orphan', { id: 'orphan', author: 'Ada', text: 'Left', parentId: 'gone' });
+		expect(b.comments.reply('orphan', 'Grace', 'Seen', () => 'seen')).toBe(true);
+		expect(b.comments.resolve('orphan', true)).toBe(true);
+		expect(b.comments.edit('orphan', 'Ada', 'Left', 'Still here')).toBe(true);
+		expect(b.comments.reply('bad', 'Grace', 'No', () => 'no')).toBe(false);
+		for (const { comments } of [a, b])
+			expect(comments.all().map(({ id, text }) => [id, text])).toEqual([
+				['orphan', 'Still here'],
+				['root', 'Review'],
+				['seen', 'Seen'],
+				['toBad', 'x'],
+			]);
+	});
 	it('does not enable thread writes for a legacy room without the anchor capability', () => {
 		const { a, b } = pair();
 		a.session.doc.getMap('docx:identity').delete('comments');
