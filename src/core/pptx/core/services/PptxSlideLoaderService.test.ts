@@ -236,7 +236,7 @@ describe('pptxSlideLoaderService', () => {
 	// -----------------------------------------------------------------------
 	describe('loadSlides - ordered paths', () => {
 		it('sets ordered slide paths matching presentation order', async () => {
-			const relsXml = 'rels';
+			const relsXml = '<Relationships/>';
 			const relsParsed: XmlObject = {
 				Relationships: {
 					Relationship: [
@@ -299,7 +299,7 @@ describe('pptxSlideLoaderService', () => {
 	// -----------------------------------------------------------------------
 	describe('loadSlides - missing slides', () => {
 		it('skips slides with missing relationship ID', async () => {
-			const relsXml = 'rels';
+			const relsXml = '<Relationships/>';
 			const relsParsed: XmlObject = {
 				Relationships: {
 					Relationship: {
@@ -341,8 +341,8 @@ describe('pptxSlideLoaderService', () => {
 			expect(result).toStrictEqual([]);
 		});
 
-		it('skips slides whose XML cannot be read from zip', async () => {
-			const relsXml = 'rels';
+		it('skips slides whose part is empty', async () => {
+			const relsXml = '<Relationships/>';
 			const relsParsed: XmlObject = {
 				Relationships: {
 					Relationship: {
@@ -358,7 +358,7 @@ describe('pptxSlideLoaderService', () => {
 				}
 				// Return file entry that yields null content
 				if (path === 'ppt/slides/slide1.xml') {
-					return { async: vi.fn(async () => undefined) };
+					return { async: vi.fn(async () => '') };
 				}
 				return null;
 			};
@@ -399,7 +399,7 @@ describe('pptxSlideLoaderService', () => {
 	// -----------------------------------------------------------------------
 	describe('loadSlides - theme overrides', () => {
 		it('restores theme override state after loading a slide', async () => {
-			const relsXml = 'rels';
+			const relsXml = '<Relationships/>';
 			const relsParsed: XmlObject = {
 				Relationships: {
 					Relationship: {
@@ -460,7 +460,7 @@ describe('pptxSlideLoaderService', () => {
 		});
 
 		it('resets color map override after loading a slide', async () => {
-			const relsXml = 'rels';
+			const relsXml = '<Relationships/>';
 			const relsParsed: XmlObject = {
 				Relationships: {
 					Relationship: {
@@ -527,7 +527,7 @@ describe('pptxSlideLoaderService', () => {
 	// -----------------------------------------------------------------------
 	describe('loadSlides - path resolution', () => {
 		it('handles absolute target paths starting with /', async () => {
-			const relsXml = 'rels';
+			const relsXml = '<Relationships/>';
 			const relsParsed: XmlObject = {
 				Relationships: {
 					Relationship: {

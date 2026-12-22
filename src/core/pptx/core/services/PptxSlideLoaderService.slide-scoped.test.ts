@@ -15,7 +15,7 @@ import { at } from '../../test-support/access';
 
 const SLIDE = 'ppt/slides/slide1.xml';
 const LAYOUT = 'ppt/slideLayouts/slideLayout1.xml';
-const RELS_XML = 'rels';
+const RELS_XML = '<Relationships/>';
 
 function loaderParams(
 	slideXml: XmlObject,
@@ -38,7 +38,7 @@ function loaderParams(
 				path === 'ppt/_rels/presentation.xml.rels'
 					? { async: async () => RELS_XML }
 					: path === SLIDE
-						? { async: async () => 'slide' }
+						? { async: async () => '<p:sld/>' }
 						: null,
 			),
 		} as unknown as PptxSlideLoaderParams['zip'],
