@@ -19,7 +19,11 @@ export interface FormControlView {
 	readonly disabled: boolean;
 	/** Text or a scroll position the macro has not answered yet. */
 	readonly pending: string | undefined;
+	/** The control as it is now: an event can come before the form is drawn again. */
+	readonly current: () => Pick<FormControlView, 'item' | 'pending'>;
 	readonly act: (action: VbaUserFormAction) => void;
+	/** The rows selected now, and in a multi-select list the one moved to. */
+	readonly pick: (rows: readonly number[], active?: number) => void;
 	readonly type: (value: string) => void;
 	readonly scroll: (value: number, done: boolean) => void;
 }
@@ -81,7 +85,7 @@ export function formControl(view: FormControlView): TemplateResult {
 				/>${item.caption}</label
 			>`;
 		case 'ListBox':
-			return listBox(view);
+			return item.multiSelect === 1 ? toggleList(view) : listBox(view);
 		case 'ComboBox':
 			return item.style === 2 ? listBox(view) : html`${textInput(view)}${suggestions(view)}`;
 		case 'SpinButton':
@@ -120,12 +124,12 @@ function suggestions({ item, index }: FormControlView) {
 }
 
 /** A list box, or a combo box whose user may only choose. `syncLists` sets the selected rows. */
-function listBox({ site, item, index, disabled, label, act }: FormControlView) {
+function listBox({ site, item, index, disabled, label, pick }: FormControlView) {
 	const combo = item.kind === 'ComboBox';
 	const choose = (event: Event) => {
 		const { selectedOptions } = event.currentTarget as HTMLSelectElement;
 		const rows = Array.from(selectedOptions, (option) => option.index - Number(combo));
-		act({ kind: 'select', rows: rows.filter((row) => row >= 0) });
+		pick(rows.filter((row) => row >= 0));
 	};
 	return html`<select
 		data-control=${index}
@@ -141,6 +145,73 @@ function listBox({ site, item, index, disabled, label, act }: FormControlView) {
 			// What a closed combo box shows while no row is selected.
 			combo ? html`<option hidden>${item.value}</option>` : nothing
 		}${guard([item.list], () => item.list.map((row) => html`<option>${row}</option>`))}</select
+	>`;
+}
+
+/** A list whose rows each turn on and off with a click or Space, as `fmMultiSelectMulti` asks. A
+ * native list needs Ctrl held for that, which is `fmMultiSelectExtended`. */
+function toggleList({ site, item, index, disabled, label, current, pick }: FormControlView) {
+	const { list, selected } = item;
+	const toggle = (row: number) => {
+		const { selected } = current().item;
+		const rows = selected.includes(row) ? selected.filter((r) => r !== row) : [...selected, row];
+		pick(
+			rows.sort((a, b) => a - b),
+			row,
+		);
+	};
+	const click = (event: Event) => {
+		const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row;
+		if (row !== undefined && !disabled) toggle(Number(row));
+	};
+	const key = (event: KeyboardEvent) => {
+		const { list, listIndex, selected } = current().item;
+		const active = Math.max(listIndex, 0);
+		const last = list.length - 1;
+		if (disabled || last < 0) return;
+		const page = Math.max(1, Math.floor(site.height / 15) - 1);
+		const moves: Readonly<Record<string, number>> = {
+			ArrowUp: active - 1,
+			// The first key only shows where the list starts.
+			ArrowDown: listIndex + 1,
+			PageUp: active - page,
+			PageDown: active + page,
+			Home: 0,
+			End: last,
+		};
+		if (event.key === ' ') toggle(active);
+		else if (Object.hasOwn(moves, event.key))
+			pick(selected, Math.min(last, Math.max(0, moves[event.key]!)));
+		else return;
+		event.preventDefault();
+	};
+	return html`<div
+		class="rows"
+		role="listbox"
+		aria-multiselectable="true"
+		data-control=${index}
+		style=${bounds(site)}
+		title=${item.controlTipText || nothing}
+		tabindex=${disabled ? nothing : item.tabStop ? '0' : '-1'}
+		aria-label=${label}
+		aria-disabled=${String(disabled)}
+		aria-activedescendant=${item.listIndex < 0 ? nothing : `row-${index}-${item.listIndex}`}
+		@click=${click}
+		@keydown=${key}
+		>${guard([list, selected, item.listIndex], () => {
+			const on = new Set(selected);
+			return list.map(
+				(text, row) =>
+					html`<div
+						role="option"
+						class=${row === item.listIndex ? 'active' : nothing}
+						id=${`row-${index}-${row}`}
+						data-row=${row}
+						aria-selected=${String(on.has(row))}
+						>${text}</div
+					>`,
+			);
+		})}</div
 	>`;
 }
 
@@ -204,13 +275,24 @@ function spinButton(view: FormControlView) {
 	>`;
 }
 
+/** Scroll bars whose scroll box the user holds: only that movement raises Scroll. */
+const held = new WeakSet<EventTarget>();
+/** About the size browsers give the scroll box of a range input. */
+const THUMB = 16;
+
 /** The scroll box's distance from Min, which is at the top or left even when Min is the larger. */
 function scrollBar(view: FormControlView) {
-	const { site, item, index, disabled, label, pending, scroll } = view;
+	const { site, item, index, disabled, label, scroll } = view;
 	const span = Math.abs(item.max - item.min);
 	const at = (distance: number) => item.min + (item.max < item.min ? -distance : distance);
-	const distance =
-		pending === undefined ? Math.abs(Number(item.value) - item.min) : Number(pending);
+	const from = ({ item: { value, min }, pending }: ReturnType<FormControlView['current']>) =>
+		pending === undefined ? Math.abs(Number(value) - min) : Number(pending);
+	const distance = from(view);
+	const step = (by: number) => {
+		const now = from(view.current());
+		const next = Math.max(0, Math.min(span, now + by));
+		if (next !== now) scroll(at(next), true);
+	};
 	const moves: Readonly<Record<string, number>> = {
 		ArrowUp: -item.smallChange,
 		ArrowLeft: -item.smallChange,
@@ -224,12 +306,44 @@ function scrollBar(view: FormControlView) {
 	const key = (event: KeyboardEvent) => {
 		if (!Object.hasOwn(moves, event.key)) return;
 		event.preventDefault();
-		const next = Math.max(0, Math.min(span, distance + moves[event.key]!));
-		if (next !== distance) scroll(at(next), true);
+		step(moves[event.key]!);
 	};
-	const move = (done: boolean) => (event: Event) =>
-		scroll(at(Number((event.currentTarget as HTMLInputElement).value)), done);
 	const across = horizontal(view);
+	const settle = (event: Event) => {
+		held.delete(event.currentTarget!);
+		scroll(at(Number((event.currentTarget as HTMLInputElement).value)), true);
+	};
+	const move = (event: Event) => {
+		if (held.has(event.currentTarget!))
+			scroll(at(Number((event.currentTarget as HTMLInputElement).value)), false);
+	};
+	/** A drag that ends without a `change`, when the pointer or the focus is taken away. */
+	const lose = (event: Event) => {
+		if (held.has(event.currentTarget!)) settle(event);
+	};
+	/** Where the pointer is from the middle of the scroll box: before it, on it or after it. */
+	const side = (event: MouseEvent) => {
+		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		const [point, length] = across
+			? [event.clientX - box.left, box.width]
+			: [event.clientY - box.top, box.height];
+		const now = from(view.current());
+		const middle = THUMB / 2 + (span ? now / span : 0) * (length - THUMB);
+		return Math.abs(point - middle) <= THUMB / 2 + 2 ? 0 : Math.sign(point - middle);
+	};
+	const hold = (event: PointerEvent) => {
+		if (disabled || event.button) return;
+		if (side(event)) held.delete(event.currentTarget!);
+		else held.add(event.currentTarget!);
+	};
+	/** A click beside the scroll box moves it by LargeChange. */
+	const page = (event: MouseEvent) => {
+		const toward = side(event);
+		if (disabled || event.button || !toward) return;
+		event.preventDefault();
+		(event.currentTarget as HTMLElement).focus();
+		step(toward * item.largeChange);
+	};
 	return html`<input
 		type="range"
 		class=${across ? 'scroll' : 'scroll upright'}
@@ -245,8 +359,12 @@ function scrollBar(view: FormControlView) {
 		max=${span}
 		step="1"
 		.value=${live(String(distance))}
-		@input=${move(false)}
-		@change=${move(true)}
+		@pointerdown=${hold}
+		@pointercancel=${lose}
+		@mousedown=${page}
+		@blur=${lose}
+		@input=${move}
+		@change=${settle}
 		@keydown=${key}
 	/>`;
 }

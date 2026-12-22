@@ -66,6 +66,7 @@ h2 {
 button,
 input,
 select,
+.rows,
 .spin {
 	box-sizing: border-box;
 	margin: 0;
@@ -75,6 +76,7 @@ select,
 	border-radius: var(--office-radius-md);
 }
 input[type='text'],
+.rows,
 select {
 	background: var(--office-background);
 	padding-inline: var(--office-space-2);
@@ -96,6 +98,22 @@ button[aria-pressed='true'] {
 }
 button[aria-pressed='mixed'] {
 	border-style: dashed;
+}
+.rows {
+	overflow-y: auto;
+	cursor: default;
+	user-select: none;
+}
+.rows > div {
+	min-height: 1.3em;
+	white-space: pre;
+}
+.rows > [aria-selected='true'] {
+	background: var(--office-accent);
+	color: var(--office-accent-foreground);
+}
+.rows:focus-visible > .active {
+	outline: 1px dotted currentColor;
 }
 .spin {
 	display: flex;
@@ -141,7 +159,7 @@ button:hover:enabled {
 	opacity: 0.65;
 	cursor: default;
 }
-:is(button, input, select, .spin):focus-visible {
+:is(button, input, select, .rows, .spin):focus-visible {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: var(--office-focus-offset);
 }

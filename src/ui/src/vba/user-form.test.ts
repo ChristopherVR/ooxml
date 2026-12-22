@@ -89,7 +89,7 @@ it('treats an option group as one Tab stop when it wraps the focus', async () =>
 
 it('selects several rows and marks the ones the macro selected', async () => {
 	const { element, at, actions } = await mount([
-		{ name: 'Tags', kind: 'ListBox', multiSelect: 1, list: ['a', 'b', 'c'] },
+		{ name: 'Tags', kind: 'ListBox', multiSelect: 2, list: ['a', 'b', 'c'] },
 	]);
 	const list = at(0) as HTMLSelectElement;
 	expect(list.multiple).toBe(true);
@@ -101,8 +101,126 @@ it('selects several rows and marks the ones the macro selected', async () => {
 	]);
 	const { model } = element;
 	element.model = { ...model!, controls: [{ ...model!.controls[0]!, selected: [1] }] };
+	await expect
+		.poll(() => Array.from(list.options, (o) => o.selected))
+		.toEqual([false, true, false]);
+});
+
+it('toggles rows with a click and Space where the list selects single rows', async () => {
+	const { element, root, at, key, actions } = await mount([
+		{
+			name: 'Tags',
+			kind: 'ListBox',
+			multiSelect: 1,
+			list: ['a', 'b', 'c'],
+			controlTipText: 'Pick',
+		},
+	]);
+	const waiting: (() => void)[] = [];
+	element.action = (action) => {
+		actions.push(action);
+		return new Promise((resolve) => waiting.push(resolve));
+	};
+	const list = at(0);
+	const rows = () => [...list.querySelectorAll('[role=option]')];
+	const selected = () => rows().map((row) => row.getAttribute('aria-selected'));
+	expect(list.getAttribute('role')).toBe('listbox');
+	expect(list.getAttribute('aria-multiselectable')).toBe('true');
+	expect(list.getAttribute('aria-label')).toBe('Pick');
+	const active = () => root.getElementById(list.getAttribute('aria-activedescendant')!);
+	(rows()[0] as HTMLElement).click();
+	(rows()[2] as HTMLElement).click();
 	await element.updateComplete;
-	expect(Array.from(list.options, (o) => o.selected)).toEqual([false, true, false]);
+	// Both clicks show before the macro has answered the first.
+	expect(selected()).toEqual(['true', 'false', 'true']);
+	expect(active()).toBe(rows()[2]);
+	expect(key(list, 'ArrowUp')).toBe(true);
+	await element.updateComplete;
+	expect(active()).toBe(rows()[1]);
+	expect(key(list, ' ')).toBe(true);
+	key(list, 'Home');
+	expect(key(list, 'End')).toBe(true);
+	expect(key(list, 'x')).toBe(false);
+	const pick = (rows: number[], active: number) => ({
+		kind: 'act',
+		name: 'Tags',
+		action: { kind: 'select', rows, active },
+	});
+	expect(actions).toEqual([
+		pick([0], 0),
+		pick([0, 2], 2),
+		pick([0, 2], 1),
+		pick([0, 1, 2], 1),
+		pick([0, 1, 2], 0),
+		pick([0, 1, 2], 2),
+	]);
+	for (const done of waiting) done();
+	const { model } = element;
+	element.model = { ...model!, controls: [{ ...model!.controls[0]!, selected: [1] }] };
+	await expect.poll(selected).toEqual(['false', 'true', 'false']);
+});
+
+it('keeps a choice the macro has not answered when another control changes', async () => {
+	const { element, at } = await mount([
+		{ name: 'City', kind: 'ListBox', list: ['a', 'b'] },
+		{ name: 'Tags', kind: 'ListBox', multiSelect: 2, list: ['a', 'b'] },
+		{ name: 'Country', kind: 'ComboBox', style: 2, list: ['a', 'b'] },
+	]);
+	const waiting: (() => void)[] = [];
+	element.action = () => new Promise((resolve) => waiting.push(resolve));
+	const lists = [0, 1, 2].map((index) => at(index) as HTMLSelectElement);
+	for (const list of lists) {
+		list.selectedIndex = list.options.length - 1;
+		list.dispatchEvent(new Event('change'));
+	}
+	element.model = { ...element.model!, caption: 'Working' };
+	await element.updateComplete;
+	expect(lists.map((list) => list.selectedIndex)).toEqual([1, 1, 2]);
+	for (const done of waiting) done();
+	// The macro refused them.
+	const chosen = () => lists.map((list) => [...list.options].findIndex((o) => o.selected));
+	await expect.poll(chosen).toEqual([-1, -1, 0]);
+});
+
+it('scrolls only while the scroll box is held', async () => {
+	const { element, at, actions } = await mount([
+		{ name: 'Bar', kind: 'ScrollBar', max: 100, value: 50, largeChange: 20, orientation: 1 },
+	]);
+	const bar = at(0) as HTMLInputElement;
+	bar.getBoundingClientRect = () => new DOMRect(0, 0, 216, 20);
+	const down = (type: string, clientX: number) => {
+		const event = new MouseEvent(type, { clientX, clientY: 10, cancelable: true, bubbles: true });
+		bar.dispatchEvent(event);
+		return event.defaultPrevented;
+	};
+	const settled = () => new Promise((resolve) => setTimeout(resolve));
+	const move = async (value: number, type = 'input') => {
+		bar.value = String(value);
+		bar.dispatchEvent(new Event(type));
+		await settled();
+	};
+	// Beside the scroll box, a mouse moves it by LargeChange toward the pointer.
+	down('pointerdown', 200);
+	expect(down('mousedown', 200)).toBe(true);
+	await settled();
+	// A finger on the track moves the box natively; it is not a drag either.
+	await move(90);
+	await move(90, 'change');
+	// The box itself, in the middle.
+	down('pointerdown', 108);
+	expect(down('mousedown', 108)).toBe(false);
+	await move(55);
+	bar.value = '60';
+	bar.dispatchEvent(new Event('blur'));
+	await expect
+		.poll(() => actions.map((a) => a.kind === 'act' && a.action))
+		.toEqual([
+			{ kind: 'scroll', value: 70, done: true },
+			{ kind: 'scroll', value: 90, done: true },
+			{ kind: 'scroll', value: 55, done: false },
+			{ kind: 'scroll', value: 60, done: true },
+		]);
+	await element.updateComplete;
 });
 
 it('sends only the latest scroll position while a handler runs', async () => {
@@ -113,6 +231,7 @@ it('sends only the latest scroll position while a handler runs', async () => {
 		return new Promise((resolve) => waiting.push(resolve));
 	};
 	const bar = at(0) as HTMLInputElement;
+	bar.dispatchEvent(new MouseEvent('pointerdown', { clientX: 8 }));
 	for (let value = 1; value <= 90; value++) {
 		bar.value = String(value);
 		bar.dispatchEvent(new Event('input'));

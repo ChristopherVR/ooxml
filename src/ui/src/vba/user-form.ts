@@ -1,7 +1,11 @@
 import { html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { VbaUserFormControlDesign, VbaUserFormDesign } from 'ooxml-core/vba';
-import type { VbaUserFormAction, VbaUserFormState } from 'ooxml-core/vba/run';
+import type {
+	VbaUserFormAction,
+	VbaUserFormControlState,
+	VbaUserFormState,
+} from 'ooxml-core/vba/run';
 import {
 	OfficeElement,
 	controlStyles,
@@ -52,6 +56,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	/** Typed text and scroll positions shown until the macro has answered them. */
 	readonly #edits = new Map<string, string>();
 	readonly #scrolls = new Map<string, { value: number; done: boolean }>();
+	readonly #picks = new Map<string, { rows: readonly number[]; active?: number }>();
 	#focused = 0;
 	/** Milliseconds the last update took. */
 	#drawing = 0;
@@ -73,6 +78,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	override disconnectedCallback() {
 		this.#edits.clear();
 		this.#scrolls.clear();
+		this.#picks.clear();
 		super.disconnectedCallback();
 		if (this.#prior?.isConnected) this.#prior.focus();
 		this.#prior = null;
@@ -90,7 +96,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	protected override updated() {
 		const dialog = this.renderRoot.querySelector('dialog');
 		if (!dialog) return;
-		syncLists(dialog, this.model?.controls ?? []);
+		syncLists(dialog, this.model?.controls.map((item) => this.#shown(item)) ?? []);
 		const opening = !dialog.open;
 		if (opening) {
 			if (this.model?.modal && dialog.showModal) dialog.showModal();
@@ -98,6 +104,10 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 			else dialog.open = true;
 			(tabStops(dialog.querySelector('.body')!)[0] ?? dialog.querySelector('button'))?.focus();
 		}
+		const list = (this.renderRoot as ShadowRoot).activeElement;
+		const row = list?.getAttribute('aria-activedescendant');
+		if (row)
+			(this.renderRoot as ShadowRoot).getElementById(row)?.scrollIntoView?.({ block: 'nearest' });
 		// SetFocus, which a macro may also call before the form is on screen.
 		const { focus, controls } = this.model ?? {};
 		if (!focus || !controls || focus.request === this.#focused) return;
@@ -174,6 +184,31 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 		}
 	}
 
+	/** Later choices start from this one, whether or not the macro has answered it. */
+	async #pick(name: string, rows: readonly number[], active?: number) {
+		const pick = active === undefined ? { rows } : { rows, active };
+		this.#picks.set(name, pick);
+		this.requestUpdate();
+		try {
+			await this.#act(name, { kind: 'select', ...pick });
+		} finally {
+			if (this.#picks.get(name) === pick) {
+				this.#picks.delete(name);
+				this.#settle(name);
+			}
+		}
+	}
+
+	/** A list with the user's latest choice, which the macro may not have answered yet. */
+	#shown(item: VbaUserFormControlState): VbaUserFormControlState {
+		const pick = this.#picks.get(item.name);
+		if (!pick) return item;
+		const { rows, active = item.listIndex } = pick;
+		return item.multiSelect
+			? { ...item, selected: rows, listIndex: active }
+			: { ...item, listIndex: rows[0] ?? -1 };
+	}
+
 	#settle(name: string) {
 		this.#edits.delete(name);
 		if (this.isConnected) this.requestUpdate();
@@ -194,7 +229,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	#control(sites: readonly Site[], position: number) {
 		const { site, index } = sites[position]!;
 		const controls = this.model!.controls;
-		const item = controls[index]!;
+		const item = this.#shown(controls[index]!);
 		if (!item.visible) return nothing;
 		const { name, groupName } = item;
 		return formControl({
@@ -207,7 +242,12 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 			),
 			disabled: !this.model?.enabled || !item.enabled,
 			pending: this.#edits.get(name),
+			current: () => ({
+				item: this.#shown(this.model?.controls[index] ?? item),
+				pending: this.#edits.get(name),
+			}),
 			act: (action) => void this.#act(name, action),
+			pick: (rows, active) => void this.#pick(name, rows, active),
 			type: (value) => void this.#type(name, value),
 			scroll: (value, done) =>
 				void this.#scroll(name, String(Math.abs(value - item.min)), value, done),
