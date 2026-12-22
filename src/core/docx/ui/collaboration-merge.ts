@@ -8,6 +8,7 @@ import { DocAttrStep, type Step } from 'prosemirror-transform';
 import { restoreCommentAnchors } from './comment-commands';
 import { commentThreadsFromDoc } from './comment-history';
 import { LIST_ATTRIBUTES } from './list-step';
+import { pageCorrections } from './section-part-data';
 import { receivedSteps } from './shared-anchors';
 import { settledList, type SharedLists } from './shared-lists';
 import { DERIVED_TRANSACTION_META } from './track-changes-mode';
@@ -54,6 +55,12 @@ export function mergeReceivedLists(
 		restoreCommentAnchors(tr, received.before, mapFrom(0), without(theirs));
 		restoreCommentAnchors(tr, theirs, mapFrom(rebased + count), without(state.doc));
 	});
+	// Steps put back on top of others', or an undo, can set only some of the page's attributes.
+	const partial = (item: Transaction) =>
+		item.docChanged && (Boolean(item.getMeta('rebased')) || isHistoryTransaction(item));
+	if (transactions.some(partial))
+		for (const [name, value] of Object.entries(pageCorrections(tr.doc.attrs)))
+			tr.setDocAttribute(name, value);
 	if (!tr.docChanged) return null;
 	return tr.setMeta(DERIVED_TRANSACTION_META, true).setMeta('addToHistory', false);
 }

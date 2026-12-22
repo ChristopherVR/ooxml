@@ -126,8 +126,9 @@ or provider as well. A complete package bootstrap is unfinished.
 
 ### Headers, footers, page setup and tables
 
-Both modes share headers, footers and page setup one entry at a time: each header
-or footer of a section, each section break and each setting of a section. The size
+Both modes share headers, footers and page setup one entry at a time: the text
+of each header or footer, which of them a section shows, each section break and each
+setting of a section. The size
 and orientation of a page count as one setting, and so does its line numbering.
 Changes to different entries are all kept. Of two changes to the same entry at the
 same time one stays, the same one for everybody, so two people typing in one header,
@@ -146,8 +147,10 @@ What a co-author's editor sends for a note, header, footer or page setup is chec
 A value the document cannot hold is left out, and the editor says so once in a session
 with a `document-warning` event. Values in the body are not checked this way yet.
 
-Editors of an earlier version can stay in the room. They read these lists whole, and
-what they change is taken over entry by entry.
+Editors of an earlier version can stay in the room, but they know these lists only
+whole. What such an editor changes in one replaces the whole list as it last saw it: a
+change that somebody else made to another entry at the same time can be lost. Use one
+version in a room to keep both.
 
 New Yjs rooms also share comment anchors, replies, resolution and deletion through
 the existing review pane. The creator seeds the loaded comments. Each comment has

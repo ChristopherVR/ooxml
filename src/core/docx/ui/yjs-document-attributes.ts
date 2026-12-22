@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import type * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
+import { pageCorrections } from './section-part-data';
 import type { SharedList } from './yjs-shared-list';
 
 /**
@@ -56,9 +57,11 @@ export function wordYjsDocumentAttributes(
 		const tr = state.tr;
 		// Undoing the first note takes the attribute out of the map; the document still holds it.
 		const keys = only ? [only] : new Set([...attrs.keys(), 'noteParts']);
+		const sections = listOf('sections')?.value() ?? null;
+		const page = only ? {} : pageCorrections({ ...attrs.toJSON(), sections });
 		for (const key of keys) {
 			const list = listOf(key);
-			const value = list ? (list.value() ?? null) : attrs.get(key);
+			const value = list ? (list.value() ?? null) : (page[key] ?? attrs.get(key));
 			if (
 				!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 				key in (state.doc.type.spec.attrs ?? {}) &&

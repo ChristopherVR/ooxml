@@ -10,7 +10,12 @@ import type { WordBuildingBlocksStore } from './building-blocks-shared';
 import type { WordFieldFileSource } from './included-files';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
-import { createDocument, onDocxChartPainter, onDocxDiagramPreview } from 'ooxml-core/docx';
+import {
+	createDocument,
+	onDocxChartPainter,
+	onDocxDiagramPreview,
+	sectionsOf,
+} from 'ooxml-core/docx';
 import {
 	restoreWordDesignEffect,
 	wordDesignSeed,
@@ -613,6 +618,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		const { core } = this;
 		if (core.collab.active) throw new Error('Stop the current collaboration session first.');
 		if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
+		// Written down for everybody alike, so that two people's first page settings are both kept.
+		core.model = { ...core.model, sections: sectionsOf(core.model) };
 		core.collab.start(config, [core.loaded?.model, core.model]);
 		core.loadGeneration++;
 		core.fileGeneration++;

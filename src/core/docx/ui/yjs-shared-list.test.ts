@@ -144,6 +144,34 @@ it('gives a part one content in every section that uses it', () => {
 	expect(texts[1]).toBe(texts[0]);
 });
 
+it.each([0, 1] as const)(
+	'keeps the text of a header beside a new break of the other (%i)',
+	(who) => {
+		const part = (text: string) => ({
+			headers: { default: { partName: 'word/header1.xml', blocks: blocks(text) } },
+		});
+		const room = two('sectionParts', [{ endsAtBlockId: 'z', ...part('old') }]);
+		room.edit(who, ([last]) => [{ ...last, endsAtBlockId: 'a' }, last]);
+		room.edit(who ? 0 : 1, ([last]) => [{ ...last, ...part('new') }]);
+		const sections: Section[] = room.end();
+		expect(sections.map(({ headers }) => headers.default.blocks[0]!.runs[0]!.text)).toEqual([
+			'new',
+			'new',
+		]);
+	},
+);
+
+it('takes no slot but the three that a section has', () => {
+	const part = { partName: 'word/header1.xml', blocks: blocks('x') };
+	const room = two('sectionParts', [
+		{ endsAtBlockId: 'z', headers: { default: part, odd: part }, footers: { constructor: part } },
+	]);
+	room.edit(0, ([last]) => [{ ...last, headers: { ...last!.headers, 'a:b': part } }]);
+	expect(room.end()).toEqual([
+		{ endsAtBlockId: 'z', headers: { default: part }, footers: undefined },
+	]);
+});
+
 it('keeps two settings of one section, and a turned page whole', () => {
 	const room = two('sections', [layout('z')]);
 	room.edit(0, () => [

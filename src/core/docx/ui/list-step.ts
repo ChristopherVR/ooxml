@@ -17,8 +17,7 @@ export type Lists = Record<string, Entry[]>;
 /** How an attribute's text is taken apart into lists by name, and put together again. */
 export interface ListCodec {
 	read(text: unknown): Lists | undefined;
-	/** `latest` names the entries changed last, for those that must agree. */
-	write(lists: Lists, latest?: Iterable<string>): string;
+	write(lists: Lists): string;
 }
 
 export const LIST_ATTRIBUTES = ['noteParts', 'commentThreads', 'sectionParts', 'sections'] as const;
@@ -30,7 +29,7 @@ const isListAttribute = (attr: string): attr is ListAttribute =>
 const KEYS: Record<ListAttribute, RegExp> = {
 	noteParts: /^(foot|end)notes:/,
 	commentThreads: /^:/,
-	sectionParts: /^(ends|headers|footers):/,
+	sectionParts: /^(ends|headers|footers|content):/,
 	sections: /^\w+:/,
 };
 /** Those of `keys` that name an entry of the list. */
@@ -66,9 +65,11 @@ export const codecOf = (attr: string): ListCodec =>
  * an answer without its comment would be shown nowhere.
  */
 export function withParents(entries: Entry[], all: readonly Entry[]): Entry[] {
+	if (!entries.some(({ parentId }) => typeof parentId === 'string')) return entries;
 	const held = new Set(entries.map(({ id }) => id));
+	const known = new Map(all.toReversed().map((entry) => [entry.id, entry]));
 	return entries.flatMap((entry) => {
-		const parent = all.find(({ id }) => id === entry.parentId);
+		const parent = known.get(entry.parentId as string);
 		if (!parent || held.has(parent.id)) return [entry];
 		held.add(parent.id);
 		return [parent, entry];
@@ -122,12 +123,11 @@ function changeEntries(
 			return [now.get(key) === before.get(key) ? next : entry];
 		});
 		if (lists[name] || added.length)
-			changed[name] = withParents([...kept, ...added], lists[name] ?? []);
+			changed[name] = name
+				? [...kept, ...added]
+				: withParents([...kept, ...added], lists[name] ?? []);
 	}
-	return write(
-		changed,
-		[...now.keys()].filter((key) => now.get(key) !== before.get(key)),
-	);
+	return write(changed);
 }
 
 /** Sets a list attribute; its inverse undoes the change entry by entry. */

@@ -80,8 +80,9 @@ function withChanges(attribute: Attribute, value: unknown, changes: Changes): un
 		});
 	for (const [key, { entry, gone }] of left)
 		if (entry && !gone) (result[listNameOf(key)] ??= []).push(entry);
-	for (const name of Object.keys(result)) result[name] = withParents(result[name]!, all);
-	return write(result, changes.keys());
+	// Only comments, which are a bare list, answer one another.
+	if (result['']) result[''] = withParents(result[''], all);
+	return write(result);
 }
 
 /**

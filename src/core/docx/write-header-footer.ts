@@ -22,7 +22,13 @@ import { splitMovedRanges } from './split-moved-ranges';
 import { buildXml, parseXml, type XmlDocument } from './xml';
 import { applyBlocks } from './write';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
-import { buildRelationshipsXml, parseRelationships } from './package-parts';
+import {
+	buildRelationshipsXml,
+	documentRelationshipsPart,
+	mainDocumentPart,
+	parseRelationships,
+	type Relationship,
+} from './package-parts';
 import { resolvePartTarget } from './part-relationships';
 import { INK_RELATIONSHIP } from './ink';
 
@@ -92,6 +98,17 @@ async function withOwnInkParts(zip: JSZip, source: string, xml: string): Promise
 	return changed ? buildRelationshipsXml(rels) : xml;
 }
 
+/** The relationship id of each header and footer part of the document, by part name. */
+export const headerFooterRelationships = (
+	relationships: ReadonlyMap<string, Relationship>,
+	mainPart: string,
+): Map<string, string> =>
+	new Map(
+		[...relationships]
+			.filter(([, { type }]) => /\/(?:header|footer)$/.test(type))
+			.map(([id, { target }]) => [resolvePartTarget(mainPart, target), id]),
+	);
+
 /**
  * Creates every header/footer part the model added: an empty part, its content-type override and
  * its document relationship. Returns the relationship id of each new part so `w:sectPr` can
@@ -104,6 +121,11 @@ export async function createHeaderFooterParts(
 	docPrIds?: DocPrIdAllocator,
 ): Promise<Map<string, string>> {
 	const ids = new Map<string, string>();
+	/** The package's own headers and footers: a copy is made of nothing else. */
+	const stories = headerFooterRelationships(
+		parseRelationships(await zip.file(documentRelationshipsPart(zip))?.async('string')),
+		mainDocumentPart(zip),
+	);
 	for (const { partName, kind } of newHeaderFooterParts(model, base)) {
 		const info = PART_KINDS[kind];
 		if (!/^word\/[A-Za-z0-9_-]+\.xml$/.test(partName))
@@ -119,7 +141,8 @@ export async function createHeaderFooterParts(
 		const content = (model.sections ?? [])
 			.flatMap((section) => Object.values(section[kind] ?? {}))
 			.find((content) => content?.partName === partName);
-		const source = content?.sourcePartName && zip.file(content.sourcePartName);
+		const from = content?.sourcePartName;
+		const source = from && stories.has(from) && zip.file(from);
 		if (source) {
 			const xml = await source.async('string');
 			zip.file(
@@ -131,11 +154,11 @@ export async function createHeaderFooterParts(
 						)
 					: xml,
 			);
-			const rels = zip.file(relationshipsPartFor(content!.sourcePartName!));
+			const rels = zip.file(relationshipsPartFor(from));
 			if (rels)
 				zip.file(
 					relationshipsPartFor(partName),
-					await withOwnInkParts(zip, content!.sourcePartName!, await rels.async('string')),
+					await withOwnInkParts(zip, from, await rels.async('string')),
 				);
 		}
 		await ensureContentTypeOverride(

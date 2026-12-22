@@ -93,6 +93,21 @@ describe('header and footer editing', () => {
 			'word/header2.xml',
 		]);
 	});
+	it('copies a new header from no part but a header or footer', async () => {
+		const input = await JSZip.loadAsync(await fixture());
+		input.file('word/private.xml', '<private>x</private>');
+		const loaded = await loadDocx(await input.generateAsync({ type: 'uint8array' }));
+		const model = cloneModel(loaded.model);
+		model.sections![1]!.headers!.default = {
+			partName: 'word/header2.xml',
+			sourcePartName: 'word/private.xml',
+			blocks: [{ type: 'paragraph', id: 'h', runs: [{ text: 'New' }] }],
+		};
+		const saved = await JSZip.loadAsync(await loaded.save(model));
+		const header = await saved.file('word/header2.xml')!.async('string');
+		expect(header).toContain('>New<');
+		expect(header).not.toContain('private');
+	});
 	it('rewrites only the edited header part and keeps its formatting', async () => {
 		const original = await fixture();
 		const loaded = await loadDocx(original);

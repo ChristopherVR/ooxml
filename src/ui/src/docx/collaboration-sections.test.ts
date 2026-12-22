@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Headers, footers, page setup, section breaks and table rows that two people of a Yjs room change
-// while apart.
+// Headers, footers, page setup, section breaks and table rows that two people of a Yjs room or a step
+// session change while apart.
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
@@ -11,7 +11,7 @@ import {
 } from 'ooxml-core/collab';
 import { createDocument, type Block, type SectionProperties } from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
-import { DocxEditorElement } from './index';
+import { createCollaborationAuthority, DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
 import { editorBindings } from './editor-commands';
 import { headerFooterTransaction } from './parts-story-writes';
@@ -222,6 +222,111 @@ describe('two people apart in a room', () => {
 			expect(viewOf(editor).state.doc.child(3).child(1).attrs.properties.revision.kind).toBe(
 				'insert',
 			);
+	});
+});
+
+/** The same two in a step session, whose server takes the steps of `first` before the other's. */
+function stepPair(first: 0 | 1) {
+	const [a, b] = [mount(), mount()];
+	const authority = createCollaborationAuthority(a.documentModel!, { sessionId: 'sections' });
+	a.startCollaboration({ sessionId: 'sections', clientId: 'a' });
+	b.startCollaboration({ sessionId: 'sections', clientId: 'b' });
+	return {
+		a,
+		b,
+		async meet() {
+			for (let round = 0; round < 6; round++)
+				for (const sender of first ? [b, a] : [a, b]) {
+					const batch = sender.getPendingCollaboration();
+					if (!batch) continue;
+					const result = authority.submit(batch);
+					if (result.status === 'rejected') throw new Error(result.reason);
+					for (const editor of [a, b])
+						expect(editor.receiveCollaboration(result.batch)).toBe('applied');
+				}
+			expect([a, b].map((editor) => editor.getPendingCollaboration())).toEqual([null, null]);
+			expect(viewOf(a).state.doc.eq(viewOf(b).state.doc)).toBe(true);
+		},
+	};
+}
+
+describe.each([
+	['a room', pair],
+	['a step session, Ada first', () => stepPair(0)],
+	['a step session, Bob first', () => stepPair(1)],
+])('two people apart in %s', (_name, start) => {
+	it('keep the text of a header beside a section break, and undo of it', async () => {
+		const { a, b, meet } = start();
+		write(a, 'headers', 'old');
+		await meet();
+		caretIn(a, 'p1');
+		coreOf(a).pages.insertSectionBreak('nextPage');
+		write(b, 'headers', 'new');
+		await meet();
+		for (const editor of [a, b])
+			expect([0, 1].map((section) => shown(editor, 'headers', section))).toEqual(['new', 'new']);
+		const view = viewOf(b);
+		editorBindings['Mod-z']!(view.state, view.dispatch, view);
+		await meet();
+		for (const editor of [a, b])
+			expect([0, 1].map((section) => shown(editor, 'headers', section))).toEqual(['old', 'old']);
+	});
+
+	it('keep a header and a footer', async () => {
+		const { a, b, meet } = start();
+		write(a, 'headers', 'by Ada');
+		write(b, 'footers', 'by Bob');
+		await meet();
+		for (const editor of [a, b])
+			expect([shown(editor, 'headers'), shown(editor, 'footers')]).toEqual(['by Ada', 'by Bob']);
+	});
+
+	it('keep the first page setting of each in a new document', async () => {
+		const { a, b, meet } = start();
+		coreOf(a).pages.changePageSetup('orientation', 'landscape');
+		coreOf(b).pages.changePageSetup('verticalAlign', 'center');
+		await meet();
+		for (const editor of [a, b]) {
+			const [section] = sectionsOf(editor);
+			expect([section!.orientation, section!.verticalAlign]).toEqual(['landscape', 'center']);
+			const { page } = editor.documentModel!;
+			expect(page.width).toBeGreaterThan(page.height);
+		}
+	});
+
+	it('have one page where each set another', async () => {
+		const { a, b, meet } = start();
+		coreOf(a).pages.changePageSetup('orientation', 'landscape');
+		coreOf(b).pages.changePageSetup('size', 'legal');
+		await meet();
+		const agree = () => {
+			for (const editor of [a, b]) {
+				const [section] = sectionsOf(editor);
+				const { page } = editor.documentModel!;
+				expect([page.width * 15, page.height * 15]).toEqual([
+					section!.pageWidthTwips,
+					section!.pageHeightTwips,
+				]);
+			}
+		};
+		agree();
+		const view = viewOf(a);
+		editorBindings['Mod-z']!(view.state, view.dispatch, view);
+		await meet();
+		agree();
+	});
+
+	it('keep a new row and what the other types in the table', async () => {
+		const { a, b, meet } = start();
+		caretIn(a, 'one');
+		caretIn(b, 'two');
+		executeTableCommand(viewOf(a), 'rowAfter');
+		viewOf(b).dispatch(viewOf(b).state.tr.insertText('typed '));
+		await meet();
+		for (const editor of [a, b]) {
+			const table = viewOf(editor).state.doc.child(3);
+			expect([table.childCount, table.textContent]).toEqual([2, 'onetyped two']);
+		}
 	});
 });
 

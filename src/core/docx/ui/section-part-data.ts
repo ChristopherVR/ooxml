@@ -1,9 +1,10 @@
-// The headers and footers a `sectionParts` attribute holds, as lists with one entry for each part a
-// section has, and the page setup in `sections`, with one for each setting of a section. A
-// co-author's editor can put any text there: whatever is no part is left out.
+// The headers and footers a `sectionParts` attribute holds, as lists with one entry for each header
+// or footer a section has and one for the text of each part, and the page setup in `sections`, with
+// one for each setting of a section. A co-author's editor can put any text there: whatever is no
+// part is left out.
 import type { Node } from 'prosemirror-model';
-import { createDocument, type Note, type SectionProperties } from '../model';
-import { sectionsOf } from '../section-layout';
+import { createDocument, type DocumentModel, type Note, type SectionProperties } from '../model';
+import { sectionLayoutJson, sectionsOf } from '../section-layout';
 import { Checker, type ValidationIssue } from '../validate-issues';
 import { validateSection } from '../validate-structure';
 import { noLists, type Entry, type ListCodec, type Lists } from './list-step';
@@ -14,17 +15,22 @@ export type SectionParts = Pick<SectionProperties, 'endsAtBlockId' | 'headers' |
 
 const KINDS = ['headers', 'footers'] as const;
 
-/** Whether `part` is a header or footer whose name stays inside the package, or that has none. */
+/** What a section can have a header and a footer for. */
+const isSlot = (name: string) => /^(?:default|first|even)$/.test(name);
+
+/** Whether `name` is the name of a part inside the package, or none. */
+const staysInside = (name: unknown) =>
+	name === undefined ||
+	(typeof name === 'string' && !name.split(/[\\/]/).some((segment) => /^\.*$/.test(segment)));
+
 const isPart = (part: unknown): part is Note => {
-	const { partName: name = 'x' } = (part ?? {}) as { partName?: unknown };
+	const { partName, sourcePartName } = (part ?? {}) as Record<string, unknown>;
 	return (
-		isNote({ ...(part as Note), id: '' }) &&
-		typeof name === 'string' &&
-		!name.split(/[\\/]/).some((segment) => /^\.*$/.test(segment))
+		isNote({ ...(part as Note), id: '' }) && staysInside(partName) && staysInside(sourcePartName)
 	);
 };
 
-type SectionPart = Pick<Note, 'blocks'> & { partName?: string };
+type SectionPart = Partial<Pick<Note, 'blocks'>> & { partName?: string };
 
 /** The sections of `text` with their headers and footers, undefined where it is no list of them. */
 export function parseSectionParts(text: unknown): SectionParts[] | undefined {
@@ -32,7 +38,7 @@ export function parseSectionParts(text: unknown): SectionParts[] | undefined {
 	if (!Array.isArray(value)) return undefined;
 	/** One package part has one content, however many sections use it. */
 	const contents = new Map<unknown, SectionPart['blocks']>();
-	const contentOf = ({ partName, blocks }: SectionPart) => {
+	const contentOf = ({ partName, blocks }: Pick<Note, 'blocks'> & SectionPart) => {
 		const content = contents.get(partName) ?? checkedBlocks(blocks);
 		if (partName) contents.set(partName, content);
 		return content;
@@ -43,8 +49,8 @@ export function parseSectionParts(text: unknown): SectionParts[] | undefined {
 			const slots = section?.[kind];
 			if (slots && typeof slots === 'object')
 				parts[kind] = Object.fromEntries(
-					Object.entries(slots as Record<string, SectionPart>)
-						.filter(([, part]) => isPart(part))
+					Object.entries(slots as Record<string, Note>)
+						.filter(([slot, part]) => isSlot(slot) && isPart(part))
 						.map(([slot, part]) => [slot, { ...part, blocks: contentOf(part) }]),
 				);
 		}
@@ -52,7 +58,10 @@ export function parseSectionParts(text: unknown): SectionParts[] | undefined {
 	});
 }
 
+/** What a section shows as one of its headers or footers: the part's name, its text only if it has none. */
 type Part = Entry & { part: SectionPart };
+/** The text of the part whose name is the id, one for all the sections that show it. */
+type Content = Entry & Pick<Note, 'blocks'>;
 
 /** The last section has no name of its own: the block it ends at changes as text is added. */
 const nameOf = (section: { endsAtBlockId?: unknown }, index: number, all: readonly unknown[]) =>
@@ -75,30 +84,29 @@ export const sectionPartLists: ListCodec = {
 		const sections = parseSectionParts(text);
 		if (!sections) return undefined;
 		const lists = { ends: [] as Entry[], headers: [] as Part[], footers: [] as Part[] };
+		const contents = new Map<string, Content>();
 		sections.forEach((parts, index) => {
 			const section = nameOf(parts, index, sections);
 			lists.ends.push({ id: section, endsAtBlockId: parts.endsAtBlockId } as Entry);
 			for (const kind of KINDS)
-				for (const [slot, part] of Object.entries(parts[kind] ?? {}))
-					lists[kind].push({ id: `${slot}:${section}`, part });
+				for (const [slot, { blocks, ...part }] of Object.entries(parts[kind] ?? {})) {
+					const { partName: name } = part;
+					if (name) contents.set(name, { id: name, blocks });
+					lists[kind].push({ id: `${slot}:${section}`, part: name ? part : { ...part, blocks } });
+				}
 		});
-		return lists;
+		return { ...lists, content: [...contents.values()] };
 	},
-	write({ ends = [], ...lists }: Lists, latest = []) {
-		// The content of a part that several sections use is the one changed last.
-		const contents = new Map<unknown, SectionPart['blocks']>();
-		for (const key of latest)
-			for (const kind of KINDS)
-				for (const { id, part } of (lists[kind] ?? []) as Part[])
-					if (key === `${kind}:${id}` && part?.partName) contents.set(part.partName, part.blocks);
+	write({ ends = [], content = [], ...lists }: Lists) {
+		const contents = new Map((content as Content[]).map(({ id, blocks }) => [id, blocks]));
 		const sections = sectionsById(ends);
 		for (const kind of KINDS)
 			for (const { id, part } of (lists[kind] ?? []) as Part[]) {
 				const colon = id.indexOf(':');
-				const section = sections.get(id.slice(colon + 1));
-				if (!section || !part) continue;
-				const blocks = contents.get(part.partName) ?? part.blocks;
-				section[kind] = { ...(section[kind] as object), [id.slice(0, colon)]: { ...part, blocks } };
+				const [slot, section] = [id.slice(0, colon), sections.get(id.slice(colon + 1))];
+				if (!section || !part || !isSlot(slot)) continue;
+				const blocks = part.partName ? contents.get(part.partName) : part.blocks;
+				if (blocks) section[kind] = { ...(section[kind] as object), [slot]: { ...part, blocks } };
 			}
 		return JSON.stringify([...sections.values()]);
 	},
@@ -159,6 +167,41 @@ export function sectionLayoutOf(doc: Node): SectionProperties[] {
 	const last = sections.pop()!;
 	const place = ({ endsAtBlockId }: SectionProperties) => order.get(endsAtBlockId) ?? -1;
 	return [...sections.sort((a, b) => place(a) - place(b)), last];
+}
+
+const PAGE = {
+	pageWidth: 'pageWidthTwips',
+	pageHeight: 'pageHeightTwips',
+	marginTop: 'marginTopTwips',
+	marginRight: 'marginRightTwips',
+	marginBottom: 'marginBottomTwips',
+	marginLeft: 'marginLeftTwips',
+} as const;
+
+/**
+ * The attributes for the page of the last section where they say something else than `sections`:
+ * of what two people set at once, each attribute kept the last value, and a section one page.
+ */
+export function pageCorrections(attrs: Record<string, unknown>): Record<string, number> {
+	const last = parseLayout(attrs.sections)?.at(-1);
+	const wrong: Record<string, number> = {};
+	for (const [name, field] of last ? Object.entries(PAGE) : [])
+		if (name in attrs && Math.round(Number(attrs[name]) * 15) !== Math.round(last![field]))
+			wrong[name] = last![field] / 15;
+	return wrong;
+}
+
+/** The page setup of a document that has none written down, so that people can change it together. */
+export function usualLayout(doc: Node): string {
+	const page = Object.fromEntries(
+		[
+			['width', 'pageWidth'],
+			['height', 'pageHeight'],
+			...['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].map((name) => [name, name]),
+		].map(([name, attr]) => [name, doc.attrs[attr!]]),
+	);
+	const blocks = [{ id: String(doc.lastChild?.attrs.id ?? '') }];
+	return sectionLayoutJson(sectionsOf({ page, blocks } as unknown as DocumentModel));
 }
 
 /** Page setup, setting by setting: two people can each change something of one section at once. */

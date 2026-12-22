@@ -11,6 +11,7 @@ import { wordInlinePropertyCodec } from './inline-run-properties';
 import { independentCommentAnchors, seedEmptyParagraphText } from './yjs-bootstrap';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
+import { pageCorrections, usualLayout } from './section-part-data';
 import { onlyNumbersNotes, ROOM_LISTS, SharedList } from './yjs-shared-list';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -129,6 +130,8 @@ export class WordYjsCollaboration {
 				}
 				for (const [key, value] of Object.entries(initial.attrs))
 					if (!LOCAL_DOCUMENT_ATTRIBUTES.has(key)) this.attributes.set(key, value);
+				if (!initial.attrs.sections && typeof initial.attrs.pageWidth === 'number')
+					this.attributes.set('sections', usualLayout(initial));
 				prosemirrorToYXmlFragment(independentCommentAnchors(initial), this.fragment);
 				seedEmptyParagraphText(this.fragment);
 				if (format === 'word-yjs-v3') {
@@ -185,14 +188,14 @@ export class WordYjsCollaboration {
 			throw new Error('Unsupported Word collaboration schema for this room format.');
 		const { doc, mapping } = initProseMirrorDoc(this.fragment, schema);
 		const lists = this.lists.map((list) => [list.attribute, list.value()] as const);
+		const attributes: Node['attrs'] = {
+			...this.sourceAttributes,
+			...this.attributes.toJSON(),
+			...Object.fromEntries(lists.filter(([, value]) => value !== undefined)),
+		};
 		return {
 			doc: schema.topNodeType.create(
-				{
-					...this.sourceAttributes,
-					...this.attributes.toJSON(),
-					...Object.fromEntries(lists.filter(([, value]) => value !== undefined)),
-					commentThreads: null,
-				},
+				{ ...attributes, ...pageCorrections(attributes), commentThreads: null },
 				(this.sharedInlineComments ? this.comments.inlineAnchors.project(doc, mapping) : doc)
 					.content,
 			),
