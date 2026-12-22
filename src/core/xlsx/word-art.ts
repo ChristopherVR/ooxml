@@ -5,6 +5,8 @@ import {
 	wordArtRgb,
 	readWordArtFill,
 	readWordArtWarp,
+	wordArtPaintEquals,
+	type WordArtStyle,
 	type WordArtText,
 } from '../drawingml/word-art';
 import {
@@ -19,8 +21,26 @@ import type { DrawingAnchor } from './model';
 import type { ShapeNode } from './model-shapes';
 import { escapeAttr, escapeText } from './write/xml-out';
 
+/** The text of WordArt, with the font and layout of `previous` when it has any. */
+export function wordArtBody(
+	{ text, style }: WordArtText,
+	previous?: ShapeNode['text'],
+): NonNullable<ShapeNode['text']> {
+	const color = { kind: 'srgb' as const, value: style.fill, transforms: [] };
+	const paragraph = previous?.paragraphs[0];
+	const look = paragraph?.runs[0] ?? {
+		sizePt: WORD_ART_SIZE_PT,
+		bold: true,
+		typeface: WORD_ART_FONT,
+	};
+	return {
+		...(previous ?? { anchor: 'ctr' }),
+		text,
+		paragraphs: [{ ...(paragraph ?? { align: 'ctr' }), runs: [{ ...look, text, color }] }],
+	};
+}
+
 export function wordArtShape(value: WordArtText, anchor: DrawingAnchor): ShapeNode {
-	const color = { kind: 'srgb' as const, value: value.style.fill, transforms: [] };
 	return {
 		kind: 'shape',
 		name: 'WordArt',
@@ -29,24 +49,7 @@ export function wordArtShape(value: WordArtText, anchor: DrawingAnchor): ShapeNo
 		frame: { x: 0, y: 0, width: anchor.ext?.cx ?? 0, height: anchor.ext?.cy ?? 0 },
 		geometry: 'rect',
 		fill: { kind: 'none' },
-		text: {
-			text: value.text,
-			anchor: 'ctr',
-			paragraphs: [
-				{
-					align: 'ctr',
-					runs: [
-						{
-							text: value.text,
-							sizePt: WORD_ART_SIZE_PT,
-							bold: true,
-							typeface: WORD_ART_FONT,
-							color,
-						},
-					],
-				},
-			],
-		},
+		text: wordArtBody(value),
 	};
 }
 
@@ -123,7 +126,16 @@ export function wordArtShapeXml(node: ShapeNode, id: number): string {
 	);
 }
 
-/** Edits the styled run while retaining the drawing's identity, anchor and extensions. */
+/** The fill of a style without its effects. */
+const fillOf = ({ fill, gradient }: WordArtStyle): WordArtStyle => ({
+	fill,
+	...(gradient && { gradient }),
+});
+
+/**
+ * Edits the styled run while retaining the drawing's identity, anchor and extensions. Only what
+ * differs from the source is written, so its font, size, outline width and other effects stay.
+ */
 export function patchWordArtShape(xml: string, node: ShapeNode): string {
 	const doc = parseXml(xml);
 	const root = doc.documentElement;
@@ -136,15 +148,21 @@ export function patchWordArtShape(xml: string, node: ShapeNode): string {
 	const fill = first(props, 'solidFill', NS.a) ?? first(props, 'gradFill', NS.a);
 	const line = first(props, 'ln', NS.a);
 	if (!text || !props || !fill || !node.wordArt) return xml;
+	const prior = readWordArtShape(body);
 	const bodyProperties = first(body, 'bodyPr', NS.a);
 	if (bodyProperties) applyWordArtWarp(bodyProperties, node.wordArt.warp);
 	text.textContent = node.text?.text ?? '';
-	props.replaceChild(wordArtFillElement(doc, node.wordArt, NS.a, 'a'), fill);
+	if (!prior || !wordArtPaintEquals(fillOf(node.wordArt), fillOf(prior)))
+		props.replaceChild(wordArtFillElement(doc, node.wordArt, NS.a, 'a'), fill);
 	const outline = node.wordArt.outline;
-	if (outline) {
+	if (prior && outline === prior.outline) {
+		// The line stays as it is.
+	} else if (outline) {
 		const next = line ?? doc.createElementNS(NS.a, 'a:ln');
-		if (!line) props.insertBefore(next, props.firstChild);
-		next.setAttribute('w', String(WORD_ART_OUTLINE_EMU));
+		if (!line) {
+			props.insertBefore(next, props.firstChild);
+			next.setAttribute('w', String(WORD_ART_OUTLINE_EMU));
+		}
 		let stroke = first(first(next, 'solidFill', NS.a), 'srgbClr', NS.a);
 		if (!stroke) {
 			const fill = doc.createElementNS(NS.a, 'a:solidFill');
@@ -161,12 +179,26 @@ export function patchWordArtShape(xml: string, node: ShapeNode): string {
 	const nextShadow = wordArtRgb(node.wordArt.shadow);
 	const oldColor = wordArtRgb(first(oldShadow, 'srgbClr', NS.a)?.getAttribute('val'));
 	if (nextShadow !== oldColor) {
-		if (oldShadow) effects?.removeChild(oldShadow);
-		if (nextShadow) {
+		const color = first(oldShadow, 'srgbClr', NS.a);
+		if (nextShadow && color) color.setAttribute('val', nextShadow);
+		else if (nextShadow) {
 			const list = effects ?? doc.createElementNS(NS.a, 'a:effectLst');
-			if (!effects) props.insertBefore(list, first(props, 'latin', NS.a) ?? null);
-			list.appendChild(wordArtShadowElement(doc, nextShadow, NS.a, 'a'));
-		}
+			const before = (parent: XmlElement, names: string) =>
+				elements(parent).find((item) => names.split(' ').includes(item.localName)) ?? null;
+			if (!effects)
+				props.insertBefore(
+					list,
+					before(
+						props,
+						'highlight uLnTx uLn uFillTx uFill latin ea cs sym hlinkClick hlinkMouseOver rtl extLst',
+					),
+				);
+			if (oldShadow) list.removeChild(oldShadow);
+			list.insertBefore(
+				wordArtShadowElement(doc, nextShadow, NS.a, 'a'),
+				before(list, 'prstShdw reflection softEdge'),
+			);
+		} else if (oldShadow) effects?.removeChild(oldShadow);
 	}
 	return buildXml(doc.documentElement ?? doc);
 }

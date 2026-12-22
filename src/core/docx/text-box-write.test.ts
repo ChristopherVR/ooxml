@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx, type InlineImage, type Paragraph } from './index';
+import { loadDocx, simpleTextBoxDrawing, type InlineImage, type Paragraph } from './index';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
@@ -14,6 +14,10 @@ async function blank(): Promise<Uint8Array> {
 }
 const xmlOf = async (bytes: Uint8Array) =>
 	(await (await JSZip.loadAsync(bytes)).file('word/document.xml')?.async('string')) ?? '';
+
+/** `zip` read and saved again without an edit. */
+const untouched = async (zip: JSZip) =>
+	(await loadDocx(await zip.generateAsync({ type: 'uint8array' }))).save();
 
 const newBox = (lines: string[], border = true): InlineImage => ({
 	relId: '',
@@ -128,6 +132,107 @@ describe('inserted text boxes', () => {
 			expect(other.xml).not.toBe(await xmlOf(saved));
 			expect(other.style, String(from)).toBeUndefined();
 		}
+	});
+
+	it('recolours WordArt from Word in its own font, size, outline and paragraph', async () => {
+		const loaded = await loadDocx(await blank());
+		const image = {
+			...newBox(['Banner'], false),
+			textBoxContent: { blocks: [], wordArt: { fill: '1769A5', outline: '103D63' } },
+		};
+		(loaded.model.blocks[0] as Paragraph).runs.push({ text: '', image });
+		const saved = await loaded.save();
+		const zip = await JSZip.loadAsync(saved);
+		const theme =
+			'<w14:solidFill><w14:schemeClr w14:val="accent2"/></w14:solidFill><w14:prstDash w14:val="dash"/>';
+		const source = (await xmlOf(saved))
+			.replaceAll('"Arial"', '"Impact"')
+			.replace('<w:sz w:val="60"/>', '<w:i/><w:sz w:val="96"/>')
+			.replace(
+				/(<w14:textOutline [^>]*w14:w=")12700("[^>]*>)[\s\S]*?(?=<\/w14:textOutline>)/,
+				`$119050$2${theme}`,
+			)
+			.replace(
+				'<w:pPr><w:jc w:val="center"/></w:pPr>',
+				'<w:pPr><w:pStyle w:val="Banner"/><w:spacing w:after="0"/><w:jc w:val="center"/><w:rPr><w:b/></w:rPr></w:pPr><w:proofErr w:type="spellStart"/>',
+			);
+		expect(source).toContain('w14:w="19050"');
+		zip.file('word/document.xml', source);
+		const back = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const box = (back.model.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+		expect(box.textBoxEditable).toBe(true);
+		expect(box.textBoxContent?.wordArt).toEqual({ fill: '1769A5' });
+		const { textBoxText: _lines, ...rest } = box;
+		box.textBoxContent = simpleTextBoxDrawing(['Banner'], false, {
+			...rest,
+			textBoxContent: { ...box.textBoxContent!, wordArt: { fill: 'C00000' } },
+		}).textBoxContent;
+		// Drawn in the font it had.
+		expect(box.textBoxContent.blocks[0]).toMatchObject({
+			runs: [{ text: 'Banner', fontFamily: 'Impact', fontSize: 48, color: '#C00000' }],
+		});
+		const recoloured = await back.save();
+		const xml = await xmlOf(recoloured);
+		// Nothing but the colour differs.
+		const bare = (value: string) => value.replace(/ xmlns:\w+="[^"]*"/g, '');
+		expect(bare(xml.replaceAll('C00000', '1769A5'))).toBe(bare(await xmlOf(await untouched(zip))));
+		const again = await loadDocx(recoloured);
+		const text = (again.model.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+		text.textBoxText = ['Sale'];
+		const edited = await xmlOf(await again.save());
+		expect(edited).toContain('<w:t>Sale</w:t>');
+		expect(edited).toContain('<w:pStyle w:val="Banner"/>');
+		expect(edited).toContain('"Impact"');
+		expect(edited).toContain(theme);
+	});
+
+	it('keeps the width of an outline and the place of a shadow that change colour', async () => {
+		const loaded = await loadDocx(await blank());
+		const wordArt = { fill: '1769A5', outline: '103D63', shadow: '45460D' };
+		const image = { ...newBox(['Art'], false), textBoxContent: { blocks: [], wordArt } };
+		(loaded.model.blocks[0] as Paragraph).runs.push({ text: '', image });
+		const zip = await JSZip.loadAsync(await loaded.save());
+		const source = await zip.file('word/document.xml')!.async('string');
+		zip.file(
+			'word/document.xml',
+			source
+				.replace('w14:w="12700"', 'w14:w="19050"')
+				.replace('w14:dist="38100"', 'w14:dist="50800"'),
+		);
+		const back = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const box = (back.model.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+		box.textBoxContent!.wordArt = { fill: '1769A5', outline: '222222', shadow: '333333' };
+		const recoloured = await back.save();
+		const xml = await xmlOf(recoloured);
+		expect(xml).toMatch(/w14:w="19050"[\s\S]*w14:val="222222"/);
+		expect(xml).toMatch(/w14:dist="50800"[\s\S]*w14:val="333333"/);
+		const again = await loadDocx(recoloured);
+		(again.model.blocks[0] as Paragraph).runs.find(
+			(run) => run.image,
+		)!.image!.textBoxContent!.wordArt = { fill: '1769A5' };
+		const bare = await xmlOf(await again.save());
+		expect(bare).not.toContain('w14:textOutline');
+		expect(bare).not.toContain('w14:shadow');
+	});
+
+	it.each([
+		['a list', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>'],
+		['another alignment', '<w:jc w:val="right"/>'],
+		['a tracked paragraph mark', '<w:rPr><w:ins w:id="9" w:author="A"/></w:rPr>'],
+	])('does not offer editing for WordArt with %s', async (_what, properties) => {
+		const loaded = await loadDocx(await blank());
+		const image = {
+			...newBox(['Art'], false),
+			textBoxContent: { blocks: [], wordArt: { fill: '1769A5' } },
+		};
+		(loaded.model.blocks[0] as Paragraph).runs.push({ text: '', image });
+		const zip = await JSZip.loadAsync(await loaded.save());
+		const source = await zip.file('word/document.xml')!.async('string');
+		zip.file('word/document.xml', source.replace('<w:jc w:val="center"/>', properties));
+		const back = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const box = (back.model.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+		expect(box.textBoxContent?.wordArt).toBeDefined();
+		expect(box.textBoxEditable).toBeUndefined();
 	});
 
 	it('writes an inline wps text box that reads back as an editable box', async () => {

@@ -27,9 +27,27 @@ const TEXT_EFFECTS = new Set(['shadow', 'glow', 'reflection', 'textOutline', 'te
 const isCentred = (props: XmlElement | undefined): boolean =>
 	first(props, 'jc', WORD_MAIN)?.getAttributeNS(WORD_MAIN, 'val') === 'center';
 
-/** Whether a paragraph's properties are the alignment `write-text-box.ts` gives WordArt, alone. */
-export const isWordArtParagraph = (props: XmlElement | undefined): boolean =>
-	props !== undefined && elements(props).length === 1 && isCentred(props);
+/** Paragraph properties that leave one line of WordArt as it is drawn, and stay through an edit. */
+const PARAGRAPH_PROPERTIES = new Set(
+	(
+		'pStyle keepNext keepLines widowControl suppressLineNumbers suppressAutoHyphens spacing ' +
+		'contextualSpacing jc rPr bidi snapToGrid adjustRightInd autoSpaceDE autoSpaceDN ' +
+		'textAlignment outlineLvl'
+	).split(' '),
+);
+const REVISIONS = ['ins', 'del', 'moveFrom', 'moveTo', 'rPrChange'];
+
+/**
+ * Whether WordArt with these paragraph properties can be edited: centred or without an alignment,
+ * and with nothing a list, a frame or a tracked change needs. Word adds a style or spacing when it
+ * saves a document of this editor.
+ */
+export const isWordArtParagraph = (props: XmlElement): boolean =>
+	elements(props).every(
+		(node) => node.namespaceURI === WORD_MAIN && PARAGRAPH_PROPERTIES.has(node.localName),
+	) &&
+	(!first(props, 'jc', WORD_MAIN) || isCentred(props)) &&
+	!REVISIONS.some((name) => first(first(props, 'rPr', WORD_MAIN), name, WORD_MAIN));
 
 /**
  * Whether every paragraph is centred and every run has the font, size and kinds of effects

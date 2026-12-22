@@ -5,8 +5,9 @@
 import type { InlineImage } from './model';
 import { EMU_PER_PIXEL } from './drawing';
 import { drawingEffectExtent } from './write-drawing-wrap';
+import { first } from '../xml/index';
 import { isElement, makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
-import { wordArtRunProperties } from './write-word-art';
+import { patchWordArtRun, wordArtRunProperties } from './write-word-art';
 import { wordArtPaintEquals, type WordArtStyle } from '../drawingml/word-art';
 import { applyWordArtWarp } from '../drawingml/word-art-write';
 
@@ -25,16 +26,24 @@ const emu = (px: number) => String(Math.max(1, Math.round(px * EMU_PER_PIXEL)));
 const descendants = (root: XmlElement, ns: string, local: string) =>
 	Array.from(root.getElementsByTagNameNS(ns, local));
 
+/** What a paragraph of WordArt keeps when its text changes. */
+interface LineSource {
+	paragraph?: XmlElement | undefined;
+	run?: XmlElement | undefined;
+}
+
 /** `w:p` elements holding one plain run each, one per line (an empty line is an empty paragraph). */
 function paragraphsFor(
 	doc: XmlDocument,
 	lines: readonly string[],
 	wordArt?: WordArtStyle,
-	sourceStyles: readonly (XmlElement | undefined)[] = [],
+	sources: readonly LineSource[] = [],
 ): XmlElement[] {
 	return (lines.length ? lines : ['']).map((line, index) => {
 		const paragraph = makeW(doc, 'p');
-		if (wordArt) {
+		const source = sources[index] ?? sources[0];
+		if (source?.paragraph) add(paragraph, source.paragraph.cloneNode(true) as XmlElement);
+		else if (wordArt) {
 			// The editor draws WordArt centred.
 			const justification = makeW(doc, 'jc');
 			justification.setAttributeNS(W_NS, 'w:val', 'center');
@@ -46,8 +55,8 @@ function paragraphsFor(
 			if (/^\s|\s$/.test(line))
 				text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
 			text.textContent = line;
-			const source = sourceStyles[index] ?? sourceStyles[0];
-			if (source) run.appendChild(source.cloneNode(true));
+			const look = source?.run ?? sources.find((item) => item.run)?.run;
+			if (look) run.appendChild(look.cloneNode(true));
 			else if (wordArt) add(run, wordArtRunProperties(doc, wordArt));
 			add(run, text);
 			add(paragraph, run);
@@ -160,22 +169,35 @@ export function patchTextBox(
 		}
 	const style = image.textBoxContent?.wordArt;
 	const priorStyle = base.textBoxContent?.wordArt;
-	const repaint = style && (!priorStyle || !wordArtPaintEquals(style, priorStyle));
+	const repaint = style && priorStyle && !wordArtPaintEquals(style, priorStyle);
 	const body = descendants(drawing, WPS_NS, 'bodyPr')[0];
 	if (style && body) applyWordArtWarp(body, style.warp);
-	if (JSON.stringify(image.textBoxText) !== JSON.stringify(base.textBoxText) || repaint) {
-		const content = descendants(drawing, W_NS, 'txbxContent')[0];
-		if (content) {
-			const sourceStyles =
-				style && !repaint
-					? descendants(content, W_NS, 'p').map(
-							(paragraph) => descendants(paragraph, W_NS, 'rPr')[0],
-						)
-					: [];
-			for (const child of Array.from(content.childNodes)) content.removeChild(child);
-			add(content, ...paragraphsFor(doc, image.textBoxText ?? [], style, sourceStyles));
-		}
+	const content = descendants(drawing, W_NS, 'txbxContent')[0];
+	if (
+		content &&
+		(JSON.stringify(image.textBoxText) !== JSON.stringify(base.textBoxText) ||
+			(style && !priorStyle))
+	) {
+		const sources =
+			style && priorStyle
+				? descendants(content, W_NS, 'p').map((paragraph) => ({
+						paragraph: first(paragraph, 'pPr', W_NS),
+						run: first(first(paragraph, 'r', W_NS), 'rPr', W_NS),
+					}))
+				: [];
+		for (const child of Array.from(content.childNodes)) content.removeChild(child);
+		add(content, ...paragraphsFor(doc, image.textBoxText ?? [], style, sources));
 	}
+	// Only what changed: the font, the size and what the dialog does not know of stay.
+	if (content && repaint)
+		for (const run of descendants(content, W_NS, 'r')) {
+			let props = first(run, 'rPr', W_NS);
+			if (!props) {
+				props = makeW(doc, 'rPr');
+				run.insertBefore(props, run.firstChild);
+			}
+			patchWordArtRun(doc, props, style, priorStyle);
+		}
 	if ((image.textBoxBorder !== false) !== (base.textBoxBorder !== false)) {
 		const spPr = descendants(drawing, WPS_NS, 'spPr')[0];
 		if (spPr) {

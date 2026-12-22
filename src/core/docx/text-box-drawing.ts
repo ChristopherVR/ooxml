@@ -2,9 +2,9 @@
 // How a simple text box (the form `write-text-box.ts` writes and patches) is drawn after an edit:
 // its frame and paragraphs, so the editor shows what saving will write.
 import type { DrawingFill } from '../drawingml/index';
-import type { InlineImage, Paragraph } from './model';
+import type { InlineImage, Paragraph, TextRun } from './model';
 import type { ShapeSpec } from './shape-model';
-import { WORD_ART_FONT, WORD_ART_SIZE_PT } from '../drawingml/word-art';
+import { WORD_ART_FONT, WORD_ART_SIZE_PT, type WordArtStyle } from '../drawingml/word-art';
 
 const solid = (value: string): DrawingFill => ({
 	kind: 'solid',
@@ -14,6 +14,25 @@ const solid = (value: string): DrawingFill => ({
 /** The outline `write-text-box.ts` writes: 0.75 pt black, or none. */
 const outline = (border: boolean): NonNullable<ShapeSpec['line']> =>
 	border ? { widthEmu: 9525, fill: solid('000000') } : { fill: { kind: 'none' } };
+
+/** How a line of WordArt looks where the document has none to go by. */
+const NEW_LINE: Omit<Paragraph, 'id' | 'runs'> = { type: 'paragraph', align: 'center' };
+const NEW_RUN: Partial<TextRun> = {
+	fontFamily: WORD_ART_FONT,
+	fontSize: WORD_ART_SIZE_PT,
+	bold: true,
+};
+
+/**
+ * A run of WordArt in `style` with the font and the other formatting it had. The style draws its own
+ * effects, so only those it cannot name, such as an outline in a theme colour, stay on the run.
+ */
+function wordArtRun(text: string, style: WordArtStyle, previous: Partial<TextRun> = NEW_RUN) {
+	const { colorTheme: _theme, textFill: _fill, textReflection: _reflection, ...run } = previous;
+	for (const key of ['textOutline', 'textShadow', 'textGlow'] as const)
+		if (run[key]?.color?.srgb) delete run[key];
+	return { ...run, text, color: `#${style.fill}` };
+}
 
 /**
  * The frame and paragraphs of a simple text box holding `lines` with or without an outline. What
@@ -39,22 +58,17 @@ export function simpleTextBoxDrawing(
 			: { ...frame, line: outline(border) };
 	const sameLines =
 		previous.textBoxContent && JSON.stringify(previous.textBoxText ?? []) === JSON.stringify(lines);
-	const blocks: Paragraph[] = (lines.length ? lines : ['']).map((line, index) => ({
-		type: 'paragraph',
-		id: `txbx-p${index}`,
-		...(wordArt && { alignment: 'center' as const }),
-		runs: [
-			wordArt
-				? {
-						text: line,
-						color: `#${wordArt.fill}`,
-						fontFamily: WORD_ART_FONT,
-						fontSize: WORD_ART_SIZE_PT,
-						bold: true,
-					}
-				: { text: line },
-		],
-	}));
+	const before = wordArt
+		? (previous.textBoxContent?.blocks ?? []).filter((block) => block.type === 'paragraph')
+		: [];
+	const look = before.find((block) => block.runs[0])?.runs[0];
+	const blocks: Paragraph[] = (lines.length ? lines : ['']).map((line, index) => {
+		const id = `txbx-p${index}`;
+		if (!wordArt) return { type: 'paragraph', id, runs: [{ text: line }] };
+		const paragraph = before[index] ?? before[0] ?? NEW_LINE;
+		const run = before[index]?.runs[0] ?? look;
+		return { ...paragraph, id, runs: [wordArtRun(line, wordArt, run)] };
+	});
 	return {
 		shape,
 		textBoxContent: sameLines

@@ -74,6 +74,39 @@ describe('charts and pictures', () => {
 		);
 	});
 
+	it('recolours WordArt from Excel in its own font, size, outline width and shadow', async () => {
+		const workbook = createWorkbook();
+		createEditSession(workbook).addWordArt(
+			0,
+			{ from: anchor.from, ext: { cx: 2100000, cy: 600000 } },
+			{ text: 'Sales', style: { fill: '1769A5', outline: '103D63', shadow: '45460D' } },
+		);
+		const saved = await saveXlsx(workbook);
+		const name = 'xl/drawings/drawing1.xml';
+		const zip = await JSZip.loadAsync(saved);
+		const source = (await partText(saved, name))!
+			.replace('typeface="Arial"', 'typeface="Impact"')
+			.replace('sz="3000"', 'sz="4800" i="1"')
+			.replace('<a:ln w="12700">', '<a:ln w="28575">')
+			.replace('dist="38100"', 'dist="50800"');
+		zip.file(name, source);
+		const loaded = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		const session = createEditSession(loaded);
+		session.editWordArt(0, 0, {
+			text: 'Sales',
+			style: { fill: 'C00000', outline: '103D63', shadow: '333333' },
+		});
+		expect(loaded.sheets[0]!.drawings[0]).toMatchObject({
+			shape: { text: { paragraphs: [{ runs: [{ sizePt: 48, typeface: 'Impact' }] }] } },
+		});
+		const xml = (await partText(await saveXlsx(loaded), name))!;
+		for (const kept of ['typeface="Impact"', 'sz="4800"', 'i="1"', 'w="28575"', 'dist="50800"'])
+			expect(xml).toContain(kept);
+		expect(xml).toContain('val="C00000"');
+		expect(xml).toContain('val="333333"');
+		expect(xml).not.toContain('val="45460D"');
+	});
+
 	it('leaves multi-stop WordArt in another font or with other effects as it is', async () => {
 		const workbook = createWorkbook();
 		const srgb = (value: string) => ({ kind: 'srgb' as const, value, transforms: [] });

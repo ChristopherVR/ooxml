@@ -13,7 +13,7 @@ import {
 	wordArtRgb,
 	type WordArtText,
 } from '../../drawingml/word-art';
-import { patchWordArtShape, wordArtShape } from '../word-art';
+import { patchWordArtShape, wordArtBody, wordArtShape } from '../word-art';
 
 function drawingAt(ctx: EditContext, s: number, index: number): DrawingObject {
 	const drawing = sheetDrawingAt(ctx.workbook, s, index);
@@ -108,8 +108,7 @@ export function editWordArt(ctx: EditContext, s: number, index: number, value: W
 		'annotations',
 		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
-			const wordArt = wordArtShape(next, drawing.anchor);
-			drawing.shape = { ...shape, wordArt: next.style, text: wordArt.text! };
+			drawing.shape = { ...shape, wordArt: next.style, text: wordArtBody(next, shape.text) };
 			if (drawing.sourceXml) drawing.wordArtEdited = true;
 			else if (shape.sourceShapeXml)
 				drawing.shape.sourceShapeXml = patchWordArtShape(shape.sourceShapeXml, drawing.shape);
