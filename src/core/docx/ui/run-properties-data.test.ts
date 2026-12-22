@@ -134,6 +134,16 @@ describe('run properties read from HTML attributes', () => {
 		expect(runPropertiesFromData(JSON.stringify(props))).toEqual(props);
 	});
 
+	it('keeps a tracked change whose author has a long name', () => {
+		const formatRevision = {
+			kind: 'formatChange',
+			author: 'a'.repeat(300),
+			id: '1',
+			previousRunPropertiesXml: '<w:rPr xmlns:w="urn:x"/>',
+		};
+		expect(runPropertiesFromData(JSON.stringify({ formatRevision }))).toEqual({ formatRevision });
+	});
+
 	it('draws a peer border with numbers only', () => {
 		expect(
 			characterBorderStyle({ style: 'single', spacePoints: HOSTILE as unknown as number }),

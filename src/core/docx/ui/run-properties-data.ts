@@ -52,7 +52,8 @@ const themeFont = when((value) => value === 'major' || value === 'minor' || isSt
 const revision = object(
 	{
 		kind: oneOf('insert', 'delete', 'moveFrom', 'moveTo', 'formatChange'),
-		author: name,
+		// As long as a file has it: without its author the whole tracked change would go.
+		author: text(MAX_DATA),
 		date: text(64),
 		dateUtc: text(64),
 		id: name,
