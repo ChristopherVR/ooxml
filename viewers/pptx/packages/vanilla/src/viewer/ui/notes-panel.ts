@@ -48,7 +48,7 @@ export function createNotesPanel(
 	doc: Document,
 	t: Translator,
 	onToggle: () => void,
-	onCommit: (notes: string, notesSegments?: TextSegment[]) => void,
+	onCommit: (notes: string, notesSegments?: TextSegment[], slideId?: string) => void,
 ): NotesPanel {
 	const el = createEl(doc, 'div', 'pptxv-notes');
 	el.dataset.pptxChrome = 'notes';
@@ -128,7 +128,7 @@ export function createNotesPanel(
 		session.read(field);
 		const edit = session.take();
 		if (edit) {
-			onCommit(edit.text, edit.segments);
+			onCommit(edit.text, edit.segments, edit.slideId);
 		}
 	};
 	const commitRich = (): void => commit(richEditor);
@@ -201,6 +201,12 @@ export function createNotesPanel(
 	return {
 		el,
 		update({ slide, editable: nextEditable, notesStyle }) {
+			// Another slide came up without a blur: what was typed belongs to the one before. This
+			// runs inside a render of the store, so the commit waits until that is over.
+			const left = session.leave(slide);
+			if (left && editable) {
+				queueMicrotask(() => onCommit(left.text, left.segments, left.slideId));
+			}
 			editable = nextEditable;
 			currentSlide = slide;
 			currentNotesStyle = notesStyle;

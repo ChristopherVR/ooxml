@@ -109,7 +109,7 @@ export interface ViewerBodyProps {
 	/** True when a plain drag on the slide has nothing to select and should pan (read-only view). */
 	dragpans?: boolean;
 	notesExpanded: boolean;
-	onNotesCommit?: (notes: string, segments?: TextSegment[]) => void;
+	onNotesCommit?: (notes: string, segments?: TextSegment[], slide?: number | string) => void;
 	onNotesToggle: () => void;
 	/** Remote collaborators' cursors on the active slide (unscaled slide px). */
 	collabCursors?: RemoteCursor[];

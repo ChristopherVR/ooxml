@@ -3,7 +3,7 @@
  * The host events every binding reports the same way (issue 151, item 5): the pieces of the
  * React wiring that do not need a mounted viewer.
  */
-import type { PptxCoreProperties } from 'pptx-viewer-core';
+import type { PptxCoreProperties, PptxSlide } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -89,6 +89,29 @@ describe('usePropertyHandlers host events', () => {
 		const { handlers } = mount({ onNotesUpdate });
 		act(() => handlers().handleUpdateNotes('Say hello', []));
 		expect(onNotesUpdate).toHaveBeenCalledExactlyOnceWith('Say hello');
+	});
+
+	it('writes notes to the slide they were typed on, wherever it is now', () => {
+		const onNotesUpdate = vi.fn();
+		const updateSlides = vi.fn();
+		const slides = [{ id: 'new' }, { id: 'a' }, { id: 'b' }] as PptxSlide[];
+		const { handlers, markDirty } = mount({
+			onNotesUpdate,
+			slides,
+			activeSlideIndex: 0,
+			ops: { updateSlides } as unknown as UsePropertyHandlersInput['ops'],
+		});
+		act(() => handlers().handleUpdateNotes('Typed', undefined, 'a'));
+		const [write] = updateSlides.mock.calls[0]!;
+		// A co-author moved the slide once more before the write.
+		expect(
+			write([slides[1], slides[0], slides[2]]).map(({ notes }: PptxSlide) => notes),
+		).toStrictEqual(['Typed', undefined, undefined]);
+
+		act(() => handlers().handleUpdateNotes('Typed', undefined, 'deleted'));
+		expect(updateSlides).toHaveBeenCalledOnce();
+		expect(markDirty).toHaveBeenCalledOnce();
+		expect(onNotesUpdate).toHaveBeenCalledOnce();
 	});
 
 	it('works without the host callbacks', () => {

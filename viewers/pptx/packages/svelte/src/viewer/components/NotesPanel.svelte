@@ -30,6 +30,8 @@
 		observeElementHeight,
 	} from 'ooxml-ui/pptx';
 
+	import { untrack } from 'svelte';
+
 	import { useTranslator } from '../../i18n/context';
 	import type { NotesPanelProps } from './props';
 	import { useNotesBarHeightSink } from '../state/notes-bar-height.svelte';
@@ -72,7 +74,13 @@
 
 	$effect(() => {
 		const field = rich && !readonly ? editorEl : textareaEl;
-		const changed = session.sync(slide);
+		// Another slide came up without a blur: what was typed belongs to the one before.
+		const next = slide;
+		untrack(() => {
+			const left = session.leave(next);
+			if (left) {report(left);}
+		});
+		const changed = session.sync(next);
 		if (field && (changed || field !== filledEl)) {
 			filledEl = field;
 			session.fill(field, notesStyle);
@@ -84,9 +92,8 @@
 		session.read(event.currentTarget as HTMLTextAreaElement);
 	}
 
-	function report(): void {
-		const edit = onupdate && session.take();
-		if (edit) {onupdate(edit.text, edit.segments);}
+	function report(edit = session.take()): void {
+		if (edit) {onupdate?.(edit.text, edit.segments, edit.slideId);}
 	}
 
 	function commit(event: Event): void {

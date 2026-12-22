@@ -179,7 +179,7 @@ export interface EditorController {
 	getEditActions(): EditActions;
 	/** The Find & Replace actions for the ribbon's docked panel. */
 	getFindReplaceActions(): FindReplaceActions;
-	commitNotes(notes: string, notesSegments?: TextSegment[], slideIndex?: number): void;
+	commitNotes(notes: string, notesSegments?: TextSegment[], slide?: number | string): void;
 	setHandoutSlidesPerPage(count: number): void;
 	updateDocumentProperties(
 		core: PptxCoreProperties,
@@ -963,8 +963,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		armFreeformTool: (tool) => outlineAuthoring.armFreeformTool(tool),
 		getEditActions: () => editActions,
 		getFindReplaceActions: () => findReplaceActions,
-		commitNotes: (notes, notesSegments, slideIndex) =>
-			ops.commitNotes(notes, notesSegments, slideIndex),
+		commitNotes: (notes, notesSegments, slide) => ops.commitNotes(notes, notesSegments, slide),
 		setHandoutSlidesPerPage: (count) => ops.setHandoutSlidesPerPage(count),
 		updateDocumentProperties: (core, app, custom) =>
 			ops.updateDocumentProperties(core, app, custom),

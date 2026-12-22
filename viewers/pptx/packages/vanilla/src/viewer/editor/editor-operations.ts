@@ -16,6 +16,7 @@ import {
 	overlayInlineTextSnapshot,
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
+	notesSlideIndex,
 	resolveSlideSizeSelection,
 	saveDeckWithPassword,
 	updateSlideNotes,
@@ -114,7 +115,7 @@ export interface EditorOps {
 		snapshot?: import('ooxml-ui/pptx').InlineTextEditSnapshot,
 	): void;
 	/** Commit speaker notes and optional rich segments onto the current slide. */
-	commitNotes(notes: string, notesSegments?: TextSegment[], slideIndex?: number): void;
+	commitNotes(notes: string, notesSegments?: TextSegment[], slide?: number | string): void;
 	/** Change the handout master layout with full undo/save integration. */
 	setHandoutSlidesPerPage(count: number): void;
 	applyFormatPainter(sourceId: string, targetId: string): boolean;
@@ -481,9 +482,9 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			commitChange();
 		},
 
-		commitNotes(notes, notesSegments, slideIndex) {
+		commitNotes(notes, notesSegments, target) {
 			const state = store.get();
-			const index = slideIndex ?? state.currentSlide;
+			const index = notesSlideIndex(state.slides, target, state.currentSlide);
 			const slide = state.slides[index];
 			if (!state.editable || !slide || (slide.notes === notes && notesSegments === undefined)) {
 				return;

@@ -109,8 +109,10 @@ describe('notes panel commit wiring', () => {
 	});
 
 	it('follows the notes of the slide and reports only an edit, through the shared session', () => {
-		expect(componentSource).toContain('this.session.sync(this.slide())');
-		expect(componentSource).toContain('const edit = this.session.take();');
+		expect(componentSource).toMatch(
+			/this\.session\.leave\(slide\);\s+if \(left\) untracked\(\(\) => this\.commit\(left\)\);\s+const changed = this\.session\.sync\(slide\)/,
+		);
+		expect(componentSource).toContain('(edit = this.session.take()): void =>');
 		expect(componentSource.match(/notesCommit\.emit\(/g)).toHaveLength(1);
 	});
 
@@ -120,7 +122,7 @@ describe('notes panel commit wiring', () => {
 		expect(panelBlocks).toHaveLength(2);
 		for (const block of panelBlocks) {
 			expect(block).toContain(
-				'(notesCommit)="canvasEditing.onNotesUpdate($event.notes, $event.segments)"',
+				'canvasEditing.onNotesUpdate($event.notes, $event.segments, $event.slideId)',
 			);
 		}
 	});

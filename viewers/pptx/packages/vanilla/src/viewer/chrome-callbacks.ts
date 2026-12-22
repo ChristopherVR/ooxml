@@ -114,7 +114,7 @@ export interface ChromeCallbackDeps {
 	deleteSlides(indexes: number[]): void;
 	/** The slides pane thumbnail menu's multi-select bulk Hide/Show. */
 	toggleHideSlides(indexes: number[]): void;
-	commitNotes(notes: string, notesSegments?: TextSegment[]): void;
+	commitNotes(notes: string, notesSegments?: TextSegment[], slide?: number | string): void;
 	exportSlidePng(): Promise<void>;
 	copySlideAsImage(): Promise<void>;
 	exportPdf(): Promise<void>;
@@ -435,6 +435,6 @@ export function buildChromeCallbacks(
 		inspectorHandlers,
 		onSelectSlide: (index) => deps.goToSlide(index),
 		onToggleNotes: () => deps.toggleNotes(),
-		onCommitNotes: (notes, notesSegments) => deps.commitNotes(notes, notesSegments),
+		onCommitNotes: (notes, notesSegments, slide) => deps.commitNotes(notes, notesSegments, slide),
 	};
 }

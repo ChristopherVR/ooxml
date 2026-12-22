@@ -4,7 +4,7 @@ import {
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
 } from 'ooxml-ui/pptx';
-import type { NotesParagraphCommand } from 'ooxml-ui/pptx';
+import type { NotesEdit, NotesParagraphCommand } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ interface UseSlideNotesOptions {
 	isExpanded: boolean;
 	canEdit: boolean;
 	onToggle: () => void;
-	onUpdateNotes: (text: string, segments?: TextSegment[]) => void;
+	onUpdateNotes: (text: string, segments?: TextSegment[], slideId?: string) => void;
 	/**
 	 * The deck's notes master `<p:notesStyle>` (`PptxData.notesMaster.
 	 * notesStyle`), when loaded. The editor shows a run with no size or colour
@@ -55,41 +55,42 @@ export function useSlideNotes({
 	// innerHTML; doing so collapses the caret to offset 0 and every subsequent
 	// keystroke lands at the start, producing reversed text. See handleRichInput.
 	const isInternalInputRef = useRef(false);
-	/** The callback of the slide the pending edit was typed on. */
-	const pendingUpdateRef = useRef(onUpdateNotes);
+	/** The newest callback: it knows the slides as they are when a pending edit is written. */
+	const latestUpdateRef = useRef(onUpdateNotes);
+	latestUpdateRef.current = onUpdateNotes;
 	const showDraft = useCallback(() => {
 		setDraft(session.text);
 		setDraftSegments(session.segments);
 	}, [session]);
 
-	const flush = useCallback(() => {
+	const commit = useCallback((edit: NotesEdit | undefined) => {
 		if (debounceRef.current) {
 			clearTimeout(debounceRef.current);
 			debounceRef.current = null;
 		}
-		const edit = session.take();
 		if (edit) {
-			pendingUpdateRef.current(edit.text, edit.segments);
+			latestUpdateRef.current(edit.text, edit.segments, edit.slideId);
 		}
-	}, [session]);
+	}, []);
+	const flush = useCallback(() => commit(session.take()), [commit, session]);
 
 	const scheduleSave = useCallback(() => {
 		if (debounceRef.current) {
 			clearTimeout(debounceRef.current);
 		}
-		pendingUpdateRef.current = onUpdateNotes;
 		debounceRef.current = setTimeout(flush, DEBOUNCE_MS);
-	}, [flush, onUpdateNotes]);
+	}, [flush]);
 
 	useEffect(() => {
 		// Another slide: what was typed belongs to the one before.
-		if (session.slideId !== activeSlide?.id) {
-			flush();
+		const left = session.leave(activeSlide);
+		if (left) {
+			commit(left);
 		}
 		if (session.sync(activeSlide)) {
 			showDraft();
 		}
-	}, [activeSlide, flush, session, showDraft]);
+	}, [activeSlide, commit, session, showDraft]);
 
 	useEffect(() => {
 		if (!isRichEditEnabled || !isExpanded || !canEdit || !richEditorRef.current) {

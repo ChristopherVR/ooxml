@@ -22,7 +22,7 @@ interface SlideNotesPanelProps {
 	isExpanded: boolean;
 	canEdit: boolean;
 	onToggle: () => void;
-	onUpdateNotes: (text: string, segments?: TextSegment[]) => void;
+	onUpdateNotes: (text: string, segments?: TextSegment[], slideId?: string) => void;
 	/** Height of the panel in pixels (for resizable panels). */
 	panelHeight?: number;
 	/**

@@ -92,7 +92,12 @@ export class NotesPanelComponent {
 	readonly update = output<string>();
 
 	/** Emits the plain text together with the rich segments that carry its formatting. */
-	readonly notesCommit = output<{ notes: string; segments: TextSegment[] }>();
+	readonly notesCommit = output<{
+		notes: string;
+		segments: TextSegment[];
+		/** The slide the notes were typed on, which may no longer be the active one. */
+		slideId?: string;
+	}>();
 
 	/** Emits when the header strip is clicked to expand / collapse the body. */
 	readonly notesToggle = output<void>();
@@ -118,7 +123,11 @@ export class NotesPanelComponent {
 		// typing. Expanding the panel or switching the surface brings an empty field.
 		effect(() => {
 			const field = this.activeField();
-			const changed = this.session.sync(this.slide());
+			const slide = this.slide();
+			// Another slide came up without a blur: what was typed belongs to the one before.
+			const left = this.session.leave(slide);
+			if (left) untracked(() => this.commit(left));
+			const changed = this.session.sync(slide);
 			if (field && (changed || field !== this.filled)) {
 				this.filled = field;
 				this.session.fill(field, untracked(this.notesStyle));
@@ -131,15 +140,18 @@ export class NotesPanelComponent {
 	}
 
 	/** Report an edit, if there is one. */
-	private readonly commit = (): void => {
+	private readonly commit = (edit = this.session.take()): void => {
 		if (this.debounceId) {
 			clearTimeout(this.debounceId);
 			this.debounceId = null;
 		}
-		const edit = this.session.take();
 		if (edit) {
 			this.update.emit(edit.text);
-			this.notesCommit.emit({ notes: edit.text, segments: edit.segments });
+			this.notesCommit.emit({
+				notes: edit.text,
+				segments: edit.segments,
+				...(edit.slideId !== undefined && { slideId: edit.slideId }),
+			});
 		}
 	};
 
@@ -147,7 +159,7 @@ export class NotesPanelComponent {
 		if (this.debounceId) {
 			clearTimeout(this.debounceId);
 		}
-		this.debounceId = setTimeout(this.commit, DEBOUNCE_MS);
+		this.debounceId = setTimeout(() => this.commit(), DEBOUNCE_MS);
 	}
 
 	toggle(): void {
@@ -190,7 +202,7 @@ export class NotesPanelComponent {
 	}
 
 	onRichKeydown(event: KeyboardEvent): void {
-		handleNotesFieldKey(event, this.commit);
+		handleNotesFieldKey(event, () => this.commit());
 	}
 
 	onEditorClick(event: MouseEvent): void {

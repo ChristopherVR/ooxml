@@ -949,7 +949,9 @@ const noopClose = (): void => undefined;
 								[slide]="activeSlide()"
 								[expanded]="mobileSheetSvc.showNotes()"
 								[notesStyle]="loader.notesMaster()?.notesStyle"
-								(notesCommit)="canvasEditing.onNotesUpdate($event.notes, $event.segments)"
+								(notesCommit)="
+									canvasEditing.onNotesUpdate($event.notes, $event.segments, $event.slideId)
+								"
 								(notesToggle)="mobileSheetSvc.toggleNotes()"
 							/>
 						}
@@ -1524,7 +1526,9 @@ const noopClose = (): void => undefined;
 								[slide]="activeSlide()"
 								[expanded]="true"
 								[notesStyle]="loader.notesMaster()?.notesStyle"
-								(notesCommit)="canvasEditing.onNotesUpdate($event.notes, $event.segments)"
+								(notesCommit)="
+									canvasEditing.onNotesUpdate($event.notes, $event.segments, $event.slideId)
+								"
 								(notesToggle)="mobileSheetSvc.toggleNotes()"
 							/>
 						}

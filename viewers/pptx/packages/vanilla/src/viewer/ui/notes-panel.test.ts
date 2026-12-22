@@ -102,15 +102,19 @@ describe('createNotesPanel', () => {
 		panel.update({ slide, editable: true });
 		ta.value = 'edited notes';
 		ta.dispatchEvent(new Event('change'));
-		expect(onCommit).toHaveBeenCalledExactlyOnceWith('edited notes', [
-			{ text: 'edited notes', style: {} },
-		]);
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			'edited notes',
+			[{ text: 'edited notes', style: {} }],
+			'slide-1',
+		);
 
 		ta.value = 'edited again';
 		ta.dispatchEvent(new Event('blur'));
-		expect(onCommit).toHaveBeenLastCalledWith('edited again', [
-			{ text: 'edited again', style: {} },
-		]);
+		expect(onCommit).toHaveBeenLastCalledWith(
+			'edited again',
+			[{ text: 'edited again', style: {} }],
+			'slide-1',
+		);
 	});
 
 	it('shows an undo or an edit made elsewhere, and a blur without an edit commits nothing', () => {
@@ -149,7 +153,21 @@ describe('createNotesPanel', () => {
 		expect(onCommit).toHaveBeenLastCalledWith(
 			'Bold note',
 			expect.arrayContaining([expect.objectContaining({ text: 'Bold', style: { bold: true } })]),
+			'slide-1',
 		);
+	});
+
+	it('commits typed notes to their own slide when another one comes up without a blur', async () => {
+		const onCommit = vi.fn();
+		const panel = createNotesPanel(document, createTranslator(), vi.fn(), onCommit);
+		panel.update({ slide: buildSlide({ notes: 'Old' }), editable: true });
+		const ta = textarea(panel.el);
+		ta.value = 'Typed';
+		ta.dispatchEvent(new Event('input'));
+		panel.update({ slide: buildSlide({ id: 'slide-2', notes: 'Other' }), editable: true });
+		expect(ta.value).toBe('Other');
+		await Promise.resolve();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith('Typed', expect.any(Array), 'slide-1');
 	});
 
 	it('offers a rich/plain mode toggle while editing', () => {

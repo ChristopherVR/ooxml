@@ -1,4 +1,4 @@
-import { applyMotionPathPreset, mergeSlidePatch } from 'ooxml-ui/pptx';
+import { applyMotionPathPreset, mergeSlidePatch, notesSlideIndex } from 'ooxml-ui/pptx';
 import type { AnimationApplyGroup } from 'ooxml-ui/pptx';
 import type {
 	PptxAnimationPreset,
@@ -31,11 +31,8 @@ export interface UseSlideMutationsInput {
 export function useSlideMutations(input: UseSlideMutationsInput) {
 	const { slides, activeSlideIndex, activeSlide, pushHistory, selectedElements } = input;
 
-	function onNotesUpdate(
-		notes: string,
-		segments?: TextSegment[],
-		index = activeSlideIndex.value,
-	): void {
+	function onNotesUpdate(notes: string, segments?: TextSegment[], target?: number | string): void {
+		const index = notesSlideIndex(slides.value, target, activeSlideIndex.value);
 		const slide = slides.value[index];
 		if (!slide) {
 			return;

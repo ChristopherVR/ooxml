@@ -69,7 +69,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-	update: [notes: string, segments?: TextSegment[]];
+	/** `slideId`: the slide the notes were typed on. */
+	update: [notes: string, segments?: TextSegment[], slideId?: string];
 	toggle: [];
 }>();
 
@@ -101,7 +102,7 @@ const {
 	printNotes,
 } = useNotesEditor(
 	() => props.slide,
-	(notes, segments) => emit('update', notes, segments),
+	(notes, segments, slideId) => emit('update', notes, segments, slideId),
 	() => props.notesStyle,
 );
 

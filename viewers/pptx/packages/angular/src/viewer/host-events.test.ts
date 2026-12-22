@@ -84,6 +84,11 @@ describe('notesUpdate', () => {
 
 		expect(svc.slides()[0]?.notes).toBe('Say hello');
 		expect(notesUpdated).toHaveBeenCalledExactlyOnceWith('Say hello');
+
+		// The slide they were typed on is gone.
+		controller.onNotesUpdate('Lost', undefined, 'deleted');
+		expect(svc.slides()[0]?.notes).toBe('Say hello');
+		expect(notesUpdated).toHaveBeenCalledOnce();
 	});
 });
 

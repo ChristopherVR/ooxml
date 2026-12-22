@@ -33,6 +33,23 @@ function contents(field: HTMLElement): string {
 	return isPlain(field) ? field.value : notesKey(readEditorSegments(field).segments);
 }
 
+/** An edit to commit, with the slide it was typed on: the deck can show another one by now. */
+export interface NotesEdit extends NotesEditState {
+	slideId: string | undefined;
+}
+
+/**
+ * The index of the slide an edit belongs to: `slide` is an id (-1 when that slide is gone), an index,
+ * or nothing for the active slide.
+ */
+export function notesSlideIndex(
+	slides: readonly { id: string }[],
+	slide: number | string | undefined,
+	active: number,
+): number {
+	return typeof slide === 'string' ? slides.findIndex(({ id }) => id === slide) : (slide ?? active);
+}
+
 export class NotesFieldSession {
 	/** The notes as the reader left them, reported or not. */
 	segments: TextSegment[] = resolveNotesSegments(undefined);
@@ -99,14 +116,19 @@ export class NotesFieldSession {
 		this.fill(field, notesStyle);
 	}
 
+	/** The edit still pending on the slide before, when `slide` is another one. Goes before `sync`. */
+	leave(slide: PptxSlide | undefined): NotesEdit | undefined {
+		return this.slideId === slide?.id ? undefined : this.take();
+	}
+
 	/** The edit to commit, once. */
-	take(): NotesEditState | undefined {
+	take(): NotesEdit | undefined {
 		if (!this.#edited) {
 			return undefined;
 		}
 		this.#edited = false;
 		this.#known = notesKey(this.segments);
-		return { text: this.text, segments: this.segments };
+		return { text: this.text, segments: this.segments, slideId: this.slideId };
 	}
 
 	#set(segments: TextSegment[]): void {

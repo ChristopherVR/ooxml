@@ -37,7 +37,7 @@ export interface ViewerBottomPanelsProps {
 	/** The deck's webfont download, shown in the status bar while it runs. */
 	fontProgress?: DeckWebfontProgress | null;
 	onToggleNotes: () => void;
-	onUpdateNotes: (text: string, segments?: TextSegment[]) => void;
+	onUpdateNotes: (text: string, segments?: TextSegment[], slideId?: string) => void;
 	/** Optional collaboration status indicator rendered in the status bar row. */
 	collaborationSlot?: React.ReactNode;
 	/** Height of the notes panel in pixels (for resizable panels). */

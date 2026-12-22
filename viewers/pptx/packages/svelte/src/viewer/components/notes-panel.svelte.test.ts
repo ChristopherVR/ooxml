@@ -124,9 +124,11 @@ describe('notesPanel', () => {
 		textarea.dispatchEvent(new Event('change', { bubbles: true }));
 		flushSync();
 
-		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Updated notes text', [
-			{ text: 'Updated notes text', style: {} },
-		]);
+		expect(onupdate).toHaveBeenCalledExactlyOnceWith(
+			'Updated notes text',
+			[{ text: 'Updated notes text', style: {} }],
+			'slide-1',
+		);
 	});
 
 	it('fires the update callback on blur', () => {
@@ -137,9 +139,11 @@ describe('notesPanel', () => {
 		textarea.dispatchEvent(new Event('blur', { bubbles: true }));
 		flushSync();
 
-		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Blurred edit', [
-			{ text: 'Blurred edit', style: {} },
-		]);
+		expect(onupdate).toHaveBeenCalledExactlyOnceWith(
+			'Blurred edit',
+			[{ text: 'Blurred edit', style: {} }],
+			'slide-1',
+		);
 	});
 
 	it('does not re-seed an in-progress edit while the slide id is unchanged', () => {
@@ -169,6 +173,20 @@ describe('notesPanel', () => {
 		expect(rich.textContent).toBe('From the Notes Page');
 		rich.dispatchEvent(new Event('blur'));
 		expect(onupdate).not.toHaveBeenCalled();
+	});
+
+	it('commits typed notes to their own slide when another one comes up without a blur', () => {
+		const onupdate = vi.fn();
+		const mounted = mountPanel({ slide: slide(), expanded: true, onupdate });
+		const { textarea } = mounted;
+		textarea.value = 'Typed';
+		textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		// A change to the same slide leaves the edit alone.
+		mounted.setProps({ slide: slide({ hidden: true }) });
+		expect(onupdate).not.toHaveBeenCalled();
+		mounted.setProps({ slide: slide({ id: 'slide-2', notes: 'Other' }) });
+		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Typed', expect.any(Array), 'slide-1');
+		expect(textarea.value).toBe('Other');
 	});
 
 	it('re-seeds the textarea when the slide id changes', () => {
@@ -314,7 +332,11 @@ describe('notesPanel', () => {
 			);
 			flushSync();
 			expect(editor.querySelector('a')?.getAttribute('href')).toBe('https://example.com');
-			expect(onupdate).toHaveBeenCalledWith(expect.stringContaining('Docs'), expect.any(Array));
+			expect(onupdate).toHaveBeenCalledWith(
+				expect.stringContaining('Docs'),
+				expect.any(Array),
+				'slide-1',
+			);
 			expect(prompt).not.toHaveBeenCalled();
 		});
 	});

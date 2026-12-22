@@ -112,9 +112,10 @@ export interface NotesPanelProps {
 	 * the user edits the textarea. This binding has no built-in slide-mutation
 	 * channel, so omit this to render a read-only panel; when provided, the
 	 * host is responsible for writing the text back onto the slide. Mirrors
-	 * the Vue notes panel's plain-text `update` emit contract.
+	 * the Vue notes panel's plain-text `update` emit contract. `slideId` is the
+	 * slide the notes were typed on, which may no longer be the active one.
 	 */
-	onupdate?: (notes: string, segments?: TextSegment[]) => void;
+	onupdate?: (notes: string, segments?: TextSegment[], slideId?: string) => void;
 	/** Called when the header is clicked to expand/collapse the panel. */
 	ontoggle?: () => void;
 	/**

@@ -1,4 +1,4 @@
-import { mergeSlidePatch, mergeSlideTransition } from 'ooxml-ui/pptx';
+import { mergeSlidePatch, mergeSlideTransition, notesSlideIndex } from 'ooxml-ui/pptx';
 import type {
 	PptxSlide,
 	PptxSlideTransition,
@@ -48,7 +48,8 @@ export interface UsePropertyHandlersInput {
 }
 
 export interface PropertyHandlersResult {
-	handleUpdateNotes: (text: string, segments?: TextSegment[], slideIndex?: number) => void;
+	/** `slide`: the index or id of the slide the notes belong to, else the active one. */
+	handleUpdateNotes: (text: string, segments?: TextSegment[], slide?: number | string) => void;
 	handleUpdateSlide: (updates: Partial<PptxSlide>) => void;
 	handleUpdateTransition: (updates: Partial<PptxSlideTransition>) => void;
 	handleUpdatePresentationProperties: (updates: Partial<PptxPresentationProperties>) => void;
@@ -91,18 +92,24 @@ export function usePropertyHandlers(input: UsePropertyHandlersInput): PropertyHa
 	const [isComparePanelOpen, setIsComparePanelOpen] = useState(false);
 	const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
 
-	const handleUpdateNotes = (text: string, segments?: TextSegment[], slideIndex?: number) => {
-		ops.updateSlides((prev) =>
-			prev.map((s, i) =>
-				i === (slideIndex ?? activeSlideIndex)
+	const handleUpdateNotes = (text: string, segments?: TextSegment[], slide?: number | string) => {
+		// The slide they were typed on is gone (a co-author deleted it).
+		if (notesSlideIndex(slides, slide, activeSlideIndex) < 0) {
+			return;
+		}
+		ops.updateSlides((prev) => {
+			// Found again here: slides may have moved since this handler was made.
+			const index = notesSlideIndex(prev, slide, activeSlideIndex);
+			return prev.map((s, i) =>
+				i === index
 					? {
 							...s,
 							notes: text,
 							notesSegments: segments && segments.length > 0 ? segments : s.notesSegments,
 						}
 					: s,
-			),
-		);
+			);
+		});
 		history.markDirty();
 		onNotesUpdate?.(text);
 	};

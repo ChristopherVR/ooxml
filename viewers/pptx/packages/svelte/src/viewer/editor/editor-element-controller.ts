@@ -5,6 +5,7 @@ import {
 	inlineListBodyText,
 	keepFormatChange,
 	liveTextFormatPatch,
+	notesSlideIndex,
 	planFormatFanOut,
 	replaceElementInList,
 	updateSlideNotes,
@@ -303,11 +304,8 @@ export class EditorElementController {
 		this.#editor.commitChange();
 	}
 
-	commitNotes(
-		notes: string,
-		notesSegments?: TextSegment[],
-		current = this.#editor.currentSlideIndex,
-	): void {
+	commitNotes(notes: string, notesSegments?: TextSegment[], target?: number | string): void {
+		const current = notesSlideIndex(this.#editor.slides, target, this.#editor.currentSlideIndex);
 		const slide = this.#editor.slides[current];
 		if (
 			!this.#editor.editable ||

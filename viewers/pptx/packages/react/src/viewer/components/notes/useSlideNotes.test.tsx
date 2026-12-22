@@ -104,7 +104,7 @@ describe('useSlideNotes commits', () => {
 			} as React.ChangeEvent<HTMLTextAreaElement>);
 		});
 		show(slide('b', 'Other'));
-		expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('Beta', expect.any(Array));
+		expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('Beta', expect.any(Array), 'a');
 		expect(latest.current!.draft).toBe('Other');
 	});
 

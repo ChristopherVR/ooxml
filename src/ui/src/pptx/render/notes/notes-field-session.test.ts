@@ -2,7 +2,7 @@
 import type { PptxSlide, TextSegment } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { NotesFieldSession } from './notes-field-session';
+import { NotesFieldSession, notesSlideIndex } from './notes-field-session';
 
 const slide = (notes: string, notesSegments?: TextSegment[], id = 's1') =>
 	({ id, rId: id, slideNumber: 1, elements: [], notes, notesSegments }) as unknown as PptxSlide;
@@ -101,5 +101,25 @@ describe('NotesFieldSession', () => {
 		expect(session.sync(slide('A', [{ style: { italic: true, bold: true }, text: 'A' }]))).toBe(
 			false,
 		);
+	});
+
+	it('hands over a pending edit with the slide it was typed on when another one comes up', () => {
+		const { field, session } = open(slide('Old'), 'textarea');
+		field.value = 'Typed';
+		session.read(field);
+		expect(session.leave(slide('Old'))).toBeUndefined();
+		const next = slide('Other', undefined, 's2');
+		expect(session.leave(next)).toMatchObject({ text: 'Typed', slideId: 's1' });
+		expect(session.leave(next)).toBeUndefined();
+		expect(session.sync(next)).toBe(true);
+		expect(session.text).toBe('Other');
+	});
+
+	it('finds the slide of an edit by id, wherever it moved, or reports it gone', () => {
+		const slides = [{ id: 'new' }, { id: 's1' }];
+		expect(notesSlideIndex(slides, 's1', 0)).toBe(1);
+		expect(notesSlideIndex(slides, 'deleted', 0)).toBe(-1);
+		expect(notesSlideIndex(slides, undefined, 0)).toBe(0);
+		expect(notesSlideIndex(slides, 1, 0)).toBe(1);
 	});
 });

@@ -34,7 +34,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
  */
 export function useNotesEditor(
 	getSlide: () => PptxSlide | undefined,
-	emitUpdate: (notes: string, segments: TextSegment[]) => void,
+	emitUpdate: (notes: string, segments: TextSegment[], slideId: string | undefined) => void,
 	getNotesStyle: () => PptxTextStyleLevels | undefined = () => undefined,
 ) {
 	const richEditorRef = ref<HTMLDivElement | null>(null);
@@ -52,14 +52,13 @@ export function useNotesEditor(
 		isRichEnabled.value ? richEditorRef.value : textareaRef.value;
 
 	/** Report an edit, if there is one. */
-	function commit(): void {
+	function commit(edit = session.take()): void {
 		if (debounceId) {
 			clearTimeout(debounceId);
 			debounceId = null;
 		}
-		const edit = session.take();
 		if (edit) {
-			emitUpdate(edit.text, edit.segments);
+			emitUpdate(edit.text, edit.segments, edit.slideId);
 		}
 	}
 
@@ -67,7 +66,7 @@ export function useNotesEditor(
 		if (debounceId) {
 			clearTimeout(debounceId);
 		}
-		debounceId = setTimeout(commit, DEBOUNCE_MS);
+		debounceId = setTimeout(() => commit(), DEBOUNCE_MS);
 	}
 
 	/** Show the notes in the surface in use. */
@@ -88,6 +87,9 @@ export function useNotesEditor(
 	// Uncontrolled: filled again only when the slide's notes changed elsewhere, never while
 	// typing (which on touch dismisses the keyboard and jumps the caret).
 	watch(getSlide, (slide) => {
+		// Another slide came up without a blur: what was typed belongs to the one before.
+		const left = session.leave(slide);
+		if (left) commit(left);
 		if (session.sync(slide)) {
 			void nextTick(seedActiveSurface);
 		}
@@ -133,7 +135,7 @@ export function useNotesEditor(
 	}
 
 	function onRichKeydown(event: KeyboardEvent): void {
-		handleNotesFieldKey(event, commit);
+		handleNotesFieldKey(event, () => commit());
 	}
 
 	function onEditorClick(event: MouseEvent): void {

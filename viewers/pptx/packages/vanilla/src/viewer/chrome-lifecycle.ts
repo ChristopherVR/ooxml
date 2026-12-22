@@ -888,7 +888,7 @@ export interface ChromeHost {
 	currentTheme: ViewerTheme | undefined;
 	editor: {
 		commitSlides?(slides: PptxSlide[]): void;
-		commitNotes(notes: string, notesSegments?: TextSegment[]): void;
+		commitNotes(notes: string, notesSegments?: TextSegment[], slide?: number | string): void;
 		getEditActions(): EditActions;
 		getFindReplaceActions(): FindReplaceActions;
 		setDrawTool(tool: DrawTool): void;
@@ -1208,7 +1208,8 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 				pointer: { ...pointer, tool: next.tool },
 			});
 		},
-		commitNotes: (notes, notesSegments) => host.editor.commitNotes(notes, notesSegments),
+		commitNotes: (notes, notesSegments, slide) =>
+			host.editor.commitNotes(notes, notesSegments, slide),
 		exportSlidePng: () => host.exportSlidePng(),
 		copySlideAsImage: () => host.copySlideAsImage(),
 		exportPdf: () => host.exportPdfFromUi(),

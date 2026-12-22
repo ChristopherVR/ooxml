@@ -132,7 +132,7 @@ export interface ChromeOptions {
 	/** Header click on the notes panel; shares the ribbon Notes button's handler. */
 	onToggleNotes(): void;
 	/** Fired when the notes textarea commits (change/blur) in editable mode. */
-	onCommitNotes(notes: string, notesSegments?: TextSegment[]): void;
+	onCommitNotes(notes: string, notesSegments?: TextSegment[], slideId?: string): void;
 	/** "Enable Editing" click on the Protected View banner. */
 	onEnableEditing(): void;
 	/** "Edit anyway" click on the read-only recommendation banner. */

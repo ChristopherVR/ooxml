@@ -99,6 +99,19 @@ describe('useSlideMutations onNotesUpdate', () => {
 		expect(pushHistory).toHaveBeenCalledOnce();
 	});
 
+	it('writes to the slide with the given id, and to none when that slide is gone', () => {
+		const { slides, mutations, pushHistory } = setup();
+		const own = slides.value[0];
+		slides.value = [{ ...own, id: 'new' }, own];
+
+		mutations.onNotesUpdate('Typed', undefined, own.id);
+		mutations.onNotesUpdate('Lost', undefined, 'deleted');
+
+		expect(slides.value[1].notes).toBe('Typed');
+		expect(slides.value[0].notes).toBe(own.notes);
+		expect(pushHistory).toHaveBeenCalledOnce();
+	});
+
 	it('drops stale segments when the notes are cleared or plain', () => {
 		const { slides, mutations } = setup();
 		mutations.onNotesUpdate('Bold', [{ text: 'Bold', style: { bold: true } }]);

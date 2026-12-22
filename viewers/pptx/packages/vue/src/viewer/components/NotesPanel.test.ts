@@ -98,6 +98,25 @@ describe('notesPanel', () => {
 		expect(wrapper.emitted('update')).toBeUndefined();
 	});
 
+	it.each(['rich', 'plain'])(
+		'commits %s notes to their own slide when another one comes up without a blur',
+		async (mode) => {
+			const wrapper = mount(NotesPanel, { props: { slide: makeSlide({ id: 'a', notes: 'old' }) } });
+			await nextTick();
+			if (mode === 'plain') {
+				toggleButton(wrapper)?.click();
+				await nextTick();
+				await wrapper.get('textarea').setValue('Typed');
+			} else {
+				const rich = wrapper.get('.pptx-vue-notes-rich');
+				rich.element.innerHTML = 'Typed';
+				await rich.trigger('input');
+			}
+			await wrapper.setProps({ slide: makeSlide({ id: 'b', notes: 'other' }) });
+			expect(wrapper.emitted('update')).toStrictEqual([['Typed', expect.any(Array), 'a']]);
+		},
+	);
+
 	it('falls back to a disabled textarea when no slide is selected', () => {
 		const wrapper = mount(NotesPanel, { props: { slide: undefined } });
 		const textarea = wrapper.get('textarea');

@@ -22,6 +22,7 @@ import {
 	type TextBoxBounds,
 	insertTextBoxForEditing,
 	newTextElement,
+	notesSlideIndex,
 	overlayInlineTextSnapshot,
 	reportInlineTextDraft,
 	slideSpaceElement,
@@ -426,11 +427,13 @@ export class ViewerCanvasEditingService {
 	}
 
 	/** Update the active slide's speaker notes from the editable NotesPanel. */
-	onNotesUpdate(
-		notes: string,
-		segments?: TextSegment[],
-		slideIndex = this.requireHost().activeSlideIndex(),
-	): void {
+	onNotesUpdate(notes: string, segments?: TextSegment[], slide?: number | string): void {
+		const slideIndex = notesSlideIndex(
+			this.editor.slides(),
+			slide,
+			this.requireHost().activeSlideIndex(),
+		);
+		if (slideIndex < 0) return;
 		// Segments carry the formatting; an empty list means plain or cleared notes.
 		this.editor.updateSlide(slideIndex, {
 			notes,

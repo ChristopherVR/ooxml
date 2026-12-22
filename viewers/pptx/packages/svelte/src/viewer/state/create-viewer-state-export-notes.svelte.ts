@@ -1,4 +1,4 @@
-import { choosePdfExportSelection, linkedContentView } from 'ooxml-ui/pptx';
+import { choosePdfExportSelection, linkedContentView, notesSlideIndex } from 'ooxml-ui/pptx';
 import type {
 	CompatibilityWarningToast,
 	FieldSubstitutionContext,
@@ -72,7 +72,7 @@ export interface ExportNotesCluster {
 	readonly activeMobileSheet: MobileSheetKey;
 	onNotesToggle(): void;
 	setActiveMobileSheet(next: MobileSheetKey): void;
-	onNotesCommit(notes: string, segments?: TextSegment[], slideIndex?: number): void;
+	onNotesCommit(notes: string, segments?: TextSegment[], slide?: number | string): void;
 }
 
 /**
@@ -143,9 +143,13 @@ export function buildExportNotesCluster(deps: ExportNotesClusterDeps): ExportNot
 		}
 		activeMobileSheet = next;
 	}
-	function onNotesCommit(notes: string, segments?: TextSegment[], slideIndex?: number): void {
+	function onNotesCommit(notes: string, segments?: TextSegment[], slide?: number | string): void {
+		// The slide they were typed on is gone (a co-author deleted it).
+		if (notesSlideIndex(editor.slides, slide, 0) < 0) {
+			return;
+		}
 		if (deps.getEditable()) {
-			editor.commitNotes(notes, segments, slideIndex);
+			editor.commitNotes(notes, segments, slide);
 		}
 		deps.onnotesupdate?.(notes);
 	}
