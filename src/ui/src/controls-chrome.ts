@@ -126,6 +126,8 @@ export {
 export { attachKeyTips } from './keytips';
 export { assignKeyTips, runKeyTips } from './ribbon/keytip-run';
 export { createRibbonOverflow } from './ribbon/overflow';
+export { attachRibbonGroupOverflow, type RibbonGroupOverflow } from './ribbon/group-overflow';
+export { saveProgressLabel, saveProgressStepChanged } from './files/save-progress-label';
 
 /**
  * The controls `registerControls` defines: every control of `ooxml-ui/controls` except the chart editing

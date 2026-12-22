@@ -14,7 +14,7 @@ import { ConnectedServices } from './viewer-connected-services';
 import { isVisioTemplateId, type VisioTemplateId, type VsdxSource } from 'ooxml-core/visio/ui';
 import { backstageItems, type BackstagePage } from './backstage';
 import { questionBeforeChoosing } from '../files/replace-question';
-import { saveProgressLabel, saveProgressStepChanged } from '../files/save-progress-label';
+import { saveProgressLabel, saveProgressStepChanged } from '../controls-chrome';
 import { openFromStorage, saveDrawingResult, savedDrawingExtension } from './viewer-file-commands';
 import { fillTemplateThumbnails } from './template-thumbnails';
 import { localizeWording } from './ribbon-localize';

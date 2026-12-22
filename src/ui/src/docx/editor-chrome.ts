@@ -36,7 +36,7 @@ import {
 	type ShareDialogHost,
 } from '../dialog/share-controller';
 import { questionBeforeChoosing } from '../files/replace-question';
-import { saveProgressLabel } from '../files/save-progress-label';
+import { saveProgressLabel } from '../controls-chrome';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
 import { createQuickAccessPreferences } from '../chrome/quick-access';

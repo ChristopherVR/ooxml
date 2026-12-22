@@ -52,7 +52,7 @@ import { packagePassword } from './dialogs/package-password';
 import type { SaveState } from './title-bar';
 import { createWorkbookOpener, type WorkbookOpener } from './workbook-opener';
 import { questionBeforeChoosing } from '../files/replace-question';
-import { saveProgressLabel } from '../files/save-progress-label';
+import { saveProgressLabel } from '../controls-chrome';
 import { hostFontsSettled } from '../fonts/font-set-events';
 import { prepareChartPainter } from './grid/chart-painter';
 import { csvImportOptions } from './csv-preferences';

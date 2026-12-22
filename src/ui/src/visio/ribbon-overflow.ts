@@ -1,4 +1,4 @@
-import { attachRibbonGroupOverflow, type RibbonGroupOverflow } from '../ribbon/group-overflow';
+import { attachRibbonGroupOverflow, type RibbonGroupOverflow } from '../controls-chrome';
 import { ribbonLocale } from './ribbon-localize';
 import { translateRibbonText } from './ribbon-locale';
 
