@@ -1,3 +1,4 @@
+import { withExpandedHeadings } from './collapsed-headings';
 import {
 	generateZipIncremental,
 	keepCompressedMedia,
@@ -143,6 +144,7 @@ export async function saveDocx(
 	}
 	const binding = packageContextOf(model);
 	const copies = blockCopiesOf(model);
+	model = withExpandedHeadings(model, binding?.base);
 	pendingMedia = withMergeMedia(model, pendingMedia);
 	// Macros the package does not trust are removed by every save (one decision, taken at load).
 	const vbaProject =

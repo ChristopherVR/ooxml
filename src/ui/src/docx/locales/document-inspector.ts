@@ -40,6 +40,9 @@ export const enDocumentInspector = {
 	Footers: 'Footers',
 	Watermarks: 'Watermarks',
 	Manager: 'Manager',
+	'Collapsed Headings': 'Collapsed Headings',
+	'Inspects the document for text that has been collapsed under a heading.':
+		'Inspects the document for text that has been collapsed under a heading.',
 } as const;
 type Keys = keyof typeof enDocumentInspector;
 const fromValues = (values: string[]): Record<Keys, string> =>
@@ -80,6 +83,8 @@ export const frDocumentInspector = fromValues([
 	'Pieds de page',
 	'Filigranes',
 	'Responsable',
+	'Titres réduits',
+	'Recherche le texte réduit sous un titre dans le document.',
 ]);
 export const deDocumentInspector = fromValues([
 	'Dokumentprüfung',
@@ -115,6 +120,8 @@ export const deDocumentInspector = fromValues([
 	'Fußzeilen',
 	'Wasserzeichen',
 	'Manager',
+	'Reduzierte Überschriften',
+	'Prüft das Dokument auf Text, der unter einer Überschrift reduziert wurde.',
 ]);
 export const esDocumentInspector = fromValues([
 	'Inspector de documento',
@@ -150,6 +157,8 @@ export const esDocumentInspector = fromValues([
 	'Pies de página',
 	'Marcas de agua',
 	'Administrador',
+	'Títulos contraídos',
+	'Inspecciona el documento en busca de texto contraído bajo un título.',
 ]);
 export const zhDocumentInspector = fromValues([
 	'文档检查器',
@@ -185,4 +194,6 @@ export const zhDocumentInspector = fromValues([
 	'页脚',
 	'水印',
 	'经理',
+	'折叠的标题',
+	'检查文档中折叠在标题下的文字。',
 ]);

@@ -6,7 +6,8 @@
 //   `w:removePersonalInformation` / `w:removeDateAndTime` are set so later saves keep them out;
 // - customXml: the custom XML data parts;
 // - headersFooters: every header and footer story is emptied (the parts stay, as in Word);
-// - hiddenText: runs of hidden (`w:vanish`) text are deleted.
+// - collapsedHeadings: every heading is saved expanded;
+// - hiddenText: runs of hidden (`w:vanish`) text are deleted, in text boxes too.
 import type {
 	Block,
 	DocumentModel,
@@ -14,9 +15,10 @@ import type {
 	HeaderFooterSlots,
 	Paragraph,
 } from './model';
-import { mapDocumentParagraphs } from './document-paragraphs';
+import { mapDocumentParagraphs, mapDocumentRevisionParagraphs } from './document-paragraphs';
 import { acceptAllRevisions } from './revision-commands';
 import { anonymizeReviewers } from './personal-information';
+import { expandCollapsedHeadings } from './collapsed-headings';
 import { hiddenTextMatcher, type InspectionCategory } from './inspect-document';
 import type { PackageInformation } from './package-information';
 
@@ -41,6 +43,8 @@ function withoutProperties(model: DocumentModel): DocumentModel {
 	if (packageInformation?.customXmlParts) info.customXmlParts = packageInformation.customXmlParts;
 	if (packageInformation?.bibliography) info.bibliography = packageInformation.bibliography;
 	if (packageInformation?.template) info.template = DEFAULT_TEMPLATE;
+	if (packageInformation?.collapsedHeadings)
+		info.collapsedHeadings = packageInformation.collapsedHeadings;
 	info.removePersonalInformation = true;
 	info.removeDateAndTime = true;
 	const packageProperties = withoutPersonalProperties(rest.packageProperties);
@@ -133,25 +137,17 @@ function withoutHeadersFooters(model: DocumentModel): DocumentModel {
 
 function withoutHiddenText(model: DocumentModel): DocumentModel {
 	const hidden = hiddenTextMatcher(model);
-	return mapDocumentParagraphs(model, (paragraph) => {
+	return mapDocumentRevisionParagraphs(model, (paragraph) => {
 		const runs = paragraph.runs.filter((run) => !hidden(paragraph, run));
 		if (runs.length === paragraph.runs.length) return paragraph;
 		return { ...paragraph, runs: runs.length ? runs : [{ text: '' }] };
 	});
 }
 
-/** Expands every collapsed heading, as Inspect Document's Collapsed Headings removal does. */
-export function expandCollapsedHeadings(model: DocumentModel): DocumentModel {
-	return mapDocumentParagraphs(model, (paragraph) => {
-		if (paragraph.collapsed !== true) return paragraph;
-		// `false`, not absent: a paragraph an editor rebuilds without the field keeps its mark.
-		return { ...paragraph, collapsed: false };
-	});
-}
-
 const REMOVERS: Record<InspectionCategory, (model: DocumentModel) => DocumentModel> = {
 	comments: (model) => acceptAllRevisions(withoutComments(model)),
 	properties: withoutProperties,
+	collapsedHeadings: expandCollapsedHeadings,
 	customXml: withoutCustomXml,
 	headersFooters: withoutHeadersFooters,
 	hiddenText: withoutHiddenText,

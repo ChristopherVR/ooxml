@@ -2,6 +2,7 @@
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { history, undo } from 'prosemirror-history';
+import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inspectDocument, loadDocx, type DocumentModel } from 'ooxml-core/docx';
 import { trackChangesPlugin } from 'ooxml-core/docx/ui';
@@ -18,8 +19,8 @@ afterEach(() => {
 });
 
 /** An editor whose dispatch keeps `model` in step with the document, as the element does. */
-async function editor(trackChanges = false) {
-	const { model: loaded } = await loadDocx(await inspectFixture());
+async function editor(trackChanges = false, bytes?: Uint8Array) {
+	const { model: loaded } = await loadDocx(bytes ?? (await inspectFixture()));
 	const state = { model: { ...loaded, trackChanges } as DocumentModel };
 	const view = new EditorView(document.createElement('div'), {
 		state: EditorState.create({
@@ -71,6 +72,25 @@ describe('Document Inspector removal', () => {
 		},
 	);
 
+	it('expands collapsed headings as one undoable step', async () => {
+		const { view, state, actions } = await editor(
+			false,
+			new Uint8Array(
+				await readFile(
+					new URL(
+						'../../../core/docx/__fixtures__/inspect/collapsed-headings.docx',
+						import.meta.url,
+					),
+				),
+			),
+		);
+		expect(found(state.model)).toContain('collapsedHeadings');
+		expect(actions.remove('collapsedHeadings')).toBe(true);
+		expect(found(state.model)).not.toContain('collapsedHeadings');
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(found(state.model)).toContain('collapsedHeadings');
+	});
+
 	it('does not record the removal as a tracked change', async () => {
 		const { state, actions } = await editor(true);
 		actions.remove('hiddenText');
@@ -112,6 +132,7 @@ describe('Document Inspector dialog', () => {
 		expect(rows().map((row) => row.querySelector('strong')?.textContent)).toEqual([
 			'Comments, Revisions, and Versions',
 			'Document Properties and Personal Information',
+			'Collapsed Headings',
 			'Custom XML Data',
 			'Headers, Footers, and Watermarks',
 			'Hidden Text',
@@ -123,6 +144,7 @@ describe('Document Inspector dialog', () => {
 		expect(rows().map((row) => row.dataset.category)).toEqual([
 			'comments',
 			'properties',
+			'collapsedHeadings',
 			'headersFooters',
 			'hiddenText',
 		]);

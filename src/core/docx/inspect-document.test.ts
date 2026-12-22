@@ -17,6 +17,7 @@ describe('inspectDocument', () => {
 		expect(inspectDocument(model).map((entry) => entry.category)).toEqual([
 			'comments',
 			'properties',
+			'collapsedHeadings',
 			'customXml',
 			'headersFooters',
 			'hiddenText',

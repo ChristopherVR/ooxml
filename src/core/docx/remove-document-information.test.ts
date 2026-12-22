@@ -3,15 +3,15 @@ import JSZip from 'jszip';
 import { loadDocx } from './parse';
 import { WORD_NS } from './xml';
 import {
-	collapsedHeadingCount,
 	inspectDocument,
 	INSPECTION_CATEGORIES,
 	type InspectionCategory,
 } from './inspect-document';
 import { scrubPersonalXml } from './personal-information';
-import { expandCollapsedHeadings, removeDocumentInformation } from './remove-document-information';
+import { collapsedHeadingIds, expandCollapsedHeadings } from './collapsed-headings';
+import { removeDocumentInformation } from './remove-document-information';
 import { readFile } from 'node:fs/promises';
-import type { Paragraph } from './model';
+import { createDocument, type Paragraph } from './model';
 import { AUTHOR, inspectFixture, REVIEWER, xmlParts } from './test-support/inspect-fixture';
 
 /** Loads the fixture, removes `categories`, saves (as the editor does) and reloads. */
@@ -136,7 +136,7 @@ describe('removeDocumentInformation', () => {
 		expect(document).toContain('Shown');
 	});
 
-	it('removes text hidden by body character styles but retains explicit visible overrides', async () => {
+	it('removes text hidden by character and paragraph styles but retains explicit visible overrides', async () => {
 		const zip = new JSZip();
 		zip.file(
 			'word/styles.xml',
@@ -159,13 +159,12 @@ describe('removeDocumentInformation', () => {
 			</w:p><w:sectPr/></w:body></w:document>`,
 		);
 		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-		expect(findings(loaded.model, 'hiddenText')).toEqual([{ kind: 'hiddenText', count: 2 }]);
+		expect(findings(loaded.model, 'hiddenText')).toEqual([{ kind: 'hiddenText', count: 3 }]);
 		const cleaned = removeDocumentInformation(loaded.model, ['hiddenText']);
 		const saved = await loaded.save(cleaned);
 		expect(findings((await loadDocx(saved)).model, 'hiddenText')).toEqual([]);
 		const document = (await xmlParts(saved)).get('word/document.xml');
-		expect(document).not.toMatch(/Direct hidden|Inherited character hidden/);
-		expect(document).toContain('Inherited paragraph hidden');
+		expect(document).not.toMatch(/Direct hidden|Inherited (character|paragraph) hidden/);
 		expect(document).toContain('Visible character override');
 		expect(document).toContain('Visible paragraph override');
 		expect(document).toContain('Plain visible');
@@ -191,17 +190,78 @@ describe('collapsed headings and text hidden by a character style (Word 16.0.206
 			new URL('./__fixtures__/inspect/collapsed-headings.docx', import.meta.url),
 		);
 		const loaded = await loadDocx(new Uint8Array(bytes));
-		expect(collapsedHeadingCount(loaded.model)).toBe(2);
+		expect(collapsedHeadingIds(loaded.model).length).toBe(2);
 		const expanded = expandCollapsedHeadings(loaded.model);
-		expect(collapsedHeadingCount(expanded)).toBe(0);
+		expect(collapsedHeadingIds(expanded).length).toBe(0);
 		const saved = await loaded.save(expanded);
 		const document = (await xmlParts(saved)).get('word/document.xml')!;
 		expect(document).not.toContain('collapsed');
 		expect(document).toMatch(/<w:pStyle w:val="Heading1"\/><\/w:pPr><w:r><w:t>Head A/);
-		expect(collapsedHeadingCount((await loadDocx(saved)).model)).toBe(0);
+		expect(collapsedHeadingIds((await loadDocx(saved)).model).length).toBe(0);
 		// Unchanged paragraphs keep the mark when a document is saved untouched.
 		const again = await loadDocx(await loaded.save(loaded.model));
-		expect(collapsedHeadingCount(again.model)).toBe(2);
+		expect(collapsedHeadingIds(again.model).length).toBe(2);
+	});
+
+	it('saves expanded headings whose paragraphs an editor rebuilt without the mark', async () => {
+		const bytes = await readFile(
+			new URL('./__fixtures__/inspect/collapsed-headings.docx', import.meta.url),
+		);
+		const loaded = await loadDocx(new Uint8Array(bytes));
+		const rebuilt = (list: string[]) => ({
+			...loaded.model,
+			packageInformation: { ...loaded.model.packageInformation, collapsedHeadings: list },
+			blocks: loaded.model.blocks.map((block) => {
+				if (block.type !== 'paragraph') return block;
+				const { collapsed: _collapsed, ...rest } = block;
+				return rest;
+			}),
+		});
+		const ids = loaded.model.packageInformation!.collapsedHeadings!;
+		expect(ids).toHaveLength(2);
+		expect(findings(rebuilt(ids), 'collapsedHeadings')).toEqual([
+			{ kind: 'collapsedHeadings', count: 2 },
+		]);
+		const kept = await loadDocx(await loaded.save(rebuilt(ids)));
+		expect(collapsedHeadingIds(kept.model)).toHaveLength(2);
+		const saved = await loaded.save(rebuilt([]));
+		expect((await xmlParts(saved)).get('word/document.xml')).not.toContain('collapsed');
+		// Removing the personal information keeps the headings as they are.
+		const anonymous = removeDocumentInformation(loaded.model, ['properties']);
+		expect(collapsedHeadingIds(anonymous)).toHaveLength(2);
+	});
+
+	it('removes hidden text in a text box', () => {
+		const box: Paragraph = {
+			type: 'paragraph',
+			id: 'box',
+			runs: [{ text: 'shown ' }, { text: 'HIDBOX', vanish: true }],
+		};
+		const model = createDocument();
+		model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'p',
+				runs: [
+					{
+						text: '',
+						image: {
+							relId: '',
+							partName: '',
+							contentType: 'application/octet-stream',
+							widthPx: 100,
+							heightPx: 40,
+							textBoxContent: { blocks: [box] },
+						},
+					},
+				],
+			},
+		];
+		expect(findings(model, 'hiddenText')).toEqual([{ kind: 'hiddenText', count: 1 }]);
+		const cleaned = removeDocumentInformation(model, ['hiddenText']);
+		expect(findings(cleaned, 'hiddenText')).toEqual([]);
+		expect(JSON.stringify(cleaned)).not.toContain('HIDBOX');
+		expect(JSON.stringify(cleaned)).toContain('shown ');
 	});
 
 	it('does not count a collapsed mark that is turned off', async () => {
@@ -213,7 +273,7 @@ describe('collapsed headings and text hidden by a character style (Word 16.0.206
 		expect(off).not.toBe(xml);
 		zip.file('word/document.xml', off);
 		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-		expect(collapsedHeadingCount(model)).toBe(1);
+		expect(collapsedHeadingIds(model).length).toBe(1);
 	});
 
 	it('removes text hidden by a character style in tables, headers and notes', async () => {

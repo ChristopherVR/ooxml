@@ -41,6 +41,8 @@ export interface PackageInformation {
 	/** Custom XML data parts (`customXml/item1.xml`...) related to the main document. */
 	customXmlParts?: string[];
 	bibliography?: BibliographyPart;
+	/** Ids of the paragraphs saved collapsed; an empty list saves the document with none. */
+	collapsedHeadings?: string[];
 	/** `word/people.xml` exists: the identities of the people who reviewed the document. */
 	people?: boolean;
 	/** settings.xml has `w15:docId`, the document's persistent identifier. */

@@ -1,7 +1,8 @@
 // Word's File > Info > Check for Issues > Inspect Document: what each inspector category finds.
 // DOM-free; `removeDocumentInformation` (remove-document-information.ts) removes what it reports.
-import type { Block, DocumentModel, HeaderFooterContent, Paragraph } from './model';
-import { documentBlockLists } from './document-paragraphs';
+import type { DocumentModel, HeaderFooterContent, Paragraph } from './model';
+import { documentRevisionBlockLists } from './document-paragraphs';
+import { collapsedHeadingIds } from './collapsed-headings';
 import { forEachParagraph } from './parse-warnings';
 import { listRevisions } from './revision-commands';
 import { PROPERTY_FIELDS } from './core-properties';
@@ -12,6 +13,7 @@ import { resolveRunFormatting } from './run-formatting';
 export const INSPECTION_CATEGORIES = [
 	'comments',
 	'properties',
+	'collapsedHeadings',
 	'customXml',
 	'headersFooters',
 	'hiddenText',
@@ -29,6 +31,7 @@ export type InspectionFindingKind =
 	| 'hyperlinkBase'
 	| 'template'
 	| 'customProperties'
+	| 'collapsedHeadings'
 	| 'customXml'
 	| 'headers'
 	| 'footers'
@@ -129,16 +132,35 @@ function inspectHeadersFooters(model: DocumentModel): InspectionFinding[] {
 	];
 }
 
-/** Keep inspection and removal on the same policy. Text hidden by a character style counts and
- * goes in every story the inspector walks (Word 16.0.20625 removed it from a table cell, a header
- * and a footnote); a paragraph style that hides text is left to the checklist. */
+/**
+ * Keep inspection and removal on the same policy. Text hidden by a character or paragraph style
+ * counts and goes in every story the inspector walks, as in Word 16.0.20625. Only the text goes:
+ * the paragraph and its mark stay, hidden or not.
+ */
 export function hiddenTextMatcher(model: DocumentModel) {
+	/** Whether the two styles together hide text, by paragraph and character style id. */
+	const byStyles = new Map<string, boolean>();
+	const hiddenByStyles = (paragraphStyle?: string, runStyle?: string) => {
+		const key = JSON.stringify([paragraphStyle, runStyle]);
+		let hidden = byStyles.get(key);
+		if (hidden === undefined) {
+			hidden =
+				resolveRunFormatting(
+					{ text: '', ...(runStyle ? { style: runStyle } : {}) },
+					{
+						runCatalog: model.characterStyles,
+						paragraphCatalog: model.paragraphStyles,
+						paragraphStyleId: paragraphStyle,
+					},
+				).vanish === true;
+			byStyles.set(key, hidden);
+		}
+		return hidden;
+	};
 	return (paragraph: Paragraph, run: Paragraph['runs'][number]): boolean => {
 		if (run.fieldChar || run.fieldCode !== undefined) return false;
 		if (run.vanish !== undefined) return run.vanish;
 		if (
-			!model.characterStyles ||
-			!run.style ||
 			!run.text ||
 			paragraph.contentControl ||
 			paragraph.outerContentControls?.length ||
@@ -153,45 +175,25 @@ export function hiddenTextMatcher(model: DocumentModel) {
 			run.revision
 		)
 			return false;
-		const options = {
-			runCatalog: model.characterStyles,
-			paragraphCatalog: model.paragraphStyles,
-			paragraphStyleId: paragraph.style,
-		};
-		// Paragraph-style hidden marks can change document structure when removed in Word.
-		if (resolveRunFormatting({ text: '' }, options).vanish) return false;
-		return resolveRunFormatting(run, options).vanish === true;
+		return hiddenByStyles(paragraph.style, run.style);
 	};
 }
 
+/** Hidden runs in every story, the text boxes and nested tables in them included. */
 function inspectHiddenText(model: DocumentModel): InspectionFinding[] {
 	const hidden = hiddenTextMatcher(model);
 	let count = 0;
-	const visit = (blocks: Block[]) =>
+	for (const blocks of documentRevisionBlockLists(model))
 		forEachParagraph(blocks, (paragraph) => {
 			for (const run of paragraph.runs) if (hidden(paragraph, run)) count++;
 		});
-	for (const blocks of documentBlockLists(model)) visit(blocks);
 	return finding('hiddenText', count);
-}
-
-/**
- * How many paragraphs are saved collapsed (`w15:collapsed`): Word's Collapsed Headings inspector
- * reports any paragraph with the mark, a heading or not, whatever follows it (Word 16.0.20625).
- * It is not one of `INSPECTION_CATEGORIES` yet: the Inspect Document dialog lists those.
- */
-export function collapsedHeadingCount(model: DocumentModel): number {
-	let count = 0;
-	for (const blocks of documentBlockLists(model))
-		forEachParagraph(blocks, (paragraph) => {
-			if (paragraph.collapsed === true) count++;
-		});
-	return count;
 }
 
 const INSPECTORS: Record<InspectionCategory, (model: DocumentModel) => InspectionFinding[]> = {
 	comments: inspectComments,
 	properties: inspectProperties,
+	collapsedHeadings: (model) => finding('collapsedHeadings', collapsedHeadingIds(model).length),
 	customXml: (model) =>
 		finding(
 			'customXml',

@@ -2703,12 +2703,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       content and hidden text, matching Word 16's saved output
       (`docx/remove-document-information.test.ts`, `e2e/docx/document-inspector.spec.ts`). Text
       hidden by an applied character style is removed in the body, tables, headers and footers and
-      notes (Word 16.0.20625 does the same); explicit visible overrides stay. Collapsed headings
-      (`w15:collapsed`, any paragraph) are counted by `collapsedHeadingCount` and cleared by
-      `expandCollapsedHeadings` in the core, but are not a category of the dialog yet
-      (`ooxml-ui/docx` has no byte budget left for it). Open: Invisible Content (objects with
-      `hidden` on their `docPr`), hidden paragraph marks, text hidden by a paragraph style (Word
-      removes that text; it is kept here), text boxes. Emptied
+      notes (Word 16.0.20625 does the same); explicit visible overrides stay. Text hidden by a
+      paragraph style goes too, as in Word, and so does hidden text in text boxes and nested tables
+      (what Word does there is not measured). Collapsed Headings (`w15:collapsed`, any paragraph)
+      is a category of the dialog and its removal is one undoable step. Open: Invisible Content
+      (objects with `hidden` on their `docPr`: the editor's picture node has no such attribute, and
+      `ooxml-core/docx/ui` has no byte budget left for one) and hidden paragraph marks, which stay
+      when their text goes (Word's result is not measured). Emptied
       comment parts are kept where Word deletes them, the glossary is not scrubbed,
       and the privacy flag cannot be turned off.
 - [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the

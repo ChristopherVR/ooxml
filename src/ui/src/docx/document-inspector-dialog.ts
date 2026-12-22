@@ -38,6 +38,10 @@ export const CATEGORY_TEXT: Record<InspectionCategory, readonly [string, string]
 		'Document Properties and Personal Information',
 		'Inspects for hidden metadata or personal information saved with the document.',
 	],
+	collapsedHeadings: [
+		'Collapsed Headings',
+		'Inspects the document for text that has been collapsed under a heading.',
+	],
 	customXml: ['Custom XML Data', 'Inspects for custom XML data stored with this document.'],
 	headersFooters: [
 		'Headers, Footers, and Watermarks',
@@ -57,6 +61,7 @@ export const FINDING_TEXT: Record<InspectionFindingKind, string> = {
 	hyperlinkBase: 'Hyperlink base',
 	template: 'Template name',
 	customProperties: 'Custom properties',
+	collapsedHeadings: 'Collapsed Headings',
 	customXml: 'Custom XML data',
 	headers: 'Headers',
 	footers: 'Footers',

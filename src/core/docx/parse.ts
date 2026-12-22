@@ -1,4 +1,5 @@
 import { parseCoreProperties } from './core-properties';
+import { collapsedHeadingIds } from './collapsed-headings';
 import { readPackageInformation } from './package-information';
 import { readMailMergeSettings } from './mail-merge/settings';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
@@ -385,6 +386,9 @@ export async function readPackage(
 	if (packageProperties) model.packageProperties = packageProperties;
 	if (packageInformation) model.packageInformation = packageInformation;
 	if (mailMerge) model.mailMerge = mailMerge;
+	const collapsedHeadings = collapsedHeadingIds({ ...model, blocks });
+	if (collapsedHeadings.length)
+		model.packageInformation = { ...packageInformation, collapsedHeadings };
 	await Promise.all([
 		readPlaceholderTexts(zip, drawings.rels, model),
 		readGlossaryEntries(zip, drawings.rels, model),
