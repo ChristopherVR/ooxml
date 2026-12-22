@@ -37,18 +37,27 @@ export function changeCase(view: EditorView, mode: CaseMode): boolean {
 		text: string;
 		marks: readonly import('prosemirror-model').Mark[];
 	}> = [];
-	for (const range of targetRanges(view)) {
+	// Where each range is once the edits are made, counted along: a map per edit for every range would
+	// take the square of the matches.
+	const kept: Range[] = [];
+	let grown = 0;
+	for (const range of targetRanges(view).sort((a, b) => a.from - b.from)) {
 		let sentenceStart = true;
+		const start = range.from + grown;
 		view.state.doc.nodesBetween(range.from, range.to, (node, pos) => {
 			if (node.isTextblock) sentenceStart = true;
-			if (!node.isText) return;
+			// Text deleted with Track Changes is no longer the document's.
+			if (!node.isText || node.marks.some((mark) => mark.type.name === 'deletion')) return;
 			const from = Math.max(pos, range.from);
 			const to = Math.min(pos + node.nodeSize, range.to);
 			const slice = node.text!.slice(from - pos, to - pos);
 			const text = transformCase(slice, mode, sentenceStart);
 			sentenceStart = /[.!?]\s*$/.test(slice);
-			if (text !== slice) edits.push({ from, to, text, marks: node.marks });
+			if (text === slice) return;
+			edits.push({ from, to, text, marks: node.marks });
+			grown += text.length - slice.length;
 		});
+		kept.push({ from: start, to: range.to + grown });
 	}
 	if (!edits.length) return false;
 	let tr = view.state.tr;
@@ -57,10 +66,6 @@ export function changeCase(view: EditorView, mode: CaseMode): boolean {
 	const { from, to, empty, ranges } = view.state.selection;
 	// Several ranges (matches, or the cells of a column) stay selected, their edges around the edits.
 	if (ranges.length > 1) {
-		const kept = ranges.map(({ $from, $to }) => ({
-			from: tr.mapping.map($from.pos, -1),
-			to: tr.mapping.map($to.pos, 1),
-		}));
 		view.dispatch(
 			tr.setSelection(
 				view.state.selection instanceof MatchSelection

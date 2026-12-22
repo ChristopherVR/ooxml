@@ -24,6 +24,7 @@ import {
 	trackInsertedParagraphMarks,
 } from './track-paragraph-marks';
 import { FIELD_RESULT_REPAIR_META } from './field-guard';
+import { replayedSelection } from './track-changes-selection';
 
 /** Text removed by the latest tracked cut, so pasting it back records a move. */
 interface TrackState {
@@ -116,6 +117,8 @@ interface TrackedChange {
 	deletedText: string;
 	insertionId?: string;
 	insertedText: string;
+	/** Where the inserted content is after `steps` steps of the replay. */
+	inserted?: { from: number; to: number; steps: number };
 }
 
 function applyTrackedReplace(
@@ -194,6 +197,11 @@ function applyTrackedReplace(
 			original,
 			who,
 		);
+		change.inserted = {
+			from: added.map(insertAt, -1),
+			to: added.map(insertAt, 1),
+			steps: transform.steps.length,
+		};
 	}
 	return change;
 }
@@ -382,6 +390,18 @@ export function trackChangesPlugin(
 				markMove(result, new Set([...lastCut.deletionIds, ...insertionIds]), nextMoveName());
 				meta.pasted = true;
 			} else if (events.has('cut') && deletedText) meta.cut = { text: deletedText, deletionIds };
+			// The replay puts the old content back over the new: mapped through it, a selection of the
+			// new content (after Change Case) would collapse.
+			if (!events.has('drop')) {
+				const selection = replayedSelection(
+					newState.selection,
+					result.doc,
+					steps as ReplaceStep[],
+					changes.map(({ inserted }) => inserted),
+					transform.mapping,
+				);
+				if (selection) result.setSelection(selection);
+			}
 			result.setMeta(trackChangesPluginKey, meta);
 			return result;
 		},
