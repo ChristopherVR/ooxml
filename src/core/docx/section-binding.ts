@@ -6,7 +6,6 @@
 // is refused, so the data and the content never disagree in a saved document.
 import type JSZip from 'jszip';
 import type { ContentControl } from './content-control-model';
-import type { Block } from './model';
 import { chainOf } from './content-controls/chains';
 import { bindingElement, bindingOf, type Binding, type BindingPath } from './binding-path';
 import { isSdt, parseKind, sdtContent } from './content-control';
@@ -74,14 +73,33 @@ export function boundSections(document: XmlDocument): Map<string, BoundSection> 
 	return found;
 }
 
+interface Controlled {
+	contentControl?: ContentControl | undefined;
+	outerContentControls?: ContentControl[] | undefined;
+}
+/**
+ * The blocks of a story, by their controls alone: the package's own types meet its published ones
+ * at this module, and the units in a whole block are other types in each.
+ */
+export interface ControlledBlock extends Controlled {
+	rows?: readonly (readonly {
+		paragraphs: readonly ControlledBlock[];
+		sourceBlocks?: readonly ControlledBlock[] | undefined;
+	}[])[];
+	rowProperties?: readonly Controlled[] | undefined;
+}
+
 /** The ids of the items in `blocks`, in order, once for each run of blocks, rows or text they hold. */
-function itemOrder(blocks: readonly Block[]): { ids: string[]; of: Map<string, Set<string>> } {
+function itemOrder(blocks: readonly ControlledBlock[]): {
+	ids: string[];
+	of: Map<string, Set<string>>;
+} {
 	const ids: string[] = [];
 	const of = new Map<string, Set<string>>();
 	/** Items open at each depth, so that a nested section's items do not end the one around them. */
 	let open: string[] = [];
-	const visit = (holder: Parameters<typeof chainOf>[0], around: readonly ContentControl[]) => {
-		const chain = [...around, ...chainOf(holder)];
+	const visit = (holder: Controlled | undefined, around: readonly ContentControl[]) => {
+		const chain = [...around, ...chainOf(holder as Parameters<typeof chainOf>[0])];
 		const items: string[] = [];
 		chain.forEach(({ id, kind }, index) => {
 			if (kind !== 'repeatingSectionItem') return;
@@ -97,14 +115,13 @@ function itemOrder(blocks: readonly Block[]): { ids: string[]; of: Map<string, S
 		open = items;
 		return chain;
 	};
-	const walk = (list: readonly Block[], around: readonly ContentControl[]) => {
+	const walk = (list: readonly ControlledBlock[], around: readonly ContentControl[]) => {
 		for (const block of list) {
 			const chain = visit(block, around);
-			if (block.type === 'table')
-				block.rows.forEach((row, index) => {
-					const inRow = visit(block.rowProperties?.[index], chain);
-					for (const cell of row) walk(cell.sourceBlocks ?? cell.paragraphs, inRow);
-				});
+			block.rows?.forEach((row, index) => {
+				const inRow = visit(block.rowProperties?.[index], chain);
+				for (const cell of row) walk(cell.sourceBlocks ?? cell.paragraphs, inRow);
+			});
 		}
 	};
 	walk(blocks, []);
@@ -196,8 +213,8 @@ export async function syncBoundSections(
 	zip: JSZip,
 	mainPart: string,
 	sourceXml: string,
-	blocks: readonly Block[],
-	sourceBlocks: readonly Block[],
+	blocks: readonly ControlledBlock[],
+	sourceBlocks: readonly ControlledBlock[],
 ): Promise<void> {
 	const source = boundSections(parseXml(sourceXml));
 	if (!source.size) return;
