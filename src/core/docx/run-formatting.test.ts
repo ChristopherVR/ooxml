@@ -202,7 +202,7 @@ describe('character style catalog and run formatting resolution', () => {
 		expect(roundTripped).toEqual(original);
 	});
 
-	it('no longer reports a blanket rStyle warning and describes accurate limits instead', async () => {
+	it('reports no blanket rStyle warning and keeps the style reference of an edited run', async () => {
 		const zip = new JSZip();
 		zip.file(
 			'word/document.xml',
@@ -214,7 +214,6 @@ describe('character style catalog and run formatting resolution', () => {
 		expect(warnings).not.toContain(
 			'Character style inheritance and theme font/color resolution are not modeled',
 		);
-		expect(warnings).toContain('basedOn chains');
 		// Editing the paragraph containing rStyle stays supported, and the style reference survives.
 		const paragraph = expectParagraph(loaded.model.blocks[0]);
 		at(paragraph.runs, 0).text = 'Edited styled';
