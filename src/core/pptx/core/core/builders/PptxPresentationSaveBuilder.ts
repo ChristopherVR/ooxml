@@ -105,16 +105,22 @@ export class PptxPresentationSaveBuilder implements IPptxPresentationSaveBuilder
 		// caller supplied nothing AND slide identities actually changed,
 		// fall back to the existing (unedited) collections so the same
 		// remap-and-prune logic below still runs over them.
+		// The same goes for a reference that was dangling before this save.
+		const { changed, liveRIds, liveSldIds } = init.slideReferenceRemap ?? {};
+		const storedShows = parseCustomShows(init.presentationData, init.xmlLookupService);
+		const dangling =
+			liveRIds && storedShows?.some(({ slideRIds }) => slideRIds.some((id) => !liveRIds.has(id)));
 		const effectiveCustomShows =
-			init.options?.customShows ??
-			(init.slideReferenceRemap?.changed
-				? parseCustomShows(init.presentationData, init.xmlLookupService)
-				: undefined);
+			init.options?.customShows ?? (changed || dangling ? storedShows : undefined);
+		const storedSections = extractSectionMap(
+			init.presentationData,
+			init.xmlLookupService,
+		).orderedSections;
+		const danglingSection =
+			liveSldIds &&
+			storedSections.some(({ slideIds }) => slideIds.some((id) => !liveSldIds.has(id)));
 		const effectiveSections =
-			init.options?.sections ??
-			(init.slideReferenceRemap?.changed
-				? extractSectionMap(init.presentationData, init.xmlLookupService).orderedSections
-				: undefined);
+			init.options?.sections ?? (changed || danglingSection ? storedSections : undefined);
 		applyCustomShows(
 			presentation,
 			effectiveCustomShows,

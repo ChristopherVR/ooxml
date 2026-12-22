@@ -26,12 +26,16 @@ export interface PptxSlideReferenceRemap {
 	changed: boolean;
 	/** Current numeric members of sections that refer to slides by temporary editor id. */
 	sldIdsBySection?: ReadonlyMap<string, string[]>;
+	/** Every slide rId and numeric slide id of the saved deck. No other reference is written. */
+	liveRIds?: ReadonlySet<string>;
+	liveSldIds?: ReadonlySet<string>;
 }
 
 function remapReferenceList(
 	references: readonly string[],
 	mapping: Map<string, string>,
 	removed: Set<string>,
+	live: ReadonlySet<string> | undefined,
 ): string[] {
 	const result: string[] = [];
 	for (const reference of references) {
@@ -43,8 +47,8 @@ function remapReferenceList(
 		if (removed.has(reference)) {
 			continue;
 		}
-		// Unknown reference (never a tracked slide): leave it untouched.
-		result.push(reference);
+		// The caller can still name a slide that an earlier save removed, for an undo of the deletion.
+		if (!live || live.has(reference)) result.push(reference);
 	}
 	return result;
 }
@@ -155,13 +159,17 @@ export function applyCustomShows(
 	const list = cloneXmlObject(oldList) ?? {};
 	const oldShows = lookup.getChildrenArrayByLocalName(oldList, 'custShow');
 	const updated = shows.map((show) => {
-		const effective =
-			remap && remap.changed
-				? {
-						...show,
-						slideRIds: remapReferenceList(show.slideRIds, remap.rIdByOldRId, remap.removedRIds),
-					}
-				: show;
+		const effective = remap
+			? {
+					...show,
+					slideRIds: remapReferenceList(
+						show.slideRIds,
+						remap.rIdByOldRId,
+						remap.removedRIds,
+						remap.liveRIds,
+					),
+				}
+			: show;
 		return updateCustomShow(
 			effective,
 			oldShows.find(
@@ -264,11 +272,15 @@ export function applySections(
 		const pending = section.slideIds.some((id) => !/^\d+$/.test(id));
 		const current = remap.sldIdsBySection?.get(section.id);
 		if (pending && current) return { ...section, slideIds: current };
-		if (!remap.changed) return section;
+		const { liveSldIds } = remap;
+		if (!remap.changed && section.slideIds.every((id) => liveSldIds?.has(id) ?? true)) {
+			return section;
+		}
 		const slideIds = remapReferenceList(
 			section.slideIds,
 			remap.sldIdByOldSldId,
 			remap.removedSldIds,
+			liveSldIds,
 		);
 		const members = new Set(slideIds);
 		// Preserve the explicitly supplied membership. When it agrees with the live section,
