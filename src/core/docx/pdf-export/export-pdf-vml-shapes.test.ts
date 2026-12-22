@@ -95,3 +95,36 @@ it('keeps unsupported absolute freeform geometry out of the text flow (#657)', a
 	const lines = await pdfGlyphLines(bytes);
 	expect(lines.find(({ text }) => text.startsWith('LINE1'))?.x[0]).toBeCloseTo(70.824, 1);
 });
+
+it('draws a picture fill of a shape with two filled paths', async () => {
+	const zip = new JSZip();
+	zip.file(
+		'[Content_Types].xml',
+		'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+	);
+	zip.file(
+		'word/_rels/document.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/a.png"/></Relationships>',
+	);
+	zip.file(
+		'word/media/a.png',
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+		{ base64: true },
+	);
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:pict><v:shape style="width:75pt;height:75pt" coordsize="100,100" path="m0,0l40,0,40,100,0,100xem60,0l100,0,100,100,60,100xe"><v:fill type="frame" r:id="rId1"/></v:shape></w:pict></w:r></w:p><w:sectPr/></w:body></w:document>`,
+	);
+	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	const { bytes, report } = await exportDocxPdf(loaded.model, {
+		fonts: referenceFonts(),
+		media: loaded.media!,
+	});
+	expect(report.omitted).toEqual([]);
+	const document = await PdfDocument.open(bytes);
+	const content = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(content instanceof PdfStream)) throw new Error('Expected a page content stream');
+	const operators = new TextDecoder().decode(await document.streamBytes(content));
+	expect(operators.match(/ Do\b/g)).toHaveLength(2);
+	expect(operators.match(/W\* n/g)).toHaveLength(2);
+});

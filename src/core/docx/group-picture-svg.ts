@@ -26,7 +26,8 @@ export function docxPartOfHref(href: string): string | undefined {
 	return href.startsWith(DOCX_PART_HREF) ? href.slice(DOCX_PART_HREF.length) : undefined;
 }
 
-const MAX_FILL_PATHS = 1_024;
+/** The picture is drawn once for each. */
+const MAX_FILL_PATHS = 64;
 /** Farther out than any page: a browser draws nothing of a path with such a point. */
 const MAX_COORDINATE = 1_000_000;
 
@@ -66,24 +67,29 @@ export function appendGroupPicture(
 		.filter(Boolean)
 		.join(' ');
 	const group = appendSvg(parent, 'g', transform ? { transform } : {});
-	const clipId = `${idPrefix}-clip`;
-	const clip = appendSvg(defs, 'clipPath', { id: clipId });
-	// Each path is filled by itself with the even-odd rule, as the shape's own outline is.
-	const outlines = fillPathData(picture.fillPaths, w, h);
-	for (const d of outlines) appendSvg(clip, 'path', { d, 'clip-rule': 'evenodd' });
-	if (!outlines.length) appendSvg(clip, 'path', { d: shapePathData(picture.geometry, w, h) });
 	const image = imageRectFromCrop(
 		{ x: 0, y: 0, width: w, height: h },
 		{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...picture.pictureFill?.crop },
 	);
-	appendSvg(appendSvg(group, 'g', { 'clip-path': `url(#${clipId})` }), 'image', {
-		href: `${DOCX_PART_HREF}${picture.partName}`,
-		x: round(image.x),
-		y: round(image.y),
-		width: round(image.width),
-		height: round(image.height),
-		preserveAspectRatio: 'none',
-		...(picture.altText ? { 'aria-label': picture.altText } : {}),
+	// Each path is filled by itself with the even-odd rule, as the shape's own outline is: the picture
+	// once per path, as the PDF export takes one path in a clip.
+	const outlines = fillPathData(picture.fillPaths, w, h);
+	(outlines.length ? outlines : [undefined]).forEach((d, index) => {
+		const id = `${idPrefix}-clip-${index}`;
+		appendSvg(
+			appendSvg(defs, 'clipPath', { id }),
+			'path',
+			d ? { d, 'clip-rule': 'evenodd' } : { d: shapePathData(picture.geometry, w, h) },
+		);
+		appendSvg(appendSvg(group, 'g', { 'clip-path': `url(#${id})` }), 'image', {
+			href: `${DOCX_PART_HREF}${picture.partName}`,
+			x: round(image.x),
+			y: round(image.y),
+			width: round(image.width),
+			height: round(image.height),
+			preserveAspectRatio: 'none',
+			...(picture.altText && !index ? { 'aria-label': picture.altText } : {}),
+		});
 	});
 	const outline = picture.outline && resolvePictureLook(picture, theme)?.outline;
 	if (outline) appendPictureBorder(group, outline, picture.geometry, w, h);

@@ -35,12 +35,12 @@ describe('a VML picture fill', () => {
 	});
 
 	it('leaves the hole of a ring open, and survives paths a co-author made up', () => {
-		const clip = (fillPaths: unknown) => {
+		const drawn = (fillPaths: unknown) => {
 			const svg = createSvg();
 			const defs = appendSvg(svg, 'defs', {});
 			const own = { ...picture, fillPaths } as unknown as GroupPicture;
 			appendGroupPicture(svg, own, 100, 100, defs, 'x', undefined);
-			return buildXml(svg).split('</clipPath>')[0]!;
+			return buildXml(svg);
 		};
 		const square = (at: number, size: number) => [
 			{ op: 'M', x: at, y: at },
@@ -50,9 +50,12 @@ describe('a VML picture fill', () => {
 			{ op: 'Z' },
 		];
 		const path = (commands: unknown) => ({ width: 100, height: 100, commands });
-		const ring = clip([path([...square(0, 100), ...square(25, 50)]), path(square(0, 10))]);
+		const ring = drawn([path([...square(0, 100), ...square(25, 50)]), path(square(0, 10))]);
 		expect(ring.match(/<path/g)).toHaveLength(2);
 		expect(ring.match(/clip-rule="evenodd"/g)).toHaveLength(2);
+		expect(ring.match(/<clipPath/g)).toHaveLength(2);
+		expect(ring.match(/<image/g)).toHaveLength(2);
+		expect(ring).toContain('url(#x-clip-1)');
 		for (const broken of [
 			'x',
 			[null],
@@ -60,7 +63,7 @@ describe('a VML picture fill', () => {
 			[path([{ op: 'M', x: 'a', y: 1 }])],
 			[path(square(0, 1e300))],
 		])
-			expect(clip(broken)).toContain('d="M0 0H100V100H0Z"');
+			expect(drawn(broken)).toContain('d="M0 0H100V100H0Z"');
 	});
 
 	it('is cut to a preset outline, and fills a rectangle', () => {
