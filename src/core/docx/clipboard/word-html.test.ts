@@ -152,7 +152,12 @@ describe('Word clipboard HTML', () => {
 
 	it('keeps fields with their codes and notes as text', () => {
 		const { html } = normalize('word-table-notes');
-		expect(html).toContain('Page <span data-field=" PAGE " data-field-simple="1">1</span></p>');
+		expect(html).toContain(
+			'Page <span data-field-marker="begin"></span>' +
+				'<span data-field-marker="code" data-field-code=" PAGE "></span>' +
+				'<span data-field-marker="separate"></span><span data-field="PAGE">1</span>' +
+				'<span data-field-marker="end"></span></p>',
+		);
 		expect(html).toContain('Text with a note<sup>1</sup></p>');
 		expect(html).toMatch(/<sup>1<\/sup> The\s+footnote text\./);
 		expect(html).not.toMatch(/_ftn|<hr|supportFootnotes|\[1\]/);

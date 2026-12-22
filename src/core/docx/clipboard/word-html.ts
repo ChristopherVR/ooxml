@@ -65,6 +65,17 @@ interface Open {
 	props: PastedRunProperties;
 }
 
+/**
+ * The table cell an open paragraph is in (`body` outside tables), or undefined when no paragraph
+ * is open.
+ */
+function openCell(stack: readonly Open[]): Open | 'body' | undefined {
+	if (!stack.some((entry) => PARAGRAPHS.test(entry.source))) return undefined;
+	let cell: Open | 'body' = 'body';
+	for (const entry of stack) if (entry.source === 'td' || entry.source === 'th') cell = entry;
+	return cell;
+}
+
 /** The paragraph attributes the editor reads, for one Word paragraph. */
 function paragraphAttributes(
 	token: Extract<HtmlToken, { kind: 'open' }>,
@@ -224,18 +235,22 @@ function normalizeTokens(
 		}
 		if (hidden.includes(true)) continue;
 		if (token.kind === 'comment') {
-			out += fields.comment(token.text, stack.length);
+			fields.comment(token.text, out.length, openCell(stack));
 			continue;
 		}
 		if (token.kind === 'text') {
 			if (fields.inCode) fields.addCode(decodeEntities(token.text));
-			else out += token.text;
+			else {
+				const from = out.length;
+				out += token.text;
+				// Line breaks between paragraphs are no part of a field's result.
+				if (/\S/.test(token.text)) fields.text(from, out.length);
+			}
 			continue;
 		}
 		if (token.kind === 'close') {
 			const at = stack.map((entry) => entry.source).lastIndexOf(token.name);
 			if (at < 0) continue;
-			out += fields.closeTo(at);
 			while (stack.length > at) close(stack.pop()!);
 			continue;
 		}
@@ -346,7 +361,6 @@ function normalizeTokens(
 		}
 		stack.push(entry);
 	}
-	out += fields.closeTo(0);
 	while (stack.length) close(stack.pop()!);
-	return out.trim();
+	return fields.finish(out).trim();
 }
