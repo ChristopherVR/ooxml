@@ -13,7 +13,7 @@ import {
 	table,
 	template,
 } from './content-controls/test-fixture';
-import type { Block, Table } from './model';
+import type { Block, Paragraph, Table } from './model';
 
 const NAMES = ['Ada', 'Bob', 'Cyd'];
 const ORDERS = [
@@ -112,7 +112,8 @@ describe('an editable range around repeating items', () => {
 				});
 
 	it('leaves the markers of a range away from the moved items as they are', async () => {
-		const far = paragraph(start + run('Far')) + paragraph(run('Far too')) + end;
+		const far =
+			paragraph(start + run('Far')) + paragraph(run('Far too')) + end + paragraph(run('Between'));
 		const all = sdt(
 			undefined,
 			NAMES.map((name) => sdt(undefined, paragraph(run(name)), item)).join(''),
@@ -120,10 +121,95 @@ describe('an editable range around repeating items', () => {
 		);
 		const loaded = await template(far + all + paragraph(run('After')));
 		const { blocks } = loaded.model;
-		const next = [0, 1, 3, 2, 4, 5].map((index) => blocks[index]!);
+		const next = [0, 1, 2, 4, 3, 5, 6].map((index) => blocks[index]!);
 		const { xml } = await saveAndReload(loaded, { ...loaded.model, blocks: next });
 		expect(xml.indexOf('Bob')).toBeLessThan(xml.indexOf('Ada'));
 		expect(xml.match(/<w:permStart/g)).toHaveLength(1);
 		expect(xml).toMatch(/<\/w:p><w:permEnd w:id="4"\/>/);
+	});
+});
+
+describe('an editable range whose paragraphs are deleted or joined by others', () => {
+	const three = (inside: string) =>
+		sdt(
+			undefined,
+			sdt(undefined, paragraph(run('I1')), item) +
+				start +
+				sdt(undefined, inside, item) +
+				sdt(undefined, paragraph(run('I3')), item),
+			section,
+		) + paragraph(run('After'));
+	const openNames = (blocks: readonly Block[]) =>
+		Object.entries(editable(blocks))
+			.filter(([, ranges]) => ranges.length)
+			.map(([name]) => name);
+	const range = { id: '4', group: 'everyone' };
+
+	it('goes with the item that held its end', async () => {
+		const loaded = await template(three(paragraph(run('I2') + end)));
+		const { blocks } = loaded.model;
+		const { model } = await saveAndReload(loaded, {
+			...loaded.model,
+			blocks: blocks.filter((_, index) => index !== 1),
+		});
+		expect(openNames(model.blocks)).toEqual([]);
+	});
+
+	it.each([
+		['start', 0, ['b', 'c']],
+		['middle', 1, ['a', 'c']],
+		['end', 2, ['a', 'b']],
+	])('still covers the rest when the paragraph at its %s is deleted', async (_name, gone, left) => {
+		const loaded = await template(
+			paragraph(start + run('a')) +
+				paragraph(run('b')) +
+				paragraph(run('c') + end) +
+				paragraph(run('After')) +
+				paragraph(run('Last')),
+		);
+		const { model } = await saveAndReload(loaded, {
+			...loaded.model,
+			blocks: loaded.model.blocks.filter((_, index) => index !== gone),
+		});
+		expect(openNames(model.blocks)).toEqual(left);
+	});
+
+	it.each([
+		['moved', 'After'],
+		['new', 'New'],
+	])('leaves out a paragraph %s between its last one and its end', async (_name, name) => {
+		const loaded = await template(
+			start + paragraph(run('a')) + end + paragraph(run('b')) + paragraph(run('After')),
+		);
+		const [a, b, after] = loaded.model.blocks;
+		const extra: Block =
+			name === 'New' ? { type: 'paragraph', id: 'new', runs: [{ text: 'New' }] } : after!;
+		const { model } = await saveAndReload(loaded, {
+			...loaded.model,
+			blocks: [a!, extra, b!, ...(name === 'New' ? [after!] : [])],
+		});
+		expect(openNames(model.blocks)).toEqual(['a']);
+	});
+
+	it('gives every range an id of its own that Word can read', async () => {
+		const loaded = await template(
+			paragraph('<w:permStart w:id="2147483647" w:edGrp="everyone"/>' + run('a')) +
+				paragraph(run('b') + '<w:permEnd w:id="2147483647"/>') +
+				paragraph(run('c')) +
+				paragraph(run('d')),
+		);
+		const [a, b, c, d] = loaded.model.blocks as Paragraph[];
+		// A range added in the same session has the id the split would have taken.
+		const added = { ...c!, permissions: [{ ...range, id: '1', from: 0, to: 1 }] };
+		const { model, xml } = await saveAndReload(loaded, {
+			...loaded.model,
+			blocks: [b!, a!, added, d!],
+		});
+		expect(openNames(model.blocks)).toEqual(['b', 'a', 'c']);
+		const ids = [...xml.matchAll(/<w:permStart [^>]*?w:id="(\d+)"/g)].map((match) =>
+			Number(match[1]),
+		);
+		expect(new Set(ids).size).toBe(3);
+		expect(Math.max(...ids)).toBeLessThanOrEqual(2147483647);
 	});
 });

@@ -93,6 +93,38 @@ export function permissionRanges(doc: Node): EditableRange[] {
 	return ranges;
 }
 
+const inParagraph = (doc: Node, pos: number) =>
+	doc.resolve(Math.min(pos, doc.content.size)).parent.type.name === 'paragraph';
+
+/**
+ * The ranges after `tr`. One whose whole paragraph was deleted covers nothing until that paragraph
+ * is back (moved, or by undo): its `permissions` say what it covers, not what came in its place.
+ */
+function followRanges(ranges: readonly EditableRange[], tr: Transaction): EditableRange[] {
+	const kept: EditableRange[] = [];
+	const gone: EditableRange[] = [];
+	for (const range of ranges) {
+		const from = tr.mapping.map(range.from, -1);
+		const to = tr.mapping.map(range.to, 1);
+		if (inParagraph(tr.before, range.from) && inParagraph(tr.doc, from))
+			kept.push({ ...range, from, to });
+		else gone.push({ ...range, from, to: from });
+	}
+	if (!gone.length) return kept;
+	const found = permissionRanges(tr.doc).filter(
+		(range) =>
+			gone.some(({ id }) => id === range.id) &&
+			!kept.some(({ id, from, to }) => id === range.id && from <= range.to && to >= range.from),
+	);
+	const waiting = gone.filter(
+		(range, index) =>
+			!inParagraph(tr.doc, range.from) &&
+			!found.some(({ id }) => id === range.id) &&
+			gone.findIndex(({ id }) => id === range.id) === index,
+	);
+	return [...kept, ...found, ...waiting];
+}
+
 /** Whether `user` may edit the range: Word's "Everyone" exception, or the range's own user. */
 export const rangeAllows = (range: EditableRange, user: string): boolean =>
 	range.group === 'everyone' ||
@@ -213,11 +245,7 @@ export function editRestrictionPlugin(
 				tr.getMeta(editRestrictionKey) === 'reset'
 					? permissionRanges(tr.doc)
 					: tr.docChanged
-						? ranges.map((range) => ({
-								...range,
-								from: tr.mapping.map(range.from, -1),
-								to: tr.mapping.map(range.to, 1),
-							}))
+						? followRanges(ranges, tr)
 						: ranges,
 		},
 		// The paragraphs' `permissions` follow the text through edits, so saving and rebuilding the
@@ -232,8 +260,7 @@ export function editRestrictionPlugin(
 			for (const range of ranges) {
 				const size = state.doc.content.size;
 				// A range whose paragraph was deleted has no place in a paragraph now.
-				if (state.doc.resolve(Math.min(range.from, size)).parent.type.name !== 'paragraph')
-					continue;
+				if (!inParagraph(state.doc, range.from)) continue;
 				known.add(range.id ?? '0');
 				// A split leaves one range over two paragraphs: each says which part it holds.
 				const to = Math.min(range.to, size);
@@ -315,7 +342,12 @@ export function setEditableRegion(
 ): ExceptionResult {
 	if (from === to) return { error: 'empty' };
 	const all = editRestrictionKey.getState(state) ?? permissionRanges(state.doc);
-	let next = Math.max(0, ...all.map((range) => Number(range.id) || 0)) + 1;
+	const used = new Set(all.map((range) => Number(range.id)));
+	let last = 0;
+	const newId = () => {
+		while (used.has(++last));
+		return String(last);
+	};
 	const tr = state.tr;
 	let blocked = false;
 	state.doc.nodesBetween(from, to, (node, pos) => {
@@ -339,7 +371,7 @@ export function setEditableRegion(
 		const everyone = own.filter((range) => range.group === 'everyone');
 		const others = own.filter((range) => range.group !== 'everyone');
 		const relative = (range: EditableRange): PermissionRange => ({
-			id: range.id ?? String(next++),
+			id: range.id ?? newId(),
 			...(range.group !== undefined && { group: range.group }),
 			...(range.user !== undefined && { user: range.user }),
 			from: range.from - base,
@@ -356,7 +388,7 @@ export function setEditableRegion(
 			const finish = Math.max(b, ...merged.map((range) => range.to - base));
 			kept = [
 				...rest.map(relative),
-				{ id: merged[0]?.id ?? String(next++), group: 'everyone', from: start, to: finish },
+				{ id: merged[0]?.id ?? newId(), group: 'everyone', from: start, to: finish },
 			];
 		} else {
 			kept = [];
@@ -365,7 +397,7 @@ export function setEditableRegion(
 				if (!touches(range, base + a, base + b) || r.to <= a || r.from >= b) kept.push(r);
 				else {
 					if (r.from < a) kept.push({ ...r, to: a });
-					if (r.to > b) kept.push({ ...r, id: r.from < a ? String(next++) : r.id, from: b });
+					if (r.to > b) kept.push({ ...r, id: r.from < a ? newId() : r.id, from: b });
 				}
 			}
 		}

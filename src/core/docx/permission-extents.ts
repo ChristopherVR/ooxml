@@ -28,7 +28,13 @@ export interface PermissionExtent {
 
 /** A paragraph of the story with the markers in it, or a marker between paragraphs. */
 export type PermissionItem =
-	| { paragraph: XmlElement; markers: XmlElement[]; cell?: CellPlace | undefined }
+	| {
+			paragraph: XmlElement;
+			markers: XmlElement[];
+			cell?: CellPlace | undefined;
+			/** In custom XML around blocks, which the model leaves out. */
+			unmodeled?: true;
+	  }
 	| { paragraph?: undefined; marker: XmlElement };
 
 export interface PermissionStory {
@@ -142,6 +148,7 @@ export function readPermissionStory(story: XmlElement): PermissionStory {
 			joined?: boolean;
 			row?: Row | undefined;
 			cell?: CellPlace | undefined;
+			unmodeled?: true;
 		},
 	): void => {
 		const nodes = Array.from(parent.childNodes).filter(isElement);
@@ -158,15 +165,21 @@ export function readPermissionStory(story: XmlElement): PermissionStory {
 						if (open.has(id)) open.set(id, undefined);
 					}
 			} else if (named(node, 'p') && !at.paragraph) {
-				const paragraph = { paragraph: node, markers: [], cell: at.cell };
+				const paragraph = {
+					paragraph: node,
+					markers: [],
+					cell: at.cell,
+					...(at.unmodeled && { unmodeled: at.unmodeled }),
+				};
 				items.push(paragraph);
 				visit(node, { ...at, row: undefined, paragraph });
 			} else if (named(node, 'tbl')) {
 				const read = tableAsRead(node);
 				visit(read, {
+					...at,
+					row: undefined,
 					table: read,
 					joined: at.joined || read !== node,
-					cell: at.cell,
 				});
 			} else if (named(node, 'tr')) {
 				const grid = wholeNumber(getW(first(first(node, 'trPr'), 'gridBefore'), 'val')) ?? 0;
@@ -181,7 +194,16 @@ export function readPermissionStory(story: XmlElement): PermissionStory {
 					row: undefined,
 					cell: { table: at.table, index, grid, gridEnd: grid + span - 1, outer: at.cell },
 				});
-			} else visit(node, at);
+			} else {
+				// Controls are looked through everywhere, and custom XML around rows and cells.
+				const seen =
+					at.paragraph ||
+					named(node, 'body') ||
+					isSdt(node) ||
+					named(node, 'sdtContent') ||
+					(named(node, 'customXml') && at.table && (at.row || at.cell?.table !== at.table));
+				visit(node, seen ? at : { ...at, unmodeled: true });
+			}
 		}
 	};
 	visit(story, {});
