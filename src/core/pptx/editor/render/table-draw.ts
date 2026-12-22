@@ -177,15 +177,44 @@ function edgeRegion(
 }
 
 function merged(data: PptxTableData, region: CellRect): PptxTableData {
-	return region.startRow === region.endRow && region.startCol === region.endCol
-		? data
-		: mergeCells(
-				[
-					{ row: region.startRow, col: region.startCol },
-					{ row: region.endRow, col: region.endCol },
-				],
-				data,
-			);
+	const { startRow, startCol, endRow, endCol } = region;
+	if (startRow === endRow && startCol === endCol) return data;
+	const next = mergeCells(
+		[
+			{ row: startRow, col: startCol },
+			{ row: endRow, col: endCol },
+		],
+		data,
+	);
+	const alone = data.rows.every((row, r) =>
+		row.cells.every(
+			(cell, c) =>
+				(r === startRow && c === startCol) ||
+				r < startRow ||
+				r > endRow ||
+				c < startCol ||
+				c > endCol ||
+				!cell.text?.trim(),
+		),
+	);
+	if (!alone) return next;
+	// Only the first cell has text: it keeps it as it is, formatting and outer spaces included.
+	const own = data.rows[startRow]!.cells[startCol]!;
+	return {
+		...next,
+		rows: next.rows.map((row, r) =>
+			r === startRow
+				? {
+						...row,
+						cells: row.cells.map((cell, c) => {
+							if (c !== startCol) return cell;
+							const { gridSpan, rowSpan, hMerge, vMerge } = cell;
+							return { ...own, gridSpan, rowSpan, hMerge, vMerge };
+						}),
+					}
+				: row,
+		),
+	};
 }
 
 function withData(

@@ -64,6 +64,14 @@ describe('drawTableStroke', () => {
 		expect(cellOf(next, 1, 1).hMerge).toBe(true);
 	});
 
+	it('keeps the formatted text of the cells it passes, spaces at the end included', () => {
+		const element = table();
+		const textRuns = [{ text: 'Rich ', bold: true }];
+		Object.assign(cellOf(element, 1, 0), { text: 'Rich ', textRuns });
+		const next = draw(element, vertical(0.25, 0, 0.5));
+		expect(cellOf(next, 1, 0)).toMatchObject({ text: 'Rich ', textRuns, gridSpan: 2 });
+	});
+
 	it('splits a row and keeps the table height', () => {
 		const next = draw(table(), horizontal(0.125));
 		expect(next.tableData!.rows.map((row) => row.height)).toEqual([10, 30, 40]);
