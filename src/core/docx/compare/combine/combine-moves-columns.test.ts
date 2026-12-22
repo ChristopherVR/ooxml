@@ -313,6 +313,28 @@ describe('a table one reviewer gave another column', () => {
 		expect(conflicts.text).toBe(1);
 	});
 
+	it('shows a merged table once where one copy only deletes a column', async () => {
+		const merged = '<w:vMerge w:val="restart"/>';
+		const gone = `<w:cellDel ${by('Ann')}/>`;
+		const { model, conflicts } = await combine(
+			table(
+				2,
+				row(cell('A', merged), cell('B', gone)),
+				row(cell('', '<w:vMerge/>'), cell('D', gone)),
+			),
+			table(
+				2,
+				row(cell('A', merged), typedCell(t('B'), ins('Bo', '!'))),
+				row(cell('', '<w:vMerge/>'), cell('D')),
+			),
+		);
+		expect(texts(model)).toHaveLength(1);
+		expect(conflicts.text).toBe(0);
+		expect(new Set(listRevisions(model).map(({ author }) => author))).toEqual(
+			new Set(['Ann', 'Bo']),
+		);
+	});
+
 	it('shows the table twice where the columns cannot be told apart', async () => {
 		const { model, conflicts } = await combine(
 			table(2, row(cell('A'), cell('B'))),

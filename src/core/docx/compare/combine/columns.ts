@@ -44,12 +44,17 @@ const isPlainRow = (table: Table, index: number, width: number): boolean => {
 	);
 };
 
-/** Which cells a table tracks as inserted, deleted or merged, and by whom. */
+/**
+ * Which cells a table tracks as inserted or merged, and by whom. A cell tracked as deleted is still in
+ * its place, so it does not keep the other copy's cells from pairing by position.
+ */
 const cellChanges = (table: Table): string =>
 	JSON.stringify(
 		baseRowIndices(table).map((index) =>
 			table.rows[index]!.map(({ cellRevision }) =>
-				cellRevision ? `${cellRevision.kind} ${originOf(cellRevision)}` : '',
+				cellRevision && cellRevision.kind !== 'cellDelete'
+					? `${cellRevision.kind} ${originOf(cellRevision)}`
+					: '',
 			),
 		),
 	);
@@ -87,8 +92,8 @@ export function matchColumns(
 	{ granularity }: CompareContext,
 ): Columns | 'unmatched' | undefined {
 	const [a, b] = [columnsOf(original), columnsOf(revised)];
-	// Cells of other tables pair by their position, which holds only while both copies changed the
-	// same cells.
+	// Cells of other tables pair by their position, which holds only while both copies inserted
+	// and merged the same cells.
 	if (!a || !b)
 		return original.rows[0]?.length === revised.rows[0]?.length &&
 			cellChanges(original) === cellChanges(revised)
