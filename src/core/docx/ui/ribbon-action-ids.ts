@@ -217,6 +217,7 @@ const LABELS = {
 	'run-direction': 'Run direction',
 	'track-changes': 'Track changes',
 	'compare-documents': 'Compare',
+	'combine-documents': 'Combine',
 	'tracking-options': 'Tracking options',
 	'restrict-editing': 'Restrict editing',
 	'display-for-review': 'Display for review',

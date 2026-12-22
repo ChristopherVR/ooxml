@@ -2753,9 +2753,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       accept and reject this copy (`e2e/docx/compare-documents.spec.ts`). Word 16.0.20625 reads
       the same deleted and inserted words and author as its own Compare and resolves the copy
       both ways (2026-12-15).
-- [ ] **P1** Combine Documents and the accessibility checker remain open. Compare's character
-      mode can split replacements more finely than Word. For `dawn` to `dusk` it shows `awn` and
-      `usk` whereas Word 16.0.20625 marked both whole words.
+- [ ] **P1** Review > Combine merges two reviewed copies of a document: both reviewers' tracked
+      changes, moves and comments stay under their own names, unmarked differences are marked
+      under a chosen name, and the dialog counts the places both copies changed
+      (`docx/compare/combine/combine.test.ts`, `e2e/docx/compare-documents.spec.ts`, neither run
+      yet). Its placement is not measured against Word's Combine. The accessibility checker
+      remains open. Compare's character mode can split replacements more finely than Word. For
+      `dawn` to `dusk` it shows `awn` and `usk` whereas Word 16.0.20625 marked both whole words,
+      while it marked single characters in `colour`/`color`, `harbour`/`harbor` and `grey`/`gray`:
+      four pairs do not settle where Word switches.
 - [x] **P1** Paste Options: click the button or tap Ctrl, then K for Keep Source Formatting,
       M for Merge Formatting or T for Keep Text Only. A plain text paste selects T and disables
       K and M. Paste Special (Ctrl+Alt+V) offers HTML, Formatted Text (RTF) and unformatted text

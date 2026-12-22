@@ -126,3 +126,33 @@ test('a host can open the comparison in another session instead of downloading i
 	await expect(editor).toHaveAttribute('data-docx', 'true');
 	expect(downloads).toEqual([]);
 });
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
+	test(`${framework}: Combine keeps the changes of two reviewed copies`, async ({ page }) => {
+		const { editor, dialog, original, revised } = await openComparison(page, framework);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await editor.getByRole('button', { name: 'Combine', exact: true }).click();
+		await expect(dialog.getByRole('dialog')).toContainText('Combine Documents');
+		await dialog.getByLabel('Use current document as').selectOption('both');
+		await dialog
+			.getByLabel('Original document', { exact: true })
+			.setInputFiles(docx('original.docx', original.bytes));
+		await dialog
+			.getByLabel('Revised document', { exact: true })
+			.setInputFiles(docx('revised.docx', revised.bytes));
+		await dialog.getByLabel('Label unmarked changes with').fill('Harbour editor');
+		await dialog.getByRole('button', { name: 'Combine', exact: true }).click();
+		await expect(dialog.locator('ins')).toContainText('dusk');
+		await expect(dialog.locator('del')).toContainText('dawn');
+		await expect(dialog.locator('.dve-compare-reviewers')).toContainText(
+			'Changes by Harbour editor',
+		);
+		const saved = page.waitForEvent('download');
+		await dialog.getByRole('button', { name: 'Download combined document' }).click();
+		const download = await saved;
+		expect(download.suggestedFilename()).toBe('Combined.docx');
+		await reopenDocument(page, 'Combined.docx', await readFile(await download.path()));
+		const { xml } = await savedDocument(page, 'combined.docx');
+		expect(xml).toContain('w:author="Harbour editor"');
+	});

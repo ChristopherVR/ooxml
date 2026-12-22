@@ -165,7 +165,7 @@ export type RibbonAction =
 				| 'next';
 	  }
 	| { type: 'reviewDisplay'; value: ReviewDisplayMode }
-	| { type: 'compareDocuments' }
+	| { type: 'compareDocuments'; combine?: true }
 	/** Show Markup: `formatting`, `all-reviewers` or `author:<name>` toggles what is marked. */
 	| { type: 'reviewMarkup'; value: string }
 	| { type: 'comments'; key: 'toggle' | 'add' | 'delete' | 'previous' | 'next' }

@@ -1,6 +1,8 @@
 import {
+	combineDocuments,
 	compareDocuments,
 	revisionSpans,
+	type CombineDocumentsResult,
 	type CompareDocumentsOptions,
 	type CompareDocumentsResult,
 	type UncomparedDocumentPart,
@@ -88,15 +90,73 @@ function preview(result: CompareDocumentsResult, locale: EditorLocale): HTMLElem
 	return output;
 }
 
-/** Compare operates on copies. The host may open the resulting DOCX in a separate editing
- * session. By default the browser downloads it, keeping even unsaved edits in the source. */
-export function openCompareDialog(core: EditorCore): void {
+/** Who changed what in a combination, and where both copies changed the same place. */
+function reviewerSummary(result: CombineDocumentsResult, locale: EditorLocale): HTMLElement {
+	const list = document.createElement('ul');
+	list.className = 'dve-compare-reviewers';
+	const add = (text: string) => {
+		const item = document.createElement('li');
+		item.textContent = text;
+		list.append(item);
+	};
+	for (const { author, changes } of result.reviewers)
+		add(translateTemplate(locale, 'Changes by {author}: {count}', { author, count: changes }));
+	const { text, formatting } = result.conflicts;
+	if (text)
+		add(
+			translateTemplate(locale, 'Places changed in both documents, both versions kept: {count}', {
+				count: text,
+			}),
+		);
+	if (formatting)
+		add(
+			translateTemplate(locale, 'Formatting changed in both documents, one kept: {count}', {
+				count: formatting,
+			}),
+		);
+	return list;
+}
+
+/** The words each of the two commands uses in the one dialog. */
+const COMMANDS = {
+	compare: {
+		title: 'Compare Documents',
+		notice:
+			'Existing revisions are accepted in the comparison copy. Both source documents stay unchanged.',
+		run: 'Compare',
+		download: 'Download comparison',
+		busy: 'Comparing documents…',
+		failed: 'Unable to compare these documents. Check that both files are valid DOCX documents.',
+		author: 'Label changes with',
+		fileName: 'Comparison.docx',
+	},
+	combine: {
+		title: 'Combine Documents',
+		notice:
+			'Tracked changes from both documents are kept under their reviewers. Both source documents stay unchanged.',
+		run: 'Combine',
+		download: 'Download combined document',
+		busy: 'Combining documents…',
+		failed: 'Unable to combine these documents. Check that both files are valid DOCX documents.',
+		author: 'Label unmarked changes with',
+		fileName: 'Combined.docx',
+	},
+} as const;
+
+/** Review > Compare or Combine. Both operate on copies. The host may open the resulting DOCX in a
+ * separate editing session. By default the browser downloads it, keeping even unsaved edits in the source. */
+export function openCompareDialog(
+	core: EditorCore,
+	command: 'compare' | 'combine' = 'compare',
+): void {
+	const words = COMMANDS[command];
+	const combining = command === 'combine';
 	const frame = core.element.shadowRoot?.querySelector('.dve-frame');
 	const permitted = () =>
-		!core.viewOptions.customization.hiddenActions.includes('compare-documents');
+		!core.viewOptions.customization.hiddenActions.includes(`${command}-documents`);
 	if (!frame || !permitted() || core.loading || frame.querySelector('.dve-compare-dialog')) return;
 	const { locale, loadGeneration } = core;
-	const dialog = createDialogShell('Compare Documents', 'dve-format-dialog dve-compare-dialog');
+	const dialog = createDialogShell(words.title, 'dve-format-dialog dve-compare-dialog');
 	const style = document.createElement('style');
 	style.textContent = css;
 	const mode = selectOf([
@@ -131,23 +191,27 @@ export function openCompareDialog(core: EditorCore): void {
 		return { key, wrapper, input };
 	});
 	const notice = document.createElement('p');
-	notice.textContent =
-		'Existing revisions are accepted in the comparison copy. Both source documents stay unchanged.';
+	notice.textContent = words.notice;
+	const formattingFrom = selectOf([
+		['original', 'Original document'],
+		['revised', 'Revised document'],
+	]);
 	const form = document.createElement('fieldset');
 	form.className = 'dve-compare-options';
 	form.append(
 		labelled('Use current document as', mode),
 		originalLabel,
 		revisedLabel,
-		row(labelled('Label changes with', author), labelled('Show changes at', granularity)),
+		row(labelled(words.author, author), labelled('Show changes at', granularity)),
+		...(combining ? [labelled('Keep formatting from', formattingFrom)] : []),
 		fieldset('Comparison settings', ...checks.map(({ wrapper }) => wrapper)),
 		notice,
 	);
 	const status = document.createElement('p');
 	status.setAttribute('role', 'status');
 	const output = document.createElement('div');
-	const compare = dialogButton('Compare', true);
-	const download = dialogButton('Download comparison', true);
+	const compare = dialogButton(words.run, true);
+	const download = dialogButton(words.download, true);
 	const cancel = dialogButton('Close');
 	const back = dialogButton('Back');
 	dialog.append(style, form, status, output, dialogActions(back, compare, download, cancel));
@@ -158,8 +222,9 @@ export function openCompareDialog(core: EditorCore): void {
 	};
 	mode.addEventListener('change', modeChanged);
 	modeChanged();
-	let result: CompareDocumentsResult | undefined;
-	function showResult(next?: CompareDocumentsResult) {
+	type Result = CompareDocumentsResult | CombineDocumentsResult;
+	let result: Result | undefined;
+	function showResult(next?: Result) {
 		result = next;
 		form.hidden = compare.hidden = Boolean(next);
 		download.hidden = back.hidden = !next;
@@ -172,6 +237,7 @@ export function openCompareDialog(core: EditorCore): void {
 			'Insertions: {i}   Deletions: {d}   Formatting changes: {f}',
 			{ i, d, f },
 		);
+		if ('reviewers' in next) output.append(reviewerSummary(next, locale));
 		output.append(preview(next, locale));
 		download.focus();
 	}
@@ -188,7 +254,7 @@ export function openCompareDialog(core: EditorCore): void {
 	});
 	download.addEventListener('click', () => {
 		if (!current() || !result) return close();
-		openGeneratedDocument(core.element, result.bytes, 'Comparison.docx', 'openComparedDocument');
+		openGeneratedDocument(core.element, result.bytes, words.fileName, 'openComparedDocument');
 		close();
 	});
 	compare.addEventListener('click', async () => {
@@ -200,7 +266,7 @@ export function openCompareDialog(core: EditorCore): void {
 			return;
 		}
 		form.disabled = compare.disabled = true;
-		status.textContent = translate(locale, 'Comparing documents…');
+		status.textContent = translate(locale, words.busy);
 		try {
 			if (first === null || second === null) await core.pendingWordDesign;
 			if (!current()) return close();
@@ -208,19 +274,22 @@ export function openCompareDialog(core: EditorCore): void {
 				file ? file.arrayBuffer() : saveEditorModel(core, modelToSave(core), 'merged');
 			const [before, after] = await Promise.all([bytes(first), bytes(second)]);
 			if (!current()) return close();
-			const compared = await compareDocuments(before, after, {
+			const options: CompareDocumentsOptions = {
 				author: author.value.trim() || core.reviewAuthor,
 				granularity: granularity.value === 'character' ? 'character' : 'word',
 				...Object.fromEntries(checks.map(({ key, input }) => [key, input.checked])),
-			});
+			};
+			const compared = combining
+				? await combineDocuments(before, after, {
+						...options,
+						keepFormattingFrom: formattingFrom.value === 'revised' ? 'revised' : 'original',
+					})
+				: await compareDocuments(before, after, options);
 			if (!current()) return close();
 			showResult(compared);
 		} catch {
 			if (!current()) return close();
-			status.textContent = translate(
-				locale,
-				'Unable to compare these documents. Check that both files are valid DOCX documents.',
-			);
+			status.textContent = translate(locale, words.failed);
 		} finally {
 			form.disabled = compare.disabled = false;
 		}

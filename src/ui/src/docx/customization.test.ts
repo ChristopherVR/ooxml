@@ -52,7 +52,13 @@ describe('<docx-editor> customization', () => {
 		const resolved = resolveWordCustomization({
 			capabilities: { print: false, copy: false, open: false, settings: false },
 		});
-		expect(resolved.hiddenActions).toEqual(['print', 'cut', 'copy', 'compare-documents']);
+		expect(resolved.hiddenActions).toEqual([
+			'print',
+			'cut',
+			'copy',
+			'compare-documents',
+			'combine-documents',
+		]);
 		expect([...resolved.fileCommands]).toEqual(['print', 'new', 'open']);
 		expect([...resolved.backstagePages]).toEqual(['print', 'new', 'open', 'options']);
 		expect([...resolved.shortcuts]).toEqual(['print']);

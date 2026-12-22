@@ -16,6 +16,11 @@ the returned bytes in a separate editor session. Disabling any of the `review`, 
 The preview shows body text only. Inspect the downloaded document for headers, notes, drawings
 and other stories. Word may group neighbouring letters differently at character level.
 
+**Review > Combine** merges two reviewed copies of one document, as Word's Combine does. The same
+dialog opens: pick the original and the revised copy, choose the name for changes neither copy
+tracked and which copy's formatting wins, then download `Combined.docx`. The result lists how many
+changes each reviewer made and how many places both copies changed.
+
 ## In code
 
 `compareDocuments(original, revised, options)` is Word's Review > Compare: it returns a new DOCX
@@ -253,6 +258,33 @@ the original document did not specify a break type explicitly.
 
 A single otherwise unchanged move to or from the final body paragraph keeps the separate
 tracked paragraph breaks that Word uses.
+
+## Combining two reviewed copies
+
+`combineDocuments(original, revised, options)` keeps the tracked changes of both copies under their
+own authors and dates, where Compare accepts them first. It takes Compare's options and
+`keepFormattingFrom` (`'original'` by default), and returns Compare's result with `reviewers` (the
+changes per author) and `conflicts`. The code is in `src/core/docx/compare/combine/` and runs on
+the same engine:
+
+- The text both copies started from (everything except tracked insertions) is aligned first. A
+  deletion by either copy is kept on that text, and both copies' insertions are kept at their place,
+  the original's first. A change both copies hold alike is shown once.
+- Text that differs without a tracked change in either copy is marked as a change by
+  `options.author`, as Compare marks it.
+- Moves keep their linked halves. A move whose other half could not be kept becomes a plain deletion
+  or insertion.
+- Text takes one formatting change. When both copies formatted the same text differently, the copy
+  named by `keepFormattingFrom` wins and `conflicts.formatting` counts the place.
+  `conflicts.text` counts the places where both copies inserted their own text, and moves that came
+  apart; both versions stay in the result, for the reader to accept or reject.
+- Comments of both copies are kept; one both copies hold is not repeated.
+
+Limits: text one reviewer inserted into text the other moved stays at the old place. A column
+insertion tracked in only one copy, or a table the writer cannot restructure, shows the table
+deleted and inserted whole. With `compareHeaders: false` the result has the revised copy's headers
+only. Text both copies deleted carries one reviewer's name, the revised copy's. Placement has not
+been measured against Word's own Combine.
 
 ## Checking against Word
 

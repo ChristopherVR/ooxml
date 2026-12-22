@@ -34,6 +34,10 @@
 	font-size: 14px;
 	line-height: 1.55;
 }
+.dve-compare-reviewers {
+	margin: 0 0 12px;
+	padding-inline-start: 20px;
+}
 .dve-compare-preview ins {
 	color: var(--blue);
 }

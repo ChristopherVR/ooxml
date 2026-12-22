@@ -61,7 +61,8 @@ export function routeRibbonAction(
 		const generation = core.loadGeneration;
 		void import('./compare-dialog')
 			.then(({ openCompareDialog }) => {
-				if (generation === core.loadGeneration && core.element.isConnected) openCompareDialog(core);
+				if (generation === core.loadGeneration && core.element.isConnected)
+					openCompareDialog(core, action.combine ? 'combine' : 'compare');
 			})
 			.catch((error: unknown) => core.host.reportError(error));
 		return;

@@ -8,6 +8,68 @@ const labels = {
 		'Comparar documentos',
 		'比较文档',
 	],
+	Combine: ['Combiner', 'Kombinieren', 'Combinar', '合并'],
+	'Combine Documents': [
+		'Combiner des documents',
+		'Dokumente kombinieren',
+		'Combinar documentos',
+		'合并文档',
+	],
+	'Keep formatting from': [
+		'Conserver la mise en forme de',
+		'Formatierung beibehalten aus',
+		'Mantener el formato de',
+		'保留以下文档的格式',
+	],
+	'Label unmarked changes with': [
+		'Attribuer les modifications non marquées à',
+		'Nicht markierte Änderungen kennzeichnen mit',
+		'Etiquetar cambios sin marcar con',
+		'未标记的更改的标签为',
+	],
+	'Tracked changes from both documents are kept under their reviewers. Both source documents stay unchanged.':
+		[
+			'Les modifications suivies des deux documents sont conservées sous le nom de leur relecteur. Les deux documents sources restent inchangés.',
+			'Die nachverfolgten Änderungen beider Dokumente bleiben unter ihren Bearbeitern erhalten. Beide Quelldokumente bleiben unverändert.',
+			'Los cambios con seguimiento de ambos documentos se conservan con el nombre de su revisor. Los dos documentos de origen se mantienen intactos.',
+			'两个文档中的修订均保留在各自审阅者名下。两个源文档均保持不变。',
+		],
+	'Combining documents…': [
+		'Combinaison en cours…',
+		'Dokumente werden kombiniert…',
+		'Combinando documentos…',
+		'正在合并文档…',
+	],
+	'Download combined document': [
+		'Télécharger le document combiné',
+		'Kombiniertes Dokument herunterladen',
+		'Descargar documento combinado',
+		'下载合并后的文档',
+	],
+	'Unable to combine these documents. Check that both files are valid DOCX documents.': [
+		'Combinaison impossible. Vérifiez que les deux fichiers sont des documents DOCX valides.',
+		'Kombinieren fehlgeschlagen. Überprüfen Sie, ob beide Dateien gültige DOCX-Dokumente sind.',
+		'No se pueden combinar los documentos. Compruebe que ambos archivos son documentos DOCX válidos.',
+		'无法合并这些文档。请检查两个文件是否都是有效的 DOCX 文档。',
+	],
+	'Changes by {author}: {count}': [
+		'Modifications de {author} : {count}',
+		'Änderungen von {author}: {count}',
+		'Cambios de {author}: {count}',
+		'{author} 的更改：{count}',
+	],
+	'Places changed in both documents, both versions kept: {count}': [
+		'Endroits modifiés dans les deux documents, les deux versions conservées : {count}',
+		'In beiden Dokumenten geänderte Stellen, beide Fassungen beibehalten: {count}',
+		'Lugares cambiados en ambos documentos, se conservan las dos versiones: {count}',
+		'两个文档均有更改的位置（保留两个版本）：{count}',
+	],
+	'Formatting changed in both documents, one kept: {count}': [
+		'Mise en forme modifiée dans les deux documents, une seule conservée : {count}',
+		'In beiden Dokumenten geänderte Formatierung, eine beibehalten: {count}',
+		'Formato cambiado en ambos documentos, se conserva uno: {count}',
+		'两个文档均更改了格式（保留其中一个）：{count}',
+	],
 	'Original document': ['Document original', 'Originaldokument', 'Documento original', '原文档'],
 	'Revised document': [
 		'Document révisé',
