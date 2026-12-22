@@ -17,6 +17,7 @@ import type {
 	WordCustomization,
 	OnlineVideoSearchProvider,
 	WordBuildingBlocksStore,
+	WordFieldFileSource,
 } from 'docx-web-component';
 import type { EditorAssistantOptions } from 'ooxml-ui/bindings/assistant';
 import { useEditorAssistant } from 'ooxml-ui/bindings/assistant/vue';
@@ -71,6 +72,7 @@ export const WordEditor = withOfficeDefaults(
 			onlineVideoHosts: Array as unknown as PropType<readonly string[] | null>,
 			onlineVideoSearch: Object as PropType<OnlineVideoSearchProvider | null>,
 			buildingBlocksStore: Object as PropType<WordBuildingBlocksStore | null>,
+			fieldFileSource: Function as PropType<WordFieldFileSource | null>,
 			documentSigner: Object as PropType<PackageSigner | null>,
 			fonts: Array as PropType<HostFontsOption>,
 			clockDefaults: Object as PropType<ClockFieldDefaults>,

@@ -43,6 +43,7 @@ import type {
 	RibbonAddInCommandDetail,
 	RibbonAddInTab,
 	WordBuildingBlocksStore,
+	WordFieldFileSource,
 	WordCustomization,
 } from 'docx-web-component';
 import { createBindingController, followStore } from 'ooxml-ui/bindings';
@@ -107,6 +108,7 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalInput() readonly onlineVideoHosts = input<readonly string[] | null>();
 	@SignalInput() readonly onlineVideoSearch = input<OnlineVideoSearchProvider | null>();
 	@SignalInput() readonly buildingBlocksStore = input<WordBuildingBlocksStore | null>();
+	@SignalInput() readonly fieldFileSource = input<WordFieldFileSource | null>();
 	@SignalInput() readonly documentSigner = input<PackageSigner | null>();
 	@SignalInput() readonly fonts = input<HostFontsOption>();
 	@SignalInput() readonly clockDefaults = input<ClockFieldDefaults>();

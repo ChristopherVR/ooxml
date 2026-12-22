@@ -7,6 +7,7 @@ import { docxCollaborationStack } from './collaboration-loader';
 import type { DocumentModel, ReviewDisplayMode } from 'ooxml-core/docx';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import type { WordBuildingBlocksStore } from './building-blocks-shared';
+import type { WordFieldFileSource } from './included-files';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
 import { createDocument, onDocxChartPainter, onDocxDiagramPreview } from 'ooxml-core/docx';
@@ -142,6 +143,18 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	}
 	set buildingBlocksStore(value: WordBuildingBlocksStore | null | undefined) {
 		this.core.buildingBlocks.store = value ?? undefined;
+	}
+
+	/**
+	 * Opens the files that INCLUDETEXT and INCLUDEPICTURE fields name, for Update Field. The editor
+	 * opens none itself: without this function those fields keep their saved result. The names come
+	 * from the document, so check each one before reading it.
+	 */
+	get fieldFileSource(): WordFieldFileSource | undefined {
+		return this.core.fieldFileSource;
+	}
+	set fieldFileSource(value: WordFieldFileSource | null | undefined) {
+		this.core.fieldFileSource = value ?? undefined;
 	}
 
 	/**

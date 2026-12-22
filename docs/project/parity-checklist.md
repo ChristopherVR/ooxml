@@ -2213,13 +2213,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       separators. Thin and narrow no-break spaces count as text; regular no-break space,
       four-per-em space and ideographic space separate words without contributing to the
       character count without spaces (`docx/statistic-fields.test.ts`, measured in Word 16).
-- [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
-      FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
+- [ ] **P2** Fields an update leaves as saved: LINK, DATABASE, FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
       FILENAME of an unnamed document, DOCVARIABLE with unsupported switches and other fields this
       editor does not compute. An explicit update shows a formula naming a missing bookmark as
       Word's bold `!Undefined Bookmark, NAME`, and a result without a `\#` picture takes the dollar
       sign and digit grouping of the cells it reads (`$1,010.00`; `docx/formula-table.test.ts`,
-      Word 16.0.20625). Still open there: a result with more digits than four takes two decimals
+      Word 16.0.20625). INCLUDETEXT and INCLUDEPICTURE update when the host sets
+      `fieldFileSource`; without it they keep their result, and DDE and DDEAUTO are refused by
+      design (`docs/docx/dev/field-files.md`, `ui/src/docx/included-files.test.ts`, not compared
+      with Word). Open there: pictures, notes, list numbers and missing styles of an included
+      file, the XML switches, and file names from a nested field. Still open for formulas: a result with more digits than four takes two decimals
       where Word keeps the operands' scale (`$5.00 / $7.25` is `$0.6897`), a formula naming a bookmark in a header,
       footer or note keeps its saved result, and `SUM(Missing)` (Word: `!Syntax Error`) keeps its
       saved result. Bookmark

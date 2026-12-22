@@ -292,6 +292,10 @@ export {
 export { refreshComputedFields } from './field-updates';
 export { PAGE_FIELD_NAMES, pageFieldResult } from './page-field-result';
 export type { FormulaReferences } from './formula-table';
+export type { IncludeField, IncludeLoss } from './include-fields';
+
+/** Loads the reader of INCLUDETEXT and INCLUDEPICTURE, for an update with a host's files. */
+export const loadIncludeFields = () => import('./include-fields');
 
 /** Loads the table references of `=` formulas (ABOVE, LEFT, A1...), which Update Field reads. */
 export async function loadFormulaTableReferences(): Promise<

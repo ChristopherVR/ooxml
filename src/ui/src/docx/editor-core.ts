@@ -8,6 +8,7 @@ import { ProductVba } from '../vba/product';
 import { wordOutputExtension } from './file-commands';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
+import type { WordFieldFileSource } from './included-files';
 import type { signature } from 'ooxml-core/opc';
 import type { DocxDecoration, DocxFieldShading } from 'ooxml-core/docx/ui';
 type PackageSigner = signature.PackageSigner;
@@ -232,6 +233,8 @@ export class EditorCore {
 	onlineVideoSearch: OnlineVideoSearchProvider | undefined = undefined;
 	/** Building blocks shared by every document, kept in the host's `buildingBlocksStore`. */
 	readonly buildingBlocks = new SharedBuildingBlocks(() => this.refreshControls());
+	/** The host's files for INCLUDETEXT and INCLUDEPICTURE; without it no update asks for one. */
+	fieldFileSource: WordFieldFileSource | undefined;
 	/** The host's signing key for Sign (bring your own: a certificate and a sign function). */
 	documentSigner: PackageSigner | undefined = undefined;
 	/**
@@ -337,6 +340,7 @@ export class EditorCore {
 			refresh: () => this.refreshControls(),
 			relayout: () => this.pages.relayout(),
 			clockDefaults: () => this.clockDefaults,
+			fieldFileSource: () => this.fieldFileSource,
 			fileName: () => {
 				const name = this.shell.chrome?.fileName;
 				return name && name !== DEFAULT_FILE_NAME ? name : undefined;

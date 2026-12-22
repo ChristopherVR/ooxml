@@ -11,6 +11,7 @@ export { prepareDocxCollaboration } from './collaboration-loader';
 export type { MailMergeEmailMessage, MailMergeEmailProvider } from './mailings/email-provider';
 export type { OnlineVideoSearchProvider, OnlineVideoSearchResult } from './online-video-search';
 export type { WordBuildingBlocksStore } from './building-blocks-shared';
+export type { WordFieldFileRequest, WordFieldFileSource } from './included-files';
 export { createYouTubeVideoSearch, type YouTubeVideoSearchOptions } from './online-video-youtube';
 export type {
 	WordAlignment,

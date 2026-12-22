@@ -150,7 +150,7 @@ const tabs = [
 
 `reviewDisplay` 变更时也会转发。使用 `final` 可在无标记模式下打开文档，包括只读预览。
 
-其他属性以各自的名称转发，所有绑定均相同：`documentModel`、`readOnly`、`locale`、`theme`、`showThumbnails`、`atomicFields`、`highlightEditableControls`、`contentLockAllowsFormatting`、`fieldShading`、`decorations`、`readAloud`、`showToolbar`、`hiddenActions`、`ribbonAddIns`、`collaboration`、`storage`、`fileProviders`、`onlineVideoHosts`、`onlineVideoSearch`、`buildingBlocksStore`、`documentSigner`、`fonts`、`limits` 和 `customization`。它们的含义见[元素 API](/zh/api)。完整列表是共享契约（`viewers/docx/packages/bindings/src/contract.ts`）中的 `EDITOR_PROP_KEYS`。
+其他属性以各自的名称转发，所有绑定均相同：`documentModel`、`readOnly`、`locale`、`theme`、`showThumbnails`、`atomicFields`、`highlightEditableControls`、`contentLockAllowsFormatting`、`fieldShading`、`decorations`、`readAloud`、`showToolbar`、`hiddenActions`、`ribbonAddIns`、`collaboration`、`storage`、`fileProviders`、`onlineVideoHosts`、`onlineVideoSearch`、`buildingBlocksStore`、`fieldFileSource`、`documentSigner`、`fonts`、`limits` 和 `customization`。它们的含义见[元素 API](/zh/api)。完整列表是共享契约（`viewers/docx/packages/bindings/src/contract.ts`）中的 `EDITOR_PROP_KEYS`。
 
 | 元素事件               | React / Solid / 原生 JS 选项   | Vue 事件               | Angular 输出          | Svelte 回调             |
 | ---------------------- | ------------------------------ | ---------------------- | --------------------- | ----------------------- |

@@ -40,6 +40,7 @@ import type {
 	ReviewDisplayMode,
 	OnlineVideoSearchProvider,
 	WordBuildingBlocksStore,
+	WordFieldFileSource,
 } from 'docx-web-component';
 import {
 	angularOutputs,
@@ -108,6 +109,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() onlineVideoHosts?: readonly string[] | null;
 	@Input() onlineVideoSearch?: OnlineVideoSearchProvider | null;
 	@Input() buildingBlocksStore?: WordBuildingBlocksStore | null;
+	@Input() fieldFileSource?: WordFieldFileSource | null;
 	@Input() documentSigner?: PackageSigner | null;
 	@Input() fonts?: HostFontsOption;
 	@Input() clockDefaults?: ClockFieldDefaults;

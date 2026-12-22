@@ -15,6 +15,7 @@ import {
 import { editorFields, loadWordReferences, type EditorField } from 'ooxml-core/docx/ui';
 import { createCanvasMeasurer } from './canvas-measurer';
 import { refreshFieldResults } from './field-update';
+import type { IncludedFilesHost, WordFieldFileSource } from './included-files';
 import type { InsertControllerHost } from './insert-controller';
 import { translate, type EditorLocale } from './localization';
 import { docToModel } from './model-adapter';
@@ -79,7 +80,13 @@ function lazyPagination(model: () => DocumentModel, options: LayoutReviewOptions
  */
 export async function updateBodyFields(
 	view: EditorView,
-	host: Pick<InsertControllerHost, 'view' | 'model' | 'reportError' | 'fileName' | 'clockDefaults'>,
+	host: Pick<
+		InsertControllerHost,
+		'view' | 'model' | 'reportError' | 'fileName' | 'clockDefaults'
+	> & {
+		/** The application's files for INCLUDETEXT and INCLUDEPICTURE; both keep their result without. */
+		files?: IncludedFilesHost & { source: WordFieldFileSource };
+	},
 	locale: EditorLocale,
 	fields?: readonly EditorField[],
 ): Promise<void> {
@@ -101,6 +108,13 @@ export async function updateBodyFields(
 		const tables = instructions.some((instr) => instr.trim().startsWith('='))
 			? await loadFormulaTableReferences()
 			: undefined;
+		const { files } = host;
+		const included =
+			files && instructions.some((instr) => /^\W*(?:INCLUDE|IMPORT)/i.test(instr))
+				? await (
+						await import('./included-files')
+					).loadIncludedFiles(original, fields, files.source, host.model(), locale)
+				: undefined;
 		if (host.view() !== view || original !== view.state.doc || !view.editable) {
 			host.reportError(new Error(translate(locale, 'fieldUpdate.changed')));
 			return;
@@ -113,6 +127,10 @@ export async function updateBodyFields(
 			model = docToModel(tr.doc, model, checkpoint);
 			checkpoint = tr.doc;
 		};
+		if (included && files) {
+			included.apply(tr, model, files);
+			readEdits();
+		}
 		const clockDefaults = host.clockDefaults?.();
 		const clock = { now: new Date(), ...(clockDefaults && { clockDefaults }) };
 		const { pageOf, pages } = lazyPagination(() => model, clock);
@@ -123,7 +141,12 @@ export async function updateBodyFields(
 			...(pictures && { numberPicture: pictures }),
 			...(tables && { tableReferences: tables }),
 			...(fileName && { fileName }),
-			...(fields && { ranges: fields.map((field) => field.result ?? field) }),
+			...(fields && {
+				ranges: fields.map((field) => {
+					const { from, to } = field.result ?? field;
+					return { from: tr.mapping.map(from, -1), to: tr.mapping.map(to, 1) };
+				}),
+			}),
 		});
 		if (loaded) {
 			readEdits();
@@ -136,7 +159,10 @@ export async function updateBodyFields(
 				refreshTableOfContents(tr, model, undefined, label);
 			}
 		if (tr.docChanged) view.dispatch(closeHistory(tr));
-		else if (!fields) host.reportError(new Error(translate(locale, 'fieldUpdate.none')));
+		const notice = included?.message();
+		if (notice) host.reportError(new Error(notice));
+		else if (!tr.docChanged && !fields)
+			host.reportError(new Error(translate(locale, 'fieldUpdate.none')));
 	} catch (error) {
 		host.reportError(error instanceof Error ? error : new Error(String(error)));
 	}

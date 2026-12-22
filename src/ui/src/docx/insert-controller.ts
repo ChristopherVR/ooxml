@@ -58,6 +58,7 @@ import { EquationController } from './equation-controller';
 import type { RibbonAction } from './ribbon';
 import { translate, translateUiText, type EditorLocale } from './localization';
 import { pickOfficeSymbol } from '../form/symbol-picker';
+import type { WordFieldFileSource } from './included-files';
 import { insertPlainText } from './insert-text-commands';
 import { insertLocalDrawing } from './insert-local-drawing';
 import { captureScreenshotFile } from '../form/display-clipping';
@@ -113,6 +114,8 @@ export interface InsertControllerHost {
 	/** The file's name as the host gave it, for FILENAME; undefined for an unnamed document. */
 	fileName?(): string | undefined;
 	clockDefaults?(): ClockFieldDefaults | undefined;
+	/** Opens the files that INCLUDETEXT and INCLUDEPICTURE name, when the application can. */
+	fieldFileSource?(): WordFieldFileSource | undefined;
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
@@ -445,7 +448,14 @@ export class InsertController {
 
 	/** Update Field for `fields` of `view`, or for every field of the body. */
 	updateFields(view: EditorView, fields?: readonly EditorField[]): Promise<void> {
-		return updateBodyFields(view, this.host, this.locale, fields);
+		const source = this.host.fieldFileSource?.();
+		const host = source
+			? {
+					...this.host,
+					files: { ...this.sectionsHost(), source, contentWidth: () => this.host.contentWidth() },
+				}
+			: this.host;
+		return updateBodyFields(view, host, this.locale, fields);
 	}
 
 	handleClick(view: EditorView, pos: number, event: MouseEvent): boolean {

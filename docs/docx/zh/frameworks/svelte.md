@@ -66,6 +66,7 @@ npm install docx-svelte-viewer
 | `onlineVideoHosts`            | `string[] \| null`                           | `null`             | “插入 > 联机视频”可以嵌入的站点。                                                                               |
 | `onlineVideoSearch`           | `OnlineVideoSearchProvider \| null`          | `null`             | 宿主的视频搜索。                                                                                                |
 | `buildingBlocksStore`         | `WordBuildingBlocksStore \| null`            | `null`             | 所有文档共享的构建基块。                                                                                        |
+| `fieldFileSource`             | `WordFieldFileSource \| null`                | `null`             | 更新域时打开 INCLUDETEXT 和 INCLUDEPICTURE 指定的文件。                                                         |
 | `documentSigner`              | `PackageSigner \| null`                      | `null`             | 用于“签名”的签名密钥。                                                                                          |
 | `fonts`                       | `HostFontsOption`                            | 无                 | 在排版前注册、并在 PDF 导出中嵌入的字体文件。                                                                   |
 | `limits`                      | `DocxLoadLimits`                             | 核心默认值         | 之后加载所使用的包限制。                                                                                        |

@@ -31,6 +31,7 @@ import {
 	type WordCustomization,
 	type OnlineVideoSearchProvider,
 	type WordBuildingBlocksStore,
+	type WordFieldFileSource,
 } from 'docx-web-component';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
@@ -135,6 +136,8 @@ export interface EditorProps {
 	onlineVideoSearch?: OnlineVideoSearchProvider | null | undefined;
 	/** The host's store for building blocks shared by every document; `null` or omitted keeps them per document. */
 	buildingBlocksStore?: WordBuildingBlocksStore | null | undefined;
+	/** Opens the files INCLUDETEXT and INCLUDEPICTURE name; `null` or omitted keeps their saved results. */
+	fieldFileSource?: WordFieldFileSource | null | undefined;
 	/** The host's signing key for Sign (a certificate and a sign function); `null` or omitted disables signing. */
 	documentSigner?: PackageSigner | null | undefined;
 	/**
@@ -287,6 +290,7 @@ export const EDITOR_PROP_KEYS = [
 	'onlineVideoHosts',
 	'onlineVideoSearch',
 	'buildingBlocksStore',
+	'fieldFileSource',
 	'documentSigner',
 	'fonts',
 	'clockDefaults',
@@ -409,6 +413,11 @@ export const EDITOR_CONTRACT: BindingContract<
 			forward: 'changed',
 			fallback: null,
 			apply: (element, value) => (element.buildingBlocksStore = value ?? undefined),
+		},
+		fieldFileSource: {
+			forward: 'changed',
+			fallback: null,
+			apply: (element, value) => (element.fieldFileSource = value ?? undefined),
 		},
 		documentSigner: {
 			forward: 'changed',
