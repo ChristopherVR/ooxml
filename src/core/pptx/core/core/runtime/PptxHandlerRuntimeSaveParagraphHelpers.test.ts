@@ -737,6 +737,19 @@ describe('computeUniformSegmentOverrides', () => {
 		expect(computeUniformSegmentOverrides({ color: '#00FF00' }, edited)).toStrictEqual({});
 	});
 
+	it('lets a format of the box through a separator and a list number', () => {
+		const number = { autoNumType: 'arabicPeriod', paragraphIndex: 0 };
+		const segments: TextSegment[] = [
+			{ text: '1. ', style: { fontSize: 22 }, bulletInfo: number },
+			{ text: 'a', style: loaded({ fontSize: 22 }) },
+			{ text: '\n', style: { fontSize: 22 }, isParagraphBreak: true },
+			{ text: 'b', style: loaded({ fontSize: 22 }) },
+		];
+		expect(computeUniformSegmentOverrides({ fontSize: 32 }, segments)).toStrictEqual({
+			fontSize: 32,
+		});
+	});
+
 	it.each([
 		['fontFamily', 'Calibri', 'Arial', 'Courier New'],
 		['fontSize', 24, 22, 32],

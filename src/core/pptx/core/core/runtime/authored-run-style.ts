@@ -1,4 +1,5 @@
 import type { TextSegment, TextStyle } from '../../types';
+import { isRenderedBulletMarker } from '../../utils/rendered-bullet-marker';
 
 const characterKeys = [
 	'bold',
@@ -37,7 +38,11 @@ const differs = (left: unknown, right: unknown): boolean =>
  * Whether an editor gave the run this property: it is not what the file said, or, for a run that
  * came from no file, it is there at all.
  */
-export function isOwnRunProperty(style: TextStyle | undefined, key: keyof TextStyle): boolean {
+export function isOwnRunProperty(segment: TextSegment, key: keyof TextStyle): boolean {
+	// Neither is a run of the text: the separator of two paragraphs, which an editor gives the style
+	// of a run near it, and the bullet or number shown before a paragraph.
+	if (/^\n*$/u.test(segment.text ?? '') || isRenderedBulletMarker(segment)) return false;
+	const { style } = segment;
 	const baseline = style?.inheritedRunStyle;
 	if (!style || (baseline && !style.authoredRunStyle)) return false;
 	return baseline
@@ -56,11 +61,12 @@ export function hasFormattingOfItsOwn(
 	textStyle: TextStyle | undefined,
 ): boolean {
 	return (
-		!!segments?.some(({ style }) =>
+		!!segments?.some((segment) =>
 			characterKeys.some(
 				(key) =>
-					isOwnRunProperty(style, key) &&
-					(style?.inheritedRunStyle !== undefined || differs(style?.[key], textStyle?.[key])),
+					isOwnRunProperty(segment, key) &&
+					(segment.style?.inheritedRunStyle !== undefined ||
+						differs(segment.style?.[key], textStyle?.[key])),
 			),
 		) && segments.map((segment) => segment.text).join('') === text
 	);

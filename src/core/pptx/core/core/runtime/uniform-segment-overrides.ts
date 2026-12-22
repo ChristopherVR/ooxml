@@ -48,7 +48,7 @@ export function computeUniformSegmentOverrides(
 		if (
 			styleKey !== 'align' &&
 			styleKey !== 'rtl' &&
-			textSegments.some(({ style }) => isOwnRunProperty(style, styleKey))
+			textSegments.some((segment) => isOwnRunProperty(segment, styleKey))
 		) {
 			return;
 		}
