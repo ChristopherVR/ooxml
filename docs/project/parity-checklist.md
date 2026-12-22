@@ -5089,7 +5089,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a member
       (by its master too) or its layer is locked. Comments, with their replies, and data links go
       with any shape, group member, lane or page that is deleted and come back with the same undo
-      (`edit-validation-prune.ts`). A stencil shape is kept while other metadata or a page formula names
+      (`edit-validation-prune.ts`); ungrouping removes the comments on the group itself, whose number
+      goes. A stencil shape is kept while other metadata or a page formula names
       it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
       connectors (written 2026-12-22, tests not run yet). In a shared session, a comment another
       person adds at the moment of the deletion can still be left without its shape.
