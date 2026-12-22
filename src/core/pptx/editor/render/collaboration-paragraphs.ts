@@ -155,12 +155,18 @@ function matchChanged(base: readonly string[], next: readonly string[]): Paragra
 				options: () => [],
 				gaps: [{ base: [...base.keys()], next: [...next.keys()] }],
 			};
-	/** Whether `extra` is letters of `whole` that its match `part` lacks. */
+	/**
+	 * Whether `extra` is letters of `whole` that its match `part` lacks, or has them all behind
+	 * something new: a paragraph broken by one person where another was typing.
+	 */
 	const belongs = (whole: string, part: string, extra: string, first: boolean): boolean => {
 		if (whole === part || extra === '' || budget <= 0) {
 			return false;
 		}
 		budget -= 2 * (whole.length + part.length + extra.length) * MAX_EDITS;
+		if (first ? isSplitInto(whole, extra, part) : isSplitInto(whole, part, extra)) {
+			return true;
+		}
 		const both = first ? extra + part : part + extra;
 		return commonLength(whole, both) - commonLength(whole, part) > extra.length * 0.6;
 	};

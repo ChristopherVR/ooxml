@@ -141,6 +141,20 @@ it.each<[string, string[], string[], string[], string[]]>([
 		['start of abc', 'new one more'],
 	],
 	[
+		'one that both typed at the end of, one after a new paragraph',
+		['Budget 20'],
+		['Budget 20 euro'],
+		['Budget', 'new 20'],
+		['Budget', 'new 20 euro'],
+	],
+	[
+		'one word typed on, with a new paragraph in front of it',
+		['Budget is 20'],
+		['Budget is 200'],
+		['Budget is', 'Totals 20'],
+		['Budget is', 'Totals 200'],
+	],
+	[
 		'one with a typed number, of which the one before was taken out',
 		['1. a', '2. b'],
 		['1. b'],
