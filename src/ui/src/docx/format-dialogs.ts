@@ -14,7 +14,7 @@ import { selectedTextBox } from './text-box-commands';
 import { blockPageNumbers } from './toc-commands';
 import { focusView } from './focus-view';
 import type { FormattingRestrictionsHost } from './formatting-restrictions-dialog';
-import { createRestrictEditingPane, type RestrictEditingHost } from './restrict-editing-pane';
+import type { RestrictEditingHost } from './restrict-editing-pane';
 import type { DocumentInspectorHost } from './document-inspector-dialog';
 
 /** The dialogs most documents open some of, as one module. */
@@ -87,7 +87,7 @@ export interface FormatDialogsHost {
 	/** Review > Restrict Editing > Formatting restrictions > Settings. */
 	formattingRestrictions?: Pick<FormattingRestrictionsHost, 'canEdit' | 'store'>;
 	/** File > Info > Inspect Document: removing what the inspector finds. */
-	inspector?: Omit<DocumentInspectorHost, 'model' | 'restoreFocus'>;
+	inspector?(this: void): Promise<Omit<DocumentInspectorHost, 'model' | 'restoreFocus'>>;
 	/** The document theme, for chart previews. */
 	theme?(): ThemeCatalog | undefined;
 	/** The host's font names for the Font dialog (`customization.fontFamilies`); none: Word's. */
@@ -265,15 +265,19 @@ export class FormatDialogs {
 				chartDialogs().then((m) => m.createChartTypeDialog(charts, true)),
 			),
 			chartData: lazy(() => chartDialogs().then((m) => m.createChartDataDialog(charts))),
-			restrictEditing: createRestrictEditingPane({
-				view: () => (host.reviewView ? host.reviewView() : host.view()),
-				protection: () => host.restrictEditing?.protection(),
-				apply: (protection) => host.restrictEditing?.apply(protection),
-				user: () => host.restrictEditing?.user(),
-				chooseStyles: (opener) => this.dialogs.formattingRestrictions.open(opener),
-				highlight: () => host.restrictEditing?.highlight() ?? true,
-				setHighlight: (on) => host.restrictEditing?.setHighlight(on),
-			}),
+			restrictEditing: lazy(() =>
+				import('./restrict-editing-pane').then((m) =>
+					m.createRestrictEditingPane({
+						view: () => (host.reviewView ? host.reviewView() : host.view()),
+						protection: () => host.restrictEditing?.protection(),
+						apply: (protection) => host.restrictEditing?.apply(protection),
+						user: () => host.restrictEditing?.user(),
+						chooseStyles: (opener) => this.dialogs.formattingRestrictions.open(opener),
+						highlight: () => host.restrictEditing?.highlight() ?? true,
+						setHighlight: (on) => host.restrictEditing?.setHighlight(on),
+					}),
+				),
+			),
 			formattingRestrictions: lazy(() =>
 				import('./formatting-restrictions-dialog').then((m) =>
 					m.createFormattingRestrictionsDialog({
@@ -285,12 +289,13 @@ export class FormatDialogs {
 			),
 			inspectDocument: lazyDialog(
 				() =>
-					import('./document-inspector-dialog').then((m) =>
-						m.createDocumentInspectorDialog({
-							model: () => host.model(),
-							...(host.inspector ?? { blocked: () => 'readOnly', remove: () => false }),
-							restoreFocus: () => focusView(host.view()),
-						}),
+					Promise.all([import('./document-inspector-dialog'), host.inspector?.()]).then(
+						([m, inspector]) =>
+							m.createDocumentInspectorDialog({
+								model: () => host.model(),
+								...(inspector ?? { blocked: () => 'readOnly', remove: () => false }),
+								restoreFocus: () => focusView(host.view()),
+							}),
 					),
 				failed,
 			),

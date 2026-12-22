@@ -27,7 +27,6 @@ import { FormatDialogs } from './format-dialogs';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'ooxml-core/docx';
-import { inspectorActions } from './document-inspector-apply';
 import { createDocument } from 'ooxml-core/docx';
 import type { WordProofingCommand } from './proofing';
 import { syncInkButton } from './ink-visibility';
@@ -449,12 +448,13 @@ export class EditorCore {
 				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (columns, footnoteColumns) => this.pages.applyColumns(columns, footnoteColumns),
 			},
-			inspector: inspectorActions({
-				view: () => this.view,
-				model: () => this.model,
-				canEdit: () => this.canEditAlone(),
-				reportError: (cause) => dispatchDocumentError(this.element, cause),
-			}),
+			inspector: async () =>
+				(await import('./document-inspector-apply')).inspectorActions({
+					view: () => this.view,
+					model: () => this.model,
+					canEdit: () => this.canEditAlone(),
+					reportError: (cause) => dispatchDocumentError(this.element, cause),
+				}),
 			formattingRestrictions: {
 				canEdit: () => this.host.canEditOutsideBody() && !this.model.protection?.enforced,
 				store: (changes) => {

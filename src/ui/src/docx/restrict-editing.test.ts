@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDocument, enforceProtection, type DocumentModel } from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -42,6 +42,16 @@ const texts = (view: EditorView) => {
 	return result;
 };
 
+/** Opens the pane, which loads on its first use. */
+async function openPane(core: Core, editor: DocxEditorElement): Promise<HTMLElement> {
+	core.formatDialogs.open('restrictEditing');
+	return vi.waitFor(() => {
+		const pane = editor.shadowRoot!.querySelector<HTMLElement>('.dve-restrict-pane');
+		if (!pane || pane.hidden) throw new Error('The pane has not opened');
+		return pane;
+	});
+}
+
 describe('Restrict Editing', () => {
 	// jsdom has no execCommand, which ProseMirror calls when a selection is drawn in a shadow root.
 	beforeAll(() => {
@@ -78,12 +88,11 @@ describe('Restrict Editing', () => {
 		expect(marked).toBe(true);
 	});
 
-	it('docks the pane beside the page and finds the next editable region', () => {
+	it('docks the pane beside the page and finds the next editable region', async () => {
 		const { core, editor, view } = mount({ edit: 'readOnly', enforced: true });
-		core.formatDialogs.open('restrictEditing');
-		const pane = editor.shadowRoot!.querySelector<HTMLElement>('.dve-restrict-pane')!;
+		const pane = await openPane(core, editor);
 		expect(pane.hidden).toBe(false);
-		expect(pane.parentElement?.className).toBe('dve-body');
+		expect(pane.parentElement?.parentElement?.className).toBe('dve-body');
 		const button = (text: string) =>
 			Array.from(pane.querySelectorAll('button')).find((b) => b.textContent === text)!;
 		button('Find next region I can edit').click();
@@ -98,11 +107,11 @@ describe('Restrict Editing', () => {
 		expect(editor.shadowRoot!.querySelector('.dve-editable-region')).toBeNull();
 	});
 
-	it('starts and stops protection with a password from the Review tab', () => {
+	it('starts and stops protection with a password from the Review tab', async () => {
 		const { core, editor } = mount(undefined);
 		const review = editor.shadowRoot!.querySelector('[data-panel="Review"]')!;
 		expect(review.querySelector('[aria-label="Restrict editing"]')).not.toBeNull();
-		core.formatDialogs.open('restrictEditing');
+		await openPane(core, editor);
 		const root = editor.shadowRoot!;
 		const check = (label: string) =>
 			root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
@@ -160,10 +169,9 @@ describe('Restrict Editing', () => {
 		]);
 	});
 
-	it('lists the people and groups of the file, and adds one', () => {
+	it('lists the people and groups of the file, and adds one', async () => {
 		const { core, editor, view } = mount(undefined, undefined, forBob);
-		core.formatDialogs.open('restrictEditing');
-		const pane = editor.shadowRoot!.querySelector<HTMLElement>('.dve-restrict-pane')!;
+		const pane = await openPane(core, editor);
 		const names = () =>
 			[...pane.querySelectorAll('.dve-restrict-people label')].map((label) => label.textContent);
 		expect(names()).toEqual(['Everyone', 'bob@example.com', 'editors']);
@@ -178,10 +186,9 @@ describe('Restrict Editing', () => {
 		]);
 	});
 
-	it('sets and clears an exception on every selected range', () => {
+	it('sets and clears an exception on every selected range', async () => {
 		const { core, editor, view } = mount(undefined);
-		core.formatDialogs.open('restrictEditing');
-		const pane = editor.shadowRoot!.querySelector<HTMLElement>('.dve-restrict-pane')!;
+		const pane = await openPane(core, editor);
 		const everyone = () => pane.querySelector<HTMLInputElement>('input[aria-label="Everyone"]')!;
 		const second = view.state.doc.firstChild!.nodeSize;
 		const ranges = [
