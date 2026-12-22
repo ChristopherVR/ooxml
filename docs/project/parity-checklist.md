@@ -3804,9 +3804,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       PowerPoint uses (`src/ui/src/text-warp`, loaded with the first such WordArt; gradients then
       run across the whole text). Written and type-checked on 2026-12-22, not yet run (tick after
       the final test pass). Still open: 3-D effects; gradients along a path or with transparency,
-      an outline or shadow in a theme colour (kept, not shown in the dialog), and a multi-stop gradient or theme-coloured fill in another font, size or alignment, or with
-      other effects than this editor writes, so most WordArt made in Word or Excel (such text keeps
-      its markup and is not offered for editing as WordArt); handle places are ours, not measured in Office, and the
+      an outline or shadow in a theme colour (kept, not shown in the dialog), and a multi-stop
+      gradient or theme-coloured fill in another font, size or alignment, or with other effects than
+      this editor writes, so most WordArt made in Word or Excel (such text keeps its markup and is
+      not offered for editing as WordArt; WordArt from Office given such a fill here is saved with
+      its font and size, but cannot be edited again once the file is reopened); handle places are ours, not measured in Office, and the
       arch-pour start angle and turned objects have none; the object itself redraws on release, not
       during the drag; the wrapping and insets of the envelope are measured in Word and PowerPoint
       but not in Excel; and PDF export of gradient WordArt in Word, and of WordArt in Excel, still
