@@ -3986,7 +3986,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       of the live data alone, so peers are sent no new one (`chart-live-order.ts`; tests written,
       not yet run). Open: series without a `c:idx` of their own (missing or repeated) cannot be told
       apart that way, so such a chart keeps its groups apart in a shared session, until a later
-      type change outside one;
+      type change outside one; in a shared session the new order still reaches the others after a
+      layout or master edit or slides pasted from another file, and for a series added while the
+      workbook cannot be written. A co-author on `ooxml-core` before this change who opens that
+      file and saves can swap the series of its joined groups;
       groups with unknown extensions and a turn when other series occupy both axis pairs keep the
       object-tree path; 3-D or bubble series types switch the whole chart, as Office does.
 - [x] `a:linkedTxbx` (Word-style linked text boxes) is not flowed: PowerPoint ignores it (measured
