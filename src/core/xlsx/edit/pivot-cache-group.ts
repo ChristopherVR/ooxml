@@ -1,22 +1,13 @@
 import type { PivotTable, PivotTablePatch, Workbook } from '../model';
 import { slicerCacheKept, timelineCacheKept } from '../slicer/kept';
 import { cloneBook, slicerOnPivot, timelineOnPivot } from '../slicer/book';
-import { serialToIso } from '../pivot/dates';
-import { boundsOfSerialRange } from '../slicer/timeline-periods';
+import { boundsOfSpan, setTimelineBounds, timelineSpan } from '../slicer/timeline-bounds';
 
 /** The source date span, before applying any report or timeline filters. */
 export function timelineBounds(pivot: PivotTable, field: string, date1904: boolean) {
-	const column = pivot.fields.indexOf(field);
-	let earliest = Infinity;
-	let latest = -Infinity;
-	for (const record of pivot.records) {
-		const value = record[column];
-		if (typeof value !== 'number') continue;
-		earliest = Math.min(earliest, value);
-		latest = Math.max(latest, value);
-	}
-	if (earliest > latest) throw new Error('Choose a PivotTable with a date field.');
-	return boundsOfSerialRange(serialToIso(earliest, date1904), serialToIso(latest, date1904));
+	const span = timelineSpan(pivot, field);
+	if (!span) throw new Error('Choose a PivotTable with a date field.');
+	return boundsOfSpan(span, date1904);
 }
 
 /** Called inside the report's undo scope. A rename must reach every cache that names
@@ -38,14 +29,7 @@ export function updateReportLinks(
 		if (refresh && 'bounds' in cache) {
 			const bounds = timelineBounds(next, cache.sourceName, workbook.date1904);
 			if (bounds.start === cache.bounds.start && bounds.end === cache.bounds.end) continue;
-			cache.bounds = bounds;
-			for (const view of book.timelines)
-				if (
-					view.cache === cache.name &&
-					view.scrollPosition &&
-					(view.scrollPosition < bounds.start || view.scrollPosition >= bounds.end)
-				)
-					view.scrollPosition = bounds.start;
+			setTimelineBounds(book, cache, bounds);
 		}
 	}
 	book.dirty = true;

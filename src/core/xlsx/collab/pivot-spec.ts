@@ -7,11 +7,12 @@
 // releases cannot save) is not shared: it stays on its own peer.
 import type { CellValue, PivotTable } from '../model';
 import { PIVOT_AGGREGATES } from '../pivot/aggregates';
+import { keepsCache } from '../pivot/cache-data';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
 import type { PartSpec } from './keyed';
 import { isRange, isText } from './part-specs';
 import { isRecord } from './schema';
-import { clone } from './setting-checks';
+import { clone, every, isInt, isNum, optional } from './setting-checks';
 
 const MAX_FIELDS = 16_384;
 const MAX_RECORDS = 1_048_576;
@@ -24,7 +25,32 @@ function isCellValue(value: unknown): value is CellValue {
 
 const aggregates: readonly string[] = PIVOT_AGGREGATES;
 
-/** The top-level shape every PivotTable needs; nested options are checked by the engine's use. */
+/** Room for a field derived from another one (`Months (Date)`). */
+const isField = (raw: unknown): boolean => isText(raw, 1024);
+const isDateRange = (raw: unknown): boolean =>
+	isRecord(raw) &&
+	isField(raw.field) &&
+	isNum(raw.start, -1e308, 1e308) &&
+	isNum(raw.end, -1e308, 1e308);
+
+/** The filters, which slicers, timelines and the check of what a room carries read as they are. */
+const areFilters = (raw: Record<string, unknown>): boolean =>
+	optional(raw.dateFilter, isDateRange) &&
+	optional(raw.moreDateFilters, (v) => every(v, MAX_FIELDS, isDateRange)) &&
+	optional(raw.dateFields, (v) => every(v, MAX_FIELDS, isField)) &&
+	optional(raw.itemFilters, (v) =>
+		every(
+			v,
+			MAX_FIELDS,
+			(entry) =>
+				isRecord(entry) && isField(entry.field) && every(entry.hidden, MAX_RECORDS, isCellValue),
+		),
+	) &&
+	optional(raw.condition, isRecord) &&
+	optional(raw.moreConditions, (v) => every(v, MAX_FIELDS, isRecord)) &&
+	optional(raw.slicerCacheId, (v) => isInt(v, 2 ** 32 - 1));
+
+/** The top-level shape every PivotTable needs; other nested options are checked by the engine's use. */
 function isPivot(raw: Record<string, unknown>): boolean {
 	const { fields, records } = raw;
 	return (
@@ -45,7 +71,8 @@ function isPivot(raw: Record<string, unknown>): boolean {
 			(record) =>
 				Array.isArray(record) && record.length <= fields.length && record.every(isCellValue),
 		) &&
-		(raw.sourceXml === undefined || isText(raw.sourceXml, 1_048_576))
+		(raw.sourceXml === undefined || isText(raw.sourceXml, 1_048_576)) &&
+		areFilters(raw)
 	);
 }
 
@@ -62,9 +89,9 @@ export const pivotSpec: PartSpec<PivotTable> = {
 	},
 	// The local package's parts stay with the same PivotTable; a remote edit marks it for rewriting.
 	adopt: (decoded, local) => {
+		if (local?.cacheId !== undefined && keepsCache(local, decoded)) decoded.cacheId = local.cacheId;
 		if (local?.partName === undefined) return;
 		decoded.partName = local.partName;
-		if (local.cacheId !== undefined) decoded.cacheId = local.cacheId;
 		decoded.dirty = true;
 	},
 };

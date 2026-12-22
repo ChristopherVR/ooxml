@@ -10,7 +10,7 @@ import { pivotCacheData, pivotCacheDefinitionXml, pivotCacheRecordsXml } from '.
 import { pivotTableXml } from './table-xml';
 import { pivotChartTable, pivotComboIndices, pivotUsesPlotMapping } from './chart-binding';
 import type { PivotChartFormats } from './chart-formats';
-import { addCacheSiblings, slicerIdentityDropped } from './write-sharing';
+import { addCacheSiblings, splitIdentities } from './write-sharing';
 
 const TYPES = {
 	table: 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml',
@@ -23,6 +23,8 @@ const TYPES = {
 export class PivotWritePlan {
 	private readonly tableParts = new Map<PivotTable, string>();
 	readonly cachesXml: string | undefined;
+	/** The slicer identity of the reports whose written cache does not have the one of the model. */
+	readonly identities: ReadonlyMap<PivotTable, number | undefined>;
 	constructor(
 		writer: PackageWriter,
 		workbook: Workbook,
@@ -124,16 +126,17 @@ export class PivotWritePlan {
 				? undefined
 				: `${pivot.cacheId}\u0000${definitionXml}\u0000${recordsXml}`;
 		const planOf = new Map(plans.map((plan) => [plan.pivot, plan]));
-		const dropped = slicerIdentityDropped(
+		this.identities = splitIdentities(
 			workbook,
 			plans.map((plan) => plan.pivot),
 			(pivot) => keyOf(planOf.get(pivot)!) ?? pivot.name,
 		);
 		for (const plan of plans)
-			if (dropped.has(plan.pivot)) {
+			if (this.identities.has(plan.pivot)) {
 				const { slicerCacheId: _id, ...bare } = plan.pivot;
+				const id = this.identities.get(plan.pivot);
 				plan.definitionXml = pivotCacheDefinitionXml(
-					bare,
+					id === undefined ? bare : { ...bare, slicerCacheId: id },
 					workbook,
 					plan.cache,
 					'rId1',

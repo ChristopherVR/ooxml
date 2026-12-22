@@ -1,10 +1,10 @@
 import { resolvePartPath } from '../../opc/index';
 import { NS, buildXml, elements, parseXml, type XmlElement } from '../../xml/index';
-import type { Workbook, Worksheet } from '../model';
+import type { PivotTable, SlicerCache, TimelineCache, Workbook, Worksheet } from '../model';
 import type { SourceIndex } from '../read/package';
 import { relativeTarget } from '../write/drawing';
 import type { PackageWriter, RelationshipSet } from '../write/package-writer';
-import { slicerPivotTargets } from './connections';
+import { slicerPivotTargets, type SlicerPivotTarget } from './targets';
 import { SLICER_RELATIONSHIPS } from './read';
 import { X15_NS, timelineCacheXml, timelinesPartXml } from './write-timeline';
 import { X14, X15, slicerCacheXml, slicersPartXml } from './write-xml';
@@ -69,6 +69,9 @@ const FAMILIES: Record<Kind, Family> = {
 	},
 };
 
+const refsOf = (targets: readonly SlicerPivotTarget[]) =>
+	targets.map(({ sheet, pivot }) => ({ tabId: sheet.sheetId, name: pivot.name }));
+
 const parseExt = (xml: string): XmlElement =>
 	parseXml(`<root xmlns="${NS.x}" xmlns:r="${NS.r}">${xml}</root>`).documentElement;
 
@@ -85,20 +88,32 @@ export class SlicerWritePlan {
 		private readonly bookPart: string,
 		bookRels: RelationshipSet,
 		private readonly reserved: ReadonlySet<string>,
+		/** Identities this save changes, because it writes a shared pivot cache as two. */
+		identities: ReadonlyMap<PivotTable, number | undefined>,
 	) {
 		const book = workbook.slicers;
-		this.active = !!book?.dirty;
-		if (!book || !book.dirty) return;
+		const split = [...identities.values()].some((id) => id !== undefined);
+		this.active = !!book && (!!book.dirty || split);
+		if (!book || !this.active) return;
+		/** The reports still on one cache with the first, and its identity. */
+		const together = (cache: SlicerCache | TimelineCache) => {
+			const idOf = ({ pivot }: SlicerPivotTarget) =>
+				identities.has(pivot) ? identities.get(pivot) : pivot.slicerCacheId;
+			const targets = slicerPivotTargets(workbook, cache);
+			const id = targets[0] && idOf(targets[0]);
+			return { id, targets: split ? targets.filter((target) => idOf(target) === id) : targets };
+		};
 		const part = (existing: string | undefined, pattern: (n: number) => string) =>
 			existing ?? writer.uniqueName(pattern, new Set([...reserved, ...this.claimed]));
 		for (const cache of book.caches) {
 			this.cacheKind.set(cache.name, cache.source.kind);
 			const name = part(cache.partName, (n) => `xl/slicerCaches/slicerCache${n}.xml`);
-			const targets = slicerPivotTargets(workbook, cache);
+			const { id, targets } = together(cache);
 			const facts = targets.length
 				? {
 						pivot: targets[0]!.pivot,
-						pivots: targets.map(({ sheet, pivot }) => ({ tabId: sheet.sheetId, name: pivot.name })),
+						pivots: refsOf(targets),
+						...(id !== undefined && { pivotCacheId: id }),
 					}
 				: {};
 			writer.add(name, slicerCacheXml(cache, facts), SLICER_CONTENT_TYPES.cache);
@@ -108,7 +123,10 @@ export class SlicerWritePlan {
 		for (const cache of book.timelineCaches) {
 			this.cacheKind.set(cache.name, 'timeline');
 			const name = part(cache.partName, (n) => `xl/timelineCaches/timelineCache${n}.xml`);
-			writer.add(name, timelineCacheXml(cache), SLICER_CONTENT_TYPES.timelineCache);
+			const { id, targets } = together(cache);
+			const written =
+				split && id !== undefined ? { ...cache, pivotCacheId: id, pivots: refsOf(targets) } : cache;
+			writer.add(name, timelineCacheXml(written), SLICER_CONTENT_TYPES.timelineCache);
 			bookRels.ensure(SLICER_RELATIONSHIPS.timelineCache, relativeTarget(bookPart, name));
 			this.claimed.add(name);
 		}

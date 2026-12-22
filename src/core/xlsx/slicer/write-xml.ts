@@ -50,6 +50,8 @@ export interface CacheFacts {
 	pivot?: PivotTable;
 	/** The connected reports as they are now (sheet id and name), in the cache's order. */
 	pivots?: { tabId: number; name: string }[];
+	/** The identity of the pivot cache they are written with. */
+	pivotCacheId?: number;
 }
 
 function itemsXml(pivot: PivotTable, field: string): string {
@@ -103,7 +105,7 @@ export function slicerCacheXml(cache: SlicerCache, facts: CacheFacts): string {
 		}
 		let tabular = children(data, 'tabular', X14)[0];
 		if (!tabular) tabular = data.appendChild(make(X14, 'tabular'));
-		tabular.setAttribute('pivotCacheId', String(pivot?.slicerCacheId ?? source.pivotCacheId));
+		tabular.setAttribute('pivotCacheId', String(facts.pivotCacheId ?? source.pivotCacheId));
 		if (cache.sortOrder === 'descending') tabular.setAttribute('sortOrder', 'descending');
 		else tabular.removeAttribute('sortOrder');
 		if (cache.showMissing === false) tabular.setAttribute('showMissing', '0');

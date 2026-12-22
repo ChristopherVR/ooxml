@@ -254,7 +254,15 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 	ctx.pivots = new PivotWritePlan(writer, workbook, source, bookPart, rels, reserved, (code) =>
 		ctx.styles.numFmtId(code),
 	);
-	ctx.slicers = new SlicerWritePlan(writer, workbook, source, bookPart, rels, reserved);
+	ctx.slicers = new SlicerWritePlan(
+		writer,
+		workbook,
+		source,
+		bookPart,
+		rels,
+		reserved,
+		ctx.pivots.identities,
+	);
 	// Keep an add-in's hidden sheets private. A conversion to an ordinary workbook
 	// needs a visible sheet and a visible window, even on subsequent saves.
 	const addin = xlsxPackageExtension(workbook, keptVba, options.packageKind) === 'xlam';

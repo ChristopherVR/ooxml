@@ -7,6 +7,7 @@ import { moveAddedSheetBinding } from '../document-modules';
 import type { ExternalChange } from '../edit/external';
 import { isSpilledCell } from '../formula/spill';
 import type { Workbook, Worksheet } from '../model';
+import { followSharedReports } from '../slicer/follow';
 import { createWorksheet } from '../workbook';
 import { PictureBridge } from './cell-pictures';
 import { decodeCell, encodeCell } from './codec';
@@ -83,6 +84,7 @@ export function applyShared(
 	const touched: Touched[] = [];
 	const ranges: CellRange[] = [];
 	const sheetsTouched = new Set<number>();
+	let reports = false;
 	const visit = dirty.all ? entries.map((e) => e.key) : [...dirty.sheets.keys()];
 	for (const key of visit) {
 		const index = indexOf.get(key);
@@ -120,6 +122,7 @@ export function applyShared(
 			structural = true;
 			sheetsTouched.add(index);
 		}
+		if (sharesParts(shared) && (full || part.parts.has('pivots'))) reports = true;
 		if (
 			sharesParts(shared) &&
 			applySheetParts(
@@ -196,6 +199,7 @@ export function applyShared(
 			for (const address of [...cells.keys(), ...stale]) put(address);
 		} else for (const address of part.cells) put(address);
 	}
+	if (reports) followSharedReports(workbook);
 	let namesChanged = false;
 	if (completeList && (dirty.all || dirty.list || dirty.names)) {
 		const names = readNames(shared.names, (key) => indexOf.get(key));

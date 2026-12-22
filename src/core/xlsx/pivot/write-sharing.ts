@@ -23,32 +23,48 @@ export function addCacheSiblings(workbook: Workbook, rewrite: Set<PivotTable>): 
 }
 
 /**
- * The reports that must not claim the slicer identity of their cache: when edits split a shared
- * cache in two, the half no slicer or timeline is connected to writes its cache without it, so
- * the identity stays unique. `cacheOf` gives the written cache each report lands in.
+ * The slicer identities a save changes: when a shared cache is written as two (an edit split it, or
+ * a co-author's refresh reached only one report), only one half keeps the identity, so that it stays
+ * unique. Another half gets one of its own if slicers or timelines filter it, else none (undefined).
+ * `cacheOf` gives the written cache each report lands in.
  */
-export function slicerIdentityDropped(
+export function splitIdentities(
 	workbook: Workbook,
 	pivots: readonly PivotTable[],
 	cacheOf: (pivot: PivotTable) => string,
-): Set<PivotTable> {
+): Map<PivotTable, number | undefined> {
 	const byId = new Map<number, PivotTable[]>();
 	for (const pivot of pivots)
 		if (pivot.slicerCacheId !== undefined)
 			byId.set(pivot.slicerCacheId, [...(byId.get(pivot.slicerCacheId) ?? []), pivot]);
-	const dropped = new Set<PivotTable>();
+	const used = [...(workbook.source?.preservedSlicerCacheIds ?? []), 1_000_000];
+	for (const sheet of workbook.sheets)
+		for (const pivot of sheet.pivotTables ?? []) used.push(pivot.slicerCacheId ?? 0);
+	const connected = (pivot: PivotTable) => {
+		const sheet = workbook.sheets.find((entry) => entry.pivotTables?.includes(pivot));
+		return !!sheet && pivotHasSlicers(workbook, sheet.sheetId, pivot.name);
+	};
+	const changed = new Map<PivotTable, number | undefined>();
 	for (const members of byId.values()) {
-		const caches = new Set(members.map(cacheOf));
-		if (caches.size < 2) continue;
-		const connected = (pivot: PivotTable) => {
-			const sheet = workbook.sheets.find((entry) => entry.pivotTables?.includes(pivot));
-			return !!sheet && pivotHasSlicers(workbook, sheet.sheetId, pivot.name);
-		};
-		const kept = new Set(members.filter(connected).map(cacheOf));
-		if (kept.size > 1) throw new Error('Connected PivotTables must share the same data cache.');
+		const filtered = new Set(members.filter(connected).map(cacheOf));
 		// Unconnected everywhere: the first cache keeps it for slicers kept verbatim.
-		if (!kept.size) kept.add(cacheOf(members[0]!));
-		for (const pivot of members) if (!kept.has(cacheOf(pivot))) dropped.add(pivot);
+		const [kept = cacheOf(members[0]!), ...others] = filtered;
+		const own = new Map(
+			others.map((cache) => {
+				used.push(freeId(used));
+				return [cache, used.at(-1)] as const;
+			}),
+		);
+		for (const pivot of members)
+			if (cacheOf(pivot) !== kept) changed.set(pivot, own.get(cacheOf(pivot)));
 	}
-	return dropped;
+	return changed;
+}
+
+/** An unsigned 32-bit id no cache has. */
+function freeId(used: readonly number[]): number {
+	const taken = new Set(used);
+	let id = 1_000_001;
+	while (taken.has(id)) id++;
+	return id;
 }
