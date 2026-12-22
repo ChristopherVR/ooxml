@@ -59,12 +59,10 @@ import { SmartArtSlot } from './smartart-slot';
 import { EquationController } from './equation-controller';
 import type { RibbonAction } from './ribbon';
 import { translate, translateUiText, type EditorLocale } from './localization';
-import { pickOfficeSymbol } from '../form/symbol-picker';
 import type { WordFieldFileSource } from './included-files';
 import { insertPlainText } from './insert-text-commands';
 import { insertLocalDrawing } from './insert-local-drawing';
 import { captureScreenshotFile } from '../form/display-clipping';
-import { pickOfficeIcon } from '../form/icon-picker';
 import { openOfficeAddIns } from '../ribbon/add-in-dialog';
 import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
 import { loadWordAddInSelection } from './add-in-selection-loader';
@@ -256,7 +254,7 @@ export class InsertController {
 		} else if (action.type === 'insertScreenshot') {
 			if (view?.editable) void this.insertScreenshot(view, action.clip);
 		} else if (action.type === 'openSymbolGallery') {
-			if (view?.editable) void this.insertSymbol(view);
+			if (view?.editable) this.insertSymbol(view).catch((error) => this.host.reportError(error));
 		} else if (action.type === 'officeAddIns') {
 			const toolbar = this.host.toolbar();
 			const root = toolbar?.getRootNode();
@@ -272,7 +270,7 @@ export class InsertController {
 				);
 			}
 		} else if (action.type === 'insertIcon') {
-			if (view?.editable) void this.insertIcon(view);
+			if (view?.editable) this.insertIcon(view).catch((error) => this.host.reportError(error));
 		} else if (action.type === 'insertLocalDrawing') {
 			if (view?.editable)
 				void insertLocalDrawing(view, action.kind, this.locale, this.host, this.pendingMedia);
@@ -618,6 +616,8 @@ export class InsertController {
 	private async insertSymbol(view: EditorView): Promise<void> {
 		const host = this.host.toolbar();
 		if (!host) return;
+		const { pickOfficeSymbol } = await import('../form/symbol-picker');
+		if (!host.isConnected) return;
 		const symbol = await pickOfficeSymbol(host, {
 			heading: translate(this.locale, 'Symbol'),
 			close: translate(this.locale, 'Close'),
@@ -633,6 +633,8 @@ export class InsertController {
 		const host = this.host.toolbar();
 		if (!host) return;
 		const t = (label: import('./localization').LocalizationKey) => translate(this.locale, label);
+		const { pickOfficeIcon } = await import('../form/icon-picker');
+		if (!host.isConnected) return;
 		const icons = await pickOfficeIcon(host, {
 			heading: t('Icons'),
 			search: t('Search icons'),
