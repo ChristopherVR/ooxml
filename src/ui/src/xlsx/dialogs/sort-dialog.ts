@@ -31,15 +31,16 @@ interface Level {
 }
 
 const NEW_LIST = 'new';
-const allLists = (): string[][] => [
+const allLists = (ctx: EditorContext): string[][] => [
 	...BUILT_IN_SORT_LISTS.map((items) => [...items]),
-	...userSortLists(),
+	...userSortLists(ctx),
 ];
 
 export function sortDialog(ctx: EditorContext): Promise<SortKeySpec[] | undefined> {
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
 	const region: CellRange = regionOf(t);
+	const lists = allLists(ctx);
 	const header = checkbox(ctx, 'My data has headers', guessHeader(t.ws, region));
 	const caseBox = checkbox(ctx, 'Case sensitive');
 	const orientation = select(
@@ -185,7 +186,7 @@ export function sortDialog(ctx: EditorContext): Promise<SortKeySpec[] | undefine
 		const listPick = select(
 			ctx,
 			[
-				...allLists().map((items, i): [string, string] => [String(i), items.join(', ')]),
+				...lists.map((items, i): [string, string] => [String(i), items.join(', ')]),
 				[NEW_LIST, ctx.t('New list...')],
 			],
 			undefined,
@@ -285,7 +286,7 @@ export function sortDialog(ctx: EditorContext): Promise<SortKeySpec[] | undefine
 				const typed = level.listPick.value === NEW_LIST;
 				const items = typed
 					? parseSortList(level.listText.value)
-					: (allLists()[Number(level.listPick.value)] ?? []);
+					: (lists[Number(level.listPick.value)] ?? []);
 				if (items.length) spec.customList = items;
 			}
 			return spec;
@@ -311,7 +312,7 @@ export function sortDialog(ctx: EditorContext): Promise<SortKeySpec[] | undefine
 			const keys = levels.map(keyOf);
 			for (const [i, level] of levels.entries())
 				if (level.listPick.value === NEW_LIST && keys[i]?.customList)
-					saveUserSortList(keys[i].customList);
+					saveUserSortList(keys[i].customList, ctx);
 			t.session.sort(t.sheet, region, keys, header.input.checked, {
 				...(across() ? { leftToRight: true } : {}),
 				...(caseBox.input.checked ? { caseSensitive: true } : {}),

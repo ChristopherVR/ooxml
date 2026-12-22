@@ -1,11 +1,34 @@
 // The user's own sort custom lists (Excel's Options > Edit Custom Lists, application wide).
-// Kept in the browser's localStorage when it is available and for the session otherwise.
+// A host can keep them (`customization.customLists`). Otherwise they are in the browser's
+// localStorage when it is available and last for the session when it is not.
 import { getCell, isCellError, type CellRange, type Worksheet } from 'ooxml-core/xlsx';
+import type { CustomListsProvider, EditorContext } from 'ooxml-core/xlsx/ui';
+import { customizationOf } from '../customization';
 
 const KEY = 'ooxml.xlsx.customLists';
 let memory: string[][] = [];
+/** What the user made of a host's lists while its provider stays the same. */
+const hosted = new WeakMap<CustomListsProvider, string[][]>();
 
-function write(lists: string[][]): void {
+const copies = (lists: readonly (readonly string[])[]): string[][] =>
+	lists.map((list) => [...list]);
+
+function write(ctx: EditorContext | undefined, lists: string[][]): void {
+	const provider = ctx && customizationOf(ctx).customLists;
+	if (provider) {
+		hosted.set(provider, copies(lists));
+		const failed = () =>
+			ctx.toast(
+				ctx.t('Your custom lists could not be saved. They last for this session.'),
+				'warning',
+			);
+		try {
+			Promise.resolve(provider.save?.(copies(lists))).catch(failed);
+		} catch {
+			failed();
+		}
+		return;
+	}
 	memory = lists.map((list) => [...list]);
 	try {
 		globalThis.localStorage?.setItem(KEY, JSON.stringify(memory));
@@ -14,17 +37,22 @@ function write(lists: string[][]): void {
 	}
 }
 
-function read(): string[][] {
+const valid = (lists: readonly unknown[]): string[][] =>
+	lists.filter(
+		(list): list is string[] =>
+			Array.isArray(list) && list.length > 0 && list.every((s) => typeof s === 'string'),
+	);
+
+function read(ctx: EditorContext | undefined): string[][] {
+	const provider = ctx && customizationOf(ctx).customLists;
+	if (provider)
+		return hosted.get(provider) ?? (Array.isArray(provider.lists) ? valid(provider.lists) : []);
 	try {
 		const raw = globalThis.localStorage?.getItem(KEY);
 		if (raw === null || raw === undefined) return memory;
 		const parsed: unknown = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return memory;
-		return parsed
-			.filter(
-				(list): list is string[] => Array.isArray(list) && list.every((s) => typeof s === 'string'),
-			)
-			.filter((list) => list.length > 0);
+		return valid(parsed);
 	} catch {
 		return memory;
 	}
@@ -34,36 +62,43 @@ const cleanItems = (items: readonly string[]): string[] =>
 	items.map((item) => item.trim()).filter((item) => item.length > 0);
 
 /** The saved user lists, oldest first. */
-export const userSortLists = (): string[][] => read().map((list) => [...list]);
+export const userSortLists = (ctx?: EditorContext): string[][] => copies(read(ctx));
 
 /** Saves a list unless an equal one exists; returns its index among the user lists. */
-export function saveUserSortList(items: readonly string[]): number {
+export function saveUserSortList(items: readonly string[], ctx?: EditorContext): number {
 	const cleaned = cleanItems(items);
 	if (cleaned.length === 0) return -1;
-	const lists = read();
+	const lists = read(ctx);
 	const same = lists.findIndex(
 		(list) => list.length === cleaned.length && list.every((item, i) => item === cleaned[i]),
 	);
 	if (same >= 0) return same;
-	write([...lists, cleaned]);
-	return memory.length - 1;
+	write(ctx, [...lists, cleaned]);
+	return lists.length;
 }
 
 /** Replaces the user list at `index` with `items` (rename/edit); returns false if invalid. */
-export function updateUserSortList(index: number, items: readonly string[]): boolean {
+export function updateUserSortList(
+	index: number,
+	items: readonly string[],
+	ctx?: EditorContext,
+): boolean {
 	const cleaned = cleanItems(items);
-	const lists = read();
+	const lists = read(ctx);
 	if (index < 0 || index >= lists.length || cleaned.length === 0) return false;
 	const next = lists.map((list, i) => (i === index ? cleaned : [...list]));
-	write(next);
+	write(ctx, next);
 	return true;
 }
 
 /** Deletes the user list at `index`; returns false if out of range. */
-export function deleteUserSortList(index: number): boolean {
-	const lists = read();
+export function deleteUserSortList(index: number, ctx?: EditorContext): boolean {
+	const lists = read(ctx);
 	if (index < 0 || index >= lists.length) return false;
-	write(lists.filter((_, i) => i !== index));
+	write(
+		ctx,
+		lists.filter((_, i) => i !== index),
+	);
 	return true;
 }
 

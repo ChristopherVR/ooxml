@@ -696,6 +696,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,
   and `allowFontDownloads` in Visio's `ooxml-visio-options`).
+  Excel's custom lists are in `ooxml.xlsx.customLists`. A host that passes
+  `customization.customLists` supplies and stores them itself: that key is then neither read nor
+  written, and the host's `save` receives the lists. The editor makes no request for them.
 - **Data options:** File > Options > Data keeps Excel's CSV conversion and warning switches in
   `ooxml.xlsx.csvImport` and Word's mail merge CSV separator in `ooxml.docx.recipientCsvDelimiter`.
   Visio remembers whether to open the External Data window after import in `ooxml-visio-options`.

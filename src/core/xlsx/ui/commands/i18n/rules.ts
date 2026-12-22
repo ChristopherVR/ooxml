@@ -799,6 +799,12 @@ export const RULES_STRINGS: Translations = {
 	'On Right': ['À droite', 'Rechts', 'A la derecha', '右侧'],
 	Row: ['Ligne', 'Zeile', 'Fila', '行'],
 	'Row {name}': ['Ligne {name}', 'Zeile {name}', 'Fila {name}', '行 {name}'],
+	'Your custom lists could not be saved. They last for this session.': [
+		'Vos listes personnalisées n’ont pas pu être enregistrées. Elles sont conservées pour cette session.',
+		'Ihre benutzerdefinierten Listen konnten nicht gespeichert werden. Sie bleiben für diese Sitzung erhalten.',
+		'No se pudieron guardar sus listas personalizadas. Se conservan durante esta sesión.',
+		'无法保存您的自定义列表。它们仅在本次会话中保留。',
+	],
 	'Custom List...': [
 		'Liste personnalisée...',
 		'Benutzerdefinierte Liste...',

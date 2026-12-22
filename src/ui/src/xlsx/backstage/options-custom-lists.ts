@@ -89,7 +89,7 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 	status.setAttribute('role', 'status');
 
 	const syncEditor = () => {
-		const users = userSortLists();
+		const users = userSortLists(ctx);
 		if (selected === NEW_KEY) {
 			entries.value = '';
 			entries.readOnly = false;
@@ -118,7 +118,7 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 	};
 
 	const rebuildList = () => {
-		const users = userSortLists();
+		const users = userSortLists(ctx);
 		listBox.replaceChildren();
 		const addOpt = (value: string, label: string) => {
 			const opt = doc.createElement('option');
@@ -150,11 +150,11 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 			return;
 		}
 		if (selected === NEW_KEY) {
-			const idx = saveUserSortList(items);
+			const idx = saveUserSortList(items, ctx);
 			if (idx >= 0) selected = userKey(idx);
 		} else if (selected.startsWith('user:')) {
 			const idx = Number(selected.slice('user:'.length));
-			updateUserSortList(idx, items);
+			updateUserSortList(idx, items, ctx);
 		}
 		status.textContent = '';
 		rebuildList();
@@ -163,7 +163,7 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 	deleteBtn.addEventListener('click', () => {
 		if (!selected.startsWith('user:')) return;
 		const idx = Number(selected.slice('user:'.length));
-		if (deleteUserSortList(idx)) {
+		if (deleteUserSortList(idx, ctx)) {
 			selected = NEW_KEY;
 			status.textContent = '';
 			rebuildList();
@@ -183,7 +183,7 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 			status.textContent = t('The selected range has no text or number entries to import.');
 			return;
 		}
-		const idx = saveUserSortList(items);
+		const idx = saveUserSortList(items, ctx);
 		if (idx >= 0) {
 			selected = userKey(idx);
 			status.textContent = '';

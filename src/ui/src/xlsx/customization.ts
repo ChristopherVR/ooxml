@@ -21,6 +21,7 @@ import {
 	type EditorContext,
 	type ExcelBackstagePage,
 	type ExcelCapabilityId,
+	type CustomListsProvider,
 	type ExcelCustomization,
 	type ExcelMenuCommand,
 	type ExcelMenuContext,
@@ -53,6 +54,8 @@ export interface ResolvedExcelCustomization {
 	readonly help: HostHelpLinks;
 	/** The host's people directory for @mentions; absent: `@` stays plain text. */
 	readonly people: PeopleDirectoryProvider | undefined;
+	/** The host's store of the user's custom lists; absent: the browser's localStorage. */
+	readonly customLists: CustomListsProvider | undefined;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -83,6 +86,7 @@ export function resolveExcelCustomization(
 		account: customization?.account,
 		help: customization?.help ?? {},
 		people: customization?.people,
+		customLists: customization?.customLists,
 	};
 }
 

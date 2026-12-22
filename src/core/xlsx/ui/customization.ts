@@ -145,6 +145,17 @@ export type ExcelRegionRenderer = HostRegionRenderer<HTMLElement, ExcelRegionCon
 export type ExcelBackstagePage = HostBackstagePage<ExcelRegionRenderer>;
 export type ExcelMenuCommand = HostMenuCommand<ExcelMenuContext>;
 
+/** The user's own sort lists, kept by the host instead of the browser. */
+export interface CustomListsProvider {
+	/** The lists the user has now, oldest first. Update the property when they change. */
+	readonly lists: readonly (readonly string[])[];
+	/**
+	 * Called with every list after the user adds, edits or deletes one. Without it the change lasts
+	 * as long as this object is the editor's provider; a rejection is shown to the user.
+	 */
+	save?(lists: string[][]): void | Promise<void>;
+}
+
 /** The whole `customization` object of `<xlsx-editor>`. Every field is optional. */
 export type ExcelCustomization = EditorCustomization<
 	ExcelCapabilityId,
@@ -157,4 +168,9 @@ export type ExcelCustomization = EditorCustomization<
 	 * and unset by default: nothing is fetched, and the commands say why they are off.
 	 */
 	dataSources?: DataSourceCustomization;
+	/**
+	 * The user's custom lists (File > Options > Advanced > Edit Custom Lists, and the Sort dialog)
+	 * from the host's own profile. The browser's storage is then neither read nor written for them.
+	 */
+	customLists?: CustomListsProvider;
 };

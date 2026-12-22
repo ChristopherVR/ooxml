@@ -1257,7 +1257,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the existing numeric values set the fit and Step is ignored. The editor fills the selected
       rows or columns; it leaves mixed-content lanes and nonpositive growth inputs unchanged.
 - [ ] **P2** User custom lists are kept in the browser's localStorage (session only when it is
-      blocked), not in a roaming profile; hidden columns are skipped when sorting left to right but
+      blocked) or in the host's own profile (`customization.customLists`;
+      `src/ui/src/xlsx/dialogs/custom-lists.test.ts`), so roaming needs a host; hidden columns are skipped when sorting left to right but
       that was not checked against Excel; value, custom-list and left-to-right sorts and the filter
       criteria were checked against ECMA-376 and unit tests, not against row results recorded from
       Excel; and a colour level picked from a tinted theme colour is saved as our resolved RGB,

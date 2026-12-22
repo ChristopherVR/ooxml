@@ -196,7 +196,8 @@ Excel options, interactions or visual details in that area are implemented.
    File > Options >
    Advanced > Edit Custom Lists adds, edits, deletes and imports lists from cells
    (`backstage/options-custom-lists.ts`). Not done: custom lists persist in browser localStorage
-   (`dialogs/custom-lists.ts`, session memory when it is blocked), not a roaming store; hidden
+   (`dialogs/custom-lists.ts`, session memory when it is blocked) unless the host stores them
+   (`customization.customLists`); hidden
    columns are skipped but not checked against Excel when sorting left to right.
    Sorting on cell colour (direct, tinted theme and conditional-format fills), font colour and
    icon, On Top and On Bottom, alone or with further levels, gives the row order Excel 16 gives
