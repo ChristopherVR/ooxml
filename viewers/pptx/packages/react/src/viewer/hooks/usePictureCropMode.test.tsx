@@ -9,7 +9,7 @@
  * Escape must restore with no undo step, and Enter must commit exactly ONE
  * undo step that restores the pre-crop picture.
  */
-import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
+import type { PptxElement, PptxHeaderFooter, PptxSlide } from 'pptx-viewer-core';
 import React, { act, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -19,7 +19,7 @@ import type { CanvasSize, ElementContextMenuState } from '../types';
 import type { PictureCropController } from './usePictureCropMode';
 
 vi.mock(import('../i18n/use-translation'), () => ({
-	useTranslation: () => ({ t: (key: string) => key }),
+	useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 
 const { PictureCropOverlay } = await import('../components/canvas/PictureCropOverlay');
@@ -97,7 +97,7 @@ function Harness(): React.ReactElement {
 		setSelectedElementId,
 		setSelectedElementIds,
 		setEditTemplateMode: noop<boolean>(),
-		setHeaderFooter: noop<never>(),
+		setHeaderFooter: noop<PptxHeaderFooter>(),
 	});
 	const activeSlide = slides[activeSlideIndex];
 	const lookup = useMemo(

@@ -139,7 +139,8 @@ describe('resolved ribbon controls', () => {
 
 	it('keeps a known id and drops an unknown one', () => {
 		const resolved = resolveCustomization({
-			ribbon: { controls: { ...controls, 'home.font.nothing': renderer } },
+			// A host without type checks can pass any id.
+			ribbon: { controls: { ...controls, ['home.font.nothing' as string]: renderer } },
 		});
 		expect([...resolved.ribbonControls.keys()]).toEqual(['home.font.bold']);
 	});
