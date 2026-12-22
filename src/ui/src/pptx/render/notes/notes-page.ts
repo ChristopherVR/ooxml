@@ -32,6 +32,8 @@ export interface NotesPageViewState {
 	slides: readonly PptxSlide[];
 	/** The open slide; the host moves it on `notes-page-select`. */
 	slideIndex: number;
+	/** The presentation load the slides come from: notes still typed are not carried into another. */
+	deckLoad?: number | undefined;
 	canvasSize: CanvasSize;
 	/** The deck's `p:notesSz` in CSS pixels. */
 	notesSize?: CanvasSize | undefined;

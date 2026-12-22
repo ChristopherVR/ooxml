@@ -113,6 +113,7 @@
 		{showThumbnails}
 		{showNotes}
 		displaySlides={vm.displaySlides}
+		deckLoad={editor.seedNonce + collab.roomJoins}
 		canvasSize={loader.canvasSize}
 		mediaDataUrls={loader.mediaDataUrls}
 		current={viewer.current}

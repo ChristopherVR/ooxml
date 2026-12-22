@@ -1521,9 +1521,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			selectedElementIds,
 			selectedElement,
 		});
-		// The bridge's deck load: each completed load, File > New and each room join that replaced
+		// The deck load: each completed load, File > New and each room join that replaced
 		// the slides.
 		const [deckReplacements, countDeckReplacement] = useReducer((count: number) => count + 1, 0);
+		const deckLoad = loadVersion + deckReplacements;
 		const aiBridge = useAiBridge({
 			slides,
 			activeSlideIndex,
@@ -1535,7 +1536,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			pinnedFocus: aiPanel.pinnedFocus,
 			pickedFocus: aiPanel.pickTargets.length > 0 ? aiPanel.pickTargets : null,
 			handlerRef,
-			deckLoad: loadVersion + deckReplacements,
+			deckLoad,
 			sections: state.sections,
 			customShows: state.customShows,
 			setCustomShows: state.setCustomShows,
@@ -1819,6 +1820,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 										(!isVirtualKeyboardOpen || !state.isSlideNotesCollapsed) && (
 											<ViewerBottomPanels
 												activeSlide={activeSlide}
+												deckLoad={deckLoad}
 												allSlides={slides}
 												isSlideNotesCollapsed={state.isSlideNotesCollapsed}
 												canEdit={canEdit}
@@ -2037,6 +2039,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					showOutlineView={state.showOutlineView}
 					notesPage={
 						state.showNotesPage && {
+							deckLoad,
 							notesSize: state.notesCanvasSize,
 							notesMaster: state.notesMaster,
 							mediaDataUrls: state.mediaDataUrls,

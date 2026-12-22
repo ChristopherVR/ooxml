@@ -25,6 +25,8 @@ import { ViewerRegion, useRegionRenderer } from './ViewerRegion';
 
 export interface ViewerBottomPanelsProps {
 	activeSlide: PptxSlide | undefined;
+	/** The presentation load the slides come from. */
+	deckLoad?: number;
 	allSlides?: PptxSlide[];
 	isSlideNotesCollapsed: boolean;
 	canEdit: boolean;
@@ -79,6 +81,7 @@ export interface ViewerBottomPanelsProps {
 
 export function ViewerBottomPanels({
 	activeSlide,
+	deckLoad,
 	allSlides,
 	isSlideNotesCollapsed,
 	canEdit,
@@ -147,6 +150,7 @@ export function ViewerBottomPanels({
 			{showNotes && !notesRenderer && (
 				<SlideNotesPanel
 					activeSlide={activeSlide}
+					deckLoad={deckLoad}
 					allSlides={allSlides}
 					isExpanded={!isSlideNotesCollapsed}
 					canEdit={canEdit}

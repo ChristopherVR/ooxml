@@ -102,6 +102,8 @@ export interface ThumbnailRailProps {
 export interface NotesPanelProps {
 	/** Active slide; the panel reads/edits its plain-text speaker notes. */
 	slide: PptxSlide | undefined;
+	/** The presentation load the slide comes from: notes still typed are not carried into another. */
+	deckLoad?: number;
 	/**
 	 * Whether the panel body is expanded. Controlled by the host so the
 	 * toolbar's Notes toggle and the panel's own header stay in sync.

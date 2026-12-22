@@ -61,7 +61,7 @@
 	}: {
 		ui: ViewerParityUiState;
 		/** What View > Notes Page needs from the loaded deck beyond its slides. */
-		notesPage: Pick<NotesPageViewState, 'notesSize' | 'theme' | 'tableStyleMap' | 'fieldSources'>;
+		notesPage: Pick<NotesPageViewState, 'deckLoad' | 'notesSize' | 'theme' | 'tableStyleMap' | 'fieldSources'>;
 		editor: EditorState;
 		optionsState: ViewerOptionsState;
 		/** Crash-recovery probe; renders its prompt when there is one to offer. */

@@ -18,6 +18,8 @@ import { createEl } from '../render';
 export interface NotesPanelUpdate {
 	slide: PptxSlide | undefined;
 	editable: boolean;
+	/** The presentation load the slide comes from (the store's `deckLoad`). */
+	deckLoad?: number;
 	/** Notes-master per-level text defaults (font size, indent, etc.) to fall back to when a segment omits them. */
 	notesStyle?: PptxTextStyleLevels;
 }
@@ -200,10 +202,10 @@ export function createNotesPanel(
 
 	return {
 		el,
-		update({ slide, editable: nextEditable, notesStyle }) {
+		update({ slide, editable: nextEditable, deckLoad, notesStyle }) {
 			// Another slide came up without a blur: what was typed belongs to the one before. This
 			// runs inside a render of the store, so the commit waits until that is over.
-			const left = session.leave(slide);
+			const left = session.leave(slide, deckLoad);
 			if (left && editable) {
 				queueMicrotask(() => onCommit(left.text, left.segments, left.slideId));
 			}

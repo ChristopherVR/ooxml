@@ -115,6 +115,45 @@ describe('NotesFieldSession', () => {
 		expect(session.text).toBe('Other');
 	});
 
+	it('names the slide by the id a save gave it while the notes were typed', () => {
+		const added = slide('', undefined, 'slide-1-abc');
+		const { field, session } = open(added, 'textarea');
+		added.id = 'ppt/slides/slide7.xml';
+		field.value = 'Typed';
+		session.read(field);
+		expect(session.leave(added)).toBeUndefined();
+		expect(session.sync(added)).toBe(false);
+		expect(session.take()).toMatchObject({ text: 'Typed', slideId: 'ppt/slides/slide7.xml' });
+	});
+
+	it('knows a renamed slide by its first id too, as an undo or an edit during the save has it', () => {
+		const added = slide('', undefined, 'slide-2-abc');
+		const { field, session } = open(added, 'textarea');
+		added.id = 'ppt/slides/slide8.xml';
+		field.value = 'Typed';
+		session.read(field);
+		const copy = slide('', undefined, 'slide-2-abc');
+		expect(session.leave(copy)).toBeUndefined();
+		expect(session.sync(copy)).toBe(false);
+		expect(session.take()?.slideId).toBe('slide-2-abc');
+		expect(notesSlideIndex([{ id: 'other' }, copy], 'ppt/slides/slide8.xml', 0)).toBe(1);
+		expect(notesSlideIndex([{ id: 'other' }], 'ppt/slides/slide8.xml', 0)).toBe(-1);
+	});
+
+	it('drops a pending edit when another presentation comes up, also under the same slide id', () => {
+		const { field, session } = open(slide('Old'), 'textarea');
+		expect(session.leave(slide('Old'), 1)).toBeUndefined();
+		session.sync(slide('Old'));
+		session.fill(field);
+		field.value = 'Typed';
+		session.read(field);
+		const next = slide('Old');
+		expect(session.leave(next, 2)).toBeUndefined();
+		expect(session.sync(next)).toBe(true);
+		expect(session.text).toBe('Old');
+		expect(session.take()).toBeUndefined();
+	});
+
 	it('finds the slide of an edit by id, wherever it moved, or reports it gone', () => {
 		const slides = [{ id: 'new' }, { id: 's1' }];
 		expect(notesSlideIndex(slides, 's1', 0)).toBe(1);

@@ -1269,8 +1269,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	createPresentation(templateId: string): void {
 		this.clearCloudFile();
-		this.editor.commitSlides(createBackstagePresentation(templateId), 0);
+		// The load first: what is still typed belongs to the presentation that goes.
 		this.store.set({ deckLoad: this.store.get().deckLoad + 1 });
+		this.editor.commitSlides(createBackstagePresentation(templateId), 0);
 	}
 
 	async loadUrl(url: string): Promise<void> {

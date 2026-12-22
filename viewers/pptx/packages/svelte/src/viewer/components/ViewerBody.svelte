@@ -47,6 +47,7 @@
 		isEncrypted,
 		error,
 		activeSlide,
+		deckLoad,
 		scale,
 		presenting,
 		gridSpacingPx,
@@ -296,6 +297,7 @@
 			{:else}
 			<NotesPanel
 				slide={activeSlide}
+				{deckLoad}
 				expanded={notesExpanded}
 				onupdate={onNotesCommit}
 				ontoggle={onNotesToggle}

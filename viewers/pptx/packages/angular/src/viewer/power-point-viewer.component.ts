@@ -947,6 +947,7 @@ const noopClose = (): void => undefined;
 						} @else {
 							<pptx-notes-panel
 								[slide]="activeSlide()"
+								[deckLoad]="loader.deckLoad()"
 								[expanded]="mobileSheetSvc.showNotes()"
 								[notesStyle]="loader.notesMaster()?.notesStyle"
 								(notesCommit)="
@@ -1524,6 +1525,7 @@ const noopClose = (): void => undefined;
 						} @else {
 							<pptx-notes-panel
 								[slide]="activeSlide()"
+								[deckLoad]="loader.deckLoad()"
 								[expanded]="true"
 								[notesStyle]="loader.notesMaster()?.notesStyle"
 								(notesCommit)="
@@ -2390,6 +2392,7 @@ export class PowerPointViewerComponent
 	/** View > Notes Page, and what it shows. */
 	protected readonly showNotesPage = signal(false);
 	protected readonly notesPageDeck = computed<NotesPageDeck>(() => ({
+		deckLoad: this.loader.deckLoad(),
 		slides: this.editor.slides(),
 		slideIndex: this.activeSlideIndex(),
 		canvasSize: this.loader.canvasSize(),

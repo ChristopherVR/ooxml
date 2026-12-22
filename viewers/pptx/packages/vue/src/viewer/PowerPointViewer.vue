@@ -2893,6 +2893,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				"
 				ref="notesPanel"
 				:slide="activeSlide"
+				:deck-load="loadVersion + deckReplacements"
 				:expanded="notesExpanded"
 				:notes-style="notesMaster?.notesStyle"
 				@update="onNotesUpdate"
@@ -3065,6 +3066,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:edit-template-mode="editTemplateMode"
 				:merged-slides="mergedSlides"
 				:active-slide="activeSlide"
+				:deck-load="loadVersion + deckReplacements"
 				:active-slide-index="activeSlideIndex"
 				:slide-count="slideCount"
 				:active-comments="comments.activeComments.value"
@@ -3129,6 +3131,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 		<ViewerPresentationLayer
 			:deck-views="deckViews"
 			:notes-page="{
+				deckLoad: loadVersion + deckReplacements,
 				notesSize: deck.notesCanvasSize.value,
 				notesMaster,
 				theme: pptxTheme,

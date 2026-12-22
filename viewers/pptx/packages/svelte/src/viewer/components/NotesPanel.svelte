@@ -37,7 +37,7 @@
 	import { useNotesBarHeightSink } from '../state/notes-bar-height.svelte';
 	import NotesFormattingToolbar from './NotesFormattingToolbar.svelte';
 
-	const { slide, expanded = false, onupdate, ontoggle, notesStyle }: NotesPanelProps = $props();
+	const { slide, deckLoad, expanded = false, onupdate, ontoggle, notesStyle }: NotesPanelProps = $props();
 
 	const t = useTranslator();
 
@@ -76,8 +76,9 @@
 		const field = rich && !readonly ? editorEl : textareaEl;
 		// Another slide came up without a blur: what was typed belongs to the one before.
 		const next = slide;
+		const deck = deckLoad;
 		untrack(() => {
-			const left = session.leave(next);
+			const left = session.leave(next, deck);
 			if (left) {report(left);}
 		});
 		const changed = session.sync(next);

@@ -175,6 +175,18 @@ describe('notesPanel', () => {
 		expect(onupdate).not.toHaveBeenCalled();
 	});
 
+	it('does not write typed notes into another presentation', () => {
+		const onupdate = vi.fn();
+		const mounted = mountPanel({ slide: slide(), deckLoad: 1, expanded: true, onupdate });
+		const { textarea } = mounted;
+		textarea.value = 'Typed';
+		textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		mounted.setProps({ slide: slide({ notes: 'Its own' }), deckLoad: 2 });
+		textarea.dispatchEvent(new Event('blur'));
+		expect(textarea.value).toBe('Its own');
+		expect(onupdate).not.toHaveBeenCalled();
+	});
+
 	it('commits typed notes to their own slide when another one comes up without a blur', () => {
 		const onupdate = vi.fn();
 		const mounted = mountPanel({ slide: slide(), expanded: true, onupdate });

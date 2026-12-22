@@ -88,6 +88,9 @@ export class NotesPanelComponent {
 	 */
 	readonly notesStyle = input<PptxTextStyleLevels | undefined>(undefined);
 
+	/** The presentation load the slide comes from: notes still typed are not carried into another. */
+	readonly deckLoad = input<number>(0);
+
 	/** Emits the new plain-text notes on commit. */
 	readonly update = output<string>();
 
@@ -125,7 +128,7 @@ export class NotesPanelComponent {
 			const field = this.activeField();
 			const slide = this.slide();
 			// Another slide came up without a blur: what was typed belongs to the one before.
-			const left = this.session.leave(slide);
+			const left = this.session.leave(slide, this.deckLoad());
 			if (left) untracked(() => this.commit(left));
 			const changed = this.session.sync(slide);
 			if (field && (changed || field !== this.filled)) {

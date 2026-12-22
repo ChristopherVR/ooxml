@@ -45,6 +45,7 @@ const props = defineProps<{
 	/** Slides with the template layer merged in, so the rail matches the canvas. */
 	mergedSlides: PptxSlide[];
 	activeSlide: PptxSlide | undefined;
+	deckLoad: number;
 	activeSlideIndex: number;
 	slideCount: number;
 	activeComments: PptxComment[];
@@ -136,6 +137,7 @@ function panelVisible(panel: ViewerPanelId): boolean {
 		<NotesPanel
 			embedded
 			:slide="activeSlide"
+			:deck-load="deckLoad"
 			:expanded="true"
 			:notes-style="notesMaster?.notesStyle"
 			@update="onNotesUpdate"

@@ -17,6 +17,8 @@ import { useSlideNotes } from './notes/useSlideNotes';
 
 interface SlideNotesPanelProps {
 	activeSlide: PptxSlide | undefined;
+	/** The presentation load the slide comes from. */
+	deckLoad?: number;
 	/** All slides: needed for print view. */
 	allSlides?: PptxSlide[];
 	isExpanded: boolean;
@@ -47,6 +49,7 @@ interface SlideNotesPanelProps {
 
 export function SlideNotesPanel({
 	activeSlide,
+	deckLoad,
 	allSlides,
 	isExpanded,
 	canEdit,
@@ -94,6 +97,7 @@ export function SlideNotesPanel({
 		handleEditorClick,
 	} = useSlideNotes({
 		activeSlide,
+		deckLoad,
 		isExpanded,
 		canEdit,
 		onToggle,

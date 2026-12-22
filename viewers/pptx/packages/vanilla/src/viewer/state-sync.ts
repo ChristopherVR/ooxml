@@ -169,6 +169,7 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 			chrome.notes.update({
 				slide: state.slides[state.currentSlide],
 				editable: state.editable,
+				deckLoad: state.deckLoad,
 				notesStyle: state.notesMaster?.notesStyle,
 			});
 			chrome.mobileActionSheets?.setEditable(state.editable);

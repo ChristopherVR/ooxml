@@ -98,6 +98,21 @@ describe('notesPanel', () => {
 		expect(wrapper.emitted('update')).toBeUndefined();
 	});
 
+	it('does not write typed notes into another presentation', async () => {
+		const wrapper = mount(NotesPanel, {
+			props: { slide: makeSlide({ id: 'a', notes: 'old' }), deckLoad: 1 },
+		});
+		await nextTick();
+		const rich = wrapper.get('.pptx-vue-notes-rich');
+		rich.element.innerHTML = 'Typed';
+		await rich.trigger('input');
+		await wrapper.setProps({ slide: makeSlide({ id: 'a', notes: 'its own' }), deckLoad: 2 });
+		await nextTick();
+		await rich.trigger('blur');
+		expect(rich.element.textContent).toBe('its own');
+		expect(wrapper.emitted('update')).toBeUndefined();
+	});
+
 	it.each(['rich', 'plain'])(
 		'commits %s notes to their own slide when another one comes up without a blur',
 		async (mode) => {

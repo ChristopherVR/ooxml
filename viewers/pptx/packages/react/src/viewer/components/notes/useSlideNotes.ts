@@ -14,6 +14,8 @@ import { DEBOUNCE_MS } from './notes-utils';
 
 interface UseSlideNotesOptions {
 	activeSlide: PptxSlide | undefined;
+	/** The presentation load the slide comes from: notes still typed are not carried into another. */
+	deckLoad?: number;
 	isExpanded: boolean;
 	canEdit: boolean;
 	onToggle: () => void;
@@ -28,6 +30,7 @@ interface UseSlideNotesOptions {
 
 export function useSlideNotes({
 	activeSlide,
+	deckLoad,
 	isExpanded,
 	canEdit,
 	onToggle,
@@ -38,6 +41,7 @@ export function useSlideNotes({
 	// to commit. A blur or key commit can run before the render that follows an edit.
 	const [session] = useState(() => {
 		const created = new NotesFieldSession();
+		created.leave(undefined, deckLoad);
 		created.sync(activeSlide);
 		return created;
 	});
@@ -83,14 +87,14 @@ export function useSlideNotes({
 
 	useEffect(() => {
 		// Another slide: what was typed belongs to the one before.
-		const left = session.leave(activeSlide);
+		const left = session.leave(activeSlide, deckLoad);
 		if (left) {
 			commit(left);
 		}
 		if (session.sync(activeSlide)) {
 			showDraft();
 		}
-	}, [activeSlide, commit, session, showDraft]);
+	}, [activeSlide, commit, deckLoad, session, showDraft]);
 
 	useEffect(() => {
 		if (!isRichEditEnabled || !isExpanded || !canEdit || !richEditorRef.current) {

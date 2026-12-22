@@ -110,7 +110,7 @@ describe('notes panel commit wiring', () => {
 
 	it('follows the notes of the slide and reports only an edit, through the shared session', () => {
 		expect(componentSource).toMatch(
-			/this\.session\.leave\(slide\);\s+if \(left\) untracked\(\(\) => this\.commit\(left\)\);\s+const changed = this\.session\.sync\(slide\)/,
+			/this\.session\.leave\(slide, this\.deckLoad\(\)\);\s+if \(left\) untracked\(\(\) => this\.commit\(left\)\);\s+const changed = this\.session\.sync\(slide\)/,
 		);
 		expect(componentSource).toContain('(edit = this.session.take()): void =>');
 		expect(componentSource.match(/notesCommit\.emit\(/g)).toHaveLength(1);

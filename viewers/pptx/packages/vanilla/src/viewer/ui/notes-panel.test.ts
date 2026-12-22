@@ -157,6 +157,20 @@ describe('createNotesPanel', () => {
 		);
 	});
 
+	it('does not write typed notes into another presentation', async () => {
+		const onCommit = vi.fn();
+		const panel = createNotesPanel(document, createTranslator(), vi.fn(), onCommit);
+		panel.update({ slide: buildSlide({ notes: 'Old' }), editable: true, deckLoad: 1 });
+		const ta = textarea(panel.el);
+		ta.value = 'Typed';
+		ta.dispatchEvent(new Event('input'));
+		panel.update({ slide: buildSlide({ notes: 'Its own' }), editable: true, deckLoad: 2 });
+		await Promise.resolve();
+		ta.dispatchEvent(new Event('blur'));
+		expect(ta.value).toBe('Its own');
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
 	it('commits typed notes to their own slide when another one comes up without a blur', async () => {
 		const onCommit = vi.fn();
 		const panel = createNotesPanel(document, createTranslator(), vi.fn(), onCommit);

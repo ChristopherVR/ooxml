@@ -61,6 +61,8 @@ export interface ViewerBodyProps {
 	isEncrypted: boolean;
 	error: string | null;
 	activeSlide: PptxSlide | undefined;
+	/** The presentation load the slides come from. */
+	deckLoad: number;
 	scale: number;
 	presenting: boolean;
 	/**

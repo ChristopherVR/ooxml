@@ -36,6 +36,7 @@ export function useNotesEditor(
 	getSlide: () => PptxSlide | undefined,
 	emitUpdate: (notes: string, segments: TextSegment[], slideId: string | undefined) => void,
 	getNotesStyle: () => PptxTextStyleLevels | undefined = () => undefined,
+	getDeckLoad: () => number | undefined = () => undefined,
 ) {
 	const richEditorRef = ref<HTMLDivElement | null>(null);
 	const textareaRef = ref<HTMLTextAreaElement | null>(null);
@@ -44,6 +45,7 @@ export function useNotesEditor(
 
 	// The notes as typed, when to fill the field again and what to commit.
 	const session = new NotesFieldSession();
+	session.leave(undefined, getDeckLoad());
 	session.sync(getSlide());
 
 	let debounceId: ReturnType<typeof setTimeout> | null = null;
@@ -86,9 +88,9 @@ export function useNotesEditor(
 
 	// Uncontrolled: filled again only when the slide's notes changed elsewhere, never while
 	// typing (which on touch dismisses the keyboard and jumps the caret).
-	watch(getSlide, (slide) => {
+	watch([getSlide, getDeckLoad], ([slide, deckLoad]) => {
 		// Another slide came up without a blur: what was typed belongs to the one before.
-		const left = session.leave(slide);
+		const left = session.leave(slide, deckLoad);
 		if (left) commit(left);
 		if (session.sync(slide)) {
 			void nextTick(seedActiveSurface);

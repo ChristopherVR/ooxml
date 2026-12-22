@@ -27,9 +27,10 @@ type Result = ReturnType<typeof useSlideNotes>;
 function mountHook(initial: PptxSlide) {
 	const latest: { current?: Result } = {};
 	const onUpdateNotes = vi.fn();
-	function Harness({ active }: { active: PptxSlide }) {
+	function Harness({ active, deckLoad = 1 }: { active: PptxSlide; deckLoad?: number }) {
 		latest.current = useSlideNotes({
 			activeSlide: active,
+			deckLoad,
 			isExpanded: true,
 			canEdit: true,
 			onToggle: vi.fn(),
@@ -44,7 +45,8 @@ function mountHook(initial: PptxSlide) {
 	return {
 		latest,
 		onUpdateNotes,
-		show: (active: PptxSlide) => act(() => root.render(<Harness active={active} />)),
+		show: (active: PptxSlide, deckLoad?: number) =>
+			act(() => root.render(<Harness active={active} deckLoad={deckLoad} />)),
 	};
 }
 
@@ -106,6 +108,19 @@ describe('useSlideNotes commits', () => {
 		show(slide('b', 'Other'));
 		expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('Beta', expect.any(Array), 'a');
 		expect(latest.current!.draft).toBe('Other');
+	});
+
+	it('does not save what is pending into another presentation', () => {
+		const { latest, onUpdateNotes, show } = mountHook(slide('a', 'Alpha'));
+		act(() => {
+			latest.current!.handlePlainChange({
+				target: { value: 'Beta' },
+			} as React.ChangeEvent<HTMLTextAreaElement>);
+		});
+		show(slide('a', 'Its own'), 2);
+		act(() => latest.current!.handleBlur());
+		expect(latest.current!.draft).toBe('Its own');
+		expect(onUpdateNotes).not.toHaveBeenCalled();
 	});
 
 	it('keeps a line break typed at the end in the box', () => {

@@ -436,6 +436,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		chrome.notes.update({
 			slide: target && state.masterViewTab !== 'slides' ? undefined : slide,
 			editable: state.editable,
+			deckLoad: state.deckLoad,
 			notesStyle: state.notesMaster?.notesStyle,
 		});
 		deps.onStageRendered?.();

@@ -40,7 +40,7 @@ withDefaults(
 		/** What View > Notes Page needs beyond the deck's slides. */
 		notesPage: Pick<
 			NotesPageViewState,
-			'notesSize' | 'notesMaster' | 'theme' | 'tableStyleMap' | 'fieldSources'
+			'deckLoad' | 'notesSize' | 'notesMaster' | 'theme' | 'tableStyleMap' | 'fieldSources'
 		>;
 		updateNotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
 		goTo: (index: number) => void;

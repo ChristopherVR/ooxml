@@ -35,6 +35,7 @@ export function createNotesPageWorkflow(host: NotesPageWorkflowHost): {
 				view.state = {
 					slides: state.slides,
 					slideIndex: state.currentSlide,
+					deckLoad: state.deckLoad,
 					canvasSize: state.canvasSize,
 					notesSize: state.notesCanvasSize,
 					notesMaster: state.notesMaster,

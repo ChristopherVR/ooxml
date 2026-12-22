@@ -9,8 +9,8 @@ import { withTokens } from '../../base';
 import { emit } from '../../registry';
 import type { NotesPageArtwork } from '../dom/notes-page-artwork';
 import { loadForCommand } from '../on-demand-loader';
-import { DEBOUNCE_MS, NotesFieldSession } from '../render';
-import type { NotesPageLayout, NotesPageViewState } from '../render';
+import { DEBOUNCE_MS, NotesFieldSession, notesSlideIndex } from '../render';
+import type { NotesEdit, NotesPageLayout, NotesPageViewState } from '../render';
 import { isFaintOnNotesPage, notesPageLayout } from '../render/notes/notes-page';
 import { attachControlStyles } from './control-styles';
 import css from './notes-page-body.css?raw';
@@ -170,7 +170,8 @@ export class NotesPageBody {
 	#seed(state: NotesPageViewState, layout: NotesPageLayout): void {
 		const slide = state.slides[state.slideIndex]!;
 		// Another slide came up under the reader (one was added or moved): keep what was typed.
-		if (this.#notes.slideId !== slide.id) this.commit();
+		const left = this.#notes.leave(slide, state.deckLoad);
+		if (left) this.#report(left);
 		if (!this.#notes.sync(slide)) return;
 		const editor = this.#part('.notes');
 		this.#notes.fill(editor, state.notesMaster?.notesStyle);
@@ -251,15 +252,21 @@ export class NotesPageBody {
 		const { state } = this.host;
 		if (!state?.canEdit) return;
 		this.#notes.read(this.#part('.notes'));
-		const edit = this.#notes.take();
-		const slideIndex = state.slides.findIndex(({ id }) => id === this.#notes.slideId);
-		if (!edit || slideIndex < 0) return;
+		this.#report(this.#notes.take());
+	};
+
+	#report(edit: NotesEdit | undefined): void {
+		clearTimeout(this.#timer);
+		const { state } = this.host;
+		if (!edit || !state?.canEdit) return;
+		const slideIndex = notesSlideIndex(state.slides, edit.slideId, state.slideIndex);
+		if (slideIndex < 0) return;
 		emit(this.host, 'notes-page-change', {
 			slideIndex,
 			notes: edit.text,
 			segments: edit.segments,
 		});
-	};
+	}
 
 	go(step: number): void {
 		const { state } = this.host;

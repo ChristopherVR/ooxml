@@ -43,6 +43,8 @@ import ViewerRegion from './ViewerRegion.vue';
  */
 const props = defineProps<{
 	slide: PptxSlide | undefined;
+	/** The presentation load the slide comes from: notes still typed are not carried into another. */
+	deckLoad?: number;
 	/**
 	 * Whether the notes body is expanded. When false the panel collapses to just
 	 * its header strip (React parity: the notes footer is always present below
@@ -104,6 +106,7 @@ const {
 	() => props.slide,
 	(notes, segments, slideId) => emit('update', notes, segments, slideId),
 	() => props.notesStyle,
+	() => props.deckLoad,
 );
 
 /**
