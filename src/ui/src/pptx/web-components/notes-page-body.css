@@ -127,3 +127,131 @@ svg {
 	color: #595959;
 	pointer-events: none;
 }
+
+/* The frames lie over the page; between them a click reaches the notes. */
+.objects {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.object {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: auto;
+	cursor: move;
+	touch-action: none;
+	outline: none;
+}
+
+.object:hover {
+	box-shadow: 0 0 0 calc(1px / var(--scale, 1)) #7f7f7f;
+}
+
+.object:focus,
+.object:focus-within {
+	box-shadow: 0 0 0 calc(2px / var(--scale, 1)) #0f6cbd;
+}
+
+/* The notes are typed in their frame: only its edges move it. */
+.object[data-kind='notes'] {
+	pointer-events: none;
+}
+
+.object i {
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+}
+
+.object i[data-edge='top'] {
+	inset: calc(-4px / var(--scale, 1)) 0 auto;
+	height: calc(8px / var(--scale, 1));
+}
+
+.object i[data-edge='bottom'] {
+	inset: auto 0 calc(-4px / var(--scale, 1));
+	height: calc(8px / var(--scale, 1));
+}
+
+.object i[data-edge='left'] {
+	inset: 0 auto 0 calc(-4px / var(--scale, 1));
+	width: calc(8px / var(--scale, 1));
+}
+
+.object i[data-edge='right'] {
+	inset: 0 calc(-4px / var(--scale, 1)) 0 auto;
+	width: calc(8px / var(--scale, 1));
+}
+
+.object b {
+	position: absolute;
+	display: none;
+	box-sizing: border-box;
+	width: calc(10px / var(--scale, 1));
+	height: calc(10px / var(--scale, 1));
+	margin: calc(-5px / var(--scale, 1));
+	border: calc(1px / var(--scale, 1)) solid #0f6cbd;
+	background: #fff;
+	pointer-events: auto;
+}
+
+.object:focus b {
+	display: block;
+}
+
+.object b[data-handle*='n'] {
+	top: 0;
+}
+
+.object b[data-handle*='s'] {
+	top: 100%;
+}
+
+.object b[data-handle*='w'] {
+	left: 0;
+}
+
+.object b[data-handle*='e'] {
+	left: 100%;
+}
+
+.object b[data-handle='n'],
+.object b[data-handle='s'] {
+	left: 50%;
+	cursor: ns-resize;
+}
+
+.object b[data-handle='e'],
+.object b[data-handle='w'] {
+	top: 50%;
+	cursor: ew-resize;
+}
+
+.object b[data-handle='nw'],
+.object b[data-handle='se'] {
+	cursor: nwse-resize;
+}
+
+.object b[data-handle='ne'],
+.object b[data-handle='sw'] {
+	cursor: nesw-resize;
+}
+
+.object textarea {
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	padding: 4.8px 9.6px;
+	border: 0;
+	outline: none;
+	resize: none;
+	background: #fff;
+	color: #000;
+	font:
+		24px / 1.2 Calibri,
+		Carlito,
+		sans-serif;
+}

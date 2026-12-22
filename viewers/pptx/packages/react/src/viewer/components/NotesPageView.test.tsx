@@ -7,11 +7,12 @@ import { NotesPageView } from './NotesPageView';
 
 const state = { slides: [], slideIndex: 0, canvasSize: { width: 960, height: 540 }, canEdit: true };
 
-it('hands the deck to the shared notes page and routes its three events', () => {
+it('hands the deck to the shared notes page and routes its events', () => {
 	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 	const container = document.body.appendChild(document.createElement('div'));
 	const root = createRoot(container);
 	const onUpdateNotes = vi.fn();
+	const onUpdateNotesShapes = vi.fn();
 	const onSelectSlide = vi.fn();
 	const onClose = vi.fn();
 	const render = (slideIndex: number) =>
@@ -20,6 +21,7 @@ it('hands the deck to the shared notes page and routes its three events', () => 
 				<NotesPageView
 					state={{ ...state, slideIndex }}
 					onUpdateNotes={onUpdateNotes}
+					onUpdateNotesShapes={onUpdateNotesShapes}
 					onSelectSlide={onSelectSlide}
 					onClose={onClose}
 				/>,
@@ -33,9 +35,14 @@ it('hands the deck to the shared notes page and routes its three events', () => 
 	view.dispatchEvent(
 		new CustomEvent('notes-page-change', { detail: { slideIndex: 2, notes: 'New', segments } }),
 	);
+	const notesShapes = [{ id: 'notes-added-1', type: 'text', x: 1, y: 2, width: 3, height: 4 }];
+	view.dispatchEvent(
+		new CustomEvent('notes-page-objects', { detail: { slideIndex: 2, notesShapes } }),
+	);
 	view.dispatchEvent(new CustomEvent('notes-page-select', { detail: { slideIndex: 1 } }));
 	view.dispatchEvent(new CustomEvent('notes-page-close'));
 	expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('New', segments, 2);
+	expect(onUpdateNotesShapes).toHaveBeenCalledExactlyOnceWith(2, notesShapes);
 	expect(onSelectSlide).toHaveBeenCalledExactlyOnceWith(1);
 	expect(onClose).toHaveBeenCalledOnce();
 	act(() => root.unmount());
@@ -59,6 +66,7 @@ it('reports notes still being typed when the viewer takes the page away', async 
 			<NotesPageView
 				state={deck}
 				onUpdateNotes={onUpdateNotes}
+				onUpdateNotesShapes={vi.fn()}
 				onSelectSlide={vi.fn()}
 				onClose={vi.fn()}
 			/>,

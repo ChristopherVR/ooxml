@@ -3,7 +3,7 @@
  * editor. Loaded when View > Notes Page first opens (`on-demand.ts`); the slide pictures follow in
  * a module of their own, because they need the slide renderer.
  */
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import type { LitElement } from 'lit';
 import { withTokens } from '../../base';
 import { emit } from '../../registry';
@@ -13,6 +13,7 @@ import { DEBOUNCE_MS, NotesFieldSession, notesSlideIndex } from '../render';
 import type { NotesEdit, NotesPageLayout, NotesPageViewState } from '../render';
 import { isFaintOnNotesPage, notesPageLayout } from '../render/notes/notes-page';
 import { attachControlStyles } from './control-styles';
+import { NotesPageObjects } from './notes-page-objects';
 import css from './notes-page-body.css?raw';
 
 /** The element around the body. */
@@ -25,6 +26,9 @@ const FALLBACK: Record<string, string> = {
 	'pptx.statusBar.normalView': 'Normal view',
 	'pptx.notes.speakerNotes': 'Speaker notes',
 	'pptx.notes.clickToAddNotes': 'Click to add notes',
+	'pptx.insert.addTextBox': 'Add text box',
+	'pptx.ribbon.textBox': 'Text Box',
+	'pptx.master.notesMasterSlideImage': 'Slide Image',
 };
 const VIEWPORT_PADDING = 32;
 
@@ -38,6 +42,8 @@ export class NotesPageBody {
 	/** The notes in the editor, and the slide they belong to. */
 	#notes = new NotesFieldSession();
 	#painted: unknown[] = [];
+	#objects: NotesPageObjects | undefined;
+	#scale = 1;
 
 	constructor(private readonly host: NotesPageHost) {
 		attachControlStyles(host.renderRoot as ShadowRoot, withTokens(css));
@@ -51,12 +57,26 @@ export class NotesPageBody {
 			this.#observer = new Observer(() => this.#fit());
 			this.#observer.observe(this.host);
 		}
+		this.#objects ??= new NotesPageObjects({
+			layer: this.#part('.objects'),
+			text: (key) => this.#text(key),
+			scale: () => this.#scale,
+			change: (slide, notesShapes) => {
+				// Two steps on the undo list: the notes typed so far come first.
+				this.commit();
+				const { state } = this.host;
+				const slideIndex = state?.slides.findIndex(({ id }) => id === slide.id) ?? -1;
+				if (state?.canEdit && slideIndex >= 0)
+					emit(this.host, 'notes-page-objects', { slideIndex, notesShapes });
+			},
+			focusNotes: () => this.#part('.notes').focus({ preventScroll: true }),
+		});
 		this.#sync();
 		this.#part('.notes').focus({ preventScroll: true });
 	}
 
 	disconnected(): void {
-		this.commit();
+		this.commitAll();
 		this.#abort.abort();
 		this.#observer?.disconnect();
 		this.#artwork?.dispose();
@@ -74,6 +94,17 @@ export class NotesPageBody {
 		return html`
 			<header>
 				<h2>${this.#text('pptx.view.notesPage')}</h2>
+				${
+					state?.canEdit
+						? html`<button
+								type="button"
+								data-action="add-text-box"
+								@click=${() => this.#objects?.addTextBox()}
+							>
+								${this.#text('pptx.insert.addTextBox')}
+							</button>`
+						: nothing
+				}
 				<button
 					type="button"
 					data-action="previous"
@@ -124,6 +155,7 @@ export class NotesPageBody {
 								@focusout=${this.commit}
 							></div>
 						</div>
+						<div class="objects"></div>
 					</div>
 				</div>
 			</div>
@@ -163,6 +195,7 @@ export class NotesPageBody {
 		place(this.#part('.body'), layout.bodyFrame);
 		this.#seed(state, layout);
 		this.#fit();
+		this.#objects?.update(state.canEdit ? state.slides[state.slideIndex] : undefined, layout);
 		void this.#paint(state, layout);
 	}
 
@@ -204,7 +237,11 @@ export class NotesPageBody {
 		const sheet = this.#part('.sheet');
 		sheet.style.width = `${layout.size.width * scale}px`;
 		sheet.style.height = `${layout.size.height * scale}px`;
-		this.#part('.scaled').style.transform = `scale(${scale})`;
+		this.#scale = scale;
+		const scaled = this.#part('.scaled');
+		scaled.style.transform = `scale(${scale})`;
+		// The grips stay as large on a small page.
+		scaled.style.setProperty('--scale', String(scale));
 	}
 
 	async #paint(state: NotesPageViewState, layout: NotesPageLayout): Promise<void> {
@@ -247,6 +284,17 @@ export class NotesPageBody {
 		this.#timer = setTimeout(this.commit, DEBOUNCE_MS);
 	};
 
+	/** Give up a drag or leave a text box; false when there is nothing of that. */
+	cancel(): boolean {
+		return this.#objects?.cancel() ?? false;
+	}
+
+	/** Report everything typed so far: a text box, then the notes. */
+	commitAll(): void {
+		this.#objects?.commit();
+		this.commit();
+	}
+
 	commit = (): void => {
 		clearTimeout(this.#timer);
 		const { state } = this.host;
@@ -272,12 +320,12 @@ export class NotesPageBody {
 		const { state } = this.host;
 		const slideIndex = (state?.slideIndex ?? 0) + step;
 		if (!state?.slides[slideIndex]) return;
-		this.commit();
+		this.commitAll();
 		emit(this.host, 'notes-page-select', { slideIndex });
 	}
 
 	close = (): void => {
-		this.commit();
+		this.commitAll();
 		emit(this.host, 'notes-page-close', undefined);
 	};
 }

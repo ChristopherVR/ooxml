@@ -54,6 +54,7 @@ function fakeOps(): EditorOps {
 		nudgeSelected: vi.fn(),
 		commitInlineText: vi.fn(),
 		commitNotes: vi.fn(),
+		commitNotesShapes: vi.fn(),
 		setHandoutSlidesPerPage: vi.fn(),
 		applyFormatPainter: vi.fn(() => false),
 		commitTableCell: vi.fn(),

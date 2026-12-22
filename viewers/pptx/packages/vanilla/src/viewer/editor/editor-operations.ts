@@ -22,6 +22,7 @@ import {
 	historyTheme,
 	resolveSlideSizeSelection,
 	saveDeckWithPassword,
+	updateSlide,
 	updateSlideNotes,
 } from 'ooxml-ui/pptx';
 import type {
@@ -123,6 +124,8 @@ export interface EditorOps {
 	): void;
 	/** Commit speaker notes and optional rich segments onto the current slide. */
 	commitNotes(notes: string, notesSegments?: TextSegment[], slide?: number | string): void;
+	/** The objects on one slide's notes page, as View > Notes Page left them. */
+	commitNotesShapes(slideIndex: number, notesShapes: PptxElement[]): void;
 	/** Change the handout master layout with full undo/save integration. */
 	setHandoutSlidesPerPage(count: number): void;
 	applyFormatPainter(sourceId: string, targetId: string): boolean;
@@ -540,6 +543,16 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			});
 			commitChange();
 			deps.onNotesUpdate?.(notes);
+		},
+
+		commitNotesShapes(index, notesShapes) {
+			const state = store.get();
+			if (!state.editable || !state.slides[index]) {
+				return;
+			}
+			pushHistory();
+			store.set({ slides: updateSlide(state.slides, index, { notesShapes }) });
+			commitChange();
 		},
 
 		setHandoutSlidesPerPage(count) {

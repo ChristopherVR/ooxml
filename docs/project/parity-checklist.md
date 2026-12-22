@@ -4560,8 +4560,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       gets PowerPoint's default placeholders, which the next save keeps
       (`render/master-view-pages.ts`, `auxiliary-master-defaults.ts`,
       `e2e/pptx/notes-page.spec.ts`, `e2e/pptx/master-views.spec.ts`, 2026-12-22).
-- [ ] **P3** Notes Page view edits the notes text only: objects on one slide's notes page cannot be
-      moved, resized or added there, and the view has no zoom of its own. An equation in
+- [ ] **P3** Notes Page view moves, sizes and deletes the pictures and shapes of one slide's notes
+      page, places the slide picture and the notes, and adds text boxes; each is one undo step and is
+      saved. The text of a box that came with the file, or that was saved and opened again, cannot be
+      changed there, and tables, groups and charts are neither shown nor selectable. Pictures cannot
+      be added, and the view has no zoom of its own. An equation in
       speaker notes is not shown and is lost when those notes are edited. Master edits are not sent
       to the other people in a shared session; the Notes and Handout Master tabs have no Page
       Setup, Placeholders, Theme or Fonts groups.

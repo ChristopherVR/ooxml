@@ -1107,6 +1107,9 @@ const noopClose = (): void => undefined;
 					(notesChange)="
 						canvasEditing.onNotesUpdate($event.notes, $event.segments, $event.slideIndex)
 					"
+					(objectsChange)="
+						editor.updateSlide($event.slideIndex, { notesShapes: $event.notesShapes })
+					"
 					(selectSlide)="goTo($event)"
 					(closed)="showNotesPage.set(false)"
 				/>

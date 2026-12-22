@@ -282,8 +282,9 @@ export interface PptxSlide {
 	/**
 	 * Parsed shapes from the notes slide's `<p:cSld>/<p:spTree>` so the full
 	 * notes-page shape tree can be inspected and mutated, not just the body
-	 * placeholder text. When undefined, the existing notes XML is left
-	 * untouched on save and only `notes` / `notesSegments` are written.
+	 * placeholder text. A save writes their position and size, removes those
+	 * that are gone and adds the text boxes the Notes Page view made. When
+	 * undefined, only `notes` / `notesSegments` are written.
 	 */
 	notesShapes?: PptxElement[] | undefined;
 	/** Whether the loaded notes page displays artwork from its Notes Master. */

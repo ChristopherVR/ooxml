@@ -15,6 +15,7 @@ import { TranslateService } from '@ngx-translate/core';
 import type {
 	NotesPageChange,
 	NotesPageChangeEvent,
+	NotesPageObjectsEvent,
 	NotesPageSelectEvent,
 	NotesPageViewState,
 } from 'ooxml-ui/pptx';
@@ -33,6 +34,7 @@ export type NotesPageDeck = Omit<NotesPageViewState, 'translate' | 'linkedConten
 	template: `<pptx-ui-notes-page
 		[state]="state()"
 		(notes-page-change)="change($event)"
+		(notes-page-objects)="objects($event)"
 		(notes-page-select)="select($event)"
 		(notes-page-close)="closed.emit()"
 	/>`,
@@ -43,6 +45,7 @@ export class NotesPageViewComponent {
 
 	readonly deck = input.required<NotesPageDeck>();
 	readonly notesChange = output<NotesPageChange>();
+	readonly objectsChange = output<NotesPageObjectsEvent['detail']>();
 	readonly selectSlide = output<number>();
 	readonly closed = output<void>();
 
@@ -54,6 +57,10 @@ export class NotesPageViewComponent {
 
 	protected change(event: Event): void {
 		this.notesChange.emit((event as NotesPageChangeEvent).detail);
+	}
+
+	protected objects(event: Event): void {
+		this.objectsChange.emit((event as NotesPageObjectsEvent).detail);
 	}
 
 	protected select(event: Event): void {

@@ -7,6 +7,7 @@
 		resolveAuthoredCustomShowId,
 		shouldShowAutosaveRecoveryPrompt,
 		slideShowChrome,
+		updateSlide,
 	} from 'ooxml-ui/pptx';
 	import type { CanvasSize, NotesPageViewState, ThemeCatalogEntry, ToolbarActionId } from 'ooxml-ui/pptx';
 	import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
@@ -144,7 +145,7 @@
 {#if !fullscreen}<ChartFormatPanel {editor} />{/if}
 {#if ui.slideSorterOpen}<SlideSorterOverlay {slides} clipboardSourceSlides={editor.slides} clipboardTemplates={editor.templateElementsBySlideId} {canvasSize} {mediaDataUrls} {current} canEdit={editor.editable} onselect={onselectslide} onmove={onmoveslide} ondelete={(index) => navigateAfterSlideOp(editor.slidesOps.deleteSlideAtIndex(index))} onduplicate={(index) => navigateAfterSlideOp(editor.slidesOps.duplicateSlideAtIndex(index))} canCopy={isCopyAllowed(customization.resolved)} oncopysystem={(indexes) => slidePackageClipboard.copy(indexes)} onpastesystem={(insertAt) => slidePackageClipboard.paste(insertAt)} onpaste={(request) => navigateAfterSlideOp(editor.slidesOps.pasteSlides(request))} ontogglehidden={(index) => editor.slidesOps.toggleSlideHidden(index)} onclose={() => (ui.slideSorterOpen = false)} />{/if}
 {#if ui.outlineViewOpen}<OutlineViewOverlay slides={editor.slides} {canvasSize} canEdit={editor.editable} oncommit={(next) => editor.commitSlides(next)} onactiveslide={onselectslide} onclose={() => (ui.outlineViewOpen = false)} />{/if}
-{#if ui.notesPageOpen}<NotesPageView deck={{ ...notesPage, slides: editor.slides, slideIndex: current, canvasSize, notesMaster: editor.notesMaster, templateElementsBySlideId: editor.templateElementsBySlideId, mediaDataUrls, linkedContent: ui.allowExternalImages(), canEdit: editor.editable }} {onnotes} {onselectslide} onclose={() => (ui.notesPageOpen = false)} />{/if}
+{#if ui.notesPageOpen}<NotesPageView deck={{ ...notesPage, slides: editor.slides, slideIndex: current, canvasSize, notesMaster: editor.notesMaster, templateElementsBySlideId: editor.templateElementsBySlideId, mediaDataUrls, linkedContent: ui.allowExternalImages(), canEdit: editor.editable }} {onnotes} onobjects={(index, notesShapes) => editor.commitSlides(updateSlide(editor.slides, index, { notesShapes }))} {onselectslide} onclose={() => (ui.notesPageOpen = false)} />{/if}
 {#if ui.readingViewOpen}<ReadingViewOverlay {slides} {canvasSize} {mediaDataUrls} activeSlideIndex={current} onexit={(index) => { ui.readingViewOpen = false; onselectslide(index); }} />{/if}
 <!-- A running show has no editor chrome, and this prompt is modal: left mounted
      it puts a full-area backdrop over the stage that swallows action-button

@@ -2,6 +2,7 @@ import { XmlObject, TextSegment, PptxElement } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
+import { knownNotesShapes } from '../builders/notes-page-shapes';
 import { notesContentKey } from '../builders/PptxSlideNotesPartUpdater';
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { paragraphContentEntries } from './paragraph-sibling-order';
@@ -472,6 +473,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.readNotesParts.set(notesPath, {
 			xml: notesXml,
 			content: notesContentKey({ notes, notesSegments }),
+			shapes: knownNotesShapes(parsedShapes),
 		});
 		return {
 			notes,

@@ -43,6 +43,7 @@ withDefaults(
 			'deckLoad' | 'notesSize' | 'notesMaster' | 'theme' | 'tableStyleMap' | 'fieldSources'
 		>;
 		updateNotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
+		updateNotesShapes: (slideIndex: number, notesShapes: PptxElement[]) => void;
 		goTo: (index: number) => void;
 		presentation: UsePresentationControlsResult;
 		/** Slides with their template layer merged in: what every VISUAL surface paints. */
@@ -136,6 +137,7 @@ withDefaults(
 			canEdit,
 		}"
 		@notes="updateNotes"
+		@objects="updateNotesShapes"
 		@select="goTo"
 		@close="deckViews.showNotesPage.value = false"
 	/>

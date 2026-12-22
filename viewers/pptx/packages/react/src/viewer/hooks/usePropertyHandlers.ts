@@ -1,5 +1,6 @@
 import { mergeSlidePatch, mergeSlideTransition, notesSlideIndex } from 'ooxml-ui/pptx';
 import type {
+	PptxElement,
 	PptxSlide,
 	PptxSlideTransition,
 	PptxPresentationProperties,
@@ -50,6 +51,8 @@ export interface UsePropertyHandlersInput {
 export interface PropertyHandlersResult {
 	/** `slide`: the index or id of the slide the notes belong to, else the active one. */
 	handleUpdateNotes: (text: string, segments?: TextSegment[], slide?: number | string) => void;
+	/** The objects on one slide's notes page, as View > Notes Page left them. */
+	handleUpdateNotesShapes: (slideIndex: number, notesShapes: PptxElement[]) => void;
 	handleUpdateSlide: (updates: Partial<PptxSlide>) => void;
 	handleUpdateTransition: (updates: Partial<PptxSlideTransition>) => void;
 	handleUpdatePresentationProperties: (updates: Partial<PptxPresentationProperties>) => void;
@@ -112,6 +115,11 @@ export function usePropertyHandlers(input: UsePropertyHandlersInput): PropertyHa
 		});
 		history.markDirty();
 		onNotesUpdate?.(text);
+	};
+
+	const handleUpdateNotesShapes = (slideIndex: number, notesShapes: PptxElement[]) => {
+		ops.updateSlides((prev) => prev.map((s, i) => (i === slideIndex ? { ...s, notesShapes } : s)));
+		history.markDirty();
 	};
 
 	const handleUpdateSlide = (updates: Partial<PptxSlide>) => {
@@ -221,6 +229,7 @@ export function usePropertyHandlers(input: UsePropertyHandlersInput): PropertyHa
 
 	return {
 		handleUpdateNotes,
+		handleUpdateNotesShapes,
 		handleUpdateSlide,
 		handleUpdateTransition,
 		handleUpdatePresentationProperties,

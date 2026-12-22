@@ -1169,6 +1169,7 @@ const a11y = useAccessibility(slides);
 // -- Slide-level mutations (notes / hidden / transition / animations) --
 const {
 	onNotesUpdate,
+	onNotesShapesUpdate,
 	toggleSlideHidden,
 	applySlideBackgroundPatch,
 	onTransitionChange,
@@ -3232,6 +3233,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				},
 			}"
 			:update-notes="onNotesUpdate"
+			:update-notes-shapes="onNotesShapesUpdate"
 			:go-to="goTo"
 			:on-hyperlink-click="props.onHyperlinkClick"
 			:presentation="presentation"

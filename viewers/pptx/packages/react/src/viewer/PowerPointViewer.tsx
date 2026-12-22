@@ -2148,6 +2148,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 						}
 					}
 					onUpdateNotes={propertyHandlers.handleUpdateNotes}
+					onUpdateNotesShapes={propertyHandlers.handleUpdateNotesShapes}
 					onCloseNotesPage={() => state.setShowNotesPage(false)}
 					templateElements={state.templateElements}
 					templateElementsBySlideId={state.templateElementsBySlideId}

@@ -66,6 +66,18 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 		}
 	}
 
+	/** The objects on one slide's notes page, as View > Notes Page left them. */
+	function onNotesShapesUpdate(index: number, notesShapes: PptxElement[]): void {
+		const slide = slides.value[index];
+		if (!slide) {
+			return;
+		}
+		pushHistory();
+		const nextSlides = slides.value.slice();
+		nextSlides[index] = { ...slide, notesShapes };
+		slides.value = nextSlides;
+	}
+
 	/** Toggle the hidden flag on the slide at `index` (from the rail context menu). */
 	function toggleSlideHidden(index: number): void {
 		const slide = slides.value[index];
@@ -161,6 +173,7 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 
 	return {
 		onNotesUpdate,
+		onNotesShapesUpdate,
 		toggleSlideHidden,
 		applySlideTransition,
 		applySlideBackgroundPatch,

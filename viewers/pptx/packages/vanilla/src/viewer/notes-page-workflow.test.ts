@@ -28,12 +28,13 @@ describe('notes page workflow', () => {
 	it('follows the store while open and routes its events to the editor', () => {
 		const store = createStore(state());
 		const commitNotes = vi.fn();
+		const commitNotesShapes = vi.fn();
 		const goToSlide = vi.fn();
 		const workflow = createNotesPageWorkflow({
 			doc: document,
 			t: createTranslator(),
 			store,
-			editor: { commitNotes } as unknown as EditorController,
+			editor: { commitNotes, commitNotesShapes } as unknown as EditorController,
 			root: () => document.body,
 			goToSlide,
 		});
@@ -48,6 +49,9 @@ describe('notes page workflow', () => {
 			view.dispatchEvent(new CustomEvent(type, { detail }));
 		send('notes-page-change', { slideIndex: 1, notes: 'New', segments });
 		expect(commitNotes).toHaveBeenCalledExactlyOnceWith('New', segments, 1);
+		const notesShapes = [{ id: 'notes-added-1', type: 'text', x: 1, y: 2, width: 3, height: 4 }];
+		send('notes-page-objects', { slideIndex: 1, notesShapes });
+		expect(commitNotesShapes).toHaveBeenCalledExactlyOnceWith(1, notesShapes);
 		send('notes-page-select', { slideIndex: 0 });
 		expect(goToSlide).toHaveBeenCalledExactlyOnceWith(0);
 

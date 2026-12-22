@@ -1,4 +1,8 @@
-import type { NotesPageChangeEvent, NotesPageSelectEvent } from 'ooxml-ui/pptx';
+import type {
+	NotesPageChangeEvent,
+	NotesPageObjectsEvent,
+	NotesPageSelectEvent,
+} from 'ooxml-ui/pptx';
 
 import type { EditorController } from './editor';
 import type { Translator } from './i18n';
@@ -52,6 +56,10 @@ export function createNotesPageWorkflow(host: NotesPageWorkflowHost): {
 			view.addEventListener('notes-page-change', (event) => {
 				const { notes, segments, slideIndex } = (event as NotesPageChangeEvent).detail;
 				host.editor.commitNotes(notes, segments, slideIndex);
+			});
+			view.addEventListener('notes-page-objects', (event) => {
+				const { slideIndex, notesShapes } = (event as NotesPageObjectsEvent).detail;
+				host.editor.commitNotesShapes(slideIndex, notesShapes);
 			});
 			view.addEventListener('notes-page-select', (event) =>
 				host.goToSlide((event as NotesPageSelectEvent).detail.slideIndex),

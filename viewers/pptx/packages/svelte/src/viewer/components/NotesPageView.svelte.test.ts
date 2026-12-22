@@ -3,9 +3,10 @@ import { expect, it, vi } from 'vitest';
 
 import NotesPageView from './NotesPageView.svelte';
 
-it('hands the deck to the shared notes page and routes its three events', () => {
+it('hands the deck to the shared notes page and routes its events', () => {
 	const target = document.body.appendChild(document.createElement('div'));
 	const onnotes = vi.fn();
+	const onobjects = vi.fn();
 	const onselectslide = vi.fn();
 	const onclose = vi.fn();
 	const instance = mount(NotesPageView, {
@@ -13,6 +14,7 @@ it('hands the deck to the shared notes page and routes its three events', () => 
 		props: {
 			deck: { slides: [], slideIndex: 0, canvasSize: { width: 960, height: 540 }, canEdit: true },
 			onnotes,
+			onobjects,
 			onselectslide,
 			onclose,
 		},
@@ -24,9 +26,14 @@ it('hands the deck to the shared notes page and routes its three events', () => 
 	view.dispatchEvent(
 		new CustomEvent('notes-page-change', { detail: { slideIndex: 0, notes: 'New', segments } }),
 	);
+	const notesShapes = [{ id: 'notes-added-1', type: 'text', x: 1, y: 2, width: 3, height: 4 }];
+	view.dispatchEvent(
+		new CustomEvent('notes-page-objects', { detail: { slideIndex: 0, notesShapes } }),
+	);
 	view.dispatchEvent(new CustomEvent('notes-page-select', { detail: { slideIndex: 1 } }));
 	view.dispatchEvent(new CustomEvent('notes-page-close'));
 	expect(onnotes).toHaveBeenCalledExactlyOnceWith('New', segments, 0);
+	expect(onobjects).toHaveBeenCalledExactlyOnceWith(0, notesShapes);
 	expect(onselectslide).toHaveBeenCalledExactlyOnceWith(1);
 	expect(onclose).toHaveBeenCalledOnce();
 	void unmount(instance);
@@ -44,7 +51,7 @@ it('reports notes still being typed when the viewer takes the page away', async 
 	};
 	const instance = mount(NotesPageView, {
 		target,
-		props: { deck, onnotes, onselectslide: vi.fn(), onclose: vi.fn() },
+		props: { deck, onnotes, onobjects: vi.fn(), onselectslide: vi.fn(), onclose: vi.fn() },
 	});
 	flushSync();
 	const view = target.querySelector('pptx-ui-notes-page')!;

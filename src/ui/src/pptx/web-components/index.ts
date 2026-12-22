@@ -192,7 +192,12 @@ export type {
 
 export type { PptxUiStatusBarElement, StatusBarRequestEvent } from './status-bar';
 export { zoomFitName } from '../../chrome/status-bar';
-export type { NotesPageChangeEvent, NotesPageSelectEvent, PptxUiNotesPage } from './notes-page';
+export type {
+	NotesPageChangeEvent,
+	NotesPageObjectsEvent,
+	NotesPageSelectEvent,
+	PptxUiNotesPage,
+} from './notes-page';
 export type { NotesToolbarRequestEvent, PptxUiNotesToolbarElement } from './notes-toolbar';
 export type { PptxUiTitleBarElement, TitleBarCommandSearchEvent, TitleBarEvent } from './title-bar';
 export type {

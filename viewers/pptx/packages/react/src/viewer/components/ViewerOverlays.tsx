@@ -61,6 +61,7 @@ export interface ViewerOverlaysProps {
 	onCloseOutlineView: () => void;
 	onCloseNotesPage: () => void;
 	onUpdateNotes: NotesPageViewProps['onUpdateNotes'];
+	onUpdateNotesShapes: NotesPageViewProps['onUpdateNotesShapes'];
 	/** Applies an outline edit to the deck, through the viewer's own history. */
 	setSlides: (slides: PptxSlide[]) => void;
 	setActiveSlideIndex: (index: number) => void;
@@ -106,6 +107,7 @@ export function ViewerOverlays({
 	onCloseOutlineView,
 	onCloseNotesPage,
 	onUpdateNotes,
+	onUpdateNotesShapes,
 	setSlides,
 	setActiveSlideIndex,
 	bumpHistory,
@@ -189,6 +191,7 @@ export function ViewerOverlays({
 						canEdit,
 					}}
 					onUpdateNotes={onUpdateNotes}
+					onUpdateNotesShapes={onUpdateNotesShapes}
 					onSelectSlide={setActiveSlideIndex}
 					onClose={onCloseNotesPage}
 				/>

@@ -1,9 +1,14 @@
-import type { NotesPageChangeEvent, NotesPageSelectEvent, NotesPageViewState } from 'ooxml-ui/pptx';
+import type {
+	NotesPageChangeEvent,
+	NotesPageObjectsEvent,
+	NotesPageSelectEvent,
+	NotesPageViewState,
+} from 'ooxml-ui/pptx';
 /**
  * View > Notes Page: a thin adapter around the shared `pptx-ui-notes-page`, which owns the page,
  * its pictures and the notes editor.
  */
-import type { TextSegment } from 'pptx-viewer-core';
+import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import React, { useContext, useRef } from 'react';
 
 import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
@@ -13,6 +18,7 @@ import { LinkedContentContext } from './linked-content-context';
 export interface NotesPageViewProps {
 	state: Omit<NotesPageViewState, 'translate' | 'linkedContent'>;
 	onUpdateNotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
+	onUpdateNotesShapes: (slideIndex: number, notesShapes: PptxElement[]) => void;
 	onSelectSlide: (index: number) => void;
 	onClose: () => void;
 }
@@ -37,16 +43,22 @@ export function NotesPageView(props: NotesPageViewProps): React.ReactElement {
 			const { notes, segments, slideIndex } = (event as NotesPageChangeEvent).detail;
 			latest.current.onUpdateNotes(notes, segments, slideIndex);
 		};
+		const objects = (event: Event) => {
+			const { slideIndex, notesShapes } = (event as NotesPageObjectsEvent).detail;
+			latest.current.onUpdateNotesShapes(slideIndex, notesShapes);
+		};
 		const select = (event: Event) =>
 			latest.current.onSelectSlide((event as NotesPageSelectEvent).detail.slideIndex);
 		const close = () => latest.current.onClose();
 		host.addEventListener('notes-page-change', change);
+		host.addEventListener('notes-page-objects', objects);
 		host.addEventListener('notes-page-select', select);
 		host.addEventListener('notes-page-close', close);
 		return () => {
 			// The element leaves the document only after this, too late to report the last words.
 			host.commitNotes?.();
 			host.removeEventListener('notes-page-change', change);
+			host.removeEventListener('notes-page-objects', objects);
 			host.removeEventListener('notes-page-select', select);
 			host.removeEventListener('notes-page-close', close);
 		};

@@ -144,8 +144,10 @@ render code. Other ribbon tabs continue using their current views until migrated
 `pptx-ui-notes-page` is View > Notes Page: a full-window view of one slide's notes page. Its
 `state` (`NotesPageViewState`) carries the slides, the open slide, the notes master, the page
 sizes and the theme. It emits `notes-page-change` (`slideIndex`, `notes`, `segments`),
-`notes-page-select` (`slideIndex`) and `notes-page-close`; the host applies them. The pictures
-are drawn by the DOM slide renderer, which loads when the view first opens.
+`notes-page-objects` (`slideIndex`, `notesShapes`: the objects of one page after one of them was
+moved, sized, added or deleted), `notes-page-select` (`slideIndex`) and `notes-page-close`; the
+host applies them, each as one undo step. The pictures are drawn by the DOM slide renderer, which
+loads when the view first opens.
 
 Commands few people use load on first use from one module, `../on-demand.ts`: the contents of the
 Notes Page and of `pptx-ui-pdf-export-dialog`, Convert to SmartArt, Draw Table and Eraser, Table

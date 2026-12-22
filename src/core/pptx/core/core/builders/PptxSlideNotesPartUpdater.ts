@@ -5,6 +5,8 @@ import type { CompatibilityWarningInput } from '../../services';
 import type { PptxSlide, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { canonicalJson } from '../runtime/table-style-xml-helpers';
+import { addsNotesBody, notesShapesChanged, writeNotesPageShapes } from './notes-page-shapes';
+import type { KnownNotesShapes } from './notes-page-shapes';
 import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 import { startsWithMarkup } from '../runtime/load-part-reader';
 import { refusedPartWarning } from '../runtime/refused-parts';
@@ -22,6 +24,16 @@ export function notesContentKey({
 export interface ReadNotesPart {
 	xml: string;
 	content: string;
+	/** The objects of its page. */
+	shapes?: KnownNotesShapes | undefined;
+}
+
+const hasText = ({ notes, notesSegments }: PptxSlide): boolean =>
+	notes !== undefined || Boolean(notesSegments?.length);
+
+function shapeTree(notes: XmlObject): XmlObject | undefined {
+	const root = notes['p:notes'] as XmlObject | undefined;
+	return (root?.['p:cSld'] as XmlObject | undefined)?.['p:spTree'] as XmlObject | undefined;
 }
 
 export interface PptxSlideNotesPartUpdaterInput {
@@ -51,10 +63,8 @@ export interface IPptxSlideNotesPartUpdater {
 
 export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 	public async updateNotesPart(init: PptxSlideNotesPartUpdaterInput): Promise<void> {
-		if (
-			init.slide.notes === undefined &&
-			(!init.slide.notesSegments || init.slide.notesSegments.length === 0)
-		) {
+		const { slide } = init;
+		if (!hasText(slide) && !slide.notesShapes) {
 			return;
 		}
 
@@ -63,6 +73,9 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			'notesslide',
 		);
 		if (!notesRelationship) {
+			if (!hasText(slide) && !notesShapesChanged(slide.notesShapes, undefined)) {
+				return;
+			}
 			await this.createNotesPart(init);
 			return;
 		}
@@ -83,7 +96,14 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		// model (an equation, for one) because something else on the slide changed.
 		const content = notesContentKey(init.slide);
 		const read = init.readNotesParts.get(notesPath);
-		if (read?.xml === notesXml && read.content === content) {
+		const shapes = read?.xml === notesXml ? read.shapes : undefined;
+		const shapesChanged = notesShapesChanged(slide.notesShapes, shapes);
+		const textChanged =
+			hasText(slide) &&
+			(read?.xml !== notesXml ||
+				read.content !== content ||
+				addsNotesBody(slide.notesShapes, shapes));
+		if (!textChanged && !shapesChanged) {
 			return;
 		}
 
@@ -107,20 +127,29 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		const authored = relsRoot?.['Relationship'] as XmlObject | XmlObject[] | undefined;
 		const relationships = authored ? [authored].flat() : [];
 		const known = relationships.length;
-		const didUpdate = init.updateNotesXmlText(
-			notesXmlObject,
-			init.slide.notes ?? '',
-			init.slide.notesSegments,
-			this.linkResolver(init, relationships),
-		);
-		if (!didUpdate) {
+		const tree = shapeTree(notesXmlObject);
+		const placed =
+			shapesChanged && slide.notesShapes && tree
+				? writeNotesPageShapes(tree, slide.notesShapes, shapes)
+				: shapes;
+		if (
+			textChanged &&
+			!init.updateNotesXmlText(
+				notesXmlObject,
+				slide.notes ?? '',
+				slide.notesSegments,
+				this.linkResolver(init, relationships),
+			)
+		) {
 			this.reportSkippedNotesUpdate(init);
-			return;
+			if (!shapesChanged) {
+				return;
+			}
 		}
 
 		const written = String(init.xmlBuilder.build(notesXmlObject));
 		init.zip.file(notesPath, written);
-		init.readNotesParts.set(notesPath, { xml: written, content });
+		init.readNotesParts.set(notesPath, { xml: written, content, shapes: placed });
 		if (relationships.length > known) {
 			init.zip.file(relsPath, this.buildRelationships(init, relationships));
 		}
@@ -188,13 +217,24 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 				'@_Target': `../slides/${init.slide.id.slice(init.slide.id.lastIndexOf('/') + 1)}`,
 			},
 		];
+		const tree = shapeTree(notesXmlObject);
+		const shapes =
+			init.slide.notesShapes && tree
+				? writeNotesPageShapes(tree, init.slide.notesShapes, undefined)
+				: undefined;
 		init.updateNotesXmlText(
 			notesXmlObject,
 			init.slide.notes ?? init.slide.notesSegments?.map((segment) => segment.text).join('') ?? '',
 			init.slide.notesSegments,
 			this.linkResolver(init, relationships),
 		);
-		init.zip.file(notesPath, init.xmlBuilder.build(notesXmlObject));
+		const written = String(init.xmlBuilder.build(notesXmlObject));
+		init.zip.file(notesPath, written);
+		init.readNotesParts.set(notesPath, {
+			xml: written,
+			content: notesContentKey(init.slide),
+			shapes,
+		});
 		init.zip.file(
 			`ppt/notesSlides/_rels/${fileName}.rels`,
 			this.buildRelationships(init, relationships),

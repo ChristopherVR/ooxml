@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 
 import NotesPageView from './NotesPageView.vue';
 
-it('hands the deck to the shared notes page and routes its three events', async () => {
+it('hands the deck to the shared notes page and routes its events', async () => {
 	const wrapper = mount(NotesPageView, {
 		props: {
 			deck: { slides: [], slideIndex: 0, canvasSize: { width: 960, height: 540 }, canEdit: true },
@@ -16,9 +16,14 @@ it('hands the deck to the shared notes page and routes its three events', async 
 	view.dispatchEvent(
 		new CustomEvent('notes-page-change', { detail: { slideIndex: 2, notes: 'New', segments } }),
 	);
+	const notesShapes = [{ id: 'notes-added-1', type: 'text', x: 1, y: 2, width: 3, height: 4 }];
+	view.dispatchEvent(
+		new CustomEvent('notes-page-objects', { detail: { slideIndex: 2, notesShapes } }),
+	);
 	view.dispatchEvent(new CustomEvent('notes-page-select', { detail: { slideIndex: 1 } }));
 	view.dispatchEvent(new CustomEvent('notes-page-close'));
 	expect(wrapper.emitted('notes')).toStrictEqual([['New', segments, 2]]);
+	expect(wrapper.emitted('objects')).toStrictEqual([[2, notesShapes]]);
 	expect(wrapper.emitted('select')).toStrictEqual([[1]]);
 	expect(wrapper.emitted('close')).toHaveLength(1);
 	wrapper.unmount();

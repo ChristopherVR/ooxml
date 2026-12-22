@@ -190,6 +190,7 @@ export interface EditorController {
 	/** The Find & Replace actions for the ribbon's docked panel. */
 	getFindReplaceActions(): FindReplaceActions;
 	commitNotes(notes: string, notesSegments?: TextSegment[], slide?: number | string): void;
+	commitNotesShapes(slideIndex: number, notesShapes: PptxElement[]): void;
 	setHandoutSlidesPerPage(count: number): void;
 	updateDocumentProperties(
 		core: PptxCoreProperties,
@@ -989,6 +990,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		getEditActions: () => editActions,
 		getFindReplaceActions: () => findReplaceActions,
 		commitNotes: (notes, notesSegments, slide) => ops.commitNotes(notes, notesSegments, slide),
+		commitNotesShapes: (index, notesShapes) => ops.commitNotesShapes(index, notesShapes),
 		setHandoutSlidesPerPage: (count) => ops.setHandoutSlidesPerPage(count),
 		updateDocumentProperties: (core, app, custom) =>
 			ops.updateDocumentProperties(core, app, custom),
