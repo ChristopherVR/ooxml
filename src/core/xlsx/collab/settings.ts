@@ -7,6 +7,9 @@
 //          gridlines, headings, zeros, right-to-left and formulas; zoom, view mode, scroll position
 //          and selection stay with each user, as their own window. Frozen panes and a split set
 //          at once resolve to the frozen panes on every peer
+//   freezeStart
+//          the first frozen cell where that is not A1, with the frozen counts it belongs to. It is
+//          not part of `freeze`: a build that does not know it writes `freeze` back without it
 //   page   page setup (orientation, paper, scaling, margins, print area, headers and footers)
 //   print  print options (gridlines, headings, centring)
 //   prot   sheet protection (flags, allowed actions, password hashes)
@@ -50,11 +53,19 @@ const flag = (
 	},
 });
 
-/** The first frozen cell; a room written before it was shared starts at A1. */
-const decodeStart = (raw: unknown) =>
-	isRecord(raw) && isInt(raw.row, 1_048_575) && isInt(raw.col, 16_383)
-		? { row: raw.row, col: raw.col }
-		: undefined;
+interface FreezeStart {
+	row: number;
+	col: number;
+	rows: number;
+	cols: number;
+}
+
+const isFreezeStart = (raw: unknown): boolean =>
+	isRecord(raw) &&
+	isInt(raw.row, 1_048_575) &&
+	isInt(raw.col, 16_383) &&
+	isInt(raw.rows, 1_048_576) &&
+	isInt(raw.cols, 16_384);
 
 const VIEW: readonly Setting[] = [
 	{
@@ -63,16 +74,29 @@ const VIEW: readonly Setting[] = [
 			sheet.view.freeze && {
 				rows: sheet.view.freeze.rows,
 				cols: sheet.view.freeze.cols,
-				...(sheet.view.freeze.start ? { start: { ...sheet.view.freeze.start } } : {}),
 			},
 		decode: (raw) =>
 			isRecord(raw) && isInt(raw.rows, 1_048_576) && isInt(raw.cols, 16_384)
-				? freezeFrom(raw.rows, raw.cols, decodeStart(raw.start))
+				? { rows: raw.rows, cols: raw.cols }
 				: undefined,
 		put: (sheet, value) => {
 			setView(sheet, 'freeze', value);
 			// Frozen panes and a split exclude each other; with both set at once, the panes win.
 			if (value) setView(sheet, 'split', undefined);
+		},
+	},
+	{
+		// After `freeze`, whose counts it has to match: one left by an earlier pane says nothing.
+		key: 'freezeStart',
+		read: ({ view: { freeze } }) =>
+			freeze?.start && { ...freeze.start, rows: freeze.rows, cols: freeze.cols },
+		decode: (raw) => (isFreezeStart(raw) ? raw : undefined),
+		put: (sheet, value) => {
+			const { freeze } = sheet.view;
+			if (!freeze) return;
+			const start = value as FreezeStart | undefined;
+			const own = start?.rows === freeze.rows && start.cols === freeze.cols;
+			setView(sheet, 'freeze', freezeFrom(freeze.rows, freeze.cols, own ? start : undefined));
 		},
 	},
 	{

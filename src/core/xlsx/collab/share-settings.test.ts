@@ -12,7 +12,7 @@ import { saveXlsx } from '../write/save';
 import { LEFT_OUT_MESSAGE } from '../../collab/refusal';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
 import { type WorkbookBinding, type WorkbookCollabHost, bindWorkbookSession } from './bind';
-import { BOOK, MEDIA, sharedWorkbook } from './schema';
+import { BOOK, childMap, MEDIA, sharedWorkbook } from './schema';
 import { SETTING_KEYS } from './settings';
 
 interface Peer {
@@ -125,6 +125,32 @@ describe('sharing sheet settings', () => {
 		expect(b.binding.undo()).toBe(true);
 		sync(a, b);
 		expect(sheet(a).view.freeze).toEqual(sheet(b).view.freeze);
+	});
+
+	it('keeps the start of frozen panes when an older editor writes them without it', () => {
+		const [a, b] = pair();
+		const start = { row: 49, col: 0 };
+		a.edit.setFreeze(0, { rows: 5, cols: 0, start });
+		sync(a, b);
+		const sheets = sharedWorkbook(b.doc).sheets;
+		const props = childMap(childMap(sheets, [...sheets.keys()][0]!)!, 'props')!;
+		// The entry such an editor knows and writes back holds the two counts only.
+		expect(props.get('freeze')).toEqual({ rows: 5, cols: 0 });
+		expect(props.get('freezeStart')).toEqual({ row: 49, col: 0, rows: 5, cols: 0 });
+		b.doc.transact(() => props.set('freeze', { rows: 5, cols: 0 }));
+		sync(a, b);
+		expect(sheet(a).view.freeze).toEqual({ rows: 5, cols: 0, start });
+		// It freezes other rows and leaves the start it does not know: that one is not used.
+		b.doc.transact(() => props.set('freeze', { rows: 2, cols: 0 }));
+		sync(a, b);
+		for (const p of [a, b]) expect(sheet(p).view.freeze).toEqual({ rows: 2, cols: 0 });
+		a.edit.setFreeze(0, { rows: 2, cols: 0, start });
+		sync(a, b);
+		expect(sheet(b).view.freeze).toEqual({ rows: 2, cols: 0, start });
+		a.edit.setFreeze(0, { rows: 2, cols: 0 });
+		sync(a, b);
+		expect(sheet(b).view.freeze).toEqual({ rows: 2, cols: 0 });
+		expect(props.has('freezeStart')).toBe(false);
 	});
 
 	it('settles frozen panes and a split set at once on the frozen panes everywhere', () => {
