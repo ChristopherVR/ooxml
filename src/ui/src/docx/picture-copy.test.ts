@@ -29,7 +29,8 @@ it('gives a picture copied from imported content a part of its own', () => {
 	});
 	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
 	const { dom } = view.serializeForClipboard(view.state.selection.content());
-	view.pasteHTML(dom.innerHTML);
+	// jsdom has no ClipboardEvent, which a paste without an event makes.
+	view.pasteHTML(dom.innerHTML, new Event('paste') as ClipboardEvent);
 	const parts: string[] = [];
 	view.state.doc.descendants((node) => {
 		if (node.type.name === 'image') parts.push(node.attrs.partName);

@@ -3,6 +3,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { history, undo } from 'prosemirror-history';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inspectDocument, loadDocx, type DocumentModel } from 'ooxml-core/docx';
 import { trackChangesPlugin } from 'ooxml-core/docx/ui';
@@ -77,9 +78,9 @@ describe('Document Inspector removal', () => {
 			false,
 			new Uint8Array(
 				await readFile(
-					new URL(
+					path.join(
+						import.meta.dirname,
 						'../../../core/docx/__fixtures__/inspect/collapsed-headings.docx',
-						import.meta.url,
 					),
 				),
 			),

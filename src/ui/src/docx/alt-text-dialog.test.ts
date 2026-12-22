@@ -28,6 +28,7 @@ function open(attrs: Record<string, unknown>) {
 		element,
 		locale: 'en',
 		readOnly: false,
+		pages: { viewMode: 'print' },
 		targetView: () => view,
 	} as unknown as EditorCore;
 	runArrange(core, view, { key: 'alt', value: '' });
