@@ -534,7 +534,7 @@ export interface PowerPointViewerApi extends PowerPointViewerAPI, ViewerCustomiz
 	/** Serialize the edited slides to `.pptx` bytes via the core handler. */
 	save(format?: PptxSaveFormat): Promise<Uint8Array>;
 	downloadAs(format: PptxSaveFormat, fileName?: string): Promise<void>;
-	/** Save + trigger a browser download of the `.pptx` (default name). */
+	/** Save + trigger a browser download of the `.pptx` (default: the open file's name). */
 	downloadPptx(fileName?: string): Promise<void>;
 	/**
 	 * Export a slide as a PNG download (defaults to the current slide). Renders

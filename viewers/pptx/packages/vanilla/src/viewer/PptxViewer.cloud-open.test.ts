@@ -341,10 +341,10 @@ describe('PptxViewer opening from a cloud place', () => {
 		const { viewer } = await mount({ save });
 		viewer.createPresentation('blank');
 		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
-		await viewer.downloadPptx(viewer.getFileName());
+		await viewer.downloadPptx();
 		expect(viewer.getFileName()).toBe('Mine.pptx');
 		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
-		await viewer.downloadPptx(viewer.getFileName());
+		await viewer.downloadPptx();
 		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
 	});
 

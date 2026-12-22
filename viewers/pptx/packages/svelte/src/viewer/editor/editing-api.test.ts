@@ -106,6 +106,28 @@ describe('createEditingApi with host-owned storage', () => {
 	});
 });
 
+describe('createEditingApi without a name', () => {
+	it.each([
+		['Report.ppt', 'Report.pptx', 'Report.ppsx'],
+		[undefined, 'presentation.pptx', 'presentation.ppsx'],
+	])('saves %s under its own name', async (source, saved, savedAs) => {
+		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		const api = createEditingApi(
+			stubEditor(),
+			() => ({ save }),
+			() => undefined,
+			() => undefined,
+			() => source,
+		);
+		await api.downloadPptx();
+		await api.downloadAs('ppsx');
+		expect(save.mock.calls.map(([, meta]) => meta)).toMatchObject([
+			{ fileName: saved },
+			{ fileName: savedAs },
+		]);
+	});
+});
+
 describe('createEditingApi dirty state after a save', () => {
 	it('marks the document clean once the host storage has stored it', async () => {
 		const editor = stubEditor();

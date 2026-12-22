@@ -153,7 +153,7 @@ in its place opens its surface inside the click and prints the document later.
 | `save`         | `(format?: PptxSaveFormat) => Promise<Uint8Array>`             | Serialise the (edited) slides via the core handler.          |
 | `getContent`   | `() => Promise<Uint8Array>`                                    | Alias of `save()` from the shared viewer contract.           |
 | `downloadAs`   | `(format: PptxSaveFormat, fileName?: string) => Promise<void>` | Save + browser download in `pptx`, `ppsx`, `pptm`, or `ppt`. |
-| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | Save + download as `.pptx` with a default name.              |
+| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | Save + download as `.pptx` (default: the open file's name).  |
 
 ## SVG: standalone functions {#svg-standalone-functions}
 

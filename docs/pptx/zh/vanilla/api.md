@@ -293,7 +293,7 @@ try {
 | `save`         | `(format?: PptxSaveFormat) => Promise<Uint8Array>`             | 序列化演示文稿，包括编辑后的内容，默认格式为 `'pptx'`，并清除未保存修改标记。 |
 | `getContent`   | `() => Promise<Uint8Array>`                                    | `save()` 的别名，返回序列化的 `.pptx` 字节，是共享 API 中的名称。             |
 | `downloadAs`   | `(format: PptxSaveFormat, fileName?: string) => Promise<void>` | 保存并以支持的格式触发浏览器下载（OpenXML，或旧版二进制 `.ppt`）。            |
-| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | 调用 `save()` 并触发浏览器下载，默认文件名为 `presentation.pptx`。            |
+| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | 调用 `save()` 并触发浏览器下载，默认使用当前打开文件的名称。                  |
 
 ```ts
 type PptxSaveFormat = 'pptx' | 'ppsx' | 'pptm' | 'ppt';
