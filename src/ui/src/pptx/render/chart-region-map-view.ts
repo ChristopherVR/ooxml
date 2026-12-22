@@ -27,6 +27,7 @@ import {
 import {
 	buildRegionMapEntries,
 	buildValueColorScale,
+	placeRegionMapEntries,
 	resolveValueColorStops,
 	shouldRenderRegionLabel,
 } from './chart-region-map-data';
@@ -34,7 +35,6 @@ import {
 	buildRegionMapFallbackTable,
 	fallbackTableHeight,
 } from './chart-region-map-fallback-table';
-import type { UnmatchedRegionRow } from './chart-region-map-fallback-table';
 import type { ChartValueDrag, ChartViewModel, SvgPath, SvgRect, SvgText } from './chart-view-model';
 import { formatAxisValue } from './chart-view-model';
 import { buildDataLabelText } from './chart-data-label-text';
@@ -90,20 +90,10 @@ export function buildRegionMapViewModel(
 		: (t: number) => sequentialColorScale(t, series?.color ?? '#4472C4');
 
 	// Build region -> value lookup.
-	const regionValueMap = new Map<string, { value: number; label: string; sourceIndex: number }>();
-	const unmatchedRows: UnmatchedRegionRow[] = [];
-
-	for (const entry of entries) {
-		if (entry.code !== undefined) {
-			regionValueMap.set(entry.code, {
-				value: entry.value,
-				label: entry.label,
-				sourceIndex: entry.sourceIndex,
-			});
-		} else {
-			unmatchedRows.push({ label: entry.label, value: entry.value });
-		}
-	}
+	const { placed: regionValueMap, unplaced: unmatchedRows } = placeRegionMapEntries(
+		entries,
+		regions,
+	);
 
 	// Layout measurements.
 	const legendHeight = 30;

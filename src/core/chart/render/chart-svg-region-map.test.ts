@@ -85,4 +85,20 @@ describe('shared region map painter', () => {
 		expect(svg).toMatch(/<path[^>]*fill="#4472C4"/u);
 		expect(svg).not.toContain('data-chart-part="legend"');
 	});
+	it('lists five places without an outline, counts the rest, and lists a replaced row', () => {
+		const labels = ['Germany', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'DE'];
+		const points = (value: (at: number) => string) =>
+			labels.map((_, at) => `<cx:pt idx="${at}">${value(at)}</cx:pt>`).join('');
+		const source = `<cx:chartSpace xmlns:cx="${cx}"><cx:chartData><cx:data id="0"><cx:strDim type="cat"><cx:lvl ptCount="8">${points((at) => labels[at]!)}</cx:lvl></cx:strDim><cx:numDim type="colorVal"><cx:lvl ptCount="8">${points((at) => String(at + 11))}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart><cx:plotArea><cx:plotAreaRegion><cx:series layoutId="regionMap"><cx:dataId val="0"/></cx:series></cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>`;
+		const svg = renderChartSummarySvg(chartExSummary(source)!.summary!, {
+			width: 480,
+			height: 300,
+		});
+		expect(svg).toMatch(/<text[^>]*>Germany: 11<\/text>/u);
+		expect(svg).toMatch(/<text[^>]*>P4: 15<\/text>/u);
+		expect(svg).not.toContain('P5: 16');
+		expect(svg).toMatch(/<text[^>]*>\+2<\/text>/u);
+		expect(svg).toContain('data-chart-point="7"');
+		expect(svg).not.toContain('data-chart-point="0"');
+	});
 });

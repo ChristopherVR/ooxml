@@ -5,6 +5,7 @@ import {
 	scalePathD,
 	resolveRegionCode,
 	buildRegionMapEntries,
+	placeRegionMapEntries,
 	normalizeValue,
 	sequentialColorScale,
 	resolveValueColorStops,
@@ -16,6 +17,9 @@ import { text, rect, esc, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartTextAttributes } from './chart-svg-appearance';
 import { draw, measure } from './chart-svg-labels';
+/** Entries without a place on the map that are listed under it; a last line counts the rest. */
+const MAX_LISTED_ENTRIES = 5;
+
 export function regionMapSvg(
 	model: ChartViewModel,
 	area: Rect,
@@ -42,16 +46,17 @@ export function regionMapSvg(
 	const colors = stops
 		? buildValueColorScale(stops)
 		: (t: number) => sequentialColorScale(t, series.color);
-	const matched = new Map(entries.filter((e) => e.code).map((e) => [e.code!, e]));
-	const missing = entries.filter(
-		(e) => !e.code || !geometry.regions.some((r) => r.code === e.code),
-	);
+	const { placed: matched, unplaced } = placeRegionMapEntries(entries, geometry.regions);
+	const missing = unplaced
+		.slice(0, MAX_LISTED_ENTRIES)
+		.map((e) => `${e.label}: ${formatRegionMapValue(e.value, options?.cultureLanguage)}`);
+	if (unplaced.length > missing.length) missing.push(`+${unplaced.length - missing.length}`);
 	const bounds = regionViewBounds(options?.viewedRegionType, matched, geometry.regions);
 	const width = bounds.maxX - bounds.minX || 1,
 		height = bounds.maxY - bounds.minY || 1;
 	const reserve =
 		(model.showLegend ? 46 : 12) +
-		Math.min(missing.length, 5) * 14 +
+		missing.length * 14 +
 		(geometry.approximate && approximationLabel ? 14 : 0);
 	const scale = Math.max(
 		0.00001,
@@ -116,15 +121,8 @@ export function regionMapSvg(
 		out.push(text(area.x, row, approximationLabel, { size: 8 }));
 		row += 14;
 	}
-	for (const entry of missing.slice(0, 5)) {
-		out.push(
-			text(
-				area.x,
-				row,
-				`${entry.label}: ${formatRegionMapValue(entry.value, options?.cultureLanguage)}`,
-				{ size: 9 },
-			),
-		);
+	for (const line of missing) {
+		out.push(text(area.x, row, line, { size: 9 }));
 		row += 14;
 	}
 	const credits = [options?.attribution, ...geometry.copyright].filter(Boolean).join('; ');

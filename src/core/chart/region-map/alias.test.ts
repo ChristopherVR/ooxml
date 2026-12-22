@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { resolveRegionCode } from './alias';
 
@@ -8,6 +8,8 @@ describe('resolveRegionCode', () => {
 		expect(resolveRegionCode(' ESPAÑA ', 'es')).toBe('ES');
 		expect(resolveRegionCode('Espan\u0303a', 'es')).toBe('ES');
 		expect(resolveRegionCode('日本', 'ja-JP')).toBe('JP');
+		expect(resolveRegionCode('TÜRKİYE', 'tr-TR')).toBe('TR');
+		expect(resolveRegionCode('Türkiye', 'tr-TR')).toBe('TR');
 	});
 
 	it('keeps codes and English names in every culture, and other languages out', () => {
@@ -21,6 +23,15 @@ describe('resolveRegionCode', () => {
 		expect(resolveRegionCode('France', 'not a culture')).toBe('FR');
 		expect(resolveRegionCode('Frankreich', 'not a culture')).toBeUndefined();
 		expect(resolveRegionCode('constructor', 'de-DE')).toBeUndefined();
+	});
+
+	it('answers in no other language where the runtime has no names in the culture', () => {
+		const supported = vi.spyOn(Intl.DisplayNames, 'supportedLocalesOf').mockReturnValue([]);
+		try {
+			expect(resolveRegionCode('Frankreich', 'de-x-unknown')).toBeUndefined();
+		} finally {
+			supported.mockRestore();
+		}
 	});
 
 	it('answers alike however many cultures files name', () => {

@@ -89,16 +89,27 @@ const REGION_ALIAS_MAP: Record<string, string> = {
 const localNames = new Map<string, ReadonlyMap<string, string>>();
 const MAX_CULTURES = 16;
 
+/**
+ * `name` in lower case, by the general rules and by those of `culture`: a Turkish capital I with a
+ * dot is an `i` only by the second, and a file may have been typed by either.
+ */
+function foldedNames(name: string, culture: string): readonly string[] {
+	const text = name.normalize('NFC');
+	return [text.toLowerCase(), text.toLocaleLowerCase(culture)];
+}
+
 /** The runtime's own names (CLDR) of the known regions in `culture`; empty for a bad culture tag. */
 function regionNamesIn(culture: string): ReadonlyMap<string, string> {
 	const stored = localNames.get(culture);
 	if (stored) return stored;
 	const names = new Map<string, string>();
 	try {
+		// Without the check, a language the runtime has no names in answers in the user's own.
+		if (Intl.DisplayNames.supportedLocalesOf([culture]).length === 0) return names;
 		const display = new Intl.DisplayNames([culture], { type: 'region' });
 		for (const code of new Set(Object.values(REGION_ALIAS_MAP))) {
 			const name = display.of(code);
-			if (name) names.set(name.normalize('NFC').toLowerCase(), code);
+			if (name) for (const key of foldedNames(name, culture)) names.set(key, code);
 		}
 	} catch {
 		// Not a language tag: only the built-in names apply.
@@ -116,5 +127,12 @@ export function resolveRegionCode(label: string, culture?: string): string | und
 	const normalized = label.trim().normalize('NFC').toLowerCase();
 	// Own entries only, so a `constructor` category label is not a region.
 	if (Object.hasOwn(REGION_ALIAS_MAP, normalized)) return REGION_ALIAS_MAP[normalized];
-	return culture ? regionNamesIn(culture).get(normalized) : undefined;
+	if (!culture) return undefined;
+	const names = regionNamesIn(culture);
+	if (names.size === 0) return undefined;
+	for (const key of foldedNames(label.trim(), culture)) {
+		const code = names.get(key);
+		if (code) return code;
+	}
+	return undefined;
 }

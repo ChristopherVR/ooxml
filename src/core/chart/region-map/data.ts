@@ -103,6 +103,22 @@ export function buildRegionMapEntries(
 	});
 }
 
+/**
+ * The entry each region of the map shows, and the ones the map has no place for: those without an
+ * outline, and rows a later one for the same region replaces. A map lists the latter as text.
+ */
+export function placeRegionMapEntries(
+	entries: readonly RegionMapEntry[],
+	regions: readonly { readonly code: string }[],
+): { placed: Map<string, RegionMapEntry>; unplaced: RegionMapEntry[] } {
+	const drawn = new Set(regions.map(({ code }) => code));
+	const placed = new Map<string, RegionMapEntry>();
+	for (const entry of entries)
+		if (entry.code !== undefined && drawn.has(entry.code)) placed.set(entry.code, entry);
+	const shown = new Set(placed.values());
+	return { placed, unplaced: entries.filter((entry) => !shown.has(entry)) };
+}
+
 /** Office's bestFitOnly is implementation-defined; require a readable label box. */
 export function shouldRenderRegionLabel(
 	layout: RegionMapOptions['regionLabelLayout'],

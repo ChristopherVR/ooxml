@@ -1,6 +1,7 @@
 export {
 	resolveRegionEntityCode,
 	buildRegionMapEntries,
+	placeRegionMapEntries,
 	shouldRenderRegionLabel,
 	formatRegionMapValue,
 	lerpColor,
