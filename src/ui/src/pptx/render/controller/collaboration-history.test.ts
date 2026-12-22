@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 
 import { YDOC_ASSETS_KEY } from '../collaboration-assets';
 import { LOCAL_SYNC_ORIGIN, reconcileSlidesInYDoc } from '../collaboration-reconcile';
-import { readSlidesFromYDoc, YDOC_SLIDES_KEY } from '../collaboration-sync';
+import { readSlidesFromYDoc, YDOC_EDIT_STEPS_KEY, YDOC_SLIDES_KEY } from '../collaboration-sync';
 import {
 	bindCollaborationHistory,
 	collaborationHistoryReady,
@@ -188,8 +188,9 @@ describe('collaboration history', () => {
 			height: 10,
 		});
 		type Slides = ReturnType<typeof readSlidesFromYDoc>;
-		function pair() {
+		function pair(ids?: readonly [number, number]) {
 			const [alice, bob] = [new Y.Doc(), new Y.Doc()];
+			if (ids) [alice.clientID, bob.clientID] = ids;
 			const slide = { id: 's1', slideNumber: 1, elements: [shape('a', 5), shape('b', 20)] };
 			reconcileSlidesInYDoc([slide] as unknown as Slides, alice, factories);
 			Y.applyUpdate(bob, Y.encodeStateAsUpdate(alice), 'remote');
@@ -297,6 +298,120 @@ describe('collaboration history', () => {
 			}
 			history.destroy();
 		});
+
+		it.each([
+			[10, 11],
+			[11, 10],
+		] as const)(
+			'undoing a shape move that also wrote the merged comments keeps them all (%i, %i)',
+			(...ids) => {
+				const { alice, bob, history, edit, sync } = pair(ids);
+				edit(alice, say('mine'));
+				edit(bob, say('theirs'));
+				sync();
+				history.stopCapturing();
+				edit(alice, ([slide]) => {
+					slide!.elements[0]!.x = 50;
+				});
+				sync();
+				const xOf = (doc: Y.Doc) => readSlidesFromYDoc(doc)[0]!.elements[0]!.x;
+				const expectBoth = (x: number, comments: string[]): void => {
+					sync();
+					for (const doc of [alice, bob]) {
+						expect(xOf(doc)).toBe(x);
+						expect(said(doc)).toStrictEqual(comments);
+						expect(readSlidesFromYDoc(doc)[0]!.warnings).toBeUndefined();
+					}
+				};
+				history.undo();
+				expectBoth(5, ['mine:mine', 'theirs:theirs']);
+				history.redo();
+				expectBoth(50, ['mine:mine', 'theirs:theirs']);
+				history.undo();
+				history.undo();
+				expectBoth(5, ['theirs:theirs']);
+				history.redo();
+				expectBoth(5, ['mine:mine', 'theirs:theirs']);
+				history.destroy();
+			},
+		);
+
+		it('leaves what an earlier editor wrote since as it is', () => {
+			const { alice, bob, history, edit, sync } = pair();
+			edit(alice, say('mine'));
+			sync();
+			const slide = bob.getArray<Y.Map<unknown>>(YDOC_SLIDES_KEY).get(0);
+			// It sets the whole text and keeps no notes.
+			slide.set('_cm', JSON.stringify([{ id: 'old', text: 'old' }]));
+			sync();
+			history.undo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(said(doc)).toStrictEqual(['old:old']);
+			}
+			history.destroy();
+		});
+
+		it('names its edits for the undo history in one entry, however many there are', () => {
+			const { alice, history, edit } = pair();
+			for (let index = 0; index < 200; index++) {
+				history.stopCapturing();
+				edit(alice, say('mine', `v${index}`));
+				if (index % 3 === 0) history.undo();
+			}
+			expect(alice.getMap(YDOC_EDIT_STEPS_KEY).size).toBe(1);
+			history.destroy();
+		});
+
+		it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+			'keeps every comment three people did not undo once, in any order of delivery (%i)',
+			(seed) => {
+				let state = seed * 7919;
+				const random = (below: number): number => {
+					state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+					return (state >>> 16) % below;
+				};
+				const { alice, bob, history, edit } = pair([10, 11]);
+				const carol = new Y.Doc();
+				carol.clientID = 12;
+				Y.applyUpdate(carol, Y.encodeStateAsUpdate(alice), 'remote');
+				const docs = [alice, bob, carol];
+				const histories = [
+					history,
+					...[bob, carol].map((doc) =>
+						createCollaborationHistory(doc, Y.UndoManager, LOCAL_SYNC_ORIGIN, factories),
+					),
+				];
+				const send = (from: Y.Doc, to: Y.Doc): void =>
+					Y.applyUpdate(to, Y.encodeStateAsUpdate(from, Y.encodeStateVector(to)), 'remote');
+				const undoable: string[][] = [[], [], []];
+				const redoable: string[][] = [[], [], []];
+				for (let turn = 0; turn < 40; turn++) {
+					const at = random(3);
+					const pick = random(10);
+					if (pick < 4) {
+						send(docs[(at + 1 + random(2)) % 3]!, docs[at]!);
+					} else if (pick < 6) {
+						histories[at]!.undo();
+						redoable[at]!.push(...undoable[at]!.splice(-1));
+					} else if (pick < 7) {
+						histories[at]!.redo();
+						undoable[at]!.push(...redoable[at]!.splice(-1));
+					} else {
+						histories[at]!.stopCapturing();
+						edit(docs[at]!, say(`w${turn}`));
+						undoable[at]!.push(`w${turn}:w${turn}`);
+						redoable[at] = [];
+					}
+				}
+				for (const from of docs) docs.forEach((to) => to !== from && send(from, to));
+				for (const from of docs) docs.forEach((to) => to !== from && send(from, to));
+				for (const doc of docs) {
+					expect(said(doc)).toStrictEqual(undoable.flat().sort());
+				}
+				histories.forEach((item) => item.destroy());
+			},
+		);
 
 		it('undoes an edit made together with a move, and keeps their comment', () => {
 			const { alice, bob, history, edit, sync } = pair();

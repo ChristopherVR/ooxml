@@ -4196,7 +4196,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the next one. Changes at the same moment inside one table, chart or group and comments on one
       slide are merged through the notes in `pptx:edits`, which released clients ignore, and
       undoing a grouping keeps what others changed in its shapes (`collaboration-edits.test.ts`,
-      `collaboration-history.test.ts`).
+      `collaboration-history.test.ts`; the newest tests written, not run yet). More than 64 edits
+      made offline to one of these values while somebody else edits it are not merged: one side
+      stays, the other person gets a notice. Undo leaves an edit to such a value that somebody
+      changed again, or after which a released client or more than 64 further edits wrote it.
+- [ ] **P3** A file saved from the keyboard while the notes field has the focus lacks what was typed
+      in it in the last moment (rich text is reported after a short pause, plain text in most
+      bindings when the field is left) and a word an input method is still composing.
 - [ ] **P2** A person's change to a shared table or chart that is unshared, or made at the same
       moment as another's, is dropped, with a notice, when
       both changed its columns, when one changed columns and the other rows, when a changed cell's

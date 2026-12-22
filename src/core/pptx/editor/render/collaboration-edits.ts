@@ -21,8 +21,10 @@ import { commonPrefixLength, commonSuffixLength } from './collaboration-text-mer
 
 export const YDOC_EDITS_KEY = 'pptx:edits';
 /**
- * The noted edits their authors did not undo, by note. An undo manager tracks this map and not the
- * notes, which others build on: undoing an edit takes it out here and notes one more change.
+ * One entry for each editing session, renamed by every write that notes an edit. An undo manager
+ * tracks this map and not the notes, which others build on. Without it, undoing an edit whose text
+ * somebody else replaced since would change nothing that Yjs knows of, and Yjs then takes back the
+ * edit before it as well.
  */
 export const YDOC_EDIT_STEPS_KEY = 'pptx:edit-steps';
 
@@ -36,7 +38,7 @@ const FIELDS: Readonly<Record<string, string>> = {
 };
 
 /** Notes kept for one value; an edit older than all of them is no longer merged. */
-const MAX_NOTES = 32;
+const MAX_NOTES = 64;
 const MAX_NOTES_LENGTH = 500_000;
 const MAX_TEXT_LENGTH = 8_000_000;
 const MAX_MERGES = 16;
@@ -45,7 +47,9 @@ const MAX_READ = 128;
 /** Values of deleted items that keep their notes. */
 const MAX_GONE = 64;
 /** Characters looked at to merge one value. */
-const MAX_WORK = 48_000_000;
+const MAX_WORK = 96_000_000;
+/** Comparisons after which no other merge of one value begins. */
+const MAX_COMPARED = 16_000_000;
 const MAX_ORDER = 1_000_000_000;
 
 /** Where a text differs from the one before: the place, what was there, what is there now. */
@@ -64,8 +68,6 @@ interface Note {
 	d: Patch;
 	/** The hash of the text it left. */
 	h: string;
-	/** It holds older notes too, so it no longer tells one edit. */
-	s?: true;
 }
 type Notes = Map<string, Note>;
 
@@ -149,8 +151,6 @@ interface Texts {
 	of: (id: string) => string | undefined;
 	/** The text the edit of a note was made to: its parents, merged. */
 	before: (id: string) => string | undefined;
-	/** Whether so much text may still be looked at. */
-	spend: (length: number) => boolean;
 }
 
 function textsAround(notes: Notes, current: string, raw: string): Texts {
@@ -210,7 +210,41 @@ function textsAround(notes: Notes, current: string, raw: string): Texts {
 		}
 		return texts.get(id);
 	};
-	return { of, before: (id) => unpatched(of(id), notes.get(id)?.d), spend };
+	return { of, before: (id) => unpatched(of(id), notes.get(id)?.d) };
+}
+
+/** The rows and columns of a table or a chart. */
+function sizeOf(value: unknown): readonly [rows: number, columns: number] {
+	const { rows, series } = (value ?? {}) as { rows?: unknown; series?: unknown };
+	const lines = (Array.isArray(rows) ? rows : Array.isArray(series) ? series : []) as {
+		cells?: unknown[];
+		values?: unknown[];
+	}[];
+	const columns = lines.map((line) => (line?.cells ?? line?.values)?.length ?? 0);
+	return [lines.length, columns.reduce((most, count) => Math.max(most, count), 0)];
+}
+
+/** About how many comparisons a merge makes at most, told by sizes alone: the same for everyone. */
+function comparisonsOf(field: string, base: string, others: readonly string[]): number {
+	const length = others.reduce((sum, text) => sum + text.length, base.length);
+	if (field === 'notesSegments') {
+		return Math.min(20_000_000, 200 * length);
+	}
+	if (field !== 'tableData' && field !== 'chartData') {
+		return 4 * length;
+	}
+	const [rows, columns] = sizeOf(parse(base));
+	// What needs more than this is matched by place (collaboration-grid-match.ts).
+	const matches = (count: number): number => (count > 4_000_000 ? 0 : count);
+	return others.reduce((sum, text) => {
+		const [nextRows, nextColumns] = sizeOf(parse(text));
+		// Each version is matched twice.
+		return (
+			sum +
+			2 * matches(rows * nextRows * (columns + 1)) +
+			2 * matches(columns * nextColumns * (Math.min(rows, nextRows) + 1))
+		);
+	}, length);
 }
 
 /** The change from `base` to `own`, made to `text`; undefined when there is no place for it. */
@@ -280,6 +314,7 @@ function mergeOpen(
 	const texts = textsAround(notes, current, raw);
 	let text = raw;
 	let merges = 0;
+	let compared = 0;
 	const dropped: string[] = [];
 	for (const run of runsOf(open, skipped)) {
 		// Notes that only say what was merged change nothing.
@@ -292,12 +327,18 @@ function mergeOpen(
 		if (own !== undefined && (own === base || own === text)) {
 			continue;
 		}
-		const merged: string | undefined =
-			own !== undefined &&
-			base !== undefined &&
-			(text === base || (++merges <= MAX_MERGES && texts.spend(2 * text.length)))
-				? carryOver(field, base, text, own)
-				: undefined;
+		let merged: string | undefined;
+		if (own !== undefined && base !== undefined) {
+			const isFree = text === base;
+			if (isFree || (merges < MAX_MERGES && compared < MAX_COMPARED)) {
+				merged = carryOver(field, base, text, own);
+			}
+			// Counted afterwards, so that one merge is always made, however large.
+			if (merged !== undefined && !isFree) {
+				merges++;
+				compared += comparisonsOf(field, base, [text, own]);
+			}
+		}
 		if (merged === undefined) {
 			dropped.push(last);
 		} else {
@@ -318,24 +359,54 @@ function stateOf(
 	const hash = hashOf(text);
 	const newest = newestFirst(notes);
 	const isNamed = named !== undefined && notes.get(named)?.h === hash;
-	// Written by an editor that keeps no notes, or before there were any.
-	const current = isNamed
-		? named
-		: ((named === undefined ? newest.find(([, note]) => note.h === hash)?.[0] : undefined) ??
-			`~${hash}`);
-	const isForeign = named !== undefined && !isNamed;
-	const known = ancestorsOf(notes, isForeign ? [current, named] : [current]);
+	// Notes there before the text was marked: it was moved, or is still the one they start from.
+	const matching =
+		named === undefined ? newest.find(([, note]) => note.h === hash)?.[0] : undefined;
+	const start = `~${hash}`;
+	const current = isNamed ? named : (matching ?? start);
+	// Written by an editor that keeps no notes: it stands as it is.
+	const isForeign =
+		!isNamed &&
+		matching === undefined &&
+		(named !== undefined || !newest.some(([, { p }]) => p.includes(start)));
+	const known = ancestorsOf(notes, isForeign && named !== undefined ? [current, named] : [current]);
 	const open = newest.reverse().filter(([id]) => !known.has(id));
 	const continued = new Set(open.flatMap(([, note]) => note.p));
 	const heads = open.map(([id]) => id).filter((id) => !continued.has(id));
-	const parents = [current, ...(isForeign ? [named] : []), ...heads].slice(0, MAX_NOTES);
+	const parents = [current, ...(isForeign && named !== undefined ? [named] : []), ...heads].slice(
+		0,
+		MAX_NOTES,
+	);
 	return heads.length === 0 || isForeign
 		? { text, parents, dropped: [] }
 		: { ...mergeOpen(field, notes, open, current, text, skipped), parents };
 }
 
-/** What this page wrote, so that it can say so when one of its changes finds no place. */
-const ownNotes = new WeakMap<object, Set<string>>();
+/**
+ * The notes this page wrote, oldest first, with the value each is about: to say so when one of its
+ * changes finds no place, and for its undo.
+ */
+interface OwnEdits {
+	/** The entry of this session in `pptx:edit-steps`. */
+	session: string;
+	notes: Map<string, string>;
+}
+const ownEdits = new WeakMap<object, OwnEdits>();
+
+function ownEditsOf(ydoc: object): OwnEdits {
+	const own = ownEdits.get(ydoc) ?? { session: newMediaId().slice(0, 16), notes: new Map() };
+	ownEdits.set(ydoc, own);
+	return own;
+}
+
+/** The edits this page noted, oldest first: the note of each and the value it is about. */
+export const notedEdits = (ydoc: YDocLike): ReadonlyMap<string, string> => ownEditsOf(ydoc).notes;
+
+/** Noted edits that one undo took back, or one redo made again, in the order they were made. */
+export interface EditStep {
+	edits: readonly (readonly [note: string, value: string])[];
+	isRedo: boolean;
+}
 
 type Kept = Pick<YMapLike, 'get'>;
 
@@ -355,16 +426,18 @@ export interface RoomEdits {
 	) => void;
 	/** The whole deck is written anew: nothing before it is to be merged. */
 	clear: () => void;
-	/** Forget what was noted for items that `slides` lost, but for the last ones: Undo may follow. */
-	prune: (slides: YArrayLike) => void;
+	/**
+	 * After the last write of a change: name it for the undo history, and forget what was noted for
+	 * items that `slides` lost, but for the last ones: Undo may follow.
+	 */
+	finish: (slides: YArrayLike) => void;
 	/**
 	 * Note what an undo or redo, run after these notes were read, did to the values: to everyone it
-	 * is one more change. What others changed at that moment, which it could not see, stays.
-	 * `except`: slides that were written anew since, as they should be.
+	 * is one more change. The notes tell what the edits were; the text Yjs put back is from before
+	 * everything that was merged into it since. `except`: slides that were written anew since, as
+	 * they should be.
 	 */
-	undone: (slides: YArrayLike, steps: ReadonlySet<string>, except?: ReadonlySet<string>) => void;
-	/** The noted edits that count, for `undone` to tell which of them the undo or redo changed. */
-	steps: () => Set<string>;
+	undone: (slides: YArrayLike, step: EditStep, except?: ReadonlySet<string>) => void;
 }
 
 /** The maps of the slides and their elements, with the place of each. */
@@ -401,7 +474,6 @@ export function roomEdits(
 	skipped?: ReadonlySet<string>,
 ): RoomEdits {
 	const map = ydoc.getMap(YDOC_EDITS_KEY);
-	const stepMap = ydoc.getMap(YDOC_EDIT_STEPS_KEY);
 	const byValue = new Map<string, Notes>();
 	/** Notes nobody reads: invalid ones, and those over the limit. The next edit takes them out. */
 	const unread: string[] = [];
@@ -451,19 +523,13 @@ export function roomEdits(
 		});
 	}
 
-	const erase = (id: string): void => {
-		map.delete(id);
-		stepMap.delete(id);
-	};
+	const erase = (id: string): void => map.delete(id);
 	const remove = (notes: Notes, id: string): void => {
 		notes.delete(id);
 		erase(id);
 	};
-	const steps = (): Set<string> => {
-		const ids = new Set<string>();
-		stepMap.forEach((_value, id) => ids.add(id));
-		return ids;
-	};
+	/** The last edit written, for `finish`. */
+	let written: string | undefined;
 	const forget = (name: string): void => {
 		const notes = byValue.get(name);
 		[...(notes?.keys() ?? [])].forEach((id) => remove(notes!, id));
@@ -493,34 +559,57 @@ export function roomEdits(
 		return found;
 	};
 
-	/** Keep the notes of a value few: the oldest become part of the one that continues them. */
-	const shorten = (notes: Notes, newest: string, text: string): void => {
-		const sizeOf = (patch?: Patch): number => (patch ? patch[1].length + patch[2].length : 0);
-		const lengthOf = ({ d, m }: Note): number => sizeOf(d) + sizeOf(m);
+	/**
+	 * Take out the oldest notes when a value has too many. Never one that another is reached
+	 * through, which would then count as open again; the order numbers come from peers and may lie.
+	 * Nothing is put together: two people doing that at once would leave an edit there twice.
+	 */
+	const shorten = (notes: Notes, newest: string): void => {
+		const lengthOf = ({ d, m }: Note): number =>
+			d[1].length + d[2].length + (m ? m[1].length + m[2].length : 0);
 		let length = [...notes.values()].reduce((sum, item) => sum + lengthOf(item), 0);
-		const texts = textsAround(notes, newest, text);
-		for (const [id] of newestFirst(notes).reverse()) {
-			if (notes.size <= MAX_NOTES && length <= MAX_NOTES_LENGTH) {
-				return;
-			}
-			if (id === newest) {
-				continue;
-			}
-			const note = notes.get(id)!;
+		while (notes.size > 1 && (notes.size > MAX_NOTES || length > MAX_NOTES_LENGTH)) {
+			const others = newestFirst(notes)
+				.reverse()
+				.filter(([id]) => id !== newest);
+			const [id, note] =
+				others.find(([, { p }]) => !p.some((item) => notes.has(item))) ?? others[0]!;
 			length -= lengthOf(note);
-			const [next, other] = [...notes].filter(([, { p }]) => p.includes(id));
-			if (next && !other && next[1].p.length === 1) {
-				const [start, end] = [texts.before(id), texts.of(next[0])];
-				const d = start === undefined || end === undefined ? undefined : patchOf(start, end);
-				if (d && sizeOf(d) <= MAX_NOTES_LENGTH / 8) {
-					const { k, n, h } = next[1];
-					const both: Note = { k, n, p: note.p, d, h, s: true, ...(note.m && { m: note.m }) };
-					length += lengthOf(both) - lengthOf(next[1]);
-					notes.set(next[0], both);
-					map.set(next[0], both);
-				}
-			}
 			remove(notes, id);
+		}
+	};
+	/** `found` without the edits that were undone, or with those that were made again. */
+	const stepped = (
+		field: string,
+		notes: Notes,
+		found: State,
+		raw: string,
+		left: string,
+		edits: readonly string[],
+		isRedo: boolean,
+	): string => {
+		const texts = textsAround(notes, found.parents[0]!, raw);
+		let { text } = found;
+		for (const id of isRedo ? edits : [...edits].reverse()) {
+			const [before, after] = [texts.before(id), texts.of(id)];
+			if (before === undefined || after === undefined) {
+				// Its note is gone, or an earlier editor wrote the text since: Yjs may still know.
+				return left === raw
+					? found.text
+					: found.text === raw
+						? left
+						: (carryOver(field, raw, found.text, left) ?? found.text);
+			}
+			const [from, to] = isRedo ? [before, after] : [after, before];
+			text = carryOver(field, from, text, to) ?? text;
+		}
+		return text;
+	};
+	const put = (ymap: YMapLike, key: string, value: string | undefined): void => {
+		if (value === undefined) {
+			ymap.delete(key);
+		} else if (ymap.get(key) !== value) {
+			ymap.set(key, value);
 		}
 	};
 	const add = (name: string, raw: string, found: State, next: string): string => {
@@ -539,9 +628,8 @@ export function roomEdits(
 		};
 		notes.set(id, note);
 		map.set(id, note);
-		const own = ownNotes.get(ydoc) ?? new Set();
-		ownNotes.set(ydoc, own.add(id));
-		shorten(notes, id, next);
+		ownEditsOf(ydoc).notes.set(id, name);
+		shorten(notes, id);
 		return id;
 	};
 
@@ -552,7 +640,7 @@ export function roomEdits(
 			if (!found) {
 				return raw;
 			}
-			const own = ownNotes.get(ydoc);
+			const own = ownEdits.get(ydoc)?.notes;
 			// One notice for one value, however many of its changes were left out.
 			lost.push(...found.dropped.filter((id) => own?.has(id)).slice(-1));
 			return found.text === (raw ?? '') ? raw : found.text || undefined;
@@ -578,7 +666,7 @@ export function roomEdits(
 			const isChanged = found.text !== (next ?? '') || found.text !== raw;
 			if (isChanged) {
 				id = add(name, raw, found, next ?? '');
-				stepMap.set(id, true);
+				written = id;
 			} else if (!isNew) {
 				return;
 			}
@@ -595,7 +683,11 @@ export function roomEdits(
 			[...byValue.keys()].forEach(forget);
 			unread.splice(0).forEach(erase);
 		},
-		prune(current) {
+		finish(current) {
+			if (written !== undefined) {
+				ydoc.getMap(YDOC_EDIT_STEPS_KEY).set(ownEditsOf(ydoc).session, written);
+				written = undefined;
+			}
 			if (byValue.size <= MAX_GONE) {
 				return;
 			}
@@ -606,65 +698,38 @@ export function roomEdits(
 			const gone = [...byValue.keys()].filter((name) => !present.has(name));
 			gone.slice(0, -MAX_GONE).forEach(forget);
 		},
-		steps,
-		undone(current, earlier, except) {
-			if (before.size === 0) {
+		undone(current, { edits, isRedo }, except) {
+			if (byValue.size === 0) {
 				return;
 			}
 			const done = new Set<string>();
-			const now = steps();
-			/** The edits it took back, the last one first, and then those it made again. */
-			const changed = (notes: Notes): string[] => {
-				const ids = newestFirst(notes).map(([id]) => id);
-				return [
-					...ids.filter((id) => earlier.has(id) && !now.has(id)),
-					...ids.reverse().filter((id) => now.has(id) && !earlier.has(id)),
-				];
-			};
 			forEachItem(current, (ymap, place) => {
 				for (const [key, field] of Object.entries(FIELDS)) {
 					const name = valueKey(place, key);
-					const was = before.get(name);
-					if (!was || done.has(name) || except?.has(String(place[0]))) {
+					const notes = byValue.get(name);
+					if (!notes || done.has(name) || except?.has(String(place[0]))) {
 						continue;
 					}
 					done.add(name);
-					const raw = textAt(was, key) ?? '';
-					const left = textAt(ymap, key) ?? '';
-					const mark = textAt(was, noteKey(key));
+					const mark = noteKey(key);
+					// An item that the undo brought back has only what it has now.
+					const was: Kept = before.get(name) ?? new Map([key, mark].map((k) => [k, ymap.get(k)]));
+					const kept = textAt(was, key);
 					const found = state(was, name, key);
-					const notes = byValue.get(name);
-					if (!found || !notes) {
+					if (!found) {
 						continue;
 					}
-					let next = found.text;
-					if (left !== raw) {
-						next = found.text === raw ? left : (carryOver(field, raw, next, left) ?? next);
+					const changed = edits.flatMap(([id, value]) => (value === name ? [id] : []));
+					const raw = kept ?? '';
+					const left = textAt(ymap, key) ?? '';
+					const next = stepped(field, notes, found, raw, left, changed, isRedo);
+					if (next === found.text) {
+						put(ymap, key, kept);
+						put(ymap, mark, textAt(was, mark));
 					} else {
-						// Somebody else wrote the text since, which Yjs leaves alone: only the notes tell
-						// what the edit was.
-						const texts = textsAround(notes, found.parents[0]!, raw);
-						for (const id of changed(notes)) {
-							const [before, after] = [texts.before(id), texts.of(id)];
-							if (before !== undefined && after !== undefined && !notes.get(id)!.s) {
-								const [from, to] = now.has(id) ? [before, after] : [after, before];
-								next = carryOver(field, from, next, to) ?? next;
-							}
-						}
-						if (next === found.text) {
-							if (mark !== undefined && textAt(ymap, noteKey(key)) !== mark) {
-								ymap.set(noteKey(key), mark);
-							}
-							continue;
-						}
+						put(ymap, mark, add(name, raw, found, next));
+						put(ymap, key, next || undefined);
 					}
-					const id = add(name, raw, found, next);
-					if (next === '') {
-						ymap.delete(key);
-					} else if (next !== left) {
-						ymap.set(key, next);
-					}
-					ymap.set(noteKey(key), id);
 				}
 			});
 		},

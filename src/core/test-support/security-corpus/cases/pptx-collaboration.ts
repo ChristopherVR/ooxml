@@ -10,6 +10,7 @@ import {
 	type YjsFactories,
 	YDOC_EDITS_KEY,
 	YDOC_MEDIA_KEY,
+	YDOC_SLIDES_KEY,
 } from '../../../pptx/editor/render/collaboration-sync';
 import type { SecurityCase } from '../case';
 
@@ -106,35 +107,68 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'a flood of edit notes from a peer is read in bounded time and does not block later edits',
-		limits: { ms: 4_000, heapMb: 256 },
+		limits: { ms: 6_000, heapMb: 256 },
 		run() {
 			const doc = new Y.Doc();
 			const room = doc as unknown as YDocLike;
-			const text = 'x'.repeat(100_000);
-			const slide = (comment: string) => [
-				{ id: 's1', slideNumber: 1, elements: [], comments: [{ id: 'c', text: comment }] },
+			// Every row can be any other one, so each merge of two versions compares them all.
+			const cellsOf = (row: number) =>
+				Array.from({ length: 20 }, (_, column) => ({ text: `r${row}c${column};` }));
+			const table = {
+				columnWidths: Array.from({ length: 20 }, () => 0.05),
+				rows: Array.from({ length: 200 }, (_, row) => ({ cells: cellsOf(row) })),
+			};
+			const deck = [
+				{
+					id: 's1',
+					slideNumber: 1,
+					elements: [{ ...box, id: 't', type: 'table', tableData: table }],
+				},
 			];
-			writeSlidesToYDoc(slide(text) as unknown as PptxSlide[], room, factories);
-			const notes = doc.getMap(YDOC_EDITS_KEY);
+			const slidesOf = (value: unknown) => value as PptxSlide[];
+			writeSlidesToYDoc(slidesOf(deck), room, factories);
+			const change = (row: number, text: string): void => {
+				const slides = structuredClone(readSlidesFromYDoc(room)) as unknown as typeof deck;
+				slides[0]!.elements[0]!.tableData.rows[row]!.cells[0]!.text = text;
+				reconcileSlidesInYDoc(slidesOf(slides), room, factories);
+			};
+			change(0, 'first;');
+			change(0, 'second;');
+			const notes = doc.getMap<{ k: string; n: number }>(YDOC_EDITS_KEY);
+			const [start, { k }] = [...notes.entries()].sort(([, a], [, b]) => b.n - a.n)[0]!;
+			const slides = doc.getArray<Y.Map<Y.Array<Y.Map<string>>>>(YDOC_SLIDES_KEY);
+			const text = slides.get(0).get('elements')!.get(0).get('_td')!;
+			const note = (id: string, n: number, p: string, row: number): void => {
+				const d = [text.indexOf(`r${row}c5;`), '', 'x'];
+				notes.set(id, { k, n, p: [p], d, h: '' } as { k: string; n: number });
+			};
 			doc.transact(() => {
+				// Notes that lead nowhere, a long run of edits, and many made at once to the same table.
 				for (let index = 0; index < 5_000; index++) {
-					notes.set(`n${index}`, {
-						k: '["s1","","_cm"]',
-						n: index === 0 ? 999_999_999 : index,
-						p: [index % 7 === 0 ? 'gone' : `n${index - 1}`],
-						d: [20, 'x', 'yy'],
-						h: '',
-					});
+					note(`lost${index}`, 1, 'gone', 1);
+				}
+				for (let index = 0; index < 60; index++) {
+					note(`run${index}`, 10 + index, index === 0 ? start : `run${index - 1}`, 2);
+				}
+				for (let index = 0; index < 60; index++) {
+					note(`side${index}`, index === 59 ? 999_999_999 : 100 + index, start, 10 + index);
 				}
 			});
 			for (let round = 0; round < 5; round++) {
 				readSlidesFromYDoc(room);
 			}
-			reconcileSlidesInYDoc(slide('later') as unknown as PptxSlide[], room, factories);
-			const [first] = readSlidesFromYDoc(room);
-			return { comment: first?.comments?.[0]?.text, isShort: notes.size <= 32 };
+			change(150, 'later');
+			const [first] = readSlidesFromYDoc(room) as unknown as typeof deck;
+			const said = (row: number, column: number) =>
+				first!.elements[0]!.tableData.rows[row]!.cells[column]!.text;
+			return {
+				run: said(2, 5) === `${'x'.repeat(60)}r2c5;`,
+				side: said(10, 5),
+				later: said(150, 0),
+				isShort: notes.size <= 64,
+			};
 		},
-		expected: { comment: 'later', isShort: true },
+		expected: { run: true, side: 'xr10c5;', later: 'later', isShort: true },
 	},
 	{
 		name: 'a file only this participant may read is not copied into the room for a peer',

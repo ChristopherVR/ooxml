@@ -98,6 +98,17 @@ function room(count = 2, start: Page[] = deck()): Y.Doc[] {
 	});
 }
 
+/** Yjs keeps the text of the higher client id, so both orders are different cases. */
+const ORDERS = [
+	[10, 11],
+	[11, 10],
+] as const;
+function roomOf(ids: readonly number[]): [Y.Doc, Y.Doc] {
+	const docs = room(ids.length) as [Y.Doc, Y.Doc];
+	docs.forEach((doc, index) => (doc.clientID = ids[index]!));
+	return docs;
+}
+
 /** What both people see after they made their edits at the same moment, whoever Yjs lets win. */
 function together(mine: Edit, theirs: Edit): Page {
 	const results = [
@@ -234,13 +245,8 @@ describe('a change made to a state that the kept value already holds', () => {
 	 * nothing, builds on the first edit. Whoever has the higher client id has the kept text.
 	 */
 	const chained = (first: Edit, theirs: Edit, again: Edit, second: Edit): Page[] =>
-		[
-			[10, 11],
-			[11, 10],
-		].map(([mine, other]) => {
-			const [a, b] = room() as [Y.Doc, Y.Doc];
-			a.clientID = mine!;
-			b.clientID = other!;
+		ORDERS.map((ids) => {
+			const [a, b] = roomOf(ids);
 			edit(a, first);
 			edit(b, theirs);
 			send(a, b);
@@ -384,14 +390,9 @@ describe('a change made to a state that the kept value already holds', () => {
 		},
 	);
 
-	it('merges more edits made offline than notes are kept with one of somebody else', () => {
-		for (const [mine, other] of [
-			[10, 11],
-			[11, 10],
-		] as const) {
-			const [a, b] = room() as [Y.Doc, Y.Doc];
-			a.clientID = mine;
-			b.clientID = other;
+	it('merges forty edits made offline with one of somebody else', () => {
+		for (const ids of ORDERS) {
+			const [a, b] = roomOf(ids);
 			for (let index = 0; index < 40; index++) {
 				edit(a, setCell(1 + (index % 2), 1, `v${index}`));
 			}
@@ -406,6 +407,70 @@ describe('a change made to a state that the kept value already holds', () => {
 				]);
 				expect(slide!.warnings).toBeUndefined();
 			}
+		}
+	});
+
+	it('keeps one side whole and tells the other after seventy edits made offline', () => {
+		for (const ids of ORDERS) {
+			const [a, b] = roomOf(ids);
+			for (let index = 0; index < 70; index++) {
+				edit(a, notes(`Hello ${index}`));
+			}
+			edit(b, notes('Theirs'));
+			sync(a, b);
+			const [seenByA, seenByB] = [read(a)[0]!, read(b)[0]!];
+			expect(seenByA.notesSegments).toStrictEqual(seenByB.notesSegments);
+			expect(['Hello 69', 'Theirs']).toContain(seenByA.notes);
+			const [kept, lost] = seenByA.notes === 'Theirs' ? [seenByB, seenByA] : [seenByA, seenByB];
+			expect(kept.warnings).toBeUndefined();
+			expect(lost.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, scope: 'slide' }]);
+			expect(lost.warnings![0]!.elementId).toBeUndefined();
+		}
+	});
+
+	it('adds nothing twice when two people take out old notes at the same moment', () => {
+		const words = (count: number): string =>
+			Array.from({ length: count }, (_, index) => `w${index}x`).join(' ');
+		for (const ids of ORDERS) {
+			const [a, b] = roomOf(ids);
+			for (let index = 1; index <= 64; index++) {
+				edit(a, (slides) => {
+					notes(words(index))(slides);
+					const row = { cells: [{ text: `n${index}` }, { text: `n${index}` }] };
+					slides[0]!.elements[0]!.tableData!.rows.push(row);
+					comment(`c${index}`)(slides);
+				});
+			}
+			edit(a, ([slide]) => {
+				slide!.comments = slide!.comments!.filter(({ id }) => id !== 'c1');
+			});
+			sync(a, b);
+			for (const [doc, name] of [
+				[a, 'a1'],
+				[a, 'a2'],
+				[b, 'b1'],
+			] as const) {
+				edit(doc, (slides) => {
+					notes(`${slides[0]!.notes} ${name}`)(slides);
+					const row = { cells: [{ text: name }, { text: name }] };
+					slides[0]!.elements[0]!.tableData!.rows.push(row);
+					comment(name)(slides);
+				});
+			}
+			sync(a, b);
+			const [slide] = read(a);
+			expect(read(b)[0]).toStrictEqual(slide);
+			const rows = slide!.elements[0]!.tableData!.rows.map((row) => row.cells[0]!.text);
+			const comments = slide!.comments!.map(({ id }) => id);
+			for (const name of ['w0x', 'w1x', 'w2x', 'w63x', 'a1', 'a2', 'b1']) {
+				expect(slide!.notes!.split(name)).toHaveLength(2);
+			}
+			for (const name of ['n1', 'n2', 'n3', 'n64', 'a1', 'a2', 'b1']) {
+				expect(rows.filter((row) => row === name)).toHaveLength(1);
+			}
+			expect(comments).not.toContain('c1');
+			expect(new Set(comments).size).toBe(comments.length);
+			expect(comments).toEqual(expect.arrayContaining(['c2', 'c64', 'a1', 'a2', 'b1']));
 		}
 	});
 });
@@ -439,23 +504,6 @@ describe('changes that cannot be put together', () => {
 	});
 });
 
-it('tells about notes that could not be kept, on the slide', () => {
-	const [a] = room() as [Y.Doc];
-	edit(a, notes('Hello mine'));
-	// The state this page's note starts from is gone, so there is no telling what it changed.
-	const map = a.getMap<{ p: string[] }>(YDOC_EDITS_KEY);
-	const [id, note] = [...map.entries()][0]!;
-	map.set(id, { ...note, p: ['gone'] });
-	const slide = (a.getArray('pptx:slides') as Y.Array<Y.Map<string>>).get(0);
-	slide.set('_ns', JSON.stringify([{ text: 'Theirs', style: {} }]));
-	slide.set('notes', 'Theirs');
-	slide.delete('_ns~');
-	const [seen] = read(a);
-	expect(seen!.notes).toBe('Theirs');
-	expect(seen!.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, scope: 'slide' }]);
-	expect(seen!.warnings![0]!.elementId).toBeUndefined();
-});
-
 describe('editors that keep no notes', () => {
 	/** What an earlier version does: it sets the whole text and knows nothing else. */
 	const setWhole = (doc: Y.Doc, row: number, text: string): void => {
@@ -478,6 +526,29 @@ describe('editors that keep no notes', () => {
 		sync(a, old);
 		expect(cell(read(old)[0]!, 1, 1)).toBe('a1');
 		expect(cell(read(old)[0]!, 2, 1)).toBe('after');
+	});
+
+	it('takes a table such an editor moved and changed as it is, without a notice', () => {
+		const [a, old] = room() as [Y.Doc, Y.Doc];
+		edit(a, setCell(1, 1, 'mine'));
+		sync(a, old);
+		const elements = (old.getArray('pptx:slides').get(0) as Y.Map<Y.Array<Y.Map<unknown>>>).get(
+			'elements',
+		)!;
+		old.transact(() => {
+			// It writes the item again, without the mark it knows nothing of.
+			const copy = new Y.Map<unknown>();
+			elements.get(0).forEach((value, key) => key !== '_td~' && copy.set(key, value));
+			const table = JSON.parse(elements.get(0).get('_td') as string);
+			table.rows[1].cells[1].text = 'theirs';
+			copy.set('_td', JSON.stringify(table));
+			elements.delete(0, 1);
+			elements.push([copy]);
+		});
+		sync(a, old);
+		const [slide] = read(a);
+		expect(cell(slide!, 1, 1)).toBe('theirs');
+		expect(slide!.warnings).toBeUndefined();
 	});
 
 	it('merges two edits made right after one of theirs', () => {
@@ -555,7 +626,7 @@ describe('the notes of a peer', () => {
 		for (let index = 0; index < 100; index++) {
 			edit(a, setCell(1, 1, `v${index}`));
 		}
-		expect(a.getMap(YDOC_EDITS_KEY).size).toBeLessThanOrEqual(32);
+		expect(a.getMap(YDOC_EDITS_KEY).size).toBeLessThanOrEqual(64);
 		expect(cell(read(a)[0]!, 1, 1)).toBe('v99');
 	});
 });

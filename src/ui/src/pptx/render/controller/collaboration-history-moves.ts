@@ -13,7 +13,13 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 import type { Doc, UndoManager } from 'yjs';
 
 import { getAssetsMap } from '../collaboration-assets';
-import { rebaseSlides, reconcileSlideYMap, roomEdits } from '../collaboration-reconcile';
+import type { EditStep } from '../collaboration-reconcile';
+import {
+	notedEdits,
+	rebaseSlides,
+	reconcileSlideYMap,
+	roomEdits,
+} from '../collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from '../collaboration-sync';
 import { readSlideFromYMap, YDOC_SLIDES_KEY } from '../collaboration-sync';
 
@@ -92,6 +98,9 @@ export function createMoveRepair(
 	const ydoc = doc as unknown as YDocLike;
 	const slides = ydoc.getArray(YDOC_SLIDES_KEY);
 	const key = Symbol('moved-slides');
+	const editsKey = Symbol('noted-edits');
+	/** How many of this page's noted edits belong to a step already, or to none. */
+	let counted = notedEdits(ydoc).size;
 	const assets = getAssetsMap(ydoc);
 	let known = indexMaps(slides);
 	/** A slide as every reader sees it, with the changes `edits` still has to merge. */
@@ -101,8 +110,18 @@ export function createMoveRepair(
 	const movedIn = (item: StackItem): MovedSlides | undefined =>
 		item.meta.get(key) as MovedSlides | undefined;
 
-	/** Remember the slides this step moved (or moved a shape on), as they are now. */
+	const editsIn = (item: StackItem | undefined): EditStep['edits'] =>
+		(item?.meta.get(editsKey) as EditStep['edits'] | undefined) ?? [];
+
+	/**
+	 * Remember which edits this step noted, and the slides it moved (or moved a shape on), as they
+	 * are now.
+	 */
 	const record = ({ stackItem }: { stackItem: StackItem }): void => {
+		const noted = [...notedEdits(ydoc)].slice(counted);
+		if (noted.length > 0) {
+			stackItem.meta.set(editsKey, [...editsIn(stackItem), ...noted]);
+		}
 		const moved: MovedSlides = movedIn(stackItem) ?? new Map();
 		const now = indexMaps(slides);
 		const edits = roomEdits(ydoc);
@@ -128,6 +147,7 @@ export function createMoveRepair(
 		}
 	};
 	const refresh = (transaction: { changed: Map<unknown, unknown>; origin: unknown }): void => {
+		counted = notedEdits(ydoc).size;
 		// What a collaborator changes next to a move must not count as part of it: the next own edit
 		// starts a step of its own instead of joining the move's, whose state would then include it.
 		const own = manager.trackedOrigins.has(transaction.origin) || transaction.origin === manager;
@@ -149,12 +169,10 @@ export function createMoveRepair(
 		before: Map<string, PptxSlide>,
 		maps: Map<string, Map<string, YMapLike>>,
 		yjs: YjsFactories,
-		steps: ReadonlySet<string>,
+		undone: ReadonlySet<string>,
 	): Set<string> => {
 		const repaired = new Set<string>();
 		const edits = roomEdits(ydoc, slides);
-		const counting = edits.steps();
-		const undone = new Set([...steps].filter((id) => !counting.has(id)));
 		dropRestoredCopies(slides, (id) => (moved.has(id) ? maps.get(id)?.get('') : undefined));
 		const entries = entriesOf(slides);
 		for (let i = entries.length - 1; i >= 0; i--) {
@@ -186,29 +204,22 @@ export function createMoveRepair(
 	return {
 		step(run) {
 			const edits = roomEdits(ydoc, slides);
-			const steps = edits.steps();
-			const items = [...manager.undoStack, ...manager.redoStack];
-			const ids = new Set(items.flatMap((item) => [...(movedIn(item)?.keys() ?? [])]));
-			if (!factories || ids.size === 0) {
-				run();
-				doc.transact(() => edits.undone(slides, steps), MOVE_REPAIR_ORIGIN);
-				return;
-			}
 			const maps = indexMaps(slides);
 			const before = new Map<string, PptxSlide>();
-			for (const id of ids) {
+			const items = [...manager.undoStack, ...manager.redoStack];
+			for (const id of new Set(items.flatMap((item) => [...(movedIn(item)?.keys() ?? [])]))) {
 				const map = maps.get(id)?.get('');
 				if (map) {
 					before.set(id, read(map));
 				}
 			}
-			let popped: MovedSlides | undefined;
+			let popped: { stackItem: StackItem; type: 'undo' | 'redo' } | undefined;
 			let opposite: StackItem | undefined;
 			const onAdded = ({ stackItem }: { stackItem: StackItem }): void => {
 				opposite = stackItem;
 			};
-			const onPopped = ({ stackItem }: { stackItem: StackItem }): void => {
-				popped = movedIn(stackItem);
+			const onPopped = (event: NonNullable<typeof popped>): void => {
+				popped = event;
 			};
 			manager.on('stack-item-popped', onPopped);
 			manager.on('stack-item-added', onAdded);
@@ -218,11 +229,21 @@ export function createMoveRepair(
 				manager.off('stack-item-popped', onPopped);
 				manager.off('stack-item-added', onAdded);
 			}
-			const moved = popped;
-			doc.transact(
-				() => edits.undone(slides, steps, moved && repair(moved, before, maps, factories, steps)),
-				MOVE_REPAIR_ORIGIN,
-			);
+			if (!popped) {
+				return;
+			}
+			const { stackItem, type } = popped;
+			const moved = factories && movedIn(stackItem);
+			const step: EditStep = { edits: editsIn(stackItem), isRedo: type === 'redo' };
+			opposite?.meta.set(editsKey, step.edits);
+			doc.transact(() => {
+				const undone = new Set(step.isRedo ? [] : step.edits.map(([id]) => id));
+				edits.undone(
+					slides,
+					step,
+					moved && factories && repair(moved, before, maps, factories, undone),
+				);
+			}, MOVE_REPAIR_ORIGIN);
 			if (!moved) {
 				return;
 			}

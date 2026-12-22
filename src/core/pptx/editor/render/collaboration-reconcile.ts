@@ -54,7 +54,7 @@ import { longestIncreasing } from '../../../geometry/longest-increasing';
 
 export { createRoomBaseline, type RoomBaseline } from './collaboration-baseline';
 export { noteLiveText } from './collaboration-live-text';
-export { roomEdits } from './collaboration-edits';
+export { type EditStep, notedEdits, roomEdits } from './collaboration-edits';
 export { rebaseSlides } from './collaboration-rebase';
 export { rebaseTextSegments } from './collaboration-rebase-text';
 
@@ -406,7 +406,7 @@ export function reconcileSlidesInYDoc(
 					},
 					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media, edits),
 				});
-				edits.prune(arr);
+				edits.finish(arr);
 			}, origin),
 		media.dataUrlIds(),
 	);
