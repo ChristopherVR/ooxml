@@ -9,7 +9,7 @@ import type {
 } from '../../types';
 import { xmlChild } from '../../utils/xml-access';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeState';
-import { selectedSlidesError } from './slide-selection';
+import { selectedSlidesError, unfinishedLoadError } from './slide-selection';
 import { parseTableStyleBorders } from './table-style-border-parse';
 import {
 	deriveTableStyleAccentKey,
@@ -59,6 +59,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		slides: PptxSlide[],
 		options: PptxExportOptions,
 	): Promise<Map<number, Uint8Array>> {
+		if (this.loadUnfinished) throw unfinishedLoadError('export');
 		if (this.selectedSlidePositions) throw selectedSlidesError('export');
 		const targetIndices = this.resolveExportIndices(slides, options);
 

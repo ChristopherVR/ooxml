@@ -31,7 +31,7 @@ import { masterPartElementsChanged } from './master-part-element-signature';
 import { shouldKeepSourceCommentAuthors } from './comment-authors-retention';
 import { refreshZoomPreviews } from './refresh-zoom-previews';
 import { isRefusedPart, keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
-import { selectedSlidesError } from './slide-selection';
+import { selectedSlidesError, unfinishedLoadError } from './slide-selection';
 import { applyHeaderFooterToMaster } from './header-footer-parts';
 import { slidesPerPageToPrintOutput } from './pptx-print-properties';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveStructuralIds';
@@ -80,6 +80,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): Promise<Uint8Array> {
 		// The archive still holds every slide, but the model holds only the selected ones, so the
 		// save would drop the rest.
+		if (this.loadUnfinished) throw unfinishedLoadError('save');
 		if (this.selectedSlidePositions) throw selectedSlidesError('save');
 		if (options) options = captureVbaOptions(options);
 		const shared = SharedPresentationSave.capture(this.zip, slides);

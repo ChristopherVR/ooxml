@@ -382,9 +382,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		let reader: LoadPartReader | undefined;
 		try {
 			await this.initializeLoadSession(data, options);
+			this.loadUnfinished = true;
 			reader = this.beginPartReads();
 			try {
-				return await this.loadInitializedSession(options);
+				const data = await this.loadInitializedSession(options);
+				this.loadUnfinished = false;
+				return data;
 			} catch (error) {
 				// A slide or shape limit stops the load after the session replaced the
 				// archive: release what was parsed so far (Blob URLs, caches, the
@@ -403,6 +406,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		slideIndices,
 		onSlidesParsed,
 		onSlideLoaded,
+		editableSlides,
 	}: PptxHandlerLoadOptions): Promise<PptxData> {
 		await this.detectAndPreserveVbaProject();
 		await this.detectDigitalSignatureParts();
@@ -416,19 +420,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const slides = await this.loadSlidesForPresentation(
 			sectionBySlideId,
 			onSlideLoaded &&
-				((slide, index, total) => onSlideLoaded({ slide, index, total, width, height, theme })),
+				((slide, index, total) => {
+					if (editableSlides) this.recordSlideAsLoaded([slide]);
+					return onSlideLoaded({ slide, index, total, width, height, theme });
+				}),
 		);
 		const slidesWithWarnings = this.attachSlideWarnings(slides);
 		this.resetElementIdCounter(slides);
-		// Names the package these paths belong to. Stamped before the baseline below, so
-		// handing the slides straight back to `save()` still fingerprints identically.
-		if (this.zipSaveSnapshot)
-			stampPackageFingerprint(slidesWithWarnings, this.zipSaveSnapshot.base);
-		// Baseline for the save pipeline's "this slide still matches the bytes
-		// in the archive" check. Taken from the slides the CALLER receives, not
-		// the pre-warning ones, so handing them straight back to `save()`
-		// fingerprints identically.
-		recordSlideFingerprints(this.savedSlideFingerprints, slidesWithWarnings);
+		// Taken from the slides the CALLER receives. A host that edits slides as they arrive has
+		// had them recorded one by one, before its first edit could reach them.
+		if (!(onSlideLoaded && editableSlides)) this.recordSlideAsLoaded(slidesWithWarnings);
 		// Read here rather than with the rest of the deck so a host's
 		// `onSlidesParsed` sees which families the deck embeds.
 		const embeddedFontList = parseEmbeddedFontList(this.presentationData);
@@ -442,6 +443,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			data.totalSlideCount = presentationState.slideCount;
 		}
 		return data;
+	}
+
+	/** Mark `slides` as what the archive now holds, before a host can change them. */
+	private recordSlideAsLoaded(slides: PptxSlide[]): void {
+		// Names the package these paths belong to. Stamped before the baseline below, so
+		// handing the slides straight back to `save()` still fingerprints identically.
+		if (this.zipSaveSnapshot) stampPackageFingerprint(slides, this.zipSaveSnapshot.base);
+		// Baseline for the save pipeline's "this slide still matches the bytes in the archive" check.
+		recordSlideFingerprints(this.savedSlideFingerprints, slides);
 	}
 
 	/**

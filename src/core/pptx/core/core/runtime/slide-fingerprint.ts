@@ -30,7 +30,7 @@
  *   from a fresh state and the entry digests are summed, so no key is sorted.
  * - An absent key and a key set to `undefined` hash the same, for the same
  *   reason.
- * - `isDirty` is excluded: it is the flag under discussion, not content.
+ * - `isDirty`, `slideNumber` and `warnings` are excluded (see the note on slide-level keys below).
  * - Cycles terminate.
  * - Time is linear in the distinct objects reachable from the slide. Each object (array, typed
  *   array or record) is hashed from a fresh state and enters its parent as a 64-bit digest, so its
@@ -65,6 +65,10 @@ const SAMPLE_BUDGET = 1 << 15;
  *   (`PptxPresentationSlidesReconciler`). Hashing it would mark every slide
  *   after a deleted or reordered one dirty, which is precisely the 99-slide
  *   rewrite this exists to prevent.
+ *
+ * - `warnings` are the load's compatibility notes about the slide. The save pipeline never reads
+ *   them, and they are attached after the last slide has parsed, while a host may already hold
+ *   (and edit) the slide without them (`PptxHandlerLoadOptions.editableSlides`).
  *
  * Nothing else may join this list without the same two-part argument: the
  * save pipeline must not read it, and something outside the user's control
@@ -325,7 +329,7 @@ function hashContent(
 		let entries = 0;
 		for (const key in record) {
 			if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
-			if (skipPositionKeys && (key === 'isDirty' || key === 'slideNumber')) {
+			if (skipPositionKeys && (key === 'isDirty' || key === 'slideNumber' || key === 'warnings')) {
 				continue;
 			}
 			const entry = record[key];

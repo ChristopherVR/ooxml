@@ -126,7 +126,8 @@ export interface PptxHandlerLoadOptions {
 		embeddedFonts: readonly PptxEmbeddedFont[];
 	}) => void;
 	/** Observe each parsed slide before the parser advances. The host can await
-	 * a paint or idle turn. Wait for `load()` before editing or saving. */
+	 * a paint or idle turn. Wait for `load()` before saving, and before editing
+	 * unless `editableSlides` is set. */
 	onSlideLoaded?: (progress: {
 		slide: Readonly<PptxSlide>;
 		index: number;
@@ -135,6 +136,14 @@ export interface PptxHandlerLoadOptions {
 		height: number;
 		theme: PptxData['theme'];
 	}) => void | Promise<void>;
+	/**
+	 * Set when the host lets the user edit the slides `onSlideLoaded` delivers while the rest of
+	 * the deck still parses. Each slide's "unchanged since load" record is then taken before the
+	 * host sees it, so an edit made before `load()` resolves is saved like any later one. The
+	 * slides `load()` resolves with differ from the delivered ones only in `warnings`. Saving
+	 * and exporting still reject until `load()` has resolved.
+	 */
+	editableSlides?: boolean;
 	/**
 	 * When `false` (default), relationship targets that resolve to
 	 * `http://` or `https://` URLs are dropped from rendered slides

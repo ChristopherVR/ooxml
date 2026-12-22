@@ -15,6 +15,18 @@ const isPicturePart = (name: string) => {
  * rewritten with other bytes.
  */
 export function packageFingerprint(archive: ZipArchiveIndex): string {
+	let fingerprint = FINGERPRINTS.get(archive);
+	if (fingerprint === undefined) {
+		fingerprint = computePackageFingerprint(archive);
+		FINGERPRINTS.set(archive, fingerprint);
+	}
+	return fingerprint;
+}
+
+/** One digest per opened archive: a progressive load stamps every slide on its own. */
+const FINGERPRINTS = new WeakMap<ZipArchiveIndex, string>();
+
+function computePackageFingerprint(archive: ZipArchiveIndex): string {
 	const parts = [...archive.entries.values()]
 		.filter((entry) => !entry.directory && isPicturePart(entry.name))
 		.map((entry) => [entry.name, entry.crc >>> 0, entry.uncompressedSize] as const)

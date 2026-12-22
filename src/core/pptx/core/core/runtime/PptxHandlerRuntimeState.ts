@@ -293,6 +293,12 @@ export class PptxHandlerRuntime {
 	 */
 	protected selectedSlidePositions: readonly number[] | undefined = undefined;
 
+	/**
+	 * True from the moment a load has replaced the archive until it resolves, and after one that
+	 * failed: the model then holds part of the deck, so a save would drop the rest.
+	 */
+	protected loadUnfinished = false;
+
 	/** Theme colour scheme map: scheme key (e.g. "dk1", "accent1") -> hex colour value. */
 	protected themeColorMap: Record<string, string> = {};
 

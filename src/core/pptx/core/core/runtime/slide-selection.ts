@@ -32,6 +32,17 @@ export function selectedSlidesError(action: string): Error {
 }
 
 /**
+ * The error a whole-deck writer throws while `load()` is still parsing, or after it failed: the
+ * handler then holds only the slides read so far.
+ */
+export function unfinishedLoadError(action: string): Error {
+	return new Error(
+		`This presentation has not finished loading, so it cannot ${action}. ` +
+			'Wait for load() to resolve.',
+	);
+}
+
+/**
  * Throws {@link selectedSlidesError} when `data` came from a load with `slideIndices`, which is
  * what `PptxData.totalSlideCount` marks (only such a load sets it).
  */
