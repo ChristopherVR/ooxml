@@ -8,7 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { PartsController } from './parts-controller';
-import { selectedFloat, shapeSpecOf } from './print-float-locate';
+import { floatElements, selectedFloat, shapeSpecOf } from './print-float-locate';
 
 const TEXT_BOX_EDITOR_CLASS = 'dve-text-box-editor';
 
@@ -36,8 +36,9 @@ export interface TextBoxStoryHost {
 	/** The `.dve-print-pages` element, and the paper of the continuous surface. */
 	pages: HTMLElement;
 	paper: HTMLElement;
-	parts: Pick<PartsController, 'editTextBox' | 'closeOpenStory'>;
+	parts: Pick<PartsController, 'openStory' | 'closeOpenStory'>;
 	view(): EditorView | undefined;
+	refreshControls(): void;
 	printActive(): boolean;
 	holdLayout(held: boolean, page?: number): void;
 }
@@ -56,12 +57,7 @@ function drawnBox(host: TextBoxStoryHost, view: EditorView, event: MouseEvent) {
 		const { clientX: x, clientY: y } = event;
 		return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 	};
-	return [...host.pages.querySelectorAll<HTMLElement>('.dve-print-float[data-block-id]')].find(
-		(element) =>
-			element.dataset.blockId === float.blockId &&
-			element.dataset.floatIndex === String(float.index) &&
-			inside(element),
-	);
+	return floatElements(host.pages, float.blockId, float.index).find(inside);
 }
 
 /**

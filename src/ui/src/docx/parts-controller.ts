@@ -148,24 +148,18 @@ export class PartsController {
 		if (!this.canEditStory(story.blocks)) return false;
 		this.closeActive?.();
 		this.shownSection = story.sectionIndex;
-		const base = this.editorOptions(true);
-		openBlocksEditor(
-			story.container,
+		this.openStory(
 			story.container,
 			story.blocks,
 			(blocks) => this.updateHeaderFooter(story.kind, story.slot, blocks),
 			{
-				...base,
-				activate: (view) => {
-					base.activate?.(view);
+				opened: () => {
 					this.headerContext = { kind: story.kind, slot: story.slot };
 					this.host.refreshControls?.();
 				},
-				deactivate: (view) => {
-					base.deactivate?.(view);
-					story.closed();
-				},
+				closed: story.closed,
 			},
+			true,
 		);
 		return true;
 	}
@@ -187,70 +181,44 @@ export class PartsController {
 		if (!note || !this.canEditStory(note.blocks)) return false;
 		this.closeActive?.();
 		const { editable, mark } = withoutMark(note.blocks);
-		const base = this.editorOptions();
-		openBlocksEditor(
-			story.container,
+		this.openStory(
 			story.container,
 			editable,
 			(blocks) => this.updateNote(story.kind, story.id, withMark(blocks, mark)),
 			{
-				...base,
-				activate: (view) => {
-					base.activate?.(view);
+				opened: (view) => {
 					this.activeNote = { kind: story.kind, id: story.id };
 					this.noteMarkApart = true;
 					story.opened?.(view);
 				},
-				deactivate: (view) => {
-					base.deactivate?.(view);
-					story.closed();
-				},
+				closed: story.closed,
 			},
 		);
 		return true;
 	}
 	/**
-	 * Edits a text box in place in `container`, on a page or on the continuous surface. `change`
-	 * stores the box's new blocks and says whether the document took them; when it did not, the
-	 * editor closes, so nothing is typed that is not kept.
+	 * Edits `blocks` in place in `container`; `change` stores what they become. A text box is opened
+	 * with it too (`text-box-story-open.ts`). The open story has to be closed first.
 	 */
-	editTextBox(box: {
-		container: HTMLElement;
-		blocks: Block[];
-		change(blocks: Block[]): boolean;
-		closed(): void;
-	}): boolean {
-		if (!this.host.view()?.editable) return false;
-		this.closeActive?.();
-		const base = this.editorOptions();
-		const edge = () => {
-			const body = this.host.view();
-			body?.dispatch(closeHistory(body.state.tr));
-		};
-		openBlocksEditor(
-			box.container,
-			box.container,
-			box.blocks,
-			(blocks) => {
-				// Closed after ProseMirror has finished the transaction that was refused.
-				if (!box.change(blocks)) queueMicrotask(() => this.closeActive?.());
+	openStory(
+		container: HTMLElement,
+		blocks: Block[],
+		change: (blocks: Block[]) => void,
+		story: { opened(view: EditorView): void; closed(): void },
+		header = false,
+	): void {
+		const base = this.editorOptions(header);
+		openBlocksEditor(container, container, blocks, change, {
+			...base,
+			activate: (view) => {
+				base.activate?.(view);
+				story.opened(view);
 			},
-			{
-				...base,
-				activate: (view) => {
-					base.activate?.(view);
-					edge();
-					this.host.refreshControls?.();
-				},
-				deactivate: (view) => {
-					base.deactivate?.(view);
-					edge();
-					box.closed();
-					this.host.refreshControls?.();
-				},
+			deactivate: (view) => {
+				base.deactivate?.(view);
+				story.closed();
 			},
-		);
-		return true;
+		});
 	}
 	/** Closes the open header, footer or note editor, leaving the body focused unless told not to. */
 	closeOpenStory(focusBody = true): void {

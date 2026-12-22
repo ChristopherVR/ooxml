@@ -3,7 +3,6 @@
 import { hexToRgbChannels, toHex } from '../color/color-primitives';
 import { applyDrawingColorTransformList } from './color-transforms';
 import type { DrawingColorTheme } from './drawing-color';
-import { OFFICE_COLORS } from './office-theme-colors';
 import {
 	isPlainWordArtColor,
 	normalizeWordArtGradient,
@@ -12,18 +11,13 @@ import {
 	type WordArtColors,
 } from './word-art-gradient';
 import type { GradientPaintSource } from './word-art-gradient-paint';
-
-/** Every theme colour name with its place among the Office theme's colours. */
-const PLACES: Readonly<Record<string, number>> = {
-	...{ bg1: 0, lt1: 0, tx1: 1, dk1: 1, bg2: 2, lt2: 2, tx2: 3, dk2: 3, hlink: 10, folHlink: 11 },
-	...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`accent${n}`, n + 3])),
-};
+import { officeThemeColor } from './word-art-office-color';
 
 /** The colours of `theme` as `RRGGBB`, with the Office theme's for a name it lacks. */
 export const wordArtColors =
 	(theme?: DrawingColorTheme): WordArtColors =>
 	({ kind, value, transforms }) => {
-		const known = Object.hasOwn(PLACES, value) ? OFFICE_COLORS[PLACES[value]!] : undefined;
+		const known = officeThemeColor(value);
 		const base = kind === 'scheme' ? known && (theme?.scheme(value) ?? known) : value;
 		const channels = hexToRgbChannels(base ?? '');
 		if (!channels) return '000000';

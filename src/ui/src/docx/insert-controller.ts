@@ -73,6 +73,7 @@ import { focusView } from './focus-view';
 import type { PictureChangeHost } from './picture-change';
 import type { PictureCompressHost } from './picture-compress';
 import type { PictureLookHost } from './picture-look';
+import type { PictureLookDialogHost } from './picture-look-dialog';
 import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
 import type { FormatDialog } from './font-dialog';
@@ -191,23 +192,16 @@ export class InsertController {
 				),
 			(error) => host.reportError(error),
 		);
-		const lookHost = () => ({
-			...this.pictureLookHost(),
-			restoreFocus: () => focusView(host.view()),
-		});
-		this.lookDialog = lazyDialog(
-			() =>
-				import('./picture-look-dialog').then(({ createPictureLookDialog }) =>
-					createPictureLookDialog(lookHost()),
-				),
-			(error) => host.reportError(error),
+		const look = (load: (host: PictureLookDialogHost) => Promise<FormatDialog>) =>
+			lazyDialog(
+				() => load({ ...this.pictureLookHost(), restoreFocus: () => focusView(host.view()) }),
+				(error) => host.reportError(error),
+			);
+		this.lookDialog = look((of) =>
+			import('./picture-look-dialog').then((module) => module.createPictureLookDialog(of)),
 		);
-		this.removalDialog = lazyDialog(
-			() =>
-				import('./picture-removal-dialog').then(({ createPictureRemovalDialog }) =>
-					createPictureRemovalDialog(lookHost()),
-				),
-			(error) => host.reportError(error),
+		this.removalDialog = look((of) =>
+			import('./picture-removal-dialog').then((module) => module.createPictureRemovalDialog(of)),
 		);
 		this.changeInput = document.createElement('input');
 		this.changeInput.type = 'file';
@@ -347,14 +341,16 @@ export class InsertController {
 		} else if (action.type === 'picture' && action.key === 'changePicture') {
 			if (action.value === 'file') this.chooseReplacement(view);
 			else void this.changePicture();
-		} else if (action.type === 'picture' && action.key === 'compress') {
+		} else if (
+			action.type === 'picture' &&
+			(action.key === 'compress' || action.key === 'look' || action.key === 'removeBackground')
+		) {
 			if (editable && view && selectedPicturePos(view.state) !== undefined)
-				this.compressDialog.open();
-		} else if (action.type === 'picture' && action.key === 'look') {
-			if (editable && view && selectedPicturePos(view.state) !== undefined) this.lookDialog.open();
-		} else if (action.type === 'picture' && action.key === 'removeBackground') {
-			if (editable && view && selectedPicturePos(view.state) !== undefined)
-				this.removalDialog.open();
+				({
+					compress: this.compressDialog,
+					look: this.lookDialog,
+					removeBackground: this.removalDialog,
+				})[action.key].open();
 		} else if (action.type === 'picture' && action.key === 'resetSize') {
 			endCropMode();
 			if (editable)

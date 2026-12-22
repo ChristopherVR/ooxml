@@ -2,6 +2,7 @@
 // box opened (`text-box-story.ts`), or when a command changes the pictures of every box.
 import type { Block, TextBoxContent } from 'ooxml-core/docx';
 import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
+import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -66,6 +67,9 @@ export function openTextBoxStory(
 	box: OpenedTextBox,
 ): void {
 	const { content, drawn } = box;
+	const { parts } = host;
+	if (!view.editable) return;
+	parts.closeOpenStory(false);
 	const print = host.printActive();
 	const page = Number(drawn.closest<HTMLElement>('.dve-print-page')?.dataset.pageIndex);
 	if (print) host.holdLayout(true, Number.isFinite(page) ? page : undefined);
@@ -77,30 +81,41 @@ export function openTextBoxStory(
 	drawn.append(frame);
 	let node = box.node;
 	let pos = box.pos;
-	const opened = host.parts.editTextBox({
-		container: frame,
-		blocks: content.blocks,
-		change(blocks) {
-			const at = view.isDestroyed ? undefined : positionOf(view.state, node, pos);
-			if (at === undefined || !view.editable) return false;
-			const tr = view.state.tr.setNodeMarkup(at, undefined, textBoxStoryAttrs(node, blocks));
-			// The box's own editor records the revisions; the box itself is not replaced.
-			tr.setMeta(trackChangesPluginKey, { tracked: true });
-			view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
-			const written = view.state.doc.nodeAt(at);
-			if (!written || written === node) return false;
-			node = written;
-			pos = at;
-			return true;
+	/** Whether the document took the box's new blocks. */
+	const store = (blocks: Block[]): boolean => {
+		const at = view.isDestroyed ? undefined : positionOf(view.state, node, pos);
+		if (at === undefined || !view.editable) return false;
+		const tr = view.state.tr.setNodeMarkup(at, undefined, textBoxStoryAttrs(node, blocks));
+		// The box's own editor records the revisions; the box itself is not replaced.
+		tr.setMeta(trackChangesPluginKey, { tracked: true });
+		view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+		const written = view.state.doc.nodeAt(at);
+		if (!written || written === node) return false;
+		node = written;
+		pos = at;
+		return true;
+	};
+	// Typing in the box is an undo step of its own.
+	const edge = () => {
+		if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
+		host.refreshControls();
+	};
+	parts.openStory(
+		frame,
+		content.blocks,
+		(blocks) => {
+			// Closed after ProseMirror has finished the transaction that was refused, so nothing is
+			// typed that is not kept.
+			if (!store(blocks)) queueMicrotask(() => parts.closeOpenStory(false));
 		},
-		closed() {
-			frame.remove();
-			delete drawn.dataset.textBoxEditing;
-			if (print) host.holdLayout(false);
+		{
+			opened: edge,
+			closed() {
+				edge();
+				frame.remove();
+				delete drawn.dataset.textBoxEditing;
+				if (print) host.holdLayout(false);
+			},
 		},
-	});
-	if (opened) return;
-	frame.remove();
-	delete drawn.dataset.textBoxEditing;
-	if (print) host.holdLayout(false);
+	);
 }

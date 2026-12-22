@@ -4,16 +4,6 @@ import {
 	ARTISTIC_PREVIEW_EFFECTS,
 } from './picture-artistic-filters';
 const NS = 'http://www.w3.org/2000/svg';
-const SEPIA = [0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131];
-/** The CSS `sepia()` matrix at `amount` (0 to 1). */
-function sepiaMatrix(amount: number): string {
-	const at = (index: number) => {
-		const same = index % 4 === 0 ? 1 : 0;
-		return Math.round((same + (SEPIA[index]! - same) * amount) * 1e6) / 1e6;
-	};
-	const row = (start: number) => `${at(start)} ${at(start + 1)} ${at(start + 2)} 0 0`;
-	return `${row(0)} ${row(3)} ${row(6)} 0 0 0 1 0`;
-}
 /** PowerPoint's live SVG/CSS artistic approximations; not a native Office picture cache. */
 export function artisticPictureNodes(
 	doc: Document,
@@ -33,14 +23,23 @@ export function artisticPictureNodes(
 	return cssFilterNodes(doc, css);
 }
 
-/** CSS filter functions as SVG primitives, or undefined when one of them has none here. */
-export function cssFilterNodes(doc: Document, css: string): SVGElement[] | undefined {
+/**
+ * CSS filter functions as SVG primitives, or undefined when one of them has none here. `more` has
+ * the first say, for functions and amounts no artistic effect uses.
+ */
+export function cssFilterNodes(
+	doc: Document,
+	css: string,
+	more?: (effect: string, value: number) => SVGElement | undefined,
+): SVGElement[] | undefined {
 	const nodes: SVGElement[] = [];
 	for (const match of css.matchAll(/([a-z-]+)\(([-\d.]+)(%|px|deg)?\)/g)) {
-		const effect = match[1],
+		const effect = match[1]!,
 			value = Number(match[2]) / (match[3] === '%' ? 100 : 1);
-		let node: SVGElement;
-		if (effect === 'blur') {
+		let node = more?.(effect, value);
+		if (node) {
+			// Made by the caller.
+		} else if (effect === 'blur') {
 			node = doc.createElementNS(NS, 'feGaussianBlur');
 			node.setAttribute('stdDeviation', String(value));
 		} else if (effect === 'saturate' || effect === 'grayscale') {
@@ -59,11 +58,10 @@ export function cssFilterNodes(doc: Document, css: string): SVGElement[] | undef
 		} else if (effect === 'sepia') {
 			node = doc.createElementNS(NS, 'feColorMatrix');
 			node.setAttribute('type', 'matrix');
-			node.setAttribute('values', sepiaMatrix(Math.min(1, value)));
-		} else if (effect === 'hue-rotate') {
-			node = doc.createElementNS(NS, 'feColorMatrix');
-			node.setAttribute('type', 'hueRotate');
-			node.setAttribute('values', String(value));
+			node.setAttribute(
+				'values',
+				'0.393 0.769 0.189 0 0 0.349 0.686 0.168 0 0 0.272 0.534 0.131 0 0 0 0 0 1 0',
+			);
 		} else return undefined;
 		nodes.push(node);
 	}

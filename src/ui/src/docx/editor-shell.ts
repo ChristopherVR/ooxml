@@ -399,6 +399,7 @@ function attachPrintEditing(core: EditorCore): void {
 		paper: shell.paper,
 		parts: core.parts,
 		view: () => core.view,
+		refreshControls: () => core.refreshControls(),
 		printActive: () => core.pages.viewMode === 'print',
 		holdLayout: (held, page) => shell.printLayout?.holdLayout(held, page),
 	});

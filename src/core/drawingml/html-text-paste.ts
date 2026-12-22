@@ -50,59 +50,16 @@ export interface HtmlTextPasteResult {
 	truncated: boolean;
 }
 
-const BLOCKS = new Set([
-	'p',
-	'div',
-	'h1',
-	'h2',
-	'h3',
-	'h4',
-	'h5',
-	'h6',
-	'li',
-	'ul',
-	'ol',
-	'dl',
-	'dt',
-	'dd',
-	'blockquote',
-	'pre',
-	'address',
-	'article',
-	'aside',
-	'section',
-	'header',
-	'footer',
-	'nav',
-	'main',
-	'figure',
-	'figcaption',
-	'center',
-	'table',
-	'tbody',
-	'thead',
-	'tfoot',
-	'tr',
-	'caption',
-	'body',
-	'html',
-]);
-const VOID = new Set([
-	'br',
-	'img',
-	'hr',
-	'meta',
-	'link',
-	'input',
-	'wbr',
-	'col',
-	'area',
-	'base',
-	'source',
-	'embed',
-	'param',
-	'track',
-]);
+const BLOCKS = new Set(
+	(
+		'p div h1 h2 h3 h4 h5 h6 li ul ol dl dt dd blockquote pre address article aside ' +
+		'section header footer nav main figure figcaption center table tbody thead tfoot tr ' +
+		'caption body html'
+	).split(' '),
+);
+const VOID = new Set(
+	'br img hr meta link input wbr col area base source embed param track'.split(' '),
+);
 
 interface Frame {
 	name: string;

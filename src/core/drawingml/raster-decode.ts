@@ -1,4 +1,5 @@
 import { unzlibSync } from 'fflate';
+import { joinBytes } from './join-bytes';
 import { inspectRasterImage, type RasterImageInfo, type RasterImageOptions } from './raster-image';
 
 /** Decoded 8-bit pixels: RGB samples, plus an alpha plane when a pixel is not opaque. */
@@ -42,15 +43,8 @@ export function pngChunks(bytes: Uint8Array): { type: string; data: Uint8Array }
 }
 
 export function pngImageData(parts: ReturnType<typeof pngChunks>): Uint8Array {
-	const idat = parts.filter((part) => part.type === 'IDAT');
-	if (idat.length === 1) return idat[0]!.data;
-	const joined = new Uint8Array(idat.reduce((sum, part) => sum + part.data.length, 0));
-	let offset = 0;
-	for (const part of idat) {
-		joined.set(part.data, offset);
-		offset += part.data.length;
-	}
-	return joined;
+	const idat = parts.filter((part) => part.type === 'IDAT').map((part) => part.data);
+	return idat.length === 1 ? idat[0]! : joinBytes(idat);
 }
 
 function paeth(a: number, b: number, c: number): number {

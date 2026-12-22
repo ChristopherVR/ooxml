@@ -24,6 +24,26 @@ export async function openPicture(bytes: Uint8Array): Promise<OpenPicture> {
 	return openRaster(new Blob([copy], { type: header.type }), header);
 }
 
+const SEPIA = [0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131];
+/** The CSS `sepia()` matrix at `amount` (0 to 1). */
+function sepiaMatrix(amount: number): string {
+	const at = (index: number) => {
+		const same = index % 4 === 0 ? 1 : 0;
+		return Math.round((same + (SEPIA[index]! - same) * amount) * 1e6) / 1e6;
+	};
+	const row = (start: number) => `${at(start)} ${at(start + 1)} ${at(start + 2)} 0 0`;
+	return `${row(0)} ${row(3)} ${row(6)} 0 0 0 1 0`;
+}
+
+/** A partial sepia and a hue rotation, which only a colour tone uses. */
+function toneNode(doc: Document, effect: string, value: number): SVGElement | undefined {
+	if (effect !== 'sepia' && effect !== 'hue-rotate') return undefined;
+	const node = doc.createElementNS(NS, 'feColorMatrix');
+	node.setAttribute('type', effect === 'sepia' ? 'matrix' : 'hueRotate');
+	node.setAttribute('values', effect === 'sepia' ? sepiaMatrix(Math.min(1, value)) : String(value));
+	return node;
+}
+
 /** The filters of `settings`, innermost first: corrections, then the artistic effect. */
 function lookFilters(doc: Document, settings: PictureLayerSettings): SVGElement[][] {
 	const { sharpen = 0, temperature, saturation, artistic } = settings;
@@ -32,7 +52,8 @@ function lookFilters(doc: Document, settings: PictureLayerSettings): SVGElement[
 		...(temperature !== undefined && { colorTemperature: { colorTemp: temperature } }),
 		...(saturation !== undefined && { colorSaturation: { sat: saturation * 100000 } }),
 	}).join(' ');
-	const corrections = (css && pictureFilterNodes.css(doc, css)) || [];
+	const tone = (effect: string, value: number) => toneNode(doc, effect, value);
+	const corrections = (css && pictureFilterNodes.css(doc, css, tone)) || [];
 	if (sharpen > 0) {
 		const holder = doc.createElementNS(NS, 'svg');
 		holder.innerHTML = sharpenFilterMarkup(sharpen * 100000);

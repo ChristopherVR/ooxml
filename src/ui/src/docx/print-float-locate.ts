@@ -147,3 +147,9 @@ export function parsePlacement(value: unknown): PicturePlacement | undefined {
 		return undefined;
 	}
 }
+
+/** The elements a float is drawn in on the pages. */
+export const floatElements = (pages: HTMLElement, blockId: string, index: number): HTMLElement[] =>
+	[...pages.querySelectorAll<HTMLElement>('.dve-print-float[data-block-id]')].filter(
+		({ dataset }) => dataset.blockId === blockId && dataset.floatIndex === String(index),
+	);

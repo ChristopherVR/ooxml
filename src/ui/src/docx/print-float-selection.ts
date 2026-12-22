@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import {
 	CURSORS,
 	boxOf,
+	floatElements,
 	isFloat,
 	isShapeFloat,
 	locateFloat,
@@ -87,10 +88,7 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 	}
 
 	const floatElement = (blockId: string, index: number): HTMLElement | undefined =>
-		[...host.pages.querySelectorAll<HTMLElement>('.dve-print-float[data-block-id]')].find(
-			(element) =>
-				element.dataset.blockId === blockId && element.dataset.floatIndex === String(index),
-		);
+		floatElements(host.pages, blockId, index)[0];
 
 	const scaleOf = (sheet: HTMLElement): number =>
 		(sheet.offsetWidth ? sheet.getBoundingClientRect().width / sheet.offsetWidth : 1) || 1;

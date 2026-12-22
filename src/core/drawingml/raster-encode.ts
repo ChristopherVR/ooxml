@@ -1,5 +1,6 @@
 import { zlibSync } from 'fflate';
 import { crc32 } from '../digest/crc32';
+import { joinBytes } from './join-bytes';
 
 /** A PNG chunk with its length and checksum. */
 export function pngChunk(type: string, data: Uint8Array): Uint8Array {
@@ -9,16 +10,6 @@ export function pngChunk(type: string, data: Uint8Array): Uint8Array {
 	for (let index = 0; index < 4; index++) out[4 + index] = type.charCodeAt(index);
 	out.set(data, 8);
 	view.setUint32(8 + data.length, (crc32(out.subarray(4, 8 + data.length)) ^ 0xffffffff) >>> 0);
-	return out;
-}
-
-export function joinBytes(parts: readonly Uint8Array[]): Uint8Array {
-	const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-	let at = 0;
-	for (const part of parts) {
-		out.set(part, at);
-		at += part.length;
-	}
 	return out;
 }
 

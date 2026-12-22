@@ -1,84 +1,26 @@
 import { buildXml, isElement, parseXml, type XmlElement } from '../xml/index';
 import { setSvgAttributes, SVG_NAMESPACE } from './svg-elements';
 
-const ELEMENTS = new Set([
-	'circle',
-	'clipPath',
-	'defs',
-	'ellipse',
-	'feColorMatrix',
-	'feComponentTransfer',
-	'feComposite',
-	'feDropShadow',
-	'feFlood',
-	'feFuncB',
-	'feFuncG',
-	'feFuncR',
-	'feGaussianBlur',
-	'feMerge',
-	'feMergeNode',
-	'feMorphology',
-	'filter',
-	'g',
-	'line',
-	'linearGradient',
-	'mask',
-	'path',
-	'polygon',
-	'radialGradient',
-	'rect',
-	'stop',
-	'text',
-]);
+const ELEMENTS = new Set(
+	(
+		'circle clipPath defs ellipse feColorMatrix feComponentTransfer feComposite ' +
+		'feDropShadow feFlood feFuncB feFuncG feFuncR feGaussianBlur feMerge feMergeNode ' +
+		'feMorphology filter g line linearGradient mask path polygon radialGradient rect stop ' +
+		'text'
+	).split(' '),
+);
 
 // These presentation attributes cannot load resources. Paints and filter styles have separate
 // value restrictions below because SVG and CSS also accept URLs in those positions.
-const ATTRIBUTES = new Set([
-	'color-interpolation-filters',
-	'cx',
-	'cy',
-	'd',
-	'dominant-baseline',
-	'dx',
-	'dy',
-	'fill-opacity',
-	'flood-opacity',
-	'font-family',
-	'font-size',
-	'font-weight',
-	'height',
-	'id',
-	'in',
-	'in2',
-	'intercept',
-	'offset',
-	'opacity',
-	'operator',
-	'points',
-	'r',
-	'radius',
-	'result',
-	'rx',
-	'ry',
-	'slope',
-	'stdDeviation',
-	'stop-opacity',
-	'stroke-dasharray',
-	'stroke-opacity',
-	'stroke-width',
-	'tableValues',
-	'text-anchor',
-	'transform',
-	'type',
-	'values',
-	'width',
-	'x',
-	'x1',
-	'x2',
-	'y',
-	'y1',
-	'y2',
-]);
+const ATTRIBUTES = new Set(
+	(
+		'color-interpolation-filters cx cy d dominant-baseline dx dy fill-opacity ' +
+		'flood-opacity font-family font-size font-weight height id in in2 intercept offset ' +
+		'opacity operator points r radius result rx ry slope stdDeviation stop-opacity ' +
+		'stroke-dasharray stroke-opacity stroke-width tableValues text-anchor transform type ' +
+		'values width x x1 x2 y y1 y2'
+	).split(' '),
+);
 const PAINT_ATTRIBUTES = new Set(['fill', 'stroke', 'flood-color', 'stop-color']);
 const REFERENCE_ATTRIBUTES = new Set(['clip-path', 'filter', 'mask']);
 const LOCAL_REFERENCE = /^url\(#[\w-]+\)$/u;
