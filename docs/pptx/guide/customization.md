@@ -1651,6 +1651,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `advanced.printFrameSlides`                  | boolean | `false`          | Frame slides                                                     |
 | `advanced.pdfIncludeHiddenSlides`            | boolean | `false`          | Include hidden slides                                            |
 | `advanced.pdfSlidesAsPictures`               | boolean | `false`          | Save slides as pictures                                          |
+| `ribbon.tabLayout`                           | string  | `''`             | (not shown in the dialog)                                        |
 | `quickAccess.visible`                        | boolean | `true`           | Show Quick Access Toolbar                                        |
 | `quickAccess.position`                       | string  | `'above'`        | Toolbar Position                                                 |
 | `quickAccess.showCommandLabels`              | boolean | `false`          | Always show command labels                                       |
