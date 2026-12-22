@@ -311,6 +311,32 @@ it('matches series that share a caption in index order', async () => {
 	]);
 });
 
+it('keeps the formatting of captionless series when the number of report columns changes', async () => {
+	const { book } = await combo();
+	const space = chartOf(book).chartSpace!;
+	const [column] = space.plotArea.groups;
+	const [series] = column!.series;
+	const paint = (value: string) => ({
+		fill: { kind: 'solid' as const, color: { kind: 'srgb' as const, value, transforms: [] } },
+	});
+	space.plotArea.groups = [
+		{
+			...column!,
+			series: [
+				{ ...series!, index: 3, order: 1, tx: {}, spPr: paint('00FF00') },
+				{ ...series!, index: 1, order: 0, tx: {}, spPr: paint('FF0000') },
+			],
+		},
+	];
+	const entry = (name: string) => ({ name, categories: ['North'], values: [1] });
+	const [group] = refreshPivotPlots(space, ['A', 'B', 'C'].map(entry)).plotArea.groups;
+	expect(group!.series.map(({ tx, spPr }) => [tx?.text, spPr])).toEqual([
+		['A', paint('FF0000')],
+		['B', paint('00FF00')],
+		['C', undefined],
+	]);
+});
+
 it('detaches the cached data in every plot when deleting the PivotTable', async () => {
 	const { book, edit, name } = await combo();
 	edit.deletePivotTable(1, name);

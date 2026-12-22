@@ -90,7 +90,13 @@ export function refreshPivotPlots(space: ChartSpace, data: PivotChartSeries[]): 
 		data.map((entry) => entry.name),
 	);
 	const known = [...indices.values()].flat();
-	if (known.length !== data.length) return resetPlots(space, data, matched);
+	if (known.length !== data.length) {
+		// Series without a caption cannot be matched by one: they take the report columns left over,
+		// in index order.
+		const unnamed = [...(indices.get('') ?? [])];
+		const paired = matched.map((index) => index ?? unnamed.shift());
+		return resetPlots(space, data, paired);
+	}
 	const renamed: PivotChartSeries[] = [];
 	const byIndex = new Map<number, PivotChartSeries>();
 	for (const [at, entry] of data.entries()) {
