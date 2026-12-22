@@ -29,7 +29,8 @@
  *    it when the coverage grows. A slide show starts from parsed slides and waits
  *    at the first placeholder it reaches.
  * 7. A failed or superseded load drops the queue (nothing runs on a partial
- *    deck) and leaves the parsed slides as they are.
+ *    deck). The binding then empties its slides, undo steps and unsaved state, so
+ *    neither a save nor a room can take part of a deck for all of it.
  *
  * @module render/controller/progressive-deck-controller
  */

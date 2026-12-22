@@ -1,0 +1,56 @@
+/* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright browser test */
+import { expect, test } from '@playwright/test';
+
+import { makePptxOpeningDeck, PPTX_OPEN_LARGE } from '../../scripts/perf/perf-budget-pptx.mjs';
+import { thumbnail } from './support/deck';
+
+const CANVAS_ELEMENT = '[data-pptx-viewport] [data-element-id]';
+const PROGRESS = '[data-pptx-loading-slides]';
+
+test.describe.configure({ timeout: 90_000 });
+
+test('a long deck is edited while the rest of it parses', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	const bytes = await makePptxOpeningDeck(PPTX_OPEN_LARGE);
+	await page.goto('/');
+	await page.locator('#file-input').setInputFiles({
+		name: 'long.pptx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		buffer: Buffer.from(bytes),
+	});
+	const title = page
+		.locator(CANVAS_ELEMENT)
+		.getByText('Deck slide 1 shape 1', { exact: true })
+		.first();
+	await expect(title).toBeVisible({ timeout: 45_000 });
+	await expect(page.locator(PROGRESS)).toBeVisible();
+
+	await title.dblclick();
+	const editor = page.locator('[data-inline-editor]');
+	await expect(editor).toBeVisible();
+	await editor.press('End');
+	await editor.press('Z');
+	await editor.blur();
+	const edited = page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1Z', { exact: true });
+	await expect(edited.first()).toBeVisible();
+
+	// The rest arrives: the edit is still there, and so is the last slide.
+	await expect(page.locator(PROGRESS)).toBeHidden({ timeout: 45_000 });
+	await expect(edited.first()).toBeVisible();
+	const last = thumbnail(page, PPTX_OPEN_LARGE).first();
+	await last.scrollIntoViewIfNeeded();
+	await last.click();
+	await expect(
+		page
+			.locator(CANVAS_ELEMENT)
+			.getByText(`Deck slide ${PPTX_OPEN_LARGE} shape 1`, { exact: true })
+			.first(),
+	).toBeVisible();
+
+	// Undo takes back the edit alone.
+	await thumbnail(page, 1).first().click();
+	await page.keyboard.press('Control+z');
+	await expect(title).toBeVisible();
+	expect(errors).toEqual([]);
+});

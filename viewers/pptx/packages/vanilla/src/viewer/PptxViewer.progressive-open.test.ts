@@ -1,0 +1,123 @@
+// @vitest-environment happy-dom
+import { PptxHandler } from 'pptx-viewer-core';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import {
+	holdPresentationParse,
+	longPresentation,
+	LONG_DECK,
+	slideTitles,
+} from '../../../shared/test-utils/progressive-load.mjs';
+import { createPptxViewer } from './PptxViewer';
+import type { PptxViewer } from './PptxViewer';
+import type { PptxViewerOptions } from './types';
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	document.body.replaceChildren();
+});
+
+function open(source: Uint8Array, options: Partial<PptxViewerOptions> = {}): PptxViewer {
+	const host = document.createElement('div');
+	document.body.append(host);
+	return createPptxViewer(host, {
+		editable: true,
+		autosave: false,
+		googleFonts: false,
+		source,
+		...options,
+	}) as PptxViewer;
+}
+
+const titles = (viewer: PptxViewer) => slideTitles(viewer.store.get().slides);
+
+it('edits a parsed slide while the rest parses, and saves the whole deck', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const onLoad = vi.fn();
+	const viewer = open(source, { onLoad });
+	try {
+		await held.entered;
+		expect(viewer.store.get()).toMatchObject({ loading: false, deckLoading: true, dirty: false });
+		expect(viewer.getSlideCount()).toBe(LONG_DECK);
+		expect(onLoad).not.toHaveBeenCalled();
+		const id = viewer.getElements(0).at(-1)!.id;
+		viewer.updateElement(id, { x: 123 });
+		viewer.moveSlide(0, 2);
+		let bytes: Uint8Array | undefined;
+		const saved = viewer.save().then((result) => (bytes = result));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(bytes).toBeUndefined();
+
+		held.release();
+		await saved;
+		expect(onLoad).toHaveBeenCalledOnce();
+		expect(viewer.store.get().deckLoading).toBe(false);
+		expect(titles(viewer).slice(0, 4)).toEqual(['Slide 2', 'Slide 3', 'Slide 1', 'Slide 4']);
+		expect(titles(viewer)).not.toContain(null);
+		viewer.undo();
+		viewer.undo();
+		// The undo states were taken while slides were missing; they bring none of that back.
+		expect(titles(viewer)).toEqual(
+			Array.from({ length: LONG_DECK }, (_, index) => `Slide ${index + 1}`),
+		);
+
+		const reader = new PptxHandler();
+		const written = await reader.load(Uint8Array.from(bytes!).buffer);
+		expect(written.slides).toHaveLength(LONG_DECK);
+		expect(written.slides[2]!.elements.at(-1)).toMatchObject({ text: 'Slide 1', x: 123 });
+		reader.dispose();
+	} finally {
+		held.release();
+		viewer.destroy();
+	}
+});
+
+it('refuses a command on a slide that has not parsed', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const viewer = open(source);
+	try {
+		await held.entered;
+		const before = viewer.store.get().slides;
+		viewer.duplicateSlides([LONG_DECK - 1]);
+		expect(viewer.store.get().slides).toBe(before);
+	} finally {
+		held.release();
+		viewer.destroy();
+	}
+});
+
+it('leaves only the error when the load fails with the editor open', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const onError = vi.fn();
+	const viewer = open(source, { onError });
+	try {
+		await held.entered;
+		viewer.moveSlide(0, 2);
+		const save = expect(viewer.save()).rejects.toThrow();
+		held.fail();
+		await save;
+		await vi.waitFor(() => expect(viewer.store.get().error).toBeTruthy());
+		expect(viewer.store.get()).toMatchObject({ slides: [], dirty: false, deckLoading: false });
+		expect(viewer.canUndo()).toBe(false);
+	} finally {
+		viewer.destroy();
+	}
+});
+
+it('opens whole for a viewer that is told to join a room', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const viewer = open(source, {
+		collaboration: { roomId: 'room', userName: 'Ada', serverUrl: 'ws://127.0.0.1:1' },
+	});
+	try {
+		await held.entered;
+		expect(viewer.store.get()).toMatchObject({ loading: true, deckLoading: false, slides: [] });
+	} finally {
+		held.release();
+		viewer.destroy();
+	}
+});
