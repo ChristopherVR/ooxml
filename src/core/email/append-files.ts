@@ -9,6 +9,7 @@ import { mergePdfs, openForMerge } from '../pdf/merge';
 import { officeExport } from './append-office';
 import { parseEmail } from './detect';
 import type { EmailAttachment } from './model';
+import { EmailLoadError } from './on-demand';
 import type { EmailAppendedFile, EmailPdfOptions } from './pdf-export';
 import type { PdfWriter } from './pdf-flow';
 import { picturePage } from './picture-page';
@@ -115,6 +116,8 @@ async function print(
 
 function reasonOf(error: unknown): string {
 	if (error instanceof LeftOut) return error.message;
+	if (error instanceof EmailLoadError)
+		return 'the part of the program that prints it could not be loaded';
 	const code = (error as { code?: unknown } | null)?.code;
 	if (code === 'password-required' || (error instanceof Error && /protected/.test(error.message)))
 		return 'the file is protected';

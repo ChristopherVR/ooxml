@@ -181,6 +181,10 @@ stay, form fields and notes keep their stored look but cannot be edited, and tho
 stored look are counted in the notes. With `pdfA`, attached PDF files and any file that could not
 be written as PDF/A are left out. The joined file has not been checked with a PDF/A validator.
 
+Printing loads its parts on first use. When one cannot be loaded, the export rejects with an
+`EmailLoadError` that names it; for the printer of an attached file, that file is left out with that
+reason instead.
+
 ## Exporting HTML
 
 `exportEmailHtml(message, options)` writes the message as one self-contained HTML document, for a

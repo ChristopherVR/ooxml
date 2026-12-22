@@ -2,6 +2,7 @@
 // that area's own PDF export. Each area is its own package entry, loaded when a file needs it.
 
 import type { AppendContext, AppendedPdf } from './append-files';
+import { onDemand } from './on-demand';
 
 const WORD = /^(?:docx|docm|dotx|dotm|doc|dot|rtf|odt|ott|fodt)$/;
 const EXCEL = /^(?:xlsx|xlsm|xltx|xltm|xlsb|xls|xlt|ods|csv)$/;
@@ -15,10 +16,10 @@ const MAX_CELLS = 2_000_000;
 type Export = (bytes: Uint8Array, context: AppendContext) => Promise<AppendedPdf>;
 
 const word: Export = async (bytes, { options }) => {
-	const [{ loadDocument }, { exportDocxPdf }] = await Promise.all([
-		import('../docx/load/index'),
-		import('../docx/pdf-export/index'),
-	]);
+	const [{ loadDocument }, { exportDocxPdf }] = await onDemand(
+		Promise.all([import('../docx/load/index'), import('../docx/pdf-export/index')]),
+		'The Word printer',
+	);
 	const { model } = await loadDocument(bytes, {
 		limits: {
 			maxTotalBytes: MAX_UNPACKED,
@@ -37,10 +38,10 @@ const word: Export = async (bytes, { options }) => {
 };
 
 const excel: Export = async (bytes, { options, pagesLeft, name }) => {
-	const [{ loadWorkbook }, { exportXlsxPdf }] = await Promise.all([
-		import('../xlsx/load/index'),
-		import('../xlsx/pdf-export/index'),
-	]);
+	const [{ loadWorkbook }, { exportXlsxPdf }] = await onDemand(
+		Promise.all([import('../xlsx/load/index'), import('../xlsx/pdf-export/index')]),
+		'The Excel printer',
+	);
 	const workbook = await loadWorkbook(bytes, {
 		fileName: name,
 		limits: { maxTotalBytes: MAX_UNPACKED, maxParts: MAX_PARTS },
@@ -55,7 +56,10 @@ const excel: Export = async (bytes, { options, pagesLeft, name }) => {
 };
 
 const powerPoint: Export = async (bytes, { options, pagesLeft }) => {
-	const { exportPptxFilePdf } = await import('ooxml-core/pptx/pdf-export');
+	const { exportPptxFilePdf } = await onDemand(
+		import('ooxml-core/pptx/pdf-export'),
+		'The PowerPoint printer',
+	);
 	return exportPptxFilePdf(bytes, {
 		...(options.fonts && { fonts: options.fonts }),
 		...(options.pdfA && { pdfA: true }),

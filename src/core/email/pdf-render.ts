@@ -19,6 +19,7 @@ import type {
 	EmailPdfResult,
 } from './pdf-export';
 import { pageSize, PdfFlow, type PdfWriter } from './pdf-flow';
+import { onDemand } from './on-demand';
 import { PictureResolver } from './pictures';
 import { readEmailDrawings } from './svg-drawing';
 
@@ -130,7 +131,7 @@ export async function renderEmailPdf(
 	if (options.pdfA && level !== 'U')
 		notes.add('PDF/A needs every font embedded: pass `fonts` for the text families.');
 	if (appended?.parts.length) {
-		const { mergePdfs, openForMerge } = await import('../pdf/merge');
+		const { mergePdfs, openForMerge } = await onDemand(import('../pdf/merge'), 'The PDF joiner');
 		const unlimited = {
 			maxObjects: Infinity,
 			maxBytes: Infinity,
@@ -165,7 +166,10 @@ async function appendListed(
 	options: EmailPdfOptions,
 	attached: { budget?: AppendBudget; depth: number },
 ) {
-	const { AppendBudget: Budget, appendFiles } = await import('./append-files');
+	const { AppendBudget: Budget, appendFiles } = await onDemand(
+		import('./append-files'),
+		'The printer of attached files',
+	);
 	const budget = attached.budget ?? new Budget(options.appendAttachments);
 	const depth = attached.depth + 1;
 	const { heading: _heading, ...nested } = options;

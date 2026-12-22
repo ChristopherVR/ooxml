@@ -752,7 +752,11 @@ const configs: Options[] = [
 		esbuildPlugins: [emailEngines, sharedPdfWriter],
 		esbuildOptions(options) {
 			options.chunkNames = 'email/chunks/[name]-[hash]';
+			// Printing is on demand already. What is left are the synchronous readers and
+			// `emailHtmlBlocks`, all public, so only a smaller spelling fits the byte budget.
 			options.minifySyntax = true;
+			options.minifyWhitespace = true;
+			options.minifyIdentifiers = true;
 		},
 	},
 	{

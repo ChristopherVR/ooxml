@@ -3,6 +3,7 @@
 
 import type { PdfFontFile } from '../pdf/write/pdf-embedded-font';
 import type { EmailAttachment, EmailMessage } from './model';
+import { onDemand } from './on-demand';
 
 export interface EmailPdfLabels {
 	from: string;
@@ -123,9 +124,9 @@ export async function exportEmailPdf(
 	message: EmailMessage,
 	options: EmailPdfOptions = {},
 ): Promise<EmailPdfResult> {
-	const [writer, { renderEmailPdf }] = await Promise.all([
-		import('../pdf/write/index'),
-		import('./pdf-render'),
-	]);
+	const [writer, { renderEmailPdf }] = await onDemand(
+		Promise.all([import('../pdf/write/index'), import('./pdf-render')]),
+		'The e-mail printer',
+	);
 	return renderEmailPdf(writer, message, options);
 }

@@ -49,6 +49,7 @@ export {
 	type EmailPdfReport,
 	type EmailPdfResult,
 } from './pdf-export';
+export { EmailLoadError } from './on-demand';
 export { parseEmail } from './detect';
 export {
 	exportEmailHtml,

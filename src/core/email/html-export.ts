@@ -4,6 +4,7 @@
 
 import type { EmailPdfLabels } from './pdf-export';
 import type { EmailAttachment, EmailMessage } from './model';
+import { onDemand } from './on-demand';
 
 export interface EmailHtmlExportOptions {
 	/** A line above the header block, as Outlook prints the mailbox owner's name. */
@@ -41,6 +42,6 @@ export async function exportEmailHtml(
 	message: EmailMessage,
 	options: EmailHtmlExportOptions = {},
 ): Promise<EmailHtmlExportResult> {
-	const { emailHtmlDocument } = await import('./html-document');
+	const { emailHtmlDocument } = await onDemand(import('./html-document'), 'The e-mail HTML writer');
 	return emailHtmlDocument(message, options);
 }
