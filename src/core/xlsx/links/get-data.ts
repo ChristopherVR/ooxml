@@ -4,7 +4,8 @@
 // sources come from the host as a plain table (`importHostTable`).
 import type { CellRange } from '../address';
 import { usedRange } from '../cells';
-import type { CellValue, Table, Workbook } from '../model';
+import type { CellValue, DataConnection, Table, Workbook } from '../model';
+import { hostConnection, saveConnection } from './host-query';
 import { bounded, headerNames } from '../edit/query-data';
 import type { EditSession } from '../edit/types';
 import type { GetDataTable } from '../../embedding/data-sources';
@@ -107,7 +108,8 @@ export function importHostTable(session: EditSession, data: GetDataTable): GetDa
 	const name = typeof data.name === 'string' ? data.name.slice(0, 255) : '';
 	// A table keeps at least one data row, as Excel's does.
 	const body = rows.length ? rows : [names.map(() => null)];
-	return addTableSheet(session, name, [names, ...body], truncated);
+	const connection = data.connection && hostConnection(session.workbook, data.connection);
+	return addTableSheet(session, name, [names, ...body], truncated, [], connection);
 }
 
 /** The new sheet with `grid` as a table (its first row is the header row), as one undo step. */
@@ -117,6 +119,7 @@ function addTableSheet(
 	grid: CellValue[][],
 	truncated: boolean,
 	formats: readonly (string | undefined)[] = [],
+	connection?: DataConnection,
 ): GetDataResult {
 	const last = grid.length - 1;
 	const range: CellRange = {
@@ -135,6 +138,7 @@ function addTableSheet(
 				});
 		});
 		const table = session.createTable(sheet, range, true);
+		if (connection) saveConnection(session, sheet, table, connection);
 		result = { sheet, table, range, truncated };
 	});
 	if (!result) throw new GetDataError('The data could not be imported.');

@@ -49,6 +49,8 @@ export interface SaveContext {
 	/** Part names of the source package, avoided when naming new parts. */
 	reserved: ReadonlySet<string>;
 	tableIds: Set<number>;
+	/** Adds the query table part of a table Get Data filled; set when the workbook has connections. */
+	tableQuery?: typeof import('../links/host-query-write').writeTableQuery;
 	/** Revision identities already written by x14 validation rules, including copied sheets. */
 	validationIds?: Set<string>;
 	/** Set when a threaded comment part was written or kept. */
@@ -239,7 +241,8 @@ export function writeTables(
 				if (!patched) throw new Error('The original Excel table is unavailable for copying.');
 				copyQueries(ctx, table.copiedFrom, part);
 			}
-			const xml = patched ?? tableXml(table, id, names, ctx.styles, { sheet });
+			let xml = patched ?? tableXml(table, id, names, ctx.styles, { sheet });
+			if (table.hostQuery && !sourceXml) xml = ctx.tableQuery?.(ctx, table, part, xml) ?? xml;
 			// Query tables belong to the table part, not necessarily the sheet.
 			// Keep its relationship graph even when the range or a header changed.
 			if (sourceXml && table.partName === part && source?.rels(part).size) writer.carry(part);

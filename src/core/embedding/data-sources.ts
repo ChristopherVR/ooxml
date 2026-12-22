@@ -80,6 +80,17 @@ export interface GetDataRequest {
 export interface GetDataTable extends ConnectionRefreshResult {
 	/** Name for the new sheet. */
 	name?: string;
+	/**
+	 * Saves a connection with the table, so Refresh can ask `connections.refresh` for it again, also
+	 * after the workbook is saved and reopened. The file holds the name, description and source as
+	 * given here: leave out passwords and tokens. Absent: the table is plain data.
+	 */
+	connection?: {
+		name: string;
+		description?: string;
+		/** What the host needs to find the data again; `ConnectionDescriptor.source` on refresh. */
+		source?: string;
+	};
 }
 
 /**

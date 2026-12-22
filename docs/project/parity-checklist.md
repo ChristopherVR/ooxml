@@ -1489,7 +1489,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
       Other Sources need a host provider (`customization.dataSources.getData`, which returns a
       table for a new sheet; `xlsx/links/get-data.test.ts`) and are off with the reason without
-      one. The editor has no connectors, query editor or saved query for that data.
+      one. A provider can name a connection:
+      it and a query table are then saved, and Refresh asks the host again after reopening
+      (`xlsx/links/host-query.test.ts`; the written parts follow ECMA-376 and have not been
+      opened in Excel). The editor has no connectors and no query editor.
 - [x] **P1** File > Options > Data sets CSV automatic conversion and warning preferences for
       File > Open and Data > Get Data > From Text/CSV (`e2e/xlsx/data-connections.spec.ts`).
 - [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to

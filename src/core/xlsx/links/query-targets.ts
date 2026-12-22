@@ -58,6 +58,42 @@ function sheetPartsById(source: SourceIndex, book: string): Map<number, string> 
 
 /** The query tables of the workbook that use `connectionId` (all of them when omitted). */
 export function queryTargets(workbook: Workbook, connectionId?: number): QueryTarget[] {
+	return [...savedTargets(workbook, connectionId), ...hostTargets(workbook, connectionId)];
+}
+
+/** The tables Get Data filled in this session, which have no query table part yet. */
+function hostTargets(workbook: Workbook, connectionId?: number): QueryTarget[] {
+	const added = new Map(
+		(workbook.dataConnections?.connections ?? []).filter((c) => c.added).map((c) => [c.id, c]),
+	);
+	if (!added.size) return [];
+	return workbook.sheets.flatMap((sheet, index) =>
+		sheet.tables.flatMap((table): QueryTarget[] => {
+			const connection = table.hostQuery && added.get(table.hostQuery.connectionId);
+			if (!connection || (connectionId !== undefined && connection.id !== connectionId)) return [];
+			return [
+				{
+					part: `table:${sheet.sheetId}:${table.id}`,
+					name: table.name,
+					connectionId: connection.id,
+					sheet: index,
+					range: table.range,
+					table,
+					fields: table.columns.map((column) =>
+						column.calculatedColumnFormula ? 'calculated' : (column.queryField ?? 'keep'),
+					),
+					headers: table.headerRow,
+					fillFormulas: false,
+					preserveFormatting: true,
+					growShrink: 'insertDelete',
+					disabled: !!connection.deleted,
+				},
+			];
+		}),
+	);
+}
+
+function savedTargets(workbook: Workbook, connectionId?: number): QueryTarget[] {
 	const parts = workbook.source?.parts;
 	if (!parts) return [];
 	const source = new SourceIndex(parts, workbook.source?.archive);

@@ -251,7 +251,9 @@ function withoutPart<T extends { partName?: string | undefined }>(item: T): T {
 }
 
 export const tableSpec: PartSpec<Table> = {
-	encode: (table) => withoutPart(table),
+	// The connection of a table added by Get Data is in the local workbook only, and its number may
+	// name another connection in a collaborator's copy.
+	encode: ({ hostQuery: _query, ...table }) => withoutPart(table),
 	decode: (raw) =>
 		isRecord(raw) &&
 		isRange(raw.range) &&
@@ -264,6 +266,7 @@ export const tableSpec: PartSpec<Table> = {
 	natural: (e) => String((e as { displayName?: unknown }).displayName),
 	adopt: (decoded, local) => {
 		if (local?.partName !== undefined) decoded.partName = local.partName;
+		if (local?.hostQuery !== undefined) decoded.hostQuery = local.hostQuery;
 	},
 };
 

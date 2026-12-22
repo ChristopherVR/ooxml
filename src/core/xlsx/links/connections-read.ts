@@ -24,8 +24,14 @@ const KINDS: Record<number, ConnectionKind> = {
 
 /** A `key=value;` setting of an OLE DB connection string, case-insensitive. */
 function setting(connection: string, key: string): string | undefined {
-	const match = new RegExp(`(?:^|;)\\s*${key}\\s*=\\s*("[^"]*"|[^;]*)`, 'i').exec(connection);
-	return match?.[1]?.replace(/^"|"$/g, '');
+	const match = new RegExp(`(?:^|;)\\s*${key}\\s*=\\s*("(?:[^"]|"")*"|[^;]*)`, 'i').exec(
+		connection,
+	);
+	const value = match?.[1];
+	// A quoted value doubles the quotes inside it.
+	return value && /^".*"$/s.test(value)
+		? value.slice(1, -1).replaceAll('""', '"')
+		: value?.replace(/^"|"$/g, '');
 }
 
 // Per package; a clone of the workbook simply reads again.

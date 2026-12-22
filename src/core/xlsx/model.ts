@@ -645,6 +645,8 @@ export interface TableColumn {
 	 * the view: going back to Default removes them, and a table part never holds them.
 	 */
 	viewCriteria?: FilterCriteria;
+	/** The provider's column (zero based) that fills this one, in a table with `hostQuery`. */
+	queryField?: number;
 }
 
 /** An Excel table (ListObject). */
@@ -670,6 +672,11 @@ export interface Table {
 	filterNotModeled?: boolean;
 	/** The sort saved in the table part's `autoFilter`. */
 	sortState?: import('./model-sort').SortState;
+	/**
+	 * The connection added in this session that refreshes the table (Get Data from a host). The save
+	 * gives the table its query table part; a loaded query table keeps its own part instead.
+	 */
+	hostQuery?: { readonly connectionId: number };
 }
 
 /** Read projection of an authored table style. The writer retains the original style XML. */

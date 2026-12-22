@@ -41,11 +41,12 @@ import { PivotWritePlan } from '../pivot/write';
 import { SlicerWritePlan } from '../slicer/write-plan';
 
 async function loadLinkWriters() {
-	const [links, connections] = await Promise.all([
+	const [links, connections, queries] = await Promise.all([
 		import('../links/external-write'),
 		import('../links/connections-write'),
+		import('../links/host-query-write'),
 	]);
-	return { ...links, ...connections };
+	return { ...links, ...connections, ...queries };
 }
 
 /** Raw part bytes one open workbook may keep for re-saves (the compressed copies add to it). */
@@ -231,6 +232,7 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 		workbook.dataLinks || workbook.dataConnections ? await loadLinkWriters() : undefined;
 	const droppedLinks = edited?.removedLinkRelIds(workbook, source, sourceBook) ?? new Set<string>();
 	const connections = edited?.planConnections(workbook, source, sourceBook);
+	if (edited) ctx.tableQuery = edited.writeTableQuery;
 	if (source && sourceBook) {
 		for (const [id, rel] of source.rels(sourceBook)) {
 			if (REGENERATED.has(rel.type) || droppedLinks.has(id)) continue;
@@ -367,6 +369,9 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 	);
 	richValues.write(rels);
 
+	if (connections?.created)
+		rels.add(RELATIONSHIP_TYPES.connections, relativeTarget(bookPart, connections.part));
+
 	const sourceXml = sourceBook ? source?.text(sourceBook) : undefined;
 	writer.add(
 		bookPart,
@@ -392,7 +397,11 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 	writer.rels(bookPart, rels);
 	edited?.writeEditedLinks(writer, workbook, source);
 	if (connections && !connections.empty)
-		writer.add(connections.part, connections.xml, source?.contentType(connections.part));
+		writer.add(
+			connections.part,
+			connections.xml,
+			source?.contentType(connections.part) ?? edited?.CONNECTIONS_CONTENT_TYPE,
+		);
 	edited?.writeQueryTables(writer, workbook, source);
 
 	const root = new RelationshipSet();

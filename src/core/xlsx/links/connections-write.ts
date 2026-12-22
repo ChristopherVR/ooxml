@@ -6,6 +6,7 @@ import { elements, NS, parseReadOnlyXml } from '../../xml/index';
 import { xmlTagAttributes, xmlTagSpans } from '../../xml/tags';
 import { isQueryPart, queryRoot } from './connections-read';
 import type { DataConnection, Workbook } from '../model';
+import { appendConnections, newConnectionsXml } from './host-query-write';
 import type { SourceIndex } from '../read/source-index';
 import type { PackageWriter } from '../write/package-writer';
 import { escapeAttr, xstring } from '../write/xml-out';
@@ -113,6 +114,8 @@ export interface ConnectionsPlan {
 	xml: string;
 	/** Every connection was removed: the part and its relationship are left out. */
 	empty: boolean;
+	/** The package had no connections part: the workbook gets a relationship to this one. */
+	created?: true;
 }
 
 export function planConnections(
@@ -120,11 +123,20 @@ export function planConnections(
 	source: SourceIndex | undefined,
 	bookPart: string | undefined,
 ): ConnectionsPlan | undefined {
-	if (!workbook.dataConnections || !source || !bookPart) return undefined;
-	const part = source.targetOfType(bookPart, RELATIONSHIP_TYPES.connections);
+	if (!workbook.dataConnections) return undefined;
+	const part =
+		source && bookPart ? source.targetOfType(bookPart, RELATIONSHIP_TYPES.connections) : undefined;
+	const added = workbook.dataConnections.connections.filter((c) => c.added);
+	if (added.length && !part) {
+		const name = 'xl/connections.xml';
+		if (source?.has(name)) throw new Error('The connection does not exist.');
+		return { part: name, xml: newConnectionsXml(added), empty: false, created: true };
+	}
+	if (!source || !bookPart) return undefined;
 	const xml = part ? source.text(part) : undefined;
 	if (!part || xml === undefined) throw new Error('The connection does not exist.');
 	const plan = patchConnectionsXml(xml, workbook);
+	if (added.length) return { part, xml: appendConnections(plan.xml, added), empty: false };
 	if (plan.empty && source.rels(part).size)
 		throw new Error(
 			'Another part of this workbook depends on this connection. Keep its name and connection settings.',

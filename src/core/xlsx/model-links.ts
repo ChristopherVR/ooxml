@@ -90,6 +90,8 @@ export interface DataConnection {
 	background: boolean;
 	/** Excel marked the connection deleted although a query table still uses it. */
 	deleted?: boolean;
+	/** Created in this session by Get Data: the save adds its element. */
+	added?: true;
 	/** The connection was edited: the connection element is rewritten on save. */
 	changed?: true;
 	/** Only explicitly changed refresh attributes propagate to individual query tables. */

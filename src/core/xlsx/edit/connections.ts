@@ -46,6 +46,8 @@ const MAX_DESCRIPTION = 4096;
 /** Compare against the loaded connection, so reverting a change restores the
  * original spelling, defaults and each query's own refresh policy. */
 function edited(workbook: Workbook, connection: DataConnection): DataConnection {
+	// The save writes a connection of this session whole.
+	if (connection.added) return connection;
 	const original = readConnections(workbook).find((item) => item.id === connection.id);
 	if (!original) throw new ConnectionError('missing');
 	const fields = [
