@@ -26,6 +26,7 @@ import {
 	stretchedBackgroundDestination,
 	type SlideBackgroundDestination,
 } from './slide-background-destination';
+import type { SlideBackgroundTile } from './slide-background-tile';
 
 interface BackgroundCropAxis {
 	retained: number;
@@ -164,6 +165,7 @@ export function slideBackgroundVariables(
 	slideSize?: { widthPx: number; heightPx: number },
 	crop?: StretchedBackgroundCrop,
 	destination?: SlideBackgroundDestination,
+	tile?: SlideBackgroundTile,
 ): CssStyleMap {
 	const image = style['background-image'];
 	const pattern = style['background-repeat'] === 'repeat';
@@ -174,7 +176,11 @@ export function slideBackgroundVariables(
 		[SLIDE_BACKGROUND_VARIABLES.x]: '0px',
 		[SLIDE_BACKGROUND_VARIABLES.y]: '0px',
 	};
-	if (!pattern && slideSize && slideSize.widthPx > 0 && slideSize.heightPx > 0) {
+	if (tile) {
+		vars[SLIDE_BACKGROUND_VARIABLES.size] = tile.size;
+		vars[SLIDE_BACKGROUND_VARIABLES.x] = `${tile.x}px`;
+		vars[SLIDE_BACKGROUND_VARIABLES.y] = `${tile.y}px`;
+	} else if (!pattern && slideSize && slideSize.widthPx > 0 && slideSize.heightPx > 0) {
 		if (destination) {
 			const width = roundDestinationLength(slideSize.widthPx * destination.width);
 			const height = roundDestinationLength(slideSize.heightPx * destination.height);

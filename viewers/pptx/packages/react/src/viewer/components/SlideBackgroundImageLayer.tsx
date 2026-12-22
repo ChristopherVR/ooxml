@@ -2,6 +2,7 @@ import type { PicturePptxElement, PptxSlide } from 'pptx-viewer-core';
 import React from 'react';
 
 import { getImageEffectsFilter, getImageEffectsOpacity, getImageRenderStyle } from '../utils';
+import { stagePaintsBackgroundPicture } from '../utils/slide-background-style';
 import { renderImg } from './elements/ImageRenderer';
 import { useLinkedContentView } from './linked-content-context';
 
@@ -20,7 +21,7 @@ export function SlideBackgroundImageLayer({
 	slide: PptxSlide | undefined;
 }): React.ReactElement | null {
 	const slide = useLinkedContentView(modelSlide);
-	if (!slide?.backgroundImage) {
+	if (!slide?.backgroundImage || stagePaintsBackgroundPicture(slide)) {
 		return null;
 	}
 

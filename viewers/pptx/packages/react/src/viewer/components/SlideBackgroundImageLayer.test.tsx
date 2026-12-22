@@ -51,6 +51,24 @@ describe('slide background image layer', () => {
 		expect(html).not.toContain('0 0 0 0.4 0');
 	});
 
+	it('leaves a crop with a moved destination to the stage unless its colours change', () => {
+		const layer = (imageEffects?: { grayscale: boolean }) =>
+			renderToStaticMarkup(
+				<SlideBackgroundImageLayer
+					slide={{
+						id: 's',
+						rId: 'rId1',
+						slideNumber: 1,
+						elements: [],
+						backgroundImage: 'data:image/png;base64,abc',
+						backgroundImageProperties: { cropLeft: 0.2, fillRectLeft: 0.2, imageEffects },
+					}}
+				/>,
+			);
+		expect(layer()).toBe('');
+		expect(layer({ grayscale: true })).toContain('grayscale(100%)');
+	});
+
 	it('renders nothing without a background image', () => {
 		expect(
 			renderToStaticMarkup(

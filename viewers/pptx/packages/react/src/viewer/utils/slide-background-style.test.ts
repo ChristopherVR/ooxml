@@ -54,6 +54,20 @@ describe('getReactSlideBackgroundStyle', () => {
 		});
 	});
 
+	it('paints a crop with a moved destination on the stage', () => {
+		const style = getReactSlideBackgroundStyle(
+			{
+				elements: [],
+				backgroundImage: 'data:image/png;base64,abc',
+				backgroundImageProperties: { cropLeft: 0.5, fillRectLeft: 0.5 },
+			},
+			{ widthPx: 960, heightPx: 540 },
+		);
+		expect(style.backgroundImage).toContain('linear-gradient(to right, #ffffff 50%');
+		expect(style.backgroundImage).toContain('url(data:image/png;base64,abc)');
+		expect(style.backgroundPosition).toBe('0% 0%');
+	});
+
 	it('anchors a shadeToTitle gradient on the title placeholder when a slide size is supplied', () => {
 		const style = getReactSlideBackgroundStyle(
 			{

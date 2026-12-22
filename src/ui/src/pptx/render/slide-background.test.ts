@@ -78,7 +78,6 @@ describe('getSlideBackgroundStyle', () => {
 		{ imageEffects: { alphaModFix: Number.NaN } },
 		{ imageEffects: { alphaModFix: -5 } },
 		{ imageEffects: { alphaModFix: 125 } },
-		{ tileScaleX: 200, imageEffects: { alphaModFix: 50 } },
 		{ imageEffects: { alphaModFix: 50, alphaInv: {} } },
 	])('leaves unsupported picture effects unchanged: %j', (properties) => {
 		const style = getSlideBackgroundStyle(
@@ -212,12 +211,7 @@ describe('getSlideBackgroundStyle', () => {
 	});
 
 	it.each([
-		{ cropLeft: 0.25, tileScaleX: 2 },
-		{ cropLeft: 0.25, fillRectLeft: 0.1 },
-		{ cropLeft: 0.25, fillRectLeft: -0.1, fillRectTop: 0.1 },
-		{ cropLeft: -0.25, fillRectLeft: -0.25 },
 		{ cropLeft: 0.99, fillRectLeft: -1, fillRectRight: -1 },
-		{ cropLeft: 0.25, fillRectLeft: -0.25, tileScaleX: 2 },
 		{ cropLeft: -1.1 },
 		{ cropLeft: 0.8, cropRight: 0.3 },
 		{ cropLeft: Number.NaN },
@@ -234,6 +228,67 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['background-size']).toBe('100% 100%');
 		expect(style['background-position']).toBeUndefined();
 		expect(style['--pptx-slide-bg-x']).toBe('0px');
+	});
+
+	it('covers what a crop cuts away inside a smaller destination', () => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundColor: '#112233',
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: { cropLeft: 0.25, cropRight: 0.25, fillRectLeft: 0.5 },
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+		// Half a slide shows half the picture, so the picture is one slide wide, from a quarter on.
+		// The right edge is cut off by the slide itself.
+		expect(style['background-size']).toBe('100% 100%');
+		expect(style['background-position']).toBe('240px 0%');
+		expect(style['background-image']).toBe(
+			'linear-gradient(to right, #112233 25%, transparent 25%, transparent 100%, #112233 100%), ' +
+				'url(data:image/png;base64,AAA)',
+		);
+		expect(style['--pptx-slide-bg-image']).toBe(style['background-image']);
+		expect(style['--pptx-slide-bg-x']).toBe('240px');
+	});
+
+	it('places a padded source in a moved destination without a cover', () => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: { cropLeft: -0.25, cropRight: -0.25, fillRectTop: 0.5 },
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-size']).toBe('66.666667% 50%');
+		expect(style['background-position']).toBe('50% 100%');
+	});
+
+	it('repeats a tiled picture at its own size before that size is known', () => {
+		const tiled = (properties: object) =>
+			getSlideBackgroundStyle(
+				slide({
+					backgroundImage: 'data:image/png;base64,TILE',
+					backgroundImageProperties: properties,
+				}),
+				{ widthPx: 960, heightPx: 540 },
+			);
+		const plain = tiled({ tileScaleX: 1, tileScaleY: 1, tileOffsetX: 12, tileAlignment: 'tl' });
+		expect(plain['background-image']).toBe('url(data:image/png;base64,TILE)');
+		expect(plain['background-size']).toBe('auto');
+		expect(plain['background-position']).toBe('12px 0%');
+		expect(plain['background-repeat']).toBe('repeat');
+		expect(plain['--pptx-slide-bg-repeat']).toBe('repeat');
+		expect(plain['--pptx-slide-bg-x']).toBe('12px');
+		expect(tiled({ tileScaleX: 0.5, tileScaleY: 0.5 })['background-image']).toBe(
+			'image-set(url(data:image/png;base64,TILE) 2x)',
+		);
+		expect(
+			tiled({ tileScaleX: 1, tileScaleY: 1, imageEffects: { alphaModFix: 50 } })[
+				'background-image'
+			],
+		).toMatch(/^linear-gradient\(.*, url\(/u);
+		expect(tiled({ tileScaleX: 0, tileScaleY: Number.NaN })['background-size']).toBe('100% 100%');
 	});
 
 	it('gives a gradient precedence over a pattern', () => {

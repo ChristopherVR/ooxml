@@ -62,6 +62,18 @@ export function stretchedBackgroundDestination(
 	return width && height ? { left, top, width, height } : undefined;
 }
 
+/** Whether a picture as large as the slide is moved while the slide's size is not known. */
+export function needsSlideSize(
+	{ left, top, width, height }: SlideBackgroundDestination,
+	slideSize?: SlideBackgroundSize,
+): boolean {
+	const known = (length?: number) => length !== undefined && Number.isFinite(length) && length > 0;
+	return (
+		(needsLengthPosition(left, width) && !known(slideSize?.widthPx)) ||
+		(needsLengthPosition(top, height) && !known(slideSize?.heightPx))
+	);
+}
+
 export const roundDestinationLength = (value: number): number => Number(value.toFixed(6));
 const percent = (fraction: number) => `${roundDestinationLength(fraction * 100)}%`;
 function position(offset: number, span: number, length: number | undefined): string {

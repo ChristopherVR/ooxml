@@ -16,8 +16,9 @@ import { resolveShadeToTitleBackgroundImage } from './background-shade-to-title'
 import type { ShadeToTitleSource } from './background-shade-to-title';
 import type { CssStyleMap } from './element-style-transform';
 import { getPatternSvg } from './fill-style';
+import { combinedBackgroundStretch, coverCroppedEdges } from './slide-background-combined';
 import {
-	hasTileMetadata,
+	needsSlideSize,
 	stretchedBackgroundDestination,
 	stretchedDestinationStyle,
 } from './slide-background-destination';
@@ -27,6 +28,7 @@ import {
 	stretchedBackgroundCrop,
 	stretchedBackgroundStyle,
 } from './slide-background-fill';
+import { slideBackgroundTile } from './slide-background-tile';
 
 /** Default slide stage colour when a slide carries no usable background. */
 export const DEFAULT_SLIDE_BACKGROUND = '#ffffff';
@@ -52,11 +54,10 @@ export type SlideBackgroundSource = Pick<
 	ShadeToTitleSource;
 
 function picturePaint(
-	url: string,
+	picture: string,
 	properties: PptxImageProperties | undefined,
 	baseColor: string,
 ): string {
-	const picture = `url(${url})`;
 	const effects = properties?.imageEffects;
 	const amount = effects?.alphaModFix;
 	if (
@@ -65,7 +66,6 @@ function picturePaint(
 		!Number.isFinite(amount) ||
 		amount < 0 ||
 		amount >= 100 ||
-		(properties && hasTileMetadata(properties)) ||
 		effects.alphaInv ||
 		effects.alphaCeiling ||
 		effects.alphaFloor ||
@@ -111,20 +111,32 @@ export function getSlideBackgroundStyle(
 
 	// Image fill takes precedence over a gradient; the gradient string from the
 	// parser is already a complete `linear-gradient(...)` / `radial-gradient(...)`.
-	const destination =
+	const placed =
 		!crop && slide?.backgroundImage
 			? (stretchedBackgroundCombinedOutsets(slide.backgroundImageProperties) ??
 				stretchedBackgroundDestination(slide.backgroundImageProperties, slideSize))
 			: undefined;
+	const combined =
+		!crop && !placed && slide?.backgroundImage
+			? combinedBackgroundStretch(slide.backgroundImageProperties)
+			: undefined;
+	const usable = combined && !needsSlideSize(combined, slideSize) ? combined : undefined;
+	const destination = placed ?? usable;
+	const tile = slide?.backgroundImage
+		? slideBackgroundTile(slide.backgroundImageProperties, slide.backgroundImage, slideSize)
+		: undefined;
 	if (slide?.backgroundImage) {
-		style['background-image'] = picturePaint(
-			slide.backgroundImage,
+		const picture = picturePaint(
+			tile?.picture ?? `url(${slide.backgroundImage})`,
 			slide.backgroundImageProperties,
 			baseColor,
 		);
+		style['background-image'] =
+			usable && picture !== 'none' ? coverCroppedEdges(usable, picture, baseColor) : picture;
 		style['background-size'] = '100% 100%';
 		style['background-repeat'] = 'no-repeat';
-		if (crop) Object.assign(style, stretchedBackgroundStyle(crop, slideSize));
+		if (tile) Object.assign(style, tile.style);
+		else if (crop) Object.assign(style, stretchedBackgroundStyle(crop, slideSize));
 		else if (destination) Object.assign(style, stretchedDestinationStyle(destination, slideSize));
 	} else if (slide?.backgroundGradient) {
 		// `slide.backgroundShadeToTitle` (legacy PowerPoint 97-2003
@@ -155,5 +167,5 @@ export function getSlideBackgroundStyle(
 
 	// The same paint as custom properties, for a shape inside the stage that
 	// fills with the slide background (`slide-background-fill.ts`).
-	return { ...style, ...slideBackgroundVariables(style, slideSize, crop, destination) };
+	return { ...style, ...slideBackgroundVariables(style, slideSize, crop, destination, tile) };
 }
