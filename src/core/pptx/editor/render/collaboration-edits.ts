@@ -37,6 +37,9 @@ const FIELDS: Readonly<Record<string, string>> = {
 	_cm: 'comments',
 };
 
+/** Fields that an item of their type always has. */
+const NEVER_EMPTY: ReadonlySet<string> = new Set(['tableData', 'chartData', 'children']);
+
 /** Notes kept for one value; an edit older than all of them is no longer merged. */
 const MAX_NOTES = 64;
 const MAX_NOTES_LENGTH = 500_000;
@@ -656,8 +659,13 @@ export function roomEdits(
 				return { text: known ?? text, isStuck: known === undefined };
 			}
 			const [from, to] = isRedo ? [before, after] : [after, before];
-			const next =
-				carryOver(field, from, text, to, 'matched') ?? carryOver(field, from, text, to, 'byPlace');
+			// Written while the room showed no table there, as one half of a change had yet to arrive:
+			// a table is never taken out by itself, only with its element.
+			const isGap = to === '' && NEVER_EMPTY.has(field);
+			const next = isGap
+				? undefined
+				: (carryOver(field, from, text, to, 'matched') ??
+					carryOver(field, from, text, to, 'byPlace'));
 			if (next === undefined) {
 				isStuck = true;
 				idle.add(id);
