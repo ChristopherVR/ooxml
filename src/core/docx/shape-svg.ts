@@ -6,13 +6,11 @@ import {
 	resolveThemeFillStyle,
 	resolveThemeLineStyle,
 } from '../drawingml/format-scheme';
-import {
-	drawingColorCss,
-	resolveDrawingColor,
-	resolveDrawingOuterShadow,
-	parseCustomGeometry,
-	drawingPathData,
-} from '../drawingml/index';
+import { parseCustomGeometry } from '../drawingml/custom-geometry';
+import { resolveDrawingColor } from '../drawingml/drawing-color';
+import { drawingColorCss } from '../drawingml/drawing-color-css';
+import { resolveDrawingOuterShadow } from '../drawingml/drawing-shadow';
+import { drawingPathData } from '../drawingml/path-data';
 import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';

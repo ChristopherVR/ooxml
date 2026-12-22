@@ -12,7 +12,7 @@ import {
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import { trackChangesPluginKey, wordYjsPluginKey } from 'ooxml-core/docx/ui';
-import { keepsPictureLayer } from 'ooxml-core/drawingml';
+import { keepsPictureLayer } from 'ooxml-core/drawingml/picture-look';
 import {
 	compressPictureBytes,
 	pictureTargetPixels,

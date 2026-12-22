@@ -10,13 +10,13 @@ import {
 	type InlineImage,
 	type PictureFormatEdit,
 } from 'ooxml-core/docx';
+import { inspectRasterImage } from 'ooxml-core/drawingml';
 import {
 	hasPictureLook,
-	inspectRasterImage,
 	keepsPictureLayer,
 	readPictureRasterHeader,
 	type PictureLayerSettings,
-} from 'ooxml-core/drawingml';
+} from 'ooxml-core/drawingml/picture-look';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { bakePicture, openPicture, type BakedPicture } from '../picture-look-bake';

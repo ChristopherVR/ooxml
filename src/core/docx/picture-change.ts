@@ -10,7 +10,8 @@
 // cleared unless the new image has the old one's proportions.
 import { pictureCropOf, uncroppedPictureSize } from './picture-crop-edit';
 import type { InlineImage } from './inline-model';
-import { withoutPictureLayer, type PictureLayerSettings } from '../drawingml/picture-layer';
+import type { PictureLayerSettings } from '../drawingml/picture-layer';
+import { withoutPictureLayer } from '../drawingml/picture-layer-write';
 
 /** The image Change Picture brings in: its new part and its natural size in CSS pixels. */
 export interface ReplacementPicture {

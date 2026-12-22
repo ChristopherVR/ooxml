@@ -4,13 +4,12 @@ import {
 	MAX_WORD_ART_GRADIENT_STOPS,
 	normalizeWordArtGradient,
 	readWordArtFill,
-	resolveWordArtTheme,
-	wordArtFillElement,
 	wordArtGradientFrom,
-	wordArtGradientPaint,
 	wordArtSrgb,
 	type WordArtGradientStop,
 } from './word-art-gradient';
+import { resolveWordArtTheme, wordArtGradientPaint } from './word-art-gradient-paint';
+import { wordArtFillElement } from './word-art-write';
 import { wordArtPaintEquals } from './word-art';
 import { renderWordArtSvg } from './word-art-svg';
 

@@ -69,7 +69,6 @@ export * from './picture-crop';
 export * from './picture-effects';
 export * from './picture-fill';
 export * from './image-content-type';
-export { MAX_PICTURE_EDIT_BYTES, readPictureRasterHeader } from './picture-raster-header';
 export * from './text-3d-model';
 export * from './read-text-3d';
 export * from './write-text-3d';
@@ -79,9 +78,13 @@ export * from './picture-layout';
 export * from './picture-standard-effects';
 export * from './picture-transfer';
 export * from './picture-artistic';
-export * from './picture-layer';
-export * from './picture-adjust-catalog';
-export * from './picture-recolor';
+// Changing a picture's look is `ooxml-core/drawingml/picture-look`; the model only names its types.
+export type {
+	DrawingPictureLayer,
+	PictureBackgroundRemoval,
+	PictureLayerSettings,
+	PictureMark,
+} from './picture-layer';
 
 export { inspectRasterImage, RasterImageError, RASTER_IMAGE_LIMITS } from './raster-image';
 export type { RasterImageInfo, RasterImageOptions, RasterImageErrorCode } from './raster-image';
@@ -99,10 +102,16 @@ export {
 export type { DashSegmentInput } from './dash-pattern';
 export * from './html-text-paste';
 export * from './word-art';
+export * from './word-art-write';
+export {
+	resolveWordArtTheme,
+	wordArtGradientPaint,
+	wordArtGradientStops,
+	type WordArtGradientPaint,
+} from './word-art-gradient-paint';
 export * from './word-art-styles';
 export * from './word-art-svg';
 export * from './word-art-layout';
-export * from './warp-adjustments';
 export { renderSvgPreview } from './svg-preview';
 export * from './text-warp-arch';
 export * from './text-warp-fit';

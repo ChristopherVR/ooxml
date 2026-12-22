@@ -2,7 +2,7 @@ import { writePictureFrame } from './write-picture-frame';
 import { setSvgPictureRelationship } from '../drawingml/svg-picture';
 import { applyPictureCrop } from '../drawingml/picture-crop';
 import { applyPictureEffects } from '../drawingml/picture-effects';
-import { writePictureLayer } from '../drawingml/picture-layer';
+import { writePictureLayer } from '../drawingml/picture-layer-write';
 import { applyPictureLayout } from '../drawingml/picture-layout';
 import { MODEL3D_REL } from '../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../opc/index';

@@ -6,7 +6,7 @@ import {
 	readPictureRasterHeader,
 	type PictureBackgroundRemoval,
 	type PictureLayerSettings,
-} from 'ooxml-core/drawingml';
+} from 'ooxml-core/drawingml/picture-look';
 import { openRaster, type OpenPicture } from './form/picture-compression';
 import { artisticPictureNodes, cssFilterNodes } from './picture-artistic-preview';
 import { correctionFilterTokens, sharpenFilterMarkup } from './picture-correction-filters';

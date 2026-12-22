@@ -4,7 +4,6 @@ import {
 	type ThemePaletteVariant,
 } from 'ooxml-core/color';
 import {
-	mixHex,
 	removeGradientStop,
 	wordArtColorRgb,
 	wordArtGradientFrom,
@@ -15,6 +14,7 @@ import {
 	type WordArtGradientStop,
 	type WordArtStyle,
 } from 'ooxml-core/drawingml';
+import { mixHex } from 'ooxml-core/drawingml/picture-look';
 import { defineColorGrid, type OfficeColorPickEvent, type OfficeUiColorGrid } from './color-grid';
 import { createGradientStopTrack } from './gradient-stop-track';
 import { wordArtEditText, type WordArtEditString } from './word-art-edit-strings';

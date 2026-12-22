@@ -11,12 +11,8 @@
  * caller writes the laid-out text invisibly over them, as Word does, so it still selects. DOM-free.
  */
 import type { LayoutBlockBox } from '../layout/index';
-import {
-	readWarpAdjustments,
-	wordArtRgb,
-	type DrawingTextWarp,
-	type WordArtStyle,
-} from '../../drawingml/index';
+import { wordArtRgb, type DrawingTextWarp, type WordArtStyle } from '../../drawingml/index';
+import { readWarpAdjustments } from '../../drawingml/warp-adjustments';
 import { createEnvelopeWarp, type EnvelopeWarp } from '../../drawingml/text-warp';
 import { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
 import { pdfTextWidth } from '../../pdf/write/pdf-fonts';

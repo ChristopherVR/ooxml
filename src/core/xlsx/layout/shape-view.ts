@@ -3,7 +3,7 @@
 // fill, outline and text body. The Excel UI only paints this string (docs/xlsx/dev/parity-status.md).
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
-import { resolveWordArtTheme } from '../../drawingml/word-art-gradient';
+import { resolveWordArtTheme } from '../../drawingml/word-art-gradient-paint';
 import { renderWordArtSvg } from '../../drawingml/word-art-svg';
 import {
 	CALC_DRAWING_UNIT,

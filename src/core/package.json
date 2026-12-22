@@ -164,6 +164,16 @@
 			"import": "./dist/drawingml/index.mjs",
 			"require": "./dist/drawingml/index.cjs"
 		},
+		"./drawingml/picture-look": {
+			"types": "./dist/drawingml/picture-look/index.d.ts",
+			"import": "./dist/drawingml/picture-look/index.mjs",
+			"require": "./dist/drawingml/picture-look/index.cjs"
+		},
+		"./drawingml/word-art-handles": {
+			"types": "./dist/drawingml/word-art-handles/index.d.ts",
+			"import": "./dist/drawingml/word-art-handles/index.mjs",
+			"require": "./dist/drawingml/word-art-handles/index.cjs"
+		},
 		"./drawingml/text-warp": {
 			"types": "./dist/drawingml/text-warp/index.d.ts",
 			"import": "./dist/drawingml/text-warp/index.mjs",

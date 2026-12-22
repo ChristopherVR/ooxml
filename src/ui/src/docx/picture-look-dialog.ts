@@ -16,7 +16,7 @@ import {
 	SHARPEN_SOFTEN_PERCENTS,
 	TEMPERATURES_K,
 	type PictureLayerSettings,
-} from 'ooxml-core/drawingml';
+} from 'ooxml-core/drawingml/picture-look';
 import { dialogButton, fieldset, labelled } from './dialog-fields';
 import {
 	createDialogShell,

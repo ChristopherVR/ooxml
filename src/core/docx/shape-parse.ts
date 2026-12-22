@@ -1,14 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Reads a `wps:wsp` drawing shape: preset geometry, fill, outline and text. The geometry, fill and
 // outline readers are the shared DrawingML ones.
-import {
-	parseDrawingColorIn,
-	parseDrawingEffects,
-	parseDrawingFill,
-	parseDrawingGeometry,
-	parseDrawingLine,
-} from '../drawingml/index';
-import type { DrawingLine } from '../drawingml/index';
+import { parseDrawingColorIn } from '../drawingml/drawing-color';
+import { parseDrawingEffects } from '../drawingml/drawing-effects';
+import { parseDrawingFill, parseDrawingLine } from '../drawingml/drawing-fill';
+import { parseDrawingGeometry } from '../drawingml/drawing-geometry';
+import type { DrawingLine } from '../drawingml/types';
 import { drawingParagraphText, parseDrawingRichTextBody } from '../drawingml/read-text-body';
 import { buildXml } from '../xml/index';
 import { lookupPresetShape } from '../geometry/preset-shape-evaluator';

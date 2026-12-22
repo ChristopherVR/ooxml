@@ -5,7 +5,7 @@ import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './cha
 import type { Relationship } from './package-parts';
 import type { TextBoxContent } from './inline-model';
 import type { GroupPicture, GroupShapeChild, ShapeSpec } from './shape-model';
-import { parseDrawingFill, parseDrawingLine } from '../drawingml/index';
+import { parseDrawingFill, parseDrawingLine } from '../drawingml/drawing-fill';
 import { A_NS, parseShapeElement, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import { first, getW, isElement, WORD_NS, type XmlElement } from './xml';

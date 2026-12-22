@@ -38,7 +38,7 @@ import { parseVmlTextBox } from './vml-text-box';
 import { parseVmlAbsoluteShape, vmlTransform } from './vml-shape';
 import { parseSignatureLineShape } from './signature-line';
 import { parseWebVideo } from './web-video';
-import { isSimpleTextBox, textBoxHasBorder } from './write-text-box';
+import { isSimpleTextBox, textBoxHasBorder } from './text-box-source';
 import { readWordArtStyle } from './word-art';
 import { isTextBoxShape, parseShape, shapeElement } from './shape-parse';
 import { LOCKED_CANVAS_NS, parseGroupShape, WPC_NS } from './group-shape';

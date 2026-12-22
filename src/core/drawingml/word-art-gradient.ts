@@ -1,10 +1,11 @@
 /**
- * WordArt's linear gradient: its stops, each an sRGB or theme colour at a position, read from and
- * written to DrawingML (`a:gradFill`) and Word 2010 (`w14:gradFill`), and resolved for painting.
+ * WordArt's linear gradient: its stops, each an sRGB or theme colour at a position, read from
+ * DrawingML (`a:gradFill`) and Word 2010 (`w14:gradFill`). `word-art-gradient-paint.ts` resolves it
+ * for painting and `word-art-write.ts` writes it, so a loader takes neither.
  * A plain two-colour gradient keeps the short form (`fill` to `end`); anything else lists `stops`,
  * and `fill` and `end` are then its first and last colours, for callers that show one colour.
  */
-import { NS, elements, first, type XmlDocument, type XmlElement } from '../xml/index';
+import { NS, elements, first, type XmlElement } from '../xml/index';
 import { resolveDrawingColor, type DrawingColorTheme } from './drawing-color';
 import { sortGradientStops } from './gradient-stop-edit';
 import { OFFICE_COLORS } from './office-theme-colors';
@@ -25,68 +26,15 @@ export interface WordArtGradient {
 	stops?: WordArtGradientStop[];
 }
 
-/** A gradient ready to paint: sRGB `RRGGBB` colours at offsets from 0 to 1. */
-export interface WordArtGradientPaint {
-	angle: number;
-	stops: { offset: number; color: string }[];
-}
-
-interface GradientPaintSource {
-	fill: string;
-	gradient?: WordArtGradient;
-}
-
 export const MAX_WORD_ART_GRADIENT_STOPS = 32;
 const MAX_TRANSFORMS = 8;
-const SCHEME_NAMES = new Set([
-	'bg1',
-	'tx1',
-	'bg2',
-	'tx2',
-	'accent1',
-	'accent2',
-	'accent3',
-	'accent4',
-	'accent5',
-	'accent6',
-	'hlink',
-	'folHlink',
-	'dk1',
-	'lt1',
-	'dk2',
-	'lt2',
-]);
-/** The colour changes both namespaces define with a `val`; opacity is not editable here. */
-const TRANSFORMS = new Set([
-	'tint',
-	'shade',
-	'hueMod',
-	'sat',
-	'satOff',
-	'satMod',
-	'lum',
-	'lumOff',
-	'lumMod',
-]);
-
-const OFFICE_SCHEME: Record<string, string> = {
-	bg1: OFFICE_COLORS[0],
-	lt1: OFFICE_COLORS[0],
-	tx1: OFFICE_COLORS[1],
-	dk1: OFFICE_COLORS[1],
-	bg2: OFFICE_COLORS[2],
-	lt2: OFFICE_COLORS[2],
-	tx2: OFFICE_COLORS[3],
-	dk2: OFFICE_COLORS[3],
-	accent1: OFFICE_COLORS[4],
-	accent2: OFFICE_COLORS[5],
-	accent3: OFFICE_COLORS[6],
-	accent4: OFFICE_COLORS[7],
-	accent5: OFFICE_COLORS[8],
-	accent6: OFFICE_COLORS[9],
-	hlink: OFFICE_COLORS[10],
-	folHlink: OFFICE_COLORS[11],
+/** Every theme colour name with its place among the Office theme's colours. */
+const SCHEME: Readonly<Record<string, number>> = {
+	...{ bg1: 0, lt1: 0, tx1: 1, dk1: 1, bg2: 2, lt2: 2, tx2: 3, dk2: 3, hlink: 10, folHlink: 11 },
+	...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`accent${n}`, n + 3])),
 };
+/** The colour changes both namespaces define with a `val`; opacity is not editable here. */
+const TRANSFORMS = new Set('tint shade hueMod sat satOff satMod lum lumOff lumMod'.split(' '));
 
 export function wordArtRgb(color: unknown): string | undefined {
 	return typeof color === 'string' && /^[0-9a-f]{6}$/i.test(color)
@@ -104,8 +52,8 @@ export const wordArtSrgb = (value: string): DrawingColor => ({
 export function wordArtColorRgb(color: DrawingColor, theme?: DrawingColorTheme): string {
 	const resolved = resolveDrawingColor(color, {
 		scheme: (name) => {
-			const fallback = Object.hasOwn(OFFICE_SCHEME, name) ? OFFICE_SCHEME[name] : undefined;
-			return theme?.scheme(name) ?? (fallback && `#${fallback}`);
+			const place = Object.hasOwn(SCHEME, name) ? SCHEME[name] : undefined;
+			return theme?.scheme(name) ?? (place === undefined ? undefined : `#${OFFICE_COLORS[place]}`);
 		},
 	});
 	return wordArtRgb(resolved?.hex.replace(/^#/, '')) ?? '000000';
@@ -120,7 +68,7 @@ function normalizeColor(color: DrawingColor | undefined): DrawingColor | undefin
 	const value =
 		color.kind === 'srgb'
 			? wordArtRgb(color.value)
-			: color.kind === 'scheme' && SCHEME_NAMES.has(color.value)
+			: color.kind === 'scheme' && Object.hasOwn(SCHEME, color.value)
 				? color.value
 				: undefined;
 	return value ? { kind: color.kind, value, transforms } : undefined;
@@ -161,19 +109,6 @@ export function normalizeWordArtGradient(
 	return stops ? { end, angle, stops } : undefined;
 }
 
-/** The style's stops, including those of the two-colour form. */
-export function wordArtGradientStops(style: GradientPaintSource): WordArtGradientStop[] {
-	const gradient = normalizeWordArtGradient(style.gradient);
-	const fill = wordArtRgb(style.fill) ?? '26374A';
-	if (!gradient) return [{ position: 0, color: wordArtSrgb(fill) }];
-	return (
-		gradient.stops ?? [
-			{ position: 0, color: wordArtSrgb(fill) },
-			{ position: 100000, color: wordArtSrgb(gradient.end) },
-		]
-	);
-}
-
 /** The fill and gradient of a stop list, in the short form when that says the same. */
 export function wordArtGradientFrom(
 	stops: readonly WordArtGradientStop[],
@@ -198,36 +133,6 @@ export function wordArtGradientFrom(
 		...(short ? {} : { stops: sorted }),
 	});
 	return gradient && { fill: wordArtColorRgb(from.color, theme), gradient };
-}
-
-/**
- * The style with its gradient's theme colours replaced by what they are in `theme`, for painters
- * that know no theme. Never saved: the document keeps the theme references.
- */
-export function resolveWordArtTheme<T extends GradientPaintSource>(
-	style: T,
-	theme: DrawingColorTheme | undefined,
-): T {
-	const gradient = normalizeWordArtGradient(style.gradient);
-	if (!gradient?.stops?.some((stop) => stop.color.kind !== 'srgb')) return style;
-	const stops = gradient.stops.map(({ position, color }) => ({
-		position,
-		color: wordArtSrgb(wordArtColorRgb(color, theme)),
-	}));
-	return { ...style, ...wordArtGradientFrom(stops, gradient.angle) };
-}
-
-/** The gradient's colours and offsets; theme colours are the Office theme's (`resolveWordArtTheme`). */
-export function wordArtGradientPaint(style: GradientPaintSource): WordArtGradientPaint | undefined {
-	const gradient = normalizeWordArtGradient(style.gradient);
-	if (!gradient) return undefined;
-	return {
-		angle: gradient.angle,
-		stops: wordArtGradientStops(style).map((stop) => ({
-			offset: stop.position / 100000,
-			color: wordArtColorRgb(stop.color),
-		})),
-	};
 }
 
 const reader =
@@ -284,42 +189,4 @@ export function readWordArtFill(
 	}
 	const angle = attr(first(node, 'lin', namespace), 'ang');
 	return angle ? wordArtGradientFrom(stops, Number(angle)) : undefined;
-}
-
-export function wordArtFillElement(
-	doc: XmlDocument,
-	style: GradientPaintSource,
-	namespace: string,
-	prefix: 'a' | 'w14',
-): XmlElement {
-	const make = (name: string, attrs: Record<string, string> = {}) => {
-		const node = doc.createElementNS(namespace, `${prefix}:${name}`);
-		for (const [key, value] of Object.entries(attrs)) {
-			if (prefix === 'a') node.setAttribute(key, value);
-			else node.setAttributeNS(namespace, `${prefix}:${key}`, value);
-		}
-		return node;
-	};
-	const paint = (color: DrawingColor) => {
-		const node = make(color.kind === 'scheme' ? 'schemeClr' : 'srgbClr', { val: color.value });
-		for (const { name, value } of color.transforms) node.appendChild(make(name, { val: value }));
-		return node;
-	};
-	const gradient = normalizeWordArtGradient(style.gradient);
-	const stops = wordArtGradientStops(style);
-	if (!gradient) {
-		const solid = make('solidFill');
-		solid.appendChild(paint(stops[0]!.color));
-		return solid;
-	}
-	const result = make('gradFill');
-	const list = make('gsLst');
-	for (const { position, color } of stops) {
-		const stop = make('gs', { pos: String(position) });
-		stop.appendChild(paint(color));
-		list.appendChild(stop);
-	}
-	result.appendChild(list);
-	result.appendChild(make('lin', { ang: String(gradient.angle), scaled: '0' }));
-	return result;
 }

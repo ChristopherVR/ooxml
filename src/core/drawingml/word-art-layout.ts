@@ -6,14 +6,8 @@
  */
 import { EMU_PER_PIXEL } from '../units/constants';
 import { buildWarpPath, WARP_PATH_GENERATORS } from './text-warp-path';
-import {
-	WORD_ART_OUTLINE_EMU,
-	WORD_ART_SHADOW,
-	wordArtGradientPaint,
-	wordArtRgb,
-	type WordArtGradientPaint,
-	type WordArtStyle,
-} from './word-art';
+import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW, wordArtRgb, type WordArtStyle } from './word-art';
+import { wordArtGradientPaint, type WordArtGradientPaint } from './word-art-gradient-paint';
 
 /** WordArt's outer shadow in pixels: offset, CSS blur radius (twice the deviation) and alpha. */
 export interface WordArtShadowGeometry {

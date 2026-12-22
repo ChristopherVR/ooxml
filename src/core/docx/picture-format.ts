@@ -9,7 +9,7 @@ import {
 	innerShadowEffect,
 	SHADOW_INNER_PRESETS,
 } from '../drawingml/shape-effects-catalog';
-import { withoutPictureLayer } from '../drawingml/picture-layer';
+import { withoutPictureLayer } from '../drawingml/picture-layer-write';
 import { recolorPictureEffects, type PictureRecolor } from '../drawingml/picture-recolor';
 import type { InlineImage } from './inline-model';
 import { canReplacePictureImage, pictureSourceMark } from './picture-change';

@@ -3,13 +3,10 @@
 // DrawingML readers. Word draws a picture's border outside its edges: the stroke is centred half a
 // line width outside the picture (Word 16 PDF of a 3 pt border: the stroke rectangle is 1.5 pt
 // outside the image box), and `wp:effectExtent` reserves the whole width.
-import {
-	parseDrawingFill,
-	parseDrawingGeometry,
-	parseDrawingLine,
-	resolveDrawingColor,
-} from '../drawingml/index';
-import type { DrawingColor, DrawingLine } from '../drawingml/index';
+import { resolveDrawingColor } from '../drawingml/drawing-color';
+import { parseDrawingFill, parseDrawingLine } from '../drawingml/drawing-fill';
+import { parseDrawingGeometry } from '../drawingml/drawing-geometry';
+import type { DrawingColor, DrawingLine } from '../drawingml/types';
 import type { DrawingReflection } from '../drawingml/effect-model';
 import { pictureEffectBakeSpec, type BakedEffectSpec } from '../drawingml/picture-bake';
 import { resolveDrawingOuterShadow } from '../drawingml/drawing-shadow';

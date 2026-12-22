@@ -6,8 +6,9 @@ import type { InlineImage } from './model';
 import { EMU_PER_PIXEL } from './drawing';
 import { drawingEffectExtent } from './write-drawing-wrap';
 import { isElement, makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
-import { readWordArtStyle, wordArtRunProperties } from './word-art';
-import { applyWordArtWarp, wordArtPaintEquals, type WordArtStyle } from '../drawingml/word-art';
+import { wordArtRunProperties } from './write-word-art';
+import { wordArtPaintEquals, type WordArtStyle } from '../drawingml/word-art';
+import { applyWordArtWarp } from '../drawingml/word-art-write';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -132,39 +133,6 @@ export function buildTextBoxDrawing(
 		add(el(doc, A_NS, 'a:graphic'), add(graphicData, wsp)),
 	);
 	return add(drawing, inline);
-}
-
-/**
- * Whether a text box is the simple form this module writes: not floating, with paragraphs that hold
- * only plain runs of text. Such a box can have its text, size and outline edited without losing XML.
- */
-export function isSimpleTextBox(graphicData: XmlElement | undefined, anchored: boolean): boolean {
-	if (!graphicData || anchored) return false;
-	const content = descendants(graphicData, W_NS, 'txbxContent')[0];
-	if (!content) return false;
-	const wordArt = readWordArtStyle(graphicData);
-	const plain = (node: XmlElement, allowed: string[]) =>
-		Array.from(node.childNodes)
-			.filter(isElement)
-			.every((child) => child.namespaceURI === W_NS && allowed.includes(child.localName));
-	return (
-		plain(content, ['p']) &&
-		descendants(content, W_NS, 'p').every(
-			(paragraph) =>
-				plain(paragraph, ['r']) &&
-				(!wordArt || descendants(paragraph, W_NS, 'r').length <= 1) &&
-				descendants(paragraph, W_NS, 'r').every((run) =>
-					plain(run, wordArt ? ['t', 'rPr'] : ['t']),
-				),
-		)
-	);
-}
-
-/** Whether the shape draws an outline (`a:ln` that is not `a:noFill`). */
-export function textBoxHasBorder(graphicData: XmlElement | undefined): boolean {
-	const spPr = graphicData && descendants(graphicData, WPS_NS, 'spPr')[0];
-	const ln = spPr && Array.from(spPr.getElementsByTagNameNS(A_NS, 'ln'))[0];
-	return Boolean(ln && !ln.getElementsByTagNameNS(A_NS, 'noFill').length);
 }
 
 /** Applies edited text, size and outline to an existing simple text box drawing in place. */

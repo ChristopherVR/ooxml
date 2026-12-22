@@ -6,7 +6,7 @@ import {
 	warpValueAt,
 	withWarpAdjustment,
 	type WarpAdjustment,
-} from 'ooxml-core/drawingml/text-warp';
+} from 'ooxml-core/drawingml/word-art-handles';
 import { trackPointerGesture } from '../pointer-gesture';
 import { wordArtEditText } from './word-art-edit-strings';
 

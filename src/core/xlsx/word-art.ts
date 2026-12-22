@@ -4,12 +4,14 @@ import {
 	WORD_ART_SIZE_PT,
 	wordArtRgb,
 	readWordArtFill,
-	wordArtFillElement,
-	applyWordArtWarp,
 	readWordArtWarp,
-	wordArtShadowElement,
 	type WordArtText,
 } from '../drawingml/word-art';
+import {
+	applyWordArtWarp,
+	wordArtFillElement,
+	wordArtShadowElement,
+} from '../drawingml/word-art-write';
 import { isOwnWordArtOutline, isOwnWordArtShadow } from '../drawingml/word-art-source';
 import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../xml/index';
 import type { DrawingAnchor } from './model';

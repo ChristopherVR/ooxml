@@ -8,7 +8,7 @@
  */
 import type { DrawingTextWarp } from '../text-model';
 import { readWarpAdjustments } from '../warp-adjustments';
-import { WARP_PRESET_DEFINITIONS } from './preset-definitions';
+import { WARP_PRESET_DEFINITIONS } from '../text-warp/preset-definitions';
 
 export type WarpHandleAxis = 'x' | 'y' | 'shift' | 'angle' | 'radius';
 

@@ -322,6 +322,8 @@ const shared = {
 		'opc/vba': 'opc/vba.ts',
 		'drawingml/index': 'drawingml/index.ts',
 		'drawingml/text-warp/index': 'drawingml/text-warp/index.ts',
+		'drawingml/picture-look/index': 'drawingml/picture-look/index.ts',
+		'drawingml/word-art-handles/index': 'drawingml/word-art-handles/index.ts',
 		'diagram/index': 'diagram/index.ts',
 		'diagram/builtin/index': 'diagram/builtin/index.ts',
 		'diagram/ui/index': 'diagram/ui/index.ts',

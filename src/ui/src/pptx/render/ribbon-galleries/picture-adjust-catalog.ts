@@ -14,4 +14,4 @@ export {
 	signedPercent,
 	TEMPERATURES_K,
 	WASHOUT_LUM,
-} from 'ooxml-core/drawingml';
+} from 'ooxml-core/drawingml/picture-look';

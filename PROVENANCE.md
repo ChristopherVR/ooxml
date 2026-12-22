@@ -3446,6 +3446,7 @@ re-exports the new one:
 
 - `src/core/drawingml/picture-adjust-catalog.ts`, from
   `src/ui/src/pptx/render/ribbon-galleries/picture-adjust-catalog.ts`, with the recolour keys added.
+  Editors import it from the `ooxml-core/drawingml/picture-look` subpath.
 - `src/ui/src/picture-segmentation.ts` and `picture-raster.ts`, from
   `src/ui/src/pptx/web-components/`, and `picture-removal.ts`, the marking surface of
   `picture-removal-dialog.ts` there without its dialog and worker.
@@ -3462,6 +3463,6 @@ each old module re-exports the new one:
   `glyph-trace-contour.ts`), from the `text-warp-` files of those names in
   `src/ui/src/pptx/render/`, made strict without a change of behaviour; `defaults.ts` holds three
   constants of `src/ui/src/pptx/constants.ts`.
-- `src/core/drawingml/word-art-gradient.ts`, the fill reader and writer of `word-art.ts` there,
-  extended to several stops and theme colours; `warp-adjustments.ts`, from `warpAdjustments` in
+- `src/core/drawingml/word-art-gradient.ts` and `word-art-write.ts`, the fill reader and writer of
+  `word-art.ts` there, extended to several stops and theme colours; `warp-adjustments.ts`, from `warpAdjustments` in
   `src/core/docx/pdf-export/pdf-text-warp.ts`.
