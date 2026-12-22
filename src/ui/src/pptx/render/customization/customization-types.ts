@@ -38,6 +38,8 @@ import type {
 	ViewerRegionId,
 	ViewerRegionRenderer,
 } from './customization-regions';
+import type { ViewerDialogHookMap } from './dialog-hooks';
+import type { RibbonControlRenderers } from './ribbon-control-regions-types';
 import type { RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
 import type { EditorCapabilities, EditorCapabilityId } from 'ooxml-core/embedding';
 
@@ -88,6 +90,11 @@ export interface RibbonCustomization {
 	 * `<tab>.<group>.<control>` (`home.font.bold`).
 	 */
 	hiddenButtons?: readonly (ToolbarButtonId | RibbonControlId)[];
+	/**
+	 * Host UI in the place of single ribbon controls, by id. A control that is
+	 * also hidden, or whose group or tab is, stays hidden.
+	 */
+	controls?: RibbonControlRenderers;
 }
 
 /** File > Options (the Settings dialog) customisation. */
@@ -264,6 +271,8 @@ export interface ViewerCustomization {
 	 * switches the browser's checker and the other commands stay disabled.
 	 */
 	proofing?: import('ooxml-core/embedding').ProofingProviders;
+	/** Headless hooks into a dialog: its starting draft, its validation and what it applies. */
+	dialogHooks?: ViewerDialogHookMap;
 	/** Host UI that replaces built-in regions (settings, inspector, panels, pages). */
 	regions?: ViewerRegions;
 }

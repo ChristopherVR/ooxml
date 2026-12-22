@@ -40,7 +40,7 @@ import type {
 	ViewerRegionRenderer,
 } from './customization-regions';
 import { resolveRegions } from './customization-resolve-regions';
-import { resolveRibbonCustomization } from './customization-resolve-ribbon';
+import { resolveRibbonControls, resolveRibbonCustomization } from './customization-resolve-ribbon';
 import type {
 	ViewerCapabilities,
 	OptionsPageId,
@@ -53,7 +53,9 @@ import type {
 	ViewerFeatureId,
 	ViewerPanelId,
 } from './customization-types';
+import type { ViewerDialogHookMap } from './dialog-hooks';
 import type { RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
+import type { RibbonControlRenderer } from './ribbon-control-regions-types';
 
 /** The normalised, set-based view of a customisation. Treat as immutable. */
 export interface ResolvedCustomization {
@@ -69,6 +71,10 @@ export interface ResolvedCustomization {
 	hiddenRibbonGroups: ReadonlySet<RibbonGroupId>;
 	/** Catalogued ribbon controls to hide (the `<tab>.<group>.<control>` part of `ribbon.hiddenButtons`). */
 	hiddenRibbonControls: ReadonlySet<RibbonControlId>;
+	/** Replaced ribbon controls (`ribbon.controls`), without the ones that are hidden. */
+	ribbonControls: ReadonlyMap<RibbonControlId, RibbonControlRenderer>;
+	/** The host's dialog hooks, as given. */
+	dialogHooks: ViewerDialogHookMap;
 	hiddenOptionsPages: ReadonlySet<OptionsPageId>;
 	hiddenOptionsSections: ReadonlySet<OptionsSectionId>;
 	hiddenSettings: ReadonlySet<OptionsSettingId>;
@@ -188,6 +194,8 @@ export function resolveCustomization(
 		hiddenContextualTabs: ribbon.contextualTabs,
 		hiddenRibbonGroups: ribbon.groups,
 		hiddenRibbonControls: ribbon.controls,
+		ribbonControls: resolveRibbonControls(c.ribbon?.controls, ribbon),
+		dialogHooks: c.dialogHooks ?? {},
 		hiddenOptionsPages: optionsPages,
 		hiddenOptionsSections: new Set(c.options?.hiddenSections ?? []),
 		hiddenSettings: new Set(c.options?.hiddenSettings ?? []),

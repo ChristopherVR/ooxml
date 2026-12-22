@@ -24,6 +24,7 @@ import { INSPECTOR_CARD_IDS } from './inspector-customization';
 import type { ResolvedCustomization } from './customization-resolve';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS } from './ribbon-control-ids';
 import type { RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
+import { RIBBON_CONTROL_REPLACED_ATTR } from './ribbon-control-regions-types';
 
 /** Attribute naming a ribbon group on its wrapper element. */
 export const RIBBON_GROUP_ATTR = 'data-ribbon-group';
@@ -72,7 +73,7 @@ export const RIBBON_CONTROL_ALIASES: Readonly<Record<string, readonly RibbonCont
 
 /** True unless the host hid this control, an alias that covers it, or the group it sits in. */
 export function isRibbonControlVisible(
-	resolved: ResolvedCustomization,
+	resolved: Pick<ResolvedCustomization, 'hiddenRibbonControls' | 'hiddenRibbonGroups'>,
 	id: RibbonControlId,
 ): boolean {
 	if (resolved.hiddenRibbonControls.has(id)) {
@@ -149,6 +150,10 @@ export function ribbonCustomizationCss(resolved: ResolvedCustomization, scope?: 
 				selectors.push(attrSelector(safeScope, RIBBON_CONTROL_ATTR, covered));
 			}
 		}
+	}
+	if (resolved.ribbonControls.size > 0) {
+		const prefix = safeScope ? `[${RIBBON_SCOPE_ATTR}="${safeScope}"] ` : '';
+		selectors.push(`${prefix}[${RIBBON_CONTROL_REPLACED_ATTR}]`);
 	}
 	const order = formatSectionOrderCss(resolved, safeScope);
 	if (selectors.length === 0) {

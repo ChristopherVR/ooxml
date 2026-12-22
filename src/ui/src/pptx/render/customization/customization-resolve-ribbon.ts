@@ -16,7 +16,12 @@ import { RIBBON_CONTEXTUAL_TABS } from '../toolbar-actions';
 import type { RibbonContextualTabId, ToolbarActionId } from '../toolbar-actions';
 import type { RibbonCustomization } from './customization-types';
 import type { RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
-import { isRibbonControlId, isRibbonGroupId } from './ribbon-control-visibility';
+import type { RibbonControlRenderer, RibbonControlRenderers } from './ribbon-control-regions-types';
+import {
+	isRibbonControlId,
+	isRibbonControlVisible,
+	isRibbonGroupId,
+} from './ribbon-control-visibility';
 
 /**
  * Legacy toolbar-button ids that are also catalogued ribbon controls: the
@@ -77,4 +82,19 @@ export function resolveRibbonCustomization(
 		}
 	}
 	return { actions, contextualTabs, groups, controls };
+}
+
+/** The replaced controls that still show; `hidden` holds everything the host's rules hid. */
+export function resolveRibbonControls(
+	renderers: RibbonControlRenderers | undefined,
+	hidden: ResolvedRibbonCustomization,
+): Map<RibbonControlId, RibbonControlRenderer> {
+	const controls = new Map<RibbonControlId, RibbonControlRenderer>();
+	const resolved = { hiddenRibbonControls: hidden.controls, hiddenRibbonGroups: hidden.groups };
+	for (const [id, renderer] of Object.entries(renderers ?? {})) {
+		if (renderer && isRibbonControlId(id) && isRibbonControlVisible(resolved, id)) {
+			controls.set(id, renderer);
+		}
+	}
+	return controls;
 }
