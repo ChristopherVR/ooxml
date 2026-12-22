@@ -1,4 +1,4 @@
-import type { PptxTableCellStyle } from '../core/types/table';
+import type { PptxTableCell, PptxTableCellStyle, PptxTableRow } from '../core/types/table';
 import { svgAttributes as attrs } from './svg-xml';
 
 export interface SvgCellBox {
@@ -103,10 +103,50 @@ export interface CellSpan {
 	columns: number;
 }
 
+const clampSpan = (span: number | undefined, most: number) =>
+	Math.max(1, Math.min(most, Number.isFinite(span) ? Math.floor(span ?? 1) : 1));
+
+/**
+ * The cells that are drawn and the grid each covers. A span ends at the edge of the grid and at the
+ * first cell that no merge hides, whatever number the file gives, so no two cells overlap and the
+ * work on all spans together is that of the grid. A span also covers cells that short rows leave
+ * out, up to a number no real table reaches.
+ */
+export function svgTableCells(
+	rows: readonly PptxTableRow[],
+	columnCount: number,
+): { cell: PptxTableCell; span: CellSpan }[] {
+	/** By column, the first row that no cell above reaches. */
+	const free: number[] = [];
+	let missing = 1_000_000;
+	const hidden = (row: number, column: number) => {
+		const cell = rows[row]?.cells[column];
+		return cell ? !!(cell.hMerge || cell.vMerge) : missing-- > 0;
+	};
+	return rows.flatMap(({ cells }, row) =>
+		cells.flatMap((cell, column) => {
+			if (cell.hMerge || cell.vMerge) return [];
+			const right = column + clampSpan(cell.gridSpan, columnCount - column);
+			const bottom = row + clampSpan(cell.rowSpan, rows.length - row);
+			let end = column + 1;
+			while (end < right && hidden(row, end) && (free[end] ?? 0) <= row) end++;
+			const span = { row, column, rows: 0, columns: end - column };
+			let clear = true;
+			do {
+				span.rows++;
+				for (let at = column; at < end && clear; at++) clear = hidden(row + span.rows, at);
+			} while (clear && row + span.rows < bottom);
+			for (let at = column; at < end; at++) free[at] = row + span.rows;
+			return [{ cell, span }];
+		}),
+	);
+}
+
 /**
  * The lines of a table. Two cells share every inner edge and each may name a line for it, so an
  * edge is settled once: a cell's own line beats one from the table style, then the style part of
- * higher precedence, then the wider line, then the cell below or to the right.
+ * higher precedence, then the wider line, then the cell the file names later. Columns count from the
+ * left, also in a right-to-left table: a cell's left line is the one on its left side.
  */
 export class SvgTableEdges {
 	/** By row line (`across`) or column line (`down`), then by the unit along it. */

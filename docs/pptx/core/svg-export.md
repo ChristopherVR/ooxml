@@ -26,21 +26,22 @@ const { svgs, slideIndices, warnings } = await exportDeckSvg(data, { slideIndice
 for (const { message, slides } of warnings) console.warn(message, slides);
 ```
 
-| Option              | Default               | Purpose                                                                         |
-| ------------------- | --------------------- | ------------------------------------------------------------------------------- |
-| `includeHidden`     | `false`               | Include hidden slides. A hidden slide named in `slideIndices` needs it as well. |
-| `slideIndices`      | all                   | 0-based slides to export.                                                       |
-| `defaultFontFamily` | the theme's body font | Font of text that names none.                                                   |
-| `defaultFontSize`   | 24                    | Size in CSS pixels of text that names none.                                     |
-| `now`               | the current time      | The date that date and time fields show.                                        |
-| `idPrefix`          | none                  | Becomes part of every id, so that slides of several decks fit in one page.      |
-| `limits`            | see below             | Lower `elements` and `characters` limits for the markup.                        |
+| Option              | Default               | Purpose                                                                                                                                                  |
+| ------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `includeHidden`     | `false`               | Include hidden slides. A hidden slide named in `slideIndices` needs it as well.                                                                          |
+| `slideIndices`      | all                   | 0-based slides to export.                                                                                                                                |
+| `defaultFontFamily` | the theme's body font | Font of text that names none.                                                                                                                            |
+| `defaultFontSize`   | 24                    | Size in CSS pixels of text that names none.                                                                                                              |
+| `now`               | the current time      | The date that date and time fields show.                                                                                                                 |
+| `idPrefix`          | none                  | Becomes part of every id, so that slides of several decks fit in one page. ASCII letters, digits, `_` and `-` only: anything else throws a `RangeError`. |
+| `limits`            | see below             | Lower `elements` and `characters` limits for the markup.                                                                                                 |
 
 Compared with `SvgExporter.exportAll` it adds:
 
 - table style fills, borders and text, table backgrounds, cell gradients, patterns, pictures and diagonal lines;
 - charts drawn by the chart painter the PDF export uses, with axes, gridlines, legends and data labels;
-- each shared table edge drawn once, a cell's own line before one of the table style, and rows that grow to hold their text;
+- each shared table edge drawn once, a cell's own line before one of the table style, and rows that grow to hold their text (when a font has no measured widths, a row that looks one line too low keeps its saved height);
+- right-to-left tables, with their first column at the right;
 - text placed inside the shape's text rectangle and insets, with vertical anchoring, autofit, paragraph spacing, indents and field values;
 - equations, superscripts and subscripts, highlights, text outlines and gradients, underline styles, and right-to-left lines;
 - fallback fonts, so that a missing Office font becomes a similar one.
@@ -72,24 +73,26 @@ class SvgExporter {
 
 ## `SvgExportOptions`
 
-| Field                     | Type                               | Default         | Purpose                                                                                                      |
-| ------------------------- | ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `includeHidden`           | `boolean`                          | `false`         | Include hidden slides when exporting all.                                                                    |
-| `slideIndices`            | `number[]`                         | -               | 0-based indices to export (`exportAll` only). Omit for all.                                                  |
-| `defaultFontFamily`       | `string`                           | `'Arial'`       | Fallback font family when an element specifies no font.                                                      |
-| `defaultFontSize`         | `number`                           | `18`            | Fallback font size in CSS pixels when an element specifies no size.                                          |
-| `transparentBackground`   | `boolean`                          | `false`         | Omits the slide background, for a transparent Zoom preview.                                                  |
-| `backgroundPictureTiling` | `boolean`                          | `false`         | Writes background picture tiles as separate elements, as the PDF writer expects.                             |
-| `hyperlinkColor`          | `string`                           | theme colour    | Colour for linked runs that have no authored colour override.                                                |
-| `wrapSmartArtLabels`      | `boolean`                          | `false`         | Reflows SmartArt text in its authored frame when the host supplies the presentation fonts.                   |
-| `physicalTextSize`        | `boolean`                          | `false`         | Applies text box insets and shrink-to-fit, for a physical-size export.                                       |
-| `textPaths`               | `boolean`                          | `true`          | Set `false` to disable WordArt text paths and envelopes, for consumers that only understand positioned text. |
-| `measureText`             | `SvgTextMeasurer`                  | measured tables | Host font metrics. Headless exports fall back to the measured font tables.                                   |
-| `hasSymbolGlyph`          | `(family, character) => boolean`   | -               | Tells whether the output can draw a bullet with a native symbol font.                                        |
-| `substituteTextWidth`     | `SvgTextWidthOverride`             | -               | The authored advance to keep when a run is drawn with a substitute font.                                     |
-| `fieldText`               | `(segment) => string`              | -               | Resolves an authored text field (such as a slide number) for this slide.                                     |
-| `chartSvg`                | `(element) => string \| undefined` | default drawing | Supplies a chart's own SVG markup. An omitted result uses the default drawing.                               |
-| `onPlaceholder`           | `(kind) => void`                   | -               | Reports each element whose drawing falls back to a placeholder.                                              |
+| Field                     | Type                               | Default                                | Purpose                                                                                                                             |
+| ------------------------- | ---------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `includeHidden`           | `boolean`                          | `false`                                | Include hidden slides when exporting all.                                                                                           |
+| `slideIndices`            | `number[]`                         | -                                      | 0-based indices to export (`exportAll` only). Omit for all.                                                                         |
+| `defaultFontFamily`       | `string`                           | `'Arial'`                              | Fallback font family when an element specifies no font.                                                                             |
+| `defaultFontSize`         | `number`                           | `18`                                   | Fallback font size in CSS pixels when an element specifies no size.                                                                 |
+| `transparentBackground`   | `boolean`                          | `false`                                | Omits the slide background, for a transparent Zoom preview.                                                                         |
+| `backgroundPictureTiling` | `boolean`                          | `false`                                | Writes background picture tiles as separate elements, as the PDF writer expects.                                                    |
+| `hyperlinkColor`          | `string`                           | theme colour                           | Colour for linked runs that have no authored colour override.                                                                       |
+| `wrapSmartArtLabels`      | `boolean`                          | `false`                                | Reflows SmartArt text in its authored frame when the host supplies the presentation fonts.                                          |
+| `physicalTextSize`        | `boolean`                          | `false`                                | Applies text box insets and shrink-to-fit, for a physical-size export.                                                              |
+| `textPaths`               | `boolean`                          | `true`                                 | Set `false` to disable WordArt text paths and envelopes, for consumers that only understand positioned text.                        |
+| `measureText`             | `SvgTextMeasurer`                  | measured tables                        | Host font metrics. Headless exports fall back to the measured font tables.                                                          |
+| `knowsTextWidth`          | `(text, font) => boolean`          | whether `measureText` returns a number | Tells whether `measureText` knows the font the deck names. A table row grows by a single line only for text whose widths are known. |
+| `idNamespace`             | `number \| string`                 | element count                          | Part of every id. ASCII letters, digits, `_` and `-` only: `exportSlide` throws a `RangeError` for anything else.                   |
+| `hasSymbolGlyph`          | `(family, character) => boolean`   | -                                      | Tells whether the output can draw a bullet with a native symbol font.                                                               |
+| `substituteTextWidth`     | `SvgTextWidthOverride`             | -                                      | The authored advance to keep when a run is drawn with a substitute font.                                                            |
+| `fieldText`               | `(segment) => string`              | -                                      | Resolves an authored text field (such as a slide number) for this slide.                                                            |
+| `chartSvg`                | `(element) => string \| undefined` | default drawing                        | Supplies a chart's own SVG markup. An omitted result uses the default drawing.                                                      |
+| `onPlaceholder`           | `(kind) => void`                   | -                                      | Reports each element whose drawing falls back to a placeholder.                                                                     |
 
 ## What gets rendered
 

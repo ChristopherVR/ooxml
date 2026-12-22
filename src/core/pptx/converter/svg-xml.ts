@@ -44,22 +44,24 @@ function isSafeValue(name: string, value: string): boolean {
 	return !NUMBERS.test(name) || !/NaN|Infinity|undefined/u.test(value);
 }
 
+/** A refused value is left out, except a fill: SVG paints a missing one black. */
+const refused = (name: string) => (name === 'fill' ? ' fill="none"' : '');
+
 /** Encode values for a fixed set of trusted SVG attribute names at the render site. */
 export function svgAttributes(map: Record<string, string | number | undefined>): string {
 	let out = '';
 	for (const [k, v] of Object.entries(map)) {
-		if (v !== undefined && v !== '' && isSafeValue(k, String(v))) {
-			out += ` ${k}="${escapeSvgXml(String(v))}"`;
-		}
+		if (v !== undefined && v !== '')
+			out += isSafeValue(k, String(v)) ? ` ${k}="${escapeSvgXml(String(v))}"` : refused(k);
 	}
 	return out;
 }
 
 /**
  * Markup whose attributes were written out by a painter of its own, without the values
- * {@link svgAttributes} would have left out. The values are expected to be escaped already.
+ * {@link svgAttributes} would have refused. The values are expected to be escaped already.
  */
 export const withSafeSvgValues = (markup: string): string =>
 	markup.replace(/ ([\w-]+)="([^"<>]*)"/gu, (attribute, name: string, value: string) =>
-		isSafeValue(name, value) ? attribute : '',
+		isSafeValue(name, value) ? attribute : refused(name),
 	);

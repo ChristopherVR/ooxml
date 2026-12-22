@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { PptxTableCell } from '../core/types/table';
 import type { PptxElement } from '../core/types/elements';
-import { SvgExporter } from './SvgExporter';
+import { SvgExporter, type SvgExportOptions } from './SvgExporter';
+import { svgTableCells } from './svg-table-cell';
 import { withStaticTableStyles } from './static-table-style';
 
 type CellStyle = NonNullable<PptxTableCell['style']>;
@@ -17,7 +18,12 @@ const styleMap = {
 };
 
 /** The lines of a 2 x 2 table of 100 px squares, as `x1,y1,x2,y2 colour width`. */
-function lines(cells: CellStyle[][], table: object = {}, texts?: string[][]) {
+function lines(
+	cells: CellStyle[][],
+	table: object = {},
+	texts?: string[][],
+	options: SvgExportOptions = {},
+) {
 	const element = {
 		id: 'table',
 		type: 'table',
@@ -40,7 +46,7 @@ function lines(cells: CellStyle[][], table: object = {}, texts?: string[][]) {
 		{ tableStyleMap: styleMap } as never,
 		() => {},
 	);
-	const svg = SvgExporter.exportSlide(slide, 200, 200, { physicalTextSize: true });
+	const svg = SvgExporter.exportSlide(slide, 200, 200, { physicalTextSize: true, ...options });
 	return {
 		svg,
 		lines: [
@@ -129,4 +135,115 @@ it('makes room for text that needs more height than its row has', () => {
 	);
 	const top = /translate\(0 ([\d.]+)\)"><text[^>]*>(?:<tspan[^>]*>)?Below/u.exec(svg)?.[1];
 	expect(Number(top)).toBeGreaterThan(130);
+});
+
+const cell = (more: Partial<PptxTableCell> = {}) => ({ text: '', ...more }) as PptxTableCell;
+const spans = (cells: PptxTableCell[][], columns: number) =>
+	svgTableCells(
+		cells.map((row) => ({ cells: row })),
+		columns,
+	).map(({ span }) => [span.row, span.column, span.rows, span.columns]);
+
+it('gives a merged cell its whole block and ends a span at the first cell that shows', () => {
+	const merged = [
+		[cell({ gridSpan: 2, rowSpan: 2 }), cell({ hMerge: true }), cell()],
+		[cell({ vMerge: true }), cell({ hMerge: true, vMerge: true }), cell()],
+	];
+	expect(spans(merged, 3)).toEqual([
+		[0, 0, 2, 2],
+		[0, 2, 1, 1],
+		[1, 2, 1, 1],
+	]);
+	const overlapping = [
+		[cell({ rowSpan: 99_999, gridSpan: 99_999 }), cell()],
+		[cell({ vMerge: true }), cell()],
+		[cell(), cell()],
+	];
+	expect(spans(overlapping, 2)).toEqual([
+		[0, 0, 2, 1],
+		[0, 1, 1, 1],
+		[1, 1, 1, 1],
+		[2, 0, 1, 1],
+		[2, 1, 1, 1],
+	]);
+});
+
+it('gives no grid unit to two spans that reach it from above and from the left', () => {
+	const cells = [
+		[cell(), cell({ rowSpan: 2 })],
+		[cell({ gridSpan: 2 }), cell({ vMerge: true })],
+	];
+	expect(spans(cells, 2)).toEqual([
+		[0, 0, 1, 1],
+		[0, 1, 2, 1],
+		[1, 0, 1, 1],
+	]);
+});
+
+it('draws a right-to-left table from the right and keeps the sides of a cell', () => {
+	const left = { borderLeftColor: '#FF0000', borderLeftWidth: 4 };
+	const { svg, lines: drawn } = lines(
+		[
+			[left, {}],
+			[{}, {}],
+		],
+		{ rtl: true, columnWidths: [0.25, 0.75] },
+		[
+			['A', 'B'],
+			['', ''],
+		],
+	);
+	// The first column is the 50 px at the right; its own left line is the inner edge.
+	expect(svg).toMatch(/translate\(150 0\)"><text[^>]*>(?:<tspan[^>]*>)?A/u);
+	expect(svg).toMatch(/translate\(0 0\)"><text[^>]*>(?:<tspan[^>]*>)?B/u);
+	expect(drawn).toContain('150,0,150,100 #FF0000 4');
+});
+
+it('styles the first column of a right-to-left table at the right', () => {
+	const element = {
+		id: 'table',
+		type: 'table',
+		x: 0,
+		y: 0,
+		width: 200,
+		height: 100,
+		tableData: {
+			rtl: true,
+			columnWidths: [0.5, 0.5],
+			rows: [{ height: 100, cells: [cell({ style: { backgroundColor: '#112233' } }), cell()] }],
+		},
+	} as unknown as PptxElement;
+	const svg = SvgExporter.exportSlide(
+		{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [element] },
+		200,
+		100,
+		{ physicalTextSize: true },
+	);
+	expect(svg).toMatch(/<rect x="100" y="0" width="100" height="100" fill="#112233"/u);
+});
+
+it('grows a row by one line only when the widths of its text are known', () => {
+	// Two lines of 24 px text need 57.6 px and the insets 9.6: one line more than the row has.
+	const below = (measured: boolean) => {
+		const { svg } = lines(
+			[
+				[{}, {}],
+				[{}, {}],
+			],
+			{
+				rows: [
+					{ height: 40, cells: [cell({ text: 'aaa bbb' }), cell()] },
+					{ height: 40, cells: [cell({ text: 'Below' }), cell()] },
+				],
+			},
+			undefined,
+			{
+				measureText: (text, { size }) => (text.length * size) / 2,
+				knowsTextWidth: () => measured,
+			},
+		);
+		return Number(/translate\(0 ([\d.]+)\)"><text[^>]*>(?:<tspan[^>]*>)?Below/u.exec(svg)?.[1]);
+	};
+	expect(below(false)).toBe(40);
+	expect(below(true)).toBeGreaterThan(60);
 });

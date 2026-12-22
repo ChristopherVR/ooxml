@@ -10,6 +10,7 @@ import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { deckPictureInliner, inlineSlidePictures } from './deck-svg-pictures';
 import { usesStaticChart } from './static-chart-types';
 import { svgDecorationStyle } from './svg-decoration-style';
+import { drawPlacedLine } from './svg-placed-line';
 import { unpaintedFormatting } from './svg-unpainted';
 import { withoutIllegalXml } from './svg-xml';
 import { SvgExporter, TOO_DEEP, type SvgMarkupLimits } from './SvgExporter';
@@ -50,7 +51,7 @@ export interface DeckSvgOptions {
 	now?: Date | undefined;
 	/**
 	 * Becomes part of every id in the files, so that the slides of several decks can be placed in one page.
-	 * ASCII letters, digits, `_` and `-`.
+	 * ASCII letters, digits, `_` and `-`; any other character is a RangeError.
 	 */
 	idPrefix?: string | undefined;
 	/** Lower limits for the markup, for tests and hosts with less memory. */
@@ -141,6 +142,7 @@ export async function exportDeckSvg(
 			physicalTextSize: true,
 			forBrowser: true,
 			decorationStyle: svgDecorationStyle,
+			placedLine: drawPlacedLine,
 			...(equations && {
 				equation: (source, size, scale) =>
 					equations.drawPptxEquation(source, size, scale) ??

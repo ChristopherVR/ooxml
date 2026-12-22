@@ -33,6 +33,7 @@ import { svgPictureFill } from './svg-picture-fill';
 import {
 	hasSvgCellBorders,
 	svgCellDiagonals,
+	svgTableCells,
 	SvgTableEdges,
 	type CellSpan,
 } from './svg-table-cell';
@@ -58,6 +59,7 @@ import {
 	type SvgTextMeasurer,
 	type SvgTextWidthOverride,
 } from './svg-text-lines';
+import type { drawPlacedLine } from './svg-placed-line';
 import { layoutSvgParagraphs, type SvgPhysicalTextLine } from './svg-text-paragraphs';
 import {
 	renderChartSvg,
@@ -112,6 +114,11 @@ export interface SvgExportOptions {
 	defaultFontSize?: number | undefined;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
+	/**
+	 * Whether `measureText` knows the font the deck names, so that the text wraps where it did there.
+	 * Default: whether it returns a finite number.
+	 */
+	knowsTextWidth?: (...args: Parameters<SvgTextMeasurer>) => boolean;
 	/** Whether the output can draw a bullet with the requested native symbol font. */
 	hasSymbolGlyph?: (family: string, character: string) => boolean;
 	/** The authored advance to preserve when drawing a run with a substitute font. */
@@ -135,6 +142,8 @@ export interface SvgExportOptions {
 	forBrowser?: boolean;
 	/** CSS for underline and strike styles that `text-decoration` alone cannot name. */
 	decorationStyle?: (style: TextStyle, underline: boolean) => string | undefined;
+	/** Draws a line that holds highlights or equations, which `equation` needs as well. */
+	placedLine?: typeof drawPlacedLine;
 	/** Draws an equation. Without it the equation's stand-in text is written. */
 	equation?: SvgEquationPainter;
 	/** Leave out each object that would take the slide past these bounds, and report it. */
@@ -146,7 +155,7 @@ export interface SvgExportOptions {
 	onUsed?: (used: SvgMarkupLimits) => void;
 	/**
 	 * Tells two slides' paint and clip ids apart when both documents end up in one page. Text may
-	 * hold ASCII letters, digits, `_` and `-`.
+	 * hold ASCII letters, digits, `_` and `-`; any other character is a RangeError.
 	 */
 	idNamespace?: number | string;
 	/** Reports formatting or content that the drawing leaves out, in words. */
@@ -174,6 +183,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontSize:
 			opts?.defaultFontSize ?? (opts?.physicalTextSize ? DEFAULT_TEXT_FONT_SIZE : 18),
 		measureText: opts?.measureText,
+		knowsTextWidth: opts?.knowsTextWidth,
 		hasSymbolGlyph: opts?.hasSymbolGlyph,
 		substituteTextWidth: opts?.substituteTextWidth,
 		wrapSmartArtLabels: opts?.wrapSmartArtLabels === true,
@@ -183,6 +193,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		forBrowser: opts?.forBrowser === true,
 		equation: opts?.equation,
 		decorationStyle: opts?.decorationStyle,
+		placedLine: opts?.placedLine,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
 		onPlaceholder: opts?.onPlaceholder,
@@ -593,8 +604,8 @@ function renderText(
 	el: PptxElement,
 	defaults: ReturnType<typeof resolveDefaults>,
 	ctx?: RenderContext,
-	/** Told how high the text is, its insets included, when it is set horizontally. */
-	onHeight?: (height: number) => void,
+	/** Told how high the text is, its insets included, and a line of it, when it is horizontal. */
+	onHeight?: (height: number, line: number) => void,
 ): string {
 	if (el.type !== 'text' && el.type !== 'shape' && el.type !== 'connector') {
 		return '';
@@ -890,10 +901,13 @@ function renderText(
 			bodyStyle: style,
 			lineSpacingReduction,
 		};
-		if (onHeight && !sideways)
+		if (onHeight && !sideways) {
+			const total = svgTextHeight(lines, geometry);
 			onHeight(
-				svgTextHeight(lines, geometry) + (style?.bodyInsetTop ?? 0) + (style?.bodyInsetBottom ?? 0),
+				total + (style?.bodyInsetTop ?? 0) + (style?.bodyInsetBottom ?? 0),
+				total / lines.length,
 			);
+		}
 		const baselines = svgTextBaselines(lines, geometry);
 		const drawRuns = (
 			runs: readonly TextSegment[],
@@ -914,46 +928,16 @@ function renderText(
 		const drawLine = (line: SvgPhysicalTextLine, baseline: number) => {
 			const { runs, x, anchor } = line;
 			const rtl = defaults.forBrowser && line.rtl;
-			const marked = defaults.forBrowser && runs.some((run) => run.style.highlightColor);
-			if (!marked && !runs.some((run) => (run as SvgTextSegment).drawing))
-				return drawRuns(runs, x, anchor, baseline, rtl);
-			// Highlights and equations are not text: they are placed by the measured advances.
-			const widths = runs.map((run) =>
-				measureSvgTextRun(run.text, run, fontSize, fontFamily, defaults.measureText),
-			);
-			const total = widths.reduce((sum, width) => sum + width, 0);
-			const from = anchor === 'middle' ? x - total / 2 : anchor === 'end' ? x - total : x;
-			let before = 0;
-			const lefts = widths.map((width) => {
-				const at = rtl ? from + total - before - width : from + before;
-				before += width;
-				return at;
-			});
-			const highlights = runs.map((run, index) => {
-				const size = run.style.fontSize ?? fontSize;
-				return marked && run.style.highlightColor && run.text
-					? `<rect${attrs({
-							x: lefts[index],
-							y: baseline - size * 0.95,
-							width: widths[index],
-							height: size * POWERPOINT_SINGLE_LINE_PITCH,
-							fill: run.style.highlightColor,
-						})} />`
-					: '';
-			});
-			if (!runs.some((run) => (run as SvgTextSegment).drawing))
-				return highlights.join('') + drawRuns(runs, x, anchor, baseline, rtl);
-			const pieces = runs.map((run, index) => {
-				const { drawing } = run as SvgTextSegment;
-				const left = at(lefts, index);
-				if (!drawing)
-					return run.text
-						? drawRuns([run], left, 'start', baseline, rtl && isRightToLeft(run.text))
-						: '';
-				const top = baseline + drawing.descentPx - drawing.heightPx;
-				return `<g${attrs({ transform: `translate(${left} ${top})`, color: drawing.color ?? run.style.color ?? color })}>${drawing.svg}</g>`;
-			});
-			return highlights.join('') + pieces.join('');
+			return defaults.placedLine &&
+				runs.some((run) => run.style.highlightColor || (run as SvgTextSegment).drawing)
+				? defaults.placedLine(
+						{ runs, x, anchor, baseline, rtl, fontSize, color },
+						runs.map((run) =>
+							measureSvgTextRun(run.text, run, fontSize, fontFamily, defaults.measureText),
+						),
+						drawRuns,
+					)
+				: drawRuns(runs, x, anchor, baseline, rtl);
 		};
 		return orient(
 			lines
@@ -985,11 +969,6 @@ function renderText(
 			'</text>',
 	);
 }
-
-const isRightToLeft = (text: string) =>
-	/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(
-		text,
-	);
 
 function renderShapeShadow(
 	body: string,
@@ -1466,9 +1445,12 @@ function renderTable(
 		(most, row) => Math.max(most, row.cells.length),
 		columnWidths.length,
 	);
+	/** Columns are counted from the left; a right-to-left table has its first one at the right. */
+	const fromLeft = (column: number, count = 1) =>
+		tableData.rtl ? columnCount - column - count : column;
 	const columns = [0];
 	const columnWidth = (column: number) => {
-		const share = columnWidths[column] ?? 1 / columnCount;
+		const share = columnWidths[fromLeft(column)] ?? 1 / columnCount;
 		return (Number.isFinite(share) ? share : 0) * el.width;
 	};
 	for (let ci = 0; ci < columnCount; ci++) columns.push(at(columns, ci) + columnWidth(ci));
@@ -1476,21 +1458,12 @@ function renderTable(
 		height !== undefined && Number.isFinite(height) ? height : el.height / rows.length,
 	);
 
-	const cells = rows.flatMap((row, ri) =>
-		row.cells.flatMap((cell, ci) => {
-			if (cell.vMerge || cell.hMerge) return [];
-			// A span cannot reach past the grid, whatever number the file gives.
-			const span: CellSpan = {
-				row: ri,
-				column: ci,
-				rows: clampSpan(cell.rowSpan, rows.length - ri),
-				columns: clampSpan(cell.gridSpan, columnCount - ci),
-			};
-			let width = 0;
-			for (let column = ci; column < ci + span.columns; column++) width += columnWidth(column);
-			return [{ cell, span, width }];
-		}),
-	);
+	const cells = svgTableCells(rows, columnCount).map(({ cell, span }) => {
+		span.column = fromLeft(span.column, span.columns);
+		let width = 0;
+		for (let unit = 0; unit < span.columns; unit++) width += columnWidth(span.column + unit);
+		return { cell, span, width };
+	});
 	const spanHeight = ({ row, rows: count }: CellSpan) =>
 		heights.slice(row, row + count).reduce((sum, height) => sum + height, 0);
 
@@ -1502,22 +1475,34 @@ function renderTable(
 			if (!cell.text && !cell.textSegments?.length) continue;
 			const height = spanHeight(span);
 			let needed = 0;
+			let line = 0;
+			let guessed = false;
 			const fontSize = cellFontSize(cell.style, tableData.defaultCellFontSize, defaults);
 			const markup = renderCellText(
 				el,
 				cell,
 				fontSize,
 				{ width, height },
-				defaults,
+				{
+					...defaults,
+					measureText(text, font) {
+						const advance = defaults.measureText?.(text, font) ?? NaN;
+						guessed ||= !(defaults.knowsTextWidth?.(text, font) ?? Number.isFinite(advance));
+						return advance;
+					},
+				},
 				ctx,
-				(total) => {
+				(total, average) => {
 					needed = total;
+					line = average;
 				},
 			);
 			texts.set(cell, { markup, height });
 			budget.spend(markup);
-			// Less than half a line is a difference between font measurements, not another line.
-			if (needed - height > fontSize / 2) heights[lastRow(span)]! += needed - height;
+			// Less than half a line is a difference between font measurements, not another line. With
+			// guessed widths a whole line can be: the text may have wrapped once too often.
+			if (needed - height > line * (guessed ? 1.4 : 0.4))
+				heights[lastRow(span)]! += needed - height;
 		}
 	}
 	const tops = [0];
@@ -1603,9 +1588,6 @@ function renderTable(
 	return parts.join('') + edges.markup(columns, tops, strokeDashArray) + diagonals.join('');
 }
 
-const clampSpan = (span: number | undefined, most: number) =>
-	Math.max(1, Math.min(most, Number.isFinite(span) ? Math.floor(span ?? 1) : 1));
-
 /** Table-cell sizes are stored in points, while the SVG viewBox uses CSS pixels. */
 function cellFontSize(
 	style: PptxTableCellStyle | undefined,
@@ -1623,7 +1605,7 @@ function renderCellText(
 	box: { width: number; height: number },
 	defaults: ReturnType<typeof resolveDefaults>,
 	ctx: RenderContext,
-	onHeight?: (height: number) => void,
+	onHeight?: (height: number, line: number) => void,
 ): string {
 	const own = cell.style;
 	const style: TextStyle = {
@@ -2052,7 +2034,8 @@ export class SvgExporter {
 	 * @param height - SVG viewport height (pixels).
 	 * @param options - Optional export settings.
 	 * @returns A complete SVG document as a string.
-	 * @throws RangeError when either viewport dimension is not a positive finite number.
+	 * @throws RangeError when either viewport dimension is not a positive finite number, or when
+	 * `idNamespace` holds a character other than an ASCII letter, a digit, `_` or `-`.
 	 */
 	static exportSlide(
 		slide: PptxSlide,

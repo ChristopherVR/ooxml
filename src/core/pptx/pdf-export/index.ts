@@ -192,6 +192,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					measureText: (text, style) =>
 						substituteTextWidth(text, style) ?? staticPdfText(text, style, fonts).width,
 					substituteTextWidth,
+					knowsTextWidth: (text, style) =>
+						fonts.has(style.family) || substituteTextWidth(text, style) !== undefined,
 					hasSymbolGlyph(family, character) {
 						const code = character.codePointAt(0);
 						if (code === undefined || !fonts.has(family)) return false;

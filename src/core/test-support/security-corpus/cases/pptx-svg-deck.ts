@@ -296,6 +296,63 @@ export const cases: readonly SecurityCase[] = [
 		expected: { small: true, reported: 1 },
 	},
 	{
+		name: 'table cells whose spans overlap cost no more than the grid',
+		limits: { ms: 4_000, heapMb: 384 },
+		async run() {
+			const style = { borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1 };
+			const cells = Array.from({ length: 20 }, () => ({
+				text: '',
+				rowSpan: 99_999,
+				gridSpan: 99_999,
+				style,
+			}));
+			const table = (rows: object[], columns: number) => ({
+				...box,
+				type: 'table',
+				tableData: { columnWidths: Array.from({ length: columns }, () => 1 / columns), rows },
+			});
+			const overlapping = table(
+				Array.from({ length: 5_000 }, () => ({ height: 1, cells })),
+				20,
+			);
+			// Rows without cells: one span covers a grid far larger than the file.
+			const sparse = table(
+				Array.from({ length: 50_000 }, (_, row) => ({
+					height: 1,
+					cells: row ? [] : cells.slice(0, 1),
+				})),
+				50_000,
+			);
+			const { svgs } = await exportDeckSvg(deckOf(slideOf([overlapping, sparse])));
+			const pdf = SvgExporter.exportSlide(slideOf([overlapping, sparse]), 320, 200, {
+				physicalTextSize: true,
+				textPaths: false,
+			});
+			return { svg: svgs[0]?.includes('<line'), pdf: pdf.includes('<line') };
+		},
+		expected: { svg: true, pdf: true },
+	},
+	{
+		name: 'a refused fill is not painted black',
+		limits: { ms: 1_000, heapMb: 64 },
+		run() {
+			const svg = SvgExporter.exportSlide(
+				slideOf([
+					{
+						...box,
+						type: 'shape',
+						shapeType: 'rect',
+						shapeStyle: { fillColor: 'url(http://pptx.test/paint#a)' },
+					},
+				]),
+				320,
+				200,
+			);
+			return { none: svg.includes('fill="none"'), active: active(svg) };
+		},
+		expected: { none: true, active: [] },
+	},
+	{
 		name: 'groups nested without end cost only themselves',
 		limits: { ms: 2_000, heapMb: 128 },
 		async run() {
