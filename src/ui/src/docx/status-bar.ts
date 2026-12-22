@@ -1,5 +1,5 @@
 import { DOCUMENT_VIEWS, isDocumentView, type DocumentView } from './document-views';
-import { defineStatusBar, defineZoomSlider } from '../controls';
+import { defineStatusBar, defineZoomSlider } from '../controls-chrome';
 import type { OfficeStatusBarState } from '../controls';
 import { registerIcon } from '../icons';
 import {

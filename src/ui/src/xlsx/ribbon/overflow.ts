@@ -3,7 +3,7 @@
  * `createRibbonOverflow` of ooxml-ui; this supplies Excel's icons and command selector.
  */
 import { normalizeEditorLocale, translate } from 'ooxml-core/xlsx/ui';
-import { createRibbonOverflow } from '../../controls';
+import { createRibbonOverflow } from '../../controls-chrome';
 import { setLargeCaption } from './caption';
 import { ribbonIcon } from './icons';
 

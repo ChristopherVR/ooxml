@@ -6,10 +6,12 @@ import {
 	personalizeSection,
 	unavailableCategory,
 	userInterfaceSection,
-	type OfficeOptionCategory,
-	type OfficeOptionValues,
-	type OfficeOptionsLabels,
-	type OptionsContext,
+} from '../../controls-chrome';
+import type {
+	OfficeOptionCategory,
+	OfficeOptionValues,
+	OfficeOptionsLabels,
+	OptionsContext,
 } from '../../controls';
 import { ERROR_RULES, type ErrorRule } from 'ooxml-core/xlsx';
 import { auditState, setErrorRules } from 'ooxml-core/xlsx/ui';

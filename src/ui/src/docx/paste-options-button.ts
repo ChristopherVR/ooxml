@@ -5,7 +5,8 @@
  */
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { defineContextMenu, type OfficeMenuItem, type OfficeMenuState } from '../controls';
+import { defineContextMenu } from '../controls-chrome';
+import type { OfficeMenuItem, OfficeMenuState } from '../controls';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 import {
 	applyPasteOption,

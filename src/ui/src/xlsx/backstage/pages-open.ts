@@ -1,9 +1,6 @@
 /** File > Open: this device, plus one place per cloud provider the host passed. */
-import {
-	defineOpenPlaces,
-	type OfficeCloudFileOpenEvent,
-	type OfficeUiOpenPlaces,
-} from '../../controls';
+import { defineOpenPlaces } from '../../controls-chrome';
+import type { OfficeCloudFileOpenEvent, OfficeUiOpenPlaces } from '../../controls';
 import { cloudLabels } from './cloud-labels';
 import { heading, paragraph, primary, runFile, type PageContext } from './parts';
 

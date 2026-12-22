@@ -34,7 +34,7 @@ import { wireInlineGalleries } from './ribbon-inline-galleries';
 import { syncRibbonAddIns, type RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { commandRow } from './ribbon-parts';
 import { applyKeyTips } from './ribbon-keytips';
-import { attachKeyTips } from '../controls';
+import { attachKeyTips } from '../controls-chrome';
 import { createPageTabs, createStatusBar, statusLanguage } from './status-bar';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, renderTitleBar } from './title-bar';

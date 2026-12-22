@@ -1,4 +1,4 @@
-import { createRibbonOverflow } from '../controls';
+import { createRibbonOverflow } from '../controls-chrome';
 import { localeOf, translate } from './localization';
 import { ribbonIcon, type RibbonIcon } from './ribbon-icons';
 

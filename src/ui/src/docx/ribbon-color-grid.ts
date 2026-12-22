@@ -1,6 +1,7 @@
 import type { ThemeCatalog, ThemeColorReference } from 'ooxml-core/docx';
 import { wordThemePickerPalette, wordThemePickerReference } from 'ooxml-core/docx/ui';
-import { defineColorGrid, type OfficeColorPick, type OfficeUiColorGrid } from '../controls';
+import { defineColorGrid } from '../controls-chrome';
+import type { OfficeColorPick, OfficeUiColorGrid } from '../controls';
 import { localeOf, translate } from './localization';
 import { closeRibbonPopover, mountPopover } from './ribbon-popover';
 

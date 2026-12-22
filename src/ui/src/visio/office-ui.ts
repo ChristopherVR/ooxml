@@ -1,4 +1,4 @@
-import { registerControls } from '../controls';
+import { registerControls } from '../controls-chrome';
 import { getIcon, registerIcon } from '../icons';
 import { definePresence } from '../presence';
 

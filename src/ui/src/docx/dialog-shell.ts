@@ -1,4 +1,4 @@
-import { defineDialog } from '../controls';
+import { defineDialog } from '../controls-chrome';
 import {
 	localizeElement,
 	translate,

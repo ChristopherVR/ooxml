@@ -2,7 +2,7 @@ import { canEditDiagram } from './controller';
 import type { VisioComment, VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
 import { visioSelectionIsOnPage } from 'ooxml-core/visio/ui';
 import type { OfficeUiCommentsPane } from '../comments/comments-pane';
-import { commentInitials, readOfficeProfile } from '../controls';
+import { commentInitials, readOfficeProfile } from '../controls-chrome';
 import type { ViewerController, ViewerState } from './controller';
 import type { RibbonCommand } from './ribbon-parts';
 import {

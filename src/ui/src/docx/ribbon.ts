@@ -1,4 +1,4 @@
-import { defineRibbon } from '../controls';
+import { defineRibbon } from '../controls-chrome';
 import { shortcutHint } from './binding-labels';
 import { emit } from './events';
 import { setComboValue, type ComboInput } from './ribbon-combo';

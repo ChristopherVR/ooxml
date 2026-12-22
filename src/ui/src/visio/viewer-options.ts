@@ -1,12 +1,10 @@
-import {
-	readOfficeProfile,
-	sanitizeOfficeProfile,
-	writeOfficeProfile,
-	type OfficeOptionCategory,
-	type OfficeOptionValues,
-	type OfficeOptionsChangeEvent,
-	type OfficeProfile,
-	type OfficeProfileChangeEvent,
+import { readOfficeProfile, sanitizeOfficeProfile, writeOfficeProfile } from '../controls-chrome';
+import type {
+	OfficeOptionCategory,
+	OfficeOptionValues,
+	OfficeOptionsChangeEvent,
+	OfficeProfile,
+	OfficeProfileChangeEvent,
 } from '../controls';
 import {
 	DEFAULT_BEHAVIOUR,

@@ -66,6 +66,9 @@ import { defineChartDataSheet } from './chart/data-sheet';
 import { defineProgressDialog } from './dialog/progress-dialog';
 import { defineMessageDialog } from './dialog/message-dialog';
 import { defineShareDialog } from './dialog/share-dialog';
+import { CHROME_DEFINERS } from './controls-chrome';
+
+export { registerControls } from './controls-chrome';
 
 export {
 	defineAccount,
@@ -330,65 +333,6 @@ export {
 	type UnavailableKind,
 } from './dialog/options-categories';
 
-/**
- * The controls `registerControls` defines: every control of this entry except the chart editing
- * ones (the Format pane and the Edit Data sheet), which bring the chart engine and its captions.
- * Each product defines those where it mounts them, when a chart is first edited.
- */
-const CHROME_DEFINERS = [
-	defineIcon,
-	defineButton,
-	defineCheckbox,
-	defineSwitch,
-	defineSelect,
-	defineRibbonGroup,
-	defineRibbonStack,
-	defineMenuItem,
-	defineMenuSeparator,
-	defineMenuButton,
-	defineContextMenu,
-	defineCommandSearch,
-	defineToolbar,
-	defineDialog,
-	defineStatusBar,
-	defineStatusItem,
-	defineZoomSlider,
-	defineTabStrip,
-	defineTaskPane,
-	defineFormatSection,
-	defineOptionsDialog,
-	defineAccount,
-	defineRibbon,
-	defineRibbonActions,
-	defineFindBar,
-	defineRuler,
-	defineBackstage,
-	definePrintPreview,
-	defineRadio,
-	defineSearchField,
-	defineRibbonToggle,
-	defineDialogFooter,
-	defineToasts,
-	defineReadOnlyBanner,
-	defineSignatureStatus,
-	defineMessageBar,
-	definePasteOptions,
-	defineTitleBar,
-	defineRibbonSection,
-	defineGallery,
-	defineCommentsPane,
-	defineSymbolPicker,
-	defineColorGrid,
-	defineColorCustom,
-	defineChartPicker,
-	defineProgressDialog,
-	defineMessageDialog,
-	defineShareDialog,
-	defineCloudFiles,
-	defineOpenPlaces,
-	defineConnectedServices,
-] as const;
-
 /** `chrome` and the chart editing controls (a call, so a bundle that never reads it drops both). */
 function withChartEditing<T extends readonly unknown[]>(chrome: T) {
 	return [...chrome, defineChartFormatPane, defineChartDataSheet] as const;
@@ -397,14 +341,6 @@ function withChartEditing<T extends readonly unknown[]>(chrome: T) {
 /** Every control of this entry. */
 export const CONTROL_DEFINERS = /* @__PURE__ */ withChartEditing(CHROME_DEFINERS);
 
-/**
- * Defines every control of this entry except `office-ui-chart-format-pane` and
- * `office-ui-chart-data-sheet`: call `defineChartFormatPane` and `defineChartDataSheet` before
- * mounting those (`registerOfficeUi` defines them too). Idempotent, SSR-safe (no-op without a DOM).
- */
-export function registerControls(registry?: CustomElementRegistry): void {
-	for (const define of CHROME_DEFINERS) define(registry);
-}
 export {
 	OfficeUiChartFormatPane,
 	type ChartFormatEditDetail,

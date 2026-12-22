@@ -1,5 +1,5 @@
 import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-core/embedding';
-import { defineOpenPlaces } from '../controls';
+import { defineOpenPlaces } from '../controls-chrome';
 import type { OfficeUiOpenPlaces } from '../files/open-places';
 import { VISIO_CLOUD_FILES_LABELS } from './locales/cloud-files';
 import { translateRibbonText, type VisioLocale } from './ribbon-locale';

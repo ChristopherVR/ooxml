@@ -1,5 +1,5 @@
 import type { CloudFileProvider } from 'ooxml-core/embedding';
-import { defineConnectedServices } from '../controls';
+import { defineConnectedServices } from '../controls-chrome';
 import type { OfficeUiConnectedServices } from '../files/connected-services';
 import { connectedServicesLabels } from '../files/connected-services-labels';
 import { translateRibbonText, type VisioLocale } from './ribbon-locale';

@@ -1,13 +1,12 @@
 import { optionStrings } from 'ooxml-core/i18n';
 import { proofingCategory } from '../dialog/options-proofing';
 import { recoveryControls } from '../files/recovery-options';
-import {
-	personalizeSection,
-	userInterfaceSection,
-	type OfficeOptionCategory,
-	type OfficeOptionControl,
-	type OfficeOptionSection,
-	type OptionsContext,
+import { personalizeSection, userInterfaceSection } from '../controls-chrome';
+import type {
+	OfficeOptionCategory,
+	OfficeOptionControl,
+	OfficeOptionSection,
+	OptionsContext,
 } from '../controls';
 import {
 	CUSTOMIZABLE_TABS,

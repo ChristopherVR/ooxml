@@ -6,7 +6,7 @@
  * holds the model and routes activations to the editor.
  */
 import { formatSelectionStat, selectionStats } from 'ooxml-core/xlsx';
-import { defineStatusBar, defineZoomSlider } from '../controls';
+import { defineStatusBar, defineZoomSlider } from '../controls-chrome';
 import type { OfficeStatusBarState } from '../controls';
 import { registerIcon } from '../icons';
 import { statusLayout, watchStatusWidth, type StatusLayout } from '../chrome/status-layout';

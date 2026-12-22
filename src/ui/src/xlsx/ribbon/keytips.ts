@@ -68,7 +68,8 @@ const COMMAND_KEYS: Record<string, string> = {
 	'Find & Select': 'FD',
 };
 
-import { assignKeyTips, runKeyTips, type KeyTipTarget as Target } from '../../controls';
+import { assignKeyTips, runKeyTips } from '../../controls-chrome';
+import type { KeyTipTarget as Target } from '../../controls';
 import { isTabHidden, tabButton, type RibbonElement } from 'ooxml-core/xlsx/ui';
 
 const labelOf = (node: HTMLElement) =>

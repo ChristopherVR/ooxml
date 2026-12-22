@@ -6,7 +6,8 @@
  * grid's swatches.
  */
 import { DEFAULT_THEME, resolveColor, type Color, type ThemePalette } from 'ooxml-core/xlsx';
-import { defineColorGrid, type OfficeColorPick, type OfficeUiColorGrid } from '../../controls';
+import { defineColorGrid } from '../../controls-chrome';
+import type { OfficeColorPick, OfficeUiColorGrid } from '../../controls';
 import { closeRibbonPopover, mountPopover } from './popover';
 
 /** Theme slots in Excel's column order with their role names. */

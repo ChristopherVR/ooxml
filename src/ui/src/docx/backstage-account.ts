@@ -1,4 +1,4 @@
-import { defineConnectedServices } from '../controls';
+import { defineConnectedServices } from '../controls-chrome';
 import type { OfficeUiConnectedServices } from '../controls';
 import { connectedServicesLabels } from '../files/connected-services-labels';
 import type { PageContext } from './backstage-pages';

@@ -1,4 +1,5 @@
-import { assignKeyTips, runKeyTips, type KeyTipTarget } from '../controls';
+import { assignKeyTips, runKeyTips } from '../controls-chrome';
+import type { KeyTipTarget } from '../controls';
 
 /** Word's own KeyTips for the commands this ribbon shares with it, by the control's English label. */
 const WORD_KEYS: Record<string, string> = {

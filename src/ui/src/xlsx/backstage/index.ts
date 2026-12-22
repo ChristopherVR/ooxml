@@ -3,7 +3,7 @@
  * Open, Save and its siblings, Options with Customize Ribbon) and shows one page at a time; each
  * page is a light-DOM child that this module renders with its own content.
  */
-import { defineBackstage } from '../../controls';
+import { defineBackstage } from '../../controls-chrome';
 import type { OfficeBackstageItem } from '../../controls';
 import type { BackstageHost, PageContext } from './parts';
 import { renderInfo } from './pages-info';

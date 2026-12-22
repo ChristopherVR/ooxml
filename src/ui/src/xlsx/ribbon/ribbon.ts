@@ -6,7 +6,7 @@
 import { syncRibbonAddIns, type RibbonAddInTab } from '../../ribbon/add-in-tabs';
 import { applyHostRibbonTabs } from '../../embedding/host-ribbon-tabs';
 import { normalizeEditorLocale, type EditorContext } from 'ooxml-core/xlsx/ui';
-import { defineRibbon } from '../../controls';
+import { defineRibbon } from '../../controls-chrome';
 import { el, type RenderScope } from './controls';
 import { renderGroup } from './render-group';
 import { attachRibbonOverflow, closeRibbonOverflow, refitRibbon } from './overflow';

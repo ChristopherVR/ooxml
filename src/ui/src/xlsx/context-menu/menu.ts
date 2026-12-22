@@ -2,7 +2,7 @@
 // shadow root. The element owns the DOM, keyboard navigation, type-ahead, viewport clamping and
 // dismissal; this module translates the entries and runs the chosen one (items.ts decides what is
 // offered).
-import { defineContextMenu } from '../../controls';
+import { defineContextMenu } from '../../controls-chrome';
 import type { OfficeMenuItem, OfficeMenuState } from '../../controls';
 import { unavailableReason, type EditorContext } from 'ooxml-core/xlsx/ui';
 import type { MenuEntry } from 'ooxml-core/xlsx/ui';

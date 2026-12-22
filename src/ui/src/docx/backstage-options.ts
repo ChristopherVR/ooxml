@@ -5,10 +5,8 @@ import {
 	personalizeSection,
 	unavailableCategory,
 	userInterfaceSection,
-	type OfficeOptionCategory,
-	type OfficeOptionValues,
-	type OptionsContext,
-} from '../controls';
+} from '../controls-chrome';
+import type { OfficeOptionCategory, OfficeOptionValues, OptionsContext } from '../controls';
 import { proofingCategory } from '../dialog/options-proofing';
 import {
 	WORD_PROOFING_DEFAULTS,

@@ -1,5 +1,5 @@
 import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-core/embedding';
-import { defineOpenPlaces } from '../controls';
+import { defineOpenPlaces } from '../controls-chrome';
 import type { OfficeCloudFileOpenEvent, OfficeUiOpenPlaces } from '../controls';
 import { cloudFileLabels } from './cloud-labels';
 import type { PageContext } from './backstage-pages';

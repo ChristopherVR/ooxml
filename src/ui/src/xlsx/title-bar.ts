@@ -5,7 +5,7 @@
  * in its `collaboration` slot. The editing mode, Comments and Share live at the right end of the
  * ribbon tab row, as in Excel (ribbon-actions.ts).
  */
-import { defineTitleBar } from '../controls';
+import { defineTitleBar } from '../controls-chrome';
 import type { OfficeUiTitleBar } from '../chrome/title-bar';
 import { createQuickAccessPreferences, createQuickAccessToolbar } from '../chrome/quick-access';
 import type { FileCommand } from './events';

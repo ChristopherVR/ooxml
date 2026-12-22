@@ -1,4 +1,4 @@
-import { defineSearchField, defineSwitch, defineTitleBar } from '../controls';
+import { defineSearchField, defineSwitch, defineTitleBar } from '../controls-chrome';
 import type { OfficeTitleBarCommand } from '../controls';
 import type { OfficeUiTitleBar } from '../chrome/title-bar';
 import { createQuickAccessToolbar, type QuickAccessPreferences } from '../chrome/quick-access';

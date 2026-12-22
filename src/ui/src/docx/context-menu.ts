@@ -4,7 +4,7 @@
  * dismissal and viewport clamping in the shared `office-ui-context-menu` element; this module
  * wires it to the editor.
  */
-import { defineContextMenu } from '../controls';
+import { defineContextMenu } from '../controls-chrome';
 import type { OfficeMenuItem, OfficeMenuState } from '../controls';
 import type { EditorView } from 'prosemirror-view';
 import { clipboardReadAllowed, copyOrCut, pasteClipboard } from './context-menu-actions';

@@ -1,4 +1,4 @@
-import { defineBackstage } from '../controls';
+import { defineBackstage } from '../controls-chrome';
 import type { OfficeBackstageItem } from '../controls';
 import type { FileCommand } from './file-commands';
 import { normalizeEditorLocale, translate, translateUiText } from './localization';

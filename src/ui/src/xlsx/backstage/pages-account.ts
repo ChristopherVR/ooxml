@@ -3,7 +3,8 @@
  * shared `<office-ui-account>`, then the storage linked through the host's `fileProviders`
  * ("Connected services").
  */
-import { defineConnectedServices, type OfficeUiConnectedServices } from '../../controls';
+import { defineConnectedServices } from '../../controls-chrome';
+import type { OfficeUiConnectedServices } from '../../controls';
 import { defineAccount, type OfficeUiAccount } from '../../chrome/account';
 import { connectedServicesLabels } from '../../files/connected-services-labels';
 import { heading, type PageContext } from './parts';
