@@ -89,19 +89,35 @@ function drawsItself(shared: SharedDrawing, full: string, entry: ShapeEntry): bo
 	return false;
 }
 
+/**
+ * Where a shape goes whose group was taken apart: the nearest group around it that was not (a
+ * deleted one takes it along), or the page. A peer can have written anything, so a group that never
+ * was, or that lies in the shape itself, is the page as well.
+ */
+function groupAround(shared: SharedDrawing, full: string, parent: string): string | undefined {
+	const scope = `${scopeOf(full)}/`;
+	let around: string | undefined;
+	for (let up: string | undefined = parent, n = 0; up !== undefined; n++) {
+		if (scope + up === full || n >= 100) return undefined;
+		const tombstone: unknown = shared.dead.get(scope + up);
+		const entry = shapeEntry(shared.shapes.get(scope + up));
+		if (isRecord(tombstone)) up = str(tombstone.up);
+		else if (!entry && tombstone === undefined) break;
+		else {
+			around ??= up;
+			up = entry?.parent;
+		}
+	}
+	return around;
+}
+
 /** Puts what is in a group that was taken apart where the rest of its members went. */
 function leaveUngrouped(shared: SharedDrawing): void {
 	for (const [full, value] of [...shared.shapes]) {
 		const parent = shapeEntry(value)?.parent;
 		if (parent === undefined || shared.dead.has(full)) continue;
-		let up: string | undefined = parent;
-		for (let n = 0; up !== undefined; n++) {
-			const tombstone: unknown = shared.dead.get(`${scopeOf(full)}/${up}`);
-			if (!isRecord(tombstone)) break;
-			// Groups that name each other as the one around them: a peer can have written anything.
-			up = n < 100 ? str(tombstone.up) : undefined;
-		}
-		if (up !== parent) setParent(shared, full, up);
+		if (isRecord(shared.dead.get(`${scopeOf(full)}/${parent}`)))
+			setParent(shared, full, groupAround(shared, full, parent));
 	}
 }
 
@@ -227,12 +243,17 @@ function repairMasterList(shared: SharedDrawing, memory: RoomMemory): void {
 		put(CONTENT_TYPES, withOverrides(types, MASTERS_CONTENT_TYPE, [path]));
 }
 
-/** Applies every rule to `shared`. Run it inside one transaction. */
-export function repairDrawing(shared: SharedDrawing, memory: RoomMemory): void {
+/** Puts back what shapes rely on and takes away what is left over. */
+export function settleShapes(shared: SharedDrawing, memory: RoomMemory): void {
 	// What comes back can rely on something else in turn (a shape in a group on a page).
 	// A pass puts back one master at most, so many removed at once need as many passes.
 	const passes = 20 + [...memory.missing('masters')].length;
 	for (let n = 0; n < passes && repairShapes(shared, memory); n++);
+}
+
+/** Applies every rule to `shared`. Run it inside one transaction. */
+export function repairDrawing(shared: SharedDrawing, memory: RoomMemory): void {
+	settleShapes(shared, memory);
 	const shapes = pageShapes(shared);
 	repairFrames(shared, memory, shapes);
 	repairPictures(shared, memory, shapes);

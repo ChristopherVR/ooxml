@@ -5,7 +5,12 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import JSZip from 'jszip';
 import { settleDrawnLine } from '../../edit-line-settle';
+import * as Y from 'yjs';
 import { type VisioEdit, editVsdx, parseVsdx } from '../../index';
+import { RoomMemory } from '../memory';
+import { repairDrawing } from '../repair';
+import { repairConnectors } from '../repair-lines';
+import { sharedDrawing } from '../schema';
 
 const ON_ANY_DRAWING =
 	/^(?:A rotated or flipped group that holds|A connector is glued to the group itself)/;
@@ -66,4 +71,22 @@ export async function staleLines(bytes: Uint8Array): Promise<string[]> {
 		}
 	}
 	return out;
+}
+
+/** What the repairs still change in a room, by key: peers that all repair must come to an end. */
+export function unsettled(doc: Y.Doc, times = 1): string[] {
+	const copy = new Y.Doc();
+	Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+	const shared = sharedDrawing(copy);
+	const memory = new RoomMemory(shared);
+	let keys: string[] = [];
+	for (let n = 0; n < times; n++)
+		copy.transact((transaction) => {
+			repairDrawing(shared, memory);
+			repairConnectors(shared, memory);
+			memory.record(transaction);
+			keys = [...transaction.changed.values()].flatMap((names) => [...names].map(String));
+		});
+	copy.destroy();
+	return keys;
 }

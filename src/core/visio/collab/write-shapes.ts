@@ -144,7 +144,9 @@ export function syncShapes(
 			const cellKey = `${full}/${piece.path}`;
 			const roomCell = cellEntry(shared.cells.get(cellKey));
 			const known = ctx.keys.known.get(cellId(page.key, shape.key, piece.path));
-			const placed = FRAME_CELLS.has(piece.path) || (regrouped && line);
+			// The path of a line says so too: that tells a path someone here drew from the file's own.
+			const placed =
+				FRAME_CELLS.has(piece.path) || (line && (regrouped || piece.path.startsWith('s/Geometry')));
 			const text = entryContent(piece.kind === 'leaf' ? { xml: piece.text } : { open: piece.text });
 			const local = (): PieceEntry => ({
 				pos: piecePos.get(piece.path)!,

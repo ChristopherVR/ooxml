@@ -15,6 +15,7 @@ import {
 	type ShapeEntry,
 	type SharedDrawing,
 	cellEntry,
+	setIfChanged,
 	shapeEntry,
 } from './schema';
 
@@ -32,7 +33,8 @@ const POINTS = [
 	['EndX', 'EndY'],
 ] as const;
 const MAX_DEPTH = 100;
-const LIMIT = 1e6;
+/** The largest coordinate or size that a repair reads or writes. */
+export const LIMIT = 1e6;
 
 /** The cells whose value depends on the group a shape is in, as piece paths. */
 export const FRAME_CELLS: ReadonlySet<string> = new Set(
@@ -144,8 +146,8 @@ export function repairFrames(
 		const put = (name: string, value: number): void => {
 			const entry = cell(full, name)!;
 			const own = numberIn(entry);
-			if (Math.abs(value) <= LIMIT && own !== undefined)
-				shared.cells.set(`${full}/c/${name}`, {
+			if (own !== undefined)
+				setIfChanged(shared.cells, `${full}/c/${name}`, {
 					...entry,
 					xml: withValue(entry.xml!, tidy(value), line),
 					p: now,
@@ -168,8 +170,12 @@ export function repairFrames(
 			if (!first || !second) continue;
 			const det = first[0] * second[1] - first[1] * second[0];
 			if (Math.abs(det) < 1e-9) continue;
-			put(names[0], (first[2] * second[1] - first[1] * second[2]) / det);
-			put(names[1], (first[0] * second[2] - first[2] * second[0]) / det);
+			const x = (first[2] * second[1] - first[1] * second[2]) / det;
+			const y = (first[0] * second[2] - first[2] * second[0]) / det;
+			// Both or none: half a point would be worked out again, from its rounded half, for ever.
+			if (Math.abs(x) > LIMIT || Math.abs(y) > LIMIT) continue;
+			put(names[0], x);
+			put(names[1], y);
 		}
 		for (const name of ['Angle', 'FlipX', 'FlipY'] as const) {
 			const entry = cell(full, name);

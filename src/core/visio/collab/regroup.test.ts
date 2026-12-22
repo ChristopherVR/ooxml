@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type VisioEdit, createVsdx, editVsdx, parseVsdx } from '../index';
 import type { VisioShape } from '../model';
 import { type Change, type LinkedPeer, linkedPeers, shown } from './test-support/linked-peers';
-import { refusals, staleLines } from './test-support/workable';
+import { refusals, staleLines, unsettled } from './test-support/workable';
 
 type Room = Awaited<ReturnType<typeof linkedPeers>>;
 const rooms: Room[] = [];
@@ -296,6 +296,7 @@ describe('shapes can still be moved', () => {
 		await views(room);
 		for (const peer of room.peers) {
 			expect(await staleLines(peer.side.bytes)).toEqual([]);
+			expect(unsettled(peer.session.doc)).toEqual([]);
 			expect(await refusals(peer.side.bytes)).toEqual([]);
 		}
 	};

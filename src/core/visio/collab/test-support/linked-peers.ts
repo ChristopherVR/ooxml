@@ -5,6 +5,7 @@ import type JSZip from 'jszip';
 import * as Y from 'yjs';
 import type { VisioEdit } from '../../index';
 import { type DrawingBinding, VISIO_EDIT_ORIGIN, bindDrawingSession } from '../bind';
+import { loadConnectorRepair } from '../connector-repair';
 import { readSharedDrawing, sharedDrawing } from '../index';
 import { makeEditor } from './peers';
 import {
@@ -49,6 +50,8 @@ export async function linkedPeers(
 	/** Peers that run the code of a released client. */
 	released: ReadonlySet<number> = new Set(),
 ) {
+	// Fetched beside the bindings' own work, which they do not wait for: a test must not either.
+	await loadConnectorRepair();
 	let link: Link = 'live';
 	const peers: LinkedPeer[] = [];
 	/** The peer whose own undo or redo is running: that waits for its own rebuild. */

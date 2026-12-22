@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createVsdx } from '../index';
 import { VisioPackageError } from '../package-common';
 import { type Link, linkedPeers, shown } from './test-support/linked-peers';
-import { refusals, staleLines } from './test-support/workable';
+import { refusals, staleLines, unsettled } from './test-support/workable';
 import { type Edit, type Facts, facts, generator, randomEdit } from './test-support/random-edits';
 
 const PEOPLE = 3;
@@ -157,6 +157,7 @@ async function play(
 	for (const peer of here.peers) {
 		expect(await refusals(peer.side.bytes, (page, id) => plain.has(`${page}/${id}`))).toEqual([]);
 		if (connectors) expect(await staleLines(peer.side.bytes)).toEqual([]);
+		if (connectors) expect(unsettled(peer.session.doc)).toEqual([]);
 	}
 }
 

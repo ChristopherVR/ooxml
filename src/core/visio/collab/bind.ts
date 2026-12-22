@@ -8,8 +8,8 @@
 // work loop: publish the local edit first (a rebuild would drop it), then rebuild from the room.
 import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/session';
-import { loadModule } from '../load-module';
 import { composeDrawing } from './compose';
+import { connectorRepair, loadConnectorRepair } from './connector-repair';
 import { applyFixups } from './fixups';
 import { DrawingKeys } from './keys';
 import { type ResolvedPage, readSharedDrawing } from './read';
@@ -156,18 +156,33 @@ export function bindDrawingSession(
 		for (const key of shared.cells.keys()) if (key.endsWith('/c/BeginX')) return true;
 		return false;
 	};
+	let fetching = false;
+	/** Fetches what mends connectors, and rebuilds when it is there. No rebuild waits for it. */
+	const fetchRepair = (): void => {
+		if (fetching || connectorRepair() || !hasLines()) return;
+		fetching = true;
+		void loadConnectorRepair()
+			.then(
+				() => {
+					if (disposed) return;
+					remoteDirty = true;
+					pump();
+				},
+				// The connectors stay as they are until a later rebuild can fetch it.
+				() => undefined,
+			)
+			.finally(() => {
+				fetching = false;
+			});
+	};
 	const rebuild = async (): Promise<void> => {
-		// Connectors nobody could mend now (the code did not load) are mended with a later rebuild.
-		const connectors = hasLines()
-			? await loadModule(() => import('./on-demand')).catch(() => undefined)
-			: undefined;
-		if (disposed) return;
 		if (host.canWrite() && !isSharedDrawingEmpty(shared)) {
 			assertSchemaVersion(shared);
 			doc.transact(() => {
 				repairDrawing(shared, memory);
-				connectors?.repairConnectors(shared, memory);
+				connectorRepair()?.(shared, memory);
 			}, VISIO_FIXUP_ORIGIN);
+			fetchRepair();
 		}
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
