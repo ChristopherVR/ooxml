@@ -4,6 +4,7 @@
 // this window's edits); the edit session's own undo would publish a snapshot restore as an edit.
 // The Yjs runtime loads only when sharing starts.
 import type { CollabSession, ConnectionStatus } from 'ooxml-core/collab';
+import { pivotOutputMixed } from 'ooxml-core/xlsx';
 import type { CellRange, EditSession, RemoteRange } from 'ooxml-core/xlsx';
 import type { WorkbookBinding, XlsxPresence } from 'ooxml-core/xlsx/collab';
 import type { EditHistory, Selection, SelectionModel } from 'ooxml-core/xlsx/ui';
@@ -18,6 +19,9 @@ import {
 
 const loadRuntime = (): Promise<CollabRuntime> =>
 	Promise.all([import('ooxml-core/collab'), import('ooxml-core/xlsx/collab')]);
+
+/** How long another peer has to put a PivotTable right before a notice names it. */
+const MIXED_NOTICE_DELAY = 3000;
 
 /** What the controller needs from the editor. */
 export interface CollaborationHost {
@@ -69,6 +73,7 @@ export class XlsxCollaboration {
 	#parked: XlsxCollaborationOptions | undefined;
 	#lost = false;
 	#connected = false;
+	#mixed: ReturnType<typeof setTimeout> | undefined;
 	readonly #listeners = new Set<() => void>();
 
 	constructor(
@@ -167,6 +172,13 @@ export class XlsxCollaboration {
 				leftOutShown = true;
 				this.host.toast(this.host.t(collab.LEFT_OUT_MESSAGE), 'warning');
 			},
+			onMixedPivots: () => {
+				// Another peer may know the lost change and put the cells right in a moment.
+				this.#mixed ??= setTimeout(() => {
+					this.#mixed = undefined;
+					this.#tellMixed(edit);
+				}, MIXED_NOTICE_DELAY);
+			},
 		});
 		const active: Active = { collab, session, binding, owned: !options.session, stop: [] };
 		this.#active = active;
@@ -205,6 +217,8 @@ export class XlsxCollaboration {
 
 	#leave(): void {
 		this.#epoch++;
+		clearTimeout(this.#mixed);
+		this.#mixed = undefined;
 		this.#starting = undefined;
 		this.#joined = this.#parked = undefined;
 		const active = this.#active;
@@ -273,6 +287,23 @@ export class XlsxCollaboration {
 			);
 		}
 		this.#changed();
+	}
+
+	/** Names the PivotTables that still show cells of two changes at once. */
+	#tellMixed(edit: EditSession): void {
+		if (this.host.edit() !== edit) return;
+		const names = edit.workbook.sheets
+			.flatMap((sheet) => sheet.pivotTables ?? [])
+			.filter(pivotOutputMixed)
+			.map(({ name }) => name);
+		if (!names.length) return;
+		this.host.toast(
+			this.host.t(
+				'PivotTable needs a refresh: {names}. People changed it at the same time and some cells do not match its layout. Refresh it before you save.',
+				{ names: names.slice(0, 3).join(', ') + (names.length > 3 ? ', ...' : '') },
+			),
+			'warning',
+		);
 	}
 
 	#notify(): void {

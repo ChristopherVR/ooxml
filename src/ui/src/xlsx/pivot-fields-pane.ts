@@ -2,10 +2,12 @@
 // Rows and Values areas. Every change is a pure move on a layout (`ooxml-core/xlsx` field areas)
 // that becomes one `updatePivotTable` call, so it is one undo step and the model validates it.
 import {
+	PIVOT_MIXED_MESSAGE,
 	pivotFieldLayout,
 	pivotGroupableDateFields,
 	pivotLayoutPatch,
 	pivotLayoutsEqual,
+	pivotOutputMixed,
 	type PivotArea,
 	type PivotFieldLayout,
 	type PivotFieldResult,
@@ -175,12 +177,14 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 	const render = (force = false) => {
 		const current = state();
 		const reason = disabledReason();
+		const mixed = !!current && pivotOutputMixed(current.pivot);
 		const next = JSON.stringify([
 			current?.layout,
 			current?.pivot.calculatedField,
 			current?.pivot.fields,
 			search.value,
 			reason,
+			mixed,
 			ctx.locale(),
 			current && held.has(current.key),
 			current && deferred.has(current.key),
@@ -196,8 +200,8 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 		group.setAttribute('aria-label', ctx.t('Choose fields to add to report'));
 		deferText.textContent = ctx.t('Defer Layout Update');
 		update.textContent = ctx.t('Update');
-		note.hidden = !reason;
-		note.textContent = reason ?? '';
+		note.textContent = [mixed && ctx.t(PIVOT_MIXED_MESSAGE), reason].filter(Boolean).join(' ');
+		note.hidden = !note.textContent;
 		defer.disabled = !!reason;
 		defer.checked = !!current && deferred.has(current.key);
 		update.disabled = !!reason || !current || !held.has(current.key);

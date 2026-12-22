@@ -195,6 +195,26 @@ describe('PivotTable Fields pane', () => {
 		expect(pivot().secondRowField).toBeUndefined();
 	});
 
+	it('says when the cells of the report are not what its layout gives', async () => {
+		const { ctx, edit, slot, pivot, settle } = await setup();
+		ctx.select('G1');
+		await settle();
+		const note = slot.element.querySelector<HTMLElement>('.xve-pivot-pane-note')!;
+		expect(note.hidden).toBe(true);
+		const marks = Reflect.get(globalThis, Symbol.for('ooxml-core.xlsx.mixedPivots.v1')) as WeakMap<
+			PivotTable,
+			true
+		>;
+		marks.set(pivot(), true);
+		slot.refresh();
+		expect(note.hidden).toBe(false);
+		expect(note.textContent).toContain('refresh it');
+		expect(checkbox(slot.element, 'Region').disabled).toBe(false);
+		edit.refreshPivotTable(0, pivot().name);
+		slot.refresh();
+		expect(note.hidden).toBe(true);
+	});
+
 	it('does not make an undo step for a move that changes nothing', async () => {
 		const { ctx, edit, slot, pivot, settle } = await setup();
 		ctx.select('G1');

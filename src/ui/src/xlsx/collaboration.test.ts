@@ -153,6 +153,44 @@ describe('<xlsx-editor> collaboration', () => {
 		expect(a.element.collaborationState).toMatchObject({ status: 'error', refusal: 'malformed' });
 	});
 
+	it('names a PivotTable that two changes at once left mixed', async () => {
+		const { a, b } = await pair();
+		for (const [row, line] of [
+			['Kind', 'Area', 'Sum'],
+			['Fruit', 'East', '10'],
+			['Veg', 'West', '5'],
+		].entries())
+			for (const [col, text] of line.entries()) a.edit().setCellInput(0, row, col, text);
+		const name = a
+			.edit()
+			.createPivotTable(
+				0,
+				{ row: 0, col: 5 },
+				{ source: 'A1:C3', rowField: 'Kind', valueField: 'Sum' },
+			);
+		await wait();
+		const { doc } = sessions[1]!;
+		const other = new Y.Doc();
+		Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+		a.edit().updatePivotTable(0, name, { columnField: 'Area' });
+		await wait();
+		const { end } = b.core.workbook!.sheets[0]!.pivotTables![0]!.location;
+		// A write that knew the smaller report, from a third person with a higher client id.
+		other.clientID = 2 ** 32 - 1;
+		const sheet = [...other.getMap<Y.Map<Y.Map<unknown>>>('xlsx:sheets').values()][0]!;
+		const cells = sheet.get('cells')!;
+		cells.set(`${String.fromCharCode(65 + end.col)}${end.row + 1}`, { v: 777, t: 'n' });
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(other, Y.encodeStateVector(doc)));
+		await wait(3100);
+		const message = 'PivotTable needs a refresh: ' + name;
+		for (const side of [a, b]) {
+			expect(value(side, end.row, end.col)).toBe(777);
+			const root = side.element.shadowRoot ?? side.element;
+			const toasts = [...root.querySelectorAll('.xve-toast-text')].map((node) => node.textContent);
+			expect(toasts.some((text) => text?.startsWith(message))).toBe(true);
+		}
+	});
+
 	it('adopts the room and carries edits both ways', async () => {
 		const { a, b } = await pair();
 		expect(value(b, 0, 0)).toBe('seed');
