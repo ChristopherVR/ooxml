@@ -118,14 +118,15 @@ describe('issue 357: selected layouts and placeholders survive save', () => {
 			).toHaveLength(2);
 			const out = await custom.handler.save(ctx.pptxData.slides);
 			const zip = await JSZip.loadAsync(out);
-			const path = ctx.pptxData.slides[index].id;
+			const reloaded = await new PptxHandler().load(out.buffer as ArrayBuffer);
+			// The id of a slide made here stays as it is; in the opened file it is the path of its part.
+			const path = reloaded.slides[index].id;
 			const rels = await zip
 				.file(`${path.replace('slides/', 'slides/_rels/')}.rels`)!
 				.async('string');
 			expect(rels).toContain(custom.layoutPath.replace('ppt/', '../'));
 			const xml = await zip.file(path)!.async('string');
 			expect(xml.match(/<p:ph\b/g)).toHaveLength(2);
-			const reloaded = await new PptxHandler().load(out.buffer as ArrayBuffer);
 			expect(reloaded.slides[index].layoutPath).toBe(custom.layoutPath);
 			expect(
 				reloaded.slides[index].elements.filter((element) => element.placeholderType),

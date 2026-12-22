@@ -26,6 +26,7 @@ export default defineConfig({
 			// Keys match as prefixes in order, so the leaf entry comes before the barrel.
 			'ooxml-ui/pptx/ai/host': path.resolve(__dirname, '../../../../src/ui/src/pptx/ai/host.ts'),
 			'ooxml-ui/pptx/ai': path.resolve(__dirname, '../../../../src/ui/src/pptx/ai/index.ts'),
+			'ooxml-ui/pptx/render': path.resolve(__dirname, '../../../../src/ui/src/pptx/render'),
 			'ooxml-ui/pptx': path.resolve(__dirname, '../../../../src/ui/src/pptx/index.ts'),
 		},
 	},

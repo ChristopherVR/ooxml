@@ -43,6 +43,10 @@ export default defineConfig({
 				replacement: resolve(__dirname, '../../../../src/ui/src/pptx/ai/index.ts'),
 			},
 			{
+				find: 'ooxml-ui/pptx/render',
+				replacement: resolve(__dirname, '../../../../src/ui/src/pptx/render'),
+			},
+			{
 				find: 'ooxml-ui/pptx',
 				replacement: resolve(__dirname, '../../../../src/ui/src/pptx/index.ts'),
 			},
