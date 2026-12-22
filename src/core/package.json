@@ -399,6 +399,11 @@
 			"import": "./dist/pptx/automation/index.mjs",
 			"require": "./dist/pptx/automation/index.cjs"
 		},
+		"./pptx/automation/object-model": {
+			"types": "./dist/pptx/automation/object-model/index.d.ts",
+			"import": "./dist/pptx/automation/object-model/index.mjs",
+			"require": "./dist/pptx/automation/object-model/index.cjs"
+		},
 		"./pptx/ui": {
 			"types": "./dist/pptx/ui/index.d.ts",
 			"import": "./dist/pptx/ui/index.mjs",

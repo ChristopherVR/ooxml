@@ -72,6 +72,7 @@ const shared: Options = {
 		'pptx/automation/schemas/validation-schemas': 'pptx/automation/schemas/validation-schemas.ts',
 
 		'pptx/automation/index': 'pptx/automation/index.ts',
+		'pptx/automation/object-model/index': 'pptx/automation/object-model/index.ts',
 		'pptx/ui/index': 'pptx/ui/index.ts',
 		'pptx/index': 'pptx/index.ts',
 		'pptx/converter/index': 'pptx/converter/index.ts',
