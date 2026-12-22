@@ -24,7 +24,7 @@ import type {
 import { alertDialog, confirmDialog } from '../../controls';
 import {
 	isVbaMacroName,
-	registerVbaElements,
+	defineVbaSessionElements,
 	VBA_EDITOR_EVENTS,
 	VBA_MACROS_EVENTS,
 	VBA_TRUST_EVENTS,
@@ -102,7 +102,7 @@ export class VbaDocumentSession {
 	#editor?: OfficeUiVbaEditor;
 
 	constructor(private readonly options: VbaDocumentSessionOptions) {
-		registerVbaElements(options.dialogs.ownerDocument.defaultView?.customElements);
+		defineVbaSessionElements(options.dialogs.ownerDocument.defaultView?.customElements);
 		this.#runner = new VbaRunBridge({
 			product: options.product,
 			appName: options.appName,
@@ -129,6 +129,9 @@ export class VbaDocumentSession {
 				}
 				while (this.#busy && !this.#disposed && this.#revision === revision) await this.#idle;
 				if (this.#revision === revision) await this.#execute(run);
+			},
+			onFormsMissing: () => {
+				if (!this.#disposed) options.onNotice(this.#t('formsMissing'));
 			},
 			...(options.startWorker ? { start: options.startWorker } : {}),
 			...(options.officeHost ? { officeHost: options.officeHost } : {}),

@@ -1,9 +1,16 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as controls from '../controls';
-import { exportedNames, importedNames, missingImports } from '../../scripts/entry-imports.mjs';
+import {
+	checkEntryImports,
+	entryFiles,
+	exportedNames,
+	importedNames,
+	missingImports,
+} from '../../scripts/entry-imports.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(HERE, '..');
@@ -56,13 +63,40 @@ describe('ooxml-ui/vba entry contract', () => {
 		expect(missingImports(entry, 'ooxml-ui/controls', 'export { a }')).toEqual(['c', 'd']);
 	});
 
+	it('follows the chunks an entry loads, now or later', () => {
+		const dist = mkdtempSync(join(tmpdir(), 'vba-entry-'));
+		try {
+			writeFileSync(
+				join(dist, 'vba.js'),
+				`import{a}from"./chunk-A.js";import"./chunk-B.js";const load=()=>import("./form.js");`,
+			);
+			writeFileSync(join(dist, 'chunk-A.js'), `export{b}from'./chunk-B.js';`);
+			writeFileSync(join(dist, 'chunk-B.js'), `import "./vba.js";`);
+			writeFileSync(join(dist, 'form.js'), `import {gone} from "ooxml-ui/controls";`);
+			writeFileSync(join(dist, 'controls.js'), `export { kept };`);
+			expect(entryFiles(dist, 'vba.js').sort()).toEqual([
+				...['chunk-A.js', 'chunk-B.js', 'form.js', 'vba.js'],
+			]);
+			expect(() => checkEntryImports(dist)).toThrow('form.js imports gone');
+		} finally {
+			rmSync(dist, { recursive: true });
+		}
+	});
+
 	it.skipIf(!existsSync(join(DIST, 'vba.js')))(
 		'built: every name vba.js imports is exported',
 		() => {
-			const vba = readFileSync(join(DIST, 'vba.js'), 'utf8');
+			const files = entryFiles(DIST, 'vba.js');
+			// The form's element is a chunk of its own.
+			expect(files.length).toBeGreaterThan(1);
 			const built = readFileSync(join(DIST, 'controls.js'), 'utf8');
-			expect(importedNames(vba, 'ooxml-ui/controls').size).toBeGreaterThan(5);
-			expect(missingImports(vba, 'ooxml-ui/controls', built)).toEqual([]);
+			let names = 0;
+			for (const file of files) {
+				const code = readFileSync(join(DIST, file), 'utf8');
+				names += importedNames(code, 'ooxml-ui/controls').size;
+				expect(missingImports(code, 'ooxml-ui/controls', built), file).toEqual([]);
+			}
+			expect(names).toBeGreaterThan(5);
 		},
 	);
 });

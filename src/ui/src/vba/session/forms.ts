@@ -50,6 +50,8 @@ class FormView {
 		view.action = (action: FormAction) => {
 			if (pending >= 64 || view !== this.#element) return Promise.resolve();
 			pending++;
+			const rowsOf = (name: string) => view.model?.controls.find((c) => c.name === name)?.list;
+			const seen = action.kind === 'act' ? rowsOf(action.name) : undefined;
 			const run = () =>
 				this.run(state.modal, async () => {
 					if (this.#element !== view || !view.isConnected) return;
@@ -57,6 +59,8 @@ class FormView {
 					if (action.kind === 'hide') return form.hide();
 					const control = view.model?.controls.find((c) => c.name === action.name);
 					if (!control?.visible || !control.enabled || !view.model?.enabled) return;
+					// A choice made among rows the macro has replaced since means nothing now.
+					if (action.action.kind === 'select' && control.list !== seen) return;
 					return form.act(action.name, action.action);
 				});
 			tail = tail.then(run, run).finally(() => {
@@ -69,30 +73,29 @@ class FormView {
 	}
 }
 
-/** Bind only complete, supported designs. An unavailable form remains a
+interface RunnableForm {
+	readonly module: VbaRunModule;
+	readonly design: VbaUserFormDesign;
+	readonly controls: readonly VbaUserFormControl[];
+}
+
+/** Only complete, supported designs. An unavailable form remains a
  * regular unbound form module, so unrelated macro entry points still work. */
-export function projectForms(
+export function runnableForms(
 	project: VbaProjectModel,
 	modules: readonly VbaRunModule[],
-	objects: VbaHostObjects,
-	host: Node | null,
-	locale: () => string,
-	run?: RunFormAction,
-) {
-	const bindings = new Map<string, VbaUserFormBinding>();
-	if (!host || !run) return bindings;
-	const views: FormView[] = [];
-	let controls = 0;
-	const options = [];
+): readonly RunnableForm[] {
+	const forms: RunnableForm[] = [];
+	let count = 0;
 	for (const module of modules) {
 		if (module.kind !== 'form') continue;
 		const design = project.userForm(module.name);
 		if (!design) continue;
 		// The reader can inspect more controls than the editor can bind. Never
 		// present an incomplete form or change a three-state value into false.
-		const controlsForForm = design.controls;
+		const { controls } = design;
 		if (
-			!controlsForForm.every((c): c is typeof c & VbaUserFormControl => {
+			!controls.every((c): c is typeof c & VbaUserFormControl => {
 				switch (c.kind) {
 					// The order in which a click passes the three states is not known.
 					case 'CheckBox':
@@ -108,24 +111,34 @@ export function projectForms(
 			})
 		)
 			continue;
-		controls += design.controls.length;
-		if (views.length === 32 || controls > 512) return bindings;
-		const view = new FormView(host, design, locale, run);
-		views.push(view);
-		options.push({
+		count += controls.length;
+		if (forms.length === 32 || count > 512) return [];
+		forms.push({ module, design, controls });
+	}
+	return forms;
+}
+
+export function bindForms(
+	forms: readonly RunnableForm[],
+	objects: VbaHostObjects,
+	host: Node,
+	locale: () => string,
+	run: RunFormAction,
+): Map<string, VbaUserFormBinding> {
+	const views = forms.map(({ design }) => new FormView(host, design, locale, run));
+	const bindings = bindVbaUserForms(
+		objects,
+		forms.map(({ module, design, controls }, index) => ({
 			module,
 			caption: design.caption,
 			showModal: design.showModal,
-			controls: controlsForForm,
+			controls,
 			allowModal: true,
-			onChange: (state: VbaUserFormState) => view.show(state),
-		});
-	}
-	if (options.length) {
-		bindVbaUserForms(objects, options).forEach((binding, index) => {
-			views[index]!.binding = binding;
-			bindings.set(binding.module.name, binding);
-		});
-	}
-	return bindings;
+			onChange: (state: VbaUserFormState) => views[index]!.show(state),
+		})),
+	);
+	bindings.forEach((binding, index) => {
+		views[index]!.binding = binding;
+	});
+	return new Map(bindings.map((binding) => [binding.module.name, binding]));
 }

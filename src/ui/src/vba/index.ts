@@ -10,6 +10,7 @@ import { defineVbaMacrosDialog } from './macros-dialog';
 import { defineVbaMsgBox } from './msgbox';
 import { defineVbaTrustBar } from './trust-bar';
 import { defineVbaBasicPicker } from './basic-picker';
+import { loadVbaUserForm } from './user-form-loader';
 
 export type * from './types';
 export * from './strings/index';
@@ -64,9 +65,21 @@ export {
 	defineVbaEditor,
 } from './editor/vba-editor';
 
-/** Define every VBA element (idempotent; a no-op without a DOM). The document session loads and
- * defines the element of a running form when a project holds one. */
+export { loadVbaUserForm };
+
+/**
+ * Define every VBA element (idempotent; a no-op without a DOM). The element of a running form,
+ * `office-ui-vba-user-form`, is defined a little later, once its chunk has loaded: await
+ * `loadVbaUserForm` to use it at once or to handle a failed load.
+ */
 export function registerVbaElements(registry?: CustomElementRegistry): void {
+	defineVbaSessionElements(registry);
+	// An element already in the page stays inert until a later call succeeds.
+	if (registry || typeof window !== 'undefined') loadVbaUserForm(registry).catch(() => {});
+}
+
+/** All but the form element, which a document session loads for a project that needs it. */
+export function defineVbaSessionElements(registry?: CustomElementRegistry): void {
 	defineVbaMacrosDialog(registry);
 	defineVbaTrustBar(registry);
 	defineVbaBasicPicker(registry);

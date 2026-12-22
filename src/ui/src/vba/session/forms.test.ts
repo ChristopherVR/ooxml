@@ -163,6 +163,8 @@ End Sub`,
 		await expect.poll(caption).toBe('at 123');
 		key(scroll, 'Home');
 		await expect.poll(caption).toBe('at 200');
+		// Min is at the top, so the scroll box is there.
+		scroll.dispatchEvent(new MouseEvent('pointerdown', { clientX: 8, clientY: 8 }));
 		for (const value of ['1', '2', '3', '4', '5']) {
 			scroll.value = value;
 			change(scroll, 'input');

@@ -203,6 +203,8 @@ export const vbaStringsDe: VbaUiStrings = {
 	runtimeError: "Laufzeitfehler '{number}':\n\n{description}",
 	compileError: 'Fehler beim Kompilieren:\n\n{description}',
 	runStopped: 'Das Makro wurde angehalten: {message}',
+	formsMissing:
+		'Formulare konnten nicht geladen werden. Makros werden ohne sie ausgeführt. Laden Sie die Seite neu, um es erneut zu versuchen.',
 	editFailed: 'Die Änderung konnte nicht vorgenommen werden: {message}',
 	groupObjectsExcel: 'Microsoft Excel Objekte',
 	groupObjectsWord: 'Microsoft Word Objekte',

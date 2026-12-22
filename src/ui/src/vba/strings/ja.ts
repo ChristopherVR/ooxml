@@ -196,6 +196,8 @@ export const vbaStringsJa: VbaUiStrings = {
 	runtimeError: "実行時エラー '{number}':\n\n{description}",
 	compileError: 'コンパイル エラー:\n\n{description}',
 	runStopped: 'マクロは停止されました: {message}',
+	formsMissing:
+		'フォームを読み込めなかったため、マクロはフォームなしで実行されます。もう一度試すには、ページを再読み込みしてください。',
 	editFailed: '変更できませんでした: {message}',
 	groupObjectsExcel: 'Microsoft Excel Objects',
 	groupObjectsWord: 'Microsoft Word Objects',

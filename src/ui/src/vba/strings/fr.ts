@@ -201,6 +201,8 @@ export const vbaStringsFr: VbaUiStrings = {
 	runtimeError: "Erreur d'exécution '{number}' :\n\n{description}",
 	compileError: 'Erreur de compilation :\n\n{description}',
 	runStopped: 'La macro a été arrêtée : {message}',
+	formsMissing:
+		"Impossible de charger les formulaires : les macros s'exécutent sans eux. Rechargez la page pour réessayer.",
 	editFailed: "La modification n'a pas pu être effectuée : {message}",
 	groupObjectsExcel: 'Microsoft Excel Objets',
 	groupObjectsWord: 'Microsoft Word Objets',

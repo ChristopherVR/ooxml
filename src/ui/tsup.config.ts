@@ -209,7 +209,7 @@ export default defineConfig([
 		format: ['esm'],
 		dts: false,
 		esbuildPlugins: [rawCss, vbaSharedControls],
-		// The element of a running form loads only for a project that has one.
+		// `loadVbaUserForm` imports the element of a running form as a chunk of its own.
 		splitting: true,
 		clean: false,
 		treeshake: true,

@@ -183,6 +183,7 @@ export const vbaStringsZhCN: VbaUiStrings = {
 	runtimeError: "运行时错误 '{number}':\n\n{description}",
 	compileError: '编译错误:\n\n{description}',
 	runStopped: '宏已停止:{message}',
+	formsMissing: '无法加载窗体,因此宏将在没有窗体的情况下运行。请重新加载页面后重试。',
 	editFailed: '无法进行此更改:{message}',
 	groupObjectsExcel: 'Microsoft Excel 对象',
 	groupObjectsWord: 'Microsoft Word 对象',

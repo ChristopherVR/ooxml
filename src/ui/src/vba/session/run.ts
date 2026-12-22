@@ -24,7 +24,8 @@ import {
 import { createVbaSandboxChannel } from '../host/index';
 import { askVbaInputBox, showVbaMsgBox } from '../index';
 import { documentClassOf } from './policy';
-import { projectForms, type RunFormAction } from './forms';
+import { loadVbaUserForm } from '../user-form-loader';
+import { bindForms, runnableForms, type RunFormAction } from './forms';
 
 export interface VbaRunBridgeOptions {
 	readonly product: VbaHostProduct;
@@ -36,6 +37,8 @@ export interface VbaRunBridgeOptions {
 	readonly debug: (text: string) => void;
 	readonly onPause?: VbaPauseHandler;
 	readonly runForm?: RunFormAction;
+	/** The form element could not be loaded: the project runs with its forms unavailable. */
+	readonly onFormsMissing?: () => void;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
 	readonly officeHost?: (
@@ -116,20 +119,20 @@ export class VbaRunBridge {
 		const office = host?.(objects);
 		const documentObjects: { module: string; object: VbaWireObject }[] = [];
 		const modules = project.runnableModules();
-		if (!basic && modules.some((module) => module.kind === 'form')) {
-			(await import('../user-form')).defineVbaUserForm();
+		let forms = new Map<string, VbaUserFormBinding>();
+		const designs = basic ? [] : runnableForms(project, modules);
+		const dialogs = this.#options.dialogHost();
+		const { runForm } = this.#options;
+		if (designs.length && dialogs && runForm) {
+			const page = dialogs.ownerDocument ?? (dialogs as Document);
+			const ready = await loadVbaUserForm(page.defaultView?.customElements).then(
+				() => true,
+				() => false,
+			);
 			if (this.#runner !== runner) return null;
+			if (ready) forms = bindForms(designs, objects, dialogs, this.#options.locale, runForm);
+			else this.#options.onFormsMissing?.();
 		}
-		const forms = basic
-			? new Map<string, VbaUserFormBinding>()
-			: projectForms(
-					project,
-					modules,
-					objects,
-					this.#options.dialogHost(),
-					this.#options.locale,
-					this.#options.runForm,
-				);
 		this.#forms = forms;
 		for (const form of forms.values()) documentObjects.push(form.documentObject);
 		for (const module of modules) {

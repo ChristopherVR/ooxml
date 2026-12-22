@@ -201,6 +201,8 @@ export const vbaStringsEn = {
 	runtimeError: "Run-time error '{number}':\n\n{description}",
 	compileError: 'Compile error:\n\n{description}',
 	runStopped: 'The macro was stopped: {message}',
+	formsMissing:
+		'Forms could not be loaded, so macros run without them. Reload the page to try again.',
 	editFailed: 'The change could not be made: {message}',
 	groupObjectsExcel: 'Microsoft Excel Objects',
 	groupObjectsWord: 'Microsoft Word Objects',

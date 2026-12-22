@@ -44,13 +44,26 @@ export function missingImports(entry, specifier, provider) {
 	return [...importedNames(entry, specifier)].filter((name) => !exported.has(name));
 }
 
-/** Throws when dist/vba.js imports a name dist/controls.js does not export. */
+/** `entry` and every chunk it reaches in `dist`, by a static or a dynamic import. */
+export function entryFiles(dist, entry) {
+	const files = new Set([entry]);
+	for (const file of files) {
+		const code = readFileSync(join(dist, file), 'utf8');
+		for (const [, chunk] of code.matchAll(/(?:from|import)\s*(?:\(\s*)?["']\.\/([\w.-]+\.js)["']/g))
+			files.add(chunk);
+	}
+	return [...files];
+}
+
+/** Throws when dist/vba.js or a chunk of it imports a name dist/controls.js does not export. */
 export function checkEntryImports(dist) {
-	const vba = readFileSync(join(dist, 'vba.js'), 'utf8');
 	const controls = readFileSync(join(dist, 'controls.js'), 'utf8');
-	const missing = missingImports(vba, 'ooxml-ui/controls', controls);
-	if (missing.length)
-		throw new Error(
-			`dist/vba.js imports ${missing.join(', ')}, which ooxml-ui/controls does not export.`,
-		);
+	for (const file of entryFiles(dist, 'vba.js')) {
+		const code = readFileSync(join(dist, file), 'utf8');
+		const missing = missingImports(code, 'ooxml-ui/controls', controls);
+		if (missing.length)
+			throw new Error(
+				`dist/${file} imports ${missing.join(', ')}, which ooxml-ui/controls does not export.`,
+			);
+	}
 }

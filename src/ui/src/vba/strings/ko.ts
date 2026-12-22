@@ -194,6 +194,8 @@ export const vbaStringsKo: VbaUiStrings = {
 	runtimeError: "런타임 오류 '{number}':\n\n{description}",
 	compileError: '컴파일 오류:\n\n{description}',
 	runStopped: '매크로가 중지되었습니다: {message}',
+	formsMissing:
+		'양식을 불러올 수 없어 매크로가 양식 없이 실행됩니다. 다시 시도하려면 페이지를 새로 고치세요.',
 	editFailed: '변경할 수 없습니다: {message}',
 	groupObjectsExcel: 'Microsoft Excel 개체',
 	groupObjectsWord: 'Microsoft Word 개체',
