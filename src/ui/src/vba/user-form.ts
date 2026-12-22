@@ -1,8 +1,7 @@
 import { html, nothing } from 'lit';
-import { live } from 'lit/directives/live.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import type { VbaUserFormDesign, VbaUserFormControlDesign } from 'ooxml-core/vba';
-import type { VbaUserFormState } from 'ooxml-core/vba/run';
+import type { VbaUserFormControlDesign, VbaUserFormDesign } from 'ooxml-core/vba';
+import type { VbaUserFormAction, VbaUserFormState } from 'ooxml-core/vba/run';
 import {
 	OfficeElement,
 	controlStyles,
@@ -11,16 +10,33 @@ import {
 	modalFocusableElements,
 } from '../controls';
 import { vbaUiStrings } from './strings/index';
+import { formControl, syncLists } from './user-form-controls';
 import css from './user-form.css?raw';
 
 export type FormAction =
-	| { kind: 'input'; name: string; value: string }
-	| { kind: 'click'; name: string }
+	| { kind: 'act'; name: string; action: VbaUserFormAction }
 	| { kind: 'hide' };
+
+interface Site {
+	readonly site: VbaUserFormControlDesign;
+	/** Its place in the design, which the model follows. */
+	readonly index: number;
+}
+
+/** Where Tab stops: a group of option buttons is one stop, at the selected one if any. */
+function tabStops(panel: HTMLElement): HTMLElement[] {
+	return modalFocusableElements(panel).filter((stop) => {
+		if (stop.tabIndex < 0) return false;
+		if (!(stop instanceof HTMLInputElement) || stop.type !== 'radio' || stop.checked) return true;
+		return !panel.querySelector(`input[name="${stop.name}"]:checked`);
+	});
+}
 
 /** A document's own form, with a fixed application heading above the supplied
  * caption. The macro can change text and visibility, never the dialog chrome. */
 export class OfficeUiVbaUserForm extends OfficeElement {
+	/** A macro can change a form many times in a row; `scheduleUpdate` spaces the drawing. */
+	static override syncUpdates = false;
 	static override styles = controlStyles(css);
 	static override properties = {
 		design: { attribute: false },
@@ -33,7 +49,12 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	declare locale: string;
 	declare action: ((action: FormAction) => Promise<void>) | null;
 	#prior: HTMLElement | null = null;
-	readonly #edits = new Map<string, FormAction & { kind: 'input' }>();
+	/** Typed text and scroll positions shown until the macro has answered them. */
+	readonly #edits = new Map<string, string>();
+	readonly #scrolls = new Map<string, { value: number; done: boolean }>();
+	#focused = 0;
+	/** Milliseconds the last update took. */
+	#drawing = 0;
 
 	constructor() {
 		super();
@@ -51,19 +72,38 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 
 	override disconnectedCallback() {
 		this.#edits.clear();
+		this.#scrolls.clear();
 		super.disconnectedCallback();
 		if (this.#prior?.isConnected) this.#prior.focus();
 		this.#prior = null;
 	}
 
+	protected override async scheduleUpdate() {
+		// Thousands of rows added one at a time must not draw a long list each time.
+		if (this.#drawing > 8)
+			await new Promise((resolve) => setTimeout(resolve, Math.min(500, this.#drawing * 4)));
+		const start = performance.now();
+		super.scheduleUpdate();
+		this.#drawing = performance.now() - start;
+	}
+
 	protected override updated() {
 		const dialog = this.renderRoot.querySelector('dialog');
-		if (!dialog || dialog.open) return;
-		if (this.model?.modal && dialog.showModal) dialog.showModal();
-		else if (dialog.show) dialog.show();
-		else dialog.open = true;
-		const first = dialog.querySelector<HTMLElement>('.body :is(input,button):enabled');
-		(first ?? dialog.querySelector('button'))?.focus();
+		if (!dialog) return;
+		syncLists(dialog, this.model?.controls ?? []);
+		const opening = !dialog.open;
+		if (opening) {
+			if (this.model?.modal && dialog.showModal) dialog.showModal();
+			else if (dialog.show) dialog.show();
+			else dialog.open = true;
+			(tabStops(dialog.querySelector('.body')!)[0] ?? dialog.querySelector('button'))?.focus();
+		}
+		// SetFocus, which a macro may also call before the form is on screen.
+		const { focus, controls } = this.model ?? {};
+		if (!focus || !controls || focus.request === this.#focused) return;
+		this.#focused = focus.request;
+		const index = controls.findIndex((c) => c.name === focus.name);
+		dialog.querySelector<HTMLElement>(`[data-control="${index}"]`)?.focus();
 	}
 
 	#dismiss(event: Event) {
@@ -72,13 +112,31 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 		void this.action?.({ kind: 'hide' });
 	}
 
+	/** Escape presses the form's Cancel button, or closes a form without one. Enter presses its
+	 * Default button unless a command button or a drop-down list has the focus. */
+	#press(role: 'default' | 'cancel', event: KeyboardEvent): boolean {
+		const target = event.target as HTMLElement;
+		const from = target.closest<HTMLElement>('[data-control]')?.dataset.control;
+		const kind = from && this.design?.controls[Number(from)]?.kind;
+		if (role === 'default')
+			if (!kind || kind === 'CommandButton' || target.matches('select:not([size])')) return false;
+		const index = this.design?.controls.findIndex((c) => c[role]) ?? -1;
+		const item = this.model?.controls[index];
+		if (!item?.visible || !item.enabled || !this.model?.enabled) return false;
+		event.preventDefault();
+		void this.#act(item.name, { kind: 'press' });
+		return true;
+	}
+
 	#onKey(event: KeyboardEvent) {
 		// Keep the document's shortcuts out of text fields. A modeless
 		// form deliberately lets Tab continue back to the document.
 		event.stopPropagation();
-		if (event.key === 'Escape' && !event.isComposing) this.#dismiss(event);
+		if (event.isComposing || event.defaultPrevented) return;
+		if (event.key === 'Escape' && !this.#press('cancel', event)) this.#dismiss(event);
+		if (event.key === 'Enter') this.#press('default', event);
 		if (event.key !== 'Tab' || !this.model?.modal) return;
-		const stops = modalFocusableElements(event.currentTarget as HTMLElement);
+		const stops = tabStops(event.currentTarget as HTMLElement);
 		const active = modalActiveElement(this.ownerDocument);
 		if (active === (event.shiftKey ? stops[0] : stops.at(-1))) {
 			event.preventDefault();
@@ -86,75 +144,81 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 		}
 	}
 
-	async #input(name: string, event: Event) {
-		const value = (event.currentTarget as HTMLInputElement).value;
-		const action = { kind: 'input', name, value } as const;
-		this.#edits.set(name, action);
+	#act(name: string, action: VbaUserFormAction): Promise<void> {
+		return this.action?.({ kind: 'act', name, action }) ?? Promise.resolve();
+	}
+
+	async #type(name: string, value: string) {
+		this.#edits.set(name, value);
 		try {
-			await this.action?.(action);
+			await this.#act(name, { kind: 'text', value });
 		} finally {
 			// An earlier Change reply must not move the caret over later typing.
-			if (this.#edits.get(name) === action) {
-				this.#edits.delete(name);
-				if (this.isConnected) this.requestUpdate();
-			}
+			if (this.#edits.get(name) === value) this.#settle(name);
 		}
 	}
 
-	#control(site: VbaUserFormControlDesign, item: VbaUserFormState['controls'][number]) {
-		if (!item.visible) return nothing;
-		const { name } = site;
-		const disabled = !this.model?.enabled || !item.enabled;
-		const bounds = styleMap({
-			left: site.left + 'pt',
-			top: site.top + 'pt',
-			width: site.width + 'pt',
-			height: site.height + 'pt',
-		});
-		const click = () => void this.action?.({ kind: 'click', name });
-		switch (site.kind) {
-			case 'Label':
-				return html`<span class="label" style=${bounds} aria-disabled=${String(disabled)}
-					>${item.caption}</span
-				>`;
-			case 'TextBox':
-				return html`<input
-					type="text"
-					aria-label=${name}
-					style=${bounds}
-					?disabled=${disabled}
-					maxlength="32767"
-					autocomplete="off"
-					spellcheck="false"
-					.value=${live(this.#edits.get(name)?.value ?? String(item.value))}
-					@input=${(event: Event) => void this.#input(name, event)}
-				/>`;
-			case 'CommandButton':
-				return html`<button
-					type="button"
-					style=${bounds}
-					?disabled=${disabled}
-					aria-label=${item.caption || name}
-					@click=${click}
-					>${item.caption}</button
-				>`;
-			case 'CheckBox':
-				return html`<label style=${bounds}
-					><input
-						type="checkbox"
-						aria-label=${item.caption || name}
-						?disabled=${disabled}
-						.checked=${live(item.value === true)}
-						@change=${click}
-					/>${item.caption}</label
-				>`;
+	/** While a scroll handler runs, only the latest position waits: a drag reports many. */
+	async #scroll(name: string, distance: string, value: number, done: boolean) {
+		this.#edits.set(name, distance);
+		const waiting = this.#scrolls.has(name);
+		this.#scrolls.set(name, { value, done });
+		if (waiting) return;
+		try {
+			// Closing the form forgets the position.
+			for (let sent, next; (next = this.#scrolls.get(name)) && next !== sent; sent = next)
+				await this.#act(name, { kind: 'scroll', ...next });
+		} finally {
+			this.#scrolls.delete(name);
+			this.#settle(name);
 		}
+	}
+
+	#settle(name: string) {
+		this.#edits.delete(name);
+		if (this.isConnected) this.requestUpdate();
+	}
+
+	/** A field has no caption of its own. The label before it in the tab order names it. */
+	#labelOf(sites: readonly Site[], position: number): string {
+		const { site, index } = sites[position]!;
+		const before = sites[position - 1];
+		const label = before?.site.kind === 'Label' && this.model?.controls[before.index];
+		return (
+			(label && label.visible && label.caption) ||
+			this.model?.controls[index]?.controlTipText ||
+			site.name
+		);
+	}
+
+	#control(sites: readonly Site[], position: number) {
+		const { site, index } = sites[position]!;
+		const controls = this.model!.controls;
+		const item = controls[index]!;
+		if (!item.visible) return nothing;
+		const { name, groupName } = item;
+		return formControl({
+			site,
+			item,
+			index,
+			label: this.#labelOf(sites, position),
+			group: controls.findIndex(
+				(c) => c.kind === 'OptionButton' && c.groupName.toLowerCase() === groupName.toLowerCase(),
+			),
+			disabled: !this.model?.enabled || !item.enabled,
+			pending: this.#edits.get(name),
+			act: (action) => void this.#act(name, action),
+			type: (value) => void this.#type(name, value),
+			scroll: (value, done) =>
+				void this.#scroll(name, String(Math.abs(value - item.min)), value, done),
+		});
 	}
 
 	protected override render() {
 		const { design, model } = this;
 		if (!design || !model?.visible) return nothing;
 		const strings = vbaUiStrings(this.locale);
+		// In tab order, which is also the order a screen reader meets them in.
 		const sites = design.controls.map((site, index) => ({ site, index }));
 		sites.sort((a, b) => (a.site.tabIndex ?? 32768) - (b.site.tabIndex ?? 32768));
 		return html`<dialog
@@ -182,7 +246,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 					class="body"
 					style=${styleMap({ width: design.width + 'pt', height: design.height + 'pt' })}
 				>
-					${sites.map(({ site, index }) => this.#control(site, model.controls[index]!))}
+					${sites.map((_, position) => this.#control(sites, position))}
 				</div>
 			</div>
 		</dialog>`;

@@ -46,6 +46,8 @@ interface Loaded {
 	readonly state?: ImmediateState;
 	/** Only a project loaded for debugging. */
 	readonly evaluator?: FrameEvaluator;
+	/** Form modules by the id of the object they extend. */
+	readonly forms: ReadonlyMap<string, string>;
 }
 
 class WorkerSession {
@@ -68,6 +70,10 @@ class WorkerSession {
 	#policy: PausePolicy | undefined;
 	#debugChars = 0;
 	#debugCut = false;
+	/** Forms the loaded program has used, so initialized, since its last reset. */
+	readonly #forms = new Set<string>();
+	/** Where the program in progress records the forms it uses. */
+	#using = this.#forms;
 
 	constructor(readonly endpoint: VbaWorkerEndpoint) {}
 
@@ -126,6 +132,7 @@ class WorkerSession {
 				return this.#load(message.id, message);
 			case 'reset':
 				await this.#loaded?.program.reset();
+				this.#forms.clear();
 				this.#post({ type: 'result', id: message.id, result: { status: 'completed', ok: true } });
 				return;
 			case 'run': {
@@ -178,10 +185,12 @@ class WorkerSession {
 	#load(id: number, request: VbaLoadRequest): void {
 		this.#loaded?.program.dispose();
 		this.#loaded = undefined;
+		this.#forms.clear();
 		const objects = new ProxyTable(request.classes, (call) => this.#host(call));
 		const modules = prepareBasic(request.modules);
 		this.#loaded = {
 			...this.#loadProgram({ ...request, modules }, objects),
+			forms: new Map(Array.from(formOwners(request), ([module, id]) => [id, module])),
 			...(request.debugger && {
 				evaluator: new FrameEvaluator(request, modules, () => this.#cancelled),
 			}),
@@ -218,7 +227,7 @@ class WorkerSession {
 		});
 	}
 
-	#loadProgram(request: VbaLoadRequest, objects: ProxyTable): Loaded {
+	#loadProgram(request: VbaLoadRequest, objects: ProxyTable): Omit<Loaded, 'forms'> {
 		// The optional accessor is disposable. A project with incompatible names,
 		// types or compile limits must still load exactly as supplied by its host.
 		try {
@@ -286,7 +295,9 @@ class WorkerSession {
 			}),
 			...(request.lazyUserForms && forms.size
 				? {
-						lazyUserForms: [...forms.keys()],
+						// A copy for the Immediate window shares the application's forms: it must not
+						// initialize again what the loaded program already did.
+						lazyUserForms: [...forms.keys()].filter((name) => !this.#forms.has(name)),
 						unloadUserForm: async (module: string, form: VbaObject) => {
 							const wire = objects.idOf(form);
 							if (!wire?.id || wire.class !== 'UserForm' || forms.get(module) !== wire.id)
@@ -296,6 +307,7 @@ class WorkerSession {
 								'ui',
 							);
 							if (result?.t !== 'boolean') throw new VbaRuntimeError(445);
+							this.#using.delete(module);
 							// Ignore notifications from the released instance. The interpreter
 							// raises Deactivate itself when the host confirms it was visible.
 							for (let i = this.#events.length - 1; i >= 0; i--)
@@ -375,10 +387,11 @@ class WorkerSession {
 			const value = await this.#ui({ kind: 'form', module });
 			if (value?.t === 'empty') return undefined;
 			if (value?.t !== 'string' || value.tailByte !== undefined) throw new VbaRuntimeError(445);
-			if (++this.#eventCount > 4096) throw new VbaAbort('limit', 'Too many document events.');
+			// Each action of the user starts a new cascade; only a macro can make one endless.
+			this.#eventCount = 1;
 			if (request.lazyUserForms && value.v === 'UserForm_Deactivate')
 				return { module, event: 'Deactivate', args: [], next };
-			const match = /^(.{1,40})_(Click|Change)$/.exec(value.v);
+			const match = /^(.{1,40})_(Click|Change|SpinUp|SpinDown|Scroll)$/.exec(value.v);
 			if (!match || !VBA_NAME.test(match[1]!)) throw new VbaRuntimeError(445);
 			const prefix = this.#control(request, module, forms, match[1]!);
 			return { module, event: match[2]!, prefix, args: [], next };
@@ -417,17 +430,45 @@ class WorkerSession {
 		this.#begin();
 		let result: VbaRunResult;
 		let args: VbaWireValue[] | undefined;
+		let released: string[] = [];
+		this.#using = program ? new Set() : this.#forms;
 		try {
 			const active = program ?? loaded.program;
-			result = this.#result(await start(active, loaded.objects), loaded.objects);
+			const ended = await start(active, loaded.objects);
+			released = this.#released(ended, !!program);
+			result = this.#result(ended, loaded.objects);
 			if (after) args = after(loaded.objects);
 		} catch (error) {
 			result = failure(error);
 		} finally {
 			this.#runStart = 0;
 			this.#events.length = 0;
+			this.#using = this.#forms;
 		}
-		this.#post({ type: 'result', id, result, ...(args ? { args } : {}) });
+		this.#post({
+			type: 'result',
+			id,
+			result,
+			...(released.length ? { released } : {}),
+			...(args ? { args } : {}),
+		});
+	}
+
+	/** Forms the program will initialize again, whose controls must not keep what they held. */
+	#released({ status, error }: InterpResult, copy: boolean): string[] {
+		const used = copy
+			? [...this.#using].filter((form) => !this.#forms.has(form))
+			: [...this.#using];
+		// `End` drops every instance, and a copy is about to be dropped itself.
+		const gone =
+			copy || status === 'end'
+				? used
+				: (error?.stack ?? [])
+						.filter((f) => f.procedure.toLowerCase() === 'userform_initialize')
+						.map((f) => f.module)
+						.filter((module) => used.includes(module));
+		for (const module of gone) this.#using.delete(module);
+		return [...new Set(gone)];
 	}
 
 	async #immediate(id: number, code: string): Promise<void> {
@@ -525,6 +566,8 @@ class WorkerSession {
 	}
 
 	#host(request: VbaHostRequest): Promise<VbaWireValue | undefined> {
+		const form = this.#loaded?.forms.get(request.object);
+		if (form) this.#using.add(form);
 		return this.#request(request, 'host');
 	}
 

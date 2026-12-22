@@ -18,7 +18,7 @@ import {
 	type VbaPauseHandler,
 } from './debug';
 import { formOwners } from './form-owners';
-import { unloadForm } from './form-unload';
+import { releaseForm, unloadForm } from './form-unload';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import type { ModalForm } from './modal-form';
 import {
@@ -383,7 +383,17 @@ export class VbaRunner {
 		if (this.#modal || this.#debugRun !== undefined) this.cancel();
 		return this.#serial(async () => {
 			if (this.#channel && this.#loaded) await this.#timed({ type: 'reset', id: this.#next++ });
+			this.#releaseForms();
 		});
+	}
+
+	/** Returns forms the program dropped to their design; all of them when none are named. */
+	#releaseForms(names: readonly string[] = [...this.#forms.keys()], hide = true): void {
+		const objects = this.#options.objects;
+		for (const name of names) {
+			const id = this.#forms.get(name);
+			if (objects && id) releaseForm(objects, name, id, hide);
+		}
 	}
 
 	/** Asks the running macro to stop; its Worker is stopped if it has not within `graceMillis`. */
@@ -541,7 +551,11 @@ export class VbaRunner {
 				const pending = this.#pending.get(message.id);
 				if (pending) {
 					this.#running = false;
-					if (message.type === 'result') this.#finishModal(message.result);
+					if (message.type === 'result') {
+						this.#finishModal(message.result);
+						// After End nothing holds a modeless form open. Otherwise a visible one stays.
+						this.#releaseForms(message.released ?? [], message.result.status === 'end');
+					}
 					pending.resolve(message);
 				}
 				return;
@@ -714,6 +728,7 @@ export class VbaRunner {
 		this.#ready = undefined;
 		for (const pending of this.#pending.values()) pending.reject(error);
 		this.#pending.clear();
+		this.#releaseForms();
 		// Objects made during runs lived in module variables the stopped Worker held.
 		this.#options.objects?.release();
 	}

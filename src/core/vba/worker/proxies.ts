@@ -6,14 +6,18 @@
  */
 import {
 	EMPTY,
+	MISSING,
+	NULL,
 	VbaRuntimeError,
+	convert,
 	hostClass,
+	VT,
 	type MemberDef,
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import type { VbaHostClass, VbaHostRequest } from '../run/protocol';
-import type { VbaWireObject, VbaWireValue } from '../run/wire';
+import type { VbaHostClass, VbaHostMember, VbaHostRequest } from '../run/protocol';
+import type { VbaWireArray, VbaWireObject, VbaWireValue } from '../run/wire';
 import { toValue, toWire, type ObjectTable } from './values';
 
 /** Sends one member request to the page and resolves its answer. */
@@ -22,6 +26,8 @@ export type HostCall = (request: VbaHostRequest) => Promise<VbaWireValue | undef
 interface Handle {
 	readonly id: string;
 }
+
+const CONVERSIONS = { text: VT.String, long: VT.Long, flag: VT.Boolean } as const;
 
 /** The most proxies one Worker keeps (the page bounds its own table the same way). */
 const MAX_PROXIES = 100_000;
@@ -73,6 +79,15 @@ export class ProxyTable implements ObjectTable {
 	#factory(cls: VbaHostClass): (state: Handle) => VbaObject {
 		const members: Record<string, MemberDef<Handle>> = {};
 		const wire = (values: readonly Value[]) => values.map((value) => toWire(value, this));
+		/** A value for a member that converts it, as an assignment to a variable of that type does. */
+		const converted = (value: Value, as: VbaHostMember['as']): VbaWireValue => {
+			const one = (item: Value) =>
+				as && item.vt !== NULL.vt && item !== MISSING ? convert(CONVERSIONS[as], item) : item;
+			if (!as || value.vt !== VT.Array) return toWire(one(value), this);
+			// Bounded as a whole first, then item by item.
+			const array = toWire(value, this) as VbaWireArray;
+			return { ...array, items: value.v.data.map((item) => toWire(one(item), this)) };
+		};
 		for (const member of cls.members) {
 			const def: { -readonly [K in keyof MemberDef<Handle>]: MemberDef<Handle>[K] } = {};
 			const name = member.name;
@@ -80,8 +95,15 @@ export class ProxyTable implements ObjectTable {
 				def.get = (self, args) =>
 					this.#send({ object: self.id, op: 'get', member: name, args: wire(args) });
 			if (member.call)
-				def.call = (self, args) =>
-					this.#send({ object: self.id, op: 'call', member: name, args: wire(args) });
+				def.call = (self, args) => {
+					const [first, ...rest] = args;
+					return this.#send({
+						object: self.id,
+						op: 'call',
+						member: name,
+						args: first ? [converted(first, member.as), ...wire(rest)] : [],
+					});
+				};
 			if (member.let)
 				def.let = async (self, args, value) => {
 					await this.#send({
@@ -89,7 +111,7 @@ export class ProxyTable implements ObjectTable {
 						op: 'let',
 						member: name,
 						args: wire(args),
-						value: toWire(value, this),
+						value: converted(value, member.as),
 					});
 				};
 			if (member.set)

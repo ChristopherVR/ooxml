@@ -7,8 +7,10 @@ export { VbaHostError, VbaHostObjects, type VbaHostHandler } from './host-object
 export {
 	bindVbaUserForm,
 	bindVbaUserForms,
+	type VbaUserFormAction,
 	type VbaUserFormBinding,
 	type VbaUserFormControl,
+	type VbaUserFormControlState,
 	type VbaUserFormOptions,
 	type VbaUserFormState,
 } from './user-form';

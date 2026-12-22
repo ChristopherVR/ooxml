@@ -1,13 +1,14 @@
 import { DEFAULT_VBA_MODEL_LIMITS } from '../limits';
 import {
-	attachControls,
-	defineControls,
-	formFlag,
 	formString,
 	validateControls,
+	type Control,
 	type VbaUserFormControl,
-} from './form-controls';
-import { registerFormUnload } from './form-unload';
+	type VbaUserFormControlState,
+} from './form-control-state';
+import { attachControls, defineControls, formFlag } from './form-controls';
+import { registerForm } from './form-unload';
+import { applyAction, type Drags, type VbaUserFormAction } from './form-values';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { ModalForm } from './modal-form';
 import { officeIndex, officeText } from './office';
@@ -15,7 +16,8 @@ import type { VbaHostMember, VbaRunModule, VbaRunResult } from './protocol';
 import type { VbaLoadResult, VbaRunner } from './runner';
 import { VBA_NAME, VbaProtocolError, type VbaWireObject } from './wire';
 
-export type { VbaUserFormControl } from './form-controls';
+export type { VbaUserFormControl, VbaUserFormControlState } from './form-control-state';
+export type { VbaUserFormAction } from './form-values';
 
 export interface VbaUserFormState {
 	readonly name: string;
@@ -23,14 +25,16 @@ export interface VbaUserFormState {
 	readonly visible: boolean;
 	readonly modal: boolean;
 	readonly enabled: boolean;
-	readonly controls: readonly Required<VbaUserFormControl>[];
+	readonly controls: readonly VbaUserFormControlState[];
+	/** The control a macro gave the focus with SetFocus. `request` counts those calls. */
+	readonly focus?: { readonly name: string; readonly request: number };
 }
 
 export interface VbaUserFormOptions {
 	readonly caption?: string;
 	/** Set false for a modeless design. */
 	readonly showModal?: boolean;
-	/** Permit modal Show on Workers with continuation support. The UI must drive click/input while run is pending. */
+	/** Permit modal Show on Workers with continuation support. The UI must drive the form's actions while run is pending. */
 	readonly allowModal?: boolean;
 	readonly controls: readonly VbaUserFormControl[];
 	/** Render the supplied text as plain text. Called on Show, Hide and visible changes. */
@@ -49,6 +53,8 @@ export interface VbaUserFormBinding {
 	): Promise<VbaRunResult>;
 	input(name: string, value: string): Promise<VbaRunResult>;
 	click(name: string): Promise<VbaRunResult>;
+	/** Applies what the user did to a visible, enabled control and runs the handlers it raises. */
+	act(name: string, action: VbaUserFormAction): Promise<VbaRunResult>;
 	/** A host dismissal has the effect of Hide, including Deactivate. */
 	hide(): Promise<VbaRunResult>;
 	dispose(): void;
@@ -137,6 +143,8 @@ export function bindVbaUserForms(
 		let program: VbaLoadResult | undefined;
 		const current = () => !!program && !!runner?.isLoaded(program);
 		const handlers = new Set<string>();
+		const drags: Drags = new Map();
+		let focus: VbaUserFormState['focus'];
 		const snapshot = (): VbaUserFormState => ({
 			name,
 			caption,
@@ -144,6 +152,7 @@ export function bindVbaUserForms(
 			modal: visible && !!dialog,
 			enabled,
 			controls: items.map((c) => ({ ...c })),
+			...(focus && { focus }),
 		});
 		const notify = () => {
 			if (visible && !disposed && current() && (!dialog || dialog.shown)) onChange(snapshot());
@@ -165,9 +174,21 @@ export function bindVbaUserForms(
 			visible = state.visible;
 			caption = state.caption;
 			enabled = state.enabled;
+			focus = state.focus;
+			drags.clear();
 			items.forEach((item, i) => Object.assign(item, state.controls[i]));
 		};
-		const controls = attachControls(objects, items, notify, () => form);
+		let focusRequests = 0;
+		const setFocus = (c: Control) => {
+			if (!c.visible || !c.enabled)
+				throw new VbaHostError(
+					2110,
+					`Can't move focus to ${c.name} because it is hidden or not enabled.`,
+				);
+			focus = { name: c.name, request: ++focusRequests };
+			notify();
+		};
+		const controls = attachControls(objects, items, notify, () => form, setFocus);
 		const form = objects.add('UserForm', {
 			get(member, [index]) {
 				switch (member) {
@@ -225,15 +246,14 @@ export function bindVbaUserForms(
 					if (dialog) throw new VbaHostError(400);
 					if (mode !== 0) throw new VbaHostError(5);
 				}
+				drags.clear();
 				display(member === 'Show');
 				return undefined;
 			},
 		});
-		const unregister = registerFormUnload(objects, form.id!, name, (owner) => {
-			if (disposed || owner !== runner || !current()) throw new VbaHostError(424);
+		/** Returns the form to its design and reports whether it was visible. */
+		const discard = () => {
 			const before = snapshot();
-			// Deactivate belongs to the interpreter's Unload. A modal action
-			// settles when the Worker requests its next continuation.
 			restore(defaults);
 			try {
 				if (before.visible && (!dialog || dialog.shown)) onChange(snapshot());
@@ -242,41 +262,37 @@ export function bindVbaUserForms(
 				throw error;
 			}
 			return before.visible;
+		};
+		const unregister = registerForm(objects, form.id!, {
+			module: name,
+			close(owner) {
+				if (disposed || owner !== runner || !current()) throw new VbaHostError(424);
+				// Deactivate belongs to the interpreter's Unload. A modal action
+				// settles when the Worker requests its next continuation.
+				return discard();
+			},
+			release(hide) {
+				if (!disposed && (hide || !visible)) discard();
+			},
 		});
 		const live = () => {
 			if (disposed || !form.id || !objects.has(form.id) || (runner && !current()))
 				throw new VbaHostError(424);
 			if (pending || (runner?.busy && !dialog?.waiting)) throw new VbaHostError(5);
 		};
-		const event = async (
-			control: string,
-			type: 'Click' | 'Change',
-			value?: string,
-		): Promise<VbaRunResult> => {
+		const act = async (control: string, action: VbaUserFormAction): Promise<VbaRunResult> => {
 			live();
 			if (!runner || !visible || !enabled) throw new VbaHostError(91);
 			const item = controls.control(control);
 			if (!item.visible || !item.enabled) throw new VbaHostError(5);
-			if (
-				type === 'Change'
-					? item.kind !== 'TextBox'
-					: item.kind !== 'CommandButton' && item.kind !== 'CheckBox'
-			)
-				throw new VbaHostError(438);
 			pending = true;
 			try {
-				if (type === 'Change') {
-					if (value === item.value) return { ok: true, status: 'completed', steps: 0 };
-					item.value = formString(value);
-					notify();
-				} else if (item.kind === 'CheckBox') {
-					item.value = !item.value;
-					notify();
-				}
+				const events = applyAction(items, item, action, drags);
+				if (events.length && item.kind !== 'CommandButton') notify();
 				if (!current() || disposed || !visible) throw new VbaHostError(424);
 				let result: VbaRunResult = { ok: true, status: 'completed', steps: 0 };
-				for (const action of item.kind === 'CheckBox' ? ['Change', 'Click'] : [type]) {
-					const procedure = item.name + '_' + action;
+				for (const [source, type] of events) {
+					const procedure = source.name + '_' + type;
 					if (!handlers.has(procedure.toLowerCase())) continue;
 					result = dialog
 						? await dialog.action(procedure)
@@ -315,8 +331,9 @@ export function bindVbaUserForms(
 					pending = false;
 				}
 			},
-			input: (name, value) => event(name, 'Change', value),
-			click: (name) => event(name, 'Click'),
+			act,
+			input: (name, value) => act(name, { kind: 'text', value }),
+			click: (name) => act(name, { kind: 'press' }),
 			async hide() {
 				live();
 				if (!runner || !visible) throw new VbaHostError(91);
@@ -326,6 +343,7 @@ export function bindVbaUserForms(
 				pending = true;
 				try {
 					visible = false;
+					drags.clear();
 					onChange(snapshot());
 					return dialog
 						? await dialog.action('UserForm_Deactivate')

@@ -376,7 +376,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       binary toolbar commands, tracked and dynamically constructed field instructions,
       references in VBA source and UserForm
       design remain open (`src/ui/src/vba/`). The project reader exposes the saved
-      layout of simple forms with labels, text boxes, check boxes and command buttons.
+      layout of forms with the ten built-in controls it supports.
       The editors support modal and modeless forms, first-use initialization, Load,
       Hide and Unload with QueryClose. Additional instances, full termination events,
       design editing, nested controls and custom styles remain open.
@@ -439,12 +439,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and report save success or failure. Additional event types, wider object model coverage
       and native comparisons remain open
       ([VBA](../shared/vba.md)).
-- [ ] **P2** Editors open embedded UserForms with labels, text boxes, check boxes and
-      command buttons. Hosts support modeless forms and one modal form at a time.
-      Text and check box changes trigger control handlers from VBA and the editor.
-      The reader also supports option and toggle buttons, single-column lists
-      and combo boxes, spin buttons and scroll bars. Running forms with those
-      controls, nested frames and a designer remain open.
+- [x] **P2** Editors run embedded UserForms with labels, text boxes, check boxes, command,
+      option and toggle buttons, single-column list and combo boxes, spin buttons and
+      scroll bars. Hosts support modeless forms and one modal form at a time. Macros fill
+      and read lists, and user and macro changes raise Change, Click, SpinUp, SpinDown and
+      Scroll. Option groups, tab order, Default and Cancel buttons and SetFocus work from the
+      keyboard. End, Reset and a failed Initialize return a form to its design
+      ([form controls](../shared/vba.md#form-controls), `src/core/vba/run/form-choices.test.ts`,
+      `src/ui/src/vba/session/forms.test.ts`, `e2e/xlsx/vba-form.spec.ts`).
+- [ ] **P2** UserForms with nested frames do not open: `readVbaUserForm` in `ole2` returns no
+      design for a form with a container site or a nested storage, so the reader must
+      support them there first. Multi-line text boxes, three-state check boxes and toggle
+      buttons, multicolumn lists, MultiPage, TabStrip and Image controls, control events with
+      arguments (KeyDown, BeforeUpdate, DblClick) and a designer also remain open. The order
+      of option and spin button events is not compared with Office.
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
       plaintext modules. Spreadsheet Save As offers a fresh selection for each ODS copy

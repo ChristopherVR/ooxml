@@ -57,9 +57,7 @@ class FormView {
 					if (action.kind === 'hide') return form.hide();
 					const control = view.model?.controls.find((c) => c.name === action.name);
 					if (!control?.visible || !control.enabled || !view.model?.enabled) return;
-					return action.kind === 'input'
-						? form.input(action.name, action.value)
-						: form.click(action.name);
+					return form.act(action.name, action.action);
 				});
 			tail = tail.then(run, run).finally(() => {
 				pending--;
@@ -96,15 +94,16 @@ export function projectForms(
 		if (
 			!controlsForForm.every((c): c is typeof c & VbaUserFormControl => {
 				switch (c.kind) {
+					// The order in which a click passes the three states is not known.
 					case 'CheckBox':
+					case 'ToggleButton':
 						return !c.tripleState && typeof c.value === 'boolean';
+					case 'OptionButton':
+						return typeof c.value === 'boolean';
 					case 'TextBox':
-						return !c.multiLine && typeof c.value === 'string';
-					case 'Label':
-					case 'CommandButton':
-						return true;
+						return !c.multiLine;
 					default:
-						return false;
+						return true;
 				}
 			})
 		)

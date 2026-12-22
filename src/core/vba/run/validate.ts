@@ -100,6 +100,11 @@ function checkMember(value: unknown, meter: WireMeter): VbaHostMember {
 	}
 	if (params) out.params = params;
 	if (m.required !== undefined) out.required = whole(m.required, 'Required parameters', 0, 64);
+	if (m.as !== undefined)
+		out.as =
+			m.as === 'text' || m.as === 'long' || m.as === 'flag'
+				? m.as
+				: fail('A conversion is unknown.');
 	return out;
 }
 
@@ -365,6 +370,13 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 				type: 'result',
 				id: counter(m.id, 'id'),
 				result: checkResult(m.result, meter),
+				...(m.released === undefined
+					? {}
+					: {
+							released: list(m.released, 'Released forms', 32).map((name) =>
+								identifier(name, 'A form module', meter),
+							),
+						}),
 				...(m.args === undefined ? {} : { args: checkWireValues(m.args, meter) }),
 			};
 		case 'host': {

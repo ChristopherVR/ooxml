@@ -577,14 +577,17 @@ and orientation where applicable. An unknown, protected, incomplete or unsupport
 designer streams are preserved when code changes.
 
 After consent, use `bindVbaUserForm(objects, module, options)` for a form module
-or `bindVbaUserForms` for several forms. Supply a list of named `TextBox`, `Label`,
-`CommandButton` and `CheckBox` controls and render `onChange` snapshots as plain text.
+or `bindVbaUserForms` for several forms. Supply the list of named controls and render `onChange`
+snapshots as plain text. The kinds are those the reader knows (see [form controls](#form-controls)).
 Load the returned `module` and `documentObject` with the rest of the project, then call
 `await form.initialize(runner, loaded)` and check the result before running the macro.
 
 Use `Show vbModeless`, or specify `showModal: false` for a modeless design. The
-host delivers Initialize, Activate and Deactivate and can call `form.input(name, text)`
-or `form.click(name)` to dispatch Change and Click from visible, enabled controls.
+host delivers Initialize, Activate and Deactivate. Call `form.act(name, action)` for what the
+user does to a visible, enabled control: `{ kind: 'text', value }`, `{ kind: 'press' }`,
+`{ kind: 'select', rows }`, `{ kind: 'spin', up }` or `{ kind: 'scroll', value, done }`. It
+changes the control and runs the handlers of the events that raises. `form.input(name, text)` and
+`form.click(name)` are short for the first two.
 A macro that assigns a different value also triggers the control's
 [`Change` handler](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/change-event)
 before the next statement, including during `UserForm_Initialize`. A check box
@@ -597,21 +600,73 @@ itself as a VBA form and displays document captions as plain text. Closing
 the window or pressing Escape hides the form and preserves its fields.
 Use `Unload Me` or `Unload FormName` to run `QueryClose` with `vbFormCode`
 and discard the fields if the handler allows it. Replacing the document,
-editing the project or resetting the session discards the form.
+editing the project or resetting the session discards the form. So does `End`, and an
+Initialize handler that fails: the next use starts from the design again, with empty lists.
 
 Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
 initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers
 initialize immediately. A host can call `form.hide()` to dismiss the window.
-Only the default instance of a form is bound. The built-in editors can run forms
-with labels, single-line text boxes, two-state check boxes and command buttons.
-Forms with other controls remain available for inspection and preservation.
-The editor cannot change the design or reproduce custom styling, containers
-or third-party controls.
+Only the default instance of a form is bound. The built-in editors run forms with every control
+the reader supports, except multi-line text boxes and check boxes or toggle buttons whose
+`TripleState` is set. Those forms remain available for inspection and preservation. So does a form
+with frames or other containers: the reader reports no design for it. The editor cannot change the
+design or reproduce custom styling or third-party controls.
+
+The Immediate window runs most statements in a copy of the program. The copy never initializes a
+form the program already loaded, and `Load` and `Unload` of such a form are refused there. What a
+copy leaves in a hidden form it loaded itself is discarded. Show a modeless form from a macro
+rather than from the Immediate window, where its first event would initialize it again.
+
+#### Form controls
+
+| Control                  | Members beside those every control has                                                                                      | Events                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Label                    | `Caption`                                                                                                                   |                                |
+| Command button           | `Caption`, `Value` (True presses it)                                                                                        | `Click`                        |
+| Text box                 | `Text`, `Value`, `MaxLength`                                                                                                | `Change`                       |
+| Check box, toggle button | `Caption`, `Value` (True, False or Null)                                                                                    | `Change`, `Click`              |
+| Option button            | `Caption`, `Value`, `GroupName`                                                                                             | `Change`, `Click`              |
+| List box                 | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Selected`, `MultiSelect`, `Text`, `Value`              | `Change`, `Click`              |
+| Combo box                | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Style`, `MatchRequired`, `MatchFound`, `Text`, `Value` | `Change`, `Click`              |
+| Spin button              | `Value`, `Min`, `Max`, `SmallChange`, `Orientation`                                                                         | `Change`, `SpinUp`, `SpinDown` |
+| Scroll bar               | `Value`, `Min`, `Max`, `SmallChange`, `LargeChange`, `Orientation`                                                          | `Change`, `Scroll`             |
+
+Every control has `Name`, `Enabled`, `Visible`, `Tag` and `ControlTipText`, and all but the label
+have `TabStop` and `SetFocus`. Assigned values convert as VBA converts them, so
+`Total.Caption = Amount.Value` shows a number.
+
+The events follow Microsoft's pages for [Click](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/click-event),
+[Change](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/change-event)
+and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/scroll-event):
+
+- Selecting an option clears the others with its group name. Each raises `Change`; only the one
+  that became True raises `Click`.
+- A list or combo box raises `Click` once a row is certain. Typed text that two rows share raises
+  only `Change`. Setting a value to Null never raises `Click`.
+- `Scroll` runs while the user drags the scroll box, with the current `Value`, and `Change` when
+  the box is released. The keyboard and code raise `Change` alone. `Min` may be larger than `Max`.
+
+These parts were not compared with desktop Office: the order of events where the pages give none
+(an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when
+a selected row is removed (nothing), that a list keeps each item as text, and that
+`List` of an empty list is Null. A list has one
+column. A multi-select list raises `Change` but not `Click`.
+
+The lists of one form hold up to 10,000 rows and 1,048,576 characters together. More raises
+"Out of memory" (error 7). An event handler that sets off itself or another handler without end
+stops at the run's event and call depth limits.
+
+A form can be used from the keyboard alone. Tab follows the design's tab order and skips a control
+whose `TabStop` is False. An option group is one stop, and the arrow keys choose within it. Enter
+presses the form's Default button unless a command button or drop-down list has the focus, and
+Escape presses its Cancel button, or hides a form without one. Screen readers announce a field by
+the label that comes before it in the tab order, then by its `ControlTipText` or its name.
+`MatchRequired` marks unmatched text as invalid but does not hold the focus in the box.
 
 For modal interaction the host must set `allowModal: true` when binding the form
 and use a worker with `loaded.modal === true`. Without either condition, modal
-`Show` raises error 445. Connect the UI controls to `form.input`
-and `form.click` before awaiting the run. With `Show vbModal` the caller waits
+`Show` raises error 445. Connect the UI controls to `form.act`
+before awaiting the run. With `Show vbModal` the caller waits
 while the user edits the form. A control handler can call `Me.Hide` to let the
 caller continue. Only one modal form can be open at a time. Its events share the
 caller's statement limits and wall deadline. Cancelling the run dismisses the form.

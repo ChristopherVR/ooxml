@@ -64,7 +64,9 @@ h2 {
 	overflow: hidden;
 }
 button,
-input {
+input,
+select,
+.spin {
 	box-sizing: border-box;
 	margin: 0;
 	font: inherit;
@@ -72,7 +74,8 @@ input {
 	border: var(--office-border-width) solid var(--office-border);
 	border-radius: var(--office-radius-md);
 }
-input[type='text'] {
+input[type='text'],
+select {
 	background: var(--office-background);
 	padding-inline: var(--office-space-2);
 }
@@ -81,8 +84,42 @@ label {
 	gap: var(--office-space-2);
 	align-items: center;
 }
-input[type='checkbox'] {
+input:is([type='checkbox'], [type='radio'], [type='range']) {
 	accent-color: var(--office-accent);
+}
+input[type='text'][aria-invalid='true'] {
+	border-color: var(--office-danger);
+}
+button[aria-pressed='true'] {
+	background: var(--office-selected);
+	border-color: var(--office-accent);
+}
+button[aria-pressed='mixed'] {
+	border-style: dashed;
+}
+.spin {
+	display: flex;
+	flex-direction: column;
+	background: var(--office-surface);
+}
+.spin.across {
+	flex-direction: row;
+}
+.spin button {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	line-height: 1;
+}
+.scroll {
+	border: 0;
+}
+/* Min is at the top. */
+.upright {
+	writing-mode: vertical-lr;
+	direction: ltr;
 }
 button {
 	background: var(--office-surface);
@@ -104,7 +141,7 @@ button:hover:enabled {
 	opacity: 0.65;
 	cursor: default;
 }
-:is(button, input):focus-visible {
+:is(button, input, select, .spin):focus-visible {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: var(--office-focus-offset);
 }

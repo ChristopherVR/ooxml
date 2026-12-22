@@ -23,6 +23,11 @@ export interface VbaHostMember {
 	readonly params?: readonly string[];
 	/** Leading parameters that must be given. */
 	readonly required?: number;
+	/**
+	 * The Worker converts the assigned value, or a method's first argument, to String, Long or
+	 * Boolean as VBA does (`Caption = 5`), and each element of an array. Null arrives as it is.
+	 */
+	readonly as?: 'text' | 'long' | 'flag';
 }
 
 /** The surface of a host class: the only members a macro can reach on its objects. */
@@ -246,6 +251,8 @@ export type VbaWorkerMessage =
 			readonly type: 'result';
 			readonly id: number;
 			readonly result: VbaRunResult;
+			/** UserForms whose instance the program no longer has: their next use initializes them. */
+			readonly released?: readonly string[];
 			/** For `event`: the arguments after the handler (`Cancel = True`). */
 			readonly args?: readonly VbaWireValue[];
 	  }
