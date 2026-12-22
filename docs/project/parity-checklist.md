@@ -2764,8 +2764,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       as decorative (`docx/accessibility-check.test.ts`, `src/ui/src/docx/alt-text-dialog.test.ts`,
       `e2e/docx/accessibility-pane.spec.ts`, not run yet). Open: findings inside text boxes have no
       fix, text over pictures, gradients and theme-styled shapes is not checked for contrast, and
-      Combine leaves text inserted into a passage the other reviewer moved at its old place and
-      shows a table twice when one copy has another column. Compare's character mode can split replacements more finely than Word. For
+      Combine keeps the other reviewer's formatting and paragraph splits of a moved passage at the
+      place it left (typed and deleted text follows it), and keeps a column only one copy has inside
+      the table only for plain rectangular tables; others are shown twice
+      (`docx/compare/combine/combine-moves-columns.test.ts`, not run yet). Compare's character mode can split replacements more finely than Word. For
       `dawn` to `dusk` it shows `awn` and `usk` whereas Word 16.0.20625 marked both whole words,
       while it marked single characters in `colour`/`color`, `harbour`/`harbor` and `grey`/`gray`:
       four pairs do not settle where Word switches.

@@ -293,8 +293,15 @@ the same engine:
   the revised copy's inserted; rows a reviewer added stay tracked insertions in the copy they were
   added to, `conflicts.text` counts the table and a warning says to check both before accepting.
 
-Limits: text one reviewer inserted into text the other moved stays at the old place. A column
-inserted in only one copy shows the table twice. A deletion inside a paragraph the writer cannot
+- Text one reviewer typed into a passage the other moved, or deleted from it, is shown at the
+  passage's new place, and `conflicts.text` counts the move. Rejecting only the move then leaves the
+  typed text at that new place.
+- A column only one copy has stays in the one table, tracked as inserted or deleted cells under the
+  name of the reviewer who changed it, or `options.author` where the copy does not track it.
+
+Limits: formatting and paragraph splits the other reviewer gave a moved passage stay at the place it
+left. One-sided columns need a rectangular table with a grid and no merged cells; any other table
+with a different column count is shown twice. A deletion inside a paragraph the writer cannot
 split (which is shown whole) is not marked there; `conflicts.text` counts it. An inserted table one
 copy edited without tracking is shown as two tables. With `compareHeaders: false` the result has the revised copy's headers
 only. Text both copies deleted carries one reviewer's name, the revised copy's. Placement has not

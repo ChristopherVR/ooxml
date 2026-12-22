@@ -23,6 +23,13 @@ import { rowSteps, type Row } from '../table-rows';
 import { compareStoryTextBoxes } from '../text-boxes';
 import { rowKey } from '../tokens';
 import { baseRow, insertedRowText, originOf, rowInsertionOf } from './revisions';
+import {
+	combinedGrid,
+	matchColumns,
+	sharedColumns,
+	withLoneColumns,
+	type RowSource,
+} from './columns';
 import { carriedStory } from './story';
 
 interface Formatted {
@@ -286,12 +293,21 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 		conflicts: { ...context.combine!.conflicts },
 		boxes: context.textBoxesMatched,
 	};
-	const [aRows, bRows] = [sideRows(original), sideRows(revised)];
+	const columns = matchColumns(original, revised, context);
+	if (columns === 'unmatched') return replacedTable(original, revised, context);
+	const [aRows, bRows] = columns
+		? [
+				sideRows(sharedColumns(original, columns, 'a')),
+				sideRows(sharedColumns(revised, columns, 'b')),
+			]
+		: [sideRows(original), sideRows(revised)];
 	const pairs = alignRows(aRows, bRows, context);
 	if (!pairs) return replacedTable(original, revised, context);
 	const rows: Row[] = [];
 	const properties: TableRowProperties[] = [];
-	const add = (row: Row, rowFormat: TableRowProperties) => {
+	const sources: RowSource[] = [];
+	const add = (source: RowSource, row: Row, rowFormat: TableRowProperties) => {
+		sources.push(source);
 		rows.push(row);
 		properties.push(rowFormat);
 	};
@@ -302,6 +318,7 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 		for (; nextA < untilA; nextA++) {
 			const { row, properties: own, insertion } = aRows[nextA]!;
 			add(
+				{ a: nextA },
 				carriedRow(row, context, insertion ? undefined : 'delete'),
 				trackedRow(
 					own,
@@ -315,6 +332,7 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 			const { row, properties: own, insertion } = bRows[nextB]!;
 			const deletion = deletionOf(own);
 			add(
+				{ b: nextB },
 				insertion ? row : addedRow(row, context),
 				trackedRow(own, insertion ?? (deletion ? undefined : context.revision('insert')), deletion),
 			);
@@ -325,6 +343,7 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 		[nextA, nextB] = [a + 1, b + 1];
 		const [before, after] = [aRows[a]!, bRows[b]!];
 		add(
+			{ a, b },
 			kept
 				? keptRow(before.row, after.row, context)
 				: after.row.map((cell, column) => combineCell(before.row[column]!, cell, context)),
@@ -353,11 +372,15 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 		if (style) format.style = style;
 		else delete format.style;
 	}
-	const result = withProperties(revised, { ...format, rows });
-	if (original.gridRevision && !revised.gridRevision) context.omitted.add('tableFormatting');
+	const result = withProperties(revised, {
+		...format,
+		rows: columns ? withLoneColumns(rows, sources, columns, original, revised, context) : rows,
+	});
+	if (original.gridRevision && !result.gridRevision) context.omitted.add('tableFormatting');
+	if (columns) Object.assign(result, combinedGrid(columns, original, revised, context));
 	const grid =
-		revised.gridRevision ??
-		(original.gridRevision ? undefined : compareGrid(original, revised, context));
+		result.gridRevision ??
+		(original.gridRevision || columns ? undefined : compareGrid(original, revised, context));
 	if (grid) result.gridRevision = grid;
 	if (revised.rowProperties || properties.some((entry) => Object.keys(entry).length))
 		result.rowProperties = properties;

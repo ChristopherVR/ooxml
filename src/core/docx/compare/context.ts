@@ -22,6 +22,8 @@ export interface CombineState {
 	formatting: 'original' | 'revised';
 	/** Places where both copies inserted different text, or formatted the same text differently. */
 	conflicts: { text: number; formatting: number };
+	/** Text one copy moved away and the other deleted, with that deletion (`combine/moved.ts`). */
+	deletedMoves: Map<TextRun, Revision>;
 }
 
 /** Shared state of one comparison: options, the revision factory and what it reports. */

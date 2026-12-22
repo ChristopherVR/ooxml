@@ -1,6 +1,6 @@
 import { indexZipArchive } from '../../opc/zip-archive';
 import { openZip } from '../../opc/zip-limits';
-import type { Block, Comment, DocumentModel, Revision } from '../model';
+import type { Block, Comment, DocumentModel, Revision, TextRun } from '../model';
 import { documentBlockLists, mapDocumentRevisionParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
 import { hasUnmatchedTextBoxFallback } from '../patch-text-box-blocks';
@@ -19,6 +19,7 @@ import { trackLinkFields } from './link-fields';
 import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
 import { baseBlocks, isolateRevisions, settleMoves } from './combine/revisions';
+import { followMoves } from './combine/moved';
 import { finishComments, planImportedComments, sharedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { annotateFormatSignatures } from './effective-format';
@@ -277,6 +278,7 @@ async function compareInputs(
 		const combine = combineFormatting && {
 			formatting: combineFormatting,
 			conflicts: { text: 0, formatting: 0 },
+			deletedMoves: new Map<TextRun, Revision>(),
 		};
 		// Without comment comparison the original's comments are not carried into the result.
 		const importCommentAnchor = compareComments ? importedComments.importAnchor : () => undefined;
@@ -309,6 +311,7 @@ async function compareInputs(
 			context,
 			compareTextBoxes && originalTextBoxCount > 0 && revisedTextBoxCount > 0,
 		);
+		if (combine) followMoves(body, context);
 		const blocks = compareMoves
 			? combining
 				? markTextMoves(body, context, allTextMoves, recordedHere)

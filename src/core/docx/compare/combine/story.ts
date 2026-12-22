@@ -30,7 +30,10 @@ import {
 import { carriedTable } from './table';
 
 type Marks<K extends string> = { [key in K]?: Revision | undefined };
-type RunMarks = Marks<'revision' | 'insertion' | 'formatRevision'>;
+type RunMarks = Marks<'revision' | 'insertion' | 'formatRevision'> & {
+	/** The other copy's deletion of text `revision` moves away. */
+	deletedToo?: Revision | undefined;
+};
 type ParagraphMarks = Marks<'markRevision' | 'markInsertion' | 'formatRevision'>;
 /** The change recorded for content its copy shows without tracking; none keeps it as it is. */
 type OwnKind = 'insert' | 'delete' | undefined;
@@ -89,7 +92,8 @@ class CombinedStory {
 			last.comments === key &&
 			last.marks.revision === marks.revision &&
 			last.marks.insertion === marks.insertion &&
-			last.marks.formatRevision === marks.formatRevision
+			last.marks.formatRevision === marks.formatRevision &&
+			last.marks.deletedToo === marks.deletedToo
 		) {
 			this.runs.at(-1)!.text += text;
 			return;
@@ -98,7 +102,10 @@ class CombinedStory {
 		delete run.revision;
 		delete run.insertion;
 		delete run.formatRevision;
-		this.runs.push({ ...run, ...present(marks), ...(comments && { commentIds: comments }) });
+		const { deletedToo, ...tracked } = marks;
+		const shown = { ...run, ...present(tracked), ...(comments && { commentIds: comments }) };
+		this.runs.push(shown);
+		if (deletedToo) this.context.combine!.deletedMoves.set(shown, deletedToo);
 		this.last = { source, marks, comments: key };
 	}
 
@@ -192,8 +199,15 @@ class CombinedStory {
 	 */
 	private mergeRun(a: TextRun, b: TextRun): { source: TextRun; marks: RunMarks } {
 		if (this.merged?.a === a && this.merged.b === b) return this.merged;
-		const deletion = deletionOf(b) ?? deletionOf(a);
+		const [left, right] = [deletionOf(a), deletionOf(b)];
 		const insertion = insertionOf(b) ?? insertionOf(a);
+		// Text one reviewer moved and the other deleted keeps the move; `followMoves` takes the
+		// deletion to where the text went.
+		const deletion =
+			left?.kind === 'moveFrom' && right?.kind === 'delete' && !insertion ? left : (right ?? left);
+		const other = deletion === left ? right : left;
+		const deletedToo =
+			!insertion && deletion?.kind === 'moveFrom' && other?.kind === 'delete' ? other : undefined;
 		const [from, to] = [formatChangeOf(a), formatChangeOf(b)];
 		const differs = formatSignature(a) !== formatSignature(b);
 		let source = b;
@@ -221,6 +235,7 @@ class CombinedStory {
 						revision: insertion ? plainRevision(deletion, 'delete') : deletion,
 						insertion: insertion && plainRevision(insertion, 'insert'),
 						formatRevision: format,
+						deletedToo,
 					}
 				: insertion
 					? { revision: insertion, formatRevision: format }
