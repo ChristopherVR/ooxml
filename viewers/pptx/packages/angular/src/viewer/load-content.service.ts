@@ -32,6 +32,7 @@ import type {
 	DeckSaveState,
 	DeckWebfontProgress,
 	GoogleFontsOption,
+	IncompleteDeckCopy,
 	PendingInlineTextEdit,
 	PptxLoadLimits,
 	ProgressiveAssets,
@@ -46,6 +47,7 @@ import type {
 	PptxCustomProperty,
 	PptxCustomShow,
 	PptxData,
+	PptxDeckSettings,
 	PptxEmbeddedFont,
 	PptxHeaderFooter,
 	PptxHandlerSaveOptions,
@@ -85,6 +87,12 @@ export interface EarlyOpenHost {
 	allowed(): boolean;
 	/** A gesture or a gallery preview is running: nothing is installed under it. */
 	isBusy(): boolean;
+	/** The user changed the deck, or is typing in it: when its load fails it stays open. */
+	isEdited(): boolean;
+	/** The edited deck, for a copy of the slides that loaded once the load has failed. */
+	copy(): IncompleteDeckCopy;
+	/** The load failed with this message, but the edited slides stay open. */
+	incomplete(message: string): void;
 	/** The loader holds the opening deck: seed the editor from it now. */
 	opened(): void;
 	/** The open deck will never be whole: empty the editor. */
@@ -373,7 +381,7 @@ export class LoadContentService {
 	constructor() {
 		inject(DestroyRef).onDestroy(() => {
 			this.renderToken++;
-			this.progressive?.fail();
+			this.progressive?.drop();
 			this.revokeBlobUrls(this.activeBlobUrls);
 			this.revokeBlobUrls(Array.from(this.mediaDataUrls().values()));
 			this.disposeHandler();
@@ -394,12 +402,12 @@ export class LoadContentService {
 		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
 	}
 
-	/** Another document replaces the one that opened early, or its load failed. */
+	/** Another document replaces the one that opened early, or it failed with nothing edited. */
 	private dropProgressive(): void {
 		const deck = this.progressive;
 		this.progressive = null;
 		if (deck && !deck.getSnapshot().complete) {
-			deck.fail();
+			deck.drop();
 			this.slides.set([]);
 			this.earlyOpen?.abandoned();
 		}
@@ -419,7 +427,8 @@ export class LoadContentService {
 		this.mediaDataUrls.set(new Map(opening.mediaUrls));
 		const { width, height, theme } = opening;
 		const slides = buildSaveSlides(opening.slides, opening.templates);
-		this.installDeck({ slides, width, height, theme }, undefined);
+		this.installSettings(opening.settings);
+		this.installDeck({ ...opening.settings, slides, width, height, theme }, undefined);
 		this.externalContentConsent.set(NO_EXTERNAL_CONTENT_CONSENT);
 		this.markDeckLoad();
 		this.progressive = opening.controller;
@@ -548,7 +557,19 @@ export class LoadContentService {
 		);
 	}
 
-	/** Everything of a deck but its media URLs. */
+	/** What the user may change while the slides load: installed once, when the deck opens. */
+	private installSettings(settings: PptxDeckSettings): void {
+		this.customShows.set(settings.customShows ?? []);
+		this.sections.set(settings.sections ?? []);
+		this.presentationProperties.set(settings.presentationProperties ?? {});
+		this.viewProperties.set(settings.viewProperties);
+		this.coreProperties.set(settings.coreProperties);
+		this.appProperties.set(settings.appProperties);
+		this.customProperties.set(settings.customProperties ?? []);
+		this.headerFooter.set(settings.headerFooter);
+	}
+
+	/** The rest of a deck but its media URLs. */
 	private installDeck(parsed: PptxData, nextTableStyleMap: ParsedTableStyleMap | undefined): void {
 		this.slides.set(parsed.slides);
 		this.parsedData.set({ ...parsed, tableStyleMap: nextTableStyleMap });
@@ -576,7 +597,6 @@ export class LoadContentService {
 						height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
 					},
 		);
-		this.customShows.set(parsed.customShows ?? []);
 		this.theme.set(parsed.theme);
 		this.themeColorMap.set(parsed.themeColorMap);
 		this.tableStyleMap.set(nextTableStyleMap);
@@ -585,9 +605,6 @@ export class LoadContentService {
 		this.slideMasters.set(parsed.slideMasters ?? []);
 		this.notesMaster.set(parsed.notesMaster);
 		this.handoutMaster.set(parsed.handoutMaster);
-		this.sections.set(parsed.sections ?? []);
-		this.presentationProperties.set(parsed.presentationProperties ?? {});
-		this.viewProperties.set(parsed.viewProperties);
 		this.hasMacros.set(parsed.hasMacros ?? false);
 		this.embeddedFonts.set(parsed.embeddedFonts ?? []);
 		// Re-seed the Fonts toggle for THIS deck: it has to start in the
@@ -595,8 +612,6 @@ export class LoadContentService {
 		// deck carries embedded fonts, because core re-embeds them), and the
 		// previous deck's answer says nothing about this one.
 		this.embedFonts.set(this.fontEmbedding().initialEnabled);
-		this.coreProperties.set(parsed.coreProperties);
-		this.appProperties.set(parsed.appProperties);
 		this.themeOptions.set(parsed.themeOptions ?? []);
 		this.notesCanvasSize.set(
 			typeof parsed.notesWidthEmu === 'number' &&
@@ -610,12 +625,18 @@ export class LoadContentService {
 					}
 				: undefined,
 		);
-		this.customProperties.set(parsed.customProperties ?? []);
 		this.tagCollections.set(parsed.tags ?? []);
 		this.modernCommentAuthors.set(parsed.modernCommentAuthors ?? []);
-		this.headerFooter.set(parsed.headerFooter);
 		this.firstSlideNumber.set(parsed.firstSlideNumber);
 		this.signatureSummary.set(parsed.signatures);
+	}
+
+	private loadErrorMessage(err: unknown): string {
+		const { translate } = this;
+		if (translate) {
+			return pptxLoadErrorMessage(err, (key, params) => translate.instant(key, params));
+		}
+		return err instanceof Error ? err.message : String(err);
 	}
 
 	/** Parse the supplied `.pptx` bytes into the reactive signals. */
@@ -641,6 +662,8 @@ export class LoadContentService {
 					blobUrls: loadBlobUrls,
 					allowed: () => untracked(() => earlyOpen.allowed()),
 					isBusy: () => untracked(() => earlyOpen.isBusy()),
+					isEdited: () => untracked(() => earlyOpen.isEdited()),
+					copy: () => untracked(() => earlyOpen.copy()),
 					open: (opening) => this.openEarly(opening, loadBlobUrls),
 					fill: (rewrite, assets) => this.absorb(rewrite, assets),
 				},
@@ -786,6 +809,7 @@ export class LoadContentService {
 				this.externalContentConsent.set(NO_EXTERNAL_CONTENT_CONSENT);
 				this.markDeckLoad();
 				this.mediaDataUrls.set(nextMediaUrls);
+				this.installSettings(parsed);
 			}
 			resources.commit();
 			this.handler = newHandler;
@@ -800,20 +824,17 @@ export class LoadContentService {
 				early.controller.finish();
 			}
 		} catch (err) {
-			if (token === this.renderToken) {
-				// If it failed with the editor open, only the error is left, nothing half a deck.
+			// An edited deck stays open, unsaveable: `deckLoading` stays set and its controller failed.
+			const kept = await preview?.keep(resources.release);
+			if (kept) {
+				resources.commit();
+				earlyOpen?.incomplete(this.loadErrorMessage(err));
+			} else if (token === this.renderToken) {
 				this.dropProgressive();
 				if (err instanceof EncryptedFileError) {
 					this.isEncrypted.set(true);
 				} else {
-					const translate = this.translate;
-					this.error.set(
-						translate
-							? pptxLoadErrorMessage(err, (key, params) => translate.instant(key, params))
-							: err instanceof Error
-								? err.message
-								: String(err),
-					);
+					this.error.set(this.loadErrorMessage(err));
 				}
 			}
 		} finally {

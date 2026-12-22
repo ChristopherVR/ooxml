@@ -155,9 +155,10 @@ export interface LoadPresentationOptions {
 	onSlidesParsed?: PptxHandlerLoadOptions['onSlidesParsed'];
 	/**
 	 * Let a long deck open for editing while the rest of it parses: `blobUrls` collects the URLs,
-	 * and once `opened` says so the pictures and media are left to the slides that arrived.
+	 * and once `opened` says so the pictures and media are left to the slides that arrived. When a
+	 * load fails after that, `handler` and the URLs are the caller's to keep or to free.
 	 */
-	early?: { blobUrls: string[]; opened(): boolean } | undefined;
+	early?: { blobUrls: string[]; opened(): boolean; handler?: PptxHandler } | undefined;
 	/** Paint read-only previews using the same archive that will back the editor. */
 	onSlideLoaded?: (
 		handler: PptxHandler,
@@ -171,6 +172,7 @@ export async function loadPresentation(
 ): Promise<LoadedPresentation> {
 	const handler = new PptxHandler();
 	const early = options?.early;
+	if (early) early.handler = handler;
 	const blobUrls = early?.blobUrls ?? [];
 	const onSlideLoaded = options?.onSlideLoaded;
 	let earlyMedia:
@@ -279,6 +281,7 @@ export async function loadPresentation(
 			blobUrls,
 		};
 	} catch (error) {
+		if (early?.opened()) throw error;
 		// On a late load failure, release every URL made by media work that was already in flight.
 		await earlyMedia?.urls.catch(() => undefined);
 		revokeBlobUrls(blobUrls);

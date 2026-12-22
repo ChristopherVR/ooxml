@@ -57,6 +57,8 @@ export interface PictureCropController {
 	enter: () => void;
 	commit: () => void;
 	cancel: () => void;
+	/** A drag of the crop overlay began or ended. */
+	setDragging: (dragging: boolean) => void;
 	/** Apply a live drag update to the picture being cropped. */
 	liveUpdate: (update: CropElementUpdate) => void;
 	/** Crop to Aspect Ratio, Fill and Fit: each one undoable update. */
@@ -95,7 +97,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function usePictureCropMode(input: UsePictureCropModeInput): PictureCropController {
-	const { cropSession, cropSessionRef, setCropSession, editable, selectedElement } = input;
+	const { cropSession, cropSessionRef, cropDraggingRef, setCropSession } = input;
+	const { editable, selectedElement } = input;
 	const { elementLookup, updateElementById, markDirty, activeSlideIndex } = input;
 	const single = input.effectiveSelectedIds.length === 1 ? selectedElement : null;
 	const canCrop = editable && canCropElement(single);
@@ -222,6 +225,9 @@ export function usePictureCropMode(input: UsePictureCropModeInput): PictureCropC
 		enter,
 		commit,
 		cancel,
+		setDragging: (dragging) => {
+			cropDraggingRef.current = dragging;
+		},
 		liveUpdate,
 		cropToAspect: (w, h) => applyOnce((el) => cropToAspectRatio(el, w, h)),
 		fill: () => applyOnce((el) => cropFill(el, naturalSizeOf(el.id))),

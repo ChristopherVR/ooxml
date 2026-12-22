@@ -20,6 +20,8 @@ export interface CropSessionState {
 	cropSession: CropSession | null;
 	/** Mirror of `cropSession`, readable synchronously by the history gate. */
 	cropSessionRef: React.MutableRefObject<CropSession | null>;
+	/** A handle or the picture itself is being dragged, which ends in another change. */
+	cropDraggingRef: React.MutableRefObject<boolean>;
 	/** Open or close the session; keeps the ref and the state in step. */
 	setCropSession: (session: CropSession | null) => void;
 }
@@ -27,9 +29,10 @@ export interface CropSessionState {
 export function useCropSessionState(): CropSessionState {
 	const [cropSession, setCropSession] = useState<CropSession | null>(null);
 	const cropSessionRef = useRef<CropSession | null>(null);
+	const cropDraggingRef = useRef(false);
 	const updateCropSession = useCallback((session: CropSession | null) => {
 		cropSessionRef.current = session;
 		setCropSession(session);
 	}, []);
-	return { cropSession, cropSessionRef, setCropSession: updateCropSession };
+	return { cropSession, cropSessionRef, cropDraggingRef, setCropSession: updateCropSession };
 }

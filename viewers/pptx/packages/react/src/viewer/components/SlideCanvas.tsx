@@ -627,6 +627,7 @@ function SlideCanvasContent({
 							element={cropElement}
 							scale={zoom.editorScale}
 							onUpdate={crop.liveUpdate}
+							onDragChange={crop.setDragging}
 							onContextMenu={onContextMenu}
 						/>
 					)}

@@ -3132,6 +3132,27 @@ export class PowerPointViewerComponent
 			isBusy: () =>
 				(this.editorCanvas()?.hasActivePointerInteraction() ?? false) ||
 				this.editor.deckStyleHeld(),
+			isEdited: () => this.editor.dirty() || this.canvasEditing.editingId() !== null,
+			copy: () => ({
+				slides: buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),
+				settings: {
+					sections: [...this.editor.sections()],
+					customShows: this.loader.customShows(),
+					headerFooter: this.editor.headerFooter(),
+					presentationProperties: this.loader.presentationProperties(),
+					viewProperties: this.loader.viewProperties(),
+					coreProperties: this.loader.coreProperties(),
+					appProperties: this.loader.appProperties(),
+					customProperties: this.loader.customProperties(),
+				},
+				intent: {
+					password: this.dialogs.presentationPassword(),
+					passwordProtected: this.dialogs.isPasswordProtected(),
+				},
+				sourceName: this.fileName(),
+				storage: this.storage(),
+			}),
+			incomplete: (message) => this.error.emit(message),
 			opened: () => this.seedEditor(),
 			abandoned: () => {
 				this.editorSeed = this.loader.slides();
@@ -3140,9 +3161,6 @@ export class PowerPointViewerComponent
 			absorb: (rewrite, assets, whole) => {
 				this.editorSeed = this.loader.slides();
 				this.editor.absorbArrival(rewrite, assets, whole);
-				if (whole) {
-					this.adoptDeckSettings();
-				}
 			},
 		});
 

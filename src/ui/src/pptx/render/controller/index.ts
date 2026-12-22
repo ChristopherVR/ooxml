@@ -206,6 +206,7 @@ export {
 	decideProgressiveOperation,
 	fillPendingSlides,
 	isPendingSlide,
+	markMissingSlides,
 	pendingSlide,
 	pendingSlideIndex,
 	pendingSlidesIntact,
@@ -214,6 +215,7 @@ export {
 	progressiveShowStep,
 } from './progressive-deck-controller';
 export type {
+	PendingSlideOutline,
 	ProgressiveDeckController,
 	ProgressiveDeckState,
 	ProgressiveDecision,

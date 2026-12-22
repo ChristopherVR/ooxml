@@ -1,4 +1,5 @@
 import {
+	buildSaveSlides,
 	compatibilityWarningToasts,
 	createProgressiveSlidePreview,
 	isRecoveredPresentation,
@@ -17,17 +18,18 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	CollabLoadOrigin,
+	IncompleteDeckCopy,
 	ProgressiveAssets,
 	ProgressiveDeckController,
 	ProgressiveRewrite,
 } from 'ooxml-ui/pptx';
-import type { PptxEmbeddedFont, PptxHandler, PptxSlide } from 'pptx-viewer-core';
+import type { PptxDeckSettings, PptxEmbeddedFont, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { EncryptedFileError } from 'pptx-viewer-core';
 
 import type { EditorController } from './editor';
 import { seedDeckViewPreferences } from './editor';
 import type { Translator } from './i18n';
-import type { LoadedPresentation, PptxViewerSource } from './load';
+import type { LoadedPresentation, LoadPresentationOptions, PptxViewerSource } from './load';
 import { loadPresentation, resolveSourceToBuffer, revokeBlobUrls } from './load';
 import type { Store, ViewerState } from './state';
 import { readOnlySessionFields, readOnlySessionOf } from './state/read-only-session';
@@ -74,6 +76,8 @@ export interface LoadingControllerDeps {
 	setEditableForLoad?: (editable: boolean) => void;
 	/** The document the viewer renders into, where the loader injects the webfont `<link>`. */
 	doc?: Document;
+	/** The document's name and storage, for a copy of a deck that did not finish loading. */
+	getCopyTarget?: () => Pick<IncompleteDeckCopy, 'sourceName' | 'storage'>;
 	/** The UI locale, for the signature load notice's wording. */
 	getLocale?: () => string | undefined;
 }
@@ -139,12 +143,12 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 	/** The rules of the deck on screen, when it opened before all of it had parsed. */
 	let progressive: ProgressiveDeckController | null = null;
 
-	/** Another document replaces the one that opened early, or its load failed. */
+	/** Another document replaces the one that opened early, or it failed with nothing edited. */
 	function dropProgressive(): void {
 		const deck = progressive;
 		progressive = null;
 		if (deck && !deck.getSnapshot().complete) {
-			deck.fail();
+			deck.drop();
 			deps.getEditor()?.reset();
 			store.set({ slides: [], templateElementsBySlideId: {}, currentSlide: 0 });
 		}
@@ -159,7 +163,35 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		handler = null;
 	}
 
-	/** The store fields a loaded deck sets, but for its slides, their media and the view on them. */
+	/** What the user may change while the slides load: set once, when the deck opens. */
+	function settingsFields(settings: PptxDeckSettings) {
+		return {
+			...seedDeckViewPreferences(store.get(), settings.viewProperties),
+			sections: settings.sections ?? [],
+			presentationProperties: settings.presentationProperties ?? {},
+			viewProperties: settings.viewProperties,
+			headerFooter: settings.headerFooter ?? {},
+			coreProperties: settings.coreProperties,
+			appProperties: settings.appProperties,
+			customProperties: settings.customProperties ?? [],
+			customShows: settings.customShows ?? [],
+			// Custom-show ids belong to the document that defined them, so the
+			// previous deck's active show must not survive into this one.
+			//
+			// `p:showPr/p:custShow/@id` is authored intent: a deck saved with
+			// "Set Up Slide Show > Custom show" plays that subset. It was parsed
+			// and then ignored, so the radio was decorative and an authored deck
+			// played in full. Seeded per load, so a manual pick made afterwards
+			// still wins for the rest of the session.
+			activeCustomShowId:
+				resolveAuthoredCustomShowId(
+					settings.presentationProperties ?? {},
+					settings.customShows ?? [],
+				) ?? null,
+		};
+	}
+
+	/** The other store fields a loaded deck sets, but for its slides, their media and the view on them. */
 	function deckFields(loaded: DeckContent) {
 		// `p:modifyVerifier` (a password-protected deck) or `docProps/custom.xml`
 		// "Mark as Final" both ask to open read-only, independent of Trust
@@ -171,7 +203,6 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			modifyVerifier: loaded.modifyVerifier,
 			customProperties: loaded.customProperties,
 		});
-		const deckViewPreferences = seedDeckViewPreferences(store.get(), loaded.viewProperties);
 		// A signed deck opens with a notice of its signature state on top of the stack.
 		const signatureNotice = signatureLoadNotice(
 			signatureStatusView(loaded.signatures, deps.getLocale?.()),
@@ -187,31 +218,9 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			readOnlyRecommendation: recommendation.kind === null ? null : recommendation,
 			modifyVerifier: loaded.modifyVerifier ?? undefined,
 			compatToasts,
-			...deckViewPreferences,
-			sections: loaded.sections ?? [],
-			presentationProperties: loaded.presentationProperties ?? {},
-			viewProperties: loaded.viewProperties,
-			headerFooter: loaded.headerFooter ?? {},
 			firstSlideNumber: loaded.firstSlideNumber,
-			coreProperties: loaded.coreProperties,
-			appProperties: loaded.appProperties,
-			customProperties: loaded.customProperties ?? [],
-			customShows: loaded.customShows ?? [],
 			modernCommentAuthors: loaded.modernCommentAuthors ?? [],
 			commentAuthors: loaded.commentAuthors ?? [],
-			// Custom-show ids belong to the document that defined them, so the
-			// previous deck's active show must not survive into this one.
-			//
-			// `p:showPr/p:custShow/@id` is authored intent: a deck saved with
-			// "Set Up Slide Show > Custom show" plays that subset. It was parsed
-			// and then ignored, so the radio was decorative and an authored deck
-			// played in full. Seeded per load, so a manual pick made afterwards
-			// still wins for the rest of the session.
-			activeCustomShowId:
-				resolveAuthoredCustomShowId(
-					loaded.presentationProperties ?? {},
-					loaded.customShows ?? [],
-				) ?? null,
 			embeddedFonts: loaded.embeddedFonts ?? [],
 			// The File > Fonts toggle describes what save would write for THIS
 			// deck, so it is reseeded per load: on when the deck carries embedded
@@ -269,6 +278,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		);
 		store.set({
 			...deckFields(loaded),
+			...settingsFields(loaded),
 			...readOnlySession,
 			protectedView,
 			// A new presentation asks again, as PowerPoint does.
@@ -308,6 +318,10 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		const token = ++loadToken;
 		dropProgressive();
 		const loadBlobUrls: string[] = [];
+		const earlyLoad: NonNullable<LoadPresentationOptions['early']> = {
+			blobUrls: loadBlobUrls,
+			opened: () => progressive !== null,
+		};
 		const preview = createProgressiveSlidePreview({
 			getRoot: () => deps.getRoot?.(),
 			isCurrent: () => token === loadToken,
@@ -320,12 +334,26 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 					store.get().interactionActive ||
 					store.get().deckStyleHeld ||
 					(deps.getEditor()?.hasActivePointerInteraction() ?? false),
+				isEdited: () => store.get().dirty,
+				copy: () => {
+					const state = store.get();
+					return {
+						slides: buildSaveSlides(state.slides, state.templateElementsBySlideId),
+						settings: state,
+						intent: {
+							password: state.presentationPassword,
+							passwordProtected: state.presentationPassword !== null,
+						},
+						...deps.getCopyTarget?.(),
+					};
+				},
 				open(opening) {
 					releaseLoaded();
 					blobUrls = loadBlobUrls;
 					progressive = opening.controller;
 					install(
 						{
+							...opening.settings,
 							canvasSize: { width: opening.width, height: opening.height },
 							colorScheme: opening.theme?.colorScheme,
 							fontScheme: opening.theme?.fontScheme,
@@ -401,7 +429,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 				allowExternalImages: true,
 				limits: options.limits,
 				onSlidesParsed: ({ slides, embeddedFonts }) => startWebfonts(slides, embeddedFonts),
-				early: { blobUrls: loadBlobUrls, opened: () => progressive !== null },
+				early: earlyLoad,
 				onSlideLoaded: preview.show,
 			});
 			// A JSON document is imported without the slide hook.
@@ -451,17 +479,22 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 				canvasSize: loaded.canvasSize,
 			});
 		} catch (error) {
-			if (token !== loadToken) {
-				return;
+			const release = (): void => earlyLoad.handler?.dispose();
+			// An edited deck stays open, unsaveable: `deckLoading` stays set and its controller failed.
+			const kept = await preview.keep(release);
+			if (!kept) {
+				release();
+				if (token !== loadToken) {
+					return;
+				}
+				dropProgressive();
 			}
-			// If it failed with the editor open, only the error is left, nothing half a deck.
-			dropProgressive();
 			const t = deps.getTranslator();
 			const message =
 				error instanceof EncryptedFileError
 					? t('pptx.security.currentlyProtected')
 					: pptxLoadErrorMessage(error, t);
-			store.set({ loading: false, fontProgress: null, error: message });
+			store.set({ loading: false, fontProgress: null, ...(!kept && { error: message }) });
 			options.onError?.(message, error);
 		} finally {
 			preview.dispose();
@@ -485,7 +518,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		},
 		invalidate: () => {
 			loadToken++;
-			progressive?.fail();
+			progressive?.drop();
 		},
 	};
 }

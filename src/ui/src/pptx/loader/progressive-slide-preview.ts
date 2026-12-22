@@ -126,6 +126,10 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 		async settle(loaded: readonly PptxSlide[]) {
 			return session?.settle(loaded);
 		},
+		/** See `ProgressiveOpenSession.keep`: call it when the load has failed. */
+		async keep(release: () => void): Promise<boolean> {
+			return (await session?.keep(release)) ?? false;
+		},
 		dispose(): void {
 			pendingThumbnails.length = 0;
 			preview?.dispose();

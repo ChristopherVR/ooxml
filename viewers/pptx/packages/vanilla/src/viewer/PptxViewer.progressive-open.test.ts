@@ -88,7 +88,7 @@ it('refuses a command on a slide that has not parsed', async () => {
 	}
 });
 
-it('leaves only the error when the load fails with the editor open', async () => {
+it('keeps an edited deck when the load fails, and saves nothing', async () => {
 	const source = await longPresentation(PptxHandler);
 	const held = holdPresentationParse(PptxHandler);
 	const onError = vi.fn();
@@ -96,6 +96,46 @@ it('leaves only the error when the load fails with the editor open', async () =>
 	try {
 		await held.entered;
 		viewer.moveSlide(0, 2);
+		const save = viewer.save().catch((error: unknown) => error);
+		held.fail();
+		expect(await save).toBeInstanceOf(Error);
+		await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+		expect(viewer.store.get()).toMatchObject({ error: null, dirty: true, deckLoading: true });
+		expect(titles(viewer).slice(0, 3)).toEqual(['Slide 2', 'Slide 3', 'Slide 1']);
+		await expect(viewer.save()).rejects.toThrow(/did not finish/u);
+		viewer.undo();
+		expect(titles(viewer).slice(0, 3)).toEqual(['Slide 1', 'Slide 2', 'Slide 3']);
+		expect(document.querySelector('[data-pptx-deck-incomplete] button')).not.toBeNull();
+	} finally {
+		viewer.destroy();
+	}
+});
+
+it('keeps the sections and custom shows changed while the slides load', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const viewer = open(source);
+	try {
+		await held.entered;
+		const customShows = [{ id: '7', name: 'Short', slideRIds: [] }];
+		const sections = [{ id: 'mine', name: 'Mine', slideIds: [] }];
+		viewer.store.set({ customShows, activeCustomShowId: '7', sections });
+		held.release();
+		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false));
+		expect(viewer.store.get()).toMatchObject({ customShows, activeCustomShowId: '7', sections });
+	} finally {
+		held.release();
+		viewer.destroy();
+	}
+});
+
+it('leaves only the error when the load fails and nobody has touched the deck', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const onError = vi.fn();
+	const viewer = open(source, { onError });
+	try {
+		await held.entered;
 		const save = viewer.save().catch((error: unknown) => error);
 		held.fail();
 		expect(await save).toBeInstanceOf(Error);

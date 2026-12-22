@@ -56,6 +56,7 @@ interface HarnessApi {
 	picture: () => PptxElement;
 	canUndo: () => boolean;
 	undo: () => void;
+	dragging: () => boolean;
 }
 
 let api: HarnessApi | null = null;
@@ -143,11 +144,17 @@ function Harness(): React.ReactElement {
 		picture: () => latest.current.slides[0].elements[0],
 		canUndo: () => latest.current.history.canUndo,
 		undo: () => latest.current.history.handleUndo(),
+		dragging: () => cropState.cropDraggingRef.current,
 	};
 	return (
 		<div>
 			{crop.element && (
-				<PictureCropOverlay element={crop.element} scale={1} onUpdate={crop.liveUpdate} />
+				<PictureCropOverlay
+					element={crop.element}
+					scale={1}
+					onUpdate={crop.liveUpdate}
+					onDragChange={crop.setDragging}
+				/>
 			)}
 		</div>
 	);
@@ -237,6 +244,21 @@ describe('on-canvas picture crop', () => {
 		expect(restored.x).toBe(100);
 		expect(harness.crop().element).toBeNull();
 		expect(harness.canUndo()).toBeFalsy();
+	});
+
+	it('counts as busy only while a handle is dragged, not for as long as crop mode is open', () => {
+		const harness = mount();
+		act(() => harness.crop().enter());
+		expect(harness.dragging()).toBe(false);
+		act(() => {
+			handle('w').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+		});
+		expect(harness.dragging()).toBe(true);
+		act(() => {
+			window.dispatchEvent(new PointerEvent('pointerup'));
+		});
+		expect(harness.dragging()).toBe(false);
+		expect(harness.crop().element).not.toBeNull();
 	});
 
 	it('enter commits the whole session as exactly one undo step', async () => {

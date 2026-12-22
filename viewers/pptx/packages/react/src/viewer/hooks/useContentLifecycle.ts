@@ -14,6 +14,7 @@ import type { PptxHandler, PptxModifyVerifier, PptxSlide } from 'pptx-viewer-cor
 import { useCallback, useEffect, useRef } from 'react';
 import type React from 'react';
 
+import { buildSaveSlides } from '../utils/template-editing';
 import { useAutosave } from './useAutosave';
 import type { AutosaveStatus } from './useAutosave';
 import type { EditorHistoryResult } from './useEditorHistory';
@@ -66,6 +67,8 @@ export interface UseContentLifecycleInput {
 	transformCommittedText?: (text: string, previous?: string) => string;
 	/** Forwarded to {@link useLoadContent}: fires after a parse applies. */
 	onContentApplied?: () => void;
+	/** Forwarded to {@link useLoadContent}: a deck came on screen, early or whole. */
+	onDeckShown?: () => void;
 	/** Forwarded to {@link useLoadContent}: File > Options > Trust Center > "Allow external content". */
 	allowExternalImages?: boolean;
 	/** Forwarded to {@link useLoadContent}: the host `initialSlide` prop. */
@@ -77,7 +80,7 @@ export interface UseContentLifecycleInput {
 	/** Forwarded to {@link useLoadContent}: the viewer's host fonts (`useHostFonts`). */
 	hostFonts?: UseLoadContentInput['hostFonts'];
 	/** Forwarded to {@link useLoadContent}: opens a long deck before all of it has parsed. */
-	earlyOpen?: UseLoadContentInput['earlyOpen'];
+	earlyOpen?: Omit<NonNullable<UseLoadContentInput['earlyOpen']>, 'isEdited' | 'copy'> | undefined;
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
 	setReadOnlyRecommendation: React.Dispatch<React.SetStateAction<ReadOnlyRecommendation>>;
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
@@ -134,6 +137,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		setIsEncryptedDialogOpen,
 		password,
 		onContentApplied,
+		onDeckShown,
 		allowExternalImages,
 		initialSlide,
 		googleFonts,
@@ -147,7 +151,29 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 	const { progressiveDeckRef, deckLoading } = state;
 	const { handlerRef } = useLoadContent({
 		content,
-		earlyOpen: input.earlyOpen,
+		earlyOpen: input.earlyOpen && {
+			...input.earlyOpen,
+			isEdited: () =>
+				state.isDirty ||
+				state.inlineEditingElementIdRef.current !== null ||
+				state.cropSessionRef.current !== null,
+			copy: () => ({
+				slides: buildSaveSlides(state.slidesRef.current, state.templateElementsBySlideId),
+				settings: {
+					sections: state.sections,
+					customShows: state.customShows,
+					headerFooter: state.headerFooter,
+					presentationProperties: state.presentationProperties,
+					viewProperties: state.viewProperties,
+					coreProperties: state.coreProperties,
+					appProperties: state.appProperties,
+					customProperties: state.customProperties,
+				},
+				intent: { password },
+				sourceName: filePath,
+				storage,
+			}),
+		},
 		progressiveDeckRef,
 		setDeckLoading: state.setDeckLoading,
 		previewRoot: state.containerRef,
@@ -197,6 +223,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		setIsDirty: state.setIsDirty,
 		setIsEncrypted: setIsEncryptedDialogOpen,
 		onContentApplied,
+		onDeckShown,
 		allowExternalImages,
 		initialSlide,
 		limits,

@@ -54,3 +54,37 @@ test('a long deck is edited while the rest of it parses', async ({ page }) => {
 	await expect(title).toBeVisible();
 	expect(errors).toEqual([]);
 });
+
+test('an edited deck whose last slide is damaged stays open and is offered as a copy', async ({
+	page,
+}) => {
+	const { default: JSZip } = await import('jszip');
+	const zip = await JSZip.loadAsync(await makePptxOpeningDeck(PPTX_OPEN_LARGE));
+	zip.file(`ppt/slides/slide${PPTX_OPEN_LARGE}.xml`, '<p:sld');
+	await page.goto('/');
+	await page.locator('#file-input').setInputFiles({
+		name: 'damaged.pptx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+	});
+	const title = page
+		.locator(CANVAS_ELEMENT)
+		.getByText('Deck slide 1 shape 1', { exact: true })
+		.first();
+	await expect(title).toBeVisible({ timeout: 45_000 });
+	await title.dblclick();
+	const editor = page.locator('[data-inline-editor]');
+	await expect(editor).toBeVisible();
+	await editor.press('End');
+	await editor.press('Z');
+
+	const notice = page.locator('[data-pptx-deck-incomplete]');
+	await expect(notice).toBeVisible({ timeout: 45_000 });
+	await expect(
+		page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1Z', { exact: true }).first(),
+	).toBeVisible();
+	const download = page.waitForEvent('download');
+	await notice.getByRole('button').click();
+	expect((await download).suggestedFilename()).toBe('damaged-incomplete.pptx');
+	await expect(notice.getByRole('status')).toContainText('damaged-incomplete.pptx');
+});

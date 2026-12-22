@@ -2,6 +2,7 @@ import type {
 	CompatibilityWarningToast,
 	DeckWebfontProgress,
 	GoogleFontsOption,
+	IncompleteDeckCopy,
 	ProgressiveAssets,
 	ProgressiveDeckController,
 	ProgressiveRewrite,
@@ -47,6 +48,7 @@ import type {
 	PptxThemeOption,
 	PptxCustomShow,
 	PptxData,
+	PptxDeckSettings,
 	PptxSection,
 	PptxPresentationProperties,
 	PptxTagCollection,
@@ -155,6 +157,12 @@ export interface UseLoadContentInput {
 	 */
 	onContentApplied?: () => void;
 	/**
+	 * Called when a deck comes on screen: early, or with the whole parse. The view preferences are
+	 * taken from the deck then, and a notes session starts over; the end of a load that opened
+	 * early changes neither.
+	 */
+	onDeckShown?: () => void;
+	/**
 	 * Lets a long deck open for editing while the rest of it parses (`progressive-open-session` in
 	 * `ooxml-ui/pptx`). Until `setDeckLoading(false)` the package handler stays `null`, so whatever
 	 * needs the package waits. Left out, every deck opens whole.
@@ -165,6 +173,10 @@ export interface UseLoadContentInput {
 				allowed: () => boolean;
 				/** A gesture or a gallery preview is running: nothing is installed under it. */
 				isBusy: () => boolean;
+				/** The user changed the deck: when its load fails it stays open. */
+				isEdited: () => boolean;
+				/** What a copy of the loaded slides is written from. */
+				copy: () => IncompleteDeckCopy;
 		  }
 		| undefined;
 	progressiveDeckRef?: React.MutableRefObject<ProgressiveDeckController | null>;
@@ -247,6 +259,7 @@ export function useLoadContent({
 	setIsDirty,
 	setIsEncrypted,
 	onContentApplied,
+	onDeckShown,
 	allowExternalImages,
 	initialSlide,
 	limits,
@@ -271,11 +284,17 @@ export function useLoadContent({
 	earlyOpenRef.current = earlyOpen;
 	const originalBufferRef = useRef<ArrayBuffer | null>(null);
 	const renderTokenRef = useRef(0);
+	const contentRef = useRef(content);
+	contentRef.current = content;
+	/** Closes a load whose `content` went away while its deck was already open. */
+	const closeLoadRef = useRef<(() => void) | undefined>(undefined);
 
 	useEffect(() => {
 		if (!content) {
 			return;
 		}
+		closeLoadRef.current?.();
+		closeLoadRef.current = undefined;
 		let cancelled = false;
 		const token = ++renderTokenRef.current;
 
@@ -284,7 +303,7 @@ export function useLoadContent({
 		const handler = new PptxHandler();
 		const resources = createPresentationLoadResources(handler);
 		const loadBlobUrls = resources.blobUrls;
-		/** A deck that opened early goes with its load: nothing half a deck stays behind. */
+		/** Another deck comes, or nobody has touched the part that opened: nothing of it stays. */
 		const dropProgressive = (): void => {
 			const deck = progressiveDeckRef?.current;
 			if (!progressiveDeckRef || !deck) {
@@ -292,7 +311,7 @@ export function useLoadContent({
 			}
 			progressiveDeckRef.current = null;
 			if (!deck.getSnapshot().complete) {
-				deck.fail();
+				deck.drop();
 				setSlides([]);
 				setTemplateElementsBySlideId({});
 				clearSelection();
@@ -320,7 +339,25 @@ export function useLoadContent({
 				mediaDataUrls.set(path, url);
 			}
 		};
-		/** Everything of a deck but its slides, their template shapes and the view over them. */
+		/** What the user may change while the slides load: installed once, when the deck opens. */
+		const installSettings = (settings: PptxDeckSettings): void => {
+			setHeaderFooter(settings.headerFooter ?? {});
+			setRecentColors(seedRecentColors({ mruColors: settings.mruColors }));
+			setCustomShows(settings.customShows ?? []);
+			// "Set Up Slide Show > Custom show" is authored intent, not decoration:
+			// honour `p:showPr/p:custShow/@id` so the deck opens into the show it
+			// names. An id naming no surviving show falls back to the whole deck.
+			setActiveCustomShowId(
+				resolveAuthoredCustomShowId(settings.presentationProperties, settings.customShows) ?? null,
+			);
+			setSections(settings.sections ?? []);
+			setPresentationProperties(settings.presentationProperties ?? {});
+			setViewProperties(settings.viewProperties);
+			setCustomProperties(settings.customProperties ?? []);
+			setCoreProperties(settings.coreProperties);
+			setAppProperties(settings.appProperties);
+		};
+		/** The rest of a deck but its slides, their template shapes and the view over them. */
 		const installDeck = (
 			parsed: Omit<PptxData, 'slides'>,
 			nextTableStyleMap: PptxData['tableStyleMap'],
@@ -339,27 +376,15 @@ export function useLoadContent({
 						}
 					: undefined,
 			);
-			setHeaderFooter(parsed.headerFooter ?? {});
 			setFirstSlideNumber(parsed.firstSlideNumber);
 			setLayoutOptions(parsed.layoutOptions ?? []);
 			setSlideMasters(parsed.slideMasters ?? []);
 			setModernCommentAuthors(parsed.modernCommentAuthors ?? []);
-			setRecentColors(seedRecentColors({ mruColors: parsed.mruColors }));
 			setTheme(parsed.theme);
 			setTableStyleMap(nextTableStyleMap);
 			setTableStylesDefaultId(parsed.tableStylesDefaultId);
 			setTableStylesToDelete([]);
 			setThemeOptions(parsed.themeOptions ?? []);
-			setCustomShows(parsed.customShows ?? []);
-			// "Set Up Slide Show > Custom show" is authored intent, not decoration:
-			// honour `p:showPr/p:custShow/@id` so the deck opens into the show it
-			// names. An id naming no surviving show falls back to the whole deck.
-			setActiveCustomShowId(
-				resolveAuthoredCustomShowId(parsed.presentationProperties, parsed.customShows) ?? null,
-			);
-			setSections(parsed.sections ?? []);
-			setPresentationProperties(parsed.presentationProperties ?? {});
-			setViewProperties(parsed.viewProperties);
 			setNotesMaster(parsed.notesMaster);
 			setHandoutMaster(parsed.handoutMaster);
 			if (
@@ -375,10 +400,7 @@ export function useLoadContent({
 			} else {
 				setNotesCanvasSize(undefined);
 			}
-			setCustomProperties(parsed.customProperties ?? []);
 			setTagCollections(parsed.tags ?? []);
-			setCoreProperties(parsed.coreProperties);
-			setAppProperties(parsed.appProperties);
 			setEmbeddedFonts(parsed.embeddedFonts ?? []);
 			setHasMacros(parsed.hasMacros === true);
 			setSignatures(parsed.signatures);
@@ -401,20 +423,19 @@ export function useLoadContent({
 			clearSelection();
 			setIsDirty(false);
 			history.resetHistory();
+			onDeckShown?.();
 		};
 		/** Fill slides that arrived into the live deck and every undo state. */
 		const absorb = (
 			rewrite: ProgressiveRewrite,
 			assets: ProgressiveAssets,
-			{ sections: loadedSections, ...deckParts }: Partial<EditorHistorySnapshot> = {},
+			deckParts: Partial<EditorHistorySnapshot> = {},
 		): void => {
 			addMedia(assets.mediaUrls);
 			history.absorbArrival(
-				({ sections, ...snapshot }) => ({
+				(snapshot) => ({
 					...snapshot,
 					...deckParts,
-					// Only a history that records sections gets the loaded ones.
-					...(sections && { sections: loadedSections ?? sections }),
 					slides: rewrite(snapshot.slides, true),
 					templateElementsBySlideId: {
 						...snapshot.templateElementsBySlideId,
@@ -438,10 +459,13 @@ export function useLoadContent({
 					blobUrls: loadBlobUrls,
 					allowed: () => earlyOpenRef.current?.allowed() ?? false,
 					isBusy: () => earlyOpenRef.current?.isBusy() ?? false,
+					isEdited: () => earlyOpenRef.current?.isEdited() ?? false,
+					copy: () => earlyOpenRef.current?.copy() ?? { slides: [], settings: {} },
 					open(opening) {
 						releasePrevious(opening.mediaUrls);
 						const { width, height, theme } = opening;
 						installDeck({ width, height, theme }, undefined);
+						installSettings(opening.settings);
 						setGuides([]);
 						showDeck(opening);
 						progressiveDeckRef.current = opening.controller;
@@ -637,13 +661,17 @@ export function useLoadContent({
 					absorb(early.rewrite, early.assets, {
 						width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
 						height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
-						sections: parsed.sections ?? [],
+						auxiliaryMasters: {
+							notesMaster: parsed.notesMaster,
+							handoutMaster: parsed.handoutMaster,
+						},
 						...(theme && { theme }),
 					});
 					setGuides((current) => [...guides, ...current]);
 					// `useViewerIntegration` runs what waited, once this is on screen.
 					setDeckLoading?.(false);
 				} else {
+					installSettings(parsed);
 					setGuides(guides);
 					showDeck({
 						slides: partition.slides,
@@ -658,7 +686,12 @@ export function useLoadContent({
 				}
 				onContentApplied?.();
 			} catch (err) {
-				if (!cancelled && token === renderTokenRef.current) {
+				// An edited deck stays open, unsaveable: its controller stays failed, `deckLoading` set.
+				const kept = await preview.keep(resources.release);
+				if (kept) {
+					resources.commit();
+					console.error('[pptx] The presentation did not finish loading:', err);
+				} else if (!cancelled && token === renderTokenRef.current) {
 					dropProgressive();
 					if (err instanceof EncryptedFileError) {
 						setIsEncrypted(true);
@@ -681,9 +714,9 @@ export function useLoadContent({
 			}
 		})();
 
-		return () => {
+		const close = (): void => {
 			cancelled = true;
-			progressiveDeckRef?.current?.fail();
+			progressiveDeckRef?.current?.drop();
 			// Revoke media Blob URLs created during this load cycle
 			for (const url of loadBlobUrls) {
 				URL.revokeObjectURL(url);
@@ -696,8 +729,20 @@ export function useLoadContent({
 				handlerRef.current = null;
 			}
 		};
+		return () => {
+			// A host that lets go of the bytes leaves a whole deck on screen. One that is still
+			// loading then finishes, rather than staying a part of a deck that nothing can save.
+			const deck = progressiveDeckRef?.current?.getSnapshot();
+			if (!contentRef.current && deck && !deck.complete) {
+				closeLoadRef.current = close;
+				return;
+			}
+			close();
+		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [content]);
+	// Declared after the load effect, so it runs after its cleanup on unmount.
+	useEffect(() => () => closeLoadRef.current?.(), []);
 
 	return { handlerRef };
 }

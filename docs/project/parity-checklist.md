@@ -4330,13 +4330,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`loader/progressive-open-session.ts` over the shared `createProgressiveDeckController`):
       arrivals fill only their own placeholder, on screen and in every undo state; a command that
       would change or copy an unparsed slide is refused with a notice; save, export, print and the
-      host's `load` event wait for the whole deck; autosave idles; deck-wide commands wait; a
-      failed or replaced load empties the editor and its undo steps. A collaboration room is joined
+      host's `load` event wait for the whole deck; autosave idles; deck-wide commands wait.
+      Sections, custom shows, slide show settings, document properties, header and footer, view
+      settings and recent colours come with the first slide and are not replaced at the end. When a
+      load fails, a deck nobody changed closes with the error; an edited one stays open with its undo
+      steps and a notice that it is incomplete, nothing saves over the file, and the notice writes
+      the loaded slides to `<name>-incomplete.pptx` (`loader/incomplete-deck-copy.ts`), which is read
+      back before it is delivered. A collaboration room is joined
       only once the deck is whole, and a deck opened to join a room, one marked final or
       password-protected against changes, and the headless building blocks still open whole. The
       tests (`*progressive*.test.ts`, `e2e/pptx/progressive-editing.spec.ts`) have not been run.
       Still open: deck-wide commands and Replace cannot run before the end, and Find covers only the
-      slides parsed so far; a slide show
+      slides parsed so far; an incomplete deck keeps no crash-recovery snapshot, and has no copy when
+      the package itself cannot be read back; a slide show
       waits at an unparsed slide but an automatic advance does not resume by itself; and in Vue,
       Angular and vanilla a refused command can leave an undo step that changes nothing.
 - [x] **P2** File shows the open presentation's name in every binding. Angular, Vue and vanilla

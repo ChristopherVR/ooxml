@@ -182,14 +182,23 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 				}
 				// While the rest of the deck parses, any number of edits make one serialisation.
 				contentChangeWaits = Boolean(waiting);
-				const waited = (): void => {
-					contentChangeWaits = false;
-				};
 				const bytes = waiting
-					? waiting.finally(waited).then(() => serializeEditorState(editor))
+					? waiting.then(
+							() => {
+								contentChangeWaits = false;
+								return serializeEditorState(editor);
+							},
+							() => {
+								// The load reported its own failure, and there is no whole deck to hand over.
+								contentChangeWaits = false;
+								return undefined;
+							},
+						)
 					: serializeEditorState(editor);
-				void bytes.then(oncontentchange, (error: unknown) =>
-					options.onerror?.(error instanceof Error ? error.message : String(error)),
+				void bytes.then(
+					(content) => content && oncontentchange(content),
+					(error: unknown) =>
+						options.onerror?.(error instanceof Error ? error.message : String(error)),
 				);
 			}
 		},
@@ -280,6 +289,24 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			editor.interactionActive ||
 			editor.deckStyleHeld ||
 			editorUi.controller.hasActivePointerInteraction(),
+		isEdited: () => editor.dirty || Boolean(editorUi.controller.editingId),
+		copy: () => ({
+			slides: editor.renderedSlides,
+			settings: {
+				sections: editor.sections,
+				customShows: editor.presentationMetadata.customShows,
+				headerFooter: editor.presentationMetadata.headerFooter,
+				presentationProperties: editor.presentationMetadata.presentationProperties,
+				viewProperties: editor.viewProperties,
+				coreProperties: editor.coreProperties,
+				appProperties: editor.appProperties,
+				customProperties: editor.customProperties,
+			},
+			intent: editor.saveIntent(),
+			sourceName: options.getFileName?.() ?? options.getFilePath(),
+			storage: options.getStorage?.(),
+		}),
+		incomplete: (message) => options.onerror?.(message),
 		abandoned: () => editor.setSlides([]),
 		absorb: (rewrite, assets, whole) => absorbArrivedSlides(editor, loader, rewrite, assets, whole),
 	};

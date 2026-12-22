@@ -1,10 +1,11 @@
 import type {
 	HistoryTheme,
+	IncompleteDeckCopy,
 	ProgressiveAssets,
 	ProgressiveDeckController,
 	ProgressiveRewrite,
 } from 'ooxml-ui/pptx';
-import type { PptxSection, PptxSlide } from 'pptx-viewer-core';
+import type { PptxHandoutMaster, PptxNotesMaster, PptxSlide } from 'pptx-viewer-core';
 import { customRef, ref } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 
@@ -17,19 +18,26 @@ export interface EarlyOpenOptions {
 	allowed: () => boolean;
 	/** A gesture or a gallery preview is running: nothing is installed under it. */
 	isBusy: () => boolean;
+	/** The user changed the deck, or is typing in it: when its load fails it stays open. */
+	isEdited: () => boolean;
+	/** What a copy of the loaded slides needs besides the deck itself. */
+	copyTo: () => Pick<IncompleteDeckCopy, 'sourceName' | 'storage'>;
 	/** The editor opened on this slide. */
 	opened: (activeSlideIndex: number) => void;
 	/** The open deck will never be whole and is gone: forget its undo steps and edits. */
 	abandoned: () => void;
+	/** The load failed with this message, but the edited slides stay open. */
+	incomplete: (message: string) => void;
 	/** Map every undo and redo state, with no step of its own. */
 	rewriteHistory: (map: (snapshot: HistorySnapshot) => HistorySnapshot) => void;
 }
 
 /** The deck-wide parts of an undo state that the finished load supplies. */
 export interface LoadedHistoryParts {
-	sections: PptxSection[];
 	theme: HistoryTheme | undefined;
 	themeColorMap: Record<string, string> | undefined;
+	notesMaster: PptxNotesMaster | undefined;
+	handoutMaster: PptxHandoutMaster | undefined;
 }
 
 /**
@@ -71,12 +79,12 @@ export function useProgressiveDeck(
 			controller = next;
 			deckLoading.value = true;
 		},
-		/** Another document replaces this one, or its load failed: no half a deck stays behind. */
+		/** Another document replaces this one, or its load failed with nothing edited: drop it. */
 		reset(host?: EarlyOpenOptions): void {
 			const deck = controller;
 			controller = null;
 			if (deck && !deck.getSnapshot().complete) {
-				deck.fail();
+				deck.drop();
 				slides.value = [];
 				// oxlint-disable-next-line react/immutability -- Vue ref write, not a React prop mutation
 				templates.value = {};
@@ -96,11 +104,12 @@ export function useProgressiveDeck(
 			host: EarlyOpenOptions,
 			loaded?: LoadedHistoryParts,
 		): void {
-			host.rewriteHistory(({ theme, themeColorMap, ...snapshot }) => {
-				const parts = loaded ?? { theme, themeColorMap };
+			host.rewriteHistory(({ theme, themeColorMap, notesMaster, handoutMaster, ...snapshot }) => {
+				const parts = loaded ?? { theme, themeColorMap, notesMaster, handoutMaster };
 				return {
 					...snapshot,
-					...(loaded && snapshot.sections && { sections: structuredClone(loaded.sections) }),
+					notesMaster: parts.notesMaster,
+					handoutMaster: parts.handoutMaster,
 					slides: rewrite(snapshot.slides, true),
 					template: { ...snapshot.template, ...structuredClone(assets.templates) },
 					...(parts.theme && { theme: parts.theme }),

@@ -268,6 +268,12 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 		preservesLiveSession: () =>
 			collab.active && loader.loadOrigin === 'bootstrap' && editor.slides.length > 0,
 		onContentApplied: (applied) => {
+			// The rest of a deck that opened early: only its warnings and marks are new.
+			if (applied?.openedEarly) {
+				readOnlyRec.reset();
+				compatToasts.reset();
+				return;
+			}
 			deps.onNewDocumentLoaded?.();
 			if (!applied?.preserveSlides) {
 				collab.adoptDocAfterLoad(loader.loadOrigin);

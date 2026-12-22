@@ -184,8 +184,13 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 	}
 	/** File > Export > PDF from the UI: the shared options step (Range), then the export. */
 	async function exportPdfWithOptions(): Promise<void> {
-		// Never part of a deck: wait for the rest of one that opened early (none is left if it fails).
-		await input.whenDeckLoaded?.()?.catch(() => undefined);
+		// Never part of a deck: wait for the rest of one that opened early. If that fails, the
+		// viewer already says so, whether it emptied the deck or kept the edited part of it.
+		try {
+			await input.whenDeckLoaded?.();
+		} catch {
+			return;
+		}
 		if (isExporting.value || slides.value.length === 0) {
 			return;
 		}

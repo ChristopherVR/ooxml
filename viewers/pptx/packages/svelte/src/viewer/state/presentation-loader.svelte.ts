@@ -3,6 +3,7 @@ import type {
 	CollabLoadOrigin,
 	DeckWebfontProgress,
 	GoogleFontsOption,
+	IncompleteDeckCopy,
 	LoadLimitTranslate,
 	ProgressiveAssets,
 	ProgressiveDeckController,
@@ -70,6 +71,12 @@ export interface EarlyOpenHost {
 	allowed(): boolean;
 	/** A gesture or a gallery preview is running: nothing is installed under it. */
 	isBusy(): boolean;
+	/** The user changed the deck, or is typing in it: when its load fails it stays open. */
+	isEdited(): boolean;
+	/** The edited deck, for a copy of the slides that loaded once the load has failed. */
+	copy(): IncompleteDeckCopy;
+	/** The load failed with this message, but the edited slides stay open. */
+	incomplete(message: string): void;
 	/** The open deck will never be whole: empty the editor. */
 	abandoned(): void;
 	/** Bring the edited deck and its undo states up to date; `whole` once the load finished. */
@@ -254,12 +261,12 @@ export class PresentationLoader {
 		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
 	}
 
-	/** Another document replaces the one that opened early, or its load failed. */
+	/** Another document replaces the one that opened early, or it failed with nothing edited. */
 	#dropProgressive(): void {
 		const deck = this.#progressive;
 		this.#progressive = null;
 		if (deck && !deck.getSnapshot().complete) {
-			deck.fail();
+			deck.drop();
 			this.slides = [];
 			this.earlyOpen?.abandoned();
 		}
@@ -281,7 +288,7 @@ export class PresentationLoader {
 		this.slides = buildSaveSlides(opening.slides, opening.templates);
 		this.mediaDataUrls = new Map(opening.mediaUrls);
 		this.compatibilityWarnings = [];
-		this.#installDeck({ width, height, theme }, undefined);
+		this.#installDeck({ ...opening.settings, width, height, theme }, undefined);
 		this.#progressive = opening.controller;
 		this.deckLoading = true;
 		this.loading = false;
@@ -361,6 +368,13 @@ export class PresentationLoader {
 				: undefined;
 	}
 
+	#loadErrorMessage(err: unknown): string {
+		if (this.translate) {
+			return pptxLoadErrorMessage(err, this.translate);
+		}
+		return err instanceof Error ? err.message : String(err);
+	}
+
 	/** Parse a `.pptx` buffer into reactive viewer state. */
 	async load(raw: Uint8Array | ArrayBuffer, origin: CollabLoadOrigin = 'user'): Promise<void> {
 		this.loadOrigin = origin;
@@ -380,6 +394,8 @@ export class PresentationLoader {
 					blobUrls: loadBlobUrls,
 					allowed: earlyOpen.allowed,
 					isBusy: earlyOpen.isBusy,
+					isEdited: earlyOpen.isEdited,
+					copy: earlyOpen.copy,
 					open: (opening) => this.#openEarly(opening, loadBlobUrls),
 					fill: (rewrite, assets) => this.#absorb(rewrite, assets),
 				},
@@ -489,17 +505,17 @@ export class PresentationLoader {
 				this.loadCount += 1;
 			}
 		} catch (err) {
-			if (token === this.#renderToken) {
-				// If it failed with the editor open, only the error is left, nothing half a deck.
+			// An edited deck stays open, unsaveable: `deckLoading` stays set and its controller failed.
+			const kept = await preview?.keep(resources.release);
+			if (kept) {
+				resources.commit();
+				earlyOpen?.incomplete(this.#loadErrorMessage(err));
+			} else if (token === this.#renderToken) {
 				this.#dropProgressive();
 				if (err instanceof EncryptedFileError) {
 					this.isEncrypted = true;
 				} else {
-					this.error = this.translate
-						? pptxLoadErrorMessage(err, this.translate)
-						: err instanceof Error
-							? err.message
-							: String(err);
+					this.error = this.#loadErrorMessage(err);
 				}
 			}
 		} finally {
@@ -534,7 +550,7 @@ export class PresentationLoader {
 	/** Cancel in-flight loads, revoke Blob URLs, dispose the handler. */
 	dispose(): void {
 		this.#renderToken++;
-		this.#progressive?.fail();
+		this.#progressive?.drop();
 		revokeBlobUrls(this.#activeBlobUrls);
 		this.#activeBlobUrls = [];
 		revokeBlobUrls(this.mediaDataUrls.values());

@@ -13,11 +13,15 @@ import { useLoadContent } from './useLoadContent';
 
 afterEach(() => vi.restoreAllMocks());
 
-async function openLongDeck() {
+const notesMaster = { path: 'ppt/notesMasters/notesMaster1.xml' };
+
+async function openLongDeck(edited = false) {
 	const source = await longPresentation(PptxHandler);
-	const held = holdPresentationParse(PptxHandler);
+	const held = holdPresentationParse(PptxHandler, undefined, (data) => ({ ...data, notesMaster }));
 	const applied = vi.fn();
 	const abandoned = vi.fn();
+	const incomplete = vi.fn();
+	const shown = vi.fn();
 	/** One undo state, taken while slides are missing. */
 	const stored = { value: null as HistorySnapshot | null };
 	const scope = effectScope();
@@ -25,9 +29,13 @@ async function openLongDeck() {
 		useLoadContent(ref(source), {
 			preview: { getRoot: () => null, translate: (key) => key },
 			onContentApplied: applied,
+			onDeckShown: shown,
 			earlyOpen: {
 				allowed: () => true,
 				isBusy: () => false,
+				isEdited: () => edited,
+				copyTo: () => ({}),
+				incomplete,
 				opened: vi.fn(),
 				abandoned,
 				rewriteHistory: (map) => {
@@ -39,7 +47,7 @@ async function openLongDeck() {
 	await held.entered;
 	expect(loader.loading.value).toBe(false);
 	expect(loader.deckLoading.value).toBe(true);
-	return { held, scope, loader, applied, abandoned, stored };
+	return { held, scope, loader, applied, abandoned, incomplete, shown, stored };
 }
 
 it('keeps an edit and its undo state while the other slides arrive', async () => {
@@ -67,9 +75,9 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 	}
 }, 30_000);
 
-it('empties the deck when the load fails', async () => {
+it('empties a deck nobody has touched when the load fails', async () => {
 	const { held, scope, loader, abandoned } = await openLongDeck();
-	const waiting = loader.whenDeckLoaded().catch((error: unknown) => error);
+	const waiting = loader.whenDeckLoaded()!.catch((error: unknown) => error);
 	held.fail();
 	expect(await waiting).toBeInstanceOf(Error);
 	await vi.waitFor(() => expect(loader.error.value).toBeTruthy());
@@ -77,4 +85,43 @@ it('empties the deck when the load fails', async () => {
 	expect(loader.slides.value).toEqual([]);
 	expect(loader.deckLoading.value).toBe(false);
 	scope.stop();
+}, 30_000);
+
+it('keeps an edited deck when the load fails, and stays closed to a save', async () => {
+	const { held, scope, loader, abandoned, incomplete, stored } = await openLongDeck(true);
+	try {
+		stored.value = { slides: [...loader.slides.value], template: {} };
+		const [first, second, ...rest] = loader.slides.value;
+		loader.slides.value = [second!, first!, ...rest];
+		const waiting = loader.whenDeckLoaded()!.catch((error: unknown) => error);
+		held.fail();
+		expect(await waiting).toBeInstanceOf(Error);
+		await vi.waitFor(() => expect(incomplete).toHaveBeenCalledOnce());
+		expect(abandoned).not.toHaveBeenCalled();
+		expect(loader.error.value).toBeNull();
+		expect(loader.deckLoading.value).toBe(true);
+		expect(slideTitles(loader.slides.value).slice(0, 3)).toEqual(['Slide 2', 'Slide 1', 'Slide 3']);
+		expect(slideTitles(stored.value!.slides).slice(0, 2)).toEqual(['Slide 1', 'Slide 2']);
+		await expect(loader.whenDeckLoaded()).rejects.toThrow(/did not finish/u);
+	} finally {
+		scope.stop();
+	}
+}, 30_000);
+
+it('keeps what the user changed around the slides, and gives undo the loaded masters', async () => {
+	const { held, scope, loader, shown, stored } = await openLongDeck();
+	try {
+		stored.value = { slides: [...loader.slides.value], template: {} };
+		loader.sections.value = [{ id: 'mine', name: 'Mine', slideIds: [] }];
+		loader.customShows.value = [{ id: '7', name: 'Short', slideRIds: [] }];
+		held.release();
+		await loader.whenDeckLoaded();
+		expect(loader.sections.value).toMatchObject([{ id: 'mine' }]);
+		expect(loader.customShows.value).toMatchObject([{ id: '7' }]);
+		expect(shown).toHaveBeenCalledOnce();
+		expect(stored.value).toMatchObject({ notesMaster });
+	} finally {
+		held.release();
+		scope.stop();
+	}
 }, 30_000);

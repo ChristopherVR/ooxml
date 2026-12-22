@@ -2172,7 +2172,15 @@ export const translationsEn: Record<string, string> = {
 	// Viewer root (loading/error states, notes/properties panel)
 	'pptx.viewer.loading': 'Loading presentation…',
 	'pptx.viewer.loadingSlides': 'Loading slides ({{loaded}} of {{total}})…',
-	'pptx.viewer.loadingSlidesQueued': 'The presentation is saved when every slide has loaded.',
+	'pptx.viewer.loadingSlidesQueued': 'This runs when every slide has loaded.',
+	'pptx.viewer.deckIncomplete':
+		'This presentation did not finish loading: {{loaded}} of {{total}} slides are here. Your edits are kept, but they cannot be saved over the file.',
+	'pptx.viewer.deckIncompleteCopy': 'Save the loaded slides as a copy',
+	'pptx.viewer.deckIncompleteCopied':
+		'Saved {{slides}} slides as {{name}}. The copy is missing the slides that did not load.',
+	'pptx.viewer.deckIncompleteCopyFailed': 'The copy could not be saved.',
+	'pptx.viewer.deckIncompleteRefused':
+		'That slide did not load, so it cannot be changed or copied.',
 	'pptx.viewer.loadingSlidesRefused':
 		'That command needs every slide. Try again when the presentation has loaded.',
 	'pptx.viewer.loadingFonts': 'Downloading fonts ({{loaded}} of {{total}})…',

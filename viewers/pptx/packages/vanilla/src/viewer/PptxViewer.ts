@@ -434,6 +434,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getTranslator: () => this.t,
 			getLocale: () => this.currentLocale,
 			getEditor: () => this.editor,
+			getCopyTarget: () => {
+				const view = this.documentView();
+				return { sourceName: view.fileName ?? view.filePath, storage: view.storage };
+			},
 			isCollaborating: () =>
 				Boolean(options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
 			// Late-joiner bootstrap protection: bracket the load commit so an
@@ -2532,13 +2536,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			return this.editor.save();
 		};
 		void (
-			waiting?.then(save, (error: unknown) => {
+			waiting?.then(save, () => {
+				// The load reported its own failure, and there is no whole deck to hand over.
 				this.contentChangeWaits = false;
-				throw error;
+				return undefined;
 			}) ?? save()
-		).then(onContentChange, (error: unknown) => {
-			this.options.onError?.(error instanceof Error ? error.message : String(error), error);
-		});
+		).then(
+			(content) => content && onContentChange(content),
+			(error: unknown) => {
+				this.options.onError?.(error instanceof Error ? error.message : String(error), error);
+			},
+		);
 	}
 
 	/** IndexedDB key for this deck's AutoRecover snapshot. */

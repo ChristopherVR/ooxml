@@ -378,9 +378,13 @@ const activeContent = source.activeContent;
 // collaboration layer watches it to re-adopt the shared doc's slides when a
 // slow local load lands mid-session (late-joiner bootstrap-deck clobber).
 const loadVersion = ref(0);
+// Bumped when a deck comes on screen, which for a long deck is before its load has finished. What
+// the deck seeds, and what starts over with another deck, follows this one: the rest of the load
+// must not undo what the user did meanwhile.
+const shownVersion = ref(0);
 // Decks that replace the open one without the load pipeline (File > New, a room join). With
-// `loadVersion` they name the presentation load the AI's staged proposals belong to; they stay
-// out of `loadVersion` so a join does not re-run its per-deck seeding.
+// `shownVersion` they name the presentation the AI's staged proposals and typed notes belong to;
+// they stay out of `shownVersion` so a join does not re-run its per-deck seeding.
 const deckReplacements = ref(0);
 
 // Declared ahead of `useLoadContent` on purpose: the save path reads the
@@ -449,6 +453,11 @@ const deck = useLoadContent(() => activeContent.value, {
 	earlyOpen: {
 		allowed: () => !props.collaboration && !collaboration.collabActive.value,
 		isBusy: () => hasActivePointerInteraction() || deckStyleHeld.value,
+		isEdited: () =>
+			autosave.isDirty.value ||
+			Boolean(inlineEdit.inlineEditingElementId.value) ||
+			mergeCrop.cropActive.value,
+		copyTo: () => ({ sourceName: documentPath(), storage: cloudView.value.storage }),
 		opened: (index) => {
 			activeSlideIndex.value = index;
 			selection.selectedElementIds.value = [];
@@ -459,7 +468,11 @@ const deck = useLoadContent(() => activeContent.value, {
 			history.clearHistory();
 			autosave.isDirty.value = false;
 		},
+		incomplete: (message) => emit('error', message),
 		rewriteHistory: (map) => history.rewriteHistory(map),
+	},
+	onDeckShown: () => {
+		shownVersion.value += 1;
 	},
 	onContentApplied: (openedEarly) => {
 		loadVersion.value += 1;
@@ -595,7 +608,7 @@ provideElementRenderErrorReporter(() => props.onElementRenderError);
 // "Recent colours" (`p:clrMru`): one shared list every colour-picking panel
 // in the inspector reads and pushes to, so a colour picked in Fill shows up
 // in Stroke, Text, Slide Background, table-cell fill and chart series alike.
-const recentColors = useRecentColors({ presentationProperties, loadVersion });
+const recentColors = useRecentColors({ presentationProperties, loadVersion: shownVersion });
 provide(RecentColorsKey, recentColors);
 
 // The deck's real theme palette for every colour picker's "Theme Colors"
@@ -1920,7 +1933,7 @@ watchEffect((onCleanup) => {
 // out of the undo stack (PowerPoint does not undo View-tab toggles).
 useDeckViewPreferencesSync({
 	viewProperties,
-	loadVersion,
+	loadVersion: shownVersion,
 	snapToGrid: drag.snapToGrid,
 	snapToObjects: drag.snapToShape,
 	showGuides,
@@ -2131,7 +2144,7 @@ const aiBridge = useAiBridge({
 	canvasSize,
 	theme: pptxTheme,
 	handler,
-	deckLoad: () => loadVersion.value + deckReplacements.value,
+	deckLoad: () => shownVersion.value + deckReplacements.value,
 	sections,
 	customShows,
 	presentationProperties,
@@ -2936,7 +2949,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				"
 				ref="notesPanel"
 				:slide="activeSlide"
-				:deck-load="loadVersion + deckReplacements"
+				:deck-load="shownVersion + deckReplacements"
 				:expanded="notesExpanded"
 				:notes-style="notesMaster?.notesStyle"
 				@update="onNotesUpdate"
@@ -3110,7 +3123,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:edit-template-mode="editTemplateMode"
 				:merged-slides="mergedSlides"
 				:active-slide="activeSlide"
-				:deck-load="loadVersion + deckReplacements"
+				:deck-load="shownVersion + deckReplacements"
 				:active-slide-index="activeSlideIndex"
 				:slide-count="slideCount"
 				:active-comments="comments.activeComments.value"
@@ -3175,7 +3188,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 		<ViewerPresentationLayer
 			:deck-views="deckViews"
 			:notes-page="{
-				deckLoad: loadVersion + deckReplacements,
+				deckLoad: shownVersion + deckReplacements,
 				notesSize: deck.notesCanvasSize.value,
 				notesMaster,
 				theme: pptxTheme,

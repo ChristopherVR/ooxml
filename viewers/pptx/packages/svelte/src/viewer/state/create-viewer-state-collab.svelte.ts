@@ -265,7 +265,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		// The loader bumps `loadCount` a flush before the editor adopts its
 		// slides; this changes WITH them, so the adoption cannot be mistaken for
 		// an edit. See `EditorState.seedNonce`.
-		getSeedNonce: () => editor.seedNonce,
+		getSeedNonce: () => editor.seedNonce + editor.arrivalNonce,
 		getDirty: () => editor.dirty,
 		...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
 		onSaved: (bytes) => options.onautosave?.(bytes),

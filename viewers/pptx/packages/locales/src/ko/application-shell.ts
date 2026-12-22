@@ -116,7 +116,15 @@ export const translations = {
 	'pptx.settings.done': '완료',
 	'pptx.viewer.loading': '프레젠테이션을 로드하는 중…',
 	'pptx.viewer.loadingSlides': '슬라이드를 로드하는 중 ({{loaded}}/{{total}})…',
-	'pptx.viewer.loadingSlidesQueued': '모든 슬라이드가 로드되면 프레젠테이션이 저장됩니다.',
+	'pptx.viewer.loadingSlidesQueued': '모든 슬라이드가 로드되면 실행됩니다.',
+	'pptx.viewer.deckIncomplete':
+		'이 프레젠테이션을 끝까지 로드하지 못했습니다. 슬라이드 {{total}}개 중 {{loaded}}개가 있습니다. 편집 내용은 유지되지만 원본 파일에 덮어쓸 수 없습니다.',
+	'pptx.viewer.deckIncompleteCopy': '로드된 슬라이드를 복사본으로 저장',
+	'pptx.viewer.deckIncompleteCopied':
+		'슬라이드 {{slides}}개를 {{name}}(으)로 저장했습니다. 로드되지 않은 슬라이드는 복사본에 없습니다.',
+	'pptx.viewer.deckIncompleteCopyFailed': '복사본을 저장하지 못했습니다.',
+	'pptx.viewer.deckIncompleteRefused':
+		'해당 슬라이드는 로드되지 않아 변경하거나 복사할 수 없습니다.',
 	'pptx.viewer.loadingSlidesRefused':
 		'이 명령을 실행하려면 모든 슬라이드가 필요합니다. 프레젠테이션이 로드된 후 다시 시도하세요.',
 	'pptx.viewer.loadingFonts': '글꼴 다운로드 중({{loaded}}/{{total}})…',

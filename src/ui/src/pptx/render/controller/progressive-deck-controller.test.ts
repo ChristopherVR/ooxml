@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import {
@@ -6,6 +6,7 @@ import {
 	decideProgressiveOperation,
 	fillPendingSlides,
 	isPendingSlide,
+	markMissingSlides,
 	pendingSlide,
 	pendingSlidesIntact,
 	settlePendingSlides,
@@ -138,12 +139,53 @@ describe('acceptSlides', () => {
 		expect(controller.acceptSlides(current, [parsed(0), copy])).toBe(current);
 	});
 
+	it('takes a change of the sections, which moves onto the slide when it arrives', () => {
+		const controller = createProgressiveDeckController(2);
+		const outline = { rId: 'rId3', slideId: '257', sectionId: 'a', sectionName: 'A' };
+		const current = [parsed(0), pendingSlide(1, outline)];
+		const renamed = current.map((slide) => ({ ...slide, sectionId: 'b', sectionName: 'B' }));
+		expect(controller.acceptSlides(current, renamed)).toEqual(renamed);
+		const filled = fillPendingSlides(
+			renamed,
+			new Map([[1, { ...parsed(1), sectionId: 'a', sectionName: 'A' }]]),
+		);
+		expect(filled[1]).toMatchObject({ id: 'slide2', sectionId: 'b', sectionName: 'B' });
+	});
+
 	it('fills a list computed before a slide arrived', () => {
 		const controller = createProgressiveDeckController(3);
 		const stale = deck();
 		controller.arrive(1, parsed(1, 'arrived'));
 		const [, second] = controller.acceptSlides(stale, stale);
 		expect(second?.notes).toBe('arrived');
+	});
+});
+
+describe('a load that failed after the user had edited the deck', () => {
+	it('keeps refusing whole-deck work, and frees the deck once', async () => {
+		const controller = createProgressiveDeckController(2);
+		const release = vi.fn();
+		controller.arrive(0, parsed(0));
+		const waiting = controller.whenComplete(() => 'saved');
+		controller.keep(release);
+		await expect(waiting).rejects.toThrow(/did not finish/u);
+		expect(controller.getSnapshot()).toMatchObject({ failed: true, kept: true, complete: false });
+		await expect(controller.whenComplete(() => 'saved')).rejects.toThrow(/did not finish/u);
+		expect(release).not.toHaveBeenCalled();
+		controller.drop();
+		controller.drop();
+		expect(release).toHaveBeenCalledOnce();
+		expect(controller.getSnapshot()).toMatchObject({ failed: true, kept: false });
+	});
+
+	it('hides the slides that never came from a slide show, and takes edits of the others', () => {
+		const controller = createProgressiveDeckController(2);
+		controller.keep(() => undefined);
+		const slides = markMissingSlides([parsed(0), pendingSlide(1)]);
+		expect(slides[0]!.hidden).toBeUndefined();
+		expect(slides[1]!.hidden).toBe(true);
+		const edited = [{ ...slides[0]!, notes: 'edited' }, slides[1]!];
+		expect(controller.acceptSlides(slides, edited)).toEqual(edited);
 	});
 });
 

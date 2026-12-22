@@ -46,6 +46,7 @@ import type { AnnotationHandlersResult } from './useAnnotationHandlers';
 import { useAnnotationHandlers } from './useAnnotationHandlers';
 import type { AutosaveStatus } from './useAutosave';
 import { useContentLifecycle } from './useContentLifecycle';
+import type { UseContentLifecycleInput } from './useContentLifecycle';
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { EditorOperationsResult } from './useEditorOperations';
 import { useElementUpdateBatch } from './useElementUpdateBatch';
@@ -53,7 +54,6 @@ import { useHostFonts } from './useHostFonts';
 import type { IOHandlersResult } from './useIOHandlers';
 import { useIOHandlers } from './useIOHandlers';
 import { useKeyboardShortcutWiring } from './useKeyboardShortcutWiring';
-import type { UseLoadContentInput } from './useLoadContent';
 import { usePointerHandlers } from './usePointerHandlers';
 import { usePowerPointVba } from './usePowerPointVba';
 import type { PresentationSetupResult } from './usePresentationSetup';
@@ -108,7 +108,7 @@ export interface UseViewerIntegrationInput {
 	/** File > Options > Trust Center > "Allow external content"; forwarded to `useContentLifecycle`. */
 	allowExternalImages?: boolean;
 	/** Lets a long deck open for editing before all of it has parsed (see `useLoadContent`). */
-	earlyOpen?: UseLoadContentInput['earlyOpen'];
+	earlyOpen?: UseContentLifecycleInput['earlyOpen'];
 	/** Host `initialSlide` prop: the slide shown after each load; forwarded to `useContentLifecycle`. */
 	initialSlide?: number;
 	/** Host `googleFonts` prop: the Google Fonts fallback policy; forwarded to `useFontInjection`. */
@@ -226,6 +226,11 @@ export interface ViewerIntegrationResult {
 	 * slides when a local load lands mid-session (see useYjsDocumentSync).
 	 */
 	loadVersion: number;
+	/**
+	 * Bumped each time a deck comes on screen. A long deck opens before its load has finished, so
+	 * what starts over with another deck, and must survive the rest of the load, follows this one.
+	 */
+	shownVersion: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +333,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	// ── Content lifecycle (load, font, serialize, autosave) ───────
 	const [isEncryptedDialogOpen, setIsEncryptedDialogOpen] = useState(false);
 	const [loadVersion, setLoadVersion] = useState(0);
+	const [shownVersion, setShownVersion] = useState(0);
 	const { handlerRef, serializeSlides, autosaveStatus, getChangeSources, whenDeckLoaded } =
 		useContentLifecycle({
 			earlyOpen: input.earlyOpen,
@@ -349,6 +355,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			setIsEncryptedDialogOpen,
 			password: dialogs.presentationPassword ?? undefined,
 			onContentApplied: () => setLoadVersion((v) => v + 1),
+			onDeckShown: () => setShownVersion((v) => v + 1),
 			allowExternalImages,
 			initialSlide,
 			googleFonts,
@@ -762,5 +769,6 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		hostFontFamilies: hostFonts.families,
 		viewerApi: viewerApiRef.current,
 		loadVersion,
+		shownVersion,
 	};
 }

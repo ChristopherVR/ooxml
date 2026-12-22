@@ -20,6 +20,8 @@ export interface PictureCropOverlayProps {
 	/** Stage zoom (1 = 100%): pointer deltas are divided by it. */
 	scale: number;
 	onUpdate: (update: CropElementUpdate) => void;
+	/** A drag began or ended: slides that load meanwhile wait for its end, not for crop mode's. */
+	onDragChange?: ((dragging: boolean) => void) | undefined;
 	/** Right-click still opens the picture's context menu. */
 	onContextMenu?: (elementId: string, e: React.MouseEvent) => void;
 }
@@ -47,13 +49,14 @@ export function PictureCropOverlay({
 	element,
 	scale,
 	onUpdate,
+	onDragChange,
 	onContextMenu,
 }: PictureCropOverlayProps): React.ReactElement {
 	const { t } = useTranslation();
 	const overlay = buildCropOverlay(element, scale);
 	const dragRef = useRef<ActiveDrag | null>(null);
-	const latest = useRef({ scale, onUpdate });
-	latest.current = { scale, onUpdate };
+	const latest = useRef({ scale, onUpdate, onDragChange });
+	latest.current = { scale, onUpdate, onDragChange };
 	const detachRef = useRef<(() => void) | null>(null);
 	useEffect(() => () => detachRef.current?.(), []);
 
@@ -70,6 +73,7 @@ export function PictureCropOverlay({
 			clientX: e.clientX,
 			clientY: e.clientY,
 		};
+		latest.current.onDragChange?.(true);
 		const onMove = (ev: PointerEvent) => {
 			const drag = dragRef.current;
 			if (!drag) {
@@ -93,6 +97,7 @@ export function PictureCropOverlay({
 		window.addEventListener('pointercancel', onUp);
 		detachRef.current = () => {
 			dragRef.current = null;
+			latest.current.onDragChange?.(false);
 			window.removeEventListener('pointermove', onMove);
 			window.removeEventListener('pointerup', onUp);
 			window.removeEventListener('pointercancel', onUp);

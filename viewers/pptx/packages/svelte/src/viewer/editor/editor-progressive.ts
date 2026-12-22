@@ -5,24 +5,32 @@ import type { PresentationLoader } from '../state/presentation-loader.svelte';
 import type { EditorSnapshot } from './editor-document-state';
 import type { EditorState } from './editor-state.svelte';
 
-/** The deck-wide parts of an undo snapshot as the finished load left them. */
+/** The deck-wide parts of an undo snapshot that only the finished load delivers. */
 function loadedParts(
 	loader: PresentationLoader,
-): Omit<EditorSnapshot, 'slides' | 'templateElementsBySlideId'> {
+): Pick<
+	EditorSnapshot,
+	'slideMasters' | 'notesMaster' | 'handoutMaster' | 'tagCollections' | 'theme'
+> {
 	return {
 		slideMasters: loader.slideMasters,
 		notesMaster: loader.notesMaster,
 		handoutMaster: loader.handoutMaster,
-		sections: loader.sections,
-		headerFooter: loader.headerFooter,
-		presentationProperties: loader.presentationProperties,
-		customShows: loader.customShows,
-		coreProperties: loader.coreProperties,
-		appProperties: loader.appProperties,
-		customProperties: loader.customProperties,
 		tagCollections: loader.tagCollections,
 		theme: historyTheme(loader.presentationTheme, loader.slideMasters),
 	};
+}
+
+/**
+ * Adopt what the finished load delivers around the slides. Not the sections, custom shows,
+ * properties and header and footer: those came when the deck opened, and may be edited by now.
+ */
+export function adoptLoadedMasters(editor: EditorState, loader: PresentationLoader): void {
+	editor.slideMasters = structuredClone(loader.slideMasters);
+	editor.notesMaster = structuredClone(loader.notesMaster);
+	editor.handoutMaster = structuredClone(loader.handoutMaster);
+	// In the flush that installs them, so autosave reads them as loaded, not edited.
+	editor.arrivalNonce += 1;
 }
 
 /**
@@ -52,5 +60,5 @@ export function absorbArrivedSlides(
 		...assets.templates,
 	};
 	// Tells autosave that this change of the slides is no edit.
-	editor.seedNonce += 1;
+	editor.arrivalNonce += 1;
 }

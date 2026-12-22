@@ -291,6 +291,12 @@ export class EditorState {
 	 * as the slides it describes, so the reseed can never be misread again.
 	 */
 	seedNonce = $state(0);
+	/**
+	 * Bumped with every batch of slides that arrives in a deck which opened before it had loaded.
+	 * Like {@link seedNonce} it tells autosave that the change is no edit, but the deck, its open
+	 * text editor and its notes stay the same ones.
+	 */
+	arrivalNonce = $state(0);
 	editTemplateMode = $state(false);
 	interactionActive = $state(false);
 	clipboard = $state.raw<ElementClipboardPayload | null>(null);

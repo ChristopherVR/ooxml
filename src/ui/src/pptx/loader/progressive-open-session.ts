@@ -10,17 +10,25 @@
  * @module loader/progressive-open-session
  */
 import { cloneSlide } from 'ooxml-core/pptx';
-import type { PptxElement, PptxHandler, PptxHandlerLoadOptions, PptxSlide } from 'ooxml-core/pptx';
+import type {
+	PptxDeckSettings,
+	PptxElement,
+	PptxHandler,
+	PptxHandlerLoadOptions,
+	PptxSlide,
+} from 'ooxml-core/pptx';
 
 import type { Translator } from '../i18n/translator';
 import {
 	createProgressiveDeckController,
 	fillPendingSlides,
+	markMissingSlides,
 	pendingSlide,
 	settlePendingSlides,
 } from '../render/controller/progressive-deck-controller';
 import type { ProgressiveDeckController } from '../render/controller/progressive-deck-controller';
 import { partitionTemplateElements } from '../render/template-editing';
+import type { IncompleteDeckCopy } from './incomplete-deck-copy';
 import { resolveTableCellImageUrls, resolveTextFillBlipUrls } from './lazy-image-resolution';
 import { attachProgressiveChrome } from './progressive-chrome';
 import { resolveImageUrls } from './resolve-image-urls';
@@ -49,6 +57,11 @@ export interface ProgressiveOpening extends ProgressiveAssets {
 	width: number;
 	height: number;
 	theme: SlideProgress['theme'];
+	/**
+	 * The file's sections, custom shows and other deck-wide settings the user may change from now
+	 * on. The binding installs them here and not again when the load finishes.
+	 */
+	settings: PptxDeckSettings;
 }
 
 /**
@@ -69,6 +82,10 @@ export interface ProgressiveOpenHost {
 	fill(rewrite: ProgressiveRewrite, assets: ProgressiveAssets): void;
 	/** A drag, resize or similar gesture is running: nothing is installed under it. */
 	isBusy?(): boolean;
+	/** The user has changed something in the deck that opened, or is typing in it. */
+	isEdited(): boolean;
+	/** The edited deck, for a copy of the slides that loaded once the load has failed. */
+	copy?(): IncompleteDeckCopy;
 }
 
 /** What the finished load still has to install over an editor that is already in use. */
@@ -87,6 +104,12 @@ export interface ProgressiveOpenSession {
 	 * the loaded deck, publishes the handler and then calls `controller.finish()`.
 	 */
 	settle(loaded: readonly PptxSlide[]): Promise<ProgressiveResult | undefined>;
+	/**
+	 * `load()` rejected, or what follows it did. True when the user had edited the deck: it stays
+	 * open as an incomplete one, with a notice, and the binding stays in its loading state and
+	 * keeps `release` for the controller to call. False: the binding empties the editor.
+	 */
+	keep(release: () => void): Promise<boolean>;
 	/** The load ended. Unless it finished, waiting commands are dropped. */
 	dispose(): void;
 }
@@ -115,6 +138,8 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 	const copies = new Map<number, PptxSlide>();
 	let opened = false;
 	let settled = false;
+	/** The deck-wide settings the binding was given, to see whether the user changed any. */
+	let given: PptxDeckSettings = {};
 
 	const takeAssets = (): ProgressiveAssets => {
 		const assets = { templates, mediaUrls };
@@ -135,8 +160,15 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 		...fillPendingSlides(slides, arrivedFor(stored)),
 	];
 
+	const idle = async (): Promise<void> => {
+		while (host.isBusy?.()) {
+			await new Promise((resolve) => setTimeout(resolve, BUSY_POLL_MS));
+			checkCurrent();
+		}
+	};
+
 	return {
-		async arrive({ slide, index, width, height, theme }) {
+		async arrive({ slide, index, width, height, theme, outline }) {
 			const media = await resolveMediaUrls(handler, [slide], blobUrls);
 			const url = (path: string) => handler.getImageData(path);
 			let slides = await resolveImageUrls(handler, [slide]);
@@ -161,24 +193,29 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 			if (index < first) return;
 			opened = true;
 			const assets = takeAssets();
+			const settings = outline?.settings ?? {};
+			given = settings;
 			host.open({
 				...assets,
 				controller,
-				slides: fill(Array.from({ length: total }, (_, position) => pendingSlide(position))),
+				settings,
+				slides: fill(placeholders(total, outline)),
 				activeSlideIndex: first,
 				width,
 				height,
 				theme,
 			});
 			const root = options.getRoot();
-			if (root) attachProgressiveChrome(root, controller, options.translate);
+			if (root) {
+				attachProgressiveChrome(root, controller, options.translate, async () => {
+					const { saveIncompleteDeckCopy } = await import('./incomplete-deck-copy');
+					return host.copy && saveIncompleteDeckCopy(handler, host.copy());
+				});
+			}
 		},
 		async settle(loaded) {
 			if (!opened) return undefined;
-			while (host.isBusy?.()) {
-				await new Promise((resolve) => setTimeout(resolve, BUSY_POLL_MS));
-				checkCurrent();
-			}
+			await idle();
 			settled = true;
 			const assets = takeAssets();
 			return {
@@ -187,9 +224,74 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 				rewrite: (slides, stored) => settlePendingSlides(slides, arrivedFor(stored), loaded),
 			};
 		},
+		async keep(release) {
+			// Failed already: another deck has replaced this one, and the host answers for that.
+			const { complete, failed } = controller.getSnapshot();
+			if (!opened || complete || failed) return false;
+			try {
+				// A gesture that is still running ends in an edit.
+				await idle();
+			} catch {
+				return false;
+			}
+			if (
+				!host.isEdited() &&
+				!isTyping(options.getRoot()) &&
+				(!host.copy || sameSettings(host.copy().settings, given))
+			) {
+				return false;
+			}
+			const assets = takeAssets();
+			controller.keep(release);
+			host.fill((slides, stored) => markMissingSlides(fill(slides, stored)), assets);
+			return true;
+		},
 		dispose() {
 			// Once settled the binding owns the ending: it calls `finish()` when the deck is installed.
 			if (!settled) controller.fail();
 		},
 	};
+}
+
+/** A stand-in for every slide, with the ids and the section the deck gives it. */
+function placeholders(total: number, outline: SlideProgress['outline']): PptxSlide[] {
+	const sections = new Map<string, { sectionId: string; sectionName: string }>();
+	for (const { id, name, slideIds } of outline?.settings.sections ?? []) {
+		for (const slideId of slideIds) sections.set(slideId, { sectionId: id, sectionName: name });
+	}
+	return Array.from({ length: total }, (_, index) => {
+		const ids = outline?.slides[index];
+		return pendingSlide(
+			index,
+			ids && { sectionId: undefined, sectionName: undefined, ...ids, ...sections.get(ids.slideId) },
+		);
+	});
+}
+
+/** Text may be waiting in a field that hands it over only when the user leaves it. */
+function isTyping(root: HTMLElement | null | undefined): boolean {
+	const field = root?.ownerDocument.activeElement;
+	return (
+		root?.contains(field ?? null) === true &&
+		(field instanceof HTMLTextAreaElement ||
+			field instanceof HTMLInputElement ||
+			(field instanceof HTMLElement && field.isContentEditable))
+	);
+}
+
+/**
+ * Not every binding calls a change of these an edit. The view toggles are none anywhere, and some
+ * bindings write the seeded recent colours straight back.
+ */
+function sameSettings(a: PptxDeckSettings, b: PptxDeckSettings): boolean {
+	const text = (settings: PptxDeckSettings) =>
+		JSON.stringify([
+			settings.sections ?? [],
+			settings.customShows ?? [],
+			{ ...settings.presentationProperties, mruColors: undefined },
+			settings.coreProperties ?? {},
+			settings.appProperties ?? {},
+			settings.customProperties ?? [],
+		]);
+	return text(a) === text(b);
 }

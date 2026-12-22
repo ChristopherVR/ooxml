@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { PptxHandler, PptxSlide } from 'ooxml-core/pptx';
+import type { PptxDeckOutline, PptxDeckSettings, PptxHandler, PptxSlide } from 'ooxml-core/pptx';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
@@ -21,7 +21,14 @@ const slideAt = (index: number): PptxSlide => ({
 	notes: `parsed ${index}`,
 });
 
-function setup(options: { allowed?: boolean; initialSlide?: number; final?: boolean } = {}) {
+function setup(
+	options: {
+		allowed?: boolean;
+		initialSlide?: number;
+		final?: boolean;
+		outline?: PptxDeckOutline;
+	} = {},
+) {
 	const root = document.createElement('div');
 	root.innerHTML =
 		'<div data-ribbon-group="design.themes"></div><div data-ribbon-group="home.font"></div>';
@@ -29,6 +36,8 @@ function setup(options: { allowed?: boolean; initialSlide?: number; final?: bool
 	let live: PptxSlide[] = [];
 	let opening: ProgressiveOpening | undefined;
 	let busy = false;
+	let edited = false;
+	let settings: PptxDeckSettings = {};
 	let current = true;
 	const fill = vi.fn((rewrite: ProgressiveRewrite) => {
 		live = rewrite(live);
@@ -44,9 +53,12 @@ function setup(options: { allowed?: boolean; initialSlide?: number; final?: bool
 			open(next) {
 				opening = next;
 				live = next.slides;
+				settings = next.settings;
 			},
 			fill,
 			isBusy: () => busy,
+			isEdited: () => edited,
+			copy: () => ({ slides: live, settings, sourceName: 'talk.pptx' }),
 		},
 	});
 	const show = (index: number, total = TOTAL) =>
@@ -57,6 +69,7 @@ function setup(options: { allowed?: boolean; initialSlide?: number; final?: bool
 			width: 960,
 			height: 540,
 			theme: undefined,
+			outline: options.outline,
 			...(options.final
 				? {
 						readOnlyMarks: {
@@ -72,8 +85,10 @@ function setup(options: { allowed?: boolean; initialSlide?: number; final?: bool
 		fill,
 		live: () => live,
 		edit: (next: (slides: PptxSlide[]) => PptxSlide[]) => {
+			edited = true;
 			live = opening!.controller.acceptSlides(live, next(live));
 		},
+		changeSettings: (next: PptxDeckSettings) => (settings = { ...settings, ...next }),
 		opening: () => opening,
 		setBusy: (next: boolean) => (busy = next),
 		supersede: () => (current = false),
@@ -156,6 +171,91 @@ it('drops a waiting save when the load fails or another one replaces it', async 
 	deck.preview.dispose();
 	await expect(saved).rejects.toThrow(/did not finish/u);
 	expect(controller.getSnapshot().failed).toBe(true);
+});
+
+const outline: PptxDeckOutline = {
+	slides: Array.from({ length: TOTAL }, (_, index) => ({
+		rId: `rId${index + 2}`,
+		slideId: String(256 + index),
+	})),
+	settings: {
+		sections: [{ id: 'a', name: 'A', slideIds: [String(256 + TOTAL - 1)] }],
+		customShows: [],
+	},
+};
+
+it('opens with the settings of the file, and names the slides that are missing', async () => {
+	const deck = setup({ outline });
+	await deck.show(0);
+	expect(deck.opening()!.settings).toBe(outline.settings);
+	expect(deck.live().at(-1)).toMatchObject({
+		rId: `rId${TOTAL + 1}`,
+		slideId: String(256 + TOTAL - 1),
+		sectionId: 'a',
+		sectionName: 'A',
+	});
+	expect(deck.live()[1]!.sectionId).toBeUndefined();
+});
+
+it('lets go of a deck that nobody changed when its load fails', async () => {
+	const deck = setup({ outline });
+	await deck.show(0);
+	const release = vi.fn();
+	expect(await deck.preview.keep(release)).toBe(false);
+	deck.preview.dispose();
+	expect(deck.opening()!.controller.getSnapshot()).toMatchObject({ failed: true, kept: false });
+	expect(deck.root.querySelector('[data-pptx-loading-slides]')).toBeNull();
+	expect(release).not.toHaveBeenCalled();
+});
+
+it('keeps an edited deck whose load fails, says so and offers a copy', async () => {
+	const deck = setup({ outline });
+	for (let index = 0; index < 3; index++) await deck.show(index);
+	const { controller } = deck.opening()!;
+	const saved = controller.whenComplete(() => 'saved');
+	deck.edit((slides) => [{ ...slides[0]!, notes: 'edited' }, ...slides.slice(1)]);
+	expect(await deck.preview.keep(vi.fn())).toBe(true);
+	deck.preview.dispose();
+	await expect(saved).rejects.toThrow(/did not finish/u);
+	expect(controller.getSnapshot()).toMatchObject({ kept: true, parsed: 3 });
+	// Slides that had parsed but were not on screen yet came with it.
+	expect(deck.live().filter((slide) => !isPendingSlide(slide))).toHaveLength(3);
+	expect(deck.live()[0]!.notes).toBe('edited');
+	expect(deck.live()[3]!.hidden).toBe(true);
+
+	const alert = deck.root.querySelector('[role="alert"]')!;
+	expect(alert.textContent).toContain(String(TOTAL));
+	const [design] = deck.root.querySelectorAll<HTMLElement>('[data-ribbon-group]');
+	expect(design?.inert).toBe(true);
+	const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	const button = alert.querySelector('button')!;
+	button.click();
+	expect(button.disabled).toBe(true);
+	// This handler cannot save, so the notice has to say that there is no copy.
+	await vi.waitFor(() => expect(button.disabled).toBe(false));
+	expect(alert.querySelector('[role="status"]')?.textContent).not.toBe('');
+	error.mockRestore();
+	controller.drop();
+	expect(deck.root.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('takes a changed section or custom show for an edit, and a view setting for none', async () => {
+	const viewed = setup({ outline });
+	await viewed.show(0);
+	viewed.changeSettings({ viewProperties: {}, mruColors: ['#112233'] });
+	expect(await viewed.preview.keep(vi.fn())).toBe(false);
+	const deck = setup({ outline });
+	await deck.show(0);
+	deck.changeSettings({ customShows: [{ id: '1', name: 'Short', slideRIds: ['rId2'] }] });
+	expect(await deck.preview.keep(vi.fn())).toBe(true);
+});
+
+it('leaves a replaced deck to the load that replaced it', async () => {
+	const deck = setup({ outline });
+	await deck.show(0);
+	deck.edit((slides) => [{ ...slides[0]!, notes: 'of the next deck' }, ...slides.slice(1)]);
+	deck.opening()!.controller.drop();
+	expect(await deck.preview.keep(vi.fn())).toBe(false);
 });
 
 it('opens whole when the host refuses, the deck is short or marked as final', async () => {

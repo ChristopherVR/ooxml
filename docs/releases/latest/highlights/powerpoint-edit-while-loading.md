@@ -11,3 +11,7 @@ replaces your work.
 
 Saving, exporting and printing wait for the last slide, and commands that change the whole deck,
 such as Themes and Slide Size, become available then.
+
+If the file turns out to be damaged after you have started to edit, your slides stay open. A notice
+says that the presentation is incomplete, the original file is left alone, and one button saves the
+slides that did load as a separate copy.

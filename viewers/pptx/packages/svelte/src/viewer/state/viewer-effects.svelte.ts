@@ -8,6 +8,7 @@ import { untrack } from 'svelte';
 
 import type { Translator } from '../../i18n/translator';
 import type { EditorController } from '../editor/editor-controller.svelte';
+import { adoptLoadedMasters } from '../editor/editor-progressive';
 import type { EditorState } from '../editor/editor-state.svelte';
 import type { ViewerLoadDetail } from '../types';
 import { glyphOutlineFontCache, glyphOutlineFontsTick } from './glyph-outline-cache.svelte';
@@ -43,7 +44,11 @@ export interface ViewerEffectsDeps {
 	 * deck is never published into the doc); the per-load session seeding that
 	 * belongs to the new deck (the authored custom show) rides along.
 	 */
-	onContentApplied?(options?: { preserveSlides: boolean }): void;
+	onContentApplied?(options?: {
+		preserveSlides: boolean;
+		/** The rest of a deck that opened early: what it seeds was seeded then, and is live. */
+		openedEarly?: boolean;
+	}): void;
 	/**
 	 * True when the load now committing must not replace the live slides or reset
 	 * the editing session: a collaboration joiner's bootstrap deck landing after
@@ -121,6 +126,9 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 			deps.loader.presentationProperties,
 			deps.loader.customShows,
 		);
+		seedSurroundings();
+	};
+	const seedSurroundings = (): void => {
 		// Seeded separately from setSlides for the same reason as the tag
 		// parts below: the Home tab's font dropdown leads with the deck's
 		// theme fonts and the families it embeds, neither of which is
@@ -168,7 +176,7 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 	});
 
 	// A deck that opened early has loaded whole. Its slides are in the editor already
-	// (`absorbArrivedSlides`); this adopts what surrounds them.
+	// (`absorbArrivedSlides`); this adopts what surrounds them and only came now.
 	let announcedCompleteCount = 0;
 	$effect(() => {
 		const count = deps.loader.completeCount;
@@ -177,11 +185,10 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 		}
 		announcedCompleteCount = count;
 		untrack(() => {
-			seedEditor(true);
-			// In the flush that installs those parts, so autosave reads them as loaded, not edited.
-			deps.editor.seedNonce += 1;
+			adoptLoadedMasters(deps.editor, deps.loader);
+			seedSurroundings();
 			deps.viewer.setSlideCount(deps.editor.slides.length);
-			deps.onContentApplied?.({ preserveSlides: true });
+			deps.onContentApplied?.({ preserveSlides: true, openedEarly: true });
 			deps.getOnload()?.({
 				slideCount: deps.editor.slides.length,
 				canvasSize: deps.loader.canvasSize,

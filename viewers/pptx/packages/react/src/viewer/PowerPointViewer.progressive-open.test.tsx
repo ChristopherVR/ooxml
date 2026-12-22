@@ -41,6 +41,20 @@ async function openLongDeck(props: { onLoad?: () => void } = {}) {
 	return {
 		held,
 		host,
+		letGo: async () => {
+			await act(async () => {
+				root.render(
+					<PowerPointViewer
+						ref={viewer}
+						content={null as unknown as Uint8Array}
+						canEdit
+						autosave={false}
+						googleFonts={false}
+						{...props}
+					/>,
+				);
+			});
+		},
 		viewer: viewer.current!,
 		close: async () => {
 			await act(async () => root.unmount());
@@ -82,12 +96,53 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 	}
 }, 30_000);
 
-it('leaves only the error when the load fails with the editor open', async () => {
+it('keeps an edited deck when the load fails, and saves nothing', async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
-	const { held, viewer, close } = await openLongDeck();
+	const { held, host, viewer, close } = await openLongDeck();
+	try {
+		const id = viewer.getElements(0).at(-1)!.id;
+		const { x } = viewer.getElements(0).at(-1)!;
+		await act(async () => viewer.updateElement(id, { x: 123 }));
+		await act(async () => {
+			held.fail();
+			await settlePresentationLoad();
+		});
+		expect(viewer.getSlideCount()).toBe(LONG_DECK);
+		expect(viewer.getElements(0).at(-1)!.x).toBe(123);
+		expect(viewer.isDirty()).toBe(true);
+		await expect(viewer.getContent()).rejects.toThrow(/did not finish/u);
+		expect(host.querySelector('[data-pptx-deck-incomplete] button')).not.toBeNull();
+		await act(async () => viewer.undo());
+		expect(viewer.getElements(0).at(-1)!.x).toBe(x);
+	} finally {
+		await close();
+	}
+}, 30_000);
+
+it('finishes a deck whose bytes the host lets go of while it loads', async () => {
+	const { held, viewer, letGo, close } = await openLongDeck();
 	try {
 		const id = viewer.getElements(0).at(-1)!.id;
 		await act(async () => viewer.updateElement(id, { x: 123 }));
+		await letGo();
+		let bytes: Uint8Array | undefined;
+		await act(async () => {
+			held.release();
+			bytes = await viewer.getContent();
+			await settlePresentationLoad();
+		});
+		expect(bytes!.byteLength).toBeGreaterThan(0);
+		expect(viewer.getElements(LONG_DECK - 1)).not.toHaveLength(0);
+	} finally {
+		held.release();
+		await close();
+	}
+}, 30_000);
+
+it('leaves only the error when the load fails and nobody has touched the deck', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	const { held, viewer, close } = await openLongDeck();
+	try {
 		await act(async () => {
 			held.fail();
 			await settlePresentationLoad();

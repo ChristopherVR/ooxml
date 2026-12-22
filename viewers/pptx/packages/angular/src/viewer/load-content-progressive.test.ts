@@ -24,9 +24,13 @@ async function openLongDeck() {
 	});
 	const loader = injector.get(LoadContentService);
 	const editor = injector.get(EditorStateService);
+	const incomplete = vi.fn();
 	loader.bindEarlyOpen({
 		allowed: () => true,
 		isBusy: () => false,
+		isEdited: () => editor.dirty(),
+		copy: () => ({ slides: editor.slides(), settings: {} }),
+		incomplete,
 		opened: () => editor.setSlides(loader.slides(), loader.sections()),
 		abandoned: () => editor.setSlides([]),
 		absorb: (rewrite, assets, whole) => editor.absorbArrival(rewrite, assets, whole),
@@ -35,7 +39,7 @@ async function openLongDeck() {
 	await held.entered;
 	expect(loader.loading()).toBe(false);
 	expect(loader.deckLoading()).toBe(true);
-	return { held, injector, loader, editor, loaded };
+	return { held, injector, loader, editor, loaded, incomplete };
 }
 
 it('keeps an edit and its undo state while the other slides arrive', async () => {
@@ -66,9 +70,8 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 	}
 }, 30_000);
 
-it('empties the editor when the load fails', async () => {
-	const { held, injector, loader, editor, loaded } = await openLongDeck();
-	editor.moveSlide(0, 1);
+it('empties an editor nobody has touched when the load fails', async () => {
+	const { held, injector, loader, editor, loaded, incomplete } = await openLongDeck();
 	const save = loader.getContent().catch((error: unknown) => error);
 	held.fail();
 	await loaded;
@@ -77,5 +80,42 @@ it('empties the editor when the load fails', async () => {
 	expect(editor.slides()).toEqual([]);
 	expect(editor.dirty()).toBe(false);
 	expect(editor.canUndo()).toBe(false);
+	expect(incomplete).not.toHaveBeenCalled();
 	injector.destroy();
+}, 30_000);
+
+it('keeps an edited deck when the load fails, and saves nothing', async () => {
+	const { held, injector, loader, editor, loaded, incomplete } = await openLongDeck();
+	try {
+		editor.moveSlide(0, 1);
+		const save = loader.getContent().catch((error: unknown) => error);
+		held.fail();
+		await loaded;
+		expect(await save).toBeInstanceOf(Error);
+		expect(incomplete).toHaveBeenCalledOnce();
+		expect(loader.error()).toBeNull();
+		expect(loader.deckLoading()).toBe(true);
+		expect(slideTitles(editor.slides()).slice(0, 3)).toEqual(['Slide 2', 'Slide 1', 'Slide 3']);
+		expect(editor.dirty()).toBe(true);
+		await expect(loader.getContent()).rejects.toThrow(/did not finish/u);
+		editor.undo();
+		expect(slideTitles(editor.slides()).slice(0, 2)).toEqual(['Slide 1', 'Slide 2']);
+	} finally {
+		injector.destroy();
+	}
+}, 30_000);
+
+it('keeps the sections and custom shows changed while the slides load', async () => {
+	const { held, injector, loader, editor, loaded } = await openLongDeck();
+	try {
+		editor.sections.set([{ id: 'mine', name: 'Mine', slideIds: [] }]);
+		loader.customShows.set([{ id: '7', name: 'Short', slideRIds: [] }]);
+		held.release();
+		await loaded;
+		expect(editor.sections()).toMatchObject([{ id: 'mine' }]);
+		expect(loader.customShows()).toMatchObject([{ id: '7' }]);
+	} finally {
+		held.release();
+		injector.destroy();
+	}
 }, 30_000);

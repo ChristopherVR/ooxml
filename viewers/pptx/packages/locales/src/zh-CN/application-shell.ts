@@ -115,7 +115,14 @@ export const translations = {
 	'pptx.settings.done': '完成',
 	'pptx.viewer.loading': '正在加载演示文稿...',
 	'pptx.viewer.loadingSlides': '正在加载幻灯片 ({{loaded}}/{{total}})…',
-	'pptx.viewer.loadingSlidesQueued': '所有幻灯片加载完成后将保存演示文稿。',
+	'pptx.viewer.loadingSlidesQueued': '所有幻灯片加载完成后将执行此操作。',
+	'pptx.viewer.deckIncomplete':
+		'此演示文稿未能完全加载：共 {{total}} 张幻灯片，已加载 {{loaded}} 张。您的编辑已保留，但无法保存到原文件。',
+	'pptx.viewer.deckIncompleteCopy': '将已加载的幻灯片另存为副本',
+	'pptx.viewer.deckIncompleteCopied':
+		'已将 {{slides}} 张幻灯片保存为 {{name}}。副本中缺少未加载的幻灯片。',
+	'pptx.viewer.deckIncompleteCopyFailed': '无法保存副本。',
+	'pptx.viewer.deckIncompleteRefused': '该幻灯片未加载，因此无法更改或复制。',
 	'pptx.viewer.loadingSlidesRefused': '此命令需要所有幻灯片。请在演示文稿加载完成后重试。',
 	'pptx.viewer.loadingFonts': '正在下载字体（{{loaded}}/{{total}}）...',
 	'pptx.viewer.encrypted': '该演示文稿受密码保护，无法打开。',

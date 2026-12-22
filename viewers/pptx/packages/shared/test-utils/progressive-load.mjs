@@ -20,9 +20,9 @@ export async function longPresentation(Handler) {
 
 /**
  * Let the parser deliver its first `count` slides and hold it there: `entered` resolves then,
- * `release()` parses the rest and `fail()` makes the load reject.
+ * `release()` parses the rest and `fail()` makes the load reject. `amend` changes the loaded deck.
  */
-export function holdPresentationParse(Handler, count = 12) {
+export function holdPresentationParse(Handler, count = 12, amend = (data) => data) {
 	let release;
 	let fail;
 	const gate = new Promise((resolve, reject) => {
@@ -40,7 +40,7 @@ export function holdPresentationParse(Handler, count = 12) {
 		if (!show) {
 			return load.call(this, buffer, options);
 		}
-		return load.call(this, buffer, {
+		const loaded = load.call(this, buffer, {
 			...options,
 			async onSlideLoaded(progress) {
 				await show(progress);
@@ -50,6 +50,7 @@ export function holdPresentationParse(Handler, count = 12) {
 				}
 			},
 		});
+		return loaded.then(amend);
 	});
 	return { entered, release, fail };
 }

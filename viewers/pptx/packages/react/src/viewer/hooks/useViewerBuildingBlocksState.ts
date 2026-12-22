@@ -269,6 +269,7 @@ export function useViewerBuildingBlocksState(
 		handleEnterRehearsalMode,
 		autosaveStatus,
 		loadVersion,
+		shownVersion,
 		handlerRef: integrationHandlerRef,
 		hostFontFamilies,
 	} = useViewerIntegration({
@@ -325,7 +326,7 @@ export function useViewerBuildingBlocksState(
 	setExitModeHandler(handleSetMode);
 
 	const viewPreferencesSync = useViewPreferencesSync({
-		loadVersion,
+		shownVersion,
 		viewProperties: state.viewProperties,
 		setViewProperties: state.setViewProperties,
 		snapToGrid: state.snapToGrid,

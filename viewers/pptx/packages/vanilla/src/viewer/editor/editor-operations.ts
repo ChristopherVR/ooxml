@@ -167,7 +167,7 @@ export interface EditorOps {
 	absorbArrival(
 		rewrite: ProgressiveRewrite,
 		assets: ProgressiveAssets,
-		parts?: DeckParts & Partial<ViewerState>,
+		parts?: LoadedParts & Partial<ViewerState>,
 	): void;
 	/** Serialise and mark the document clean (`getContent`). */
 	save(format?: PptxSaveFormat): Promise<Uint8Array>;
@@ -193,28 +193,30 @@ export interface EditorSnapshot {
 	theme?: HistoryTheme;
 }
 
-/** The deck-wide store fields that an undo step records. */
-type DeckParts = Pick<
+/** The deck-wide store fields of an undo step that only the finished load delivers. */
+type LoadedParts = Pick<
 	ViewerState,
-	Exclude<keyof EditorSnapshot, 'slides' | 'templateElementsBySlideId' | 'theme'>
-> &
-	Pick<ViewerState, 'colorScheme' | 'fontScheme' | 'formatScheme' | 'themeName'>;
+	| 'slideMasters'
+	| 'notesMaster'
+	| 'handoutMaster'
+	| 'handoutSlidesPerPage'
+	| 'colorScheme'
+	| 'fontScheme'
+	| 'formatScheme'
+	| 'themeName'
+>;
 
 function snapshotParts(
-	parts: DeckParts,
-): Omit<EditorSnapshot, 'slides' | 'templateElementsBySlideId'> {
+	parts: LoadedParts,
+): Pick<
+	EditorSnapshot,
+	'slideMasters' | 'notesMaster' | 'handoutMaster' | 'handoutSlidesPerPage' | 'theme'
+> {
 	return {
-		sections: structuredClone(parts.sections),
-		coreProperties: structuredClone(parts.coreProperties),
-		appProperties: structuredClone(parts.appProperties),
-		customProperties: structuredClone(parts.customProperties),
 		slideMasters: structuredClone(parts.slideMasters),
 		notesMaster: structuredClone(parts.notesMaster),
 		handoutMaster: structuredClone(parts.handoutMaster),
 		handoutSlidesPerPage: parts.handoutSlidesPerPage,
-		presentationProperties: structuredClone(parts.presentationProperties),
-		headerFooter: structuredClone(parts.headerFooter),
-		customShows: structuredClone(parts.customShows),
 		theme: historyTheme(storeTheme(parts), parts.slideMasters),
 	};
 }

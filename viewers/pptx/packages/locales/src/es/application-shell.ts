@@ -124,7 +124,15 @@ export const translations = {
 	'pptx.viewer.loading': 'Cargando presentación…',
 	'pptx.viewer.loadingSlides': 'Cargando diapositivas ({{loaded}} de {{total}})…',
 	'pptx.viewer.loadingSlidesQueued':
-		'La presentación se guardará cuando se hayan cargado todas las diapositivas.',
+		'Esto se ejecutará cuando se hayan cargado todas las diapositivas.',
+	'pptx.viewer.deckIncomplete':
+		'Esta presentación no terminó de cargarse: hay {{loaded}} de {{total}} diapositivas. Sus cambios se conservan, pero no se pueden guardar sobre el archivo.',
+	'pptx.viewer.deckIncompleteCopy': 'Guardar las diapositivas cargadas como copia',
+	'pptx.viewer.deckIncompleteCopied':
+		'Se guardaron {{slides}} diapositivas como {{name}}. En la copia faltan las diapositivas que no se cargaron.',
+	'pptx.viewer.deckIncompleteCopyFailed': 'No se pudo guardar la copia.',
+	'pptx.viewer.deckIncompleteRefused':
+		'Esa diapositiva no se cargó, por lo que no se puede cambiar ni copiar.',
 	'pptx.viewer.loadingSlidesRefused':
 		'Ese comando necesita todas las diapositivas. Inténtelo de nuevo cuando la presentación se haya cargado.',
 	'pptx.viewer.loadingFonts': 'Descargando fuentes ({{loaded}} de {{total}})…',

@@ -23,6 +23,7 @@ export function useShapeFormatCommands(input: UseShapeFormatCommandsInput): Shap
 	const crop = usePictureCropMode({
 		cropSession: state.cropSession,
 		cropSessionRef: state.cropSessionRef,
+		cropDraggingRef: state.cropDraggingRef,
 		setCropSession: state.setCropSession,
 		editable,
 		selectedElement: state.selectedElement,

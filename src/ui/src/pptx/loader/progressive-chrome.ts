@@ -8,6 +8,7 @@
  */
 import type { Translator } from '../i18n/translator';
 import type { ProgressiveDeckController } from '../render/controller/progressive-deck-controller';
+import type { IncompleteDeckCopyResult } from './incomplete-deck-copy';
 import type { RibbonControlId, RibbonGroupId } from '../render/customization/ribbon-control-ids';
 
 /** Tabs whose every group works on the whole deck. */
@@ -38,11 +39,16 @@ const SELECTOR = [
 	'[data-pptx-inspector-card]',
 ].join(',');
 
-/** Attach to a viewer's root; it removes itself once the load has finished or failed. */
+/**
+ * Attach to a viewer's root; it removes itself once the load has finished or failed. When the user
+ * had edited the deck that failed, the held commands stay held and a notice says that the deck is
+ * incomplete, with a button that runs `copy`.
+ */
 export function attachProgressiveChrome(
 	root: HTMLElement,
 	controller: ProgressiveDeckController,
 	t: Translator,
+	copy: () => Promise<IncompleteDeckCopyResult | undefined>,
 ): () => void {
 	const doc = root.ownerDocument;
 	const held = new Map<HTMLElement, string>();
@@ -69,6 +75,45 @@ export function attachProgressiveChrome(
 	notice.setAttribute('role', 'status');
 	line.append(count, notice);
 
+	const incomplete = (): void => {
+		line.dataset.pptxDeckIncomplete = '';
+		line.style.pointerEvents = 'auto';
+		line.style.borderColor = 'var(--office-danger,#c50f1f)';
+		line.setAttribute('role', 'alert');
+		count.removeAttribute('aria-hidden');
+		const button = doc.createElement('button');
+		button.type = 'button';
+		button.textContent = t('pptx.viewer.deckIncompleteCopy');
+		button.style.cssText =
+			'margin:6px 0;padding:4px 10px;border-radius:4px;font:inherit;cursor:pointer;' +
+			'color:inherit;background:transparent;border:1px solid currentColor';
+		button.addEventListener('click', () => {
+			button.disabled = true;
+			notice.textContent = '';
+			void copy()
+				.then(
+					(saved) =>
+						saved
+							? t('pptx.viewer.deckIncompleteCopied', {
+									name: saved.fileName,
+									slides: saved.slides,
+								})
+							: t('pptx.viewer.deckIncompleteCopyFailed'),
+					(error: unknown) => {
+						console.error('[pptx-viewer] The copy of the loaded slides failed:', error);
+						return t('pptx.viewer.deckIncompleteCopyFailed');
+					},
+				)
+				.then((text) => {
+					button.disabled = false;
+					notice.textContent = text;
+				});
+		});
+		line.insertBefore(button, notice);
+	};
+
+	let kept = false;
+	let seenRefused = 0;
 	let detached = false;
 	const detach = () => {
 		if (detached) return;
@@ -83,9 +128,22 @@ export function attachProgressiveChrome(
 		held.clear();
 	};
 	const show = () => {
-		const { parsed, total, queued, refused, complete, failed } = controller.getSnapshot();
-		if (complete || failed) {
+		const state = controller.getSnapshot();
+		const { parsed, total, queued, refused, complete, failed } = state;
+		if (complete || (failed && !state.kept)) {
 			detach();
+			return;
+		}
+		if (state.kept) {
+			if (!kept) {
+				kept = true;
+				count.textContent = t('pptx.viewer.deckIncomplete', { loaded: parsed, total });
+				notice.textContent = '';
+				incomplete();
+			} else if (refused > seenRefused) {
+				notice.textContent = t('pptx.viewer.deckIncompleteRefused');
+			}
+			seenRefused = refused;
 			return;
 		}
 		count.textContent = t('pptx.viewer.loadingSlides', { loaded: parsed, total });

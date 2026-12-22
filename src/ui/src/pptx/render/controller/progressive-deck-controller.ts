@@ -20,8 +20,11 @@
  * 4. Save, export and print wait until every slide is parsed and then run in the
  *    order they were asked for. The status shows the parse progress meanwhile.
  *    Commands that change deck-wide parts (theme, slide size, masters,
- *    sections, replace all) are unavailable until then, and a collaboration
- *    room is joined only then.
+ *    replace all) are unavailable until then, and a collaboration room is
+ *    joined only then. Sections, custom shows, the presentation, view and
+ *    document properties and the recent colours are read before the slides:
+ *    a binding installs them when the deck opens, the user may change them at
+ *    once, and the finished load leaves them alone.
  * 5. Undo and redo restore snapshots taken while slides were pending; every
  *    restored slide list goes through `fillPendingSlides`, so a snapshot never
  *    brings a placeholder back over an arrived slide.
@@ -29,8 +32,10 @@
  *    it when the coverage grows. A slide show starts from parsed slides and waits
  *    at the first placeholder it reaches.
  * 7. A failed or superseded load drops the queue (nothing runs on a partial
- *    deck). The binding then empties its slides, undo steps and unsaved state, so
- *    neither a save nor a room can take part of a deck for all of it.
+ *    deck). A binding empties an editor nobody has touched. When the user had
+ *    edited the deck it keeps the slides, undo steps and unsaved state (`keep`)
+ *    and stays in its loading state, so save, autosave, export and rooms stay
+ *    shut: the slides can only be written to a copy that says it is incomplete.
  *
  * @module render/controller/progressive-deck-controller
  */
@@ -43,18 +48,33 @@ const PENDING_PREFIX = 'pptx-pending-slide:';
 /** Marks a placeholder as plain data, so a copy given a new id is still recognised as one. */
 interface PendingSlide extends PptxSlide {
 	pendingLoadIndex: number;
+	/** The load failed: this slide never comes. */
+	missing?: true;
 }
 
+/** What the deck says of a slide before it is parsed: its ids and its section. */
+export type PendingSlideOutline = Partial<
+	Pick<PptxSlide, 'rId' | 'slideId' | 'sectionId' | 'sectionName'>
+>;
+
 /** A stand-in for the unparsed slide at load position `index`. */
-export function pendingSlide(index: number): PptxSlide {
+export function pendingSlide(index: number, outline: PendingSlideOutline = {}): PptxSlide {
 	const slide: PendingSlide = {
-		id: `${PENDING_PREFIX}${index}`,
 		rId: '',
+		...outline,
+		id: `${PENDING_PREFIX}${index}`,
 		slideNumber: index + 1,
 		elements: [],
 		pendingLoadIndex: index,
 	};
 	return slide;
+}
+
+/** After a failed load: a slide show skips the slides that never came, and the rail says so. */
+export function markMissingSlides(slides: readonly PptxSlide[]): PptxSlide[] {
+	return slides.map((slide) =>
+		isPendingSlide(slide) ? Object.assign({ ...slide, hidden: true }, { missing: true }) : slide,
+	);
 }
 
 /** The load position a placeholder stands in for, or `undefined` for a parsed slide. */
@@ -76,6 +96,12 @@ const PENDING_KEYS: ReadonlySet<string> = new Set([
 	'slideNumber',
 	'elements',
 	'pendingLoadIndex',
+	'slideId',
+	'missing',
+	// A section is changed for a slide that has not arrived as for any other: the change moves
+	// onto the slide when it does.
+	'sectionId',
+	'sectionName',
 ]);
 
 /**
@@ -90,9 +116,12 @@ export function pendingSlidesIntact(slides: readonly PptxSlide[]): boolean {
 		const index = pendingSlideIndex(slide);
 		if (marked === undefined && index === undefined) continue;
 		if (index === undefined || marked !== index || seen.has(index)) return false;
-		if (slide.elements.length > 0 || slide.rId !== '') return false;
+		if (slide.elements.length > 0) return false;
+		const { missing } = slide as Partial<PendingSlide>;
 		for (const [key, value] of Object.entries(slide)) {
-			if (value !== undefined && !PENDING_KEYS.has(key)) return false;
+			if (value !== undefined && !PENDING_KEYS.has(key) && !(missing && key === 'hidden')) {
+				return false;
+			}
 		}
 		seen.add(index);
 	}
@@ -128,10 +157,15 @@ export function fillPendingSlides(
 		const filled = index === undefined ? undefined : arrived.get(index);
 		if (!filled) return slide;
 		changed = true;
-		// A deck reordered or shortened meanwhile has already numbered the placeholder.
-		return filled.slideNumber === slide.slideNumber
+		// A deck reordered, shortened or divided into other sections meanwhile has already changed
+		// the placeholder.
+		const { slideNumber } = slide;
+		const { sectionId, sectionName } = 'sectionId' in slide ? slide : filled;
+		return filled.slideNumber === slideNumber &&
+			filled.sectionId === sectionId &&
+			filled.sectionName === sectionName
 			? filled
-			: { ...filled, slideNumber: slide.slideNumber };
+			: { ...filled, slideNumber, sectionId, sectionName };
 	});
 	return changed ? next : slides;
 }
@@ -191,6 +225,8 @@ export interface ProgressiveDeckState {
 	complete: boolean;
 	/** The load failed or was superseded: queued work was dropped. */
 	failed: boolean;
+	/** The load failed, but the user had edited the deck, so the slides that came stay open. */
+	kept: boolean;
 	/** Whole-deck operations waiting for the parse, for the status text. */
 	queued: number;
 	/** Commands refused because they reached slides that had not parsed (see `acceptSlides`). */
@@ -212,9 +248,18 @@ export interface ProgressiveDeckController extends PptxController<ProgressiveDec
 	finish(): void;
 	/** The load failed or was superseded: drop the queue. */
 	fail(): void;
+	/**
+	 * The load failed after the user had edited the deck: the slides stay open, and nothing saves
+	 * over the file. `release` frees what the open slides still need, once `drop` closes the deck.
+	 */
+	keep(release: () => void): void;
+	/** Another deck replaces this one, or the viewer goes: fail, and free what a kept deck held. */
+	drop(): void;
 	/** Run `task` now when the deck is complete, else when it completes. */
 	whenComplete<T>(task: () => T | Promise<T>): Promise<T>;
 }
+
+const unfinished = () => new Error('The presentation did not finish loading.');
 
 /** One controller per load; create it with the slide count `onSlideLoaded` reports. */
 export function createProgressiveDeckController(total: number): ProgressiveDeckController {
@@ -223,15 +268,24 @@ export function createProgressiveDeckController(total: number): ProgressiveDeckC
 		total,
 		complete: total === 0,
 		failed: false,
+		kept: false,
 		queued: 0,
 		refused: 0,
 	});
+	let releaseKept: (() => void) | undefined;
 	const arrived = new Map<number, PptxSlide>();
 	let queue: Array<{ run: () => void; drop: (error: Error) => void }> = [];
 	const drain = () => {
 		const tasks = queue;
 		queue = [];
 		return tasks;
+	};
+	const fail = (kept: boolean) => {
+		const state = store.getSnapshot();
+		if (state.complete || state.failed) return;
+		const tasks = drain();
+		store.set({ ...state, failed: true, kept, queued: 0, refused: 0 });
+		for (const task of tasks) task.drop(unfinished());
 	};
 	return {
 		getSnapshot: store.getSnapshot,
@@ -257,19 +311,27 @@ export function createProgressiveDeckController(total: number): ProgressiveDeckC
 			store.set({ ...state, complete: true, queued: 0 });
 			for (const task of tasks) task.run();
 		},
-		fail() {
+		fail: () => fail(false),
+		keep(release) {
+			const { complete, failed } = store.getSnapshot();
+			if (complete || failed) {
+				release();
+				return;
+			}
+			releaseKept = release;
+			fail(true);
+		},
+		drop() {
+			fail(false);
 			const state = store.getSnapshot();
-			if (state.complete || state.failed) return;
-			const tasks = drain();
-			store.set({ ...state, failed: true, queued: 0 });
-			const error = new Error('The presentation did not finish loading.');
-			for (const task of tasks) task.drop(error);
+			if (state.kept) store.set({ ...state, kept: false });
+			releaseKept?.();
+			releaseKept = undefined;
 		},
 		whenComplete(task) {
 			const state = store.getSnapshot();
 			if (state.complete) return Promise.resolve().then(task);
-			if (state.failed)
-				return Promise.reject(new Error('The presentation did not finish loading.'));
+			if (state.failed) return Promise.reject(unfinished());
 			return new Promise((resolve, reject) => {
 				queue.push({
 					run: () => {

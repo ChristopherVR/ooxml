@@ -39,6 +39,7 @@ import type {
 	PptxCustomProperty,
 	PptxCustomShow,
 	PptxData,
+	PptxDeckSettings,
 	PptxEmbeddedFont,
 	PptxHandoutMaster,
 	PptxHeaderFooter,
@@ -248,6 +249,11 @@ export interface UseLoadContentOptions {
 	 */
 	onContentApplied?: (openedEarly: boolean) => void;
 	/**
+	 * Called when a deck comes on screen: early, or with the whole parse. The recent colours and
+	 * view toggles are taken from the deck then; the end of a load that opened early leaves them.
+	 */
+	onDeckShown?: () => void;
+	/**
 	 * Lets a long deck open for editing while the rest of it parses (`progressive-open-session` in
 	 * `ooxml-ui/pptx`). Left out, every deck opens whole.
 	 */
@@ -371,7 +377,19 @@ export function useLoadContent(
 		activeBlobUrls = next;
 	};
 
-	/** Everything of a deck but its slides, their template shapes and their media. */
+	/** What the user may change while the slides load: installed once, when the deck opens. */
+	const installSettings = (settings: PptxDeckSettings): void => {
+		coreProperties.value = settings.coreProperties;
+		customProperties.value = settings.customProperties ?? [];
+		appProperties.value = settings.appProperties;
+		sections.value = settings.sections ?? [];
+		customShows.value = settings.customShows ?? [];
+		presentationProperties.value = settings.presentationProperties ?? {};
+		viewProperties.value = settings.viewProperties;
+		headerFooter.value = settings.headerFooter;
+	};
+
+	/** The rest of a deck but its slides, their template shapes and their media. */
 	const installDeck = (
 		parsed: Omit<PptxData, 'slides'>,
 		nextTableStyleMap: PptxData['tableStyleMap'],
@@ -397,22 +415,14 @@ export function useLoadContent(
 		themeColorMap.value = parsed.themeColorMap;
 		slideMasters.value = parsed.slideMasters ?? [];
 		layoutOptions.value = parsed.layoutOptions ?? [];
-		coreProperties.value = parsed.coreProperties;
-		customProperties.value = parsed.customProperties ?? [];
 		modifyVerifier.value = parsed.modifyVerifier;
-		appProperties.value = parsed.appProperties;
 		tagCollections.value = parsed.tags ?? [];
 		embeddedFonts.value = parsed.embeddedFonts ?? [];
 		tableStyleMap.value = nextTableStyleMap;
 		tableStylesDefaultId.value = parsed.tableStylesDefaultId;
 		tableStylesToDelete.value = [];
-		sections.value = parsed.sections ?? [];
-		customShows.value = parsed.customShows ?? [];
 		modernCommentAuthors.value = parsed.modernCommentAuthors ?? [];
 		commentAuthors.value = parsed.commentAuthors ?? [];
-		presentationProperties.value = parsed.presentationProperties ?? {};
-		viewProperties.value = parsed.viewProperties;
-		headerFooter.value = parsed.headerFooter;
 		firstSlideNumber.value = parsed.firstSlideNumber;
 		notesMaster.value = parsed.notesMaster;
 		handoutMaster.value = parsed.handoutMaster;
@@ -429,6 +439,14 @@ export function useLoadContent(
 					}
 				: undefined;
 		signatures.value = parsed.signatures;
+	};
+
+	const loadErrorMessage = (err: unknown): string => {
+		const translate = options?.translate;
+		if (translate) {
+			return pptxLoadErrorMessage(err, translate);
+		}
+		return err instanceof Error ? err.message : String(err);
 	};
 
 	const load = async (raw: Uint8Array | ArrayBuffer) => {
@@ -448,6 +466,22 @@ export function useLoadContent(
 					blobUrls: loadBlobUrls,
 					allowed: earlyOpen.allowed,
 					isBusy: earlyOpen.isBusy,
+					isEdited: earlyOpen.isEdited,
+					copy: () => ({
+						slides: buildSaveSlides(slides.value, templateElementsBySlideId.value),
+						settings: {
+							sections: sections.value,
+							customShows: customShows.value,
+							coreProperties: coreProperties.value,
+							customProperties: customProperties.value,
+							appProperties: appProperties.value,
+							presentationProperties: presentationProperties.value,
+							viewProperties: viewProperties.value,
+							headerFooter: headerFooter.value,
+						},
+						intent: options.getSaveIntent?.(),
+						...earlyOpen.copyTo(),
+					}),
 					open(opening) {
 						const { width, height, theme: openingTheme } = opening;
 						releasePrevious(loadBlobUrls);
@@ -455,9 +489,11 @@ export function useLoadContent(
 						templateElementsBySlideId.value = opening.templates;
 						mediaDataUrls.value = new Map(opening.mediaUrls);
 						installDeck({ width, height, theme: openingTheme }, undefined);
+						installSettings(opening.settings);
 						compatibilityWarnings.value = [];
 						progressive.opened(opening.controller);
 						earlyOpen.opened(opening.activeSlideIndex);
+						options.onDeckShown?.();
 						loading.value = false;
 					},
 					fill: (rewrite, assets) => progressive.absorb(rewrite, assets, earlyOpen),
@@ -616,26 +652,29 @@ export function useLoadContent(
 			if (early && earlyOpen) {
 				// The view, selection and undo steps made meanwhile stay as they are.
 				progressive.absorb(early.rewrite, early.assets, earlyOpen, {
-					sections: parsed.sections ?? [],
+					notesMaster: parsed.notesMaster,
+					handoutMaster: parsed.handoutMaster,
 					theme: historyTheme(parsed.theme, parsed.slideMasters ?? []),
 					themeColorMap: parsed.themeColorMap,
 				});
 				progressive.finish();
+			} else {
+				installSettings(parsed);
+				options?.onDeckShown?.();
 			}
 			options?.onContentApplied?.(Boolean(early));
 		} catch (err) {
-			if (token === renderToken) {
-				// If it failed with the editor open, only the error is left, nothing half a deck.
+			// An edited deck stays open, unsaveable: `deckLoading` stays set and its controller failed.
+			const kept = await preview?.keep(resources.release);
+			if (kept) {
+				resources.commit();
+				earlyOpen?.incomplete(loadErrorMessage(err));
+			} else if (token === renderToken) {
 				progressive.reset(earlyOpen);
 				if (err instanceof EncryptedFileError) {
 					isEncrypted.value = true;
 				} else {
-					const translate = options?.translate;
-					error.value = translate
-						? pptxLoadErrorMessage(err, translate)
-						: err instanceof Error
-							? err.message
-							: String(err);
+					error.value = loadErrorMessage(err);
 				}
 			}
 		} finally {

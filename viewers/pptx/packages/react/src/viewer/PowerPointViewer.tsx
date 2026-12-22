@@ -807,17 +807,15 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 
 		// ── Core hooks ────────────────────────────────────────────────
 		// Returns true when a drag, resize, marquee, adjustment, or drawing
-		// interaction is in progress. Used by the history hook to defer
-		// snapshot capture until the interaction completes.
-		const hasActivePointerInteraction = useCallback(
+		// interaction is in progress.
+		const hasActivePointerGesture = useCallback(
 			() =>
 				Boolean(
 					state.dragStateRef.current ||
 					state.resizeStateRef.current ||
 					state.marqueeStateRef.current ||
 					state.shapeAdjustmentDragStateRef.current ||
-					state.isDrawingRef.current ||
-					state.cropSessionRef.current,
+					state.isDrawingRef.current,
 				),
 			[
 				state.dragStateRef,
@@ -825,8 +823,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				state.marqueeStateRef,
 				state.shapeAdjustmentDragStateRef,
 				state.isDrawingRef,
-				state.cropSessionRef,
 			],
+		);
+		// The history hook also defers snapshot capture until crop mode closes.
+		const hasActivePointerInteraction = useCallback(
+			() => hasActivePointerGesture() || Boolean(state.cropSessionRef.current),
+			[hasActivePointerGesture, state.cropSessionRef],
 		);
 
 		const zoom = useZoomViewport({
@@ -1211,6 +1213,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			hostFontFamilies,
 			viewerApi,
 			loadVersion,
+			shownVersion,
 		} = useViewerIntegration({
 			transformCommittedText: (text, previous) =>
 				applyAutoCorrectToEdit(text, previous, viewerOptions.proofing),
@@ -1252,7 +1255,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			initialSlide,
 			earlyOpen: {
 				allowed: () => !collaboration,
-				isBusy: () => hasActivePointerInteraction() || Boolean(state.deckStyleHeldRef.current),
+				// Crop mode itself is no gesture: it can stay open for as long as the user likes.
+				isBusy: () =>
+					hasActivePointerGesture() ||
+					state.cropDraggingRef.current ||
+					Boolean(state.deckStyleHeldRef.current),
 			},
 			// Host `googleFonts` first, else Trust Center > "Download fonts"; read per render, so the
 			// managed webfont link follows the option and the next load never sees a stale value.
@@ -1314,7 +1321,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 
 		// ── Deck view preferences (grid/snap/guides) load-seed + write-back ──
 		// Seeds `state.snapToGrid`/`snapToShape`/`showGuides` from the deck's own
-		// `ppt/viewProps.xml` once per completed load (`loadVersion`), and writes
+		// `ppt/viewProps.xml` once per deck that comes on screen (`shownVersion`), and writes
 		// a View-ribbon toggle back into `state.viewProperties` so a save
 		// round-trips it (see `useSerialize`'s `viewProperties` save option).
 		// ── Ribbon style galleries + group/control customisation ──────
@@ -1419,7 +1426,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		const ribbonScope = useRibbonScopeToken();
 
 		const viewPreferencesSync = useViewPreferencesSync({
-			loadVersion,
+			shownVersion,
 			viewProperties: state.viewProperties,
 			setViewProperties: state.setViewProperties,
 			snapToGrid: state.snapToGrid,
@@ -1552,10 +1559,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			selectedElementIds,
 			selectedElement,
 		});
-		// The deck load: each completed load, File > New and each room join that replaced
-		// the slides.
+		// The deck load: each deck that came on screen, File > New and each room join that
+		// replaced the slides. Not the end of a load that opened early, for notes typed meanwhile
+		// belong to the same deck.
 		const [deckReplacements, countDeckReplacement] = useReducer((count: number) => count + 1, 0);
-		const deckLoad = loadVersion + deckReplacements;
+		const deckLoad = shownVersion + deckReplacements;
 		const aiBridge = useAiBridge({
 			slides,
 			activeSlideIndex,

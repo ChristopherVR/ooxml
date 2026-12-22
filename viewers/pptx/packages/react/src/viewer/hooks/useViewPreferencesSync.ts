@@ -14,8 +14,8 @@ import type React from 'react';
  * writes toggle changes back into `state.viewProperties`
  * (`viewPropertiesPatchFromPreferences`) so a save round-trips them.
  *
- * Seeding fires once per COMPLETED load (`loadVersion`, bumped by
- * `useLoadContent`'s `onContentApplied` after `state.viewProperties` has
+ * Seeding fires once per deck that comes on screen (`shownVersion`, bumped by
+ * `useLoadContent`'s `onDeckShown` after `state.viewProperties` has
  * already been set to the freshly parsed deck's), not on every
  * `viewProperties` reference change, so it does not re-fire in response to
  * its own write-back.
@@ -26,7 +26,7 @@ import type React from 'react';
  * PowerPoint (view toggles are not undoable).
  */
 export interface UseViewPreferencesSyncInput {
-	loadVersion: number;
+	shownVersion: number;
 	viewProperties: PptxViewProperties | undefined;
 	setViewProperties: React.Dispatch<React.SetStateAction<PptxViewProperties | undefined>>;
 	snapToGrid: boolean;
@@ -48,7 +48,7 @@ export function useViewPreferencesSync(
 	input: UseViewPreferencesSyncInput,
 ): UseViewPreferencesSyncResult {
 	const {
-		loadVersion,
+		shownVersion,
 		viewProperties,
 		setViewProperties,
 		snapToGrid,
@@ -67,10 +67,10 @@ export function useViewPreferencesSync(
 		setSnapToGrid(seeded.snapToGrid);
 		setSnapToShape(seeded.snapToObjects ?? snapToShape);
 		setShowGuides(seeded.showGuides ?? showGuides);
-		// Re-seed only on a newly completed load, not on every `viewProperties`
+		// Re-seed only when another deck comes on screen, not on every `viewProperties`
 		// identity change (a write-back below also creates a new reference).
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [loadVersion]);
+	}, [shownVersion]);
 
 	const patchViewProperties = useCallback(
 		(prefsOverride: Partial<DeckViewPreferences>) => {

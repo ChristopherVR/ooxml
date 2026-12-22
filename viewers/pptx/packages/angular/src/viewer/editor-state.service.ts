@@ -249,18 +249,12 @@ export class EditorStateService {
 	/**
 	 * Slides of a deck that opened early arrived: bring the edited slides and every undo and redo
 	 * state up to date. No undo step, and the dirty flag keeps what the user made of it. With
-	 * `whole` the load has finished, and the deck-wide parts it delivered come too.
+	 * `whole` the load has finished, and the theme and masters it delivered come too. Sections and
+	 * header and footer came when the deck opened, and may have been edited since.
 	 */
 	absorbArrival(rewrite: ProgressiveRewrite, assets: ProgressiveAssets, whole: boolean): void {
 		const copies = cloneTemplateElementsBySlideId(assets.templates);
-		const parts =
-			whole && this.loader
-				? {
-						sections: this.loader.sections(),
-						headerFooter: this.loader.headerFooter() ?? {},
-						...recordLoaderTheme(this.loader),
-					}
-				: undefined;
+		const parts = whole && this.loader ? recordLoaderTheme(this.loader) : undefined;
 		this.history.rewrite((snapshot) => ({
 			...snapshot,
 			...structuredClone(parts),
@@ -269,10 +263,6 @@ export class EditorStateService {
 		}));
 		this.slides.set(rewrite(this.slides()));
 		this.templateElementsBySlideId.update((templates) => ({ ...templates, ...assets.templates }));
-		if (parts) {
-			this.sections.set(structuredClone(parts.sections));
-			this.headerFooter.set(structuredClone(parts.headerFooter));
-		}
 	}
 
 	/** Current editable (template-free) slides as a fresh (cloned) array. */
