@@ -364,7 +364,10 @@ export function chooseDate(
  * The control whose rules hold for what is typed, pasted or deleted at `pos`: the innermost one,
  * except that a block control in a cell control (`w:tc > w:sdt > w:p`) leaves them to the cell.
  */
-function inputControlAt(spans: readonly ControlSpan[], pos: number): ControlSpan | undefined {
+export function inputControlAt(
+	spans: readonly ControlSpan[],
+	pos: number,
+): ControlSpan | undefined {
 	const span = controlAt(spans, pos, true);
 	if (span?.level !== 'block') return span;
 	const cells = spans.filter((other) => other.level === 'cell');

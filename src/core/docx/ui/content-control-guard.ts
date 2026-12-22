@@ -17,6 +17,7 @@ import {
 	pasteInCell,
 	typeOverPlaceholder,
 } from './content-control-commands';
+import { editControlRanges } from './content-control-ranges';
 import { changesFormattingOnly } from './content-control-formatting';
 import { controlOccurrences, type Occurrence } from './content-control-occurrences';
 import { nodeControlOf, otherControlSourcesOf, pastedControlSlice } from './content-control-paste';
@@ -316,7 +317,11 @@ export function contentControlPlugin(formatting: () => boolean = () => false): P
 			},
 			handleTextInput: (view, from, to, text) => {
 				if (!view.editable) return false;
-				const result = typeOverPlaceholder(view.state, from, text, to);
+				// `from` and `to` are the first of several ranges: those are typed over together.
+				const result =
+					view.state.selection.ranges.length > 1
+						? editControlRanges(view.state, text, violatesControlLock)
+						: typeOverPlaceholder(view.state, from, text, to);
 				if (result === 'blocked') return true;
 				if (!result) return false;
 				view.dispatch(result);
@@ -324,10 +329,11 @@ export function contentControlPlugin(formatting: () => boolean = () => false): P
 			},
 			handleKeyDown: (view, event) => {
 				if (!view.editable || (event.key !== 'Backspace' && event.key !== 'Delete')) return false;
-				const tr = deleteToPlaceholder(
-					view.state,
-					event.key === 'Backspace' ? 'backward' : 'forward',
-				);
+				const tr =
+					view.state.selection.ranges.length > 1
+						? editControlRanges(view.state, '', violatesControlLock)
+						: deleteToPlaceholder(view.state, event.key === 'Backspace' ? 'backward' : 'forward');
+				if (tr === 'blocked') return true;
 				if (!tr) return false;
 				view.dispatch(tr);
 				return true;

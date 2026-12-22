@@ -36,6 +36,18 @@ export function markGenerated(
 	return tr;
 }
 
+/** Says of `to`, which takes over the steps of `from`, what was said of that. */
+export function carryGenerated(from: Transaction, to: Transaction): void {
+	const [source, target] = [generatedBy.get(from), generatedBy.get(to)];
+	if (!source) return;
+	const texts = new Map(target?.texts);
+	for (const [text, marks] of source.texts) texts.set(text, [...(texts.get(text) ?? []), ...marks]);
+	generatedBy.set(to, {
+		texts,
+		paragraphs: new Set([...(target?.paragraphs ?? []), ...source.paragraphs]),
+	});
+}
+
 /** Whether text or a paragraph is, as it stands, what `tr` was said to generate. */
 export function generatedIn(tr: Transaction) {
 	const made = generatedBy.get(tr);
