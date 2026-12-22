@@ -1,4 +1,10 @@
-import { createDocument, saveDocx, type Comment } from '../../../docx';
+import {
+	createDocument,
+	saveDocx,
+	type Block,
+	type Comment,
+	type DocumentModel,
+} from '../../../docx';
 import { ownMarkup, withOwnMarkup } from '../../../docx/ui/shared-markup';
 import JSZip from 'jszip';
 import type { SecurityCase } from '../case';
@@ -20,10 +26,33 @@ const comment: Comment = {
 	},
 };
 
+/** A paragraph with a drawing whose markup is a field and a link, for a note and a header. */
+const drawing: Block = {
+	type: 'paragraph',
+	id: 'p1',
+	runs: [
+		{ text: 'note' },
+		{
+			text: '',
+			image: {
+				relId: '',
+				partName: '',
+				contentType: '',
+				widthPx: 10,
+				heightPx: 10,
+				unsupported: 'Shape',
+				altText: 'drawing',
+				sourceXml: `<w:r ${NS}>${field}<w:hyperlink r:id="rId1"/></w:r>`,
+				sourceRelationships: comment.contentRelationships!,
+			},
+		},
+	],
+};
+
 /** Which of the texts are in a part of the file that saving `model` gives. */
-async function found(own: ReturnType<typeof ownMarkup>): Promise<string[]> {
-	const model = { ...createDocument(), comments: [comment] };
-	const zip = await JSZip.loadAsync(await saveDocx(withOwnMarkup(model, own)));
+async function found(shared: Partial<DocumentModel>): Promise<string[]> {
+	const model = withOwnMarkup({ ...createDocument(), ...shared }, ownMarkup());
+	const zip = await JSZip.loadAsync(await saveDocx(model));
 	const parts = await Promise.all(
 		Object.values(zip.files)
 			.filter((file) => !file.dir)
@@ -40,7 +69,13 @@ export const cases: readonly SecurityCase[] = [
 	{
 		name: 'a comment from a room is saved as its text, without its own markup or relationships',
 		limits: { ms: 3_000, heapMb: 128 },
-		run: () => found(ownMarkup()),
+		run: () => found({ comments: [comment] }),
+		expected: ['>note<'],
+	},
+	{
+		name: 'a drawing of a note from a room is saved without its own markup or relationships',
+		limits: { ms: 3_000, heapMb: 128 },
+		run: () => found({ footnotes: [{ id: '1', blocks: [drawing] }] }),
 		expected: ['>note<'],
 	},
 ];
