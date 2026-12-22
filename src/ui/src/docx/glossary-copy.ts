@@ -37,7 +37,8 @@ function removedMarkers(was: Node, now: Node): Uint32Array {
 
 /** `now`, which is `was` without some field markers, with the bookmarks of `was` where they stood. */
 function withBookmarksOf(was: Node, now: Node): Node {
-	if (was.isLeaf) return now;
+	// Inline content is one node shorter for each marker removed before it.
+	if (was.isLeaf || was.type !== now.type) return now;
 	if (!was.isTextblock) {
 		const children: Node[] = [];
 		now.forEach((child, _offset, index) => children.push(withBookmarksOf(was.child(index), child)));
