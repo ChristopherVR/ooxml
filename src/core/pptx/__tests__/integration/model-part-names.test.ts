@@ -130,7 +130,7 @@ describe('a part name in the model', () => {
 		);
 		await rename(
 			'[Content_Types].xml',
-			/<Override PartName="\/customXml\/item1\.xml"[^>]*>/u,
+			/<Override PartName="\/customXml\/item1\.xml"[^>]*>(?:<\/Override>)?/u,
 			'<Override PartName="/customXml/data.item" ContentType="application/vnd.ms-example+xml"/>',
 		);
 		const opened = new PptxHandler();

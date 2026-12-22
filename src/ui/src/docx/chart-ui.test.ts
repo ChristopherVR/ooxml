@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { history, undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -19,6 +19,29 @@ import {
 import { syncChartDesign } from './chart-design-ribbon';
 import { createRibbon } from './ribbon';
 import { panelOf, isTabHidden } from './ribbon-tab-api';
+
+// Undo scrolls to the selection, for which ProseMirror measures a Range: jsdom has no such methods.
+const measures = {
+	getClientRects: () => [],
+	getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+};
+const names = Object.keys(measures) as (keyof typeof measures)[];
+const own = names.map((name) => Object.getOwnPropertyDescriptor(Range.prototype, name));
+beforeAll(() => {
+	for (const name of names)
+		Object.defineProperty(Range.prototype, name, {
+			configurable: true,
+			writable: true,
+			value: measures[name],
+		});
+});
+afterAll(() => {
+	names.forEach((name, index) => {
+		const before = own[index];
+		if (before) Object.defineProperty(Range.prototype, name, before);
+		else Reflect.deleteProperty(Range.prototype, name);
+	});
+});
 
 function editor() {
 	const model = createDocument();
