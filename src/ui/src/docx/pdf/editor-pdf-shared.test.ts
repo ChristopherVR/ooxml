@@ -2,7 +2,8 @@
 import { createDocument, type Comment, type DocumentModel } from 'ooxml-core/docx';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EditorCore } from '../editor-core';
-import { DocxEditorElement } from '../index';
+import '../index';
+import type { DocxEditorElement } from '../index';
 
 const exportDocxPdf = vi.hoisted(() =>
 	vi.fn(async (_model: DocumentModel) => ({ bytes: new Uint8Array(), blob: new Blob() })),

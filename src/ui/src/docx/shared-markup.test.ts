@@ -81,21 +81,27 @@ describe('markup of a comment in a shared document', () => {
 
 	it('is kept in the comments the host gives a room it creates', () => {
 		const editor = mount([comment('own')]);
-		const session = createCollabSession({
-			roomId: 'comments',
-			provider: transportProvider({ transport: createMemoryHub().createTransport('comments') }),
-			user: { name: 'Ada' },
-			heartbeatMs: 0,
-			teardown: false,
-		});
-		const comments = [comment('own'), comment('host')];
-		editor.startYjsCollaboration(session, {
+		const hub = createMemoryHub();
+		// A room counts as synchronized once another person is in it.
+		const [session, other] = ['Ada', 'Bob'].map((name) =>
+			createCollabSession({
+				roomId: 'comments',
+				provider: transportProvider({ transport: hub.createTransport('comments') }),
+				user: { name },
+				heartbeatMs: 0,
+				teardown: false,
+			}),
+		);
+		// The room lists comments by their id.
+		const comments = [comment('host'), comment('own')];
+		editor.startYjsCollaboration(session!, {
 			documentId: 'source',
 			initializeIfEmpty: true,
 			initialComments: comments,
 		});
 		editor.stopCollaboration(true);
-		session.destroy();
+		session!.destroy();
+		other!.destroy();
 		expect(editor.documentModel!.comments).toEqual(comments);
 	});
 
