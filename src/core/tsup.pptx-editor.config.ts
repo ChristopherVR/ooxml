@@ -44,6 +44,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/collaboration-text-snapshot-positions':
 		'pptx/editor/render/collaboration-text-snapshot-positions.ts',
 	'pptx/editor/render/deck-save-encryption': 'pptx/editor/render/deck-save-encryption.ts',
+	'pptx/editor/render/master-history': 'pptx/editor/render/master-history.ts',
 	'pptx/editor/render/editor-history': 'pptx/editor/render/editor-history.ts',
 	'pptx/editor/render/editor-mutations': 'pptx/editor/render/editor-mutations.ts',
 	'pptx/editor/render/element-locks': 'pptx/editor/render/element-locks.ts',

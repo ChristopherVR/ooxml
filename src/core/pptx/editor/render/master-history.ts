@@ -6,9 +6,9 @@
  * the background of each master and layout: which parts exist, their names and their theme parts
  * belong to the package, and a step must not bring back a layout that was deleted since.
  *
- * @module render/master-history
+ * @module pptx/editor/render/master-history
  */
-import type { PptxElement, PptxSlideLayout, PptxSlideMaster } from 'ooxml-core/pptx';
+import type { PptxElement, PptxSlideLayout, PptxSlideMaster } from '../../index';
 
 type MasterPart = PptxSlideMaster | PptxSlideLayout;
 

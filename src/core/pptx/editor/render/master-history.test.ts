@@ -1,4 +1,4 @@
-import type { PptxElement, PptxSlideMaster } from 'ooxml-core/pptx';
+import type { PptxElement, PptxSlideMaster } from '../../index';
 import { describe, expect, it } from 'vitest';
 
 import { restoreSlideMasters, slideMastersEdited } from './master-history';
