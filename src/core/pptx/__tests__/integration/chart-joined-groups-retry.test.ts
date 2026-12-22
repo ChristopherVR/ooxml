@@ -1,0 +1,70 @@
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+
+import { parseChartSpace } from '../../../chart/index';
+import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder';
+import { PptxHandler } from '../../core/PptxHandler';
+import type { ChartPptxElement, PptxSlide } from '../../core/types';
+
+const chartOf = (slides: PptxSlide[]) =>
+	slides
+		.flatMap((slide) => slide.elements)
+		.find((item): item is ChartPptxElement => item.type === 'chart')!.chartData!;
+
+/** The values of each series of the saved part by `c:idx`. */
+async function valuesByIndex(handler: PptxHandler, slides: PptxSlide[]) {
+	const zip = await JSZip.loadAsync(await handler.save(slides));
+	const { chartSpace } = parseChartSpace(await zip.file('ppt/charts/chart1.xml')!.async('string'));
+	return Object.fromEntries(
+		chartSpace.plotArea.groups
+			.flatMap(({ series }) => series)
+			.map(({ index, values }) => [
+				index,
+				values?.cache?.points.map((point) => Number(point.value)),
+			]),
+	);
+}
+
+/** A stacked column chart with three series whose workbook write-back cannot land. */
+async function chartWithPendingWorkbook() {
+	const { handler, data, createSlide } = await PresentationBuilder.create();
+	const slide = createSlide('Blank')
+		.addChart(
+			'bar',
+			{
+				categories: ['North', 'South'],
+				series: [
+					{ name: 'A', values: [1, 2] },
+					{ name: 'B', values: [3, 4] },
+					{ name: 'C', values: [5, 6] },
+				],
+				grouping: 'stacked',
+				embedWorkbook: true,
+			},
+			{ x: 50, y: 50, width: 500, height: 300 },
+		)
+		.build();
+	data.slides.push(slide);
+	const loader = new PptxHandler();
+	const bytes = await handler.save(data.slides);
+	const { slides } = await loader.load(bytes.slice().buffer as ArrayBuffer);
+	const chart = chartOf(slides);
+	chart.externalData = { ...chart.externalData!, targetPath: '../embeddings/Missing.xlsx' };
+	return { handler: loader, slides, chart };
+}
+
+describe('joined chart groups while a workbook write is pending', () => {
+	it('keeps later edits on the series they were made on', async () => {
+		const { handler, slides, chart } = await chartWithPendingWorkbook();
+		chart.series[0]!.values = [10, 20];
+		await handler.save(slides);
+
+		chart.series.find(({ name }) => name === 'B')!.seriesChartType = 'line';
+		await handler.save(slides);
+		// The part lists the column series together, and the data follows it.
+		expect(chart.series.map(({ name }) => name)).toEqual(['A', 'C', 'B']);
+
+		chart.series.find(({ name }) => name === 'B')!.values = [30, 40];
+		expect(await valuesByIndex(handler, slides)).toEqual({ 0: [10, 20], 1: [30, 40], 2: [5, 6] });
+	});
+});

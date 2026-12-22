@@ -27,6 +27,7 @@ import {
 } from '../../../chart/keep-source';
 import type { PptxChartData } from '../types';
 import { planNeutralChartSave } from './chart-neutral-save-plan';
+import { movedSeriesOrder } from './chart-series-order';
 
 /**
  * Chart part elements the package adapter encoded for a save: the print settings and pivot formats
@@ -45,6 +46,8 @@ export interface NeutralChartSave {
 	workbookModel?: ChartSpace;
 	/** The `c:idx` of each series of the edited data, whose order joined groups may not keep. */
 	seriesIndexes?: (number | undefined)[];
+	/** The edited data's position of each written series, when joined groups moved any. */
+	seriesOrder?: number[];
 	/** The workbook already holds the chart's data, on a sheet made for this save. */
 	workbookRebased?: boolean;
 }
@@ -70,13 +73,20 @@ export function saveChartPartThroughNeutral(
 	let space: ChartSpace;
 	let written: string;
 	let seriesIndexes: (number | undefined)[];
+	let seriesOrder: number[] | undefined;
 	try {
 		const parsed = (options.readSource ?? readChartSpaceSource)(xml);
 		if (chartIssuesLostOnWrite(parsed.issues).length > 0) return undefined;
 		space = parsed.chartSpace;
 		for (const edit of plan.edits) space = edit(space);
 		seriesIndexes = chartSpaceSeries(space).map((series) => series.index);
-		if (plan.joinGroups) space = joinChartGroups(space, parsed.chartSpace);
+		if (plan.joinGroups) {
+			space = joinChartGroups(space, parsed.chartSpace);
+			seriesOrder = movedSeriesOrder(
+				seriesIndexes,
+				chartSpaceSeries(space).map((series) => series.index),
+			);
+		}
 		for (const name of plan.packageElements ?? []) {
 			if (name === 'printSettings')
 				space = setChartPrintSettingsXml(space, elements.printSettings!);
@@ -93,6 +103,7 @@ export function saveChartPartThroughNeutral(
 	}
 	return {
 		xml: written,
+		...(seriesOrder ? { seriesOrder } : {}),
 		...(plan.rebuildWorkbook ? { workbookModel: space, seriesIndexes } : {}),
 	};
 }

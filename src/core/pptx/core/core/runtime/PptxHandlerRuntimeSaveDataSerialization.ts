@@ -1,4 +1,5 @@
 import { chartWorkbookDataSignature } from '../../utils/chart-workbook-data-signature';
+import { reorderChartDataSeries } from '../../utils/chart-series-order';
 import { XmlObject } from '../../types';
 import type { ElementPart } from './element-part-binding';
 import type {
@@ -533,6 +534,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						chartXmlStr,
 						readSource,
 						prepared.workbookRebased,
+						neutralSave.seriesOrder,
 					);
 					continue;
 				}
@@ -1421,7 +1423,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * and writes the whole difference again, so cells a partial write changed follow the chart
 	 * through later edits and undo.
 	 * `from` is the part the save started from, and `workbookRebased` means the workbook already
-	 * holds the chart's data on a new sheet.
+	 * holds the chart's data on a new sheet. `seriesOrder` is the position `chartData` has each
+	 * series of `xml` at, when the save moved any.
 	 */
 	private async commitChartPart(
 		chartPartPath: string,
@@ -1431,6 +1434,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		from: string,
 		readSource: ReadChartSource,
 		workbookRebased = false,
+		seriesOrder?: readonly number[],
 	): Promise<void> {
 		// Degrades to a compatibility warning, never throws; see
 		// `saveChartExternalWorkbookUpdates`.
@@ -1496,7 +1500,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			});
 		}
 		this.zip.file(chartPartPath, xml);
+		// The data describes the part from here on, whether or not it is read back below: a pending
+		// workbook write keeps it as edited, and the next save addresses its series by position.
+		if (seriesOrder) reorderChartDataSeries(chartData, seriesOrder);
 		if (!this.chartWorkbookDataBaselines.get(chartPartPath)?.retry) {
+			if (seriesOrder)
+				this.chartWorkbookDataBaselines.set(chartPartPath, {
+					signature: chartWorkbookDataSignature(chartData),
+				});
 			const refreshed = await this.refreshClassicChartFromPart(xml, chartData, slidePath, {
 				readSource,
 			});
