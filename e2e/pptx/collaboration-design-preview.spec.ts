@@ -34,10 +34,14 @@ test('ending a background preview keeps the background a collaborator set meanwh
 	const room = `design-preview-${randomUUID()}`;
 	try {
 		for (const [index, person] of [page, peer].entries()) {
-			await person.goto(webrtcRoomPath(room, `sample=1&name=Peer${index}&`));
+			// Only the first opens the deck, so that seeing it proves the second has joined the room.
+			await person.goto(webrtcRoomPath(room, `${index ? '' : 'sample=1&'}name=Peer${index}&`));
 			await slideStage(person).waitFor({ timeout: 30_000 });
 			await expect(
 				person.getByRole('status', { name: 'Collaboration: Connected', exact: true }),
+			).toBeVisible({ timeout: 30_000 });
+			await expect(
+				person.locator('[data-pptx-viewport]').getByText('Product Overview').first(),
 			).toBeVisible({ timeout: 30_000 });
 			await waitForCollaborativeEditing(person);
 		}
@@ -59,6 +63,7 @@ test('ending a background preview keeps the background a collaborator set meanwh
 		await page.bringToFront();
 		await page.waitForTimeout(500);
 		await page.mouse.move(700, 600);
+		await expect.poll(() => background(peer)).toBe(chosen);
 		await expect.poll(() => background(page)).toBe(chosen);
 		await page.waitForTimeout(1000);
 		expect(await background(peer)).toBe(chosen);
