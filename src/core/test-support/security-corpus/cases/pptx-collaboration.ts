@@ -6,6 +6,7 @@ import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-conte
 import { SharedPresentationSave } from '../../../pptx/core/core/runtime/shared-presentation-save';
 import type { PptxSlide } from '../../../pptx/core/types';
 import { originsOf } from '../../../pptx/core/utils/shared-model';
+import { slidePartMark } from '../../../pptx/core/utils/slide-part-mark';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
 import {
 	configureCollaborationMedia,
@@ -49,7 +50,8 @@ export const cases: readonly SecurityCase[] = [
 			await handler.save(data.slides);
 			const [first, second] = data.slides;
 			if (!first || !second) return null;
-			const target = second.id;
+			// The part the first save gave the slide, which keeps an id of its own.
+			const target = slidePartMark(second) ?? '';
 			const customerData = [{ id: target, data: '<other/>', contentType: 'application/xml' }];
 			const doc = new Y.Doc();
 			const room = doc as unknown as YDocLike;
@@ -365,10 +367,13 @@ export const cases: readonly SecurityCase[] = [
 				type: 'shape',
 				rawXml: { 'p:nvSpPr': { 'p:cNvPr': link } },
 			});
-			const plain = { 'a:hlinkClick': { '@_action': action } };
+			// Everything but the inherited shapes is a private copy, so it shares no markup with them.
+			const plain = () => ({ 'a:hlinkClick': { '@_action': action } });
+			const inheritedMarkup = markup(plain());
 			const elements = [
-				{ ...box, id: 'g', type: 'group', children: [{ ...markup(plain), id: 'layout-1' }] },
-				{ ...markup(plain), id: 'master-1' },
+				{ ...box, id: 'g', type: 'group', children: [{ ...markup(plain()), id: 'layout-1' }] },
+				{ ...inheritedMarkup, id: 'master-1' },
+				{ ...inheritedMarkup, id: 'master-2' },
 				{ ...markup({ 'a:hlinkClick#pptx-order-1': { '@_action': action } }), id: 's1' },
 				{ ...markup({ 'a:hlinkClick': { '@_action#pptx-order-1': action } }), id: 's2' },
 			];

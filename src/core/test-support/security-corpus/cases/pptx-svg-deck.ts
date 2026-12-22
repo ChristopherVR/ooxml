@@ -30,7 +30,15 @@ export const cases: readonly SecurityCase[] = [
 				type: 'table',
 				tableData: {
 					columnWidths: [0.5, 0.5],
-					rows: [{ height: 20, cells: [{ text: 'A', gridSpan: 2_000_000_000 }, { text: 'B' }] }],
+					rows: [
+						{
+							height: 20,
+							cells: [
+								{ text: 'A', gridSpan: 2_000_000_000 },
+								{ text: 'B', hMerge: true },
+							],
+						},
+					],
 				},
 			};
 			const svg = SvgExporter.exportSlide(slideOf([table]), 320, 200);

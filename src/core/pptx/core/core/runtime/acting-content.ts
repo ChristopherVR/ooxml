@@ -101,7 +101,8 @@ export function findActing(slide: PptxSlide): Finding[] {
 			: finding.remove;
 		findings.push({ ...finding, remove });
 	};
-	const seen = new WeakSet<object>();
+	const own = new WeakSet<object>();
+	let seen = own;
 
 	const visit = (
 		value: unknown,
@@ -188,10 +189,17 @@ export function findActing(slide: PptxSlide): Finding[] {
 	};
 
 	for (const element of slide.elements ?? []) {
-		inherited = isTemplateElementId(element.id) ? element : undefined;
+		if (isTemplateElementId(element.id)) {
+			// Two of them can hold the same markup, and then both have to go.
+			inherited = element;
+			seen = new WeakSet();
+			visit(element, undefined, false, undefined);
+			own.add(element);
+		}
+		inherited = undefined;
+		seen = own;
 		visit(element, undefined, false, undefined);
 	}
-	inherited = undefined;
 	visit(slide, undefined, false, undefined);
 	return findings;
 }
