@@ -16,6 +16,7 @@ import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-cor
 
 import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
 import { shareModel } from '../../core/utils/shared-model';
+import { isPlainEquation } from '../../../math/plain-equation';
 import { safeIdToken } from '../../../opc/part-name';
 import {
 	isAllowedResourceUrl,
@@ -188,6 +189,20 @@ export function sanitizeRemoteElements(
 	) as PptxElement[];
 }
 
+/** The markup of an equation in the notes is saved as it is, so it has to be only an equation. */
+function dropActingEquations(segments: readonly unknown[], rejected: RemoteValueRejection[]): void {
+	let dropped = false;
+	for (const segment of segments) {
+		if (!isRecord(segment)) continue;
+		const markup = [segment.equationXml, segment.equationSourceXml];
+		if (markup.every((value) => value === undefined || isPlainEquation(value))) continue;
+		delete segment.equationXml;
+		delete segment.equationSourceXml;
+		dropped = true;
+	}
+	if (dropped) rejected.push({ field: 'notesSegments' });
+}
+
 /**
  * Check the slide-level values of a slide read from the shared document, in place, and record
  * every rejection on it (its own and its elements') as a warning.
@@ -200,6 +215,9 @@ export function sanitizeRemoteSlide(
 	dropInvalidResources(slide, SLIDE_RESOURCES, rejected, undefined, media);
 	if (Array.isArray(slide.notesShapes)) {
 		slide.notesShapes = sanitizeRemoteElements(slide.notesShapes, rejected, media);
+	}
+	if (Array.isArray(slide.notesSegments)) {
+		dropActingEquations(slide.notesSegments, rejected);
 	}
 	if (rejected.length === 0) {
 		return;

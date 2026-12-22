@@ -134,4 +134,42 @@ export const cases: readonly SecurityCase[] = [
 			entries: { ['a'.repeat(32)]: { t: 'image/png', r: 'private', n: 3 } },
 		},
 	},
+	{
+		name: 'an equation a peer puts in the notes brings no link, relationship or picture along',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const run = (properties: object) => ({
+				'm:oMath': { 'm:r': { 'a:rPr': properties, 'm:t': 'x' } },
+			});
+			const markup = [
+				run({ '@_i': '1', 'a:latin': { '@_typeface': 'Cambria Math' } }),
+				run({ 'a:hlinkClick': { '@_action': 'ppaction://noaction' } }),
+				run({ '@_r:id': 'rId1' }),
+				run({ 'a:blipFill': { 'a:blip': {} } }),
+				{ 'p:pic': {} },
+			];
+			const doc = new Y.Doc();
+			const slide = {
+				id: 's1',
+				slideNumber: 1,
+				elements: [],
+				notesSegments: markup.map((xml) => ({
+					text: '[Equation]',
+					style: {},
+					equationXml: xml,
+					equationSourceXml: { 'a14:m': xml },
+				})),
+			};
+			writeSlidesToYDoc([slide as unknown as PptxSlide], doc as unknown as YDocLike, factories);
+			const [read] = readSlidesFromYDoc(doc as unknown as YDocLike);
+			return {
+				kept: read?.notesSegments?.map((item) => Boolean(item.equationSourceXml)),
+				told: read?.warnings?.map(({ code }) => code),
+			};
+		},
+		expected: {
+			kept: [true, false, false, false, false],
+			told: ['COLLABORATION_REMOTE_VALUE_REJECTED'],
+		},
+	},
 ];
