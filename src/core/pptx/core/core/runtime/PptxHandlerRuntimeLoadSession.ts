@@ -283,7 +283,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				continue;
 			}
 
-			const data = (await this.readPartText(entry)) ?? '';
+			// Kept as it is, whatever an application stored: nothing is drawn from it.
+			const data = (await this.readPartText(entry, true)) ?? '';
 
 			// Try to read associated itemProps file
 			const propsPath = `customXml/itemProps${itemId}.xml`;
@@ -292,7 +293,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			let schemaUri: string | undefined;
 
 			if (propsFile) {
-				properties = (await this.readPartText(propsPath)) ?? '';
+				properties = (await this.readPartText(propsPath, true)) ?? '';
 				// Extract schema URI from ds:schemaRef if present
 				try {
 					const propsData = this.parser.parse(properties) as XmlObject;
@@ -320,7 +321,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const relsFile = this.zip.file(relsPath);
 			let rels: string | undefined;
 			if (relsFile) {
-				rels = await this.readPartText(relsPath);
+				rels = await this.readPartText(relsPath, true);
 			}
 
 			parts.push({

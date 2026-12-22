@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { zipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
+import { PptxHandler } from '../core/PptxHandler';
 import { exportPptxFilePdf } from './index';
 
 const fixture = async (name: string) =>
@@ -43,5 +44,22 @@ describe('exportPptxFilePdf', () => {
 		};
 		await expect(exportPptxFilePdf(bytes, { onSlide: fail })).rejects.toBe(stop);
 		await expect(exportPptxFilePdf(bytes, { load: { onSlideLoaded: fail } })).rejects.toBe(stop);
+	});
+
+	it('opens a deck whose stored data is not XML, and refuses a slide with text in front', async () => {
+		const parts = unzipSync(await fixture('effect-sound-builtin.pptx'));
+		const handler = new PptxHandler();
+		const { customXmlParts } = await handler.load(
+			zipSync({ ...parts, 'customXml/item1.xml': strToU8('plain data') }).buffer as ArrayBuffer,
+		);
+		expect(customXmlParts?.map(({ data }) => data)).toContain('plain data');
+		handler.dispose();
+		const slide = parts['ppt/slides/slide1.xml']!;
+		const shifted = new Uint8Array(slide.length + 1);
+		shifted[0] = 0x78;
+		shifted.set(slide, 1);
+		await expect(
+			exportPptxFilePdf(zipSync({ ...parts, 'ppt/slides/slide1.xml': shifted })),
+		).rejects.toThrow('start with markup');
 	});
 });
