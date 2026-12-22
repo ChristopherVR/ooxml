@@ -10,6 +10,7 @@ import {
 	parseCustomXml,
 	readCustomXmlParts,
 	removeCustomXmlPart,
+	replaceCustomXmlPart,
 	requireOneCustomXmlRef,
 	singleCustomXmlPart,
 	type CustomXmlPart,
@@ -17,7 +18,7 @@ import {
 	type OwnedCustomXmlPart,
 } from '../../../opc/custom-xml-parts';
 import { openZip } from '../../../opc/zip-limits';
-import { NS, first, relAttr } from '../../../xml/index';
+import { NS, buildXml, first, parseXml, relAttr, type XmlElement } from '../../../xml/index';
 import { createPresentationElement, removeIfEmpty } from '../../core/utils/cust-data-list-dom';
 import { OwnerDocument, PRESENTATION_PART, readSlideParts } from './part-owner';
 
@@ -33,7 +34,7 @@ export async function addOwnerCustomXml(
 	const added = await addCustomXmlPart(zip, part, xml, storeId);
 	if (owner) {
 		const element = createPresentationElement(owner.doc, owner.container, 'custData');
-		element.setAttributeNS(NS.r, 'r:id', added.relationshipId);
+		element.setAttributeNS(NS.r, 'r:id', added.relationshipIds[0] ?? '');
 		const list = owner.list();
 		list.insertBefore(element, first(list, 'tags', NS.p) ?? null);
 		owner.save();
@@ -41,6 +42,7 @@ export async function addOwnerCustomXml(
 	return added;
 }
 
+/** Removes the part and every entry that names it, those of the owner's shapes included. */
 export async function removeOwnerCustomXml(
 	zip: JSZip,
 	part: string,
@@ -48,16 +50,16 @@ export async function removeOwnerCustomXml(
 ): Promise<void> {
 	const xml = await zip.file(part)?.async('string');
 	if (xml?.includes('custData')) {
-		const owner = await OwnerDocument.open(zip, { part });
-		const stale = owner
-			.entries('custData')
-			.filter((element) => relAttr(element, 'id') === item.relationshipId);
+		const doc = parseXml(xml, { label: part });
+		const stale = (Array.from(doc.getElementsByTagNameNS(NS.p, 'custData')) as XmlElement[]).filter(
+			(element) => item.relationshipIds.includes(relAttr(element, 'id') ?? ''),
+		);
 		for (const element of stale) {
-			const list = element.parentNode as Element;
+			const list = element.parentNode as XmlElement;
 			list.removeChild(element);
 			removeIfEmpty(list);
 		}
-		if (stale.length > 0) owner.save();
+		if (stale.length > 0) zip.file(part, buildXml(doc));
 	}
 	await removeCustomXmlPart(zip, part, item);
 }
@@ -71,7 +73,7 @@ async function partOf(zip: JSZip, slideIndex: number | undefined): Promise<strin
 	return slide.part;
 }
 
-const publicView = ({ relationshipId: _id, propsPart: _props, ...item }: OwnedCustomXmlPart) =>
+const publicView = ({ relationshipIds: _ids, propsPart: _props, ...item }: OwnedCustomXmlPart) =>
 	item;
 
 export interface PptxCustomXmlPartView extends CustomXmlPart {
@@ -99,7 +101,10 @@ export async function listPptxCustomXmlParts(
 	);
 }
 
-/** Replaces the part with the namespace of `xml`'s root (its store id kept), or adds one. */
+/**
+ * Replaces the part with the namespace of `xml`'s root, or adds one. The store id is kept, unless
+ * another slide uses the part too: that slide keeps it, and this one gets a copy with its own id.
+ */
 export async function setPptxCustomXmlPart(
 	bytes: Uint8Array,
 	xml: string,
@@ -111,9 +116,8 @@ export async function setPptxCustomXmlPart(
 	const existing = singleCustomXmlPart(await readCustomXmlParts(zip, part), {
 		namespace: root.namespaceURI ?? '',
 	});
-	if (existing) zip.file(existing.part, xml);
 	const item = existing
-		? { ...existing, root: root.localName }
+		? await replaceCustomXmlPart(zip, part, existing, xml)
 		: await addOwnerCustomXml(zip, part, xml);
 	return { bytes: await generate(zip), ...publicView(item) };
 }

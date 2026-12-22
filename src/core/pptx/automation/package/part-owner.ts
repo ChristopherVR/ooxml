@@ -51,12 +51,8 @@ export async function readSlideParts(zip: JSZip): Promise<SlidePart[]> {
 		.flatMap((entry) => {
 			const rel = rels.get(relAttr(entry, 'id') ?? '');
 			if (!rel || rel.mode !== 'Internal') return [];
-			return [
-				{
-					id: entry.getAttribute('id') ?? '',
-					part: resolvePartPath(PRESENTATION_PART, rel.target),
-				},
-			];
+			const part = resolvePartPath(PRESENTATION_PART, rel.target);
+			return zip.file(part) ? [{ id: entry.getAttribute('id') ?? '', part }] : [];
 		});
 }
 

@@ -45,6 +45,24 @@ describe('custom XML tools', () => {
 		expect(await listPptxCustomXmlParts(removed.bytes)).toHaveLength(1);
 	});
 
+	it('removes the entries of shapes with the part', async () => {
+		const added = await setPptxCustomXmlPart(await createTestPptxBytes(1), xml('x'), 0);
+		const zip = await openZip(added.bytes);
+		const part = (await readSlideParts(zip))[0]?.part ?? '';
+		const slide = (await zip.file(part)?.async('string')) ?? '';
+		const entry = /<p:custDataLst>.*?<\/p:custDataLst>/u.exec(slide)?.[0] ?? '';
+		const nested = slide.replace(
+			/(<p:sp>.*?)(?:<p:nvPr\/>|<p:nvPr>(.*?)<\/p:nvPr>)/su,
+			(_all, start: string, inner = '') => `${start}<p:nvPr>${inner}${entry}</p:nvPr>`,
+		);
+		expect(nested.split('<p:custData ')).toHaveLength(3);
+		zip.file(part, nested);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const removed = await removePptxCustomXmlPart(bytes, { storeId: added.storeId }, 0);
+		const after = await (await openZip(removed.bytes)).file(part)?.async('string');
+		expect(after).not.toContain('custData');
+	});
+
 	it('is registered with the other tools', async () => {
 		const tool = pptxTools.find(({ name }) => name === 'set_custom_xml_part');
 		if (tool?.kind !== 'edit') throw new Error('Not an edit tool');

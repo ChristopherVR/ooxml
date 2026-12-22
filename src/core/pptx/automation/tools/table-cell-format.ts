@@ -1,54 +1,28 @@
 import type { PptxTableCellStyle, PptxTableData, TablePptxElement } from '../../index';
+import {
+	CELL_LINE_KEYS,
+	CELL_SIDE_ACROSS,
+	type CellBorderEdge,
+	type CellLineKeys,
+	type CellSide,
+} from '../../index';
 import type { ToolContext, ToolResult } from '../types';
 import { validateSlideIndex } from './helpers';
 import { pointsToPixels } from './point-units';
 
-export type CellBorderEdge = 'top' | 'bottom' | 'left' | 'right' | 'diagonalDown' | 'diagonalUp';
-export type CellMarginSide = 'top' | 'bottom' | 'left' | 'right';
+export type CellMarginSide = CellSide;
 
 /** One line of a cell. What is left out is kept. */
 export interface CellBorderInput {
-	/** `#RRGGBB`. */
+	/** `#RRGGBB`. Black when a line that was removed gets a weight only. */
 	color?: string | undefined;
-	/** Points. */
+	/** Points. 1 when a cell without that line gets a colour only. */
 	weight?: number | undefined;
 	/** An `a:prstDash` value. Diagonal lines have none in the cell model. */
 	dash?: string | undefined;
 	/** True removes the line; nothing else applies then. */
 	none?: boolean | undefined;
 }
-
-type LineKeys = Record<'width' | 'color', keyof PptxTableCellStyle> &
-	Partial<Record<'dash' | 'segments', keyof PptxTableCellStyle>>;
-
-export const CELL_LINE_KEYS = {
-	top: {
-		width: 'borderTopWidth',
-		color: 'borderTopColor',
-		dash: 'borderTopDash',
-		segments: 'borderTopDashSegments',
-	},
-	bottom: {
-		width: 'borderBottomWidth',
-		color: 'borderBottomColor',
-		dash: 'borderBottomDash',
-		segments: 'borderBottomDashSegments',
-	},
-	left: {
-		width: 'borderLeftWidth',
-		color: 'borderLeftColor',
-		dash: 'borderLeftDash',
-		segments: 'borderLeftDashSegments',
-	},
-	right: {
-		width: 'borderRightWidth',
-		color: 'borderRightColor',
-		dash: 'borderRightDash',
-		segments: 'borderRightDashSegments',
-	},
-	diagonalDown: { width: 'borderDiagDownWidth', color: 'borderDiagDownColor' },
-	diagonalUp: { width: 'borderDiagUpWidth', color: 'borderDiagUpColor' },
-} as const satisfies Record<CellBorderEdge, LineKeys>;
 
 export const CELL_MARGIN_KEYS = {
 	top: 'marginTop',
@@ -57,10 +31,7 @@ export const CELL_MARGIN_KEYS = {
 	right: 'marginRight',
 } as const satisfies Record<CellMarginSide, keyof PptxTableCellStyle>;
 
-const ACROSS = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const;
-type SideEdge = keyof typeof ACROSS;
-
-const isSide = (edge: CellBorderEdge): edge is SideEdge => edge in ACROSS;
+const isSide = (edge: CellBorderEdge): edge is CellSide => edge in CELL_SIDE_ACROSS;
 
 /** The cell's text and formatting, or the reason there is no such cell. */
 export function tableCellAt(data: PptxTableData, row: number, col: number) {
@@ -76,7 +47,7 @@ export function tableCellAt(data: PptxTableData, row: number, col: number) {
 }
 
 function applyLine(style: PptxTableCellStyle, edge: CellBorderEdge, line: CellBorderInput): void {
-	const keys: LineKeys = CELL_LINE_KEYS[edge];
+	const keys: CellLineKeys = CELL_LINE_KEYS[edge];
 	const set = (key: keyof PptxTableCellStyle | undefined, value: unknown) => {
 		if (key) (style as Record<string, unknown>)[key] = value;
 	};
@@ -90,8 +61,13 @@ function applyLine(style: PptxTableCellStyle, edge: CellBorderEdge, line: CellBo
 		set(keys.segments, undefined);
 		return;
 	}
+	const { [keys.width]: width, [keys.color]: color } = style;
 	if (line.weight !== undefined) set(keys.width, pointsToPixels(line.weight));
+	// A line that was removed, or never drawn, needs both halves to show.
+	else if (line.color !== undefined && !width) set(keys.width, pointsToPixels(1));
 	if (line.color !== undefined) set(keys.color, line.color);
+	else if (line.weight && (color === 'transparent' || (!isSide(edge) && color === undefined)))
+		set(keys.color, '#000000');
 	if (line.dash !== undefined) {
 		if (!keys.dash) throw new Error('A diagonal cell border has no dash style.');
 		set(keys.dash, line.dash);
@@ -100,7 +76,7 @@ function applyLine(style: PptxTableCellStyle, edge: CellBorderEdge, line: CellBo
 }
 
 /** The cells across `edge` of a cell (one per grid row or column it spans). */
-function neighbours(data: PptxTableData, row: number, col: number, edge: SideEdge) {
+function neighbours(data: PptxTableData, row: number, col: number, edge: CellSide) {
 	const cell = data.rows[row]?.cells[col];
 	const rows = Math.max(1, cell?.rowSpan ?? 1);
 	const cols = Math.max(1, cell?.gridSpan ?? 1);
@@ -129,7 +105,7 @@ export function setCellBorder(
 	applyLine((cell.style ??= {}), edge, line);
 	if (!isSide(edge)) return;
 	for (const across of neighbours(data, row, col, edge))
-		applyLine((across.style ??= {}), ACROSS[edge], line);
+		applyLine((across.style ??= {}), CELL_SIDE_ACROSS[edge], line);
 }
 
 /** Sets a cell margin in points; null returns it to the default. */
