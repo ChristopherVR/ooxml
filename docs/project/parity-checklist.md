@@ -2396,8 +2396,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       text boxes in Print Layout and PDF remain open (#511).
 - [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and
       PDF export. Text stays in the paragraph when the shape has no wrapping (#657).
-- [ ] **P2** Absolute VML freeforms with guide formulas or arcs keep their placement and source.
-      Print Layout and PDF export omit their geometry.
+- [ ] **P2** Absolute VML freeforms with guide formulas or arcs keep their placement and source,
+      and their geometry is read (`drawingml/vml-path.ts`, `drawingml/vml-guides.ts`); a path with
+      an unknown command or an unresolved guide is still left out. Not compared with Word.
 - [x] **P2** Draw straight VML lines with authored endpoints, anchors and flips. The mirrored
       line in `tdf137678_testVmlLineShapeMirroredY` matches Word's PDF raster at 96 DPI.
 - [x] **P2** Render a saved WMF preview inside an embedded OLE object without activating the
@@ -2406,8 +2407,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       in PDF. Font substitution and the placement of the equation and the text that follows it
       still differ from the Word print reference.
 - [ ] **P1** VML frame fills can share a shape with a text story, including inside a group.
-      Arbitrary VML text-box outlines, legacy WordArt, tiled pictures and gradient fills
-      still have rendering gaps. Drawing canvases (`wpc:wpc`, with their background
+      A frame fill is cut to its shape's preset or path (`docx/vml-frame-fill.test.ts`). Open:
+      the corner size of a `v:roundrect` (`arcsize`), legacy WordArt and tiled pictures. Drawing canvases (`wpc:wpc`, with their background
       and outline) and pictures inside `wpg` groups and canvases are drawn in every view and PDF
       export, the canvas picture matching Word 16's PDF position (`docx/picture-look.test.ts`,
       `docx/pdf-export/pdf-picture-look.test.ts`). A click inside a selected group or canvas

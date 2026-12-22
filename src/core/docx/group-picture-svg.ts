@@ -2,6 +2,7 @@
 // A picture inside a drawing group or canvas as SVG: its visible crop of the bitmap, turned,
 // flipped and bordered in its box. Its `<image>` names the package part (`docx-part:`), which
 // Print Layout, the editor and PDF export resolve to the picture's bytes.
+import { drawingPathData } from '../drawingml/path-data';
 import { appendSvg, type createSvg } from '../drawingml/svg-elements';
 import { imageRectFromCrop } from '../geometry/picture-crop';
 import { appendPictureBorder, shapePathData } from './picture-frame-svg';
@@ -46,7 +47,11 @@ export function appendGroupPicture(
 	const group = appendSvg(parent, 'g', transform ? { transform } : {});
 	const clipId = `${idPrefix}-clip`;
 	const clip = appendSvg(defs, 'clipPath', { id: clipId });
-	appendSvg(clip, 'path', { d: shapePathData(picture.geometry, w, h) });
+	appendSvg(clip, 'path', {
+		d:
+			picture.fillPaths?.map((path) => drawingPathData(path, w, h)).join(' ') ||
+			shapePathData(picture.geometry, w, h),
+	});
 	const image = imageRectFromCrop(
 		{ x: 0, y: 0, width: w, height: h },
 		{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...picture.pictureFill?.crop },

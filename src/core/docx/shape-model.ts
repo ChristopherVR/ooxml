@@ -47,7 +47,10 @@ export type GroupPicture = Pick<
 	| 'geometry'
 	| 'effects'
 	| 'altText'
->;
+> & {
+	/** The outline of the VML shape the picture fills, when no preset has it: it is cut to it. */
+	fillPaths?: DrawingPath[];
+};
 
 export interface ShapeSpec {
 	/** `a:prstGeom/@prst`, e.g. `rect`, `roundRect`, `rightArrow`, `line`. */

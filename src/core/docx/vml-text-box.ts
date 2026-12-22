@@ -57,9 +57,28 @@ const textFrameOnly: ShapeSpec = {
 
 type PictureResolver = (id: string) => GroupPicture | undefined;
 
-/** Only stretch a frame. Tiled and patterned fills need their own coordinate space. */
-function pictureOf(shape: XmlElement, resolve: PictureResolver): GroupPicture | undefined {
+/** What of a shape its fill covers, for the picture that is its fill. */
+function filledOutline(
+	shape: ShapeSpec | undefined,
+): Pick<GroupPicture, 'geometry' | 'fillPaths'> | undefined {
+	if (shape?.vmlPaths) {
+		const filled = shape.vmlPaths.filter((path) => path.fill !== 'none');
+		return filled.length ? { fillPaths: filled } : undefined;
+	}
+	return shape && shape.preset !== 'rect' ? { geometry: { preset: shape.preset } } : undefined;
+}
+
+/**
+ * The picture of a shape: its image, or the frame fill that is stretched over its outline. Tiled
+ * and patterned fills need their own coordinate space.
+ */
+function pictureOf(
+	shape: XmlElement,
+	resolve: PictureResolver,
+	artwork: ShapeSpec | undefined,
+): GroupPicture | undefined {
 	let data = vmlImageData(shape);
+	const isFill = !data;
 	if (!data) {
 		const fill = first(shape, 'fill', VML_NS);
 		if (
@@ -80,6 +99,7 @@ function pictureOf(shape: XmlElement, resolve: PictureResolver): GroupPicture | 
 		...(pictureFill.crop || pictureFill.effects ? { pictureFill } : {}),
 		...(altText && { altText }),
 		...(shape.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
+		...(isFill && filledOutline(artwork)),
 	};
 }
 
@@ -181,7 +201,8 @@ function vmlGroup(
 		if (!isVmlShape(child) && child.localName !== 'image') continue;
 		const box = first(child, 'textbox', VML_NS);
 		const content = box && first(box, 'txbxContent', NS.w);
-		const picture = pictureOf(child, resolve);
+		const artwork = vmlShapeSpec(child, lookup);
+		const picture = pictureOf(child, resolve, artwork);
 		if (!content && vmlImageData(child)) {
 			if (picture)
 				children.push({ ...frame, picture: { ...picture, transform: vmlTransform(child) } });
@@ -192,7 +213,6 @@ function vmlGroup(
 			Array.from(content.getElementsByTagNameNS(NS.w, 'p'), (p) =>
 				Array.from(p.getElementsByTagNameNS(NS.w, 't'), (t) => t.textContent ?? '').join(''),
 			);
-		const artwork = vmlShapeSpec(child, lookup);
 		if (!artwork && !content && !picture) continue;
 		const spec = artwork ?? { ...textFrameOnly, ...vmlTransform(child) };
 		if (picture) {
@@ -264,14 +284,14 @@ export function parseVmlTextBox(
 	if (!shape) return undefined;
 	const box = first(shape, 'textbox', VML_NS);
 	const content = box && first(box, 'txbxContent', NS.w);
-	const picture = pictureOf(shape, resolve);
+	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
+	const picture = pictureOf(shape, resolve, artwork);
 	if (!content && (!picture || vmlImageData(shape))) return;
 	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
 	const floating = vmlFloat(shape);
 	const widthPx = floating?.widthPx ?? vmlLengthPx(style.get('width'));
 	const heightPx = floating?.heightPx ?? vmlLengthPx(style.get('height'));
 	if (!(widthPx > 0 && heightPx > 0)) return undefined;
-	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
 	const spec = artwork ?? { ...textFrameOnly, ...vmlTransform(shape) };
 	const frame: InlineImage = {
 		relId: '',
