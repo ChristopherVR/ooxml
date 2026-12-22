@@ -61,7 +61,7 @@ const isJoined = (cell: Cell, base: Cell): boolean =>
 
 /**
  * Whether two people's changes to one cell cannot both be kept: one merged it with others, which
- * moves its text into the first of them, and the other typed in it.
+ * moves its text into the first of them, and the other typed something else in it.
  */
 export function losesTyping(base: unknown, one: unknown, other: unknown): boolean {
 	const cells = [base, one, other].map((cell) => (cell ?? {}) as Cell) as [Cell, Cell, Cell];
@@ -72,6 +72,7 @@ export function losesTyping(base: unknown, one: unknown, other: unknown): boolea
 			isJoined(joined, old) &&
 			!isJoined(typed, old) &&
 			isTyped(typed) &&
+			textOf(typed) !== textOf(joined) &&
 			(isTyped(joined) || isCovered(joined)),
 	);
 }

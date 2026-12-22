@@ -315,6 +315,16 @@ describe('merged cells', () => {
 			expect(JSON.stringify(result) === JSON.stringify(kept.map((row) => row.cells))).toBe(!both);
 		}
 	});
+
+	it('keeps a merge when the other typed the very text it left in the first cell', () => {
+		const typedAlike: Cells = [base[0]!, ['2A 2B', '2B', '2C'], base[2]!];
+		for (const [local, room] of [
+			[across, typedAlike],
+			[typedAlike, across],
+		] as const) {
+			expect(mergedRows(base, local, room)[1]![0]).toMatchObject({ text: '2A 2B', gridSpan: 2 });
+		}
+	});
 });
 
 it('never puts a value under another heading or in another row', { timeout: 60_000 }, () => {
