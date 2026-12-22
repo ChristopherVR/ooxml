@@ -142,6 +142,13 @@ describe('withOwnMarkup for equations', () => {
 		['a link', `<w:hyperlink r:id="rId1">${math('x')}</w:hyperlink>${math('y')}`],
 		['a comment reference', `${math('x')}<m:r><w:commentReference w:id="1"/></m:r>${math('y')}`],
 	];
+	it('writes the whole text of an equation with a prefix that only the document declares', () => {
+		const inner = `<w:hyperlink r:id="rId1">${math('a &lt; b')}</w:hyperlink><m:r><m:t/></m:r><m:r><m:t xml:space="preserve"> &#x2260; </m:t></m:r>${math('c')}`;
+		const shared = { ...createDocument(), blocks: [equation(inner)] };
+		expect(withOwnMarkup(shared, ownMarkup()).blocks).toMatchObject([
+			{ runs: [{ text: 'a' }, { text: 'a < b \u2260 c' }] },
+		]);
+	});
 	it.each(others)('writes the text of an equation with %s', (_name, inner) => {
 		const shared = { ...createDocument(), blocks: [equation(inner)] };
 		expect(withOwnMarkup(shared, ownMarkup()).blocks).toEqual([

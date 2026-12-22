@@ -6,6 +6,7 @@
 // everybody goes on seeing what they saw.
 import { onlyFormula } from '../equation-content';
 import type { Comment, DocumentModel, InlineImage, TextRun } from '../model';
+import { decodeXmlEntities } from '../../xml/lite-doc';
 import { parseXml } from '../xml';
 
 /** The markup of a document from before it was shared (`ownMarkup`). */
@@ -57,6 +58,13 @@ function runWithoutDrawingMarkup({ image, ...run }: TextRun): TextRun {
 /** More than any formula has; the markup of a longer one is not read. */
 const MAX_FORMULA = 1024 * 1024;
 
+/** The text of markup that is not well-formed on its own: only the document declares a prefix. */
+const looseText = (omml: string): string =>
+	Array.from(
+		omml.matchAll(/<(?:[\w.-]+:)?t(?:\s[^<>]*)?(?<!\/)>([^<]*)</g),
+		([, text = '']) => decodeXmlEntities(text) ?? text,
+	).join('');
+
 /** The text of an equation. */
 function formulaText(omml: unknown): string {
 	if (typeof omml !== 'string' || omml.length > MAX_FORMULA) return '';
@@ -66,7 +74,7 @@ function formulaText(omml: unknown): string {
 			.map(({ textContent }) => textContent ?? '')
 			.join('');
 	} catch {
-		return '';
+		return looseText(omml);
 	}
 }
 const formulaOf = (value: Fields): unknown => (value as Partial<TextRun>).equation?.omml;
