@@ -93,7 +93,7 @@ describe('calculated legacy text fields', () => {
 	it('do not read a value with a tracked change', () => {
 		const revised = [
 			{ text: '1' },
-			{ text: '2', revision: { type: 'insertion', id: '1', author: 'A' } } as TextRun,
+			{ text: '2', revision: { kind: 'insert' as const, id: '1', author: 'A' } },
 		];
 		expect(
 			recalculated(paragraph(field({ type: 'number' }, 'N', ...revised)), total('=N+1')).at(-1),

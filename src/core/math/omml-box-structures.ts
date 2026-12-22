@@ -15,6 +15,7 @@ import {
 	type MathStyle,
 } from './omml-box';
 import { above, below, delimiter, matrix, nary } from './omml-box-grouped';
+import { legacyMove, legacyOverstrike } from './omml-box-legacy';
 import { child, ensureArray, val } from './omml-mathml-helpers';
 import type { OmmlNode } from './omml-node';
 
@@ -179,16 +180,29 @@ export function layoutStructure(
 			box.width = inner.width + pad * 2;
 			box.ascent += pad;
 			box.descent += pad;
-			box.prims.push({
-				kind: 'rect',
-				x: 0,
-				y: -box.ascent,
-				w: box.width,
-				h: box.ascent + box.descent,
-				width: 0.8,
-			});
+			const pr = child(node, 'm:borderBoxPr');
+			const shown = (side: string) => {
+				const hide = child(pr, `m:hide${side}`);
+				return pr[`m:hide${side}`] === undefined || ['0', 'off', 'false'].includes(val(hide));
+			};
+			const [top, bottom, left, right] = ['Top', 'Bot', 'Left', 'Right'].map(shown);
+			const [w, up, down] = [box.width, -box.ascent, box.descent];
+			if (top && bottom && left && right) {
+				box.prims.push({ kind: 'rect', x: 0, y: up, w, h: down - up, width: 0.8 });
+				return box;
+			}
+			const line = (x1: number, y1: number, x2: number, y2: number) =>
+				box.prims.push({ kind: 'line', x1, y1, x2, y2, width: 0.8 });
+			if (top) line(0, up, w, up);
+			if (bottom) line(0, down, w, down);
+			if (left) line(0, up, 0, down);
+			if (right) line(w, up, w, down);
 			return box;
 		}
+		case 'm:legacyMove':
+			return legacyMove(node, style, ctx);
+		case 'm:legacyOver':
+			return legacyOverstrike(node, style, ctx);
 		case 'm:box':
 		case 'm:phant':
 			return arg('m:e');

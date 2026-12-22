@@ -197,7 +197,9 @@ describe('altChunk content', () => {
 	it('is laid out where it stands', async () => {
 		const { model } = await load(p('one') + chunkElement(1) + p('two'), [htmlPart('<p>mid</p>')]);
 		const { pages } = layoutDocumentModel(model, measurer);
-		const ids = pages.flatMap((page) => page.blocks.map((block) => block.blockId));
+		const ids = pages.flatMap((page) =>
+			page.columns.flatMap((column) => column.blocks.map((block) => block.blockId)),
+		);
 		expect(ids).toEqual(['p0', model.importedContent![0]!.blocks[0]!.id, 'p1']);
 	});
 });

@@ -12,6 +12,7 @@ import {
 	type LayoutContext,
 	type MathStyle,
 } from './omml-box';
+import { pointsOf } from './omml-box-legacy';
 import { child, ensureArray, val } from './omml-mathml-helpers';
 import type { OmmlNode } from './omml-node';
 
@@ -89,6 +90,18 @@ export function delimiter(node: OmmlNode, style: MathStyle, ctx: LayoutContext):
 	return row([open, content, close], style.size * 0.04);
 }
 
+/** Each column's `m:mcJc`; `m:count` columns share one. */
+function columnAlignments(pr: OmmlNode, columns: number): string[] {
+	const result: string[] = [];
+	for (const column of ensureArray(child(pr, 'm:mcs')['m:mc'])) {
+		const mcPr = child(column, 'm:mcPr');
+		const jc = val(child(mcPr, 'm:mcJc'));
+		const count = Number(val(child(mcPr, 'm:count'))) || 1;
+		for (let i = 0; i < count && result.length < columns; i++) result.push(jc);
+	}
+	return result;
+}
+
 export function matrix(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Box {
 	const rows = ensureArray(node['m:mr']).map((mr) =>
 		ensureArray(mr['m:e']).map((cell) => ctx.layout(cell, style)),
@@ -97,8 +110,12 @@ export function matrix(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Bo
 	const widths = Array.from({ length: columns }, (_, c) =>
 		Math.max(0, ...rows.map((cells) => cells[c]?.width ?? 0)),
 	);
-	const gapX = style.size * 0.8;
-	const gapY = 0;
+	const pr = child(node, 'm:mPr');
+	const aligned = columnAlignments(pr, columns);
+	// Rule 3: the gap is exact, in twips.
+	const exact = val(child(pr, 'm:cGpRule')) === '3';
+	const gapX = exact ? pointsOf(pr, 'm:cGp') / 20 : style.size * 0.8;
+	const gapY = pointsOf(pr, 'm:legacyRowGap');
 	const result = emptyBox();
 	let y = 0;
 	const heights = rows.map((cells) => ({
@@ -113,7 +130,10 @@ export function matrix(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Bo
 		y += h.a;
 		let x = 0;
 		cells.forEach((cell, c) => {
-			result.prims.push(...shifted(cell.prims, x + (widths[c]! - cell.width) / 2, y));
+			const slack = widths[c]! - cell.width;
+			const jc = aligned[c];
+			const dx = jc === 'left' ? 0 : jc === 'right' ? slack : slack / 2;
+			result.prims.push(...shifted(cell.prims, x + dx, y));
 			x += widths[c]! + gapX;
 		});
 		y += h.d + gapY;

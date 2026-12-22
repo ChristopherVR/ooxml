@@ -116,6 +116,95 @@ describe('legacy EQ expressions in Print Layout', () => {
 		expect(y[2]).toBeGreaterThan(y[0]!);
 	});
 
+	/** The texts drawn, with where each starts, and the whole drawing. */
+	function drawn(code: string, ...more: string[]) {
+		const svg = displayRuns(field('EQ ' + code, ...more).runs)[0]!.object!.chart!.svg!;
+		const texts = new Map(
+			[...svg.matchAll(/<text x="([^"]+)" y="([^"]+)"[^>]*>([^<]*)</gu)].map((match) => [
+				match[3]!,
+				{ x: Number(match[1]), y: Number(match[2]) },
+			]),
+		);
+		return { svg, at: (text: string) => texts.get(text)! };
+	}
+
+	it('aligns array columns and spaces rows and columns by points', () => {
+		for (const [option, x] of [
+			['\\al', 0],
+			['', 1],
+			['\\ar', 2],
+		] as const) {
+			const { at } = drawn(`\\a${option}(WWWW,i)`);
+			const slack = at('i').x - at('WWWW').x;
+			if (x === 0) expect(slack).toBe(0);
+			else expect(slack).toBeGreaterThan(0);
+			if (x === 2) expect(slack).toBeCloseTo(2 * drawn('\\a(WWWW,i)').at('i').x, 1);
+		}
+		const plain = drawn('\\a\\co2\\hs0(a,b,c,d)');
+		const spaced = drawn('\\a \\co2 \\vs 6 \\hs12 (a,b,c,d)');
+		const gap = (item: typeof plain, axis: 'x' | 'y', from: string, to: string) =>
+			item.at(to)[axis] - item.at(from)[axis];
+		expect(gap(spaced, 'x', 'a', 'b') - gap(plain, 'x', 'a', 'b')).toBeCloseTo(16, 1);
+		expect(gap(spaced, 'y', 'a', 'c') - gap(plain, 'y', 'a', 'c')).toBeCloseTo(8, 1);
+	});
+
+	it('draws integrals, sums and products with limits over or beside them', () => {
+		const tall = drawn('\\i(1,2,xdx)');
+		expect(tall.at('2').y).toBeLessThan(tall.at('∫').y);
+		expect(tall.at('1').y).toBeGreaterThan(tall.at('∫').y);
+		const beside = drawn('\\i\\su\\in(1,2,x)');
+		expect(beside.at('1').x).toBeGreaterThan(beside.at('∑').x);
+		expect(beside.at('1').x).toBe(beside.at('2').x);
+		expect(drawn('\\i\\pr(,,x)').svg).toContain('>∏<');
+		expect(drawn('\\i\\fc\\U(a,b,x)').at('U')).toBeDefined();
+	});
+
+	it('draws brackets of one side or of a named character', () => {
+		const braces = (code: string) =>
+			[...drawn(code).svg.matchAll(/>([[\]{}()|])</gu)].map((match) => match[1]).join('');
+		expect(braces('\\b(a)')).toBe('()');
+		expect(braces('\\b\\bc\\{(a)')).toBe('{}');
+		expect(braces('\\b\\bc\\|(a)')).toBe('||');
+		expect(braces('\\b\\lc\\{(\\a\\al(a,b))')).toBe('{');
+		expect(braces('\\b\\lc\\[\\rc\\)(a)')).toBe('[)');
+	});
+
+	it('draws the borders a box asks for', () => {
+		expect(drawn('\\x(a)').svg).toContain('<rect ');
+		const { svg } = drawn('\\x\\to \\bo(a)');
+		expect(svg).not.toContain('<rect ');
+		expect(svg.match(/<line /gu)).toHaveLength(2);
+	});
+
+	it('moves, underlines and lists operands inside other expressions', () => {
+		const shifted = drawn('\\l(a\\s\\up6(b),c\\s\\do3(d))');
+		expect(shifted.at('a').y - shifted.at('b').y).toBeCloseTo(8, 1);
+		expect(shifted.at('d').y - shifted.at('c').y).toBeCloseTo(4, 1);
+		const line = drawn('\\x(a\\d\\fo30\\li()b)');
+		expect(line.svg.match(/<line /gu)).toHaveLength(1);
+		expect(line.at('b').x - drawn('\\x(ab)').at('ab').x).toBeGreaterThan(40);
+		// Moving back never leaves the drawing.
+		expect(drawn('\\x(a\\d\\ba100()b)').at('b').x).toBeGreaterThanOrEqual(0);
+	});
+
+	it('draws an overstrike whose operands hold expressions, and one inside another', () => {
+		const { svg, at } = drawn('\\o\\al(\\f(1,2),WWWWW)');
+		expect(svg).toContain('<line ');
+		expect(at('WWWWW').x).toBe(0);
+		expect(drawn('\\f(\\o(a,b),c)').at('b')).toBeDefined();
+		expect(drawn('\\o(x\\o(y,z),w)').at('w')).toBeDefined();
+	});
+
+	it('keeps the bold and italic of each run of the instruction', () => {
+		const { runs } = field('EQ \\f(ab', 'c', 'd,2)');
+		runs[2]!.bold = true;
+		runs[2]!.italic = true;
+		const svg = displayRuns(runs)[0]!.object!.chart!.svg!;
+		expect(svg).toMatch(/<text [^>]*font-style="italic" font-weight="bold"[^>]*>c</u);
+		expect(svg).toMatch(/<text (?![^>]*font-style)[^>]*>ab</u);
+		expect(svg.match(/font-weight/gu)).toHaveLength(1);
+	});
+
 	it('leaves a saved field result alone', () => {
 		const { runs } = field('EQ \\f(1,2)');
 		runs.splice(-1, 0, { text: '', fieldChar: 'separate' }, { text: 'saved' });
@@ -140,11 +229,20 @@ describe('legacy EQ expressions in Print Layout', () => {
 		'\\f(a,b,c)',
 		'\\r()',
 		'\\r(1,2,3)',
-		'\\f(\\i(a,b,c),d)',
+		'\\i(a,b)',
+		'\\i\\vc\\S(a,b,c)',
+		'\\s(a)',
+		'\\s\\up4(a,b)',
+		'\\d\\fo10()',
+		'\\d\\ba10()',
+		'\\d\\li(a)',
+		'\\b\\lc(a)',
+		'\\x\\up(a)',
+		'\\a\\vs200(1,2)',
+		'\\a(,)',
 		'\\r(x) extra',
 		'\\r(\\f(a,b)',
 		'\\a\\co0(1,2)',
-		'\\a\\al(1,2)',
 		'\\r('.repeat(100) + 'a' + ')'.repeat(100),
 	])(
 		'declines unsupported or malformed expressions without drawing a partial result: %s',

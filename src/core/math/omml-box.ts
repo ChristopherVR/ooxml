@@ -89,11 +89,12 @@ export function row(boxes: Box[], gap = 0): Box {
 	for (const box of boxes) {
 		if (result.prims.length || x > 0) x += gap;
 		result.prims.push(...shifted(box.prims, x, 0));
-		x += box.width;
+		// A box that moves back (a negative width) stays inside the row, which keeps its extent.
+		x = Math.max(0, x + box.width);
+		result.width = Math.max(result.width, x);
 		result.ascent = Math.max(result.ascent, box.ascent);
 		result.descent = Math.max(result.descent, box.descent);
 	}
-	result.width = x;
 	return result;
 }
 

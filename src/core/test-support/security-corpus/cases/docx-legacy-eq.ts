@@ -26,4 +26,24 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: { pages: 1 },
 	},
+	{
+		// Every switch nested to the depth limit, and an array of thousands of empty cells.
+		name: 'nested and wide EQ switches lay out within a second',
+		limits: { ms: 1_000, heapMb: 256 },
+		async run() {
+			const eq = (code: string) =>
+				'<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+				`<w:r><w:instrText xml:space="preserve">EQ ${code}</w:instrText></w:r>` +
+				'<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>';
+			const nested = '\\o(\\i(\\s\\up9(\\b('.repeat(5) + 'x' + ')),1,1))'.repeat(5);
+			const bytes = await docx(eq(nested) + eq(`\\a\\co999(${','.repeat(8_000)}x)`));
+			const { model } = await loadDocx(bytes);
+			const layout = layoutDocumentModel(model, {
+				widthOf: (text: string) => text.length * 6,
+				lineHeightOf: () => 14,
+			});
+			return { pages: layout.pages.length > 0 };
+		},
+		expected: { pages: true },
+	},
 ];

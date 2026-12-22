@@ -35,15 +35,20 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean, following
 	// `<m:nor/>` without a value is on, as Word writes it.
 	const nor =
 		rPr['m:nor'] !== undefined && !['0', 'off', 'false'].includes(val(child(rPr, 'm:nor')));
+	// Normal text in an equation is bold and italic as its run says.
+	const wordPr = child(node, 'w:rPr');
+	const own = (name: string) =>
+		nor && wordPr[name] !== undefined && !['0', 'off', 'false'].includes(val(child(wordPr, name)));
+	const slanted = own('w:i');
 	const plain = style.plain || nor || sty === 'p' || sty === 'b';
-	const bold = Boolean(style.bold) || sty === 'b' || sty === 'bi';
+	const bold = Boolean(style.bold) || sty === 'b' || sty === 'bi' || own('w:b');
 	const boxes: Box[] = [];
 	let previous = atStart ? '(' : 'x';
 	const glyphs = Array.from(text);
 	for (const [index, raw] of glyphs.entries()) {
 		// Word draws the minus sign (U+2212) for a typed hyphen-minus.
 		const ch = raw === '-' ? '\u2212' : raw;
-		const italic = !plain && /[A-Za-zα-ω]/.test(ch);
+		const italic = slanted || (!plain && /[A-Za-zα-ω]/.test(ch));
 		// Operators are spaced only at the text level; a sign after an operator or an opening
 		// bracket (or at the start) is unary and takes no space, and neither does one in a script.
 		const unary = index === 0 ? atStart : isUnaryContext(previous);

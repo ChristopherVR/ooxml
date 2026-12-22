@@ -25,7 +25,7 @@ function parseDisplay(codes: TextRun[]): EqDisplay | undefined {
 	const code = codes.map((item) => item.fieldCode).join('');
 	const overstrike = parseOverstrike(code, codes);
 	if (overstrike) return overstrike;
-	const omml = legacyEqMath(code);
+	const omml = legacyEqMath(code, codes);
 	if (!omml) return undefined;
 	// Use the instruction's size and ink. Display style keeps a fraction's operands
 	// at full size without changing the alignment of the containing paragraph.

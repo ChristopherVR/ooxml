@@ -2264,8 +2264,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       centered arrays, default brackets and boxes, including nested combinations. Saving
       keeps the field instructions. See `src/core/docx/layout/legacy-eq.test.ts` and
       `src/core/docx/pdf-export/export-pdf.test.ts`.
-- [ ] **P2** Legacy EQ still needs custom array alignment and spacing, other switch options,
-      integrals, nested overstrikes, mixed operand formatting and native layout checks.
+- [ ] **P2** Legacy EQ fields draw every documented switch in Print Layout: arrays with their
+      alignment and spacing, brackets, displacement, fractions, integrals, sums and products,
+      lists, overstrikes with expressions inside them, radicals, shifts and boxes with chosen
+      borders, with the bold and italic of each instruction run (`docx/layout/legacy-eq-math.ts`).
+      Still open: a variable-height operator (`\i \vc`), superscripts stacked in one `\s`,
+      several switches in one field, mixed sizes and colours in one expression, and a comparison
+      with Word's own layout.
 - [x] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), and so do the `\@` pictures of CREATEDATE,
