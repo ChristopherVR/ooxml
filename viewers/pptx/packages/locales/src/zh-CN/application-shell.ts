@@ -202,6 +202,8 @@ export const translations = {
 	'pptx.compatibility.saveNotesPartMissing': '无法保存此幻灯片的演讲者备注。',
 	'pptx.compatibility.saveAnimationTriggerRemoved':
 		'触发某个动画的对象已不在幻灯片上。该动画现在改为单击时开始。',
+	'pptx.compatibility.saveNotesObjectsIncomplete':
+		'从此幻灯片的备注页中删除的对象可能仍在已保存的文件中。',
 	'pptx.compatibility.saveNotesUpdateSkipped': '此幻灯片未保存对演讲者备注的更改。',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':
 		'此图表使用此查看器无法更新的外部数据。',

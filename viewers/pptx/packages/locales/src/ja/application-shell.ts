@@ -216,6 +216,8 @@ export const translations = {
 	'pptx.compatibility.saveNotesPartMissing': 'このスライドのノートを保存できませんでした。',
 	'pptx.compatibility.saveAnimationTriggerRemoved':
 		'アニメーションの開始に使われていたオブジェクトがスライドにありません。クリック時に開始するように変更されました。',
+	'pptx.compatibility.saveNotesObjectsIncomplete':
+		'このスライドのノート ページから削除したオブジェクトが、保存したファイルに残っている可能性があります。',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'このスライドのノートへの変更は保存されませんでした。',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

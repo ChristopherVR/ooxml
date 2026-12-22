@@ -310,6 +310,8 @@ export const translations = {
 		'Die Notizen konnten für diese Folie nicht gespeichert werden.',
 	'pptx.compatibility.saveAnimationTriggerRemoved':
 		'Eine Animation wurde durch ein Objekt gestartet, das nicht mehr auf der Folie ist. Sie startet jetzt beim Klicken.',
+	'pptx.compatibility.saveNotesObjectsIncomplete':
+		'Objekte, die von der Notizenseite dieser Folie entfernt wurden, sind möglicherweise noch in der gespeicherten Datei.',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'Änderungen an den Notizen wurden für diese Folie nicht gespeichert.',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

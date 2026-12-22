@@ -37,6 +37,7 @@ import { safeResolveZipPath } from '../../utils/safe-path';
 import { applySmartArtConnectorLabels } from '../../utils/smartart-connector-labels';
 import { parseSmartArtPresLayoutVars } from '../../utils/smartart-pres-layout-vars';
 import { writeTagCollections } from '../../utils/tag-package';
+import { noteRewrittenNotesPart } from '../builders/PptxSlideNotesPartUpdater';
 import type { PptxHandlerSaveOptions, PptxSaveFormat } from '../types';
 import {
 	masterPartBackgroundEdited,
@@ -1167,7 +1168,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 				convertXmlToStrict(parsed, isPresentationXml);
 
-				zip.file(path, this.builder.build(parsed));
+				const converted = String(this.builder.build(parsed));
+				zip.file(path, converted);
+				// The next save compares the parts of the open package with what it last wrote.
+				if (zip === this.zip) {
+					noteRewrittenNotesPart(this.readNotesParts, path, xmlText, converted);
+				}
 			} catch {
 				// If a part fails to parse (binary content with .xml extension, etc.)
 				// leave it unchanged — this is a best-effort conversion.

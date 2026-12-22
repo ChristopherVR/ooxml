@@ -114,9 +114,10 @@ export function addNotesPageTextBox(
 ): { shapes: PptxElement[]; id: string } {
 	const shapes = ownShapes(slide);
 	const used = new Set(shapes.map((shape) => shape.id));
-	let number = 1;
-	while (used.has(`${ADDED}${number}`)) number += 1;
-	const id = `${ADDED}${number}`;
+	// Not a number to count on: two people can each add a box to one page.
+	let id: string;
+	do id = `${ADDED}${Math.random().toString(36).slice(2, 10)}`;
+	while (used.has(id));
 	const box = {
 		id,
 		type: 'text',

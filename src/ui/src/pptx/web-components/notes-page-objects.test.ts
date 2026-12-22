@@ -52,6 +52,10 @@ function mount(shapes: object[] = [box], canEdit = true) {
 		closed,
 		objects,
 		kind: (name: string) => objects().find(({ dataset }) => dataset.kind === name)!,
+		boxes: () =>
+			view.state!.slides[0]!.notesShapes!.filter(
+				({ id, placeholderType }) => id.startsWith('notes-added-') && !placeholderType,
+			),
 		shape: (id: string) => view.state!.slides[0]!.notesShapes?.find((item) => item.id === id),
 		settle: async () => void (await view.updateComplete),
 	};
@@ -130,7 +134,7 @@ it('drags an object in one step, and gives a drag up on Escape', async () => {
 });
 
 it('adds a text box to type in, and removes one left empty', async () => {
-	const { root, shape, settle } = mount();
+	const { root, boxes, settle } = mount();
 	await settle();
 	const add = root.querySelector<HTMLElement>('[data-action="add-text-box"]')!;
 	add.click();
@@ -139,16 +143,16 @@ it('adds a text box to type in, and removes one left empty', async () => {
 	field.value = 'Typed';
 	field.blur();
 	await settle();
-	expect(shape('notes-added-1')).toMatchObject({ text: 'Typed' });
+	expect(boxes()).toMatchObject([{ text: 'Typed' }]);
 	add.click();
 	await settle();
 	root.querySelector('textarea')!.blur();
 	await settle();
-	expect(shape('notes-added-2')).toBeUndefined();
+	expect(boxes()).toHaveLength(1);
 });
 
 it('reports typed notes before a change to an object, and a text box on close', async () => {
-	const { view, root, events, shape, kind, settle } = mount();
+	const { view, root, events, boxes, kind, settle } = mount();
 	await settle();
 	const notes = root.querySelector<HTMLElement>('.notes')!;
 	notes.innerHTML = '<div>More</div>';
@@ -160,7 +164,7 @@ it('reports typed notes before a change to an object, and a text box on close', 
 	await settle();
 	root.querySelector('textarea')!.value = 'Last words';
 	view.commitNotes();
-	expect(shape('notes-added-1')).toMatchObject({ text: 'Last words' });
+	expect(boxes()).toMatchObject([{ text: 'Last words' }]);
 });
 
 it('lets the editor undo when the focus is on an object, not in the text', async () => {

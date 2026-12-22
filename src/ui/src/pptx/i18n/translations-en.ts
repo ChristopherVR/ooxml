@@ -4432,6 +4432,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.compatibility.saveNotesPartMissing': 'Speaker notes could not be saved for this slide.',
 	'pptx.compatibility.saveAnimationTriggerRemoved':
 		'An animation was started by an object that is no longer on the slide. It now starts on a click.',
+	'pptx.compatibility.saveNotesObjectsIncomplete':
+		'Objects removed from the notes page of this slide may still be in the saved file.',
 	'pptx.compatibility.saveNotesUpdateSkipped':
 		'Changes to speaker notes were not saved for this slide.',
 	'pptx.compatibility.chartExternalDataWritebackUnsupported':

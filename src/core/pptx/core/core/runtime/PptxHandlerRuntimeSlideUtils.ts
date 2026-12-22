@@ -2,6 +2,7 @@ import { XmlObject, TextSegment, PptxElement } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
+import { nodeIdOf } from '../builders/notes-page-shape-nodes';
 import { knownNotesShapes } from '../builders/notes-page-shapes';
 import { notesContentKey } from '../builders/PptxSlideNotesPartUpdater';
 import { selectNotesBodyShapes } from './notes-body-shapes';
@@ -384,6 +385,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const allSegments: TextSegment[] = [];
 		await this.loadSlideRelationships(notesPath, partRelsPath(notesPath));
 		const parsedShapes: PptxElement[] = [];
+		// An object keeps its name when the ones around it are removed and the deck is read again.
+		const objectIds = new Set<string>();
+		const nameOf = (node: XmlObject, kind: 'shape' | 'picture', index: number): string => {
+			const id = nodeIdOf(node);
+			const named = /^[1-9]\d*$/u.test(id) && !objectIds.has(id);
+			if (named) objectIds.add(id);
+			return `notes-${kind}-${named ? id : `at-${index}`}`;
+		};
 		shapes.forEach((shape, shapeIndex) => {
 			const txBody = shape?.['p:txBody'] as XmlObject | undefined;
 			const text = bodyShapes.has(shape) ? this.extractTextFromTxBody(txBody, NOTES_TEXT_TAGS) : '';
@@ -407,7 +416,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// scope it to the notes part path so any placeholder lookups use
 			// the notes-master/-layout if present, falling back gracefully.
 			try {
-				const parsed = this.parseShape(shape, `notes-shape-${shapeIndex}`, notesPath);
+				const parsed = this.parseShape(shape, nameOf(shape, 'shape', shapeIndex), notesPath);
 				if (parsed) {
 					parsedShapes.push(parsed);
 				}
@@ -427,7 +436,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const target = this.slideRelsMap.get(notesPath)?.get(embed);
 				const part = target && this.resolveImagePath(notesPath, target);
 				if (!part || !this.zip.file(part)) continue;
-				const parsed = await this.parsePicture(picture, `notes-picture-${index}`, notesPath);
+				const parsed = await this.parsePicture(
+					picture,
+					nameOf(picture, 'picture', index),
+					notesPath,
+				);
 				if (parsed?.type !== 'picture') continue;
 				// The headless print painter consumes inline raster data, not object URLs.
 				if (parsed.imageData?.startsWith('blob:')) {

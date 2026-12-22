@@ -5,7 +5,13 @@ import type { CompatibilityWarningInput } from '../../services';
 import type { PptxSlide, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { canonicalJson } from '../runtime/table-style-xml-helpers';
-import { addsNotesBody, notesShapesChanged, writeNotesPageShapes } from './notes-page-shapes';
+import {
+	addsNotesBody,
+	notesShapesChanged,
+	recoverNotesShapes,
+	rewrittenNotesShapes,
+	writeNotesPageShapes,
+} from './notes-page-shapes';
 import type { KnownNotesShapes } from './notes-page-shapes';
 import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 import { startsWithMarkup } from '../runtime/load-part-reader';
@@ -26,6 +32,22 @@ export interface ReadNotesPart {
 	content: string;
 	/** The objects of its page. */
 	shapes?: KnownNotesShapes | undefined;
+}
+
+/**
+ * Keep the entry of a part that a later step of the same save wrote again from `before` to `after`
+ * (Strict markup, a repaired id). `ids` are the object ids that changed with it.
+ */
+export function noteRewrittenNotesPart(
+	parts: Map<string, ReadNotesPart>,
+	path: string,
+	before: string,
+	after: string,
+	ids: ReadonlyMap<string, string> = new Map(),
+): void {
+	const read = parts.get(path);
+	if (read?.xml !== before) return;
+	parts.set(path, { ...read, xml: after, shapes: rewrittenNotesShapes(read.shapes, ids) });
 }
 
 const hasText = ({ notes, notesSegments }: PptxSlide): boolean =>
@@ -64,10 +86,6 @@ export interface IPptxSlideNotesPartUpdater {
 export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 	public async updateNotesPart(init: PptxSlideNotesPartUpdaterInput): Promise<void> {
 		const { slide } = init;
-		if (!hasText(slide) && !slide.notesShapes) {
-			return;
-		}
-
 		const notesRelationship = init.relationshipRegistry.findFirstByTypeOrTargetIncludes(
 			init.slideNotesRelationshipType,
 			'notesslide',
@@ -96,8 +114,17 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		// model (an equation, for one) because something else on the slide changed.
 		const content = notesContentKey(init.slide);
 		const read = init.readNotesParts.get(notesPath);
-		const shapes = read?.xml === notesXml ? read.shapes : undefined;
+		const markup = startsWithMarkup(notesXml);
+		let parsed: XmlObject | undefined;
+		const notesPart = () => (parsed ??= markup ? (init.parser.parse(notesXml) as XmlObject) : {});
+		const { known: shapes, complete } =
+			read?.xml === notesXml && read.shapes
+				? { known: read.shapes, complete: true }
+				: this.recoveredShapes(slide, notesPart());
 		const shapesChanged = notesShapesChanged(slide.notesShapes, shapes);
+		if (!complete) {
+			this.reportIncompleteObjects(init, notesPath);
+		}
 		const textChanged =
 			hasText(slide) &&
 			(read?.xml !== notesXml ||
@@ -107,7 +134,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			return;
 		}
 
-		if (!startsWithMarkup(notesXml)) {
+		if (!markup) {
 			// The part was not read, so new notes get a part of their own and no notes change nothing.
 			const written = init.slide.notes || init.slide.notesSegments?.some(({ text }) => text);
 			if (written && (await this.createNotesPart(init, String(notesRelationship['@_Type'])))) {
@@ -118,7 +145,6 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			return;
 		}
 
-		const notesXmlObject = init.parser.parse(notesXml) as XmlObject;
 		const relsPath = partRelsPath(notesPath);
 		const relsXml = await init.zip.file(relsPath)?.async('string');
 		const relsRoot = relsXml
@@ -127,11 +153,10 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		const authored = relsRoot?.['Relationship'] as XmlObject | XmlObject[] | undefined;
 		const relationships = authored ? [authored].flat() : [];
 		const known = relationships.length;
+		const notesXmlObject = notesPart();
 		const tree = shapeTree(notesXmlObject);
 		const placed =
-			shapesChanged && slide.notesShapes && tree
-				? writeNotesPageShapes(tree, slide.notesShapes, shapes)
-				: shapes;
+			shapesChanged && tree ? writeNotesPageShapes(tree, slide.notesShapes, shapes) : shapes;
 		if (
 			textChanged &&
 			!init.updateNotesXmlText(
@@ -153,6 +178,17 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		if (relationships.length > known) {
 			init.zip.file(relsPath, this.buildRelationships(init, relationships));
 		}
+	}
+
+	/** The objects of a part that is not as this session last read or wrote it. */
+	private recoveredShapes(
+		slide: PptxSlide,
+		notesPart: XmlObject,
+	): { known: KnownNotesShapes | undefined; complete: boolean } {
+		const tree = shapeTree(notesPart);
+		return slide.notesShapes && tree
+			? recoverNotesShapes(tree, slide.notesShapes)
+			: { known: undefined, complete: true };
 	}
 
 	/** Find or add the relationship of a link in the notes, in the notes part's own list. */
@@ -221,7 +257,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		const shapes =
 			init.slide.notesShapes && tree
 				? writeNotesPageShapes(tree, init.slide.notesShapes, undefined)
-				: undefined;
+				: new Map();
 		init.updateNotesXmlText(
 			notesXmlObject,
 			init.slide.notes ?? init.slide.notesSegments?.map((segment) => segment.text).join('') ?? '',
@@ -365,6 +401,17 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			code: 'SAVE_NOTES_PART_MISSING',
 			message:
 				'Speaker notes relationship exists but the notes part is missing. Notes update was skipped.',
+			scope: 'save',
+			slideId: init.slide.id,
+			xmlPath: notesPath,
+		});
+	}
+
+	private reportIncompleteObjects(init: PptxSlideNotesPartUpdaterInput, notesPath: string): void {
+		init.compatibilityReporter.reportWarning({
+			code: 'SAVE_NOTES_OBJECTS_INCOMPLETE',
+			message:
+				'The notes page was not as this session last read it. Objects that were removed from it may still be in the file.',
 			scope: 'save',
 			slideId: init.slide.id,
 			xmlPath: notesPath,

@@ -510,6 +510,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		SharedPresentationSave.continueFrom(previous.zip, this.zip);
 		continueMasterPartBackgrounds(previous, this);
 		this.compatibilityService.continueFrom(previous.compatibilityService);
+		// The editor's notes objects have the names and the history of the previous handler.
+		for (const [part, notes] of previous.readNotesParts) {
+			const read = this.readNotesParts.get(part);
+			if (!read || read.xml === notes.xml) this.readNotesParts.set(part, notes);
+		}
 		for (const [part, lost] of previous.reportedLostTriggers)
 			this.reportedLostTriggers.set(part, lost);
 		for (const [part, lost] of previous.unreadLostTriggers) this.unreadLostTriggers.set(part, lost);

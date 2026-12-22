@@ -97,6 +97,7 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	SAVE_NOTES_RELATIONSHIP_MISSING: 'pptx.compatibility.saveNotesRelationshipMissing',
 	SAVE_NOTES_PART_MISSING: 'pptx.compatibility.saveNotesPartMissing',
 	SAVE_ANIMATION_TRIGGER_REMOVED: 'pptx.compatibility.saveAnimationTriggerRemoved',
+	SAVE_NOTES_OBJECTS_INCOMPLETE: 'pptx.compatibility.saveNotesObjectsIncomplete',
 	SAVE_NOTES_UPDATE_SKIPPED: 'pptx.compatibility.saveNotesUpdateSkipped',
 	CHART_EXTERNAL_DATA_WRITEBACK_UNSUPPORTED:
 		'pptx.compatibility.chartExternalDataWritebackUnsupported',

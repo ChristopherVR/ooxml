@@ -4564,8 +4564,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       page, places the slide picture and the notes, and adds text boxes; each is one undo step and is
       saved. The text of a box that came with the file, or that was saved and opened again, cannot be
       changed there, and tables, groups and charts are neither shown nor selectable. Pictures cannot
-      be added, and the view has no zoom of its own. An equation in
-      speaker notes is not shown and is lost when those notes are edited. Master edits are not sent
+      be added, and the view has no zoom of its own. In a shared session the objects merge one by
+      one, like those of a slide. When the notes part is not as this session last read it (another
+      step of a save changed it), an object that was removed can stay in the file; a save warning
+      says so (`SAVE_NOTES_OBJECTS_INCOMPLETE`). Of two objects with one id in a file, only the first
+      can be changed. Master edits are not sent
       to the other people in a shared session; the Notes and Handout Master tabs have no Page
       Setup, Placeholders, Theme or Fonts groups.
 - [ ] **P2** Slide Master edits (a shape moved, changed or deleted, a background) are on the undo list
@@ -4823,7 +4826,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       change, since saving updates that part but does not add one.
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
       (`runtime/paragraph-equation.ts`), but the notes editors show it as `[Equation]` and cannot
-      change it.
+      change it. In a shared session an equation a co-author sent is kept only when its markup is
+      nothing but an equation (`src/core/math/plain-equation.ts`).
+- [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
+      copies the source's notes master too, and lists both in `p:notesMasterIdLst`, which may hold
+      one (`import-slide-package.ts`, found by reading the code; what PowerPoint does with such a
+      file is not measured).
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
       Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);
       Picture Layout converts the selected pictures into one of the built-in picture SmartArt

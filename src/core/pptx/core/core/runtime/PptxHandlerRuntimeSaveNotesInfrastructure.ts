@@ -5,6 +5,7 @@ import {
 	type AuxiliaryMasterPage,
 } from '../../utils/auxiliary-master-defaults';
 import type { PptxSaveConstants } from '../factories';
+import { notesShapesChanged } from '../builders/notes-page-shapes';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { parseRelationships, resolvePartPath } from '../../../../opc/relationships';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveViewProperties';
@@ -45,7 +46,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			notesMaster !== undefined ||
 			slides.some(
 				(slide) =>
-					Boolean(slide.notes) || Boolean(slide.notesSegments?.some((segment) => segment.text)),
+					Boolean(slide.notes) ||
+					Boolean(slide.notesSegments?.some((segment) => segment.text)) ||
+					notesShapesChanged(slide.notesShapes, undefined),
 			);
 		if (
 			!needsNotes ||

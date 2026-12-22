@@ -1,7 +1,8 @@
 import type { PptxSlide, XmlObject } from '../../types';
 import { canonicalizePlaceholderTypes } from '../../utils/placeholder-validation';
-import { remapElementShapeIds } from '../../utils/shape-ids';
+import { parseShapeId, remapElementShapeIds } from '../../utils/shape-ids';
 import { PptxShapeIdValidator } from '../builders';
+import { noteRewrittenNotesPart } from '../builders/PptxSlideNotesPartUpdater';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveLegacyPpt';
 import {
 	applyShapeIdMapToSlide,
@@ -114,7 +115,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			getLocalName: (key) => this.compatibilityService.getXmlLocalName(key),
 			alternateContentBlockByRawXml: this.alternateContentBlockByRawXml,
 		});
-		this.zip.file(path, this.builder.build(ordered));
+		const repaired = String(this.builder.build(ordered));
+		this.zip.file(path, repaired);
+		// Of two objects with one id, the first keeps it.
+		const moved = [...repair.ids].filter(([id]) => !parseShapeId(id));
+		noteRewrittenNotesPart(this.readNotesParts, path, xml, repaired, new Map(moved));
 
 		if (repair.reassigned > 0) {
 			this.compatibilityService.reportWarning({
