@@ -10,7 +10,7 @@ import {
 import type { TableRowProperties } from '../../table-model';
 import type { CompareContext } from '../context';
 import { keptRow } from '../kept-row';
-import { compareStory } from '../story';
+import { compareStory, compareWholeStory } from '../story';
 import { paragraphsOf, replacedTable, rowProperties, writable } from '../table';
 import {
 	compareCellFormat,
@@ -103,7 +103,7 @@ function combineCell(a: TableCell, b: TableCell, context: CompareContext): Table
 	const format = combinedFormat(a, b, CELL_PROPERTY_KEYS, context, () =>
 		compareCellFormat(a, b, context),
 	);
-	const boxes = compareStoryTextBoxes(a.paragraphs, b.paragraphs, context, compareStory);
+	const boxes = compareStoryTextBoxes(a.paragraphs, b.paragraphs, context, compareWholeStory);
 	const cellRevision = b.cellRevision ?? a.cellRevision;
 	return withProperties(b, {
 		...format,
@@ -291,6 +291,7 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 	const saved = {
 		summary: { ...context.summary },
 		conflicts: { ...context.combine!.conflicts },
+		overlaps: [...context.combine!.overlappingMoves],
 		boxes: context.textBoxesMatched,
 	};
 	const columns = matchColumns(original, revised, context);
@@ -388,6 +389,7 @@ export function combineTables(original: Table, revised: Table, context: CompareC
 	if (writable(result, revised, context)) return [result];
 	Object.assign(context.summary, saved.summary);
 	Object.assign(context.combine!.conflicts, saved.conflicts);
+	context.combine!.overlappingMoves = new Map(saved.overlaps);
 	context.textBoxesMatched = saved.boxes;
 	return replacedTable(original, revised, context);
 }

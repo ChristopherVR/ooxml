@@ -182,9 +182,9 @@ export function isolateRevisions(model: DocumentModel): DocumentModel {
 /**
  * Turns one side of a move whose other side the result does not show (both reviewers moved the
  * text, or one deleted what the other moved) into a plain insertion or deletion, in place.
- * Returns how many moves came apart.
+ * Returns the names of the moves that came apart.
  */
-export function settleMoves(model: DocumentModel): number {
+export function settleMoves(model: DocumentModel): ReadonlySet<string> {
 	const sides = new Map<string, Set<Revision['kind']>>();
 	const holders: (TextRun | Paragraph)[] = [];
 	const revisionOf = (holder: TextRun | Paragraph): Tracked =>
@@ -218,5 +218,5 @@ export function settleMoves(model: DocumentModel): number {
 		if ('runs' in holder) holder.markRevision = plain;
 		else holder.revision = plain;
 	}
-	return apart.size;
+	return apart;
 }

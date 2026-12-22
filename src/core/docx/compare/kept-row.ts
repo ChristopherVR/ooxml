@@ -1,7 +1,7 @@
 import { cellSourceBlocks } from '../cell-blocks';
 import type { Block, Paragraph, Table, TableCell } from '../model';
 import type { CompareContext } from './context';
-import { compareStory } from './story';
+import { compareStory, compareWholeStory } from './story';
 import { compareCellFormat } from './table-format';
 import { compareStoryTextBoxes } from './text-boxes';
 import type { Row } from './table-rows';
@@ -28,7 +28,7 @@ function compareCellBlocks(a: TableCell, b: TableCell, context: CompareContext) 
 	const summary = { ...context.summary };
 	const matched = context.textBoxesMatched;
 	const boxes = context.compareTextBoxes
-		? compareStoryTextBoxes(before, after, context, compareStory)
+		? compareStoryTextBoxes(before, after, context, compareWholeStory)
 		: { original: before, revised: after };
 	const blocks = compareStory(boxes.original, boxes.revised, context, context.compareTextBoxes);
 	const revisedIds = new Set(revisedTables.map((table) => table.id));

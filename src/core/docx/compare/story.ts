@@ -1,5 +1,6 @@
 import type { Block } from '../model';
 import { StoryBuilder, type StreamOp } from './build';
+import { followMoves } from './combine/moved';
 import { carriedStory, combineStory } from './combine/story';
 import type { CompareContext } from './context';
 import { diffKeys, orderReplacements, type DiffOp } from './diff';
@@ -216,6 +217,17 @@ export function compareStory(
 		else builder.add(op);
 	}
 	return builder.finish();
+}
+
+/**
+ * Compares two stories that stand on their own (the body, a header, a note or a text box, but no
+ * table cell). A combination then takes the changes one copy made to text the other moved along.
+ */
+export function compareWholeStory(...parameters: Parameters<typeof compareStory>): Block[] {
+	const blocks = compareStory(...parameters);
+	const context = parameters[2];
+	if (context.combine) followMoves(blocks, context);
+	return blocks;
 }
 
 /** A story whose every paragraph and mark is inserted or deleted (a whole table row). */

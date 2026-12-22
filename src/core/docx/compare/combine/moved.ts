@@ -1,5 +1,6 @@
 // Changes one reviewer made to a passage the other moved. The story alignment meets them at the
 // place the passage left; accepting everything must show them where the passage went.
+import { cellSourceBlocks } from '../../cell-blocks';
 import type { Block, Paragraph, Revision, TextRun } from '../../model';
 import type { CompareContext } from '../context';
 import { atomicKey, isAtomicRun } from '../tokens';
@@ -52,7 +53,7 @@ function movesIn(blocks: readonly Block[]): Map<string, Move> {
 	const visit = (list: readonly Block[]): void => {
 		for (const block of list) {
 			if (block.type === 'table') {
-				for (const row of block.rows) for (const cell of row) visit(cell.paragraphs);
+				for (const row of block.rows) for (const cell of row) visit(cellSourceBlocks(cell));
 				continue;
 			}
 			for (const run of block.runs) {
@@ -148,11 +149,13 @@ function rewritten(
 /**
  * Takes what one reviewer typed into or deleted from a passage to the place the other moved it to,
  * in place. A move whose two sides do not hold the same content is left alone, as is a paragraph
- * the result shows whole. `context.combine.deletedMoves` names the moved runs the other deleted.
+ * the result shows whole, and both are counted. A story is given whole (the body, a header, a note
+ * or a text box), once its tables are combined. `context.combine.deletedMoves` names the moved runs the other deleted.
  */
 export function followMoves(blocks: readonly Block[], context: CompareContext): void {
 	const { deletedMoves, conflicts } = context.combine!;
-	for (const move of movesIn(blocks).values()) {
+	const moves = [...movesIn(blocks).values()];
+	for (const move of moves) {
 		const { from, to } = move;
 		if (!from.length || !to.length) continue;
 		const typed = typedInto(move);
@@ -162,8 +165,12 @@ export function followMoves(blocks: readonly Block[], context: CompareContext): 
 			textOf(from) !== textOf(to) ||
 			to.some(({ paragraph }) => context.whole.has(paragraph.id)) ||
 			from.some(({ paragraph }) => context.whole.has(paragraph.id))
-		)
+		) {
+			// The changes stay where the text was. A move whose whole text the other deleted comes
+			// apart and is counted with those (`settleMoves`).
+			if (deleted.length < from.length) conflicts.text++;
 			continue;
+		}
 		const byUnit = new Map<number, Revision>();
 		for (const { run, start } of deleted) {
 			const revision = deletedMoves.get(run)!;
@@ -182,6 +189,11 @@ export function followMoves(blocks: readonly Block[], context: CompareContext): 
 		conflicts.text++;
 	}
 	// The other deletions stay on the place the text left, as the only record of them.
-	for (const [run, deletion] of deletedMoves) run.revision = deletion;
-	deletedMoves.clear();
+	for (const { from } of moves)
+		for (const { run } of from) {
+			const deletion = deletedMoves.get(run);
+			if (!deletion) continue;
+			run.revision = deletion;
+			deletedMoves.delete(run);
+		}
 }

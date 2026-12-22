@@ -19,7 +19,6 @@ import { trackLinkFields } from './link-fields';
 import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
 import { baseBlocks, isolateRevisions, settleMoves } from './combine/revisions';
-import { followMoves } from './combine/moved';
 import { finishComments, planImportedComments, sharedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { annotateFormatSignatures } from './effective-format';
@@ -28,7 +27,7 @@ import { simpleHeaderFooterLinks, type SimpleHeaderFooterLinks } from './header-
 import { compareNotes, prepareNoteComparison } from './notes';
 import { hasUnrecordedMoves, markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
-import { compareStory } from './story';
+import { compareWholeStory } from './story';
 import { markTextMoves } from './text-moves';
 import { tableLayout } from './table';
 import { compareStoryTextBoxes, countTextBoxes } from './text-boxes';
@@ -279,6 +278,7 @@ async function compareInputs(
 			formatting: combineFormatting,
 			conflicts: { text: 0, formatting: 0 },
 			deletedMoves: new Map<TextRun, Revision>(),
+			overlappingMoves: new Map<string, string>(),
 		};
 		// Without comment comparison the original's comments are not carried into the result.
 		const importCommentAnchor = compareComments ? importedComments.importAnchor : () => undefined;
@@ -304,14 +304,13 @@ async function compareInputs(
 		});
 		if (sharedStateDiffers(before.comments, after.comments, shared))
 			context.omitted.add('comments');
-		const boxes = compareStoryTextBoxes(before.blocks, after.blocks, context, compareStory);
-		const body = compareStory(
+		const boxes = compareStoryTextBoxes(before.blocks, after.blocks, context, compareWholeStory);
+		const body = compareWholeStory(
 			boxes.original,
 			boxes.revised,
 			context,
 			compareTextBoxes && originalTextBoxCount > 0 && revisedTextBoxCount > 0,
 		);
-		if (combine) followMoves(body, context);
 		const blocks = compareMoves
 			? combining
 				? markTextMoves(body, context, allTextMoves, recordedHere)
@@ -365,7 +364,11 @@ async function compareInputs(
 		const result: DocumentModel = trackLinkFields(
 			structuredClone({ ...after, ...comparedNotes, blocks, ...(sections && { sections }) }),
 		);
-		if (combine) combine.conflicts.text += settleMoves(result);
+		if (combine) {
+			const apart = settleMoves(result);
+			const overlapping = [...combine.overlappingMoves.values()].filter((name) => !apart.has(name));
+			combine.conflicts.text += apart.size + overlapping.length;
+		}
 		if (context.importedTableStyles.size)
 			result.tableStyles = {
 				warnings: after.tableStyles?.warnings ?? [],

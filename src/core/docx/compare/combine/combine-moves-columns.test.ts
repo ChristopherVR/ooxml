@@ -1,5 +1,6 @@
 // Combining a copy in which one reviewer moved a passage or changed a table's columns with one in
 // which the other worked on the same content.
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import type { DocumentModel, Table } from '../../model';
 import { loadDocx } from '../../parse';
@@ -104,6 +105,61 @@ describe('a passage one reviewer moved and the other changed', () => {
 	});
 });
 
+/** A sentence as one side of a move, inside a paragraph. */
+const movedText = (tag: 'moveFrom' | 'moveTo', author: string, name: string, text: string) =>
+	`<w:${tag}RangeStart ${by(author)} w:name="${name}"/><w:${tag} ${by(author)}>${t(text)}</w:${tag}>` +
+	`<w:${tag}RangeEnd w:id="${id - 1}"/>`;
+
+describe('a move that both reviewers touch in ways the result cannot follow', () => {
+	it('follows a move inside a footnote', async () => {
+		const withNote = async (...content: string[]) => {
+			const reference = '<w:r><w:footnoteReference w:id="2"/></w:r>';
+			const zip = await JSZip.loadAsync(await docx(p(t('Body'), reference)));
+			const notes = `<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2">${content.join('')}</w:footnote></w:footnotes>`;
+			zip.file('word/footnotes.xml', notes);
+			return zip.generateAsync({ type: 'uint8array' });
+		};
+		const ann = await withNote(
+			p(t('One. '), movedText('moveFrom', 'Ann', 'n', 'The quick fox. '), t('Two.')),
+			p(t('End. '), movedText('moveTo', 'Ann', 'n', 'The quick fox. ')),
+		);
+		const bo = await withNote(
+			p(t('One. The '), cut('Bo', 'quick '), t('fox. Two.')),
+			p(t('End. ')),
+		);
+		const { model, conflicts } = await combineDocuments(ann, bo, {
+			author: 'Unmarked',
+			date: '2026-01-01T00:00:00Z',
+		});
+		const note = (accepted: DocumentModel) =>
+			bodyText({ ...accepted, blocks: accepted.footnotes!.find(({ id }) => id === '2')!.blocks });
+		expect(note(acceptAllRevisions(model))).toEqual(['One. Two.', 'End. The fox. ']);
+		expect(note(rejectAllRevisions(model))).toEqual(['One. The quick fox. Two.', 'End. ']);
+		expect(conflicts.text).toBe(1);
+	});
+
+	it('counts typing in a move whose two sides differ', async () => {
+		const ann =
+			p(t('A. '), movedText('moveFrom', 'Ann', 'd', 'One two. '), t('B.')) +
+			p(t('C. '), movedText('moveTo', 'Ann', 'd', 'One three. '));
+		const bo = p(t('A. One '), ins('Bo', 'new '), t('two. B.')) + p(t('C. '));
+		expect((await combine(ann, bo)).conflicts.text).toBe(1);
+	});
+
+	it('counts two moves that take some of the same words', async () => {
+		const ann =
+			p(movedText('moveFrom', 'Ann', 'x', 'one two three '), t('four five')) +
+			p(t('Ann: '), movedText('moveTo', 'Ann', 'x', 'one two three ')) +
+			p(t('Bo: '));
+		const bo =
+			p(t('one '), movedText('moveFrom', 'Bo', 'y', 'two three four '), t('five')) +
+			p(t('Ann: ')) +
+			p(t('Bo: '), movedText('moveTo', 'Bo', 'y', 'two three four '));
+		expect((await combine(ann, bo)).conflicts.text).toBe(1);
+		expect((await combine(bo, ann)).conflicts.text).toBe(1);
+	});
+});
+
 const cell = (text: string, mark = '') =>
 	`<w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/>${mark}</w:tcPr>${p(text && t(text))}</w:tc>`;
 const typedCell = (...content: string[]) =>
@@ -205,6 +261,56 @@ describe('a table one reviewer gave another column', () => {
 				['C', 'D!', 'x'],
 			],
 		]);
+	});
+
+	it('keeps the columns of both reviewers apart in tables of the same width', async () => {
+		const ann = table(
+			3,
+			row(cell('A'), cell('New', cellIns('Ann')), typedCell(t('B'), ins('Ann', '!'))),
+			row(cell('C'), cell('n', cellIns('Ann')), cell('D')),
+		);
+		const bo = table(
+			3,
+			row(cell('A'), typedCell(t('B'), ins('Bo', '?')), cell('Extra', cellIns('Bo'))),
+			row(cell('C'), cell('D'), cell('e', cellIns('Bo'))),
+		);
+		for (const [a, b] of [
+			[ann, bo],
+			[bo, ann],
+		] as const) {
+			const { model } = await combine(a, b);
+			const [accepted, ...others] = texts(acceptAllRevisions(model));
+			expect(others).toEqual([]);
+			expect(accepted!.map((cells) => cells.filter((_, index) => index !== 2))).toEqual([
+				['A', 'New', 'Extra'],
+				['C', 'n', 'e'],
+			]);
+			expect(texts(rejectAllRevisions(model))).toEqual([
+				[
+					['A', 'B'],
+					['C', 'D'],
+				],
+			]);
+			expect(listRevisions(model).map(({ author }) => author)).not.toContain('Unmarked');
+		}
+	});
+
+	it('shows a merged table twice where the copies changed different cells', async () => {
+		const merged = '<w:vMerge w:val="restart"/>';
+		const { model, conflicts } = await combine(
+			table(
+				3,
+				row(cell('A', merged), cell('New', cellIns('Ann')), cell('B')),
+				row(cell('', '<w:vMerge/>'), cell('n', cellIns('Ann')), cell('D')),
+			),
+			table(
+				3,
+				row(cell('A', merged), cell('B'), cell('Extra', cellIns('Bo'))),
+				row(cell('', '<w:vMerge/>'), cell('D'), cell('e', cellIns('Bo'))),
+			),
+		);
+		expect(texts(model)).toHaveLength(2);
+		expect(conflicts.text).toBe(1);
 	});
 
 	it('shows the table twice where the columns cannot be told apart', async () => {

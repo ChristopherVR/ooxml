@@ -15,6 +15,7 @@ import {
 	insertionOf,
 	isDeletion,
 	markInsertionOf,
+	originOf,
 	plainRevision,
 } from './revisions';
 import { matchEntries } from './gap';
@@ -208,6 +209,18 @@ class CombinedStory {
 		const other = deletion === left ? right : left;
 		const deletedToo =
 			!insertion && deletion?.kind === 'moveFrom' && other?.kind === 'delete' ? other : undefined;
+		if (
+			left?.kind === 'moveFrom' &&
+			right?.kind === 'moveFrom' &&
+			!insertion &&
+			left.move &&
+			right.move &&
+			originOf(left) !== originOf(right)
+		)
+			this.context.combine!.overlappingMoves.set(
+				`${left.move.name}\u0000${right.move.name}`,
+				left.move.name,
+			);
 		const [from, to] = [formatChangeOf(a), formatChangeOf(b)];
 		const differs = formatSignature(a) !== formatSignature(b);
 		let source = b;

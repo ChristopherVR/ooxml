@@ -2,7 +2,7 @@ import { documentBlockLists, mapDocumentParagraphs } from '../document-paragraph
 import type { Block, DocumentModel, Note, Paragraph, Table, TextRun } from '../model';
 import { carriedStory } from './combine/story';
 import type { CompareContext } from './context';
-import { compareStory } from './story';
+import { compareWholeStory } from './story';
 import { matchesRowsInPlace } from './table';
 import { isAtomicRun } from './tokens';
 import type { CompareGranularity } from './types';
@@ -431,7 +431,7 @@ export function compareNotes(
 			const after = story.revised?.blocks ?? [
 				{ type: 'paragraph' as const, id: context.blockId(), runs: [] },
 			];
-			next.set(story.id, { id: story.id, blocks: compareStory(before, after, context) });
+			next.set(story.id, { id: story.id, blocks: compareWholeStory(before, after, context) });
 		}
 		if (next.size || revised[key]) result[key] = [...next.values()];
 	}

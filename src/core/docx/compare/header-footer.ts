@@ -13,7 +13,7 @@ import {
 	insertableStory,
 	rememberStory,
 } from './header-footer-stories';
-import { compareStory } from './story';
+import { compareWholeStory } from './story';
 import { compareStoryTextBoxes } from './text-boxes';
 
 const KINDS = ['headers', 'footers'] as const;
@@ -115,7 +115,7 @@ export function compareHeadersAndFooters(
 		const { paragraph: revised, run: newLink, prefix, suffix } = after;
 		const sameLink = oldLink.text === newLink.text && oldLink.link?.href === newLink.link?.href;
 		if (sameLink && before.prefix?.text === prefix?.text && before.suffix?.text === suffix?.text)
-			return compareStory([original], [revised], context);
+			return compareWholeStory([original], [revised], context);
 		// The unchanged link anchors the neighbours; only a changed link becomes tracked fields.
 		const link = sameLink
 			? [newLink]
@@ -216,7 +216,7 @@ export function compareHeadersAndFooters(
 								partName,
 								blocks: hyperlink
 									? compareLink(hyperlink)
-									: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
+									: compareWholeStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
 							},
 						);
 						continue;
@@ -276,9 +276,9 @@ export function compareHeadersAndFooters(
 		const directOriginal = onlyUse && before[onlyUse.index]?.[onlyUse.kind]?.[onlyUse.slot];
 		const boxes =
 			groups.length === 1 && directOriginal && directOriginal === first.original
-				? compareStoryTextBoxes(originalBlocks, revisedBlocks, context, compareStory)
+				? compareStoryTextBoxes(originalBlocks, revisedBlocks, context, compareWholeStory)
 				: { original: originalBlocks, revised: revisedBlocks };
-		compared.set(partName, compareStory(boxes.original, boxes.revised, context));
+		compared.set(partName, compareWholeStory(boxes.original, boxes.revised, context));
 		for (const pair of groups.slice(1)) {
 			const fresh = nextStoryName(kind);
 			if (!fresh || !pair.original) {
@@ -288,7 +288,7 @@ export function compareHeadersAndFooters(
 			const story = {
 				partName: fresh,
 				sourcePartName: partName,
-				blocks: compareStory(pair.original.blocks, pair.revised.blocks, context),
+				blocks: compareWholeStory(pair.original.blocks, pair.revised.blocks, context),
 			};
 			for (const use of pair.uses) restoreStory(use, story);
 		}

@@ -26,12 +26,40 @@ export interface Columns {
 const insertionAt = (cell: TableCell | undefined): Revision | undefined =>
 	cell?.cellRevision?.kind === 'cellInsert' ? cell.cellRevision : undefined;
 
+/** A row whose cells each fill one column: no merges, no columns left empty, no nested tables. */
+const isPlainRow = (table: Table, index: number, width: number): boolean => {
+	const properties = table.rowProperties?.[index];
+	const row = table.rows[index]!;
+	return (
+		row.length === width &&
+		!properties?.gridBefore &&
+		!properties?.gridAfter &&
+		row.every(
+			(cell) =>
+				(cell.gridSpan ?? 1) === 1 &&
+				!cell.verticalMerge &&
+				cell.cellRevision?.kind !== 'cellMerge' &&
+				cellSourceBlocks(cell).every((block) => block.type === 'paragraph'),
+		)
+	);
+};
+
+/** Which cells a table tracks as inserted, deleted or merged, and by whom. */
+const cellChanges = (table: Table): string =>
+	JSON.stringify(
+		baseRowIndices(table).map((index) =>
+			table.rows[index]!.map(({ cellRevision }) =>
+				cellRevision ? `${cellRevision.kind} ${originOf(cellRevision)}` : '',
+			),
+		),
+	);
+
 /** The columns of a table as the matching reads them; undefined when it is not a plain grid. */
 function columnsOf(table: Table) {
 	const width = table.grid?.length ?? 0;
 	const rows = baseRowIndices(table).map((index) => table.rows[index]!);
-	if (!table.structureEditable || !width || !rows.length) return undefined;
-	if (table.rows.some((row) => row.length !== width)) return undefined;
+	if (!width || !rows.length) return undefined;
+	if (!table.rows.every((_, index) => isPlainRow(table, index, width))) return undefined;
 	return Array.from({ length: width }, (_, index) => {
 		const cells = rows.map((row) => row[index]!);
 		const insertion = insertionAt(cells[0]);
@@ -59,8 +87,13 @@ export function matchColumns(
 	{ granularity }: CompareContext,
 ): Columns | 'unmatched' | undefined {
 	const [a, b] = [columnsOf(original), columnsOf(revised)];
+	// Cells of other tables pair by their position, which holds only while both copies changed the
+	// same cells.
 	if (!a || !b)
-		return original.rows[0]?.length === revised.rows[0]?.length ? undefined : 'unmatched';
+		return original.rows[0]?.length === revised.rows[0]?.length &&
+			cellChanges(original) === cellChanges(revised)
+			? undefined
+			: 'unmatched';
 	const sameRows = a[0]!.cells.length === b[0]!.cells.length;
 	const baseText = ({ cells }: SideColumn) => rowKey(baseRow(cells), granularity);
 	const fullText = ({ cells }: SideColumn) => rowKey(cells, granularity);
