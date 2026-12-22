@@ -79,6 +79,59 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 	}
 });
 
+it.each([
+	['a text box', () => Object.assign(document.createElement('div'), { id: 'inline' })],
+	['a SmartArt node', () => document.createElement('textarea')],
+])(
+	'leaves the editor of %s open when the rest arrives, then updates the chrome',
+	async (_what, create) => {
+		const source = await longPresentation(PptxHandler);
+		const held = holdPresentationParse(PptxHandler);
+		const viewer = open(source);
+		try {
+			await held.entered;
+			const rebuild = vi.spyOn(viewer as unknown as { rebuildChrome(): void }, 'rebuildChrome');
+			const editor = create();
+			if (editor.id === 'inline') {
+				editor.dataset.inlineEditor = '';
+			}
+			viewer.container.append(editor);
+			editor.focus();
+			held.release();
+			await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false), WAIT);
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(editor.isConnected).toBe(true);
+			expect(rebuild).not.toHaveBeenCalled();
+			editor.remove();
+			await vi.waitFor(() => expect(rebuild).toHaveBeenCalledOnce(), WAIT);
+		} finally {
+			held.release();
+			viewer.destroy();
+		}
+	},
+);
+
+it('keeps the place and the keyboard focus of the slide list when the rest arrives', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const viewer = open(source);
+	const list = () => viewer.container.querySelector('[data-pptx-chrome="slide-list"]')!;
+	try {
+		await held.entered;
+		const before = list();
+		before.querySelector<HTMLElement>('[aria-current="true"]')!.focus();
+		before.scrollTop = 900;
+		held.release();
+		await vi.waitFor(() => expect(before.isConnected).toBe(false), WAIT);
+		expect(list().scrollTop).toBe(900);
+		expect(list().contains(document.activeElement)).toBe(true);
+		expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
+	} finally {
+		held.release();
+		viewer.destroy();
+	}
+});
+
 it('refuses a command on a slide that has not parsed', async () => {
 	const source = await longPresentation(PptxHandler);
 	const held = holdPresentationParse(PptxHandler);

@@ -36,6 +36,8 @@ import {
 	readOnlySessionActions,
 	readStoredViewerPrefs,
 	reflowSmartArtData,
+	focusCurrentRow,
+	railHasFocus,
 	resolve3DRenderingFlags,
 	resolveAllowExternalContent,
 	resolveAuthoredSlideRange,
@@ -199,6 +201,9 @@ import type { ViewerOptionsController } from './viewer-options-controller';
 import { createViewerOptionsController } from './viewer-options-controller';
 import { removeGoogleWebfontsLink, syncGoogleWebfontsLink } from './webfonts';
 
+/** How often a chrome rebuild that waits for the user looks again. */
+const CHROME_REBUILD_POLL_MS = 150;
+
 /**
  * The zero-framework PowerPoint viewer. Construct via {@link createPptxViewer}:
  * builds chrome inside `container`, loads `options.source` when given, and
@@ -282,6 +287,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 	private presenterView: PresenterViewHandle | null = null;
 	private pendingChromeRebuild = false;
+	private chromeRebuildTimer: ReturnType<typeof setTimeout> | undefined;
 	private presenterCaptions: PresenterCaptions | null = null;
 	/**
 	 * Latch telling the fullscreen handler that the next exit is the audience
@@ -993,7 +999,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.customization.bind(this.optionsController.optionsStore, () => {
 			// `capabilities.edit` can flip the effective edit state live.
 			this.applyEditable(this.effectiveEditable());
-			this.rebuildChrome();
+			this.rebuildChromeWhenIdle();
 		});
 		// Leave out the commands that need a whole deck while one still parses.
 		this.store.subscribe((state, previous) => {
@@ -2721,6 +2727,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			return;
 		}
 		this.destroyed = true;
+		clearTimeout(this.chromeRebuildTimer);
 		this.unsubscribeSaveProgress?.();
 		this.unsubscribeChartEngine?.();
 		this.slidePackageClipboard.dispose();
@@ -2850,6 +2857,27 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		return this.customization.getResolved();
 	}
 
+	/**
+	 * Rebuild the chrome once the user is not typing (on the slide, in a SmartArt node or in the
+	 * notes) or pressing anything: a rebuild closes the editor and takes the pressed button away, and a long deck finishes loading
+	 * (which changes the customisation) while they work.
+	 */
+	private rebuildChromeWhenIdle(): void {
+		clearTimeout(this.chromeRebuildTimer);
+		// An editor that may no longer change anything is not worth waiting for.
+		const busy = this.effectiveEditable()
+			? '[data-inline-editor], textarea:focus, [contenteditable]:focus, :active'
+			: ':active';
+		if (this.container.querySelector(busy)) {
+			this.chromeRebuildTimer = setTimeout(
+				() => this.rebuildChromeWhenIdle(),
+				CHROME_REBUILD_POLL_MS,
+			);
+			return;
+		}
+		this.rebuildChrome();
+	}
+
 	/** Rebuild the whole chrome (locale switch, customisation change) and re-wire it. */
 	private rebuildChrome(): void {
 		// The chrome root owns fullscreen and the presenter console. Keep it mounted
@@ -2860,12 +2888,25 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			return;
 		}
 		this.pendingChromeRebuild = false;
+		clearTimeout(this.chromeRebuildTimer);
+		const slideList = () =>
+			this.lifecycle.chrome.root.querySelector('[data-pptx-chrome="slide-list"]');
+		const scrolledTo = slideList()?.scrollTop ?? 0;
+		const keepRailFocus = railHasFocus(slideList());
 		this.remountChrome();
 		this.editor.attachChrome();
 		this.setupContextMenu();
 		this.setupAiChat();
 		this.sessions.remountUi();
 		this.renderer.renderAll();
+		// The new list starts at the current slide; the user may have scrolled away from it.
+		const list = slideList();
+		if (list) {
+			list.scrollTop = scrolledTo;
+			if (keepRailFocus) {
+				focusCurrentRow(list);
+			}
+		}
 	}
 
 	private remountChrome(): void {
