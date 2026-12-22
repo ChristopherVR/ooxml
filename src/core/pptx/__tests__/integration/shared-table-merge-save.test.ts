@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 
+import { REMOTE_EDIT_DROPPED } from '../../editor/render/collaboration-remote-values';
 import { spansFit } from '../../editor/render/collaboration-table-spans';
 import { rebaseSlides } from '../../editor/render/collaboration-rebase';
 import { mergeCells } from '../../editor/render/table-merge';
@@ -74,7 +75,7 @@ it.each<[string, Change, Change]>([
 	['a block, a column in it', block, addColumn(1)],
 	['a block, a row in it', block, addRow(2)],
 	['a block, a row above it', block, addRow(1)],
-])('saves valid spans: %s', async (_name, one, other) => {
+])('saves valid spans: %s', async (name, one, other) => {
 	const zip = await JSZip.loadAsync(readFileSync(fixture));
 	zip.file('ppt/slides/slide1.xml', SLIDE);
 	const bytes = await zip.generateAsync({ type: 'arraybuffer' });
@@ -94,7 +95,8 @@ it.each<[string, Change, Change]>([
 						: element,
 				),
 			}));
-		const saved = await handler.save(rebaseSlides(slides, change(mine), change(theirs)));
+		const merged = rebaseSlides(slides, change(mine), change(theirs));
+		const saved = await handler.save(merged);
 		const xml = await (await JSZip.loadAsync(saved)).file('ppt/slides/slide1.xml')!.async('string');
 		const columns = [...xml.matchAll(/<a:gridCol\b/gu)].length;
 		const rows = [...xml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/gu)].map(([, row]) => ({
@@ -116,7 +118,12 @@ it.each<[string, Change, Change]>([
 		expect(rows.every((row) => row.cells.length === columns)).toBeTruthy();
 		expect(spansFit(rows)).toBeTruthy();
 		const text = rows.flatMap((row) => row.cells.map((item) => item.text)).join(' ');
-		if (mine === one || xml.includes('Span=')) {
+		const isMerged = xml.includes('Span=');
+		if (name.includes('gone') && !isMerged) {
+			// The shared table stays, without the row, and a notice says that the merge was left out.
+			expect(text).not.toMatch(/2A/u);
+			expect(merged[0]!.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED }]);
+		} else if (mine === one || isMerged) {
 			// The cells one of them merged still say what they said.
 			expect(text).toMatch(/2A/u);
 		}
