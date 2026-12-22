@@ -1,6 +1,6 @@
 import type JSZip from 'jszip';
 import { deepEqual } from '../../opc/model-equality';
-import type { Workbook } from '../model';
+import type { CellRange, Workbook } from '../model';
 import { nearestVisible } from '../workbook';
 import { RT } from './ids';
 import { Cursor, readRecords, type XlsbRecord } from './records';
@@ -20,6 +20,8 @@ import {
 
 export interface LayoutEdits extends DimensionEdits {
 	panes?: PaneEdit;
+	/** The sheet's merged ranges, when they changed. */
+	merges?: readonly CellRange[];
 }
 
 /** Compute settings edits against the source records. The remaining model
@@ -52,14 +54,17 @@ export function binarySettings(base: Workbook, book: Workbook) {
 		const result = comparableSheet(old, sheet);
 		const size = dimensions(old, sheet);
 		const panes = panesChanged(old.view, sheet.view);
-		if (size || panes) {
+		const merges = deepEqual(old.merges, sheet.merges) ? undefined : sheet.merges;
+		if (size || panes || merges) {
 			layout.set(i, {
 				rows: size?.rows ?? new Map(),
 				...(size?.columns && { columns: size.columns }),
+				...(merges && { merges }),
 				...(panes && { panes: { before: old.view, after: sheet.view } }),
 			});
 			result.rowInfo = old.rowInfo;
 			result.columns = old.columns;
+			result.merges = old.merges;
 		}
 		return result;
 	});

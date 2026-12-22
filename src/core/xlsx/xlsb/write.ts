@@ -16,6 +16,7 @@ import { RowDescent } from './write-row-descent';
 import { cellRecord } from './write-record';
 import { binarySettings, type LayoutEdits } from './write-settings';
 import { patchColumns } from './write-dimensions';
+import { patchMerges } from './write-merges';
 import { patchPanes } from './write-panes';
 import { requireBinaryOwners } from './write-owners';
 import { newCellRecord, replaceCellRecord } from './write-cell';
@@ -181,6 +182,8 @@ function patchSheet(
 	let count = 0;
 	for (const cells of edits.values()) count += cells.size;
 	if (inTable || !additions.complete || count !== seen.size + inserted) refuse();
+	// Last: the collection follows the cell table, and edits are recorded in file order.
+	if (layout?.merges) patchMerges(input, bytes, records, layout.merges, max - growth - inserted);
 }
 
 export async function writeBinaryPackage(
