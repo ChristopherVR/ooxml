@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
+import { parseLayout } from './section-part-data';
 
 interface MarkAuthor {
 	author: string;
@@ -14,13 +15,9 @@ function trackableMark(doc: Node, node: Node, pos: number): boolean {
 }
 
 function endsSection(doc: Node, node: Node): boolean {
-	if (typeof doc.attrs.sections !== 'string') return false;
-	try {
-		const sections = JSON.parse(doc.attrs.sections) as { endsAtBlockId?: string }[];
-		return sections.some((section) => section.endsAtBlockId === node.attrs.id);
-	} catch {
-		return true;
-	}
+	return Boolean(
+		parseLayout(doc.attrs.sections)?.some((section) => section.endsAtBlockId === node.attrs.id),
+	);
 }
 
 /** Positions of the paragraphs whose marks (closing tokens) lie inside `from`..`to`. */

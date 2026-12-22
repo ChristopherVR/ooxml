@@ -2,7 +2,7 @@ import { Plugin } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
 import { type DocumentModel, type SectionProperties, sectionsOf } from 'ooxml-core/docx';
-import { expectDefined } from 'ooxml-core/docx/ui';
+import { expectDefined, sectionLayoutOf } from 'ooxml-core/docx/ui';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 
 // Kept here so the editor's section modules have one place to import it from.
@@ -80,8 +80,7 @@ export function sectionBreaksPlugin(locale: () => EditorLocale) {
 	return new Plugin({
 		props: {
 			decorations(state) {
-				const json = state.doc.attrs.sections;
-				const sections: SectionProperties[] = typeof json === 'string' ? JSON.parse(json) : [];
+				const sections = sectionLayoutOf(state.doc);
 				if (sections.length < 2) return null;
 				const labels = new Map<string, string>();
 				const current = locale();

@@ -3,6 +3,7 @@ import type { Transaction } from 'prosemirror-state';
 import { createDocument, type Paragraph, type Revision } from '../model';
 import { resolveParagraphMark } from '../revision-commands';
 import { paragraphAttrs, paragraphFromAttrs } from './paragraph-attributes';
+import { parseLayout } from './section-part-data';
 
 export function paragraphMarkRevision(node: Node): Revision | undefined {
 	const revision = node.attrs.markRevision as Revision | undefined;
@@ -31,11 +32,11 @@ export function resolveParagraphMarkRange(
 	const nextPos = pos + node.nodeSize;
 	const $next = tr.doc.resolve(nextPos);
 	const following = $next.nodeAfter;
-	if (!keepBreak && typeof tr.doc.attrs.sections === 'string') {
-		const sections = JSON.parse(tr.doc.attrs.sections) as { endsAtBlockId?: string }[];
-		if (sections.some((section) => section.endsAtBlockId === current.id))
-			throw new Error('Cannot resolve a paragraph mark across a section boundary.');
-	}
+	if (
+		!keepBreak &&
+		parseLayout(tr.doc.attrs.sections)?.some((section) => section.endsAtBlockId === current.id)
+	)
+		throw new Error('Cannot resolve a paragraph mark across a section boundary.');
 	const blocks = [current];
 	if (following?.type.name === 'paragraph')
 		blocks.push(paragraphFromAttrs(following.attrs, String(following.attrs.id), []));

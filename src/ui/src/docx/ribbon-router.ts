@@ -21,8 +21,6 @@ import { applyParagraphFormat, readParagraphFormat } from './paragraph-format';
 import { selectAll } from 'prosemirror-commands';
 import { toggleFormatPainter } from './format-painter';
 import { withHeaderFooterDistance } from './header-footer-position';
-import { closeHistory } from 'prosemirror-history';
-import { sectionLayoutJson } from 'ooxml-core/docx';
 import { loadWordReferences, loadWordTableTools } from 'ooxml-core/docx/ui';
 import { applyFontFormat } from './font-format';
 import { referencesReason } from './references-ribbon';
@@ -105,7 +103,7 @@ export function routeRibbonAction(
 		return;
 	}
 	if (action.type === 'mailings') {
-		if (core.loading || !core.host.canEditOutsideBody()) return;
+		if (core.loading || !core.canEditAlone()) return;
 		const generation = core.loadGeneration;
 		const view = core.view;
 		void import('./mailings/controller')
@@ -189,14 +187,9 @@ export function routeRibbonAction(
 	else if (action.type === 'headerFooterLink') parts.toggleLink();
 	else if (action.type === 'headerFooterPosition') {
 		const context = parts.headerFooterContext();
-		if (!context || !core.view?.editable || core.readOnly || core.collab.client) return;
-		const next = withHeaderFooterDistance(core.model, context.index, action.kind, action.inches);
-		if (next !== core.model)
-			core.view.dispatch(
-				closeHistory(core.view.state.tr).setDocAttribute(
-					'sections',
-					sectionLayoutJson(next.sections!),
-				),
+		if (context)
+			pages.changeHeaderFooter((model) =>
+				withHeaderFooterDistance(model, context.index, action.kind, action.inches),
 			);
 	} else if (action.type === 'headerFooterClose')
 		parts.closeHeaderFooter(shell.canvas, shell.paper);

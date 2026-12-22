@@ -16,11 +16,11 @@ export function sectionLayoutJson(sections: SectionProperties[]): string {
  * whose ending paragraph no longer exists are dropped (deleting a break merges sections).
  */
 export function sectionsFromLayout(
-	json: string,
+	json: string | SectionProperties[],
 	prior: SectionProperties[] | undefined,
 	blocks: Block[],
 ): SectionProperties[] {
-	const layout = JSON.parse(json) as SectionProperties[];
+	const layout = typeof json === 'string' ? (JSON.parse(json) as SectionProperties[]) : json;
 	const order = new Map(blocks.map((block, index) => [block.id, index]));
 	const priorSections = prior ?? [];
 	const endOf = (section: SectionProperties, index: number, list: SectionProperties[]) =>

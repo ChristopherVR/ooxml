@@ -1,6 +1,8 @@
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { DocAttrStep, type Step } from 'prosemirror-transform';
 import type { Revision, SectionProperties } from '../model';
+import { ListAttrStep } from './list-step';
+import { sectionLayoutOf } from './section-part-data';
 import { priorSectionProperties, SECTION_ELEMENT_KEYS } from '../property-revisions';
 
 /** Document attributes a page setup change writes along with the section layout. */
@@ -18,8 +20,6 @@ const PAGE_ATTRIBUTES = new Set([
 /** Section fields whose changes Word records as a section property revision. */
 const TRACKED = Object.values(SECTION_ELEMENT_KEYS).flat();
 
-const parse = (json: unknown): SectionProperties[] =>
-	typeof json === 'string' ? (JSON.parse(json) as SectionProperties[]) : [];
 const value = (item: unknown) => JSON.stringify(item ?? null);
 
 /**
@@ -75,8 +75,8 @@ export function trackSectionFormatting(
 		!steps.every((step) => step instanceof DocAttrStep && PAGE_ATTRIBUTES.has(step.attr))
 	)
 		return null;
-	const before = parse(oldState.doc.attrs.sections);
-	const after = parse(newState.doc.attrs.sections);
+	const before = sectionLayoutOf(oldState.doc);
+	const after = sectionLayoutOf(newState.doc);
 	if (!after.length) return null;
 	let edited = false;
 	const sections = after.map((section) => {
@@ -91,5 +91,5 @@ export function trackSectionFormatting(
 		return next;
 	});
 	if (!edited) return null;
-	return newState.tr.setDocAttribute('sections', JSON.stringify(sections));
+	return newState.tr.step(new ListAttrStep('sections', JSON.stringify(sections)));
 }

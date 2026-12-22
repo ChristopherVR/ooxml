@@ -91,8 +91,7 @@ export function buildReferences(panel: HTMLElement): void {
 }
 
 export function referencesReason(core: EditorCore, key: ReferencesCommand) {
-	if (core.loading || !core.view?.editable || !core.host.canEditOutsideBody())
-		return 'references.unavailable';
+	if (core.loading || !core.view?.editable || !core.canEditAlone()) return 'references.unavailable';
 	const { $from, $to } = core.view.state.selection;
 	if (key === 'markEntry' || key === 'markAuthority' || key === 'citation')
 		return !$from.sameParent($to) || $from.parent.type.name !== 'paragraph'

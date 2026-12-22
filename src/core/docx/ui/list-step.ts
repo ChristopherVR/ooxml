@@ -1,10 +1,16 @@
-// Notes, comment threads, headers and footers are whole lists in one document attribute. In a step
-// session a step sets the whole list, for others too, but undoing it takes back only the entries it
+// Notes, comment threads, headers, footers and page setup are whole lists in one document attribute.
+// In a step session a step sets the whole list, for others too, but undoing it takes back only the entries it
 // changed: what co-authors did to the others meanwhile stays.
 import type { Node } from 'prosemirror-model';
-import { DocAttrStep, type Step, type StepResult, type Transform } from 'prosemirror-transform';
+import {
+	DocAttrStep,
+	StepMap,
+	type Step,
+	type StepResult,
+	type Transform,
+} from 'prosemirror-transform';
 import { parseJson } from './note-data';
-import { sectionPartLists } from './section-part-data';
+import { sectionLayoutLists, sectionPartLists } from './section-part-data';
 
 export type Entry = { id: string; parentId?: unknown };
 export type Lists = Record<string, Entry[]>;
@@ -15,7 +21,7 @@ export interface ListCodec {
 	write(lists: Lists, latest?: Iterable<string>): string;
 }
 
-export const LIST_ATTRIBUTES = ['noteParts', 'commentThreads', 'sectionParts'] as const;
+export const LIST_ATTRIBUTES = ['noteParts', 'commentThreads', 'sectionParts', 'sections'] as const;
 type ListAttribute = (typeof LIST_ATTRIBUTES)[number];
 const isListAttribute = (attr: string): attr is ListAttribute =>
 	LIST_ATTRIBUTES.some((name) => name === attr);
@@ -25,12 +31,17 @@ const KEYS: Record<ListAttribute, RegExp> = {
 	noteParts: /^(foot|end)notes:/,
 	commentThreads: /^:/,
 	sectionParts: /^(ends|headers|footers):/,
+	sections: /^\w+:/,
 };
 /** Those of `keys` that name an entry of the list. */
 export const entryKeys = (attr: ListAttribute, keys: Iterable<unknown>): string[] =>
 	[...keys].filter((key): key is string => typeof key === 'string' && KEYS[attr].test(key));
 
-const isEntry = (value: unknown): value is Entry => typeof (value as Entry | null)?.id === 'string';
+/** The name of the list an entry's key is of. */
+export const listNameOf = (key: string): string => key.slice(0, key.indexOf(':'));
+
+export const isEntry = (value: unknown): value is Entry =>
+	typeof (value as Entry | null)?.id === 'string';
 
 /** Lists by name: one that a peer names `constructor` is a list like any other. */
 export const noLists = (): Lists => Object.create(null) as Lists;
@@ -48,7 +59,7 @@ const LISTS: ListCodec = {
 	write: (lists) => JSON.stringify(lists[''] ?? lists),
 };
 export const codecOf = (attr: string): ListCodec =>
-	attr === 'sectionParts' ? sectionPartLists : LISTS;
+	attr === 'sectionParts' ? sectionPartLists : attr === 'sections' ? sectionLayoutLists : LISTS;
 
 /**
  * `entries` with the comments that ones among them answer, taken from `all` where they are gone:
@@ -138,13 +149,14 @@ export class ListAttrStep extends DocAttrStep {
 
 	/** The same step, with the list it changes as it really was. */
 	over(earlier: unknown): ListAttrStep {
-		const step = this.create(this.value, this.base, this.own);
+		const step = new ListAttrStep(this.attr, this.value, this.base, this.own);
 		step.earlier = earlier;
 		return step;
 	}
 
-	protected create(value: unknown, base?: unknown, own?: ReadonlySet<string>): ListAttrStep {
-		return new ListAttrStep(this.attr, value, base, own);
+	/** The document's start stays where it is; saying so lets history join typing in a note or header. */
+	override getMap(): StepMap {
+		return this.attr.endsWith('Parts') ? new StepMap([0, 0, 0]) : StepMap.empty;
 	}
 
 	private result(current: unknown): unknown {
@@ -159,7 +171,7 @@ export class ListAttrStep extends DocAttrStep {
 
 	override invert(doc: Node): ListAttrStep {
 		const current: unknown = doc.attrs[this.attr];
-		return this.create(this.earlier ?? current, this.result(current), this.own);
+		return new ListAttrStep(this.attr, this.earlier ?? current, this.result(current), this.own);
 	}
 
 	/**
@@ -172,7 +184,7 @@ export class ListAttrStep extends DocAttrStep {
 		const changed = changedEntries(this.attr, current, value);
 		// An undo leaves entries alone that somebody changed since: it is not about those.
 		const own = this.own && new Set([...changed].filter((key) => this.own!.has(key)));
-		const step = this.create(value, undefined, own ?? changed);
+		const step = new ListAttrStep(this.attr, value, undefined, own ?? changed);
 		step.rounds = this.rounds;
 		return step;
 	}

@@ -1,23 +1,14 @@
 import type { Block, SectionProperties } from '../index';
+import type { Transaction } from 'prosemirror-state';
 import { sectionLayoutJson, sectionsFromLayout } from '../index';
-import { StepMap } from 'prosemirror-transform';
+import { idInRange, randomIdSource } from '../../opc/reproducible';
 import { ListAttrStep } from './list-step';
 import { parseSectionParts } from './section-part-data';
 
-/** Identity mapping at the document boundary lets history group consecutive part-content edits. */
+/** Sets the headers and footers. */
 export class SectionPartsStep extends ListAttrStep {
 	constructor(value: unknown, base?: unknown, own?: ReadonlySet<string>) {
 		super('sectionParts', value, base, own);
-	}
-	protected override create(
-		value: unknown,
-		base?: unknown,
-		own?: ReadonlySet<string>,
-	): SectionPartsStep {
-		return new SectionPartsStep(value, base, own);
-	}
-	override getMap(): StepMap {
-		return new StepMap([0, 0, 0]);
 	}
 }
 
@@ -31,6 +22,33 @@ export function sectionPartsJson(sections: SectionProperties[] | undefined): str
 		})),
 	);
 }
+
+/**
+ * Adds the steps for what is new in the page setup, headers and footers of `sections` to `tr`. In a
+ * document that is `shared`, a part they add gets a name drawn at random: counted from the parts
+ * there are, two people's new parts would have one name, and so be one part.
+ */
+export function setSections(
+	tr: Transaction,
+	sections: SectionProperties[] | undefined,
+	shared: boolean,
+): void {
+	const layout = sections ? sectionLayoutJson(sections) : null;
+	if (layout !== tr.doc.attrs.sections) tr.step(new ListAttrStep('sections', layout));
+	const before = String(tr.doc.attrs.sectionParts);
+	const names = new Map<string, string>();
+	const parts = sectionPartsJson(sections).replace(
+		/("partName":"word\/(?:head|foot)er)\d+\.xml"/g,
+		(name, stem) => {
+			if (!shared || before.includes(name)) return name;
+			if (!names.has(name))
+				names.set(name, `${stem}${idInRange(randomIdSource, 1000, 2 ** 31)}.xml"`);
+			return names.get(name)!;
+		},
+	);
+	if (parts !== before) tr.step(new SectionPartsStep(parts));
+}
+
 export function restoreSectionParts(
 	layout: SectionProperties[],
 	json: string,
@@ -43,7 +61,11 @@ export function restoreSectionParts(
 		const { headers: _headers, footers: _footers, ...geometry } = layout[i] ?? base;
 		return { ...geometry, ...part };
 	});
-	return sectionsFromLayout(sectionLayoutJson(layout), sources, blocks);
+	return sectionsFromLayout(
+		layout.map(({ headers: _headers, footers: _footers, ...section }) => section),
+		sources,
+		blocks,
+	);
 }
 
 /** Prevents an in-place editor from being torn down by its own forwarded transaction. */

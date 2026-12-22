@@ -2899,24 +2899,27 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       change is on its way keeps what they did last (`docx/ui/shared-lists.ts`), except where only
       an editor that joined or reloaded in between could put it back: that one does not know what
       was confirmed before.
-      Editors of an earlier version still read the notes (`docx/ui/yjs-note-parts.ts`,
+      Editors of an earlier version still read the notes (`docx/ui/yjs-shared-list.ts`,
       `docx/ui/list-step.ts`, `docx/ui/collaboration-merge.ts`,
       `src/ui/src/docx/collaboration-notes.test.ts`, `collaboration-note-seeds.test.ts`, `collaboration-in-flight.test.ts`,
       `docx/ui/shared-lists.test.ts`).
-- [ ] **P1** Collaboration covers the body, comments and notes. Editing headers and footers, page
-      setup and section breaks is off while others edit too, and so are table commands; two people
-      editing one note at once keep the later version of it, and there are no mentions. The steps
-      for headers and footers that a host sends itself merge one by one, but two new parts of the
-      same name become one, with the later text. A step session whose server or editors are of an
-      earlier version can still lose a change that crosses another one: steps say what they are
-      about only from this version on, and two editors of an earlier version can go on correcting
-      each other. In a room, deleting a comment hides an answer written at the same time until the
-      deletion is undone, and typing within half a second of a command that ends only the local
-      history group (the Font dialog, for one) can join its undo step.
-      Of what a co-author's editor puts in a note, header or footer, only the value itself that a
-      save would refuse is left out (`docx/ui/story-data.ts`): a tracked change with a bad date
-      stays a tracked change, without the date. But nobody is told (Excel and PowerPoint show
-      `LEFT_OUT_MESSAGE`); a picture there whose image never arrives, a new header part with a name
+- [ ] **P1** Collaboration covers the body, comments, notes, headers, footers, page setup and
+      section breaks, each header, break and setting on its own (`docx/ui/yjs-shared-list.ts`,
+      `docx/ui/section-part-data.ts`, `src/ui/src/docx/collaboration-sections.test.ts`). Two people
+      editing one note, header or footer at once keep one version of its text, and there are no
+      mentions. Of the table commands only adding a row to a table without merged cells works while
+      others edit too; deleting, merging and splitting cells, columns and distributing them stay
+      off, with the reason, as they could take a co-author's text away. Mail merge, themes and
+      reference tables stay off too. A step session whose server or editors are of an earlier
+      version can still lose a change that crosses another one: steps say what they are about only
+      from this version on, and two editors of an earlier version can go on correcting each other.
+      In a room, deleting a comment hides an answer written at the same time until the deletion is
+      undone, and typing within half a second of a command that ends only the local history group
+      (the Font dialog, for one) can join its undo step.
+      Of what a co-author's editor puts in a note, header, footer or page setup, only the value
+      itself that a save would refuse is left out (`docx/ui/story-data.ts`): a tracked change with a
+      bad date stays a tracked change, without the date, and the editor says so once in a session
+      (`document-warning`). A picture there whose image never arrives, a new header part with a name
       the writer does not take, and bad values in the body, still stop the save.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
       commands within a group, keeps the layout on this device across sessions

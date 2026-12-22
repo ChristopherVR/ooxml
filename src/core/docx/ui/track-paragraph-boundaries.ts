@@ -3,6 +3,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
 import { parsePropertiesSnapshot, propertiesSignature } from '../revision-properties';
 import { children, first } from '../xml';
+import { parseLayout } from './section-part-data';
 
 function sourceProperties(value: unknown): unknown {
 	if (typeof value !== 'string' || !value) return value;
@@ -32,17 +33,13 @@ function safeParagraph(node: Node, allowInsertion = false): boolean {
 }
 
 function endsSection(state: EditorState, node: Node): boolean {
-	if (typeof state.doc.attrs.sections !== 'string') return false;
-	try {
-		const sections = JSON.parse(state.doc.attrs.sections) as { endsAtBlockId?: string }[];
-		return sections.some(
-			(section, index) =>
+	return Boolean(
+		parseLayout(state.doc.attrs.sections)?.some(
+			(section, index, sections) =>
 				section.endsAtBlockId === node.attrs.id &&
 				(index < sections.length - 1 || state.doc.lastChild !== node),
-		);
-	} catch {
-		return true;
-	}
+		),
+	);
 }
 
 function sameProperties(first: Node, second: Node): boolean {

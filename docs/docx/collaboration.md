@@ -32,11 +32,12 @@ There is also a [single-page demo](/demo/collaboration.html){target="_self"} wit
 
 ## What is and is not supported
 
-| Supported                                                                     | Not supported                                                                    |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Ordered, validated ProseMirror step batches through an authority              | A hosted server, networking, authentication or persistence (the host owns these) |
-| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles, numbering definitions and the text of one note     |
-| A reference in-memory authority for tests and the local demo                  | Structural table commands while collaborating                                    |
+| Supported                                                                     | Not supported                                                                                       |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Ordered, validated ProseMirror step batches through an authority              | A hosted server, networking, authentication or persistence (the host owns these)                    |
+| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles, numbering definitions and the text of one note, header or footer      |
+| Notes, headers, footers, page setup and section breaks, entry by entry        | Table commands other than adding a row; mail merge, themes and reference tables while collaborating |
+| A reference in-memory authority for tests and the local demo                  |                                                                                                     |
 
 ## Yjs mode
 
@@ -121,9 +122,32 @@ host-owned session. Destroy that session when the host leaves the room.
 
 Read-only editors and viewer roles receive remote updates while blocking local
 document writes. Client roles are advisory: enforce authorization in the server
-or provider as well. Editing outside the body and structural table commands
-remain disabled. Page and section attributes are preserved and synchronized,
-but multi-story collaboration and a complete package bootstrap are unfinished.
+or provider as well. A complete package bootstrap is unfinished.
+
+### Headers, footers, page setup and tables
+
+Both modes share headers, footers and page setup one entry at a time: each header
+or footer of a section, each section break and each setting of a section. The size
+and orientation of a page count as one setting, and so does its line numbering.
+Changes to different entries are all kept. Of two changes to the same entry at the
+same time one stays, the same one for everybody, so two people typing in one header,
+footer or note at once keep one version of its text. A header that several sections
+use has one text in all of them. A new header or footer part gets a random name
+(`word/header1839201746.xml`), so parts made at the same time stay apart. Undo takes
+back one's own changes only. An open header, footer or note stays open and shows what
+a co-author changed in it.
+
+In a table a row can be added above or below while others edit too, unless the table
+has merged cells. Every other table command is off, with its reason: it would build
+the table anew or take cells out, and with them what a co-author is typing there.
+Undoing an added row removes the text others typed in it.
+
+What a co-author's editor sends for a note, header, footer or page setup is checked.
+A value the document cannot hold is left out, and the editor says so once in a session
+with a `document-warning` event. Values in the body are not checked this way yet.
+
+Editors of an earlier version can stay in the room. They read these lists whole, and
+what they change is taken over entry by entry.
 
 New Yjs rooms also share comment anchors, replies, resolution and deletion through
 the existing review pane. The creator seeds the loaded comments. Each comment has
@@ -246,7 +270,7 @@ Paragraph and table IDs are document content and travel in ProseMirror steps. Fo
 
 ## Authority responsibilities and limits
 
-The application host owns transport, authentication and authorization, durable storage, snapshot distribution, client identity, reconnect policy, and export timing. The in-memory authority is useful for tests and a local demo, not as a multi-process or production server. DOCX export should use a canonical, sufficiently synchronized model if the application needs shared-save semantics; this library does not coordinate file locks or simultaneous exports. A host that saves a model it built itself from `CollaborationAuthority.doc` or `WordYjsCollaboration` passes it through `withOwnMarkup(model, ownMarkup(startingModel))` from `ooxml-core/docx/ui` first, as the editor does: markup that saving copies as it is stays only where the starting document had it. So someone who joins a document that its host made with Compare saves the SmartArt and unknown objects that the comparison brought in as their text, and an equation that holds more than a formula, such as a link, as its text; the host's own file keeps them. Remote peers receive only schema-supported ProseMirror steps, and the authority validates those steps before accepting them. Structural table commands are disabled during collaboration because the current table editor replaces table structure as a whole; granular cell-level transactions are needed before enabling those commands safely.
+The application host owns transport, authentication and authorization, durable storage, snapshot distribution, client identity, reconnect policy, and export timing. The in-memory authority is useful for tests and a local demo, not as a multi-process or production server. DOCX export should use a canonical, sufficiently synchronized model if the application needs shared-save semantics; this library does not coordinate file locks or simultaneous exports. A host that saves a model it built itself from `CollaborationAuthority.doc` or `WordYjsCollaboration` passes it through `withOwnMarkup(model, ownMarkup(startingModel))` from `ooxml-core/docx/ui` first, as the editor does: markup that saving copies as it is stays only where the starting document had it. So someone who joins a document that its host made with Compare saves the SmartArt and unknown objects that the comparison brought in as their text, and an equation that holds more than a formula, such as a link, as its text; the host's own file keeps them. Remote peers receive only schema-supported ProseMirror steps, and the authority validates those steps before accepting them. Of the structural table commands only adding a row works during collaboration, because the others replace the table as a whole; granular cell-level transactions are needed before enabling them safely.
 
 Supported inline picture, break and note links are carried by run attributes,
 so importing or editing them does not depend on element marks that Yjs drops.

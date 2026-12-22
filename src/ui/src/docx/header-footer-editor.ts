@@ -1,5 +1,6 @@
 import { EditorState, type Plugin, type Transaction } from 'prosemirror-state';
 import { EditorView, type EditorProps } from 'prosemirror-view';
+import type { Node as DocumentNode } from 'prosemirror-model';
 import { history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import {
@@ -10,6 +11,7 @@ import {
 	type ReviewDisplayMode,
 } from 'ooxml-core/docx';
 import { pastedFieldsPlugin, positionalTabInputPlugin } from 'ooxml-core/docx/ui';
+import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapter';
 import { editorKeymap } from './editor-commands';
 import { focusView } from './focus-view';
@@ -39,7 +41,8 @@ export interface InlineEditorOptions {
 	keepOpenWithin?(): (Element | undefined)[];
 	/** Header/footer editors share the body document's undo stack. Notes may keep local history. */
 	history?(key: 'undo' | 'redo'): boolean;
-	registerClose?(close: () => void): void;
+	/** `show` puts a co-author's content in the open editor, without storing it again. */
+	registerClose?(close: () => void, show: (blocks: Block[]) => void): void;
 }
 
 export interface HeaderFooterEditingOptions {
@@ -48,7 +51,7 @@ export interface HeaderFooterEditingOptions {
 	content(slot: HeaderFooterSlotName): HeaderFooterContent | undefined;
 	/** Called with the slot's new blocks after every edit. */
 	change(slot: HeaderFooterSlotName, blocks: Block[]): void;
-	/** Header/footer editing is off in Viewing mode and during collaboration. */
+	/** Header/footer editing is off in Viewing mode and where protection locks them. */
 	editable(blocks: readonly Block[]): boolean;
 }
 
@@ -72,6 +75,23 @@ export function attachHeaderFooterEditing(
 				openEditor(slot, body, name, content, options);
 		});
 	}
+}
+
+/** Changes only what differs from `next`, so that the caret and the text around it stay. */
+function contentStep(state: EditorState, next: DocumentNode): Transaction | undefined {
+	const start = state.doc.content.findDiffStart(next.content);
+	const end = state.doc.content.findDiffEnd(next.content);
+	if (start === null || !end) return undefined;
+	const overlap = Math.max(0, start - Math.min(end.a, end.b));
+	let tr = state.tr;
+	try {
+		tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap));
+	} catch {
+		tr = state.tr;
+	}
+	if (!tr.doc.content.eq(next.content))
+		tr = state.tr.replaceWith(0, state.doc.content.size, next.content);
+	return tr.setMeta(REMOTE_TRANSACTION_META, true).setMeta('addToHistory', false);
 }
 
 /**
@@ -123,7 +143,7 @@ export function openBlocksEditor(
 			const applied = view.state.apply(transaction);
 			const repaired = assignMissingParagraphIds(applied);
 			view.updateState(repaired ? applied.apply(repaired) : applied);
-			if (!transaction.docChanged) return;
+			if (!transaction.docChanged || transaction.getMeta(REMOTE_TRANSACTION_META)) return;
 			model = docToModel(view.state.doc, model);
 			change(structuredClone(model.blocks));
 		},
@@ -151,7 +171,11 @@ export function openBlocksEditor(
 		if (!host.contains(next) && !keepOpen) close();
 	});
 	options.activate?.(view);
-	options.registerClose?.(close);
+	options.registerClose?.(close, (shown) => {
+		model = { ...model, blocks: structuredClone(shown) };
+		const tr = contentStep(view.state, modelToDoc(model));
+		if (tr) view.dispatch(tr);
+	});
 	focusView(view);
 }
 

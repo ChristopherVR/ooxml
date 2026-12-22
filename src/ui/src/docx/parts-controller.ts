@@ -1,7 +1,8 @@
 import type { Block, DocumentModel, Note, NoteSelection, ReviewDisplayMode } from 'ooxml-core/docx';
 import type { FindStory } from 'ooxml-core/docx/ui';
 import { TextSelection, type Plugin } from 'prosemirror-state';
-import { closeHistory, undo, redo } from 'prosemirror-history';
+import { closeHistory } from 'prosemirror-history';
+import { editorRedo, editorUndo } from './editor-commands';
 import { runStylesPlugin } from './run-styles';
 import { paragraphStylesPlugin } from './paragraph-styles';
 import { reviewDisplayPlugin } from './review-display';
@@ -23,9 +24,9 @@ import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import {
 	hasEditableText,
 	HEADER_FOOTER_INPUT,
+	isSharedDocument,
 	rangeAllows,
-	sectionPartsJson,
-	SectionPartsStep,
+	setSections,
 	type EditingUser,
 } from 'ooxml-core/docx/ui';
 import { trackChangesPlugin } from './track-changes-mode';
@@ -71,7 +72,14 @@ export class PartsController {
 	private notesEl?: HTMLElement | undefined;
 	private active?: EditorView | undefined;
 	private activeNote?: { kind: NoteKind; id: string } | undefined;
+	/** The open note's number is drawn beside its editor, not in it. */
+	private noteMarkApart = false;
 	private closeActive?: (() => void) | undefined;
+	private showInActive?: ((blocks: Block[]) => void) | undefined;
+	/** The block that the section of the open header or footer ends at; undefined for the last. */
+	private shownEnd?: string | undefined;
+	/** The previews lack what a co-author did while a story was open. */
+	private outdated = false;
 	private headerContext?: { kind: 'headers' | 'footers'; slot: HeaderFooterSlotName } | undefined;
 	private shownSection = 0;
 	private renderingContext?: HeaderFooterContext | undefined;
@@ -180,6 +188,7 @@ export class PartsController {
 				activate: (view) => {
 					base.activate?.(view);
 					this.activeNote = { kind: story.kind, id: story.id };
+					this.noteMarkApart = true;
 					story.opened?.(view);
 				},
 				deactivate: (view) => {
@@ -231,10 +240,10 @@ export class PartsController {
 			context.slot,
 			!linked,
 		);
-		if (next !== model)
-			view.dispatch(
-				closeHistory(view.state.tr).step(new SectionPartsStep(sectionPartsJson(next.sections))),
-			);
+		if (next === model) return;
+		const tr = closeHistory(view.state.tr);
+		setSections(tr, next.sections, isSharedDocument(view.state));
+		view.dispatch(tr);
 	}
 
 	/**
@@ -284,12 +293,14 @@ export class PartsController {
 			keepOpenWithin: () => this.host.keepOpenWithin(),
 			activate: (view) => {
 				this.active = view;
+				this.shownEnd = this.host.model().sections?.slice(0, -1)[this.shownSection]?.endsAtBlockId;
 				if (header) this.host.view()?.dispatch(closeHistory(this.host.view()!.state.tr));
 			},
 			deactivate: (view) => {
 				if (this.active === view) {
 					this.active = undefined;
 					this.activeNote = undefined;
+					this.noteMarkApart = false;
 					this.closeActive = undefined;
 				}
 				if (header) {
@@ -298,8 +309,9 @@ export class PartsController {
 					this.host.refreshControls?.();
 				}
 			},
-			registerClose: (close) => {
+			registerClose: (close, show) => {
 				this.closeActive = close;
+				this.showInActive = show;
 			},
 			...(header ? { history: (key: 'undo' | 'redo') => this.runHistory(key) } : {}),
 		};
@@ -308,15 +320,50 @@ export class PartsController {
 	/** Header/footer typing and insertion use the body history; notes retain their local stack. */
 	runHistory(key: 'undo' | 'redo'): boolean {
 		const view = this.host.view();
-		return !!view?.editable && (key === 'undo' ? undo : redo)(view.state, view.dispatch);
+		return (
+			!!view?.editable &&
+			(key === 'undo' ? editorUndo : editorRedo)(view.state, view.dispatch, view)
+		);
 	}
 	usesBodyHistory(): boolean {
 		return !!this.headerContext;
 	}
 
 	syncSection(canvas?: HTMLElement, paper?: HTMLElement): void {
-		if (!this.active && this.shownSection !== (this.host.sectionIndex?.() ?? 0))
+		if (!this.active && (this.outdated || this.shownSection !== (this.host.sectionIndex?.() ?? 0)))
 			this.render(canvas, paper);
+	}
+
+	/** The content of the open story as the document now has it, undefined when it has none. */
+	private activeBlocks(): Block[] | undefined {
+		const model = this.host.model();
+		if (this.headerContext) {
+			const sections = model.sections ?? [];
+			const index =
+				this.shownEnd === undefined
+					? sections.length - 1
+					: sections.findIndex((section) => section.endsAtBlockId === this.shownEnd);
+			if (index < 0) return undefined;
+			this.shownSection = index;
+			const { kind, slot } = this.headerContext;
+			return effectiveHeaderFooter(model, index, kind, slot)?.blocks;
+		}
+		const note = this.activeNote;
+		return model[note?.kind === 'endnote' ? 'endnotes' : 'footnotes']?.find(
+			({ id }) => id === note?.id,
+		)?.blocks;
+	}
+
+	/**
+	 * Shows headers, footers and notes that a co-author changed. An open one stays open, with their
+	 * change in it; the previews that came or went are built once it closes.
+	 */
+	showChanges(canvas: HTMLElement | undefined, paper: HTMLElement | undefined): void {
+		const blocks = this.active && this.activeBlocks();
+		if (!blocks) return this.render(canvas, paper);
+		this.showInActive?.(this.noteMarkApart ? withoutMark(blocks).editable : blocks);
+		this.repaintPreviews();
+		this.outdated = true;
 	}
 
 	/** Rebuilds the header/footer/note previews and wires in-place editing. */
@@ -326,6 +373,7 @@ export class PartsController {
 		keepEditor = false,
 	): void {
 		if (!canvas || !paper) return;
+		this.outdated = false;
 		// Collaborative pictures can arrive after the previews: the cache then revokes its URLs and
 		// every picture repaints, these previews too (one subscription for the editor's cache).
 		if (!this.watchingMedia) {

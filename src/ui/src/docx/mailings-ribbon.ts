@@ -97,7 +97,7 @@ export function mailingsReason(
 	state = core.mailings?.state,
 ): LocalizationKey | undefined {
 	if (core.loading || state?.busy) return 'mailings.busy';
-	if (!core.view || !core.host.canEditOutsideBody()) return 'mailings.editUnavailable';
+	if (!core.view || !core.canEditAlone()) return 'mailings.editUnavailable';
 	if (
 		state?.preview &&
 		[

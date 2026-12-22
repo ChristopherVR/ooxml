@@ -1,19 +1,13 @@
 import { closeHistory } from 'prosemirror-history';
 import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import {
-	sectionLayoutJson,
-	styleCatalogsOf,
-	type DocumentModel,
-	type TextRun,
-} from 'ooxml-core/docx';
+import { styleCatalogsOf, type DocumentModel, type TextRun } from 'ooxml-core/docx';
 import {
 	inlineNodeRun,
 	markGenerated,
 	newControlId,
 	runToInlineNodes,
-	sectionPartsJson,
-	SectionPartsStep,
+	setSections,
 	type Bibliography,
 	type IndexLeader,
 	type ReferencePage,
@@ -209,10 +203,7 @@ export function changeReferenceTables(
 		const content = modelToDoc({ ...model, blocks: item.paragraphs }).content;
 		if (!tr.doc.slice(from, to).content.eq(content))
 			markGenerated(tr, content).replaceWith(from, to, content);
-		if (item.sections)
-			tr.setDocAttribute('sections', sectionLayoutJson(item.sections)).step(
-				new SectionPartsStep(sectionPartsJson(item.sections)),
-			);
+		if (item.sections) setSections(tr, item.sections, false);
 	}
 	return true;
 }

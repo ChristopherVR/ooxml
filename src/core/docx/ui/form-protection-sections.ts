@@ -2,6 +2,7 @@
 // steps that keep them where they are.
 import { Mark, type Node } from 'prosemirror-model';
 import { AttrStep, ReplaceAroundStep, type Step } from 'prosemirror-transform';
+import { sectionLayoutOf } from './section-part-data';
 
 type Range = { from: number; to: number };
 
@@ -12,11 +13,7 @@ type Range = { from: number; to: number };
  * gone is empty, its blocks falling to the next one (deleting a break merges sections).
  */
 export function unprotectedSections(doc: Node): Range[] {
-	if (typeof doc.attrs.sections !== 'string') return [];
-	const sections = JSON.parse(doc.attrs.sections) as {
-		endsAtBlockId?: string;
-		formProtection?: false;
-	}[];
+	const sections = sectionLayoutOf(doc);
 	if (!sections.some((section) => section.formProtection === false)) return [];
 	const blocks: { id: unknown; end: number }[] = [];
 	doc.forEach((node, offset) => blocks.push({ id: node.attrs.id, end: offset + node.nodeSize }));

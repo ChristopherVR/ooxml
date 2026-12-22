@@ -7,7 +7,6 @@ import {
 	type RevisionFilter,
 } from '../revision-commands';
 import type { Node } from 'prosemirror-model';
-import { StepMap } from 'prosemirror-transform';
 import { ListAttrStep } from './list-step';
 import { parseNoteParts, type NoteParts } from './note-data';
 import { inlineNodeRun } from './run-adapter';
@@ -24,20 +23,10 @@ export function restoreNoteParts(value: unknown, prior: NoteParts): NoteParts {
 	return typeof value === 'string' ? parseNoteParts(value) : prior;
 }
 
-/** An identity boundary allows consecutive note edits to share one body-history event. */
+/** Sets the notes. */
 export class NotePartsStep extends ListAttrStep {
 	constructor(value: unknown, base?: unknown, own?: ReadonlySet<string>) {
 		super('noteParts', value, base, own);
-	}
-	protected override create(
-		value: unknown,
-		base?: unknown,
-		own?: ReadonlySet<string>,
-	): NotePartsStep {
-		return new NotePartsStep(value, base, own);
-	}
-	override getMap(): StepMap {
-		return new StepMap([0, 0, 0]);
 	}
 }
 

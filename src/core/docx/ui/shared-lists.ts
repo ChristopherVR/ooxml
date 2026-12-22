@@ -11,6 +11,7 @@ import {
 	entryKeys,
 	LIST_ATTRIBUTES,
 	ListAttrStep,
+	listNameOf,
 	noLists,
 	withParents,
 	type Entry,
@@ -78,7 +79,7 @@ function withChanges(attribute: Attribute, value: unknown, changes: Changes): un
 			return change.gone ? [] : (change.entry ?? []);
 		});
 	for (const [key, { entry, gone }] of left)
-		if (entry && !gone) (result[key.slice(0, key.indexOf(':'))] ??= []).push(entry);
+		if (entry && !gone) (result[listNameOf(key)] ??= []).push(entry);
 	for (const name of Object.keys(result)) result[name] = withParents(result[name]!, all);
 	return write(result, changes.keys());
 }

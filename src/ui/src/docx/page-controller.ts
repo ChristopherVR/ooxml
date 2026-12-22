@@ -27,8 +27,7 @@ import { pageSetupChange } from './page-setup-change';
 import { pageSizeOf } from 'ooxml-core/docx';
 import { columnPreset } from 'ooxml-core/docx';
 import type { RibbonAction } from './ribbon';
-import { sectionLayoutJson } from 'ooxml-core/docx';
-import { sectionPartsJson, SectionPartsStep } from 'ooxml-core/docx/ui';
+import { isSharedDocument, setSections } from 'ooxml-core/docx/ui';
 import type { StatusBar } from './status-bar';
 import { ZOOM_MAX, ZOOM_MIN } from './status-bar';
 import { autoFitZoom, pinchZoom } from './auto-fit';
@@ -233,12 +232,6 @@ export class PageController {
 		if (!view?.editable || !this.host.canEditOutsideBody()) return false;
 		const next = change(this.host.model());
 		if (next === this.host.model()) return true;
-		if (
-			sectionPartsJson(next.sections) === view.state.doc.attrs.sectionParts &&
-			sectionLayoutJson(next.sections ?? []) === view.state.doc.attrs.sections &&
-			Boolean(next.evenAndOddHeaders) === view.state.doc.attrs.evenAndOddHeaders
-		)
-			return true;
 		this.dispatchSections(next);
 		return true;
 	}
@@ -291,19 +284,20 @@ export class PageController {
 		const view = this.host.view();
 		if (!view) return;
 		const { page } = next;
-		view.dispatch(
-			closeHistory(view.state.tr)
-				.setMeta('addToHistory', undoable)
-				.setDocAttribute('pageWidth', page.width)
-				.setDocAttribute('pageHeight', page.height)
-				.setDocAttribute('marginTop', page.marginTop)
-				.setDocAttribute('marginRight', page.marginRight)
-				.setDocAttribute('marginBottom', page.marginBottom)
-				.setDocAttribute('marginLeft', page.marginLeft)
-				.setDocAttribute('sections', next.sections ? sectionLayoutJson(next.sections) : null)
-				.setDocAttribute('evenAndOddHeaders', Boolean(next.evenAndOddHeaders))
-				.step(new SectionPartsStep(sectionPartsJson(next.sections))),
-		);
+		const tr = closeHistory(view.state.tr).setMeta('addToHistory', undoable);
+		// Only what changes: a co-author may be changing the rest.
+		for (const [name, value] of Object.entries({
+			pageWidth: page.width,
+			pageHeight: page.height,
+			marginTop: page.marginTop,
+			marginRight: page.marginRight,
+			marginBottom: page.marginBottom,
+			marginLeft: page.marginLeft,
+			evenAndOddHeaders: Boolean(next.evenAndOddHeaders),
+		}))
+			if (tr.doc.attrs[name] !== value) tr.setDocAttribute(name, value);
+		setSections(tr, next.sections, isSharedDocument(view.state));
+		if (tr.docChanged) view.dispatch(tr);
 	}
 
 	/** Page size and margins from the model; one multi-column section also shows its columns. */

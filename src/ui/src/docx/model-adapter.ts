@@ -40,7 +40,7 @@ import {
 import { withOwnIds } from './table-copy';
 import { sectionLayoutJson, sectionsFromLayout } from 'ooxml-core/docx';
 import { sectionsOf } from './section-commands';
-import { sectionPartsJson, restoreSectionParts } from 'ooxml-core/docx/ui';
+import { sectionLayoutOf, sectionPartsJson, restoreSectionParts } from 'ooxml-core/docx/ui';
 import { notePartsJson, restoreNoteParts } from 'ooxml-core/docx/ui';
 import { commentThreadsFromDoc } from 'ooxml-core/docx/ui';
 import {
@@ -520,7 +520,7 @@ function convertDocToModel(
 	);
 	const sectionLayout =
 		typeof doc.attrs.sections === 'string'
-			? sectionsFromLayout(doc.attrs.sections, priorSections, blocks)
+			? sectionsFromLayout(sectionLayoutOf(doc), priorSections, blocks)
 			: keepHeaderFooterSections(priorSections, blocks, doc).sections;
 	const sections =
 		typeof doc.attrs.sectionParts === 'string' && sectionLayout

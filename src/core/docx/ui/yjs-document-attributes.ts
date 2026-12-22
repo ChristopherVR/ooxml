@@ -3,7 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import type * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
-import type { SharedNoteParts } from './yjs-note-parts';
+import type { SharedList } from './yjs-shared-list';
 
 /**
  * Document attributes kept out of the room: comment threads have their own shared maps, and the
@@ -46,16 +46,19 @@ export function noteReferencesChanged(before: Node, after: Node): boolean {
 export function wordYjsDocumentAttributes(
 	attrs: Y.Map<unknown>,
 	canWrite: () => boolean,
-	notes: SharedNoteParts,
+	/** The attributes whose entries are shared one by one, by name. */
+	lists: readonly SharedList[],
 	/** Writes to the room as part of the undo step of the text change just made. */
 	commitWithText: (action: (transaction: Y.Transaction) => void) => void,
 ): Plugin {
+	const listOf = (key: string) => lists.find(({ attribute }) => attribute === key);
 	const patch = (state: EditorState, only?: string) => {
 		const tr = state.tr;
 		// Undoing the first note takes the attribute out of the map; the document still holds it.
 		const keys = only ? [only] : new Set([...attrs.keys(), 'noteParts']);
 		for (const key of keys) {
-			const value = key === 'noteParts' ? (notes.value() ?? null) : attrs.get(key);
+			const list = listOf(key);
+			const value = list ? (list.value() ?? null) : attrs.get(key);
 			if (
 				!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 				key in (state.doc.type.spec.attrs ?? {}) &&
@@ -73,7 +76,7 @@ export function wordYjsDocumentAttributes(
 		view: (view) => {
 			let settling = false;
 			const changed = (event?: unknown) => {
-				if (notes.writing) return;
+				if (lists.some((list) => list.writing)) return;
 				const tr = patch(view.state, event ? undefined : 'noteParts');
 				if (tr) {
 					// Root-map notifications can precede body notifications. Project attributes
@@ -82,26 +85,29 @@ export function wordYjsDocumentAttributes(
 					binding?.mux(() => view.dispatch(tr));
 				}
 				// Once the update is in: what two editors wrote at once is then in both stores.
-				if (notes.behind && !settling) {
+				if (!settling && lists.some((list) => list.behind)) {
 					settling = true;
 					queueMicrotask(() => {
 						settling = false;
-						if (!view.isDestroyed && canWrite()) notes.settle();
+						if (!view.isDestroyed && canWrite()) for (const list of lists) list.settle();
 					});
 				}
 			};
 			const store = (next: EditorView, previous: EditorState) => {
 				if (previous.doc.attrs === next.state.doc.attrs || !canWrite()) return;
-				const noteParts: unknown = next.state.doc.attrs.noteParts;
-				const notesEdited =
-					previous.doc.attrs.noteParts !== noteParts && notes.value() !== noteParts;
-				if (notesEdited) notes.prepare(previous.doc.attrs.noteParts, noteParts);
+				const [before, after] = [previous.doc.attrs, next.state.doc.attrs];
+				const edited = lists.filter(
+					(list) =>
+						before[list.attribute] !== after[list.attribute] &&
+						list.value() !== after[list.attribute],
+				);
+				for (const list of edited) list.prepare(before[list.attribute], after[list.attribute]);
 				const write = (transaction: Y.Transaction) => {
 					transaction.meta.set('addToHistory', thisPlugin.getState(next.state));
-					if (notesEdited) notes.store(previous.doc.attrs.noteParts, noteParts);
-					for (const [key, value] of Object.entries(next.state.doc.attrs))
+					for (const list of edited) list.store(before[list.attribute], after[list.attribute]);
+					for (const [key, value] of Object.entries(after))
 						if (
-							key !== 'noteParts' &&
+							!listOf(key) &&
 							!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 							attrs.get(key) !== value &&
 							JSON.stringify(attrs.get(key)) !== JSON.stringify(value)
@@ -114,7 +120,7 @@ export function wordYjsDocumentAttributes(
 				else commitWithText(write);
 			};
 			attrs.observe(changed);
-			const unobserveNotes = notes.observe(changed);
+			for (const list of lists) list.records.observe(changed);
 			return {
 				update: (next, previous) => {
 					// A note counts while the body refers to it, so a reference that is pasted, moved or
@@ -125,7 +131,7 @@ export function wordYjsDocumentAttributes(
 				},
 				destroy: () => {
 					attrs.unobserve(changed);
-					unobserveNotes();
+					for (const list of lists) list.records.unobserve(changed);
 				},
 			};
 		},

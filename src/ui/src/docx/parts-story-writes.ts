@@ -1,13 +1,7 @@
 // The body transactions that store a header, footer or note's new blocks. Story text is kept in
 // the body document's attributes, so these edits share the body's undo history.
 import type { Block, DocumentModel, HeaderFooterContent, Note } from 'ooxml-core/docx';
-import { sectionLayoutJson } from 'ooxml-core/docx';
-import {
-	notePartsJson,
-	NotePartsStep,
-	sectionPartsJson,
-	SectionPartsStep,
-} from 'ooxml-core/docx/ui';
+import { isSharedDocument, notePartsJson, NotePartsStep, setSections } from 'ooxml-core/docx/ui';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { HeaderFooterSlotName } from './header-footer-editor';
 import { effectiveHeaderFooter } from './header-footer-link';
@@ -54,7 +48,7 @@ export function headerFooterTransaction(
 	blocks: Block[],
 ): Transaction {
 	const tr = state.tr;
-	writeHeaderFooter(tr, source, kind, slot, sectionIndex, blocks);
+	writeHeaderFooter(tr, source, kind, slot, sectionIndex, blocks, isSharedDocument(state));
 	return tr;
 }
 
@@ -69,6 +63,7 @@ export function writeHeaderFooter(
 	slot: HeaderFooterSlotName,
 	sectionIndex: number,
 	blocks: Block[],
+	shared = false,
 ): DocumentModel {
 	let model = source;
 	if (!effectiveHeaderFooter(model, sectionIndex, kind, slot))
@@ -84,11 +79,9 @@ export function writeHeaderFooter(
 				slots[name] = { ...content, blocks: structuredClone(blocks) };
 		return { ...section, [kind]: slots };
 	});
-	const layout = sectionLayoutJson(sections);
-	if (layout !== tr.doc.attrs.sections) tr.setDocAttribute('sections', layout);
 	if (Boolean(model.evenAndOddHeaders) !== tr.doc.attrs.evenAndOddHeaders)
 		tr.setDocAttribute('evenAndOddHeaders', Boolean(model.evenAndOddHeaders));
-	tr.step(new SectionPartsStep(sectionPartsJson(sections)));
+	setSections(tr, sections, shared);
 	return { ...model, sections };
 }
 

@@ -32,7 +32,7 @@ export function canEditDesign(core: EditorCore, menu?: DesignMenu): boolean {
 		!core.loading &&
 		core.view?.editable &&
 		!(core.model.styleLockTheme && menu && !['spacing', 'default'].includes(menu)) &&
-		core.host.canEditOutsideBody() &&
+		core.canEditAlone() &&
 		!core.model.protection?.enforced &&
 		!core.viewOptions.customization.forceTrackChanges,
 	);

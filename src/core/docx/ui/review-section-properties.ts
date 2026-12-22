@@ -1,13 +1,9 @@
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { twipsToPixels } from '../../units/units';
-import type { SectionProperties } from '../model';
 import { resolveSectionPropertyRevision } from '../property-revisions';
-
-const sectionsOf = (doc: Node): SectionProperties[] =>
-	typeof doc.attrs.sections === 'string'
-		? (JSON.parse(doc.attrs.sections) as SectionProperties[])
-		: [];
+import { ListAttrStep } from './list-step';
+import { sectionLayoutOf } from './section-part-data';
 
 /** A section property change (`w:sectPrChange`) as a review range over the section's last block. */
 export interface SectionRevisionRange {
@@ -19,7 +15,7 @@ export interface SectionRevisionRange {
 
 /** The section changes of the editor document, at the last top-level block of each section. */
 export function sectionRevisionRanges(doc: Node): SectionRevisionRange[] {
-	const sections = sectionsOf(doc);
+	const sections = sectionLayoutOf(doc);
 	if (!sections.some((section) => section.formatRevision)) return [];
 	const ends = new Map<string, { from: number; to: number }>();
 	let last: { from: number; to: number } | undefined;
@@ -44,7 +40,7 @@ export function resolveSectionRevisions(
 	mode: 'accept' | 'reject',
 	ids?: ReadonlySet<string>,
 ): boolean {
-	const sections = sectionsOf(tr.doc);
+	const sections = sectionLayoutOf(tr.doc);
 	let changed = false;
 	for (const section of sections)
 		if (section.formatRevision && (!ids || ids.has(section.formatRevision.id))) {
@@ -52,7 +48,7 @@ export function resolveSectionRevisions(
 			changed = true;
 		}
 	if (!changed) return false;
-	tr.setDocAttribute('sections', JSON.stringify(sections));
+	tr.step(new ListAttrStep('sections', JSON.stringify(sections)));
 	const page = sections.at(-1);
 	if (mode === 'reject' && page) {
 		const px = (value: number) => twipsToPixels(value as never);

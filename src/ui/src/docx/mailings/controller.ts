@@ -360,7 +360,7 @@ export class MailingsController {
 			epoch === this.epoch &&
 			generation === core.loadGeneration &&
 			core.element.isConnected &&
-			core.host.canEditOutsideBody();
+			core.canEditAlone();
 		this.busy = true;
 		syncMailingsRibbon(core);
 		try {

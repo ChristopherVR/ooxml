@@ -15,6 +15,9 @@ import { parseXml } from '../xml';
 import { controlFromValue } from './content-control-spans';
 import { RUN_FIELDS } from './run-properties-data';
 
+/** How often a value was left out, for an editor to say so after a co-author's change. */
+export const leftOut = { count: 0 };
+
 const MAX_KNOWN = 500;
 
 /** `read`, remembering the texts it took: the same ones are read again after every edit. */
@@ -71,7 +74,7 @@ function guideOf(value: TextRun['ruby']): TextRun['ruby'] {
 	}
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 const every = (test: (item: unknown) => unknown) =>
 	when((value) => Array.isArray(value) && value.every((item) => test(item)));
@@ -102,7 +105,7 @@ const NEEDED: Readonly<Record<string, keyof typeof SNAPSHOTS>> = {
 	formatChange: 'previousRunPropertiesXml',
 	paragraphChange: 'previousParagraphPropertiesXml',
 };
-const revision: Reader = (value) => {
+export const revision: Reader = (value) => {
 	if (!isObject(value) || typeof value.kind !== 'string' || typeof value.author !== 'string')
 		return undefined;
 	const read = readable(value, SNAPSHOTS);
@@ -172,8 +175,10 @@ function readable<T extends object>(value: T, fields: Readonly<Record<string, Re
 		const read = Object.hasOwn(fields, key) ? fields[key] : undefined;
 		if (!read) continue;
 		const field = read(kept[key]);
-		if (field === undefined) delete kept[key];
-		else kept[key] = field;
+		if (field === undefined) {
+			if ((kept[key] ?? null) !== null) leftOut.count++;
+			delete kept[key];
+		} else kept[key] = field;
 	}
 	return kept as T;
 }
@@ -186,6 +191,7 @@ function savable<T extends object>(value: T, validate: (at: Checker, value: T) =
 	const issues: ValidationIssue[] = [];
 	validate(new Checker(issues, ''), value);
 	if (!issues.length) return value;
+	leftOut.count++;
 	const kept = structuredClone(value) as T & Pick<Paragraph, 'tabStops'>;
 	for (const { path, field } of issues) {
 		const place = `${path}.${field}`;

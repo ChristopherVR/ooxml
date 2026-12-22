@@ -66,7 +66,7 @@ import { PageTracker, syncPageState } from './page-sync';
 import type { PageNavigator } from './page-navigator';
 import type { HeadingNavigator } from './heading-navigator';
 import type { DocxChartFormatPane } from './chart-format-pane';
-import { HEADER_FOOTER_INPUT, locksStories } from 'ooxml-core/docx/ui';
+import { HEADER_FOOTER_INPUT, leftOut, locksStories } from 'ooxml-core/docx/ui';
 import { newPicturePartName } from './picture-commands';
 import { stageWatermarkPicture, watermarkPictureSize } from './watermark-picture';
 import { applyViewOptions, ViewOptions } from './view-options';
@@ -372,17 +372,17 @@ export class EditorCore {
 			},
 			pageSetup: {
 				section: () => this.pages.currentSection(),
-				canEdit: () => !this.readOnly && !this.collab.active,
+				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (values) => this.pages.applyPageSetupValues(values),
 			},
 			lineNumbers: {
 				section: () => this.pages.currentSection(),
-				canEdit: () => !this.readOnly && !this.collab.active,
+				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (settings) => this.pages.applyLineNumberSettings(settings),
 			},
 			watermark: {
 				current: () => this.pages.currentWatermark(),
-				canEdit: () => !this.readOnly && !this.collab.active,
+				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (spec) => this.pages.applyWatermark(spec),
 				stagePicture: (file) =>
 					stageWatermarkPicture(
@@ -416,19 +416,18 @@ export class EditorCore {
 			},
 			pageBorders: {
 				section: () => this.pages.currentSection(),
-				canEdit: () => !this.readOnly && !this.collab.active,
+				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (borders) => this.pages.applyPageBorders(borders),
 			},
 			columns: {
 				section: () => this.pages.currentSection(),
-				canEdit: () => !this.readOnly && !this.collab.active,
+				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (columns, footnoteColumns) => this.pages.applyColumns(columns, footnoteColumns),
 			},
 			inspector: inspectorActions({
 				view: () => this.view,
 				model: () => this.model,
-				canEdit: () =>
-					!this.readOnly && !this.collab.active && !locksStories(this.model.protection),
+				canEdit: () => this.canEditAlone(),
 				reportError: (cause) => dispatchDocumentError(this.element, cause),
 			}),
 			formattingRestrictions: {
@@ -464,8 +463,7 @@ export class EditorCore {
 			},
 			locale: () => this.locale,
 			// A document protected for forms lets only its body's fields change, as in Word.
-			canEditOutsideBody: () =>
-				!this.readOnly && !this.collab.active && !locksStories(this.model.protection),
+			canEditOutsideBody: () => this.canEditBody() && !locksStories(this.model.protection),
 			edited: () => this.markEditedOutsideBody(),
 			reportError: (cause) => dispatchDocumentError(element, cause),
 		};
@@ -606,6 +604,11 @@ export class EditorCore {
 		);
 	}
 
+	/** For commands that rebuild parts of the document at once, which co-authors would lose text by. */
+	canEditAlone(): boolean {
+		return !this.collab.active && this.host.canEditOutsideBody();
+	}
+
 	/** The ribbon acts on an open header/footer/note editor, otherwise on the main text. */
 	targetView(): EditorView | undefined {
 		return this.parts.activeView() ?? this.view;
@@ -646,6 +649,10 @@ export class EditorCore {
 			if (separated) view.dispatch(separated);
 		});
 	}
+
+	/** What was left out before now (loading a file counts too), and the session that was told so. */
+	private leftOutSeen = Infinity;
+	private leftOutReported: unknown;
 
 	applyTransaction(transaction: Transaction, remote = false): void {
 		const view = this.view;
@@ -721,9 +728,17 @@ export class EditorCore {
 					previousNotes !== view.state.doc.attrs.noteParts) &&
 				!transaction.getMeta(HEADER_FOOTER_INPUT)
 			)
-				this.parts.render(this.shell.canvas, this.shell.paper, true);
+				if (remote) this.parts.showChanges(this.shell.canvas, this.shell.paper);
+				else this.parts.render(this.shell.canvas, this.shell.paper, true);
 		}
 		this.refreshControls();
+		if (remote && leftOut.count > this.leftOutSeen && this.leftOutReported !== this.collab.ids) {
+			this.leftOutReported = this.collab.ids;
+			void import('./left-out-notice')
+				.then(({ reportLeftOut }) => reportLeftOut(this.element, this.locale))
+				.catch((error: unknown) => this.host.reportError(error));
+		}
+		this.leftOutSeen = leftOut.count;
 		if (docChanged || remote) this.scheduleCollaborationSend();
 		if (docChanged || transaction.selectionSet || remote) this.collab.presence?.schedule();
 		if (docChanged || transaction.selectionSet) this.reportSelection();
@@ -760,8 +775,7 @@ export class EditorCore {
 	}
 
 	refreshControls(): void {
-		if (this.mailings?.state.preview && !this.host.canEditOutsideBody())
-			this.mailings.stopPreview();
+		if (this.mailings?.state.preview && !this.canEditAlone()) this.mailings.stopPreview();
 		this.reportMode();
 		this.element.dispatchEvent(new CustomEvent('editor-state-change'));
 		this.parts.syncSection(this.shell.canvas, this.shell.paper);

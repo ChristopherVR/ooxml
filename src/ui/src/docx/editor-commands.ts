@@ -46,11 +46,11 @@ const marks = {
 	underline: toggleFormat('underline'),
 	strike: toggleFormat('strike'),
 };
-const editorUndo: Command = (state, dispatch, view) =>
+export const editorUndo: Command = (state, dispatch, view) =>
 	wordYjsPluginKey.getState(state)
 		? wordYjsUndo(state, dispatch, view)
 		: undo(state, dispatch, view);
-const editorRedo: Command = (state, dispatch, view) =>
+export const editorRedo: Command = (state, dispatch, view) =>
 	wordYjsPluginKey.getState(state)
 		? wordYjsRedo(state, dispatch, view)
 		: redo(state, dispatch, view);
