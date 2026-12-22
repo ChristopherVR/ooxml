@@ -248,7 +248,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// ── Post-processing ──────────────────────────────────────
 
 		// Clean up removed comment parts
-		for (const existingCommentPath of saveSession.getExistingCommentPaths()) {
+		// A part of threaded comments can have the name of a legacy one, and is not for this pass.
+		const threadedPaths = new Set(saveSession.getKeptCommentPaths('modern'));
+		for (const { modernCommentPart } of slides) {
+			if (modernCommentPart?.path) threadedPaths.add(modernCommentPart.path);
+		}
+		const existingCommentPaths = [...saveSession.getExistingCommentPaths()].filter(
+			(path) => !threadedPaths.has(path),
+		);
+		for (const existingCommentPath of existingCommentPaths) {
 			if (saveSession.isCommentPathActive(existingCommentPath)) {
 				continue;
 			}
@@ -277,7 +285,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			shouldKeepSourceCommentAuthors({
 				hasUsedCommentAuthors,
 				authorsPartPresent,
-				existingLegacyCommentPartCount: saveSession.getExistingCommentPaths().size,
+				existingLegacyCommentPartCount: existingCommentPaths.length,
 			});
 		// A kept source part (left exactly as loaded, with its relationship)
 		// still needs its content-type override.

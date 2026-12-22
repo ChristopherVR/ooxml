@@ -101,21 +101,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	protected async resolveSlideCommentTarget(slidePath: string): Promise<string | undefined> {
-		const slideRels = this.slideRelsMap.get(slidePath);
-		if (slideRels) {
-			for (const [, target] of slideRels.entries()) {
-				const normalizedTarget = String(target || '').toLowerCase();
-				if (normalizedTarget.includes('comments/comment')) {
-					return target;
-				}
-			}
-		}
+		const named = [...(this.slideRelsMap.get(slidePath)?.values() ?? [])].filter((target) =>
+			String(target || '')
+				.toLowerCase()
+				.includes('comments/comment'),
+		);
 
-		// Some decks use non-standard comment part naming. Fall back to relationship type detection.
+		// The type decides: a threaded comment part can have the name of a legacy one, and some
+		// decks name their legacy parts in their own way.
 		const relsPath = `${slidePath.replace('slides/', 'slides/_rels/')}.rels`;
 		const relsXml = await this.readPartText(relsPath);
 		if (!relsXml) {
-			return undefined;
+			return named[0];
 		}
 
 		try {
@@ -123,6 +120,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const rels = this.ensureArray(
 				xmlChild(relsData, 'Relationships')?.Relationship,
 			) as XmlObject[];
+			const threaded = new Set(
+				rels
+					.filter((relation) => relation?.['@_Type'] === MODERN_COMMENT_RELATIONSHIP)
+					.map((relation) => String(relation['@_Target'] || '')),
+			);
+			const legacy = named.find((target) => !threaded.has(target));
+			if (legacy) {
+				return legacy;
+			}
 			const commentRelation = rels.find((relation) => {
 				const relationType = String(relation?.['@_Type'] || '');
 				// The modern (2018/10) threaded-comment relationship type also ends

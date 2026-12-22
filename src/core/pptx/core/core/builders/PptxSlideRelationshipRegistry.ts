@@ -1,4 +1,5 @@
 import type { XmlObject } from '../../types';
+import { MODERN_COMMENT_RELATIONSHIP } from '../../utils/modern-comment-xml';
 
 /**
  * Detect whether a relationship `Target` requires `TargetMode="External"`.
@@ -257,6 +258,10 @@ export class PptxSlideRelationshipRegistry implements IPptxSlideRelationshipRegi
 
 	private isCommentRelationship(relationship: XmlObject, commentRelationshipType: string): boolean {
 		const relationType = String(relationship?.['@_Type'] || '');
+		// A threaded comment part can have any name, also that of a legacy one.
+		if (relationType === MODERN_COMMENT_RELATIONSHIP) {
+			return false;
+		}
 		if (relationType === commentRelationshipType) {
 			return true;
 		}

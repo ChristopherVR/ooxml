@@ -230,3 +230,40 @@ describe('parts that a deck needs', () => {
 		await expect(open(deck)).rejects.toThrow('start with markup');
 	});
 });
+
+describe('threaded comments in a part named like a legacy one', () => {
+	async function renamed(): Promise<Parts> {
+		const parts = await withThreads();
+		const old = Object.keys(parts).find((name) => /modernComment[^/]*\.xml$/u.test(name))!;
+		const name = old.slice(old.lastIndexOf('/') + 1);
+		const result: Parts = {};
+		for (const [path, bytes] of Object.entries(parts)) {
+			const text = /\.(?:xml|rels)$/u.test(path)
+				? strToU8(strFromU8(bytes).replaceAll(name, 'comment1.xml'))
+				: bytes;
+			result[path === old ? 'ppt/comments/comment1.xml' : path] = text;
+		}
+		return result;
+	}
+
+	it('are read once and stay in the saved package', async () => {
+		const deck = await renamed();
+		const { handler, data } = await open(deck);
+		const texts = data.slides[0]!.comments!.map(({ text }) => text);
+		const original = await open(await withThreads());
+		expect(texts).toEqual(original.data.slides[0]!.comments!.map(({ text }) => text));
+		const saved = unzipSync(await handler.save(data.slides));
+		expect(linked(saved, /^ppt\/comments\//u)).toEqual(['ppt/comments/comment1.xml']);
+		const again = await open(saved);
+		expect(again.data.slides[0]!.comments!.map(({ text }) => text)).toEqual(texts);
+	});
+
+	it('stay in the package when they cannot be read', async () => {
+		const { deck, path } = refuse(await renamed(), /^ppt\/comments\/comment1\.xml$/u);
+		const { handler, data } = await open(deck);
+		expectKept(await handler.save(data.slides), deck, path);
+		const again = await open(deck);
+		again.data.slides[0]!.isDirty = true;
+		expectKept(await again.handler.save(again.data.slides), deck, path);
+	});
+});
