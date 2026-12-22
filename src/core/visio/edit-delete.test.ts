@@ -238,31 +238,37 @@ describe('atomic reference-closed deletion', () => {
 		});
 	});
 	it.each([
-		['is locked against deletion', cell('LockDelete', 1), ''],
-		['sits on a locked layer', cell('LayerMember', '0'), ''],
-		['unlocks what its master locks', cell('LockDelete', 1), cell('LockDelete', 0)],
-	])('reads the master of a stencil member that %s', async (_, inherited, own) => {
-		const bytes = await fixture({
-			masters: [{ id: '4', shapes: leaf('9', inherited, 'Type="Shape"') }],
-			pages: [
-				{
-					id: '0',
-					contents: `<Shapes>${grouped(leaf('1', own, 'Type="Shape" Master="4"'))}${control()}</Shapes>`,
-					pageCells: section(
-						'Layer',
-						`<Row IX="0">${cell('Name', 'Fixed')}${cell('Lock', 1)}</Row>`,
-					),
-				},
-			],
-		});
-		if (own) {
-			const saved = await editVsdx(bytes, [remove('5')]);
-			expect((await parseVsdx(saved.bytes)).pages[0]!.shapes.map((node) => node.id)).toEqual(['3']);
-		} else
-			await expect(editVsdx(bytes, [remove('5')])).rejects.toMatchObject({
-				code: 'EDIT_PROTECTED_CELL',
+		['is locked against deletion by its master', cell('LockDelete', 1), '', false],
+		['unlocks what its master locks', cell('LockDelete', 1), cell('LockDelete', 0), true],
+		['sits on a locked layer of the page', '', cell('LayerMember', '0'), false],
+		['has a master on a layer of its own', cell('LayerMember', '0'), '', true],
+	])(
+		'deletes a group by the locks of a stencil member that %s',
+		async (_, inherited, own, goes) => {
+			const bytes = await fixture({
+				masters: [{ id: '4', shapes: leaf('9', inherited, 'Type="Shape"') }],
+				pages: [
+					{
+						id: '0',
+						contents: `<Shapes>${grouped(leaf('1', own, 'Type="Shape" Master="4"'))}${control()}</Shapes>`,
+						pageCells: section(
+							'Layer',
+							`<Row IX="0">${cell('Name', 'Fixed')}${cell('Lock', 1)}</Row>`,
+						),
+					},
+				],
 			});
-	});
+			if (goes) {
+				const saved = await editVsdx(bytes, [remove('5')]);
+				expect((await parseVsdx(saved.bytes)).pages[0]!.shapes.map((node) => node.id)).toEqual([
+					'3',
+				]);
+			} else
+				await expect(editVsdx(bytes, [remove('5')])).rejects.toMatchObject({
+					code: 'EDIT_PROTECTED_CELL',
+				});
+		},
+	);
 	it('keeps a group whose member is locked against deletion or read from outside', async () => {
 		const locked = grouped(member('1', cell('LockDelete', 1)));
 		await expect(editVsdx(await source(locked), [remove('5')])).rejects.toMatchObject({

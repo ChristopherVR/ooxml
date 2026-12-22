@@ -22,7 +22,7 @@ import {
 	type InstanceCell,
 	type InstanceSheet,
 } from './edit-instance-sheet';
-import { instanceCell, instanceFlag } from './edit-instance-shape';
+import { instanceFlag } from './edit-instance-shape';
 import type { MasterTemplate } from './edit-text-instance';
 import { sameMeasure } from './edit-recalculate-types';
 import { visioFormulaCachedValue } from './formula';
@@ -159,14 +159,16 @@ export async function assertGroupMemberLayersUnlocked(
 			for (const container of children(pending.pop()!, 'Shapes'))
 				for (const shape of children(container, 'Shape')) {
 					pending.push(shape);
-					const target = { instance: shape, template: await memberTemplate(shape, template) };
-					if (command.type === 'delete-shape' && instanceFlag(target, 'LockDelete') !== 0)
-						fail('EDIT_PROTECTED_CELL', 'LockDelete prevents this operation.');
-					await assertInstanceLayersUnlocked(
-						pkg,
-						command.pageId,
-						attribute(instanceCell(target, 'LayerMember'), 'V'),
+					if (command.type === 'delete-shape') {
+						const target = { instance: shape, template: await memberTemplate(shape, template) };
+						if (instanceFlag(target, 'LockDelete') !== 0)
+							fail('EDIT_PROTECTED_CELL', 'LockDelete prevents this operation.');
+					}
+					// Only the shape's own cell: a master's names a layer of the master, not of this page.
+					const layers = children(shape, 'Cell').find(
+						(cell) => attribute(cell, 'N') === 'LayerMember',
 					);
+					await assertInstanceLayersUnlocked(pkg, command.pageId, attribute(layers, 'V'));
 				}
 		}
 	}
