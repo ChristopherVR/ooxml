@@ -34,6 +34,22 @@ export function hasEditedCharacterFormatting(
 }
 
 /**
+ * Whether runs that all look alike hold a link the element's own style does not know, as when the
+ * whole text was made one in the text editor. The flat text would lose it.
+ */
+export function hasLinkOfItsOwn(
+	text: string,
+	segments: readonly TextSegment[] | undefined,
+	textStyle: TextStyle | undefined,
+): boolean {
+	return (
+		!textStyle?.hyperlink &&
+		!!segments?.some(({ style }) => style?.hyperlink) &&
+		segments.map((segment) => segment.text).join('') === text
+	);
+}
+
+/**
  * Decide, per property, whether a run's `a:rPr` may carry it.
  *
  * ## Why this exists

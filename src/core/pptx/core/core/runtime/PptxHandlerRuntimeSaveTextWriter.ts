@@ -1,5 +1,5 @@
 import { XmlObject } from '../../types';
-import { hasEditedCharacterFormatting } from './authored-run-style';
+import { hasEditedCharacterFormatting, hasLinkOfItsOwn } from './authored-run-style';
 import type { PptxElementWithText, TextStyle } from '../../types';
 import type {
 	DrawingAutofit,
@@ -224,7 +224,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (
 			typeof el.text === 'string' &&
 			this.areTextSegmentsUniform(el.textSegments) &&
-			!hasEditedCharacterFormatting(el.text, el.textSegments)
+			!hasEditedCharacterFormatting(el.text, el.textSegments) &&
+			!hasLinkOfItsOwn(el.text, el.textSegments, el.textStyle)
 		) {
 			textSegmentsForSave = undefined;
 			const existingTextSegments = this.extractTextSegmentsFromTxBodyForRewrite(
