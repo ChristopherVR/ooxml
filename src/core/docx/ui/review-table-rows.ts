@@ -4,7 +4,7 @@
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { Revision } from '../model';
-import { clearInlineTextRevisions } from './review-inline-revisions';
+import { clearInlineTextRevisions, restoreRunInsertions } from './review-inline-revisions';
 import { rowRevisionOf } from './track-table-rows';
 
 export interface RowRange {
@@ -72,14 +72,23 @@ export function withRowRanges<T extends Inner>(
 	return result;
 }
 
+/** Clears a paragraph mark's change; a mark inserted and then deleted is the insertion again. */
+function restoreMark(tr: Transaction, node: Node, pos: number): void {
+	const insertion = node.type.spec.attrs?.markInsertion ? node.attrs.markInsertion : null;
+	tr.setNodeAttribute(pos, 'markRevision', insertion ?? null);
+	if (insertion) tr.setNodeAttribute(pos, 'markInsertion', null);
+}
+
 /** Keeps or removes the tracked rows `ranges`, from the end of the document. */
 export function resolveRowRanges(
 	tr: Transaction,
 	ranges: readonly { kind: string; rowPos?: number }[],
 	mode: 'accept' | 'reject',
+	/** Where a position of `ranges` is in `tr` now; they are those before `tr` by default. */
+	current: (pos: number) => number = (pos) => tr.mapping.map(pos, 1),
 ): void {
 	for (const range of [...ranges].sort((a, b) => (b.rowPos ?? 0) - (a.rowPos ?? 0))) {
-		const pos = tr.mapping.map(range.rowPos ?? 0, 1);
+		const pos = current(range.rowPos ?? 0);
 		const row = tr.doc.nodeAt(pos);
 		const revision = row && rowRevisionOf(row);
 		if (!row || !revision) continue;
@@ -103,16 +112,20 @@ export function resolveRowRanges(
 					tr.removeMark(at, at + node.nodeSize, mark);
 			});
 		clearInlineTextRevisions(tr, pos, end, revision.author);
+		if (revision.kind === 'delete') restoreRunInsertions(tr, pos, end);
 		tr.doc.nodesBetween(pos, end, (node, at) => {
 			const mark = node.attrs.markRevision as Revision | null | undefined;
 			if (node.type.name === 'paragraph' && mark?.kind === revision.kind && own(mark.author))
-				tr.setNodeAttribute(at, 'markRevision', null);
+				restoreMark(tr, node, at);
 			return node.type.name !== 'paragraph';
 		});
-		const { revision: _revision, ...rest } = (row.attrs.properties ?? {}) as Record<
-			string,
-			unknown
-		>;
+		const {
+			revision: _revision,
+			insertion,
+			...rest
+		} = (row.attrs.properties ?? {}) as Record<string, unknown>;
+		// A row inserted and then deleted is left as the insertion when its deletion is rejected.
+		if (insertion) rest.revision = insertion;
 		tr.setNodeAttribute(pos, 'properties', Object.keys(rest).length ? rest : null);
 	}
 }

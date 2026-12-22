@@ -1,10 +1,17 @@
 // A story of one of the two inputs as the combination aligns it: the content both copies started
 // from, unit by unit, with that copy's own tracked insertions held beside the unit they precede.
-import type { Block, Paragraph, Table, TextRun } from '../../model';
+import type { Block, Paragraph, Revision, Table, TextRun } from '../../model';
 import type { CompareContext } from '../context';
 import { diffKeys } from '../diff';
 import { atomicKey, END_KEY, isAtomicRun, linkKey, MARK_KEY, splitText, tableKey } from '../tokens';
-import { baseTable, insertionOf, isInsertedTable, markInsertionOf } from './revisions';
+import {
+	baseTable,
+	insertedTableOf,
+	insertionOf,
+	isInsertedTable,
+	markInsertionOf,
+	originOf,
+} from './revisions';
 
 export type Item =
 	/** `whole` runs and marks belong to a paragraph that is shown inserted whole. */
@@ -12,12 +19,17 @@ export type Item =
 	| { kind: 'mark'; paragraph: Paragraph; whole: boolean }
 	| { kind: 'table'; table: Table };
 
-/** Content only one copy shows at some position: `inserted` with tracking, or merely `extra`. */
+/**
+ * Content between two shared units, one entry per UTF-16 unit, object, paragraph mark or table:
+ * `inserted` with tracking, or merely `extra` in this copy.
+ */
 export interface Entry {
 	item: Item;
 	text: string;
 	key: string;
 	state: 'inserted' | 'extra' | 'point';
+	/** Whose insertion it is, and when it was made (`originOf`). */
+	origin?: string | undefined;
 }
 
 /** Parallel arrays, one entry per UTF-16 unit, object, paragraph mark or table of the base text. */
@@ -60,13 +72,20 @@ export function segmentsOf(
 		side.chars.push(char);
 		side.keys.push(key);
 	};
-	const beside = (item: Item, text: string, key: string, state: Entry['state']) =>
-		insertAt(side, side.items.length, { item, text, key, state });
+	const beside = (item: Item, text: string, key: string, insertion?: Revision) =>
+		insertAt(side, side.items.length, {
+			item,
+			text,
+			key,
+			state: insertion ? 'inserted' : 'point',
+			origin: originOf(insertion),
+		});
 	for (const [index, block] of blocks.entries()) {
 		if (block.type === 'table') {
 			const item: Item = { kind: 'table', table: block };
 			if (isInsertedTable(block)) {
-				beside(item, '', tableKey(block, context.granularity), 'inserted');
+				const { insertion, table } = insertedTableOf(block);
+				beside(item, '', tableKey(table, context.granularity), insertion);
 				continue;
 			}
 			if (side.items.length) flush();
@@ -79,24 +98,54 @@ export function segmentsOf(
 		for (const run of block.runs) {
 			const item: Item = { kind: 'run', run, whole };
 			const link = linkKey(run);
-			if (!isAtomicRun(run) && !run.text) beside(item, '', atomicKey(run) + link, 'point');
+			const insertion = insertionOf(run);
+			if (!isAtomicRun(run) && !run.text) beside(item, '', atomicKey(run) + link);
 			else if (isAtomicRun(run)) {
 				const key = atomicKey(run) + link;
-				if (insertionOf(run)) beside(item, run.text, key, 'inserted');
+				if (insertion) beside(item, run.text, key, insertion);
 				else unit(item, run.text, keyOf(key));
-			} else if (insertionOf(run)) beside(item, run.text, run.text + link, 'inserted');
-			else for (const char of run.text.split('')) unit(item, char, keyOf(char + link));
+			} else
+				for (const char of run.text.split(''))
+					if (insertion) beside(item, char, char + link, insertion);
+					else unit(item, char, keyOf(char + link));
 		}
 		const mark: Item = { kind: 'mark', paragraph: block, whole };
 		if (index === blocks.length - 1) unit(mark, '', END_KEY);
 		else if (markInsertionOf(block)) {
-			beside(mark, '', MARK_KEY, 'inserted');
+			beside(mark, '', MARK_KEY, markInsertionOf(block));
 			continue;
 		} else unit(mark, '', keyOf(MARK_KEY));
 		flush();
 	}
 	flush();
 	return segments;
+}
+
+/** Moves what precedes the first unit of `side` to a side without units, to join a gap before it. */
+export function takeLead(side: Side): Side {
+	const lead = emptySide();
+	const entries = side.inserts.get(0);
+	if (entries) {
+		lead.inserts.set(0, entries);
+		side.inserts.delete(0);
+	}
+	return lead;
+}
+
+/** One copy's own content from base unit `from` to `to`, insertions at both ends included. */
+export function entriesOf(side: Side, from: number, to: number): Entry[] {
+	const entries: Entry[] = [];
+	for (let index = from; index <= to; index++) {
+		for (const entry of side.inserts.get(index) ?? []) entries.push(entry);
+		if (index < to)
+			entries.push({
+				item: side.items[index]!,
+				text: side.chars[index]!,
+				key: side.keys[index]!,
+				state: 'extra',
+			});
+	}
+	return entries;
 }
 
 /** Consecutive segments as one side. */

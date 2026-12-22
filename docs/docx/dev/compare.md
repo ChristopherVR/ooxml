@@ -270,6 +270,14 @@ the same engine:
 - The text both copies started from (everything except tracked insertions) is aligned first. A
   deletion by either copy is kept on that text, and both copies' insertions are kept at their place,
   the original's first. A change both copies hold alike is shown once.
+- An insertion both copies hold (a third reviewer's, sent on with them) is found by its author and
+  date and by its words, so what either reviewer typed into it, deleted from it or formatted in it
+  since stays a change inside that one insertion. Rows inserted in both copies pair the same way.
+- An insertion one copy still tracks and the other has accepted stays an insertion. If the other
+  copy then deleted it, the text, paragraph mark or row carries both changes (`insertion` beside a
+  `delete` revision; `w:ins` and `w:del`): accepting all removes it, and so does rejecting all. An
+  accepted insertion that was edited without tracking is recognized while more than half of its
+  words are left.
 - Text that differs without a tracked change in either copy is marked as a change by
   `options.author`, as Compare marks it.
 - Moves keep their linked halves. A move whose other half could not be kept becomes a plain deletion
@@ -280,9 +288,15 @@ the same engine:
   apart; both versions stay in the result, for the reader to accept or reject.
 - Comments of both copies are kept; one both copies hold is not repeated.
 
+- Tables whose cells hold tracked changes, links, bookmarks or merges combine row by row like plain
+  ones. A table that still cannot be merged is shown twice, the original's rows marked deleted and
+  the revised copy's inserted; rows a reviewer added stay tracked insertions in the copy they were
+  added to, `conflicts.text` counts the table and a warning says to check both before accepting.
+
 Limits: text one reviewer inserted into text the other moved stays at the old place. A column
-insertion tracked in only one copy, or a table the writer cannot restructure, shows the table
-deleted and inserted whole. With `compareHeaders: false` the result has the revised copy's headers
+inserted in only one copy shows the table twice. A deletion inside a paragraph the writer cannot
+split (which is shown whole) is not marked there; `conflicts.text` counts it. An inserted table one
+copy edited without tracking is shown as two tables. With `compareHeaders: false` the result has the revised copy's headers
 only. Text both copies deleted carries one reviewer's name, the revised copy's. Placement has not
 been measured against Word's own Combine.
 

@@ -9,8 +9,24 @@ import type { ChangeKind, CompareContext } from '../context';
 import { diffKeys } from '../diff';
 import { formatSignature } from '../effective-format';
 import { compareTables, deletedTable, insertedTable } from '../table';
-import { deletionOf, formatChangeOf, insertionOf, isDeletion, markInsertionOf } from './revisions';
-import { joinSides, matchUnits, segmentsOf, type Entry, type Side } from './sides';
+import {
+	deletionOf,
+	formatChangeOf,
+	insertionOf,
+	isDeletion,
+	markInsertionOf,
+	plainRevision,
+} from './revisions';
+import { matchEntries } from './gap';
+import {
+	entriesOf,
+	joinSides,
+	matchUnits,
+	segmentsOf,
+	takeLead,
+	type Entry,
+	type Side,
+} from './sides';
 import { carriedTable } from './table';
 
 type Marks<K extends string> = { [key in K]?: Revision | undefined };
@@ -18,13 +34,6 @@ type RunMarks = Marks<'revision' | 'insertion' | 'formatRevision'>;
 type ParagraphMarks = Marks<'markRevision' | 'markInsertion' | 'formatRevision'>;
 /** The change recorded for content its copy shows without tracking; none keeps it as it is. */
 type OwnKind = 'insert' | 'delete' | undefined;
-
-/** Consecutive one-sided content of one state, up to a paragraph mark or a table. */
-interface Chunk {
-	entries: Entry[];
-	key: string;
-	state: Entry['state'];
-}
 
 /** Run fields that belong to the place in the revised document, whichever copy's formatting wins. */
 const PLACE_KEYS = [
@@ -52,6 +61,8 @@ class CombinedStory {
 	private last: { source: TextRun; marks: RunMarks; comments: string } | undefined;
 	private span: { kind: ChangeKind; previous: string | undefined; revision: Revision } | undefined;
 	private readonly imported = new Map<TextRun, TextRun | undefined>();
+	/** The runs whose deletion a paragraph shown inserted whole could not take. */
+	private readonly refused = new Set<TextRun>();
 	private merged: { a: TextRun; b: TextRun; source: TextRun; marks: RunMarks } | undefined;
 
 	constructor(private readonly context: CompareContext) {}
@@ -165,33 +176,24 @@ class CombinedStory {
 		if (run) this.push(run, text, this.runMarks(item.run, own));
 	}
 
-	/** Content only the revised document has; `inserted` records the original's own insertion of it. */
-	revised(entry: Entry, own: OwnKind, inserted?: Revision, original?: TextRun): void {
+	/** Content only the revised document has, or shows whole with the comments of the original. */
+	revised(entry: Entry, own: OwnKind, original?: TextRun): void {
 		const { item, text } = entry;
-		if (item.kind === 'table') {
+		if (item.kind === 'table')
 			this.blocks.push(...(own ? insertedTable(item.table, this.context) : [item.table]));
-			return;
-		}
-		if (item.kind === 'mark') {
-			this.close(
-				item.paragraph,
-				inserted
-					? { markRevision: inserted }
-					: this.paragraphMarks(item.paragraph, own, item.whole),
-			);
-			return;
-		}
-		const marks =
-			inserted && entry.state !== 'point'
-				? { revision: inserted, formatRevision: formatChangeOf(item.run) }
-				: this.runMarks(item.run, own, item.whole);
-		this.push(item.run, text, marks, original);
+		else if (item.kind === 'mark')
+			this.close(item.paragraph, this.paragraphMarks(item.paragraph, own, item.whole));
+		else this.push(item.run, text, this.runMarks(item.run, own, item.whole), original);
 	}
 
-	/** Text both copies have: either copy's deletion of it, and the formatting of one of them. */
+	/**
+	 * Text both copies have: the insertion either still tracks, either copy's deletion of it, and
+	 * the formatting of one of them.
+	 */
 	private mergeRun(a: TextRun, b: TextRun): { source: TextRun; marks: RunMarks } {
 		if (this.merged?.a === a && this.merged.b === b) return this.merged;
 		const deletion = deletionOf(b) ?? deletionOf(a);
+		const insertion = insertionOf(b) ?? insertionOf(a);
 		const [from, to] = [formatChangeOf(a), formatChangeOf(b)];
 		const differs = formatSignature(a) !== formatSignature(b);
 		let source = b;
@@ -213,18 +215,33 @@ class CombinedStory {
 			a,
 			b,
 			source,
-			marks: deletion ? { revision: deletion, formatRevision: format } : { revision: format },
+			marks: deletion
+				? {
+						// Text inserted and then deleted is saved as just that, not as sides of a move.
+						revision: insertion ? plainRevision(deletion, 'delete') : deletion,
+						insertion: insertion && plainRevision(insertion, 'insert'),
+						formatRevision: format,
+					}
+				: insertion
+					? { revision: insertion, formatRevision: format }
+					: { revision: format },
 		};
 		return this.merged;
 	}
 
-	private mergeMark(a: Paragraph, b: Paragraph): void {
+	private mergeMark(a: Paragraph, b: Paragraph, insertion?: Revision): void {
 		this.context.pairedMarks.set(a.id, b.id);
-		const markRevision = isDeletion(b.markRevision)
+		const deletion = isDeletion(b.markRevision)
 			? b.markRevision
 			: isDeletion(a.markRevision)
 				? a.markRevision
 				: undefined;
+		const mark: ParagraphMarks = deletion
+			? {
+					markRevision: insertion ? plainRevision(deletion, 'delete') : deletion,
+					markInsertion: insertion && plainRevision(insertion, 'insert'),
+				}
+			: { markRevision: insertion };
 		const { combine } = this.context;
 		const differs = formatKey(a) !== formatKey(b);
 		if (differs && a.formatRevision && b.formatRevision) combine!.conflicts.formatting++;
@@ -241,13 +258,13 @@ class CombinedStory {
 				else if (source[key] === undefined) delete paragraph[key];
 				else paragraph[key] = source[key];
 			this.close(paragraph as unknown as Paragraph, {
-				markRevision,
+				...mark,
 				formatRevision: a.formatRevision,
 			});
 			return;
 		}
 		const formatRevision = b.formatRevision ?? this.context.paragraphFormat(a, b);
-		this.close(b, { markRevision, formatRevision });
+		this.close(b, { ...mark, formatRevision });
 	}
 
 	private pair(a: Side, ai: number, b: Side, bi: number): void {
@@ -263,54 +280,53 @@ class CombinedStory {
 		}
 	}
 
-	/** Content between two shared units: what each copy has there on its own, the original's first. */
-	private between(a: Chunk[], b: Chunk[]): void {
-		const only = { a: false, b: false };
-		for (const op of diffKeys(
-			a.map((chunk) => chunk.key),
-			b.map((chunk) => chunk.key),
-		)) {
-			if (op.kind === 'delete') {
-				const chunk = a[op.aIndex]!;
-				only.a ||= chunk.state === 'inserted';
-				for (const entry of chunk.entries)
-					this.original(entry, chunk.state === 'extra' ? 'delete' : undefined);
-				continue;
+	/** The same content between two shared units in both copies, each copy's changes to it kept. */
+	private merge(a: Entry, b: Entry): void {
+		const [left, right] = [a.item, b.item];
+		if (left.kind === 'table' && right.kind === 'table')
+			this.blocks.push(...compareTables(left.table, right.table, this.context, false));
+		else if (left.kind === 'mark' && right.kind === 'mark') {
+			const [from, to] = [left.paragraph, right.paragraph];
+			if (right.whole) {
+				this.context.pairedMarks.set(from.id, to.id);
+				this.revised(b, undefined);
+			} else this.mergeMark(from, to, markInsertionOf(to) ?? markInsertionOf(from));
+		} else if (left.kind === 'run' && right.kind === 'run') {
+			if (b.state === 'point' || right.whole) {
+				// A paragraph shown whole keeps its runs as they are: the other deletion is reported.
+				const { run } = left;
+				if (deletionOf(run) && !deletionOf(right.run) && !this.refused.has(run)) {
+					this.refused.add(run);
+					this.context.combine!.conflicts.text++;
+				}
+				this.revised(b, undefined, run);
+				return;
 			}
-			const chunk = b[op.bIndex]!;
-			if (op.kind === 'insert') {
-				only.b ||= chunk.state === 'inserted';
-				for (const entry of chunk.entries)
-					this.revised(entry, chunk.state === 'extra' ? 'insert' : undefined);
-				continue;
-			}
-			// The same content on both sides is shown once, as the copy that tracked it shows it.
-			const twin = a[op.aIndex]!;
-			const first = twin.entries[0]!.item;
-			const tracked =
-				chunk.state === 'extra' && twin.state === 'inserted'
-					? first.kind === 'run'
-						? insertionOf(first.run)
-						: first.kind === 'mark'
-							? markInsertionOf(first.paragraph)
-							: undefined
-					: undefined;
-			this.pairMarks(twin, chunk);
-			for (const entry of chunk.entries)
-				this.revised(
-					entry,
-					undefined,
-					tracked,
-					first.kind === 'run' && twin.entries.length === 1 ? first.run : undefined,
-				);
+			const { source, marks } = this.mergeRun(left.run, right.run);
+			this.push(source, b.text, marks, left.run);
 		}
-		if (only.a && only.b) this.context.combine!.conflicts.text++;
 	}
 
-	private pairMarks(a: Chunk, b: Chunk): void {
-		const [from, to] = [a.entries.at(-1)?.item, b.entries.at(-1)?.item];
-		if (from?.kind === 'mark' && to?.kind === 'mark')
-			this.context.pairedMarks.set(from.paragraph.id, to.paragraph.id);
+	/** Content between two shared units: what each copy has there on its own, the original's first. */
+	private between(a: Entry[], b: Entry[]): void {
+		let i = 0;
+		let j = 0;
+		const alone = (untilA: number, untilB: number) => {
+			const [mine, theirs] = [a.slice(i, untilA), b.slice(j, untilB)];
+			for (const entry of mine)
+				this.original(entry, entry.state === 'extra' ? 'delete' : undefined);
+			for (const entry of theirs)
+				this.revised(entry, entry.state === 'extra' ? 'insert' : undefined);
+			if ([mine, theirs].every((side) => side.some((entry) => entry.state === 'inserted')))
+				this.context.combine!.conflicts.text++;
+		};
+		for (const [ai, bi] of matchEntries(a, b, this.context.granularity)) {
+			alone(ai, bi);
+			this.merge(a[ai]!, b[bi]!);
+			i = ai + 1;
+			j = bi + 1;
+		}
+		alone(a.length, b.length);
 	}
 
 	/** Writes two aligned stretches; `pairs` are their shared units in order. */
@@ -319,7 +335,7 @@ class CombinedStory {
 		let j = 0;
 		const region = (ai: number, bi: number) => {
 			if (i === ai && j === bi && !a.inserts.has(ai) && !b.inserts.has(bi)) return;
-			this.between(chunksOf(a, i, ai), chunksOf(b, j, bi));
+			this.between(entriesOf(a, i, ai), entriesOf(b, j, bi));
 		};
 		for (const [ai, bi] of pairs) {
 			region(ai, bi);
@@ -334,34 +350,6 @@ class CombinedStory {
 		if (this.runs.length) throw new Error('A combined story ended inside a paragraph.');
 		return this.blocks;
 	}
-}
-
-/** One copy's own content from base unit `from` to `to`, insertions at both ends included. */
-function chunksOf(side: Side, from: number, to: number): Chunk[] {
-	const chunks: Chunk[] = [];
-	const add = (entry: Entry) => {
-		const chunk = chunks.at(-1);
-		const previous = chunk?.entries.at(-1);
-		if (!chunk || !previous || chunk.state !== entry.state || previous.item.kind !== 'run') {
-			chunks.push({ entries: [entry], key: entry.key, state: entry.state });
-			return;
-		}
-		chunk.key += entry.key;
-		if (entry.item.kind === 'run' && previous.item.run === entry.item.run)
-			chunk.entries[chunk.entries.length - 1] = { ...previous, text: previous.text + entry.text };
-		else chunk.entries.push(entry);
-	};
-	for (let index = from; index <= to; index++) {
-		for (const entry of side.inserts.get(index) ?? []) add(entry);
-		if (index < to)
-			add({
-				item: side.items[index]!,
-				text: side.chars[index]!,
-				key: side.keys[index]!,
-				state: 'extra',
-			});
-	}
-	return chunks;
 }
 
 function* identity(length: number): Generator<[number, number]> {
@@ -399,6 +387,12 @@ export function combineStory(
 				gapB.push(b);
 				continue;
 			}
+			// A paragraph one copy accepted stands in the gap; in the other it is an insertion before
+			// this segment.
+			if (gapA.length || gapB.length) {
+				gapA.push(takeLead(a));
+				gapB.push(takeLead(b));
+			}
 			flush();
 			story.emit(a, b, identity(a.items.length));
 		}
@@ -419,8 +413,7 @@ export function carriedStory(
 ): Block[] {
 	const story = new CombinedStory(context);
 	for (const segment of segmentsOf(blocks, context, side === 'revised'))
-		for (const chunk of chunksOf(segment, 0, segment.items.length))
-			for (const entry of chunk.entries)
-				story[side](entry, chunk.state === 'extra' ? own : undefined);
+		for (const entry of entriesOf(segment, 0, segment.items.length))
+			story[side](entry, entry.state === 'extra' ? own : undefined);
 	return story.finish();
 }

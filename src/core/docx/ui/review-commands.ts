@@ -373,13 +373,18 @@ export const rangeMatches = (range: RevisionRange, filter: RevisionFilter): bool
 	(filter.formatting === undefined || filter.formatting === FORMATTING.has(range.kind));
 
 /**
- * Reject All on text inserted and then deleted: rejecting the deletion leaves the insertion
+ * Reject All on content inserted and then deleted: rejecting the deletion leaves the insertion
  * (`restoreRunInsertions`), which Reject All takes too, as Word does, when its reviewer is one the
  * filter names.
  */
 function rejectRestoredInsertions(before: Node, tr: Transaction, filter: RevisionFilter): void {
 	const hidden = new Set<string>();
 	before.descendants((node) => {
+		const holder =
+			node.type.name === 'tableRow'
+				? (node.attrs.properties as { insertion?: Revision } | null)?.insertion
+				: (node.attrs.markInsertion as Revision | null | undefined);
+		if (holder) hidden.add(String(holder.id));
 		if (!node.isInline) return;
 		// Text keeps the insertion in its run properties, an atom (picture, equation, field) in
 		// its own format, which `clearInlineTextRevisions` turns back into its revision.
@@ -393,11 +398,21 @@ function rejectRestoredInsertions(before: Node, tr: Transaction, filter: Revisio
 	if (!hidden.size) return;
 	const restored = collectRevisionRanges(tr.doc)
 		.filter(
-			(range) => range.kind === 'insert' && hidden.has(range.id) && rangeMatches(range, filter),
+			(range) =>
+				(range.kind === 'insert' || range.kind === 'paragraphMark') &&
+				hidden.has(range.id) &&
+				rangeMatches(range, filter),
 		)
 		.sort((a, b) => b.from - a.from);
-	for (const range of restored)
-		if (!emptySimpleFieldResult(tr, range.from, range.to)) tr.delete(range.from, range.to);
+	for (const range of restored) {
+		if (range.rowPos !== undefined) resolveRowRanges(tr, [range], 'reject', (pos) => pos);
+		else if (range.kind === 'paragraphMark') {
+			const pos = range.paragraphPos!;
+			const node = tr.doc.nodeAt(pos);
+			const next = node && tr.doc.resolve(pos + node.nodeSize).nodeAfter;
+			if (next?.type.name === 'paragraph') resolveParagraphMarkRange(tr, pos, 'reject');
+		} else if (!emptySimpleFieldResult(tr, range.from, range.to)) tr.delete(range.from, range.to);
+	}
 }
 
 /**

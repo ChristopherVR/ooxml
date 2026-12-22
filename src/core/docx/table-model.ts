@@ -95,6 +95,8 @@ export interface TableRowProperties {
 	writtenProperties?: import('./table-written-properties').WrittenProperties;
 	/** `w:trPr/w:ins` or `w:trPr/w:del`: the whole row is a tracked insertion or deletion. */
 	revision?: import('./model-run').Revision;
+	/** The tracked insertion of a row whose `revision` then deletes it (`w:ins` beside `w:del`). */
+	insertion?: import('./model-run').Revision;
 	/** `w:trPr/w:trPrChange`: a tracked row-property formatting change. */
 	formatRevision?: import('./model-run').Revision;
 	/** `w:tblPrEx/w:tblPrExChange`: a tracked change of the row's table-property exceptions. */

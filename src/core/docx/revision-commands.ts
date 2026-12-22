@@ -277,13 +277,18 @@ function resolveRow(model: DocumentModel, id: string, remove: boolean): Document
 			const index = table.rowProperties?.findIndex((row) => row.revision?.id === id) ?? -1;
 			if (index < 0) continue;
 			if (!remove) {
-				const kind = table.rowProperties![index]!.revision?.kind;
-				delete table.rowProperties![index]!.revision;
+				const row = table.rowProperties![index]!;
+				const kind = row.revision?.kind;
+				// A row inserted and then deleted is left as the insertion when its deletion is rejected.
+				if (row.insertion) row.revision = row.insertion;
+				else delete row.revision;
+				delete row.insertion;
 				// Word's row revision takes in its cells' paragraph marks and text of the same kind.
 				for (const cell of table.rows[index] ?? [])
 					for (const paragraph of cell.paragraphs) {
-						if (paragraph.markRevision?.kind === kind) delete paragraph.markRevision;
-						for (const run of paragraph.runs) if (run.revision?.kind === kind) delete run.revision;
+						if (paragraph.markRevision?.kind === kind) keepMark(paragraph);
+						for (const [at, run] of paragraph.runs.entries())
+							if (run.revision?.kind === kind) clearRunRevision(paragraph, at);
 					}
 				return next;
 			}
@@ -393,15 +398,30 @@ function applyAll(
 		if (!live) continue;
 		current = apply(current, entry.id);
 	}
-	// A run inserted and then deleted shows its insertion once the deletion is rejected: Reject All
+	// Content inserted and then deleted shows its insertion once the deletion is rejected: Reject All
 	// takes it too, as Word does.
-	const hidden = new Set(
-		documentParagraphs(model).flatMap((paragraph) =>
-			paragraph.runs.flatMap((run) => (run.insertion ? [run.insertion.id] : [])),
+	const hidden = new Set([
+		...documentParagraphs(model).flatMap((paragraph) =>
+			[paragraph.markInsertion, ...paragraph.runs.map((run) => run.insertion)].flatMap(
+				(insertion) => insertion?.id ?? [],
+			),
 		),
-	);
-	for (const entry of hidden.size ? listRevisions(current) : [])
-		if (hidden.delete(entry.id) && entry.kind === 'insert' && matches(entry, filter))
+		...documentRevisionBlockLists(model).flatMap((blocks) =>
+			blocks.flatMap((block) =>
+				block.type === 'table'
+					? (block.rowProperties ?? []).flatMap((row) => row.insertion?.id ?? [])
+					: [],
+			),
+		),
+	]);
+	for (const entry of hidden.size ? listRevisions(current).reverse() : [])
+		if (
+			hidden.delete(entry.id) &&
+			entry.kind === 'insert' &&
+			matches(entry, filter) &&
+			// An inserted row that went took the insertions in its cells along.
+			findRevision(current, entry.id)
+		)
 			current = apply(current, entry.id);
 	const touched = new Set(entries.map((entry) => entry.paragraphId));
 	for (const paragraph of current === model ? [] : documentParagraphs(current))

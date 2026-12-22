@@ -32,7 +32,10 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 			return paragraph;
 		});
 	for (const table of documentTables(model)) {
-		for (const row of table.rowProperties ?? []) collect(row.revision);
+		for (const row of table.rowProperties ?? []) {
+			collect(row.revision);
+			collect(row.insertion);
+		}
 		for (const row of table.rows) for (const cell of row) collect(cell.cellRevision);
 		tablePropertyRevisions(table).forEach(collect);
 	}
@@ -68,7 +71,13 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 	for (const table of documentTables(result)) {
 		if (table.rowProperties?.some((row) => row.revision))
 			table.rowProperties = table.rowProperties.map((row) =>
-				row.revision ? { ...row, revision: rename(row.revision) } : row,
+				row.revision
+					? {
+							...row,
+							revision: rename(row.revision),
+							...(row.insertion && { insertion: rename(row.insertion) }),
+						}
+					: row,
 			);
 		if (
 			tablePropertyRevisions(table).some((revision) => renamed.has(revision.id)) ||

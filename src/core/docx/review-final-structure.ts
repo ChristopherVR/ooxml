@@ -11,8 +11,13 @@ const GONE: Record<StructureMode, readonly string[]> = {
 };
 const markGone = (paragraph: Paragraph, mode: StructureMode): boolean =>
 	GONE[mode].includes(paragraph.markRevision?.kind ?? '');
-const rowGone = (table: Table, index: number, mode: StructureMode): boolean =>
-	GONE[mode].includes(table.rowProperties?.[index]?.revision?.kind ?? '');
+const rowGone = (table: Table, index: number, mode: StructureMode): boolean => {
+	const row = table.rowProperties?.[index];
+	return (
+		GONE[mode].includes(row?.revision?.kind ?? '') ||
+		(mode === 'original' && Boolean(row?.insertion))
+	);
+};
 
 function hasReviewStructure(model: DocumentModel, mode: StructureMode): boolean {
 	const found = (blocks: Block[]): boolean =>

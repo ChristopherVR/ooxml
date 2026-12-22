@@ -103,6 +103,7 @@ export function buildRowProperties(
 		trPr.appendChild(header);
 	}
 	appendWrittenProperties(doc, trPr, ROW_WRITTEN, row?.writtenProperties);
+	if (row?.insertion) trPr.appendChild(rowRevisionElement(doc, row.insertion));
 	if (row?.revision) trPr.appendChild(rowRevisionElement(doc, row.revision));
 	return trPr.childNodes.length ? trPr : undefined;
 }

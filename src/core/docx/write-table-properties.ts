@@ -46,6 +46,9 @@ export const TABLE_ORDER = [
 	'tblPrChange',
 ];
 
+const tracked = (row: TableRowProperties | undefined): string =>
+	JSON.stringify([row?.revision, row?.insertion]);
+
 /** Changes only modeled row fields, preserving unmodeled trPr children and attributes. */
 export function patchRowProperties(
 	doc: XmlDocument,
@@ -78,8 +81,8 @@ export function patchRowProperties(
 		['cantSplit', Boolean(next?.cantSplit) !== Boolean(base?.cantSplit)],
 		['tblHeader', next?.header !== base?.header],
 		['trHeight', next?.heightTwips !== base?.heightTwips || next?.heightRule !== base?.heightRule],
-		['ins', JSON.stringify(next?.revision) !== JSON.stringify(base?.revision)],
-		['del', JSON.stringify(next?.revision) !== JSON.stringify(base?.revision)],
+		['ins', tracked(next) !== tracked(base)],
+		['del', tracked(next) !== tracked(base)],
 	] as const) {
 		if (!changed) continue;
 		for (const old of children(props, name)) props.removeChild(old);

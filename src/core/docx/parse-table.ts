@@ -14,7 +14,7 @@ import { parseCellRevision } from './table-cell-revisions';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
 import { MAX_GRID_SPAN, tableGrid } from './table-grid';
 import { withoutHorizontalMerges } from './table-hmerge';
-import { dateOf, rowRevision } from './parse-revisions';
+import { dateOf, rowRevisions } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
 import { flatCells, flatChildren, flatRows } from './parse-content-control';
 import { blockBookmarkReader } from './block-bookmarks';
@@ -279,8 +279,7 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 	if (written) result.writtenProperties = written;
 	const header = onOffElement(first(trPr, 'tblHeader'));
 	if (header !== undefined) result.header = header;
-	const revision = rowRevision(trPr);
-	if (revision) result.revision = revision;
+	Object.assign(result, rowRevisions(trPr));
 	const formatRevision = parsePropertyChange(trPr, 'trPrChange', 'trPr', 'rowChange');
 	if (formatRevision) result.formatRevision = formatRevision;
 	const exceptionsRevision = parsePropertyChange(

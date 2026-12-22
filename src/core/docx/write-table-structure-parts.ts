@@ -17,6 +17,7 @@ export function copiedShape(properties: RowProperties | undefined): RowPropertie
 	const {
 		contentControl: _control,
 		revision: _revision,
+		insertion: _insertion,
 		formatRevision: _format,
 		...shape
 	} = properties ?? {};

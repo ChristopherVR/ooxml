@@ -133,12 +133,15 @@ export function paragraphMarkInsertion(pPr: XmlElement | undefined): Revision | 
 }
 
 /** Whole-row insertion/deletion, recorded as `w:trPr/w:ins|w:del`. */
-export function rowRevision(trPr: XmlElement | undefined): Revision | undefined {
+export function rowRevisions(trPr: XmlElement | undefined): {
+	revision?: Revision;
+	insertion?: Revision;
+} {
 	const ins = first(trPr, 'ins');
-	if (ins) return revisionFrom(ins, 'insert');
 	const del = first(trPr, 'del');
-	if (del) return revisionFrom(del, 'delete');
-	return undefined;
+	const insertion = ins && revisionFrom(ins, 'insert');
+	if (!del) return insertion ? { revision: insertion } : {};
+	return { revision: revisionFrom(del, 'delete'), ...(insertion && { insertion }) };
 }
 
 /** Preserve prior paragraph properties alongside their revision identity. */

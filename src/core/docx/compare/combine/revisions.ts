@@ -1,6 +1,15 @@
 // What a combination reads from the tracked changes of its two inputs.
 import { documentRevisionBlockLists } from '../../document-paragraphs';
-import type { Block, DocumentModel, Paragraph, Revision, Table, TextRun } from '../../model';
+import type {
+	Block,
+	DocumentModel,
+	Paragraph,
+	Revision,
+	Table,
+	TableCell,
+	TextRun,
+} from '../../model';
+import type { TableRowProperties } from '../../table-model';
 
 type Tracked = Revision | undefined;
 
@@ -16,6 +25,13 @@ export const insertionOf = (run: TextRun): Tracked =>
 export const deletionOf = (run: TextRun): Tracked =>
 	isDeletion(run.revision) ? run.revision : undefined;
 
+/** One side of a move as a plain insertion or deletion; any other revision as it is. */
+export function plainRevision(revision: Revision, kind: 'insert' | 'delete'): Revision {
+	if (revision.kind === kind) return revision;
+	const { move: _move, ...rest } = revision;
+	return { ...rest, kind };
+}
+
 /** A run's formatting change, inside an insertion or deletion or on its own. */
 export const formatChangeOf = (run: TextRun): Tracked =>
 	run.formatRevision ?? (run.revision?.kind === 'formatChange' ? run.revision : undefined);
@@ -23,8 +39,16 @@ export const formatChangeOf = (run: TextRun): Tracked =>
 export const markInsertionOf = (paragraph: Paragraph): Tracked =>
 	isInsertion(paragraph.markRevision) ? paragraph.markRevision : paragraph.markInsertion;
 
+/** The tracked insertion of a table row, also when it was then deleted. */
+export const rowInsertionOf = (row: TableRowProperties | undefined): Tracked =>
+	isInsertion(row?.revision) ? row!.revision : row?.insertion;
+
 const rowInserted = (table: Table, index: number): boolean =>
-	table.rowProperties?.[index]?.revision?.kind === 'insert';
+	Boolean(rowInsertionOf(table.rowProperties?.[index]));
+
+/** Who made a tracked change and when: the same in every copy that holds it. */
+export const originOf = (revision: Tracked): string | undefined =>
+	revision && `${revision.author}\u0000${revision.dateUtc ?? revision.date ?? ''}`;
 
 /** Every row is a tracked insertion: the table was not in the document the copies started from. */
 export const isInsertedTable = (table: Table): boolean =>
@@ -34,19 +58,43 @@ export const isInsertedTable = (table: Table): boolean =>
 export const baseRowIndices = (table: Table): number[] =>
 	table.rows.flatMap((_, index) => (rowInserted(table, index) ? [] : [index]));
 
+/** A row's cells before the tracked insertions in them, those `keep` accepts left in. */
+export const baseRow = (row: TableCell[], keep?: (insertion: Revision) => boolean): TableCell[] =>
+	row.map((cell) => ({
+		...cell,
+		paragraphs: baseBlocks(cell.paragraphs, keep).filter(
+			(block): block is Paragraph => block.type === 'paragraph',
+		),
+	}));
+
+/** An inserted row as its reviewer inserted it, without what others typed into it since. */
+export const insertedRowText = (row: TableCell[], insertion: Revision): TableCell[] =>
+	baseRow(row, ({ author }) => author === insertion.author);
+
+/** An inserted table as its reviewer (who has the most rows in it) inserted it. */
+export function insertedTableOf(table: Table): { insertion: Tracked; table: Table } {
+	const insertions = table.rows.map((_, index) => rowInsertionOf(table.rowProperties?.[index]));
+	const counts = new Map<string, number>();
+	for (const insertion of insertions)
+		if (insertion) counts.set(insertion.author, (counts.get(insertion.author) ?? 0) + 1);
+	const author = [...counts].reduce((most, next) => (next[1] > most[1] ? next : most), ['', 0])[0];
+	return {
+		insertion: insertions.find((insertion) => insertion?.author === author),
+		table: {
+			...table,
+			rows: table.rows.flatMap((row, index) =>
+				insertions[index]?.author === author ? [insertedRowText(row, insertions[index]!)] : [],
+			),
+		},
+	};
+}
+
 /** A table before its own tracked insertions (rows and text), its deletions still there. */
 export function baseTable(table: Table): Table {
 	const kept = baseRowIndices(table);
 	return {
 		...table,
-		rows: kept.map((index) =>
-			table.rows[index]!.map((cell) => ({
-				...cell,
-				paragraphs: baseBlocks(cell.paragraphs).filter(
-					(block): block is Paragraph => block.type === 'paragraph',
-				),
-			})),
-		),
+		rows: kept.map((index) => baseRow(table.rows[index]!)),
 		...(table.rowProperties && {
 			rowProperties: kept.map((index) => table.rowProperties![index] ?? {}),
 		}),
@@ -55,9 +103,13 @@ export function baseTable(table: Table): Table {
 
 /**
  * A story as it was before its tracked insertions and deletions: what two reviewed copies of one
- * document have in common, whatever each reviewer changed.
+ * document have in common, whatever each reviewer changed. Insertions `keep` accepts stay.
  */
-export function baseBlocks(blocks: readonly Block[]): Block[] {
+export function baseBlocks(
+	blocks: readonly Block[],
+	keep: (insertion: Revision) => boolean = () => false,
+): Block[] {
+	const dropped = (insertion: Tracked) => Boolean(insertion && !keep(insertion));
 	const base: Block[] = [];
 	let open: TextRun[] = [];
 	for (const [index, block] of blocks.entries()) {
@@ -65,9 +117,9 @@ export function baseBlocks(blocks: readonly Block[]): Block[] {
 			if (!isInsertedTable(block)) base.push(baseTable(block));
 			continue;
 		}
-		const runs = [...open, ...block.runs.filter((run) => !insertionOf(run))];
+		const runs = [...open, ...block.runs.filter((run) => !dropped(insertionOf(run)))];
 		// An inserted mark split one paragraph in two; the story's last mark always stays.
-		if (index < blocks.length - 1 && markInsertionOf(block)) {
+		if (index < blocks.length - 1 && dropped(markInsertionOf(block))) {
 			open = runs;
 			continue;
 		}
@@ -160,8 +212,7 @@ export function settleMoves(model: DocumentModel): number {
 		if (sides.has(name)) apart.add(name);
 		let plain = settled.get(revision);
 		if (!plain) {
-			const { move: _move, ...rest } = revision;
-			plain = { ...rest, kind: revision.kind === 'moveFrom' ? 'delete' : 'insert' };
+			plain = plainRevision(revision, revision.kind === 'moveFrom' ? 'delete' : 'insert');
 			settled.set(revision, plain);
 		}
 		if ('runs' in holder) holder.markRevision = plain;

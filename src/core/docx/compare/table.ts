@@ -1,5 +1,6 @@
 import type { Block, Paragraph, Table } from '../model';
 import { cellSourceBlocks } from '../cell-blocks';
+import { tableGrid } from '../table-grid';
 import type { TableCell, TableRowProperties } from '../table-model';
 import type { CompareContext } from './context';
 import { compareStory, wholeStory } from './story';
@@ -10,7 +11,7 @@ import {
 	compareCellFormat,
 	markTableCells,
 } from './table-format';
-import { combineTables } from './combine/table';
+import { combineTables, replacedOriginalRows, replacedRevisedRows } from './combine/table';
 import { keptRow } from './kept-row';
 import { columnChange, compareRowCells } from './table-column';
 import { rowSteps, uniqueTextRows, type Row } from './table-rows';
@@ -26,6 +27,7 @@ export function rowProperties(
 ): TableRowProperties {
 	const result: TableRowProperties = { ...properties };
 	delete result.revision;
+	delete result.insertion;
 	if (original) delete result.contentControl;
 	if (revision) result.revision = revision;
 	return result;
@@ -64,13 +66,16 @@ export function deletedTable(table: Table, context: CompareContext): Block[] {
 			context,
 		);
 	}
+	const carried = context.combine && replacedOriginalRows(table, context);
 	const result: Table = {
 		...table,
 		id: context.blockId(),
-		rows: table.rows.map((row) => deletedRow(row, context)),
-		rowProperties: table.rows.map((_, index) =>
-			rowProperties(table.rowProperties?.[index], context.revision('delete'), true),
-		),
+		rows: carried?.rows ?? table.rows.map((row) => deletedRow(row, context)),
+		rowProperties:
+			carried?.properties ??
+			table.rows.map((_, index) =>
+				rowProperties(table.rowProperties?.[index], context.revision('delete'), true),
+			),
 	};
 	delete result.contentControl;
 	const style = context.tableStyle(table.style);
@@ -86,6 +91,8 @@ export const tableLayout = (table: Table): string =>
 /** Whether the writer can save `result` over the revised table it came from. */
 export function writable(result: Table, revised: Table, context: CompareContext): boolean {
 	if (tableLayout(result) === context.sourceLayout(revised.id)) return true;
+	// A comparison keeps the plain writer's limits: its results are held to what Word recorded.
+	if (context.combine && revised.restructurable) return Boolean(tableGrid(result));
 	const width = result.rows[0]?.length ?? 0;
 	return Boolean(revised.structureEditable) && result.rows.every((row) => row.length === width);
 }
@@ -96,12 +103,15 @@ export function writable(result: Table, revised: Table, context: CompareContext)
  * is written anew (fresh ids), or as inserted paragraphs when its cells are merged.
  */
 export function insertedTable(table: Table, context: CompareContext): Block[] {
+	const carried = context.combine && replacedRevisedRows(table, context);
 	const result: Table = {
 		...table,
-		rows: table.rows.map((row) => insertedRow(row, context)),
-		rowProperties: table.rows.map((_, index) =>
-			rowProperties(table.rowProperties?.[index], context.revision('insert')),
-		),
+		rows: carried?.rows ?? table.rows.map((row) => insertedRow(row, context)),
+		rowProperties:
+			carried?.properties ??
+			table.rows.map((_, index) =>
+				rowProperties(table.rowProperties?.[index], context.revision('insert')),
+			),
 	};
 	if (writable(result, table, context)) return [result];
 	if (!table.rows.length) {
@@ -220,7 +230,10 @@ export function compareTables(
 
 export function replacedTable(original: Table, revised: Table, context: CompareContext): Block[] {
 	context.warn(
-		'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',
+		context.combine
+			? 'The two copies of a table could not be merged, so it is shown twice: first as in the original, its rows marked deleted, then as in the revised document, its rows marked inserted. Rows a reviewer added are marked inserted in the copy they were added to. Check both before accepting all changes.'
+			: 'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',
 	);
+	if (context.combine) context.combine.conflicts.text++;
 	return [...deletedTable(original, context), ...insertedTable(revised, context)];
 }

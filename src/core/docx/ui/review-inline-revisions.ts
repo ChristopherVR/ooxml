@@ -27,6 +27,8 @@ export function restoreRunInsertions(tr: Transaction, from: number, to: number):
 		const mark = runProperties.isInSet(node.marks);
 		const props = mark?.attrs.props as (Partial<TextRun> & Record<string, unknown>) | null;
 		if (!props?.insertion) return;
+		// In a row whose deletion is rejected, another reviewer's deletion of the text stays.
+		if (schema.marks.deletion?.isInSet(node.marks)) return;
 		found.push({
 			from: Math.max(pos, from),
 			to: Math.min(pos + node.nodeSize, to),
