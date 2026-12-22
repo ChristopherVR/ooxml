@@ -49,11 +49,13 @@ export function pivotUsesPlotMapping(space: ChartSpace): boolean {
 }
 
 /** The global format indices (`c:idx`) of a mapped chart's series by caption, ascending: two items
- * can show the same caption (a number and the same digits as text). */
+ * can show the same caption (a number and the same digits as text). A series whose caption the file
+ * does not cache is listed under `''`, which no report column is named. */
 export type PivotComboIndices = ReadonlyMap<string, readonly number[]>;
 
 /** The plot group order need not follow the PivotTable columns. A combination
- * chart needs a caption and a unique global format index per series. */
+ * chart needs values and a unique global format index per series. Cached points and captions are
+ * not needed: a refresh writes both from the report. */
 export function pivotComboIndices(space: ChartSpace): PivotComboIndices | undefined {
 	const indices = new Map<string, number[]>();
 	const seen = new Set<number>();
@@ -65,17 +67,15 @@ export function pivotComboIndices(space: ChartSpace): PivotComboIndices | undefi
 		)
 			return undefined;
 		for (const series of group.series) {
-			const name = series.tx?.text ?? series.tx?.value;
+			const caption = series.tx?.text ?? series.tx?.value;
+			const name = caption?.trim() ? caption : '';
 			const index = series.index;
 			if (
-				!name?.trim() ||
 				index === undefined ||
 				!Number.isSafeInteger(index) ||
 				index < 0 ||
 				seen.has(index) ||
-				!series.values?.cache ||
-				(series.categories?.kind === 'multiLvlStrRef' &&
-					(!series.categories.formula || !series.categories.levels?.length)) ||
+				!series.values ||
 				series.xValues ||
 				series.yValues ||
 				series.bubbleSizes

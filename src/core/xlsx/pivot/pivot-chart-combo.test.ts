@@ -244,7 +244,7 @@ it.each(['compact', 'tabular'] as const)(
 	},
 );
 
-it.each(['duplicate index', 'incomplete multilevel category', 'unsupported group'] as const)(
+it.each(['duplicate index', 'unsupported group'] as const)(
 	'leaves a combination with a %s intact',
 	async (problem) => {
 		const { book, edit, name } = await combo();
@@ -252,8 +252,6 @@ it.each(['duplicate index', 'incomplete multilevel category', 'unsupported group
 		const chart = chartOf(book);
 		const [column, overlay] = chart.chartSpace!.plotArea.groups;
 		if (problem === 'duplicate index') overlay!.series[0]!.index = column!.series[0]!.index!;
-		if (problem === 'incomplete multilevel category')
-			overlay!.series[0]!.categories = { kind: 'multiLvlStrRef' };
 		if (problem === 'unsupported group') overlay!.is3D = true;
 		const before = structuredClone(book.sheets);
 		expect(pivotChartTable(book, chart)?.canEditFields).toBe(false);
@@ -263,6 +261,31 @@ it.each(['duplicate index', 'incomplete multilevel category', 'unsupported group
 		expect(book.sheets).toEqual(before);
 	},
 );
+
+it('refreshes a combination whose file caches no points or captions', async () => {
+	const { book, edit, name } = await combo();
+	const chart = chartOf(book);
+	const [column, overlay] = chart.chartSpace!.plotArea.groups;
+	const [columnIndex, overlayIndex] = [column, overlay].map((group) => group!.series[0]!.index!);
+	for (const group of [column!, overlay!]) {
+		const [series] = group.series;
+		delete series!.values!.cache;
+		series!.categories = { kind: 'multiLvlStrRef' };
+		delete series!.tx!.text;
+		delete series!.tx!.value;
+	}
+	expect(pivotComboIndices(chart.chartSpace!)).toEqual(
+		new Map([['', [columnIndex!, overlayIndex!].sort((a, b) => a - b)]]),
+	);
+	expect(pivotChartTable(book, chart)?.canEditFields).toBe(true);
+	edit.refreshPivotTable(1, name);
+	const groups = chartOf(book).chartSpace!.plotArea.groups;
+	expect(groups.map((group) => group.series[0]!.index)).toEqual([columnIndex, overlayIndex]);
+	for (const group of groups) {
+		expect(group.series[0]!.tx?.text).toBeTruthy();
+		expect(group.series[0]!.values?.cache?.points.length).toBeGreaterThan(0);
+	}
+});
 
 it('matches series that share a caption in index order', async () => {
 	const { book } = await combo();

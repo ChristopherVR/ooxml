@@ -220,8 +220,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       column, line, area, horizontal bar, radar, pie, pie of pie, bar of pie and doughnut
       plots. See `src/core/xlsx/pivot/pivot-chart-combo.test.ts` and
       `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
-- [ ] **P1** PivotChart edits still require unique series indices, complete caches, supported
-      worksheet PivotTables and supported 2-D combinations. Series that share a caption now match
+- [ ] **P1** PivotChart edits still require unique series indices, supported worksheet
+      PivotTables and supported 2-D combinations. A combination whose file caches no points, levels
+      or captions refreshes from the report, its captionless series paired in index order
+      (`pivot-chart-combo.test.ts`, tests written, not yet run). Series that share a caption now match
       in index order, and a horizontal category axis draws a row of labels per category level
       (`chart-svg-category-levels.ts`; tests written, not yet run). Horizontal bars, date axes,
       data tables and the print layouts still join the levels into one label, the row spacing is

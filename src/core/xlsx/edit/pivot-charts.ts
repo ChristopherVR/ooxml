@@ -177,7 +177,8 @@ function detachCombo(space: ChartSpace): void {
 				series.categories = categorySource(labels, undefined);
 			}
 			if (series.tx?.reference) {
-				const value = series.tx.text ?? series.tx.value!;
+				const value = series.tx.text ?? series.tx.value;
+				if (value === undefined) throw new Error(COMBO_ERROR);
 				series.tx = { value, text: value };
 			}
 			for (const source of [series.categories, series.values]) {
