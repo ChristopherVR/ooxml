@@ -27,7 +27,11 @@ import {
 } from '../core/utils/powerpoint-baseline';
 import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import { renderFunnelChartSvg } from './svg-chart-extended';
-import type { SvgTextMeasurer, SvgTextWidthOverride } from './svg-text-lines';
+import {
+	svgEastAsianBreaks,
+	type SvgTextMeasurer,
+	type SvgTextWidthOverride,
+} from './svg-text-lines';
 
 function esc(value: string): string {
 	return value
@@ -275,7 +279,10 @@ function renderSmartArtLabel(
 					[{ text: shape.text }],
 					frame.width,
 					(text) => measureText(text, fontOptions),
-					{ breakWords: true },
+					{
+						breakWords: true,
+						eastAsianBreaks: ({ text }) => svgEastAsianBreaks()({ text, style: {} }),
+					},
 				).map((line) => line.map((segment) => segment.text).join(''))
 			: shape.text.split('\n');
 	const room = frame.height - pitch * lines.length;

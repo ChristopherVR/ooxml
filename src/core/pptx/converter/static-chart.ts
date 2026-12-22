@@ -8,6 +8,7 @@ import {
 	readChartFormatting,
 	renderChartSvg,
 	THEME_SLOTS,
+	type ChartSvgOptions,
 	type ChartStyleDefinition,
 	type ChartSummary,
 	type ChartSummaryType,
@@ -16,7 +17,6 @@ import {
 	type ChartTextProperties,
 } from 'ooxml-core/chart';
 import { parseXml, type XmlElement } from 'ooxml-core/xml';
-import { pdfCssTextWidth, type PdfFontSet } from '../../pdf/write';
 import type {
 	ChartPptxElement,
 	PptxChartData,
@@ -44,7 +44,7 @@ function chartTextProperties(style: PptxChartLegendTextStyle = {}): ChartTextPro
 }
 
 /** The generated ChartML carries the plot data, while the model retains the authored text style. */
-function pdfChartFormatting(
+function staticChartFormatting(
 	chart: PptxChartData,
 	formatting: ChartStyleDefinition | undefined,
 ): ChartStyleDefinition {
@@ -108,7 +108,7 @@ function pdfChartFormatting(
 	};
 }
 
-function chartXmlForPdf(data: PptxChartData): XmlObject {
+function staticChartXml(data: PptxChartData): XmlObject {
 	const tree = buildChartSpaceXml(data, { combinationGroups: true });
 	const chart = xmlPath(tree, 'c:chartSpace', 'c:chart');
 	if (!chart || (!data.titleRuns?.length && data.style?.hasTitle !== false)) return tree;
@@ -136,7 +136,7 @@ const CHART_EX_MAP: Readonly<Record<string, ChartSummaryType>> = {
 	sunburst: 'sunburst',
 	funnel: 'funnel',
 	boxWhisker: 'boxWhisker',
-	map: 'regionMap',
+	regionMap: 'regionMap',
 };
 
 function buildChartExSummary(chartData: PptxChartData, chartType: ChartSummaryType): ChartSummary {
@@ -150,7 +150,7 @@ function buildChartExSummary(chartData: PptxChartData, chartType: ChartSummaryTy
 		...(chartData.title && { title: chartData.title }),
 		showLegend: chartData.style?.hasLegend ?? false,
 		...(mappedLegendPos && { legendPosition: mappedLegendPos }),
-		formatting: pdfChartFormatting(chartData, undefined),
+		formatting: staticChartFormatting(chartData, undefined),
 		...((chartType === 'treemap' || chartType === 'sunburst') && {
 			hierarchy: { levels: [chartData.categories] },
 		}),
@@ -183,11 +183,14 @@ function supportsSeriesGroups(chart: PptxChartData): boolean {
 	);
 }
 
-/** Uses current slide values and chart formatting without needing the source package. */
-export function renderPdfChart(
+/**
+ * Draws a slide chart with the shared chart painter, for the PDF writer and the slide SVG export.
+ * Uses current slide values and chart formatting without needing the source package.
+ */
+export function renderStaticChart(
 	element: ChartPptxElement,
 	theme: PptxTheme | undefined,
-	fonts?: PdfFontSet,
+	measureText?: ChartSvgOptions['measureText'],
 ) {
 	const { chartData, width, height } = element;
 	if (
@@ -213,20 +216,20 @@ export function renderPdfChart(
 		const summary = buildChartExSummary(chartData, chartExType);
 		return renderChartSvg(chartSummaryView(summary, palette), width, height, {
 			...(minorFamily && { defaultFontFamily: minorFamily }),
-			powerpointPrint: fonts ? { measureText: pdfCssTextWidth(fonts) } : {},
+			powerpointPrint: measureText ? { measureText } : {},
 		});
 	}
 
 	// Use the existing generator to project the PowerPoint model into the shared chart painter.
 	let root: XmlElement;
 	try {
-		const xml: string = chartXml.build(chartXmlForPdf(chartData));
-		root = parseXml(xml, { label: 'PowerPoint PDF chart' }).documentElement;
+		const xml: string = chartXml.build(staticChartXml(chartData));
+		root = parseXml(xml, { label: 'PowerPoint chart' }).documentElement;
 	} catch {
 		return undefined;
 	}
 	const { chartSpace } = parseChartSpace(root);
-	const formatting = pdfChartFormatting(chartData, readChartFormatting(root));
+	const formatting = staticChartFormatting(chartData, readChartFormatting(root));
 	const summary = chartSummaryFromSpace(chartSpace, { formatting });
 	return renderChartSvg(
 		chartSummaryView(summary, palette, { powerpointPlotHeight: height }),
@@ -234,7 +237,7 @@ export function renderPdfChart(
 		height,
 		{
 			...(minorFamily && { defaultFontFamily: minorFamily }),
-			powerpointPrint: fonts ? { measureText: pdfCssTextWidth(fonts) } : {},
+			powerpointPrint: measureText ? { measureText } : {},
 		},
 	);
 }

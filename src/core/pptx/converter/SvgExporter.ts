@@ -17,6 +17,9 @@ import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import { DEFAULT_TEXT_FONT_SIZE } from '../core/constants';
 import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
+import { cssFontFamily } from '../../text/css-font-family';
+import type { ShapeStyle } from '../core/types/shape-style';
+import type { ParsedTableStyleFill, PptxTableCellStyle } from '../core/types/table';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
@@ -25,19 +28,33 @@ import { escapeSvgXml as escXml, svgAttributes as attrs } from './svg-xml';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
+import { svgLineEndMarker } from './svg-line-ends';
+import { svgPictureFill } from './svg-picture-fill';
+import { hasSvgCellBorders, svgCellBorders } from './svg-table-cell';
+import { svgTextArea } from './svg-text-area';
+import {
+	svgBaselineSegments,
+	svgDecorationStyle,
+	svgEquationSegments,
+	type SvgEquationDrawing,
+	type SvgEquationPainter,
+	type SvgTextSegment,
+} from './svg-text-runs';
+import { unpaintedFormatting } from './svg-unpainted';
 import { renderSvgEnvelope } from './svg-text-envelope';
 import { renderSvgWarp, supportsSvgWarp } from './svg-text-warp';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
 import {
 	fitSvgText,
+	measureSvgTextRun,
 	svgCharacterSpacing,
 	svgTextBaselines,
 	svgTextLines,
 	type SvgTextMeasurer,
 	type SvgTextWidthOverride,
 } from './svg-text-lines';
-import { layoutSvgParagraphs } from './svg-text-paragraphs';
+import { layoutSvgParagraphs, type SvgPhysicalTextLine } from './svg-text-paragraphs';
 import {
 	renderChartSvg,
 	renderContentPartSvg,
@@ -64,6 +81,14 @@ import { xmlHasChild, xmlPath } from '../core/utils/xml-access';
 // Public options
 // ────────────────────────────────────────────────────────────────────
 
+/** Upper bounds for the markup of one slide. */
+export interface SvgMarkupLimits {
+	/** SVG elements. */
+	elements: number;
+	/** Characters, embedded pictures included. */
+	characters: number;
+}
+
 /**
  * Options controlling SVG export behaviour.
  */
@@ -73,13 +98,13 @@ export interface SvgExportOptions {
 	/** Slide indices to export (0-based). If omitted, all slides are exported. */
 	slideIndices?: number[] | undefined;
 	/** Default font family when the element does not specify one. */
-	defaultFontFamily?: string;
+	defaultFontFamily?: string | undefined;
 	/** Omit the slide background for a transparent Zoom preview. */
 	transparentBackground?: boolean;
 	/** The PDF writer places background picture tiles separately. */
 	backgroundPictureTiling?: boolean;
 	/** Default font size in CSS pixels when the element does not specify one. */
-	defaultFontSize?: number;
+	defaultFontSize?: number | undefined;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
 	/** Whether the output can draw a bullet with the requested native symbol font. */
@@ -98,6 +123,21 @@ export interface SvgExportOptions {
 	fieldText?: (segment: TextSegment) => string;
 	/** Supplies the chart's local SVG markup. An omitted result uses the default drawing. */
 	chartSvg?: (element: ChartPptxElement) => string | undefined;
+	/**
+	 * The markup is for a browser, not for the PDF writer: text carries its direction and line
+	 * styles, lines keep their gradients, and link targets are left out. Default `false`.
+	 */
+	forBrowser?: boolean;
+	/** Draws an equation. Without it the equation's stand-in text is written. */
+	equation?: SvgEquationPainter;
+	/** Leave out each object that would take the slide past these bounds, and report it. */
+	limits?: SvgMarkupLimits;
+	/** Receives the markup the slide's objects took, counted as `limits` counts it. */
+	onUsed?: (used: SvgMarkupLimits) => void;
+	/** Tells two slides' paint and clip ids apart when both documents end up in one page. */
+	idNamespace?: number;
+	/** Reports formatting or content that the drawing leaves out, in words. */
+	onUnpainted?: (what: string) => void;
 	/** Reports any element whose drawing falls back to a placeholder. */
 	onPlaceholder?: (kind: PptxElement['type']) => void;
 }
@@ -125,9 +165,12 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		physicalTextSize: opts?.physicalTextSize === true,
 		textPaths: opts?.textPaths !== false,
 		hyperlinkColor: opts?.hyperlinkColor,
+		forBrowser: opts?.forBrowser === true,
+		equation: opts?.equation,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
 		onPlaceholder: opts?.onPlaceholder,
+		onUnpainted: opts?.onUnpainted,
 	};
 }
 
@@ -151,10 +194,15 @@ interface RenderContext {
 	textPathCounter: number;
 	/** Whether the enclosing groups flip their content an odd number of times. */
 	mirrored: boolean;
+	/** Markup the slide may still take, and what it took. */
+	limits: SvgMarkupLimits;
+	used: SvgMarkupLimits;
 }
 
-function createRenderContext(slideIndex = 0): RenderContext {
+function createRenderContext(slideIndex: number, limits?: SvgMarkupLimits): RenderContext {
 	return {
+		limits: limits ?? { elements: Infinity, characters: Infinity },
+		used: { elements: 0, characters: 0 },
 		defs: [],
 		markerCache: new Map(),
 		markerIdCounter: 0,
@@ -166,6 +214,33 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		textPathCounter: 0,
 		mirrored: false,
 	};
+}
+
+/**
+ * Charges an object's own markup and the definitions it added since `firstDef` to the slide.
+ * Returns whether it fits; an object that does not takes its definitions with it.
+ */
+function admitMarkup(ctx: RenderContext, markup: string, firstDef: number): boolean {
+	const parts = [markup, ...ctx.defs.slice(firstDef)];
+	let elements = 1;
+	let characters = 0;
+	for (const part of parts) {
+		characters += part.length;
+		for (let at = part.indexOf('<'); at !== -1; at = part.indexOf('<', at + 1))
+			if (part[at + 1] !== '/') elements++;
+	}
+	if (
+		ctx.used.elements + elements > ctx.limits.elements ||
+		ctx.used.characters + characters > ctx.limits.characters
+	) {
+		ctx.defs.length = firstDef;
+		// Its arrow heads are gone with the definitions.
+		ctx.markerCache.clear();
+		return false;
+	}
+	ctx.used.elements += elements;
+	ctx.used.characters += characters;
+	return true;
 }
 
 function registerGradient(
@@ -305,7 +380,18 @@ function parseCssGradientSpec(css: string):
 	return { type: 'radial', stops };
 }
 
-function strokeDashArray(dash: string | undefined, strokeWidth: number): string | undefined {
+function strokeDashArray(
+	dash: string | undefined,
+	strokeWidth: number,
+	custom?: ShapeStyle['customDashSegments'],
+): string | undefined {
+	if (custom?.length) {
+		// Percentages of the line width, in thousandths of a percent.
+		const units = custom.flatMap(({ dash, space }) => [dash / 100_000, space / 100_000]);
+		if (!units.every((unit) => Number.isFinite(unit) && unit >= 0) || !units.some(Boolean))
+			return undefined;
+		return units.map((unit) => +(unit * strokeWidth).toFixed(2)).join(' ');
+	}
 	if (!dash || dash === 'solid') return undefined;
 	const units = dashPatternUnits(dash);
 	if (!units?.length) return undefined;
@@ -314,24 +400,73 @@ function strokeDashArray(dash: string | undefined, strokeWidth: number): string 
 }
 
 /**
- * Get or create an arrow marker for `color`. Markers are memoized in the
- * render context so that decks with hundreds of identically-colored
- * connectors only emit one `<marker>` def per color.
+ * The marker references for a line's ends. Markers are memoized in the render context so that decks
+ * with hundreds of identical connectors only emit one `<marker>` def per look.
  */
-function getOrCreateArrowMarker(ctx: RenderContext, color: string): string {
-	const key = color;
-	const cached = ctx.markerCache.get(key);
-	if (cached) {
-		return cached;
-	}
-	const id = `arrow_${++ctx.markerIdCounter}`;
-	const svg =
-		`<marker id="${id}" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto" markerUnits="strokeWidth">` +
-		`<polygon points="0 0, 10 3.5, 0 7" fill="${escXml(color)}" />` +
-		`</marker>`;
-	ctx.defs.push(svg);
-	ctx.markerCache.set(key, id);
-	return id;
+function lineEndAttributes(
+	ctx: RenderContext,
+	style: ShapeStyle | undefined,
+	line: { color: string; width: number },
+): Record<string, string | undefined> {
+	const marker = (
+		type: ShapeStyle['connectorEndArrow'],
+		width: ShapeStyle['connectorEndArrowWidth'],
+		length: ShapeStyle['connectorEndArrowLength'],
+	) => {
+		if (!type || type === 'none' || !(line.width > 0) || line.color === 'none') return undefined;
+		const opacity = style?.strokeOpacity;
+		const key = JSON.stringify([type, width, length, line.color, line.width, opacity]);
+		let id = ctx.markerCache.get(key);
+		if (!id) {
+			id = `arrow_${ctx.slideIndex}_${++ctx.markerIdCounter}`;
+			ctx.defs.push(svgLineEndMarker(id, type, { width, length }, { ...line, opacity }));
+			ctx.markerCache.set(key, id);
+		}
+		return `url(#${id})`;
+	};
+	return {
+		'marker-start': marker(
+			style?.connectorStartArrow,
+			style?.connectorStartArrowWidth,
+			style?.connectorStartArrowLength,
+		),
+		'marker-end': marker(
+			style?.connectorEndArrow,
+			style?.connectorEndArrowWidth,
+			style?.connectorEndArrowLength,
+		),
+	};
+}
+
+const LINE_CAPS: ReadonlyMap<string, string> = new Map([
+	['rnd', 'round'],
+	['sq', 'square'],
+]);
+
+/** The stroke of a line or outline. Gradient lines need a reader that paints strokes with one. */
+function strokeAttributes(
+	style: ShapeStyle | undefined,
+	color: string,
+	width: number,
+	forBrowser: boolean,
+	ctx: RenderContext,
+): Record<string, string | number | undefined> {
+	const gradient =
+		forBrowser && style?.strokeFillMode === 'gradient' && style.strokeGradientStops?.length
+			? registerGradient(ctx, {
+					type: style.strokeGradientType,
+					angle: style.strokeGradientAngle,
+					stops: style.strokeGradientStops,
+				})
+			: undefined;
+	return {
+		stroke: gradient ?? color,
+		'stroke-width': width || undefined,
+		'stroke-dasharray': strokeDashArray(style?.strokeDash, width, style?.customDashSegments),
+		'stroke-linecap': LINE_CAPS.get(style?.lineCap ?? ''),
+		'stroke-linejoin': style?.lineJoin,
+		'stroke-opacity': style?.strokeOpacity,
+	};
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -400,27 +535,15 @@ function renderText(
 					bodyInsetBottom: el.textStyle?.bodyInsetBottom ?? 4.8,
 				}
 			: el.textStyle;
-	if (
-		defaults.physicalTextSize &&
-		el.type === 'shape' &&
-		getShapeType(el.shapeType) === 'roundRect'
-	) {
-		const rect = evaluatePresetShape(
-			'roundRect',
-			el.width,
-			el.height,
-			el.shapeAdjustments,
-		)?.textRect;
-		if (rect) {
-			style = {
-				...style,
-				bodyInsetLeft: (style?.bodyInsetLeft ?? 4) + rect.l,
-				bodyInsetRight: (style?.bodyInsetRight ?? 4) + el.width - rect.r,
-				bodyInsetTop: (style?.bodyInsetTop ?? 4) + rect.t,
-				bodyInsetBottom: (style?.bodyInsetBottom ?? 4) + el.height - rect.b,
-			};
-		}
-	}
+	const textArea = defaults.physicalTextSize ? svgTextArea(el) : undefined;
+	if (textArea)
+		style = {
+			...style,
+			bodyInsetLeft: (style?.bodyInsetLeft ?? 4) + textArea.left,
+			bodyInsetRight: (style?.bodyInsetRight ?? 4) + textArea.right,
+			bodyInsetTop: (style?.bodyInsetTop ?? 4) + textArea.top,
+			bodyInsetBottom: (style?.bodyInsetBottom ?? 4) + textArea.bottom,
+		};
 	const direction = style?.textDirection;
 	const sideways =
 		direction === 'vertical' ||
@@ -440,6 +563,9 @@ function renderText(
 		};
 	}
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
+	/** A browser without the font takes a similar one, not its own default serif. */
+	const fontStack = (family: string) =>
+		defaults.forBrowser && !family.includes(',') ? cssFontFamily(family) : family;
 	const fitted = defaults.physicalTextSize && style?.autoFitMode === 'normal';
 	const baseFontSize = style?.fontSize ?? defaults.defaultFontSize;
 	const color = style?.color ?? '#000000';
@@ -448,7 +574,7 @@ function renderText(
 	const right = defaults.physicalTextSize ? (style?.bodyInsetRight ?? 4) : 4;
 	const lineSpacingReduction = fitted ? style?.autoFitLineSpacingReduction : undefined;
 	const savedNormalFit = xmlHasChild(xmlPath(el.rawXml, 'p:txBody', 'a:bodyPr'), 'a:normAutofit');
-	const renderedSegments = el.textSegments?.length
+	const renderedSegments: TextSegment[] = el.textSegments?.length
 		? fieldText
 			? el.textSegments.map((segment) =>
 					segment.fieldType ? { ...segment, text: fieldText(segment) } : segment,
@@ -460,8 +586,18 @@ function renderText(
 					...(index ? [{ text: '\n', style: style ?? {} }] : []),
 					{ text: value, style: style ?? {} },
 				]);
-	const prepare = (segments: TextSegment[], fontScale: number) =>
-		svgCapsSegments(
+	const { equation } = defaults;
+	const drawings = new Map<string, SvgEquationDrawing | undefined>();
+	const drawEquation: SvgEquationPainter | undefined =
+		equation &&
+		((source, size, scale) => {
+			// Fitting lays the same text out many times.
+			const key = `${renderedSegments.findIndex((segment) => segment.equationXml === source)} ${size} ${scale}`;
+			if (!drawings.has(key)) drawings.set(key, equation(source, size, scale));
+			return drawings.get(key);
+		});
+	const prepare = (segments: TextSegment[], fontScale: number) => {
+		const drawn = svgCapsSegments(
 			svgSymbolSegments(
 				svgBulletSegments(
 					svgScriptSegments(
@@ -485,6 +621,12 @@ function renderText(
 			),
 			baseFontSize * fontScale,
 		);
+		if (!defaults.physicalTextSize) return drawn;
+		return svgBaselineSegments(
+			svgEquationSegments(drawn, baseFontSize * fontScale, fontScale, drawEquation),
+			baseFontSize * fontScale,
+		);
+	};
 	const physicalLines = (fontScale: number) =>
 		layoutSvgParagraphs({
 			segments: renderedSegments,
@@ -526,26 +668,28 @@ function renderText(
 		textX = width - right;
 	}
 
-	const openText = (x: number | undefined, anchor: string, y?: number) =>
+	const openText = (x: number | undefined, anchor: string, y?: number, rtl = false) =>
 		`<text${attrs({
 			x,
 			y,
-			'text-anchor': anchor,
-			'font-family': fontFamily,
+			// In right-to-left text the start of a line is its right end.
+			direction: rtl ? 'rtl' : undefined,
+			'text-anchor': rtl && anchor !== 'middle' ? (anchor === 'start' ? 'end' : 'start') : anchor,
+			'font-family': fontStack(fontFamily),
 			'font-size': fontSize,
 			fill: color,
 		})}>`;
-	const span = (seg: TextSegment, lineStart = false, fittedWidth?: number) => {
+	const span = (seg: TextSegment, lineStart = false, fittedWidth?: number, dy = 0) => {
 		const segStyle = seg.style;
 		const segAttrs: Record<string, string | number | undefined> = {};
 		if (lineStart) {
 			segAttrs.x = textX;
 			segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
-		}
+		} else if (dy) segAttrs.dy = +dy.toFixed(4);
 		segAttrs['letter-spacing'] = svgCharacterSpacing(segStyle) || undefined;
 
 		if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
-			segAttrs['font-family'] = segStyle.fontFamily;
+			segAttrs['font-family'] = fontStack(segStyle.fontFamily);
 		}
 		if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
 			segAttrs['font-size'] = segStyle.fontSize;
@@ -562,10 +706,11 @@ function renderText(
 		let underline = segStyle.underline === true;
 		if (defaults.physicalTextSize) {
 			const target = segStyle.hyperlinkTargetSlideIndex;
-			segAttrs['data-pdf-text-link'] =
+			const link =
 				target !== undefined ? `ppaction://hlinksldjump?slideIndex=${target}` : segStyle.hyperlink;
+			if (!defaults.forBrowser) segAttrs['data-pdf-text-link'] = link;
 			if (
-				segAttrs['data-pdf-text-link'] &&
+				link &&
 				defaults.hyperlinkColor &&
 				!segStyle.authoredRunStyle?.color &&
 				!segStyle.hyperlinkExtensionXml
@@ -578,6 +723,23 @@ function renderText(
 		if (underline)
 			segAttrs['text-decoration'] = singleStrike ? 'underline line-through' : 'underline';
 		else if (singleStrike) segAttrs['text-decoration'] = 'line-through';
+		if (defaults.forBrowser) {
+			segAttrs.style = svgDecorationStyle(segStyle, underline);
+			segAttrs['fill-opacity'] = segStyle.colorRef?.alpha;
+			const stops = segStyle.textFillGradientStops;
+			if (segStyle.textFillNone) segAttrs.fill = 'none';
+			else if (ctx && stops?.length)
+				segAttrs.fill =
+					registerGradient(ctx, {
+						type: segStyle.textFillGradientType,
+						angle: segStyle.textFillGradientAngle,
+						stops,
+					}) ?? segAttrs.fill;
+			if (segStyle.textOutlineColor || segStyle.textOutlineWidth) {
+				segAttrs.stroke = segStyle.textOutlineColor ?? '#000000';
+				segAttrs['stroke-width'] = segStyle.textOutlineWidth ?? 1;
+			}
+		}
 
 		const advance =
 			fittedWidth ??
@@ -648,19 +810,75 @@ function renderText(
 			bodyStyle: style,
 			lineSpacingReduction,
 		});
+		const drawRuns = (
+			runs: readonly TextSegment[],
+			x: number,
+			anchor: string,
+			baseline: number,
+			rtl: boolean,
+		) => {
+			let shift = 0;
+			const spans = runs.map((run) => {
+				const next = (run as SvgTextSegment).baselineShift ?? 0;
+				const markup = span(run, false, undefined, next - shift);
+				shift = next;
+				return markup;
+			});
+			return openText(x, anchor, baseline, rtl) + spans.join('') + '</text>';
+		};
+		const drawLine = (line: SvgPhysicalTextLine, baseline: number) => {
+			const { runs, x, anchor } = line;
+			const rtl = defaults.forBrowser && line.rtl;
+			const marked = defaults.forBrowser && runs.some((run) => run.style.highlightColor);
+			if (!marked && !runs.some((run) => (run as SvgTextSegment).drawing))
+				return drawRuns(runs, x, anchor, baseline, rtl);
+			// Highlights and equations are not text: they are placed by the measured advances.
+			const widths = runs.map((run) =>
+				measureSvgTextRun(run.text, run, fontSize, fontFamily, defaults.measureText),
+			);
+			const total = widths.reduce((sum, width) => sum + width, 0);
+			const from = anchor === 'middle' ? x - total / 2 : anchor === 'end' ? x - total : x;
+			let before = 0;
+			const lefts = widths.map((width) => {
+				const at = rtl ? from + total - before - width : from + before;
+				before += width;
+				return at;
+			});
+			const highlights = runs.map((run, index) => {
+				const size = run.style.fontSize ?? fontSize;
+				return marked && run.style.highlightColor && run.text
+					? `<rect${attrs({
+							x: lefts[index],
+							y: baseline - size * 0.95,
+							width: widths[index],
+							height: size * POWERPOINT_SINGLE_LINE_PITCH,
+							fill: run.style.highlightColor,
+						})} />`
+					: '';
+			});
+			if (!runs.some((run) => (run as SvgTextSegment).drawing))
+				return highlights.join('') + drawRuns(runs, x, anchor, baseline, rtl);
+			const pieces = runs.map((run, index) => {
+				const { drawing } = run as SvgTextSegment;
+				const left = at(lefts, index);
+				if (!drawing)
+					return run.text
+						? drawRuns([run], left, 'start', baseline, rtl && isRightToLeft(run.text))
+						: '';
+				const top = baseline + drawing.descentPx - drawing.heightPx;
+				return `<g${attrs({ transform: `translate(${left} ${top})`, color: drawing.color ?? run.style.color ?? color })}>${drawing.svg}</g>`;
+			});
+			return highlights.join('') + pieces.join('');
+		};
 		return orient(
 			lines
-				.map(({ runs, x, anchor, bullet }, index) => {
-					const baseline = baselines[index];
-					const marker = bullet
-						? openText(bullet.x, 'start', baseline) + span(bullet.run) + '</text>'
-						: '';
-					return runs.length
-						? marker +
-								openText(x, anchor, baseline) +
-								runs.map((run) => span(run)).join('') +
-								'</text>'
-						: marker;
+				.map((line, index) => {
+					const baseline = at(baselines, index);
+					const { bullet } = line;
+					return (
+						(bullet ? openText(bullet.x, 'start', baseline) + span(bullet.run) + '</text>' : '') +
+						(line.runs.length ? drawLine(line, baseline) : '')
+					);
 				})
 				.join(''),
 		);
@@ -680,6 +898,11 @@ function renderText(
 	);
 }
 
+const isRightToLeft = (text: string) =>
+	/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(
+		text,
+	);
+
 function renderShapeShadow(
 	body: string,
 	el: PptxElementWithShapeStyle,
@@ -692,13 +915,15 @@ function renderShapeShadow(
 		style.fillMode !== 'none' &&
 		(style.fillMode === 'gradient' ||
 			style.fillMode === 'pattern' ||
+			style.fillMode === 'image' ||
 			(style.fillColor && style.fillColor !== 'none'));
 	const hasStroke =
 		style.strokeColor &&
 		style.strokeColor !== 'none' &&
 		style.strokeWidth !== 0 &&
 		style.strokeOpacity !== 0;
-	if (!hasFill && !hasStroke) return body;
+	const isPicture = el.type === 'image' || el.type === 'picture';
+	if (!hasFill && !hasStroke && !isPicture) return body;
 	if (
 		(style.shadowScaleX ?? 100000) !== 100000 ||
 		(style.shadowScaleY ?? 100000) !== 100000 ||
@@ -733,13 +958,19 @@ function renderShapeShadow(
 	return `<g filter="url(#${id})">${body}</g>`;
 }
 
-function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
+function renderShapeBody(
+	el: PptxElement,
+	ctx: RenderContext,
+	{
+		forBrowser,
+		onUnpainted,
+	}: Pick<ReturnType<typeof resolveDefaults>, 'forBrowser' | 'onUnpainted'>,
+): string {
 	if (el.type !== 'shape' && el.type !== 'text') {
 		return '';
 	}
 
 	const shapeStyle = 'shapeStyle' in el ? el.shapeStyle : undefined;
-	const shapeType = 'shapeType' in el ? el.shapeType : undefined;
 	const fillColor = shapeStyle?.fillColor ?? 'none';
 	const strokeColor = shapeStyle?.strokeColor ?? 'none';
 	const strokeWidth = shapeStyle?.strokeWidth ?? (strokeColor !== 'none' ? 1 : 0);
@@ -777,18 +1008,52 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	}
 
 	const fillOpacity = shapeStyle?.fillOpacity;
-	const strokeOpacity = shapeStyle?.strokeOpacity;
-	const dashArray = strokeDashArray(shapeStyle?.strokeDash, strokeWidth);
+	const { 'stroke-opacity': strokeOpacity, ...lineAttrs } = strokeAttributes(
+		shapeStyle,
+		strokeColor,
+		strokeWidth,
+		forBrowser,
+		ctx,
+	);
+	/** Line ends belong to open paths only. */
+	const endsOf = (d: string) =>
+		/z\s*$/iu.test(d)
+			? {}
+			: lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth });
+
+	let picture = '';
+	if (shapeStyle?.fillMode === 'image') {
+		const filled = svgPictureFill({
+			width: el.width,
+			height: el.height,
+			style: shapeStyle,
+			outline: outlinePath(el) || `M0 0H${el.width}V${el.height}H0Z`,
+			id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
+			define: (markup) => ctx.defs.push(markup),
+		});
+		if (filled) {
+			picture = filled;
+			fill = 'none';
+		} else onUnpainted?.('A picture fill was left out.');
+	}
 
 	const commonAttrs: Record<string, string | number | undefined> = {
 		fill,
-		stroke: strokeColor,
-		'stroke-width': strokeWidth || undefined,
-		'stroke-dasharray': dashArray,
-		'stroke-linejoin': shapeStyle?.lineJoin,
-		'fill-opacity': fillOpacity !== undefined ? fillOpacity : undefined,
-		'stroke-opacity': strokeOpacity !== undefined ? strokeOpacity : undefined,
+		...lineAttrs,
+		'fill-opacity': fillOpacity,
+		'stroke-opacity': strokeOpacity,
 	};
+	return picture + renderShapeOutline(el, commonAttrs, endsOf);
+}
+
+/** The shape's own geometry, painted with `commonAttrs`. */
+function renderShapeOutline(
+	el: Extract<PptxElement, { type: 'shape' | 'text' }>,
+	commonAttrs: Record<string, string | number | undefined>,
+	endsOf: (d: string) => Record<string, string | undefined>,
+): string {
+	const shapeType = el.shapeType;
+	const { fill, stroke: strokeColor } = commonAttrs;
 
 	if ('customGeometryPaths' in el && el.customGeometryPaths?.length) {
 		return customGeometryPathsInPixels(el.customGeometryPaths, el.width, el.height)
@@ -799,13 +1064,19 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 						fill: fillMode === 'none' ? 'none' : fill,
 						stroke: stroke === false ? 'none' : strokeColor,
 						'fill-rule': 'evenodd',
+						...endsOf(d),
 						d,
 					})} />`,
 			)
 			.join('');
 	}
 	if (el.type === 'shape' && el.pathData) {
-		return `<path${attrs({ ...commonAttrs, d: el.pathData, 'fill-rule': 'evenodd' })} />`;
+		return `<path${attrs({
+			...commonAttrs,
+			...endsOf(el.pathData),
+			d: el.pathData,
+			'fill-rule': 'evenodd',
+		})} />`;
 	}
 
 	if (getShapeType(shapeType) === 'roundRect') {
@@ -867,6 +1138,7 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 								...commonAttrs,
 								fill: pathFill === 'none' ? 'none' : commonAttrs.fill,
 								stroke: hasStroke === false ? 'none' : commonAttrs.stroke,
+								...endsOf(d),
 								d,
 							})} />`,
 					)
@@ -881,8 +1153,11 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	}
 }
 
-function pictureClipPath(el: Extract<PptxElement, { type: 'image' | 'picture' }>): string {
-	if (el.customGeometryPaths?.length) {
+/** The element's outline as path data, empty for a plain rectangle. */
+function outlinePath(
+	el: Extract<PptxElement, { type: 'image' | 'picture' | 'shape' | 'text' }>,
+): string {
+	if ('customGeometryPaths' in el && el.customGeometryPaths?.length) {
 		return customGeometryPathsInPixels(el.customGeometryPaths, el.width, el.height)
 			.filter((path) => path.fillMode !== 'none')
 			.map((path) => path.d)
@@ -890,7 +1165,11 @@ function pictureClipPath(el: Extract<PptxElement, { type: 'image' | 'picture' }>
 	}
 	const authored = el.shapeType?.trim();
 	const preset =
-		authored && !/^rect$/i.test(authored) ? authored : presetGeometryForCropShape(el.cropShape);
+		authored && !/^rect$/i.test(authored)
+			? authored
+			: 'cropShape' in el
+				? presetGeometryForCropShape(el.cropShape)
+				: undefined;
 	if (!preset) return '';
 	const geometry = evaluatePresetShape(
 		/^oval$/i.test(preset) ? 'ellipse' : preset,
@@ -910,6 +1189,7 @@ function renderImageElement(
 	el: Extract<PptxElement, { type: 'image' | 'picture' }>,
 	ctx: RenderContext,
 	onPlaceholder: SvgExportOptions['onPlaceholder'],
+	forBrowser: boolean,
 ): string {
 	const imageData = el.imageData;
 	if (!imageData) {
@@ -938,11 +1218,29 @@ function renderImageElement(
 		opacity: opacity !== undefined && opacity < 1 ? opacity : undefined,
 	})} href="${escXml(imageData)}"${filterAttr} />`;
 	const cropped = wrapSvgImageCrop(el, () => image);
-	const clip = pictureClipPath(el);
-	if (!clip) return cropped;
+	const clip = outlinePath(el);
+	const style = el.shapeStyle;
+	const paint = (attributes: Record<string, string | number | undefined>) =>
+		clip
+			? `<path${attrs({ ...attributes, d: clip })} />`
+			: `<rect${attrs({ ...attributes, width: el.width, height: el.height })} />`;
+	const backing =
+		style?.fillColor && style.fillColor !== 'none' && style.fillMode === 'solid'
+			? paint({ fill: style.fillColor, 'fill-opacity': style.fillOpacity })
+			: '';
+	const strokeColor = style?.strokeColor;
+	const strokeWidth = style?.strokeWidth ?? 1;
+	const border =
+		strokeColor && strokeColor !== 'none' && strokeWidth > 0
+			? paint({
+					fill: 'none',
+					...strokeAttributes(style, strokeColor, strokeWidth, forBrowser, ctx),
+				})
+			: '';
+	if (!clip) return backing + cropped + border;
 	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
 	ctx.defs.push(`<clipPath id="${id}"><path d="${escXml(clip)}" /></clipPath>`);
-	return `<g clip-path="url(#${id})">${cropped}</g>`;
+	return `${backing}<g clip-path="url(#${id})">${cropped}</g>${border}`;
 }
 
 function registerFilter(ctx: RenderContext, el: PptxElement): string {
@@ -953,7 +1251,7 @@ function registerFilter(ctx: RenderContext, el: PptxElement): string {
 	return `${ctx.slideIndex}-${i}`;
 }
 
-function renderConnector(el: PptxElement, ctx: RenderContext): string {
+function renderConnector(el: PptxElement, ctx: RenderContext, forBrowser: boolean): string {
 	if (el.type !== 'connector') {
 		return '';
 	}
@@ -962,17 +1260,10 @@ function renderConnector(el: PptxElement, ctx: RenderContext): string {
 	const strokeColor = shapeStyle?.strokeColor ?? '#000000';
 	const strokeWidth = shapeStyle?.strokeWidth ?? 1;
 
-	let markerStart: string | undefined;
-	let markerEnd: string | undefined;
-
-	if (shapeStyle?.connectorStartArrow && shapeStyle.connectorStartArrow !== 'none') {
-		const id = getOrCreateArrowMarker(ctx, strokeColor);
-		markerStart = `url(#${id})`;
-	}
-	if (shapeStyle?.connectorEndArrow && shapeStyle.connectorEndArrow !== 'none') {
-		const id = getOrCreateArrowMarker(ctx, strokeColor);
-		markerEnd = `url(#${id})`;
-	}
+	const line = {
+		...strokeAttributes(shapeStyle, strokeColor, strokeWidth, forBrowser, ctx),
+		...lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth }),
+	};
 
 	const shapeType = el.shapeType;
 	if (shapeType && shapeType !== 'line' && shapeType !== 'straightConnector1') {
@@ -983,13 +1274,7 @@ function renderConnector(el: PptxElement, ctx: RenderContext): string {
 					({ d }) =>
 						`<path${attrs({
 							fill: 'none',
-							stroke: strokeColor,
-							'stroke-width': strokeWidth,
-							'stroke-dasharray': strokeDashArray(shapeStyle?.strokeDash, strokeWidth),
-							'stroke-linejoin': shapeStyle?.lineJoin,
-							'stroke-opacity': shapeStyle?.strokeOpacity,
-							'marker-start': markerStart,
-							'marker-end': markerEnd,
+							...line,
 							d,
 						})} />`,
 				)
@@ -1002,17 +1287,70 @@ function renderConnector(el: PptxElement, ctx: RenderContext): string {
 		y1: 0,
 		x2: el.width,
 		y2: el.height,
-		stroke: strokeColor,
-		'stroke-width': strokeWidth,
-		'stroke-dasharray': strokeDashArray(shapeStyle?.strokeDash, strokeWidth),
-		'stroke-linejoin': shapeStyle?.lineJoin,
-		'stroke-opacity': shapeStyle?.strokeOpacity,
-		'marker-start': markerStart,
-		'marker-end': markerEnd,
+		...line,
 	})} />`;
 }
 
-function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>): string {
+/** What a cell or a whole table is filled with, as a `fill` value and its opacity. */
+function cellFill(style: PptxTableCellStyle | undefined, ctx: RenderContext): string {
+	if (style?.fillMode === 'gradient' && style.gradientFillStops?.length)
+		return (
+			registerGradient(ctx, {
+				type: style.gradientFillType,
+				angle: style.gradientFillAngle,
+				stops: style.gradientFillStops,
+			}) ?? 'none'
+		);
+	if (style?.fillMode === 'pattern' && style.patternFillPreset) {
+		const { patternFillPreset, patternFillForeground, patternFillBackground } = style;
+		const pattern = registerPattern(
+			ctx,
+			patternFillPreset,
+			patternFillForeground,
+			patternFillBackground,
+		);
+		if (pattern) return pattern;
+	}
+	return style?.fillMode === 'none' ? 'none' : (style?.backgroundColor ?? 'none');
+}
+
+/** The layer under every cell (`tableFill`, already resolved to explicit colours). */
+function tableBackdrop(fill: ParsedTableStyleFill | undefined, ctx: RenderContext): string {
+	if (!fill || fill.noFill) return 'none';
+	const { gradient, pattern } = fill;
+	if (gradient)
+		return cellFill(
+			{
+				fillMode: 'gradient',
+				gradientFillType: gradient.type,
+				gradientFillAngle: gradient.angle,
+				gradientFillStops: gradient.stops.map(({ position, fill: { color, alpha } }) => ({
+					// Percentages here; the gradient reader takes one or less for a share.
+					position: position / 100,
+					color: color ?? '#000000',
+					opacity: alpha === undefined ? undefined : alpha / 100_000,
+				})),
+			},
+			ctx,
+		);
+	if (pattern)
+		return cellFill(
+			{
+				fillMode: 'pattern',
+				patternFillPreset: pattern.preset,
+				patternFillForeground: pattern.foreground?.color,
+				patternFillBackground: pattern.background?.color,
+			},
+			ctx,
+		);
+	return fill.color ?? 'none';
+}
+
+function renderTable(
+	el: PptxElement,
+	defaults: ReturnType<typeof resolveDefaults>,
+	ctx: RenderContext,
+): string {
 	if (el.type !== 'table') {
 		return '';
 	}
@@ -1027,6 +1365,13 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 	const rowHeight = el.height / numRows;
 
 	const parts: string[] = [];
+	const backdrop = tableBackdrop(tableData.tableFill, ctx);
+	if (backdrop !== 'none') {
+		const height = tableData.rows.reduce((sum, row) => sum + (row.height ?? rowHeight), 0);
+		parts.push(`<rect${attrs({ width: el.width, height, fill: backdrop })} />`);
+	}
+	/** Drawn after every fill, so that a neighbour's fill does not cover half a line. */
+	const borders: string[] = [];
 	let yOffset = 0;
 
 	for (let ri = 0; ri < tableData.rows.length; ri++) {
@@ -1042,8 +1387,9 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 				continue;
 			}
 
-			const spanCols = Math.max(1, cell.gridSpan ?? 1);
 			const colCount = Math.max(cols.length, row.cells.length);
+			// A span cannot reach past the grid, whatever number the file gives.
+			const spanCols = Math.min(colCount - ci, Math.max(1, cell.gridSpan ?? 1));
 			let cellWidth = 0;
 			for (let c = 0; c < spanCols; c++) {
 				cellWidth += (cols[ci + c] ?? cols[ci] ?? 1 / colCount) * el.width;
@@ -1053,8 +1399,7 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 			for (let r = 0; r < spanRows && ri + r < tableData.rows.length; r++) {
 				cellHeight += tableData.rows[ri + r]?.height ?? rowHeight;
 			}
-			const bgColor = cell.style?.backgroundColor ?? 'none';
-			const borderColor = cell.style?.borderColor ?? '#CCCCCC';
+			const bgColor = cellFill(cell.style, ctx);
 			const textColor = cell.style?.color ?? '#000000';
 			// Table-cell sizes are stored in points, while the SVG viewBox uses CSS pixels.
 			const fontSizePoints =
@@ -1063,107 +1408,34 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 			const fontSize =
 				fontSizePoints === undefined ? defaults.defaultFontSize : fontSizePoints * (96 / 72);
 			const bold = cell.style?.bold;
-			const cs = cell.style;
-			const hasPerSideBorders =
-				cs !== undefined &&
-				(cs.borderTopColor !== undefined ||
-					cs.borderBottomColor !== undefined ||
-					cs.borderLeftColor !== undefined ||
-					cs.borderRightColor !== undefined ||
-					cs.borderTopWidth !== undefined ||
-					cs.borderBottomWidth !== undefined ||
-					cs.borderLeftWidth !== undefined ||
-					cs.borderRightWidth !== undefined);
-
-			if (hasPerSideBorders) {
-				if (bgColor !== 'none') {
-					parts.push(
-						`<rect${attrs({
-							x: xOffset,
-							y: yOffset,
-							width: cellWidth,
-							height: cellHeight,
-							fill: bgColor,
-							stroke: 'none',
-						})} />`,
-					);
-				}
-				const sides: Array<{
-					x1: number;
-					y1: number;
-					x2: number;
-					y2: number;
-					color: string | undefined;
-					width: number | undefined;
-					dash: string | undefined;
-				}> = [
-					{
-						x1: xOffset,
-						y1: yOffset,
-						x2: xOffset + cellWidth,
-						y2: yOffset,
-						color: cs.borderTopColor,
-						width: cs.borderTopWidth,
-						dash: cs.borderTopDash,
-					},
-					{
-						x1: xOffset,
-						y1: yOffset + cellHeight,
-						x2: xOffset + cellWidth,
-						y2: yOffset + cellHeight,
-						color: cs.borderBottomColor,
-						width: cs.borderBottomWidth,
-						dash: cs.borderBottomDash,
-					},
-					{
-						x1: xOffset,
-						y1: yOffset,
-						x2: xOffset,
-						y2: yOffset + cellHeight,
-						color: cs.borderLeftColor,
-						width: cs.borderLeftWidth,
-						dash: cs.borderLeftDash,
-					},
-					{
-						x1: xOffset + cellWidth,
-						y1: yOffset,
-						x2: xOffset + cellWidth,
-						y2: yOffset + cellHeight,
-						color: cs.borderRightColor,
-						width: cs.borderRightWidth,
-						dash: cs.borderRightDash,
-					},
-				];
-				for (const side of sides) {
-					const w = side.width ?? (side.color && side.color !== 'none' ? 1 : 0);
-					const c = side.color ?? (w > 0 ? borderColor : 'none');
-					if (w > 0 && c !== 'none' && c !== 'transparent') {
-						parts.push(
-							`<line${attrs({
-								x1: side.x1,
-								y1: side.y1,
-								x2: side.x2,
-								y2: side.y2,
-								stroke: c,
-								'stroke-width': w,
-								'stroke-dasharray': strokeDashArray(side.dash, w),
-							})} />`,
-						);
-					}
-				}
-			} else {
+			const box = { x: xOffset, y: yOffset, width: cellWidth, height: cellHeight };
+			// Without the deck's table styles a thin grid shows where the cells are.
+			const grid = !defaults.physicalTextSize && !hasSvgCellBorders(cell.style);
+			if (bgColor !== 'none' || grid) {
 				parts.push(
 					`<rect${attrs({
-						x: xOffset,
-						y: yOffset,
-						width: cellWidth,
-						height: cellHeight,
+						...box,
 						fill: bgColor,
-						stroke: borderColor,
-						'stroke-width': 0.5,
+						stroke: grid ? (cell.style?.borderColor ?? '#CCCCCC') : 'none',
+						'stroke-width': grid ? 0.5 : undefined,
 					})} />`,
 				);
 			}
+			const picture = cell.style?.fillMode === 'image' && cell.style.backgroundImageFillData;
+			if (picture) {
+				const filled = svgPictureFill({
+					width: cellWidth,
+					height: cellHeight,
+					style: { fillMode: 'image', fillImageUrl: picture },
+					outline: `M0 0H${cellWidth}V${cellHeight}H0Z`,
+					id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
+					define: (markup) => ctx.defs.push(markup),
+				});
+				if (filled) parts.push(`<g transform="translate(${xOffset} ${yOffset})">${filled}</g>`);
+			}
+			if (cell.style?.fillMode === 'image' && !picture)
+				defaults.onUnpainted?.('A picture fill was left out.');
+			if (cell.style && !grid) borders.push(svgCellBorders(box, cell.style, strokeDashArray));
 
 			if (defaults.physicalTextSize && (cell.text || cell.textSegments?.length)) {
 				const style: TextStyle = {
@@ -1172,6 +1444,14 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 					color: textColor,
 					bold,
 					italic: cell.style?.italic,
+					...(cell.style?.textDirection && {
+						textDirection:
+							cell.style.textDirection === 'vert'
+								? 'vertical'
+								: cell.style.textDirection === 'vert270'
+									? 'vertical270'
+									: cell.style.textDirection,
+					}),
 					align: cell.style?.align,
 					...(cell.style?.vAlign && { vAlign: cell.style.vAlign }),
 					bodyInsetLeft: cell.style?.marginLeft ?? 9.6,
@@ -1217,7 +1497,7 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 		yOffset += h;
 	}
 
-	return parts.join('');
+	return parts.join('') + borders.join('');
 }
 
 function renderGroup(
@@ -1293,7 +1573,26 @@ function renderPlaceholder(el: PptxElement): string {
 // Core element dispatcher
 // ────────────────────────────────────────────────────────────────────
 
+/** One object; with a listener for what is missing, a broken one does not cost the whole slide. */
 function renderElement(
+	el: PptxElement,
+	defaults: ReturnType<typeof resolveDefaults>,
+	ctx: RenderContext,
+): string {
+	const { onUnpainted } = defaults;
+	if (!onUnpainted) return paintElement(el, defaults, ctx);
+	const firstDef = ctx.defs.length;
+	try {
+		return paintElement(el, defaults, ctx);
+	} catch {
+		ctx.defs.length = firstDef;
+		ctx.markerCache.clear();
+		onUnpainted('An object could not be drawn and was left out.');
+		return '';
+	}
+}
+
+function paintElement(
 	el: PptxElement,
 	defaults: ReturnType<typeof resolveDefaults>,
 	ctx: RenderContext,
@@ -1327,31 +1626,37 @@ function renderElement(
 			height: exact(el.height, el.heightEmu),
 		};
 	}
+	if (defaults.onUnpainted) for (const what of unpaintedFormatting(el)) defaults.onUnpainted(what);
 	const transform = renderTransform(el);
 	const opacity = el.opacity;
+	const firstDef = ctx.defs.length;
 	let inner: string | null = '';
 
 	switch (el.type) {
 		case 'text':
 		case 'shape':
 			inner =
-				renderShapeShadow(renderShapeBody(el, ctx), el, ctx) +
+				renderShapeShadow(renderShapeBody(el, ctx, defaults), el, ctx) +
 				(ctx.mirrored !== mirrorsContent(el)
 					? renderUnmirroredText(el, defaults, ctx)
 					: renderText(el, defaults, ctx));
 			break;
 
 		case 'connector':
-			inner = renderConnector(el, ctx);
+			inner = renderConnector(el, ctx, defaults.forBrowser);
 			break;
 
 		case 'image':
 		case 'picture':
-			inner = renderImageElement(el, ctx, defaults.onPlaceholder);
+			inner = renderShapeShadow(
+				renderImageElement(el, ctx, defaults.onPlaceholder, defaults.forBrowser),
+				el,
+				ctx,
+			);
 			break;
 
 		case 'table':
-			inner = renderTable(el, defaults);
+			inner = renderTable(el, defaults, ctx);
 			break;
 
 		case 'group':
@@ -1408,6 +1713,11 @@ function renderElement(
 		inner = renderPlaceholder(el);
 	}
 	if (!inner) {
+		return '';
+	}
+	// A group's children were charged one by one.
+	if (el.type !== 'group' && !admitMarkup(ctx, inner, firstDef)) {
+		defaults.onUnpainted?.('An object was left out: the slide is too large to draw in full.');
 		return '';
 	}
 
@@ -1512,9 +1822,8 @@ export class SvgExporter {
 			throw new RangeError('Slide SVG viewport dimensions must be positive finite numbers');
 		}
 		const defaults = resolveDefaults(options);
-		// Slide.slideId / sequence-number not always present; use a hash of
-		// elements length as a stable slide-local namespace for filter ids.
-		const ctx = createRenderContext(slide.elements.length);
+		// Without a namespace from the caller, the element count is a stable slide-local one.
+		const ctx = createRenderContext(options?.idNamespace ?? slide.elements.length, options?.limits);
 
 		const bodyParts: string[] = [];
 		if (!options?.transparentBackground)
@@ -1526,6 +1835,7 @@ export class SvgExporter {
 			bodyParts.push(renderElement(el, defaults, ctx));
 		}
 
+		options?.onUsed?.(ctx.used);
 		const defsBlock = ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '';
 
 		return `<svg${attrs({

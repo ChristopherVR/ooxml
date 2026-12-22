@@ -9,9 +9,13 @@ import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metr
 import {
 	DEFAULT_FONT_ADVANCE_TABLE,
 	FONT_ADVANCE_TABLES,
+	type FontAdvanceTable,
 } from '../../text/font-metrics/font-advance-widths.generated';
 import { measureTextWidth } from '../../diagram/layout/smartart-text-wrap-fit';
+import { kinsokuLanguage, kinsokuSets, type KinsokuSets } from '../../text/kinsoku';
+import { isEastAsianChar } from '../../text/east-asian';
 import { wrapStyledRuns, type WrapStyledRunsOptions } from '../../text/wrap-styled-runs';
+import type { SvgTextSegment } from './svg-text-runs';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 
 const PIXELS_PER_POINT = EMU_PER_POINT / EMU_PER_PIXEL;
@@ -29,6 +33,17 @@ export function svgCharacterSpacing(style: TextStyle): number {
 	return Number.isFinite(spacing) ? (spacing / 100) * PIXELS_PER_POINT : 0;
 }
 
+/** Full-width characters are one em wide; the tables only hold Latin advances. */
+function tableTextWidth(content: string, size: number, table: FontAdvanceTable): number {
+	let wide = 0;
+	let narrow = '';
+	for (const character of content) {
+		if (isEastAsianChar(character) && !/[\uFF61-\uFFDC\uFFE8-\uFFEE]/u.test(character)) wide++;
+		else narrow += character;
+	}
+	return wide * size + measureTextWidth(narrow, size, table);
+}
+
 export function measureSvgTextRun(
 	content: string,
 	segment: TextSegment,
@@ -36,6 +51,8 @@ export function measureSvgTextRun(
 	fontFamily: string,
 	measure?: SvgTextMeasurer,
 ): number {
+	const { drawing } = segment as SvgTextSegment;
+	if (drawing) return drawing.widthPx;
 	const size = segment.style.fontSize ?? fontSize;
 	const family = segment.style.fontFamily ?? fontFamily;
 	const measured = measure?.(content, {
@@ -52,8 +69,25 @@ export function measureSvgTextRun(
 	const advance =
 		measured !== undefined && Number.isFinite(measured) && measured >= 0
 			? measured
-			: measureTextWidth(content, size, table);
+			: tableTextWidth(content, size, table);
 	return Math.max(0, advance + svgCharacterSpacing(segment.style) * [...content].length);
+}
+
+const NO_PROHIBITIONS: KinsokuSets = { noStart: '', noEnd: '' };
+
+/**
+ * Where a line may end inside a run's East Asian text, under the paragraph's `eaLnBrk` and
+ * `latinLnBrk`. PowerPoint keeps Korean words whole unless `latinLnBrk` is on (the same rules as
+ * `text-east-asian-breaks` in `ooxml-ui/pptx`); text whose run names no East Asian language takes
+ * the Japanese line-start and line-end sets.
+ */
+export function svgEastAsianBreaks(paragraph?: TextStyle) {
+	return ({ text, style }: TextSegment): KinsokuSets | undefined => {
+		const language =
+			kinsokuLanguage(style.language) ?? (/\p{Script=Hangul}/u.test(text) ? 'ko' : 'ja');
+		if (language === 'ko' && !paragraph?.latinLineBreak) return undefined;
+		return paragraph?.eaLineBreak === false ? NO_PROHIBITIONS : kinsokuSets(language);
+	};
 }
 
 /** Basic horizontal wrapping for static exports. Unknown fonts use fallback metrics. */
@@ -63,7 +97,7 @@ export function svgTextLines(
 	fontSize: number,
 	fontFamily: string,
 	measure?: SvgTextMeasurer,
-	options?: WrapStyledRunsOptions,
+	options?: WrapStyledRunsOptions<TextSegment>,
 ): TextSegment[][] {
 	return wrapStyledRuns(
 		segments.map((segment) => ({
@@ -72,7 +106,7 @@ export function svgTextLines(
 		})),
 		width,
 		(content, segment) => measureSvgTextRun(content, segment, fontSize, fontFamily, measure),
-		options,
+		{ eastAsianBreaks: svgEastAsianBreaks(), ...options },
 	);
 }
 
@@ -164,13 +198,23 @@ function lineMetrics(lines: readonly SvgLine[], geometry: SvgTextGeometry) {
 			runs.find(({ style }) => (style.fontSize ?? defaultFontSize) === size)?.style.fontFamily ??
 			defaultFontFamily;
 		const metrics = family ? officeFontVerticalMetrics(family) : undefined;
-		const spaceBefore = spacing?.spaceBefore ?? 0;
+		const descent = metrics ? powerPointDescent(size, metrics) : undefined;
+		// An equation taller than its line pushes the lines around it apart.
+		const above = powerPointBaseline(pitch, size, descent);
+		let over = 0;
+		let under = 0;
+		for (const { drawing } of runs as SvgTextSegment[]) {
+			if (!drawing) continue;
+			over = Math.max(over, drawing.heightPx - drawing.descentPx - above);
+			under = Math.max(under, drawing.descentPx - (pitch - above));
+		}
+		const spaceBefore = (spacing?.spaceBefore ?? 0) + over;
 		return {
 			size,
 			pitch,
 			spaceBefore,
-			height: spaceBefore + pitch + (spacing?.spaceAfter ?? 0),
-			descent: metrics ? powerPointDescent(size, metrics) : undefined,
+			height: spaceBefore + pitch + under + (spacing?.spaceAfter ?? 0),
+			descent,
 		};
 	});
 }

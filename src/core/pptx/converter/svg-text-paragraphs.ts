@@ -1,10 +1,13 @@
 import type { PptxTextProperties } from '../core/types/element-base';
+import type { XmlObject } from '../core/types/common';
 import type { TextSegment, TextStyle } from '../core/types/text';
+import { xmlAttr, xmlPath } from '../core/utils/xml-access';
 import { resolveParagraphSpacingProperties } from '../core/utils/paragraph-spacing';
 import { isRenderedBulletMarker } from '../core/utils/rendered-bullet-marker';
 import { isParagraphSeparatorSegment } from '../editor/render/text-segment-paragraph-break';
 import {
 	measureSvgTextRun,
+	svgEastAsianBreaks,
 	svgTextLines,
 	type SvgTextLineSpacing,
 	type SvgTextMeasurer,
@@ -15,6 +18,8 @@ export interface SvgPhysicalTextLine {
 	spacing: SvgTextLineSpacing;
 	x: number;
 	anchor: 'start' | 'middle' | 'end';
+	/** The paragraph runs from right to left (`a:pPr/@rtl`). `anchor` stays the physical side. */
+	rtl: boolean;
 	bullet?: { run: TextSegment; x: number } | undefined;
 }
 
@@ -36,6 +41,18 @@ function splitParagraphs(segments: readonly TextSegment[]): Paragraph[] {
 		}
 	}
 	return result;
+}
+
+/**
+ * How a paragraph that holds one displayed equation (`m:oMathPara`) sets it: its own `m:jc`, else
+ * centred (ECMA-376 22.1.2.51, `centerGroup`), whatever the paragraph's alignment.
+ */
+function equationAlignment(paragraph: readonly TextSegment[]): TextStyle['align'] | undefined {
+	const [only, ...rest] = paragraph.filter((segment) => segment.text);
+	const display = only?.equationXml?.['m:oMathPara'];
+	if (!display || rest.length || typeof display !== 'object') return undefined;
+	const jc = xmlAttr(xmlPath(display as XmlObject, 'm:oMathParaPr', 'm:jc'), 'm:val');
+	return jc === 'left' || jc === 'right' ? jc : 'center';
 }
 
 interface Options {
@@ -95,7 +112,8 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 			own?.paragraphMarginLeft ?? measured?.marginLeft ?? body?.paragraphMarginLeft ?? 0;
 		const indent = own?.paragraphIndent ?? measured?.indent ?? body?.paragraphIndent ?? 0;
 		const end = right - (own?.paragraphMarginRight ?? body?.paragraphMarginRight ?? 0);
-		const align = own?.align ?? carrier?.style.align ?? body?.align;
+		const rtl = own?.rtl ?? carrier?.style.rtl ?? body?.rtl ?? false;
+		const align = equationAlignment(paragraph) ?? own?.align ?? carrier?.style.align ?? body?.align;
 		let start = margin + indent;
 		const prepared = prepare(paragraph);
 		// PowerPoint draws no bullet on a paragraph without text (a space is text).
@@ -132,6 +150,10 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		const lines = svgTextLines(prepared, width(margin), fontSize, fontFamily, measure, {
 			firstLineWidth: width(start),
 			breakAfterHyphen: true,
+			eastAsianBreaks: svgEastAsianBreaks({
+				eaLineBreak: own?.eaLineBreak ?? body?.eaLineBreak,
+				latinLineBreak: own?.latinLineBreak ?? body?.latinLineBreak,
+			}),
 		});
 		const props = resolveParagraphSpacingProperties(own, body, carrier?.paragraphLevel);
 		const applyEdgeSpacing = body?.spaceFirstLastParagraph === true;
@@ -141,10 +163,21 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 			const from = left + (first ? start : margin);
 			const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
 			const emptySize = terminator?.style.fontSize ?? carrier?.style.fontSize;
+			const x = anchor === 'middle' ? (from + end) / 2 : anchor === 'end' ? end : from;
+			if (first && bullet && anchor !== 'start') {
+				// The marker keeps its distance from the text when the line is centred or set right.
+				const advance = runs.reduce(
+					(sum, run) => sum + measureSvgTextRun(run.text, run, fontSize, fontFamily, measure),
+					0,
+				);
+				const textLeft = anchor === 'middle' ? x - advance / 2 : x - advance;
+				bullet = { ...bullet, x: textLeft - (from - bullet.x) };
+			}
 			return {
 				runs,
-				x: anchor === 'middle' ? (from + end) / 2 : anchor === 'end' ? end : from,
+				x,
 				anchor,
+				rtl,
 				bullet: first ? bullet : undefined,
 				spacing: {
 					paragraph: props,

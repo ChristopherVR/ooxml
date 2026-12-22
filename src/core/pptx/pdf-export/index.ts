@@ -4,6 +4,7 @@ import {
 	IDENTITY,
 	optimizePdfPicture,
 	parseSvgMarkup,
+	pdfCssTextWidth,
 	pdfDataPictureResource,
 	staticPdfFonts,
 	staticPdfText,
@@ -16,6 +17,7 @@ import type { PptxData, PptxElement } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
+import { usesStaticChart } from '../converter/static-chart-types';
 import type { SvgTextMeasurer } from '../converter/svg-text-lines';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import type { PptxPdfImageLoader } from './pictures';
@@ -55,37 +57,6 @@ export interface PptxPdfReport {
 	downsampledPictures?: number;
 }
 
-function usesSharedChartPainter(element: PptxElement): boolean {
-	return (
-		element.type === 'chart' &&
-		[
-			'bar',
-			'bar3D',
-			'combo',
-			'line',
-			'line3D',
-			'area',
-			'area3D',
-			'pie',
-			'pie3D',
-			'ofPie',
-			'doughnut',
-			'scatter',
-			'bubble',
-			'radar',
-			'stock',
-			'surface',
-			'waterfall',
-			'histogram',
-			'treemap',
-			'sunburst',
-			'funnel',
-			'boxWhisker',
-			'map',
-		].includes(element.chartData?.chartType ?? '')
-	);
-}
-
 /**
  * Writes selectable text and vector slides, notes or handouts without a browser. Data from a load
  * with `slideIndices` is rejected: the slide jumps, outline titles and report would number its
@@ -107,9 +78,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter, printFields, pictures] =
 		await Promise.all([
 			import('../converter'),
-			hasElement(usesSharedChartPainter) ? import('./charts') : undefined,
+			hasElement(usesStaticChart) ? import('../converter/static-chart') : undefined,
 			hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
-				? import('./table-style')
+				? import('../converter/static-table-style')
 				: undefined,
 			layout === 'notes' ? import('./notes-pages') : undefined,
 			layout === 'notes' || (layout !== 'slides' && data.handoutMaster)
@@ -201,7 +172,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			const tiles = pictures?.backgroundTiles(prepared, data.width, data.height, images, () =>
 				notes.add('A slide background was stretched because its tile placement is out of range.'),
 			);
-			const styled = tableStyler?.withPdfTableStyles(prepared, data, (message) =>
+			const styled = tableStyler?.withStaticTableStyles(prepared, data, (message) =>
 				notes.add(message),
 			);
 			const svg = await parseSvgMarkup(
@@ -230,8 +201,12 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
 					...(chartPainter && {
 						chartSvg: (element) => {
-							if (!usesSharedChartPainter(element)) return undefined;
-							const markup = chartPainter.renderPdfChart(element, data.theme, fonts);
+							if (!usesStaticChart(element)) return undefined;
+							const markup = chartPainter.renderStaticChart(
+								element,
+								data.theme,
+								pdfCssTextWidth(fonts),
+							);
 							if (markup) notes.add('Chart layout and formatting can differ from PowerPoint.');
 							return markup;
 						},
