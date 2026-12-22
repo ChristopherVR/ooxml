@@ -482,6 +482,8 @@ export const frRibbon: RibbonStrings = {
 	'Image control': 'Contrôle image',
 	'Spin button': 'Toupie',
 	'Scroll bar': 'Barre de défilement',
+	'Comment formatting': 'Mise en forme du commentaire',
+	'Formatted comment': 'Commentaire mis en forme',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Ce commentaire contient des images ou un tableau : ses paragraphes ne peuvent être ni supprimés ni fusionnés.',
 	'This comment changed. Copy your draft before cancelling.':

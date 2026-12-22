@@ -13,8 +13,11 @@ export const commentCell = (value: string) =>
 export const COMMENT_PICTURE =
 	'<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="190500" cy="95250"/><wp:docPr id="1" name="P" descr="A map"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="P"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
 
-/** A package with one comment that holds `comment`. */
-export async function commentDocx(comment: string): Promise<Uint8Array> {
+/** A package with one comment that holds `comment`; `links` are its link targets by relationship id. */
+export async function commentDocx(
+	comment: string,
+	links: Record<string, string> = {},
+): Promise<Uint8Array> {
 	const zip = new JSZip();
 	const ns = `xmlns:w="${W}" xmlns:r="${R}"`;
 	const rels = (content: string) =>
@@ -33,7 +36,14 @@ export async function commentDocx(comment: string): Promise<Uint8Array> {
 	);
 	zip.file(
 		'word/_rels/comments.xml.rels',
-		rels(`<Relationship Id="rId1" Type="${R}/image" Target="media/image1.png"/>`),
+		rels(
+			`<Relationship Id="rId1" Type="${R}/image" Target="media/image1.png"/>${Object.entries(links)
+				.map(
+					([id, target]) =>
+						`<Relationship Id="${id}" Type="${R}/hyperlink" Target="${target}" TargetMode="External"/>`,
+				)
+				.join('')}`,
+		),
 	);
 	zip.file('word/media/image1.png', COMMENT_PNG);
 	zip.file(

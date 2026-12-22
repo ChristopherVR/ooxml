@@ -2574,13 +2574,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
       pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
-      `docx/comment-content.test.ts`, not run yet). A comment with fields, tracked
-      changes, links or content controls shows the same way but stays read only, and one with a
-      text box shows its plain text. Still open: charts, SmartArt and shapes (named, not drawn),
-      pictures and tables in the PDF balloons, authoring them, and run formatting in the comment
-      editor. An edited text that cannot be written to such a comment (a co-author's record without
-      the place of its paragraphs) is left out of the saved file without a notice: Word saves have no
-      warnings channel.
+      `docx/comment-content.test.ts`, not run yet). Editing a comment can make its text bold,
+      italic, underlined or struck through, and text in links can be edited, the links staying
+      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`, not run yet). All of
+      an edited text is saved, also when a co-author's record lacks the place of its paragraphs. A
+      comment with fields, tracked changes or content controls shows the same way but stays read
+      only, and one with a text box shows its plain text. Still open: charts, SmartArt and shapes
+      (named, not drawn), pictures and tables in the PDF balloons, authoring them, adding or changing
+      a link, and formatting while a new comment or reply is written (it can be edited afterwards).
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
       headers, footers, notes and text boxes in Print Layout and PDF only. It is saved byte for byte
@@ -3334,11 +3335,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       space below the text, which may pass the bottom margin on a page's last line. Checked against
       Word 16 COM and PDF baselines with the #359 and #360 fixtures in
       `src/core/docx/layout/fixtures/word-layout-reports/`.
-- [ ] **P2** Exact line spacing puts the baseline 80% down the line in Word 16 (16 pt for a 20 pt
-      line in Calibri and Times New Roman); Print Layout puts it one descent above the bottom.
-      Multiple spacing below single shrinks the ascent and descent in proportion in Word; Print
-      Layout takes it all from above the text. The editing view's CSS line height still splits the
-      extra space of multiple spacing above and below the text.
+- [ ] **P2** The editing view's CSS line height splits the extra space of multiple line spacing above
+      and below the text, where Word puts it below. Print Layout follows Word: exact spacing puts the
+      baseline 80% down the line and spacing below single shrinks the ascent and descent in
+      proportion (`docx/layout/line-metrics.ts`).
 - [x] **P2** Print Layout distinguishes visible literal U+00AD from discretionary
       `w:softHyphen` and preserves both encodings when saving edits. Explicit kerning survives a
       color change within a word or beside a space. Word 16 COM matched all 1,419 line starts in

@@ -1,6 +1,6 @@
 import { buildXml, elements, first } from '../xml/index';
 import { annotationIdAllocator } from './annotation-ids';
-import { commentTextEditable } from './comments';
+import { plainParagraphEditable } from './paragraph-text';
 import { paragraphText } from './paragraph-text';
 import {
 	adoptFallbackIds,
@@ -29,7 +29,7 @@ function stories(root: XmlElement): XmlElement[] {
 }
 
 function plainParagraphs(story: XmlElement) {
-	if (!commentTextEditable(story)) return;
+	if (!elements(story).every((child) => plainParagraphEditable(child))) return;
 	return Array.from(story.getElementsByTagNameNS(WORD_NS, 'p')) as XmlElement[];
 }
 

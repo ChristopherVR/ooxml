@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
+import { checkedCommentRuns } from '../comment-runs';
 import type { Comment } from '../model';
 import { ListAttrStep } from './list-step';
 import { parseJson } from './note-data';
@@ -30,12 +31,11 @@ export function checkedComments(value: unknown): Comment[] {
 		delete checked.fixedParagraphs;
 		checked.textReadOnly = true;
 	}
-	const runs = checked.displayRuns;
-	if (
-		runs !== undefined &&
-		!(Array.isArray(runs) && runs.every((run) => typeof run?.text === 'string'))
-	)
-		delete checked.displayRuns;
+	if (checked.displayRuns !== undefined) {
+		const runs = checkedCommentRuns(checked.displayRuns);
+		if (runs) checked.displayRuns = runs;
+		else delete checked.displayRuns;
+	}
 	return [checked as unknown as Comment];
 }
 

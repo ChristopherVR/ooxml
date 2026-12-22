@@ -126,6 +126,7 @@ describe('comments with pictures and tables', () => {
 			const xml = await (await JSZip.loadAsync(saved)).file('word/comments.xml')!.async('string');
 			expect(xml).toContain('r:embed="rId1"');
 			expect(xml.match(/<w:p[ >]/g)).toHaveLength(2);
+			expect((await loadDocx(saved)).model.comments![0]!.text).toContain('short');
 		},
 	);
 

@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import type { CollabSession } from '../../collab/index';
-import type { Comment } from '../model';
+import type { Comment, CommentDisplayRun } from '../model';
 import type { EditorView } from 'prosemirror-view';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { addComment, editCommentText } from './comment-commands';
@@ -107,11 +107,17 @@ export class WordYjsComments {
 		return this.change(() => this.records.set(id, { id, parentId, author, text }));
 	}
 
-	edit(id: string, author: string, previous: string, text: string): boolean {
+	edit(
+		id: string,
+		author: string,
+		previous: string,
+		text: string,
+		runs?: readonly CommentDisplayRun[],
+	): boolean {
 		const current = this.record(id);
 		if (!current || this.deleted.get(id)) return false;
 		if (this.deleted.get(current.parentId ?? id)) return false;
-		const changed = editCommentText(current, author, previous, text);
+		const changed = editCommentText(current, author, previous, text, runs);
 		return !!changed && this.change(() => this.records.set(id, changed));
 	}
 

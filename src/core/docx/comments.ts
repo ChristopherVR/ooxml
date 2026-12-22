@@ -1,4 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+import type { Relationship } from './package-parts';
 import type { Comment } from './model';
 import { getW, isElement, parseReadOnly, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
 import { commentDisplayRuns } from './comment-text-runs';
@@ -9,7 +10,9 @@ import { W14_NS, W15_NS, W16CID_NS, W16CEX_NS } from './comment-parts';
 /** The text patcher can preserve run and paragraph formatting. Tables,
  * fields, tracked edits, objects and unknown wrappers need a richer editor. */
 export function commentTextEditable(element: XmlElement): boolean {
-	return Array.from(element.childNodes).filter(isElement).every(plainParagraphEditable);
+	return Array.from(element.childNodes)
+		.filter(isElement)
+		.every((paragraph) => plainParagraphEditable(paragraph, true));
 }
 
 /** The modern metadata parts identify a comment by its last paragraph. */
@@ -18,12 +21,16 @@ export function commentParagraphId(element: XmlElement): string | undefined {
 	return paragraphs[paragraphs.length - 1]?.getAttributeNS(W14_NS, 'paraId') || undefined;
 }
 
-/** Parses comments and their done/reply, persistent identity and UTC timestamp metadata. */
+/**
+ * Parses comments and their done/reply, persistent identity and UTC timestamp metadata.
+ * `relationships` are those of the comments part, for the links in them.
+ */
 export function parseComments(
 	commentsXml: string,
 	extendedXml?: string,
 	idsXml?: string,
 	extensibleXml?: string,
+	relationships?: ReadonlyMap<string, Relationship>,
 ): Comment[] {
 	const doc = parseReadOnly(commentsXml);
 	const commentElements = Array.from(
@@ -39,7 +46,7 @@ export function parseComments(
 		const comment: Comment = { id, author: getW(element, 'author') || 'Unknown', text };
 		if (!commentTextEditable(element)) comment.textReadOnly = true;
 		else {
-			const runs = commentDisplayRuns(element, text);
+			const runs = commentDisplayRuns(element, text, relationships);
 			if (runs) comment.displayRuns = runs;
 		}
 		const initials = getW(element, 'initials');

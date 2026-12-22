@@ -489,6 +489,8 @@ export const esRibbon: RibbonStrings = {
 	'Image control': 'Control de imagen',
 	'Spin button': 'Botón de número',
 	'Scroll bar': 'Barra de desplazamiento',
+	'Comment formatting': 'Formato del comentario',
+	'Formatted comment': 'Comentario con formato',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Este comentario contiene imágenes o una tabla: sus párrafos no se pueden quitar ni unir.',
 	'This comment changed. Copy your draft before cancelling.':

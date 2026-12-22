@@ -1,7 +1,11 @@
 import type { CommentDisplayRun } from './model';
-import { paragraphText } from './paragraph-text';
+import { commentRunsText } from './comment-runs';
+import type { Relationship } from './package-parts';
+import { isWordNavigableHref, resolveHyperlink } from './hyperlink';
+import { paragraphTextNodes } from './paragraph-text';
 import { parseRunProperties } from './run-properties';
-import { children, first, type XmlElement } from './xml';
+import { runContentText } from './special-characters';
+import { first, named, WORD_NS, type XmlElement } from './xml';
 
 function displayUnderline(style: string | undefined): CommentDisplayRun['underlineStyle'] {
 	switch (style) {
@@ -33,21 +37,46 @@ export function commentRunFormat(run: XmlElement): Omit<CommentDisplayRun, 'text
 	return part;
 }
 
+/** Where the link `element` goes, when it may be followed. */
+export function commentLink(
+	element: XmlElement,
+	relationships: ReadonlyMap<string, Relationship> | undefined,
+): string | undefined {
+	const href = relationships && resolveHyperlink(element, relationships).href;
+	return isWordNavigableHref(href) ? href : undefined;
+}
+
+/** The text of a comment by its runs, or undefined when none is formatted or in a link. */
 export function commentDisplayRuns(
 	element: XmlElement,
 	text: string,
+	relationships?: ReadonlyMap<string, Relationship>,
 ): CommentDisplayRun[] | undefined {
 	const runs: CommentDisplayRun[] = [];
 	let formatted = false;
-	for (const [index, paragraph] of children(element, 'p').entries()) {
+	const paragraphs = element.getElementsByTagNameNS(WORD_NS, 'p') as Iterable<XmlElement>;
+	for (const [index, paragraph] of Array.from(paragraphs).entries()) {
 		if (index) runs.push({ text: '\n' });
-		for (const run of children(paragraph, 'r')) {
-			const value = paragraphText(run);
+		let last: XmlElement | undefined;
+		for (const node of paragraphTextNodes(paragraph)) {
+			const value = runContentText(node)!;
+			const run = node.parentNode as XmlElement;
 			if (!value) continue;
-			const part: CommentDisplayRun = { text: value, ...commentRunFormat(run) };
+			if (run === last) {
+				runs.at(-1)!.text += value;
+				continue;
+			}
+			last = run;
+			const holder = run.parentNode as XmlElement;
+			const link = named(holder, 'hyperlink') ? commentLink(holder, relationships) : undefined;
+			const part: CommentDisplayRun = {
+				text: value,
+				...commentRunFormat(run),
+				...(link && { link }),
+			};
 			if (Object.keys(part).length > 1) formatted = true;
 			runs.push(part);
 		}
 	}
-	return formatted && runs.map((run) => run.text).join('') === text ? runs : undefined;
+	return formatted && commentRunsText(runs) === text ? runs : undefined;
 }

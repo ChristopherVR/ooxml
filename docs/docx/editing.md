@@ -65,12 +65,19 @@ character's formatting. Text outside the match retains its formatting. Searching
 works in read-only mode; replacement is disabled. Existing DOCX preservation checks
 still apply when exporting edits around unsupported source content.
 
+## Editing comments
+
+**Edit** on your own comment opens its text with buttons for bold, italic, underline and strikethrough
+(Ctrl+B, Ctrl+I and Ctrl+U work too) and shows the formatted text below the box. Text in a link can be
+edited and formatted; the link keeps its target. A link cannot be added or changed here, and a new
+comment or reply is written as plain text first.
+
 ## Comments with pictures and tables
 
 The Comments pane shows the pictures and tables a comment holds, and marks a Find match in them. **Edit**
 on your own comment changes the text around them. A line you delete stays as a blank one, and an edit
 that joins two paragraphs is refused with your draft kept. A comment with fields, tracked changes,
-links, content controls or text boxes stays read-only.
+content controls or text boxes stays read-only.
 
 ## Fields in pasted and dragged text
 

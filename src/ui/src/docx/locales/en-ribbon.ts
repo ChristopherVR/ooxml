@@ -478,6 +478,8 @@ export const enRibbon = {
 	'Image control': 'Image control',
 	'Spin button': 'Spin button',
 	'Scroll bar': 'Scroll bar',
+	'Comment formatting': 'Comment formatting',
+	'Formatted comment': 'Formatted comment',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'This comment holds pictures or a table: its paragraphs cannot be removed or joined.',
 	'This comment changed. Copy your draft before cancelling.':

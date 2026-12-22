@@ -3,7 +3,9 @@
 import { diffText } from '../text/text-diff';
 import type { CommentBlock, CommentItem } from './comment-content-model';
 import { editedTextRuns } from './edit-text-runs';
-import type { Comment } from './model';
+import { commentRunsText, sliceCommentRuns } from './comment-runs';
+import { isWordNavigableHref } from './hyperlink';
+import type { Comment, CommentDisplayRun } from './model';
 
 /** `text` cut into the paragraphs `lengths` names, or undefined when it does not fit them. */
 export function splitCommentParagraphs(
@@ -107,6 +109,19 @@ function clearedParagraphs(before: readonly string[], text: string): string[] | 
 }
 
 /**
+ * `text` over the paragraphs of a comment that keeps all of them, whatever the edit was: where their
+ * places are not certain each takes one line and the last the rest, so that no text is lost.
+ */
+export function placedCommentParagraphs(before: readonly string[], text: string): string[] {
+	const placed = editedCommentParagraphs(before, text) ?? clearedParagraphs(before, text);
+	if (placed) return placed;
+	const lines = text.split('\n');
+	return before.map((_, index) =>
+		index + 1 < before.length ? (lines[index] ?? '') : lines.slice(index).join('\n'),
+	);
+}
+
+/**
  * `comment` with `text`, or undefined when its paragraphs would not survive the edit. Paragraphs
  * left out whole stay blank, so the comment's new text can hold blank lines `text` does not.
  */
@@ -143,7 +158,10 @@ function isCommentContent(value: unknown): value is readonly CommentBlock[] {
 		items.every((item) => item !== null && typeof item === 'object' && accepts(item));
 	const optional = (own: unknown, type: 'string') => own === undefined || typeof own === type;
 	const isItem = (item: Record<string, unknown>): boolean => {
-		if (!('picture' in item)) return typeof item.text === 'string';
+		if (!('picture' in item))
+			return (
+				typeof item.text === 'string' && (item.link === undefined || isWordNavigableHref(item.link))
+			);
 		const picture = item.picture as Record<string, unknown> | null;
 		return (
 			picture !== null &&
@@ -185,19 +203,34 @@ export function shownCommentContent(
 	if (!isCommentContent(blocks)) return undefined;
 	const items = paragraphsOf(blocks);
 	const texts = items.map((own) => own.map(textOf).join(''));
-	if (texts.join('\n') === comment.text) return blocks;
+	const { displayRuns } = comment;
+	const formatted =
+		displayRuns && commentRunsText(displayRuns) === comment.text ? displayRuns : undefined;
+	if (texts.join('\n') === comment.text && !formatted) return blocks;
 	const now =
-		comment.fixedParagraphs && splitCommentParagraphs(comment.text, comment.fixedParagraphs);
+		texts.join('\n') === comment.text
+			? texts
+			: comment.fixedParagraphs && splitCommentParagraphs(comment.text, comment.fixedParagraphs);
 	if (now?.length !== texts.length) return undefined;
 	let at = 0;
+	let start = 0;
+	/** The text of a paragraph's items, with the formatting it has now. */
+	const pieces = (item: CommentDisplayRun, text: string, from: number): CommentItem[] =>
+		formatted ? sliceCommentRuns(formatted, from, from + text.length) : [{ ...item, text }];
 	const edited = (own: readonly CommentItem[]): CommentItem[] => {
 		const text = now[at++]!;
-		if (own.map(textOf).join('') === text) return [...own];
+		let from = start;
+		start += text.length + 1;
 		const runs = own.filter((item) => 'text' in item);
-		if (!runs.length) return text ? [...own, { text }] : [...own];
+		if (!runs.length) return text ? [...own, ...pieces({ text }, text, from)] : [...own];
 		const values = editedTextRuns(runs.map(textOf), text);
 		let run = 0;
-		return own.map((item) => ('text' in item ? { ...item, text: values[run++]! } : item));
+		return own.flatMap((item) => {
+			if (!('text' in item)) return [item];
+			const value = values[run++]!;
+			from += value.length;
+			return pieces(item, value, from - value.length);
+		});
 	};
 	const update = (own: readonly CommentBlock[]): CommentBlock[] =>
 		own.map((block) =>

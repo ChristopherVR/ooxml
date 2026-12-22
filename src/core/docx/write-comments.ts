@@ -25,6 +25,7 @@ import {
 	patchCommentMetadata,
 	type CommentIdentity,
 } from './write-comment-metadata';
+import { patchCommentFormat } from './write-comment-format';
 import { patchCommentText } from './write-comment-text';
 import { declareIgnorableExtension } from './ligatures';
 
@@ -131,6 +132,8 @@ export async function applyComments(
 			copyCommentContent(doc, element, comment.contentXml, comment.contentRelationships, allocator);
 		else if (!old || old.text !== comment.text)
 			patchCommentText(element, comment.text, comment.fixedParagraphs);
+		if (comment.displayRuns && !comment.textReadOnly && !comment.contentXml)
+			patchCommentFormat(element, comment.displayRuns);
 		const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));
 		if (!paragraphs.length) {
 			const paragraph = makeW(doc, 'p');

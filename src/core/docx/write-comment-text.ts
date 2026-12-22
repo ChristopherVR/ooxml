@@ -1,7 +1,7 @@
 import { diffText } from '../text/text-diff';
 import { editedTextRuns } from './edit-text-runs';
 import { elements, first, makeW, named, WORD_NS, type XmlElement } from './xml';
-import { splitCommentParagraphs } from './comment-paragraphs';
+import { placedCommentParagraphs, splitCommentParagraphs } from './comment-paragraphs';
 import { commentTextEditable } from './comments';
 import { paragraphText, paragraphTextNodes } from './paragraph-text';
 import { runContentText } from './special-characters';
@@ -88,20 +88,32 @@ function commentParagraphs(paragraphs: XmlElement[], text: string): string[] {
  * then distribute the surviving leaves, including tabs and inline breaks. */
 function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: string[]): void {
 	const doc = element.ownerDocument!;
-	const slots: { paragraph: XmlElement; run?: XmlElement; node?: XmlElement; value: string }[] = [];
+	const slots: {
+		paragraph: XmlElement;
+		link?: XmlElement;
+		run?: XmlElement;
+		node?: XmlElement;
+		value: string;
+	}[] = [];
 	for (const [i, paragraph] of paragraphs.entries()) {
 		if (i) slots.push({ paragraph, value: '\n' });
-		for (const run of elements(paragraph)) {
-			if (named(run, 'pPr')) continue;
+		const add = (run: XmlElement, link?: XmlElement): void => {
+			const place = { paragraph, ...(link && { link }) };
+			if (named(run, 'pPr')) return;
+			if (!link && named(run, 'hyperlink')) {
+				for (const child of elements(run)) add(child, run);
+				return;
+			}
 			if (!named(run, 'r')) {
-				slots.push({ paragraph, node: run, value: '' });
-				continue;
+				slots.push({ ...place, node: run, value: '' });
+				return;
 			}
 			for (const node of elements(run)) {
 				if (!named(node, 'rPr'))
-					slots.push({ paragraph, run, node, value: runContentText(node) ?? '' });
+					slots.push({ ...place, run, node, value: runContentText(node) ?? '' });
 			}
-		}
+		};
+		for (const child of elements(paragraph)) add(child);
 	}
 	if (!slots.length) slots.push({ paragraph: paragraphs[0]!, value: '' });
 	const values = editedTextRuns(
@@ -123,12 +135,23 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 		last = undefined;
 		return next;
 	}
-	for (const [i, { paragraph, run, node }] of slots.entries()) {
+	let lastLink: { source: XmlElement; parent: XmlElement; target: XmlElement } | undefined;
+	/** Where text goes in `parent`: in its link again, one for each paragraph it is in. */
+	function holder(parent: XmlElement, link: XmlElement | undefined): XmlElement {
+		if (!link) return parent;
+		if (lastLink?.source !== link || lastLink.parent !== parent) {
+			const copy = link.cloneNode(false) as XmlElement;
+			parent.appendChild(copy);
+			lastLink = { source: link, parent, target: copy };
+		}
+		return lastLink.target;
+	}
+	for (const [i, { paragraph, link, run, node }] of slots.entries()) {
 		const text = values[i]!;
 		let at = 0;
 		const original = node && runContentText(node);
 		if (node && original === undefined) {
-			const parent = target(paragraph);
+			const parent = holder(target(paragraph), link);
 			last = undefined;
 			if (run) {
 				const copy = run.cloneNode(false) as XmlElement;
@@ -154,7 +177,7 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 					const copy = run.cloneNode(false) as XmlElement;
 					const props = first(run, 'rPr');
 					if (props) copy.appendChild(props.cloneNode(true));
-					parent.appendChild(copy);
+					holder(parent, link).appendChild(copy);
 					last = { source: run, target: copy };
 				}
 				const leaf = node.cloneNode(true) as XmlElement;
@@ -175,12 +198,29 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 	for (const paragraph of output) element.appendChild(paragraph);
 }
 
+/** A link whose text was deleted goes with it. */
+function removeEmptyLinks(element: XmlElement): void {
+	for (const link of Array.from(element.getElementsByTagNameNS(WORD_NS, 'hyperlink')))
+		if (
+			!paragraphText(link) &&
+			elements(link).every((run) =>
+				elements(run).every((node) => named(node, 'rPr') || runContentText(node) !== undefined),
+			)
+		)
+			link.parentNode?.removeChild(link);
+}
+
 /** `fixed` are the paragraph lengths of a comment with pictures or tables, whose paragraphs stay. */
 export function patchCommentText(
 	element: XmlElement,
 	text: string,
 	fixed?: readonly number[],
 ): void {
+	replaceCommentText(element, text, fixed);
+	removeEmptyLinks(element);
+}
+
+function replaceCommentText(element: XmlElement, text: string, fixed?: readonly number[]): void {
 	const doc = element.ownerDocument!;
 	const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p')) as XmlElement[];
 	const kept = fixed && splitCommentParagraphs(text, fixed);
@@ -189,8 +229,14 @@ export function patchCommentText(
 			if (paragraphText(paragraph) !== kept[index]) patchParagraphText(paragraph, kept[index]!);
 		return;
 	}
-	// Without the place of each paragraph an edit could drop one that holds only a picture.
-	if (paragraphs.length && !commentTextEditable(element)) return;
+	// A co-author's record can lack the place of each paragraph. All of them stay, as one can hold
+	// only a picture, and all of the text is written.
+	if (paragraphs.length && !commentTextEditable(element)) {
+		const placed = placedCommentParagraphs(paragraphs.map(paragraphText), text);
+		for (const [index, paragraph] of paragraphs.entries())
+			if (paragraphText(paragraph) !== placed[index]) patchParagraphText(paragraph, placed[index]!);
+		return;
+	}
 	const lines = commentParagraphs(paragraphs, text);
 	if (paragraphs.length && lines.length !== paragraphs.length)
 		return reflowComment(element, paragraphs, lines);

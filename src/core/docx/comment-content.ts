@@ -3,9 +3,9 @@
 import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../opc/index';
 import type { CommentBlock, CommentItem, CommentPicture } from './comment-content-model';
-import { commentRunFormat } from './comment-text-runs';
+import { commentDisplayRuns, commentLink, commentRunFormat } from './comment-text-runs';
 import { parseDrawing, type DrawingContext } from './drawing';
-import type { DocumentModel } from './model';
+import type { CommentDisplayRun, DocumentModel } from './model';
 import { storyRelationships } from './package-parts';
 import { paragraphText } from './paragraph-text';
 import { runContentText } from './special-characters';
@@ -66,7 +66,7 @@ class ContentReader {
 
 	private items(paragraph: XmlElement): CommentItem[] {
 		const items: CommentItem[] = [];
-		const visit = (parent: XmlElement, format: ReturnType<typeof commentRunFormat>): void => {
+		const visit = (parent: XmlElement, format: Omit<CommentDisplayRun, 'text'>): void => {
 			for (const child of elementsOf(parent)) {
 				if (HIDDEN.some((name) => named(child, name))) continue;
 				const object = isObject(child)
@@ -81,7 +81,13 @@ class ContentReader {
 				} else if (text !== undefined) {
 					this.count();
 					if (text) items.push({ ...format, text });
-				} else visit(child, named(child, 'r') ? commentRunFormat(child) : format);
+				} else if (named(child, 'r')) {
+					const { link } = format;
+					visit(child, { ...commentRunFormat(child), ...(link && { link }) });
+				} else {
+					const link = named(child, 'hyperlink') && commentLink(child, this.context.rels);
+					visit(child, link ? { link } : format);
+				}
 			}
 		};
 		visit(paragraph, {});
@@ -121,7 +127,11 @@ function textEditableAround(container: XmlElement): boolean {
 		if (named(node, 'p'))
 			return elementsOf(node).every(
 				(child) =>
-					named(child, 'pPr') || named(child, 'proofErr') || (named(child, 'r') && plainRun(child)),
+					named(child, 'pPr') ||
+					named(child, 'proofErr') ||
+					(named(child, 'hyperlink') ? elementsOf(child) : [child]).every(
+						(run) => named(run, 'r') && plainRun(run),
+					),
 			);
 		if (!named(node, 'tbl')) return false;
 		return elementsOf(node).every((row) =>
@@ -157,10 +167,8 @@ export async function readCommentContent(
 	);
 	if (!part.xml || !rich.size) return;
 	const relationships = await zip.file(relationshipsPartFor(part.path))?.async('string');
-	const reader = new ContentReader({
-		...drawings,
-		rels: storyRelationships(relationships, part.path),
-	});
+	const drawing = { ...drawings, rels: storyRelationships(relationships, part.path) };
+	const reader = new ContentReader(drawing);
 	const contents: Record<string, CommentBlock[]> = {};
 	const parts = new Set<string>();
 	const root = parseReadOnly(part.xml).documentElement;
@@ -176,6 +184,8 @@ export async function readCommentContent(
 			if (lengths.length) {
 				comment.fixedParagraphs = lengths;
 				delete comment.textReadOnly;
+				const runs = commentDisplayRuns(element, comment.text, drawing.rels);
+				if (runs) comment.displayRuns = runs;
 			}
 		}
 		try {

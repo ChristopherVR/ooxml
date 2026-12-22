@@ -416,11 +416,16 @@ export async function readPackage(
 			'Tables with tracked cell merges (cellMerge), rows wider than their grid or unrecognised elements around rows or cells can be read, but their row and column structure cannot be edited yet.',
 		);
 	if (commentParts.comments.xml) {
+		const { path } = commentParts.comments;
+		const relationships = /<(?:\w+:)?hyperlink\b/.test(commentParts.comments.xml)
+			? await zip.file(relationshipsPartFor(path))?.async('string')
+			: undefined;
 		model.comments = parseComments(
 			commentParts.comments.xml,
 			commentParts.extended.xml,
 			commentParts.ids.xml,
 			commentParts.extensible.xml,
+			storyRelationships(relationships, path),
 		);
 	}
 	if (settingsRoot) {

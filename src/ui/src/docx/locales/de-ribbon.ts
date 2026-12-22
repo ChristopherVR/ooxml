@@ -488,6 +488,8 @@ export const deRibbon: RibbonStrings = {
 	'Image control': 'Bildsteuerelement',
 	'Spin button': 'Drehfeld',
 	'Scroll bar': 'Bildlaufleiste',
+	'Comment formatting': 'Kommentarformatierung',
+	'Formatted comment': 'Formatierter Kommentar',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Dieser Kommentar enthält Bilder oder eine Tabelle: Seine Absätze können nicht entfernt oder verbunden werden.',
 	'This comment changed. Copy your draft before cancelling.':

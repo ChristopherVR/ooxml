@@ -4,6 +4,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, present } from '../registry';
 import css from './comments-pane.css?raw';
+import type { CommentFormatEdit } from './format-edit';
 import { commentSegments } from './mentions';
 import {
 	DEFAULT_COMMENTS_LABELS,
@@ -43,7 +44,7 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  * `checkEdit` (host hook: why an edit cannot be saved; the draft stays open),
  * `labels` (partial, English defaults), `classNames` (product hook classes),
  * `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`,
- * `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text }`,
+ * `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text, runs? }`,
  * `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and
  * `thread-select` `{ threadId }`, `comments-close`.
  */
@@ -83,7 +84,10 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	declare classNames: OfficeCommentsClassNames;
 	declare locale: string | null;
 	private focusedId: string | undefined;
-	private editing: Pick<OfficeComment, 'id' | 'author' | 'text'> | undefined;
+	private editing: Pick<OfficeComment, 'id' | 'author' | 'text' | 'displayRuns'> | undefined;
+	/** The formatting of the draft, once its module is there; `formatTools` is that module. */
+	private formatEdit: CommentFormatEdit | undefined;
+	private formatTools: typeof import('./format-edit') | undefined;
 	private editProblem: string | undefined;
 
 	constructor() {
@@ -165,15 +169,36 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		this.fire('comment-reply', { threadId, text });
 	}
 
-	private startEdit({ id, author, text }: OfficeComment): void {
-		this.editing = { id, author, text };
+	private get editBox(): HTMLTextAreaElement | null {
+		return this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box');
+	}
+
+	private startEdit(comment: OfficeComment): void {
+		const { id, author, text, displayRuns } = comment;
+		const editing = { id, author, text, ...(displayRuns && { displayRuns }) };
+		this.editing = editing;
 		this.editProblem = undefined;
+		this.formatEdit = undefined;
+		if (this.text.formats && !comment.mentions?.length)
+			void import('./format-edit').then(
+				(tools) => {
+					if (this.editing !== editing) return;
+					this.formatTools = tools;
+					this.formatEdit = new tools.CommentFormatEdit(text, displayRuns);
+					const box = this.editBox;
+					if (box) this.formatEdit.retype(box.value, box.selectionEnd);
+					this.requestUpdate();
+				},
+				// Offline before the first use: the text can be edited without its buttons.
+				() => undefined,
+			);
 		this.requestUpdate();
-		this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box')?.focus();
+		this.editBox?.focus();
 	}
 
 	private stopEdit(): void {
 		this.editing = undefined;
+		this.formatEdit = undefined;
 		this.editProblem = undefined;
 		this.requestUpdate();
 	}
@@ -183,6 +208,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 			!!this.text.editConflict &&
 			this.editing?.id === comment.id &&
 			(this.editing.text !== comment.text ||
+				(!!this.text.formats &&
+					JSON.stringify(this.editing.displayRuns) !== JSON.stringify(comment.displayRuns)) ||
 				this.editing.author !== comment.author ||
 				comment.author !== this.currentAuthor ||
 				!!comment.textReadOnly)
@@ -192,14 +219,19 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	private saveEdit(thread: OfficeCommentThread, comment: OfficeComment): void {
 		if (this.editConflict(comment) || comment.textReadOnly || comment.author !== this.currentAuthor)
 			return;
-		const box = this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box');
-		const text = box?.value;
+		const text = this.editBox?.value;
 		if (!text?.trim()) return;
+		const runs = this.formatEdit?.changed ? this.formatEdit.runs : undefined;
 		this.editProblem = text === comment.text ? undefined : this.checkEdit?.(comment, text);
 		if (this.editProblem) return this.requestUpdate();
 		this.stopEdit();
-		if (text === comment.text || this.locked) return;
-		this.fire('comment-edit', { threadId: thread.id, commentId: comment.id, text });
+		if ((text === comment.text && !runs) || this.locked) return;
+		this.fire('comment-edit', {
+			threadId: thread.id,
+			commentId: comment.id,
+			text,
+			...(runs && { runs }),
+		});
 	}
 
 	/** Ctrl+Enter (Cmd+Enter) posts from any box, like Office. */
@@ -211,6 +243,15 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	}
 
 	private onEditKey(event: KeyboardEvent, thread: OfficeCommentThread, comment: OfficeComment) {
+		const format = this.formatEdit && this.formatTools?.formatOfKey(event);
+		const box = this.editBox;
+		if (format && box) {
+			event.preventDefault();
+			event.stopPropagation();
+			this.formatEdit!.toggle(format, box.selectionStart, box.selectionEnd);
+			this.requestUpdate();
+			return;
+		}
 		if (event.key !== 'Escape') return this.onBoxKey(event, () => this.saveEdit(thread, comment));
 		// Escape cancels the edit only; the host keeps its own Escape for the pane.
 		event.preventDefault();
@@ -291,6 +332,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		if (run.strike) value = html`<s>${value}</s>`;
 		if (run.verticalAlign === 'subscript') value = html`<sub>${value}</sub>`;
 		if (run.verticalAlign === 'superscript') value = html`<sup>${value}</sup>`;
+		if (run.link)
+			value = html`<a href=${run.link} target="_blank" rel="noopener noreferrer">${value}</a>`;
 		return value;
 	}
 
@@ -361,16 +404,37 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	): TemplateResult {
 		const l = this.text;
 		const time = formatCommentTime(comment.created, this.locale ?? undefined);
+		const format =
+			this.editing?.id === comment.id && !this.locked && this.formatEdit && l.formats
+				? this.formatTools?.formatControls(
+						this.formatEdit,
+						l.formats,
+						() => this.editBox,
+						() => this.requestUpdate(),
+						// Not to be followed from the draft.
+						({ link, ...run }) =>
+							this.renderRun(link ? { ...run, underline: true } : run, (text) => text),
+					)
+				: undefined;
+		const moved = () => this.formatEdit && this.requestUpdate();
 		const body =
 			this.editing?.id === comment.id && !this.locked
-				? html`<div class="edit">
-						<textarea
+				? html`<div class="edit"
+						>${format?.toolbar ?? nothing}<textarea
 							class="edit-box"
 							aria-label=${l.edit}
 							.value=${l.editConflict ? this.editing.text : comment.text}
+							@input=${(event: Event) => {
+								const box = event.target as HTMLTextAreaElement;
+								this.formatEdit?.retype(box.value, box.selectionEnd);
+								moved();
+							}}
+							@select=${moved}
+							@keyup=${moved}
+							@click=${moved}
 							@keydown=${(event: KeyboardEvent) => this.onEditKey(event, thread, comment)}
 						></textarea
-						>${this.editConflict(comment) ? html`<div role="alert">${l.editConflict}</div>` : this.editProblem ? html`<div role="alert">${this.editProblem}</div>` : nothing}<div
+						>${format?.preview ?? nothing}${this.editConflict(comment) ? html`<div role="alert">${l.editConflict}</div>` : this.editProblem ? html`<div role="alert">${this.editProblem}</div>` : nothing}<div
 							class="actions"
 							><button
 								type="button"

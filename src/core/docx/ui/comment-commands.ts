@@ -1,4 +1,5 @@
-import type { Comment } from '../model';
+import { checkedCommentRuns } from '../comment-runs';
+import type { Comment, CommentDisplayRun } from '../model';
 import { withCommentParagraphs } from '../comment-paragraphs';
 import { editedTextRuns } from '../edit-text-runs';
 import type { EditorView } from 'prosemirror-view';
@@ -178,14 +179,17 @@ export function replyToComment(
 	return [...comments, { id, author, text, parentId }];
 }
 
-/** Edit one author's own text, without replacing the thread, anchor or identity.
+/** Edit one author's own text, without replacing the thread, anchor or identity. `runs` are the
+ * new text with its formatting; without them it takes that of the text around each change.
  * A stale draft must never overwrite another editor's update. */
 export function editCommentText(
 	comment: Comment,
 	author: string,
 	previous: string,
 	text: string,
+	runs?: readonly CommentDisplayRun[],
 ): Comment | undefined {
+	const formatted = runs && checkedCommentRuns(runs);
 	if (
 		!author ||
 		author !== comment.author ||
@@ -193,17 +197,18 @@ export function editCommentText(
 		comment.textReadOnly ||
 		comment.contentXml ||
 		!text.trim() ||
-		previous === text
+		(previous === text && !formatted)
 	)
 		return;
 	const next = withCommentParagraphs(comment, text);
 	if (!next) return;
-	if (comment.displayRuns) {
+	const before = formatted ?? comment.displayRuns;
+	if (before) {
 		const values = editedTextRuns(
-			comment.displayRuns.map((run) => run.text),
+			before.map((run) => run.text),
 			next.text,
 		);
-		next.displayRuns = comment.displayRuns
+		next.displayRuns = before
 			.map((run, i) => ({ ...run, text: values[i]! }))
 			.filter((run) => run.text);
 	}

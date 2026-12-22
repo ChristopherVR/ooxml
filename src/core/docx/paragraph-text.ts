@@ -2,10 +2,16 @@ import { runContentText } from './special-characters';
 import { isElement, named, type XmlElement } from './xml';
 
 /** A plain text edit may alter text leaves while keeping the surrounding
- * runs and paragraph properties. Fields and objects require a richer editor. */
-export function plainParagraphEditable(paragraph: XmlElement): boolean {
+ * runs and paragraph properties. Fields and objects require a richer editor. With `links`, text
+ * in links is such text too. */
+export function plainParagraphEditable(paragraph: XmlElement, links = false): boolean {
 	if (!named(paragraph, 'p')) return false;
-	for (const run of Array.from(paragraph.childNodes).filter(isElement)) {
+	const runs = Array.from(paragraph.childNodes).filter(isElement);
+	for (const run of links
+		? runs.flatMap((child) =>
+				named(child, 'hyperlink') ? Array.from(child.childNodes).filter(isElement) : [child],
+			)
+		: runs) {
 		if (named(run, 'pPr') || named(run, 'proofErr')) continue;
 		if (!named(run, 'r')) return false;
 		for (const node of Array.from(run.childNodes).filter(isElement)) {

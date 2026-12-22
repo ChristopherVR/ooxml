@@ -1,5 +1,5 @@
 // Word's comments pane: the shared `office-ui-comments-pane` fed from the document's comments.
-import type { Comment, DocumentModel } from 'ooxml-core/docx';
+import type { Comment, CommentDisplayRun, DocumentModel } from 'ooxml-core/docx';
 import { shownCommentContent, withCommentParagraphs, type CommentBlock } from 'ooxml-core/docx/ui';
 import { defineCommentsPane, type OfficeUiCommentsPane } from '../comments/comments-pane';
 import type {
@@ -15,7 +15,12 @@ export interface CommentsPanelOptions {
 	canAdd: () => boolean;
 	canEdit?: () => boolean;
 	currentAuthor?: () => string;
-	onEdit?: (id: string, previous: string, text: string) => void;
+	onEdit?: (
+		id: string,
+		previous: string,
+		text: string,
+		runs?: readonly CommentDisplayRun[],
+	) => void;
 	/** Whether a thread may be resolved or reopened, and a comment deleted (comment ids). */
 	canResolve?: (id: string) => boolean;
 	canDelete?: (id: string) => boolean;
@@ -124,10 +129,23 @@ function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
 		resolved: t('Resolved'),
 		delete: t('Delete'),
 		empty: t('No comments'),
+		formats: {
+			group: t('Comment formatting'),
+			bold: t('Bold'),
+			italic: t('Italic'),
+			underline: t('Underline'),
+			strike: t('Strikethrough'),
+			preview: t('Formatted comment'),
+		},
 	};
 }
 
-type Detail = { text: string; threadId: string; commentId: string };
+type Detail = {
+	text: string;
+	threadId: string;
+	commentId: string;
+	runs?: readonly CommentDisplayRun[];
+};
 const detail = (event: Event) => (event as CustomEvent<Detail>).detail;
 
 export function createCommentsPanel(options: CommentsPanelOptions): CommentsPanelHandle {
@@ -150,11 +168,11 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 		options.onReply(detail(event).threadId, detail(event).text),
 	);
 	panel.addEventListener('comment-edit', (event) => {
-		const { commentId, threadId, text } = detail(event);
+		const { commentId, threadId, text, runs } = detail(event);
 		const thread = panel.threads.find((item) => item.id === threadId);
 		const comment = thread?.comments.find((item) => item.id === commentId);
 		if (comment && !comment.textReadOnly && comment.author === panel.currentAuthor)
-			options.onEdit?.(comment.id, comment.text, text);
+			options.onEdit?.(comment.id, comment.text, text, runs);
 	});
 	panel.addEventListener('thread-resolve', (event) =>
 		options.onResolve(detail(event).threadId, true),

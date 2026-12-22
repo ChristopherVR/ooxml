@@ -35,7 +35,18 @@ export interface OfficeCommentRun {
 	underlineStyle?: 'double' | 'dotted' | 'dashed' | 'wavy';
 	strike?: boolean;
 	verticalAlign?: 'subscript' | 'superscript';
+	/** Where the text links to; the product gives only targets that may be followed. */
+	link?: string;
 }
+
+/** What the edit box's buttons turn on and off. */
+export type OfficeCommentFormat = 'bold' | 'italic' | 'underline' | 'strike';
+export type OfficeCommentFormatLabels = Record<OfficeCommentFormat, string> & {
+	/** Accessible name of the buttons. */
+	group: string;
+	/** Accessible name of the formatted text below the box. */
+	preview: string;
+};
 
 /** A picture; without a `url` its text stands for it. */
 export interface OfficeCommentPicture {
@@ -88,6 +99,8 @@ export interface OfficeCommentsLabels {
 	save: string;
 	cancel: string;
 	delete: string;
+	/** When supplied, the edit box offers formatting and `comment-edit` can carry `runs`. */
+	formats?: OfficeCommentFormatLabels;
 	/** Marker after an edited comment's time. */
 	edited: string;
 	/** Shown when there are no threads. */
@@ -129,6 +142,8 @@ export interface OfficeCommentEditDetail {
 	threadId: string;
 	commentId: string;
 	text: string;
+	/** The text with its formatting, when the formatting changed. */
+	runs?: readonly OfficeCommentRun[];
 }
 export interface OfficeCommentDeleteDetail {
 	threadId: string;

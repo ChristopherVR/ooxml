@@ -483,6 +483,8 @@ export const zhCNRibbon: RibbonStrings = {
 	'Image control': '图像控件',
 	'Spin button': '数值调节钮',
 	'Scroll bar': '滚动条',
+	'Comment formatting': '批注格式',
+	'Formatted comment': '带格式的批注',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'此批注包含图片或表格：不能删除或合并其段落。',
 	'This comment changed. Copy your draft before cancelling.':

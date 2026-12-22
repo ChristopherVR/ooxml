@@ -62,7 +62,10 @@ export interface Comment {
 	 * their text and keeps their number.
 	 */
 	fixedParagraphs?: number[];
-	/** Direct formatting for display. The source paragraphs own the complete run properties. */
+	/**
+	 * The text with the formatting the comments pane shows and changes. The source paragraphs own
+	 * the complete run properties; a save changes only what differs from this.
+	 */
 	displayRuns?: CommentDisplayRun[];
 	/** Same-document paste. Copy the loaded comment body with fresh identities. */
 	copiedFromId?: string;
@@ -91,6 +94,8 @@ export interface CommentDisplayRun {
 	underlineStyle?: 'double' | 'dotted' | 'dashed' | 'wavy';
 	strike?: boolean;
 	verticalAlign?: 'subscript' | 'superscript';
+	/** Where the text links to, for display: the source owns the link. */
+	link?: string;
 }
 export type {
 	ThemeColorSlot,

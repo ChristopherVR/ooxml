@@ -72,17 +72,17 @@ export class ReviewController {
 			canEdit: () => host.canEditComments(),
 			pictureUrl: (partName, contentType) => host.pictureUrl?.(partName, contentType),
 			currentAuthor: () => host.getReviewAuthor(),
-			onEdit: (id, previous, text) => {
+			onEdit: (id, previous, text, runs) => {
 				if (!host.canEditComments()) return;
 				const author = host.getReviewAuthor();
 				const yjs = host.getYjs();
 				if (yjs) {
-					yjs.comments.edit(id, author, previous, text);
+					yjs.comments.edit(id, author, previous, text, runs);
 					return;
 				}
 				const comments = host.getModel().comments ?? [];
 				const current = comments.find((entry) => entry.id === id);
-				const next = current && editCommentText(current, author, previous, text);
+				const next = current && editCommentText(current, author, previous, text, runs);
 				if (next) this.updateComments(comments.map((entry) => (entry === current ? next : entry)));
 			},
 			canResolve: (id) => this.mayResolve(id),
