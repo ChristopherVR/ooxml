@@ -25,7 +25,9 @@ export async function applyThemePartInPlace(
 	const change = await applyThemeByPath(handler, {
 		themePath,
 		applyToAllMasters,
-		slides: state.slides,
+		get slides() {
+			return store.get().slides;
+		},
 		slideMasters: state.slideMasters,
 		theme: {
 			colorScheme: state.colorScheme,
@@ -33,7 +35,9 @@ export async function applyThemePartInPlace(
 			formatScheme: state.formatScheme,
 			name: state.themeName,
 		},
-		templateElementsBySlideId: state.templateElementsBySlideId,
+		get templateElementsBySlideId() {
+			return store.get().templateElementsBySlideId;
+		},
 	});
 	if (!change) {
 		return;

@@ -37,6 +37,8 @@ export interface UseThemeHandlersInput {
 	history: EditorHistoryResult;
 	/** The live slides, which a theme applied by path re-themes in place. */
 	slides: PptxSlide[];
+	/** The slides as they are by now, for a theme part that took a while to load. */
+	slidesRef?: { readonly current: PptxSlide[] };
 	/** Current live slides, re-coloured in place on a scheme-colour change. */
 	setSlides: React.Dispatch<React.SetStateAction<PptxSlide[]>>;
 	/**

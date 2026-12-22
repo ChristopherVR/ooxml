@@ -24,10 +24,14 @@ export async function applyThemePartInPlace(
 	const change = await applyThemeByPath(loader.getHandler(), {
 		themePath,
 		applyToAllMasters,
-		slides: editor.slides(),
+		get slides() {
+			return editor.slides();
+		},
 		slideMasters: loader.slideMasters(),
 		theme: loader.theme(),
-		templateElementsBySlideId: editor.templateElementsBySlideId(),
+		get templateElementsBySlideId() {
+			return editor.templateElementsBySlideId();
+		},
 	});
 	if (!change) {
 		return;

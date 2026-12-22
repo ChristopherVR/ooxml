@@ -207,6 +207,24 @@ describe('applyThemeByPath', () => {
 		});
 	});
 
+	it('re-themes the slides as they are once the part is loaded, not as they were', async () => {
+		const deck = await open();
+		let { slides } = deck;
+		const switched = applyThemeByPath(deck.handler, {
+			...deck,
+			themePath: theme2.path,
+			applyToAllMasters: true,
+			get slides() {
+				return slides;
+			},
+		});
+		// A collaborator's change arrives while the part is read.
+		slides = slides.map((slide, index) => (index === 0 ? { ...slide, notes: 'theirs' } : slide));
+		const change = await switched;
+		expect(change!.slides[0]!.notes).toBe('theirs');
+		expect(fillOf(change!.slides[0]?.elements, shapeName)).toBe(theme2.colors.accent1);
+	});
+
 	describe('Undo of a switch', () => {
 		/** Switch the first master to theme 2, then undo it the way every binding does. */
 		async function switchAndUndo(deck: Awaited<ReturnType<typeof open>>) {

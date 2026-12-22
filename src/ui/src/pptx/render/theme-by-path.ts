@@ -54,6 +54,10 @@ export interface ThemeByPathInput<M extends ThemeByPathMaster, T extends ThemeLi
 	readonly themePath: string;
 	/** Every master, or only the first one (the inspector's two buttons). */
 	readonly applyToAllMasters: boolean;
+	/**
+	 * The slides, read once the theme part is there. A binding gives them as a getter: collaborators
+	 * may change them while the part loads.
+	 */
 	readonly slides: readonly PptxSlide[];
 	/** The binding's masters, in deck order: the first one's part is the deck's theme. */
 	readonly slideMasters: readonly M[];
@@ -171,6 +175,10 @@ export function applyThemeByPath<M extends ThemeByPathMaster, T extends ThemeLik
 			const masterPath = layoutMaster ?? slideMasters[0]?.path;
 			return masterPath ? previous.get(masterPath) : undefined;
 		};
+		// Read again now the deck is on the part: its format scheme resolves against the part's own
+		// colours, as the loaded deck theme's does.
+		const adopted = (await handler.getThemePartSchemes(themePath)) ?? next;
+		// Nothing is waited for from here on, so no change to the slides can come in between.
 		const templates = input.templateElementsBySlideId ?? {};
 		const moved: PptxSlide[] = [];
 		const movedTemplates: Record<string, PptxElement[]> = {};
@@ -207,9 +215,6 @@ export function applyThemeByPath<M extends ThemeByPathMaster, T extends ThemeLik
 		if (!first || !previous.has(first.path)) {
 			return change;
 		}
-		// Read again now the deck is on the part: its format scheme resolves against the part's own
-		// colours, as the loaded deck theme's does.
-		const adopted = (await handler.getThemePartSchemes(themePath)) ?? next;
 		const theme = withPartTheme(input.theme, adopted);
 		return { ...change, deckTheme: { theme, themeColorMap: buildThemeColorMap(next.colorScheme) } };
 	});

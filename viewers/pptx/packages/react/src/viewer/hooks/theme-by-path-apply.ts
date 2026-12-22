@@ -18,7 +18,9 @@ export async function applyThemePartInPlace(
 	const change = await applyThemeByPath(input.handlerRef.current, {
 		themePath,
 		applyToAllMasters,
-		slides: input.slides,
+		get slides() {
+			return input.slidesRef?.current ?? input.slides;
+		},
 		slideMasters: input.slideMasters as unknown as PptxSlideMaster[],
 		theme: input.theme,
 		templateElementsBySlideId: input.templateElementsBySlideId,

@@ -182,6 +182,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		themeOptions: state.themeOptions,
 		history,
 		slides,
+		slidesRef: state.slidesRef,
 		setSlides: state.setSlides,
 		templateElementsBySlideId: state.templateElementsBySlideId,
 		setTemplateElementsBySlideId: state.setTemplateElementsBySlideId,

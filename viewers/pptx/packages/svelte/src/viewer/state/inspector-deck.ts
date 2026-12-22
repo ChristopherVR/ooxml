@@ -130,10 +130,14 @@ export function createInspectorDeckActions(deps: InspectorDeckDeps): InspectorDe
 			const change = await applyThemePart(loader.handler, {
 				themePath,
 				applyToAllMasters,
-				slides: editor.slides,
+				get slides() {
+					return editor.slides;
+				},
 				slideMasters: editor.slideMasters,
 				theme: editor.theme,
-				templateElementsBySlideId: editor.templateElementsBySlideId,
+				get templateElementsBySlideId() {
+					return editor.templateElementsBySlideId;
+				},
 			});
 			if (!change) {
 				return;

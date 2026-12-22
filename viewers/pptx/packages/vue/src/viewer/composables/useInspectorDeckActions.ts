@@ -134,10 +134,14 @@ export function useInspectorDeckActions(
 		const change = await applyThemePart(handler.value, {
 			themePath,
 			applyToAllMasters,
-			slides: slides.value,
+			get slides() {
+				return slides.value;
+			},
 			slideMasters: slideMasters.value,
 			theme: pptxTheme.value,
-			templateElementsBySlideId: templateElementsBySlideId.value,
+			get templateElementsBySlideId() {
+				return templateElementsBySlideId.value;
+			},
 		});
 		if (!change) {
 			return;
