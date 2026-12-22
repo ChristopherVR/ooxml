@@ -179,6 +179,13 @@ describe('Customize Ribbon layout', () => {
 		expect(panelOf(ribbon, 'custom-tab-"]')).toBeNull();
 	});
 
+	it('lists Draw, by name alone, before its groups are loaded', () => {
+		const ribbon = createRibbon();
+		const catalog = ribbonCatalog(ribbon, new Set());
+		expect(catalog.find(({ key }) => key === 'draw')).toMatchObject({ label: 'Draw', groups: [] });
+		expect(catalog.map(({ key }) => key)).not.toContain('table-design');
+	});
+
 	it('keeps one of the tabs the host left', () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);

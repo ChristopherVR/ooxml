@@ -287,7 +287,9 @@ export function ribbonCatalog(toolbar: HTMLElement, policy: ReadonlySet<string>)
 			const label = ownText(group, group.dataset.caption ?? group.dataset.label ?? '');
 			return [{ key: groupKey(group), label, commands }];
 		});
-		return groups.length
+		// Draw fills its tab when it first opens; until then the tab is listed without groups.
+		const unfilled = !homes.get(key)?.length && !('contextual' in panel.dataset);
+		return groups.length || unfilled
 			? [
 					{
 						key,

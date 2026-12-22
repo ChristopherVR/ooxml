@@ -21,12 +21,16 @@ for (const [table, entries] of [
 ] as const)
 	Object.assign(table as Record<string, string>, entries);
 
+/** Panels that have their groups; the user can move all of them away, or others in before them. */
+const built = new WeakSet<HTMLElement>();
+
 /** Builds the Draw panel once, in the editor's language, and defines its pen strip. */
 export function mountDrawPanel(core: EditorCore): void {
 	registerDrawIcons();
 	const toolbar = core.shell.toolbar;
 	const panel = toolbar?.querySelector<HTMLElement>('[data-ribbon-tab="draw"]');
-	if (!toolbar || !panel || panel.childElementCount) return;
+	if (!toolbar || !panel || built.has(panel)) return;
+	built.add(panel);
 	injectDrawStyles(toolbar);
 	buildDrawPanel(panel);
 	localizeElement(panel, core.locale);
