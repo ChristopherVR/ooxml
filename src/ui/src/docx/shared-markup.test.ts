@@ -8,7 +8,7 @@ import {
 	transportProvider,
 } from 'ooxml-core/collab';
 import { createDocument, loadDocx, type Comment, type DocumentModel } from 'ooxml-core/docx';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { OfficeUiMessageBar } from '../notices/message-bar';
 import { currentModel } from './current-model';
 import type { EditorCore } from './editor-core';
@@ -16,6 +16,16 @@ import { saveEditorModel } from './editor-save';
 import { createCollaborationAuthority, DocxEditorElement } from './index';
 import { reportLeftOut } from './left-out-notice';
 import { openLabels } from './mailings/stationery';
+
+// ProseMirror's focus() calls execCommand, which jsdom does not have.
+const execCommand = Object.getOwnPropertyDescriptor(document, 'execCommand');
+beforeAll(() => {
+	Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+});
+afterAll(() => {
+	if (execCommand) Object.defineProperty(document, 'execCommand', execCommand);
+	else Reflect.deleteProperty(document, 'execCommand');
+});
 
 const editors: DocxEditorElement[] = [];
 afterEach(() => {
