@@ -24,6 +24,7 @@ import {
 	DEFAULT_CANVAS_HEIGHT,
 	DEFAULT_CANVAS_WIDTH,
 	isExportAbortError,
+	PRINT_FAILURE_KEYS,
 	planPrintJob,
 	runPrintJob,
 } from 'ooxml-ui/pptx';
@@ -125,6 +126,8 @@ export class PrintService {
 			return await runPrintJob(plan, {
 				title: this.translate.instant(plan.title.key, plan.title.params),
 				preparingLabel: this.translate.instant('pptx.print.preparingToPrint'),
+				failureLabel: (slide, failure) =>
+					this.translate.instant(PRINT_FAILURE_KEYS[failure], { slide }),
 				deck: { ...context, slides, size: slideSize },
 				capture: captureSlide,
 				surface: 'window',

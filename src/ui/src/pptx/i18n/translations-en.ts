@@ -520,6 +520,9 @@ export const translationsEn: Record<string, string> = {
 	'pptx.print.title': 'Print',
 	'pptx.print.printButton': 'Print',
 	'pptx.print.preparingToPrint': 'Preparing to print…',
+	'pptx.print.slideNotPrinted': 'Slide {{slide}} could not be printed',
+	'pptx.print.stoppedTooLarge':
+		'Printing stopped before slide {{slide}} because the print is too large. Print the remaining slides separately.',
 
 	// Export
 	'pptx.export.processing': 'Processing…',

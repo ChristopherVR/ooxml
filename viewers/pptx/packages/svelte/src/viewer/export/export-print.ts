@@ -5,7 +5,7 @@ import type {
 	VectorPrintContext,
 	VectorPrintRun,
 } from 'ooxml-ui/pptx';
-import { planPrintJob, printHtmlDocument, runPrintJob } from 'ooxml-ui/pptx';
+import { planPrintJob, PRINT_FAILURE_KEYS, printHtmlDocument, runPrintJob } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 
 import { createTranslator } from '../../i18n/translator';
@@ -109,6 +109,7 @@ export async function printSlides(deps: PrintDeps, options: PrintOptions = {}): 
 	return await runPrintJob(plan, {
 		title: t(plan.title.key, plan.title.params),
 		preparingLabel: t('pptx.print.preparingToPrint'),
+		failureLabel: (slide, failure) => t(PRINT_FAILURE_KEYS[failure], { slide }),
 		deck: { ...deps.getPrintContext?.(), slides, size: deps.getCanvasSize() },
 		capture: async (slideIndex) =>
 			(await deps.rasterizeSlide(slideIndex, printScaleMultiplier)).toDataURL('image/png'),

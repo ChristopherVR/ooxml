@@ -24,6 +24,9 @@ export const translations = {
 	'pptx.print.title': 'Imprimir',
 	'pptx.print.printButton': 'Imprimir',
 	'pptx.print.preparingToPrint': 'Preparando la impresión…',
+	'pptx.print.slideNotPrinted': 'No se pudo imprimir la diapositiva {{slide}}',
+	'pptx.print.stoppedTooLarge':
+		'La impresión se detuvo antes de la diapositiva {{slide}} porque es demasiado grande. Imprima las demás por separado.',
 	'pptx.export.processing': 'Procesando...',
 	'pptx.export.cancel': 'Cancelar',
 	'pptx.versionHistory.title': 'Historial de versiones',

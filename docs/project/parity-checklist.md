@@ -3951,7 +3951,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** The common behaviour attributes (`additive`, `accumulate`, `xfrmType`, `override`) and
       `calcmode` of an imported effect can be set from code (`editNativeBehaviorAttributes`; tests
       written, not run yet), but have no control in the Animations pane, and the slide show plays
-      neither `accumulate` nor `xfrmType` nor `override`. A whole-diagram `p:bldDgm`, a theme's
+      neither `accumulate` nor `xfrmType` nor `override`. The values of `xfrmType` are the schema's
+      `pt` and `img`: the type `cBhvrXfrmType` said `point` before, which no valid file holds. A whole-diagram `p:bldDgm`, a theme's
       `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be edited;
       `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or linked to
       an external clip.
@@ -4288,8 +4289,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and pictures in all five bindings (`runPrintJob`), and captures only the slides that would
       lack something; `exportDeckSvgBlobs` draws files with the same context. A picture that
       several slides show is written once and repeated with a `<use>` across the pages' SVG roots,
-      which no browser's print output has been checked for. A print draws up to 64 Mi characters
-      or two minutes and captures the slides after that. A host's own `openPrintWindow` gets slides
+      which no browser's print output has been checked for. A print captures the slides
+      after two minutes of drawing, and past 64 Mi characters (captures counted) ends with a page
+      that names the first slide left; notes and handouts have no such limit. A host's own `openPrintWindow` gets slides
       drawn inside the click, without table styles, field values and chart axes;
       `openPendingPrint` lifts that. The older per-slide file
       functions (`exportSlideToSvg` and the like) still know only the slide, and a file from them

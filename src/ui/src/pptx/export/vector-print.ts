@@ -7,7 +7,7 @@
  * cannot draw in full is captured as a picture; the other slides stay vector.
  */
 import { exportDeckSvg } from 'ooxml-core/pptx';
-import type { PptxData, PptxSlide, SvgWarningKind } from 'ooxml-core/pptx';
+import type { PptxData, PptxElement, PptxSlide, SvgWarningKind } from 'ooxml-core/pptx';
 import { SvgExporter, unpaintedFormatting } from 'ooxml-core/pptx/converter';
 
 import { exportAbortError } from '../render/export-progress';
@@ -15,13 +15,16 @@ import { safeDataImageSrc } from './html-escape';
 import { assembleVectorPrintJobDocument } from './print-job';
 import type { PrintJobPlan, PrintJobSlideSize } from './print-job';
 import { sharedPrintPictures } from './print-pictures';
+import { notePicture, takeSlidePicture } from './slide-picture';
+import type { PrintFailure, SlideCapture } from './slide-picture';
 import { sanitizePixelDimension, sanitizeSlideSvg } from './svg-print';
 import type { SafeSlideSvg } from './svg-print';
 
 /** What drawing may take before the remaining slides are captured instead. */
 const TIME_LIMIT_MS = 2 * 60_000;
 /** The same for drawing inside the click, which holds up the page. */
-const NOW_LIMIT_MS = 4000;
+const NOW_LIMIT_MS = 1500;
+/** What the pages of one document may take together, captured ones included. */
 const MAX_CHARACTERS = 64 * 1024 * 1024;
 const MAX_SLIDE_ELEMENTS = 200_000;
 
@@ -52,7 +55,11 @@ export interface VectorPrintRun {
 	/** Looked at before each slide and capture; an abort rejects with the shared `AbortError`. */
 	readonly signal?: AbortSignal | undefined;
 	/** A slide as a `data:image/...` URL, for one that cannot be drawn in full. */
-	readonly capture?: ((slideIndex: number) => Promise<string | null | undefined>) | undefined;
+	readonly capture?: SlideCapture | undefined;
+	/** The translated note in place of a slide (number from 1); a lost slide is absent without it. */
+	readonly failureLabel?: ((slideNumber: number, failure: PrintFailure) => string) | undefined;
+	/** The size limit of the document in characters, for tests. */
+	readonly maxCharacters?: number | undefined;
 }
 
 /** Lets the page paint and hear a Cancel or a closed window between two slides. */
@@ -78,14 +85,21 @@ function picturePage(dataUrl: string, size: PrintJobSlideSize): SafeSlideSvg | u
 /**
  * The printable document of a `vector` plan. A slide that the export cannot draw, or draws with
  * something missing that the screen shows, is captured; without a capture it prints as far as it
- * was drawn, and is absent when nothing was. `undefined` when no slide could be printed. It
- * awaits, so open the print window first.
+ * was drawn, or as a note that it could not be printed. A document that reaches its size limit ends
+ * with a note that names the first slide left. When no slide could be printed, the error of the
+ * last capture is thrown, or the answer is `undefined`. It awaits, so open the print window first.
  */
 export async function vectorPrintDocument(
 	plan: PrintJobPlan,
 	title: string,
 	deck: VectorPrintDeck,
-	{ onProgress, signal, capture }: VectorPrintRun = {},
+	{
+		onProgress,
+		signal,
+		capture,
+		failureLabel,
+		maxCharacters = MAX_CHARACTERS,
+	}: VectorPrintRun = {},
 ): Promise<string | undefined> {
 	const { slides, size, ...context } = deck;
 	const data = {
@@ -99,9 +113,23 @@ export async function vectorPrintDocument(
 	const now = new Date();
 	const pictures = sharedPrintPictures();
 	const pages: SafeSlideSvg[] = [];
-	let room = MAX_CHARACTERS;
+	let room = maxCharacters;
+	let printed = 0;
+	let failure: unknown;
 	const stopIfAborted = () => {
 		if (signal?.aborted) throw exportAbortError();
+	};
+
+	const add = (page: SafeSlideSvg) => {
+		room -= page.length;
+		printed += 1;
+		pages.push(page);
+	};
+	const note = (index: number, reason: PrintFailure) => {
+		const text = failureLabel?.(index + 1, reason);
+		console.warn(`[PowerPointViewer] Print: ${text ?? `slide ${index + 1} ${reason}`}`);
+		const page = text && picturePage(notePicture(text, size), size);
+		if (page) pages.push(page);
 	};
 
 	/** The slide as SVG, whether it is all there, and how to keep the pictures it brings. */
@@ -133,38 +161,49 @@ export async function vectorPrintDocument(
 		await pauseBetweenSlides();
 		stopIfAborted();
 		const drawn = await draw(index);
+		let captured: SafeSlideSvg | undefined;
 		if (!drawn?.complete && capture) {
 			stopIfAborted();
-			let dataUrl: string | null | undefined;
 			try {
-				dataUrl = await capture(index);
+				const picture = await takeSlidePicture(capture, index);
+				captured = picture ? picturePage(picture, size) : undefined;
 			} catch (error) {
 				stopIfAborted();
-				if (!drawn) throw error;
+				failure = error;
 				warnFallback(error);
 			}
-			const page = dataUrl ? picturePage(dataUrl, size) : undefined;
-			if (page) {
-				pages.push(page);
-				continue;
-			}
 		}
-		if (drawn) {
-			drawn.keep();
-			room -= drawn.page.length;
-			pages.push(drawn.page);
+		const page = captured ?? drawn?.page;
+		if (page && page.length <= room) {
+			if (!captured) drawn?.keep();
+			add(page);
+		} else if (page || room <= 0) {
+			note(index, 'tooLarge');
+			printed += 1;
+			break;
+		} else {
+			note(index, 'failed');
 		}
 	}
 	stopIfAborted();
 	onProgress?.(total, total);
-	return pages.length > 0 ? assembleVectorPrintJobDocument(plan, title, pages, size) : undefined;
+	if (printed === 0 && failure !== undefined) throw failure;
+	return printed > 0 && pages.length > 0
+		? assembleVectorPrintJobDocument(plan, title, pages, size)
+		: undefined;
 }
+
+/** Whether drawing without the deck leaves something plainer than the screen shows it. */
+const drawnSimplified = (element: PptxElement) =>
+	element.type === 'chart' ||
+	element.type === 'table' ||
+	('textSegments' in element && element.textSegments?.some((run) => run.fieldType) === true);
 
 /**
  * The printable document of a `vector` plan without awaiting, for a host whose `openPrintWindow`
  * takes the finished document and has to run inside the click. It draws charts plainly and leaves
  * out the deck's table styles and fields. `undefined` when a slide cannot be drawn, lacks
- * something the screen shows, or takes the document past its size limit.
+ * something the screen shows, or takes the document past its size or time limit.
  */
 export function vectorPrintDocumentNow(
 	plan: PrintJobPlan,
@@ -176,9 +215,11 @@ export function vectorPrintDocumentNow(
 	const pictures = sharedPrintPictures();
 	const pages: SafeSlideSvg[] = [];
 	let room = MAX_CHARACTERS;
+	let simplified = false;
 	const deadline = Date.now() + NOW_LIMIT_MS;
 	try {
 		for (const index of plan.slideIndices) {
+			if (Date.now() >= deadline) throw new Error('Drawing inside the click took too long.');
 			let missing: string | undefined;
 			const note = (message: string, kind: SvgWarningKind = 'missing') => {
 				if (kind === 'missing') missing ??= message;
@@ -193,17 +234,23 @@ export function vectorPrintDocumentNow(
 				onPlaceholder: (type) => note(`A placeholder stands in for an object (${type}).`),
 				onElement: (element) => {
 					for (const { message, kind } of unpaintedFormatting(element)) note(message, kind);
+					simplified ||= drawnSimplified(element);
 					if ('textSegments' in element && element.textSegments?.some((run) => run.equationXml))
 						note('An equation could not be drawn.');
 				},
 			});
 			const shared = pictures.share(svg);
+			if (Date.now() >= deadline) missing ??= 'Drawing inside the click took too long.';
 			const page = missing ? undefined : sanitizeSlideSvg(shared.svg, size.width, size.height);
 			if (!page) throw new Error(missing ?? 'The slide was refused.');
 			shared.keep();
 			room -= page.length;
 			pages.push(page);
 		}
+		if (simplified)
+			console.warn(
+				'[PowerPointViewer] openPrintWindow prints charts plainly, and tables and fields without their styles and current values. Pass openPendingPrint to print them in full.',
+			);
 		return assembleVectorPrintJobDocument(plan, title, pages, size);
 	} catch (error) {
 		warnFallback(error);

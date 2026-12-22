@@ -25,6 +25,9 @@ export const translations = {
 	'pptx.print.title': '印刷',
 	'pptx.print.printButton': '印刷',
 	'pptx.print.preparingToPrint': '印刷の準備をしています…',
+	'pptx.print.slideNotPrinted': 'スライド {{slide}} を印刷できませんでした',
+	'pptx.print.stoppedTooLarge':
+		'サイズが大きすぎるため、スライド {{slide}} の前で印刷を停止しました。残りのスライドは別に印刷してください。',
 	'pptx.export.processing': '処理しています…',
 	'pptx.export.cancel': 'キャンセル',
 	'pptx.versionHistory.title': 'バージョン履歴',

@@ -491,11 +491,14 @@ The default opener uses `window.open`, which browsers typically only allow insid
 call `print()` from a click handler, or pass a custom `openPrintWindow` that writes into an iframe
 you own. When the popup is blocked the promise resolves `false`.
 
-`openPrintWindow` receives the finished document. For slides it is called inside the click, with
-charts drawn plainly and without table styles and field values; notes, handouts and decks that
+`openPrintWindow` receives the finished document. For slides it is called inside the click, after
+drawing for up to 1.5 seconds, with charts drawn plainly and without table styles and field values; notes, handouts and decks that
 cannot be drawn that way reach it later, when a browser may block a window. `openPendingPrint` is
 called inside the click, before the document exists, and has neither limit.
 :::
+
+A slide that can be neither drawn nor captured prints as a page that says so, and a print of slides
+that reaches 64 Mi characters ends with a page that names the first slide left.
 
 ### SVG export (standalone functions)
 

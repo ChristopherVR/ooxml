@@ -24,6 +24,9 @@ export const translations = {
 	'pptx.print.title': '打印',
 	'pptx.print.printButton': '打印',
 	'pptx.print.preparingToPrint': '准备打印...',
+	'pptx.print.slideNotPrinted': '无法打印幻灯片 {{slide}}',
+	'pptx.print.stoppedTooLarge':
+		'打印内容过大，已在幻灯片 {{slide}} 之前停止。请单独打印其余幻灯片。',
 	'pptx.export.processing': '正在处理…',
 	'pptx.export.cancel': '取消',
 	'pptx.versionHistory.title': '版本历史',

@@ -25,6 +25,9 @@ export const translations = {
 	'pptx.print.title': 'Drucken',
 	'pptx.print.printButton': 'Drucken',
 	'pptx.print.preparingToPrint': 'Druck wird vorbereitet…',
+	'pptx.print.slideNotPrinted': 'Folie {{slide}} konnte nicht gedruckt werden',
+	'pptx.print.stoppedTooLarge':
+		'Der Druck wurde vor Folie {{slide}} beendet, weil er zu groß ist. Drucken Sie die übrigen Folien separat.',
 	'pptx.export.processing': 'Wird verarbeitet...',
 	'pptx.export.cancel': 'Abbrechen',
 	'pptx.versionHistory.title': 'Versionsverlauf',

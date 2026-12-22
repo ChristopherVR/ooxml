@@ -83,6 +83,9 @@ export * from './print-job';
 export * from './vector-print';
 // The whole run of a confirmed print: surface, drawing or capturing, cancelling.
 export * from './run-print-job';
+export * from './slide-picture';
+// Captures on the live stage, shared by prints that overlap (React, Angular).
+export * from './stage-visits';
 // Pure WebM video planning: frame-segment timing, fps maths, MediaRecorder MIME
 // selection. The MediaRecorder/canvas capture driver stays in each binding.
 export * from './video-plan';

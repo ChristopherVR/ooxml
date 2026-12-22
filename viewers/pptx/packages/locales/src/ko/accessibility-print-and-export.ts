@@ -24,6 +24,9 @@ export const translations = {
 	'pptx.print.title': '인쇄',
 	'pptx.print.printButton': '인쇄',
 	'pptx.print.preparingToPrint': '인쇄 준비 중…',
+	'pptx.print.slideNotPrinted': '슬라이드 {{slide}}을(를) 인쇄할 수 없습니다',
+	'pptx.print.stoppedTooLarge':
+		'인쇄 크기가 너무 커서 슬라이드 {{slide}} 앞에서 중지했습니다. 나머지 슬라이드는 따로 인쇄하세요.',
 	'pptx.export.processing': '처리 중…',
 	'pptx.export.cancel': '취소',
 	'pptx.versionHistory.title': '버전 기록',

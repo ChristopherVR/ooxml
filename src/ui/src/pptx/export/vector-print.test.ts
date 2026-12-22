@@ -27,6 +27,12 @@ function planned(slides: PptxSlide[]): PrintJobPlan {
 	return plan;
 }
 
+const failureLabel = (slideNumber: number, failure: string) => `Slide ${slideNumber} ${failure}`;
+const notes = (html: string | undefined) =>
+	[...decodeURIComponent(html ?? '').matchAll(/>(Slide \d+ (?:failed|tooLarge))</gu)].map(
+		(match) => match[1],
+	);
+
 const print = (slides: PptxSlide[], extra: object = {}, run?: object) =>
 	vectorPrintDocument(planned(slides), 'Slides', { slides, size, ...extra }, run);
 
@@ -123,6 +129,35 @@ describe('vectorPrintDocument', () => {
 		await expect(print([broken])).resolves.toBeUndefined();
 	});
 
+	it('prints a note in place of a slide that cannot be drawn or captured', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const text = { id: 't', type: 'text', ...box, text: 'Drawn' };
+		const broken = { ...slide('b', []), elements: undefined } as unknown as PptxSlide;
+		const linked = { id: 'p', type: 'picture', ...box, imageData: 'https://example.com/a.png' };
+		const slides = [slide('a', [text]), broken, broken, slide('d', [text, linked])];
+		// A canvas past the browser's limit gives `data:,`.
+		const capture = vi.fn(async (index: number) => {
+			if (index === 1) throw new Error('capture');
+			return 'data:,';
+		});
+		const html = (await print(slides, {}, { capture, failureLabel })) ?? '';
+		expect(html.match(/class="print-slide-page"/gu)).toHaveLength(4);
+		expect(notes(html)).toStrictEqual(['Slide 2 failed', 'Slide 3 failed']);
+		// The last slide stays as far as it was drawn.
+		expect(html.split('Drawn')).toHaveLength(3);
+	});
+
+	it('ends a document past the size limit with a note, captures counted', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const linked = { id: 'p', type: 'picture', ...box, imageData: 'https://example.com/a.png' };
+		const slides = ['a', 'b', 'c', 'd'].map((id) => slide(id, [linked]));
+		const capture = vi.fn(async () => `data:image/png;base64,${'A'.repeat(20_000)}`);
+		const html = await print(slides, {}, { capture, failureLabel, maxCharacters: 41_000 });
+		expect(notes(html)).toStrictEqual(['Slide 3 tooLarge']);
+		expect(html?.match(/class="print-slide-page"/gu)).toHaveLength(3);
+		expect(capture).toHaveBeenCalledTimes(3);
+	});
+
 	it('writes a picture that several slides show once', async () => {
 		const background = `data:image/png;base64,${'A'.repeat(8000)}`;
 		const slides = ['a', 'b', 'c'].map((id) => slide(id, [], { backgroundImage: background }));
@@ -193,6 +228,7 @@ describe('runPrintJob', () => {
 		runPrintJob(planned(slides), {
 			title: 'Slides',
 			preparingLabel: 'Preparing',
+			failureLabel,
 			deck: { slides, size },
 			capture: vi.fn(async () => PIXEL),
 			surface: 'window',
@@ -216,6 +252,46 @@ describe('runPrintJob', () => {
 		const openPrintWindow = vi.fn(() => true);
 		void run([slide('a', [text])], { host: { openPrintWindow } });
 		expect(openPrintWindow).toHaveBeenCalledOnce();
+	});
+
+	it('points a host with charts, tables or fields at the form that waits', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const openPrintWindow = vi.fn(() => true);
+		await run([slide('a', [text])], { host: { openPrintWindow } });
+		expect(warn).not.toHaveBeenCalled();
+		const field = { ...text, textSegments: [{ text: '1', fieldType: 'slidenum', style: {} }] };
+		await run([slide('a', [field]), slide('b', [field])], { host: { openPrintWindow } });
+		expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('openPendingPrint'));
+	});
+
+	it('warns when the window of a host is blocked', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await run([slide('a', [text])], { host: { openPrintWindow: () => false } });
+		expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('blocked'));
+	});
+
+	it('prints a note for a notes page without a capture', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const slides = [slide('a', []), slide('b', []), slide('c', [])];
+		const plan = planPrintJob({ printWhat: 'notes' }, { slides, activeSlideIndex: 0 });
+		if (!plan.ok) throw new Error(plan.reason);
+		const openPrintWindow = vi.fn((_html: string) => true);
+		await runPrintJob(plan, {
+			title: 'Notes',
+			preparingLabel: 'Preparing',
+			failureLabel,
+			deck: { slides, size },
+			capture: async (index) => {
+				if (index === 1) throw new Error('capture');
+				return index === 2 ? 'data:,' : PIXEL;
+			},
+			surface: 'window',
+			host: { openPrintWindow },
+		});
+		expect(notes(openPrintWindow.mock.calls[0]?.[0])).toStrictEqual([
+			'Slide 2 failed',
+			'Slide 3 failed',
+		]);
 	});
 
 	it('keeps a picture of this page for the opener of a host', async () => {

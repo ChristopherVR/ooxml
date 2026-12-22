@@ -84,8 +84,8 @@ export interface CapturedSlidePng {
  * Capture the given slides, in the given order, as PNG data URLs.
  *
  * Each slide is shown on the live stage in turn (`setActiveSlide`, then a
- * render wait) and captured; the slide on screen before is restored at the
- * end. Goes through the shared single-canvas raster path
+ * render wait) and captured; `currentSlideIndex`, unless `undefined`, is shown
+ * again at the end. Goes through the shared single-canvas raster path
  * (`renderElementToTiledCanvas`, tiled and stitched past the browser canvas
  * cap rather than downscaled) rather than calling `html2canvas-pro` directly:
  * a print layout draws one image per slide, so it needs one canvas, and this
@@ -97,7 +97,7 @@ export async function captureSlidesAsPngDataUrls(
 	slideStageRef: React.RefObject<HTMLElement | null>,
 	slideIndices: readonly number[],
 	setActiveSlide: (index: number) => void,
-	currentSlideIndex: number,
+	currentSlideIndex: number | undefined,
 	options: SlideCaptureOptions = {},
 ): Promise<CapturedSlidePng[]> {
 	const { scale = 2, onProgress } = options;
@@ -121,7 +121,9 @@ export async function captureSlidesAsPngDataUrls(
 	}
 
 	onProgress?.(total, total);
-	setActiveSlide(currentSlideIndex);
+	if (currentSlideIndex !== undefined) {
+		setActiveSlide(currentSlideIndex);
+	}
 	return captures;
 }
 

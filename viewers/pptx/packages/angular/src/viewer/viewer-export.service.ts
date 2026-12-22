@@ -19,6 +19,7 @@ import { TranslateService } from '@ngx-translate/core';
 import type { PdfSlideSelection } from 'ooxml-ui/pptx';
 import {
 	choosePdfExportSelection,
+	createStageVisits,
 	EXPORT_ASSEMBLING_PERCENT,
 	downloadBlob,
 	EXPORT_DONE_PERCENT,
@@ -56,6 +57,11 @@ export class ViewerExportService {
 	private readonly exportSvc = inject(ExportService);
 	private readonly loader = inject(LoadContentService);
 	private readonly print = inject(PrintService);
+	/** The live stage, borrowed by prints for their captures. */
+	private readonly stage = createStageVisits(
+		() => this.requireHost().activeSlideIndex(),
+		(index) => this.requireHost().activeSlideIndex.set(index),
+	);
 	private readonly translate = inject(TranslateService);
 	private readonly linkedContentAllowed = injectLinkedContentAllowed();
 	/** The host fonts (the `fonts` input), embedded in the vector PDF. */
@@ -322,15 +328,16 @@ export class ViewerExportService {
 		highQuality = false,
 	): Promise<void> {
 		const host = this.requireHost();
-		const original = host.activeSlideIndex();
 		const printScale = (host.imageExportScale?.() ?? 2) * (highQuality ? 2 : 1);
-		try {
-			await this.print.print(
+		const stage = this.stage;
+		await stage.during(() =>
+			this.print.print(
 				settings,
 				// The vector pages draw from the model: linked content only once this viewer allows it.
 				linkedContentView([...host.mergedSlides()], this.linkedContentAllowed()),
-				original,
-				(index) => captureSlideDataUrl(this.exportSvc, host, index, printScale),
+				stage.current(),
+				(index) =>
+					stage.visit(index, () => captureSlideDataUrl(this.exportSvc, host, index, printScale)),
 				this.loader.canvasSize(),
 				includeHiddenSlides,
 				this.loader.handoutMaster(),
@@ -342,10 +349,8 @@ export class ViewerExportService {
 					customProperties: this.loader.customProperties(),
 					firstSlideNumber: this.loader.firstSlideNumber(),
 				},
-			);
-		} finally {
-			host.activeSlideIndex.set(original);
-		}
+			),
+		);
 	}
 
 	onCancelExport(): void {

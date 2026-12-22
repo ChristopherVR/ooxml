@@ -11,6 +11,8 @@ import type { PendingPrint } from './print-frame';
 import { buildOutlinePrintJobDocument, buildRasterPrintJobDocument } from './print-job';
 import type { PrintJobCapture, PrintJobPlan } from './print-job';
 import { openPrintWindow } from './print-window';
+import { notePicture, takeSlidePicture } from './slide-picture';
+import type { PrintFailure, SlideCapture } from './slide-picture';
 import { pauseBetweenSlides, vectorPrintDocument, vectorPrintDocumentNow } from './vector-print';
 import type { VectorPrintDeck, VectorPrintRun } from './vector-print';
 
@@ -41,9 +43,10 @@ export interface PrintJobRun extends Pick<VectorPrintRun, 'onProgress' | 'signal
 	readonly title: string;
 	/** The translated text of a window that waits for its document. */
 	readonly preparingLabel: string;
+	/** The translated note in place of a slide (number from 1); see `PRINT_FAILURE_KEYS`. */
+	readonly failureLabel: (slideNumber: number, failure: PrintFailure) => string;
 	readonly deck: VectorPrintDeck;
-	/** A slide as a `data:image/...` URL; nothing for one that cannot be captured. */
-	readonly capture: (slideIndex: number) => Promise<string | null | undefined>;
+	readonly capture: SlideCapture;
 	/** Where prints open when the host does not open them: `frame` still takes a window on iOS. */
 	readonly surface: 'window' | 'frame';
 	readonly host?: HostPrintOpeners | undefined;
@@ -52,6 +55,12 @@ export interface PrintJobRun extends Pick<VectorPrintRun, 'onProgress' | 'signal
 
 const BLOCKED_WARNING =
 	'[PowerPointViewer] Print window was blocked by the browser. Allow popups for this site to print.';
+
+/** `opened`, with a warning in the console when the browser blocked the window. */
+function warnedIfBlocked(opened: boolean): boolean {
+	if (!opened) console.warn(BLOCKED_WARNING);
+	return opened;
+}
 
 /** The surface for a document that takes awaiting, opened now. */
 function pendingSurface(run: PrintJobRun): PendingPrint | null {
@@ -71,7 +80,7 @@ function pendingSurface(run: PrintJobRun): PendingPrint | null {
 	if (host?.openPrintWindow) {
 		return {
 			signal: linkedAbortController(signal).signal,
-			print: host.openPrintWindow,
+			print: (html) => warnedIfBlocked(host.openPrintWindow?.(html) ?? false),
 			cancel: () => {},
 		};
 	}
@@ -86,25 +95,43 @@ function openFinished(run: PrintJobRun, html: string): boolean {
 	return run.surface === 'window' ? openPrintWindow(html) : printHtmlDocument(html);
 }
 
-/** The document of a plan that prints pictures of its slides; a slide without one is absent. */
+/**
+ * The document of a plan that prints pictures of its slides. A slide without one has a note in its
+ * place; when that is every slide, the last error is thrown, or the answer is `undefined`.
+ */
 async function capturedDocument(
 	plan: PrintJobPlan,
-	{ title, deck, capture, onProgress, handoutMaster }: PrintJobRun,
+	{ title, deck, capture, failureLabel, onProgress, handoutMaster }: PrintJobRun,
 	signal: AbortSignal,
 ): Promise<string | undefined> {
 	const captures: PrintJobCapture[] = [];
+	let printed = 0;
+	let failure: unknown;
 	const total = plan.slideIndices.length;
 	for (const [position, slideIndex] of plan.slideIndices.entries()) {
 		if (signal.aborted) throw exportAbortError();
 		onProgress?.(position, total);
 		await pauseBetweenSlides();
 		if (signal.aborted) throw exportAbortError();
-		const dataUrl = await capture(slideIndex);
-		if (dataUrl) captures.push({ slideIndex, dataUrl });
+		let dataUrl: string | undefined;
+		try {
+			dataUrl = await takeSlidePicture(capture, slideIndex);
+		} catch (error) {
+			if (signal.aborted) throw exportAbortError();
+			failure = error;
+		}
+		if (dataUrl) printed += 1;
+		else {
+			const text = failureLabel(slideIndex + 1, 'failed');
+			console.warn(`[PowerPointViewer] Print: ${text}`, failure);
+			dataUrl = notePicture(text, deck.size);
+		}
+		captures.push({ slideIndex, dataUrl });
 	}
 	if (signal.aborted) throw exportAbortError();
 	onProgress?.(total, total);
-	return captures.length > 0
+	if (printed === 0 && failure !== undefined) throw failure;
+	return printed > 0
 		? buildRasterPrintJobDocument(plan, title, captures, deck.slides, handoutMaster)
 		: undefined;
 }
@@ -119,19 +146,16 @@ export async function runPrintJob(plan: PrintJobPlan, run: PrintJobRun): Promise
 	const { title, deck, host } = run;
 	if (run.signal?.aborted) throw exportAbortError();
 	if (plan.output === 'outline') {
-		const opened = openFinished(run, buildOutlinePrintJobDocument(plan, title, deck.slides));
-		if (!opened) console.warn(BLOCKED_WARNING);
-		return opened;
+		return warnedIfBlocked(
+			openFinished(run, buildOutlinePrintJobDocument(plan, title, deck.slides)),
+		);
 	}
 	if (plan.output === 'vector' && host?.openPrintWindow && !host.openPendingPrint) {
 		const html = vectorPrintDocumentNow(plan, title, deck);
-		if (html !== undefined) return host.openPrintWindow(html);
+		if (html !== undefined) return warnedIfBlocked(host.openPrintWindow(html));
 	}
 	const pending = pendingSurface(run);
-	if (!pending) {
-		console.warn(BLOCKED_WARNING);
-		return false;
-	}
+	if (!pending) return warnedIfBlocked(false);
 	const { signal } = pending;
 	try {
 		const html =
@@ -140,6 +164,7 @@ export async function runPrintJob(plan: PrintJobPlan, run: PrintJobRun): Promise
 						signal,
 						onProgress: run.onProgress,
 						capture: run.capture,
+						failureLabel: run.failureLabel,
 					})
 				: await capturedDocument(plan, run, signal);
 		if (html !== undefined) return pending.print(html);

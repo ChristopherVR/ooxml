@@ -9,8 +9,10 @@
  * the live stage and captured via html2canvas as a PNG data URL.
  */
 import {
+	createStageVisits,
 	isExportAbortError,
 	linkedContentView,
+	PRINT_FAILURE_KEYS,
 	planPrintJob,
 	printJobRasterFallback,
 	resolveImageResolutionScale,
@@ -74,6 +76,12 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 	/** The print in progress; a new one, or the end of the viewer, stops it. */
 	const runningRef = useRef<AbortController | undefined>(undefined);
 	useEffect(() => () => runningRef.current?.abort(), []);
+	/** The slide on screen now, for prints that outlive the render that started them. */
+	const activeRef = useRef(activeSlideIndex);
+	useEffect(() => {
+		activeRef.current = activeSlideIndex;
+	}, [activeSlideIndex]);
+	const [stage] = useState(() => createStageVisits(() => activeRef.current, setActiveSlideIndex));
 	const { t } = useTranslation();
 	const viewerOptions = useViewerOptionsContext();
 	// Options > Advanced > "High quality" raster scale for the capture path,
@@ -98,7 +106,7 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 	const plan = (settings: PrintSettings, deck: PptxSlide[]) =>
 		planPrintJob(settings, {
 			slides: deck,
-			activeSlideIndex,
+			activeSlideIndex: stage.current(),
 			// Options > Advanced > "Print hidden slides".
 			includeHiddenSlides: viewerOptions.advanced.printHiddenSlides,
 		});
@@ -116,28 +124,33 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 		const running = new AbortController();
 		runningRef.current = running;
 		try {
-			await runSharedPrintJob(job, {
-				title: t(job.title.key, job.title.params),
-				preparingLabel: t('pptx.print.preparingToPrint'),
-				deck: { ...input.printContext, slides: deck, size: canvasSize },
-				// Not flicker-free: the slide is shown, and the one on screen before is restored.
-				capture: async (slideIndex) => {
-					if (!canvasStageRef.current) {
-						return undefined;
-					}
-					const [capture] = await captureSlidesAsPngDataUrls(
-						canvasStageRef,
-						[slideIndex],
-						setActiveSlideIndex,
-						activeSlideIndex,
-						{ scale: printRasterScale },
-					);
-					return capture?.dataUrl;
-				},
-				surface: 'window',
-				handoutMaster,
-				signal: running.signal,
-			});
+			await stage.during(() =>
+				runSharedPrintJob(job, {
+					title: t(job.title.key, job.title.params),
+					preparingLabel: t('pptx.print.preparingToPrint'),
+					failureLabel: (slide, failure) => t(PRINT_FAILURE_KEYS[failure], { slide }),
+					deck: { ...input.printContext, slides: deck, size: canvasSize },
+					// Not flicker-free: each slide is shown; `stage` restores the one before at the end.
+					capture: async (slideIndex) => {
+						if (!canvasStageRef.current) {
+							return undefined;
+						}
+						const [capture] = await stage.visit(slideIndex, () =>
+							captureSlidesAsPngDataUrls(
+								canvasStageRef,
+								[slideIndex],
+								setActiveSlideIndex,
+								undefined,
+								{ scale: printRasterScale },
+							),
+						);
+						return capture?.dataUrl;
+					},
+					surface: 'window',
+					handoutMaster,
+					signal: running.signal,
+				}),
+			);
 		} catch (err) {
 			if (!isExportAbortError(err)) {
 				console.error('[PowerPointViewer] Print layout failed:', err);

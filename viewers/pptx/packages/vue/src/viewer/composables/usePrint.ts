@@ -1,6 +1,7 @@
 import {
 	DEFAULT_VIEWER_OPTIONS,
 	isExportAbortError,
+	PRINT_FAILURE_KEYS,
 	planPrintJob,
 	runPrintJob,
 } from 'ooxml-ui/pptx';
@@ -126,6 +127,7 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 			await runPrintJob(plan, {
 				title: t(plan.title.key, plan.title.params),
 				preparingLabel: t('pptx.print.preparingToPrint'),
+				failureLabel: (slide, failure) => t(PRINT_FAILURE_KEYS[failure], { slide }),
 				deck: { ...options.printContext?.(), slides: slideList, size: slideSize.value },
 				capture: async (slideIndex) =>
 					(await rasterizeSlide(slideIndex, printScaleMultiplier)).toDataURL('image/png'),

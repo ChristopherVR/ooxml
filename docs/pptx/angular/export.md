@@ -182,7 +182,8 @@ print(
 and the outline as HTML (no rasterisation); notes and handouts rasterise each selected slide via
 `captureSlide`. The optional last argument passes the deck's theme, table styles and fields to the
 vector pages. A slide that holds something the SVG would leave out, such as a linked picture,
-is captured through `captureSlide` as well; the other slides stay vector. Closing the waiting print
+is captured through `captureSlide` as well; the other slides stay vector. A slide that can be neither drawn nor captured prints as a page that says so, and a print
+that reaches 64 Mi characters ends with a page that names the first slide left. Closing the waiting print
 window, or starting another print, stops the run.
 
 ## Progress and cancellation

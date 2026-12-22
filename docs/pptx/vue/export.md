@@ -156,14 +156,17 @@ the shared `PrintSettings`: `printWhat` (`'slides' | 'handouts' | 'notes' | 'out
 `orientation`, `colorMode` (`'color' | 'grayscale' | 'blackAndWhite'`), `frameSlides`,
 `slidesPerPage`, and `slideRange` (`'all' | 'current' | 'custom'` with `customRangeFrom`/`To`).
 Slides print through a vector SVG document and the outline as plain HTML; notes and handouts are
-rasterised, and so is a slide that holds something the SVG would leave out. Closing the waiting
-print window, or starting another print, stops the run.
+rasterised, and so is a slide that holds something the SVG would leave out. A slide that can be
+neither drawn nor captured prints as a page that says so, and a print of slides that reaches 64 Mi
+characters ends with a page that names the first slide left. Closing the waiting print window, or
+starting another print, stops the run.
 
 `usePrint` takes two optional openers of your own. `openPrintWindow(html)` receives the finished
-document: slides are then drawn inside the click, charts plainly and without table styles and field
-values, while notes, handouts and decks that cannot be drawn that way reach it later, when a browser
-may block a window. `openPendingPrint(preparingLabel)` is called inside the click and returns
-`{ print(html), cancel(), signal? }`, or `null` when the surface was blocked, and has neither limit.
+document: slides are then drawn inside the click for up to 1.5 seconds, charts plainly and without
+table styles and field values, while notes, handouts and decks that cannot be drawn that way reach
+it later, when a browser may block a window. `openPendingPrint(preparingLabel)` is called inside the
+click and returns `{ print(html), cancel(), signal? }`, or `null` when the surface was blocked, and
+has neither limit.
 
 ## Pipeline limitations
 

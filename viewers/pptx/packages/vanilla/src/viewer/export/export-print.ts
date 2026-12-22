@@ -1,5 +1,11 @@
 import type { HostPrintOpeners, PrintSettings } from 'ooxml-ui/pptx';
-import { buildSaveSlides, linkedContentView, planPrintJob, runPrintJob } from 'ooxml-ui/pptx';
+import {
+	buildSaveSlides,
+	linkedContentView,
+	planPrintJob,
+	PRINT_FAILURE_KEYS,
+	runPrintJob,
+} from 'ooxml-ui/pptx';
 
 import { createTranslator } from '../i18n';
 import type { ExportCaptureDeps, ExportProgress } from './export-types';
@@ -79,6 +85,7 @@ export async function runPrint(
 	return await runPrintJob(plan, {
 		title: t(plan.title.key, plan.title.params),
 		preparingLabel: t('pptx.print.preparingToPrint'),
+		failureLabel: (slide, failure) => t(PRINT_FAILURE_KEYS[failure], { slide }),
 		deck: {
 			theme: state,
 			tableStyleMap: state.tableStyleMap,

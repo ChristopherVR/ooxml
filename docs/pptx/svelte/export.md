@@ -122,6 +122,9 @@ await viewer?.print({
 });
 ```
 
+A slide that can be neither drawn nor captured prints as a page that says so, and a print of slides
+that reaches 64 Mi characters ends with a page that names the first slide left.
+
 `PrintOptions` is any subset of the shared print settings, with progress and cancelling:
 
 | Option            | Type                                             | Default       | Description                      |

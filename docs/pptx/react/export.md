@@ -92,10 +92,12 @@ assembly is pinned at 95%, done at 100%).
 
 `usePrintHandlers` drives the print dialog and a print-window flow covering slides, notes pages,
 handouts (1/2/3/4/6/9 slides per page), and an outline view, with `PrintSettings` (what to print,
-orientation, color mode `'color' | 'grayscale' | 'blackAndWhite'`, frame slides, slide range
-`'all' | 'current' | 'custom'`). Slides print through a **vector SVG** document; a slide that
-holds something the SVG would leave out is rasterized instead. Notes and handouts rasterize at
-scale 3. Closing the waiting print window, or starting another print, stops the run.
+orientation, color mode `'color' | 'grayscale' | 'blackAndWhite'`, frame slides, slide range `'all'
+| 'current' | 'custom'`). Slides print through a **vector SVG** document; a slide that holds
+something the SVG would leave out is rasterized instead. A slide that can be neither drawn nor
+captured prints as a page that says so, and a print that reaches 64 Mi characters ends with a page
+that names the first slide left. Notes and handouts rasterize at scale 3. Closing the waiting print
+window, or starting another print, stops the run.
 
 ## `renderToCanvas`
 
