@@ -1,6 +1,6 @@
 import { defineElement } from '../../registry';
-import { defineTitleBar } from '../../controls';
-import type { OfficeTitleBarState } from '../../controls';
+import { defineTitleBar } from '../../chrome/title-bar';
+import type { OfficeTitleBarState } from '../../chrome/title-bar';
 import { registerIcon } from '../../icons';
 
 import {

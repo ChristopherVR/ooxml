@@ -1,5 +1,5 @@
 import { defineElement } from '../../registry';
-import { defineOptionsDialog } from '../../controls';
+import { defineOptionsDialog } from '../../dialog/options-dialog';
 import { base, bridged } from './office-aliases';
 
 /**

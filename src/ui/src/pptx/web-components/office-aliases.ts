@@ -1,25 +1,25 @@
 import { defineElement } from '../../registry';
-import {
-	defineButton,
-	defineCheckbox,
-	defineOpenPlaces,
-	defineConnectedServices,
-	defineColorGrid,
-	defineContextMenu,
-	defineDialogFooter,
-	definePasteOptions,
-	defineProgressDialog,
-	defineRadio,
-	defineRibbonGroup,
-	defineReadOnlyBanner,
-	defineMessageBar,
-	defineRibbonToggle,
-	defineSearchField,
-	defineSelect,
-	defineSwitch,
-	defineToasts,
-} from '../../controls';
-import type { OfficeUiColorGrid } from '../../controls';
+// Each from its own file, as in every module here: the `controls` barrel names the chart pane's
+// translations too, which load on demand, and would put them in the first download.
+import { defineButton } from '../../ribbon/button';
+import { defineCheckbox } from '../../form/checkbox';
+import { defineOpenPlaces } from '../../files/open-places';
+import { defineConnectedServices } from '../../files/connected-services';
+import { defineColorGrid } from '../../form/color-grid';
+import { defineContextMenu } from '../../menu/context-menu';
+import { defineDialogFooter } from '../../dialog/dialog-footer';
+import { definePasteOptions } from '../../notices/paste-options';
+import { defineProgressDialog } from '../../dialog/progress-dialog';
+import { defineRadio } from '../../form/radio';
+import { defineRibbonGroup } from '../../ribbon/ribbon-group';
+import { defineReadOnlyBanner } from '../../notices/read-only-banner';
+import { defineMessageBar } from '../../notices/message-bar';
+import { defineRibbonToggle } from '../../ribbon/ribbon-toggle';
+import { defineSearchField } from '../../form/search-field';
+import { defineSelect } from '../../form/select';
+import { defineSwitch } from '../../form/switch';
+import { defineToasts } from '../../notices/toasts';
+import type { OfficeUiColorGrid } from '../../form/color-grid';
 import { getIcon, registerIcon } from '../../icons';
 
 import {

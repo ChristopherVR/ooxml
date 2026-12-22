@@ -1,5 +1,5 @@
 import { defineElement } from '../../registry';
-import { defineFormatSection } from '../../controls';
+import { defineFormatSection } from '../../chrome/format-section';
 import { base, bridged } from './office-aliases';
 
 /**

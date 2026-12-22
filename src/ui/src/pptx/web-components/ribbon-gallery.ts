@@ -1,6 +1,6 @@
 import { defineElement } from '../../registry';
-import { defineGallery } from '../../controls';
-import type { OfficeGalleryItem, OfficeGalleryState } from '../../controls';
+import { defineGallery } from '../../ribbon/gallery';
+import type { OfficeGalleryItem, OfficeGalleryState } from '../../ribbon/gallery';
 import { getIcon, paintIcon, registerIcon } from '../../icons';
 
 import {

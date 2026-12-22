@@ -1,5 +1,5 @@
 import { defineElement } from '../../registry';
-import { defineRibbonSection } from '../../controls';
+import { defineRibbonSection } from '../../ribbon/ribbon-section';
 
 import type { RibbonGroupView } from '../render/ribbon-command-view';
 import { definePptxRibbonCommand, definePptxRibbonGroup } from './office-aliases';

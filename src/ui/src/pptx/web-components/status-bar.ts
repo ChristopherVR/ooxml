@@ -1,6 +1,6 @@
 import { defineElement } from '../../registry';
-import { defineStatusBar } from '../../controls';
-import type { OfficeStatusBarState, OfficeStatusButton } from '../../controls';
+import { defineStatusBar } from '../../chrome/status-bar';
+import type { OfficeStatusBarState, OfficeStatusButton } from '../../chrome/status-bar';
 import { registerIcon } from '../../icons';
 
 import type { StatusBarControlId, StatusBarIntent, StatusBarViewState } from '../render';

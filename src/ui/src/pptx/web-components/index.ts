@@ -189,7 +189,7 @@ export type {
 } from './subtitle-settings';
 
 export type { PptxUiStatusBarElement, StatusBarRequestEvent } from './status-bar';
-export { zoomFitName } from '../../controls';
+export { zoomFitName } from '../../chrome/status-bar';
 export type { NotesPageChangeEvent, NotesPageSelectEvent, PptxUiNotesPage } from './notes-page';
 export type { NotesToolbarRequestEvent, PptxUiNotesToolbarElement } from './notes-toolbar';
 export type { PptxUiTitleBarElement, TitleBarCommandSearchEvent, TitleBarEvent } from './title-bar';
