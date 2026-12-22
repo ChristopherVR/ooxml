@@ -1,6 +1,11 @@
 import { displayText } from '../display-text';
 import { getCell } from '../cells';
-import { compileAutoFilter, rowMatchesFilter, setRowFiltered } from '../filter-rows';
+import {
+	compileAutoFilter,
+	filterUnjudged,
+	rowMatchesFilter,
+	setRowFiltered,
+} from '../filter-rows';
 import type { Table, TableColumnFilter, Workbook, Worksheet } from '../model';
 import { escapeAttr } from '../write/xml-out';
 import { tableAutoFilter, tableFilterBounds } from './table-filter-range';
@@ -42,7 +47,8 @@ export function readTableFilteredRows(workbook: Workbook): void {
 			for (let row = filter.range.start.row + 1; row <= filter.range.end.row; row++) {
 				const info = sheet.rowInfo.get(row);
 				if (info?.hidden && info.filteredOut === undefined)
-					info.filteredOut = !rowMatchesFilter(workbook, sheet, row, filter);
+					info.filteredOut =
+						filterUnjudged(filter) || !rowMatchesFilter(workbook, sheet, row, filter);
 			}
 		}
 }

@@ -20,7 +20,10 @@ function session() {
 }
 
 const hidden = (workbook: Workbook) =>
-	[...workbook.sheets[0]!.rowInfo].filter(([, info]) => info.hidden).map(([row]) => row);
+	[...workbook.sheets[0]!.rowInfo]
+		.filter(([, info]) => info.hidden)
+		.map(([row]) => row)
+		.sort((a, b) => a - b);
 
 const viewPart = async (bytes: Uint8Array) => {
 	const zip = await JSZip.loadAsync(bytes);

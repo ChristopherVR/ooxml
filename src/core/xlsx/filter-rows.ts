@@ -1,8 +1,8 @@
-import { compileAutoFilter } from './filter-criteria';
+import { compileAutoFilter, filterUnjudged } from './filter-criteria';
 import { setRowFiltered } from './filter-row-state';
 import type { Workbook, Worksheet } from './model';
 
-export { compileAutoFilter, rowMatchesFilter } from './filter-criteria';
+export { compileAutoFilter, filterUnjudged, rowMatchesFilter } from './filter-criteria';
 export { setRowFiltered } from './filter-row-state';
 export type { FilterEvalOptions } from './filter-criteria';
 
@@ -40,7 +40,7 @@ export function isFilteredRow(
 		!!info?.hidden &&
 		row > filter.range.start.row &&
 		row <= filter.range.end.row &&
-		!(matches ?? compileAutoFilter(workbook, sheet, filter))(row)
+		(filterUnjudged(filter) || !(matches ?? compileAutoFilter(workbook, sheet, filter))(row))
 	);
 }
 

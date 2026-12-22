@@ -240,6 +240,14 @@ export function compileAutoFilter(
 	return (row) => tests.every((test) => test(row));
 }
 
+/**
+ * Whether the file alone cannot tell which rows `filter` hides: icons, and a colour without its
+ * format, need the conditional formats or say nothing. A hidden row counts as hidden by the filter
+ * then, so that clearing it shows the row again.
+ */
+export const filterUnjudged = (filter: AutoFilter): boolean =>
+	!!filter.columns?.some(({ icon, color }) => icon || (color && !color.style));
+
 /** Whether a data row passes every column criterion of the filter. */
 export function rowMatchesFilter(
 	workbook: Workbook,
