@@ -14,15 +14,15 @@ await editor.load(bytes, 'Budget.xlsx');
 
 ## Atributos y propiedades {#attributes-and-properties}
 
-| Atributo           | Propiedad        | Tipo                                                                 | Valor por defecto |
-| ------------------ | ---------------- | -------------------------------------------------------------------- | ----------------- |
-| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN` (cualquier etiqueta se asigna a uno) | `en`              |
-| `read-only`        | `readOnly`       | boolean                                                              | `false`           |
-| `file-name`        | `fileName`       | string                                                               | `Book1.xlsx`      |
-| `author-name`      | `authorName`     | string                                                               | `Author`          |
-| `theme`            | `theme`          | `light \| dark \| auto`                                              | `auto`            |
-| `show-toolbar`     | `showToolbar`    | boolean (`"false"` lo oculta)                                        | `true`            |
-| `show-formula-bar` | `showFormulaBar` | boolean (`"false"` lo oculta)                                        | `true`            |
+| Atributo           | Propiedad        | Tipo                                                                             | Valor por defecto |
+| ------------------ | ---------------- | -------------------------------------------------------------------------------- | ----------------- |
+| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN \| ja \| ko` (cualquier etiqueta se asigna a uno) | `en`              |
+| `read-only`        | `readOnly`       | boolean                                                                          | `false`           |
+| `file-name`        | `fileName`       | string                                                                           | `Book1.xlsx`      |
+| `author-name`      | `authorName`     | string                                                                           | `Author`          |
+| `theme`            | `theme`          | `light \| dark \| auto`                                                          | `auto`            |
+| `show-toolbar`     | `showToolbar`    | boolean (`"false"` lo oculta)                                                    | `true`            |
+| `show-formula-bar` | `showFormulaBar` | boolean (`"false"` lo oculta)                                                    | `true`            |
 
 Solo propiedades:
 

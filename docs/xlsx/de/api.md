@@ -14,15 +14,15 @@ await editor.load(bytes, 'Budget.xlsx');
 
 ## Attribute und Eigenschaften
 
-| Attribut           | Eigenschaft      | Typ                                                         | Standard     |
-| ------------------ | ---------------- | ----------------------------------------------------------- | ------------ |
-| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN` (jedes Tag wird zugeordnet) | `en`         |
-| `read-only`        | `readOnly`       | boolean                                                     | `false`      |
-| `file-name`        | `fileName`       | string                                                      | `Book1.xlsx` |
-| `author-name`      | `authorName`     | string                                                      | `Author`     |
-| `theme`            | `theme`          | `light \| dark \| auto`                                     | `auto`       |
-| `show-toolbar`     | `showToolbar`    | boolean (`"false"` blendet aus)                             | `true`       |
-| `show-formula-bar` | `showFormulaBar` | boolean (`"false"` blendet aus)                             | `true`       |
+| Attribut           | Eigenschaft      | Typ                                                                     | Standard     |
+| ------------------ | ---------------- | ----------------------------------------------------------------------- | ------------ |
+| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN \| ja \| ko` (jedes Tag wird zugeordnet) | `en`         |
+| `read-only`        | `readOnly`       | boolean                                                                 | `false`      |
+| `file-name`        | `fileName`       | string                                                                  | `Book1.xlsx` |
+| `author-name`      | `authorName`     | string                                                                  | `Author`     |
+| `theme`            | `theme`          | `light \| dark \| auto`                                                 | `auto`       |
+| `show-toolbar`     | `showToolbar`    | boolean (`"false"` blendet aus)                                         | `true`       |
+| `show-formula-bar` | `showFormulaBar` | boolean (`"false"` blendet aus)                                         | `true`       |
 
 Nur als Eigenschaften:
 

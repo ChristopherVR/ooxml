@@ -94,7 +94,9 @@ test('switching the locale downloads only the selected language and relabels the
 }) => {
 	const languages = new Set<string>();
 	page.on('request', (request) => {
-		const match = /\/xlsx-locale-(fr|de|es|zh-CN)-[^/]+\.js$/.exec(new URL(request.url()).pathname);
+		const match = /\/xlsx-locale-(fr|de|es|zh-CN|ja|ko)-[^/]+\.js$/.exec(
+			new URL(request.url()).pathname,
+		);
 		if (match?.[1]) languages.add(match[1]);
 	});
 	await newWorkbook(page);

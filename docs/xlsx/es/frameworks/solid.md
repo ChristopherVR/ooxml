@@ -47,7 +47,7 @@ export function Editor() {
 | `src`             | `string`                           | URL que se descarga y abre cuando cambia; el nombre por defecto es el último segmento de la URL.              |
 | `fileName`        | `string`                           | Nombre en la barra de título y al Guardar (por defecto `Book1.xlsx`); se reenvía solo cuando lo cambia usted. |
 | `readOnly`        | `boolean`                          | El interruptor de solo lectura del host (por defecto `false`).                                                |
-| `locale`          | `string`                           | `en`, `fr`, `de`, `es`, `zh-CN` o una etiqueta que se asigne a una de ellas (por defecto `en`).               |
+| `locale`          | `string`                           | `en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko` o una etiqueta que se asigne a una de ellas (por defecto `en`).   |
 | `theme`           | `'light' \| 'dark' \| 'auto'`      | Por defecto `auto` (sigue al sistema operativo).                                                              |
 | `authorName`      | `string`                           | Se registra en los comentarios nuevos (por defecto `Author`).                                                 |
 | `validateReplace` | `boolean`                          | Reemplazar comprueba la validación de datos (por defecto `false`, como Excel).                                |

@@ -7,10 +7,18 @@ import { normalizeLocale } from '../../i18n/locale';
 import { createTranslator, interpolate } from '../../i18n/translator';
 import { en } from './locales/en/index';
 
-export type EditorLocale = 'en' | 'fr' | 'de' | 'es' | 'zh-CN';
+export type EditorLocale = 'en' | 'fr' | 'de' | 'es' | 'zh-CN' | 'ja' | 'ko';
 /** A supported locale or any BCP 47 tag that maps onto one (`de-DE`, `zh-Hans`). */
 export type EditorLocaleInput = EditorLocale | (string & {});
-export const EDITOR_LOCALES: readonly EditorLocale[] = ['en', 'fr', 'de', 'es', 'zh-CN'];
+export const EDITOR_LOCALES: readonly EditorLocale[] = [
+	'en',
+	'fr',
+	'de',
+	'es',
+	'zh-CN',
+	'ja',
+	'ko',
+];
 
 type EditorStrings = Readonly<Record<string, string>>;
 type TranslatedLocale = Exclude<EditorLocale, 'en'>;
@@ -20,6 +28,8 @@ const loaders: Readonly<Record<TranslatedLocale, () => Promise<EditorStrings>>> 
 	de: () => import('./locales/de/index').then(({ de }) => de),
 	es: () => import('./locales/es/index').then(({ es }) => es),
 	'zh-CN': () => import('./locales/zh-CN/index').then(({ zhCN }) => zhCN),
+	ja: () => import('./locales/ja/index').then(({ ja }) => ja),
+	ko: () => import('./locales/ko/index').then(({ ko }) => ko),
 };
 const loaded: Partial<Record<TranslatedLocale, EditorStrings>> = {};
 const pending = new Map<TranslatedLocale, Promise<EditorStrings>>();
@@ -38,6 +48,12 @@ export const STRINGS: Readonly<Record<EditorLocale, EditorStrings>> = {
 	},
 	get 'zh-CN'() {
 		return loaded['zh-CN'] ?? en;
+	},
+	get ja() {
+		return loaded.ja ?? en;
+	},
+	get ko() {
+		return loaded.ko ?? en;
 	},
 };
 

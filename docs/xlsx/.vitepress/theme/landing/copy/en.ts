@@ -58,7 +58,7 @@ export const en: LandingCopy = {
 			},
 			{
 				title: 'Localization',
-				copy: 'The interface is built for English, French, German, Spanish, and Simplified Chinese through one locale option. Workbook content is never translated.',
+				copy: 'The interface is built for English, French, German, Spanish, Simplified Chinese, Japanese, and Korean through one locale option. Workbook content is never translated.',
 				link: { text: 'Localization', href: '/localization' },
 			},
 		],

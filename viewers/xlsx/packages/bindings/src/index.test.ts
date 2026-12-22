@@ -213,6 +213,8 @@ describe('props, attributes and defaults', () => {
 			['es-MX', 'es'],
 			['zh-Hans', 'zh-CN'],
 			['zh-TW', 'en'],
+			['ja-JP', 'ja'],
+			['ko', 'ko'],
 			['fr-FR', 'fr'],
 		] as const) {
 			binding.update({ locale: input });

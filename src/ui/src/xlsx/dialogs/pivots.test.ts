@@ -488,6 +488,8 @@ it.each([
 	['es-MX', 'Etiquetas de fila', 'Total general', 'Suma de Amount'],
 	['fr', 'Étiquettes de lignes', 'Total général', 'Somme de Amount'],
 	['zh-CN', '行标签', '总计', '求和项:Amount'],
+	['ja', '行ラベル', '総計', '合計 / Amount'],
+	['ko', '행 레이블', '총합계', '합계 : Amount'],
 	['en-GB', 'Row Labels', 'Grand Total', 'Sum of Amount'],
 ])('captions a new report in the editor language %s', async (locale, rowLabels, total, sum) => {
 	const wb = createWorkbook();

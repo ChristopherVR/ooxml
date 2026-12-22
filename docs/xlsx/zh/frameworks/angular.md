@@ -55,7 +55,7 @@ export class EditorComponent {
 | `src`             | `string`                           | 变化时获取并打开的 URL；名称默认为 URL 的最后一段。                                        |
 | `fileName`        | `string`                           | 标题栏和保存时使用的名称（默认 `Book1.xlsx`）；仅在你修改时转发。                          |
 | `readOnly`        | `boolean`                          | 宿主的只读开关（默认 `false`）。                                                           |
-| `locale`          | `string`                           | `en`、`fr`、`de`、`es`、`zh-CN`，或映射到其中之一的标签（默认 `en`）。                     |
+| `locale`          | `string`                           | `en`、`fr`、`de`、`es`、`zh-CN`、`ja`、`ko` ，或映射到其中之一的标签（默认 `en`）。        |
 | `theme`           | `'light' \| 'dark' \| 'auto'`      | 默认 `auto`（跟随操作系统）。                                                              |
 | `authorName`      | `string`                           | 记录在新批注上（默认 `Author`）。                                                          |
 | `validateReplace` | `boolean`                          | “替换”会检查数据验证（默认 `false`，与 Excel 一致）。                                      |

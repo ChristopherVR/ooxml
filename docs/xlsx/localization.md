@@ -1,6 +1,6 @@
 # Localization
 
-The editor interface is built for five languages, selected with the `locale` attribute, property or binding prop:
+The editor interface is built for seven languages, selected with the `locale` attribute, property or binding prop:
 
 | Value   | Language           |
 | ------- | ------------------ |
@@ -9,6 +9,8 @@ The editor interface is built for five languages, selected with the `locale` att
 | `de`    | German             |
 | `es`    | Spanish            |
 | `zh-CN` | Simplified Chinese |
+| `ja`    | Japanese           |
+| `ko`    | Korean             |
 
 Any BCP 47 tag maps onto one of them (`normalizeEditorLocale`): `de-DE` becomes `de`, `es-MX` becomes `es`, `zh-Hans` becomes `zh-CN`. Traditional Chinese (`zh-TW`, `zh-Hant`) and unsupported languages fall back to English.
 

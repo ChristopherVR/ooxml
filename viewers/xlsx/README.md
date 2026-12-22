@@ -85,7 +85,7 @@ Choose a sample to open it in Excel, or [download the files](https://christopher
 - **Files:** `.xlsx`, `.xlsm` (macros require Enable Content), `.xltx`, password-protected workbooks, legacy `.xls` and `.xlsb` (saved as `.xlsx`), `.ods`, `.fods` and `.csv`.
 - **Collaboration:** optional real-time co-editing between tabs or through a y-websocket compatible server you run ([collaboration](../../docs/xlsx/collaboration.md)).
 - **Your storage:** `storage` and `fileProviders` send File > Save and Open to your backend, OneDrive or your own cloud places ([OneDrive](../../docs/xlsx/onedrive.md)).
-- **Accessibility and languages:** F6 regions, Excel's shortcuts, a grid that reads as a table, forced-colours support; interface in English, French, German, Spanish and Simplified Chinese.
+- **Accessibility and languages:** F6 regions, Excel's shortcuts, a grid that reads as a table, forced-colours support; interface in English, French, German, Spanish, Simplified Chinese, Japanese and Korean.
 
 ## Status and limits
 

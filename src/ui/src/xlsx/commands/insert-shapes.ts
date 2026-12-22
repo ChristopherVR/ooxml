@@ -8,7 +8,14 @@ import {
 	type XlsxGeometryKit,
 } from 'ooxml-core/xlsx';
 import { editing, icon, target, type EditorContext, type RibbonControl } from 'ooxml-core/xlsx/ui';
-import { deShapes, esShapes, frShapes, zhShapes } from '../../ribbon/shape-names';
+import {
+	deShapes,
+	esShapes,
+	frShapes,
+	zhShapes,
+	jaShapes,
+	koShapes,
+} from '../../ribbon/shape-names';
 import { enShapes } from '../../ribbon/shape-names-en';
 import { SHAPE_THUMB_VIEW_BOX, shapeThumbnailPathWith } from '../../ribbon/shape-thumbnail-path';
 import { field, textArea } from '../dialogs/fields';
@@ -23,6 +30,8 @@ const shapeNames: Record<string, Readonly<Record<string, string>>> = {
 	de: deShapes,
 	es: esShapes,
 	zh: zhShapes,
+	ja: jaShapes,
+	ko: koShapes,
 };
 const translateShape = (ctx: EditorContext, name: string) =>
 	shapeNames[ctx.locale().split('-')[0] ?? 'en']?.[name] ?? name;

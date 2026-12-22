@@ -1,16 +1,21 @@
 // Translation tables of the command strings: English key -> [fr, de, es, zh-CN]. Each dialog
 // group keeps its own table next to the others; `locales/<lang>/commands.ts` flattens them.
 export type Translations = Readonly<
-	Record<string, readonly [fr: string, de: string, es: string, zhCN: string]>
+	Record<
+		string,
+		readonly [fr: string, de: string, es: string, zhCN: string, ja: string, ko: string]
+	>
 >;
 
-export type CommandLocale = 'en' | 'fr' | 'de' | 'es' | 'zh-CN';
+export type CommandLocale = 'en' | 'fr' | 'de' | 'es' | 'zh-CN' | 'ja' | 'ko';
 
 const COLUMN: Readonly<Record<Exclude<CommandLocale, 'en'>, number>> = {
 	fr: 0,
 	de: 1,
 	es: 2,
 	'zh-CN': 3,
+	ja: 4,
+	ko: 5,
 };
 
 /** One locale's flat table (English is the identity map, as the locale coverage test expects). */

@@ -59,7 +59,7 @@ export const fr: LandingCopy = {
 			},
 			{
 				title: 'Localisation',
-				copy: 'L’interface est prévue pour l’anglais, le français, l’allemand, l’espagnol et le chinois simplifié via une seule option de langue. Le contenu des classeurs n’est jamais traduit.',
+				copy: 'L’interface est prévue pour l’anglais, le français, l’allemand, l’espagnol, le chinois simplifié, le japonais et le coréen via une seule option de langue. Le contenu des classeurs n’est jamais traduit.',
 				link: { text: 'Localisation', href: '/localization' },
 			},
 		],

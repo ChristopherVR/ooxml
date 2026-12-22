@@ -40,12 +40,12 @@ describe('xlsx localization over the shared i18n area', () => {
 		expect(translate('de', 'Bold')).toBe('Bold');
 		expect(translate('fr', 'Unregistered {value}', { value: 5 })).toBe('Unregistered 5');
 	});
-	it('has four non-empty translations per command row, keeping placeholders and no em-dash', () => {
+	it('has six non-empty translations per command row, keeping placeholders and no em-dash', () => {
 		const problems: string[] = [];
 		const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
 		for (const table of [...COMMAND_TABLES, DRAWING_FORMAT_STRINGS])
 			for (const [key, texts] of Object.entries(table)) {
-				if (texts.length !== 4) problems.push(`${key} needs four translations`);
+				if (texts.length !== 6) problems.push(`${key} needs six translations`);
 				for (const [index, text] of texts.entries()) {
 					if (!text.trim()) problems.push(`${key} [${index}] empty`);
 					if (text.includes('\u2014')) problems.push(`${key} [${index}] em-dash`);

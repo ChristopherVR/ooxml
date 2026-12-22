@@ -13,7 +13,7 @@
 | `src`             | `string`                      | 无           | 字符串变化时获取并加载的 URL；文件名默认为 URL 的最后一段。                                                                                                            |
 | `fileName`        | `string`                      | `Book1.xlsx` | 仅在父组件修改时转发，因此编辑器中的“文件 > 打开”可以重命名工作簿。                                                                                                    |
 | `readOnly`        | `boolean`                     | `false`      |                                                                                                                                                                        |
-| `locale`          | `string`                      | `en`         | `en`、`fr`、`de`、`es`、`zh-CN`，或映射到其中之一的标签（如 `de-DE`）。                                                                                                |
+| `locale`          | `string`                      | `en`         | `en`、`fr`、`de`、`es`、`zh-CN`、`ja`、`ko` ，或映射到其中之一的标签（如 `de-DE`）。                                                                                   |
 | `theme`           | `'light' \| 'dark' \| 'auto'` | `auto`       | `auto` 跟随操作系统。                                                                                                                                                  |
 | `authorName`      | `string`                      | `Author`     | 记录在新批注上。                                                                                                                                                       |
 | `validateReplace` | `boolean`                     | `false`      | 在“替换”和“全部替换”中按单元格的数据验证检查每个替换，并让被拒绝的单元格保持不变。Excel 不会这样做。                                                                   |

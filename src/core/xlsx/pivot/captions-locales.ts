@@ -72,6 +72,34 @@ const CHINESE: Words = {
 	varp: '总体方差',
 };
 
+const JAPANESE: Words = {
+	sum: '合計',
+	count: '個数',
+	average: '平均',
+	max: '最大',
+	min: '最小',
+	product: '積',
+	countNums: '数値の個数',
+	stdDev: '標本標準偏差',
+	stdDevp: '標準偏差',
+	var: '標本分散',
+	varp: '分散',
+};
+
+const KOREAN: Words = {
+	sum: '합계',
+	count: '개수',
+	average: '평균',
+	max: '최대값',
+	min: '최소값',
+	product: '곱',
+	countNums: '숫자 개수',
+	stdDev: '표본 표준 편차',
+	stdDevp: '표준 편차',
+	var: '표본 분산',
+	varp: '분산',
+};
+
 export const LOCALIZED_PIVOT_CAPTIONS: Record<string, PivotCaptionOverrides> = {
 	de: table(
 		GERMAN,
@@ -132,5 +160,35 @@ export const LOCALIZED_PIVOT_CAPTIONS: Record<string, PivotCaptionOverrides> = {
 			measureTotal: '总计 {0}',
 		},
 		CHINESE,
+	),
+	ja: table(
+		JAPANESE,
+		(word) => `${word} / {0}`,
+		{
+			rowLabels: '行ラベル',
+			columnLabels: '列ラベル',
+			grandTotal: '総計',
+			values: '値',
+			all: '(すべて)',
+			blank: '(空白)',
+			subtotal: '{0} 集計',
+			measureTotal: '全体の {0}',
+		},
+		JAPANESE,
+	),
+	ko: table(
+		KOREAN,
+		(word) => `${word} : {0}`,
+		{
+			rowLabels: '행 레이블',
+			columnLabels: '열 레이블',
+			grandTotal: '총합계',
+			values: '값',
+			all: '(모두)',
+			blank: '(비어 있음)',
+			subtotal: '{0} 요약',
+			measureTotal: '전체 {0}',
+		},
+		KOREAN,
 	),
 };

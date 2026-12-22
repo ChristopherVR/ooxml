@@ -51,7 +51,7 @@ export interface EditorProps {
 	/** Name shown in the title bar and used by Save and Download. Default `Book1.xlsx`. */
 	fileName?: string | undefined;
 	readOnly?: boolean | undefined;
-	/** Interface language: `en`, `fr`, `de`, `es`, `zh-CN`, or a tag such as `de-DE` that maps to one. */
+	/** Interface language: `en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko`, or a tag such as `de-DE` that maps to one. */
 	locale?: EditorLocaleInput | undefined;
 	/** `light`, `dark`, or `auto` (default) to follow the OS color scheme. */
 	theme?: EditorThemeMode | undefined;

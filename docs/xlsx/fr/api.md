@@ -14,15 +14,15 @@ await editor.load(bytes, 'Budget.xlsx');
 
 ## Attributs et propriétés {#attributes-and-properties}
 
-| Attribut           | Propriété        | Type                                                           | Défaut       |
-| ------------------ | ---------------- | -------------------------------------------------------------- | ------------ |
-| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN` (toute balise se ramène à une) | `en`         |
-| `read-only`        | `readOnly`       | booléen                                                        | `false`      |
-| `file-name`        | `fileName`       | chaîne                                                         | `Book1.xlsx` |
-| `author-name`      | `authorName`     | chaîne                                                         | `Author`     |
-| `theme`            | `theme`          | `light \| dark \| auto`                                        | `auto`       |
-| `show-toolbar`     | `showToolbar`    | booléen (`"false"` masque)                                     | `true`       |
-| `show-formula-bar` | `showFormulaBar` | booléen (`"false"` masque)                                     | `true`       |
+| Attribut           | Propriété        | Type                                                                       | Défaut       |
+| ------------------ | ---------------- | -------------------------------------------------------------------------- | ------------ |
+| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN \| ja \| ko` (toute balise se ramène à une) | `en`         |
+| `read-only`        | `readOnly`       | booléen                                                                    | `false`      |
+| `file-name`        | `fileName`       | chaîne                                                                     | `Book1.xlsx` |
+| `author-name`      | `authorName`     | chaîne                                                                     | `Author`     |
+| `theme`            | `theme`          | `light \| dark \| auto`                                                    | `auto`       |
+| `show-toolbar`     | `showToolbar`    | booléen (`"false"` masque)                                                 | `true`       |
+| `show-formula-bar` | `showFormulaBar` | booléen (`"false"` masque)                                                 | `true`       |
 
 Propriétés uniquement :
 

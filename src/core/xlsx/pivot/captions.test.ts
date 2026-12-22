@@ -225,6 +225,8 @@ describe('PivotTable captions in the language of the file', () => {
 			['es', 'Etiquetas de fila', 'Total general', 'Suma de Amount'],
 			['fr-CA', 'Étiquettes de lignes', 'Total général', 'Somme de Amount'],
 			['zh-CN', '行标签', '总计', '求和项:Amount'],
+			['ja-JP', '行ラベル', '総計', '合計 / Amount'],
+			['ko', '행 레이블', '총합계', '합계 : Amount'],
 		] as const) {
 			const wb = createWorkbook({ sheets: ['Data', 'Summary'] });
 			const edit = createEditSession(wb);

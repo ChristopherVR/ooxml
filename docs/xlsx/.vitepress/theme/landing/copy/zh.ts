@@ -57,7 +57,7 @@ export const zh: LandingCopy = {
 			},
 			{
 				title: '本地化',
-				copy: '界面通过一个 locale 选项支持英语、法语、德语、西班牙语和简体中文。工作簿内容绝不会被翻译。',
+				copy: '界面通过一个 locale 选项支持英语、法语、德语、西班牙语、简体中文、日语和韩语。工作簿内容绝不会被翻译。',
 				link: { text: '本地化', href: '/localization' },
 			},
 		],

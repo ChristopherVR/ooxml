@@ -141,7 +141,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		});
 	}
 
-	/** Interface language: `en`, `fr`, `de`, `es`, `zh-CN` (any tag mapping to one). */
+	/** Interface language: `en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko` (any tag mapping to one). */
 	get locale(): EditorLocale {
 		return this.core.locale;
 	}

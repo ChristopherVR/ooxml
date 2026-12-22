@@ -43,6 +43,8 @@ const LANGUAGES: ReadonlyArray<readonly [string, string]> = [
 	['de', 'Deutsch'],
 	['es', 'Español'],
 	['zh-CN', '简体中文'],
+	['ja', '日本語'],
+	['ko', '한국어'],
 ];
 const DEFAULT_ITERATIONS = 100;
 const DEFAULT_MAX_CHANGE = 0.001;

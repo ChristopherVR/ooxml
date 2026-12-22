@@ -41,30 +41,30 @@ export function Editor() {
 
 `class` sets the class of the host `<div>`.
 
-| Prop              | Type                               | Notes                                                                              |
-| ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `workbook`        | `Workbook`                         | A model to show; assigned only when a new object is passed, never echoed back.     |
-| `bytes`           | `Uint8Array \| ArrayBuffer`        | File bytes (.xlsx, .xlsm, .xltx, .xls, .csv); loaded again for each new array.     |
-| `src`             | `string`                           | URL fetched and opened when it changes; the name defaults to the last URL segment. |
-| `fileName`        | `string`                           | Title bar and Save name (default `Book1.xlsx`); forwarded only when you change it. |
-| `readOnly`        | `boolean`                          | The host's read-only switch (default `false`).                                     |
-| `locale`          | `string`                           | `en`, `fr`, `de`, `es`, `zh-CN` or a tag mapping to one (default `en`).            |
-| `theme`           | `'light' \| 'dark' \| 'auto'`      | Default `auto` (follows the operating system).                                     |
-| `authorName`      | `string`                           | Recorded on new comments (default `Author`).                                       |
-| `validateReplace` | `boolean`                          | Replace checks data validation (default `false`, like Excel).                      |
-| `showToolbar`     | `boolean`                          | The ribbon (default `true`).                                                       |
-| `showFormulaBar`  | `boolean`                          | Name box and formula bar (default `true`).                                         |
-| `hiddenActions`   | `string[]`                         | Ribbon, title-bar and menu commands to hide, by stable id.                         |
-| `ribbonAddIns`    | `RibbonAddInTab[]`                 | Host tabs after Excel's own ([add-in tabs](/bindings#ribbon-add-in-tabs)).         |
-| `themeColors`     | `XlsxThemeColors`                  | Token overrides ([theming](/theming)).                                             |
-| `collaboration`   | `XlsxCollaborationOptions \| null` | Shares the workbook in a room while set ([collaboration](/collaboration)).         |
-| `storage`         | `DocumentStorage \| null`          | Host-owned Save, Save As and Open.                                                 |
-| `fileProviders`   | `CloudFileProvider[]`              | Cloud places in File > Open ([OneDrive](/onedrive)); keep the array stable.        |
-| `imageProvider`   | `ImageProvider`                    | Opt-in for `IMAGE` formulas.                                                       |
-| `googleFonts`     | `false \| { baseUrl }`             | Webfont fallback; unset leaves it to the Trust Center (off).                       |
-| `fonts`           | `HostFont[]`                       | Font files the host supplies, registered before layout and printing.               |
-| `limits`          | `XlsxLoadLimits`                   | Package limits for later loads (`maxInputBytes`, ...).                             |
-| `customization`   | `ExcelCustomization \| null`       | Capabilities, hidden tabs, File pages and menu commands; keep it stable.           |
+| Prop              | Type                               | Notes                                                                               |
+| ----------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `workbook`        | `Workbook`                         | A model to show; assigned only when a new object is passed, never echoed back.      |
+| `bytes`           | `Uint8Array \| ArrayBuffer`        | File bytes (.xlsx, .xlsm, .xltx, .xls, .csv); loaded again for each new array.      |
+| `src`             | `string`                           | URL fetched and opened when it changes; the name defaults to the last URL segment.  |
+| `fileName`        | `string`                           | Title bar and Save name (default `Book1.xlsx`); forwarded only when you change it.  |
+| `readOnly`        | `boolean`                          | The host's read-only switch (default `false`).                                      |
+| `locale`          | `string`                           | `en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko` or a tag mapping to one (default `en`). |
+| `theme`           | `'light' \| 'dark' \| 'auto'`      | Default `auto` (follows the operating system).                                      |
+| `authorName`      | `string`                           | Recorded on new comments (default `Author`).                                        |
+| `validateReplace` | `boolean`                          | Replace checks data validation (default `false`, like Excel).                       |
+| `showToolbar`     | `boolean`                          | The ribbon (default `true`).                                                        |
+| `showFormulaBar`  | `boolean`                          | Name box and formula bar (default `true`).                                          |
+| `hiddenActions`   | `string[]`                         | Ribbon, title-bar and menu commands to hide, by stable id.                          |
+| `ribbonAddIns`    | `RibbonAddInTab[]`                 | Host tabs after Excel's own ([add-in tabs](/bindings#ribbon-add-in-tabs)).          |
+| `themeColors`     | `XlsxThemeColors`                  | Token overrides ([theming](/theming)).                                              |
+| `collaboration`   | `XlsxCollaborationOptions \| null` | Shares the workbook in a room while set ([collaboration](/collaboration)).          |
+| `storage`         | `DocumentStorage \| null`          | Host-owned Save, Save As and Open.                                                  |
+| `fileProviders`   | `CloudFileProvider[]`              | Cloud places in File > Open ([OneDrive](/onedrive)); keep the array stable.         |
+| `imageProvider`   | `ImageProvider`                    | Opt-in for `IMAGE` formulas.                                                        |
+| `googleFonts`     | `false \| { baseUrl }`             | Webfont fallback; unset leaves it to the Trust Center (off).                        |
+| `fonts`           | `HostFont[]`                       | Font files the host supplies, registered before layout and printing.                |
+| `limits`          | `XlsxLoadLimits`                   | Package limits for later loads (`maxInputBytes`, ...).                              |
+| `customization`   | `ExcelCustomization \| null`       | Capabilities, hidden tabs, File pages and menu commands; keep it stable.            |
 
 ## Callbacks
 

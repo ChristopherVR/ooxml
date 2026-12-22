@@ -14,17 +14,17 @@ await editor.load(bytes, 'Budget.xlsx');
 
 ## 特性与属性 {#attributes-and-properties}
 
-| 特性               | 属性             | 类型                                                      | 默认值       |
-| ------------------ | ---------------- | --------------------------------------------------------- | ------------ |
-| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN`（任何标签都会映射到其一） | `en`         |
-| `read-only`        | `readOnly`       | 布尔值                                                    | `false`      |
-| `file-name`        | `fileName`       | 字符串                                                    | `Book1.xlsx` |
-| `author-name`      | `authorName`     | 字符串                                                    | `Author`     |
-| `theme`            | `theme`          | `light \| dark \| auto`                                   | `auto`       |
-| `show-toolbar`     | `showToolbar`    | 布尔值（`"false"` 表示隐藏）                              | `true`       |
-| `show-formula-bar` | `showFormulaBar` | 布尔值（`"false"` 表示隐藏）                              | `true`       |
+| 特性               | 属性             | 类型                                                                  | 默认值       |
+| ------------------ | ---------------- | --------------------------------------------------------------------- | ------------ |
+| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN \| ja \| ko`（任何标签都会映射到其一） | `en`         |
+| `read-only`        | `readOnly`       | 布尔值                                                                | `false`      |
+| `file-name`        | `fileName`       | 字符串                                                                | `Book1.xlsx` |
+| `author-name`      | `authorName`     | 字符串                                                                | `Author`     |
+| `theme`            | `theme`          | `light \| dark \| auto`                                               | `auto`       |
+| `show-toolbar`     | `showToolbar`    | 布尔值（`"false"` 表示隐藏）                                          | `true`       |
+| `show-formula-bar` | `showFormulaBar` | 布尔值（`"false"` 表示隐藏）                                          | `true`       |
 
-将 `locale` 设置为法语、德语、西班牙语或简体中文时，会按需加载该语言。编辑器在加载期间使用英语，并在就绪时重新标注正在运行的界面。
+将 `locale` 设置为法语、德语、西班牙语、简体中文、日语或韩语时，会按需加载该语言。编辑器在加载期间使用英语，并在就绪时重新标注正在运行的界面。
 
 仅属性：
 

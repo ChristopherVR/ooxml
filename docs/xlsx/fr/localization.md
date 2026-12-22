@@ -1,6 +1,6 @@
 # Localisation
 
-L’interface de l’éditeur est conçue pour cinq langues, choisies avec l’attribut `locale`, la propriété ou la prop de liaison :
+L’interface de l’éditeur est conçue pour sept langues, choisies avec l’attribut `locale`, la propriété ou la prop de liaison :
 
 | Valeur  | Langue               |
 | ------- | -------------------- |
@@ -9,6 +9,8 @@ L’interface de l’éditeur est conçue pour cinq langues, choisies avec l’a
 | `de`    | Allemand             |
 | `es`    | Espagnol             |
 | `zh-CN` | Chinois simplifié    |
+| `ja`    | Japonais             |
+| `ko`    | Coréen               |
 
 Toute balise BCP 47 correspond à l’une d’elles (`normalizeEditorLocale`) : `de-DE` devient `de`, `es-MX` devient `es`, `zh-Hans` devient `zh-CN`. Le chinois traditionnel (`zh-TW`, `zh-Hant`) et les langues non prises en charge reviennent à l’anglais.
 

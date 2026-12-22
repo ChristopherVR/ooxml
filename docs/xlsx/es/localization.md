@@ -1,6 +1,6 @@
 # Localización
 
-La interfaz del editor está preparada para cinco idiomas, que se seleccionan con el atributo `locale`, la propiedad o la prop del binding:
+La interfaz del editor está preparada para siete idiomas, que se seleccionan con el atributo `locale`, la propiedad o la prop del binding:
 
 | Valor   | Idioma               |
 | ------- | -------------------- |
@@ -9,6 +9,8 @@ La interfaz del editor está preparada para cinco idiomas, que se seleccionan co
 | `de`    | Alemán               |
 | `es`    | Español              |
 | `zh-CN` | Chino simplificado   |
+| `ja`    | Japonés              |
+| `ko`    | Coreano              |
 
 Cualquier etiqueta BCP 47 se asigna a uno de ellos (`normalizeEditorLocale`): `de-DE` pasa a `de`, `es-MX` pasa a `es` y `zh-Hans` pasa a `zh-CN`. El chino tradicional (`zh-TW`, `zh-Hant`) y los idiomas no admitidos vuelven al inglés.
 

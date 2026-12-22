@@ -48,6 +48,8 @@ describe('command strings', () => {
 		expect((await loadEditorStrings('fr')).Bold).toBe('Gras');
 		expect((await loadEditorStrings('de'))['Merge & Center']).toBe('Verbinden und zentrieren');
 		expect((await loadEditorStrings('zh-CN')).Paste).toBe('粘贴');
+		expect((await loadEditorStrings('ja')).Paste).toBe('貼り付け');
+		expect((await loadEditorStrings('ko')).Paste).toBe('붙여넣기');
 	});
 
 	it.each([
@@ -55,6 +57,8 @@ describe('command strings', () => {
 		['de', 'Aktualisieren', 'Alle aktualisieren'],
 		['es', 'Actualizar', 'Actualizar todo'],
 		['zh-CN', '刷新', '全部刷新'],
+		['ja', '更新', 'すべて更新'],
+		['ko', '새로 고침', '모두 새로 고침'],
 	] as const)('localizes the PivotTable Refresh actions in %s', async (locale, refresh, all) => {
 		const strings = await loadEditorStrings(locale);
 		expect(strings.Refresh).toBe(refresh);

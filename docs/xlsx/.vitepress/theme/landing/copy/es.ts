@@ -59,7 +59,7 @@ export const es: LandingCopy = {
 			},
 			{
 				title: 'Localización',
-				copy: 'La interfaz está preparada para inglés, francés, alemán, español y chino simplificado mediante una sola opción de configuración regional. El contenido del libro nunca se traduce.',
+				copy: 'La interfaz está preparada para inglés, francés, alemán, español, chino simplificado, japonés y coreano mediante una sola opción de configuración regional. El contenido del libro nunca se traduce.',
 				link: { text: 'Localización', href: '/localization' },
 			},
 		],

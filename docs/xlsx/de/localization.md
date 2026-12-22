@@ -1,6 +1,6 @@
 # Lokalisierung
 
-Die Oberfläche des Editors ist für fünf Sprachen gebaut und wird über das Attribut `locale`, die gleichnamige Eigenschaft oder die Prop des Bindings gewählt:
+Die Oberfläche des Editors ist für sieben Sprachen gebaut und wird über das Attribut `locale`, die gleichnamige Eigenschaft oder die Prop des Bindings gewählt:
 
 | Wert    | Sprache                  |
 | ------- | ------------------------ |
@@ -9,6 +9,8 @@ Die Oberfläche des Editors ist für fünf Sprachen gebaut und wird über das At
 | `de`    | Deutsch                  |
 | `es`    | Spanisch                 |
 | `zh-CN` | Vereinfachtes Chinesisch |
+| `ja`    | Japanisch                |
+| `ko`    | Koreanisch               |
 
 Jedes BCP-47-Tag wird auf eine dieser Sprachen abgebildet (`normalizeEditorLocale`): `de-DE` wird zu `de`, `es-MX` wird zu `es`, `zh-Hans` wird zu `zh-CN`. Traditionelles Chinesisch (`zh-TW`, `zh-Hant`) und nicht unterstützte Sprachen fallen auf Englisch zurück.
 

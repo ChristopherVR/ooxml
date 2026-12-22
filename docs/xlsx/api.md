@@ -14,17 +14,17 @@ await editor.load(bytes, 'Budget.xlsx');
 
 ## Attributes and properties
 
-| Attribute          | Property         | Type                                                  | Default      |
-| ------------------ | ---------------- | ----------------------------------------------------- | ------------ |
-| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN` (any tag maps to one) | `en`         |
-| `read-only`        | `readOnly`       | boolean                                               | `false`      |
-| `file-name`        | `fileName`       | string                                                | `Book1.xlsx` |
-| `author-name`      | `authorName`     | string                                                | `Author`     |
-| `theme`            | `theme`          | `light \| dark \| auto`                               | `auto`       |
-| `show-toolbar`     | `showToolbar`    | boolean (`"false"` hides)                             | `true`       |
-| `show-formula-bar` | `showFormulaBar` | boolean (`"false"` hides)                             | `true`       |
+| Attribute          | Property         | Type                                                              | Default      |
+| ------------------ | ---------------- | ----------------------------------------------------------------- | ------------ |
+| `locale`           | `locale`         | `en \| fr \| de \| es \| zh-CN \| ja \| ko` (any tag maps to one) | `en`         |
+| `read-only`        | `readOnly`       | boolean                                                           | `false`      |
+| `file-name`        | `fileName`       | string                                                            | `Book1.xlsx` |
+| `author-name`      | `authorName`     | string                                                            | `Author`     |
+| `theme`            | `theme`          | `light \| dark \| auto`                                           | `auto`       |
+| `show-toolbar`     | `showToolbar`    | boolean (`"false"` hides)                                         | `true`       |
+| `show-formula-bar` | `showFormulaBar` | boolean (`"false"` hides)                                         | `true`       |
 
-Setting `locale` to French, German, Spanish or Simplified Chinese loads that language on demand.
+Setting `locale` to French, German, Spanish, Simplified Chinese, Japanese or Korean loads that language on demand.
 The editor uses English while it loads and relabels the live interface when it is ready.
 
 Properties only:

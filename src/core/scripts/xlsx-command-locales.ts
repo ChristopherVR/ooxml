@@ -4,10 +4,10 @@ import { commandStrings } from '../xlsx/ui/commands/i18n/index';
 import type { CommandLocale } from '../xlsx/ui/commands/i18n/types';
 
 type EsbuildPlugin = NonNullable<Options['esbuildPlugins']>[number];
-const localePath = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](en|fr|de|es|zh-CN)[\\/]commands\.ts$/;
+const localePath = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](en|fr|de|es|zh-CN|ja|ko)[\\/]commands\.ts$/;
 
 function isCommandLocale(value: string | undefined): value is CommandLocale {
-	return value === 'en' || value === 'fr' || value === 'de' || value === 'es' || value === 'zh-CN';
+	return value !== undefined && /^(en|fr|de|es|zh-CN|ja|ko)$/.test(value);
 }
 
 /** Project the source rows at build time so no browser chunk contains multiple languages. */
@@ -35,7 +35,7 @@ export const xlsxCjsLocaleImports: EsbuildPlugin = {
 	name: 'xlsx-cjs-locale-imports',
 	setup(build) {
 		build.onResolve(
-			{ filter: /^\.\/locales\/(fr|de|es|zh-CN)\/index$/ },
+			{ filter: /^\.\/locales\/(fr|de|es|zh-CN|ja|ko)\/index$/ },
 			({ path, importer, kind }) => {
 				if (kind === 'dynamic-import' && /[\\/]xlsx[\\/]ui[\\/]localization\.ts$/.test(importer))
 					return { path: path.replace(/\/([^/]+)\/index$/, '/xlsx-locale-$1.cjs'), external: true };

@@ -57,8 +57,8 @@ function controlLabels(control: RibbonControl): string[] {
 }
 
 describe('locale catalogue', () => {
-	it('lists the five locales', () => {
-		expect([...EDITOR_LOCALES]).toEqual(['en', 'fr', 'de', 'es', 'zh-CN']);
+	it('lists the seven locales', () => {
+		expect([...EDITOR_LOCALES]).toEqual(['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko']);
 		expect(Object.keys(STRINGS).sort()).toEqual([...EDITOR_LOCALES].sort());
 	});
 
@@ -148,7 +148,9 @@ describe('coverage of the editor strings', () => {
 			['es-MX', 'es'],
 			['zh-Hans', 'zh-CN'],
 			['zh-TW', 'en'],
-			['ja', 'en'],
+			['ja', 'ja'],
+			['ko-KR', 'ko'],
+			['ar', 'en'],
 			[undefined, 'en'],
 		] as const)
 			expect(normalizeEditorLocale(input)).toBe(expected);

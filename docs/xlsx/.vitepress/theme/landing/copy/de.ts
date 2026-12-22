@@ -59,7 +59,7 @@ export const de: LandingCopy = {
 			},
 			{
 				title: 'Lokalisierung',
-				copy: 'Die Oberfläche ist über eine einzige Locale-Option für Englisch, Französisch, Deutsch, Spanisch und vereinfachtes Chinesisch gebaut. Der Inhalt der Arbeitsmappe wird nie übersetzt.',
+				copy: 'Die Oberfläche ist über eine einzige Locale-Option für Englisch, Französisch, Deutsch, Spanisch, vereinfachtes Chinesisch, Japanisch und Koreanisch gebaut. Der Inhalt der Arbeitsmappe wird nie übersetzt.',
 				link: { text: 'Lokalisierung', href: '/localization' },
 			},
 		],
