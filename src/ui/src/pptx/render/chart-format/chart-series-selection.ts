@@ -131,6 +131,14 @@ export function pickChartSeries(
 	return { position, idx: series[position]?.idx, count: series.length };
 }
 
+/** The position of the picked series in `data` now, or `undefined` once it is gone. */
+export function pickedChartSeries(
+	data: ChartSeriesIndexes,
+	pick: { position: number; idx?: number | undefined; count?: number | undefined },
+): number | undefined {
+	return currentPosition(data, pick.position, pick.idx, pick.count);
+}
+
 /** The position a picker shows: that of the picked series, or the nearest one once it is gone. */
 export function shownChartSeries(
 	series: ChartSeriesIndexes['series'],

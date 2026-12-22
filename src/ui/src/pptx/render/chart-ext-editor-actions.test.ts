@@ -2,10 +2,14 @@ import type { PptxChartData } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
+	editShownChartSeries,
 	hideChartSeries,
+	hideShownChartSeries,
 	restoreFilteredSeries,
 	setDataLabelsRangeCache,
+	toggleChartFilter,
 } from './chart-ext-editor-actions';
+import { chartFilterItems } from './chart-quick-actions';
 
 function chart(overrides: Partial<PptxChartData> = {}): PptxChartData {
 	return {
@@ -225,5 +229,46 @@ describe('setDataLabelsRangeCache', () => {
 	it('returns the series unchanged when it has no dataLabelsRange', () => {
 		const series = chart().series[0]!;
 		expect(setDataLabelsRangeCache(series, 0, 'x')).toBe(series);
+	});
+});
+
+describe('edits of a list drawn before a save reordered the series', () => {
+	const drawn = chart({
+		series: [
+			{ name: 'A', idx: 0, values: [1, 2] },
+			{ name: 'B', idx: 1, values: [3, 4] },
+			{ name: 'C', idx: 2, values: [5, 6] },
+		],
+	});
+	const [a, b, c] = drawn.series;
+	const live = { ...drawn, series: [a!, c!, b!] };
+
+	it('reach the series the row shows', () => {
+		const edited = editShownChartSeries(live, drawn.series, 1, (series) => ({
+			...series,
+			color: '#123456',
+		}))!;
+		expect(edited.series.map(({ name, color }) => [name, color])).toStrictEqual([
+			['A', undefined],
+			['C', undefined],
+			['B', '#123456'],
+		]);
+		const hidden = hideShownChartSeries(live, drawn.series, 1)!;
+		expect(hidden.series.map(({ name }) => name)).toStrictEqual(['A', 'C']);
+		const row = chartFilterItems(drawn).series.find(({ name }) => name === 'C')!;
+		expect(toggleChartFilter(live, row)!.series.map(({ name }) => name)).toStrictEqual(['A', 'B']);
+	});
+
+	it('do nothing once the series is gone', () => {
+		const without = { ...live, series: [a!, c!] };
+		expect(hideShownChartSeries(without, drawn.series, 1)).toBeNull();
+		expect(editShownChartSeries(without, drawn.series, 1, (series) => series)).toBeNull();
+		expect(toggleChartFilter(without, chartFilterItems(drawn).series[1]!)).toBeNull();
+	});
+
+	it('restore a hidden row', () => {
+		const hidden = hideChartSeries(live, 2)!;
+		const row = chartFilterItems(hidden).series.find(({ visible }) => !visible)!;
+		expect(toggleChartFilter(hidden, row)!.series.map(({ name }) => name)).toContain('B');
 	});
 });

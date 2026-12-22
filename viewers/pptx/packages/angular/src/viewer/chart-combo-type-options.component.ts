@@ -24,7 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { COMBO_SERIES_TYPE_OPTIONS, COMBO_SUPPORTED_TYPES } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxChartSeries, PptxChartType } from 'pptx-viewer-core';
 
-import { setSeriesChartType } from './chart-data-helpers';
+import { editShownSeries, setSeriesChartType } from './chart-data-helpers';
 import { CHART_EDITOR_STYLES } from './chart-editor-styles';
 import { selectValue } from './chart-event-helpers';
 
@@ -78,13 +78,24 @@ export class ChartComboTypeOptionsComponent {
 		return type !== undefined && COMBO_SUPPORTED_TYPES.has(type) && this.series().length >= 2;
 	});
 
+	/** Emits `edit` of the series listed at `index`, wherever the model has it now. */
+	private emitEdit(
+		index: number,
+		edit: (element: ChartPptxElement, at: number) => ChartPptxElement,
+	): void {
+		const next = editShownSeries(this.element(), this.series(), index, edit);
+		if (next) {
+			this.elementChange.emit(next);
+		}
+	}
+
 	protected onType(index: number, event: Event): void {
 		const value = selectValue(event);
 		if (value === null) {
 			return;
 		}
-		this.elementChange.emit(
-			setSeriesChartType(this.element(), index, value === '' ? null : (value as PptxChartType)),
+		this.emitEdit(index, (el, at) =>
+			setSeriesChartType(el, at, value === '' ? null : (value as PptxChartType)),
 		);
 	}
 }

@@ -31,7 +31,8 @@
 		collapseChartTitleRunsForEdit,
 		GROUPING_OPTIONS,
 		GROUPING_SUPPORTED_TYPES,
-		hideChartSeries,
+		editShownChartSeries,
+		hideShownChartSeries,
 		patchChartData as sharedPatchChartData,
 		radarStylePatch,
 		RADAR_STYLE_OPTIONS,
@@ -71,6 +72,8 @@
 		editor.selectedElement?.type === 'chart' ? editor.selectedElement : undefined,
 	);
 	const data = $derived(chart?.chartData);
+	/** The series as listed here: a save may reorder the model's before the panel renders again. */
+	const shown = $derived(data?.series ?? []);
 	const canEdit = $derived(editor.editable);
 	/**
 	 * The type shown as selected. "Pareto" has no `PptxChartType` of its own
@@ -107,8 +110,10 @@
 		}
 	}
 	function seriesPatch(index: number, next: Partial<PptxChartSeries>): void {
-		if (data) {
-			patch({ series: data.series.map((series, i) => (i === index ? { ...series, ...next } : series)) });
+		const edited =
+			data && editShownChartSeries(data, shown, index, (series) => ({ ...series, ...next }));
+		if (edited) {
+			replace(edited);
 		}
 	}
 	function seriesColorPatch(index: number, color: string): void {
@@ -134,7 +139,7 @@
 	}
 	// ── PowerPoint "Chart Filters" show/hide + "Value From Cells" cache edit ──
 	function hideSeries(seriesIndex: number): void {
-		const next = data && hideChartSeries(data, seriesIndex);
+		const next = data && hideShownChartSeries(data, shown, seriesIndex);
 		if (next) {
 			replace(next);
 		}
@@ -146,12 +151,13 @@
 		}
 	}
 	function setLabelsRangeCache(seriesIndex: number, pointIndex: number, text: string): void {
-		if (data) {
-			patch({
-				series: data.series.map((series, i) =>
-					i === seriesIndex ? setDataLabelsRangeCache(series, pointIndex, text) : series,
-				),
-			});
+		const next =
+			data &&
+			editShownChartSeries(data, shown, seriesIndex, (series) =>
+				setDataLabelsRangeCache(series, pointIndex, text),
+			);
+		if (next) {
+			replace(next);
 		}
 	}
 
@@ -213,7 +219,7 @@
 		{/if}
 	</div>
 	<ChartDataSheet {data} {canEdit} onreplace={replace} />
-	<h5>{t('pptx.chart.series')}</h5>{#each data.series as series, index}<fieldset><input aria-label={t('pptx.chart.seriesName')} value={series.name} oninput={(event) => seriesPatch(index, { name: event.currentTarget.value })} /><input aria-label={t('pptx.chart.seriesValues')} value={series.values.join(', ')} onchange={(event) => seriesPatch(index, { values: event.currentTarget.value.split(',').map(Number).filter(Number.isFinite) })} /><input type="color" aria-label={t('pptx.chart.seriesColor', { name: series.name })} value={series.color ?? '#4472c4'} onchange={(event) => seriesColorPatch(index, event.currentTarget.value)} />{#if seriesColorClearState(series, canEdit).visible}<button type="button" class="clear-series-color" title={t('pptx.chart.clearSeriesColor')} aria-label={t('pptx.chart.clearSeriesColor')} onclick={() => seriesPatch(index, { color: undefined })}>×</button>{/if}</fieldset>{/each}
+	<h5>{t('pptx.chart.series')}</h5>{#each shown as series, index}<fieldset><input aria-label={t('pptx.chart.seriesName')} value={series.name} oninput={(event) => seriesPatch(index, { name: event.currentTarget.value })} /><input aria-label={t('pptx.chart.seriesValues')} value={series.values.join(', ')} onchange={(event) => seriesPatch(index, { values: event.currentTarget.value.split(',').map(Number).filter(Number.isFinite) })} /><input type="color" aria-label={t('pptx.chart.seriesColor', { name: series.name })} value={series.color ?? '#4472c4'} onchange={(event) => seriesColorPatch(index, event.currentTarget.value)} />{#if seriesColorClearState(series, canEdit).visible}<button type="button" class="clear-series-color" title={t('pptx.chart.clearSeriesColor')} aria-label={t('pptx.chart.clearSeriesColor')} onclick={() => seriesPatch(index, { color: undefined })}>×</button>{/if}</fieldset>{/each}
 	<ChartFilteredSeriesOptions
 		chartData={data}
 		{canEdit}

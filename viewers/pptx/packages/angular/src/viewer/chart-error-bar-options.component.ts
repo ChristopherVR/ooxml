@@ -35,6 +35,7 @@ import type {
 } from 'pptx-viewer-core';
 
 import { setSeriesErrorBars } from './chart-advanced-helpers';
+import { editShownSeries } from './chart-data-helpers';
 import { CHART_EDITOR_STYLES } from './chart-editor-styles';
 import { numFromEvent, selectValue } from './chart-event-helpers';
 
@@ -124,18 +125,29 @@ export class ChartErrorBarOptionsComponent {
 		return ERROR_BAR_VALUE_TYPES.has(bars.valType);
 	}
 
+	/** Emits `edit` of the series listed at `index`, wherever the model has it now. */
+	private emitEdit(
+		index: number,
+		edit: (element: ChartPptxElement, at: number) => ChartPptxElement,
+	): void {
+		const next = editShownSeries(this.element(), this.series(), index, edit);
+		if (next) {
+			this.elementChange.emit(next);
+		}
+	}
+
 	protected onValType(index: number, s: PptxChartSeries, event: Event): void {
 		const value = selectValue(event);
 		if (value === null) {
 			return;
 		}
 		if (value === '') {
-			this.elementChange.emit(setSeriesErrorBars(this.element(), index, null));
+			this.emitEdit(index, (el, at) => setSeriesErrorBars(el, at, null));
 			return;
 		}
 		const existing = this.barsOf(s);
-		this.elementChange.emit(
-			setSeriesErrorBars(this.element(), index, {
+		this.emitEdit(index, (el, at) =>
+			setSeriesErrorBars(el, at, {
 				direction: existing?.direction ?? 'y',
 				barType: existing?.barType ?? 'both',
 				valType: value as PptxChartErrBars['valType'],
@@ -149,8 +161,8 @@ export class ChartErrorBarOptionsComponent {
 		if (value === null) {
 			return;
 		}
-		this.elementChange.emit(
-			setSeriesErrorBars(this.element(), index, {
+		this.emitEdit(index, (el, at) =>
+			setSeriesErrorBars(el, at, {
 				...bars,
 				barType: value as PptxChartErrBars['barType'],
 			}),
@@ -162,8 +174,8 @@ export class ChartErrorBarOptionsComponent {
 		if (num === undefined) {
 			return;
 		}
-		this.elementChange.emit(
-			setSeriesErrorBars(this.element(), index, { ...bars, val: num ?? undefined }),
+		this.emitEdit(index, (el, at) =>
+			setSeriesErrorBars(el, at, { ...bars, val: num ?? undefined }),
 		);
 	}
 }

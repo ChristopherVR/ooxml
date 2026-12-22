@@ -1,4 +1,9 @@
-import { hideChartSeries, restoreFilteredSeries, setDataLabelsRangeCache } from 'ooxml-ui/pptx';
+import {
+	editShownChartSeries,
+	hideShownChartSeries,
+	restoreFilteredSeries,
+	setDataLabelsRangeCache,
+} from 'ooxml-ui/pptx';
 /**
  * chart-filtered-series-section.ts: PowerPoint's "Chart Filters" series
  * show/hide plus the per-series "Value From Cells" label cache editor,
@@ -15,7 +20,7 @@ import { hideChartSeries, restoreFilteredSeries, setDataLabelsRangeCache } from 
  *   chart's category at that index.
  *
  * All decision logic lives in `pptx-viewer-shared`'s
- * `chart-ext-editor-actions` module (`hideChartSeries`,
+ * `chart-ext-editor-actions` module (`hideShownChartSeries`,
  * `restoreFilteredSeries`, `setDataLabelsRangeCache`); this file only maps
  * it onto plain DOM controls (CLAUDE.md Rule 2). The section hides itself
  * when there is nothing to show, matching the React component returning null.
@@ -53,10 +58,12 @@ export function createChartFilteredSeriesSection(
 	el.append(heading, visibleList, filteredList, rangeList);
 
 	let current: PptxChartData | undefined;
+	/** The series as listed here: a save may reorder the model's before the next update. */
+	let shown: PptxChartData['series'] = [];
 	let editable = true;
 
 	function hideSeries(seriesIndex: number): void {
-		const next = current && hideChartSeries(current, seriesIndex);
+		const next = current && hideShownChartSeries(current, shown, seriesIndex);
 		if (next) {
 			onChange(next);
 		}
@@ -70,15 +77,14 @@ export function createChartFilteredSeriesSection(
 	}
 
 	function setLabelsRangeCache(seriesIndex: number, pointIndex: number, text: string): void {
-		if (!current) {
-			return;
+		const next =
+			current &&
+			editShownChartSeries(current, shown, seriesIndex, (series) =>
+				setDataLabelsRangeCache(series, pointIndex, text),
+			);
+		if (next) {
+			onChange(next);
 		}
-		onChange({
-			...current,
-			series: current.series.map((series, i) =>
-				i === seriesIndex ? setDataLabelsRangeCache(series, pointIndex, text) : series,
-			),
-		});
 	}
 
 	function seriesRow(name: string, button: HTMLButtonElement, dimmed: boolean): HTMLElement {
@@ -166,6 +172,7 @@ export function createChartFilteredSeriesSection(
 
 	function render(data: PptxChartData): void {
 		current = data;
+		shown = data.series;
 		const filteredCount = data.filteredSeries?.length ?? 0;
 		const rangeCount = data.series.filter((s) => s.dataLabelOptions?.dataLabelsRange).length;
 		el.hidden = filteredCount === 0 && rangeCount === 0 && data.series.length <= 1;

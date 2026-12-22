@@ -3,8 +3,7 @@ import {
 	applyChartStylePreset,
 	buildChartQuickActionsDescriptor,
 	CHART_QUICK_ACTION_BUTTON_SIZE,
-	hideChartSeries,
-	restoreFilteredSeries,
+	toggleChartFilter,
 } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxElement } from 'pptx-viewer-core';
 import React, { useEffect, useRef, useState } from 'react';
@@ -43,7 +42,7 @@ const ICONS: Record<
  * (`pptx-viewer-shared`); this component only renders three buttons plus
  * whichever popover is open, and calls the shared mutation functions the
  * descriptor's state was computed from (`applyChartElementToggle`,
- * `hideChartSeries`/`restoreFilteredSeries`, `applyChartStylePreset`). See
+ * `toggleChartFilter`, `applyChartStylePreset`). See
  * that module's header for scope notes (Series-only Chart Filters, no
  * trendline/error-bar/up-down-bars checklist rows).
  */
@@ -233,10 +232,7 @@ export function ChartQuickActionsOverlay({
 										checked={row.visible}
 										data-testid={`chart-quick-filter-${row.key}`}
 										onChange={() => {
-											const next =
-												row.seriesIndex !== undefined
-													? hideChartSeries(chartData, row.seriesIndex)
-													: restoreFilteredSeries(chartData, row.filteredIndex!);
+											const next = toggleChartFilter(chartData, row);
 											if (next) {
 												commit({ chartData: next });
 											}

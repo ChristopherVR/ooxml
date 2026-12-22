@@ -43,7 +43,7 @@ import type {
 import type { ChartPptxElement, PptxChartSeries } from 'pptx-viewer-core';
 
 import { AdvancedChartEditorComponent } from './advanced-chart-editor.component';
-import { setSeriesColor } from './chart-data-helpers';
+import { editShownSeries, setSeriesColor } from './chart-data-helpers';
 import { ChartFilteredSeriesOptionsComponent } from './chart-filtered-series-options.component';
 import { ChartPartSelectionService } from './chart-part-selection.service';
 import { RecentColorsService } from './recent-colors.service';
@@ -221,6 +221,17 @@ export class ChartDataEditorComponent {
 		);
 	}
 
+	/** Emits `edit` of the series listed at `index`, wherever the model has it now. */
+	private emitEdit(
+		index: number,
+		edit: (element: ChartPptxElement, at: number) => ChartPptxElement,
+	): void {
+		const next = editShownSeries(this.element(), this.series(), index, edit);
+		if (next) {
+			this.elementChange.emit(next);
+		}
+	}
+
 	protected onSheetChange(event: Event): void {
 		const chartData = (event as ChartDataSheetChangeEvent).detail.chartData;
 		this.elementChange.emit({ ...this.element(), chartData });
@@ -229,7 +240,7 @@ export class ChartDataEditorComponent {
 	protected onSeriesColorChange(event: Event, seriesIndex: number): void {
 		const target = event.target;
 		if (target instanceof HTMLInputElement) {
-			this.elementChange.emit(setSeriesColor(this.element(), seriesIndex, target.value));
+			this.emitEdit(seriesIndex, (el, at) => setSeriesColor(el, at, target.value));
 		}
 	}
 
@@ -238,7 +249,7 @@ export class ChartDataEditorComponent {
 	}
 
 	protected onClearSeriesColor(seriesIndex: number): void {
-		this.elementChange.emit(setSeriesColor(this.element(), seriesIndex, null));
+		this.emitEdit(seriesIndex, (el, at) => setSeriesColor(el, at, null));
 	}
 
 	/**

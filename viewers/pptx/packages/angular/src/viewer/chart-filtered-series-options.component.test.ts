@@ -111,6 +111,25 @@ describe('chartFilteredSeriesOptionsComponent', () => {
 		expect(next?.filteredSeries?.[0]).toMatchObject({ name: 'Cost' });
 	});
 
+	it('hides the series its row shows after a save reordered the model in place', () => {
+		const data = {
+			chartType: 'bar',
+			series: [
+				{ name: 'A', idx: 0, values: [1, 2] },
+				{ name: 'B', idx: 1, values: [3, 4] },
+				{ name: 'C', idx: 2, values: [5, 6] },
+			],
+			categories: ['Q1', 'Q2'],
+		} as unknown as PptxChartData;
+		const options = createOptions(data);
+		expect(options['series']()).toHaveLength(3);
+		const [a, b, c] = data.series;
+		data.series = [a!, c!, b!];
+		const emitted = spyEmit(options);
+		options['onHideSeries'](1);
+		expect(emitted()?.chartData?.series.map((series) => series.name)).toStrictEqual(['A', 'C']);
+	});
+
 	it('shows a filtered-series row and its show button emits the series restored, indexed by filtered position', () => {
 		const options = createOptions({
 			chartType: 'bar',

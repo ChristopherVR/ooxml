@@ -139,7 +139,8 @@ export function useChartEditing(
 	// ── PowerPoint "Chart Filters" show/hide + "Value From Cells" cache edit ──
 	const hideSeries = (seriesIndex: number): void => {
 		const data = chartData.value;
-		const next = data && hideChartSeries(data, seriesIndex);
+		const at = livePosition(seriesIndex);
+		const next = data && at !== undefined && hideChartSeries(data, at);
 		if (next) {
 			replaceChartData(next);
 		}
@@ -155,11 +156,12 @@ export function useChartEditing(
 
 	const setLabelsRangeCache = (seriesIndex: number, pointIndex: number, text: string): void => {
 		const data = chartData.value;
-		if (!data) {
+		const at = livePosition(seriesIndex);
+		if (!data || at === undefined) {
 			return;
 		}
 		const seriesList = data.series.map((s, i) =>
-			i === seriesIndex ? setDataLabelsRangeCache(s, pointIndex, text) : s,
+			i === at ? setDataLabelsRangeCache(s, pointIndex, text) : s,
 		);
 		patchChartData({ series: seriesList });
 	};

@@ -43,10 +43,9 @@ import {
 	applyChartStylePreset,
 	buildChartQuickActionsDescriptor,
 	CHART_QUICK_ACTION_BUTTON_SIZE,
-	hideChartSeries,
-	restoreFilteredSeries,
+	toggleChartFilter,
 } from 'ooxml-ui/pptx';
-import type { ChartQuickElementKey } from 'ooxml-ui/pptx';
+import type { ChartQuickElementKey, ChartQuickFilterSeriesDescriptor } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxChartData } from 'pptx-viewer-core';
 
 import { commitChartElementData } from './chart-element-view-helpers';
@@ -158,7 +157,7 @@ type QuickActionId = 'elements' | 'styles' | 'filters';
 									[disabled]="!canEdit()"
 									[checked]="row.visible"
 									[attr.data-testid]="'chart-quick-filter-' + row.key"
-									(change)="onFilterToggle(row.seriesIndex, row.filteredIndex)"
+									(change)="onFilterToggle(row)"
 								></pptx-ui-checkbox>
 								<span class="pptx-ng-chart-quick-name">{{ row.name }}</span>
 							</label>
@@ -343,18 +342,12 @@ export class ChartQuickActionsOverlayComponent {
 		}
 	}
 
-	protected onFilterToggle(
-		seriesIndex: number | undefined,
-		filteredIndex: number | undefined,
-	): void {
+	protected onFilterToggle(row: ChartQuickFilterSeriesDescriptor): void {
 		const chartData = this.element().chartData;
 		if (!chartData) {
 			return;
 		}
-		const next =
-			seriesIndex !== undefined
-				? hideChartSeries(chartData, seriesIndex)
-				: restoreFilteredSeries(chartData, filteredIndex!);
+		const next = toggleChartFilter(chartData, row);
 		if (next) {
 			this.commit(next);
 		}

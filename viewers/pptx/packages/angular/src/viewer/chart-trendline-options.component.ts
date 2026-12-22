@@ -29,6 +29,7 @@ import type {
 } from 'pptx-viewer-core';
 
 import { setSeriesTrendline } from './chart-advanced-helpers';
+import { editShownSeries } from './chart-data-helpers';
 import { CHART_EDITOR_STYLES } from './chart-editor-styles';
 import { boolFromEvent, selectValue } from './chart-event-helpers';
 
@@ -110,18 +111,29 @@ export class ChartTrendlineOptionsComponent {
 		return s.trendlines?.[0];
 	}
 
+	/** Emits `edit` of the series listed at `index`, wherever the model has it now. */
+	private emitEdit(
+		index: number,
+		edit: (element: ChartPptxElement, at: number) => ChartPptxElement,
+	): void {
+		const next = editShownSeries(this.element(), this.series(), index, edit);
+		if (next) {
+			this.elementChange.emit(next);
+		}
+	}
+
 	protected onType(index: number, s: PptxChartSeries, event: Event): void {
 		const value = selectValue(event);
 		if (value === null) {
 			return;
 		}
 		if (value === '') {
-			this.elementChange.emit(setSeriesTrendline(this.element(), index, null));
+			this.emitEdit(index, (el, at) => setSeriesTrendline(el, at, null));
 			return;
 		}
 		const existing = this.trendlineOf(s);
-		this.elementChange.emit(
-			setSeriesTrendline(this.element(), index, {
+		this.emitEdit(index, (el, at) =>
+			setSeriesTrendline(el, at, {
 				...existing,
 				trendlineType: value as PptxChartTrendline['trendlineType'],
 			}),
@@ -129,14 +141,14 @@ export class ChartTrendlineOptionsComponent {
 	}
 
 	protected onToggleEq(index: number, tl: PptxChartTrendline, event: Event): void {
-		this.elementChange.emit(
-			setSeriesTrendline(this.element(), index, { ...tl, displayEq: boolFromEvent(event) }),
+		this.emitEdit(index, (el, at) =>
+			setSeriesTrendline(el, at, { ...tl, displayEq: boolFromEvent(event) }),
 		);
 	}
 
 	protected onToggleRSq(index: number, tl: PptxChartTrendline, event: Event): void {
-		this.elementChange.emit(
-			setSeriesTrendline(this.element(), index, { ...tl, displayRSq: boolFromEvent(event) }),
+		this.emitEdit(index, (el, at) =>
+			setSeriesTrendline(el, at, { ...tl, displayRSq: boolFromEvent(event) }),
 		);
 	}
 }

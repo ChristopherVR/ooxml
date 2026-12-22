@@ -59,6 +59,22 @@ describe('chart filtered series section', () => {
 		expect(next.filteredSeries![0]).toMatchObject({ name: 'Costs', values: [3, 4] });
 	});
 
+	it('hides the series its row shows after a save reordered the model in place', () => {
+		const data = chart({
+			series: [
+				{ name: 'A', idx: 0, values: [1, 2] },
+				{ name: 'B', idx: 1, values: [3, 4] },
+				{ name: 'C', idx: 2, values: [5, 6] },
+			],
+		});
+		const { section, onChange } = mount(data);
+		const [a, b, c] = data.series;
+		data.series = [a!, c!, b!];
+		query<HTMLButtonElement>(section.el, 'chart-series-hide-1').click();
+		const next = onChange.mock.calls[0][0] as PptxChartData;
+		expect(next.series.map((s) => s.name)).toStrictEqual(['A', 'C']);
+	});
+
 	it('does not offer hide buttons when only one series is visible', () => {
 		const { section } = mount(
 			chart({

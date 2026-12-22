@@ -3,8 +3,7 @@ import {
 	applyChartStylePreset,
 	buildChartQuickActionsDescriptor,
 	CHART_QUICK_ACTION_BUTTON_SIZE,
-	hideChartSeries,
-	restoreFilteredSeries,
+	toggleChartFilter,
 } from 'ooxml-ui/pptx';
 import type { ChartQuickActionsDescriptor, ChartQuickElementKey } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxElement } from 'pptx-viewer-core';
@@ -242,10 +241,7 @@ export function createChartQuickActionsOverlay(
 				if (!chartData) {
 					return;
 				}
-				const next =
-					row.seriesIndex !== undefined
-						? hideChartSeries(chartData, row.seriesIndex)
-						: restoreFilteredSeries(chartData, row.filteredIndex!);
+				const next = toggleChartFilter(chartData, row);
 				if (next) {
 					commit(chart.id, next);
 				}

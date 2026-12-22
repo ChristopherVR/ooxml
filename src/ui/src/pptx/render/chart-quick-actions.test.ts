@@ -113,8 +113,8 @@ describe('buildChartQuickActionsDescriptor', () => {
 		})!;
 		expect(descriptor.filters.visible).toBeTruthy();
 		expect(descriptor.filters.series).toStrictEqual([
-			{ key: 'visible-0', name: 'S1', visible: true, seriesIndex: 0 },
-			{ key: 'visible-1', name: 'S2', visible: true, seriesIndex: 1 },
+			{ key: 'visible-0', name: 'S1', visible: true, seriesIndex: 0, seriesCount: 2 },
+			{ key: 'visible-1', name: 'S2', visible: true, seriesIndex: 1, seriesCount: 2 },
 			{ key: 'filtered-0', name: 'S3', visible: false, filteredIndex: 0 },
 		]);
 	});

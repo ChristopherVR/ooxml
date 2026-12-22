@@ -29,10 +29,9 @@
 		applyChartStylePreset,
 		buildChartQuickActionsDescriptor,
 		CHART_QUICK_ACTION_BUTTON_SIZE,
-		hideChartSeries,
-		restoreFilteredSeries,
+		toggleChartFilter,
 	} from 'ooxml-ui/pptx';
-	import type { ChartQuickElementKey } from 'ooxml-ui/pptx';
+	import type { ChartQuickElementKey, ChartQuickFilterSeriesDescriptor } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 
@@ -105,15 +104,12 @@
 		}
 	}
 
-	function onFilterToggle(seriesIndex: number | undefined, filteredIndex: number | undefined): void {
+	function onFilterToggle(row: ChartQuickFilterSeriesDescriptor): void {
 		const chartData = element.chartData;
 		if (!chartData) {
 			return;
 		}
-		const next =
-			seriesIndex !== undefined
-				? hideChartSeries(chartData, seriesIndex)
-				: restoreFilteredSeries(chartData, filteredIndex!);
+		const next = toggleChartFilter(chartData, row);
 		if (next) {
 			commit({ chartData: next });
 		}
@@ -210,7 +206,7 @@
 								disabled={!canEdit}
 								checked={row.visible}
 								data-testid={`chart-quick-filter-${row.key}`}
-								onchange={() => onFilterToggle(row.seriesIndex, row.filteredIndex)}></pptx-ui-checkbox>
+								onchange={() => onFilterToggle(row)}></pptx-ui-checkbox>
 							<span class="name">{row.name}</span>
 						</label>
 					{/each}

@@ -5,9 +5,9 @@ import {
 	applyChartStylePreset,
 	buildChartQuickActionsDescriptor,
 	CHART_QUICK_ACTION_BUTTON_SIZE,
-	hideChartSeries,
-	restoreFilteredSeries,
+	toggleChartFilter,
 } from 'ooxml-ui/pptx';
+import type { ChartQuickFilterSeriesDescriptor } from 'ooxml-ui/pptx';
 /**
  * ChartQuickActionsOverlay: PowerPoint's three floating quick-action icons
  * ("Chart Elements" +, "Chart Styles" paintbrush, "Chart Filters" funnel)
@@ -21,7 +21,7 @@ import {
  * comes from the shared `buildChartQuickActionsDescriptor`; this component
  * only renders three buttons plus whichever popover is open, and calls the
  * shared mutation functions the descriptor's state was computed from
- * (`applyChartElementToggle`, `hideChartSeries`/`restoreFilteredSeries`,
+ * (`applyChartElementToggle`, `toggleChartFilter`,
  * `applyChartStylePreset`) through the existing `ChartCanvasEditContext`
  * (`updateElement`), the same commit path chart mark-drag and inline title
  * editing already use. See the shared module's header for scope notes
@@ -114,15 +114,12 @@ function onStylePreset(presetId: string): void {
 	}
 }
 
-function onFilterToggle(seriesIndex: number | undefined, filteredIndex: number | undefined): void {
+function onFilterToggle(row: ChartQuickFilterSeriesDescriptor): void {
 	const chartData = props.element.chartData;
 	if (!chartData) {
 		return;
 	}
-	const next =
-		seriesIndex !== undefined
-			? hideChartSeries(chartData, seriesIndex)
-			: restoreFilteredSeries(chartData, filteredIndex!);
+	const next = toggleChartFilter(chartData, row);
 	if (next) {
 		commit({ chartData: next });
 	}
@@ -256,7 +253,7 @@ function onFilterToggle(seriesIndex: number | undefined, filteredIndex: number |
 						:disabled="!canEdit"
 						:checked="row.visible"
 						:data-testid="`chart-quick-filter-${row.key}`"
-						@change="onFilterToggle(row.seriesIndex, row.filteredIndex)"
+						@change="onFilterToggle(row)"
 					/>
 					<span class="text-[11px] truncate">{{ row.name }}</span>
 				</label>

@@ -23,6 +23,9 @@
  */
 import type { PptxChartData, PptxChartFilteredSeries, PptxChartSeries } from 'ooxml-core/pptx';
 
+import { movedChartSeries, pickedChartSeries } from './chart-format/chart-series-selection';
+import type { ChartQuickFilterSeriesDescriptor } from './chart-quick-actions';
+
 /**
  * Hide a currently-visible series (PowerPoint's Chart Filters "uncheck a
  * series"): moves it out of {@link PptxChartData.series} into
@@ -154,4 +157,40 @@ export function setDataLabelsRangeCache(
 		...series,
 		dataLabelOptions: { ...series.dataLabelOptions, dataLabelsRange: { ...range, cache } },
 	};
+}
+
+/**
+ * `data` with `edit` applied to the series a panel shows at `position` of `shown`, wherever the
+ * model has it now (see `movedChartSeries`), or `null` when that series is gone.
+ */
+export function editShownChartSeries(
+	data: PptxChartData,
+	shown: readonly PptxChartSeries[],
+	position: number,
+	edit: (series: PptxChartSeries) => PptxChartSeries,
+): PptxChartData | null {
+	const at = movedChartSeries(shown, position, data.series);
+	if (at === undefined) return null;
+	return { ...data, series: data.series.map((series, i) => (i === at ? edit(series) : series)) };
+}
+
+/** {@link hideChartSeries} for the series a panel shows at `position` of `shown`. */
+export function hideShownChartSeries(
+	data: PptxChartData,
+	shown: readonly PptxChartSeries[],
+	position: number,
+): PptxChartData | null {
+	const at = movedChartSeries(shown, position, data.series);
+	return at === undefined ? null : hideChartSeries(data, at);
+}
+
+/** Checks or unchecks one row of the Chart Filters list; `null` when nothing changes. */
+export function toggleChartFilter(
+	data: PptxChartData,
+	row: ChartQuickFilterSeriesDescriptor,
+): PptxChartData | null {
+	if (row.filteredIndex !== undefined) return restoreFilteredSeries(data, row.filteredIndex);
+	const picked = { position: row.seriesIndex ?? -1, idx: row.seriesIdx, count: row.seriesCount };
+	const at = pickedChartSeries(data, picked);
+	return at === undefined ? null : hideChartSeries(data, at);
 }

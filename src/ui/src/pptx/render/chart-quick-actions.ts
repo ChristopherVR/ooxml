@@ -18,8 +18,8 @@
  *   3. On a checklist/gallery interaction, call straight into the existing
  *      shared mutation functions this descriptor's checked/applied state was
  *      computed from: {@link applyChartElementToggle}
- *      (`chart-quick-action-toggles.ts`), `hideChartSeries`/
- *      `restoreFilteredSeries` (`chart-ext-editor-actions.ts`), and
+ *      (`chart-quick-action-toggles.ts`), `toggleChartFilter`
+ *      (`chart-ext-editor-actions.ts`), and
  *      {@link applyChartStylePreset} (`chart-quick-action-styles.ts`). No
  *      binding re-implements any toggle/filter/recolour logic itself.
  *
@@ -72,6 +72,9 @@ export interface ChartQuickFilterSeriesDescriptor {
 	name: string;
 	visible: boolean;
 	seriesIndex?: number;
+	/** `c:idx` of the visible series, and how many there were: a save may move it. */
+	seriesIdx?: number;
+	seriesCount?: number;
 	filteredIndex?: number;
 }
 
@@ -151,6 +154,8 @@ export function chartFilterItems(chartData: PptxChartData): {
 		name: series.name,
 		visible: true,
 		seriesIndex: index,
+		...(series.idx === undefined ? {} : { seriesIdx: series.idx }),
+		seriesCount: chartData.series.length,
 		sortKey: series.order ?? series.idx ?? index,
 	}));
 	const filtered = (chartData.filteredSeries ?? []).map((entry, index) => ({

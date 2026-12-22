@@ -25,7 +25,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LucideEye, LucideEyeOff } from '@lucide/angular';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { hideChartSeries, restoreFilteredSeries, setDataLabelsRangeCache } from 'ooxml-ui/pptx';
+import {
+	editShownChartSeries,
+	hideShownChartSeries,
+	restoreFilteredSeries,
+	setDataLabelsRangeCache,
+} from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxChartFilteredSeries, PptxChartSeries } from 'pptx-viewer-core';
 
 import { patchChartData } from './chart-data-helpers';
@@ -178,7 +183,7 @@ export class ChartFilteredSeriesOptionsComponent {
 
 	protected onHideSeries(seriesIndex: number): void {
 		const chartData = this.element().chartData;
-		const next = chartData && hideChartSeries(chartData, seriesIndex);
+		const next = chartData && hideShownChartSeries(chartData, this.series(), seriesIndex);
 		if (next) {
 			this.elementChange.emit(patchChartData(this.element(), next));
 		}
@@ -201,9 +206,11 @@ export class ChartFilteredSeriesOptionsComponent {
 		if (text === null) {
 			return;
 		}
-		const series = chartData.series.map((s, i) =>
-			i === seriesIndex ? setDataLabelsRangeCache(s, pointIndex, text) : s,
+		const next = editShownChartSeries(chartData, this.series(), seriesIndex, (s) =>
+			setDataLabelsRangeCache(s, pointIndex, text),
 		);
-		this.elementChange.emit(patchChartData(this.element(), { series }));
+		if (next) {
+			this.elementChange.emit(patchChartData(this.element(), { series: next.series }));
+		}
 	}
 }

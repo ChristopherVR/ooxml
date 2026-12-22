@@ -16,7 +16,7 @@
  * @module angular-viewer/chart-data-helpers
  */
 
-import { patchChartData as sharedPatchChartData } from 'ooxml-ui/pptx';
+import { movedChartSeries, patchChartData as sharedPatchChartData } from 'ooxml-ui/pptx';
 import {
 	chartDataChangeType,
 	chartDataUpdatePoint,
@@ -96,6 +96,20 @@ export function setGridlineStyle(
 	edit: ChartGridlineStyleEdit,
 ): ChartPptxElement {
 	return withClonedChart(element, (el) => setChartAxisGridlineStyle(el, axisType, which, edit));
+}
+
+/**
+ * `edit` of the series a panel shows at `position` of `shown`, given where the model has it now (a
+ * save may reorder the model's series before the panel renders), or `undefined` when it is gone.
+ */
+export function editShownSeries(
+	element: ChartPptxElement,
+	shown: readonly PptxChartSeries[],
+	position: number,
+	edit: (element: ChartPptxElement, seriesIndex: number) => ChartPptxElement,
+): ChartPptxElement | undefined {
+	const at = movedChartSeries(shown, position, element.chartData?.series);
+	return at === undefined ? undefined : edit(element, at);
 }
 
 /** Set or clear a series marker. */

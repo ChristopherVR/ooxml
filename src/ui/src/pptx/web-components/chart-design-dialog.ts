@@ -4,7 +4,7 @@ import { defineChartPicker, type OfficeUiChartPicker } from '../../dialog/chart-
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { defineCheckbox } from '../../form/checkbox';
 import { chartFilterItems } from '../render/chart-quick-actions';
-import { hideChartSeries, restoreFilteredSeries } from '../render/chart-ext-editor-actions';
+import { toggleChartFilter } from '../render/chart-ext-editor-actions';
 import {
 	designChartChoices,
 	canFilterChartData,
@@ -126,10 +126,7 @@ export function openChartDesignDialog(
 								.disabled=${row.visible && draft.series.length <= 1}
 								aria-label=${row.name}
 								@change=${() => {
-									const next =
-										row.seriesIndex !== undefined
-											? hideChartSeries(draft, row.seriesIndex)
-											: restoreFilteredSeries(draft, row.filteredIndex!);
+									const next = toggleChartFilter(draft, row);
 									if (next) draft = next;
 									showSheet();
 									filters();
