@@ -94,13 +94,18 @@ export class ViewerInlineText {
 			}
 		);
 	}
-	/** Store what was typed so far and keep editing, so that a command can format part of it. */
-	async flush(): Promise<void> {
+	/** The edit that stores what was typed so far, corrected, while the editor stays open. */
+	takeDraft(page: VisioPage) {
+		const { input } = this;
 		const session = this.#session;
-		if (!session || this.input.value === session.initial) return;
-		const page = this.controller.state.document?.pages.find((item) => item.id === session.pageId);
-		const edit = page && this.#draftEdit(page, session.shapeId, this.input.value);
-		if (edit) await this.controller.applyEdits([edit]);
+		if (!session || input.value === session.initial) return undefined;
+		const at = [input.selectionStart, input.selectionEnd];
+		const text = correctEditedText(input.value, session.initial, this.autoCorrect, at);
+		if (text !== input.value) {
+			input.value = text;
+			input.setSelectionRange(at[0]!, at[1]!);
+		}
+		return this.#draftEdit(page, session.shapeId, text);
 	}
 	/** A local shape with several formatting runs keeps them: only the changed span is replaced.
 	 * Typing over a stencil shape's inherited text replaces it whole, as in Visio. */

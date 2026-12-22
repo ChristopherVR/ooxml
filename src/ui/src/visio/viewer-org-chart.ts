@@ -3,7 +3,6 @@ import {
 	visioOrgDeletePosition,
 	visioOrgHierarchy,
 	visioOrgImportEdits,
-	isEditCancellation,
 	visioOrgPeople,
 	visioOrgPosition,
 	visioOrgReLayout,
@@ -13,6 +12,9 @@ import { canEditDiagram, type ViewerController, type ViewerState } from './contr
 import type { VisioOrgChartAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import { DataFilePicker, readTable, readWorkbook } from './viewer-data-import';
+
+/** How the core refuses another page size, or to work out what follows from it. */
+const PAGE_REFUSAL = /PAGE_SIZE|^EDIT_(PROTECTED_CELL|UNSUPPORTED_DEPENDENCY)$/;
 
 type Command = VisioOrgChartAction['command'];
 
@@ -88,9 +90,10 @@ export class ViewerOrgChart {
 				await this.controller.applyEdits(plan.edits);
 			} catch (error) {
 				// A page whose formulas keep it from growing takes the chart as it is.
-				const kept =
-					plan.grows && page.connectors.length && visioOrgImportEdits(page, people, false);
-				if (isEditCancellation(error) || !kept || typeof kept === 'string') throw error;
+				const refused =
+					plan.grows && PAGE_REFUSAL.test(String((error as { code?: unknown } | null)?.code));
+				const kept = refused && page.connectors.length && visioOrgImportEdits(page, people, false);
+				if (!kept || typeof kept === 'string') throw error;
 				await this.controller.applyEdits(kept.edits);
 			}
 			this.controller.selectShapes([{ id: plan.firstId, name: '', pageId: page.id }]);

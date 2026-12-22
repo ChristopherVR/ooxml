@@ -15,6 +15,7 @@ import {
 	visioTextBlockFrame,
 	visioTextBlockShape,
 	visioOrderingShape,
+	visioDraftShape,
 	visioFormatRange,
 	visioTextFontStep,
 	visioTextFontStepCommand,
@@ -249,13 +250,15 @@ export class ViewerFormatting {
 		this.edit(async () => {
 			// A preview shows the drawing as it is stored, so typing in progress is not in it.
 			if (this.controller.isPreviewing && !at.saved) return;
-			// Only then: a preview must ask for its edits before this function first waits.
-			if (!at.saved) await text.flush();
 			const { document, pageIndex } = this.controller.state;
 			const page = document?.pages[pageIndex];
-			const shape = page && visioFormattingShape(page, at.shapeId);
-			if (!page || !shape) return;
-			const part = visioTextRangeShape(shape, at.start, at.end);
+			const stored = page && visioFormattingShape(page, at.shapeId);
+			if (!page || !stored) return;
+			// What was typed and its format are one edit, and one undo step.
+			const typed = text.takeDraft(page);
+			const { start, end } = text.selection ?? at;
+			const shape = typed ? visioDraftShape(stored, typed, text.input.value) : stored;
+			const part = visioTextRangeShape(shape, start, end);
 			let patch: TextPatch;
 			if (action.type === 'text-indent') {
 				const indentLeft = visioTextIndentStep(part, action.direction);
@@ -267,12 +270,13 @@ export class ViewerFormatting {
 				patch = { fontSize };
 			} else patch = this.#textPatch(action, visioTextFormattingState([part]));
 			await this.controller.applyEdits([
+				...(typed ? [typed] : []),
 				{
 					type: 'format-text',
 					pageId: page.id,
 					shapeId: shape.id,
 					...patch,
-					range: visioFormatRange(shape, at.start, at.end),
+					range: visioFormatRange(shape, start, end),
 				},
 			]);
 		}, 'Updated shape formatting.');

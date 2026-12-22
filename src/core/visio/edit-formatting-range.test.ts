@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioTextFormatEdit } from './edit';
 import { parseVsdx } from './parser';
 import { cell, fixture, rectangle, section, shape } from './test-fixtures';
-import { visioFormatRange, visioTextRangeShape } from './ui/text-range-format';
+import { visioTextDraftEdit } from './ui/text-draft';
+import { visioDraftShape, visioFormatRange, visioTextRangeShape } from './ui/text-range-format';
 
 const fonts = '<FaceNames><FaceName ID="0" Name="Arial"/></FaceNames>';
 const body = (extra: string) => cell('Width', 4) + cell('Height', 2) + rectangle + extra;
@@ -39,6 +40,28 @@ describe('formatting part of a text', () => {
 			['wo', true, true],
 			['rld', true, false],
 		]);
+	});
+
+	it('formats part of a text in the transaction that types it', async () => {
+		const rows = section('Character', `<Row IX="1">${cell('Style', 2)}</Row>`);
+		const bytes = await drawing(`${rows}<Text>one <cp IX="1"/>two</Text>`);
+		const page = (await parseVsdx(bytes)).pages[0]!;
+		const draft = 'one twenty two';
+		const typed = visioTextDraftEdit(page, '1', draft, { ranges: true })!;
+		const shape = visioDraftShape(page.shapes[0]!, typed, draft);
+		const format = {
+			type: 'format-text',
+			pageId: '0',
+			shapeId: '1',
+			bold: true,
+			range: visioFormatRange(shape, 11, 14),
+		} as const;
+		const saved = (await editVsdx(bytes, [typed, format])).bytes;
+		expect(shape.text.runs.map((run) => run.text)).toEqual(
+			(await read((await editVsdx(bytes, [typed])).bytes)).text.runs.map((run) => run.text),
+		);
+		expect((await runs(saved)).at(-1)).toEqual(['two', true, true]);
+		expect((await read(saved)).text.plainText).toBe(draft);
 	});
 
 	it('keeps the row that a later run uses', async () => {

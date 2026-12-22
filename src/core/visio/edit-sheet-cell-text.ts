@@ -56,11 +56,17 @@ function dataValue(
 	ast: VisioFormulaAst,
 	source: string,
 ): PlainSheetCell {
-	const type = scope.root.cells.find((item) => item.row === cell.row && item.name === 'Type');
-	const node = type && effectiveNode(type);
-	const kind = Number(attribute(node, 'V') || '0');
+	const stored = (name: string) => {
+		const found = scope.root.cells.find((item) => item.row === cell.row && item.name === name);
+		return attribute(found && effectiveNode(found), 'V') ?? '';
+	};
+	const kind = Number(stored('Type') || '0');
 	if (kind === 0 || kind === 1 || kind === 4) {
 		if (ast.kind !== 'string') fail('INVALID_FORMULA', 'Put text in quotes, such as "Cost".');
+		// The Format cell of a fixed list holds its items, separated by semicolons.
+		const list = kind === 1 ? stored('Format') : '';
+		if (list && ast.value && !list.split(';').includes(ast.value))
+			fail('INVALID_FORMULA', 'This Shape Data row takes only an item of its list.');
 		return { value: shapeDataText(ast.value, 'The value'), unit: 'STR' };
 	}
 	if (kind === 2) {

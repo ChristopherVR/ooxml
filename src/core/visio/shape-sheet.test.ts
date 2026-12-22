@@ -192,7 +192,8 @@ describe('editing a ShapeSheet cell', () => {
 	const data =
 		`<Section N="Property"><Row N="Owner">${c('Value', 'Ann', '', 'STR')}${c('Label', 'Owner')}${c('Type', 0)}</Row>` +
 		`<Row N="Cost">${c('Value', 5)}${c('Label', 'Cost')}${c('Type', 2)}${c('Invisible', 0)}</Row>` +
-		`<Row N="Done">${c('Value', 0, '', 'BOOL')}${c('Label', 'Done')}${c('Type', 3)}</Row></Section>`;
+		`<Row N="Done">${c('Value', 0, '', 'BOOL')}${c('Label', 'Done')}${c('Type', 3)}</Row>` +
+		`<Row N="Size">${c('Value', 'M', '', 'STR')}${c('Format', 'S;M;Extra large')}${c('Type', 1)}</Row></Section>`;
 	const action = `<Section N="Actions"><Row IX="0">${c('Menu', 'Reset')}${c('Action', 0, 'SETF(GetRef(Width),2)')}</Row></Section>`;
 	const colors = c('FillForegnd', '#112233') + c('LineColor', 0);
 	const rest = c('EventDblClick', 0, 'OPENTEXTWIN()') + colors + data + action;
@@ -205,6 +206,7 @@ describe('editing a ShapeSheet cell', () => {
 			['Prop.Owner.Label', '"Lead"', '<Cell N="Label" V="Lead"/>'],
 			['Prop.Cost', '7.50', '<Cell N="Value" V="7.5"/>'],
 			['Prop.Cost.Invisible', '1', '<Cell N="Invisible" V="1"/>'],
+			['Prop.Size', '"Extra large"', '<Cell N="Value" V="Extra large" U="STR"/>'],
 			['Prop.Done', 'TRUE', '<Cell N="Value" V="1" U="BOOL"/>'],
 			['FillForegnd', 'RGB(255, 0, 16)', '<Cell N="FillForegnd" V="#ff0010" F="RGB(255, 0, 16)"/>'],
 			['LineColor', '3', '<Cell N="LineColor" V="3"/>'],
@@ -226,6 +228,7 @@ describe('editing a ShapeSheet cell', () => {
 			refusal(set(name, formula), rest + extra);
 		expect(await code('Prop.Owner', 'Lead')).toBe('INVALID_FORMULA');
 		expect(await code('Prop.Cost', '"seven"')).toBe('INVALID_FORMULA');
+		expect(await code('Prop.Size', '"Tiny"')).toBe('INVALID_FORMULA');
 		expect(await code('Prop.Cost', '7 in')).toBe('INVALID_FORMULA');
 		expect(await code('Prop.Owner', '"Bo"', field)).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
 		expect(await code('Prop.Owner.Type', '2')).toBe('UNSUPPORTED_SHEET_CELL');

@@ -54,13 +54,28 @@ export function correctEditedText(
 	text: string,
 	previous: string,
 	options: TextReplacementOptions,
+	/** Offsets into `text`, such as a selection's, that are moved to the same place in the result. */
+	offsets: number[] = [],
 ): string {
 	if (text === previous || (!options.commonTypos && !options.symbols)) return text;
 
 	const changes = diffText(previous, text);
 	let index = 0;
 	let change = changes[index];
+	const typed = [...offsets];
+	let shift = 0;
 	return text.replace(/\S+/g, (token: string, start: number) => {
+		const result = correct(token, start);
+		const from = start + shift;
+		shift += result.length - token.length;
+		typed.forEach((offset, index) => {
+			if (offset >= start + token.length) offsets[index] = offset + shift;
+			else if (offset > start && result !== token)
+				offsets[index] = from + Math.min(offset - start, result.length);
+		});
+		return result;
+	});
+	function correct(token: string, start: number): string {
 		const end = start + token.length;
 		while (change && change.toEnd <= start) change = changes[++index];
 		if (!change || change.toStart >= end) return token;
@@ -75,5 +90,5 @@ export function correctEditedText(
 			}
 		}
 		return options.commonTypos ? token.replace(/^[a-z]+(?=[.,!?;:]*$)/i, correctCommonTypo) : token;
-	});
+	}
 }

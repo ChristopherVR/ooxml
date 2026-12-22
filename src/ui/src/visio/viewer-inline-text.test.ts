@@ -205,9 +205,10 @@ it('formats the selected characters while the editor stays open', async () => {
 	input.value = 'Moved now';
 	input.setSelectionRange(0, 5);
 	view.key({ key: 'b', ctrlKey: true });
-	await vi.waitFor(() => expect(view.ui.edits).toHaveLength(2));
+	await vi.waitFor(() => expect(view.ui.edits).toHaveLength(1));
 	await view.ui.done();
 	expect(view.ui.edits.at(-1)).toEqual([
+		{ type: 'replace-plain-text', pageId: '1', shapeId: '1', text: 'Moved now' },
 		{
 			type: 'format-text',
 			pageId: '1',
@@ -221,6 +222,18 @@ it('formats the selected characters while the editor stays open', async () => {
 	// Without a selection the key leaves the shape alone.
 	input.setSelectionRange(2, 2);
 	view.key({ key: 'i', ctrlKey: true });
-	expect(view.ui.edits).toHaveLength(2);
+	expect(view.ui.edits).toHaveLength(1);
+	// What was typed is corrected with it, and the selection stays on the same word.
+	view.editor.autoCorrect = { commonTypos: true, symbols: true };
+	input.value = 'Moved now (c) here';
+	input.setSelectionRange(14, 18);
+	view.key({ key: 'b', ctrlKey: true });
+	await vi.waitFor(() => expect(view.ui.edits).toHaveLength(2));
+	await view.ui.done();
+	expect(input.value).toBe('Moved now © here');
+	expect([input.selectionStart, input.selectionEnd]).toEqual([12, 16]);
+	expect(view.text()).toBe('Moved now © here');
+	await view.ui.controller.undo();
+	expect(view.text()).toBe('Moved now');
 	view.end();
 });
