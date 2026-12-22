@@ -316,15 +316,13 @@ export function writeEditedEquation(edit: {
 		unicode = math && linearize(math, 'unicode');
 		if (!math || unicode === undefined || !unicodeHolds(unicode, math)) return undefined;
 	}
-	const xml = wrapEdited(linearMath(unicode), display, frame);
+	const runs = linearMath(unicode);
+	const xml = wrapEdited(runs, display, frame);
 	if (xml === undefined) return undefined;
 	// Linear text that builds up must read back as Linear, or it would be saved as plain text.
-	return linearDisplayText(xml) !== undefined || unicodeHolds(unicode, inner(xml))
-		? xml
-		: undefined;
+	// The runs are checked without their formats, which the editor keeps beside the text.
+	return linearText(runs) !== undefined || unicodeHolds(unicode, runs) ? xml : undefined;
 }
-
-const inner = (xml: string): OmmlNode => equationMath(parseOmml(xml))?.math ?? {};
 
 /**
  * Math AutoCorrect as the space after a control word triggers it: when the text before `caret`

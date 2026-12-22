@@ -57,6 +57,18 @@ describe('equations with runs formatted differently', () => {
 		expect(edited(math(run('v', '', BOLD)))).toBe(body(run('v', '', BOLD)));
 	});
 
+	it('can be shown in Linear with bold math styles and read back', () => {
+		const written = edited(math(fraction(run('a', '', BOLD))), undefined, true)!;
+		expect(written).toContain(run('a', '', BOLD));
+		const again = editableEquation(written.replace('<m:oMath>', `<m:oMath ${NS}>`), 'unicode');
+		expect(again).toMatchObject({ text: 'a/c', linear: true });
+	});
+
+	it('leaves normal text with a bold math style read-only', () => {
+		const both = math(run('a', '', `<m:nor/>${BOLD}`));
+		expect(editableEquation(both, 'unicode')).toBeUndefined();
+	});
+
 	it('can be shown in Linear and stay read-only when a run holds more than text', () => {
 		expect(edited(math(source), undefined, true)).toContain(run('b', RED));
 		const symbol = math(run('a') + `<m:r><w:rPr>${RED}</w:rPr><w:br/><m:t>b</m:t></m:r>`);

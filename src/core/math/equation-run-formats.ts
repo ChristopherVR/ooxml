@@ -28,7 +28,9 @@ const isNode = (value: unknown): value is OmmlNode =>
 
 /** The bold math style of a run's `m:rPr`, which linear text cannot spell. */
 function boldStyle(props: unknown): string | undefined {
-	const style = isNode(props) && isNode(props['m:sty']) ? props['m:sty']['@_val'] : undefined;
+	// Normal text takes no math style: such a run is left for the notation to refuse.
+	if (!isNode(props) || props['m:nor'] !== undefined) return undefined;
+	const style = isNode(props['m:sty']) ? props['m:sty']['@_val'] : undefined;
 	return style === 'b' || style === 'bi' ? style : undefined;
 }
 
@@ -137,7 +139,16 @@ export function withCharacterFormats(
 				return pieces.map(({ format: { word, style }, text }) => {
 					// Normal text and a style the notation spells keep what they were built with.
 					const styled = style && own['m:sty'] === undefined && own['m:nor'] === undefined;
-					const props = styled ? { ...own, 'm:sty': { '@_val': style } } : own;
+					const { 'm:brk': brk, 'm:aln': aln, ...lead } = own;
+					// `m:sty` comes before a break and an alignment point in the schema.
+					const props = styled
+						? {
+								...lead,
+								'm:sty': { '@_val': style },
+								...(brk !== undefined && { 'm:brk': brk }),
+								...(aln !== undefined && { 'm:aln': aln }),
+							}
+						: own;
 					return [
 						'm:r',
 						{
