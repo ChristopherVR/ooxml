@@ -40,7 +40,7 @@ import { scrubPersonalParts } from './personal-information';
 import { applyNumberingCatalog } from './numbering-package';
 import { applyHeaderFooterEdits, createHeaderFooterParts } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
-import { writeNewRelationships } from './part-relationships';
+import { resolvePartTarget, writeNewRelationships } from './part-relationships';
 import { pruneReleasedMedia } from './prune-media';
 import {
 	applyCompatibilityMode,
@@ -219,10 +219,16 @@ export async function saveDocx(
 		);
 	}
 	// Header/footer parts the model added exist (with their relationships) before the body is written.
-	const headerFooterIds = await createHeaderFooterParts(zip, model, binding?.base, docPrIds);
+	const created = await createHeaderFooterParts(zip, model, binding?.base, docPrIds);
 	const existingRelationships = parseRelationships(
 		await zip.file(documentRelationshipsPart(zip))?.async('string'),
 	);
+	const headerFooterIds = new Map([
+		...[...existingRelationships]
+			.filter(([, { type }]) => /\/(?:header|footer)$/.test(type))
+			.map(([id, { target }]) => [resolvePartTarget(mainPart, target), id] as const),
+		...created,
+	]);
 	// The body's computed field results (DOCPROPERTY...) are saved up to date; a body the writer
 	// cannot rebuild with them is written as the model holds it.
 	const preferred = bodyResults(model);

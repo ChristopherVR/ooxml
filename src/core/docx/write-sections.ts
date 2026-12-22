@@ -56,8 +56,9 @@ const REL_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocument/2006/rel
 
 /**
  * Adds `w:headerReference` / `w:footerReference` for header and footer parts this section gained
- * (`references` maps each new part to its relationship id), removing references when a story links
- * to the previous section. Unchanged references stay as they are.
+ * (`references` maps each part to its relationship id), removing references when a story links to
+ * the previous section. Unchanged references stay as they are. A new break is copied from the
+ * section after it, whose references may name other parts than its own.
  */
 function writeNewReferences(
 	doc: XmlDocument,
@@ -81,8 +82,12 @@ function writeNewReferences(
 		>) {
 			const id = content?.partName ? references.get(content.partName) : undefined;
 			if (!id || previous?.[kind]?.[slot]?.partName === content?.partName) continue;
-			for (const old of children(sectPr, name))
-				if (old.getAttributeNS(WORD_NS, 'type') === slot) sectPr.removeChild(old);
+			const replaced = children(sectPr, name).filter(
+				(reference) => reference.getAttributeNS(WORD_NS, 'type') === slot,
+			);
+			if (replaced.length === 1 && replaced[0]!.getAttributeNS(REL_NAMESPACE, 'id') === id)
+				continue;
+			for (const old of replaced) sectPr.removeChild(old);
 			const reference = makeW(doc, name);
 			setW(reference, 'type', slot);
 			reference.setAttributeNS(REL_NAMESPACE, 'r:id', id);
@@ -105,7 +110,7 @@ export function applySectionEdits(
 	blocks: Block[],
 	sections: SectionProperties[],
 	base: SectionProperties[],
-	/** Relationship ids of header/footer parts created for this save, by part name. */
+	/** Relationship ids of the header and footer parts, by part name. */
 	references: ReadonlyMap<string, string> = new Map(),
 ): void {
 	if (!sections.length) {
