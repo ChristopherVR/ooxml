@@ -69,6 +69,12 @@ export interface ContentControl {
 	dateLocale?: string;
 	/** `w:date/@w:fullDate`, an ISO date-time. */
 	fullDate?: string;
+	/**
+	 * The gallery of a `docPartList` control and its category (empty: every category), once changed
+	 * here; `controlGallery` reads what the control names.
+	 */
+	gallery?: string;
+	galleryCategory?: string;
 	/** The control carries `w:dataBinding`: kept verbatim, its custom XML part is not synchronized. */
 	dataBound?: boolean;
 	/** `w:temporary`: Word removes the control once the user edits it. */

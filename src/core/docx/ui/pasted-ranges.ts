@@ -1,10 +1,13 @@
 import type { Transaction } from 'prosemirror-state';
 
 /** Where a paste among `transactions` put its content, in the document after all of them. */
-export function pastedRanges(transactions: readonly Transaction[]): { from: number; to: number }[] {
+export function pastedRanges(
+	transactions: readonly Transaction[],
+	pasted: (tr: Transaction) => boolean = (tr) => tr.getMeta('uiEvent') === 'paste',
+): { from: number; to: number }[] {
 	const ranges: { from: number; to: number }[] = [];
 	transactions.forEach((tr, at) => {
-		if (tr.getMeta('uiEvent') !== 'paste') return;
+		if (!pasted(tr)) return;
 		tr.steps.forEach((step, index) =>
 			step.getMap().forEach((_from, _to, start, end) => {
 				if (end <= start) return;

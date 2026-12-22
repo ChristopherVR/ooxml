@@ -97,6 +97,8 @@ export interface InsertControllerHost {
 	/** The body's editor; `view` can be a header's, footer's or note's. */
 	bodyView?(): EditorView | undefined;
 	recordsChanges?(): boolean;
+	/** `customization.forceTrackChanges`. */
+	forcesTracking?(): boolean;
 	/** Building blocks shared by every document, for a gallery content control. */
 	sharedGlossary?(): readonly GlossaryEntry[];
 	/** The editable content width in CSS pixels, used to fit inserted pictures. */
@@ -715,6 +717,7 @@ export class InsertController {
 			loadedModel: () => host.loadedModel?.(),
 			bodyView: () => host.bodyView?.(),
 			recordsChanges: () => host.recordsChanges?.() ?? false,
+			forcesTracking: () => host.forcesTracking?.() ?? false,
 			newMediaPartName: (contentType: string) =>
 				(host.newMediaPartName ?? newPicturePartName)(contentType),
 			stage: (partName: string, part: PendingMediaPart) => {

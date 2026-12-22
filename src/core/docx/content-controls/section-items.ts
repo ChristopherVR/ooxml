@@ -44,6 +44,8 @@ export interface SectionItemResult {
 	/** The notes with the copies of the ones a new item refers to. */
 	footnotes?: Note[];
 	endnotes?: Note[];
+	/** The comments on the copied item alone: their ids are on the copy too, to be made new. */
+	copiedComments?: string[];
 	/** The id of each copied table, and the table it copies. */
 	copiedTables: Map<string, string>;
 }
@@ -66,6 +68,19 @@ const paragraphsIn = (blocks: readonly Block[]) => {
 	mapStoryBlocks([...blocks], (paragraph) => (found.push(paragraph), paragraph));
 	return found;
 };
+
+/** The comments whose text is all in `item`, a part of `blocks`. */
+function commentsOnlyIn(item: readonly Block[], blocks: readonly Block[]): Set<string> {
+	const count = (list: readonly Block[]) => {
+		const runs = new Map<string, number>();
+		for (const paragraph of paragraphsIn(list))
+			for (const run of paragraph.runs)
+				for (const id of run.commentIds ?? []) runs.set(id, (runs.get(id) ?? 0) + 1);
+		return runs;
+	};
+	const all = count(blocks);
+	return new Set([...count(item)].flatMap(([id, runs]) => (all.get(id) === runs ? [id] : [])));
+}
 
 /** Whether a vertical merge crosses the item's first or last row. */
 function crossesMerge({ level, from, to }: ItemPlace): boolean {
@@ -231,9 +246,11 @@ export function editSectionItem(
 	const rekey = (key: string) => (key ? `${key}${suffix}` : key);
 	const used = usedControlIds(model, blocks);
 	const notes = noteCopies(model, suffix, used, options);
+	const comments = options.body ? commentsOnlyIn(units.slice(from, to), blocks) : new Set<string>();
 	const env = {
 		used,
 		rekey,
+		comments,
 		copyNote: options.body ? notes.copyNote : () => undefined,
 	};
 	const reset = { ...options, keep: (control: ContentControl) => !data.ofItem(control) };
@@ -256,6 +273,7 @@ export function editSectionItem(
 		blocks: level.replace([...units.slice(0, at), ...copy, ...units.slice(at)]),
 		focus: firstId(copy),
 		...notes.changed,
+		...(comments.size && { copiedComments: [...comments] }),
 		copiedTables,
 	};
 }

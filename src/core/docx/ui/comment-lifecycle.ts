@@ -12,6 +12,12 @@ import { commentThreadsFromDoc, setCommentThreads } from './comment-history';
 import { fromRoom, pastedRanges } from './pasted-ranges';
 import type { Comment } from '../model';
 
+/**
+ * On an edit that puts a copy of content beside it: the ids of the comments that go with the copy,
+ * which get a thread of their own as a pasted comment does.
+ */
+export const COPIED_COMMENTS_META = 'docx-copied-comments';
+
 export type PastedInlineComments = ReadonlyMap<string, readonly number[]>;
 
 /** Comment threads kept outside the document, such as a collaboration room's. */
@@ -81,7 +87,14 @@ function pasteComments(
 	newId: () => string,
 	inline: Map<string, number[]>,
 ): Comment[] | undefined {
-	const ranges = pastedRanges(transactions);
+	const copied = new Set<string>(
+		transactions.flatMap((item) => (item.getMeta(COPIED_COMMENTS_META) as string[]) ?? []),
+	);
+	const ranges = pastedRanges(
+		transactions,
+		(item) =>
+			item.getMeta('uiEvent') === 'paste' || item.getMeta(COPIED_COMMENTS_META) !== undefined,
+	);
 	if (!ranges.length) return undefined;
 	const doc = tr.doc;
 	const inside = new Map<string, number>();
@@ -93,7 +106,7 @@ function pasteComments(
 		const outside = (total.get(id) ?? 0) - count;
 		if (outside <= 0) continue;
 		const thread = threads.find((comment) => comment.id === id);
-		renamed.set(id, outside === count && thread ? newId() : null);
+		renamed.set(id, (outside === count || copied.has(id)) && thread ? newId() : null);
 	}
 	if (!renamed.size) return undefined;
 	const commentMark = doc.type.schema.marks.comment;

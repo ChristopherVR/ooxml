@@ -8,7 +8,7 @@ export type {
 	SectionItemResult,
 } from './section-items';
 export { sectionDataLimits, type SectionDataLimits } from './section-data';
-export { blocksInControls, controlGallery, galleryEntries } from './gallery-control';
+export { blocksInControls, controlGallery, galleryEntries, galleryNames } from './gallery-control';
 export { insertRepeatingSection } from './wrap-section';
 export type { WrapRefusal } from './wrap-section';
 export {

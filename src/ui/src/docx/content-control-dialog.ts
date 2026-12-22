@@ -1,7 +1,11 @@
 import type { EditorView } from 'prosemirror-view';
-import { controlAtSelection, updateControlProperties } from 'ooxml-core/docx/ui';
+import {
+	controlAtSelection,
+	loadRepeatingSections,
+	updateControlProperties,
+} from 'ooxml-core/docx/ui';
 import type { ContentControl, ContentControlLock } from 'ooxml-core/docx';
-import { checkbox, dialogButton, labelled, textInput } from './dialog-fields';
+import { checkbox, dialogButton, labelled, selectOf, textInput } from './dialog-fields';
 import { focusView } from './focus-view';
 import type { FormatDialog } from './font-dialog';
 import { localizeElement, type EditorLocale } from './localization';
@@ -53,6 +57,10 @@ export function createContentControlDialog(getView: () => EditorView | undefined
 	const entriesLabel = labelled('Drop-down list entries (one per line)', entries);
 	const format = textInput();
 	const formatLabel = labelled('Date display format', format);
+	const gallery = selectOf([]);
+	const galleryLabel = labelled('Gallery', gallery);
+	const category = textInput();
+	const categoryLabel = labelled('Category', category);
 	const message = document.createElement('p');
 	message.setAttribute('role', 'status');
 	const cancel = dialogButton('Cancel');
@@ -64,6 +72,8 @@ export function createContentControlDialog(getView: () => EditorView | undefined
 		noEdit.wrapper,
 		entriesLabel,
 		formatLabel,
+		galleryLabel,
+		categoryLabel,
 		message,
 		dialogActions(cancel, ok),
 	];
@@ -92,6 +102,11 @@ export function createContentControlDialog(getView: () => EditorView | undefined
 		else delete next.lock;
 		if (next.kind === 'dropDownList' || next.kind === 'comboBox')
 			next.items = parseListEntries(entries.value, span.control.items);
+		// Empty while the list of galleries is still loading: nothing was chosen then.
+		if (next.kind === 'docPartList' && gallery.value) {
+			next.gallery = gallery.value;
+			next.galleryCategory = category.value.trim();
+		}
 		if (next.kind === 'date' && format.value.trim()) next.dateFormat = format.value.trim();
 		view.dispatch(updateControlProperties(view.state, span, next));
 		hide();
@@ -125,6 +140,26 @@ export function createContentControlDialog(getView: () => EditorView | undefined
 			entries.value = (target?.items ?? []).map((item) => item.display).join('\n');
 			formatLabel.hidden = target?.kind !== 'date';
 			format.value = target?.dateFormat ?? '';
+			const own = target;
+			const isGallery = own?.kind === 'docPartList';
+			galleryLabel.hidden = categoryLabel.hidden = !isGallery;
+			gallery.replaceChildren();
+			category.value = '';
+			if (own && isGallery)
+				void loadRepeatingSections().then(
+					({ controlGallery, galleryNames }) => {
+						if (target !== own) return;
+						const current = controlGallery(own);
+						gallery.replaceChildren(
+							...[...new Set([current.gallery, ...galleryNames])].map(
+								(name) => new Option(name, name),
+							),
+						);
+						gallery.value = current.gallery;
+						if (!category.value) category.value = current.category ?? '';
+					},
+					() => (galleryLabel.hidden = categoryLabel.hidden = true),
+				);
 			setDialogOpen(element, true);
 			title.focus();
 		},

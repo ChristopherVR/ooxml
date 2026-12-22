@@ -443,4 +443,23 @@ describe('a building block of a hostile file', () => {
 		} else expect(notice(editor)).toContain('no building blocks');
 		expect(performance.now() - started).toBeLessThan(10_000);
 	});
+
+	it('changes the gallery and category in the properties dialog', async () => {
+		const editor = await open(p(gallery(run('Pick'))));
+		caretIn(viewOf(editor), 'Pick');
+		coreOf(editor).formatDialogs.open('contentControl');
+		const dialog = () =>
+			editor.shadowRoot!.querySelector<HTMLElement>('.dve-content-control-dialog')!;
+		await vi.waitFor(() => expect(dialog().querySelectorAll('option').length).toBeGreaterThan(9));
+		const select = dialog().querySelector('select')!;
+		expect(select.value).toBe('Quick Parts');
+		select.value = 'AutoText';
+		dialog().querySelector<HTMLInputElement>('input[aria-label="Category"]')!.value = 'General';
+		[...dialog().querySelectorAll('button')].find((b) => b.textContent === 'OK')!.click();
+		caretIn(viewOf(editor), 'Pick');
+		expect(await list_(editor)).toEqual(['Greeting']);
+		expect((await saved(editor)).xml).toContain(
+			'<w:docPartList><w:docPartGallery w:val="AutoText"/><w:docPartCategory w:val="General"/></w:docPartList>',
+		);
+	});
 });

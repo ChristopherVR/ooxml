@@ -212,15 +212,16 @@ measured in Word 16 (the header of `section-items.test.ts` lists it):
 - The text outside the controls is copied. The innermost controls are emptied: they show their
   placeholder, a check box is cleared, a picture control shows the placeholder picture. A control
   that holds another keeps its text, and a nested section keeps its first item.
-- Every copied control has a new id. Bookmarks, permission ranges and comments stay with the source
-  item only (Word copies the comments), drawings get new ids on save, and a footnote or endnote is
+- Every copied control has a new id. Bookmarks and permission ranges stay with the source item only.
+  A comment that is on the item alone is copied with its replies, as Word does; one that also covers
+  text outside the item stays off the copy. Drawings get new ids on save, and a footnote or endnote is
   copied as a note of its own. Pending revisions are taken as accepted in the copy.
 - Nothing changes, and a message says why, when the section has
   `w15:doNotAllowInsertDeleteSection`, a control around it is content-locked, the item to delete is
   the last one, content-locked or holds a control that cannot be deleted, a merged cell runs past
   the rows, the table's structure cannot be edited, the item is in a table cell that also holds a
-  nested table, or Track Changes is on. Word 16 records no
-  revision of an added or deleted item, so it could be neither reviewed nor rejected.
+  nested table, or every change must be recorded (tracked changes protection, `forceTrackChanges`).
+- While Track Changes is on, no revision of an added or deleted item is recorded, as in Word 16.
 
 A section bound to custom XML (`w15:dataBinding` or `w:dataBinding`) is kept in step when the
 document is saved (`section-binding.ts`): the item's node is added as an empty copy of the one
@@ -245,7 +246,7 @@ forbids deleting that control.
 Building block gallery inserts a control that lists Quick Parts (`w:docPartList`). A click in its
 prompt, or Choose Building Block in the context menu, lists the entries of the gallery and category
 the control names: those of the document's glossary part, then the host's shared ones
-(`buildingBlocksStore`). Word's own templates are not available to the editor, so their entries are
+(`buildingBlocksStore`). Developer > Properties changes the gallery and category. Word's own templates are not available to the editor, so their entries are
 not listed. An entry of one paragraph goes in as text. One of several paragraphs or a table goes in
 as blocks, with the control around them, when the control fills its paragraph; otherwise a message
 says why not, as it does while Track Changes is on. An entry of the document's glossary part is

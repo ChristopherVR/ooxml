@@ -47,8 +47,16 @@ const GALLERIES: Readonly<Record<string, string>> = {
 	custom5: 'Custom 5',
 };
 
+/** The galleries a control can name, as `w:docPartGallery` holds them. */
+export const galleryNames: readonly string[] = Object.values(GALLERIES);
+
 /** The gallery a control names (Quick Parts when it names none), and its category when it has one. */
 export function controlGallery(control: ContentControl): { gallery: string; category?: string } {
+	if (control.gallery !== undefined)
+		return {
+			gallery: control.gallery,
+			...(control.galleryCategory && { category: control.galleryCategory }),
+		};
 	const list = child(controlProperties(control), 'docPartList', WORD_NS);
 	const value = (local: string) => {
 		const element = child(list, local, WORD_NS);

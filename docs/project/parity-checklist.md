@@ -2714,12 +2714,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and the privacy flag cannot be turned off.
 - [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the
       document's and the host's shared building blocks, not those of the user's Word templates or
-      Word's built-in ones, and its gallery and category cannot be changed in the properties
-      dialog; a document's building block goes in without its pictures, link targets, notes and
-      comments, which a notice says. Open for repeating sections: an item cannot
-      be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
-      comment on an item is not copied with it (Word copies it), and a bound section inside another
-      bound section, or one whose data another control shows, is refused, as is a section in a table
+      Word's built-in ones; a document's building block goes in without its pictures, link targets, notes and
+      comments, which a notice says. Open for repeating sections: a comment that also covers text
+      outside the item stays off the copy (Word not measured), items cannot be added or deleted where
+      every change must be recorded (`forceTrackChanges`, tracked changes protection), and a bound
+      section inside another bound section, or one whose data another control shows, is refused, as is a section in a table
       cell that also holds a nested table. A bound section cannot be saved while an item is split
       by another (one of its paragraphs dragged into the other item). A bookmark marker between two blocks stays in its place
       when they change order, so a bookmark over two swapped items ends before it starts (an

@@ -6,13 +6,16 @@ import type { Block, DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import {
 	CONTROL_EDIT_META,
 	controlsOf,
+	COPIED_COMMENTS_META,
 	deletesLocked,
+	forcesTrackChanges,
 	isSharedDocument,
 	loadRepeatingSections,
 	placeForControl,
 	RESTRUCTURE_TABLE_META,
 	sharedNoteId,
 	swapInline,
+	UNRECORDED_META,
 	withControls,
 	wordYjsPluginKey,
 	type SectionItemEdit,
@@ -48,6 +51,8 @@ export interface RepeatingSectionsHost {
 	bodyView?(): EditorView | undefined;
 	/** Whether edits are recorded as tracked changes. */
 	recordsChanges?(): boolean;
+	/** `customization.forceTrackChanges`: nothing changes without being recorded. */
+	forcesTracking?(): boolean;
 	newMediaPartName(contentType: string): string;
 	stage(partName: string, part: PendingMediaPart): void;
 	locale: EditorLocale;
@@ -130,6 +135,8 @@ function show(
 	focus: string | undefined,
 	host: RepeatingSectionsHost,
 	tables: ReadonlyMap<string, string> = new Map(),
+	/** An item added or deleted: no revision is recorded, and these comments go with the copy. */
+	item?: { comments: string[] },
 ): boolean {
 	const { state } = view;
 	const before: readonly Block[] = story.blocks;
@@ -170,6 +177,7 @@ function show(
 	// Controls put around blocks move nothing: the selection stays.
 	else if (tr.doc.content.size === state.doc.content.size)
 		tr.setSelection(Selection.fromJSON(tr.doc, state.selection.toJSON()));
+	if (item) tr.setMeta(UNRECORDED_META, true).setMeta(COPIED_COMMENTS_META, item.comments);
 	const history = wordYjsPluginKey.getState(state);
 	history?.stopCapturing();
 	view.dispatch(
@@ -206,8 +214,10 @@ export async function editRepeatingItem(
 	const selection = selectionIn(view.state.doc, target);
 	const item = selection && host.tools.repeatingItemAt({ selection });
 	if (!item) return false;
-	// Word records no revision of an added or deleted item, so nobody could review or reject it.
-	if (host.recordsChanges?.()) return refuse('Turn off Track Changes to add or delete items.');
+	// Word records no revision of an added or deleted item: where every change must be recorded,
+	// nobody could review or reject it.
+	if (host.forcesTracking?.() || forcesTrackChanges(host.model().protection))
+		return refuse('Turn off Track Changes to add or delete items.');
 	if (item.lockedTable) return refuse('The rows of this table cannot be changed.');
 	const story = storyOf(view, host);
 	const partName = host.newMediaPartName('image/png');
@@ -223,7 +233,7 @@ export async function editRepeatingItem(
 	});
 	if (!result) return false;
 	if (typeof result === 'string') return refuse(REASONS[result]);
-	const { blocks, footnotes, endnotes, focus, copiedTables } = result;
+	const { blocks, footnotes, endnotes, focus, copiedTables, copiedComments = [] } = result;
 	if (JSON.stringify(blocks).includes(partName))
 		host.stage(partName, { bytes: placeholderPicturePng(), contentType: 'image/png' });
 	const next = {
@@ -232,7 +242,9 @@ export async function editRepeatingItem(
 		...(footnotes && { footnotes }),
 		...(endnotes && { endnotes }),
 	};
-	const shown = show(view, story, next, focus, host, copiedTables);
+	const shown = show(view, story, next, focus, host, copiedTables, {
+		comments: copiedComments,
+	});
 	host.tools.focusView(view);
 	return shown;
 }

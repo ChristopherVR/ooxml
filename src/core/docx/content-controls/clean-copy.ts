@@ -11,6 +11,8 @@ export interface CleanCopyEnvironment extends CopyEnvironment {
 	rekey(id: string): string;
 	/** The id of a copy of a note; undefined drops the reference. */
 	copyNote(reference: NonNullable<TextRun['noteReference']>): string | undefined;
+	/** The comments that stay on the copy, for the caller to give new ids (none without it). */
+	comments?: ReadonlySet<string>;
 }
 
 function ownImage(image: InlineImage): InlineImage {
@@ -21,11 +23,13 @@ function ownImage(image: InlineImage): InlineImage {
 export function cleanCopy(paragraph: Paragraph, env: CleanCopyEnvironment): Paragraph {
 	const { bookmarks: _b, bookmarkAnchors: _a, permissions: _p, ...rest } = paragraph;
 	const runs = paragraph.runs.flatMap((source): TextRun[] => {
-		const { commentIds, fieldInstanceId, ...kept } = source;
+		const { commentIds: held, fieldInstanceId, ...kept } = source;
+		const commentIds = held?.filter((id) => env.comments?.has(id));
 		// A zero-width comment anchor is nothing without its comment.
-		if (commentIds && Object.keys(kept).length === 1 && !kept.text) return [];
+		if (held && !commentIds?.length && Object.keys(kept).length === 1 && !kept.text) return [];
 		const run: TextRun = {
 			...kept,
+			...(commentIds?.length && { commentIds }),
 			...(fieldInstanceId !== undefined && { fieldInstanceId: env.rekey(fieldInstanceId) }),
 			...(kept.image && { image: ownImage(kept.image) }),
 		};
@@ -33,11 +37,13 @@ export function cleanCopy(paragraph: Paragraph, env: CleanCopyEnvironment): Para
 		const id = env.copyNote(run.noteReference);
 		return id === undefined ? [] : [{ ...run, noteReference: { ...run.noteReference, id } }];
 	});
+	// A comment is on the text of the body, not on that of a text box in it.
+	const { comments: _comments, ...inBox } = env;
 	return mapMergeTextBoxes({ ...rest, runs: runs.length ? runs : [{ text: '' }] }, (blocks) =>
 		freshControls(
 			mapStoryBlocks(
 				blocks,
-				(inner) => ({ ...cleanCopy(inner, env), id: env.rekey(inner.id) }),
+				(inner) => ({ ...cleanCopy(inner, inBox), id: env.rekey(inner.id) }),
 				env.rekey,
 			),
 			env,

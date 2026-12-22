@@ -337,20 +337,67 @@ describe('repeating section items in the editor', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
-	it('refuses while changes are tracked, with the reason', async () => {
-		const editor = await open(
-			await file(section(item(p('Ada')) + item(p('Bob'))), {
+	it('records no revision of an item while changes are tracked, as Word does', async () => {
+		const tracked = () =>
+			file(section(item(p('Ada')) + item(p('Bob'))), {
 				'word/settings.xml': `<w:settings xmlns:w="${W}"><w:trackRevisions/></w:settings>`,
 				'word/_rels/document.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/settings" Target="settings.xml"/></Relationships>`,
-			}),
-		);
+			});
+		const editor = await open(await tracked());
 		expect(coreOf(editor).recordsChanges()).toBe(true);
 		const view = viewOf(editor);
-		caretIn(view, 'Ada');
-		const { doc } = view.state;
+		caretIn(view, 'Bob');
 		await choose(editor, 'repeating-after');
-		expect(notice(editor)).toBe('Turn off Track Changes to add or delete items.');
-		expect(view.state.doc).toBe(doc);
+		expect(texts(view)).toEqual(['Ada', 'Bob', 'Bob', 'After']);
+		caretIn(view, 'Ada');
+		await choose(editor, 'repeating-delete');
+		expect(texts(view)).toEqual(['Bob', 'Bob', 'After']);
+		const { xml } = await xmlOf(editor);
+		expect(xml).not.toMatch(/<w:(ins|del) /);
+		expect(coreOf(editor).recordsChanges()).toBe(true);
+
+		const forced = await open(await tracked());
+		forced.customization = { forceTrackChanges: true };
+		caretIn(viewOf(forced), 'Ada');
+		const { doc } = viewOf(forced).state;
+		await choose(forced, 'repeating-after');
+		expect(notice(forced)).toBe('Turn off Track Changes to add or delete items.');
+		expect(viewOf(forced).state.doc).toBe(doc);
+	});
+
+	it('copies the comments that are on the item alone, and undoes both at once', async () => {
+		const mark = (id: number, kind: string) => `<w:commentRange${kind} w:id="${id}"/>`;
+		const reference = (id: number) => `<w:r><w:commentReference w:id="${id}"/></w:r>`;
+		const comment = (id: number, text: string) =>
+			`<w:comment w:id="${id}" w:author="Ann">${p(text)}</w:comment>`;
+		const body =
+			sdt(
+				'<w15:repeatingSection/>',
+				item(
+					`<w:p>${mark(0, 'Start')}${run('Ada')}${mark(0, 'End')}${reference(0)}${mark(1, 'Start')}${run(' x')}</w:p>`,
+				),
+			) + `<w:p>${run('Out')}${mark(1, 'End')}${reference(1)}</w:p>`;
+		const editor = await open(
+			await file(body, {
+				'word/comments.xml': `<w:comments xmlns:w="${W}">${comment(0, 'Mine')}${comment(1, 'Wide')}</w:comments>`,
+				'word/_rels/document.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/comments" Target="comments.xml"/></Relationships>`,
+			}),
+		);
+		const view = viewOf(editor);
+		caretIn(view, 'Ada');
+		await choose(editor, 'repeating-after');
+		const counts = async () => {
+			const { zip, xml } = await xmlOf(editor);
+			const comments = await zip.file('word/comments.xml')!.async('string');
+			return [
+				comments.match(/Mine</g)?.length,
+				comments.match(/Wide</g)?.length,
+				xml.match(/<w:commentRangeStart /g)?.length,
+			];
+		};
+		expect(await counts()).toEqual([2, 1, 3]);
+		undo(view.state, view.dispatch);
+		expect(await counts()).toEqual([1, 1, 2]);
 	});
 
 	it('changes nothing in a protected document', async () => {

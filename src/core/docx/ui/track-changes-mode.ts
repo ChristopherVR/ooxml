@@ -48,6 +48,16 @@ export const REMOTE_TRANSACTION_META = 'dve-remote';
  */
 export const DERIVED_TRANSACTION_META = 'dve-derived';
 
+/**
+ * An edit Word makes without a revision while changes are tracked (a repeating section item added
+ * or deleted). Unlike a replay it is still held to the document's protection.
+ */
+export const UNRECORDED_META = 'dve-unrecorded';
+const unrecorded = (tr: Transaction): boolean =>
+	Boolean(
+		((tr.getMeta('appendedTransaction') as Transaction | undefined) ?? tr).getMeta(UNRECORDED_META),
+	);
+
 const isNotePartsStep = (step: Step) => step instanceof DocAttrStep && step.attr === 'noteParts';
 
 function withMark(fragment: Fragment, mark: Mark): Fragment {
@@ -271,6 +281,7 @@ export function trackChangesPlugin(
 				transactions.some(
 					(tr) =>
 						isHistoryTransaction(tr) ||
+						unrecorded(tr) ||
 						tr.getMeta(trackChangesPluginKey) ||
 						tr.getMeta(REMOTE_TRANSACTION_META),
 				)

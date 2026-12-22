@@ -250,6 +250,22 @@ export function patchContentControl(doc: XmlDocument, sdt: XmlElement, control: 
 			control.dateLocale !== current.dateLocale)
 	)
 		writeDate(doc, sdtPr, control);
+	if (control.kind === 'docPartList') writeGallery(doc, sdtPr, control);
+}
+
+/** The gallery and category chosen for a building block gallery control. */
+function writeGallery(doc: XmlDocument, sdtPr: XmlElement, control: ContentControl): void {
+	const list = first(sdtPr, 'docPartList');
+	if (!list || typeof control.gallery !== 'string') return;
+	const values = { docPartGallery: control.gallery, docPartCategory: control.galleryCategory };
+	// `CT_SdtDocPart` (ECMA-376 Part 1, 17.5.2.12): the gallery, the category, then `docPartUnique`.
+	for (const [local, value] of Object.entries(values).reverse()) {
+		for (const old of children(list, local)) list.removeChild(old);
+		if (typeof value !== 'string' || !value) continue;
+		const element = makeW(doc, local);
+		element.setAttributeNS(WORD_NS, 'w:val', value);
+		list.insertBefore(element, list.firstChild);
+	}
 }
 
 /**
