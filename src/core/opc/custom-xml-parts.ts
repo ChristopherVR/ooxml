@@ -1,6 +1,8 @@
 import type JSZip from 'jszip';
 import { createOfficeGuid } from '../crypto/uuid';
+import { escapeXmlAttr } from './signature/xml-utils';
 import { parseXml, type XmlElement } from '../xml/index';
+import { CUSTOM_XML_PART_LIMIT } from './custom-xml-limit';
 import {
 	ensureContentTypeOverride,
 	ensureRelationship,
@@ -26,8 +28,6 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const STRICT_REL = 'http://purl.oclc.org/ooxml/officeDocument/relationships';
 const DATASTORE = 'http://schemas.openxmlformats.org/officeDocument/2006/customXml';
 const PROPS_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.customXmlProperties+xml';
-/** The largest custom XML part an edit writes, in UTF-16 code units. */
-export const CUSTOM_XML_PART_LIMIT = 1_000_000;
 
 export interface CustomXmlPart {
 	part: string;
@@ -152,14 +152,15 @@ export async function addCustomXmlPart(
 		number++;
 	const part = `customXml/item${number}.xml`;
 	const propsPart = `customXml/itemProps${number}.xml`;
-	const uri = namespace.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;').replace(/</gu, '&lt;');
 	zip.file(part, xml);
 	zip.file(
 		propsPart,
-		`<?xml version="1.0" encoding="UTF-8" standalone="no"?><ds:datastoreItem xmlns:ds="${DATASTORE}" ds:itemID="${storeId}"><ds:schemaRefs><ds:schemaRef ds:uri="${uri}"/></ds:schemaRefs></ds:datastoreItem>`,
+		`<?xml version="1.0" encoding="UTF-8" standalone="no"?><ds:datastoreItem xmlns:ds="${DATASTORE}" ds:itemID="${escapeXmlAttr(storeId)}"><ds:schemaRefs><ds:schemaRef ds:uri="${escapeXmlAttr(namespace)}"/></ds:schemaRefs></ds:datastoreItem>`,
 	);
 	const ownerRels = relationshipsPartFor(owner);
-	const strict = (await text(zip, ownerRels))?.includes(STRICT_REL);
+	const strict = [...parseRelationships(await text(zip, ownerRels)).values()].some((rel) =>
+		rel.type.startsWith(`${STRICT_REL}/`),
+	);
 	const base = strict ? STRICT_REL : REL;
 	const relationshipId = await ensureRelationship(
 		zip,

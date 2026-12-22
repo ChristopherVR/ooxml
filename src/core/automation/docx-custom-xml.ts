@@ -18,7 +18,7 @@ import {
 } from '../opc/custom-xml-parts';
 import { openZip } from '../opc/zip-limits';
 
-export { CUSTOM_XML_PART_LIMIT } from '../opc/custom-xml-parts';
+export { CUSTOM_XML_PART_LIMIT } from '../opc/custom-xml-limit';
 
 /**
  * Headless Word custom XML parts (`customXml/itemN.xml`), shared by MCP and others: the data an

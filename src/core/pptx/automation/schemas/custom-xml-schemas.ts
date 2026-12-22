@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CUSTOM_XML_PART_LIMIT } from '../../../opc/custom-xml-parts';
+import { CUSTOM_XML_PART_LIMIT } from '../../../opc/custom-xml-limit';
 
 const scope = {
 	slideIndex: z

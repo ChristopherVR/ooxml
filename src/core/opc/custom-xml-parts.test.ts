@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 
+import { CUSTOM_XML_PART_LIMIT } from './custom-xml-limit';
 import {
-	CUSTOM_XML_PART_LIMIT,
 	addCustomXmlPart,
 	parseCustomXml,
 	readCustomXmlParts,
