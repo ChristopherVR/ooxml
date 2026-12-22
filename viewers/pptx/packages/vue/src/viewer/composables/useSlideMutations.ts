@@ -1,4 +1,9 @@
-import { applyMotionPathPreset, mergeSlidePatch, notesSlideIndex } from 'ooxml-ui/pptx';
+import {
+	applyMotionPathPreset,
+	mergeSlidePatch,
+	notesSlideIndex,
+	pendingSlidesIntact,
+} from 'ooxml-ui/pptx';
 import type { AnimationApplyGroup } from 'ooxml-ui/pptx';
 import type {
 	PptxAnimationPreset,
@@ -31,13 +36,22 @@ export interface UseSlideMutationsInput {
 export function useSlideMutations(input: UseSlideMutationsInput) {
 	const { slides, activeSlideIndex, activeSlide, pushHistory, selectedElements } = input;
 
+	/** One undo step, unless `next` reached a slide that has not parsed yet: that write is refused. */
+	function commit(next: PptxSlide[]): boolean {
+		const lands = pendingSlidesIntact(next);
+		if (lands) {
+			pushHistory();
+		}
+		slides.value = next;
+		return lands;
+	}
+
 	function onNotesUpdate(notes: string, segments?: TextSegment[], target?: number | string): void {
 		const index = notesSlideIndex(slides.value, target, activeSlideIndex.value);
 		const slide = slides.value[index];
 		if (!slide) {
 			return;
 		}
-		pushHistory();
 		const nextSlides = slides.value.slice();
 		// Segments carry the formatting; an empty list means plain or cleared notes.
 		nextSlides[index] = {
@@ -47,8 +61,9 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 				? {}
 				: { notesSegments: segments.length > 0 ? segments : undefined }),
 		};
-		slides.value = nextSlides;
-		input.onNotesChanged?.(notes);
+		if (commit(nextSlides)) {
+			input.onNotesChanged?.(notes);
+		}
 	}
 
 	/** Toggle the hidden flag on the slide at `index` (from the rail context menu). */
@@ -57,10 +72,9 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 		if (!slide) {
 			return;
 		}
-		pushHistory();
 		const nextSlides = slides.value.slice();
 		nextSlides[index] = { ...slide, hidden: !slide.hidden };
-		slides.value = nextSlides;
+		commit(nextSlides);
 	}
 
 	/** Apply a transition (or clear it) on the active slide, from the SlideInspector. */
@@ -70,10 +84,9 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 		if (!slide) {
 			return;
 		}
-		pushHistory();
 		const nextSlides = slides.value.slice();
 		nextSlides[index] = { ...slide, transition };
-		slides.value = nextSlides;
+		commit(nextSlides);
 	}
 
 	/** Merge a partial patch (e.g. background colour/image) into the active slide. */
@@ -83,10 +96,9 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 		if (!slide) {
 			return;
 		}
-		pushHistory();
 		const nextSlides = slides.value.slice();
 		nextSlides[index] = mergeSlidePatch(slide, patch);
-		slides.value = nextSlides;
+		commit(nextSlides);
 	}
 
 	/** Merge a partial transition patch into the active slide (Transitions ribbon). */
@@ -98,8 +110,7 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 	/** Copy the active slide's transition onto every slide (Apply To All). */
 	function onApplyTransitionToAll(): void {
 		const transition = activeSlide.value?.transition;
-		pushHistory();
-		slides.value = slides.value.map((slide) => ({ ...slide, transition }));
+		commit(slides.value.map((slide) => ({ ...slide, transition })));
 	}
 
 	/** Replace the active slide's animation list (history-aware). */
@@ -112,10 +123,9 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 		if (!slide) {
 			return;
 		}
-		pushHistory();
 		const nextSlides = slides.value.slice();
 		nextSlides[index] = { ...slide, animations, ...timing };
-		slides.value = nextSlides;
+		commit(nextSlides);
 	}
 
 	/**

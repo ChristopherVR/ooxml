@@ -279,14 +279,24 @@ export class EditorStateService {
 		newSlides: readonly PptxSlide[],
 		label = this.t('pptx.undoAction.replace'),
 	): void {
-		if (!pendingSlidesIntact(newSlides)) {
-			// It reached a slide that has not parsed yet: refused, with a notice, and no step.
-			this.slides.set(newSlides);
+		if (this.refused(newSlides)) {
 			return;
 		}
 		this.history.record(this.captureSnapshot(), label);
 		this.slides.set(newSlides.map(cloneSlide));
 		this.dirty.set(true);
+	}
+
+	/**
+	 * Whether `next` reached a slide that has not parsed yet. The setter refuses it with a notice,
+	 * so it is no undo step, and Redo stays.
+	 */
+	private refused(next: readonly PptxSlide[]): boolean {
+		if (pendingSlidesIntact(next)) {
+			return false;
+		}
+		this.slides.set(next);
+		return true;
 	}
 
 	private async hydrateInsertedSlideLayout(index: number, id: string, path: string): Promise<void> {
@@ -997,8 +1007,12 @@ export class EditorStateService {
 		if (!slides[slideIndex]) {
 			return;
 		}
+		const next = slides.map((s, i) => (i === slideIndex ? mergeSlidePatch(s, patch) : s));
+		if (this.refused(next)) {
+			return;
+		}
 		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.slideProperties'));
-		this.slides.set(slides.map((s, i) => (i === slideIndex ? mergeSlidePatch(s, patch) : s)));
+		this.slides.set(next);
 		this.dirty.set(true);
 	}
 
@@ -1110,8 +1124,12 @@ export class EditorStateService {
 		if (!request.copies.length) {
 			return;
 		}
+		const next = insertSlidePaste(this.slides(), request);
+		if (this.refused(next)) {
+			return;
+		}
 		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.duplicateSlide'));
-		this.slides.set(insertSlidePaste(this.slides(), request));
+		this.slides.set(next);
 		this.templateElementsBySlideId.set(
 			applySlidePasteTemplates(this.templateElementsBySlideId(), request),
 		);
@@ -1124,11 +1142,14 @@ export class EditorStateService {
 		if (!slides[index]) {
 			return;
 		}
-		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.duplicateSlide'));
 		const id = this.newId();
 		const copy: PptxSlide = { ...duplicateSlide(slides[index], slides.length + 1), id, rId: id };
 		const next = [...slides];
 		next.splice(index + 1, 0, copy);
+		if (this.refused(next)) {
+			return;
+		}
+		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.duplicateSlide'));
 		this.slides.set(this.renumber(next));
 		this.dirty.set(true);
 	}

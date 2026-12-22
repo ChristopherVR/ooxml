@@ -1,6 +1,7 @@
 import {
 	createBlankSlide,
 	makeSlideId,
+	pendingSlidesIntact,
 	remapZoomTargets,
 	insertSlidePaste,
 	applySlidePasteTemplates,
@@ -51,6 +52,15 @@ export interface UseSlideOperationsResult {
 export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOperationsResult {
 	const { slides, activeSlideIndex, pushHistory } = input;
 
+	/** `next` reached a slide that has not parsed yet: the write is refused, so it is no step. */
+	const refused = (next: PptxSlide[]): boolean => {
+		if (pendingSlidesIntact(next)) {
+			return false;
+		}
+		slides.value = next;
+		return true;
+	};
+
 	const addSlide = (afterIndex = activeSlideIndex.value): void => {
 		pushHistory();
 		const next = [...slides.value];
@@ -75,7 +85,6 @@ export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOper
 		if (index < 0 || index >= slides.value.length) {
 			return;
 		}
-		pushHistory();
 		const source = slides.value[index];
 		const copy: PptxSlide = {
 			...duplicateCoreSlide(source, slides.value.length + 1),
@@ -83,6 +92,10 @@ export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOper
 		};
 		const next = [...slides.value];
 		next.splice(index + 1, 0, copy);
+		if (refused(next)) {
+			return;
+		}
+		pushHistory();
 		slides.value = next;
 		activeSlideIndex.value = index + 1;
 	};
@@ -104,8 +117,12 @@ export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOper
 		if (!request.copies.length) {
 			return;
 		}
+		const next = insertSlidePaste(slides.value, request);
+		if (refused(next)) {
+			return;
+		}
 		pushHistory();
-		slides.value = insertSlidePaste(slides.value, request);
+		slides.value = next;
 		if (input.templateElementsBySlideId) {
 			input.templateElementsBySlideId.value = applySlidePasteTemplates(
 				input.templateElementsBySlideId.value,

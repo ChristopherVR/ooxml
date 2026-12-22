@@ -1,4 +1,5 @@
 import {
+	pendingSlidesIntact,
 	armEditorKeyboard,
 	createSaveRevisionController,
 	announceSlideObject,
@@ -959,6 +960,11 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		},
 		commitSlides(slides, currentSlide = store.get().currentSlide) {
 			if (!store.get().editable) {
+				return;
+			}
+			// It reached a slide that has not parsed yet: the store refuses it, so it is no step.
+			if (!pendingSlidesIntact(slides)) {
+				store.set({ slides });
 				return;
 			}
 			ops.pushHistory();

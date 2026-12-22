@@ -2,6 +2,7 @@ import {
 	buildSlideTemplateSlide,
 	createBlankSlide,
 	makeSlideId,
+	pendingSlidesIntact,
 	placeInsertedLayout,
 	resetSlideLayoutPath,
 	templateSchemeFromTheme,
@@ -153,7 +154,6 @@ export function createSlideActions(deps: SlideActionsDeps): SlideActions {
 			if (!state.editable || !source) {
 				return;
 			}
-			ops.pushHistory();
 			const insertAt = state.currentSlide + 1;
 			const copy = { ...duplicateSlide(source, state.slides.length + 1), id: makeSlideId() };
 			const sourceTemplate = state.templateElementsBySlideId[source.id] ?? [];
@@ -162,6 +162,12 @@ export function createSlideActions(deps: SlideActionsDeps): SlideActions {
 				copy,
 				...state.slides.slice(insertAt),
 			]);
+			// The slide has not parsed yet: the store refuses the copy, so it is no step.
+			if (!pendingSlidesIntact(slides)) {
+				store.set({ slides });
+				return;
+			}
+			ops.pushHistory();
 			store.set({
 				slides,
 				templateElementsBySlideId: {

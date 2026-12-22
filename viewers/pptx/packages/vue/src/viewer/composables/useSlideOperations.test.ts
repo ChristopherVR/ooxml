@@ -1,4 +1,4 @@
-import { captureSlideClipboard, createSlidePaste } from 'ooxml-ui/pptx';
+import { captureSlideClipboard, createSlidePaste, pendingSlide } from 'ooxml-ui/pptx';
 // oxlint-disable react-hooks/rules-of-hooks
 import type { ChartPptxElement, PptxSlide } from 'pptx-viewer-core';
 import { createChartElement } from 'pptx-viewer-core';
@@ -28,6 +28,18 @@ describe('useSlideOperations', () => {
 		expect(pushHistory).toHaveBeenCalledOnce();
 		expect(slides.value.map((item) => item.sourceSlideId)).toStrictEqual([undefined, 'a', 'b']);
 		expect(activeSlideIndex.value).toBe(1);
+	});
+	it('takes no undo step for a copy of a slide that has not parsed', () => {
+		const pending = pendingSlide(1);
+		const { slides, activeSlideIndex, pushHistory, ops } = setup([makeSlide('a', 1), pending]);
+		ops.duplicateSlide(1);
+		ops.pasteSlides({ copies: [{ ...pending }], insertAt: 2 } as unknown as Parameters<
+			typeof ops.pasteSlides
+		>[0]);
+		expect(pushHistory).not.toHaveBeenCalled();
+		// The write itself reaches the guarded list, which refuses it with a notice.
+		expect(slides.value.length).toBeGreaterThan(2);
+		expect(activeSlideIndex.value).toBe(0);
 	});
 	describe('addSlide', () => {
 		it('increases the slide count and snapshots history', () => {
