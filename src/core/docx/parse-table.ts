@@ -8,7 +8,7 @@ import type {
 	TableLook,
 	TableRowProperties,
 } from './table-model';
-import type { Paragraph, Revision, Table } from './model';
+import type { Block, Paragraph, Revision, Table } from './model';
 import { children, first, getW, type XmlElement, WORD_NS } from './xml';
 import { parseCellRevision } from './table-cell-revisions';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
@@ -104,10 +104,12 @@ function parseCell(
 ): TableCell {
 	const props = first(cell, 'tcPr');
 	const paragraphs: Paragraph[] = [];
-	const elements: XmlElement[] = [];
+	const blocks: Block[] = [];
+	const nested: NestedTablePreview[] = [];
 	const bookmarks = blockBookmarkReader();
-	for (const { element, control: paragraphControl, outer } of flatChildren(cell, [
+	for (const { element, control: around, outer } of flatChildren(cell, [
 		'p',
+		'tbl',
 		'bookmarkStart',
 		'bookmarkEnd',
 	])) {
@@ -119,12 +121,20 @@ function parseCell(
 			readBlockBookmarkEnd(element, paragraphs.at(-1));
 			continue;
 		}
-		const paragraph = parseParagraph(element, `${id}p${paragraphs.length}`);
-		if (paragraphControl) paragraph.contentControl = paragraphControl;
-		if (outer) paragraph.outerContentControls = outer.map((entry) => entry.control);
-		bookmarks.block(paragraph);
-		paragraphs.push(paragraph);
-		elements.push(element);
+		let block: Block;
+		if (element.localName === 'tbl') {
+			block = parseTable(element, `${id}-nested${nested.length}`, parseParagraph);
+			// A table in a cell is always edited through the merge-aware structure editors.
+			markRestructurable(block, element);
+			nested.push(nestedPreview(element));
+		} else {
+			block = parseParagraph(element, `${id}p${paragraphs.length}`);
+			bookmarks.block(block);
+			paragraphs.push(block);
+		}
+		if (around) block.contentControl = around;
+		if (outer) block.outerContentControls = outer.map((entry) => entry.control);
+		blocks.push(block);
 	}
 	bookmarks.end();
 	const result: TableCell = { paragraphs };
@@ -173,32 +183,9 @@ function parseCell(
 	if (cellFormatRevision) result.formatRevision = cellFormatRevision;
 	const cellRevision = parseCellRevision(props);
 	if (cellRevision) result.cellRevision = cellRevision;
-	const nested = children(cell, 'tbl').map(nestedPreview);
-	if (nested.length) result.nestedTables = nested;
 	if (nested.length) {
-		let tableIndex = 0;
-		// A paragraph in a content control comes where its outermost control is in the cell.
-		const inCell = elements.map((element) => {
-			let top = element;
-			while (top.parentNode !== cell) top = top.parentNode as XmlElement;
-			return top;
-		});
-		result.sourceBlocks = Array.from(cell.childNodes).flatMap(
-			(child): import('./model').Block[] => {
-				if (child.nodeType !== 1) return [];
-				const element = child as XmlElement;
-				if (element.namespaceURI !== WORD_NS) return [];
-				if (element.localName === 'p' || element.localName === 'sdt')
-					return result.paragraphs.filter((_, index) => inCell[index] === element);
-				if (element.localName === 'tbl') {
-					const inner = parseTable(element, `${id}-nested${tableIndex++}`, parseParagraph);
-					// A table in a cell is always edited through the merge-aware structure editors.
-					markRestructurable(inner, element);
-					return [inner];
-				}
-				return [];
-			},
-		);
+		result.nestedTables = nested;
+		result.sourceBlocks = blocks;
 	}
 	return result;
 }

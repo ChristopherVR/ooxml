@@ -17,6 +17,8 @@ export interface Level {
 	chains: (readonly ContentControl[])[];
 	/** The blocks of a table cell that has a table among them. */
 	besideTable?: boolean;
+	/** The rows, or the blocks of a cell, of a table whose cells and paragraphs cannot be changed. */
+	fixedTable?: boolean;
 	/** The story with this list replaced by `units`. */
 	replace(units: readonly Block[]): Block[];
 }
@@ -52,6 +54,7 @@ export function levelsAround(blocks: readonly Block[], id: string): Level[] {
 	if (block.type === 'paragraph') return levels;
 	const put = (table: Table): Block[] => blocks.map((item, at) => (at === index ? table : item));
 	const rows = fromTable(block);
+	const fixedTable = block.structureEditable === false && !block.restructurable;
 	const at = block.rows.findIndex((row) =>
 		row.some((cell) => cellBlocks(cell).some((inner) => holds(inner, id))),
 	);
@@ -70,6 +73,7 @@ export function levelsAround(blocks: readonly Block[], id: string): Level[] {
 		units: rows.map((row) => asTable([row])),
 		index: at,
 		chains: rows.map(rowChain),
+		fixedTable,
 		replace: (units) => put(withRows(units.flatMap((unit) => fromTable(unit as Table)))),
 	});
 	const row = rows[at]!;
@@ -78,7 +82,10 @@ export function levelsAround(blocks: readonly Block[], id: string): Level[] {
 	for (const [inner, level] of levelsAround(cellBlocks(cell), id).entries())
 		levels.push({
 			...level,
-			...(inner === 0 && { besideTable: level.units.some((unit) => unit.type === 'table') }),
+			...(inner === 0 && {
+				besideTable: level.units.some((unit) => unit.type === 'table'),
+				fixedTable,
+			}),
 			replace: (units) => {
 				const next = level.replace(units);
 				const changed: TableCell = {

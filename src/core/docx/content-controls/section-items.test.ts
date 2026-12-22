@@ -204,6 +204,49 @@ describe('items of a repeating section', () => {
 		expect(refusal(deep, 'Tea', 'after')).toBeTypeOf('object');
 	});
 
+	it('refuses an item that holds a table in a cell, and rows of a table with such a cell', async () => {
+		const inner = table(`<w:tr>${cell(p('inner'))}${cell(p('b'))}</w:tr>`);
+		const inCell = sdt(undefined, one(p('Ada') + inner + p('x')) + one(p('Bob')), section);
+		const loaded = await template(table(`<w:tr>${cell(inCell)}${cell(p('b'))}</w:tr>`) + after);
+		for (const how of ['before', 'after', 'delete'] as const)
+			for (const text of ['Ada', 'Bob']) expect(refusal(loaded.model, text, how)).toBe('nested');
+		const rows = (text: string, content = '') =>
+			`<w:tr>${cell(p(text) + content + p('e'))}${cell(p('b'))}</w:tr>`;
+		const held = await template(
+			table(
+				sdt(undefined, one(rows('Tea')) + one(rows('Milk')), section) +
+					rows('Sum', sdt(undefined, inner)),
+			) + after,
+		);
+		for (const how of ['before', 'after', 'delete'] as const)
+			expect(refusal(held.model, 'Tea', how)).toBe('table');
+	});
+
+	it('reads, edits and saves a table that a control in a cell holds', async () => {
+		const inner = table(`<w:tr>${cell(p('inner'))}${cell(p('b'))}</w:tr>`);
+		const loaded = await template(
+			table(
+				`<w:tr>${cell(p('Ada') + sdt('held', p('in') + inner) + p('x'))}${cell(p('b'))}</w:tr>`,
+			) + after,
+		);
+		const { model } = loaded;
+		expect(textOf(model.blocks)).toEqual(['Ada', 'in', 'inner', 'b', 'x', 'b', 'After']);
+		const held = (model.blocks[0] as Table).rows[0]![0]!.sourceBlocks!;
+		expect(held.map((block) => block.contentControl?.tag)).toEqual([
+			undefined,
+			'held',
+			'held',
+			undefined,
+		]);
+		(held[2] as Table).rows[0]![0]!.paragraphs[0]!.runs[0]!.text = 'typed';
+		const { xml, model: again } = await saveAndReload(loaded, model);
+		expect(textOf(again.blocks)).toEqual(['Ada', 'in', 'typed', 'b', 'x', 'b', 'After']);
+		expect(xml.match(/<w:sdt>/g)).toHaveLength(1);
+		expect(xml).toMatch(
+			/<w:sdtContent>(?:(?!<\/w:sdtContent>).)*typed.*?<\/w:tbl><\/w:sdtContent>/s,
+		);
+	});
+
 	it('honours the section, its locks and the locks in the item', async () => {
 		const two = one(p('Ada')) + one(p('Bob'));
 		const load = async (body: string) => (await template(body + after)).model;
