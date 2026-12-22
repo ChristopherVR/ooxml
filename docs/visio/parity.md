@@ -47,8 +47,8 @@ values and prompts, Shape Data labels, prompts, formats and text values, action 
 control tips. A fill, line, shadow or character colour takes `RGB(r,g,b)` or an index of the colour
 table. `EventDblClick` takes `OPENTEXTWIN()` or `DEFAULTEVENT()`, and an action takes
 `SETF(GetRef(cell),value)` steps on cells of the shape. A text or colour cell that another cell or
-a text field reads is refused, because that reader would keep its old result (added 2026-12-22,
-tests not run yet). Formulas that build text or colours, other events and commands, the type of a
+a text field reads is refused, because that reader would keep its old result
+(`shape-sheet.test.ts`). Formulas that build text or colours, other events and commands, the type of a
 Shape Data row, date values, hyperlinks, guarded cells and the placement and geometry of connectors
 and containers are read only, as are shapes in a group, the page and the document.
 The width and height of a group are refused when its shapes keep a size of their
@@ -872,7 +872,7 @@ test saves and reopens the settings.
   (stitched exponential functions, bounding-box units and `gradientTransform` honoured, painted
   with `sh` inside the fill's clip). A matching greyscale shading in a luminosity mask
   preserves per-stop transparency, including the gradient transform (`viewer-pdf.test.ts`).
-  A supported blurred shadow is a soft-masked image. Since 2026-12-22 (tests not run yet) a
+  A supported blurred shadow is a soft-masked image. Since 2026-12-22 (`pdf-svg-effects.test.ts`) a
   gradient outline is a shading pattern along the stroke, with one averaged opacity, a glow is a
   blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
   a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection of a
@@ -892,7 +892,7 @@ test saves and reopens the settings.
   composite components and drops hinting; TrueType fonts with
   `fsType` restricted or no-subsetting licences are refused and reported. An OpenType font with
   glyph-named CFF outlines is embedded whole as `/FontFile3` (PDF 1.6, CIDs are glyph ids;
-  2026-12-22, tests not run yet); CID-keyed ones are refused. Checked with `pypdf` text extraction and a
+  `cff.test.ts`); CID-keyed ones are refused. Checked with `pypdf` text extraction and a
   `pymupdf` render of an Arial subset (Latin, minus sign, Greek, Cyrillic). Nothing is bundled.
   Still open: XPS and PDF/A.
 - **Compressed streams, 2026-10-30.** Every stream the writer makes is Flate (`/FlateDecode`):
@@ -1853,8 +1853,10 @@ size in place of the formula the cell held, also when that formula reads other s
 function the editor cannot run or holds a `GUARD` inside a larger expression, and recalculates the
 cells that read it, on other pages too. A `GUARD` around the whole formula still refuses
 the edit. A value under a whole-formula `BOUND` is held to its limits and stays inside the formula,
-and an edit of a `SETATREF` cell is written to the cell it names (added 2026-12-22, tests not run
-yet; `edit-formula-writer.ts` lists the forms). Visio 16 (build 20625) did the same with `Shape.SetCenter` and `Shape.Resize`, and
+and an edit of a `SETATREF` cell is written to the cell it names (`edit-formula-writer.ts` lists the
+forms,
+`edit-replaced-formulas.test.ts` checks them). Visio 16 (build 20625) did the same with
+`Shape.SetCenter` and `Shape.Resize`, and
 the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One
 difference: an axis whose position does not change keeps its formula here.
 
