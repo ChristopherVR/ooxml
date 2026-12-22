@@ -1,4 +1,3 @@
-import { verifySignedPackage } from '../opc/signature/index';
 import { hasSignatureMetadata, isSignatureRelationship } from '../opc/signature/detection';
 import type { SignatureSummary } from '../opc/signature/state';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
@@ -559,6 +558,8 @@ export async function parseVsdxWithSheets(
 
 /** The verified state of a signed drawing's signatures, read through the package limits. */
 async function verifyVisioSignatures(pkg: VisioPackage): Promise<SignatureSummary> {
+	// The verifier (XML canonicalisation, X.509, RSA) loads only for a signed drawing.
+	const { verifySignedPackage } = await import('../opc/signature/verify/inspect');
 	const paths = pkg.paths();
 	const parts = new Map<string, Uint8Array>();
 	for (const path of paths) parts.set(path, await pkg.readBytes(path));
