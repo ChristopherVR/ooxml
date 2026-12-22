@@ -34,12 +34,11 @@ export function removeControl(tr: Transaction, span: Span): Transaction {
 	if (span.level === 'row') {
 		const row = tr.doc.nodeAt(span.from);
 		const { contentControl: _control, ...properties } = row?.attrs.properties ?? {};
-		if (row) tr.setNodeMarkup(span.from, undefined, { ...row.attrs, properties });
+		if (row) tr.setNodeAttribute(span.from, 'properties', properties);
 		return tr;
 	}
 	if (span.level === 'cell') {
-		const cell = tr.doc.nodeAt(span.from);
-		if (cell) tr.setNodeMarkup(span.from, undefined, { ...cell.attrs, contentControl: null });
+		if (tr.doc.nodeAt(span.from)) tr.setNodeAttribute(span.from, 'contentControl', null);
 		return tr;
 	}
 	if (span.level === 'inline')
@@ -49,7 +48,7 @@ export function removeControl(tr: Transaction, span: Span): Transaction {
 		// control may share its id.
 		if (pos < span.from) return true;
 		if (BLOCKS.has(node.type.name) && node.attrs.contentControl?.id === id)
-			tr.setNodeMarkup(pos, undefined, { ...node.attrs, contentControl: null });
+			tr.setNodeAttribute(pos, 'contentControl', null);
 		return false;
 	});
 	return tr;

@@ -24,7 +24,9 @@ import {
 	trackInsertedParagraphMarks,
 } from './track-paragraph-marks';
 import { FIELD_RESULT_REPAIR_META } from './field-guard';
-import { replayedSelection } from './track-changes-selection';
+import { CONTROL_EDIT_META } from './content-control-commands';
+import { ReplayMap, replayedSelection } from './track-changes-selection';
+import { changesControl, replayControlSteps, type ControlStep } from './track-control-changes';
 
 /** Text removed by the latest tracked cut, so pasting it back records a move. */
 interface TrackState {
@@ -305,8 +307,24 @@ export function trackChangesPlugin(
 			// The note parts an inserted note reference brings are kept as they are, after the
 			// tracked replay of the edit.
 			const noteParts = relevant.flatMap((tr) => tr.steps.filter(isNotePartsStep));
-			const steps = relevant.flatMap((tr) => tr.steps.filter((step) => !isNotePartsStep(step)));
-			if (!steps.length) return null;
+			const every: Step[] = [];
+			const contentSteps: Step[] = [];
+			// So is the state a content control stores beside the text an edit of it replaces.
+			const controlSteps: ControlStep[] = [];
+			for (const tr of relevant)
+				tr.steps.forEach((step, index) => {
+					if (isNotePartsStep(step)) return;
+					every.push(step);
+					const doc = expectDefined(tr.docs[index], 'document before step');
+					if (changesControl(step, doc))
+						controlSteps.push({ step, doc, replaces: contentSteps.length });
+					else contentSteps.push(step);
+				});
+			if (!contentSteps.length) return null;
+			// Formatting is recorded by what it changed, and is not mixed with content.
+			const steps = contentSteps.every((step) => step instanceof ReplaceStep)
+				? contentSteps
+				: every;
 			const author = getAuthor() || 'Author';
 			const date = new Date(Date.now()).toISOString();
 			// A table edit (inserted or deleted rows, an inserted column) is tracked as Word does.
@@ -392,16 +410,18 @@ export function trackChangesPlugin(
 			} else if (events.has('cut') && deletedText) meta.cut = { text: deletedText, deletionIds };
 			// The replay puts the old content back over the new: mapped through it, a selection of the
 			// new content (after Change Case) would collapse.
-			if (!events.has('drop')) {
-				const selection = replayedSelection(
-					newState.selection,
-					result.doc,
-					steps as ReplaceStep[],
-					changes.map(({ inserted }) => inserted),
-					transform.mapping,
-				);
-				if (selection) result.setSelection(selection);
-			}
+			const places = new ReplayMap(
+				steps as ReplaceStep[],
+				changes.map(({ inserted }) => inserted),
+				transform.mapping,
+			);
+			const selection = events.has('drop')
+				? undefined
+				: replayedSelection(newState.selection, result.doc, places);
+			if (selection) result.setSelection(selection);
+			replayControlSteps(result, controlSteps, places, new Set(insertionIds), new Set(deletionIds));
+			// The guards judged this edit when it was made; what they let past, they let past here.
+			if (controlSteps.length) result.setMeta(CONTROL_EDIT_META, true);
 			result.setMeta(trackChangesPluginKey, meta);
 			return result;
 		},

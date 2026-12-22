@@ -2888,6 +2888,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       collaborator's edit (#349, `e2e/docx/content-control-tag-caret.spec.ts`). Not measured:
       tags under multiple line spacing and in right-to-left paragraphs, whose Print Layout and PDF
       follow the open right-to-left reordering gap.
+- [ ] **P2** With Track Changes on, an edit of a content control around a cell or a paragraph records
+      its text (`src/ui/src/docx/content-control-ranges.test.ts`, not run yet). Open: what the
+      control stores beside its text (a check box's state, a list's or date's value) has no
+      revision there, so rejecting the edit brings back the text and not that state; and a
+      placeholder waits until the deleted text is accepted and the cell is edited again.
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
       tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).

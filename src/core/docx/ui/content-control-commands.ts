@@ -30,6 +30,29 @@ import { markGenerated } from './generated-formatting';
 /** Transactions carrying this meta are the control's own edits and bypass the lock guard. */
 export const CONTROL_EDIT_META = 'dve-content-control';
 
+/**
+ * The value of `CONTROL_EDIT_META` where a transaction is not only an edit of controls: `true` lets
+ * all of it past the locks and forms protection, this only what it names.
+ */
+export interface ControlEditScope {
+	/** The steps that are the controls' own; the guards judge the others. All of them by default. */
+	steps?: ReadonlySet<number>;
+	/** False for a new control: it changes the form, which forms protection judges as any edit. */
+	forms?: boolean;
+}
+
+/** Which steps of `tr` are a control's own edit, which `guard` does not judge. */
+export function controlEditSteps(
+	tr: Transaction,
+	guard: 'locks' | 'forms',
+): (step: number) => boolean {
+	const scope = tr.getMeta(CONTROL_EDIT_META) as ControlEditScope | boolean | undefined;
+	if (!scope) return () => false;
+	if (scope === true) return () => true;
+	if (guard === 'forms' && scope.forms === false) return () => false;
+	return (step) => scope.steps?.has(step) ?? true;
+}
+
 export const PLACEHOLDER_STYLE = 'PlaceholderText';
 const isPlaceholderStyle = (mark: Mark) =>
 	mark.type.name === 'characterStyle' && mark.attrs.id === PLACEHOLDER_STYLE;
@@ -84,34 +107,6 @@ function cellText(doc: ProseMirrorNode, pos: number): { from: number; to: number
 		first = false;
 	});
 	return text;
-}
-
-/**
- * The content of a cell control's cell once it holds `text`. A table holding a cell control keeps
- * its structure when it is saved, so the cell keeps its paragraphs and the tables in it: its first
- * paragraph holds the text and the others are emptied. Each keeps its formatting, not a control
- * around it: that goes with its content.
- */
-function cellContent(
-	state: EditorState,
-	cell: ProseMirrorNode,
-	text: ProseMirrorNode | null,
-): Fragment {
-	const nodes: ProseMirrorNode[] = [];
-	let placed = false;
-	cell.forEach((child) => {
-		if (child.type.name !== 'paragraph') {
-			nodes.push(child);
-			return;
-		}
-		const attrs = child.attrs.contentControl
-			? { ...child.attrs, contentControl: null }
-			: child.attrs;
-		nodes.push(child.type.create(attrs, placed ? null : text));
-		placed = true;
-	});
-	if (!placed) nodes.push(state.schema.nodes.paragraph!.create(null, text));
-	return Fragment.fromArray(nodes);
 }
 
 function contentMarks(state: EditorState, span: ControlSpan, change: ControlChange): Mark[] {
@@ -180,8 +175,29 @@ export function commentsOnAll(doc: ProseMirrorNode, from: number, to: number): r
 }
 
 /**
+ * Gives a cell control's cell the text `text`. A table holding a cell control keeps its structure when
+ * it is saved, so the cell keeps its paragraphs and the tables in it: its first paragraph holds the
+ * text and the others are emptied. Each keeps its formatting, not a control around it: that goes with
+ * its content.
+ */
+function replaceCellText(tr: Transaction, span: ControlSpan, text: ProseMirrorNode | null): void {
+	const cell = tr.doc.nodeAt(span.from)!;
+	const paragraphs: { node: ProseMirrorNode; pos: number }[] = [];
+	cell.forEach((node, offset) => {
+		if (node.type.name === 'paragraph') paragraphs.push({ node, pos: span.from + 1 + offset });
+	});
+	if (!paragraphs.length)
+		tr.insert(span.to - 1, tr.doc.type.schema.nodes.paragraph!.create(null, text));
+	for (const { node, pos } of [...paragraphs].reverse()) {
+		if (node.attrs.contentControl) tr.setNodeAttribute(pos, 'contentControl', null);
+		const content = pos === paragraphs[0]!.pos && text ? text : Fragment.empty;
+		swapInline(tr, pos + 1, pos + 1 + node.content.size, content);
+	}
+}
+
+/**
  * Replaces a control's content (and its state) as one edit. An inline control's text is replaced;
- * a cell control's cell holds the new text in its first paragraph (`cellContent`).
+ * a cell control's cell holds the new text in its first paragraph (`replaceCellText`).
  */
 export function replaceControlContent(
 	state: EditorState,
@@ -203,12 +219,9 @@ export function replaceControlContent(
 			CONTROL_EDIT_META,
 			true,
 		);
-	const cell = state.doc.nodeAt(span.from)!;
-	tr.replaceWith(span.from + 1, span.to - 1, cellContent(state, cell, text));
-	tr.setNodeMarkup(span.from, undefined, {
-		...cell.attrs,
-		contentControl: change.removed ? null : change.control,
-	});
+	replaceCellText(tr, span, text);
+	// The control alone, not the cell again: Track Changes records the text beside it.
+	tr.setNodeAttribute(span.from, 'contentControl', change.removed ? null : change.control);
 	// A caret in the cell stays in it: mapped past the replaced content it would land in the next
 	// cell. It goes to the start of a placeholder (typing replaces it), else after the text.
 	const { from, to } = state.selection;
@@ -451,7 +464,7 @@ function typeInBlock(
 	const control = withValue(span.control);
 	const typed = state.schema.text(text, contentMarks(state, span, { control, text }));
 	const tr = state.tr.replaceWith(span.from + 1, span.to - 1, typed);
-	tr.setNodeMarkup(span.from, undefined, { ...paragraph.attrs, contentControl: control });
+	tr.setNodeAttribute(span.from, 'contentControl', control);
 	return tr
 		.setSelection(TextSelection.create(tr.doc, span.from + 1 + text.length))
 		.setMeta(CONTROL_EDIT_META, true);
