@@ -166,6 +166,8 @@ export function computedFields(
 		errors?: boolean;
 		/** `model.blocks` is a header, footer, note or text box story, not the main document. */
 		story?: boolean;
+		/** LISTNUM results counted through more than `model.blocks` (`countListNumbersTogether`). */
+		listNumbers?: Pick<ListNumberFields, 'result'>;
 		/** Refresh saved values that Word replaces only when the user updates the field. */
 		explicitUpdate?: boolean;
 		bookmarkBlocks?: readonly Block[];
@@ -194,7 +196,7 @@ export function computedFields(
 ): ComputedFields {
 	let properties: DocumentPropertySet | undefined;
 	let autoNumbers: Map<string, AutoNumberState> | undefined;
-	let listNumbers: ListNumberFields | undefined;
+	let listNumbers: Pick<ListNumberFields, 'result'> | undefined;
 	let bookmarks: Set<string> | undefined;
 	let sequences: ReturnType<typeof sequenceFieldResults> | undefined;
 	let tables: ((paragraph: Paragraph) => FormulaReferences | undefined) | undefined;
@@ -335,7 +337,7 @@ export function computedFields(
 			}
 			if (name === 'SYMBOL') return symbolFieldResult(field.instr);
 			if (name === 'LISTNUM') {
-				listNumbers ??= computeListNumbering(model).listNumbers;
+				listNumbers ??= options.listNumbers ?? computeListNumbering(model).listNumbers;
 				const text = listNumbers.result(paragraph.id, field.from);
 				return text === undefined ? undefined : { text };
 			}

@@ -1,4 +1,4 @@
-import type { Block, DocumentModel, HeaderFooterContent } from '../model';
+import type { Block, DocumentModel, HeaderFooterContent, TextBoxContent } from '../model';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { adaptDocumentModel } from './adapter';
 import type {
@@ -26,7 +26,7 @@ import { pinRaisedFloats, type RaisedFloatPins, shiftPinnedFloats } from './rais
 import { sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
 import type { LayoutReviewOptions } from './review-display';
-import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
+import { createTextBoxLayouts, storyTextBoxes, type TextBoxLayouts } from './text-box-layout';
 import { mapStoryFields, refreshComputedFields } from '../field-updates';
 import { fieldName } from '../field-runs';
 import { fieldResultSpans } from '../field-result-spans';
@@ -37,6 +37,11 @@ import { applyDocumentGrid } from './document-grid';
 import { footerWrapExclusions } from './footer-wrap';
 import { footerFloatingTables } from './footer-floating-tables';
 import { compatibilityProfile } from '../compatibility';
+import {
+	countListNumbersTogether,
+	hasListNumber,
+	type ListNumberResults,
+} from './story-list-numbers';
 import { pageReferenceLabels, pageReferenceTargets } from './page-references';
 
 const DEFAULT_DISTANCE_PX = 48;
@@ -78,6 +83,8 @@ export function flowStory(
 	physicalPage?: DrawingSizePage,
 	footerDistancePx?: number,
 	headerFrame?: { topPx: number; pageNumber: number },
+	/** Blocks before the story whose LISTNUM fields count with its own: a footer's header. */
+	countedBefore?: readonly Block[],
 ) {
 	const {
 		sections: _sections,
@@ -127,6 +134,7 @@ export function flowStory(
 		undefined,
 		options.clockDefaults,
 		true,
+		countedBefore && countListNumbersTogether(doc, [countedBefore, blocks])[1],
 	);
 	let result = layoutSections(computedInput, measurer);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
@@ -378,6 +386,9 @@ export function createPageStories(
 	const counts = sectionPageCounts(pages);
 	const styleRefs = pageStyleRefs(model, pages);
 	const cache = new WeakMap<Block[], Map<string, ReturnType<typeof flowStory>>>();
+	/** A key for each header a footer's LISTNUM fields count on from. */
+	const counted = new WeakMap<Block[], number>();
+	let countedKeys = 0;
 	const targets = options.refreshPageReferences ? pageReferenceTargets(model, true) : undefined;
 	const fillStory = targets?.size
 		? pageReferenceLabels(
@@ -406,6 +417,7 @@ export function createPageStories(
 			...(options.clockDefaults && { clockDefaults: options.clockDefaults }),
 		};
 		const placed: PlacedStory[] = [];
+		let headerSource: Block[] | undefined;
 		for (const kind of ['header', 'footer'] as const) {
 			const content = headerFooterForPage(model, page, pageNumber, `${kind}s`);
 			if (!content) continue;
@@ -416,7 +428,15 @@ export function createPageStories(
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
 			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;
 			const footerDistancePx = kind === 'footer' ? distancePx : undefined;
-			const sizeKey = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}`;
+			// Word counts the LISTNUM fields of a page's header and footer as one story.
+			const countedBefore =
+				kind === 'footer' && headerSource && hasListNumber(source) && hasListNumber(headerSource)
+					? headerSource
+					: undefined;
+			if (kind === 'header') headerSource = source;
+			if (countedBefore && !counted.has(countedBefore)) counted.set(countedBefore, ++countedKeys);
+			const after = countedBefore ? `:${counted.get(countedBefore)}` : '';
+			const sizeKey = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}${after}`;
 			let widths = cache.get(source);
 			if (!widths) cache.set(source, (widths = new Map()));
 			let flow = widths.get(sizeKey);
@@ -431,6 +451,7 @@ export function createPageStories(
 					sizePage,
 					footerDistancePx,
 					kind === 'header' ? { topPx: distancePx, pageNumber } : undefined,
+					countedBefore,
 				);
 				widths.set(sizeKey, flow);
 			}
@@ -480,6 +501,19 @@ export function storyTextBoxLayouts(
 		...base
 	} = model;
 	const grids = textBoxGrids(model, story);
+	// Word counts the LISTNUM fields of all the story's text boxes together.
+	let counted: Map<TextBoxContent, ListNumberResults> | undefined;
+	const listNumbers = (content: TextBoxContent) => {
+		if (!counted) {
+			const contents = storyTextBoxes(story).flatMap((box) => box.textBoxContent ?? []);
+			const results = countListNumbersTogether(
+				{ ...base, blocks: [] },
+				contents.map((item) => item.blocks),
+			);
+			counted = new Map(contents.map((item, index) => [item, results[index]!]));
+		}
+		return counted.get(content);
+	};
 	return createTextBoxLayouts(
 		story,
 		(content) => {
@@ -494,6 +528,7 @@ export function storyTextBoxLayouts(
 				undefined,
 				options.clockDefaults,
 				true,
+				hasListNumber(content.blocks) ? listNumbers(content) : undefined,
 			);
 			const blocks = computed.sections[0]?.blocks ?? [];
 			const grid = grids.get(content);

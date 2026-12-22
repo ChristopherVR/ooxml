@@ -245,7 +245,8 @@ export function layoutTextBoxChain(
 	});
 }
 
-function storyTextBoxes(blocks: readonly Block[], found: Sized[]): Sized[] {
+/** The text boxes of `blocks` in document order, those in table cells included. */
+export function storyTextBoxes(blocks: readonly Block[], found: Sized[] = []): Sized[] {
 	for (const block of blocks) {
 		if (block.type === 'table') {
 			for (const row of block.rows)
@@ -269,7 +270,7 @@ export function createTextBoxLayouts(
 	theme?: ThemeCatalog,
 ): TextBoxLayouts {
 	const chains = new Map<number, Sized[]>();
-	for (const image of storyTextBoxes(story, [])) {
+	for (const image of storyTextBoxes(story)) {
 		const link = image.textBoxContent?.link;
 		if (!link) continue;
 		const chain = chains.get(link.id) ?? [];

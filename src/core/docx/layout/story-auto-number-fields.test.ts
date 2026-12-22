@@ -4,7 +4,9 @@ import { computedFields, MAIN_DOCUMENT_ONLY } from '../computed-fields';
 import { loadDocx, type DocumentModel, type Paragraph } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from './index';
 import type { LayoutBlockBox, LayoutPageBox } from './result';
+import { storyTextBoxLayouts } from './story-flow';
 import { at } from './test-helpers';
+import { storyTextBoxes } from './text-box-layout';
 
 // `story-fields.docx` was made with Word 16.0.20625 (automation): AUTONUM, AUTONUMLGL, AUTONUMOUT
 // and LISTNUM fields in the header, footer, footnotes and two text boxes. Word saves these fields
@@ -55,6 +57,16 @@ describe('number fields outside the main document (Word 16.0.20625)', () => {
 		expect(texts[2]).toBe('Main Document Only.H-bold');
 		// Word draws the error in bold even where the paragraph is bold already.
 		expect(bold(header).slice(-3)).toEqual([true, true, true]);
+	});
+
+	it('counts LISTNUM through the header and footer, and through the text boxes', async () => {
+		const { model, stories } = await open();
+		expect(lineTexts(at(stories(0), 1).blocks)).toContain('3)F-a');
+		const boxes = storyTextBoxLayouts(model, model.blocks, measurer);
+		const texts = storyTextBoxes(model.blocks).flatMap((box) =>
+			lineTexts(boxes.layout(box)?.blocks ?? []),
+		);
+		expect(texts).toEqual(expect.arrayContaining(['1)B1-a', '2)B2-a']));
 	});
 
 	it('computes the fields of footnotes as one story', async () => {

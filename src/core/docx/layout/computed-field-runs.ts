@@ -16,6 +16,7 @@ import type {
 	LayoutRun,
 } from './input';
 import { reviewSourceLength } from './review-display';
+import type { ListNumberResults } from './story-list-numbers';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { dateFieldResult, type ClockFieldDefaults } from '../field-date';
 import { fieldName } from '../field-runs';
@@ -220,7 +221,8 @@ function withNoteResults(
 
 /**
  * `input` with the results of `model`'s computed fields drawn in its paragraphs (in tables too).
- * `model` is the one `input` was adapted from. The input itself when nothing changes.
+ * `model` is the one `input` was adapted from. The input itself when nothing changes. `listNumbers`
+ * gives the LISTNUM results when Word counts them through more than `model`.
  */
 export function withComputedFieldRuns(
 	input: LayoutDocumentInput,
@@ -231,11 +233,13 @@ export function withComputedFieldRuns(
 	pages?: FieldPageLookup,
 	clockDefaults?: ClockFieldDefaults,
 	story = false,
+	listNumbers?: ListNumberResults,
 ): LayoutDocumentInput {
 	const noteFields = story ? undefined : footnoteFields(model);
 	if (!hasAnyField(model.blocks) && !noteFields) return input;
 	const fields = computedFields(model, {
 		...(story && { story }),
+		...(listNumbers && { listNumbers }),
 		sequences: true,
 		...(bookmarkBlocks && { bookmarkBlocks }),
 		...(bookmarkPages && { bookmarkPages }),

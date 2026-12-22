@@ -2923,9 +2923,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pictures (`docx/doc-property-number-picture.test.ts`); AUTONUM, AUTONUMLGL and AUTONUMOUT count the main document only and
       show Word's bold "Main Document Only." in headers, footers, footnotes and text boxes in Print
       Layout and PDF (`docx/layout/story-auto-number-fields.test.ts`, Word 16.0.20625); LISTNUM
-      counts each header, footer, text box and the footnotes (as one story) on their own, but Word
-      counts the header and footer together and all text boxes together (`3)F-a`, `2)B2-a`), and
-      the endnotes are not computed; LISTNUM resolves
+      counts a page's header and footer together, all text boxes of a story together (`3)F-a`,
+      `2)B2-a`) and the footnotes as one story, as Word does; the endnotes are not computed; LISTNUM resolves
       only NumberDefault, OutlineDefault and LegalDefault by name (a list template's own name keeps
       the saved result); DOCPROPERTY shows the current value
       where Word keeps the stale result until F9.
