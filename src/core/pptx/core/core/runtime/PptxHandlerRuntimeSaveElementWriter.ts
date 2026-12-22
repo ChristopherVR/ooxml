@@ -690,8 +690,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 		} else if (shape && (el.type === 'text' || el.type === 'shape')) {
 			// A loaded shape switched to a picture fill in the editor.
-			const spPr = xmlChild(shape, 'p:spPr');
-			if (spPr && el.shapeStyle && isSwitchedToPictureFill(spPr, el.shapeStyle)) {
+			const spPr = ensureXmlChild(shape, 'p:spPr');
+			if (spPr && el.shapeStyle && isSwitchedToPictureFill(shape, el.shapeStyle)) {
 				writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
 			}
 		}

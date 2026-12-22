@@ -88,7 +88,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			);
 
 			// Get image relationship ID from spPr's blipFill (not p:blipFill)
-			const blipFill = (effectiveSpPr?.['a:blipFill'] || spPr?.['a:blipFill']) as
+			// A shape's own fill replaces its placeholder's whole: merged, a stretched picture
+			// would take the inherited fill's tile.
+			const blipFill = (spPr?.['a:blipFill'] || effectiveSpPr?.['a:blipFill']) as
 				| XmlObject
 				| undefined;
 			const blip = xmlChild(blipFill, 'a:blip');

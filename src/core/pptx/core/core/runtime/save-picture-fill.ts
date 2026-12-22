@@ -6,12 +6,13 @@
  * The `a:blipFill` itself is built by the shared DrawingML picture-fill
  * writer (`drawingFillXml`, `applyPictureLayout`), which owns the attribute
  * forms and the range checks, and is then turned into this area's XML object
- * form. Loaded embedded pictures keep their authored blip and may update
- * only the placement attributes on an existing tile.
+ * form. Loaded pictures keep their authored blip and may update only its
+ * placement: the tile, the stretch insets, or a switch between them.
  *
  * @module save-picture-fill
  */
 
+import { parseOoxmlPercent } from '../../../../color/color-primitives';
 import type { DrawingPictureLayout } from '../../../../drawingml/picture-layout';
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 import type { PptxImageLayout, ShapeStyle, XmlObject } from '../../types';
@@ -150,16 +151,26 @@ const OWN_FILL_CHOICES = ['a:noFill', 'a:solidFill', 'a:gradFill', 'a:pattFill',
 /**
  * Whether a loaded shape's picture fill is an edit to save: the model paints a
  * picture the shape's own `spPr` does not hold, in place of a fill the shape
- * itself wrote. A shape without an own fill choice keeps it that way, because
- * its picture may be inherited from its layout placeholder.
+ * itself wrote or that its theme style (`a:fillRef`) gave it. A placeholder
+ * with neither keeps its `spPr` fill-less, because its picture may be
+ * inherited from its layout.
  */
-export function isSwitchedToPictureFill(spPr: XmlObject, style: ShapeStyle): boolean {
+export function isSwitchedToPictureFill(shape: XmlObject, style: ShapeStyle): boolean {
+	const spPr = xmlChild(shape, 'p:spPr');
+	if (
+		style.fillMode !== 'image' ||
+		!style.fillImageUrl ||
+		style.useBackgroundFill ||
+		xmlHasChild(spPr, 'a:blipFill')
+	) {
+		return false;
+	}
 	return (
-		style.fillMode === 'image' &&
-		Boolean(style.fillImageUrl) &&
-		!style.useBackgroundFill &&
-		!xmlHasChild(spPr, 'a:blipFill') &&
-		OWN_FILL_CHOICES.some((key) => xmlHasChild(spPr, key))
+		OWN_FILL_CHOICES.some((key) => xmlHasChild(spPr, key)) ||
+		// Recorded only when the style reference painted the shape, and the
+		// loader never resolves a theme picture to a URL.
+		style.inheritedFillStyle !== undefined ||
+		!xmlHasChild(xmlChild(xmlChild(shape, 'p:nvSpPr'), 'p:nvPr'), 'p:ph')
 	);
 }
 
@@ -227,32 +238,38 @@ export function applyNewPictureLayout(
 	}
 }
 
-/** Apply modelled placement edits without replacing the source tile, blip, or crop. */
-export function applyExistingPictureTile(
-	blipFill: XmlObject | undefined,
-	layout: PptxImageLayout,
-	ctx: PictureFillSaveContext,
-): void {
-	if (!blipFill || !xmlHasChild(blipFill, 'a:tile')) return;
-	const blip = xmlChild(blipFill, 'a:blip');
-	const relId = blip?.['@_r:embed'];
-	if (typeof relId !== 'string' || blip?.['@_r:link'] !== undefined) return;
-	const tile = drawingPictureLayout(layout, ctx.emuPerPx)?.tile;
-	if (!tile) return;
+/** The `a:fillRect` attributes and the model fields they load into. */
+const FILL_RECT_SIDES = [
+	['@_l', 'fillRectLeft'],
+	['@_t', 'fillRectTop'],
+	['@_r', 'fillRectRight'],
+	['@_b', 'fillRectBottom'],
+] as const satisfies readonly (readonly [string, keyof PptxImageLayout])[];
 
-	let patch: XmlObject | undefined;
-	try {
-		patch = xmlChild(blipFillXml(relId, { tile }, ctx.parse), 'a:tile');
-	} catch (error) {
-		if (!(error instanceof RangeError)) throw error;
-		ctx.warn(
-			'SAVE_PICTURE_LAYOUT_INVALID',
-			`Picture tile placement could not be written (${error.message}); its original placement was kept.`,
-		);
-		return;
-	}
-	const sourceTile = patch && ensureXmlChild(blipFill, 'a:tile');
-	if (!patch || !sourceTile) return;
+/** Whether the picture parsers read a field from this `a:tile` (a bare `<a:tile/>` gives none). */
+function tileReachesModel(tile: XmlObject | undefined): boolean {
+	const number = (key: string) => Number.isFinite(Number.parseInt(String(tile?.[key] ?? ''), 10));
+	return (
+		['@_tx', '@_ty', '@_sx', '@_sy'].some(number) ||
+		['none', 'x', 'y', 'xy'].includes(String(tile?.['@_flip'] ?? '').trim()) ||
+		String(tile?.['@_algn'] ?? '').trim() !== ''
+	);
+}
+
+/** Whether the model's stretch insets are still the ones `blipFill` holds; a missing one is 0. */
+function sameFillRect(blipFill: XmlObject, layout: PptxImageLayout): boolean {
+	const source = xmlChild(xmlChild(blipFill, 'a:stretch'), 'a:fillRect');
+	const units = (fraction: number | undefined) => Math.round((fraction ?? 0) * 100_000);
+	return FILL_RECT_SIDES.every(([attribute, field]) => {
+		const authored = parseOoxmlPercent(source?.[attribute]);
+		// The loader bounds an inset to ten frames, so a larger authored one still matches.
+		const loaded = authored === undefined ? 0 : Math.max(-10, Math.min(10, authored));
+		return units(loaded) === units(layout[field]);
+	});
+}
+
+/** Write edited attributes onto the source `a:tile`, keeping the spelling of unchanged ones. */
+function updateTile(sourceTile: XmlObject, patch: XmlObject): void {
 	for (const key of ['@_tx', '@_ty', '@_sx', '@_sy', '@_flip', '@_algn'] as const) {
 		const next = patch[key];
 		if (next === undefined) continue;
@@ -264,5 +281,49 @@ export function applyExistingPictureTile(
 				? before === next
 				: Number.parseInt(String(before), 10) === Number(next);
 		if (!same) sourceTile[key] = next;
+	}
+}
+
+/**
+ * Save the tile or stretch insets of a loaded picture (or picture-filled shape) that an edit
+ * changed, or its switch between the two. The blip, the crop and an unedited placement stay as
+ * they were written.
+ */
+export function applyExistingPictureLayout(
+	blipFill: XmlObject | undefined,
+	layout: PptxImageLayout,
+	ctx: PictureFillSaveContext,
+): void {
+	if (!blipFill) return;
+	const wanted = drawingPictureLayout(layout, ctx.emuPerPx);
+	const tiled = xmlHasChild(blipFill, 'a:tile');
+	if (!wanted?.tile) {
+		// The model cannot show a bare tile, so its absence there is not an edit.
+		if (tiled && !tileReachesModel(xmlChild(blipFill, 'a:tile'))) return;
+		if (!tiled && sameFillRect(blipFill, layout)) return;
+	}
+
+	let built: XmlObject;
+	try {
+		// Only the placement is taken from this fill, never its blip.
+		built = blipFillXml('rId1', wanted ?? {}, ctx.parse);
+	} catch (error) {
+		if (!(error instanceof RangeError)) throw error;
+		ctx.warn(
+			'SAVE_PICTURE_LAYOUT_INVALID',
+			`Picture placement could not be written (${error.message}); its original placement was kept.`,
+		);
+		return;
+	}
+	const sourceTile = wanted?.tile && ensureXmlChild(blipFill, 'a:tile');
+	const patch = xmlChild(built, 'a:tile');
+	if (sourceTile && patch) {
+		updateTile(sourceTile, patch);
+		return;
+	}
+	delete blipFill['a:tile'];
+	delete blipFill['a:stretch'];
+	for (const key of ['a:tile', 'a:stretch']) {
+		if (built[key] !== undefined) blipFill[key] = built[key];
 	}
 }

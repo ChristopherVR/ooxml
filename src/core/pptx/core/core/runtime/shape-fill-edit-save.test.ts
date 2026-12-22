@@ -11,7 +11,11 @@ import type { FillInput } from '../../builders/sdk/types';
 import { gradientStopBrightness, withGradientStopBrightness } from '../../color';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxElement, PptxImageLayout, PptxSlide, ShapeStyle } from '../../types';
-import { shapePictureFillLayout } from './save-picture-fill';
+import {
+	applyExistingPictureLayout,
+	isSwitchedToPictureFill,
+	shapePictureFillLayout,
+} from './save-picture-fill';
 
 /** 1x1 red PNG. */
 const PNG =
@@ -205,5 +209,96 @@ describe('gradientStopBrightness', () => {
 		const lighter = withGradientStopBrightness(stop, 30);
 		expect(lighter.color).not.toBe('#336699');
 		expect(withGradientStopBrightness(lighter, 0).color).toBe('#336699');
+	});
+});
+
+/** Save a one-shape deck filled with `fill`, reload it, edit its picture fields and save again. */
+async function editedPlacement(fill: FillInput, layout: PptxImageLayout) {
+	const { handler, slides } = await loadedDeck(fill);
+	const [slide] = slides;
+	const [element] = slide!.elements as Loaded[];
+	const next = { ...slide!, elements: [{ ...element!, ...layout }] };
+	const bytes = await handler.save([next as PptxSlide]);
+	const zip = await JSZip.loadAsync(bytes);
+	const raw = (await zip.file('ppt/slides/slide1.xml')?.async('string')) ?? '';
+	const xml = raw.replace(/<([\w:]+)([^<>]*)><\/\1>/gu, '<$1$2/>');
+	return /<a:blipFill\b.*?<\/a:blipFill>/su.exec(xml)?.[0] ?? '';
+}
+
+/** An editor's patch clears a field by setting it to `undefined`. */
+const NO_TILE = {
+	tileOffsetX: undefined,
+	tileOffsetY: undefined,
+	tileScaleX: undefined,
+	tileScaleY: undefined,
+	tileFlip: undefined,
+	tileAlignment: undefined,
+} as unknown as PptxImageLayout;
+
+describe('a loaded picture-filled shape', () => {
+	it('switches from stretch to tile', async () => {
+		const fill = await editedPlacement(
+			{ type: 'image', url: PNG },
+			{ tileScaleX: 0.5, tileScaleY: 0.5, tileAlignment: 'ctr' },
+		);
+		expect(fill).toMatch(/<a:blip r:embed="rId\d+"\/><a:tile\b/u);
+		expect(fill).toContain('sx="50000"');
+		expect(fill).toContain('algn="ctr"');
+		expect(fill).not.toContain('a:stretch');
+	});
+
+	it('switches from tile to an offset stretch', async () => {
+		const fill = await editedPlacement(
+			{ type: 'image', url: PNG, mode: 'tile' },
+			{ ...NO_TILE, fillRectLeft: 0.25, fillRectBottom: -0.1 },
+		);
+		expect(fill).not.toContain('a:tile');
+		expect(fill).toContain('<a:stretch><a:fillRect l="25000" t="0" r="0" b="-10000"/></a:stretch>');
+	});
+
+	it('saves edited stretch offsets, and clears them', async () => {
+		const offset: FillInput = {
+			type: 'image',
+			url: PNG,
+			fillRect: { l: 0.1, t: 0, r: 0, b: 0 },
+		};
+		expect(await editedPlacement(offset, { fillRectLeft: 0.2 })).toContain('l="20000"');
+		expect(await editedPlacement(offset, { fillRectLeft: 0 })).not.toContain('l="10000"');
+	});
+});
+
+describe('applyExistingPictureLayout', () => {
+	const ctx = {
+		emuPerPx: 9525,
+		parse: () => {
+			throw new Error('an unedited placement must not be rebuilt');
+		},
+		embed: () => undefined,
+		warn: () => {},
+	};
+
+	it('keeps an unedited bare tile and an unedited stretch as written', () => {
+		const bare = { 'a:blip': {}, 'a:tile': '' };
+		applyExistingPictureLayout(bare as never, {}, ctx);
+		expect(bare).toEqual({ 'a:blip': {}, 'a:tile': '' });
+		const strict = { 'a:stretch': { 'a:fillRect': { '@_l': '10%' } } };
+		applyExistingPictureLayout(strict, { fillRectLeft: 0.1 }, ctx);
+		expect(strict).toEqual({ 'a:stretch': { 'a:fillRect': { '@_l': '10%' } } });
+	});
+});
+
+describe('isSwitchedToPictureFill', () => {
+	const picture: ShapeStyle = { fillMode: 'image', fillImageUrl: PNG };
+	const placeholder = { 'p:nvSpPr': { 'p:nvPr': { 'p:ph': '' } }, 'p:spPr': {} };
+
+	it('saves a picture on a shape whose fill came only from its theme style', () => {
+		const styled = { ...picture, inheritedFillStyle: { fillMode: 'solid' as const } };
+		expect(isSwitchedToPictureFill({ 'p:spPr': {} }, styled)).toBe(true);
+		expect(isSwitchedToPictureFill(placeholder, styled)).toBe(true);
+	});
+
+	it('saves a picture on a shape with no fill at all, unless a layout may have given it', () => {
+		expect(isSwitchedToPictureFill({ 'p:spPr': {} }, picture)).toBe(true);
+		expect(isSwitchedToPictureFill(placeholder, picture)).toBe(false);
 	});
 });
