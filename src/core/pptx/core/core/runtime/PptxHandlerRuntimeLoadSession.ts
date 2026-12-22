@@ -29,6 +29,7 @@ import {
 import { rememberSlideBackgroundOrigin } from './authored-slide-background';
 import { visitMarkupRelationships } from './element-relationship-ids';
 import { enrichBulletPictureImages } from './bullet-picture-image-enrichment';
+import { forgetRemovedTemplateShapes } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeEmbeddedFonts';
 import { selectSlidePositions } from './slide-selection';
 
@@ -149,6 +150,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.masterCache.clear();
 		this.templateElementBaselines.reset();
 		this.addedTemplateShapes.reset();
+		forgetRemovedTemplateShapes(this);
 		this.layoutXmlMap.clear();
 		this.masterXmlMap.clear();
 		this.dirtyTemplatePaths.clear();

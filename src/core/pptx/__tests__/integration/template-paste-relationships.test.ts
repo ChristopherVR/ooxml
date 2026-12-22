@@ -14,6 +14,7 @@ import {
 	relationshipsPartFor,
 	resolvePartPath,
 } from '../../../opc/relationships';
+import { duplicateSlide } from '../../core/builders/sdk/slide-operations';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxElement, PptxSlide } from '../../core/types';
 
@@ -225,6 +226,57 @@ describe('undo and redo of a shape pasted into a layout, across saves', () => {
 		await again.handler.getTemplateElements(again.slide.id);
 		again.show();
 		expect((await again.save()).frames).toHaveLength(1);
+	});
+
+	it('keeps the paint order of the other pasted shapes when one of them is removed', async () => {
+		const { slide, pasted, show, save } = await session();
+		const logo = slide.elements.find(({ id, width }) => id.startsWith('layout-') && width === 100)!;
+		const copyAt = (id: string, x: number) => {
+			const copy = { ...structuredClone(logo), id, x } as PptxElement;
+			delete copy.shapeId;
+			return copy;
+		};
+		const [back, front] = [copyAt('layout-back', 40), copyAt('layout-front', 80)];
+		const orderOf = (xml: string) =>
+			[...xml.matchAll(/name="Logo"[\s\S]*?<a:off x="(\d+)"|<p:(graphicFrame)>/gu)].map(
+				([, x, frame]) => frame ?? Number(x) / 9525,
+			);
+		// One save each, so that the file holds the order they were pasted in.
+		show(back);
+		await save();
+		show(back, pasted);
+		await save();
+		show(back, pasted, front);
+		expect(orderOf((await save()).xml)).toStrictEqual([0, 40, 'graphicFrame', 80]);
+		show(pasted, front);
+		expect(orderOf((await save()).xml)).toStrictEqual([0, 'graphicFrame', 80]);
+		expect(orderOf((await save()).xml)).toStrictEqual([0, 'graphicFrame', 80]);
+	});
+
+	it('holds the shape once for a duplicated slide that shows it too', async () => {
+		const { data, slide, pasted, show, save } = await session();
+		const inherited = slide.elements.filter(({ id }) => id.startsWith('layout-'));
+		const own = slide.elements.filter((element) => !inherited.includes(element));
+		show(pasted);
+		const first = await save();
+		// The editors keep the ids of inherited shapes on a duplicate; only its own get new ones.
+		const duplicate = duplicateSlide({ ...slide, elements: own }, data.slides.length + 1);
+		duplicate.elements = [
+			...structuredClone(inherited),
+			...duplicate.elements,
+			structuredClone(pasted),
+		];
+		data.slides.push(duplicate);
+		expect((await save()).frames).toStrictEqual(first.frames);
+
+		show({ ...pasted, x: pasted.x + 100 } as PptxElement);
+		const moved = await save();
+		expect(moved.frames).toHaveLength(1);
+		expect(moved.frames[0]![1]).toBeGreaterThan(Number(first.frames[0]![1]));
+
+		// Gone from one slide only: the other still shows it.
+		show();
+		expect((await save()).frames).toStrictEqual(moved.frames);
 	});
 
 	it('opens the saved file with one shape that edits in place', async () => {

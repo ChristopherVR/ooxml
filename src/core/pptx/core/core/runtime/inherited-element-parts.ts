@@ -66,8 +66,12 @@ export function dropOutsideConnections(element: PptxElement): void {
 
 /**
  * The inherited shapes this save writes into a part other than the one they were read from, or
- * that are copies of a shape of that same part (`isCopy`), by that part. Their markup is detached from its source here. The objects stay the caller's own: the
- * writer keeps the attached node on them, by which the next save finds the shape again.
+ * that are copies of a shape of that same part (`isCopy`), by that part. Their markup is detached
+ * from its source here. The objects stay the caller's own: the writer keeps the attached node on
+ * them, by which the next save finds the shape again.
+ *
+ * `needsWrite` serializes the element, so it is asked last: the shapes a deck was loaded with are
+ * at home in their part and never get that far.
  */
 export function inheritedElementParts(
 	slides: readonly PptxSlide[],
@@ -81,9 +85,9 @@ export function inheritedElementParts(
 		for (const element of slide.elements) {
 			if (!isTemplateElementId(element.id)) continue;
 			const part = partOf(slide, element.id);
-			if (!part || !needsWrite(element)) continue;
+			if (!part) continue;
 			const copy = isCopy(part, element);
-			if (!copy && !readElsewhere(element, part)) continue;
+			if ((!copy && !readElsewhere(element, part)) || !needsWrite(element)) continue;
 			const elements = parts.get(part) ?? new Set();
 			parts.set(part, elements);
 			if (elements.has(element)) continue;

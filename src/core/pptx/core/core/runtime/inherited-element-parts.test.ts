@@ -57,6 +57,17 @@ describe('inheritedElementParts', () => {
 		).toStrictEqual([]);
 	});
 
+	it('does not compare the shapes a deck was loaded with', () => {
+		const asked: string[] = [];
+		inheritedElementParts(
+			[slideOf(shape('layout-layout-shape-1', LAYOUT), shape('layout-layout-shape-2'))],
+			() => LAYOUT,
+			({ id }) => asked.push(id) > 0,
+			() => false,
+		);
+		expect(asked).toStrictEqual([]);
+	});
+
 	it('lists a copy made on the same part, and drops what it was glued to there', () => {
 		const copy = {
 			...shape('layout-copy', LAYOUT),

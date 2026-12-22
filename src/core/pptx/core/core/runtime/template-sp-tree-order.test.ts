@@ -29,7 +29,11 @@ import { describe, expect, it } from 'vitest';
 
 import { PptxHandler } from '../../PptxHandler';
 import type { XmlObject } from '../../types';
-import { orderedTemplatePartXml } from './template-sp-tree-order';
+import {
+	forgetRemovedTemplateShapes,
+	noteRemovedTemplateShape,
+	orderedTemplatePartXml,
+} from './template-sp-tree-order';
 
 const fixture = fileURLToPath(
 	new URL('../../../__tests__/fixtures/e2e/template-editing.pptx', import.meta.url),
@@ -178,9 +182,9 @@ describe('orderedTemplatePartXml', () => {
 		'<p:sp n="a"/><p:cxnSp n="line"/><p:sp n="b"/>' +
 		'</p:spTree></p:cSld></p:sldLayout>';
 
-	function order(part: XmlObject, sourceXml: string | undefined): string[] {
+	function order(part: XmlObject, sourceXml: string | undefined, runtime: object = {}): string[] {
 		const ordered = orderedTemplatePartXml({
-			runtime: {},
+			runtime,
 			partPath: LAYOUT_PART,
 			xmlObj: part,
 			rootTag: 'p:sldLayout',
@@ -203,6 +207,22 @@ describe('orderedTemplatePartXml', () => {
 			'p:cxnSp',
 			'p:sp#pptx-order-2',
 		]);
+	});
+
+	it('gives a removed shape its place to nobody, until another file is loaded', () => {
+		const afterRemoval = (): XmlObject => {
+			const part = bucketedPart();
+			const root = part['p:sldLayout'] as XmlObject;
+			const tree = (root['p:cSld'] as XmlObject)['p:spTree'] as XmlObject;
+			tree['p:sp'] = [{ '@_n': 'b' }];
+			return part;
+		};
+		const runtime = {};
+		noteRemovedTemplateShape(runtime, LAYOUT_PART, 'p:sp', 0);
+		expect(order(afterRemoval(), SOURCE, runtime).slice(2)).toStrictEqual(['p:cxnSp', 'p:sp']);
+		noteRemovedTemplateShape(runtime, LAYOUT_PART, 'p:sp', 0);
+		forgetRemovedTemplateShapes(runtime);
+		expect(order(afterRemoval(), SOURCE, runtime).slice(2)).toStrictEqual(['p:sp', 'p:cxnSp']);
 	});
 
 	it('leaves the cached part object untouched so markers cannot leak', () => {

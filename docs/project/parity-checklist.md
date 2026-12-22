@@ -4144,9 +4144,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pasted shape is found by its element across saves, so undo and redo after a save land on it
       and undoing the paste takes it out again (`added-template-shapes.ts`,
       `inherited-element-parts.ts`; tests written, not yet run). A pasted connector loses the ends
-      that name shapes outside the paste. Open: undoing a paste after a save keeps the shape when
-      its layout has no other shape of its own or its shapes were read again meanwhile (layout
-      gallery, change of layout); an undo after a save can leave an unused chart part in the file;
+      that name shapes outside the paste. Open: undoing a paste after a save keeps the shape in
+      the layout when the layout has no other shape of its own, or when its shapes were read again
+      meanwhile (paste, save, open the layout gallery or change a layout, undo, save); a paste
+      that was undone, saved, redone and saved again comes back in front of the shapes pasted
+      after it, and shapes of different kinds pasted between two saves are stacked by kind; an undo
+      after a save can leave an unused chart part in the file;
       a layout or master shape pasted in Slide Master view with a `layout-` / `master-` id.
 - [x] **P1** Collaborators starting from the same deck can save a chart copied between slides
       with conflicting relationship ids, edit it independently and paste it again after one

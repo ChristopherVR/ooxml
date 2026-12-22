@@ -75,8 +75,12 @@ export class TemplateElementBaselineTracker {
 		}
 	}
 
+	/** The answer of {@link willWrite}, for the {@link shouldWriteBack} that follows it. */
+	private asked: SeenCopy | undefined;
+
 	/** Drop any bookkeeping left over from a save that did not complete. */
 	beginSave(): void {
+		this.asked = undefined;
 		this.pendingCopied.clear();
 		this.pending.clear();
 		this.seen.clear();
@@ -91,7 +95,9 @@ export class TemplateElementBaselineTracker {
 		if (this.stale.has(element)) {
 			return false;
 		}
-		const signature = templateElementSignature(element);
+		const signature =
+			this.asked?.element === element ? this.asked.signature : templateElementSignature(element);
+		this.asked = undefined;
 		this.remember(element, signature);
 		const baseline = this.baselines.get(element.id);
 		if (baseline !== undefined && this.holds(element.id, signature)) {
@@ -105,6 +111,16 @@ export class TemplateElementBaselineTracker {
 	needsWrite(element: PptxElement): boolean {
 		if (this.stale.has(element)) return false;
 		return !this.holds(element.id, templateElementSignature(element));
+	}
+
+	/**
+	 * {@link needsWrite} for an element whose {@link shouldWriteBack} comes next, with nothing
+	 * changing the element in between: the two then serialize it once.
+	 */
+	willWrite(element: PptxElement): boolean {
+		if (this.stale.has(element)) return false;
+		this.asked = { element, signature: templateElementSignature(element) };
+		return !this.holds(element.id, this.asked.signature);
 	}
 
 	/** `element` is a copy that this save is about to bind to the part and write. */

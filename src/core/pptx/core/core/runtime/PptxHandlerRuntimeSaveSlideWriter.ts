@@ -751,7 +751,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		slidePaths: readonly string[],
 		constants: PptxSaveConstants,
 	): Promise<SaveSlideContext | undefined> {
-		if (!this.isTemplateElementId(el.id) || !this.templateElementBaselines.needsWrite(el)) return;
+		if (!this.isTemplateElementId(el.id) || !this.templateElementBaselines.willWrite(el)) return;
 		const part = this.inheritedPartOf(slide.slide, el.id);
 		if (!part) return;
 		let inherited = contexts.get(part);
