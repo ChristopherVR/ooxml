@@ -10,6 +10,8 @@ import { elements, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 export const MAX_STYLISTIC_SET = 20;
 
 type Modifier = 'alpha' | 'tint' | 'shade' | `${'hue' | 'sat' | 'lum'}${'' | 'Mod' | 'Off'}`;
+/** The theme colours `w14` allows (`ST_SchemeColorVal`). */
+const SCHEME_COLOR = /^((bg|tx|lt|dk)[12]|accent[1-6]|hlink|folHlink|phClr)$/;
 /** The colour modifiers `w14` allows, as DrawingML names them. */
 export const EFFECT_COLOR_MODIFIER = /^(alpha|tint|shade|(hue|sat|lum)(Mod|Off)?)$/;
 
@@ -152,16 +154,14 @@ export function writeTextEffects(
 		for (const item of children) if (item) node.appendChild(item);
 		return node;
 	};
-	const colour = ({ color }: Effect) => {
-		const { srgb, scheme, ...modifiers } = color ?? {};
-		const val = srgb ?? scheme;
-		return val
-			? make(
-					srgb ? 'srgbClr' : 'schemeClr',
-					{ val },
-					...Object.entries(modifiers).map(([name, value]) => make(name, { val: value })),
-				)
-			: undefined;
+	const colour = ({ color = {} }: Effect) => {
+		const { srgb, scheme = '', ...modifiers } = color;
+		if (!srgb && !SCHEME_COLOR.test(scheme)) return undefined;
+		// A transparency below zero is one the schema refuses.
+		const parts = Object.entries(modifiers).map(([name, val]) =>
+			make(name, { val: name === 'alpha' ? clamp(val, 0, 1e5) : val }),
+		);
+		return make(srgb ? 'srgbClr' : 'schemeClr', { val: srgb ?? scheme }, ...parts);
 	};
 	for (const [name, key] of FIELDS) {
 		if (!key || !changed(key)) continue;

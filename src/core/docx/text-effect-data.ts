@@ -11,13 +11,13 @@ const percent = within(0, 100_000);
 const scale = within(-1_000_000, 1_000_000);
 
 const srgb = matching(/^[0-9a-f]{6}$/i);
-const scheme = matching(/^(?:(?:bg|tx|lt|dk)[12]|accent[1-6]|hlink|folHlink|phClr)$/);
+/** Any name a file can have: the writer adds only the ones that are theme colours. */
+const scheme = matching(/^\w+$/);
 /** Without a prototype: a name like `constructor` is no part of a colour. */
 const parts: Record<string, Reader> = {
 	__proto__: null as never,
 	srgb,
 	scheme,
-	alpha: percent,
 };
 /** A colour, its modifiers in the order they were copied in: they apply in it. */
 const color: Reader = (value) => {
@@ -50,10 +50,16 @@ export const TEXT_EFFECT_FIELDS = {
 
 const lengthOf = (value: unknown) => (JSON.stringify(value) ?? '').length;
 
-/** A copy of `run` without what its text effects cannot hold. */
-export function checkedTextEffects<T extends Partial<TextRun>>(run: T): T {
+/**
+ * A copy of `run` without what its text effects cannot hold. All that is read from a file passes,
+ * an unknown theme colour too, so an edit of the text leaves the file's own effects as they are.
+ */
+export function checkedTextEffects<T extends Partial<TextRun>>(
+	run: T,
+	fields: Readonly<Record<string, Reader>> = TEXT_EFFECT_FIELDS,
+): T {
 	const kept = { ...run } as Record<string, unknown>;
-	for (const [key, read] of Object.entries(TEXT_EFFECT_FIELDS)) {
+	for (const [key, read] of Object.entries(fields)) {
 		const value = read(kept[key]);
 		const left = lengthOf(value);
 		// Leaving something out makes the text shorter; the same text in another order is the same.

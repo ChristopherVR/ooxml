@@ -46,25 +46,21 @@ function parse<T>(value: unknown): T | undefined {
 	}
 }
 
-function blockNode(block: Block): ReturnType<typeof schema.node> {
+function blockNode(block: Block): ProseMirrorNode {
 	if (block.type === 'paragraph') {
 		const children = block.runs.flatMap((run) => runToInlineNodes(run));
 		return schema.node('paragraph', paragraphAttrs(block), children);
 	}
+	// Filled in, as a co-author's note can have a row without cells or a cell without paragraphs.
+	const filled = (name: string, content: ProseMirrorNode[], attrs?: object) =>
+		schema.nodes[name]!.createAndFill(attrs, content)!;
 	const rows = block.rows.map((row) =>
-		schema.node(
+		filled(
 			'tableRow',
-			null,
-			row.map((cell) =>
-				schema.node(
-					'tableCell',
-					null,
-					cell.paragraphs.map((paragraph) => blockNode(paragraph)),
-				),
-			),
+			row.map((cell) => filled('tableCell', cell.paragraphs.map(blockNode))),
 		),
 	);
-	return schema.node('table', { id: block.id, structureEditable: false }, rows);
+	return filled('table', rows, { id: block.id, structureEditable: false });
 }
 
 /**

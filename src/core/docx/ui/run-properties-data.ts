@@ -80,7 +80,7 @@ const SHAPE_NUMBERS = [
 const coordinate = within(-(2 ** 53), 2 ** 53);
 
 /** Every run property a copied run or inline object carries, with what it may hold. */
-const FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
+export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 	...each(
 		[
 			...['bold', 'italic', 'underline', 'strike', 'rtl', 'forceComplexScript'],
@@ -199,7 +199,7 @@ const FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 		object({ kind: oneOf('dir', 'bdo'), direction: oneOf('ltr', 'rtl') }, ['kind', 'direction']),
 	),
 };
-const readRun = object(FIELDS as Record<string, Reader>);
+const readRun = object(RUN_FIELDS as Record<string, Reader>);
 
 /** The run properties in `data`, an attribute's JSON, with only fields that hold what they may. */
 export function runPropertiesFromData(data: string | null | undefined): Partial<TextRun> | null {

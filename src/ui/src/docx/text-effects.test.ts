@@ -265,4 +265,64 @@ describe('Home > Text Effects and Typography', () => {
 		const inner = [...viewOf(editor).dom.querySelectorAll<HTMLElement>('p span')].at(-1)!;
 		expect(inner.style.color).toBe('rgb(18, 171, 52)');
 	});
+
+	const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';
+	it('keeps values of the own file that are not valid when its paragraph is edited', async () => {
+		const effects =
+			'<w14:glow w14:rad="63500"><w14:schemeClr w14:val="foo"><w14:alpha w14:val="-5"/></w14:schemeClr></w14:glow>' +
+			'<w14:textFill><w14:solidFill><w14:schemeClr w14:val="foo"/></w14:solidFill></w14:textFill>';
+		const zip = await JSZip.loadAsync(await mount([p('a', [{ text: 'Effect' }])]).saveBytes());
+		const source = await zip.file('word/document.xml')!.async('string');
+		zip.file(
+			'word/document.xml',
+			source.replace(
+				/<w:r>(?:<w:rPr>.*?<\/w:rPr>)?/,
+				`<w:r><w:rPr xmlns:w14="${W14}">${effects}</w:rPr>`,
+			),
+		);
+		const editor = mount([p('a', [{ text: 'x' }])]);
+		await editor.load(await zip.generateAsync({ type: 'uint8array' }));
+		const view = viewOf(editor);
+		view.dispatch(view.state.tr.insertText('typed', 3));
+		view.dispatch(view.state.tr.split(5));
+		const saved = await JSZip.loadAsync(await editor.saveBytes());
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml.replace(/ xmlns:\w+="[^"]*"/g, '').split(effects)).toHaveLength(3);
+	});
+
+	it('writes no colour name a co-author made up', async () => {
+		const editor = mount([
+			p('a', [
+				{ text: 'x', textGlow: { rad: 5, color: { scheme: 'foo' } } },
+				{ text: 'y', textGlow: { rad: 5, color: { scheme: 'accent1', alpha: -5 } } },
+			]),
+		]);
+		const saved = await JSZip.loadAsync(await editor.saveBytes());
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).not.toContain('"foo"');
+		expect(xml).toContain('<w14:alpha w14:val="0"/>');
+	});
+
+	it.each([{ ligatures: 5 }, { stylisticSets: 5 }, { textFill: 5 }])(
+		'saves beside effects of a co-author that are none: %j',
+		async (format) => {
+			const editor = mount([p('a', [{ text: 'x' }, { text: '', break: 'page' }])], {
+				footnotes: [{ id: '1', blocks: [{ type: 'paragraph', id: 'n', runs: [{ text: 'n' }] }] }],
+			});
+			const view = viewOf(editor);
+			const notes = [
+				{ id: '1', blocks: [{ type: 'paragraph', id: 'n', runs: [{ text: 'm', ...format }] }] },
+			];
+			view.dispatch(
+				view.state.tr
+					.setNodeAttribute(2, 'format', JSON.stringify(format))
+					.setDocAttribute('noteParts', JSON.stringify({ footnotes: notes })),
+			);
+			const { model } = await loadDocx(await editor.saveBytes());
+			expect((model.blocks[0] as Paragraph).runs.at(-1)).toMatchObject({ break: 'page' });
+			expect((model.footnotes![0]!.blocks[0] as Paragraph).runs.at(-1)).toMatchObject({
+				text: 'm',
+			});
+		},
+	);
 });

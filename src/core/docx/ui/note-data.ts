@@ -1,6 +1,7 @@
 // The notes a `noteParts` attribute holds. A co-author's editor can put any text there, so whatever
 // is no note is left out before anything reads its blocks.
 import type { Block, DocumentModel, Note } from '../model';
+import { checkedBlocks } from './story-data';
 
 export const NOTE_KINDS = ['footnotes', 'endnotes'] as const;
 export type NoteParts = Pick<DocumentModel, (typeof NOTE_KINDS)[number]>;
@@ -43,7 +44,10 @@ export function parseNoteParts(text: unknown): NoteParts {
 	const parts: NoteParts = {};
 	for (const kind of NOTE_KINDS) {
 		const notes = lists?.[kind];
-		if (Array.isArray(notes)) parts[kind] = notes.filter(isNote);
+		if (Array.isArray(notes))
+			parts[kind] = notes
+				.filter(isNote)
+				.map((note) => ({ ...note, blocks: checkedBlocks(note.blocks) }));
 	}
 	return parts;
 }

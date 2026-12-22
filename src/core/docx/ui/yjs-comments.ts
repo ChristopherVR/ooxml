@@ -4,6 +4,7 @@ import type { Comment } from '../model';
 import type { EditorView } from 'prosemirror-view';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { addComment, editCommentText } from './comment-commands';
+import { checkedComments } from './comment-history';
 import type { CommentThreadStore } from './comment-lifecycle';
 import { WordYjsInlineCommentAnchors } from './yjs-inline-comment-anchors';
 
@@ -28,14 +29,20 @@ export class WordYjsComments {
 		this.inlineAnchors = new WordYjsInlineCommentAnchors(fragment, this.deleted);
 	}
 
+	/** Starts a thread: also a reply that came from a file without the comment it answers. */
+	private isRoot({ parentId }: Comment): boolean {
+		return !parentId || !this.records.has(parentId);
+	}
+
 	all(): Comment[] {
 		const visible = (comment: Comment): boolean => {
 			if (this.deleted.get(comment.id)) return false;
-			if (!comment.parentId) return true;
-			const root = this.records.get(comment.parentId);
-			return Boolean(root && !root.parentId && !this.deleted.get(root.id));
+			if (this.isRoot(comment)) return true;
+			const root = this.records.get(comment.parentId!)!;
+			return this.isRoot(root) && !this.deleted.get(root.id);
 		};
 		return [...this.records.values()]
+			.flatMap(checkedComments)
 			.filter(visible)
 			.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 			.map((comment) => ({
@@ -89,7 +96,7 @@ export class WordYjsComments {
 		idGenerator: (kind: string) => string,
 	): boolean {
 		const root = this.records.get(parentId);
-		if (!root || root.parentId || this.deleted.get(parentId)) return false;
+		if (!root || !this.isRoot(root) || this.deleted.get(parentId)) return false;
 		const id = idGenerator('comment');
 		if (!id || this.records.has(id)) return false;
 		return this.change(() => this.records.set(id, { id, parentId, author, text }));
@@ -98,15 +105,14 @@ export class WordYjsComments {
 	edit(id: string, author: string, previous: string, text: string): boolean {
 		const current = this.records.get(id);
 		if (!current || this.deleted.get(id)) return false;
-		const rootId = current.parentId ?? id;
-		if (this.deleted.get(rootId) || !this.records.has(rootId)) return false;
+		if (this.deleted.get(current.parentId ?? id)) return false;
 		const changed = editCommentText(current, author, previous, text);
 		return !!changed && this.change(() => this.records.set(id, changed));
 	}
 
 	resolve(id: string, resolved: boolean): boolean {
 		const root = this.records.get(id);
-		if (!root || root.parentId || this.deleted.get(id)) return false;
+		if (!root || !this.isRoot(root) || this.deleted.get(id)) return false;
 		return this.change(() => this.resolved.set(id, resolved));
 	}
 

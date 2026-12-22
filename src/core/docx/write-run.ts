@@ -235,6 +235,14 @@ function lineBreak(doc: XmlDocument, run: TextRun): XmlElement {
  */
 const EDGE_SPACE = /^[ \t\r\n]|[ \t\r\n]$/;
 
+function textElement(doc: XmlDocument, name: 't' | 'instrText', text: string): XmlElement {
+	const node = makeW(doc, name);
+	if (EDGE_SPACE.test(text))
+		node.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+	node.appendChild(doc.createTextNode(text));
+	return node;
+}
+
 /** A run of text alone: no break, field part, note mark, symbol, tab or deletion. */
 function isPlainText(run: TextRun): boolean {
 	return (
@@ -304,11 +312,7 @@ function writeRunContent(
 				continue;
 			}
 			if (!part && run.fieldCode) continue;
-			const code = makeW(doc, 'instrText');
-			if (EDGE_SPACE.test(part))
-				code.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-			code.appendChild(doc.createTextNode(part));
-			node.appendChild(code);
+			node.appendChild(textElement(doc, 'instrText', part));
 		}
 		return node;
 	}
@@ -329,13 +333,7 @@ function writeRunContent(
 		const mark = run.noteReference.customMark;
 		if (mark !== undefined) setAttribute(reference, 'customMarkFollows', '1');
 		node.appendChild(reference);
-		if (mark !== undefined) {
-			const text = makeW(doc, 't');
-			if (/^\s|\s$/.test(mark))
-				text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-			text.appendChild(doc.createTextNode(mark));
-			node.appendChild(text);
-		}
+		if (mark !== undefined) node.appendChild(textElement(doc, 't', mark));
 		return node;
 	}
 	let at = 0;
@@ -370,12 +368,6 @@ function appendTextPieces(
 					(piece === '\t' ? makeW(doc, 'tab') : undefined))
 			: undefined;
 		if (special) node.appendChild(special);
-		else if (piece) {
-			const text = makeW(doc, 't');
-			if (EDGE_SPACE.test(piece))
-				text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-			text.appendChild(doc.createTextNode(piece));
-			node.appendChild(text);
-		}
+		else if (piece) node.appendChild(textElement(doc, 't', piece));
 	}
 }

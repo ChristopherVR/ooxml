@@ -4,28 +4,34 @@ import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import type { Comment } from '../model';
 import { ListAttrStep } from './list-step';
+import { parseJson } from './note-data';
 
 /** Local history only. Yjs rooms keep independent thread records in their dedicated maps. */
 export const commentHistoryAttributes = { commentThreads: { default: null } };
 
+const REQUIRED = ['id', 'author', 'text'] as const;
+const OPTIONAL = ['initials', 'date', 'parentId', 'contentXml', 'copiedFromId'] as const;
+
+/** The comment in a list without what it cannot hold (a co-author's editor can write anything). */
+export function checkedComments(value: unknown): Comment[] {
+	const comment = value as Record<string, unknown> | null;
+	if (!REQUIRED.every((key) => typeof comment?.[key] === 'string')) return [];
+	const checked = { ...comment };
+	for (const key of OPTIONAL)
+		if (key in checked && typeof checked[key] !== 'string') delete checked[key];
+	const runs = checked.displayRuns;
+	if (
+		runs !== undefined &&
+		!(Array.isArray(runs) && runs.every((run) => typeof run?.text === 'string'))
+	)
+		delete checked.displayRuns;
+	return [checked as unknown as Comment];
+}
+
+/** Undefined where the document holds no list, which leaves the comments of the prior model. */
 export function commentThreadsFromDoc(doc: Node): Comment[] | undefined {
-	if (typeof doc.attrs.commentThreads !== 'string') return;
-	try {
-		const value: unknown = JSON.parse(doc.attrs.commentThreads);
-		if (
-			Array.isArray(value) &&
-			value.every(
-				(entry) =>
-					entry &&
-					typeof entry.id === 'string' &&
-					typeof entry.author === 'string' &&
-					typeof entry.text === 'string',
-			)
-		)
-			return value as Comment[];
-	} catch {
-		/* Preserve the prior model when the local snapshot is unavailable. */
-	}
+	const value = parseJson(doc.attrs.commentThreads);
+	return Array.isArray(value) ? value.flatMap(checkedComments) : undefined;
 }
 
 export function setCommentThreads(tr: Transaction, comments: readonly Comment[]): boolean {

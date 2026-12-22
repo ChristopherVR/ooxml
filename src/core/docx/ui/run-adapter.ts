@@ -2,6 +2,7 @@ import type { TextRun } from '../model';
 import type { DocxInk } from '../ink';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 
+import { checkedTextEffects } from '../text-effect-data';
 import { extraRunProperties } from './run-extra-mark';
 import { applyMarkFormatting, linkFromMarks } from './run-mark-properties';
 import { marksForRun } from './run-marks';
@@ -162,7 +163,7 @@ export function runToInlineNodes(
 }
 
 function applyInlineFormat(run: TextRun, child: ProseMirrorNode): void {
-	Object.assign(run, inlineRunProperties(child));
+	Object.assign(run, checkedTextEffects(inlineRunProperties(child)));
 	// Imported atom attributes are the base; newly applied marks may explicitly turn them off.
 	// Keep text revision context when an old formatting revision rides in the extra-properties mark.
 	const marks: TextRun = { text: '', ...(run.revision ? { revision: run.revision } : {}) };
