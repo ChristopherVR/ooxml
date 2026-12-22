@@ -12,7 +12,10 @@ import {
 } from './ribbon-overflow';
 
 beforeAll(registerPptxWebControls);
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+	document.body.replaceChildren();
+	document.body.removeAttribute('data-pptx-editor-chrome');
+});
 
 it.each(Object.entries({ ...CONTROL_FACE, ...PATH_FACE }))(
 	'draws a path for the folded %s group (%s)',
