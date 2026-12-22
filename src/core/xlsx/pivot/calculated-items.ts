@@ -17,6 +17,9 @@ import { pivotMeasureNumber, pivotMeasures, setCalculatedValue } from './measure
 
 const MAX_ITEMS = 255;
 const MAX_OVERRIDE_TERMS = 4096;
+/** Records times fields, and formula tests, over every run: items can alternate between fields. */
+const MAX_WORK = 4_000_000;
+const TOO_LARGE = 'The PivotTable result does not fit on the worksheet.';
 
 /** What the checks read of a report. */
 type ItemHost = Pick<
@@ -94,8 +97,7 @@ export function validatePivotCalculatedItems(pivot: ItemHost, strict = false): v
 	for (const item of list) {
 		for (const override of item?.overrides ?? []) {
 			terms += 1 + override.when.length;
-			if (terms > MAX_OVERRIDE_TERMS)
-				throw new Error('The PivotTable result does not fit on the worksheet.');
+			if (terms > MAX_OVERRIDE_TERMS) throw new Error(TOO_LARGE);
 		}
 	}
 	const eligible = new Set(calculatedItemFields(pivot));
@@ -229,10 +231,10 @@ export function applyCalculatedItems(pivot: PivotTable, cache: PivotTable = pivo
 		itemFilters: (pivot.itemFilters ?? []).filter((entry) => !fields.has(entry.field)),
 	});
 	let projected = applyPivotGroups({ ...pivot, records: filtered.records });
-	for (const { field, from, to } of solveRuns(pivot.calculatedItems!, fields)) {
-		const items = pivot.calculatedItems!.filter((item) => item.field === field);
-		projected = addItems(projected, cache, field, items, from, to);
-	}
+	const solvers = new Map([...fields].map((field) => [field, fieldSolver(pivot, cache, field)]));
+	const budget = { left: MAX_WORK };
+	for (const { field, from, to } of solveRuns(pivot.calculatedItems!, fields))
+		projected = addItems(projected, solvers.get(field)!, from, to, budget);
 	// Hidden items feed the formulas of every field, so they leave the report last.
 	const hidden = [...fields]
 		.map((field) => ({ at: pivot.fields.indexOf(field), keys: hiddenItemKeys(pivot, field) }))
@@ -289,15 +291,36 @@ export function assertCalculatedItemFunctions(next: PivotTable, old: PivotTable)
 		throw new Error('A PivotTable with calculated items can only add value fields that use Sum.');
 }
 
+/** What every run of a field's items reads: it depends on the cache only, so it is made once. */
+function fieldSolver(pivot: PivotTable, cache: PivotTable, field: string) {
+	const items = pivot.calculatedItems!.filter((item) => item.field === field);
+	const at = pivot.fields.indexOf(field);
+	const overrides = itemOverrides(cache, items);
+	return {
+		field,
+		items,
+		at,
+		source: new Set(cache.records.map((record) => labelKey(record[at] ?? null))),
+		names: items.map((item) => item.name.toLowerCase()),
+		compiled: compileCalculatedItems({ ...cache, calculatedItems: items }),
+		overrides,
+		terms: overrides.reduce(
+			(sum, entries) => sum + entries.reduce((count, entry) => count + entry.tests.length, 0),
+			0,
+		),
+	};
+}
+
 function addItems(
 	pivot: PivotTable,
-	cache: PivotTable,
-	field: string,
-	items: PivotCalculatedItem[],
+	solver: ReturnType<typeof fieldSolver>,
 	from: number,
 	to: number,
+	budget: { left: number },
 ): PivotTable {
-	const at = pivot.fields.indexOf(field);
+	const { field, items, at, source, names, compiled, overrides, terms } = solver;
+	budget.left -= pivot.records.length * pivot.fields.length;
+	if (budget.left < 0) throw new Error(TOO_LARGE);
 	const selected = pivot.pageFilter;
 	const page = selected && selected.item !== undefined ? [selected.field] : [];
 	const others = [...pivotRowFields(pivot), ...pivotColumnFields(pivot), ...page]
@@ -317,23 +340,17 @@ function addItems(
 		if (list) list.push(record);
 		else combo.items.set(label, [record]);
 	}
-	const source = new Set(cache.records.map((record) => labelKey(record[at] ?? null)));
-	const names = items.map((item) => item.name.toLowerCase());
-	const compiled = compileCalculatedItems({ ...cache, calculatedItems: items });
-	const overrides = itemOverrides(cache, items);
 	const positions = new Map(others.map((fieldIndex, position) => [fieldIndex, position]));
 	const measures = pivotMeasures(pivot);
 	const size = combos.size * (to - from);
-	const terms = overrides.reduce(
-		(sum, entries) => sum + entries.reduce((count, entry) => count + entry.tests.length, 0),
-		0,
-	);
+	budget.left -= size * pivot.fields.length + combos.size * (items.length + terms);
 	if (
+		budget.left < 0 ||
 		combos.size * terms > 2_000_000 ||
 		size * (pivot.fields.length + measures.length) > 1_000_000 ||
 		(base.length + size) * pivot.fields.length > 2_000_000
 	)
-		throw new Error('The PivotTable result does not fit on the worksheet.');
+		throw new Error(TOO_LARGE);
 	const extra: CellValue[][] = [];
 	for (const combo of combos.values()) {
 		const formulas = compiled.map((fallback, index) => {
