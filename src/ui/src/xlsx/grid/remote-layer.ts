@@ -32,6 +32,7 @@ class RemoteLayer {
 			node.title = box.name;
 			const tag = node.firstElementChild as HTMLElement;
 			tag.textContent = box.label;
+			tag.hidden = !box.label;
 			tag.style.backgroundColor = box.color;
 		});
 		for (let i = boxes.length; i < this.#nodes.length; i++) {

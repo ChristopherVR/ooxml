@@ -122,6 +122,23 @@ describe('sheet views in a shared workbook', () => {
 		expect([...a.errors, ...b.errors]).toEqual([]);
 	});
 
+	it('shares a colour sort so that an editor without it leaves the view alone', () => {
+		const [a, b] = pair();
+		const id = a.edit.saveNamedSheetView(0, 'Red');
+		a.edit.showNamedSheetView(0, id);
+		const keys = [{ col: 1, sortOn: 'cellColor' as const, color: '#FF0000' }];
+		a.edit.sort(0, parseRange('A1:B4')!, keys, true);
+		sync(a, b);
+		const levels = sheet(a).namedSheetViews![0]!.filters![0]!.sort!.levels;
+		expect(levels[0]).toMatchObject({ offset: 1, sortBy: 'cellColor' });
+		expect(sheet(b).namedSheetViews![0]!.filters![0]!.sort!.levels).toEqual(levels);
+		// Released editors require `offset` in every level and skip an entry without one.
+		const { sheets } = sharedWorkbook(b.doc);
+		const room = JSON.stringify(childMap(sheets, [...sheets.keys()][0]!)!.toJSON());
+		expect(room).toContain('"column":1');
+		expect([...a.errors, ...b.errors, ...b.leftOut]).toEqual([]);
+	});
+
 	it('follows rows a collaborator inserts above the view', () => {
 		const [a, b] = pair();
 		const id = keepView(a);

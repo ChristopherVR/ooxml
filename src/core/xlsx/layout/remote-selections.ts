@@ -23,7 +23,7 @@ export interface RemoteSelectionBox {
 	w: number;
 	h: number;
 	color: string;
-	/** The collaborator's name, shortened for the tag. */
+	/** The collaborator's name, shortened for the tag; empty on their other outlines. */
 	label: string;
 	/** Full name, for the tooltip and the accessible label. */
 	name: string;
@@ -51,6 +51,7 @@ export function layoutRemoteSelections(
 ): RemoteSelectionBox[] {
 	const tagHeight = options.tagHeight ?? 16;
 	const boxes: RemoteSelectionBox[] = [];
+	const named = new Set<number>();
 	for (const peer of peers) {
 		if (peer.sheet !== options.sheet) continue;
 		const { start, end } = peer.range;
@@ -72,10 +73,13 @@ export function layoutRemoteSelections(
 			w,
 			h,
 			color: peer.userColor,
-			label: formatCursorLabel(peer.userName, options.maxLabelChars),
+			label: named.has(peer.clientId)
+				? ''
+				: formatCursorLabel(peer.userName, options.maxLabelChars),
 			name: peer.userName,
 			tag: y < tagHeight ? 'inside' : 'above',
 		});
+		named.add(peer.clientId);
 	}
 	return boxes.sort((a, b) => a.clientId - b.clientId);
 }

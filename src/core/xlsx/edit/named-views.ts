@@ -102,7 +102,7 @@ function transition(
 			if (next) {
 				stashDefaultRows(ws);
 				ws.activeNamedView = { id: next.id, defaults };
-				applyViewOrder(ws, regions);
+				applyViewOrder(ctx, ws, regions);
 				applySheetFilters(ctx.workbook, ws, filters, (filter) => filterOptions(ctx, ws, filter));
 			}
 			after?.();

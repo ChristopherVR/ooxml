@@ -1,6 +1,8 @@
 import { formatRange, rangeContains, rangesIntersect, type CellRange } from '../address';
 import { forEachCellInRange } from '../cells';
 import type { SheetViewFilter, SheetViewOrder, Worksheet } from '../model';
+import type { EditContext } from './context';
+import { keyOfLevel, levelOfKey, resolveSortOptions } from './sort-conditions';
 import { reorderViewRows, UNSUPPORTED_VIEW } from '../named-views';
 import { tableFilterBounds } from '../slicer/table-filter';
 import { intersectsPivot } from '../pivot/regions';
@@ -57,14 +59,14 @@ export function requirePlainCells(sheet: Worksheet, range: CellRange) {
 	});
 }
 
-function sortedOrder(sheet: Worksheet, { range, sort }: Region): SheetViewOrder {
+function sortedOrder(ctx: EditContext, sheet: Worksheet, { range, sort }: Region): SheetViewOrder {
 	requirePlainCells(sheet, range);
-	const options: SortOptions = { caseSensitive: !!sort.caseSensitive };
-	const keys = sort.levels.map((level): SortKey => ({
-		col: range.start.col + level.offset,
-		descending: !!level.descending,
-		...(level.customList && { customList: level.customList.split(',') }),
-	}));
+	const keys = sort.levels.map((level) =>
+		keyOfLevel(ctx.workbook, level, range.start.col + level.offset),
+	);
+	const options = resolveSortOptions(ctx, ctx.workbook.sheets.indexOf(sheet), keys, {
+		caseSensitive: !!sort.caseSensitive,
+	});
 	const lookups = keys.map(
 		(key) => key.customList && listLookup(key.customList, !!options.caseSensitive),
 	);
@@ -94,9 +96,9 @@ function sortedOrder(sheet: Worksheet, { range, sort }: Region): SheetViewOrder 
 	return { range, sourceRows };
 }
 
-export function applyViewOrder(sheet: Worksheet, regions: Region[]) {
+export function applyViewOrder(ctx: EditContext, sheet: Worksheet, regions: Region[]) {
 	if (!sheet.activeNamedView || !regions.length) return;
-	const orders = regions.map((region) => sortedOrder(sheet, region));
+	const orders = regions.map((region) => sortedOrder(ctx, sheet, region));
 	for (const order of orders) reorderViewRows(sheet, order, false);
 	sheet.activeNamedView.orders = orders;
 }
@@ -120,11 +122,7 @@ export function setViewSort(
 		!target ||
 		matches.length !== 1 ||
 		options.leftToRight ||
-		keys.some(
-			(key) =>
-				(key.sortOn && key.sortOn !== 'value') ||
-				key.customList?.some((value) => value.includes(',')),
-		) ||
+		keys.some((key) => key.customList?.some((value) => value.includes(','))) ||
 		new Set(keys.map((key) => key.col)).size !== keys.length
 	)
 		throw new Error(UNSUPPORTED_VIEW);
@@ -136,8 +134,7 @@ export function setViewSort(
 		...(options.caseSensitive && { caseSensitive: true }),
 		levels: keys.map((key) => ({
 			offset: key.col - range.start.col,
-			...(key.descending && { descending: true }),
-			...(key.customList && { customList: key.customList.join(',') }),
+			...levelOfKey(key),
 		})),
 	};
 }

@@ -12,6 +12,7 @@ import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
 import { collectDirty, emptyDirty, isDirty } from './dirty';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
+import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
 import { SHARED_TOPS, sharedTypes, sharedWorkbook } from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
@@ -210,6 +211,29 @@ export function bindWorkbookSession(
 	};
 	doc.on('afterTransaction', afterTransaction);
 
+	let selected: { sheet: number; range: CellRange } | undefined;
+	let published = '';
+	let ordered = false;
+	const publishSelection = (): void => {
+		if (!selected) return;
+		const key = sheetKey(selected.sheet);
+		if (key === undefined) return;
+		const [range, ...more] = mapViewRows(workbook.sheets[selected.sheet], selected.range, true).map(
+			formatRange,
+		);
+		const next = JSON.stringify([key, range, more]);
+		if (next === published) return;
+		published = next;
+		ordered ||= !!workbook.sheets[selected.sheet]?.activeNamedView?.orders;
+		host.updatePresence({ sheet: key, range: range!, more: more.length ? more : undefined });
+	};
+	const stopSelection = edit.onChange((change) => {
+		// Another order of the rows puts the same selection on other rows of Default.
+		if (disposed || !change.structural) return;
+		const was = ordered;
+		ordered = !!selected && !!workbook.sheets[selected.sheet]?.activeNamedView?.orders;
+		if (was || ordered) publishSelection();
+	});
 	const stopEdits = edit.onChange((change) => {
 		if (disposed || change.external || change.viewOnly || !settled) return;
 		if (change.deferredCalculation) {
@@ -245,6 +269,7 @@ export function bindWorkbookSession(
 		for (const stop of observers) stop();
 		doc.off('afterTransaction', afterTransaction);
 		stopEdits();
+		stopSelection();
 		stopReady();
 		stopSynced();
 		stopPeers();
@@ -285,10 +310,11 @@ export function bindWorkbookSession(
 		canUndo: () => undoManager.undoStack.length > 0,
 		canRedo: () => undoManager.redoStack.length > 0,
 		setSelection: (sheet, range) => {
-			const key = sheetKey(sheet);
-			if (key !== undefined) host.updatePresence({ sheet: key, range: formatRange(range) });
+			selected = { sheet, range };
+			published = '';
+			publishSelection();
 		},
-		remoteSelections: () => resolveSelections(host.peers(), sheetIndex),
+		remoteSelections: () => resolveSelections(host.peers(), sheetIndex, workbook),
 		sheetKey,
 		sheetIndex,
 		dispose,

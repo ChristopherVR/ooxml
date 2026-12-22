@@ -1,6 +1,6 @@
 import { displayText } from '../display-text';
 import { getCell } from '../cells';
-import { rowMatchesFilter, setRowFiltered } from '../filter-rows';
+import { compileAutoFilter, rowMatchesFilter, setRowFiltered } from '../filter-rows';
 import type { Table, TableColumnFilter, Workbook, Worksheet } from '../model';
 import { escapeAttr } from '../write/xml-out';
 import { tableAutoFilter, tableFilterBounds } from './table-filter-range';
@@ -23,8 +23,9 @@ export function applyTableFilter(workbook: Workbook, sheet: Worksheet, table: Ta
 	if (!table.headerRow) return;
 	const bounds = tableFilterBounds(table);
 	const filter = tableAutoFilter(table);
+	const matches = filter && compileAutoFilter(workbook, sheet, filter);
 	for (let row = bounds.start.row + 1; row <= bounds.end.row; row++) {
-		const visible = !filter || rowMatchesFilter(workbook, sheet, row, filter);
+		const visible = !matches || matches(row);
 		setRowFiltered(sheet, row, !visible, !!filter);
 	}
 }

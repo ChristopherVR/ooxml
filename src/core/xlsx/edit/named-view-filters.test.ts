@@ -78,3 +78,90 @@ describe('colour and icon filters in a sheet view', () => {
 		expect(edit.workbook.sheets[0]!.activeNamedView).toBeUndefined();
 	});
 });
+
+describe('table criteria and colour sorts in a sheet view', () => {
+	const table = () => {
+		const edit = createEditSession(createWorkbook({ sheets: ['Data'] }), { autoRowHeight: false });
+		edit.setRangeValues(0, { row: 0, col: 0 }, [['Item'], [3], [1], [2]]);
+		edit.applyStyle(0, [parseRange('A4')!], { fill: FILL });
+		edit.createTable(0, parseRange('A1:A4')!, true);
+		return edit;
+	};
+	const name = (workbook: Workbook) => workbook.sheets[0]!.tables[0]!.name;
+	const values = (workbook: Workbook) =>
+		[1, 2, 3].map((row) => workbook.sheets[0]!.rows.get(row)?.get(0)?.value);
+
+	it('keeps the criteria of a table column in the view and out of the table part', async () => {
+		const edit = table();
+		const id = edit.saveNamedSheetView(0, 'Large');
+		edit.showNamedSheetView(0, id);
+		const custom = { conditions: [{ operator: 'greaterThan' as const, value: '1' }] };
+		edit.setFilterCriteria(0, 0, { custom }, name(edit.workbook));
+		expect(hidden(edit.workbook)).toEqual([2]);
+		const column = () => edit.workbook.sheets[0]!.tables[0]!.columns[0]!;
+		expect(column().filter).toBeUndefined();
+		expect(column().viewCriteria).toEqual({ custom });
+
+		const saved = await saveXlsx(edit.workbook);
+		const zip = await JSZip.loadAsync(saved);
+		expect(await zip.file('xl/tables/table1.xml')!.async('string')).not.toContain('customFilter');
+		edit.showNamedSheetView(0);
+		expect(column().viewCriteria).toBeUndefined();
+		expect(hidden(edit.workbook)).toEqual([]);
+
+		const again = createEditSession(await loadXlsx(saved));
+		expect(again.workbook.sheets[0]!.namedSheetViews![0]!.filters?.[0]?.columns).toEqual([
+			{ offset: 0, custom },
+		]);
+		again.showNamedSheetView(0, id);
+		expect(hidden(again.workbook)).toEqual([2]);
+	});
+
+	it('applies top 10 and colour criteria to a table', () => {
+		const edit = table();
+		edit.showNamedSheetView(0, edit.saveNamedSheetView(0, 'Mine'));
+		const top10 = { top: true, percent: false, value: 1 };
+		edit.setFilterCriteria(0, 0, { top10 }, name(edit.workbook));
+		expect(hidden(edit.workbook)).toEqual([2, 3]);
+		edit.setFilterCriteria(0, 0, { color: { cellColor: true, style: RED } }, name(edit.workbook));
+		expect(hidden(edit.workbook)).toEqual([1, 2]);
+		edit.setFilterCriteria(0, 0, undefined, name(edit.workbook));
+		expect(hidden(edit.workbook)).toEqual([]);
+	});
+
+	it('sorts a view by cell colour and saves the format with the level', async () => {
+		const edit = table();
+		const id = edit.saveNamedSheetView(0, 'Red first');
+		edit.showNamedSheetView(0, id);
+		edit.sort(0, parseRange('A1:A4')!, [{ col: 0, sortOn: 'cellColor', color: '#FF0000' }], true);
+		expect(values(edit.workbook)).toEqual([2, 3, 1]);
+		const saved = await saveXlsx(edit.workbook);
+		const { xml, zip, name: part } = await viewPart(saved);
+		// CT_SortRule: the dxf comes before the condition that uses it.
+		expect(xml).toMatch(
+			/<nsv:sortRule[^>]*><nsv:dxf>.*<\/nsv:dxf><nsv:sortCondition sortBy="cellColor" ref="A2:A4" dxfId="\d+"\/>/s,
+		);
+		const again = createEditSession(await loadXlsx(saved));
+		expect(values(again.workbook)).toEqual([3, 1, 2]);
+		again.showNamedSheetView(0, id);
+		expect(values(again.workbook)).toEqual([2, 3, 1]);
+		again.showNamedSheetView(0);
+		expect(values(again.workbook)).toEqual([3, 1, 2]);
+		// Without its format the level says nothing, so the view is kept and not applied.
+		zip.file(part, xml.replace(/<nsv:dxf>.*<\/nsv:dxf>/s, ''));
+		const bare = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(bare.sheets[0]!.namedSheetViews![0]!.filters).toBeUndefined();
+	});
+
+	it('reads an icon level', async () => {
+		const edit = table();
+		const id = edit.saveNamedSheetView(0, 'Icons');
+		edit.showNamedSheetView(0, id);
+		const icon = { set: '3Arrows', index: 2 };
+		edit.sort(0, parseRange('A1:A4')!, [{ col: 0, sortOn: 'icon', icon, descending: true }], true);
+		const back = await loadXlsx(await saveXlsx(edit.workbook));
+		expect(back.sheets[0]!.namedSheetViews![0]!.filters?.[0]?.sort).toEqual({
+			levels: [{ offset: 0, descending: true, sortBy: 'icon', iconSet: '3Arrows', iconId: 2 }],
+		});
+	});
+});

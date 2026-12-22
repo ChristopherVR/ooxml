@@ -39,6 +39,16 @@ describe('layoutRemoteSelections', () => {
 		expect(first?.tag).toBe('inside');
 	});
 
+	it('names a collaborator on the first of several outlines', () => {
+		const boxes = layoutRemoteSelections(
+			metrics,
+			[peer(1, 0, range(5, 0)), peer(1, 0, range(2, 0))],
+			options,
+		);
+		expect(boxes.map((box) => box.label)).toEqual(['User 1', '']);
+		expect(boxes[1]!.name).toBe('User 1');
+	});
+
 	it('clips whole columns, skips off-screen and hidden ranges and shortens long names', () => {
 		const sheet = createWorksheet('Sheet1', 1);
 		sheet.columns.push({ min: 5, max: 5, width: 9, hidden: true });

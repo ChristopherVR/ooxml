@@ -1008,10 +1008,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       user's own, and collaborators only receive the Default state
       (`xlsx/edit/default-views.ts`, `collab/share-views.test.ts`). Colour filters (with the format
       MS-XLSX 2.6.209 stores in the view) and icon filters on the sheet's AutoFilter are applied and
-      saved (`edit/named-view-filters.test.ts`). Still preserved without being applied: date,
-      custom, top 10, dynamic, colour and icon filters on tables, x14 icon sets, and sorts by
-      colour, icon or stroke. In a sorted view, selections shown to and from collaborators are not
-      mapped to the sorted rows.
+      saved, and so are date, custom, top 10, dynamic, colour and icon filters on tables (held by
+      the view, never by the table part) and sorts by cell colour, font colour and icon (with the
+      format MS-XLSX 2.6.213 stores in the level; `edit/named-view-filters.test.ts`). In a sorted
+      view, selections shown to and from collaborators are mapped to the sorted rows
+      (`collab/view-rows.test.ts`; at most 1,000 rows and 32 pieces of a selection). An editor
+      released before colour and icon sorts leaves such a shared view alone. Still preserved
+      without being applied: filters by an x14 icon set, sorts by stroke, two sort levels on one
+      column and sorts of rich values.
       ActiveX controls never run and their properties and events are not read.
 - [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are

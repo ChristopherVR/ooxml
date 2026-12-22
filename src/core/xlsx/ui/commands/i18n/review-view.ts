@@ -12,11 +12,11 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 		'Use Vista de hoja en la pestaña Vista para cambiar entre filtros guardados.',
 		'在“视图”选项卡中使用“工作表视图”切换已保存的筛选条件。',
 	],
-	'Sheet views save filters and value sorts. Return to Default before changing the layout.': [
-		'Les vues de feuille enregistrent les filtres et les tris par valeur. Revenez à la vue par défaut avant de modifier la disposition.',
-		'Blattansichten speichern Filter und Sortierungen nach Werten. Wechseln Sie vor Layoutänderungen zur Standardansicht.',
-		'Las vistas de hoja guardan filtros y ordenaciones por valores. Vuelva a la vista predeterminada antes de cambiar el diseño.',
-		'工作表视图会保存筛选条件和按值排序的设置。请先返回默认视图再更改布局。',
+	'Sheet views save filters and sorts. Return to Default before changing the layout.': [
+		'Les vues de feuille enregistrent les filtres et les tris. Revenez à la vue par défaut avant de modifier la disposition.',
+		'Blattansichten speichern Filter und Sortierungen. Wechseln Sie vor Layoutänderungen zur Standardansicht.',
+		'Las vistas de hoja guardan filtros y ordenaciones. Vuelva a la vista predeterminada antes de cambiar el diseño.',
+		'工作表视图会保存筛选条件和排序设置。请先返回默认视图再更改布局。',
 	],
 	'Choose a unique sheet view name of up to 255 characters.': [
 		'Choisissez un nom de vue de feuille unique de 255 caractères maximum.',

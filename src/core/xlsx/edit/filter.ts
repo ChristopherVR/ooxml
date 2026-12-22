@@ -7,6 +7,7 @@ import type { EditScope, SheetPart } from './history';
 import { compileAutoFilter, setRowFiltered } from '../filter-rows';
 import { filterOptions } from './filter-options';
 import { applyTableFilter, tableFilterBounds } from '../slicer/table-filter';
+import { setViewCriteria } from '../slicer/table-filter-range';
 import { sortRows } from './sort';
 import { reapplySavedSort, savedSortAt } from './sort-reapply';
 import { reapplyNamedView, sortNamedView, updateActiveView } from './named-views';
@@ -137,8 +138,9 @@ export function setColumnCriteria(
 			'view',
 			[{ kind: 'parts', sheet: s, parts: ['tables', 'rowInfo', ...viewParts] }],
 			() => {
-				if (!criteria) {
-					delete tableCol.filter;
+				// A view keeps the criteria themselves; the table part only holds a value list.
+				if (!criteria || sheet.activeNamedView) {
+					setViewCriteria(tableCol, criteria);
 				} else if (criteria.values !== undefined || criteria.blank) {
 					tableCol.filter = {
 						values: [...(criteria.values ?? [])],

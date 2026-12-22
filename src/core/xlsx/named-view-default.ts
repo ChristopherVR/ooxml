@@ -3,7 +3,7 @@
 import { formatRange } from './address';
 import { setRowFiltered } from './filter-row-state';
 import type { AutoFilter, SheetViewFilter, SheetViewOrder, Workbook, Worksheet } from './model';
-import { tableAutoFilter, tableFilterBounds } from './slicer/table-filter-range';
+import { setViewCriteria, tableAutoFilter, tableFilterBounds } from './slicer/table-filter-range';
 
 export const UNSUPPORTED_VIEW = 'This sheet view has filters or sorts that cannot be applied here.';
 
@@ -28,11 +28,12 @@ export function setSheetFilters(sheet: Worksheet, filters: SheetViewFilter[]): A
 		if (!table.headerRow) continue;
 		const entry = entries.get(table.id);
 		entries.delete(table.id);
-		for (const column of table.columns) delete column.filter;
+		for (const column of table.columns) setViewCriteria(column, undefined);
 		for (const column of entry?.columns ?? []) {
 			const target = table.columns[column.offset];
-			if (!target || !column.values) throw new Error(UNSUPPORTED_VIEW);
-			target.filter = { values: [...column.values], ...(column.blank ? { blank: true } : {}) };
+			if (!target) throw new Error(UNSUPPORTED_VIEW);
+			const { offset: _offset, hiddenButton: _button, sourceXml: _xml, ...criteria } = column;
+			setViewCriteria(target, criteria);
 		}
 		regions.push(tableAutoFilter(table) ?? { range: tableFilterBounds(table) });
 	}

@@ -46,6 +46,7 @@ export function setSlicerSelection(
 			[{ kind: 'sheet', sheet: target.sheetIndex }],
 			() => {
 				const column = table.columns[offset]!;
+				delete column.viewCriteria;
 				if (keys === null) delete column.filter;
 				else
 					column.filter = {

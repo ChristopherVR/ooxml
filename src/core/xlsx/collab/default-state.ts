@@ -10,7 +10,9 @@ export function withDefaultViews<T>(workbook: Workbook, read: () => T): T {
 		.map((sheet) => ({
 			sheet,
 			autoFilter: sheet.autoFilter,
-			filters: sheet.tables.map((table) => table.columns.map((column) => column.filter)),
+			filters: sheet.tables.map((table) =>
+				table.columns.map(({ filter, viewCriteria }) => ({ filter, viewCriteria })),
+			),
 			rowInfo: sheet.rowInfo,
 			rows: sheet.rows,
 			active: sheet.activeNamedView,
@@ -29,9 +31,11 @@ export function withDefaultViews<T>(workbook: Workbook, read: () => T): T {
 			else delete sheet.autoFilter;
 			for (const [index, table] of sheet.tables.entries())
 				for (const [offset, column] of table.columns.entries()) {
-					const filter = filters[index]?.[offset];
+					const { filter, viewCriteria } = filters[index]?.[offset] ?? {};
 					if (filter) column.filter = filter;
 					else delete column.filter;
+					if (viewCriteria) column.viewCriteria = viewCriteria;
+					else delete column.viewCriteria;
 				}
 			Object.assign(sheet, { rowInfo, rows, activeNamedView: active });
 		}

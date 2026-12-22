@@ -1,6 +1,6 @@
 import { buildXml, children, first, NS, parseXml } from '../../xml/index';
 import { formatRange } from '../address';
-import type { NamedSheetView, SheetViewFilter, Worksheet } from '../model';
+import type { DifferentialStyle, NamedSheetView, SheetViewFilter, Worksheet } from '../model';
 import { NAMED_SHEET_VIEWS_NS as VIEWS, NAMED_SHEET_VIEW_REL } from '../read/named-sheet-views';
 import { relativeTarget } from './drawing';
 import { filterColumnXml } from './filter-columns';
@@ -12,6 +12,13 @@ import { liveViewFilters } from '../view-regions';
 import { attrs, XML_HEADER, xstring } from './xml-out';
 
 const TYPE = 'application/vnd.ms-excel.namedsheetviews+xml';
+
+/** A format as a view holds it: the content of a dxf in an element of the view's namespace. */
+const viewDxf = (style: DifferentialStyle, styles: StyleWriter): string =>
+	styles
+		.dxfMarkup(style)
+		.replace(/^<dxf\b/, '<nsv:dxf')
+		.replace(/<\/dxf>$/, '</nsv:dxf>');
 
 function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWriter) {
 	const table =
@@ -35,12 +42,7 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWrite
 				.replace(/<\/filterColumn>$/, '</nsv:filter>');
 			const identity = attrs({ colId: column.offset, id: table?.columns[column.offset]?.uid });
 			// A colour filter carries its format, which is read in place of the dxfId's.
-			const format = column.color?.style
-				? styles
-						.dxfMarkup(column.color.style)
-						.replace(/^<dxf\b/, '<nsv:dxf')
-						.replace(/<\/dxf>$/, '</nsv:dxf>')
-				: '';
+			const format = column.color?.style ? viewDxf(column.color.style, styles) : '';
 			return `<nsv:columnFilter${identity}>${format}${criteria}</nsv:columnFilter>`;
 		})
 		.join('');
@@ -55,12 +57,18 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWrite
 					end: { col, row: range.end.row },
 				});
 				const key = attrs({ colId: level.offset, id: table?.columns[level.offset]?.uid });
+				// MS-XLSX 2.6.213: a colour level carries its format, which replaces the dxfId's.
 				const condition = attrs({
-					ref,
 					descending: level.descending,
+					sortBy: level.sortBy,
+					ref,
 					customList: xstring(level.customList),
+					dxfId: level.style && styles.dxfId(level.style),
+					iconSet: level.iconSet,
+					iconId: level.iconId,
 				});
-				return `<nsv:sortRule${key}><nsv:sortCondition${condition}/></nsv:sortRule>`;
+				const format = level.style ? viewDxf(level.style, styles) : '';
+				return `<nsv:sortRule${key}>${format}<nsv:sortCondition${condition}/></nsv:sortRule>`;
 			})
 			.join('');
 		const options = attrs({ caseSensitive: filter.sort.caseSensitive });

@@ -640,6 +640,11 @@ export interface TableColumn {
 	filter?: TableColumnFilter;
 	/** Active criteria preserved only in the table part, not the value-list model. */
 	hasOpaqueFilterCriteria?: true;
+	/**
+	 * Criteria other than a value list that the shown sheet view puts on the column. They belong to
+	 * the view: going back to Default removes them, and a table part never holds them.
+	 */
+	viewCriteria?: FilterCriteria;
 }
 
 /** An Excel table (ListObject). */
@@ -959,16 +964,22 @@ export interface SheetWindowView {
 	sourceXml?: string;
 }
 
+/** One sort level of a sheet view: a saved sort's level, on a column of the owning filter. */
+export type SheetViewSortLevel = { offset: number } & Omit<
+	import('./model-sort').SortCondition,
+	'ref' | 'dxfId'
+>;
+
 /** Criteria for a range or table in a named sheet view. */
 export interface SheetViewFilter {
 	id: string;
 	tableId?: number;
 	range?: CellRange;
 	columns: AutoFilterColumn[];
-	/** Value sorts relative to the owning filter, independent of Default's physical order. */
+	/** Sorts relative to the owning filter, independent of Default's physical order. */
 	sort?: {
 		caseSensitive?: boolean;
-		levels: { offset: number; descending?: boolean; customList?: string }[];
+		levels: SheetViewSortLevel[];
 	};
 }
 

@@ -28,7 +28,9 @@ export function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Ban
 				(table) =>
 					table.headerRow &&
 					rangesIntersect(table.range, zone) &&
-					table.columns.some((column) => column.filter || column.hasOpaqueFilterCriteria),
+					table.columns.some(
+						(column) => column.filter || column.viewCriteria || column.hasOpaqueFilterCriteria,
+					),
 			)
 		)
 			return true;

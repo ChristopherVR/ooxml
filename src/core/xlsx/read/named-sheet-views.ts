@@ -7,7 +7,13 @@ import { readFilterColumn } from './filter-columns';
 import { parseDxf } from './styles';
 import { att, boolAttr, numAttr, selfContainedXml, xAtt } from './xml-util';
 import { isWorkbookTooLargeError, parseReadOnlyDataXml } from './limits';
-import type { NamedSheetView, SheetViewFilter, Table, Worksheet } from '../model';
+import type {
+	NamedSheetView,
+	SheetViewFilter,
+	SheetViewSortLevel,
+	Table,
+	Worksheet,
+} from '../model';
 import type { SourceIndex } from './package';
 
 export const NAMED_SHEET_VIEW_REL =
@@ -121,6 +127,30 @@ function identities(sheet: Worksheet) {
 	};
 }
 
+/** What a sort condition of a view orders by; undefined when it is not one the editor applies. */
+function levelOf(
+	condition: XmlElement,
+	dxf: XmlElement | undefined,
+	palette?: readonly string[],
+): Omit<SheetViewSortLevel, 'offset'> | undefined {
+	const by = att(condition, 'sortBy') ?? 'value';
+	const colored = by === 'cellColor' || by === 'fontColor';
+	if (!colored && by !== 'value' && by !== 'icon') return undefined;
+	if (!!dxf !== colored || (att(condition, 'dxfId') !== undefined) !== colored) return undefined;
+	const iconSet = att(condition, 'iconSet');
+	const iconId = numAttr(condition, 'iconId');
+	if (by !== 'icon' && (iconSet !== undefined || iconId !== undefined)) return undefined;
+	const customList = by === 'value' ? xAtt(condition, 'customList') : undefined;
+	return {
+		...(boolAttr(condition, 'descending') && { descending: true }),
+		...(by !== 'value' && { sortBy: by }),
+		...(customList && { customList }),
+		...(dxf && { style: parseDxf(dxf, new Map(), palette) }),
+		// The set has a default (3Arrows), so an icon without its set is still one of a set.
+		...(iconId !== undefined && { iconSet: iconSet ?? '3Arrows', iconId }),
+	};
+}
+
 function filtersOf(
 	view: XmlElement,
 	resolve?: ReturnType<typeof identities>,
@@ -157,18 +187,34 @@ function filtersOf(
 				for (const rule of elements(column)) {
 					if (rule.namespaceURI !== NAMED_SHEET_VIEWS_NS || rule.localName !== 'sortRule') return;
 					if (!modeled(rule, 'id', 'colId')) return;
-					const [condition, extra] = elements(rule);
+					const parts = elements(rule);
+					// MS-XLSX 2.6.213: the format of a colour level is here, in place of the one dxfId names.
+					const dxf =
+						parts[0]?.namespaceURI === NAMED_SHEET_VIEWS_NS && parts[0].localName === 'dxf'
+							? parts.shift()
+							: undefined;
+					const [condition, extra] = parts;
 					if (
 						!condition ||
 						extra ||
 						condition.namespaceURI !== NAMED_SHEET_VIEWS_NS ||
-						!modeled(condition, 'ref', 'descending', 'sortBy', 'customList') ||
+						!modeled(
+							condition,
+							'ref',
+							'descending',
+							'sortBy',
+							'customList',
+							'dxfId',
+							'iconSet',
+							'iconId',
+						) ||
 						condition.localName !== 'sortCondition' ||
 						elements(condition).length ||
-						(att(condition, 'sortBy') ?? 'value') !== 'value' ||
 						!parseRange(att(condition, 'ref') ?? '')
 					)
 						return;
+					const order = levelOf(condition, dxf, palette);
+					if (!order) return;
 					const position = numAttr(rule, 'colId');
 					const offset = target ? target.offset(rule, position) : position;
 					if (
@@ -180,12 +226,7 @@ function filtersOf(
 					)
 						return;
 					sorted.add(offset);
-					const customList = xAtt(condition, 'customList');
-					levels.push({
-						offset,
-						...(boolAttr(condition, 'descending') && { descending: true }),
-						...(customList && { customList }),
-					});
+					levels.push({ offset, ...order });
 				}
 				if (levels.length)
 					entry.sort = {
@@ -238,7 +279,7 @@ function filtersOf(
 				return;
 			if (
 				(!hasFilterCriteria(criterion) && !criterion.hiddenButton) ||
-				(tableId && (!criterion.values || criterion.dateGroups || criterion.hiddenButton))
+				(tableId && criterion.hiddenButton)
 			)
 				return;
 			delete criterion.sourceXml;

@@ -25,7 +25,7 @@ export function openSheetViews(ctx: EditorContext): Promise<undefined> {
 			view && !view.filters
 				? ctx.t('This sheet view has filters or sorts that cannot be applied here.')
 				: ctx.t(
-						'Sheet views save filters and value sorts. Return to Default before changing the layout.',
+						'Sheet views save filters and sorts. Return to Default before changing the layout.',
 					);
 	}
 	function refresh(id?: string): void {

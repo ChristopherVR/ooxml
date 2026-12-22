@@ -3,7 +3,7 @@ import { compareCellValues } from '../edit/sort';
 import type { CellValue, PivotTable, SlicerCache, Table, Workbook, Worksheet } from '../model';
 import { pivotItemLabel, pivotItems, pivotValueKey } from '../pivot/data';
 import { hiddenItemKeys, itemsWithData } from '../pivot/item-filters';
-import { rowMatchesFilter } from '../filter-rows';
+import { compileAutoFilter } from '../filter-rows';
 import { displayText } from '../display-text';
 import { tableAutoFilter, tableFilterBounds } from './table-filter';
 
@@ -62,11 +62,12 @@ function tableItems(workbook: Workbook, target: Extract<SlicerTarget, { kind: 't
 		...filter,
 		columns: (filter.columns ?? []).filter((entry) => entry.offset !== offset),
 	};
+	const matches = others?.columns.length ? compileAutoFilter(workbook, sheet, others) : undefined;
 	const seen = new Map<string, { value: CellValue; hasData: boolean }>();
 	for (let row = bounds.start.row + 1; row <= bounds.end.row; row++) {
 		const cell = getCell(sheet, row, col);
 		const text = displayText(workbook, cell);
-		const visible = !others?.columns?.length || rowMatchesFilter(workbook, sheet, row, others);
+		const visible = !matches || matches(row);
 		const known = seen.get(text);
 		if (known) known.hasData ||= visible;
 		else seen.set(text, { value: cell?.value ?? null, hasData: visible });

@@ -125,6 +125,19 @@ export const isViewColumns = (columns: unknown): boolean =>
 				)),
 	);
 
+/** What a level of a view's sort orders by. A colour level carries its format, as a filter does. */
+export const isViewLevel = (level: Record<string, unknown>): boolean => {
+	const { sortBy, style, iconSet, iconId } = level;
+	const colored = sortBy === 'cellColor' || sortBy === 'fontColor';
+	if (sortBy !== undefined && sortBy !== 'icon' && !colored) return false;
+	return (
+		(colored ? isDxf(style) : style === undefined) &&
+		(sortBy === 'icon' || (iconSet === undefined && iconId === undefined)) &&
+		optional(iconSet, (v) => isText(v, 64)) &&
+		optional(iconId, (v) => isInt(v, 64))
+	);
+};
+
 /** A saved sort of a sheet or filter. */
 export const isSort = (raw: unknown): boolean =>
 	isRecord(raw) &&

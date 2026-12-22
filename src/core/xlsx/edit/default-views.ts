@@ -91,7 +91,7 @@ function resume(ctx: EditContext, before: Personal, reapply: boolean): 'kept' | 
 			throw new Error(UNSUPPORTED_VIEW);
 		stashDefaultRows(sheet);
 		sheet.activeNamedView = { id: before.id, defaults };
-		applyViewOrder(sheet, regions);
+		applyViewOrder(ctx, sheet, regions);
 		applySheetFilters(ctx.workbook, sheet, filters, (filter) => filterOptions(ctx, sheet, filter));
 		return rowsMoved(before) ? 'moved' : 'kept';
 	} catch {

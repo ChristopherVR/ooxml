@@ -1,14 +1,13 @@
 import { type CellRange, formatRange, normalizeRange, rangesIntersect } from '../address';
 import { deleteCell, forEachCellInRange, putCell, usedRange } from '../cells';
-import { colorFilterCriteria } from '../filter-menu';
 import { UNSUPPORTED_VIEW } from '../named-views';
 import { sortNamedView } from './named-views';
-import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import type { Cell, SortCondition, SortState, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
 import { isSpilledCell, translateFormula } from './deps';
 import type { EditScope, SheetPart } from './history';
 import { cellRange } from './range-math';
+import { levelOfKey, resolveSortOptions } from './sort-conditions';
 import {
 	compareProbes,
 	listLookup,
@@ -179,19 +178,7 @@ function sortStateOf(
 		const ref = across
 			? cellRange(key.col, data.start.col, key.col, data.end.col)
 			: cellRange(data.start.row, key.col, data.end.row, key.col);
-		const condition: SortCondition = { ref };
-		if (key.descending) condition.descending = true;
-		if (key.sortOn && key.sortOn !== 'value') condition.sortBy = key.sortOn;
-		if (key.customList) condition.customList = key.customList.join(',');
-		if (key.sortOn === 'cellColor' || key.sortOn === 'fontColor') {
-			const style = colorFilterCriteria(key.color, key.sortOn === 'cellColor').color?.style;
-			if (style) condition.style = style;
-		}
-		if (key.sortOn === 'icon' && key.icon) {
-			condition.iconSet = key.icon.set;
-			if (key.icon.index !== undefined) condition.iconId = key.icon.index;
-		}
-		return condition;
+		return { ref, ...levelOfKey(key) };
 	});
 	return {
 		range: data,
@@ -215,29 +202,6 @@ function recordSortState(sheet: Worksheet, range: CellRange, state: SortState | 
 		else Reflect.deleteProperty(filter, 'sortState');
 	} else if (state) sheet.sortState = state;
 	else Reflect.deleteProperty(sheet, 'sortState');
-}
-
-/** Adds the workbook and, for colour and icon levels, the conditional-format output. */
-export function resolveSortOptions(
-	ctx: EditContext,
-	s: number,
-	keys: SortKey[],
-	options: SortOptions,
-): SortOptions {
-	const sheet = sheetAt(ctx.workbook, s);
-	const resolved: SortOptions = { ...options, workbook: ctx.workbook };
-	const needsFormats = keys.some((k) => k.sortOn && k.sortOn !== 'value');
-	if (needsFormats && sheet.conditionalFormats.length) {
-		try {
-			const cf = createConditionalFormatEvaluator(ctx.workbook, s, (formula, at) =>
-				ctx.calc.evaluate(formula, at),
-			);
-			resolved.formatAt = (row, col) => cf.at(row, col);
-		} catch {
-			// Colour and icon levels then see the static formatting only.
-		}
-	}
-	return resolved;
 }
 
 /**
