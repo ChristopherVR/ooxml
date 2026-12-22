@@ -5,7 +5,7 @@ import {
 	type CompareDocumentsResult,
 	type UncomparedDocumentPart,
 } from 'ooxml-core/docx';
-import { currentModel } from './current-model';
+import { modelToSave } from './current-model';
 import {
 	checkbox,
 	dialogButton,
@@ -205,7 +205,7 @@ export function openCompareDialog(core: EditorCore): void {
 			if (first === null || second === null) await core.pendingWordDesign;
 			if (!current()) return close();
 			const bytes = (file: File | null | undefined) =>
-				file ? file.arrayBuffer() : saveEditorModel(core, currentModel(core), 'merged');
+				file ? file.arrayBuffer() : saveEditorModel(core, modelToSave(core), 'merged');
 			const [before, after] = await Promise.all([bytes(first), bytes(second)]);
 			if (!current()) return close();
 			const compared = await compareDocuments(before, after, {

@@ -13,7 +13,7 @@ import { yjsPresenceProfile } from './presence-profile';
 import { saveEditorModel } from './editor-save';
 import { protectWordCopy } from './protected-copies';
 import type { EditorCore } from './editor-core';
-import { currentModel } from './current-model';
+import { modelToSave } from './current-model';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import type { DocxPdfResult } from 'ooxml-core/docx/pdf-export';
 import { reflectAttribute } from './editor-attributes';
@@ -469,7 +469,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		}
 		const loaded = core.loaded;
 		const requireCurrent = core.vba.saveCheckpoint();
-		const saved = saveEditorModel(core, currentModel(core), kind);
+		const saved = saveEditorModel(core, modelToSave(core), kind);
 		// The binary copy keeps the source project in its original storage.
 		// Only WordprocessingML bytes can go through the package VBA editor.
 		const packageBytes = kind === 'doc' ? await saved : await core.vba.save(saved, recovery);

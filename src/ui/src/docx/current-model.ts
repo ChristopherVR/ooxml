@@ -1,4 +1,5 @@
 import type { DocumentModel } from 'ooxml-core/docx';
+import { withSeparateIds } from 'ooxml-core/docx/ui';
 import type { EditorCore } from './editor-core';
 import { docToModel } from './model-adapter';
 import { schema } from './schema';
@@ -12,3 +13,6 @@ export function currentModel(core: EditorCore): DocumentModel {
 	}
 	return core.model;
 }
+
+/** `currentModel` as a file can hold it: every block has an id of its own. */
+export const modelToSave = (core: EditorCore): DocumentModel => withSeparateIds(currentModel(core));

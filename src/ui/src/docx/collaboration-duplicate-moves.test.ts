@@ -2,6 +2,7 @@
 // Two people who move the same text while apart leave it twice once they meet, each copy with the
 // id it had. Both editors must give the second copy the same new id, keep all text, and save.
 import { afterEach, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
 import { createDocument, loadDocx } from 'ooxml-core/docx';
 import {
 	createCollabSession,
@@ -58,6 +59,7 @@ function room(names: readonly string[]) {
 	});
 	return {
 		editors: mounted,
+		sessions: joined,
 		leave: () => (online = false),
 		async meet() {
 			online = true;
@@ -131,6 +133,36 @@ const MOVES: [string, Move][] = [
 		},
 	]),
 ];
+
+describe('a room where only a viewer is left', () => {
+	it.each(MOVES)(
+		'gives the saved copy ids of its own and leaves the room as it is: %s',
+		async (_name, move) => {
+			const { editors: all, sessions: joined, leave } = room(['Ada', 'Bob', 'Viewer']);
+			await settle();
+			leave();
+			move(viewOf(all[0]!), viewOf(all[1]!));
+			const [ada, bob, viewer] = joined.map(({ doc }) => doc);
+			// What a server passes on when each of the two had left before the other came back.
+			for (const doc of [ada!, bob!]) Y.applyUpdate(viewer!, Y.encodeStateAsUpdate(doc));
+			await settle();
+			const editor = all[2]!;
+			const shown = paragraphs(viewOf(editor));
+			expect(new Set(shown.map(({ id }) => id)).size).toBeLessThan(shown.length);
+			const before = Y.encodeStateVector(viewer!);
+			for (let time = 0; time < 2; time++) {
+				const { model } = await loadDocx(await editor.saveBytes());
+				expect(
+					model.blocks.map((block) =>
+						block.type === 'paragraph' ? block.runs.map((run) => run.text).join('') : '',
+					),
+				).toEqual(shown.map(({ text }) => text));
+			}
+			expect(paragraphs(viewOf(editor))).toEqual(shown);
+			expect(Y.encodeStateVector(viewer!)).toEqual(before);
+		},
+	);
+});
 
 describe('text two people moved while apart', () => {
 	it.each(MOVES)('is kept with ids of its own and can be saved: %s', async (name, move) => {
