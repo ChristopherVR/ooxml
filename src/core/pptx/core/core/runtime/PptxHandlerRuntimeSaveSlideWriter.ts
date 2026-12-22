@@ -675,6 +675,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			applyShapeIdMapToSlide(slide, reassignedIds);
 			this.compatibilityService.reportWarning({
 				code: 'SHAPE_ID_DEDUPLICATED',
+				severity: 'info',
 				message: `Reassigned ${reassigned} duplicate shape ID(s) on slide '${slide.id}'.`,
 				scope: 'save',
 				slideId: slide.id,

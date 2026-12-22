@@ -119,6 +119,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (repair.reassigned > 0) {
 			this.compatibilityService.reportWarning({
 				code: 'SHAPE_ID_DEDUPLICATED',
+				severity: 'info',
 				message: `Reassigned ${repair.reassigned} invalid or duplicate shape ID(s) in '${path}'.`,
 				scope: 'save',
 				slideId: path,

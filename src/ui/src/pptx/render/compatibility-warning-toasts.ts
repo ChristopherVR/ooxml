@@ -31,6 +31,7 @@ export interface CompatibilityWarningSource {
 	readonly severity: 'info' | 'warning';
 	readonly slideId?: string;
 	readonly elementId?: string;
+	readonly xmlPath?: string;
 }
 
 export interface CompatibilityWarningToast {
@@ -166,7 +167,12 @@ interface SavedWarnings {
 }
 
 const savedWarnings = new WeakMap<Uint8Array, SavedWarnings>();
-const shownSaveCodes = new WeakMap<object, Set<string>>();
+/** Per deck, the losses its saves have shown. */
+const shownLosses = new WeakMap<object, Set<string>>();
+
+/** What was lost and where: the same loss in another place is news. */
+const lossKey = ({ code, slideId, elementId, xmlPath }: CompatibilityWarningSource) =>
+	JSON.stringify([code, slideId, elementId, xmlPath]);
 
 /** Remember what a save of `deck` lost with the bytes it made, until they are delivered. */
 export function rememberSaveWarnings(
@@ -178,16 +184,19 @@ export function rememberSaveWarnings(
 	if (lost.length) savedWarnings.set(bytes, { deck, warnings: lost });
 }
 
-/** The toasts for a delivered save: each code once per open deck, and none that a load showed. */
+/**
+ * The toasts for a delivered save, one per code: each loss (its code, slide, element and part) once
+ * per open deck, and none that a load showed.
+ */
 export function takeSaveWarningToasts(bytes: Uint8Array): CompatibilityWarningToast[] {
 	const saved = savedWarnings.get(bytes);
 	if (!saved) return [];
 	savedWarnings.delete(bytes);
-	const shown = shownSaveCodes.get(saved.deck) ?? new Set<string>();
-	shownSaveCodes.set(saved.deck, shown);
-	const toasts = compatibilityWarningToasts(saved.warnings).filter(({ code }) => !shown.has(code));
-	for (const { code } of toasts) shown.add(code);
-	return toasts;
+	const shown = shownLosses.get(saved.deck) ?? new Set<string>();
+	shownLosses.set(saved.deck, shown);
+	const fresh = saved.warnings.filter((warning) => !shown.has(lossKey(warning)));
+	for (const warning of fresh) shown.add(lossKey(warning));
+	return compatibilityWarningToasts(fresh);
 }
 
 /** A slide's own warnings, structurally. */
