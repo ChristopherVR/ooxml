@@ -362,7 +362,7 @@ export async function saveDocx(
 	}
 	if (Boolean(model.evenAndOddHeaders) !== Boolean(binding?.base.evenAndOddHeaders))
 		await applySettingsFlag(zip, 'evenAndOddHeaders', Boolean(model.evenAndOddHeaders));
-	for (const flag of ['gutterAtTop', 'styleLockTheme'] as const)
+	for (const flag of ['gutterAtTop', 'styleLockTheme', 'styleLockQFSet'] as const)
 		if (Boolean(model[flag]) !== Boolean(binding?.base[flag]))
 			await applySettingsFlag(zip, flag, Boolean(model[flag]));
 	// Word shows a page colour only when settings.xml asks for background shapes.

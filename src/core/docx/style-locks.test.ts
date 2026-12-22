@@ -38,7 +38,7 @@ describe('choosing the styles formatting protection allows', () => {
 		expect(withStyleLocks(model, new Map([[defined, false]]))).toBe(model);
 	});
 
-	it('writes w:locked, the latent table and w:styleLockTheme', async () => {
+	it('writes w:locked, the latent table and the theme and style set locks', async () => {
 		const loaded = await opened();
 		const id = 'Normal';
 		const builtin = styleLockChoices(loaded.model).find(
@@ -47,7 +47,7 @@ describe('choosing the styles formatting protection allows', () => {
 				!loaded.model.characterStyles?.styles[style.id],
 		)!;
 		const changed = withStyleLocks(
-			{ ...loaded.model, styleLockTheme: true },
+			{ ...loaded.model, styleLockTheme: true, styleLockQFSet: true },
 			new Map([
 				[id, true],
 				[builtin.id, true],
@@ -57,9 +57,16 @@ describe('choosing the styles formatting protection allows', () => {
 		const zip = await JSZip.loadAsync(bytes);
 		const styles = await zip.file('word/styles.xml')!.async('string');
 		expect(styles).toMatch(/<w:locked\/>|<w:locked w:val="(?:1|true)"\/>/);
-		expect(await zip.file('word/settings.xml')!.async('string')).toContain('<w:styleLockTheme');
+		const settings = await zip.file('word/settings.xml')!.async('string');
+		expect(settings).toMatch(/<w:styleLockTheme[^>]*><w:styleLockQFSet/);
 		const again = (await loadDocx(bytes)).model;
 		expect(again.styleLockTheme).toBe(true);
+		expect(again.styleLockQFSet).toBe(true);
+		const { styleLockQFSet: _lock, ...unlocked } = again;
+		const reopened = await loadDocx(bytes);
+		const without = (await loadDocx(await reopened.save(unlocked))).model;
+		expect(without.styleLockQFSet).toBeUndefined();
+		expect(without.styleLockTheme).toBe(true);
 		expect(styleLocks(again).locked(id)).toBe(true);
 		expect(styleLocks(again).locked(builtin.id)).toBe(true);
 	});

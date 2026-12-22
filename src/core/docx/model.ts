@@ -241,6 +241,8 @@ export interface DocumentModel {
 	gutterAtTop?: boolean;
 	/** The document's theme must not be changed (`w:styleLockTheme`). */
 	styleLockTheme?: boolean;
+	/** The document's Quick Style Set must not be switched (`w:styleLockQFSet`). */
+	styleLockQFSet?: boolean;
 	/** `w:autoHyphenation` in settings.xml: Word hyphenates words at line ends. */
 	autoHyphenation?: boolean;
 	/** Document variables (`w:docVars` in settings.xml) by name, as DOCVARIABLE shows them; read-only. */

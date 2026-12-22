@@ -593,6 +593,7 @@ export const deRibbon: RibbonStrings = {
 	'Settings...': 'Einstellungen...',
 	'Checked styles are allowed': 'Aktivierte Formatvorlagen sind zugelassen',
 	'Block theme or scheme switching': 'Wechsel des Designs oder Schemas sperren',
+	'Block Quick Style Set switching': 'Wechsel des Schnellformatvorlagensatzes sperren',
 	'Choose the type of editing to allow': 'Wählen Sie die zulässige Art der Bearbeitung',
 	'Editing is restricted by document protection':
 		'Die Bearbeitung ist durch den Dokumentschutz eingeschränkt',

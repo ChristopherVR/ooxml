@@ -29,13 +29,16 @@ describe('Formatting restrictions settings', () => {
 			dialog.element.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
 		box('Normal').click();
 		box('Block theme or scheme switching').click();
+		box('Block Quick Style Set switching').click();
 		[...dialog.element.querySelectorAll('button')].find((b) => b.textContent === 'OK')!.click();
 		const model: DocumentModel = core.model;
 		expect(model.paragraphStyles!.styles.Normal!.locked).toBe(true);
 		expect(model.styleLockTheme).toBe(true);
+		expect(model.styleLockQFSet).toBe(true);
 		expect(canEditDesign(core, 'colors')).toBe(false);
 		expect(canEditDesign(core, 'spacing')).toBe(true);
 		dialog.open();
 		expect(box('Normal').checked).toBe(false);
+		expect(box('Block Quick Style Set switching').checked).toBe(true);
 	});
 });

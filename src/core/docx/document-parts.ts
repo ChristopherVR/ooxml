@@ -53,6 +53,7 @@ interface SettingsInfo extends CompatibilitySettings {
 	evenAndOddHeaders: boolean;
 	gutterAtTop?: boolean;
 	styleLockTheme?: boolean;
+	styleLockQFSet?: boolean;
 	autoHyphenation: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
@@ -95,6 +96,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		evenAndOddHeaders: onOffElement(first(root, 'evenAndOddHeaders')) === true,
 		...(onOffElement(first(root, 'gutterAtTop')) === true ? { gutterAtTop: true } : {}),
 		...(onOffElement(first(root, 'styleLockTheme')) === true ? { styleLockTheme: true } : {}),
+		...(onOffElement(first(root, 'styleLockQFSet')) === true ? { styleLockQFSet: true } : {}),
 		autoHyphenation: onOffElement(first(root, 'autoHyphenation')) === true,
 		...(hyphenationZoneTwips !== undefined ? { hyphenationZoneTwips } : {}),
 		...(consecutiveHyphenLimit !== undefined ? { consecutiveHyphenLimit } : {}),
@@ -169,6 +171,7 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	evenAndOddHeaders?: boolean;
 	gutterAtTop?: boolean;
 	styleLockTheme?: boolean;
+	styleLockQFSet?: boolean;
 	autoHyphenation?: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
@@ -333,6 +336,7 @@ export async function parseDocumentParts(
 			: {}),
 		...(settings.gutterAtTop ? { gutterAtTop: true } : {}),
 		...(settings.styleLockTheme ? { styleLockTheme: true } : {}),
+		...(settings.styleLockQFSet ? { styleLockQFSet: true } : {}),
 		...(settings.autoHyphenation ? { autoHyphenation: true } : {}),
 		...(settings.hyphenationZoneTwips !== undefined
 			? { hyphenationZoneTwips: settings.hyphenationZoneTwips }

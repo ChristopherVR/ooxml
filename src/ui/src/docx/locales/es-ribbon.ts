@@ -591,6 +591,7 @@ export const esRibbon: RibbonStrings = {
 	'Settings...': 'Configuración...',
 	'Checked styles are allowed': 'Los estilos marcados están permitidos',
 	'Block theme or scheme switching': 'Bloquear el cambio de tema o combinación',
+	'Block Quick Style Set switching': 'Bloquear el cambio de conjunto de estilos rápidos',
 	'Choose the type of editing to allow': 'Elija el tipo de edición que se permite',
 	'Editing is restricted by document protection':
 		'La edición está restringida por la protección del documento',

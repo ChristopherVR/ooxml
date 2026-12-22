@@ -581,6 +581,7 @@ export const enRibbon = {
 	'Settings...': 'Settings...',
 	'Checked styles are allowed': 'Checked styles are allowed',
 	'Block theme or scheme switching': 'Block theme or scheme switching',
+	'Block Quick Style Set switching': 'Block Quick Style Set switching',
 	'Choose the type of editing to allow': 'Choose the type of editing to allow',
 	'Editing is restricted by document protection': 'Editing is restricted by document protection',
 	'Highlight the regions I can edit': 'Highlight the regions I can edit',

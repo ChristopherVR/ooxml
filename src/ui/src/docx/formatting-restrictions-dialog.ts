@@ -26,7 +26,7 @@ export interface FormattingRestrictionsHost {
 	model(): DocumentModel;
 	canEdit(): boolean;
 	/** Stores what the editing surface does not hold. */
-	store(changes: Pick<DocumentModel, 'latentStyles' | 'styleLockTheme'>): void;
+	store(changes: Pick<DocumentModel, 'latentStyles' | 'styleLockTheme' | 'styleLockQFSet'>): void;
 }
 
 export function createFormattingRestrictionsDialog(host: FormattingRestrictionsHost): FormatDialog {
@@ -34,6 +34,7 @@ export function createFormattingRestrictionsDialog(host: FormattingRestrictionsH
 	const list = document.createElement('div');
 	list.style.cssText = 'display:flex;flex-direction:column;max-height:40vh;overflow:auto';
 	const theme = checkbox('Block theme or scheme switching');
+	const styleSet = checkbox('Block Quick Style Set switching');
 	const all = dialogButton('All');
 	const none = dialogButton('None');
 	const cancel = dialogButton('Cancel');
@@ -41,6 +42,7 @@ export function createFormattingRestrictionsDialog(host: FormattingRestrictionsH
 	const content = [
 		fieldset('Checked styles are allowed', list, row(all, none)),
 		theme.wrapper,
+		styleSet.wrapper,
 		dialogActions(cancel, ok),
 	];
 	let boxes: [id: string, input: HTMLInputElement][] = [];
@@ -70,11 +72,13 @@ export function createFormattingRestrictionsDialog(host: FormattingRestrictionsH
 			view.dispatch(view.state.tr.setDocAttribute('styleCatalogs', styleCatalogsOf(next)));
 		if (
 			next.latentStyles !== model.latentStyles ||
-			theme.input.checked !== Boolean(model.styleLockTheme)
+			theme.input.checked !== Boolean(model.styleLockTheme) ||
+			styleSet.input.checked !== Boolean(model.styleLockQFSet)
 		)
 			host.store({
 				...(next.latentStyles && { latentStyles: next.latentStyles }),
 				styleLockTheme: theme.input.checked,
+				styleLockQFSet: styleSet.input.checked,
 			});
 		hide();
 	});
@@ -94,6 +98,7 @@ export function createFormattingRestrictionsDialog(host: FormattingRestrictionsH
 			element.replaceChildren(...content);
 			list.replaceChildren();
 			theme.input.checked = Boolean(model.styleLockTheme);
+			styleSet.input.checked = Boolean(model.styleLockQFSet);
 			ok.disabled = !host.canEdit();
 			localizeDialog(element, locale);
 			// The names are the document's: they are not translated.

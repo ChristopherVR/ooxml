@@ -584,6 +584,7 @@ export const frRibbon: RibbonStrings = {
 	'Settings...': 'Paramètres...',
 	'Checked styles are allowed': 'Les styles cochés sont autorisés',
 	'Block theme or scheme switching': 'Bloquer le changement de thème ou de jeu',
+	'Block Quick Style Set switching': 'Bloquer le changement de jeu de styles rapides',
 	'Choose the type of editing to allow': 'Choisissez le type de modification autorisé',
 	'Editing is restricted by document protection':
 		'La modification est restreinte par la protection du document',

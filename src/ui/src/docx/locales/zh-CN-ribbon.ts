@@ -585,6 +585,7 @@ export const zhCNRibbon: RibbonStrings = {
 	'Settings...': '设置...',
 	'Checked styles are allowed': '选中的样式是允许的',
 	'Block theme or scheme switching': '阻止切换主题或方案',
+	'Block Quick Style Set switching': '阻止切换快速样式集',
 	'Choose the type of editing to allow': '请选择允许的编辑类型',
 	'Editing is restricted by document protection': '文档保护限制了编辑',
 	'Highlight the regions I can edit': '突出显示我可以编辑的区域',

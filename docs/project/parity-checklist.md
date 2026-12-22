@@ -2449,8 +2449,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ("Limit formatting to a selection of styles")
       refuses direct character and paragraph formatting and locked styles (`w:locked` on styles and
       latent styles, chosen under Settings in the pane) in the body, headers, footers and notes, and
-      disables those commands, but Word's recommended set of styles, "Allow AutoFormat to override"
-      and blocking Quick Style Set switching (`w:styleLockQFSet`, kept in the file) are not offered,
+      disables those commands, but Word's recommended set of styles and "Allow AutoFormat to override" are not offered,
+      blocking Quick Style Set switching (`w:styleLockQFSet`) is set and saved for Word but limits nothing
+      here (the editor has no style sets to switch),
       table, page and picture formatting and the
       formatting of inserted header and footer designs are not limited, cut or copied text and building
       blocks lose their direct formatting when they go in, a caption is refused while its style is locked,

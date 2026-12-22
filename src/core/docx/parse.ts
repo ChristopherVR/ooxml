@@ -367,6 +367,7 @@ export async function readPackage(
 	if (parts.balanceSingleByteDoubleByteWidth) model.balanceSingleByteDoubleByteWidth = true;
 	if (parts.gutterAtTop) model.gutterAtTop = true;
 	if (parts.styleLockTheme) model.styleLockTheme = true;
+	if (parts.styleLockQFSet) model.styleLockQFSet = true;
 	if (parts.autoHyphenation) model.autoHyphenation = true;
 	if (parts.hyphenationZoneTwips !== undefined)
 		model.hyphenationZoneTwips = parts.hyphenationZoneTwips;
