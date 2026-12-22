@@ -1,4 +1,5 @@
-import type { PptxElement } from 'ooxml-core/pptx';
+import { markSlideOrigin } from 'ooxml-core/pptx';
+import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { updateElementById } from './element-operations';
 import type { InlineTextEditSnapshot } from './inline-list-types';
@@ -41,6 +42,21 @@ export function overlayInlineTextSnapshot(
 		return element;
 	});
 	return changed ? result : elements;
+}
+
+/** The slides to save, with the text that is still being typed in its slide. */
+export function overlayPendingSlideText(
+	slides: readonly PptxSlide[],
+	pending: PendingInlineTextEdit | null | undefined,
+	text = pending?.text,
+): PptxSlide[] {
+	const id = pending && 'slideId' in pending.target ? pending.target.slideId : undefined;
+	if (!pending || id === undefined) return [...slides];
+	return slides.map((slide) => {
+		if (slide.id !== id) return slide;
+		const elements = [...overlayInlineTextSnapshot(slide.elements, pending.snapshot, text)];
+		return markSlideOrigin({ ...slide, elements }, slide);
+	});
 }
 
 /** Retain the same master/layout/auxiliary ownership rules used by ordinary commits. */

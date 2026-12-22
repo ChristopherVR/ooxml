@@ -23,10 +23,11 @@ const ORIGIN: unique symbol = Symbol.for('ooxml-core.pptx.slideOrigin') as never
 
 /**
  * Say that `copy` is saved in place of the editor's slide `origin`: what a save sets on the copy has
- * to reach that slide. Not enumerable, so that a copy of the copy does not have it.
+ * to reach that slide. A copy of a marked copy follows it to the same slide. Not enumerable, so that
+ * no other copy has it by accident.
  */
 export function markSlideOrigin<T extends PptxSlide>(copy: T, origin: PptxSlide): T {
-	return Object.defineProperty(copy, ORIGIN, { value: origin });
+	return Object.defineProperty(copy, ORIGIN, { value: slideOrigin(origin) ?? origin });
 }
 
 export function slideOrigin(slide: PptxSlide): PptxSlide | undefined {

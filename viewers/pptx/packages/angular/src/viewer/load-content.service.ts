@@ -10,7 +10,7 @@ import {
 	isRecoveredPresentation,
 	createProgressiveSlidePreview,
 	describeFontEmbedding,
-	overlayInlineTextSnapshot,
+	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	pptxLoadErrorMessage,
 	prefetchDeckWebfonts,
@@ -432,16 +432,7 @@ export class LoadContentService {
 						pending.text,
 					)
 				: null;
-		const saveSlides = slides.map((slide) =>
-			pending && 'slideId' in pending.target && slide.id === pending.target.slideId
-				? {
-						...slide,
-						elements: [
-							...overlayInlineTextSnapshot(slide.elements, pending.snapshot, pending.text),
-						],
-					}
-				: slide,
-		);
+		const saveSlides = overlayPendingSlideText(slides, pending);
 		// Shared decision (see `deck-save-encryption` in `pptx-viewer-shared`): a
 		// password set in the protection dialog routes through `saveEncrypted`, so
 		// the produced file is a real encrypted OLE2 container.

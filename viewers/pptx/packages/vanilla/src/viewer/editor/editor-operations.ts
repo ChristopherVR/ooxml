@@ -13,7 +13,7 @@ import {
 	cloneSlides,
 	cloneTemplateElementsBySlideId,
 	copyFormatFromElement,
-	overlayInlineTextSnapshot,
+	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
 	notesSlideIndex,
@@ -623,15 +623,10 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 							pendingText,
 						)
 					: null;
-			const slides = buildSaveSlides(state.slides, state.templateElementsBySlideId).map((slide) =>
-				pending && 'slideId' in pending.target && slide.id === pending.target.slideId
-					? {
-							...slide,
-							elements: [
-								...overlayInlineTextSnapshot(slide.elements, pending.snapshot, pendingText),
-							],
-						}
-					: slide,
+			const slides = overlayPendingSlideText(
+				buildSaveSlides(state.slides, state.templateElementsBySlideId),
+				pending,
+				pendingText,
 			);
 			// File > Info > Protect Presentation: the shared decision routes a
 			// protected deck through `saveEncrypted`, so the downloaded file is an

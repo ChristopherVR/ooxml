@@ -1,7 +1,7 @@
 import {
 	historyTheme,
 	loadedThemeName,
-	overlayInlineTextSnapshot,
+	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	partitionTemplateElements,
 	restoreCrossedTheme,
@@ -278,14 +278,7 @@ export async function serializeEditorState(
 					pending.text,
 				)
 			: null;
-	const slides = state.renderedSlides.map((slide) =>
-		pending && 'slideId' in pending.target && pending.target.slideId === slide.id
-			? {
-					...slide,
-					elements: [...overlayInlineTextSnapshot(slide.elements, pending.snapshot, pending.text)],
-				}
-			: slide,
-	);
+	const slides = overlayPendingSlideText(state.renderedSlides, pending);
 	return saveEditorDocument(
 		handler,
 		{ ...document, ...masterWrite, slides },

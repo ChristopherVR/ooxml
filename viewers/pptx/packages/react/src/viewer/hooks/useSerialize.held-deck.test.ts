@@ -3,7 +3,8 @@
  * A Design gallery hover preview swaps previewed slides into the viewer state. Save and the
  * autosave recovery snapshot must keep serializing the real deck while it shows.
  */
-import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
+import { slideOrigin } from 'pptx-viewer-core';
+import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import type React from 'react';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -108,6 +109,27 @@ describe('serializing while a gallery preview shows', () => {
 			act(() => root.unmount());
 			container.remove();
 			vi.unstubAllGlobals();
+		}
+	});
+});
+
+describe('what a save sets on the active slide', () => {
+	it('reaches the slide of the editor although its guides are written on a copy', async () => {
+		const active = slide('#000000');
+		const handler = {
+			save: ([saved]: PptxSlide[]) => {
+				expect(saved).not.toBe(active);
+				expect(slideOrigin(saved!)).toBe(active);
+				return Promise.resolve(new Uint8Array([1]));
+			},
+		} as unknown as PptxHandler;
+		const templateElementsBySlideId = { s1: [{ id: 'layout-1' } as PptxElement] };
+		for (const templates of [{}, templateElementsBySlideId]) {
+			const serialize = serializerFor(handler, {
+				slides: [active],
+				templateElementsBySlideId: templates,
+			});
+			expect(await serialize()).not.toBeNull();
 		}
 	});
 });

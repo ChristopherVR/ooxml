@@ -786,4 +786,4 @@ export {
 	type PageFrame,
 } from './print-page-frames';
 export { printPageElements } from './print-page-elements';
-export { markSlideOrigin } from './slide-part-mark';
+export { markSlideOrigin, slideOrigin } from './slide-part-mark';

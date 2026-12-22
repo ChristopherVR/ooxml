@@ -4,7 +4,7 @@ import {
 	remapTextToSegments,
 } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, MasterViewDocument, MasterViewTarget } from 'ooxml-ui/pptx';
-import { hasTextProperties } from 'pptx-viewer-core';
+import { hasTextProperties, markSlideOrigin } from 'pptx-viewer-core';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 interface InlineSaveDocument extends MasterViewDocument {
@@ -60,7 +60,9 @@ export function overlayPendingInlineEdit(
 			: {
 					...document,
 					slides: document.slides.map((slide, index) =>
-						index === document.activeSlideIndex ? { ...slide, elements: [...elements] } : slide,
+						index === document.activeSlideIndex
+							? markSlideOrigin({ ...slide, elements: [...elements] }, slide)
+							: slide,
 					),
 				};
 	}
@@ -70,22 +72,25 @@ export function overlayPendingInlineEdit(
 		slides: document.slides.map((slide) =>
 			!elementId
 				? slide
-				: {
-						...slide,
-						elements: slide.elements.map((element) =>
-							element.id === elementId && hasTextProperties(element)
-								? {
-										...element,
-										text,
-										textSegments: remapTextToSegments(
+				: markSlideOrigin(
+						{
+							...slide,
+							elements: slide.elements.map((element) =>
+								element.id === elementId && hasTextProperties(element)
+									? {
+											...element,
 											text,
-											element.textSegments,
-											element.textStyle,
-										),
-									}
-								: element,
-						),
-					},
+											textSegments: remapTextToSegments(
+												text,
+												element.textSegments,
+												element.textStyle,
+											),
+										}
+									: element,
+							),
+						},
+						slide,
+					),
 		),
 	};
 }

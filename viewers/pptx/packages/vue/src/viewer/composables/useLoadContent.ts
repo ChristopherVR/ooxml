@@ -16,7 +16,7 @@ import {
 	createProgressiveSlidePreview,
 	applyImagePathPatches,
 	buildDeckSaveOptions,
-	overlayInlineTextSnapshot,
+	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	pptxLoadErrorMessage,
 	prefetchDeckWebfonts,
@@ -601,24 +601,18 @@ export function useLoadContent(
 						pending.text,
 					)
 				: null;
-		const saveSlides = buildSaveSlides(
-			// A plain inline editor has no rich snapshot: its autosave draft stands in.
-			[
-				...applyInlineTextDraft(
-					options?.getHeldDeck?.()?.slides ?? slides.value,
-					pending ? null : draft,
-				),
-			],
-			options?.getHeldDeck?.()?.templateElementsBySlideId ?? templateElementsBySlideId.value,
-		).map((slide) =>
-			pending && 'slideId' in pending.target && slide.id === pending.target.slideId
-				? {
-						...slide,
-						elements: [
-							...overlayInlineTextSnapshot(slide.elements, pending.snapshot, pending.text),
-						],
-					}
-				: slide,
+		const saveSlides = overlayPendingSlideText(
+			buildSaveSlides(
+				// A plain inline editor has no rich snapshot: its autosave draft stands in.
+				[
+					...applyInlineTextDraft(
+						options?.getHeldDeck?.()?.slides ?? slides.value,
+						pending ? null : draft,
+					),
+				],
+				options?.getHeldDeck?.()?.templateElementsBySlideId ?? templateElementsBySlideId.value,
+			),
+			pending,
 		);
 		// Merge the separately-stored template (master/layout) elements back in
 		// front of (behind) each slide's content before serialising, so template

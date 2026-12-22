@@ -14,7 +14,7 @@
  *
  * @module render/autosave-inline-draft
  */
-import { hasTextProperties } from 'ooxml-core/pptx';
+import { hasTextProperties, markSlideOrigin } from 'ooxml-core/pptx';
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import type { CollaborationLivePatcher } from './collaboration-live-patch';
@@ -79,7 +79,7 @@ export function applyInlineTextDraft<S extends PptxSlide>(
 			text: draft.text,
 			textSegments: remapTextToSegments(draft.text, element.textSegments, element.textStyle),
 		};
-		return { ...slide, elements };
+		return markSlideOrigin({ ...slide, elements }, slide);
 	});
 	return changed ? next : slides;
 }

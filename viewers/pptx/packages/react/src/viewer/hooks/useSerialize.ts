@@ -27,7 +27,7 @@ import type {
 	PptxSaveFormat,
 	ParsedTableStyleMap,
 } from 'pptx-viewer-core';
-import { guidePxToEmu } from 'pptx-viewer-core';
+import { guidePxToEmu, markSlideOrigin } from 'pptx-viewer-core';
 /**
  * useSerialize: Builds the `serializeSlides` callback that persists the
  * current slide deck (including header/footer, properties, etc.) via the
@@ -237,10 +237,10 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 					orientation: (g.axis === 'h' ? 'horz' : 'vert') as 'horz' | 'vert',
 					positionEmu: guidePxToEmu(g.position),
 				}));
-				return {
-					...slide,
-					guides: pptxGuides.length > 0 ? pptxGuides : undefined,
-				};
+				return markSlideOrigin(
+					{ ...slide, guides: pptxGuides.length > 0 ? pptxGuides : undefined },
+					slide,
+				);
 			});
 
 			// Merge the separated template (master/layout) elements back into each
