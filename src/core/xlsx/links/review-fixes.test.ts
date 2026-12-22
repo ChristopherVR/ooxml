@@ -87,6 +87,38 @@ describe('Break Link and parts it does not rewrite', () => {
 		expect(externalLinksOf(wb)).toHaveLength(2);
 	});
 
+	it('turns chart data that reads the link into literal values', async () => {
+		const plain = await loadXlsx(fixture('excel-external-links.xlsx'));
+		const edit = createEditSession(plain);
+		edit.setRangeValues(0, { row: 0, col: 5 }, [[5], [7]]);
+		edit.addChart(0, {
+			anchor: { from: { row: 6, col: 1, rowOffset: 0, colOffset: 0 } },
+			chartType: 'column',
+			showLegend: true,
+			series: [{ valuesRef: `${plain.sheets[0]!.name}!$F$1:$F$2`, categories: [], values: [5, 7] }],
+		});
+		const zip = await JSZip.loadAsync(await saveXlsx(plain));
+		const part = Object.keys(zip.files).find((name) => /^xl\/charts\/chart\d+\.xml$/.test(name))!;
+		const xml = await zip.file(part)!.async('string');
+		const linked = xml.replace(/>[^<>]*\$F\$1:\$F\$2</g, '>[1]Data!$A$1:$A$2<');
+		expect(linked).not.toBe(xml);
+		zip.file(part, linked);
+		const wb = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		const session = createEditSession(wb);
+		breakLink(session, 0);
+		const out = await JSZip.loadAsync(await saveXlsx(wb));
+		const charts = Object.keys(out.files).filter((name) =>
+			/^xl\/charts\/chart\d+\.xml$/.test(name),
+		);
+		const saved = await out.file(charts[0]!)!.async('string');
+		expect(saved).toContain('numLit');
+		expect(saved).not.toContain('[1]');
+		expect(saved).toMatch(/<(?:c:)?v>5<[\s\S]*<(?:c:)?v>7</);
+		session.undo();
+		const chart = wb.sheets[0]!.drawings.find((drawing) => drawing.kind === 'chart')!;
+		expect(JSON.stringify(chart)).toContain('[1]Data!$A$1:$A$2');
+	});
+
 	it('keeps the values a spilled link formula wrote', async () => {
 		const wb = await loadXlsx(fixture('excel-external-links.xlsx'));
 		const session = createEditSession(wb);

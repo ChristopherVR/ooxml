@@ -161,7 +161,8 @@ function sheetTouched(workbook: Workbook, sheet: number, reads: ReadsLink): bool
 /**
  * Break Link: replaces every formula that reads the link (directly or through a name) with its
  * cached value, points the names that read it at `#REF!`, renumbers the links after it and
- * removes the link. Charts and other parts that still read the link keep their cached data.
+ * removes the link. Chart data that reads the link becomes literal values; a table, pivot cache or
+ * other carried part that reads it refuses the change.
  */
 export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 	const { workbook } = ctx;

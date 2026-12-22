@@ -886,11 +886,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       provider supplies. Edit Links lists, changes the source of, updates (through a host
       provider or a picked file) and breaks external workbook links. Evidence:
       `xlsx/links/*.test.ts`, Excel `ChangeLink` and `BreakLink` measurements and reopen checks,
-      and `e2e/xlsx/data-connections.spec.ts` in six bindings. Open: charts and other carried
-      parts that read a broken link keep their cached data; DDE and OLE links are listed only;
-      Check Status and Open Source; connection types other than text, OLE DB and web are listed
-      read-only; delete cascades beyond Excel's marked-deleted case; inserting cells when a
-      refresh grows a query table; table-based (Power Query) refresh is untested against Excel.
+      and `e2e/xlsx/data-connections.spec.ts` in six bindings. Check Status reads the linked
+      file through the host provider or a picked file and names missing sheets, and Open Source
+      shows that file read-only (`ooxml-ui/xlsx` `dialogs/inspect-link.ts`). Break Link writes the
+      saved values into charts that read the link (`links/chart-links.ts`), and refuses while a
+      table, pivot cache or unsupported chart part reads it. A refresh that grows a query table
+      inserts cells, whole rows or overwrites, following `growShrinkType` (`edit/query-space.ts`).
+      Open: DDE and OLE links are listed only; connection types other than text, OLE DB and web are
+      listed read-only; a deleted connection that a query table uses is marked deleted as Excel
+      does, but what Excel does with it once that table or sheet is deleted too is unmeasured, so it
+      stays; table-based (Power Query) refresh is untested against Excel.
 - [x] **P1** Threaded comment edits preserve person records, message identities, resolved state,
       mentions and unknown markup. Mention ranges follow edits around their unchanged text;
       copies receive fresh identities. Evidence: `xlsx/write/threaded-comments.test.ts`,
