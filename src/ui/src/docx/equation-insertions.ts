@@ -1,5 +1,6 @@
 // Equation commands outside the editor box: structure and built-in equation text, Insert New
 // Equation (Alt+=), the Equation gallery and Convert > All.
+import { equationEdited } from 'ooxml-core/docx/ui';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { EQUATION_GALLERY, type EquationInputFormat } from 'ooxml-core/math';
@@ -69,8 +70,9 @@ export function convertAllEquations(view: EditorView, linear: boolean): void {
 	for (const [pos, omml, display] of equationsIn(view.state)) {
 		const next = convertedEquation(omml, display, linear);
 		const node = tr.doc.nodeAt(pos);
-		if (next && node && next !== omml)
-			tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, omml: next });
+		if (!next || !node || next === omml) continue;
+		equationEdited(omml, next);
+		tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, omml: next });
 	}
 	if (!tr.docChanged) return;
 	// The selected equation stays selected, so its editor and the caret stay in it.

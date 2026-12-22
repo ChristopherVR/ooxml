@@ -9,8 +9,9 @@ import { ownMarkup, withOwnMarkup } from '../../../docx/ui/shared-markup';
 import JSZip from 'jszip';
 import type { SecurityCase } from '../case';
 
+const WORD = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const NS =
-	'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+	`xmlns:w="${WORD}" ` +
 	'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const field = '<w:fldSimple w:instr=" INCLUDETEXT &quot;a.docx&quot; "/>';
 const comment: Comment = {
@@ -49,6 +50,24 @@ const drawing: Block = {
 	],
 };
 
+const MATH = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
+/** An equation with a field and a link, whose prefix only the document declares. */
+const formula: Block = {
+	type: 'paragraph',
+	id: 'p1',
+	runs: [
+		{
+			text: '',
+			equation: {
+				omml:
+					`<m:oMath xmlns:m="${MATH}" xmlns:w="${WORD}">${field}` +
+					'<w:hyperlink r:id="rId1"><m:r><m:t>note</m:t></m:r></w:hyperlink></m:oMath>',
+				display: false,
+			},
+		},
+	],
+};
+
 /** Which of the texts are in a part of the file that saving `model` gives. */
 async function found(shared: Partial<DocumentModel>): Promise<string[]> {
 	const model = withOwnMarkup({ ...createDocument(), ...shared }, ownMarkup());
@@ -58,7 +77,7 @@ async function found(shared: Partial<DocumentModel>): Promise<string[]> {
 			.filter((file) => !file.dir)
 			.map((file) => file.async('string')),
 	);
-	return ['INCLUDETEXT', 'example.invalid', '>note<'].filter((text) =>
+	return ['INCLUDETEXT', 'example.invalid', 'r:id="rId1"><m:', '>note<'].filter((text) =>
 		parts.some((part) => part.includes(text)),
 	);
 }
@@ -76,6 +95,12 @@ export const cases: readonly SecurityCase[] = [
 		name: 'a drawing of a note from a room is saved without its own markup or relationships',
 		limits: { ms: 3_000, heapMb: 128 },
 		run: () => found({ footnotes: [{ id: '1', blocks: [drawing] }] }),
+		expected: ['>note<'],
+	},
+	{
+		name: 'an equation from a room with a field and a link is saved as its text',
+		limits: { ms: 3_000, heapMb: 128 },
+		run: () => found({ blocks: [formula] }),
 		expected: ['>note<'],
 	},
 ];
