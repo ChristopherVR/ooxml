@@ -73,13 +73,13 @@ describe('elementRenderer - flipped text', () => {
 		expect(transform).toBe('scaleX(-1)');
 	});
 
-	it('pivots on the text rectangle when the insets differ', () => {
+	it('pivots on the box centre when only the insets differ', () => {
 		const { origin } = textLayer(
 			box({
 				flipVertical: true,
 				textStyle: { fontSize: 18, bodyInsetLeft: 40, bodyInsetRight: 0 },
 			} as Partial<PptxElement>),
 		);
-		expect(origin).toBe('120px 50%');
+		expect(origin).toBe('center');
 	});
 });

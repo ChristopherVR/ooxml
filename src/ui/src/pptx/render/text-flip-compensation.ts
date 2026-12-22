@@ -18,6 +18,10 @@
  *     lower left), `flipV` moves the RECTANGLE with the geometry (to the upper
  *     left) and turns the text 180 degrees inside it. So the turn pivots on the
  *     text rectangle's centre, not the shape's.
+ *   - The body insets do not move the pivot. In PowerPoint's PDF of
+ *     `flipped-text.pptx` (left inset 36 pt, right 7.2 pt) a horizontal flip
+ *     keeps the text 36 pt from the left edge, and a vertical flip starts it
+ *     36 pt from the right one: the insets stay with the text, not the geometry.
  *
  * `getTextCompensationTransform` gives the transform; this module adds the
  * pivot. The text layer is the shape's whole box with the text rectangle and
@@ -28,9 +32,7 @@
  * @module render/text-flip-compensation
  */
 import type { PptxElement } from 'ooxml-core/pptx';
-import { hasTextProperties } from 'ooxml-core/pptx';
 
-import { DEFAULT_BODY_INSET_LR_PX } from '../constants';
 import { getTextCompensationTransform } from './element-style-transform';
 import { resolveTextBodyRectPadding } from './text-body-rect';
 
@@ -38,14 +40,11 @@ import { resolveTextBodyRectPadding } from './text-body-rect';
 const CENTRED_EPSILON_PX = 0.01;
 
 /**
- * The horizontal centre of `element`'s text rectangle (geometry rectangle and
+ * The horizontal centre of `element`'s text rectangle (`a:rect`, without the
  * body insets), in px from its own left edge.
  */
 export function textRectCentreX(element: PptxElement): number {
-	const ts = hasTextProperties(element) ? element.textStyle : undefined;
-	const rect = resolveTextBodyRectPadding(element);
-	const left = rect.left + (ts?.bodyInsetLeft ?? DEFAULT_BODY_INSET_LR_PX);
-	const right = rect.right + (ts?.bodyInsetRight ?? DEFAULT_BODY_INSET_LR_PX);
+	const { left, right } = resolveTextBodyRectPadding(element);
 	return (left + element.width - right) / 2;
 }
 

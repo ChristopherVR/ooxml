@@ -37,14 +37,14 @@ describe('svelte flipped text', () => {
 		expect(getTextBlockStyle(both).transform).toBeUndefined();
 	});
 
-	it('turns about the text rectangle when the insets differ', () => {
+	it('turns about the box centre when only the insets differ', () => {
 		const style = getTextBlockStyle(
 			textShape({
 				flipVertical: true,
 				textStyle: { bodyInsetLeft: 40, bodyInsetRight: 0 },
 			} as Partial<PptxElement>),
 		);
-		expect(style.transformOrigin).toBe('120px 50%');
+		expect(style.transformOrigin).toBe('center');
 	});
 
 	it('composes body rotation, then the compensation, then the 3D scene, as React does', () => {

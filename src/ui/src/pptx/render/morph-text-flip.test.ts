@@ -91,10 +91,15 @@ describe('morphTextUpright', () => {
 		expect(morphTextUpright(both as PptxElement)?.rotation).toBe(60);
 	});
 
-	it('refuses a flip whose text rectangle sits off centre', () => {
+	it('keeps unequal insets with the text, as PowerPoint does', () => {
 		const lopsided = textBox('a', { flipVertical: true });
 		(lopsided as { textStyle: { bodyInsetLeft?: number } }).textStyle.bodyInsetLeft = 40;
-		expect(morphTextUpright(lopsided)).toBeUndefined();
+		expect(morphTextUpright(lopsided)?.rotation).toBe(180);
+	});
+
+	it('refuses a flip whose text rectangle sits off centre', () => {
+		const triangle = { flipVertical: true, shapeType: 'rtTriangle' } as Partial<PptxElement>;
+		expect(morphTextUpright(textBox('a', triangle))).toBeUndefined();
 	});
 });
 

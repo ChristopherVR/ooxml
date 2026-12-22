@@ -418,8 +418,9 @@ describe('carried text geometry', () => {
 		const flipped = {
 			...to,
 			flipVertical: true,
-			textStyle: { ...(to as { textStyle: object }).textStyle, bodyInsetLeft: 40 },
+			shapeType: 'rtTriangle',
 		} as PptxElement;
-		expect(resolveMorphTextAlignment(from, flipped, measure)).toBeUndefined();
+		const triangle = { ...from, shapeType: 'rtTriangle' } as PptxElement;
+		expect(resolveMorphTextAlignment(triangle, flipped, measure)).toBeUndefined();
 	});
 });

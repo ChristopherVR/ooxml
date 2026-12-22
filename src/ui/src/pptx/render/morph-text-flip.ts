@@ -5,8 +5,8 @@
  * as the unflipped shape does, and a vertical flip turns it upside down about
  * its text rectangle (`text-flip-compensation`). So the text of a flipped
  * shape is the text of an UNFLIPPED shape turned by 180 degrees per vertical
- * flip, as long as its text rectangle mirrors onto itself (equal left and
- * right insets, and a geometry text rectangle centred across the box).
+ * flip, as long as its text rectangle mirrors onto itself (a
+ * geometry text rectangle centred across the box; the insets stay with the text).
  *
  * A flip that changes between the slides therefore morphs like a rotation
  * that changes by 180 degrees. Measured on PowerPoint 16 (`CreateVideo`,

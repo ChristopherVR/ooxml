@@ -41,17 +41,24 @@ describe('getTextCompensationTransform', () => {
 });
 
 describe('getTextCompensationOrigin', () => {
-	it('pivots on the box centre for symmetric insets', () => {
+	// PowerPoint 16 PDF of `flipped-text.pptx`: the insets stay with the text.
+	it('pivots on the box centre whatever the insets are', () => {
 		expect(getTextCompensationOrigin(shape({ flipVertical: true }))).toBe('center');
-	});
-
-	it('pivots on the text rectangle centre when the insets differ', () => {
 		const lopsided = shape({
 			flipVertical: true,
 			textStyle: { fontSize: 24, bodyInsetLeft: 40, bodyInsetRight: 0 },
 		} as Partial<PptxElement>);
-		// Text rectangle 40 .. 400: centre 220.
-		expect(getTextCompensationOrigin(lopsided)).toBe('220px 50%');
+		expect(getTextCompensationOrigin(lopsided)).toBe('center');
+	});
+
+	it('pivots on the centre of an off-centre geometry rectangle, without the insets', () => {
+		const triangle = shape({
+			flipVertical: true,
+			shapeType: 'rtTriangle',
+			textStyle: { fontSize: 24, bodyInsetLeft: 40, bodyInsetRight: 0 },
+		} as Partial<PptxElement>);
+		// The rectangle runs from 1/12 to 7/12 of the 400 px width: centre 133.333.
+		expect(getTextCompensationOrigin(triangle)).toBe('133.333px 50%');
 	});
 
 	it('is absent for an unflipped shape', () => {

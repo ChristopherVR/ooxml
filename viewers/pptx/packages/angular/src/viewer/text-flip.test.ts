@@ -37,7 +37,7 @@ describe('angular flipped text', () => {
 		expect(getTextBlockStyle(both).transform).toBeUndefined();
 	});
 
-	it('turns about the text rectangle when the insets differ', () => {
+	it('turns about the box centre when only the insets differ', () => {
 		const style = getTextBlockStyle(
 			textShape({
 				flipVertical: true,
@@ -45,6 +45,6 @@ describe('angular flipped text', () => {
 			} as Partial<PptxElement>),
 		);
 		// This binding's style maps are kebab-case.
-		expect(style['transform-origin']).toBe('120px 50%');
+		expect(style['transform-origin']).toBe('center');
 	});
 });

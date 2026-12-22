@@ -166,11 +166,11 @@ describe('a text box whose flip changes', () => {
 		expect(resolveMorphTextAlignment(from, upside, measure)?.turn?.to).toBe(180);
 	});
 
-	it('refuses a flip whose insets would move the text', () => {
+	it('carries a flip with unequal insets, which stay with the text', () => {
 		const lopsided = {
 			...to,
 			textStyle: { ...(to as { textStyle: object }).textStyle, bodyInsetLeft: 40 },
 		} as PptxElement;
-		expect(resolveMorphTextAlignment(from, lopsided, measure)).toBeUndefined();
+		expect(resolveMorphTextAlignment(from, lopsided, measure)?.to.x).toBe(600);
 	});
 });

@@ -167,7 +167,7 @@ export interface ReadFrameOptions {
 	/**
 	 * Accept a horizontally flipped box. Its text is painted unmirrored (see
 	 * `text-flip-compensation`), so it reads like an unflipped box's as long
-	 * as its left and right insets match, at any rotation.
+	 * as its geometry text rectangle is centred, at any rotation.
 	 */
 	flippedH?: boolean;
 }
@@ -213,7 +213,7 @@ export function readFrame(
 	const right = (ts?.bodyInsetRight ?? DEFAULT_BODY_INSET_LR_PX) + rect.right;
 	const top = (ts?.bodyInsetTop ?? DEFAULT_BODY_INSET_TB_PX) + rect.top;
 	const bottom = (ts?.bodyInsetBottom ?? DEFAULT_BODY_INSET_TB_PX) + rect.bottom;
-	if (element.flipHorizontal && !flipReadsUnflipped(left, right)) {
+	if (element.flipHorizontal && !flipReadsUnflipped(rect.left, rect.right)) {
 		return undefined;
 	}
 	const bodyAlign = resolveCssTextAlign(ts?.align, false);
