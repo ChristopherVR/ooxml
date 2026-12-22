@@ -184,6 +184,24 @@ describe('presentationAnimationController.fromSlide', () => {
 		expect(controller.computeStates().get('t::p1')?.visible).toBeTruthy();
 	});
 
+	it('skips a deleted shape and plays text that became a graphic as one', () => {
+		const step = (index: number) => ({
+			...entranceAnim('smartArt'),
+			buildType: 'byParagraph',
+			textTarget: { type: 'pRg', start: index, end: index },
+		});
+		const slide = slideWith(
+			[{ ...shapeElement('smartArt'), type: 'smartArt' } as unknown as PptxElement],
+			[entranceAnim('deleted'), step(0), step(1)] as PptxNativeAnimation[],
+		);
+		const controller = PresentationAnimationController.fromSlide(slide);
+		expect([...controller.elementIds]).toStrictEqual(['smartArt']);
+		expect(controller.computeStates().get('smartArt')?.visible).toBeFalsy();
+		controller.advance();
+		expect(controller.computeStates().get('smartArt')?.visible).toBeTruthy();
+		expect(controller.hasMoreSteps()).toBeFalsy();
+	});
+
 	it('reset returns the timeline to the initial (nothing played) state', () => {
 		const slide = slideWith([shapeElement('a')], [entranceAnim('a')]);
 		const controller = PresentationAnimationController.fromSlide(slide);

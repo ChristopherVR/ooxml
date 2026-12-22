@@ -36,6 +36,7 @@
 
 import { hasTextProperties } from 'ooxml-core/pptx';
 import type { PptxNativeAnimation, PptxSlide } from 'ooxml-core/pptx';
+import { animationsOnSlide } from 'ooxml-core/pptx/editor/render/animations-on-slide';
 
 import { applyAfterAnimationFromEditorList } from './animation-after-effect';
 import { buildAnimationRenderContext } from './animation-render-context';
@@ -148,10 +149,10 @@ export class PresentationAnimationController {
 		// Motion paths authored in this session live on the editor model until the
 		// deck is saved; project them in so pressing play right after applying one
 		// actually moves the shape.
-		const rawNativeAnims = [
+		const rawNativeAnims = animationsOnSlide(slide.elements, [
 			...(slide.nativeAnimations ?? []),
 			...motionPathNativeAnimations(slide),
-		];
+		]);
 		// Merge each element's authored "after animation" end-state in from the
 		// editor's per-element animation list before anything else touches the
 		// native list: both are already keyed by the same `element.id` (see
