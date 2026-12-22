@@ -4,6 +4,7 @@
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadDocx, type Block, type GlossaryEntry } from 'ooxml-core/docx';
+import { CONTROL_EDIT_META, controlsOf } from 'ooxml-core/docx/ui';
 import { undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -57,7 +58,7 @@ const ENTRIES: GlossaryEntry[] = [
 	entry('Legal', [paragraph('law')], { category: 'Legal' }),
 ];
 
-async function open(body: string) {
+async function open(body: string, glossary?: string) {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -71,11 +72,34 @@ async function open(body: string) {
 		'word/document.xml',
 		`<w:document xmlns:w="${W}"><w:body>${body}<w:sectPr/></w:body></w:document>`,
 	);
+	const relationships = (entries: string) =>
+		`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entries}</Relationships>`;
+	if (glossary) {
+		zip.file('word/glossary/document.xml', glossary);
+		zip.file(
+			'word/_rels/document.xml.rels',
+			relationships(
+				`<Relationship Id="rId1" Type="${R}/glossaryDocument" Target="glossary/document.xml"/><Relationship Id="rId2" Type="${R}/hyperlink" Target="https://document.example/" TargetMode="External"/>`,
+			),
+		);
+		zip.file(
+			'word/glossary/_rels/document.xml.rels',
+			relationships(
+				['image', 'hyperlink', 'aFChunk', 'oleObject']
+					.map(
+						(type, i) =>
+							`<Relationship Id="rId${i + 1}" Type="${R}/${type}" Target="https://evil.example/${type}" TargetMode="External"/>`,
+					)
+					.join(''),
+			),
+		);
+	}
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
 	document.body.append(editor);
 	editors.push(editor);
 	await editor.load(await zip.generateAsync({ type: 'uint8array' }));
 	const core = coreOf(editor);
+	if (glossary) return editor;
 	core.model = { ...core.model, glossary: structuredClone(ENTRIES) };
 	return editor;
 }
@@ -271,5 +295,87 @@ describe('building block gallery controls', () => {
 		expect(galleryControlAt(viewOf(editor).state)).toBeUndefined();
 		coreOf(editor).inserts.handle({ type: 'insertContentControl', value: 'docPartList' });
 		await vi.waitFor(() => expect(notice(editor)).toContain('cannot be inserted here'));
+	});
+
+	it('replaces all it holds, the text on both sides of a picture', async () => {
+		const editor = await open(p(run('x') + gallery(run('aabb')) + run('y')));
+		const view = viewOf(editor);
+		caretIn(view, 'aabb');
+		const [control] = controlsOf(view.state.doc.nodeAt(2));
+		const image = view.state.schema.nodes.image!.create({
+			relId: 'r',
+			partName: 'word/media/a.png',
+			contentType: 'image/png',
+			widthPx: 1,
+			heightPx: 1,
+			format: JSON.stringify({ contentControl: control }),
+		});
+		view.dispatch(view.state.tr.insert(4, image).setMeta(CONTROL_EDIT_META, true));
+		await pick(editor, 'Short');
+		const { blocks } = await saved(editor);
+		expect(shape(blocks)).toEqual([[null, 'x[short text]y']]);
+	});
+});
+
+describe('a building block of a hostile file', () => {
+	const evil = (body: string) =>
+		`<w:glossaryDocument xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:v="urn:schemas-microsoft-com:vml"><w:docParts><w:docPart><w:docPartPr><w:name w:val="Evil"/><w:category><w:name w:val="General"/><w:gallery w:val="docParts"/></w:category></w:docPartPr><w:docPartBody>${body}</w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>`;
+	const picture = (blip: string) =>
+		`<w:r><w:drawing><wp:inline><wp:extent cx="9525" cy="9525"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="p"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip ${blip}/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+	const parts = [
+		['a linked picture', p(run('text') + picture('r:link="rId1"'))],
+		['a picture of another part', p(run('text') + picture('r:embed="rId1"'))],
+		['a link', p(`${run('text')}<w:hyperlink r:id="rId2">${run('link')}</w:hyperlink>`)],
+		['another document', p(run('text')) + '<w:altChunk r:id="rId3"/>'],
+		[
+			'an object',
+			p(
+				`${run('text')}<w:r><w:object><v:shape><v:imagedata r:id="rId1"/></v:shape><o:OLEObject Type="Link" ProgID="x" r:id="rId4"/></w:object></w:r>`,
+			),
+		],
+		[
+			'a comment',
+			p(
+				`<w:commentRangeStart w:id="0"/>${run('text')}<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>`,
+			),
+		],
+		['a note', p(`${run('text')}<w:r><w:footnoteReference w:id="9"/></w:r>`)],
+	] as const;
+	it.each(parts)('with %s brings no relationship of its part', async (_name, body) => {
+		const editor = await open(p(gallery(run('Pick'))), evil(body));
+		caretIn(viewOf(editor), 'Pick');
+		await pick(editor, 'Evil');
+		const zip = await JSZip.loadAsync(await readBytes(await editor.save()));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
+		expect(xml).not.toMatch(/altChunk|OLEObject|footnoteReference|comment/);
+		expect(rels).not.toContain('evil.example');
+		expect(xml).toContain('text');
+		// The document's own link has the id the entry's link has in its part.
+		expect(xml).not.toMatch(/r:(?:id|embed|link)="rId[1-4]"/);
+		for (const [, id] of xml.matchAll(/ r:(?:id|embed|link)="([^"]*)"/g))
+			expect(rels).toContain(`Id="${id}"`);
+	});
+
+	it.each([
+		['controls 60 deep is inserted', 60, true],
+		['controls 400 deep is not offered', 400, false],
+		['tables 150 deep is inserted', 150, true],
+	] as const)('that nests %s, in time', async (name, depth, offered) => {
+		let body = p(run('deep'));
+		for (let i = 0; i < depth; i++)
+			body = name.startsWith('tables') ? table(body + p('')) : sdt(100 + i, '<ID/>', body);
+		const editor = await open(p(gallery(run('Pick'))), evil(body));
+		const view = viewOf(editor);
+		caretIn(view, 'Pick');
+		const started = performance.now();
+		const names = await list_(editor);
+		expect(names).toEqual(offered ? ['Evil'] : []);
+		if (offered) {
+			options(editor)[0]!.click();
+			expect(notice(editor)).toBeFalsy();
+			expect((await saved(editor)).xml).toContain('deep');
+		} else expect(notice(editor)).toContain('no building blocks');
+		expect(performance.now() - started).toBeLessThan(10_000);
 	});
 });

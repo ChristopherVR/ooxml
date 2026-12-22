@@ -8,6 +8,7 @@ import { bindSaveEnvironment, saveEnvironmentOf } from '../opc/reproducible';
 import type JSZip from 'jszip';
 import { createOfficeGuid } from '../crypto/uuid';
 import type { Block, DocumentModel, Paragraph } from './model';
+import { mapStoryBlocks } from './cell-blocks';
 import { parseBlocksFromContainer } from './block-parser';
 import { declaredEntrySize } from '../opc/index';
 import { resolveInternalTarget, type Relationship } from './package-parts';
@@ -130,19 +131,25 @@ export function glossaryBlocksWritable(blocks: readonly Block[]): boolean {
 	);
 }
 
-/** `blocks` with every paragraph given a new id, so an inserted copy never repeats one in use. */
+/**
+ * `blocks` as an inserted copy: every paragraph and table has a new id, so none repeats one in use.
+ * Notes and comments are left out: their ids name those of the glossary's own parts, and the
+ * document's note or comment with that id is another one.
+ */
 export function glossaryBlocksCopy(blocks: readonly Block[], prefix: string): Block[] {
 	let next = 0;
-	const copy = structuredClone(blocks) as Block[];
-	for (const block of copy) {
-		if (block.type === 'paragraph') block.id = `${prefix}${next++}`;
-		else {
-			block.id = `${prefix}${next++}`;
-			for (const cell of block.rows.flat())
-				for (const p of cell.paragraphs) p.id = `${prefix}${next++}`;
-		}
-	}
-	return copy;
+	const id = () => `${prefix}${next++}`;
+	return mapStoryBlocks(
+		structuredClone(blocks) as Block[],
+		(paragraph) => ({
+			...paragraph,
+			id: id(),
+			runs: paragraph.runs
+				.filter((run) => !run.noteReference)
+				.map(({ commentIds: _comments, ...run }) => run),
+		}),
+		id,
+	);
 }
 
 function docPartElement(doc: XmlDocument, entry: GlossaryEntry): XmlElement {

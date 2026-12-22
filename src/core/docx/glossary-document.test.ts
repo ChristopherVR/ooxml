@@ -1,6 +1,12 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { glossaryBlocksWritable, glossaryEntryKey, glossaryPreview, loadDocx } from './index';
+import {
+	glossaryBlocksCopy,
+	glossaryBlocksWritable,
+	glossaryEntryKey,
+	glossaryPreview,
+	loadDocx,
+} from './index';
 import { createDocument } from './model';
 import { saveDocx } from './save';
 import { must } from './test-support/access';
@@ -103,6 +109,34 @@ describe('glossary building blocks', () => {
 		expect(xml).not.toContain('Old text');
 		const entries = must((await loadDocx(bytes)).model.glossary);
 		expect(entries.map(glossaryPreview)).toEqual(['New text']);
+	});
+
+	it('copies an entry under new ids, without the notes and comments of its own parts', () => {
+		const text = (id: string) => ({
+			type: 'paragraph' as const,
+			id,
+			runs: [
+				{ text: id, commentIds: ['0'] },
+				{ text: '', noteReference: { kind: 'footnote' as const, id: '1' } },
+			],
+		});
+		const inner = { type: 'table' as const, id: 'inner', rows: [[{ paragraphs: [text('b')] }]] };
+		const blocks = [
+			text('a'),
+			{
+				type: 'table' as const,
+				id: 'outer',
+				rows: [[{ paragraphs: [text('c')], sourceBlocks: [inner, text('c')] }]],
+			},
+		];
+		const before = structuredClone(blocks);
+		const json = JSON.stringify(glossaryBlocksCopy(blocks, 'new'));
+		expect(json).not.toMatch(/commentIds|noteReference/);
+		const ids = [...json.matchAll(/"id":"([^"]*)"/g)].map((match) => match[1]!);
+		expect(ids.every((id) => id.startsWith('new'))).toBe(true);
+		// `c` is in the cell's paragraphs and in its blocks, as one paragraph.
+		expect(new Set(ids).size).toBe(5);
+		expect(blocks).toEqual(before);
 	});
 
 	it('keeps a glossary that Word wrote untouched and lists its entries', async () => {
