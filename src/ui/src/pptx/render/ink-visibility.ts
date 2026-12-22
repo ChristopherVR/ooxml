@@ -22,6 +22,9 @@ export const editorRootOf = (element: Element): Element | null => element.closes
 export const inkHidden = (element: Element): boolean =>
 	editorRootOf(element)?.hasAttribute(HIDE_INK_ATTRIBUTE) ?? false;
 
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+	typeof (value as { then?: unknown } | null | undefined)?.then === 'function';
+
 /**
  * Run a capture of `element` with the ink of its editor drawn, whatever Hide Ink says. The setting
  * itself stays as it is, and the count on the root lets captures overlap: the last one to end, also
@@ -39,9 +42,11 @@ export function withInkShown<T>(element: Element, run: () => T): T {
 	count(1);
 	try {
 		const result = run();
-		if (!(result instanceof Promise)) return result;
+		// Not `instanceof Promise`: zone.js (Angular) replaces the global one, and an async function
+		// still returns a native one.
+		if (!isThenable(result)) return result;
 		pending = true;
-		return result.finally(() => count(-1)) as T;
+		return Promise.resolve(result).finally(() => count(-1)) as T;
 	} finally {
 		if (!pending) count(-1);
 	}

@@ -44,6 +44,17 @@ describe('withInkShown', () => {
 		expect(capturing()).toBeNull();
 	});
 
+	it('waits for a promise that is not one of the global Promise, as in Angular', async () => {
+		let end!: (value: string) => void;
+		const inner = new Promise<string>((done) => (end = done));
+		const foreign: PromiseLike<string> = { then: (done, fail) => inner.then(done, fail) };
+		const capture = withInkShown(stage, () => foreign);
+		expect(capturing()).toBe('1');
+		end('image');
+		expect(await capture).toBe('image');
+		expect(capturing()).toBeNull();
+	});
+
 	it('ends after an error, thrown or rejected', async () => {
 		const fail = () => {
 			throw new Error('no');
