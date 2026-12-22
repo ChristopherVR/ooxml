@@ -1,5 +1,8 @@
 import { translateCollabText } from 'ooxml-core/i18n';
-import { defineMessageBar, type OfficeUiMessageBar } from '../notices/message-bar';
+// Through the shared controls: loaded with co-authoring from its own file, the bar would be split out
+// of their bundle.
+import { defineMessageBar } from '../controls-chrome';
+import type { OfficeUiMessageBar } from '../notices/message-bar';
 import type { EditorCore } from './editor-core';
 import { emit } from './events';
 import { translate } from './localization';
