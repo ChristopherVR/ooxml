@@ -12,6 +12,7 @@ import { gradientStopBrightness, withGradientStopBrightness } from '../../color'
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxElement, PptxImageLayout, PptxSlide, ShapeStyle } from '../../types';
 import { replacePicturePatch } from '../../utils/picture-edits';
+import { readPictureTile } from './picture-tile-parse';
 import {
 	applyExistingPictureLayout,
 	isSwitchedToPictureFill,
@@ -320,10 +321,23 @@ describe('applyExistingPictureLayout', () => {
 		expect(bare).toEqual({ 'a:blip': {}, 'a:stretch': stretch });
 	});
 
+	it('switches a bare tile to a plain stretch', () => {
+		const bare = { 'a:blip': {}, 'a:tile': '' };
+		const stretch = { 'a:fillRect': '' };
+		applyExistingPictureLayout(bare as never, NO_TILE, {
+			...ctx,
+			parse: () => ({ 'a:blipFill': { 'a:blip': {}, 'a:stretch': stretch } }),
+		});
+		expect(bare).toEqual({ 'a:blip': {}, 'a:stretch': stretch });
+	});
+
 	it('keeps an unedited bare tile and an unedited stretch as written', () => {
 		const bare = { 'a:blip': {}, 'a:tile': '' };
-		applyExistingPictureLayout(bare as never, {}, ctx);
-		expect(bare).toEqual({ 'a:blip': {}, 'a:tile': '' });
+		applyExistingPictureLayout(bare as never, readPictureTile(bare as never, 9525), {
+			...ctx,
+			parse: () => ({ 'a:blipFill': { 'a:tile': { '@_sx': '100000', '@_sy': '100000' } } }),
+		});
+		expect(bare).toEqual({ 'a:blip': {}, 'a:tile': {} });
 		const strict = { 'a:stretch': { 'a:fillRect': { '@_l': '10%' } } };
 		applyExistingPictureLayout(strict, { fillRectLeft: 0.1 }, ctx);
 		expect(strict).toEqual({ 'a:stretch': { 'a:fillRect': { '@_l': '10%' } } });

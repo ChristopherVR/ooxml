@@ -2,6 +2,7 @@ import { PptxElement, ShapeStyle, XmlObject, TextStyle } from '../../types';
 import { resolveGroupFillImagePure, type GroupFillImageHost } from './group-parsing-helpers';
 import { xmlAttr, xmlChild, xmlHasChild, xmlPath } from '../../utils/xml-access';
 import { parseEmuInt } from './group-shape-geometry';
+import { readPictureTile } from './picture-tile-parse';
 import { pictureFingerprint } from './save-picture-fill';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeGeometryParsing';
 
@@ -104,34 +105,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const imageEffects = this.extractImageEffects(blip);
 
 			// Image tiling properties from a:tile
-			const tileNode = blipFill?.['a:tile'] as XmlObject | undefined;
-			const tileProps: Record<string, unknown> = {};
-			if (tileNode) {
-				const txRaw = Number.parseInt(String(tileNode['@_tx'] || ''), 10);
-				if (Number.isFinite(txRaw)) {
-					tileProps.tileOffsetX = txRaw / PptxHandlerRuntime.EMU_PER_PX;
-				}
-				const tyRaw = Number.parseInt(String(tileNode['@_ty'] || ''), 10);
-				if (Number.isFinite(tyRaw)) {
-					tileProps.tileOffsetY = tyRaw / PptxHandlerRuntime.EMU_PER_PX;
-				}
-				const sxRaw = Number.parseInt(String(tileNode['@_sx'] || ''), 10);
-				if (Number.isFinite(sxRaw)) {
-					tileProps.tileScaleX = sxRaw / 100000;
-				}
-				const syRaw = Number.parseInt(String(tileNode['@_sy'] || ''), 10);
-				if (Number.isFinite(syRaw)) {
-					tileProps.tileScaleY = syRaw / 100000;
-				}
-				const flipStr = String(tileNode['@_flip'] || '').trim();
-				if (flipStr === 'x' || flipStr === 'y' || flipStr === 'xy' || flipStr === 'none') {
-					tileProps.tileFlip = flipStr;
-				}
-				const algnStr = String(tileNode['@_algn'] || '').trim();
-				if (algnStr.length > 0) {
-					tileProps.tileAlignment = algnStr;
-				}
-			}
+			const tileProps: Record<string, unknown> = {
+				...readPictureTile(blipFill, PptxHandlerRuntime.EMU_PER_PX),
+			};
 
 			// Print-resolution hint (`a:blipFill/@dpi`): round-trip only, no
 			// on-screen rendering effect. See `PptxImageProperties.dpi`.

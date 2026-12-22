@@ -4055,8 +4055,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       picture's stretch insets and a switch between tile and stretch
       (`applyExistingPictureLayout` in `save-picture-fill.ts`; tests written, not yet run). The
       Fill section's tile and stretch controls (all five bindings) reach a loaded picture-filled
-      shape too. Open: a tile written without any attribute (`<a:tile/>`) is kept on save but
-      loads as a stretched picture, and a plain picture (`p:pic`) has these fields in the SDK only.
+      shape too, and a tile written without any attribute (`<a:tile/>`) is drawn and edited as
+      tiled and stays bare when unedited (`picture-tile-parse.test.ts`, not yet run). Open: a
+      plain picture (`p:pic`) has these fields in the SDK only.
 - [x] **P3** Every PowerPoint binding's Slide Size card (React, Vue, Svelte, Angular and
       plain JavaScript) edits Number slides from (0 to 9999, as in native PowerPoint) and saves
       it to `p:presentation/@firstSlideNum`.

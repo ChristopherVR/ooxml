@@ -315,16 +315,6 @@ const FILL_RECT_SIDES = [
 	['@_b', 'fillRectBottom'],
 ] as const satisfies readonly (readonly [string, keyof PptxImageLayout])[];
 
-/** Whether the picture parsers read a field from this `a:tile` (a bare `<a:tile/>` gives none). */
-function tileReachesModel(tile: XmlObject | undefined): boolean {
-	const number = (key: string) => Number.isFinite(Number.parseInt(String(tile?.[key] ?? ''), 10));
-	return (
-		['@_tx', '@_ty', '@_sx', '@_sy'].some(number) ||
-		['none', 'x', 'y', 'xy'].includes(String(tile?.['@_flip'] ?? '').trim()) ||
-		String(tile?.['@_algn'] ?? '').trim() !== ''
-	);
-}
-
 /** Whether the model's stretch insets are still the ones `blipFill` holds; a missing one is 0. */
 function sameFillRect(blipFill: XmlObject, layout: PptxImageLayout): boolean {
 	const source = xmlChild(xmlChild(blipFill, 'a:stretch'), 'a:fillRect');
@@ -337,12 +327,24 @@ function sameFillRect(blipFill: XmlObject, layout: PptxImageLayout): boolean {
 	});
 }
 
+/** What an `a:tile` attribute means when it is left out. */
+const TILE_DEFAULTS: Record<string, string> = {
+	'@_tx': '0',
+	'@_ty': '0',
+	'@_sx': '100000',
+	'@_sy': '100000',
+	'@_flip': 'none',
+	'@_algn': 'tl',
+};
+
 /** Write edited attributes onto the source `a:tile`, keeping the spelling of unchanged ones. */
 function updateTile(sourceTile: XmlObject, patch: XmlObject): void {
 	for (const key of ['@_tx', '@_ty', '@_sx', '@_sy', '@_flip', '@_algn'] as const) {
 		const next = patch[key];
 		if (next === undefined) continue;
 		const before = sourceTile[key];
+		// A default the file leaves out is what a bare tile loads as, not an edit.
+		if (before === undefined && String(next) === TILE_DEFAULTS[key]) continue;
 		// Preserve the original spelling when the value visible to the
 		// picture parser is unchanged, including strict percentage syntax.
 		const same =
@@ -366,9 +368,7 @@ export function applyExistingPictureLayout(
 	if (!blipFill) return;
 	const wanted = drawingPictureLayout(layout, ctx.emuPerPx);
 	const tiled = xmlHasChild(blipFill, 'a:tile');
-	// The model cannot show a bare tile, so its absence there is not an edit; stretch insets are.
-	const tileShown = tiled && tileReachesModel(xmlChild(blipFill, 'a:tile'));
-	if (!wanted?.tile && !tileShown && sameFillRect(blipFill, layout)) return;
+	if (!wanted?.tile && !tiled && sameFillRect(blipFill, layout)) return;
 
 	let built: XmlObject;
 	try {
