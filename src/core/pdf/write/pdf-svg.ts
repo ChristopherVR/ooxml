@@ -9,7 +9,7 @@ import type { PdfFontSet } from './pdf-embedded-font';
 import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
-import { paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
+import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
@@ -429,10 +429,11 @@ class Converter {
 		);
 		this.page.restore();
 		if (along && line) {
-			const opacity = alpha * along.opacity * strokeOpacity;
+			const asked = alpha * along.opacity * strokeOpacity;
+			const opacity = this.pathPaint?.mapOpacity?.(asked) ?? asked;
 			this.page.save();
 			if (opacity < 1) this.page.alpha(1, opacity);
-			this.page.strokeShading(along.shading, along.matrices);
+			this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices);
 			this.page.lineStyle(line.width, line.cap, line.join, line.dash);
 			for (const operator of pathOperators(segments)) this.page.op(operator);
 			this.page.op('S');

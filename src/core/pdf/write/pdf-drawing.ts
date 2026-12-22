@@ -2,12 +2,28 @@ import type { PdfTextFont } from './pdf-drawing-font';
 import { pathOperators, type PathSegment } from './pdf-path';
 import type { ImageItem, PathItem } from './pdf-scene-model';
 import type { Rgba } from './pdf-svg-style';
-import type { PdfTextSpacing, PdfVectorPage } from './pdf-vector';
+import type { PdfShading, PdfTextSpacing, PdfVectorPage } from './pdf-vector';
 
 export interface PdfPathPaintOptions {
 	mapOpacity?: (opacity: number) => number;
 	mapColorChannel?: (channel: number) => number;
 }
+
+/** `shading` with its stop colours written as the caller writes flat ones. */
+export const mapShading = (shading: PdfShading, options?: PdfPathPaintOptions): PdfShading => {
+	const map = options?.mapColorChannel;
+	return map
+		? {
+				...shading,
+				stops: shading.stops.map((stop) => ({
+					...stop,
+					r: map(stop.r),
+					g: map(stop.g),
+					b: map(stop.b),
+				})),
+			}
+		: shading;
+};
 
 /** A rectangle expressed in the current PDF coordinates. */
 export type PdfPathRect = { rect: [x: number, y: number, width: number, height: number] };
@@ -33,7 +49,7 @@ export function paintPdfPath(
 		if (shadingAlpha < 1) page.alpha(shadingAlpha, 1);
 		writePath();
 		page.op(`W${evenOdd} n`);
-		page.paintShading(path.shading.shading, path.shading.matrices);
+		page.paintShading(mapShading(path.shading.shading, options), path.shading.matrices);
 		page.restore();
 	}
 	const fillAlpha = path.fill ? opacity(path.fill.a) : 0;

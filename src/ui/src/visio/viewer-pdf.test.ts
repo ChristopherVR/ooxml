@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
 import { buildVectorPdf, PdfVectorPage } from 'ooxml-core/pdf/write';
-import { convertSvgPage } from 'ooxml-core/pdf/write';
+import { convertSvgPage, drawSvgSubtree } from 'ooxml-core/pdf/write';
 import { PdfFontSet } from 'ooxml-core/pdf/write';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -194,6 +194,22 @@ describe('vector page conversion', () => {
 		const text = latin1(buildVectorPdf([page!]));
 		// The pattern carries the page's own scale: SVG inches, y down.
 		expect(text).toContain('/PatternType 2 /Matrix [72 0 0 -72 0 288] /Shading << /ShadingType 2');
+	});
+
+	it('writes gradient colours and opacities as the caller writes flat ones', () => {
+		const svg = parse(
+			`<svg xmlns="http://www.w3.org/2000/svg"><defs>
+			<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="3" y2="0"><stop offset="0" stop-color="#123456"/><stop offset="1" stop-color="#654321"/></linearGradient></defs>
+			<path d="M 1 1 L 3 1 L 3 3 Z" fill="url(#g)" stroke="url(#g)" stroke-opacity="0.3" stroke-width="0.1"/></svg>`,
+		);
+		const page = new PdfVectorPage(100, 100);
+		drawSvgSubtree(page, svg, new Map(), undefined, 1, true, {
+			mapColorChannel: (value) => Math.round(value * 10) / 10,
+			mapOpacity: (value) => Math.round(value * 2) / 2,
+		});
+		const text = latin1(buildVectorPdf([page]));
+		expect(text.match(/\/C0 \[0\.1 0\.2 0\.3\] \/C1 \[0\.4 0\.3 0\.1\]/g)).toHaveLength(2);
+		expect(text).toContain('/ca 1 /CA 0.5');
 	});
 
 	it('falls back for content the vector path cannot represent', () => {
