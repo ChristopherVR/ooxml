@@ -4,7 +4,7 @@
  */
 import { collectLocalFontFiles } from '../../export/pdf-font-faces';
 import { mergePdfFonts } from '../../fonts/host-fonts';
-import { currentModel } from '../current-model';
+import { currentModel, outgoingModel } from '../current-model';
 import type { EditorCore } from '../editor-core';
 import { decodePictureInBrowser } from './browser-picture-decoder';
 import type { DocxPdfOptions, DocxPdfResult } from 'ooxml-core/docx/pdf-export';
@@ -27,7 +27,7 @@ export async function editorPdf(
 	options: EditorPdfOptions = {},
 ): Promise<DocxPdfResult> {
 	const { pages, ...rest } = options;
-	let model = currentModel(core);
+	let model = outgoingModel(core, currentModel(core));
 	let range: DocxPdfOptions['pages'];
 	if (pages === 'current') {
 		const status = editorPageStatus(core);

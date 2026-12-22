@@ -1,4 +1,5 @@
 import { saveDocx, type DocumentModel, type SaveOptions } from 'ooxml-core/docx';
+import { outgoingModel } from './current-model';
 import type { EditorCore } from './editor-core';
 import { modifiedStamp } from './editor-attributes';
 import { savedTracking } from './forced-tracking';
@@ -11,11 +12,12 @@ export function saveEditorModel(
 	output: 'source' | 'merged' | 'document' | 'template' | 'doc' = 'source',
 ): Promise<Uint8Array> {
 	const { customization } = core.viewOptions;
+	const checked = outgoingModel(core, projection);
 	// In a collaboration room forcing never writes the room's settings, so they are saved as is.
 	const model =
 		customization.forceTrackChanges && !core.collab.active
-			? savedTracking(projection, customization.restoreTrackingOnSave, core.trackingAtOpen)
-			: projection;
+			? savedTracking(checked, customization.restoreTrackingOnSave, core.trackingAtOpen)
+			: checked;
 	const pending = new Map([...core.inserts.pendingMedia, ...(core.collab.yjs?.media.all() ?? [])]);
 	const media = pending.size ? pending : undefined;
 	if (output === 'doc') {

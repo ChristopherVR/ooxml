@@ -3,6 +3,7 @@ import { saveDocx, type DocumentModel } from 'ooxml-core/docx';
 import { markGenerated } from 'ooxml-core/docx/ui';
 import { Selection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
+import { outgoingModel } from '../current-model';
 import { checkbox, fieldset, labelled, numberInput, row, selectOf } from '../dialog-fields';
 import type { EditorCore } from '../editor-core';
 import { openMergedDocument } from '../file-commands';
@@ -165,7 +166,10 @@ export async function openLabels(
 	model: DocumentModel,
 	current: () => boolean,
 ): Promise<void> {
-	const bytes = await saveDocx(model, undefined, { packageKind: 'document', vbaProject: null });
+	const bytes = await saveDocx(outgoingModel(core, model), undefined, {
+		packageKind: 'document',
+		vbaProject: null,
+	});
 	if (current()) openMergedDocument(core.element, bytes, 'labels.docx');
 }
 

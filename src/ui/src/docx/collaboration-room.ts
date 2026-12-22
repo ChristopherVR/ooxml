@@ -237,11 +237,12 @@ export class DocxRoom {
 /** Binds the open document to a synchronized session (the body of `startYjsCollaboration`). */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
-	core.collab.startYjs(session, core.view.state.doc, {
+	core.collab.startYjs(session, core.view.state.doc, [core.loaded?.model, core.model], {
 		...options,
 		initialMedia: new Map([...(options.initialMedia ?? []), ...core.inserts.pendingMedia]),
 		initialComments: options.initialComments ?? core.model.comments ?? [],
 	});
+	if (options.initialComments) core.collab.addOwnMarkup({ comments: [...options.initialComments] });
 	core.loadGeneration++;
 	core.fileGeneration++;
 	core.detachedState = undefined;
