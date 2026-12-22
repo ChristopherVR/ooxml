@@ -209,6 +209,16 @@ describe('File > New', () => {
 		expect(swap).not.toHaveBeenCalled();
 	});
 
+	it('asks about edits made while the new presentation was built', async () => {
+		const { create, deck, load } = setup();
+		const done = create(true, true);
+		deck.dirty = true;
+		await vi.waitFor(() => expect(question()).not.toBeNull());
+		answer('cancel');
+		await done;
+		expect(load).not.toHaveBeenCalled();
+	});
+
 	it('never lands on a presentation opened after the click', async () => {
 		const { create, replacement, load } = setup();
 		const done = create(true, true);

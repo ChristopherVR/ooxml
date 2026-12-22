@@ -175,7 +175,12 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 					return;
 				}
 				const before = loads;
+				const wasDirty = options.isDirty();
 				const bytes = await backstagePresentationBytes(templateId);
+				// The first edits may have come while the bytes were built.
+				if (loads === before && !wasDirty && options.isDirty() && !(await mayReplace('new'))) {
+					return;
+				}
 				if (loads === before) {
 					loads += 1;
 					await load(bytes);
