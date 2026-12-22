@@ -282,6 +282,8 @@ export interface SmartArtPptxElement extends PptxElementBase {
 	altText?: string | undefined;
 	/** Accessibility title from `p:nvGraphicFramePr/p:cNvPr/@title`. */
 	title?: string | undefined;
+	/** `p:nvPr/p:ph` a new diagram is written with, when it took a content placeholder's place. */
+	placeholderXml?: import('./common').XmlObject | undefined;
 	/** Unrecognised graphicFrame extLst extensions, captured verbatim for round-trip. */
 	extensionXml?: PptxGraphicFrameExtension[] | undefined;
 }

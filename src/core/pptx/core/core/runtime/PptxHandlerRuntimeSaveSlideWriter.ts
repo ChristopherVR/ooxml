@@ -1,6 +1,7 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { remapEditorAnimationsToShapeIds, resolveConnectorShapeIds } from '../../services';
+import { pruneBuildsOfRemovedShapes } from '../../services/animation-shape-id-assign';
 import { paragraphRangesForAnimations } from '../../services/animation-paragraph-ranges';
 import { writeCommonSlideDataName } from '../../services/slide-name';
 import { XmlObject, PptxComment, PptxSlide } from '../../types';
@@ -326,6 +327,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				paragraphRangesForAnimations(slide.elements, slide.animations ?? [], shapeIdAnimations),
 			);
 			timingToWrite = generatedTiming ?? slide.rawTiming;
+			if (shapeIdAnimations.length < (slide.animations?.length ?? 0)) {
+				pruneBuildsOfRemovedShapes(timingToWrite, slide.elements);
+			}
 		} else {
 			timingToWrite = slide.rawTiming;
 		}

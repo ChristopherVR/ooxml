@@ -708,8 +708,15 @@ export class PptxGraphicFrameParser implements IPptxGraphicFrameParser {
 			// is enriched later by the caller from the related chart/diagram
 			// part) or 'unknown'; both ChartPptxElement and SmartArtPptxElement
 			// declare altText/title, so it's safe to attach unconditionally.
+			const { actionClick, actionHover } = this.context.parseElementActions(
+				cNvPr,
+				slidePath ? this.context.slideRelsMap.get(slidePath) : undefined,
+				this.context.getOrderedSlidePaths(),
+			);
 			return {
 				...baseElement,
+				...(actionClick && { actionClick }),
+				...(actionHover && { actionHover }),
 				...(frameAltText !== undefined ? { altText: frameAltText } : {}),
 				...(frameTitle !== undefined ? { title: frameTitle } : {}),
 				...(extensionXml.length > 0 ? { extensionXml } : {}),

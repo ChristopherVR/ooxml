@@ -141,6 +141,7 @@ export const ELEMENT_FIELD_KIND: Record<AnyElementKey, CollabFieldKind> = {
 	chartData: 'complex',
 	smartArtData: 'complex',
 	extensionXml: 'complex',
+	placeholderXml: 'complex',
 	// OlePptxElement
 	oleTarget: 'scalar',
 	oleProgId: 'scalar',

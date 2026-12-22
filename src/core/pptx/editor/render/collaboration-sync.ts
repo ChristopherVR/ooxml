@@ -291,6 +291,7 @@ export const COMPLEX_ELEMENT_FIELDS: Readonly<Record<string, string>> = {
 	inkPartRawXml: '_cirx',
 	summaryTargets: '_zst',
 	extensionXml: '_ext',
+	placeholderXml: '_phx',
 	customGeometryPaths: '_cgp',
 	customGeometryRawData: '_cgr',
 	customGeometryAdjustHandlesXY: '_cgx',

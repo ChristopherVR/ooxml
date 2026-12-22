@@ -250,7 +250,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			'p:nvGraphicFramePr': {
 				'p:cNvPr': { '@_id': '0', '@_name': el.name || 'SmartArt' },
 				'p:cNvGraphicFramePr': {},
-				'p:nvPr': {},
+				'p:nvPr': el.placeholderXml ? { 'p:ph': el.placeholderXml } : {},
 			},
 			'p:xfrm': {
 				'a:off': {

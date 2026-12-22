@@ -16,7 +16,9 @@
  *
  * @module services/animation-shape-id-assign
  */
-import type { PptxElement, PptxElementAnimation } from '../types';
+import type { PptxElement, PptxElementAnimation, XmlObject } from '../types';
+import { hasTextProperties } from '../types';
+import { ensureArray } from './native-animation-helpers';
 import { createShapeIdResolver } from './shape-id-resolver';
 
 /**
@@ -31,7 +33,11 @@ import { createShapeIdResolver } from './shape-id-resolver';
  *        this and any existing element `shapeId`, so a minted id can never
  *        collide with a reserved id and survive the save-side id validator.
  * @returns A new animation array with `elementId` / `triggerShapeId` rewritten
- *          to native cNvPr ids where the target element could be resolved.
+ *          to native cNvPr ids. An effect of (or started by) an element that is
+ *          no longer on the slide is left out: its runtime id is not a legal
+ *          `@spid`, and on the next load it would name whichever element took
+ *          that position. A build by paragraph on an element without text
+ *          becomes one effect on the whole element.
  */
 export function remapEditorAnimationsToShapeIds(
 	elements: readonly PptxElement[],
@@ -40,17 +46,52 @@ export function remapEditorAnimationsToShapeIds(
 ): PptxElementAnimation[] {
 	const resolve = createShapeIdResolver(elements, reservedMaxId);
 
-	return animations.map((anim) => {
+	const plain = new Set<string>();
+	const visit = (element: PptxElement): void => {
+		if (!hasTextProperties(element)) plain.add(element.id);
+		if (element.type === 'group') element.children.forEach(visit);
+	};
+	elements.forEach(visit);
+	const gone = (id: string | undefined): boolean =>
+		id !== undefined && !/^\d+$/u.test(id) && resolve(id) === undefined;
+
+	return animations.flatMap((anim) => {
+		if (gone(anim.elementId) || gone(anim.triggerShapeId)) return [];
+		const wholeOnly = plain.has(anim.elementId) && anim.sequence !== undefined;
 		const resolvedElement = resolve(anim.elementId);
 		const resolvedTrigger =
 			anim.triggerShapeId !== undefined ? resolve(anim.triggerShapeId) : undefined;
 		if (resolvedElement === undefined && resolvedTrigger === undefined) {
-			return anim;
+			return [anim];
 		}
-		return {
-			...anim,
-			elementId: resolvedElement ?? anim.elementId,
-			triggerShapeId: resolvedTrigger ?? anim.triggerShapeId,
-		};
+		return [
+			{
+				...anim,
+				...(wholeOnly && { sequence: 'asOne' as const }),
+				elementId: resolvedElement ?? anim.elementId,
+				triggerShapeId: resolvedTrigger ?? anim.triggerShapeId,
+			},
+		];
 	});
+}
+
+/** Drop the `p:bldP` entries of `timing` whose shape is no longer on the slide, in place. */
+export function pruneBuildsOfRemovedShapes(
+	timing: XmlObject | undefined,
+	elements: readonly PptxElement[],
+): void {
+	const list = timing?.['p:bldLst'] as XmlObject | undefined;
+	if (!timing || !list || typeof list !== 'object') return;
+	const ids = new Set<string>();
+	const visit = (element: PptxElement): void => {
+		if (element.shapeId !== undefined) ids.add(element.shapeId);
+		if (element.type === 'group') element.children.forEach(visit);
+	};
+	elements.forEach(visit);
+	const builds = ensureArray(list['p:bldP']);
+	const kept = builds.filter((build) => ids.has(String(build['@_spid'])));
+	if (kept.length === builds.length) return;
+	if (kept.length > 0) list['p:bldP'] = kept.length === 1 ? kept[0] : kept;
+	else delete list['p:bldP'];
+	if (Object.keys(list).length === 0) delete timing['p:bldLst'];
 }

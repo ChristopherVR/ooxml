@@ -56,11 +56,23 @@ describe('remapEditorAnimationsToShapeIds', () => {
 		expect(at(out, 0).triggerShapeId).toBe('4');
 	});
 
-	it('leaves an unresolvable elementId untouched', () => {
+	it('leaves out effects of elements that are no longer on the slide', () => {
 		const elements = [el('slide1-shape-0', '2')];
 		const anims: PptxElementAnimation[] = [{ elementId: 'does-not-exist', entrance: 'fadeIn' }];
 		const out = remapEditorAnimationsToShapeIds(elements, anims);
-		expect(at(out, 0).elementId).toBe('does-not-exist');
+		expect(out).toEqual([]);
+		const triggered = [{ elementId: 'slide1-shape-0', triggerShapeId: 'does-not-exist' }];
+		expect(remapEditorAnimationsToShapeIds(elements, triggered)).toEqual([]);
+		// A native id the editor never mapped is kept as it was loaded.
+		expect(remapEditorAnimationsToShapeIds(elements, [{ elementId: '9' }])).toEqual([
+			{ elementId: '9' },
+		]);
+	});
+
+	it('plays a paragraph build as one effect on an element without text', () => {
+		const diagram = { ...el('d', '4'), type: 'smartArt' } as PptxElement;
+		const build = [{ elementId: 'd', entrance: 'fadeIn', sequence: 'byParagraph' }] as const;
+		expect(at(remapEditorAnimationsToShapeIds([diagram], build), 0).sequence).toBe('asOne');
 	});
 
 	it('resolves an element nested inside a group', () => {
