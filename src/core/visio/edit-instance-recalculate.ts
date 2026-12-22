@@ -343,5 +343,6 @@ export function assertOverridable(
 	} catch {
 		guarded = (keepsLimits ? /\bGUARD\s*\(/i : /\b(?:GUARD|BOUND)\s*\(/i).test(source);
 	}
-	if (guarded) fail('EDIT_PROTECTED_CELL', `${what} is protected by the stencil shape.`);
+	if (guarded)
+		fail('EDIT_PROTECTED_CELL', `${what} is protected by its own formula (GUARD or BOUND).`);
 }
