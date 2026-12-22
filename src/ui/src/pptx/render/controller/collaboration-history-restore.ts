@@ -5,103 +5,128 @@
  * Yjs restores a deleted map without the fields somebody else wrote at the moment it was deleted:
  * theirs came later and went with the old map, and the ones before them stay deleted. A table that
  * one person deleted while another typed in it came back with no table at all. So each step
- * remembers what the maps it deleted held, and an undo or redo fills in what is missing.
+ * remembers what the maps it deleted held, and an undo or redo fills in what is missing. Only those
+ * maps are looked at, so an edit costs the same in a large deck.
  */
-import type { UndoManager } from 'yjs';
+import type { AbstractType, Item, UndoManager, YEvent } from 'yjs';
 
 import { awaitedValues } from '../collaboration-reconcile';
 import type { YArrayLike, YDocLike, YMapLike } from '../collaboration-sync';
 
 type StackItem = UndoManager['undoStack'][number];
+type SharedType = AbstractType<unknown>;
 type Values = ReadonlyMap<string, unknown>;
+/** What the undo manager says about a step: the events of the change, by the list they are in. */
+export interface StepEvent {
+	stackItem: StackItem;
+	changedParentTypes: ReadonlyMap<unknown, readonly YEvent<SharedType>[]>;
+}
 
-const entriesOf = (list: unknown): YMapLike[] =>
-	((list as YArrayLike | undefined)?.toArray?.() ?? []).filter(
-		(item): item is YMapLike => typeof (item as Partial<YMapLike> | null)?.get === 'function',
-	);
+/** The lists of shapes of a slide. */
+const LISTS = ['elements', 'notesShapes'];
+/** The map or list that `item` put into its parent. */
+const typeIn = (item: Item | null | undefined): SharedType | undefined =>
+	(item?.content as { type?: SharedType } | undefined)?.type;
+/** The id of a map, also of a deleted one: it never changes. */
+const idOf = (map: SharedType): unknown => map._map.get('id')?.content.getContent().at(-1);
 
-/** Every slide and shape, copies included, with a name for it. */
-function forEachMap(slides: YArrayLike, visit: (map: YMapLike, name: string) => void): void {
-	for (const slide of entriesOf(slides)) {
-		const slideId = slide.get('id');
-		visit(slide, JSON.stringify([slideId]));
-		for (const element of entriesOf(slide.get('elements'))) {
-			visit(element, JSON.stringify([slideId, element.get('id')]));
+/** The slides and shapes that a change put into the deck or took out, each with a name for it. */
+function* mapsIn(
+	slides: unknown,
+	{ changedParentTypes }: StepEvent,
+	kind: 'added' | 'deleted',
+): Generator<[name: string, map: SharedType]> {
+	for (const event of changedParentTypes.get(slides) ?? []) {
+		const { target } = event;
+		if (!('toArray' in target)) {
+			continue;
+		}
+		const isDeck = (target as unknown) === slides;
+		for (const item of event.changes[kind]) {
+			const map = typeIn(item);
+			if (!map) {
+				continue;
+			}
+			if (!isDeck) {
+				const slide = target.parent as SharedType;
+				yield [JSON.stringify([idOf(slide), target._item?.parentSub, idOf(map)]), map];
+				continue;
+			}
+			yield [JSON.stringify([idOf(map)]), map];
+			for (const list of LISTS) {
+				let child = typeIn(map._map.get(list))?._start ?? null;
+				for (; child; child = child.right) {
+					const shape = typeIn(child);
+					if (shape && (kind === 'added' ? !child.deleted : event.deletes(child))) {
+						yield [JSON.stringify([idOf(map), list, idOf(shape)]), shape];
+					}
+				}
+			}
 		}
 	}
 }
 
-/** The fields of a map; not its text or its shapes, which Yjs restores by their own parts. */
-function valuesOf(ydoc: YDocLike, map: YMapLike): Values {
-	const values = awaitedValues(ydoc, map);
-	map.forEach((value: unknown, key: string) => {
-		if (typeof (value as { observe?: unknown } | null)?.observe !== 'function') {
-			values.set(key, value);
+/** Whether `item` is in one of the two sets of a step. */
+const isIn = (set: StackItem['deletions'], { id }: Item): boolean =>
+	(set.clients.get(id.client) ?? []).some(
+		({ clock, len }) => clock <= id.clock && id.clock < clock + len,
+	);
+
+/**
+ * The fields a deleted map had when its step began, of what Yjs keeps for the undo: not what the
+ * step itself wrote first. Not its text or its shapes, which Yjs restores by their own parts.
+ */
+function valuesBefore(step: StackItem, map: SharedType, ydoc: YDocLike): Values {
+	const values = awaitedValues(ydoc, map as unknown as YMapLike);
+	map._map.forEach((last, key) => {
+		let item: Item | null = last;
+		while (item && isIn(step.insertions, item)) {
+			item = item.left;
+		}
+		if (item && isIn(step.deletions, item) && !typeIn(item)) {
+			values.set(key, item.content.getContent().at(-1));
 		}
 	});
 	return values;
 }
 
 export interface DeletedValues {
-	/** Before a change of this page: what everything holds. */
-	hold: () => void;
-	/** The change is in `item`: remember what it deleted. */
-	record: (item: StackItem) => void;
-	/** After the change. */
-	release: () => void;
-	/** The maps there are, for `fill` after an undo. */
-	present: () => ReadonlySet<YMapLike>;
+	/** Remember what a change deleted, in its step. */
+	record: (event: StepEvent) => void;
+	/** The maps that an undo or redo, whose event this is, brought back, with their names. */
+	restored: (event: StepEvent) => [name: string, map: YMapLike][];
 	/** Give the maps that undoing `item` brought back the fields they lack. */
-	fill: (item: StackItem, before: ReadonlySet<YMapLike>) => void;
+	fill: (item: StackItem, restored: readonly [name: string, map: YMapLike][]) => void;
 }
 
 export function createDeletedValues(ydoc: YDocLike, slides: YArrayLike): DeletedValues {
 	const key = Symbol('deleted-values');
-	let held: Map<YMapLike, { name: string; values: Values }> | undefined;
-	const present = (): Set<YMapLike> => {
-		const maps = new Set<YMapLike>();
-		forEachMap(slides, (map) => maps.add(map));
-		return maps;
-	};
-	const deletedIn = (item: StackItem): Map<string, Values> =>
-		(item.meta.get(key) as Map<string, Values> | undefined) ?? new Map<string, Values>();
+	const deletedIn = (item: StackItem) => item.meta.get(key) as Map<string, Values> | undefined;
 	return {
-		hold() {
-			held = new Map();
-			forEachMap(slides, (map, name) => held!.set(map, { name, values: valuesOf(ydoc, map) }));
-		},
-		record(item) {
-			const now = present();
-			const deleted = deletedIn(item);
-			held?.forEach(({ name, values }, map) => {
+		record(event) {
+			const { stackItem } = event;
+			const deleted = new Map(deletedIn(stackItem));
+			for (const [name, map] of mapsIn(slides, event, 'deleted')) {
 				// Of a step with several changes, the undo goes back to before the first.
-				if (!now.has(map) && !deleted.has(name)) {
-					deleted.set(name, values);
+				if (!deleted.has(name)) {
+					deleted.set(name, valuesBefore(stackItem, map, ydoc));
 				}
-			});
+			}
 			if (deleted.size > 0) {
-				item.meta.set(key, deleted);
+				stackItem.meta.set(key, deleted);
 			}
 		},
-		release() {
-			held = undefined;
-		},
-		present,
-		fill(item, before) {
+		restored: (event) =>
+			[...mapsIn(slides, event, 'added')].map(([name, map]) => [name, map as unknown as YMapLike]),
+		fill(item, restored) {
 			const deleted = deletedIn(item);
-			if (deleted.size === 0) {
-				return;
-			}
-			forEachMap(slides, (map, name) => {
-				if (before.has(map)) {
-					return;
-				}
-				deleted.get(name)?.forEach((value, field) => {
+			for (const [name, map] of deleted ? restored : []) {
+				deleted?.get(name)?.forEach((value, field) => {
 					if (map.get(field) === undefined) {
 						map.set(field, value);
 					}
 				});
-			});
+			}
 		},
 	};
 }

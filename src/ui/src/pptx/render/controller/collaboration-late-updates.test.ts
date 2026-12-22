@@ -78,6 +78,10 @@ function join(clientID: number, seed: Uint8Array) {
 		history,
 		sent,
 		shown: () => shown,
+		editDeck(change: (pages: Page[]) => void) {
+			shown = structuredClone(shown);
+			change(shown as unknown as Page[]);
+		},
 		edit(change: Edit) {
 			shown = structuredClone(shown);
 			change((shown as unknown as Page[])[0]!);
@@ -234,6 +238,70 @@ describe('a shape deleted while somebody else changes it', () => {
 			Y.applyUpdate(other.doc, author.sent[0]!, 'remote');
 			other.history.undo();
 			expect(JSON.stringify(read(settle().slide))).toContain(holds);
+		}
+	});
+
+	it('comes back with its slide, and the slide with its own fields (seed 350)', () => {
+		for (const ids of ORDERS) {
+			const { author, other, settle } = room(ids);
+			other.edit((page) => Object.assign(page, { name: 'before' }));
+			other.publish();
+			settle();
+			other.history.stopCapturing();
+			author.edit((page) => {
+				Object.assign(page, { name: 'after' });
+				setCell(page);
+			});
+			author.publish();
+			other.editDeck((pages) => pages.splice(0, 1));
+			other.publish();
+			Y.applyUpdate(other.doc, author.sent.at(-1)!, 'remote');
+			other.history.undo();
+			const { slide } = settle();
+			expect(slide).toMatchObject({ name: 'before' });
+			expect(slide.elements[1].tableData.rows[1]!.cells[1]!.text).toBe('typed');
+		}
+	});
+
+	it('comes back on the notes page, also under the id of a shape of the slide', () => {
+		const tableOf = (page: Page) =>
+			(page as unknown as { notesShapes: Page['elements'][1][] }).notesShapes[0]!.tableData;
+		for (const ids of ORDERS) {
+			const { author, other, settle } = room(ids);
+			other.edit((page) => Object.assign(page, { notesShapes: [{ ...page.elements[1] }] }));
+			other.publish();
+			settle();
+			other.history.stopCapturing();
+			author.edit((page) => (tableOf(page).rows[1]!.cells[1]!.text = 'typed'));
+			author.publish();
+			other.edit((page) => Object.assign(page, { notesShapes: [] }));
+			other.publish();
+			Y.applyUpdate(other.doc, author.sent.at(-1)!, 'remote');
+			other.history.undo();
+			expect(tableOf(settle().slide).rows).toHaveLength(3);
+		}
+	});
+
+	it('comes back as it was before its step, without what the step itself wrote', () => {
+		for (const ids of ORDERS) {
+			const { author, other, settle } = room(ids);
+			other.edit(({ elements }) => (elements[0].altText = 'new'));
+			other.publish();
+			other.edit((page) => (page.elements as unknown[]).splice(0, 1));
+			other.publish();
+			other.history.undo();
+			expect(settle().slide.elements[0]).not.toHaveProperty('altText');
+			// Not of a shape that had one before either.
+			author.edit(({ elements }) => (elements[0].altText = 'old'));
+			author.publish();
+			settle();
+			other.history.stopCapturing();
+			other.edit(({ elements }) => (elements[0].altText = 'newer'));
+			other.publish();
+			other.edit((page) => (page.elements as unknown[]).splice(0, 1));
+			other.publish();
+			other.history.undo();
+			expect(settle().slide.elements[0].altText).toBe('old');
 		}
 	});
 
