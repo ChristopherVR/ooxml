@@ -787,5 +787,5 @@ export {
 	type HandoutSlideCount,
 	type PageFrame,
 } from './print-page-frames';
-export { printPageElements } from './print-page-elements';
+export { notesStandInLooseShape, printPageElements } from './print-page-elements';
 export { markSlideOrigin, slideOrigin } from './slide-part-mark';

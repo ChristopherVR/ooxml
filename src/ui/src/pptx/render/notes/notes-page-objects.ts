@@ -5,6 +5,7 @@
  *
  * @module render/notes/notes-page-objects
  */
+import { notesStandInLooseShape } from 'ooxml-core/pptx';
 import type { PageFrame, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import type { NotesPageLayout } from './notes-page';
@@ -39,10 +40,15 @@ function placeholder(id: string, role: 'sldimg' | 'body'): PptxElement {
 	} as PptxElement;
 }
 
-/** The page's own shapes; a placeholder it only has from the notes master is added to be placed. */
+/**
+ * The page's own shapes; a placeholder it only has from the notes master is added to be placed.
+ * Not where an older deck keeps its notes in a loose shape: the page would have them twice.
+ */
 function ownShapes(slide: PptxSlide): PptxElement[] {
 	const shapes = [...(slide.notesShapes ?? [])];
-	for (const role of ['sldimg', 'body'] as const) {
+	for (const role of notesStandInLooseShape(slide)
+		? (['sldimg'] as const)
+		: (['sldimg', 'body'] as const)) {
 		if (!shapes.some((shape) => roleOf(shape) === role)) {
 			shapes.push(placeholder(`${ADDED}${role}`, role));
 		}

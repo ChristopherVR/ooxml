@@ -4,6 +4,7 @@
  *
  * @module utils/print-page-elements
  */
+import { isAddedNotesShape } from '../core/builders/notes-page-shape-nodes';
 import { isNotesArtworkTextBox } from '../core/runtime/notes-body-shapes';
 import type { PptxData, PptxElement, PptxHeaderFooterFlags, PptxSlide } from '../types';
 
@@ -13,6 +14,28 @@ const fieldFlag = {
 	dt: 'hasDateTime',
 	sldnum: 'hasSlideNumber',
 } as const satisfies Record<string, keyof PptxHeaderFooterFlags>;
+
+/** A shape somebody drew on the page, not one that can stand for its notes. */
+const isDrawn = (element: PptxElement): boolean =>
+	element.type === 'picture' || isAddedNotesShape(element) || isNotesArtworkTextBox(element.rawXml);
+
+const hasBody = (shapes: readonly PptxElement[]): boolean =>
+	shapes.some((shape) => shape.placeholderType?.toLowerCase() === 'body');
+
+/**
+ * Whether the page's notes stand in a shape without a placeholder, as some older generators wrote
+ * them. A placeholder next to it would hold the same notes again.
+ */
+export function notesStandInLooseShape(
+	slide: Pick<PptxSlide, 'notes' | 'notesSegments' | 'notesShapes'>,
+): boolean {
+	const shapes = slide.notesShapes ?? [];
+	return (
+		Boolean(slide.notes || slide.notesSegments?.some(({ text }) => text)) &&
+		!hasBody(shapes) &&
+		shapes.some((shape) => !shape.placeholderType && !isDrawn(shape))
+	);
+}
 
 function hasFrame(element: PptxElement): boolean {
 	return (
@@ -32,10 +55,8 @@ export function printPageElements(
 	const masterElements = master?.elements ?? [];
 	// Notes pages opt into fields by carrying a corresponding local placeholder.
 	const source = isNotes ? (slide.notesShapes ?? []) : masterElements;
-	const hasNotesBody =
-		isNotes && source.some((shape) => shape.placeholderType?.toLowerCase() === 'body');
-	// Legacy decks may use an unmarked shape as the notes body. Avoid printing it twice.
-	const hasSpeakerNotes = Boolean(slide.notes || slide.notesSegments?.some(({ text }) => text));
+	// The notes are printed from the slide: not from the shape they stand in as well.
+	const notesInShape = isNotes && notesStandInLooseShape(slide);
 	const elements: PptxElement[] =
 		isNotes && slide.notesShowMasterShapes !== false
 			? masterElements.filter(
@@ -46,15 +67,7 @@ export function printPageElements(
 		const role = element.placeholderType?.toLowerCase();
 		if (element.hidden) continue;
 		if (!role) {
-			if (
-				hasFrame(element) &&
-				(!isNotes ||
-					hasNotesBody ||
-					!hasSpeakerNotes ||
-					element.type === 'picture' ||
-					isNotesArtworkTextBox(element.rawXml))
-			)
-				elements.push(element);
+			if (hasFrame(element) && (!notesInShape || isDrawn(element))) elements.push(element);
 			continue;
 		}
 		if (!Object.hasOwn(fieldFlag, role)) continue;
