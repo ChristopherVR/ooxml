@@ -135,7 +135,20 @@ function play(seed: number): void {
 	for (let step = 0; step < 30; step++) {
 		const n = next(3);
 		const p = peers[n]!;
-		const kind = next(10);
+		const kind = next(12);
+		/** An edit that wrote cells again made them that person's: they are followed from there. */
+		const from = Y.getState(p.doc.store, p.doc.clientID);
+		const follow = (): void => {
+			const report = reportOf(p);
+			for (const [address, item] of cellsOf(p)._map) {
+				const at = parseAddress(address);
+				if (!at || item.deleted || item.id.client !== p.doc.clientID || item.id.clock < from)
+					continue;
+				if (report && rangeContains(report.location, at)) continue;
+				const value = getCell(summary(p), at.row, at.col)?.value ?? null;
+				if (value !== null) typed.push({ address, id: idOf(item.id), value });
+			}
+		};
 		if (kind < 3) {
 			const patch = PATCHES[next(PATCHES.length)]!;
 			log.push(`${n} ${JSON.stringify(patch)}`);
@@ -156,7 +169,25 @@ function play(seed: number): void {
 			typed.push({ address, id: idOf(item.id), value: getCell(summary(p), at.row, at.col)?.value });
 		} else if (kind === 6) log.push(`${n} undo ${p.room.undo()}`);
 		else if (kind === 7) log.push(`${n} redo ${p.room.redo()}`);
-		else {
+		else if (kind === 8) {
+			const start = { row: next(11), col: next(5) };
+			const end = { row: start.row + 1, col: start.col + 1 };
+			log.push(`${n} formats ${formatAddress(start)}:${formatAddress(end)}`);
+			const format = () =>
+				p.edit.applyStyle(1, [{ start, end }], { font: { bold: next(2) === 1 } });
+			if (next(2)) format();
+			else p.edit.batch('Format', format);
+			follow();
+		} else if (kind === 9 && next(2)) {
+			const at = next(12);
+			log.push(`${n} inserts a row at ${at + 1}`);
+			try {
+				p.edit.insertRows(1, at, 1);
+				follow();
+			} catch {
+				log.push('  refused'); // It would cut the report.
+			}
+		} else {
 			const to = peers[(n + 1 + next(2)) % 3]!;
 			log.push(`${n} -> ${peers.indexOf(to)}`);
 			Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(p.doc, Y.encodeStateVector(to.doc)));

@@ -14,6 +14,8 @@ export interface Peer {
 	changes: WorkbookChange[];
 	/** Each call names the PivotTables that need a refresh. */
 	mixed: (readonly string[])[];
+	/** Opens or closes the write gate; opening announces it as a session does. */
+	gate: (open: boolean) => void;
 }
 
 export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrite = true): Peer {
@@ -21,11 +23,16 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrit
 	// Which of two concurrent writes wins depends on the ids, so tests that care fix them.
 	if (clientID !== undefined) doc.clientID = clientID;
 	if (from) Y.applyUpdate(doc, Y.encodeStateAsUpdate(from.doc));
+	let open = canWrite;
+	const ready = new Set<() => void>();
 	const host = {
 		doc,
 		synced: true,
-		canWrite: () => canWrite,
-		on: () => () => undefined,
+		canWrite: () => open,
+		on: (event: string, listener: () => void) => {
+			if (event === 'ready') ready.add(listener);
+			return () => ready.delete(listener);
+		},
 		updatePresence: () => undefined,
 		peers: () => [],
 	} as unknown as WorkbookCollabHost;
@@ -40,7 +47,11 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrit
 		onMixedPivots: (names) => mixed.push(names),
 	});
 	edit.onChange((change) => changes.push(change));
-	return { doc, edit, room, errors, leftOut, changes, mixed };
+	const gate = (next: boolean): void => {
+		open = next;
+		if (open) for (const listener of ready) listener();
+	};
+	return { doc, edit, room, errors, leftOut, changes, mixed, gate };
 }
 
 export function sync(...peers: Peer[]): void {

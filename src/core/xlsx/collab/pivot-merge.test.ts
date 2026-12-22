@@ -14,6 +14,7 @@ import { loadXlsx } from '../read/index';
 import { styleAt } from '../styles';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
+import { readSharedWorkbook } from './adapter';
 import { type Peer, peer, sync } from './test-support/peers';
 
 const NAME = 'PivotTable1';
@@ -442,5 +443,125 @@ describe('two people changing one PivotTable at the same moment', () => {
 		for (let n = 0; n < 3; n++) sync(a, b);
 		expect(Y.encodeStateVector(a.doc)).toEqual(state);
 		expect(shown(a)).toEqual(shown(b));
+	});
+
+	it('sends the cells of a refresh after a clash, though they look the same', () => {
+		for (const ids of [
+			[1, 2],
+			[2, 1],
+		] as const) {
+			const [a, b] = room(...ids) as [Peer, Peer];
+			clash(a, b);
+			sync(a, b);
+			b.edit.refreshPivotTable(1, NAME);
+			sync(a, b);
+			for (const p of [a, b]) {
+				expectDrawn(p);
+				// What a release that draws nothing itself, or a host that only reads the room, gets.
+				const read = readSharedWorkbook(p.doc).sheets[1]!;
+				const values: Record<string, unknown> = {};
+				forEachCell(read, (cell, row, col) => {
+					if (cell.value !== null) values[`${row}:${col}`] = cell.value;
+				});
+				expect(values).toEqual(shown(p));
+			}
+		}
+	});
+
+	it('does not let formatting win over a layout change made at the same moment', () => {
+		const [a, b] = room(2, 1) as [Peer, Peer];
+		a.edit.batch('Format', () => {
+			a.edit.applyStyle(1, [{ start: { row: 0, col: 0 }, end: { row: 1, col: 1 } }], {
+				font: { bold: true },
+			});
+			a.edit.setCellInput(1, 20, 0, 'note');
+		});
+		b.edit.updatePivotTable(1, NAME, { columnField: 'Region', layout: 'tabular' });
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(report(p).columnField).toBe('Region');
+			expect(at(p, 20, 0)).toBe('note');
+			// The formatted cells cannot be told from content, so they stay and the report says so.
+			const values = pivotGrid(report(p)).values;
+			const whole = values.every((line, r) => line.every((v, c) => at(p, r, c) === v));
+			expect(pivotOutputMixed(report(p))).toBe(!whole);
+		}
+		expect(shown(a)).toEqual(shown(b));
+	});
+
+	it('agrees with a viewer who merged before the people who write', () => {
+		for (const ids of [
+			[1, 2],
+			[2, 1],
+		] as const) {
+			const [a, b] = room(...ids) as [Peer, Peer];
+			const viewer = peer(createWorkbook(), a, 9, false);
+			clash(a, b);
+			send(b, viewer);
+			send(a, viewer);
+			expectDrawn(viewer);
+			sync(a, b);
+			send(a, viewer);
+			send(b, viewer);
+			a.edit.refreshPivotTable(1, NAME);
+			sync(a, b);
+			send(a, viewer);
+			for (const p of [a, b, viewer]) expectDrawn(p);
+			expect(shown(viewer)).toEqual(shown(a));
+			expect(viewer.doc.store.clients.has(9)).toBe(false);
+		}
+	});
+
+	it('keeps what was typed while the write gate was closed', () => {
+		for (const ids of [
+			[1, 2],
+			[2, 1],
+		] as const) {
+			const [a, b] = room(...ids) as [Peer, Peer];
+			const old = pivotGrid(report(a)).values;
+			a.gate(false);
+			a.edit.updatePivotTable(1, NAME, { destination: { row: 10, col: 0 } });
+			old.forEach((line, r) =>
+				line.forEach((value, c) => a.edit.setCellInput(1, r, c, String(value))),
+			);
+			b.edit.updatePivotTable(1, NAME, { valueNumberFormat: '#,##0.00' });
+			a.gate(true);
+			sync(a, b);
+			for (const p of [a, b])
+				old.forEach((line, r) => line.forEach((value, c) => expect(at(p, r, c)).toEqual(value)));
+			expect(shown(a)).toEqual(shown(b));
+		}
+	});
+
+	it('leaves the report unmarked for a copy of old numbers beside it', () => {
+		const [a, b] = room(1, 2) as [Peer, Peer];
+		const old = pivotGrid(report(b)).values;
+		// One step, so its redo brings the copy back together with the move away from it.
+		b.edit.batch('Move and copy', () => {
+			b.edit.updatePivotTable(1, NAME, { destination: { row: 10, col: 0 } });
+			old.forEach((line, r) =>
+				line.forEach((value, c) => b.edit.setCellInput(1, r, c, String(value))),
+			);
+		});
+		b.room.undo();
+		b.room.redo();
+		sync(a, b);
+		for (const p of [a, b])
+			old.forEach((line, r) => line.forEach((value, c) => expect(at(p, r, c)).toEqual(value)));
+		for (const p of [a, b]) expect(pivotOutputMixed(report(p))).toBe(false);
+	});
+
+	it('does not walk a location as large as the sheet', () => {
+		const [a, b] = room(1, 2) as [Peer, Peer];
+		const map = a.doc.getMap<{ i: number; d: Record<string, unknown> }>('xlsx:pivots');
+		const [key, entry] = [...map.entries()][0]!;
+		const location = { start: { row: 0, col: 0 }, end: { row: 1_048_575, col: 16_383 } };
+		map.set(key, { ...entry, d: { ...entry.d, location } });
+		b.edit.updatePivotTable(1, NAME, { valueCaption: 'Total' });
+		b.edit.setCellInput(1, 20, 5, 'mine');
+		const start = performance.now();
+		send(a, b);
+		expect(performance.now() - start).toBeLessThan(5000);
+		expectDrawn(b, { '20:5': 'mine' });
 	});
 });
