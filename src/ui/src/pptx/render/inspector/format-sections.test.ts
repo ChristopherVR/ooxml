@@ -106,8 +106,10 @@ describe('resolveFormatSections', () => {
 			'action',
 		]);
 		expect(open(picture)).toEqual(['picture']);
-		const table = [el({ type: 'table' })];
-		expect(ids(table).slice(0, 3)).toEqual(['table', 'arrange', 'sizePosition']);
+		const table = [el({ type: 'table', tableData: { rows: [], columnWidths: [] } })];
+		expect(ids(table).slice(0, 4)).toEqual(['table', 'font', 'paragraph', 'arrange']);
+		// Without its data there is no text to format.
+		expect(ids([el({ type: 'table' })]).slice(0, 2)).toEqual(['table', 'arrange']);
 		expect(open(table)).toEqual(['table']);
 		expect(ids([el({ type: 'chart' })]).slice(0, 3)).toEqual(['chart', 'arrange', 'sizePosition']);
 		expect(open([el({ type: 'group' })])).toEqual(['arrange', 'sizePosition']);

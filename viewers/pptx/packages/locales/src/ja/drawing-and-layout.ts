@@ -41,6 +41,10 @@ export const translations = {
 	'pptx.formatPane.altText': '代替テキスト',
 	'pptx.formatPane.action': '動作',
 	'pptx.formatPane.mixed': '混在',
+	'pptx.formatPane.applyToAll': 'すべてに適用',
+	'pptx.formatPane.mixedHint':
+		'選択したオブジェクト間でこれらの値が異なります。下に表示されている値をすべてに適用できます。',
+	'pptx.formatPane.wholeTable': '表のすべてのセル',
 	'pptx.formatPane.sections': '書式のセクション',
 	'pptx.inspector.softEdge': 'ぼかし',
 	'pptx.inspector.softEdgeRadius': 'ぼかしのサイズ',

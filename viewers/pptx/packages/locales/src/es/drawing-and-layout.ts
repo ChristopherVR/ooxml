@@ -41,6 +41,10 @@ export const translations = {
 	'pptx.formatPane.altText': 'Texto alternativo',
 	'pptx.formatPane.action': 'Acción',
 	'pptx.formatPane.mixed': 'Mixto',
+	'pptx.formatPane.applyToAll': 'Aplicar a todos',
+	'pptx.formatPane.mixedHint':
+		'Estos valores difieren entre los objetos seleccionados. Aplique a todos el que se muestra abajo.',
+	'pptx.formatPane.wholeTable': 'Todas las celdas de la tabla',
 	'pptx.formatPane.sections': 'Secciones de formato',
 	'pptx.inspector.softEdge': 'Borde suave',
 	'pptx.inspector.softEdgeRadius': 'Radio de borde suave',

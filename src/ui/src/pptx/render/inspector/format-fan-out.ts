@@ -14,7 +14,8 @@
  * conservative: only fields whose value the patch changed travel.
  *
  * What fans out: position, size, rotation, flips and opacity; shape style
- * (fill, outline, effects; the tile and stretch of a picture fill); text style including the runs; picture crop and
+ * (fill, outline, effects; the tile and stretch of a picture fill); text style
+ * including the runs (in a table, of every cell); picture crop and
  * effects (pictures only); shape adjustments (same preset only); shape type
  * (shapes only); arrowheads (lines only). A picture replacement, relationship
  * id or media path never does. A locked element is skipped; the primary is
@@ -37,6 +38,7 @@ import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
 import { pictureShapeFillPatch } from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
+import { tableTextStylePatch } from './table-text-style';
 
 /** One element's share of a multi-selection edit. */
 export interface FormatFanOutEntry {
@@ -219,6 +221,8 @@ function planFor(
 	}
 	if (hasTextProperties(element) && change.textStyle) {
 		Object.assign(next, wholeTextStylePatch(element, change.textStyle));
+	} else if (change.textStyle) {
+		Object.assign(next, tableTextStylePatch(element, change.textStyle));
 	}
 	if (isImageLikeElement(element)) {
 		if (change.crop && (isPrimary || canInteractWithElement(element, 'crop'))) {

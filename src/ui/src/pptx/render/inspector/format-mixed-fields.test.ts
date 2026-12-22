@@ -1,0 +1,140 @@
+import type { PptxElement, TablePptxElement } from 'ooxml-core/pptx';
+import { describe, expect, it } from 'vitest';
+
+import { planFormatFanOut } from './format-fan-out';
+import { formatMixedFieldPatch, formatMixedFields, formatMixedProps } from './format-mixed-fields';
+import type { FormatSectionId } from './format-sections';
+import { TABLE_TEXT_SECTIONS } from './table-text-fields';
+import { inspectorFieldPatch } from './inspector-field-model';
+
+const t = (key: string) => key;
+const box = { x: 0, y: 0, width: 100, height: 50 };
+const shape = (id: string, rest: object = {}) =>
+	({ id, type: 'shape', shapeType: 'rect', ...box, ...rest }) as unknown as PptxElement;
+const table = (id: string, size: number) =>
+	({
+		id,
+		type: 'table',
+		...box,
+		tableData: {
+			columnWidths: [0.5, 0.5],
+			rows: [
+				{
+					cells: ['a', 'b'].map((text) => ({
+						text,
+						style: { fontSize: size },
+						textRuns: [{ text, fontSize: size }],
+					})),
+				},
+			],
+		},
+	}) as unknown as TablePptxElement;
+
+const ids = (selection: PptxElement[], section: FormatSectionId) =>
+	formatMixedFields(selection, section, t).map((field) => field.id);
+
+/** The selection after `field` of `section` was given to all of it. */
+function applied(selection: PptxElement[], section: FormatSectionId, field: string) {
+	const patch = formatMixedFieldPatch(selection, section, field)!;
+	const others = planFormatFanOut(selection[0]!, patch, selection);
+	return selection.map((element, index) => ({
+		...element,
+		...(index === 0 ? patch : others.find((entry) => entry.id === element.id)?.patch),
+	})) as PptxElement[];
+}
+
+describe('mixed fields of a multi-selection', () => {
+	it('lists only the fields that differ, and none for one element', () => {
+		const a = shape('a', { shapeStyle: { strokeColor: '#ff0000', strokeWidth: 2 } });
+		const b = shape('b', { shapeStyle: { strokeColor: '#ff0000', strokeWidth: 5 } });
+		expect(ids([a, b], 'outline')).toEqual(['strokeWidth']);
+		expect(ids([a], 'outline')).toEqual([]);
+		expect(formatMixedProps([a, b], 'fill', t)).toMatchObject({ mixed: false, mixedFields: [] });
+	});
+
+	it("gives the primary's value to the others, which then agree", () => {
+		const a = shape('a', {
+			rotation: 30,
+			shapeStyle: { strokeColor: '#ff0000', strokeWidth: 2, glowColor: '#00ff00', glowRadius: 4 },
+		});
+		const b = shape('b', { width: 300, shapeStyle: { strokeColor: '#0000ff', strokeWidth: 5 } });
+		for (const [section, fields] of [
+			['outline', ['strokeColor', 'strokeWidth']],
+			['effects', ['glow']],
+			['arrange', ['width', 'rotation']],
+		] as const) {
+			expect(ids([a, b], section)).toEqual(fields);
+			let selection = [a, b];
+			for (const field of fields) selection = applied(selection, section, field);
+			expect(ids(selection, section)).toEqual([]);
+			expect(selection[0]).toMatchObject(a);
+		}
+	});
+
+	it('replaces a gradient by a solid fill and keeps the transparency of each', () => {
+		const a = shape('a', { shapeStyle: { fillMode: 'solid', fillColor: '#ff0000' } });
+		const b = shape('b', {
+			shapeStyle: {
+				fillMode: 'gradient',
+				fillGradientStops: [{ color: '#111111', position: 0 }],
+				fillOpacity: 0.5,
+			},
+		});
+		const [, next] = applied([a, b], 'fill', 'fill');
+		expect(next).toMatchObject({
+			shapeStyle: { fillMode: 'solid', fillColor: '#ff0000', fillOpacity: 0.5 },
+		});
+		expect(ids([a, next!], 'fill')).toEqual(['fillOpacity']);
+	});
+
+	it('offers no action where the primary has no value that can travel', () => {
+		const picture = shape('a', { shapeStyle: { fillMode: 'image', fillImageUrl: 'blob:1' } });
+		const solid = shape('b', { shapeStyle: { fillMode: 'solid', fillColor: '#ff0000' } });
+		expect(formatMixedFields([picture, solid], 'fill', t)).toEqual([
+			{ id: 'fill', label: 'pptx.inspector.fill' },
+		]);
+		expect(formatMixedFieldPatch([picture, solid], 'fill', 'fill')).toBeUndefined();
+		const group = { id: 'g', type: 'group', ...box, width: 10 } as unknown as PptxElement;
+		const [width] = formatMixedFields([solid, group], 'arrange', t).filter(
+			(field) => field.id === 'width',
+		);
+		expect(width).toEqual({ id: 'width', label: 'pptx.arrange.width' });
+	});
+
+	it('compares and copies picture effects and crop', () => {
+		const picture = (id: string, rest: object) =>
+			({ id, type: 'image', ...box, ...rest }) as unknown as PptxElement;
+		const a = picture('a', { cropLeft: 0.1, imageEffects: { brightness: 20 } });
+		const b = picture('b', { cropTop: 0.2, imageEffects: { contrast: 5 } });
+		expect(ids([a, b], 'picture')).toEqual(['brightness', 'contrast', 'crop']);
+		const [, cropped] = applied([a, b], 'picture', 'crop');
+		expect(cropped).toMatchObject({ cropLeft: 0.1, cropTop: undefined });
+		const [, bright] = applied([a, b], 'picture', 'brightness');
+		expect(bright).toMatchObject({ imageEffects: { brightness: 20, contrast: 5 } });
+	});
+});
+
+describe('the whole-table Font section', () => {
+	it('formats every run of every cell, and of a text box and table selected with it', () => {
+		const first = table('t1', 18);
+		const second = table('t2', 12);
+		const text = shape('s', { textStyle: { fontSize: 10 }, text: 'x' });
+		const patch = inspectorFieldPatch<PptxElement, Partial<PptxElement>>(
+			TABLE_TEXT_SECTIONS.font,
+			'tableTextFont',
+			'fontSize',
+			first,
+			'24',
+		)!;
+		const sizes = (value: Partial<PptxElement>) =>
+			(value as TablePptxElement).tableData!.rows[0]!.cells.map(
+				(cell) => cell.textRuns![0]!.fontSize,
+			);
+		expect(sizes(patch)).toEqual([24, 24]);
+		const others = planFormatFanOut(first, patch, [first, second, text]);
+		expect(sizes(others[0]!.patch)).toEqual([24, 24]);
+		// Points in a cell, model pixels in a text box.
+		expect(others[1]!.patch).toMatchObject({ textStyle: { fontSize: 32 } });
+		expect(ids([first, second], 'font')).toEqual(['fontSize']);
+	});
+});

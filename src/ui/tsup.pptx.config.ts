@@ -40,6 +40,8 @@ export default defineConfig({
 		'render/image-file-insertion': 'src/pptx/render/image-file-insertion.ts',
 		'render/ink-rendering': 'src/pptx/render/ink-rendering.ts',
 		'render/inspector-helpers': 'src/pptx/render/inspector-helpers.ts',
+		'render/inspector/format-mixed-fields': 'src/pptx/render/inspector/format-mixed-fields.ts',
+		'render/inspector/table-text-fields': 'src/pptx/render/inspector/table-text-fields.ts',
 		'render/layout-gallery': 'src/pptx/render/layout-gallery.ts',
 		'render/layout-preview': 'src/pptx/render/layout-preview.ts',
 		'render/model3d-scene': 'src/pptx/render/model3d-scene.ts',

@@ -1,0 +1,355 @@
+/**
+ * The fields a multi-selection disagrees on, one by one, and giving the
+ * primary element's value to the others. A Format pane control shows the
+ * primary's value, and choosing a value it already shows is no change, so each
+ * section lists its mixed fields with an action that applies the shown value to
+ * the whole selection as one edit (`<pptx-ui-format-section>`'s `mixedFields`).
+ *
+ * A field is listed without an action where the primary has no value of its own
+ * to give (it inherits one), or where the value cannot travel (a picture fill, a
+ * bevel, which shares its object with the shape's depth).
+ *
+ * @module render/inspector/format-mixed-fields
+ */
+import type { PptxElement, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
+import {
+	getShapeType,
+	hasShapeProperties,
+	hasTextProperties,
+	isImageLikeElement,
+} from 'ooxml-core/pptx';
+
+import type { FormatChange } from './format-change';
+import { formatEditPatch } from './format-fan-out';
+import { formatMixedValue, isFormatSectionMixed } from './format-section-mixed';
+import type { FormatSectionId } from './format-sections';
+import { PICTURE_EFFECT_SECTIONS } from './picture-effect-fields';
+import { PICTURE_ADJUSTMENT_SECTION, PICTURE_CROP_SECTION } from './picture-fields';
+import { SHAPE_EFFECT_SECTIONS } from './shape-effect-sections';
+import { shapeFillModeOf } from './shape-fill-fields';
+import { tableTextStyleOf } from './table-text-style';
+
+interface MixedField {
+	readonly id: string;
+	readonly labelKey: string;
+	/** What is compared; `undefined` when the element has no such value. */
+	read(element: PptxElement): unknown;
+	/** The change that gives the primary's value to a selection, when it has one to give. */
+	change(primary: PptxElement, selection: readonly PptxElement[]): FormatChange | undefined;
+}
+
+/** One mixed field as `<pptx-ui-format-section>` draws it. */
+export interface FormatMixedFieldItem {
+	id: string;
+	label: string;
+	/** The caption of the action; absent when the value cannot be given to the others. */
+	action?: string;
+}
+
+const shapeOf = (element: PptxElement): ShapeStyle | undefined =>
+	hasShapeProperties(element) ? element.shapeStyle : undefined;
+const textOf = (element: PptxElement): Partial<TextStyle> | undefined =>
+	hasTextProperties(element) ? element.textStyle : tableTextStyleOf(element);
+
+function shapeField<K extends keyof ShapeStyle>(
+	key: K,
+	labelKey: string,
+	fallback?: ShapeStyle[K],
+): MixedField {
+	const read = (element: PptxElement) => shapeOf(element)?.[key] ?? fallback;
+	return {
+		id: key,
+		labelKey,
+		read,
+		change: (primary) => {
+			const value = read(primary);
+			return value === undefined ? undefined : { shapeStyle: { [key]: value } };
+		},
+	};
+}
+
+function textField<K extends keyof TextStyle>(
+	key: K,
+	labelKey: string,
+	fallback?: TextStyle[K],
+	/** Fields that go with it (a colour's theme link), cleared where the primary has none. */
+	along: readonly (keyof TextStyle)[] = [],
+): MixedField {
+	const read = (element: PptxElement) => textOf(element)?.[key] ?? fallback;
+	return {
+		id: key,
+		labelKey,
+		read,
+		change: (primary) => {
+			const value = read(primary);
+			if (value === undefined) {
+				return undefined;
+			}
+			const own = textOf(primary);
+			return {
+				textStyle: {
+					[key]: value,
+					...Object.fromEntries(along.map((name) => [name, own?.[name]])),
+				},
+			};
+		},
+	};
+}
+
+function geometryField(
+	key: 'rotation' | 'flipHorizontal' | 'flipVertical',
+	labelKey: string,
+	fallback: number | boolean,
+): MixedField {
+	const read = (element: PptxElement) => element[key] ?? fallback;
+	return { id: key, labelKey, read, change: (primary) => ({ geometry: { [key]: read(primary) } }) };
+}
+
+/** Elements a size can simply be given to; a group or a table has parts that go with its size. */
+const SIZED: ReadonlySet<PptxElement['type']> = new Set([
+	'text',
+	'shape',
+	'image',
+	'picture',
+	'media',
+	'chart',
+	'ole',
+]);
+
+function sizeField(key: 'width' | 'height'): MixedField {
+	return {
+		id: key,
+		labelKey: `pptx.arrange.${key}`,
+		read: (element) => Math.round(element[key] * 100) / 100,
+		change: (primary, selection) =>
+			selection.every((element) => SIZED.has(element.type))
+				? { geometry: { [key]: primary[key] } }
+				: undefined,
+	};
+}
+
+/** The style keys of `selection` that `belongs` picks, with the primary's values. */
+function styleGroup(
+	primary: PptxElement,
+	selection: readonly PptxElement[],
+	belongs: (key: string) => boolean,
+): FormatChange {
+	const own = (shapeOf(primary) ?? {}) as Record<string, unknown>;
+	const keys = new Set(selection.flatMap((element) => Object.keys(shapeOf(element) ?? {})));
+	return {
+		shapeStyle: Object.fromEntries([...keys].filter(belongs).map((key) => [key, own[key]])),
+	};
+}
+
+/** The fill itself: not its transparency, picture, or the style matrix entry behind it. */
+const isFillKey = (key: string): boolean =>
+	/^fill(?:Mode|Color|Gradient|Pattern)/.test(key) || key === 'useBackgroundFill';
+
+const FILL: MixedField = {
+	id: 'fill',
+	labelKey: 'pptx.inspector.fill',
+	read: (element) => {
+		const style = shapeOf(element);
+		return [
+			shapeFillModeOf(style),
+			style?.fillColor,
+			style?.fillGradientStops,
+			style?.fillGradientAngle,
+			style?.fillGradientType,
+			style?.fillPatternPreset,
+			style?.fillPatternBackgroundColor,
+			style?.fillImageUrl,
+		];
+	},
+	change: (primary, selection) => {
+		const style = shapeOf(primary);
+		// Without a kind of its own the shape takes the theme's fill, which is no value to give.
+		const mode = style?.fillMode ?? (style?.fillColor ? 'solid' : undefined);
+		if (!mode || shapeFillModeOf(style) === 'image') {
+			return undefined;
+		}
+		const { shapeStyle } = styleGroup(primary, selection, isFillKey);
+		return { shapeStyle: { ...shapeStyle, fillMode: mode } };
+	},
+};
+
+const LINE_COLOR: MixedField = {
+	id: 'strokeColor',
+	labelKey: 'pptx.inspector.color',
+	read: (element) => [shapeOf(element)?.strokeFillMode ?? 'solid', shapeOf(element)?.strokeColor],
+	change: (primary) => {
+		const style = shapeOf(primary);
+		const solid = (style?.strokeFillMode ?? 'solid') === 'solid';
+		return solid && style?.strokeColor && style.strokeColor !== 'transparent'
+			? { stroke: { color: style.strokeColor, ref: style.strokeColorRef } }
+			: undefined;
+	},
+};
+
+const EFFECT_KEYS: Readonly<Record<string, RegExp>> = {
+	outerShadow: /^shadow/,
+	innerShadow: /^innerShadow/,
+	glow: /^glow/,
+	softEdge: /^softEdge/,
+	reflection: /^reflection/,
+	blur: /^blur/,
+};
+
+const EFFECTS: readonly MixedField[] = SHAPE_EFFECT_SECTIONS.map((section) => ({
+	id: section.id,
+	labelKey: section.labelKey ?? '',
+	read: (element) => {
+		const style = shapeOf(element);
+		return section.toggle?.isOn(style) ? section.fields.map((field) => field.read(style)) : false;
+	},
+	change: (primary, selection) => {
+		const keys = EFFECT_KEYS[section.id];
+		return keys && styleGroup(primary, selection, (key) => keys.test(key));
+	},
+}));
+
+/** Where a picture descriptor keeps its value in `imageEffects`, when not under its own id. */
+const IMAGE_EFFECT_KEYS: Readonly<Record<string, string>> = {
+	transparency: 'alphaModFix',
+	pictureColorWash: 'colorWash',
+	pictureRecolor: 'clrChange',
+	pictureDuotone: 'duotone',
+};
+
+function imageEffectChange(primary: PptxElement, id: string): FormatChange | undefined {
+	const key = IMAGE_EFFECT_KEYS[id] ?? id;
+	const effects = isImageLikeElement(primary) ? primary.imageEffects : undefined;
+	return { imageEffects: { [key]: (effects as Record<string, unknown> | undefined)?.[key] } };
+}
+
+const PICTURE: readonly MixedField[] = [
+	...PICTURE_ADJUSTMENT_SECTION.fields.map((field): MixedField => ({
+		id: field.id,
+		labelKey: field.labelKey,
+		read: (element) => field.read(element),
+		change: (primary) => imageEffectChange(primary, field.id),
+	})),
+	...PICTURE_EFFECT_SECTIONS.map((section): MixedField => ({
+		id: section.id,
+		labelKey: section.labelKey ?? '',
+		read: (element) =>
+			section.toggle?.isOn(element) ? section.fields.map((field) => field.read(element)) : false,
+		change: (primary) => imageEffectChange(primary, section.id),
+	})),
+	{
+		id: 'crop',
+		labelKey: 'pptx.image.crop',
+		read: (element) => PICTURE_CROP_SECTION.fields.map((field) => field.read(element)),
+		change: (primary) =>
+			isImageLikeElement(primary)
+				? {
+						crop: {
+							cropLeft: primary.cropLeft,
+							cropTop: primary.cropTop,
+							cropRight: primary.cropRight,
+							cropBottom: primary.cropBottom,
+						},
+					}
+				: undefined,
+	},
+];
+
+const SHAPE_TYPE: MixedField = {
+	id: 'shapeType',
+	labelKey: 'pptx.insert.shapeType',
+	read: (element) =>
+		element.type === 'shape' ? getShapeType(element.shapeType) : { type: element.type },
+	change: (primary) =>
+		primary.type === 'shape' && primary.shapeType && !primary.pathData
+			? { shapeType: primary.shapeType }
+			: undefined,
+};
+
+const FIELDS: Partial<Record<FormatSectionId, readonly MixedField[]>> = {
+	fill: [FILL, shapeField('fillOpacity', 'pptx.inspector.opacity', 1)],
+	outline: [
+		LINE_COLOR,
+		shapeField('strokeWidth', 'pptx.strokeEffects.strokeWidth'),
+		shapeField('strokeDash', 'pptx.stroke.dash', 'solid'),
+		shapeField('strokeOpacity', 'pptx.strokeEffects.strokeOpacity', 1),
+	],
+	effects: EFFECTS,
+	picture: PICTURE,
+	font: [
+		textField('fontFamily', 'pptx.textPanel.font'),
+		textField('fontSize', 'pptx.textPanel.size'),
+		textField('color', 'pptx.textPanel.color', undefined, ['colorRef']),
+		textField('bold', 'pptx.textPanel.bold', false),
+		textField('italic', 'pptx.textPanel.italic', false),
+		textField('underline', 'pptx.textPanel.underline', false),
+	],
+	paragraph: [
+		textField('align', 'pptx.textPanel.horizontalAlign', 'left'),
+		textField('lineSpacing', 'pptx.paragraph.lineSpacing', undefined, ['lineSpacingExactPt']),
+	],
+	arrange: [
+		SHAPE_TYPE,
+		sizeField('width'),
+		sizeField('height'),
+		geometryField('rotation', 'pptx.arrange.rotation', 0),
+		geometryField('flipHorizontal', 'pptx.arrange.flipHorizontally', false),
+		geometryField('flipVertical', 'pptx.arrange.flipVertically', false),
+	],
+};
+
+/** The fields of `section` the selection (primary first) disagrees on, labelled with `t`. */
+export function formatMixedFields(
+	selection: readonly PptxElement[],
+	section: FormatSectionId,
+	t: (key: string) => string,
+): FormatMixedFieldItem[] {
+	const primary = selection[0];
+	if (!primary || selection.length < 2) {
+		return [];
+	}
+	return (FIELDS[section] ?? [])
+		.filter((field) => formatMixedValue(selection, (element) => field.read(element)).mixed)
+		.map((field) => ({
+			id: field.id,
+			label: t(field.labelKey),
+			...(field.change(primary, selection) ? { action: t('pptx.formatPane.applyToAll') } : {}),
+		}));
+}
+
+/**
+ * The described patch that writes the primary's value of a mixed field, for the binding's normal
+ * Format pane edit: the primary keeps what it has and the rest of the selection follows.
+ */
+export function formatMixedFieldPatch(
+	selection: readonly PptxElement[],
+	section: FormatSectionId,
+	fieldId: string,
+): Partial<PptxElement> | undefined {
+	const primary = selection[0];
+	const field = FIELDS[section]?.find((candidate) => candidate.id === fieldId);
+	const change = primary && field?.change(primary, selection);
+	return change && formatEditPatch(primary, change);
+}
+
+/** A `<pptx-ui-format-section>`, as far as mixed values go. */
+export interface FormatMixedHost {
+	mixed: boolean;
+	mixedLabel: string;
+	mixedHint: string;
+	mixedFields: readonly FormatMixedFieldItem[];
+}
+
+/** What a section shows of the values its selection disagrees on; assign it to the element. */
+export function formatMixedProps(
+	selection: readonly PptxElement[],
+	section: FormatSectionId,
+	t: (key: string) => string,
+): FormatMixedHost {
+	const mixedFields = formatMixedFields(selection, section, t);
+	return {
+		mixed: mixedFields.length > 0 || isFormatSectionMixed(selection, section),
+		mixedLabel: t('pptx.formatPane.mixed'),
+		mixedHint: t('pptx.formatPane.mixedHint'),
+		mixedFields,
+	};
+}

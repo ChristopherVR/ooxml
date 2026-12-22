@@ -9,6 +9,7 @@ import type { PptxElement } from 'ooxml-core/pptx';
 import { hasShapeProperties, hasTextProperties } from 'ooxml-core/pptx';
 
 import type { FormatSectionId } from './format-sections';
+import { tableTextStyleOf } from './table-text-style';
 
 /** The shared value of a field, or `mixed` when the elements disagree. */
 export type FormatFieldValue<V> = { mixed: false; value: V | undefined } | { mixed: true };
@@ -43,7 +44,7 @@ function stable(value: unknown): string {
 }
 
 const shape = (el: PptxElement) => (hasShapeProperties(el) ? el.shapeStyle : undefined);
-const text = (el: PptxElement) => (hasTextProperties(el) ? el.textStyle : undefined);
+const text = (el: PptxElement) => (hasTextProperties(el) ? el.textStyle : tableTextStyleOf(el));
 
 /** What each section compares across a multi-selection. */
 const SECTION_READERS: Partial<Record<FormatSectionId, (el: PptxElement) => unknown>> = {

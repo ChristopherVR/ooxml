@@ -54,4 +54,24 @@ describe('office-ui-format-section', () => {
 		section.focus();
 		expect(section.shadowRoot!.activeElement).toBe(section.shadowRoot!.querySelector('summary'));
 	});
+
+	it('lists the mixed fields, with an action only where the value can be given to all', () => {
+		const section = make();
+		section.mixedHint = 'These values differ.';
+		section.mixedFields = [
+			{ id: 'width', label: 'Width', action: 'Apply to all' },
+			{ id: 'fill', label: 'Fill' },
+		];
+		const root = section.shadowRoot!;
+		expect(root.querySelectorAll('.mixed li')).toHaveLength(2);
+		expect(root.querySelector('.mixed')!.getAttribute('aria-label')).toBe('These values differ.');
+		const buttons = root.querySelectorAll<HTMLButtonElement>('.mixed button');
+		expect([...buttons].map((button) => button.getAttribute('aria-label'))).toEqual([
+			'Width: Apply to all',
+		]);
+		const onApply = vi.fn((event: Event) => (event as CustomEvent<{ id: string }>).detail);
+		section.addEventListener('office-mixed-apply', onApply);
+		buttons[0]!.click();
+		expect(onApply).toHaveReturnedWith({ id: 'width' });
+	});
 });

@@ -1131,6 +1131,10 @@ export const translationsEn: Record<string, string> = {
 	'pptx.formatPane.altText': 'Alt Text',
 	'pptx.formatPane.action': 'Action',
 	'pptx.formatPane.mixed': 'Mixed',
+	'pptx.formatPane.applyToAll': 'Apply to all',
+	'pptx.formatPane.mixedHint':
+		'These values differ between the selected objects. Apply the one shown below to all of them.',
+	'pptx.formatPane.wholeTable': 'Every cell of the table',
 	'pptx.formatPane.sections': 'Format sections',
 	'pptx.inspector.softEdge': 'Soft Edge',
 	'pptx.inspector.softEdgeRadius': 'Soft Edge Radius',

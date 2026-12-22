@@ -64,6 +64,39 @@ details[open] > summary .chevron {
 	font-size: var(--office-font-size-xs);
 	font-weight: normal;
 }
+.mixed {
+	display: flex;
+	flex-direction: column;
+	gap: var(--office-space-1);
+	margin: 0 0 var(--office-space-2);
+	padding: 0;
+	list-style: none;
+	font-size: var(--office-font-size-xs);
+}
+.mixed li {
+	display: flex;
+	align-items: center;
+	gap: var(--office-space-2);
+}
+.mixed button {
+	flex: none;
+	min-height: var(--office-target-size);
+	padding: 0 var(--office-space-2);
+	border: var(--office-border-width) solid var(--office-border);
+	border-radius: var(--office-radius-sm);
+	background: var(--office-surface);
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.mixed button:hover {
+	background: var(--office-accent);
+	color: var(--office-accent-foreground);
+}
+.mixed button:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-border-width);
+}
 .body {
 	padding: var(--office-space-1) var(--office-space-1) var(--office-space-3);
 }

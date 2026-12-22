@@ -41,6 +41,10 @@ export const translations = {
 	'pptx.formatPane.altText': '대체 텍스트',
 	'pptx.formatPane.action': '실행',
 	'pptx.formatPane.mixed': '혼합',
+	'pptx.formatPane.applyToAll': '모두에 적용',
+	'pptx.formatPane.mixedHint':
+		'선택한 개체 간에 이 값들이 다릅니다. 아래에 표시된 값을 모두에 적용할 수 있습니다.',
+	'pptx.formatPane.wholeTable': '표의 모든 셀',
 	'pptx.formatPane.sections': '서식 섹션',
 	'pptx.inspector.softEdge': '부드러운 가장자리',
 	'pptx.inspector.softEdgeRadius': '부드러운 가장자리 반경',
