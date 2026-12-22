@@ -615,6 +615,16 @@ test.describe('collaboration sync', () => {
 			const elementId = await target.getAttribute('data-element-id');
 			expect(elementId).not.toBeNull();
 			const peerTarget = peer.locator(`[data-pptx-viewport] [data-element-id="${elementId}"]`);
+			// The stages shrink once the ribbon has loaded; measure when both have done so.
+			await expect
+				.poll(
+					async () => {
+						const [host, other] = [await target.boundingBox(), await peerTarget.boundingBox()];
+						return Math.abs(host!.x - other!.x) + Math.abs(host!.y - other!.y);
+					},
+					{ timeout: 20_000 },
+				)
+				.toBeLessThan(1);
 			const peerBefore = await peerTarget.boundingBox();
 			expect(peerBefore).not.toBeNull();
 
