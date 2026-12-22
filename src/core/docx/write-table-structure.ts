@@ -30,6 +30,7 @@ import {
 	copiedShape,
 	dropEmptyControls,
 	moveBookmarkEdges,
+	moveCommentEdges,
 	newRowFrom,
 	placeInOrder,
 	releaseControlIds,
@@ -303,6 +304,7 @@ export function writeRestructuredTable(
 	}
 	dropEmptyControls(node, 'tr');
 	moveBookmarkEdges(doc, [...removedRows, ...removedCells]);
+	moveCommentEdges(doc, [...removedRows, ...removedCells]);
 	patchTableProperties(doc, table, node, base);
 	patchTableFloating(doc, node, table.floating, base?.floating);
 	patchTableWritten(doc, node, table, base);

@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import type { Block, DocumentModel, Paragraph, TextRun } from './model';
+import type { Block, DocumentModel, Paragraph, Table, TextRun } from './model';
 import { loadDocx } from './parse';
+import { deleteRow } from './table-structure';
 
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -297,5 +298,41 @@ describe('comment anchors at character precision', () => {
 				`${start(1)}<w:r><w:fldChar w:fldCharType="begin"/>[^]*<w:t>SITE</w:t>[^]*<w:fldChar w:fldCharType="end"/></w:r>${end(1)}`,
 			),
 		);
+	});
+
+	it('reads and keeps comment edges written between the cells and rows of a table', async () => {
+		const cell = (text: string, around = '') => `<w:tc>${around}<w:p>${run(text)}</w:p></w:tc>`;
+		const row = (...content: string[]) => `<w:tr>${content.join('')}</w:tr>`;
+		const body =
+			'<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>' +
+			row(cell('a'), start(0), cell('b')) +
+			row(cell('c'), cell('d', start(1))) +
+			'<w:commentRangeEnd w:id="0"/>' +
+			row(cell('e'), cell('f')) +
+			`</w:tbl><w:p>${run('after')}${end(1)}<w:r><w:commentReference w:id="0"/></w:r></w:p>`;
+		const loaded = await loadDocx(await docx(body));
+		const read = ['a', 'b[0]', 'c[0]', 'd[0,1]', 'e[1]', 'f[1]', 'after[1]'];
+		expect(shape(loaded.model.blocks)).toEqual(read);
+		const saved = await loaded.save(upper(loaded.model));
+		expect(await bodyXml(saved)).toBe(
+			(await bodyXml(await docx(body))).replace(
+				/<w:t>(\w+)<\/w:t>/g,
+				(_, text: string) => `<w:t>${text.toUpperCase()}</w:t>`,
+			),
+		);
+		// Deleting the middle row keeps the second comment on the text after it.
+		const block = loaded.model.blocks[0] as Table;
+		const without = deleteRow(block, 1)!;
+		const shorter = await loaded.save({
+			...loaded.model,
+			blocks: [without, ...loaded.model.blocks.slice(1)],
+		});
+		expect(shape((await loadDocx(shorter)).model.blocks)).toEqual([
+			'a',
+			'b[0]',
+			'e[1]',
+			'f[1]',
+			'after[1]',
+		]);
 	});
 });

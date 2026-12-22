@@ -339,8 +339,11 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 }
 
 function parseTable(node: XmlElement, id: string, fields?: FieldResultMetadata): Table {
-	return parseTableWithFidelity(node, id, (paragraph, paragraphId) =>
-		parseParagraph(paragraph, paragraphId, fields),
+	return parseTableWithFidelity(
+		node,
+		id,
+		(paragraph, paragraphId) => parseParagraph(paragraph, paragraphId, fields),
+		(edge) => trackBlockCommentAnchor(edge, openComments),
 	);
 }
 

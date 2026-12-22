@@ -6,6 +6,7 @@
 import type { Table } from './model';
 import { isSdt, sdtContent } from './content-control';
 import { flatCellParagraphs } from './parse-content-control';
+import { isCommentReferenceRun } from './parse-revisions';
 import { unwrapContentControl } from './write-content-control';
 import { replaceSlots } from './write-slots';
 import { children, first, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
@@ -155,6 +156,49 @@ export function moveBookmarkEdges(
 			const target = before && edgeParagraph(before, true);
 			if (!start || !target) continue;
 			target.appendChild(marker);
+		}
+	}
+}
+
+const insideParagraph = (node: XmlElement): boolean => {
+	let parent = node.parentNode as XmlElement | null;
+	while (parent && !named(parent, 'p')) parent = parent.parentNode as XmlElement | null;
+	return Boolean(parent);
+};
+
+/**
+ * Does the same for the comment ranges whose edges stand between paragraphs, which the paragraph
+ * writer leaves alone: an edge moves beside the paragraph next to the removed content, and the
+ * reference run that anchors the comment goes with its end.
+ */
+export function moveCommentEdges(
+	doc: XmlDocument,
+	removed: readonly { element: XmlElement; before?: XmlElement; after?: XmlElement }[],
+): void {
+	const root = doc.documentElement;
+	if (!root) return;
+	const edges = (parent: XmlElement, local: string) =>
+		Array.from(parent.getElementsByTagNameNS(WORD_NS, local));
+	const survives = (local: string, id: string | null) =>
+		edges(root, local).some((candidate) => markerId(candidate) === id);
+	for (const { element, before, after } of removed) {
+		for (const marker of edges(element, 'commentRangeStart')) {
+			const target = after && edgeParagraph(after, false);
+			if (insideParagraph(marker) || !target) continue;
+			if (survives('commentRangeEnd', markerId(marker)))
+				target.parentNode!.insertBefore(marker, target);
+		}
+		const last = before && edgeParagraph(before, true);
+		if (!last) continue;
+		for (const marker of edges(element, 'commentRangeEnd'))
+			if (!insideParagraph(marker) && survives('commentRangeStart', markerId(marker)))
+				last.parentNode!.insertBefore(marker, last.nextSibling);
+		for (const reference of edges(element, 'commentReference')) {
+			const end = edges(root, 'commentRangeEnd').find(
+				(candidate) => markerId(candidate) === markerId(reference),
+			);
+			const run = reference.parentNode as XmlElement;
+			if (end && !insideParagraph(end) && isCommentReferenceRun(run)) last.appendChild(run);
 		}
 	}
 }

@@ -2551,9 +2551,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons or a building
       block sends the others its number but not its definition (`docs/docx/collaboration.md`: numbering
       definitions are not shared), so their editors do not show it as the list it is.
-- [ ] **P3** A comment anchor written directly inside a table row or cell (outside its paragraphs,
-      which Word does not write) is not tracked, and a comment anchored only to a picture or other
-      object is not copied by a paste.
+- [ ] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
+      which Word does not write) covers the text up to its other end, stays where it was on save,
+      and moves to the neighbouring row or cell when its own is deleted
+      (`docx/comment-anchors.test.ts`, not run yet). Open: a comment anchored only to a picture or
+      other object is not copied by a paste.
 - [x] **P2** Comment text includes significant spaces, tabs, soft breaks and special hyphens.
       Edits retain surviving inline characters and write new tabs as Word elements, with native
       Word reopen/save evidence (`docx/comment-text.test.ts`, `word-comment-whitespace-native.docx`)

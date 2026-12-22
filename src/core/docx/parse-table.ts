@@ -16,7 +16,7 @@ import { MAX_GRID_SPAN, tableGrid } from './table-grid';
 import { withoutHorizontalMerges } from './table-hmerge';
 import { dateOf, rowRevisions } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
-import { flatCells, flatChildren, flatRows } from './parse-content-control';
+import { flatChildren, type FlatBlock } from './parse-content-control';
 import { blockBookmarkReader } from './block-bookmarks';
 import { readBlockBookmarkEnd } from './bookmark-anchors';
 import { isStTextDirection, isStVerticalJc } from './generated/wml-simple-types';
@@ -96,11 +96,31 @@ function parseConditionalEdges(
 	return Object.keys(edges).length ? edges : undefined;
 }
 
+/** Reads a comment range edge written in a table outside its paragraphs, in document order. */
+type AnchorReader = (edge: XmlElement) => void;
+const COMMENT_EDGES = ['commentRangeStart', 'commentRangeEnd'];
+
+/** The rows of a table or cells of a row, each read by `read`, and the comment edges between them. */
+function readInOrder<T>(
+	parent: XmlElement,
+	level: 'row' | 'cell',
+	readAnchor: AnchorReader | undefined,
+	read: (entry: FlatBlock, index: number) => T,
+): T[] {
+	const result: T[] = [];
+	const names = [level === 'row' ? 'tr' : 'tc', ...COMMENT_EDGES];
+	for (const entry of flatChildren(parent, names, level))
+		if (COMMENT_EDGES.includes(entry.element.localName)) readAnchor?.(entry.element);
+		else result.push(read(entry, result.length));
+	return result;
+}
+
 function parseCell(
 	cell: XmlElement,
 	parseParagraph: (p: XmlElement, id: string) => Paragraph,
 	id: string,
 	control?: ContentControl,
+	readAnchor?: AnchorReader,
 ): TableCell {
 	const props = first(cell, 'tcPr');
 	const paragraphs: Paragraph[] = [];
@@ -112,7 +132,12 @@ function parseCell(
 		'tbl',
 		'bookmarkStart',
 		'bookmarkEnd',
+		...COMMENT_EDGES,
 	])) {
+		if (COMMENT_EDGES.includes(element.localName)) {
+			readAnchor?.(element);
+			continue;
+		}
 		if (element.localName === 'bookmarkStart') {
 			bookmarks.marker(element);
 			continue;
@@ -123,7 +148,7 @@ function parseCell(
 		}
 		let block: Block;
 		if (element.localName === 'tbl') {
-			block = parseTable(element, `${id}-nested${nested.length}`, parseParagraph);
+			block = parseTable(element, `${id}-nested${nested.length}`, parseParagraph, readAnchor);
 			// A table in a cell is always edited through the merge-aware structure editors.
 			markRestructurable(block, element);
 			nested.push(nestedPreview(element));
@@ -302,15 +327,17 @@ export function parseTable(
 	source: XmlElement,
 	id: string,
 	parseParagraph: (p: XmlElement, id: string) => Paragraph,
+	readAnchor?: AnchorReader,
 ): Table {
 	// Legacy horizontal merges read as the one cell Word shows (table-hmerge.ts).
 	const node = withoutHorizontalMerges(source);
-	const rowEntries = flatRows(node);
-	const rows = rowEntries.map((row, ri) =>
-		flatCells(row.element).map((cell, ci) =>
-			parseCell(cell.element, parseParagraph, `${id}-r${ri}c${ci}`, cell.control),
-		),
-	);
+	const rowEntries: FlatBlock[] = [];
+	const rows = readInOrder(node, 'row', readAnchor, (row, ri) => {
+		rowEntries.push(row);
+		return readInOrder(row.element, 'cell', readAnchor, (cell, ci) =>
+			parseCell(cell.element, parseParagraph, `${id}-r${ri}c${ci}`, cell.control, readAnchor),
+		);
+	});
 	const table: Table = { type: 'table', id, rows, structureEditable: canEditTableStructure(node) };
 	const gridElement = first(node, 'tblGrid');
 	const grid = gridElement
