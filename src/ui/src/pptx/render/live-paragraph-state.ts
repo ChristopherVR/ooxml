@@ -72,6 +72,44 @@ export interface LiveParagraphs {
 	subscribe(onChange: () => void, host?: Node): () => void;
 }
 
+function listen(check: () => void): () => void {
+	document.addEventListener('selectionchange', check);
+	document.addEventListener('input', check);
+	return () => {
+		document.removeEventListener('selectionchange', check);
+		document.removeEventListener('input', check);
+	};
+}
+
+/** The checks of each host, which live as long as it does. */
+const hostChecks = new WeakMap<Node, Set<() => void>>();
+
+/**
+ * {@link listen} until `host` has left the page. The document holds neither `host` nor `check`,
+ * so a closed viewer can be freed before the next caret move.
+ */
+function listenWhileAlive(host: Node, check: () => void): () => void {
+	const checks = hostChecks.get(host) ?? new Set();
+	hostChecks.set(host, checks.add(check));
+	const stop = listenWeakly(new WeakRef(host), new WeakRef(check));
+	return () => {
+		stop();
+		checks.delete(check);
+	};
+}
+
+/** Apart from {@link listenWhileAlive}, whose variables a listener made there would keep. */
+function listenWeakly(host: WeakRef<Node>, check: WeakRef<() => void>): () => void {
+	const stop = listen(() => {
+		if (host.deref()?.isConnected) {
+			check.deref()?.();
+		} else {
+			stop();
+		}
+	});
+	return stop;
+}
+
 export function createLiveParagraphs(): LiveParagraphs {
 	let element: PptxElement | null | undefined;
 	let key = '';
@@ -95,22 +133,12 @@ export function createLiveParagraphs(): LiveParagraphs {
 				return () => {};
 			}
 			const check = () => {
-				if (host && !host.isConnected) {
-					stop();
-					return;
-				}
 				const before = value;
 				if (read() !== before) {
 					onChange();
 				}
 			};
-			const stop = () => {
-				document.removeEventListener('selectionchange', check);
-				document.removeEventListener('input', check);
-			};
-			document.addEventListener('selectionchange', check);
-			document.addEventListener('input', check);
-			return stop;
+			return host ? listenWhileAlive(host, check) : listen(check);
 		},
 	};
 }
