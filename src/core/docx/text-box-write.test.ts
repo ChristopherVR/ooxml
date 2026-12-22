@@ -243,6 +243,10 @@ describe('inserted text boxes', () => {
 		zip.file(
 			'word/document.xml',
 			source
+				.replace(
+					'<w14:srgbClr w14:val="103D63"/>',
+					'<w14:srgbClr w14:val="103D63"><w14:lumMod w14:val="50000"/></w14:srgbClr>',
+				)
 				.replace('w14:w="12700"', 'w14:w="19050"')
 				.replace('w14:dist="38100"', 'w14:dist="50800"'),
 		);
@@ -252,6 +256,9 @@ describe('inserted text boxes', () => {
 		const recoloured = await back.save();
 		const xml = await xmlOf(recoloured);
 		expect(xml).toMatch(/w14:w="19050"[\s\S]*w14:val="222222"/);
+		// The colour chosen is the one saved, without the change its old one had.
+		expect(xml).not.toContain('w14:lumMod');
+		expect(xml).toContain('<w14:alpha');
 		expect(xml).toMatch(/w14:dist="50800"[\s\S]*w14:val="333333"/);
 		const again = await loadDocx(recoloured);
 		(again.model.blocks[0] as Paragraph).runs.find(

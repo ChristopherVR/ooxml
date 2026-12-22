@@ -12,6 +12,7 @@ import {
 } from '../drawingml/word-art';
 import {
 	applyWordArtWarp,
+	dropColorChanges,
 	wordArtFillElement,
 	wordArtShadowElement,
 } from '../drawingml/word-art-write';
@@ -176,6 +177,7 @@ export function patchWordArtShape(xml: string, node: ShapeNode): string {
 			next.appendChild(fill);
 		}
 		stroke.setAttribute('val', outline);
+		dropColorChanges(stroke);
 	} else if (line) {
 		props.removeChild(line);
 	}
@@ -185,8 +187,10 @@ export function patchWordArtShape(xml: string, node: ShapeNode): string {
 	const oldColor = wordArtRgb(first(oldShadow, 'srgbClr', NS.a)?.getAttribute('val'));
 	if (nextShadow !== oldColor) {
 		const color = first(oldShadow, 'srgbClr', NS.a);
-		if (nextShadow && color) color.setAttribute('val', nextShadow);
-		else if (nextShadow) {
+		if (nextShadow && color) {
+			color.setAttribute('val', nextShadow);
+			dropColorChanges(color);
+		} else if (nextShadow) {
 			const list = effects ?? doc.createElementNS(NS.a, 'a:effectLst');
 			const before = (parent: XmlElement, names: string) =>
 				elements(parent).find((item) => names.split(' ').includes(item.localName)) ?? null;

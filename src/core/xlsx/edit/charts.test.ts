@@ -140,7 +140,8 @@ describe('charts and pictures', () => {
 			.replace('typeface="Arial"', 'typeface="Impact"')
 			.replace('sz="3000"', 'sz="4800" i="1"')
 			.replace('<a:ln w="12700">', '<a:ln w="28575">')
-			.replace('dist="38100"', 'dist="50800"');
+			.replace('dist="38100"', 'dist="50800"')
+			.replace('<a:srgbClr val="45460D">', '<a:srgbClr val="45460D"><a:lumMod val="50000"/>');
 		zip.file(name, source);
 		const loaded = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
 		const session = createEditSession(loaded);
@@ -157,6 +158,8 @@ describe('charts and pictures', () => {
 		expect(xml).toContain('val="C00000"');
 		expect(xml).toContain('val="333333"');
 		expect(xml).not.toContain('val="45460D"');
+		expect(xml).not.toContain('lumMod');
+		expect(xml).toContain('<a:alpha');
 	});
 
 	it('leaves multi-stop WordArt in another font or with other effects as it is', async () => {

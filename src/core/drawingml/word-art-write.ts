@@ -1,5 +1,5 @@
 // WordArt's fill, transform and effects as DrawingML (`a:`) or Word 2010 (`w14:`) elements.
-import { NS, first, type XmlDocument, type XmlElement } from '../xml/index';
+import { NS, elements, first, type XmlDocument, type XmlElement } from '../xml/index';
 import type { DrawingTextWarp } from './text-model';
 import {
 	readWordArtWarp,
@@ -11,6 +11,11 @@ import {
 } from './word-art';
 import { wordArtGradientStops, type GradientPaintSource } from './word-art-gradient';
 import { writeDrawingTextWarp } from './write-text-body';
+
+/** Takes the changes other than opacity off a colour that is given another value. */
+export function dropColorChanges(color: XmlElement): void {
+	for (const child of elements(color)) if (child.localName !== 'alpha') color.removeChild(child);
+}
 
 type Attributes = Record<string, string | number | undefined>;
 

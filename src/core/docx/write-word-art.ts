@@ -7,6 +7,7 @@ import {
 	type WordArtStyle,
 } from '../drawingml/word-art';
 import {
+	dropColorChanges,
 	wordArtFillElement,
 	wordArtGlowElement,
 	wordArtReflectionElement,
@@ -93,6 +94,7 @@ export function patchWordArtRun(
 			const kept = color(old);
 			if (kept && value) {
 				kept.setAttributeNS(WORD_2010, 'w14:val', value);
+				dropColorChanges(kept);
 				continue;
 			}
 		}
