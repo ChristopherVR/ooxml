@@ -13,6 +13,8 @@
 
 import {
 	chartIssuesLostOnWrite,
+	chartSpaceSeries,
+	joinChartGroups,
 	setChartPivotFormatsXml,
 	setChartPrintSettingsXml,
 	setChartUserShapesReference,
@@ -41,6 +43,8 @@ export interface NeutralChartSave {
 	xml: string;
 	/** Rebase these caches atomically with a new embedded worksheet before committing the part. */
 	workbookModel?: ChartSpace;
+	/** The `c:idx` of each series of the edited data, whose order joined groups may not keep. */
+	seriesIndexes?: (number | undefined)[];
 	/** The workbook already holds the chart's data, on a sheet made for this save. */
 	workbookRebased?: boolean;
 }
@@ -65,11 +69,14 @@ export function saveChartPartThroughNeutral(
 	if (plan.packageElements?.some((name) => !Object.hasOwn(elements, name))) return undefined;
 	let space: ChartSpace;
 	let written: string;
+	let seriesIndexes: (number | undefined)[];
 	try {
 		const parsed = (options.readSource ?? readChartSpaceSource)(xml);
 		if (chartIssuesLostOnWrite(parsed.issues).length > 0) return undefined;
 		space = parsed.chartSpace;
 		for (const edit of plan.edits) space = edit(space);
+		seriesIndexes = chartSpaceSeries(space).map((series) => series.index);
+		if (plan.joinGroups) space = joinChartGroups(space, parsed.chartSpace);
 		for (const name of plan.packageElements ?? []) {
 			if (name === 'printSettings')
 				space = setChartPrintSettingsXml(space, elements.printSettings!);
@@ -86,6 +93,6 @@ export function saveChartPartThroughNeutral(
 	}
 	return {
 		xml: written,
-		...(plan.rebuildWorkbook ? { workbookModel: space } : {}),
+		...(plan.rebuildWorkbook ? { workbookModel: space, seriesIndexes } : {}),
 	};
 }

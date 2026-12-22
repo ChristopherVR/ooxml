@@ -3,7 +3,7 @@
 // PowerPoint's `setChartDataLabels` semantics (a content flag or position shows the labels; showing
 // labels that say nothing turns the value on), with Office's explicit switches on new labels.
 import type { ChartSpace } from '../model';
-import type { ChartDataLabels } from '../model-series';
+import type { ChartDataLabels, ChartSpaceSeries } from '../model-series';
 import { assertChartLabelPosition } from '../label-positions';
 import { assignOrDelete, chartSeriesEntryAt, chartSpaceSeries, editChartSpace } from './draft';
 
@@ -119,6 +119,30 @@ function inheritedLabels(
 	if (group.position !== undefined) labels.position = group.position;
 	if (group.separator !== undefined) labels.separator = group.separator;
 	return labels;
+}
+
+/** The format code a series' values carry from their source cells, unless it is General. */
+function sourceFormat(series: ChartSpaceSeries): string | undefined {
+	const source = series.values?.kind ? series.values : series.yValues;
+	const code = source?.kind === 'numRef' ? source.cache?.formatCode?.trim() : undefined;
+	return code && code.toLowerCase() !== 'general' ? code : undefined;
+}
+
+/**
+ * Clears the number format a series shows its labels in: a format of its own is removed, so the
+ * labels follow the source again; one that came from the source is replaced by General, not
+ * linked, since the cells keep their format. Deleted labels show no format and stay deleted.
+ */
+export function clearChartSeriesNumberFormat(space: ChartSpace, seriesIndex: number): ChartSpace {
+	const { series } = chartSeriesEntryAt(space, seriesIndex);
+	const own = series.dataLabels?.numberFormat?.formatCode.trim();
+	const source = sourceFormat(series);
+	if (own && own !== source)
+		return editChartSpace(space, (draft) => {
+			delete chartSeriesEntryAt(draft, seriesIndex).series.dataLabels!.numberFormat;
+		});
+	if (!source || series.dataLabels?.deleted) return space;
+	return setChartDataLabels(space, { numberFormat: 'General' }, { series: seriesIndex });
 }
 
 /**

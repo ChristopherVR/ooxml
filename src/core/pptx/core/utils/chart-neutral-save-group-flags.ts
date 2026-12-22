@@ -27,11 +27,15 @@ function revert<K extends keyof PptxChartData>(
 	else probe[key] = before[key];
 }
 
-/** Plans the group settings of `probe` that differ from `before` on a kept chart type. */
+/**
+ * Plans the group settings of `probe` that differ from `before`. `chartType` is the type the edited
+ * chart ends with: the type planner has already put `probe.chartType` back.
+ */
 export function planNeutralGroupFlags(
 	before: PptxChartData,
 	probe: PptxChartData,
 	edits: NeutralChartEdit[],
+	chartType: string = probe.chartType,
 ): void {
 	// An unclaimed type change leaves the part to the object-tree path.
 	if (before.chartType !== probe.chartType || probe.series.length === 0) return;
@@ -49,14 +53,16 @@ export function planNeutralGroupFlags(
 		edits.push((space) => setChartBarDirection(space, direction));
 		revert(probe, before, 'barDirection');
 	}
-	if (
-		before.scatterStyle !== probe.scatterStyle &&
-		probe.scatterStyle !== undefined &&
-		probe.chartType === 'scatter'
-	) {
-		const style = probe.scatterStyle as ChartScatterStyle;
-		edits.push((space) => setChartScatterStyle(space, 0, style));
-		revert(probe, before, 'scatterStyle');
+	if (before.scatterStyle !== probe.scatterStyle) {
+		if (chartType === 'scatter') {
+			// `c:scatterStyle` is required: a cleared style returns to the one new groups get.
+			const style = (probe.scatterStyle ?? 'lineMarker') as ChartScatterStyle;
+			edits.push((space) => setChartScatterStyle(space, 0, style));
+			revert(probe, before, 'scatterStyle');
+		} else if (probe.scatterStyle === undefined && chartType !== before.chartType) {
+			// The chart left the scatter group that had the style.
+			revert(probe, before, 'scatterStyle');
+		}
 	}
 	if (
 		!!before.groupingStandard !== !!probe.groupingStandard &&

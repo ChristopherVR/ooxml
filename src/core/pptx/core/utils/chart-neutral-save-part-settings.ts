@@ -41,6 +41,10 @@ export function planNeutralPartSettings(
 	const elements: NeutralChartPackageElement[] = [];
 	const wasAuto = before.externalData?.autoUpdate;
 	const nowAuto = probe.externalData?.autoUpdate;
+	// `null` (an empty list for user shapes) removes an element; data that no longer mentions it says
+	// nothing about it, so the authored element stays and the rest of the edit is still claimed.
+	for (const key of ['clrMapOvr', 'printSettings', 'pivotFormats', 'userShapes'] as const)
+		if (probe[key] === undefined && before[key] !== undefined) revert(probe, before, key);
 	if (wasAuto !== nowAuto && probe.externalData) {
 		// Absent leaves the element as authored, as the object-tree writer does.
 		if (nowAuto !== undefined)

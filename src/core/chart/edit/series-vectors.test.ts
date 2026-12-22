@@ -104,9 +104,11 @@ it('converts numeric categories to text without renumbering authored series or c
 		});
 		expect(series.values).toEqual(parsed.plotArea.groups[0]!.series[index]!.values);
 	}
-	expect(() =>
-		setChartTypedCategories(newChartSpace(data, { kind: 'scatter' }), ['Text', 'Other']),
-	).toThrow('finite');
+	// Text x values are a string source (CT_AxDataSource), as after a switch from text categories.
+	expect(
+		setChartTypedCategories(newChartSpace(data, { kind: 'scatter' }), ['Text', 'Other']).plotArea
+			.groups[0]!.series[0]!.xValues,
+	).toMatchObject({ kind: 'strRef', cache: { type: 'string', pointCount: 2 } });
 });
 it('keeps hierarchy parents, accepts a full growth rectangle and rebases it outermost first', () => {
 	const space = setChartCategoryLevels(newChartSpace(data, { kind: 'bar' }), [

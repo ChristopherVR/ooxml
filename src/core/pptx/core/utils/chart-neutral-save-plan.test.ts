@@ -175,6 +175,34 @@ describe('planNeutralChartSave', () => {
 		expect(space.plotArea.axes.map((axis) => axis.kind)).toEqual(['cat', 'val', 'ser']);
 		expect(space.plotArea.groups[0]!.axisIds).toHaveLength(3);
 	});
+	it('saves text categories edited together with a switch to a scatter chart', () => {
+		const saved = save((chart) => {
+			chart.chartType = 'scatter';
+			chart.categories = ['Spring', 'Summer'];
+		})!;
+		const [series] = parseChartSpace(saved.xml).chartSpace.plotArea.groups[0]!.series;
+		expect(series!.xValues).toMatchObject({
+			kind: 'strRef',
+			formula: 'Sheet1!$A$2:$A$3',
+			cache: {
+				points: [
+					{ index: 0, value: 'Spring' },
+					{ index: 1, value: 'Summer' },
+				],
+			},
+		});
+		expect(series!.yValues?.formula).toBe('Sheet1!$B$2:$B$3');
+	});
+	it('clears a series number format', () => {
+		const original = before();
+		original.series[0]!.numberFormat = '0.0%';
+		const formatted = saveChartPartThroughNeutral(PART, before(), original)!.xml;
+		expect(formatted).toContain('formatCode="0.0%"');
+		const cleared = structuredClone(original);
+		delete cleared.series[0]!.numberFormat;
+		const xml = saveChartPartThroughNeutral(formatted, original, cleared)!.xml;
+		expect(xml).not.toContain('formatCode="0.0%"');
+	});
 	it('edits and clears group geometry through the neutral schema policy', () => {
 		const original = { ...before(), barGapWidth: 150 };
 		const changed = { ...original, barGapWidth: 42 };

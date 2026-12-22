@@ -78,6 +78,21 @@ describe('neutral save of chart part settings', () => {
 		).toBeUndefined();
 	});
 
+	it('keeps elements the edited data no longer mentions and still claims the rest', () => {
+		const xml = saveChartPartThroughNeutral(
+			PART,
+			before(),
+			edited((chart) => {
+				delete chart.printSettings;
+				delete chart.pivotFormats;
+				delete chart.userShapes;
+				delete chart.clrMapOvr;
+				chart.varyColors = false;
+			}),
+		)!.xml;
+		expect(xml).toBe(PART.replace('<c:varyColors val="1"/>', '<c:varyColors val="0"/>'));
+	});
+
 	it('places the elements the package adapter encoded', () => {
 		const after = edited((chart) => {
 			chart.printSettings = { pageSetup: { orientation: 'landscape' } };

@@ -66,8 +66,8 @@ describe('series to scatter: object-tree writers vs neutral writer', () => {
 	});
 
 	it('records the parts compared', () => {
-		// Every applicable part, and how many the neutral plan saved (two splits inside a stack and two
-		// groups with an unknown extension are refused and keep the object-tree path).
-		expect({ parts, neutralParts }).toEqual({ parts: 16, neutralParts: 12 });
+		// Every applicable part, and how many the neutral plan saved (two groups
+		// with an unknown extension are refused and keep the object-tree path).
+		expect({ parts, neutralParts }).toEqual({ parts: 16, neutralParts: 14 });
 	});
 });

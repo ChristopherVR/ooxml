@@ -163,10 +163,13 @@ async function prepareWorkbook(
 	readSource: ReadChartSource = readChartSpaceSource,
 ): Promise<NeutralChartSave> {
 	if (!saved.workbookModel) return saved;
+	const indexes =
+		saved.seriesIndexes ??
+		chartSeriesEntries(saved.workbookModel).map(({ series }) => series.index);
 	const syncIds = () =>
-		chartSeriesEntries(saved.workbookModel!).forEach(({ series }, index) => {
+		indexes.forEach((id, index) => {
 			const target = chart.series[index];
-			if (target && series.index !== undefined) target.idx = series.index;
+			if (target && id !== undefined) target.idx = id;
 		});
 	if (!chart.externalData) {
 		syncIds();

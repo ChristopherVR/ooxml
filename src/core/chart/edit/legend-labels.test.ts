@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseChartSpace } from '../parse-space';
-import { setChartDataLabels } from './legend-labels';
+import { clearChartSeriesNumberFormat, setChartDataLabels } from './legend-labels';
 
 const C = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
 const ser = (i: number) => `<c:ser><c:idx val="${i}"/><c:order val="${i}"/></c:ser>`;
@@ -35,5 +35,46 @@ describe('setChartDataLabels on one series', () => {
 		});
 		const hidden = setChartDataLabels(load(''), { numberFormat: '0' }, { series: 0 });
 		expect(hidden.plotArea.groups[0]!.series[0]!.dataLabels?.showValue).toBe(false);
+	});
+});
+
+describe('clearChartSeriesNumberFormat', () => {
+	const formatted = (source: string) => {
+		const space = structuredClone(load(shown));
+		space.plotArea.groups[0]!.series[0]!.values = {
+			kind: 'numRef',
+			formula: 'Sheet1!$B$2',
+			cache: {
+				type: 'number',
+				formatCode: source,
+				pointCount: 1,
+				points: [{ index: 0, value: '1' }],
+			},
+		};
+		return space;
+	};
+	const labelsOf = (space: ReturnType<typeof load>) =>
+		space.plotArea.groups[0]!.series[0]!.dataLabels;
+
+	it('removes a format of its own, so the labels follow the source again', () => {
+		const own = setChartDataLabels(formatted('#,##0'), { numberFormat: '0%' }, { series: 0 });
+		const cleared = labelsOf(clearChartSeriesNumberFormat(own, 0))!;
+		expect(cleared.numberFormat).toBeUndefined();
+		expect(cleared.showValue).toBe(true);
+	});
+
+	it('writes General, not linked, over a format that came from the source', () => {
+		expect(labelsOf(clearChartSeriesNumberFormat(formatted('0.0%'), 0))).toMatchObject({
+			showValue: true,
+			numberFormat: { formatCode: 'General', sourceLinked: false },
+		});
+	});
+
+	it('changes nothing without a format, and keeps deleted labels deleted', () => {
+		const plain = formatted('General');
+		expect(clearChartSeriesNumberFormat(plain, 0)).toBe(plain);
+		const hidden = formatted('0.0%');
+		hidden.plotArea.groups[0]!.series[0]!.dataLabels = { labels: [], deleted: true };
+		expect(clearChartSeriesNumberFormat(hidden, 0)).toBe(hidden);
 	});
 });

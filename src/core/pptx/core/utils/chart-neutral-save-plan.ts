@@ -63,6 +63,8 @@ export interface NeutralChartSavePlan {
 	edits: NeutralChartEdit[];
 	/** Structural edits need fresh workbook ranges, allocated by the package adapter. */
 	rebuildWorkbook?: boolean;
+	/** A series changed type: groups the edits left apart are joined last (`joinChartGroups`). */
+	joinGroups?: boolean;
 	/** Elements the package adapter encodes and supplies to the save (print settings...). */
 	packageElements?: NeutralChartPackageElement[];
 }
@@ -209,7 +211,7 @@ export function planWithLeftovers(
 	// planner finds added or removed by their identity get a fresh sheet.
 	const original = before;
 	before = planNeutralSeriesStructure(before, after, edits);
-	planNeutralChartType(before, probe, edits);
+	const joinGroups = planNeutralChartType(before, probe, edits);
 	planNeutralTitleRuns(before, probe, edits);
 	planTitle(before, probe, edits);
 	planLegend(before, probe, edits);
@@ -217,8 +219,8 @@ export function planWithLeftovers(
 	planAxes(before, probe, edits);
 	planNeutralGridlineFlag(before, probe, edits);
 	planNeutralGroupOptions(before, probe, edits);
-	planNeutralGroupSubtype(before, probe, edits);
-	planNeutralGroupFlags(before, probe, edits);
+	planNeutralGroupSubtype(before, probe, edits, after.chartType);
+	planNeutralGroupFlags(before, probe, edits, after.chartType);
 	planNeutralChartAnalysis(before, probe, edits);
 	const vectors = planNeutralDataVectors(before, probe, edits);
 	planSeriesData(before, probe, edits);
@@ -240,6 +242,7 @@ export function planWithLeftovers(
 	return {
 		plan: {
 			edits,
+			...(joinGroups ? { joinGroups } : {}),
 			...(packageElements.length > 0 ? { packageElements } : {}),
 			...(before !== original || vectors.rebuildWorkbook ? { rebuildWorkbook: true } : {}),
 		},

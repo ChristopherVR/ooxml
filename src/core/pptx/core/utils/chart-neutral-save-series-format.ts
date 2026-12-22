@@ -5,12 +5,13 @@
  * object-tree writers never wrote it, so the edit was lost on save. It is written as the series'
  * label number format, not linked to the source (`setChartDataLabels` on the series), and a
  * series without labels of its own takes its group's switches so what it shows does not change.
- * Clearing the format is left unclaimed: the cache's code would read back in its place.
+ * Clearing it goes back to the source's format, or to General when the format came from the source
+ * (`clearChartSeriesNumberFormat`).
  *
  * @module utils/chart-neutral-save-series-format
  */
 
-import { setChartDataLabels } from '../../../chart/index';
+import { clearChartSeriesNumberFormat, setChartDataLabels } from '../../../chart/index';
 import type { PptxChartData } from '../types';
 import type { NeutralChartEdit } from './chart-neutral-save-plan';
 
@@ -23,8 +24,12 @@ export function planNeutralSeriesNumberFormat(
 	probe.series.forEach((series, index) => {
 		const was = before.series[index]!.numberFormat;
 		const now = series.numberFormat;
-		if (was === now || now === undefined || now === '') return;
-		edits.push((space) => setChartDataLabels(space, { numberFormat: now }, { series: index }));
+		if ((was || undefined) === (now || undefined)) return;
+		edits.push((space) =>
+			now
+				? setChartDataLabels(space, { numberFormat: now }, { series: index })
+				: clearChartSeriesNumberFormat(space, index),
+		);
 		if (was === undefined) delete series.numberFormat;
 		else series.numberFormat = was;
 	});

@@ -55,33 +55,63 @@ describe('neutral save of chart group subtypes', () => {
 		);
 	});
 
-	it('leaves cleared settings the object-tree writers keep to them', () => {
-		// Cleared pie of pie options, a cleared bubble option and absent series lines keep the
-		// authored elements on the object-tree path, so the neutral plan does not claim them.
-		expect(
-			planNeutralChartSave(
-				before(),
-				edited((chart) => delete chart.ofPieOptions),
-			),
-		).toBe(undefined);
-		expect(
-			planNeutralChartSave(
-				before(),
-				edited((chart) => {
-					chart.ofPieOptions = { ofPieType: 'pie', splitType: 'auto', secondPieSize: 75 };
-				}),
-			),
-		).toBe(undefined);
-		const bubble = { ...before(), chartType: 'bubble', bubbleOptions: { bubbleScale: 50 } };
-		expect(
-			planNeutralChartSave(
-				bubble as PptxChartData,
-				{
-					...bubble,
-					bubbleOptions: {},
-				} as PptxChartData,
-			),
-		).toBe(undefined);
+	it('removes the elements of cleared pie of pie settings, keeping the required type', () => {
+		const cleared = saveChartPartThroughNeutral(
+			OF_PIE.replace('<c:ofPieType val="pie"/>', '<c:ofPieType val="bar"/>'),
+			edited((chart) => (chart.ofPieOptions!.ofPieType = 'bar')),
+			edited((chart) => delete chart.ofPieOptions),
+		)!.xml;
+		expect(cleared).toContain('<c:ofPieType val="pie"/>');
+		for (const name of ['gapWidth', 'splitType', 'secondPieSize', 'serLines'])
+			expect(cleared).not.toContain(`<c:${name}`);
+		const partly = saveChartPartThroughNeutral(
+			OF_PIE,
+			before(),
+			edited((chart) => {
+				chart.ofPieOptions = { ofPieType: 'pie', splitType: 'auto', secondPieSize: 75 };
+			}),
+		)!.xml;
+		expect(partly).toContain('<c:splitType val="auto"/><c:secondPieSize val="75"/></c:ofPieChart>');
+	});
+
+	it('removes a cleared bubble option', () => {
+		const part = OF_PIE.replaceAll('ofPieChart', 'bubbleChart')
+			.replace('<c:ofPieType val="pie"/>', '')
+			.replaceAll('c:val>', 'c:yVal>')
+			.replace(
+				'<c:gapWidth val="100"/><c:splitType val="auto"/><c:secondPieSize val="75"/><c:serLines/>',
+				'<c:bubbleScale val="50"/><c:showNegBubbles val="0"/><c:axId val="1"/><c:axId val="2"/>',
+			);
+		const { ofPieOptions: _options, ...chart } = before();
+		const bubble = {
+			...chart,
+			chartType: 'bubble',
+			bubbleOptions: { bubbleScale: 50, showNegativeBubbles: false },
+		} as PptxChartData;
+		const xml = saveChartPartThroughNeutral(part, bubble, {
+			...bubble,
+			bubbleOptions: { showNegativeBubbles: false },
+		})!.xml;
+		expect(xml).not.toContain('bubbleScale');
+		expect(xml).toContain('<c:showNegBubbles val="0"/>');
+	});
+
+	it('claims the settings of the type a whole-chart switch ends with', () => {
+		const pie = { ...before(), chartType: 'pie' } as PptxChartData;
+		delete pie.ofPieOptions;
+		const part = OF_PIE.replaceAll('ofPieChart', 'pieChart')
+			.replace('<c:ofPieType val="pie"/>', '')
+			.replace(
+				'<c:gapWidth val="100"/><c:splitType val="auto"/><c:secondPieSize val="75"/><c:serLines/>',
+				'<c:firstSliceAng val="0"/>',
+			);
+		const xml = saveChartPartThroughNeutral(part, pie, {
+			...pie,
+			chartType: 'ofPie',
+			ofPieOptions: { ofPieType: 'bar', splitType: 'pos', splitPos: 2 },
+		})!.xml;
+		expect(xml).toContain('<c:ofPieType val="bar"/>');
+		expect(xml).toContain('<c:splitType val="pos"/><c:splitPos val="2"/>');
 	});
 
 	it('leaves a subtype setting the chart type does not write to the object-tree path', () => {
