@@ -83,8 +83,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       against the latest revision. The suite reloads the acknowledged combined file. Evidence:
       `src/core/embedding/onedrive/merge-session.test.ts`, each format's `merge-snapshots.test.ts`
       and `scripts/test-support/onedrive-merge-checks.mjs`.
-- [ ] **P1** Ambiguous structural or same-content overlaps in OneDrive saves require
-      retained-version recovery. The built-in mergers keep custom ribbons, local ribbon
+- [ ] **P1** Overlaps in OneDrive saves that cannot be decided safely (both versions changed the same
+      text or property, one removed what the other changed, both added at one place, or equal
+      items match in more than one way) go to the recovery dialog, which keeps both versions: save
+      a copy, keep mine as a file and open the latest, download either or all. A Word or
+      PowerPoint version that edits, adds, removes and moves unidentified paragraphs or runs at
+      once now combines with changes elsewhere (`src/core/xml/merge-sequence.ts`,
+      `xml/merge-three-way.test.ts`; tests not run yet). Choosing per overlap inside one document
+      is open. The built-in mergers keep custom ribbons, local ribbon
       images and VBA changes together. Conflicting changes to these parts still require
       version selection. Cross-application reopen and conflict recovery checks are pending.
       See [concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save).

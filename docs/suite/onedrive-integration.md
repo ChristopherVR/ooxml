@@ -312,9 +312,13 @@ combined result before enabling edits. A bare `session.storage` has no access to
 hosts using native Save must wrap its save callback to adopt the acknowledged bytes safely.
 
 Word and PowerPoint combine independent source text/property edits and stable identified nodes;
-same-position text insertions retain both strings in a deterministic order. Ambiguous run/list
-restructuring, incompatible replacements, colliding new relationship IDs and conflicting opaque
-parts stay unresolved. Excel and Visio reuse their collaboration mappings, with additional
+same-position text insertions retain both strings in a deterministic order. One version may also
+have edited, added, removed and moved paragraphs or runs without an ID while the other changed
+different ones. Only paragraphs and runs that a version left as they were count as the same, so the
+merge asks instead of guessing when both versions changed, or one changed and the other removed, the
+same item, when both added something at the same place, and when equal items (empty paragraphs, for
+example) can be matched in more than one way. Incompatible replacements, colliding new relationship
+IDs and conflicting opaque parts stay unresolved too. Excel and Visio reuse their collaboration mappings, with additional
 three-way checks for overlapping fields and unsupported content. These files contain snapshots,
 so this process does not reconstruct a missing real-time CRDT operation history.
 

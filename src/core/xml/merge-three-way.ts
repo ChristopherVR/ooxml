@@ -216,7 +216,21 @@ export function mergeXmlThreeWay(
 				);
 				const sample = rows[0]![0] ?? rows[1]![0] ?? rows[2]![0];
 				if (!sample) continue;
-				const problem = alignSequence(rows, positions, options.allowResize?.(b, sample) === true);
+				const identities = groups.map(
+					(group, i) =>
+						new Set(
+							(group.get(name) ?? []).flatMap(
+								(child) => options.keyElement?.(child, parents[i]!) ?? [],
+							),
+						),
+				);
+				const identified = identities.map((ids) => [...ids].some((id) => !identities[0]!.has(id)));
+				const problem = alignSequence(
+					rows,
+					positions,
+					options.allowResize?.(b, sample) === true,
+					identified,
+				);
 				if (problem) {
 					issues.push(
 						problem === 'structural'

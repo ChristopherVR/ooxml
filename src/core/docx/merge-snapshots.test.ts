@@ -87,6 +87,20 @@ describe('mergeDocxSnapshots', () => {
 		expect(reordered.status).toBe('unresolved');
 	});
 
+	it('combines a branch that edits, adds and removes paragraphs without IDs with another', async () => {
+		const p = (text: string) => paragraph(text).replace(' w14:paraId="A"', '');
+		const base = await docx(['One', 'Two', 'Three', 'Four'].map(p).join(''));
+		const local = await docx(['One local', 'Two', 'Added', 'Four'].map(p).join(''));
+		const remote = await docx(['One', 'Two', 'Three', 'Four remote', 'End'].map(p).join(''));
+		const texts = (xml: string) => [...xml.matchAll(/<w:t>([^<]*)/gu)].map(([, text]) => text);
+		const expected = ['One local', 'Two', 'Added', 'Four remote', 'End'];
+		expect(texts(await mergedXml(base, local, remote))).toEqual(expected);
+		expect(texts(await mergedXml(base, remote, local))).toEqual(expected);
+		const clash = await docx(['One', 'Two', 'Three remote', 'Four', 'End'].map(p).join(''));
+		const removed = await docx(['One local', 'Two', 'Four'].map(p).join(''));
+		expect((await mergeDocxSnapshots(base, removed, clash)).status).toBe('unresolved');
+	});
+
 	it('keeps independent run formatting and text edits on the same run', async () => {
 		const base = await docx(paragraph('Heading', 'A', '<w:rPr><w:b w:val="0"/></w:rPr>'));
 		const xml = await mergedXml(
