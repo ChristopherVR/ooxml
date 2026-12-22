@@ -15,6 +15,7 @@ import {
 } from 'ooxml-core/docx/ui';
 import { EditorPresence } from './editor-presence';
 import * as sharedBody from './shared-body';
+import { SharedDrawings } from './shared-save';
 import { yjsPresence } from './yjs-presence';
 
 export const docxCollaborationStack = {
@@ -26,6 +27,7 @@ export const docxCollaborationStack = {
 	ownMarkup,
 	refreshWordYjsPresence,
 	sharedBody,
+	SharedDrawings,
 	withOwnMarkup,
 	yjsPresence,
 };

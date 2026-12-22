@@ -185,6 +185,7 @@
 	"canEditControlContent",
 	"canReplacePictureImage",
 	"captionParagraphs",
+	"carryMergeRecords",
 	"cellSourceBlocks",
 	"changeColumnGap",
 	"changeColumnWidth",

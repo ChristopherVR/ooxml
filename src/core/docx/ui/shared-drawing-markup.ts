@@ -59,8 +59,11 @@ export function runWithoutDrawingMarkup(run: TextRun): TextRun {
 /** The markup of a diagram's parts, which a new diagram is nothing without. */
 export const isDiagramPart = (name: string) => /^(?:data|layout|colors|quickStyle)Xml$/.test(name);
 
-/** How a drawing refers to something in the package: `embed` and `link` to pictures, or a `chart`. */
-export type Reference = 'embed' | 'link' | 'chart';
+/**
+ * How a drawing refers to something in the package: `embed` and `link` to pictures, or a `chart`.
+ * A `line` is an outline drawn with a picture: it names that only by its markup.
+ */
+export type Reference = 'embed' | 'link' | 'chart' | 'line';
 
 /**
  * Whether a field holds a DrawingML fill. The fill of the page is read for painting only and names a
@@ -78,6 +81,8 @@ export function referencesOf(name: string, value: Fields): [Reference, unknown][
 			['embed', value.relId],
 			['link', value.linkRelId],
 		];
+	if (isLine(name) && (value.fill as Fields | undefined)?.kind === 'picture')
+		return [['line', JSON.stringify([value.fill, value.sourceXml])]];
 	if (name === 'image' || name === 'picture') return value.partName ? [['embed', value.relId]] : [];
 	return name === 'groupChildren' && value.chart ? [['chart', relIdOf(value.chart)]] : [];
 }
@@ -95,6 +100,15 @@ export const hasPictures = (name: string, value: object): boolean =>
 		? 'pictureSources' in value
 		: (name === 'layoutSource' || name === 'drawing') && 'pictureParts' in value;
 
+/** Some data URLs that hold a picture: each edit of a chart asks for the same ones again. */
+const decoded = new Set<string>();
+function isPicture(url: string): boolean {
+	if (decoded.has(url)) return true;
+	if (!decodeImageDataUrl(url)) return false;
+	if (decoded.size > 31) decoded.clear();
+	return !!decoded.add(url);
+}
+
 /**
  * Whether one of the objects around a fill brings the picture it names by `id`: a chart the new
  * ones that saving stores, a diagram the parts that saving relates.
@@ -102,7 +116,7 @@ export const hasPictures = (name: string, value: object): boolean =>
 export const bringsPicture = (around: readonly Fields[], id: string): boolean =>
 	around.some(({ pictureSources, pictureParts }) => {
 		const url = PENDING.test(id) && pictureOf(pictureSources, id);
-		if (typeof url === 'string' && decodeImageDataUrl(url)) return true;
+		if (typeof url === 'string' && isPicture(url)) return true;
 		const part = pictureOf(pictureParts, id);
 		return typeof part === 'string' && /^[\w.-]+$/.test(id) && /^word\/media\/[\w.-]+$/.test(part);
 	});
@@ -114,18 +128,42 @@ function knownPicture(
 	known: (reference: Reference, id: unknown) => boolean,
 ) {
 	let kept = fill;
-	if (kept.relId && !known('embed', kept.relId)) kept = omit(kept, 'relId');
-	if (kept.linkRelId && !known('link', kept.linkRelId)) kept = omit(kept, 'linkRelId');
+	if (kept.relId !== undefined && !known('embed', kept.relId)) kept = omit(kept, 'relId');
+	if (kept.linkRelId !== undefined && !known('link', kept.linkRelId))
+		kept = omit(kept, 'linkRelId');
 	// The picture of a run is written from its part, and its fill only for the crop and the effects.
 	return name === 'pictureFill' || kept.sourceXml || kept.relId || kept.linkRelId ? kept : NONE;
 }
 
+/** The element that the markup of a fill has to be, by the kind of the fill. */
+const ROOTS: ReadonlyMap<unknown, string> = new Map([
+	['picture', 'blipFill'],
+	['pattern', 'pattFill'],
+	['gradient', 'gradFill'],
+]);
+
+/** Whether `value`, found under `name`, has the markup of something else, which its writer refuses. */
+function hasOtherMarkup(name: string, { kind, sourceXml }: Fields): boolean {
+	const root = isFill(name) ? ROOTS.get(kind) : isLine(name) ? 'ln' : undefined;
+	if (!root || !sourceXml) return false;
+	return (
+		typeof sourceXml !== 'string' || /^\s*<(?:[\w.-]+:)?([\w.-]+)/.exec(sourceXml)?.[1] !== root
+	);
+}
+
 /** Whether the writer of `value`, found under `name`, refuses its fill, which only markup describes. */
-function unwritableFill(name: string, { kind, fill, sourceXml }: Fields): boolean {
+function unwritableFill(
+	name: string,
+	value: Fields,
+	known: (reference: Reference, id: unknown) => boolean,
+): boolean {
+	const { kind, fill, sourceXml } = value;
 	const of = (fill as Fields | undefined)?.kind;
-	if (sourceXml) return false;
-	if (of === 'picture') return isLine(name);
-	return of === 'unsupported' && (kind === 'fillOverlay' || /fillStyles$/i.test(name));
+	if (of === 'picture' && isLine(name))
+		return !sourceXml || !referencesOf(name, value).every(([, id]) => known('line', id));
+	return (
+		!sourceXml && of === 'unsupported' && (kind === 'fillOverlay' || /fillStyles$/i.test(name))
+	);
 }
 
 /**
@@ -139,6 +177,7 @@ export function savablePart(
 	known: (reference: Reference, id: unknown) => boolean,
 ): Fields | undefined {
 	const { kind } = value;
+	if (hasOtherMarkup(name, value)) return savablePart(name, omit(value, 'sourceXml'), true, known);
 	if (isFill(name) && kind === 'picture') return knownPicture(name, value, known);
 	if (name === 'groupChildren' && value.chart) {
 		const id = relIdOf(value.chart);
@@ -146,7 +185,7 @@ export function savablePart(
 	}
 	// Saving keeps the pictures of a diagram as markup.
 	if (name === 'pictures' && value.fill && !(value.fill as Fields).sourceXml) return undefined;
-	if (unwritableFill(name, value)) return { ...value, fill: NONE };
+	if (unwritableFill(name, value, known)) return { ...value, fill: NONE };
 	if (!changed) return value;
 	if (isFill(name)) return kind === 'pattern' && !value.preset ? NONE : value;
 	// The writer copies the markup of these, or refuses to make them anew.

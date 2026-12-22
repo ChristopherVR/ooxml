@@ -14,6 +14,7 @@ import type { CollabSession } from 'ooxml-core/collab/light';
 import type { Node } from 'prosemirror-model';
 import { docxCollaborationStack } from './collaboration-loader';
 import { checkSharedBodies } from './model-adapter';
+import type { SharedDrawings } from './shared-save';
 
 /**
  * One editor's collaboration state: step client, presence and collaborative id generator. Their
@@ -33,6 +34,8 @@ export class CollaborationSession {
 	ownMarkup?: OwnMarkup | undefined;
 	/** Whether others could write in the document: what they left stays in it after they are gone. */
 	shared = false;
+	/** Whose the drawings of a document with `ownMarkup` are, for its saves. */
+	drawings?: SharedDrawings | undefined;
 	private sendScheduled = false;
 
 	constructor(
@@ -53,15 +56,23 @@ export class CollaborationSession {
 
 	/** Counts the markup in `model`, given by the host, as the document's own. */
 	addOwnMarkup(model: Partial<DocumentModel>): void {
-		if (this.ownMarkup)
-			this.ownMarkup = new Set([...this.ownMarkup, ...docxCollaborationStack().ownMarkup(model)]);
+		if (!this.ownMarkup) return;
+		this.ownMarkup = new Set([...this.ownMarkup, ...docxCollaborationStack().ownMarkup(model)]);
+		this.drawings?.addOwn(model);
+	}
+
+	private noteOwn(models: readonly (DocumentModel | undefined)[]): void {
+		if (this.ownMarkup) return;
+		const stack = docxCollaborationStack();
+		this.ownMarkup = stack.ownMarkup(...models);
+		this.drawings = new stack.SharedDrawings(models);
 	}
 
 	/** Starts a step session for the document `own` describes: as it was read, and as it is now. */
 	start(config: CollaborationConfig, own: readonly (DocumentModel | undefined)[]): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
 		const stack = this.stack();
-		this.ownMarkup ??= stack.ownMarkup(...own);
+		this.noteOwn(own);
 		this.client = new stack.CollaborationClient(config);
 		this.presence = new stack.EditorPresence(config, this.element, this.getView);
 		this.ids = createCollaborationIdGenerator(config.clientId);
@@ -76,9 +87,8 @@ export class CollaborationSession {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
 		const stack = this.stack();
 		// Before the first content of a co-author is in the document.
-		const markup = this.ownMarkup ?? stack.ownMarkup(...own);
+		this.noteOwn(own);
 		this.yjs = new stack.WordYjsCollaboration(session, doc, options);
-		this.ownMarkup = markup;
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,
 			color: session.identity.userColor,

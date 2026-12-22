@@ -116,6 +116,7 @@ export {
 	NEW_CHART_SIZE_PX,
 } from './chart-edit';
 export { diagramColorTheme, resolveDiagramColor } from './diagram-theme';
+export { carryMergeRecords } from './merge-records';
 export { saveDocx } from './save';
 export { embeddedFontFiles, type EmbeddedFontFile } from './embedded-fonts';
 export {

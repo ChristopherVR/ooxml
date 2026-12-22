@@ -50,6 +50,7 @@ import { EditorCore, type LoadedDocument } from './editor-core';
 import { buildShell, type ShellApi } from './editor-shell';
 import { outgoingModel } from './current-model';
 import { renderDocument } from './editor-render';
+import { docToModel } from './model-adapter';
 import { applyModelEdit } from './apply-model';
 import { DocxEditorLifecycle } from './element-lifecycle';
 import { refreshDocxWebfonts } from './docx-webfonts';
@@ -622,7 +623,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
 		// Written down for everybody alike, so that two people's first page settings are both kept.
 		core.model = { ...core.model, sections: sectionsOf(core.model) };
-		core.collab.start(config, [core.loaded?.model, core.model]);
+		const read = docToModel(core.view.state.doc, core.model);
+		core.collab.start(config, [core.loaded?.model, core.model, read]);
 		core.loadGeneration++;
 		core.fileGeneration++;
 		core.detachedState = undefined;
@@ -695,6 +697,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.loaded = session;
 		core.model = model;
 		core.collab.ownMarkup = undefined;
+		core.collab.drawings = undefined;
 		if (!sameFile) {
 			core.trackingAtOpen = {
 				...(model.trackChanges !== undefined && { trackChanges: model.trackChanges }),
