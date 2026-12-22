@@ -797,12 +797,16 @@ export class PptxHandlerCore {
 	 * ```
 	 */
 	public async save(slides: PptxSlide[], options?: PptxHandlerSaveOptions): Promise<Uint8Array> {
-		return this.serialize(() => this.runtime.save(slides, options));
+		return this.serialize(() => this.runtime.save(slides, options), options);
 	}
 
-	private async serialize(write: () => Promise<Uint8Array>): Promise<Uint8Array> {
+	private async serialize(
+		write: () => Promise<Uint8Array>,
+		options: PptxHandlerSaveOptions | undefined,
+	): Promise<Uint8Array> {
 		if (this.disposed) throw new Error('The presentation handler has been disposed.');
-		if (this.loading || this.incomplete)
+		// The runtime decides whether a failed load left enough for an incomplete copy.
+		if (this.loading || (this.incomplete && !options?.incompleteCopy))
 			throw new Error('Finish opening the presentation before saving.');
 		this.pendingSaves++;
 		try {
@@ -849,7 +853,7 @@ export class PptxHandlerCore {
 			return this.runtime.saveWithEnvelope
 				? this.runtime.saveWithEnvelope(slides, options, protect)
 				: protect(await this.runtime.save(slides, options));
-		});
+		}, options);
 	}
 
 	/**

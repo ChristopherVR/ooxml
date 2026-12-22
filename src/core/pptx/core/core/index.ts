@@ -18,6 +18,8 @@ export * from './factories';
 export type {
 	IPptxHandlerRuntime,
 	PptxHandlerLoadOptions,
+	PptxDeckOutline,
+	PptxDeckSettings,
 	PptxHandlerSaveOptions,
 	PptxSaveFormat,
 	PptxSvgRasterizer,

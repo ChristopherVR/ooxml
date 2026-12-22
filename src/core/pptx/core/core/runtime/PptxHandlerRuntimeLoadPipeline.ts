@@ -20,7 +20,7 @@ import { parsePresentationSmartTags } from '../../utils/smart-tags-parser';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { PptxLoadDataBuilder } from '../builders';
 import { PptxLoadLimitError } from '../load-limits';
-import type { IPptxHandlerRuntime, PptxHandlerLoadOptions } from '../types';
+import type { IPptxHandlerRuntime, PptxDeckSettings, PptxHandlerLoadOptions } from '../types';
 import {
 	rememberSlideBackgroundOrigin,
 	slideBackgroundIsPurelyInherited,
@@ -30,9 +30,11 @@ import { enrichEmptyPlaceholderPrompts } from './layout-switch-placeholder-promp
 import type { LoadPartReader } from './load-part-reader';
 import { continueMasterPartBackgrounds } from './master-part-background-cache';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadSession';
+import { maxElementId } from './max-element-id';
 import { refusedPartWarning } from './refused-parts';
 import { resolveTemplateImages } from './resolve-template-images';
 import { SharedPresentationSave } from './shared-presentation-save';
+import { slideIdEntries } from '../../services/PptxSlideLoaderService';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
@@ -61,6 +63,36 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 	}
 
+	/**
+	 * The deck-wide parts a user can change without a slide: read before the slides when a host
+	 * edits them as they arrive, so that it starts from the file's values and never replaces its own.
+	 */
+	protected async parseDeckSettings(sections: PptxSection[]): Promise<PptxDeckSettings> {
+		const [presentationProperties, viewProperties, custom, coreProperties, appProperties] =
+			await Promise.all([
+				this.parsePresentationProperties(),
+				this.parseViewProperties(),
+				this.parseCustomProperties(),
+				this.parseCoreProperties(),
+				this.parseAppProperties(),
+			]);
+		const guides = this.presentationData
+			? parsePresentationDrawingGuides(this.presentationData)
+			: [];
+		return {
+			sections: sections.length > 0 ? sections : undefined,
+			customShows: this.parseCustomShows(),
+			presentationProperties,
+			viewProperties,
+			headerFooter: this.extractHeaderFooter(),
+			mruColors: presentationProperties?.mruColors,
+			presentationGuides: guides.length > 0 ? guides : undefined,
+			coreProperties,
+			appProperties,
+			customProperties: custom.length > 0 ? custom : undefined,
+		};
+	}
+
 	protected async buildLoadData(
 		presentationState: {
 			width: number;
@@ -75,19 +107,28 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			list: ReturnType<typeof parseEmbeddedFontList>;
 			fonts: PptxEmbeddedFont[];
 		},
+		settings?: PptxDeckSettings,
 	): Promise<PptxData> {
-		const headerFooter = this.extractHeaderFooter();
-		const [presentationProperties, viewProperties, tableStyleMap, themeOptions] = await Promise.all(
-			[
-				this.parsePresentationProperties(),
-				this.parseViewProperties(),
-				this.parseTableStyles(),
-				this.parseThemeOptions(),
-			],
-		);
+		const [
+			{
+				headerFooter,
+				presentationProperties,
+				viewProperties,
+				customShows,
+				presentationGuides = [],
+				customProperties = [],
+				coreProperties,
+				appProperties,
+			},
+			tableStyleMap,
+			themeOptions,
+		] = await Promise.all([
+			settings ?? this.parseDeckSettings(presentationState.orderedSections),
+			this.parseTableStyles(),
+			this.parseThemeOptions(),
+		]);
 		// Preserve for automatic re-emission during save (issue #90).
 		this.loadedViewProperties = viewProperties;
-		const customShows = this.parseCustomShows();
 		const tableStylesDefaultId = this.loadedTableStylesDefaultId;
 		const { list: embeddedFontList, fonts: embeddedFonts } = embedded;
 		// Preserve for automatic re-embedding during save
@@ -114,16 +155,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			await this.enrichSlideMasterElements(slideMasters);
 		}
 		this.applyMasterThemeState(undefined);
-		const [
-			themeVariants,
-			tags,
-			customProperties,
-			coreProperties,
-			appProperties,
-			smartTags,
-			customerData,
-			thumbnailData,
-		] = await Promise.all([
+		const [themeVariants, tags, smartTags, customerData, thumbnailData] = await Promise.all([
 			loadThemeVariants(
 				this.zip,
 				(xml) => this.parser.parse(xml) as XmlObject,
@@ -133,9 +165,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// Tags are found by reading every relationships part of the package, which grows with the
 			// deck, and nothing draws them, so a load of selected slides leaves them out.
 			this.selectedSlidePositions ? Promise.resolve([]) : this.parseTags(),
-			this.parseCustomProperties(),
-			this.parseCoreProperties(),
-			this.parseAppProperties(),
 			parsePresentationSmartTags(
 				this.zip,
 				(xml) => this.parser.parse(xml) as XmlObject,
@@ -145,9 +174,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			this.parseThumbnail(),
 		]);
 		this.loadedThemeVariants = themeVariants;
-		const presentationGuides = this.presentationData
-			? parsePresentationDrawingGuides(this.presentationData)
-			: [];
 		const photoAlbum = this.extractPhotoAlbum();
 		const modifyVerifier = this.extractModifyVerifier();
 		const kinsoku = this.extractKinsoku();
@@ -224,63 +250,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			.withFirstSlideNumber(this.extractFirstSlideNumber())
 			.withDefaultTextStyle(defaultTextStyle)
 			.build();
-	}
-
-	/**
-	 * Walk the raw XML of every slide to find the highest numeric `@_id`
-	 * attribute on `p:cNvPr` / `p:cNvCxnSpPr` / `p:cNvPicPr` nodes.
-	 * This is used to seed the element builder's ID counter so that
-	 * new elements never collide with existing ones.
-	 *
-	 * Implementation note (Load H1): uses an explicit-stack iterative walk
-	 * instead of recursion to bound stack usage on attacker-supplied XML
-	 * with deeply nested nodes. Also caps total visited nodes at
-	 * MAX_NODES to bound CPU on pathological trees.
-	 */
-	protected findMaxElementId(slides: PptxSlide[]): number {
-		const MAX_NODES = 1_000_000;
-		let max = 0;
-		const stack: unknown[] = [];
-		for (const slide of slides) {
-			stack.push(slide.rawXml);
-		}
-		let visited = 0;
-		while (stack.length > 0) {
-			if (visited++ > MAX_NODES) {
-				break;
-			}
-			const node = stack.pop();
-			if (node === null || node === undefined || typeof node !== 'object') {
-				continue;
-			}
-			if (Array.isArray(node)) {
-				for (const item of node) {
-					if (item !== null && item !== undefined && typeof item === 'object') {
-						stack.push(item);
-					}
-				}
-				continue;
-			}
-			const obj = node as Record<string, unknown>;
-			if ('@_id' in obj) {
-				const id = parseInt(String(obj['@_id']), 10);
-				if (isFiniteNumber(id) && id > max) {
-					max = id;
-				}
-			}
-			for (const key in obj) {
-				const value = obj[key];
-				if (value !== null && typeof value === 'object') {
-					stack.push(value);
-				}
-			}
-		}
-		return max;
-	}
-
-	protected resetElementIdCounter(slides: PptxSlide[]): void {
-		const maxExistingId = this.findMaxElementId(slides);
-		this.elementXmlBuilder.resetIdCounter(maxExistingId + 1);
 	}
 
 	protected attachSlideWarnings(slides: PptxSlide[]): PptxSlide[] {
@@ -383,16 +352,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		try {
 			await this.initializeLoadSession(data, options);
 			this.loadUnfinished = true;
+			this.loadFailed = false;
+			this.deliveredEditableSlides = false;
 			reader = this.beginPartReads();
 			try {
 				const data = await this.loadInitializedSession(options);
 				this.loadUnfinished = false;
 				return data;
 			} catch (error) {
+				this.loadFailed = true;
 				// A slide or shape limit stops the load after the session replaced the
 				// archive: release what was parsed so far (Blob URLs, caches, the
-				// archive) instead of leaving a half-loaded deck behind.
-				if (error instanceof PptxLoadLimitError) {
+				// archive) instead of leaving a half-loaded deck behind. A host that let the user
+				// edit the slides so far may still write them to a copy, and disposes the handler.
+				if (error instanceof PptxLoadLimitError && !this.deliveredEditableSlides) {
 					this.dispose();
 				}
 				throw error;
@@ -417,22 +390,41 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.enrichSlideMastersWithTxStyles(slideMasters);
 		const { width, height, sectionBySlideId } = presentationState;
 		const theme = onSlideLoaded ? this.buildThemeObject() : undefined;
-		const readOnlyMarks = editableSlides
-			? {
-					modifyVerifier: this.extractModifyVerifier(),
-					customProperties: await this.parseCustomProperties(),
-				}
-			: undefined;
+		const settings =
+			onSlideLoaded && editableSlides
+				? await this.parseDeckSettings(presentationState.orderedSections)
+				: undefined;
+		const readOnlyMarks = settings && {
+			modifyVerifier: this.extractModifyVerifier(),
+			customProperties: settings.customProperties,
+		};
+		const outline = settings && {
+			settings,
+			slides: slideIdEntries(this.presentationData).map((entry) => ({
+				rId: String(entry['@_r:id'] ?? '').trim(),
+				slideId: String(entry['@_id'] ?? '').trim(),
+			})),
+		};
 		const slides = await this.loadSlidesForPresentation(
 			sectionBySlideId,
 			onSlideLoaded &&
 				((slide, index, total) => {
 					if (editableSlides) this.recordSlideAsLoaded([slide]);
-					return onSlideLoaded({ slide, index, total, width, height, theme, readOnlyMarks });
+					this.deliveredEditableSlides ||= editableSlides === true;
+					return onSlideLoaded({
+						slide,
+						index,
+						total,
+						width,
+						height,
+						theme,
+						readOnlyMarks,
+						outline,
+					});
 				}),
 		);
 		const slidesWithWarnings = this.attachSlideWarnings(slides);
-		this.resetElementIdCounter(slides);
+		this.elementXmlBuilder.resetIdCounter(maxElementId(slides) + 1);
 		// Taken from the slides the CALLER receives. A host that edits slides as they arrive has
 		// had them recorded one by one, before its first edit could reach them.
 		if (!(onSlideLoaded && editableSlides)) this.recordSlideAsLoaded(slidesWithWarnings);
@@ -441,10 +433,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const embeddedFontList = parseEmbeddedFontList(this.presentationData);
 		const embeddedFonts = await this.getEmbeddedFonts(embeddedFontList);
 		onSlidesParsed?.({ slides: slidesWithWarnings, embeddedFonts });
-		const data = await this.buildLoadData(presentationState, slidesWithWarnings, slideMasters, {
-			list: embeddedFontList,
-			fonts: embeddedFonts,
-		});
+		const data = await this.buildLoadData(
+			presentationState,
+			slidesWithWarnings,
+			slideMasters,
+			{
+				list: embeddedFontList,
+				fonts: embeddedFonts,
+			},
+			settings,
+		);
 		if (this.selectedSlidePositions) {
 			data.totalSlideCount = presentationState.slideCount;
 		}

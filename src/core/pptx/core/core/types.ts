@@ -140,6 +140,12 @@ export interface PptxHandlerLoadOptions {
 		 * with `editableSlides`: a host reads it before it lets the user edit.
 		 */
 		readOnlyMarks?: Pick<PptxData, 'modifyVerifier' | 'customProperties'> | undefined;
+		/**
+		 * With `editableSlides`: how `p:sldIdLst` names every slide of the deck, by index, and the
+		 * deck-wide settings a user may change before the last slide arrives. `load()` resolves
+		 * with the same settings, so a host that installed these leaves them alone then.
+		 */
+		outline?: PptxDeckOutline | undefined;
 	}) => void | Promise<void>;
 	/**
 	 * Set when the host lets the user edit the slides `onSlideLoaded` delivers while the rest of
@@ -168,6 +174,27 @@ export type PptxSaveFormat = 'pptx' | 'ppsx' | 'potx' | 'pptm' | 'ppsm' | 'potm'
 
 export type { PptxSvgRasterizer } from './svg-rasterizer';
 
+/** The deck-wide parts that a user can change without touching a slide. */
+export type PptxDeckSettings = Pick<
+	PptxData,
+	| 'sections'
+	| 'customShows'
+	| 'presentationProperties'
+	| 'viewProperties'
+	| 'headerFooter'
+	| 'mruColors'
+	| 'presentationGuides'
+	| 'coreProperties'
+	| 'appProperties'
+	| 'customProperties'
+>;
+
+/** What is known of a deck before its slides are parsed (`PptxHandlerLoadOptions.onSlideLoaded`). */
+export interface PptxDeckOutline {
+	slides: readonly { rId: string; slideId: string }[];
+	settings: PptxDeckSettings;
+}
+
 /**
  * `now`, `ids` and `zipDate` (`ReproducibleSaveOptions`, shared by every
  * product's writer) fix the time the save stamps as `dcterms:modified`, the
@@ -176,6 +203,12 @@ export type { PptxSvgRasterizer } from './svg-rasterizer';
  * entry (1980-01-01 by default, as PowerPoint writes).
  */
 export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
+	/**
+	 * Allow a save after `load()` rejected, to rescue the slides a host was given to edit
+	 * (`editableSlides`): the slides passed are written and every other slide is left out. The
+	 * result is an incomplete deck. Write it to a new file, never over the source.
+	 */
+	incompleteCopy?: boolean;
 	/**
 	 * A reproducible save in one option: `dcterms:created` / `dcterms:modified`
 	 * are this date (unless `coreProperties` gives them), `cp:revision` is

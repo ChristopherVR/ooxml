@@ -299,6 +299,12 @@ export class PptxHandlerRuntime {
 	 */
 	protected loadUnfinished = false;
 
+	/** `load()` rejected after it had opened the package (see `incompleteCopy` in the save options). */
+	protected loadFailed = false;
+
+	/** The unfinished load has handed slides to a host that lets the user edit them. */
+	protected deliveredEditableSlides = false;
+
 	/** Theme colour scheme map: scheme key (e.g. "dk1", "accent1") -> hex colour value. */
 	protected themeColorMap: Record<string, string> = {};
 

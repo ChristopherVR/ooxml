@@ -34,6 +34,7 @@ import { isRefusedPart, keepRefusedCommentParts, refusedPartWarning } from './re
 import { selectedSlidesError, unfinishedLoadError } from './slide-selection';
 import { applyHeaderFooterToMaster } from './header-footer-parts';
 import { slidesPerPageToPrintOutput } from './pptx-print-properties';
+import { maxElementId } from './max-element-id';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveStructuralIds';
 import { validateElementGeometry, validateSlideGeometry } from './save-geometry-validation';
 import { archiveWithEditedPictures } from './save-picture-media';
@@ -80,9 +81,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): Promise<Uint8Array> {
 		// The archive still holds every slide, but the model holds only the selected ones, so the
 		// save would drop the rest.
-		if (this.loadUnfinished) throw unfinishedLoadError('save');
+		if (this.loadUnfinished && !(options?.incompleteCopy && this.loadFailed && this.zip)) {
+			throw unfinishedLoadError('save');
+		}
 		if (this.selectedSlidePositions) throw selectedSlidesError('save');
 		if (options) options = captureVbaOptions(options);
+		// A load that failed never got to raise the id counter over the slides it had read.
+		if (this.loadUnfinished) {
+			this.elementXmlBuilder.resetIdCounter(maxElementId(slides) + 1);
+		}
 		const shared = SharedPresentationSave.capture(this.zip, slides);
 		// `saveQueue` never rejects (the catch below), so a failed save does not hold up this one.
 		const run = this.saveQueue.then(async () => {
