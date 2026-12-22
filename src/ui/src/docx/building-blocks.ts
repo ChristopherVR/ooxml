@@ -9,6 +9,7 @@ import { undo, redo } from 'prosemirror-history';
 import { wordYjsPluginKey, wordYjsUndo, wordYjsRedo } from 'ooxml-core/docx/ui';
 import { wordHostActionProps } from './building-blocks-actions';
 import { wordReadAloudProps } from './building-blocks-read-aloud';
+import { forSelectedNodes } from './selected-nodes';
 
 export type WordAlignment = 'left' | 'center' | 'right' | 'justify';
 /** The list kinds a control can apply; `remove` takes a paragraph out of its list. */
@@ -107,7 +108,7 @@ export function wordToolbarProps(core: EditorCore) {
 				state.selection.$from.pos,
 			);
 		else
-			state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos, parent) => {
+			forSelectedNodes(state, (node, pos, _range, parent) => {
 				if (node.isText && parent) sample(node, parent, pos);
 			});
 	}

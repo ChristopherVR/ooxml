@@ -26,7 +26,7 @@ export function applyCharacterStyle(
 	model?: DocumentModel,
 ): boolean {
 	const type = schema.marks.characterStyle;
-	const { from, to, empty } = view.state.selection;
+	const { empty, ranges } = view.state.selection;
 	const tr = view.state.tr;
 	// Word creates a latent built-in style, or unhides an unhideWhenUsed one, when it is applied.
 	const catalogs =
@@ -38,8 +38,10 @@ export function applyCharacterStyle(
 		tr.removeStoredMark(type);
 		if (styleId) tr.addStoredMark(type.create({ id: styleId }));
 	} else {
-		tr.removeMark(from, to, type);
-		if (styleId) tr.addMark(from, to, type.create({ id: styleId }));
+		for (const { $from, $to } of ranges) {
+			tr.removeMark($from.pos, $to.pos, type);
+			if (styleId) tr.addMark($from.pos, $to.pos, type.create({ id: styleId }));
+		}
 	}
 	view.dispatch(tr.scrollIntoView());
 	return true;

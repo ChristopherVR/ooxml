@@ -125,7 +125,8 @@ export function emptySimpleFieldResult(transform: Transform, from: number, to: n
 
 /** Preserve the instruction when Backspace/Delete removes the last cached result text. */
 export function deleteSimpleFieldResult(state: EditorState, backward: boolean): Transaction | null {
-	const { from, to, empty } = state.selection;
+	const { from, to, empty, ranges } = state.selection;
+	if (ranges.length > 1) return null;
 	if (!empty) return replaceSimpleFieldResult(state, from, to, '');
 	const field = fieldResultRanges(state.doc).find(
 		(range) => range.mark.attrs.simple && (backward ? range.to === from : range.from === from),

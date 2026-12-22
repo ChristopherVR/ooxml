@@ -30,6 +30,7 @@ import {
 import { createStylesPane, type StylesPane } from './styles-pane';
 import { localizedStyleName } from './builtin-style-names';
 import { openStylesGallery, type StylesData } from './styles-popover';
+import { selectedParagraphs } from './selected-nodes';
 
 interface Latest {
 	view: EditorView;
@@ -123,9 +124,7 @@ function build(toolbar: HTMLElement, latest: Latest) {
 		if (value && !model.paragraphStyles?.styles[value] && !catalogs) return;
 		let tr = view.state.tr;
 		if (catalogs) tr = tr.setDocAttribute('styleCatalogs', catalogs);
-		view.state.doc.nodesBetween(view.state.selection.from, view.state.selection.to, (node, pos) => {
-			if (node.type.name === 'paragraph') tr = tr.setNodeAttribute(pos, 'style', value);
-		});
+		for (const pos of selectedParagraphs(view.state)) tr = tr.setNodeAttribute(pos, 'style', value);
 		if (tr.docChanged) view.dispatch(tr);
 		view.focus();
 	};

@@ -4,6 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { ThemeColorReference } from 'ooxml-core/docx';
 import { borderThemeFields, borderThemeReference } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
+import { selectedParagraphs } from './selected-nodes';
 
 export type BorderPreset =
 	| 'horizontal'
@@ -38,16 +39,6 @@ const SIDES_OF: Record<Exclude<BorderPreset, 'none' | 'horizontal' | 'insideV'>,
 	outside: ['top', 'bottom', 'left', 'right'],
 	insideH: ['between'],
 };
-
-function selectedParagraphs(state: EditorState): number[] {
-	const positions: number[] = [];
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
-		if (node.type.name === 'paragraph') positions.push(pos);
-	});
-	if (!positions.length && state.selection.$from.parent.type.name === 'paragraph')
-		positions.push(state.selection.$from.before());
-	return positions;
-}
 
 const bordersOf = (attrs: Record<string, unknown>): Borders =>
 	typeof attrs.borders === 'object' && attrs.borders ? (attrs.borders as Borders) : {};

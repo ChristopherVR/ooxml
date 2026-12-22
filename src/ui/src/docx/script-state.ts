@@ -3,6 +3,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { runOf, styleModelOf } from './run-styles';
 import { schema } from './schema';
+import { forSelectedNodes } from './selected-nodes';
 
 export type Script = 'none' | 'superscript' | 'subscript';
 
@@ -23,7 +24,7 @@ export function selectionScript(state: EditorState): Script | null {
 		values.add(align === 'superscript' || align === 'subscript' ? align : 'none');
 	};
 	if (!state.selection.empty)
-		state.doc.nodesBetween(state.selection.from, state.selection.to, (node, _pos, parent) => {
+		forSelectedNodes(state, (node, _pos, _range, parent) => {
 			if (node.isInline && node.type.name !== 'equation' && parent) add(node, parent);
 		});
 	if (!values.size)

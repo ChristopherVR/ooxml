@@ -90,6 +90,8 @@ export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
 				return atomic() ? copied : simpleFieldPasteSlice(copied, view?.state);
 			},
 			handleTextInput: (view, from, to, text) => {
+				// `from` and `to` are the first of several ranges: ordinary typing replaces them all.
+				if (view.state.selection.ranges.length > 1) return false;
 				const transaction =
 					(atomic() ? atomicFieldText(view.state, from, to, text) : null) ??
 					replaceAroundMarkers(view.state, from, to, text) ??
@@ -140,8 +142,9 @@ export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
 
 /** Field-aware selection deletion for clipboard hosts; null delegates ordinary deletion. */
 export function deleteFieldSelection(state: EditorState): Transaction | null {
-	const { from, to, empty } = state.selection;
-	return empty
+	const { from, to, empty, ranges } = state.selection;
+	// Several ranges (every match of a search, a column) go together, in an ordinary deletion.
+	return empty || ranges.length > 1
 		? null
 		: (replaceAroundMarkers(state, from, to, '') ?? replaceSimpleFieldResult(state, from, to, ''));
 }

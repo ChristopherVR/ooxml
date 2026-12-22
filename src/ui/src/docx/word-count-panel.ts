@@ -13,23 +13,21 @@ export interface DocumentCounts {
 
 /** Counts the selection when there is one, else the whole document, as Word's Word Count does. */
 export function documentCounts(view: EditorView, language?: string): DocumentCounts {
-	const { from, to, empty } = view.state.selection;
-	const text = empty
-		? view.state.doc.textBetween(0, view.state.doc.content.size, '\n', ' ')
-		: view.state.doc.textBetween(from, to, '\n', ' ');
-	let paragraphs = 0;
-	view.state.doc.nodesBetween(
-		empty ? 0 : from,
-		empty ? view.state.doc.content.size : to,
-		(node) => {
-			if (node.type.name === 'paragraph' && node.textContent.trim()) paragraphs++;
-		},
-	);
+	const { doc, selection } = view.state;
+	const ranges = selection.empty
+		? [{ from: 0, to: doc.content.size }]
+		: selection.ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }));
+	const text = ranges.map(({ from, to }) => doc.textBetween(from, to, '\n', ' ')).join('\n');
+	const counted = new Set<number>();
+	for (const { from, to } of ranges)
+		doc.nodesBetween(from, to, (node, pos) => {
+			if (node.type.name === 'paragraph' && node.textContent.trim()) counted.add(pos);
+		});
 	return {
 		words: countWords(text, language),
 		charactersWithSpaces: [...text.replace(/\n/g, '')].length,
 		charactersWithoutSpaces: countCharactersWithoutSpaces(text),
-		paragraphs,
+		paragraphs: counted.size,
 	};
 }
 

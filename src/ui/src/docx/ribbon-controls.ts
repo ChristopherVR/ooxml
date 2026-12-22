@@ -4,6 +4,7 @@ import { lineSpacingLabel, lineSpacingValue } from 'ooxml-core/docx';
 import { findLocalizedControl } from './localization';
 import { selectionScript } from './script-state';
 import { characterBorderState } from './font-format';
+import { forSelectedNodes } from './selected-nodes';
 
 /** Synchronize the inline-format toggle buttons with the current selection. */
 export function syncFormatControls(toolbar: HTMLElement, state: EditorState) {
@@ -66,7 +67,7 @@ export function syncParagraphControls(toolbar: HTMLElement, state: EditorState) 
 	};
 	if (state.selection.empty) add(state.selection.$from.parent.attrs);
 	else {
-		state.doc.nodesBetween(state.selection.from, state.selection.to, (node) => {
+		forSelectedNodes(state, (node) => {
 			if (node.type.name === 'paragraph') add(node.attrs);
 		});
 	}

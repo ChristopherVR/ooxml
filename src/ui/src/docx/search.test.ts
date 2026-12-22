@@ -6,7 +6,14 @@ import { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
 import { SearchController, findTextMatches } from './search-controller';
 import { createSearchPanel } from './search-panel';
+import { createDocument } from 'ooxml-core/docx';
 import { applyFontFormat } from './font-format';
+import { autoCorrectPlugin } from './autocorrect-plugin';
+import { changeCase } from './change-case';
+import { applyCharacterStyle } from './character-style-picker';
+import { setIndent } from './indent-commands';
+import { applyMultilingualAction } from './multilingual-commands';
+import { documentCounts } from './word-count-panel';
 import { MatchSelection, matchSelectionPlugin } from './match-selection';
 
 const bold = schema.marks.bold.create();
@@ -60,6 +67,45 @@ describe('selecting every match', () => {
 		expect(view.state.selection).toBeInstanceOf(MatchSelection);
 		undo(view.state, view.dispatch);
 		expect(boldText(view)).toEqual([]);
+		view.destroy();
+	});
+
+	it('changes the case, style, language and paragraphs of all, and keeps them selected', () => {
+		const { view, search } = open();
+		search.selectAll();
+		expect(changeCase(view, 'upper')).toBe(true);
+		expect(view.state.doc.textContent).toBe('ONE two ONEthree ONE');
+		expect(view.state.selection).toBeInstanceOf(MatchSelection);
+		expect(view.state.selection.ranges).toHaveLength(3);
+		applyCharacterStyle(view, 'Strong');
+		applyMultilingualAction(view, { type: 'language', key: 'language', value: 'de-DE' });
+		const marked: Record<string, string[]> = { characterStyle: [], language: [] };
+		view.state.doc.descendants((node) => {
+			for (const mark of node.marks) marked[mark.type.name]?.push(node.text!);
+		});
+		expect(marked).toEqual({
+			characterStyle: ['ONE', 'ONE', 'ONE'],
+			language: ['ONE', 'ONE', 'ONE'],
+		});
+		setIndent(view, 'left', 1);
+		const indents = view.state.doc.children.map((node) => node.attrs.indentLeftTwips);
+		expect(indents).toEqual([1440, 1440]);
+		expect(documentCounts(view)).toMatchObject({ words: 3, paragraphs: 2 });
+		view.destroy();
+	});
+
+	it('leaves text typed over them without AutoCorrect', () => {
+		const { view, search } = open();
+		const plugins = [history(), autoCorrectPlugin(() => createDocument())];
+		view.updateState(view.state.reconfigure({ plugins }));
+		search.selectAll();
+		const { from, to } = view.state.selection;
+		const insert = () => view.state.tr.insertText('"');
+		expect(
+			view.someProp('handleTextInput', (handle) => handle(view, from, to, '"', insert)),
+		).toBeFalsy();
+		view.dispatch(insert());
+		expect(view.state.doc.textContent).not.toContain('one');
 		view.destroy();
 	});
 

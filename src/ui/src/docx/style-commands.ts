@@ -15,6 +15,7 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { characterStyleAtSelection } from './character-style-picker';
 import { tableBorderContext } from './table-border-commands';
+import { selectedParagraphs } from './selected-nodes';
 
 const RUN_FIELDS = [
 	'bold',
@@ -76,7 +77,7 @@ export function commitStyleEdit(view: EditorView, model: DocumentModel, edit: St
 	if (!result) return false;
 	const { id, catalogs, linkedId } = result;
 	const { state } = view;
-	const { from, to, empty } = state.selection;
+	const { empty, ranges } = state.selection;
 	const tr = state.tr.setDocAttribute('styleCatalogs', catalogs);
 	if (edit.id === undefined) {
 		const sample = selectionStyle(view, model);
@@ -95,16 +96,18 @@ export function commitStyleEdit(view: EditorView, model: DocumentModel, edit: St
 			if (!mark) return false;
 			if (empty) tr.addStoredMark(mark.create({ id: char }));
 			else {
-				moveSelectionFormatting(tr, from, to, sample.runFormatting);
-				tr.removeMark(from, to, mark);
-				tr.addMark(from, to, mark.create({ id: char }));
+				for (const { $from, $to } of ranges) {
+					moveSelectionFormatting(tr, $from.pos, $to.pos, sample.runFormatting);
+					tr.removeMark($from.pos, $to.pos, mark);
+					tr.addMark($from.pos, $to.pos, mark.create({ id: char }));
+				}
 			}
 		} else if (edit.kind === 'table') {
 			const table = tableBorderContext(state);
 			if (table) tr.setNodeAttribute(table.tablePos, 'tableStyleId', id);
 		} else if (edit.kind === 'paragraph' || edit.kind === 'linked') {
-			state.doc.nodesBetween(from, to, (node, pos) => {
-				if (node.type.name !== 'paragraph') return;
+			for (const pos of selectedParagraphs(state)) {
+				const node = state.doc.nodeAt(pos)!;
 				tr.setNodeAttribute(pos, 'style', id);
 				for (const key of PARAGRAPH_FIELDS)
 					if (
@@ -113,7 +116,7 @@ export function commitStyleEdit(view: EditorView, model: DocumentModel, edit: St
 					)
 						tr.setNodeAttribute(pos, key, null);
 				moveSelectionFormatting(tr, pos + 1, pos + node.nodeSize - 1, sample.runFormatting);
-			});
+			}
 		}
 	}
 	view.dispatch(closeHistory(tr).scrollIntoView());

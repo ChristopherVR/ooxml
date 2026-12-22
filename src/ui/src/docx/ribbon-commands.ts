@@ -14,6 +14,7 @@ import {
 	DEFAULT_TABLE_LOOK,
 	displayedPageColor,
 } from 'ooxml-core/docx/ui';
+import { selectedParagraphs } from './selected-nodes';
 
 export function applyFont(view: EditorView, key: 'family' | 'size' | 'color', value: string) {
 	const patch =
@@ -104,12 +105,7 @@ export function updateParagraphs(
 		(!Number.isFinite(Number(value)) || Number(value) < 0)
 	)
 		return;
-	const positions: number[] = [];
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
-		if (node.type.name === 'paragraph') positions.push(pos);
-	});
-	if (!positions.length && state.selection.$from.parent.type.name === 'paragraph')
-		positions.push(state.selection.$from.before());
+	const positions = selectedParagraphs(state);
 	let transaction = state.tr;
 	for (const pos of positions) {
 		const node = transaction.doc.nodeAt(pos);

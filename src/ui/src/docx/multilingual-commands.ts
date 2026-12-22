@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { isValidLanguageTag } from 'ooxml-core/docx';
 import { schema } from './schema';
+import { forSelectedNodes, selectedParagraphs } from './selected-nodes';
 
 export type LanguageField = 'language' | 'eastAsiaLanguage' | 'bidiLanguage';
 export type MultilingualAction =
@@ -39,10 +40,10 @@ function applyLanguage(view: EditorView, key: LanguageField, value: string): voi
 		return;
 	}
 	let transaction = state.tr;
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+	forSelectedNodes(state, (node, pos, range) => {
 		if (!node.isText) return;
-		const start = Math.max(pos, state.selection.from);
-		const end = Math.min(pos + node.nodeSize, state.selection.to);
+		const start = Math.max(pos, range.from);
+		const end = Math.min(pos + node.nodeSize, range.to);
 		const existing = node.marks.find((mark) => mark.type === type);
 		const attrs = languageMarkAttrs(existing, key, tag);
 		const next = Object.values(attrs).some(Boolean) ? type.create(attrs) : undefined;
@@ -66,22 +67,17 @@ function applyRunRtl(view: EditorView, value: 'inherit' | 'on' | 'off'): void {
 		);
 		return;
 	}
-	const transaction = state.tr.removeMark(state.selection.from, state.selection.to, type);
-	view.dispatch(
-		closeHistory(
-			mark ? transaction.addMark(state.selection.from, state.selection.to, mark) : transaction,
-		),
-	);
+	const transaction = state.tr;
+	for (const { $from, $to } of state.selection.ranges) {
+		transaction.removeMark($from.pos, $to.pos, type);
+		if (mark) transaction.addMark($from.pos, $to.pos, mark);
+	}
+	view.dispatch(closeHistory(transaction));
 }
 
 function applyDirection(view: EditorView, value: 'inherit' | 'ltr' | 'rtl'): void {
 	const { state } = view;
-	const positions: number[] = [];
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
-		if (node.type.name === 'paragraph') positions.push(pos);
-	});
-	if (!positions.length && state.selection.$from.parent.type.name === 'paragraph')
-		positions.push(state.selection.$from.before());
+	const positions = selectedParagraphs(state);
 	let transaction = state.tr;
 	for (const pos of positions) {
 		const node = transaction.doc.nodeAt(pos);

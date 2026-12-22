@@ -20,6 +20,8 @@ export function autoCorrectPlugin(
 			handleTextInput(view, from, to, text) {
 				if (!view.editable || text.length !== 1) return false;
 				const { state } = view;
+				// Text typed over several ranges (every match of a search) replaces them all as it is.
+				if (state.selection.ranges.length > 1) return false;
 				const $from = state.doc.resolve(from);
 				if (!$from.parent.isTextblock || $from.parent.type.name !== 'paragraph') return false;
 				const before = $from.parent.textBetween(0, $from.parentOffset, '\0');

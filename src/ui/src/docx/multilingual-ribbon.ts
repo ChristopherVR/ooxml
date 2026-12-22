@@ -12,6 +12,7 @@ import {
 } from './localization';
 
 import type { LanguageField, MultilingualAction } from './multilingual-commands';
+import { forSelectedNodes } from './selected-nodes';
 
 export type { LanguageField, MultilingualAction };
 export { applyMultilingualAction } from './multilingual-commands';
@@ -136,7 +137,7 @@ export function createMultilingualControls(locale = 'en'): HTMLElement {
 function selectedTextMarks(state: EditorState): Array<readonly Mark[]> {
 	if (state.selection.empty) return [state.storedMarks || state.selection.$from.marks()];
 	const marks: Array<readonly Mark[]> = [];
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node) => {
+	forSelectedNodes(state, (node) => {
 		if (node.isText) marks.push(node.marks);
 	});
 	return marks.length ? marks : [state.storedMarks || state.selection.$from.marks()];
@@ -164,7 +165,7 @@ export function syncMultilingualControls(toolbar: HTMLElement, state: EditorStat
 	if (state.selection.empty)
 		paragraphs.push(String(state.selection.$from.parent.attrs.direction ?? 'inherit'));
 	else
-		state.doc.nodesBetween(state.selection.from, state.selection.to, (node) => {
+		forSelectedNodes(state, (node) => {
 			if (node.type.name === 'paragraph')
 				paragraphs.push(String(node.attrs.direction ?? 'inherit'));
 		});

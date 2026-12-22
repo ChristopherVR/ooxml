@@ -1,6 +1,7 @@
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { findLocalizedControl } from './localization';
+import { selectedParagraphs } from './selected-nodes';
 
 export type IndentSide = 'left' | 'right';
 
@@ -14,23 +15,12 @@ function indentAttr(attrs: Record<string, unknown>, side: IndentSide): string {
 	return attrs.indentEndTwips != null ? 'indentEndTwips' : 'indentRightTwips';
 }
 
-/** Paragraphs the command applies to: every one touched by the selection, else the caret's. */
-function paragraphPositions(state: EditorState): number[] {
-	const positions: number[] = [];
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
-		if (node.type.name === 'paragraph') positions.push(pos);
-	});
-	if (!positions.length && state.selection.$from.parent.type.name === 'paragraph')
-		positions.push(state.selection.$from.before());
-	return positions;
-}
-
 /** Sets the left or right indent of the selected paragraphs, in inches (Word's default unit). */
 export function setIndent(view: EditorView, side: IndentSide, inches: number): boolean {
 	if (!view.editable || !Number.isFinite(inches)) return false;
 	const twips = Math.round(Math.min(MAX_INCHES, Math.max(0, inches)) * TWIPS_PER_INCH);
 	let tr = view.state.tr;
-	for (const pos of paragraphPositions(view.state)) {
+	for (const pos of selectedParagraphs(view.state)) {
 		const node = tr.doc.nodeAt(pos);
 		if (node)
 			tr = tr.setNodeMarkup(pos, undefined, {
@@ -46,7 +36,7 @@ export function setIndent(view: EditorView, side: IndentSide, inches: number): b
 /** The common indent of the selected paragraphs in inches, or null when they differ. */
 export function indentInches(state: EditorState, side: IndentSide): number | null {
 	const values = new Set(
-		paragraphPositions(state).map((pos) => {
+		selectedParagraphs(state).map((pos) => {
 			const attrs = state.doc.nodeAt(pos)?.attrs ?? {};
 			return Number(attrs[indentAttr(attrs, side)] ?? 0) / TWIPS_PER_INCH;
 		}),

@@ -1,6 +1,7 @@
 import type { DocumentModel } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
+import { selectedParagraphs } from './selected-nodes';
 
 export type HeadingLevel = 0 | 1 | 2 | 3;
 
@@ -25,9 +26,7 @@ export function setHeadingLevel(
 	const style = level === 0 ? '' : headingStyleId(model, level);
 	if (style === undefined) return false;
 	let tr = view.state.tr;
-	view.state.doc.nodesBetween(view.state.selection.from, view.state.selection.to, (node, pos) => {
-		if (node.type.name === 'paragraph') tr = tr.setNodeAttribute(pos, 'style', style);
-	});
+	for (const pos of selectedParagraphs(view.state)) tr = tr.setNodeAttribute(pos, 'style', style);
 	if (!tr.docChanged) return false;
 	view.dispatch(closeHistory(tr));
 	return true;

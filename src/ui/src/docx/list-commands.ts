@@ -18,19 +18,9 @@ import {
 	resolveNumberingLevel,
 } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { selectedParagraphs } from './selected-nodes';
 
 export type ListKind = 'bullet' | 'decimal';
-
-function paragraphPositions(view: EditorView): number[] {
-	const { state } = view;
-	const positions: number[] = [];
-	state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
-		if (node.type.name === 'paragraph') positions.push(pos);
-	});
-	if (!positions.length && state.selection.$from.parent.type.name === 'paragraph')
-		positions.push(state.selection.$from.before());
-	return positions;
-}
 
 /** Classifies a paragraph's effective list kind from its numId/level, or `null` when not in a list. */
 export function listKindOf(
@@ -51,7 +41,7 @@ export function selectionIsListKind(
 	kind: ListKind,
 	catalog: NumberingCatalog | undefined,
 ): boolean {
-	const positions = paragraphPositions(view);
+	const positions = selectedParagraphs(view.state);
 	if (!positions.length) return false;
 	return positions.every((pos) => listKindOf(view.state.doc.nodeAt(pos)!, catalog) === kind);
 }
@@ -69,7 +59,7 @@ export function toggleList(
 	ensureNumId: () => number,
 ): void {
 	if (!view.editable) return;
-	const positions = paragraphPositions(view);
+	const positions = selectedParagraphs(view.state);
 	if (!positions.length) return;
 	let transaction = closeHistory(view.state.tr);
 	if (alreadyKind) {
@@ -101,7 +91,7 @@ export function toggleList(
 /** Removes list numbering from every paragraph touched by the selection. */
 export function removeList(view: EditorView): boolean {
 	if (!view.editable) return false;
-	const positions = paragraphPositions(view).filter(
+	const positions = selectedParagraphs(view.state).filter(
 		(pos) => view.state.doc.nodeAt(pos)?.attrs.numId != null,
 	);
 	if (!positions.length) return false;
@@ -122,7 +112,7 @@ export function removeList(view: EditorView): boolean {
 /** Changes the outline level (`ilvl`, clamped 0..8) of every list paragraph touched by the selection. */
 export function changeListLevel(view: EditorView, delta: 1 | -1): boolean {
 	if (!view.editable) return false;
-	const positions = paragraphPositions(view).filter(
+	const positions = selectedParagraphs(view.state).filter(
 		(pos) => view.state.doc.nodeAt(pos)?.attrs.numId != null,
 	);
 	if (!positions.length) return false;

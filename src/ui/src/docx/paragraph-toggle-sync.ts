@@ -4,6 +4,7 @@ import { findLocalizedControl } from './localization';
 import { selectionIsListKind } from './list-commands';
 import { resolvedAttrs } from './paragraph-format';
 import { tableStyleAt } from './styled-paragraphs';
+import { forSelectedNodes } from './selected-nodes';
 
 type Alignment = 'left' | 'center' | 'right' | 'justify';
 
@@ -42,7 +43,7 @@ export function syncParagraphToggles(
 		alignments.add(effectiveAlignment(attrs, model, tableStyleAt(doc, pos, model)?.paragraph));
 	if (selection.empty) addAlignment(selection.$from.parent.attrs, selection.from);
 	else
-		doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+		forSelectedNodes(view.state, (node, pos) => {
 			if (node.type.name === 'paragraph') addAlignment(node.attrs, pos);
 		});
 	for (const [label, value] of ALIGN_BUTTONS)
