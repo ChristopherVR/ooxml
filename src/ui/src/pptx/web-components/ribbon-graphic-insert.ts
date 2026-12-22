@@ -21,7 +21,6 @@ import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { loadForCommand, loadOnDemand } from '../on-demand-loader';
 import { pickScreenshot, pickScreenRecording } from './ribbon-capture';
 import { createCameoElement } from './cameo-insert';
-import { pickLocalObject } from './ribbon-local-object';
 import css from './ribbon-graphic-insert.css?raw';
 
 export type InsertText = (
@@ -99,7 +98,7 @@ export function createGraphicInsert(
 	};
 }
 
-/** The pickers of Zoom, Photo Album and Reuse Slides, which load when one is first opened. */
+/** The pickers of 3D Models, Object, Zoom, Photo Album and Reuse Slides, which load when one is first opened. */
 const loadPickers = (host: HTMLElement, title: string, text: InsertText) =>
 	loadForCommand(loadOnDemand, { host, title, translate: (key) => text(key, key) });
 
@@ -113,8 +112,14 @@ async function runInsertWorkflow(
 ): Promise<PptxElement | undefined> {
 	switch (workflow) {
 		case 'model3d':
-		case 'object':
-			return pickLocalObject(host, target.canvasSize, workflow, text);
+		case 'object': {
+			const title =
+				workflow === 'model3d'
+					? text('pptx.insert.models3d', '3D Models')
+					: text('pptx.insert.object', 'Object');
+			const code = await loadPickers(host, title, text);
+			return code?.pickLocalObject(host, target.canvasSize, workflow, text);
+		}
 		case 'screenshot':
 		case 'screenClipping':
 			return pickScreenshot(host, target.canvasSize, workflow === 'screenClipping', text);

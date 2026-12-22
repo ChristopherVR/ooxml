@@ -15,5 +15,6 @@ export {
 	pickPhotoAlbum,
 	pickReuseSlides,
 } from './web-components/ribbon-deck-insert';
+export { pickLocalObject } from './web-components/ribbon-local-object';
 export { pickRibbonZoom } from './web-components/ribbon-zoom-picker';
 export { createPdfExportDialogView } from './web-components/pdf-export-dialog-view';
