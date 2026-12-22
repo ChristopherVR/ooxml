@@ -44,6 +44,19 @@ describe('three people edit one deck', () => {
 		expect(runSession(seed, mix).bad).toStrictEqual([]);
 	});
 
+	it.each<[number, string, Mix]>([
+		[74, 'a slide copied before a table arrived whole', {}],
+		[198, 'the same, later', {}],
+		[362, 'a paragraph broken where another types', {}],
+		[395, 'the same', { undo: true }],
+		[70, 'a table deleted before it arrived whole', { undo: true }],
+		[350, 'a slide deleted with a chart', { undo: true }],
+		[812, 'a table deleted while a row is added', { undo: true }],
+		[838, 'a table deleted, and copies of it', { moves: true, undo: true }],
+	])('keeps every table and chart, and each text once: seed %i, %s', (seed, _name, mix) => {
+		expect(runSession(seed, mix).bad).toStrictEqual([]);
+	});
+
 	// Grouping what someone else just moved can still leave a shape twice or bring one back
 	// (docs/shared/collab.md), but everyone must see the same.
 	it('everyone sees the deck the room holds when changes arrive late', () => {

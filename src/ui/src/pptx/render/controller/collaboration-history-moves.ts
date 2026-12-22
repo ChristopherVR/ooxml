@@ -22,6 +22,7 @@ import {
 } from '../collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from '../collaboration-sync';
 import { readSlideFromYMap, YDOC_SLIDES_KEY } from '../collaboration-sync';
+import { createDeletedValues } from './collaboration-history-restore';
 
 /** Origin of the repairs: no editor's own edit, so no undo history records them. */
 export const MOVE_REPAIR_ORIGIN = 'pptx-viewer:move-repair';
@@ -103,6 +104,7 @@ export function createMoveRepair(
 	let counted = notedEdits(ydoc).size;
 	const assets = getAssetsMap(ydoc);
 	let known = indexMaps(slides);
+	const deletedValues = createDeletedValues(slides);
 	/** A slide as every reader sees it, with the changes `edits` still has to merge. */
 	const read = (map: YMapLike, edits = roomEdits(ydoc)): PptxSlide =>
 		readSlideFromYMap(map, assets, undefined, edits);
@@ -118,6 +120,7 @@ export function createMoveRepair(
 	 * are now.
 	 */
 	const record = ({ stackItem }: { stackItem: StackItem }): void => {
+		deletedValues.record(stackItem);
 		const noted = [...notedEdits(ydoc)].slice(counted);
 		if (noted.length > 0) {
 			stackItem.meta.set(editsKey, [...editsIn(stackItem), ...noted]);
@@ -146,13 +149,20 @@ export function createMoveRepair(
 			stackItem.meta.set(key, moved);
 		}
 	};
+	const isOwn = (origin: unknown): boolean =>
+		manager.trackedOrigins.has(origin) || origin === manager;
+	const hold = ({ origin }: { origin: unknown }): void => {
+		if (isOwn(origin)) {
+			deletedValues.hold();
+		}
+	};
 	const refresh = (transaction: { changed: Map<unknown, unknown>; origin: unknown }): void => {
+		deletedValues.release();
 		counted = notedEdits(ydoc).size;
 		// What a collaborator changes next to a move must not count as part of it: the next own edit
 		// starts a step of its own instead of joining the move's, whose state would then include it.
-		const own = manager.trackedOrigins.has(transaction.origin) || transaction.origin === manager;
 		const last = manager.undoStack.at(-1);
-		if (!own && transaction.changed.size > 0 && last && movedIn(last)) {
+		if (!isOwn(transaction.origin) && transaction.changed.size > 0 && last && movedIn(last)) {
 			manager.stopCapturing();
 		}
 		if ([...transaction.changed.keys()].some((type) => 'toArray' in (type as object))) {
@@ -163,6 +173,7 @@ export function createMoveRepair(
 	manager.on('stack-item-updated', record);
 	// Registered after the manager, so `record` still sees the maps from before the transaction.
 	doc.on('afterTransaction', refresh);
+	doc.on('beforeTransaction', hold);
 
 	const repair = (
 		moved: MovedSlides,
@@ -205,6 +216,7 @@ export function createMoveRepair(
 		step(run) {
 			const edits = roomEdits(ydoc, slides);
 			const maps = indexMaps(slides);
+			const present = deletedValues.present();
 			const before = new Map<string, PptxSlide>();
 			const items = [...manager.undoStack, ...manager.redoStack];
 			for (const id of new Set(items.flatMap((item) => [...(movedIn(item)?.keys() ?? [])]))) {
@@ -237,6 +249,7 @@ export function createMoveRepair(
 			const step: EditStep = { edits: editsIn(stackItem), isRedo: type === 'redo' };
 			opposite?.meta.set(editsKey, step.edits);
 			doc.transact(() => {
+				deletedValues.fill(stackItem, present);
 				const undone = new Set(step.isRedo ? [] : step.edits.map(([id]) => id));
 				edits.undone(
 					slides,
@@ -261,6 +274,7 @@ export function createMoveRepair(
 			manager.off('stack-item-added', record);
 			manager.off('stack-item-updated', record);
 			doc.off('afterTransaction', refresh);
+			doc.off('beforeTransaction', hold);
 		},
 	};
 }

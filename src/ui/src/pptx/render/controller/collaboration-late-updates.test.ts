@@ -203,4 +203,58 @@ describe('a change that arrives before the one it follows', () => {
 		const [read] = readSlidesFromYDoc(other.doc) as unknown as Page[];
 		expect(read!.elements[1].tableData.rows).toHaveLength(3);
 	});
+
+	it('brings the table back with a shape deleted at that moment (seed 70)', () => {
+		for (const ids of ORDERS) {
+			const { author, other, settle } = room(ids);
+			author.edit(({ elements }) => (elements[0].altText = 'first'));
+			author.publish();
+			author.edit(setCell);
+			author.publish();
+			Y.applyUpdate(other.doc, author.sent[1]!, 'remote');
+			other.edit((page) => (page.elements as unknown[]).splice(1, 1));
+			other.publish();
+			other.history.undo();
+			expect(settle().slide.elements[1].tableData.rows[1]!.cells[1]!.text).toBe('typed');
+		}
+	});
+});
+
+describe('a shape deleted while somebody else changes it', () => {
+	it.each<[string, Edit, (page: Page) => unknown, unknown]>([
+		['a table (seed 812)', setCell, (page) => page.elements[1].tableData.rows[1], 'typed'],
+		['a chart', setValue(1, 7), (page) => page.elements[2].chartData, '7'],
+	])('comes back whole with undo, and with that change: %s', (_name, change, read, holds) => {
+		for (const ids of ORDERS) {
+			const { author, other, settle } = room(ids);
+			author.edit(change);
+			author.publish();
+			other.edit((page) => (page.elements as unknown[]).splice(1, 2));
+			other.publish();
+			Y.applyUpdate(other.doc, author.sent[0]!, 'remote');
+			other.history.undo();
+			expect(JSON.stringify(read(settle().slide))).toContain(holds);
+		}
+	});
+
+	it('comes back with the fields it had, also when it is deleted and restored again', () => {
+		for (const ids of ORDERS) {
+			const { author, other, settle } = room(ids);
+			other.edit(({ elements }) => (elements[0].altText = 'before'));
+			other.publish();
+			settle();
+			other.history.stopCapturing();
+			author.edit(({ elements }) => (elements[0].altText = 'after'));
+			author.publish();
+			other.edit((page) => (page.elements as unknown[]).splice(0, 1));
+			other.publish();
+			Y.applyUpdate(other.doc, author.sent.at(-1)!, 'remote');
+			other.history.undo();
+			expect(settle().slide.elements[0].altText).toBe('before');
+			other.history.redo();
+			expect(settle().slide.elements).toHaveLength(2);
+			other.history.undo();
+			expect(settle().slide.elements[0].altText).toBe('before');
+		}
+	});
 });
