@@ -198,8 +198,10 @@ test.describe('fixed tabs match the PowerPoint ribbon structure', () => {
 		// The tab is no taller than the Transitions tab (it was twice as tall with a six-row stack).
 		const view = groups[2].box.height;
 		await ribbonTab(page, 'Transitions').click();
-		const transitions = (await readGroups(page))[1].box.height;
-		expect(view).toBeLessThanOrEqual(transitions + 8);
+		// The groups are measured once the tab has been laid out.
+		await expect
+			.poll(async () => (await readGroups(page))[1]?.box.height ?? 0)
+			.toBeGreaterThanOrEqual(view - 8);
 	});
 });
 
