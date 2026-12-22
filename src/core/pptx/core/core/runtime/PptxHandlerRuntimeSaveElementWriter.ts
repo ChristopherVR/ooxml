@@ -33,7 +33,11 @@ import { ensureXmlChild } from '../../utils/xml-access';
 import { BLIP_FILL_ORDER, SP_PR_ORDER, reorderObjectKeys } from '../../utils/xml-reorder';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveContentPartInk';
 import { writeBackgroundFillFlag } from './save-background-fill-flag';
-import { isSwitchedToPictureFill, writeNewShapePictureFill } from './save-picture-fill';
+import {
+	dropRemovedPictureFill,
+	isSwitchedToPictureFill,
+	writeNewShapePictureFill,
+} from './save-picture-fill';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
 import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
@@ -689,10 +693,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
 			}
 		} else if (shape && (el.type === 'text' || el.type === 'shape')) {
-			// A loaded shape switched to a picture fill in the editor.
+			// A loaded shape switched to a picture fill in the editor, or back.
 			const spPr = ensureXmlChild(shape, 'p:spPr');
-			if (spPr && el.shapeStyle && isSwitchedToPictureFill(shape, el.shapeStyle)) {
-				writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
+			if (spPr && el.shapeStyle) {
+				if (isSwitchedToPictureFill(shape, el.shapeStyle, ctx.inheritedGroupFill)) {
+					writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
+				} else {
+					dropRemovedPictureFill(spPr, el.shapeStyle);
+				}
 			}
 		}
 		if (!shape && el.type === 'connector') {

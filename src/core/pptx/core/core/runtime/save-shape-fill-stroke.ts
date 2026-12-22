@@ -5,7 +5,7 @@ import { LN_CHILD_ORDER, reorderObjectKeysByLocalName } from '../../utils/xml-re
 import { mergeDrawingFillXml } from '../builders/drawing-fill-xml';
 import type { ShapeStyleGate } from './authored-shape-style';
 import { createLineStyleGate, fillIsPurelyStyleMatrix } from './authored-shape-style';
-import { setFillChoice } from './fill-choice-group';
+import { clearFillChoiceGroup, setFillChoice } from './fill-choice-group';
 import { fillMatchesInheritedGroupFill } from './save-group-fill';
 import { writeLineFill } from './save-line-fill';
 import { resetSpPrFormattingForStyleMatrix } from './save-shape-style-reset';
@@ -126,13 +126,19 @@ export function writeShapeFill(
 		return;
 	}
 
-	if (fillIsPurelyStyleMatrix(shapeStyle)) {
+	if (
+		fillIsPurelyStyleMatrix(shapeStyle) &&
+		// A theme picture fill has no address of its own: with one, the shape was given a picture.
+		!(requestedFillMode === 'image' && shapeStyle.fillImageUrl)
+	) {
 		// The shape authored no fill: `<p:style><a:fillRef>` paints it, and the
 		// fill the load pass resolved out of the theme's format scheme is
 		// unchanged. An `spPr` fill OUTRANKS `a:fillRef`, so writing that
 		// resolved colour back would pin the shape to today's theme colour and
 		// stop Recolor / Reset / a theme change from moving it ever again.
 		// `applyShapeStyleRefs` re-emits the reference itself.
+		// An own fill still here is one an earlier save wrote and undo took back.
+		clearFillChoiceGroup(spPr);
 		return;
 	}
 

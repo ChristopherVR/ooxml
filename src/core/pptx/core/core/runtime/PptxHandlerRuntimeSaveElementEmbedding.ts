@@ -433,19 +433,42 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			: this.addSlideImageRelationship(media.path, ctx);
 	}
 
+	/** The picture each relationship of a shape's picture fill was embedded for, by package. */
+	private readonly shapeFillPictures = new WeakMap<
+		object,
+		Map<string, { dataUrl: string; target: string }>
+	>();
+
 	/** What the picture-fill writers need, bound to `el` on the slide being saved. */
 	protected pictureFillSaveContext(el: PptxElement, ctx: SaveSlideContext): PictureFillSaveContext {
 		return {
 			emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
 			parse: (xml) => this.parser.parse(xml) as XmlObject,
-			embed: (dataUrl) => {
+			embed: (dataUrl, current) => {
+				const pictures = this.shapeFillPictures.get(this.zip) ?? new Map();
+				this.shapeFillPictures.set(this.zip, pictures);
+				const known = current && pictures.get(`${ctx.slide.id}|${current}`);
+				if (
+					known &&
+					known.dataUrl === dataUrl &&
+					ctx.slideRelationships.some(
+						(rel) => rel['@_Id'] === current && rel['@_Target'] === known.target,
+					)
+				) {
+					return current;
+				}
 				const parsed = this.parseDataUrlToBytes(dataUrl);
 				if (!parsed) {
 					return undefined;
 				}
 				const mediaPath = ctx.saveSession.nextMediaPath(parsed.extension);
 				this.zip.file(mediaPath, parsed.bytes);
-				return this.addSlideImageRelationship(mediaPath, ctx);
+				const relationshipId = this.addSlideImageRelationship(mediaPath, ctx);
+				pictures.set(`${ctx.slide.id}|${relationshipId}`, {
+					dataUrl,
+					target: relativePartTarget(ctx.slide.id, mediaPath),
+				});
+				return relationshipId;
 			},
 			warn: (code, message) =>
 				this.compatibilityService.reportWarning({

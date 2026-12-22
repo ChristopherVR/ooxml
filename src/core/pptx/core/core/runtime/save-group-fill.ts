@@ -99,6 +99,10 @@ export function fillMatchesInheritedGroupFill(
 		style.fillGradientType === inherited.fillGradientType &&
 		style.fillPatternPreset === inherited.fillPatternPreset &&
 		sameColor(style.fillPatternBackgroundColor, inherited.fillPatternBackgroundColor) &&
-		sameStops(style.fillGradientStops, inherited.fillGradientStops)
+		sameStops(style.fillGradientStops, inherited.fillGradientStops) &&
+		(style.fillMode !== 'image' ||
+			(style.fillImageUrl === inherited.fillImageUrl &&
+				style.fillImageMode === inherited.fillImageMode &&
+				style.fillImageLayout === inherited.fillImageLayout))
 	);
 }

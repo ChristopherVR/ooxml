@@ -18,6 +18,7 @@ import { drawingFillXml } from '../../../../drawingml/write-fill';
 import type { PptxImageLayout, ShapeStyle, XmlObject } from '../../types';
 import { ensureXmlChild, xmlChild, xmlHasChild } from '../../utils/xml-access';
 import { setFillChoice } from './fill-choice-group';
+import { fillMatchesInheritedGroupFill } from './save-group-fill';
 
 /** What the writers need from the save runtime. */
 export interface PictureFillSaveContext {
@@ -25,8 +26,11 @@ export interface PictureFillSaveContext {
 	readonly emuPerPx: number;
 	/** Parse an XML string into this area's XML object form. */
 	parse(xml: string): XmlObject;
-	/** Add `dataUrl` as a media part of the slide; its relationship id, or `undefined`. */
-	embed(dataUrl: string): string | undefined;
+	/**
+	 * Add `dataUrl` as a media part of the slide; its relationship id, or `undefined`. `current` is
+	 * the relationship the fill has now, returned when it already holds this picture.
+	 */
+	embed(dataUrl: string, current?: string): string | undefined;
 	/** Report a compatibility warning for the element being saved. */
 	warn(code: string, message: string): void;
 }
@@ -121,8 +125,8 @@ function checkedBlipFill(
 }
 
 /**
- * Write the `a:blipFill` of a new shape whose fill is a picture, embedding
- * the picture as a media part of the slide. A picture that cannot be
+ * Write the `a:blipFill` of a shape filled with a picture in the editor, embedding
+ * the picture as a media part of the slide unless the fill an earlier save wrote holds it. A picture that cannot be
  * embedded (not a data URL) leaves the shape unfilled with a warning.
  * `rotWithShape` defaults to `1`, as PowerPoint writes picture fills.
  */
@@ -131,7 +135,10 @@ export function writeNewShapePictureFill(
 	style: ShapeStyle,
 	ctx: PictureFillSaveContext,
 ): void {
-	const relId = style.fillImageUrl ? ctx.embed(style.fillImageUrl) : undefined;
+	const current = xmlChild(xmlChild(spPr, 'a:blipFill'), 'a:blip')?.['@_r:embed'];
+	const relId = style.fillImageUrl
+		? ctx.embed(style.fillImageUrl, typeof current === 'string' ? current : undefined)
+		: undefined;
 	if (!relId) {
 		ctx.warn(
 			'SAVE_SHAPE_PICTURE_FILL_UNSUPPORTED',
@@ -150,28 +157,46 @@ const OWN_FILL_CHOICES = ['a:noFill', 'a:solidFill', 'a:gradFill', 'a:pattFill',
 
 /**
  * Whether a loaded shape's picture fill is an edit to save: the model paints a
- * picture the shape's own `spPr` does not hold, in place of a fill the shape
- * itself wrote or that its theme style (`a:fillRef`) gave it. A placeholder
- * with neither keeps its `spPr` fill-less, because its picture may be
- * inherited from its layout.
+ * picture in place of a fill the shape itself wrote or that its theme style
+ * (`a:fillRef`) gave it. A placeholder with neither keeps its `spPr`
+ * fill-less, because its picture may be inherited from its layout, and a
+ * group child still painted by its group's picture keeps `a:grpFill`.
+ *
+ * A shape with a picture fill of its own loads as a picture element, so an
+ * `a:blipFill` here is one an earlier save of this session wrote: it is
+ * written again from the model, which holds all of it.
  */
-export function isSwitchedToPictureFill(shape: XmlObject, style: ShapeStyle): boolean {
+export function isSwitchedToPictureFill(
+	shape: XmlObject,
+	style: ShapeStyle,
+	inheritedGroupFill?: ShapeStyle,
+): boolean {
 	const spPr = xmlChild(shape, 'p:spPr');
-	if (
-		style.fillMode !== 'image' ||
-		!style.fillImageUrl ||
-		style.useBackgroundFill ||
-		xmlHasChild(spPr, 'a:blipFill')
-	) {
+	if (style.fillMode !== 'image' || !style.fillImageUrl || style.useBackgroundFill) {
+		return false;
+	}
+	if (xmlHasChild(spPr, 'a:grpFill') && fillMatchesInheritedGroupFill(style, inheritedGroupFill)) {
 		return false;
 	}
 	return (
+		xmlHasChild(spPr, 'a:blipFill') ||
 		OWN_FILL_CHOICES.some((key) => xmlHasChild(spPr, key)) ||
 		// Recorded only when the style reference painted the shape, and the
 		// loader never resolves a theme picture to a URL.
 		style.inheritedFillStyle !== undefined ||
 		!xmlHasChild(xmlChild(xmlChild(shape, 'p:nvSpPr'), 'p:nvPr'), 'p:ph')
 	);
+}
+
+/**
+ * Drop the `a:blipFill` an earlier save wrote on a shape that undo or an edit
+ * took the picture from. The fill writer then adds the fill it has now, or
+ * none when the shape never had one.
+ */
+export function dropRemovedPictureFill(spPr: XmlObject, style: ShapeStyle): void {
+	if (style.fillMode !== 'image' && !style.useBackgroundFill) {
+		delete spPr['a:blipFill'];
+	}
 }
 
 const TILE_KEYS = [
@@ -297,11 +322,9 @@ export function applyExistingPictureLayout(
 	if (!blipFill) return;
 	const wanted = drawingPictureLayout(layout, ctx.emuPerPx);
 	const tiled = xmlHasChild(blipFill, 'a:tile');
-	if (!wanted?.tile) {
-		// The model cannot show a bare tile, so its absence there is not an edit.
-		if (tiled && !tileReachesModel(xmlChild(blipFill, 'a:tile'))) return;
-		if (!tiled && sameFillRect(blipFill, layout)) return;
-	}
+	// The model cannot show a bare tile, so its absence there is not an edit; stretch insets are.
+	const tileShown = tiled && tileReachesModel(xmlChild(blipFill, 'a:tile'));
+	if (!wanted?.tile && !tileShown && sameFillRect(blipFill, layout)) return;
 
 	let built: XmlObject;
 	try {

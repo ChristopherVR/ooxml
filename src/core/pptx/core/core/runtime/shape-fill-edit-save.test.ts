@@ -277,6 +277,20 @@ describe('applyExistingPictureLayout', () => {
 		warn: () => {},
 	};
 
+	it('saves stretch insets edited over a bare tile', () => {
+		const bare = { 'a:blip': {}, 'a:tile': '' };
+		const stretch = { 'a:fillRect': { '@_l': '25000' } };
+		applyExistingPictureLayout(
+			bare as never,
+			{ fillRectLeft: 0.25 },
+			{
+				...ctx,
+				parse: () => ({ 'a:blipFill': { 'a:blip': {}, 'a:stretch': stretch } }),
+			},
+		);
+		expect(bare).toEqual({ 'a:blip': {}, 'a:stretch': stretch });
+	});
+
 	it('keeps an unedited bare tile and an unedited stretch as written', () => {
 		const bare = { 'a:blip': {}, 'a:tile': '' };
 		applyExistingPictureLayout(bare as never, {}, ctx);
@@ -284,6 +298,81 @@ describe('applyExistingPictureLayout', () => {
 		const strict = { 'a:stretch': { 'a:fillRect': { '@_l': '10%' } } };
 		applyExistingPictureLayout(strict, { fillRectLeft: 0.1 }, ctx);
 		expect(strict).toEqual({ 'a:stretch': { 'a:fillRect': { '@_l': '10%' } } });
+	});
+});
+
+/** 1x1 PNG with other bytes than {@link PNG}. */
+const OTHER_PNG =
+	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+describe('a theme-styled shape given a picture and saved again', () => {
+	/** A loaded deck whose only shape takes its fill from `a:fillRef`. */
+	async function themedDeck() {
+		const { handler, createSlide } = await PresentationBuilder.create();
+		const slide = createSlide('Blank');
+		slide.addShape('rect', {
+			x: 10,
+			y: 10,
+			width: 100,
+			height: 80,
+			fill: { type: 'solid', color: '#336699' },
+		});
+		const zip = await JSZip.loadAsync(await handler.save([slide.build()]));
+		const part = 'ppt/slides/slide1.xml';
+		const xml = (await zip.file(part)!.async('string'))
+			.replace(/<a:solidFill>.*?<\/a:solidFill>/su, '')
+			.replace(/<p:style>.*?<\/p:style>/su, '')
+			.replace(
+				'</p:spPr>',
+				'</p:spPr><p:style><a:lnRef idx="0"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="1"><a:schemeClr val="accent1"/></a:fillRef><a:effectRef idx="0"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef idx="minor"/></p:style>',
+			);
+		zip.file(part, xml);
+		const loader = new PptxHandler();
+		const data = await loader.load(await zip.generateAsync({ type: 'arraybuffer' }));
+		return { handler: loader, slide: data.slides[0]! };
+	}
+
+	/** Save the shape with `style`, and give its `p:spPr` and the bytes of the picture it uses. */
+	async function savedWith(handler: PptxHandler, slide: PptxSlide, style: ShapeStyle) {
+		const [element] = slide.elements as Loaded[];
+		const next = { ...slide, elements: [{ ...element!, shapeStyle: style }] };
+		const zip = await JSZip.loadAsync(await handler.save([next as PptxSlide]));
+		const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+		const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+		const spPr = /<p:spPr>.*?<\/p:spPr>/su.exec(xml)![0];
+		const id = /r:embed="([^"]+)"/u.exec(spPr)?.[1];
+		const rel = id && rels.match(/<Relationship [^>]*>/gu)?.find((it) => it.includes(`"${id}"`));
+		const target = rel && /Target="\.\.\/([^"]+)"/u.exec(rel)?.[1];
+		return { spPr, id, picture: target && (await zip.file(`ppt/${target}`)!.async('base64')) };
+	}
+
+	it('gives the theme fill back when the picture is undone', async () => {
+		const { handler, slide } = await themedDeck();
+		const style = (slide.elements[0] as Loaded).shapeStyle!;
+		const picture: ShapeStyle = { ...style, fillMode: 'image', fillImageUrl: PNG };
+		expect((await savedWith(handler, slide, picture)).spPr).toContain('a:blipFill');
+		const undone = await savedWith(handler, slide, style);
+		expect(undone.spPr).not.toMatch(/<a:(?:blip|solid|no|grad)Fill/u);
+	});
+
+	it('saves a tile and another picture chosen after the first save', async () => {
+		const { handler, slide } = await themedDeck();
+		const style = (slide.elements[0] as Loaded).shapeStyle!;
+		const picture: ShapeStyle = { ...style, fillMode: 'image', fillImageUrl: PNG };
+		const first = await savedWith(handler, slide, picture);
+		const tiled: ShapeStyle = {
+			...picture,
+			fillImageMode: 'tile',
+			fillImageLayout: { tileScaleX: 0.5 },
+		};
+		const second = await savedWith(handler, slide, tiled);
+		expect(second.spPr).toContain('sx="50000"');
+		// The same picture keeps its relationship instead of another copy.
+		expect(second.id).toBe(first.id);
+		const other = await savedWith(handler, slide, { ...tiled, fillImageUrl: OTHER_PNG });
+		expect(other.id).not.toBe(first.id);
+		expect(other.picture).toBe(OTHER_PNG.slice(OTHER_PNG.indexOf(',') + 1));
+		expect(other.spPr.match(/<a:blipFill/gu)).toHaveLength(1);
 	});
 });
 
@@ -300,5 +389,17 @@ describe('isSwitchedToPictureFill', () => {
 	it('saves a picture on a shape with no fill at all, unless a layout may have given it', () => {
 		expect(isSwitchedToPictureFill({ 'p:spPr': {} }, picture)).toBe(true);
 		expect(isSwitchedToPictureFill(placeholder, picture)).toBe(false);
+	});
+
+	it('keeps a:grpFill on a child its group still paints, and not on one given another picture', () => {
+		const child = { 'p:spPr': { 'a:grpFill': '' } };
+		expect(isSwitchedToPictureFill(child, picture, { ...picture })).toBe(false);
+		expect(isSwitchedToPictureFill(child, picture, { ...picture, fillImageUrl: 'other' })).toBe(
+			true,
+		);
+	});
+
+	it('writes the fill of an earlier save again', () => {
+		expect(isSwitchedToPictureFill({ 'p:spPr': { 'a:blipFill': {} } }, picture)).toBe(true);
 	});
 });
