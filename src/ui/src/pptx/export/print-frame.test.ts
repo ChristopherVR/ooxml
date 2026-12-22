@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { printHtmlDocument, printNeedsWindow } from './print-frame';
-import { printWhenLoaded, withoutScriptPolicy } from './print-window';
+import {
+	finishPrintWindow,
+	printLoadWaitMs,
+	printWhenLoaded,
+	withoutScriptPolicy,
+} from './print-window';
 
 const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
 const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36';
@@ -66,6 +71,18 @@ describe('printWhenLoaded', () => {
 		vi.runAllTimers();
 		expect(stuck.win.print).toHaveBeenCalledOnce();
 	});
+});
+
+it('waits longer for the load of a large document', () => {
+	expect(printLoadWaitMs(1000)).toBeLessThan(2100);
+	expect(printLoadWaitMs(1e9)).toBe(30_000);
+	vi.useFakeTimers();
+	const { win } = fakeWindow('interactive');
+	finishPrintWindow(win as unknown as Window, 'x'.repeat(4_000_000));
+	vi.advanceTimersByTime(3500);
+	expect(win.print).not.toHaveBeenCalled();
+	vi.runAllTimers();
+	expect(win.print).toHaveBeenCalledOnce();
 });
 
 describe('printHtmlDocument', () => {

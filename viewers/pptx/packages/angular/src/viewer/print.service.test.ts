@@ -39,7 +39,8 @@ describe('printService SVG slides', () => {
 	const print = vi.fn();
 
 	beforeEach(() => {
-		vi.useFakeTimers();
+		// The shared print job yields to the page between slides.
+		vi.useFakeTimers({ shouldAdvanceTime: true });
 		write.mockClear();
 		print.mockClear();
 		vi.spyOn(window, 'open').mockReturnValue({
@@ -177,6 +178,16 @@ describe('printService SVG slides', () => {
 		);
 		expect(captureSlide).toHaveBeenCalledExactlyOnceWith(0);
 		expect(String(write.mock.calls.at(-1)?.[0])).toContain('data:image/png;base64,raster');
+	});
+
+	it('stops and closes the waiting window when another print starts', async () => {
+		const prints = service();
+		const settings = { ...DEFAULT_PRINT_SETTINGS, printWhat: 'slides' as const };
+		const capture = vi.fn(async () => null);
+		const first = prints.print(settings, [chartSlide()], 0, capture);
+		const second = prints.print(settings, [chartSlide()], 0, capture);
+		await expect(first).resolves.toBeFalsy();
+		await expect(second).resolves.toBeTruthy();
 	});
 
 	it('titles the print window in the viewer language', async () => {

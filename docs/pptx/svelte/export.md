@@ -122,7 +122,7 @@ await viewer?.print({
 });
 ```
 
-`PrintOptions` is any subset of the shared print settings:
+`PrintOptions` is any subset of the shared print settings, with progress and cancelling:
 
 | Option            | Type                                             | Default       | Description                      |
 | ----------------- | ------------------------------------------------ | ------------- | -------------------------------- |
@@ -134,10 +134,13 @@ await viewer?.print({
 | `slideRange`      | `'all' \| 'current' \| 'custom'`                 | `'all'`       | Which slides to include.         |
 | `customRangeFrom` | `number`                                         | `1`           | Custom range start (1-based).    |
 | `customRangeTo`   | `number`                                         | `1`           | Custom range end (1-based).      |
+| `onProgress`      | `(done: number, total: number) => void`          | none          | Called before each slide.        |
+| `signal`          | `AbortSignal`                                    | none          | Stops with an `AbortError`.      |
 
 ::: warning Popup blockers
 The default iframe surface is immune to popup blockers. A custom `window.open`-based opener
-(injectable at the controller level) is not; when blocked, the promise resolves `false`.
+(injectable at the controller level) is not; when blocked, the promise resolves `false`. An `openPendingPrint`
+in its place opens its surface inside the click and prints the document later.
 :::
 
 ## Saving the document

@@ -87,7 +87,7 @@ describe('runPrint', () => {
 		expect(html).not.toContain(PNG_DATA_URL);
 	});
 
-	it('draws the slides with the theme font of the deck and without withheld web pictures', async () => {
+	it('draws with the theme font, and captures a slide whose web picture is withheld', async () => {
 		const deps = makeDeps(1);
 		const box = { x: 0, y: 0, width: 300, height: 50 };
 		deps.store.set({
@@ -95,20 +95,24 @@ describe('runPrint', () => {
 			slides: [
 				{
 					id: 's',
-					elements: [
-						{ id: 't', type: 'text', text: 'Body', ...box },
-						{ id: 'p', type: 'picture', imageData: 'https://example.com/a.png', ...box },
-					],
+					elements: [{ id: 't', type: 'text', text: 'Body', ...box }],
+				} as unknown as PptxSlide,
+				{
+					id: 'w',
+					elements: [{ id: 'p', type: 'picture', imageData: 'https://example.com/a.png', ...box }],
 				} as unknown as PptxSlide,
 			],
 		});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const openPrintWindow = vi.fn((_html: string) => true);
 
 		await runPrint(deps, { openPrintWindow });
 
+		warn.mockRestore();
 		const html = openPrintWindow.mock.calls[0][0];
 		expect(html).toContain('Deck Body Font');
 		expect(html).not.toContain('example.com');
+		expect(deps.rasterizeSlide).toHaveBeenCalledExactlyOnceWith(1, 1);
 	});
 
 	it('prints only the current slide for the current range', async () => {

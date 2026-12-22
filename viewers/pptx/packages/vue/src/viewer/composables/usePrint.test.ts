@@ -396,6 +396,22 @@ describe('usePrint', () => {
 		warn.mockRestore();
 	});
 
+	it('opens the surface of the host before drawing when it can wait', async () => {
+		const printed = vi.fn().mockReturnValue(true);
+		const openPendingPrint = vi.fn(() => ({ print: printed, cancel: vi.fn() }));
+		const { print } = usePrint({
+			slides: ref(makeSlides(1)),
+			activeSlideIndex: ref(0),
+			rasterizeSlide: vi.fn(),
+			openPendingPrint,
+		});
+		const done = print(baseSettings());
+		expect(openPendingPrint).toHaveBeenCalledOnce();
+		expect(printed).not.toHaveBeenCalled();
+		await done;
+		expect(printed.mock.calls[0][0]).toContain('Title 1');
+	});
+
 	it('swallows rasterisation errors', async () => {
 		const openPrintWindow = vi.fn().mockReturnValue(true);
 		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

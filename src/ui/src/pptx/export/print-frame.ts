@@ -12,6 +12,7 @@ import {
 	finishPrintWindow,
 	openPendingPrintWindow,
 	openPrintWindow,
+	printLoadWaitMs,
 	printWhenFontsReady,
 } from './print-window';
 
@@ -44,34 +45,67 @@ export function printHtmlDocument(htmlDocument: string, options: PrintHtmlOption
 
 /** A print whose document is still being put together. */
 export interface PendingPrint {
-	/** Print the finished document; `false` when the surface could not be opened. */
+	/** Aborts when the person closes the window that waits for the document, or the caller aborts. */
+	readonly signal: AbortSignal;
+	/** Print the finished document; `false` when the surface is gone or could not be opened. */
 	print(htmlDocument: string): boolean;
 	/** Give up: closes the window that waits for the document, if there is one. */
 	cancel(): void;
 }
 
+/** Options for {@link openPendingPrint}. */
+export interface PendingPrintOptions extends PrintHtmlOptions {
+	/** Wait in a window on every browser, not only where a frame cannot print. */
+	inWindow?: boolean | undefined;
+	/** The caller's own cancellation. */
+	signal?: AbortSignal | undefined;
+}
+
+/** How often the waiting window is looked at: a closed window sends no event to its opener. */
+const CLOSED_LOOK_MS = 500;
+
+/** A controller that also aborts with `signal`. */
+export function linkedAbortController(signal: AbortSignal | undefined): AbortController {
+	const controller = new AbortController();
+	if (signal?.aborted) controller.abort();
+	else signal?.addEventListener('abort', () => controller.abort(), { signal: controller.signal });
+	return controller;
+}
+
 /**
  * Like {@link printHtmlDocument} for a document that takes awaiting: called inside the click, it
- * opens the window right away where one is needed (iOS), with `preparingLabel` in it. `null` when
- * that window was blocked.
+ * opens the window right away where one is needed (iOS, or `inWindow`), with `preparingLabel` in
+ * it. `null` when that window was blocked.
  */
 export function openPendingPrint(
 	preparingLabel: string,
-	options: PrintHtmlOptions = {},
+	options: PendingPrintOptions = {},
 ): PendingPrint | null {
-	if (!printNeedsWindow(options.env ?? currentWebKitEnvironment())) {
-		return { print: (html) => printHtmlDocument(html, options), cancel: () => {} };
+	const abort = linkedAbortController(options.signal);
+	const { signal } = abort;
+	if (!options.inWindow && !printNeedsWindow(options.env ?? currentWebKitEnvironment())) {
+		return { signal, print: (html) => printHtmlDocument(html, options), cancel: () => {} };
 	}
 	const pending = openPendingPrintWindow(preparingLabel);
-	return (
-		pending && {
-			print: (html) => {
-				finishPrintWindow(pending, html);
-				return true;
-			},
-			cancel: () => pending.close(),
-		}
-	);
+	if (!pending) return null;
+	const look = setInterval(() => {
+		if (!pending.closed) return;
+		clearInterval(look);
+		abort.abort();
+	}, CLOSED_LOOK_MS);
+	return {
+		signal,
+		print: (html) => {
+			clearInterval(look);
+			if (pending.closed) return false;
+			finishPrintWindow(pending, html);
+			return true;
+		},
+		cancel: () => {
+			clearInterval(look);
+			pending.close();
+		},
+	};
 }
 
 /**
@@ -106,6 +140,6 @@ function printInHiddenFrame(doc: Document, htmlDocument: string): boolean {
 	);
 	frame.srcdoc = htmlDocument;
 	body.appendChild(frame);
-	setTimeout(remove, PRINT_FRAME_FALLBACK_TTL_MS);
+	setTimeout(remove, PRINT_FRAME_FALLBACK_TTL_MS + printLoadWaitMs(htmlDocument.length));
 	return true;
 }

@@ -1,19 +1,11 @@
 import type {
 	CanvasSize,
-	PrintJobCapture,
-	PrintJobPlan,
+	HostPrintOpeners,
 	PrintSettings,
 	VectorPrintContext,
+	VectorPrintRun,
 } from 'ooxml-ui/pptx';
-import {
-	buildOutlinePrintJobDocument,
-	buildRasterPrintJobDocument,
-	openPendingPrint,
-	planPrintJob,
-	printHtmlDocument,
-	printJobRasterFallback,
-	vectorPrintDocument,
-} from 'ooxml-ui/pptx';
+import { planPrintJob, printHtmlDocument, runPrintJob } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 
 import { createTranslator } from '../../i18n/translator';
@@ -23,11 +15,9 @@ import type { RasterizeSlide } from './export-controller.svelte';
 /**
  * Print flow: the shared `planPrintJob` decides what prints (range, current
  * slide, hidden slides), through which path and under which window title, and
- * the shared `build*PrintJobDocument` functions assemble the DOMPurify-hardened
- * document. This module (the Svelte counterpart of Vue's `usePrint`) keeps
- * only its capture and its opener: it exports direct slide pages as vector SVG
- * (captured instead when the export cannot draw one), rasterises notes/handout
- * thumbnails, and opens the print surface.
+ * the shared `runPrintJob` draws or captures the slides and opens the print
+ * surface. This module (the Svelte counterpart of Vue's `usePrint`) keeps
+ * only its capture and its options.
  *
  * **Print surface / popup-blocker caveats:** the default opener renders the
  * document into a hidden same-origin `<iframe srcdoc>` and calls
@@ -36,14 +26,18 @@ import type { RasterizeSlide } from './export-controller.svelte';
  * parent page for an iframe, so there it opens a print window instead, before it
  * draws or captures the slides. A host that prefers a
  * visible print window can inject its own {@link OpenPrintWindow} via the
- * controller deps; note that a `window.open`-based opener only succeeds inside
+ * controller deps, or an `openPendingPrint` that opens its surface before the
+ * document exists; note that a `window.open`-based opener only succeeds inside
  * a user gesture (a click handler) and returns `null` under popup blockers,
  * in which case it should report `false` so the flow resolves `false` and the
  * host can surface "allow popups for this site" guidance.
  */
 
-/** Options for the print flow: any subset of the shared print settings. */
-export type PrintOptions = Partial<PrintSettings>;
+/**
+ * Options for the print flow: any subset of the shared print settings, with progress and
+ * cancelling. An abort of `signal` rejects with the shared `AbortError`.
+ */
+export type PrintOptions = Partial<PrintSettings> & Pick<VectorPrintRun, 'onProgress' | 'signal'>;
 
 /**
  * Render a complete HTML document into a print surface and trigger printing.
@@ -63,6 +57,8 @@ export interface PrintDeps {
 	rasterizeSlide: RasterizeSlide;
 	/** Print-surface opener override (test seam / host popup handling). */
 	openPrintWindow?: OpenPrintWindow;
+	/** Opens the surface inside the click and prints the document later; replaces `openPrintWindow`. */
+	openPendingPrint?: HostPrintOpeners['openPendingPrint'];
 	/** Options > Advanced > "Print hidden slides". Defaults to `false` (excluded), matching PowerPoint. */
 	getIncludeHiddenSlides?(): boolean;
 	/** Options > Advanced > "High quality" raster scale for the print fallback path. */
@@ -95,8 +91,9 @@ export function defaultOpenPrintWindow(htmlDocument: string): boolean {
  * opener reported failure (see the popup-blocker caveats above).
  */
 export async function printSlides(deps: PrintDeps, options: PrintOptions = {}): Promise<boolean> {
+	const { onProgress, signal, ...settings } = options;
 	const slides = deps.getSlides();
-	const plan = planPrintJob(options, {
+	const plan = planPrintJob(settings, {
 		slides,
 		activeSlideIndex: deps.getCurrent(),
 		includeHiddenSlides: deps.getIncludeHiddenSlides?.() ?? false,
@@ -104,52 +101,21 @@ export async function printSlides(deps: PrintDeps, options: PrintOptions = {}): 
 	if (!plan.ok) {
 		return false;
 	}
-	const openWindow = deps.openPrintWindow ?? defaultOpenPrintWindow;
 	const t = deps.getTranslator?.() ?? createTranslator(() => 'en');
-	const title = (job: PrintJobPlan): string => t(job.title.key, job.title.params);
-
-	// Outline is text-only: no rasterisation needed.
-	if (plan.output === 'outline') {
-		return openWindow(buildOutlinePrintJobDocument(plan, title(plan), slides));
-	}
-
-	// Drawing and capturing both await: the default surface opens its window now where it needs one.
-	const pending = deps.openPrintWindow
-		? { print: deps.openPrintWindow, cancel: () => {} }
-		: openPendingPrint(t('pptx.print.preparingToPrint'));
-	if (!pending) {
-		return false;
-	}
-
-	// Full-page slides use the core data-model SVG exporter. This preserves
-	// rich vector content such as chart marks and avoids DOM raster capture.
-	if (plan.output === 'vector') {
-		const html = await vectorPrintDocument(plan, title(plan), {
-			...deps.getPrintContext?.(),
-			slides,
-			size: deps.getCanvasSize(),
-		});
-		if (html !== undefined) {
-			return pending.print(html);
-		}
-	}
-
 	// Options > Advanced > "High quality" raster scale for the capture path,
 	// composed on top of the host's own baseline (2x * Options > Advanced >
 	// Image Size/Quality) scale.
-	const job = printJobRasterFallback(plan);
 	const printScaleMultiplier = deps.getPrintHighQuality?.() ? 2 : 1;
-	const captures: PrintJobCapture[] = [];
-	try {
-		for (const slideIndex of job.slideIndices) {
-			const canvas = await deps.rasterizeSlide(slideIndex, printScaleMultiplier);
-			captures.push({ slideIndex, dataUrl: canvas.toDataURL('image/png') });
-		}
-	} catch (error) {
-		pending.cancel();
-		throw error;
-	}
-	return pending.print(
-		buildRasterPrintJobDocument(job, title(job), captures, slides, deps.getHandoutMaster?.()),
-	);
+	return await runPrintJob(plan, {
+		title: t(plan.title.key, plan.title.params),
+		preparingLabel: t('pptx.print.preparingToPrint'),
+		deck: { ...deps.getPrintContext?.(), slides, size: deps.getCanvasSize() },
+		capture: async (slideIndex) =>
+			(await deps.rasterizeSlide(slideIndex, printScaleMultiplier)).toDataURL('image/png'),
+		surface: 'frame',
+		host: { openPrintWindow: deps.openPrintWindow, openPendingPrint: deps.openPendingPrint },
+		handoutMaster: deps.getHandoutMaster?.(),
+		onProgress,
+		signal,
+	});
 }

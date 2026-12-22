@@ -252,7 +252,7 @@ describe('usePrintHandlers print jobs', () => {
 		expect(renderElementToTiledCanvas).not.toHaveBeenCalled();
 	});
 
-	it('falls back to capturing the slides when the vector export throws', async () => {
+	it('captures only the slide that the vector export cannot draw', async () => {
 		const slides = makeSlides(2);
 		// A slide the SVG exporter cannot read (no element list) makes it throw.
 		const broken = [{ ...slides[0], elements: undefined }, slides[1]] as unknown as PptxSlide[];
@@ -265,7 +265,21 @@ describe('usePrintHandlers print jobs', () => {
 			expect.stringContaining('falling back to raster'),
 			expect.anything(),
 		);
-		expect(renderElementToTiledCanvas).toHaveBeenCalledTimes(2);
+		expect(renderElementToTiledCanvas).toHaveBeenCalledOnce();
 		expect(printedHtml()).toContain('data:image/png;base64,AAAA');
+		expect(printedHtml()).toContain('Title 2');
+	});
+
+	it('writes no document after the viewer is gone', async () => {
+		const handlers = renderPrintHandlers({ slides: makeSlides(2) });
+		let printing: Promise<void> | undefined;
+		act(() => {
+			printing = handlers().handlePrintSvg(settings());
+		});
+		unmount?.();
+		unmount = undefined;
+		await printing;
+		// Only the text of the waiting window.
+		expect(write).toHaveBeenCalledOnce();
 	});
 });

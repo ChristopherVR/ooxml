@@ -94,6 +94,7 @@ describe('isSafeSvgMarkup', () => {
 		for (const target of ['https://example.com/a.svg#b', 'data:image/svg+xml,x#b', '&#104;ttps:x'])
 			for (const name of ['href', 'xlink:href'])
 				expect(isSafeSvgMarkup(`<svg><use href="#a" ${name}="${target}"/></svg>`)).toBeFalsy();
+		expect(isSafeSvgMarkup('<svg><use x=">" href="https://example.com/a"/></svg>')).toBeFalsy();
 	});
 });
 

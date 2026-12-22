@@ -151,9 +151,19 @@ function withoutValues(markup: string): string {
 	});
 }
 
-/** Whether a `<use>` names anything but an object of its own document. */
+const USE_RE = /<use\b/giu;
+const CLEAN_USE_RE = /<use\b(?:[^"'<>]|"[^"<>]*"|'[^'<>]*')*>/giu;
+
+/**
+ * Whether a `<use>` names anything but an object of its own document, or cannot be split into its
+ * attributes with certainty. {@link sanitizeSlideSvg} asks the parser as well.
+ */
 function usesForeignObject(markup: string): boolean {
-	return (markup.match(/<use\b[^<>]*>/giu) ?? []).some((tag) => /href\s*=(?!\s*["']#)/iu.test(tag));
+	const tags = markup.match(CLEAN_USE_RE) ?? [];
+	return (
+		tags.length !== (markup.match(USE_RE) ?? []).length ||
+		tags.some((tag) => /href\s*=(?!\s*["']#)/iu.test(tag))
+	);
 }
 
 /**
@@ -198,22 +208,48 @@ export function sanitizePixelDimension(value: number): number {
 	return Number.isFinite(numeric) && numeric > 0 ? numeric : 1;
 }
 
-function sanitizeSlideSvg(svg: string, width: number, height: number): string {
+/** Slide markup that went through {@link sanitizeSlideSvg}. */
+export type SafeSlideSvg = string & { readonly safeSlideSvg: true };
+
+/**
+ * The markup of one slide, safe to place in a print document, or `undefined` when it is refused:
+ * the caller then prints the slide some other way instead of an empty page.
+ */
+export function sanitizeSlideSvg(
+	svg: string,
+	width: number,
+	height: number,
+): SafeSlideSvg | undefined {
 	if (!isSafeSvgMarkup(svg)) {
-		return '';
+		return undefined;
 	}
-	const sanitized = sanitizeMarkupOrEmpty(svg, {
-		USE_PROFILES: { svg: true, svgFilters: true },
-		// Warped text and tiled backgrounds repeat an object of the slide; `isSafeSvgMarkup` has
-		// refused every reference that leaves the document.
-		ADD_TAGS: ['use'],
-	}).trim();
-	if (!sanitized || sanitized.toLowerCase().startsWith('<svg')) {
-		return sanitized;
+	let foreign = false;
+	const sanitized = sanitizeMarkupOrEmpty(
+		svg,
+		{
+			USE_PROFILES: { svg: true, svgFilters: true },
+			// Warped text and tiled backgrounds repeat an object of the slide.
+			ADD_TAGS: ['use'],
+		},
+		(node, attribute) => {
+			if (attribute.attrName !== 'href' && attribute.attrName !== 'xlink:href') return;
+			const name = node.nodeName.toLowerCase();
+			if ((name === 'use' || name === 'feimage') && !attribute.attrValue.startsWith('#'))
+				foreign = true;
+			// A picture this page holds in memory, which a document it opens can read too.
+			if (name === 'image' && attribute.attrValue.startsWith('blob:'))
+				attribute.forceKeepAttr = true;
+		},
+	).trim();
+	if (!sanitized || foreign) {
+		return undefined;
+	}
+	if (sanitized.toLowerCase().startsWith('<svg')) {
+		return sanitized as SafeSlideSvg;
 	}
 	const safeWidth = sanitizePixelDimension(width);
 	const safeHeight = sanitizePixelDimension(height);
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${safeWidth} ${safeHeight}" width="${safeWidth}" height="${safeHeight}">${sanitized}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${safeWidth} ${safeHeight}" width="${safeWidth}" height="${safeHeight}">${sanitized}</svg>` as SafeSlideSvg;
 }
 
 /* ------------------------------------------------------------------ */
@@ -264,6 +300,18 @@ export function buildPrintDocument(
 	height: number,
 	options: PrintDocumentOptions = {},
 ): string {
+	// The structural guard runs first, then DOMPurify rewrites the markup, before it is spliced in.
+	const pages = svgs.map((svg) => sanitizeSlideSvg(svg, width, height) ?? '');
+	return assemblePrintDocument(pages as SafeSlideSvg[], width, height, options);
+}
+
+/** {@link buildPrintDocument} for pages that are sanitized already. */
+export function assemblePrintDocument(
+	pages: readonly SafeSlideSvg[],
+	width: number,
+	height: number,
+	options: PrintDocumentOptions = {},
+): string {
 	const {
 		title = 'Print',
 		orientation = 'landscape',
@@ -285,18 +333,12 @@ export function buildPrintDocument(
 		? '.print-slide-page svg { max-width: 100%; max-height: 100%; width: auto; height: auto; }'
 		: `.print-slide-page svg { max-width: none; max-height: none; width: ${safeWidth}px; height: ${safeHeight}px; }`;
 
-	const slidePages = svgs
-		.map((svg, i) => {
-			// Belt-and-suspenders: the structural allow/deny-list guard runs
-			// first, then DOMPurify's SVG profile actually transforms the
-			// markup (stripping `<script>`/`<foreignObject>`/event handlers/
-			// `javascript:` URIs) before it is spliced in, rather than merely
-			// gating the raw, untransformed string behind a boolean check.
-			const safeSvg = sanitizeSlideSvg(svg, safeWidth, safeHeight);
-			return `<section class="print-slide-page" aria-label="Slide ${i + 1}">
-  ${safeSvg}
-</section>`;
-		})
+	const slidePages = pages
+		.map(
+			(page, i) => `<section class="print-slide-page" aria-label="Slide ${i + 1}">
+  ${page}
+</section>`,
+		)
 		.join('\n');
 
 	return `<!doctype html>

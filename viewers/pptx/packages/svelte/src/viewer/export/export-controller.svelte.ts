@@ -26,7 +26,7 @@ import type { PptxData, PptxSlide } from 'pptx-viewer-core';
 import type { Translator } from '../../i18n/translator';
 import type { ExportGifOptions } from './export-gif';
 import { exportSlidesToGifBlob } from './export-gif';
-import type { OpenPrintWindow, PrintOptions } from './export-print';
+import type { OpenPrintWindow, PrintDeps, PrintOptions } from './export-print';
 import { printSlides } from './export-print';
 import type { ExportVideoOptions } from './export-video';
 import { exportSlidesToWebmBlob } from './export-video';
@@ -98,6 +98,8 @@ export interface ExportControllerDeps {
 	) => Promise<RasterizeElementTilesResult>;
 	/** Print-surface opener override; see `export-print.ts` for the default. */
 	openPrintWindow?: OpenPrintWindow;
+	/** Opens the surface inside the click and prints the document later; replaces `openPrintWindow`. */
+	openPendingPrint?: PrintDeps['openPendingPrint'];
 	/** Base file name (without extension) for downloads. Defaults to `presentation`. */
 	fileName?: string;
 	/** Live presentation data for the deck-JSON export; undefined before a load. */
@@ -375,6 +377,7 @@ export class ExportController {
 					rasterizeSlide: (index, scaleMultiplier) =>
 						this.#deps.rasterizeSlide(index, scaleMultiplier),
 					openPrintWindow: this.#deps.openPrintWindow,
+					openPendingPrint: this.#deps.openPendingPrint,
 					getIncludeHiddenSlides: this.#deps.getIncludeHiddenSlides,
 					getPrintHighQuality: this.#deps.getPrintHighQuality,
 					getHandoutMaster: () => this.#deps.getDeckData?.()?.handoutMaster,

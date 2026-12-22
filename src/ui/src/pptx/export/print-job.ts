@@ -31,7 +31,8 @@ import {
 } from './print-document';
 import type { PrintOrientation, PrintSettings, PrintSlideRange, PrintWhat } from './print-document';
 import { collectPrintFontFaceCss } from '../render/print-font-face-css';
-import { buildPrintDocument, sanitizePixelDimension } from './svg-print';
+import { assemblePrintDocument, buildPrintDocument, sanitizePixelDimension } from './svg-print';
+import type { PrintDocumentOptions, SafeSlideSvg } from './svg-print';
 
 /**
  * The confirmed print settings: any subset, an `undefined` field meaning its
@@ -250,16 +251,48 @@ export function buildVectorPrintJobDocument(
 	size: PrintJobSlideSize,
 	fontFaceCss: string = collectPrintFontFaceCss(svgs),
 ): string {
-	const pages = plan.settings.frameSlides
+	return buildPrintDocument(
+		vectorPages(plan, svgs, size),
+		size.width,
+		size.height,
+		vectorOptions(plan, title, fontFaceCss),
+	);
+}
+
+/** {@link buildVectorPrintJobDocument} for pages that went through `sanitizeSlideSvg` already. */
+export function assembleVectorPrintJobDocument(
+	plan: PrintJobPlan,
+	title: string,
+	pages: readonly SafeSlideSvg[],
+	size: PrintJobSlideSize,
+): string {
+	return assemblePrintDocument(
+		vectorPages(plan, pages, size) as SafeSlideSvg[],
+		size.width,
+		size.height,
+		vectorOptions(plan, title, collectPrintFontFaceCss(pages)),
+	);
+}
+
+/** The pages with the Frame Slides border, where it is asked for. */
+function vectorPages(plan: PrintJobPlan, svgs: readonly string[], size: PrintJobSlideSize) {
+	return plan.settings.frameSlides
 		? svgs.map((svg) => frameSlideSvg(svg, size.width, size.height))
 		: [...svgs];
-	return buildPrintDocument(pages, size.width, size.height, {
+}
+
+function vectorOptions(
+	plan: PrintJobPlan,
+	title: string,
+	fontFaceCss: string,
+): PrintDocumentOptions {
+	return {
 		title,
 		orientation: plan.orientation,
 		colorFilter: computeColorFilter(plan.settings.colorMode),
 		scaleToFit: plan.settings.scaleToFit ?? true,
 		fontFaceCss,
-	});
+	};
 }
 
 /**

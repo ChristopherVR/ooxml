@@ -171,7 +171,7 @@ print(
 	activeSlideIndex: number,
 	captureSlide: (index: number) => Promise<string | null>, // PNG data URL per slide
 	slideSize?: { width: number; height: number },
-): Promise<boolean>; // false when the popup was blocked or nothing to print
+): Promise<boolean>; // false when the window was blocked or closed, or nothing to print
 ```
 
 `PrintSettings` (shared shape, with `DEFAULT_PRINT_SETTINGS`): `printWhat`
@@ -181,8 +181,9 @@ print(
 (`'all' | 'current' | 'custom'`), `customRangeFrom`, `customRangeTo`. Slides print as vector SVG
 and the outline as HTML (no rasterisation); notes and handouts rasterise each selected slide via
 `captureSlide`. The optional last argument passes the deck's theme, table styles and fields to the
-vector pages. When a slide holds something the SVG would leave out, such as a linked picture, the
-slides are captured instead.
+vector pages. A slide that holds something the SVG would leave out, such as a linked picture,
+is captured through `captureSlide` as well; the other slides stay vector. Closing the waiting print
+window, or starting another print, stops the run.
 
 ## Progress and cancellation
 

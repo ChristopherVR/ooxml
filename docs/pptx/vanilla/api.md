@@ -467,6 +467,11 @@ interface PrintOptions extends Partial<PrintSettings> {
 	onProgress?: ExportProgress;
 	signal?: AbortSignal;
 	openPrintWindow?: (htmlDocument: string) => boolean; // OpenPrintWindow
+	openPendingPrint?: (preparingLabel: string) => {
+		print(htmlDocument: string): boolean;
+		cancel(): void;
+		signal?: AbortSignal; // aborts when the person closes the surface
+	} | null;
 }
 
 interface PrintSettings {
@@ -485,6 +490,11 @@ interface PrintSettings {
 The default opener uses `window.open`, which browsers typically only allow inside a user gesture:
 call `print()` from a click handler, or pass a custom `openPrintWindow` that writes into an iframe
 you own. When the popup is blocked the promise resolves `false`.
+
+`openPrintWindow` receives the finished document. For slides it is called inside the click, with
+charts drawn plainly and without table styles and field values; notes, handouts and decks that
+cannot be drawn that way reach it later, when a browser may block a window. `openPendingPrint` is
+called inside the click, before the document exists, and has neither limit.
 :::
 
 ### SVG export (standalone functions)

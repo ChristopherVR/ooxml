@@ -3,32 +3,22 @@
  * slides, notes, handouts, and outline layouts.
  *
  * What prints, through which path and under which window title is decided
- * once for every binding by the shared `planPrintJob`; this hook keeps only
- * its capture and its opener:
- * 1. **Vector slides**: the planned slides go through the core SVG exporter
- *    with the deck's own context (`vectorPrintDocument`), producing print
- *    output that stays sharp at any DPI, with no slide flicker. Falls back to
- *    the raster path when the export cannot draw them.
- * 2. **Raster** (notes pages, handouts, and the vector fallback): each planned
- *    slide is shown on the live stage and captured via html2canvas as a PNG
- *    data URL.
- * 3. **Outline**: text only.
+ * once for every binding by the shared `planPrintJob`, and the shared
+ * `runPrintJob` draws the slides (or captures the ones it cannot draw in full)
+ * and opens the window. This hook keeps only its capture: a slide is shown on
+ * the live stage and captured via html2canvas as a PNG data URL.
  */
 import {
-	buildOutlinePrintJobDocument,
-	buildRasterPrintJobDocument,
-	finishPrintWindow,
+	isExportAbortError,
 	linkedContentView,
-	openPendingPrintWindow,
-	openPrintWindow,
 	planPrintJob,
 	printJobRasterFallback,
 	resolveImageResolutionScale,
-	vectorPrintDocument,
+	runPrintJob as runSharedPrintJob,
 } from 'ooxml-ui/pptx';
-import type { PrintJobPlan, VectorPrintContext } from 'ooxml-ui/pptx';
+import type { VectorPrintContext } from 'ooxml-ui/pptx';
 import type { PptxData, PptxElement, PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 import type { PrintSettings } from '../components/print-dialog-types';
@@ -73,9 +63,6 @@ export interface PrintHandlersResult {
 	setIsPrintDialogOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-const BLOCKED_WARNING =
-	'[PowerPointViewer] Print window was blocked by the browser. Allow popups for this site to print.';
-
 /* ------------------------------------------------------------------ */
 /*  Hook                                                               */
 /* ------------------------------------------------------------------ */
@@ -84,6 +71,9 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 	const { slides, activeSlideIndex, canvasStageRef, setActiveSlideIndex, canvasSize } = input;
 	const handoutMaster = input.handoutMaster ?? input.pptxData?.handoutMaster;
 	const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
+	/** The print in progress; a new one, or the end of the viewer, stops it. */
+	const runningRef = useRef<AbortController | undefined>(undefined);
+	useEffect(() => () => runningRef.current?.abort(), []);
 	const { t } = useTranslation();
 	const viewerOptions = useViewerOptionsContext();
 	// Options > Advanced > "High quality" raster scale for the capture path,
@@ -113,82 +103,46 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 			includeHiddenSlides: viewerOptions.advanced.printHiddenSlides,
 		});
 
-	const title = (job: PrintJobPlan): string => t(job.title.key, job.title.params);
-
-	/**
-	 * Captures each planned slide on the live stage and writes the document
-	 * into `printWindow` (opened before the first await, see
-	 * `openPendingPrintWindow`). Not flicker-free: each slide is shown in turn,
-	 * and the slide on screen before is restored.
-	 */
-	const runRasterPrint = async (printWindow: Window, job: PrintJobPlan, deck: PptxSlide[]) => {
-		try {
-			if (!canvasStageRef.current) {
-				printWindow.close();
-				return;
-			}
-			const captures = await captureSlidesAsPngDataUrls(
-				canvasStageRef,
-				job.slideIndices,
-				setActiveSlideIndex,
-				activeSlideIndex,
-				{ scale: printRasterScale },
-			);
-			if (captures.length === 0) {
-				printWindow.close();
-				return;
-			}
-			finishPrintWindow(
-				printWindow,
-				buildRasterPrintJobDocument(job, title(job), captures, deck, handoutMaster),
-			);
-		} catch (err) {
-			console.error('[PowerPointViewer] Print layout failed:', err);
-			printWindow.close();
-		}
-	};
-
-	/** Opens a finished document in one call (no await happened since the click). */
-	const openNow = (html: string) => {
-		if (!openPrintWindow(html)) {
-			console.warn(BLOCKED_WARNING);
-		}
-	};
-
-	/**
-	 * Runs a planned job. The outline is assembled and opened in one call;
-	 * slides open a placeholder window first, still inside the click, since
-	 * drawing or capturing them awaits.
-	 */
+	/** Runs a planned job; called inside the click, before any await, so its window can open. */
 	const runPrintJob = async (settings: PrintSettings, vector: boolean) => {
 		setIsPrintDialogOpen(false);
 		const deck = deckSlides();
-		const job = plan(settings, deck);
-		if (!job.ok) {
+		const planned = plan(settings, deck);
+		if (!planned.ok) {
 			return;
 		}
-		if (job.output === 'outline') {
-			openNow(buildOutlinePrintJobDocument(job, title(job), deck));
-			return;
+		const job = vector ? planned : printJobRasterFallback(planned);
+		runningRef.current?.abort();
+		const running = new AbortController();
+		runningRef.current = running;
+		try {
+			await runSharedPrintJob(job, {
+				title: t(job.title.key, job.title.params),
+				preparingLabel: t('pptx.print.preparingToPrint'),
+				deck: { ...input.printContext, slides: deck, size: canvasSize },
+				// Not flicker-free: the slide is shown, and the one on screen before is restored.
+				capture: async (slideIndex) => {
+					if (!canvasStageRef.current) {
+						return undefined;
+					}
+					const [capture] = await captureSlidesAsPngDataUrls(
+						canvasStageRef,
+						[slideIndex],
+						setActiveSlideIndex,
+						activeSlideIndex,
+						{ scale: printRasterScale },
+					);
+					return capture?.dataUrl;
+				},
+				surface: 'window',
+				handoutMaster,
+				signal: running.signal,
+			});
+		} catch (err) {
+			if (!isExportAbortError(err)) {
+				console.error('[PowerPointViewer] Print layout failed:', err);
+			}
 		}
-		const printWindow = openPendingPrintWindow(t('pptx.print.preparingToPrint'));
-		if (!printWindow) {
-			console.warn(BLOCKED_WARNING);
-			return;
-		}
-		const html =
-			vector && job.output === 'vector'
-				? await vectorPrintDocument(job, title(job), {
-						...input.printContext,
-						slides: deck,
-						size: canvasSize,
-					})
-				: undefined;
-		if (html !== undefined) {
-			finishPrintWindow(printWindow, html);
-			return;
-		}
-		await runRasterPrint(printWindow, printJobRasterFallback(job), deck);
 	};
 
 	/** Single entry point for the "Print" button inside `PrintDialog`. */

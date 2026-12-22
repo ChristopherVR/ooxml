@@ -18,7 +18,19 @@
  */
 import DOMPurify from 'dompurify';
 
-type Purify = { sanitize?: (dirty: string, cfg?: Record<string, unknown>) => string };
+/** One attribute under inspection (DOMPurify's `uponSanitizeAttribute`). */
+export interface SanitizedAttribute {
+	attrName: string;
+	attrValue: string;
+	forceKeepAttr?: boolean | undefined;
+}
+type AttributeHook = (node: Element, attribute: SanitizedAttribute) => void;
+
+type Purify = {
+	sanitize?: (dirty: string, cfg?: Record<string, unknown>) => string;
+	addHook?: (entryPoint: 'uponSanitizeAttribute', hook: AttributeHook) => void;
+	removeHook?: (entryPoint: 'uponSanitizeAttribute', hook: AttributeHook) => void;
+};
 
 function purifyFn(): Purify['sanitize'] | undefined {
 	const purify = DOMPurify as unknown as Purify;
@@ -31,8 +43,24 @@ export function sanitizeMarkupOrRaw(markup: string, config: Record<string, unkno
 	return sanitize ? sanitize(markup, config) : markup;
 }
 
-/** Sanitise `markup`; outside a DOM, returns `''` (fail closed). */
-export function sanitizeMarkupOrEmpty(markup: string, config: Record<string, unknown>): string {
+/**
+ * Sanitise `markup`; outside a DOM, returns `''` (fail closed). `inspect` sees every attribute as
+ * the parser read it, which no search of the text can promise.
+ */
+export function sanitizeMarkupOrEmpty(
+	markup: string,
+	config: Record<string, unknown>,
+	inspect?: AttributeHook,
+): string {
 	const sanitize = purifyFn();
-	return sanitize ? sanitize(markup, config) : '';
+	if (!sanitize) return '';
+	if (!inspect) return sanitize(markup, config);
+	// Hooks are shared by the whole page; `sanitize` is synchronous, so nothing else runs under it.
+	const purify = DOMPurify as unknown as Purify;
+	purify.addHook?.('uponSanitizeAttribute', inspect);
+	try {
+		return sanitize(markup, config);
+	} finally {
+		purify.removeHook?.('uponSanitizeAttribute', inspect);
+	}
 }

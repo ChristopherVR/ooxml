@@ -1,17 +1,12 @@
 import {
-	buildOutlinePrintJobDocument,
-	buildRasterPrintJobDocument,
 	DEFAULT_VIEWER_OPTIONS,
-	finishPrintWindow as finishPendingPrintWindow,
-	openPendingPrintWindow,
-	openPrintWindow as sharedOpenPrintWindow,
+	isExportAbortError,
 	planPrintJob,
-	printJobRasterFallback,
-	vectorPrintDocument,
+	runPrintJob,
 } from 'ooxml-ui/pptx';
-import type { PrintJobCapture, PrintJobPlan, VectorPrintContext } from 'ooxml-ui/pptx';
+import type { HostPrintOpeners, VectorPrintContext } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
-import { inject, ref } from 'vue';
+import { getCurrentScope, inject, onScopeDispose, ref } from 'vue';
 import type { Ref } from 'vue';
 
 import type { PrintSettings } from '../components/print-dialog-types';
@@ -22,17 +17,16 @@ import { ViewerOptionsKey } from './useViewerOptionsStore';
 /**
  * usePrint: print-dialog state + the print-with-settings flow for the Vue
  * viewer. What prints, through which path and under which (translated) window
- * title is decided by the shared `planPrintJob`; this composable keeps only
- * its capture and its opener. Direct slide printing uses core SVG output
- * (captured instead when the export cannot draw a slide); notes and handouts use the DOM
- * raster path.
+ * title is decided by the shared `planPrintJob`, and the shared `runPrintJob`
+ * draws or captures the slides and opens the window; this composable keeps
+ * only its capture.
  *
  * The DOM-touching pieces are injected so the composable is unit-testable with
  * mocks, exactly like `useExport` injects `rasterizeSlide`:
  *  - `rasterizeSlide(index)` rasterises one slide to a canvas (the host owns the
  *    off-screen `SlideStage` + `html2canvas-pro` integration).
- *  - `openPrintWindow(html)` opens a print window for a full HTML document. A
- *    default implementation (`window.open` → write → print) is supplied.
+ *  - `openPrintWindow(html)` or `openPendingPrint(label)` opens a print surface of
+ *    the host; a window is opened by default.
  */
 
 /**
@@ -60,6 +54,8 @@ export interface UsePrintOptions {
 	slideSize?: Ref<CanvasSize>;
 	/** Override the print-window opener (defaults to a `window.open` impl). */
 	openPrintWindow?: OpenPrintWindow;
+	/** Opens the surface inside the click and prints the document later; replaces `openPrintWindow`. */
+	openPendingPrint?: HostPrintOpeners['openPendingPrint'];
 	/**
 	 * The deck's handout master, consumed for its background, header/footer/
 	 * date/page-number placeholders, and (when authored) positioned slide
@@ -83,26 +79,8 @@ export interface UsePrintResult {
 	print: (settings: PrintSettings) => Promise<void>;
 }
 
-/**
- * Default print-window opener: writes a full HTML doc and calls `print()`.
- * Delegates to the shared `openPrintWindow` (this composable used to carry
- * its own copy that passed `noopener` to `window.open`, which made Chrome
- * return `null` from the call even though the tab genuinely opened, so this
- * always read as "popup blocked" and left a stray blank tab with nothing
- * ever written into it - see `pptx-viewer-shared`'s `print-window.ts` for
- * why `noopener` doesn't belong on a same-origin window the app fills
- * itself).
- */
-function defaultOpenPrintWindow(htmlDocument: string): boolean {
-	return sharedOpenPrintWindow(htmlDocument);
-}
-
 export function usePrint(options: UsePrintOptions): UsePrintResult {
 	const { slides, activeSlideIndex, rasterizeSlide } = options;
-	// A custom opener gets the complete document in one call, as documented;
-	// only the default `window.open` path gets the early-open popup-blocking
-	// fix (see `openPendingPrintWindow`), since it owns the window's timing.
-	const customOpenWindow = options.openPrintWindow;
 	const slideSize = options.slideSize ?? ref<CanvasSize>({ width: 960, height: 540 });
 	const t = useSafeTranslate();
 	const injectedViewerOptions = inject(ViewerOptionsKey, undefined);
@@ -120,64 +98,10 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 		isPrintDialogOpen.value = false;
 	}
 
-	const title = (plan: PrintJobPlan): string => t(plan.title.key, plan.title.params);
-
-	/**
-	 * Draw (or capture) each planned slide and hand the document to the opener. The
-	 * default opener grabs its window before the first await (see
-	 * `openPendingPrintWindow`), or the browser blocks it as a popup; a
-	 * host-supplied opener owns its own timing and gets the finished document.
-	 */
-	async function printSlides(plan: PrintJobPlan, slideList: PptxSlide[]): Promise<void> {
-		const pendingWindow = customOpenWindow
-			? undefined
-			: openPendingPrintWindow(t('pptx.print.preparingToPrint'));
-		if (!customOpenWindow && !pendingWindow) {
-			console.warn(
-				'[PowerPointViewer] Print window was blocked by the browser. Allow popups for this site to print.',
-			);
-			return;
-		}
-		const finish = (html: string): void => {
-			if (pendingWindow) {
-				finishPendingPrintWindow(pendingWindow, html);
-			} else {
-				customOpenWindow?.(html);
-			}
-		};
-		try {
-			if (plan.output === 'vector') {
-				const vector = await vectorPrintDocument(plan, title(plan), {
-					...options.printContext?.(),
-					slides: slideList,
-					size: slideSize.value,
-				});
-				if (vector !== undefined) {
-					finish(vector);
-					return;
-				}
-			}
-			const viewerOptions = injectedViewerOptions?.value ?? DEFAULT_VIEWER_OPTIONS;
-			// Options > Advanced > "High quality" raster scale, composed on top of
-			// the host's own baseline (2x * Options > Advanced > Image Size/Quality).
-			const printScaleMultiplier = viewerOptions.advanced.printHighQuality ? 2 : 1;
-			const captures: PrintJobCapture[] = [];
-			for (const slideIndex of plan.slideIndices) {
-				const canvas = await rasterizeSlide(slideIndex, printScaleMultiplier);
-				captures.push({ slideIndex, dataUrl: canvas.toDataURL('image/png') });
-			}
-			const html = buildRasterPrintJobDocument(
-				printJobRasterFallback(plan),
-				title(plan),
-				captures,
-				slideList,
-				options.handoutMaster?.value,
-			);
-			finish(html);
-		} catch (err) {
-			console.error('[PowerPointViewer] Print layout failed:', err);
-			pendingWindow?.close();
-		}
+	/** The print in progress; a new one, or the end of the viewer, stops it. */
+	let running: AbortController | undefined;
+	if (getCurrentScope()) {
+		onScopeDispose(() => running?.abort());
 	}
 
 	async function print(settings: PrintSettings): Promise<void> {
@@ -193,14 +117,28 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 		if (!plan.ok) {
 			return;
 		}
-		const openWindow = customOpenWindow ?? defaultOpenPrintWindow;
-
-		if (plan.output === 'outline') {
-			openWindow(buildOutlinePrintJobDocument(plan, title(plan), slideList));
-			return;
+		running?.abort();
+		running = new AbortController();
+		// Options > Advanced > "High quality" raster scale, composed on top of
+		// the host's own baseline (2x * Options > Advanced > Image Size/Quality).
+		const printScaleMultiplier = viewerOptions.advanced.printHighQuality ? 2 : 1;
+		try {
+			await runPrintJob(plan, {
+				title: t(plan.title.key, plan.title.params),
+				preparingLabel: t('pptx.print.preparingToPrint'),
+				deck: { ...options.printContext?.(), slides: slideList, size: slideSize.value },
+				capture: async (slideIndex) =>
+					(await rasterizeSlide(slideIndex, printScaleMultiplier)).toDataURL('image/png'),
+				surface: 'window',
+				host: options,
+				handoutMaster: options.handoutMaster?.value,
+				signal: running.signal,
+			});
+		} catch (err) {
+			if (!isExportAbortError(err)) {
+				console.error('[PowerPointViewer] Print layout failed:', err);
+			}
 		}
-
-		await printSlides(plan, slideList);
 	}
 
 	return { isPrintDialogOpen, openPrintDialog, closePrintDialog, print };

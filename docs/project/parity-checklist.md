@@ -4285,16 +4285,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and pattern text fills are drawn (`svg-effects.ts`), and an export stops at a time limit
       (`timeLimitMs`, five minutes by default) that is looked at between objects and inside long
       texts, so one slow object can pass it. The editors' vector print draws with the deck's context
-      and pictures in all five bindings and captures the slides instead when the export left
-      something out; `exportDeckSvgBlobs` does the same for files. The older per-slide file
+      and pictures in all five bindings (`runPrintJob`), and captures only the slides that would
+      lack something; `exportDeckSvgBlobs` draws files with the same context. A picture that
+      several slides show is written once and repeated with a `<use>` across the pages' SVG roots,
+      which no browser's print output has been checked for. A print draws up to 64 Mi characters
+      or two minutes and captures the slides after that. A host's own `openPrintWindow` gets slides
+      drawn inside the click, without table styles, field values and chart axes;
+      `openPendingPrint` lifts that. The older per-slide file
       functions (`exportSlideToSvg` and the like) still know only the slide, and a file from them
       names the `blob:` addresses of its pictures. All of this is written with tests that have not
       run yet, and was not compared with PowerPoint. Equations are drawn in SVG only: the headless
       PDF writes their stand-in text. The editor keeps its own copies of the table style borders and
       line end sizes. In a right-to-left table all three (editor, SVG and PDF) put `a:lnL` on the
       physical left of a cell and mirror the `left` and `right` lines of the table style, which was
-      not compared with PowerPoint.
-      Stretched slide picture backgrounds honour `a:srcRect` and
+      not compared with PowerPoint. Stretched slide picture backgrounds honour `a:srcRect` and
       signed destination `a:fillRect` bounds in SVG, including an explicit full-slide stretch with
       no insets or crop. Transparency is preserved. The CLI embeds package-local background bytes.
       Tiled PNG, JPEG, GIF and supported Windows BMP slide backgrounds repeat with authored scale,

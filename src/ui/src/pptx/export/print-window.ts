@@ -102,11 +102,19 @@ export function finishPrintWindow(printWindow: Window, htmlDocument: string): vo
 	printWindow.document.write(withoutScriptPolicy(htmlDocument));
 	printWindow.document.close();
 	printWindow.focus();
-	printWhenLoaded(printWindow);
+	printWhenLoaded(printWindow, printLoadWaitMs(htmlDocument.length));
 }
 
 /** How long to wait for the print window's `load` event before printing anyway. */
 export const PRINT_WINDOW_LOAD_FALLBACK_MS = 2000;
+/** The longest wait for `load`, however large the document. */
+const PRINT_WINDOW_LOAD_MAX_MS = 30_000;
+
+/** How long to wait for the `load` of a document: half a second more per million characters. */
+export function printLoadWaitMs(characters: number): number {
+	return Math.min(PRINT_WINDOW_LOAD_MAX_MS, PRINT_WINDOW_LOAD_FALLBACK_MS + characters / 2000);
+}
+
 /** How long a loaded print document may wait for its own `@font-face` faces. */
 export const PRINT_FONTS_WAIT_MS = 1500;
 
@@ -135,9 +143,12 @@ export function printWhenFontsReady(doc: Document | undefined, print: () => void
  * Print `printWindow` once its document has loaded (its pictures and fonts are in, which a fixed
  * delay did not guarantee, and iOS ignores a `print()` that runs before load), then close it after
  * printing. Prints once: on `load`, at once when the document is already complete, or after
- * {@link PRINT_WINDOW_LOAD_FALLBACK_MS} if `load` never fires.
+ * `waitMs` if `load` never fires.
  */
-export function printWhenLoaded(printWindow: Window): void {
+export function printWhenLoaded(
+	printWindow: Window,
+	waitMs: number = PRINT_WINDOW_LOAD_FALLBACK_MS,
+): void {
 	let printed = false;
 	const run = () => {
 		if (printed) return;
@@ -154,7 +165,7 @@ export function printWhenLoaded(printWindow: Window): void {
 		return;
 	}
 	printWindow.addEventListener('load', run, { once: true });
-	setTimeout(run, PRINT_WINDOW_LOAD_FALLBACK_MS);
+	setTimeout(run, waitMs);
 }
 
 /**

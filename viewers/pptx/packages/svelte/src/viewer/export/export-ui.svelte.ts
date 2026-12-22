@@ -21,7 +21,7 @@ import type { PrintOptions } from './export-print';
  * All percentage maths + status labels come from `pptx-viewer-shared`
  * (`export-progress.ts`) so every binding shows identical progress.
  *
- * PNG (single slide, fast) and print (opens its own surface) run without the
+ * PNG (single slide, fast) runs without the
  * modal; the menu trigger still disables via {@link exporting} while they run.
  */
 export interface ExportUiDeps {
@@ -190,9 +190,27 @@ export class ExportUiState {
 		}
 	}
 
-	/** Run the print flow (no modal; the print surface takes over). */
-	runPrint(options?: PrintOptions): void {
-		this.#deps.controller.print(options).catch((err: unknown) => this.#fail('Print', err));
+	/** Run the print flow with the progress modal wired; the print surface then takes over. */
+	async runPrint(options?: PrintOptions): Promise<void> {
+		if (this.exporting) {
+			return;
+		}
+		const abort = this.#begin(this.#t('pptx.print.preparingToPrint'));
+		try {
+			// Called before any await: a print window has to open inside the click.
+			await this.#deps.controller.print({
+				...options,
+				signal: abort.signal,
+				onProgress: (current, total) => {
+					this.progress = slideProgressPercent(current, total);
+					this.status = slideStatusLabel(this.#t('pptx.export.rendering'), current, total);
+				},
+			});
+		} catch (err) {
+			this.#fail('Print', err);
+		} finally {
+			this.#end();
+		}
 	}
 
 	/** Cancel the in-flight export (aborts the loop, closes the modal). */

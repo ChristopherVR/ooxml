@@ -2,9 +2,8 @@
  * PrintService: print orchestration for the Angular viewer.
  *
  * The shared print job plan (`planPrintJob` in `ooxml-ui/pptx`) decides what
- * prints, through which path and under which window title, and assembles the
- * document. Direct slide printing uses core SVG output; notes and handouts
- * retain the DOM raster path.
+ * prints, through which path and under which window title, and the shared
+ * `runPrintJob` draws or captures the slides and opens the window.
  *
  * Slide capture is decoupled from rendering: the host viewer passes a
  * `captureSlide(index)` callback that flips the live stage to `index` and
@@ -19,21 +18,16 @@
  * `@Component({ providers: [PrintService] })`.
  */
 
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
 	DEFAULT_CANVAS_HEIGHT,
 	DEFAULT_CANVAS_WIDTH,
-	buildOutlinePrintJobDocument,
-	buildRasterPrintJobDocument,
-	finishPrintWindow,
-	openPendingPrintWindow,
-	openPrintWindow,
+	isExportAbortError,
 	planPrintJob,
-	printJobRasterFallback,
-	vectorPrintDocument,
+	runPrintJob,
 } from 'ooxml-ui/pptx';
-import type { PrintJobCapture, PrintJobPlan, VectorPrintContext } from 'ooxml-ui/pptx';
+import type { VectorPrintContext } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 
 import { DEFAULT_PRINT_SETTINGS, validatePrintSettings } from './print-helpers';
@@ -51,6 +45,12 @@ export type CaptureSlideFn = (index: number) => Promise<string | null>;
 export class PrintService {
 	private readonly translate = inject(TranslateService);
 	private readonly customization = inject(ViewerCustomizationService, { optional: true });
+	/** The print in progress; a new one, or the end of the viewer, stops it. */
+	private running: AbortController | undefined;
+
+	constructor() {
+		inject(DestroyRef, { optional: true })?.onDestroy(() => this.running?.abort());
+	}
 
 	/** Whether the print dialog is currently open. */
 	readonly isDialogOpen = signal(false);
@@ -83,14 +83,14 @@ export class PrintService {
 	/**
 	 * Run the full print flow for the given settings. What prints, through
 	 * which path and under which window title is decided by the shared
-	 * `planPrintJob`; this service keeps only its capture and its opener.
+	 * `planPrintJob`; the shared `runPrintJob` does the rest.
 	 *
 	 * Outline and full-page slides need no rasterisation (the slides are core
-	 * SVG; they are captured instead when the export cannot draw one). Notes and
-	 * handouts call `captureSlide` sequentially and skip slides that fail.
+	 * SVG; one that the export cannot draw in full is captured instead). Notes and
+	 * handouts call `captureSlide` sequentially and skip slides without a capture.
 	 *
-	 * @returns `true` if a print window was opened, `false` if blocked (popup
-	 *          blocker) or there was nothing to print.
+	 * @returns `true` if the document went to a print window, `false` if that was
+	 *          blocked or closed, or there was nothing to print.
 	 */
 	async print(
 		rawSettings: PrintSettings,
@@ -119,77 +119,23 @@ export class PrintService {
 		if (!plan.ok) {
 			return false;
 		}
-		const title = this.translate.instant(plan.title.key, plan.title.params);
-
-		if (plan.output === 'outline') {
-			return this._open(buildOutlinePrintJobDocument(plan, title, slides));
-		}
-		// Drawing and capturing both await, so the print window has to be opened
-		// NOW, or the browser silently blocks it as a popup the instant the call
-		// stack leaves the click's user gesture (see `openPendingPrintWindow`).
-		const pendingWindow = openPendingPrintWindow(
-			this.translate.instant('pptx.print.preparingToPrint'),
-		);
-		if (!pendingWindow) {
-			return false;
-		}
-		if (plan.output === 'vector') {
-			const html = await vectorPrintDocument(plan, title, { ...context, slides, size: slideSize });
-			if (html !== undefined) {
-				finishPrintWindow(pendingWindow, html);
-				return true;
+		this.running?.abort();
+		this.running = new AbortController();
+		try {
+			return await runPrintJob(plan, {
+				title: this.translate.instant(plan.title.key, plan.title.params),
+				preparingLabel: this.translate.instant('pptx.print.preparingToPrint'),
+				deck: { ...context, slides, size: slideSize },
+				capture: captureSlide,
+				surface: 'window',
+				handoutMaster,
+				signal: this.running.signal,
+			});
+		} catch (error) {
+			if (isExportAbortError(error)) {
+				return false;
 			}
+			throw error;
 		}
-		return this._printCaptured(
-			pendingWindow,
-			printJobRasterFallback(plan),
-			title,
-			slides,
-			captureSlide,
-			handoutMaster,
-		);
-	}
-
-	/** Capture the plan's slides one by one to PNG data URLs and print them. */
-	private async _printCaptured(
-		pendingWindow: Window,
-		plan: PrintJobPlan,
-		title: string,
-		slides: PptxSlide[],
-		captureSlide: CaptureSlideFn,
-		handoutMaster: PptxHandoutMaster | undefined,
-	): Promise<boolean> {
-		const captures: PrintJobCapture[] = [];
-		for (const slideIndex of plan.slideIndices) {
-			const dataUrl = await captureSlide(slideIndex);
-			if (dataUrl) {
-				captures.push({ slideIndex, dataUrl });
-			}
-		}
-
-		if (captures.length === 0) {
-			pendingWindow.close();
-			return false;
-		}
-		finishPrintWindow(
-			pendingWindow,
-			buildRasterPrintJobDocument(plan, title, captures, slides, handoutMaster),
-		);
-		return true;
-	}
-
-	/* ---------------------------------------------------------------- */
-	/*  Internal: print-window side effects (DOM only)                  */
-	/* ---------------------------------------------------------------- */
-
-	/**
-	 * Open a print window, write the document, focus, and trigger printing, all
-	 * in one synchronous call. Used by the outline path, which never
-	 * `await`s before this point so the window is never at risk of being popup
-	 * blocked -- no need for the placeholder-then-real-document split the
-	 * slides need (see `openPendingPrintWindow`/`finishPrintWindow`).
-	 */
-	private _open(htmlDocument: string): boolean {
-		return openPrintWindow(htmlDocument);
 	}
 }

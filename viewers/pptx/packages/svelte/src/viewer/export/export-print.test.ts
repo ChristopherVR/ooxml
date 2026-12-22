@@ -240,6 +240,17 @@ describe('printSlides', () => {
 		warn.mockRestore();
 	});
 
+	it('stops at an abort without opening anything', async () => {
+		const abort = new AbortController();
+		const harness = make();
+		const onProgress = vi.fn(() => abort.abort());
+		await expect(
+			printSlides(harness.deps, { printWhat: 'notes', signal: abort.signal, onProgress }),
+		).rejects.toMatchObject({ name: 'AbortError' });
+		expect(harness.rasterizeSlide).not.toHaveBeenCalled();
+		expect(harness.openPrintWindow).not.toHaveBeenCalled();
+	});
+
 	it('opens nothing for an outline of hidden slides only', async () => {
 		const hidden = SLIDES.map((slide) => ({ ...slide, hidden: true }));
 		const harness = make({ getSlides: () => hidden });
