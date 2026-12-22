@@ -23,10 +23,12 @@ describe('reorderChartDataSeries', () => {
 			chartType: 'bar',
 			categories: [],
 			series: ['A', 'B', 'C'].map((name) => ({ name, values: [] })),
+			style: { legendEntries: [{ index: 1, deleted: true }, { index: 5 }] },
 			elementFormats: { chartArea: { a: 1 }, 'series:1': { b: 1 }, 'dataLabels:2': { c: 1 } },
 		} as unknown as PptxChartData;
 		reorderChartDataSeries(chart, [0, 2, 1]);
 		expect(chart.series.map(({ name }) => name)).toEqual(['A', 'C', 'B']);
+		expect(chart.style?.legendEntries).toEqual([{ index: 2, deleted: true }, { index: 5 }]);
 		expect(chart.elementFormats).toEqual({
 			chartArea: { a: 1 },
 			'series:2': { b: 1 },

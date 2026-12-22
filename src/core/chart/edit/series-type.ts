@@ -1,6 +1,6 @@
 import type { ChartAxis, ChartPlotGroup, ChartSpace } from '../model';
 import type { ChartSpaceSeries } from '../model-series';
-import { assignOrDelete, chartSeriesEntryAt, editChartSpace } from './draft';
+import { assignOrDelete, chartSeriesEntryAt, chartSpaceSeries, editChartSpace } from './draft';
 import { setChartType, type ChartTypeTarget } from './type';
 import { convertChartAxis, defaultChartAxes, rotatedAxisPosition } from './type-axes';
 
@@ -44,6 +44,28 @@ function loadedGroupOrigins(
 	};
 }
 
+/** The series in the order the legend lists them: group by group, each by `c:order`. */
+function legendOrder(groups: readonly ChartPlotGroup[]): ChartSpaceSeries[] {
+	return groups.flatMap(({ series }) =>
+		series.every((item) => item.order !== undefined)
+			? [...series].sort((a, b) => a.order! - b.order!)
+			: series,
+	);
+}
+
+/**
+ * The series of `space` in the order its legend listed them before the edits, which `c:legendEntry`
+ * counts in. The edits keep flattened positions, so each stands where `loaded` has it.
+ */
+function listedSeries(space: ChartSpace, loaded: ChartSpace | undefined): ChartSpaceSeries[] {
+	const flat = chartSpaceSeries(space);
+	const was = loaded ? chartSpaceSeries(loaded) : [];
+	if (was.length !== flat.length || was.some(({ index }, at) => index !== flat[at]!.index))
+		return flat;
+	const positions = new Map(was.map((series, at) => [series, at]));
+	return legendOrder(loaded!.plotArea.groups).map((series) => flat[positions.get(series)!]!);
+}
+
 /**
  * The plot area with every group that differs from an earlier one only in its series joined into
  * it. Office writes one group per type, settings and axis pair, and PowerPoint draws two column
@@ -55,10 +77,14 @@ function loadedGroupOrigins(
  * With `loaded`, the chart before the edits, groups that chart kept apart despite equal settings
  * stay apart, while the parts an edit split one of them into join again; and each group lists its
  * series by `c:order` again: a series converted back was added at the end.
+ *
+ * `c:legendEntry` names an entry by its position in the legend, so an override of a series that
+ * moves follows it. Entries past the series (trendlines) keep their index.
  */
 export function joinChartGroups(space: ChartSpace, loaded?: ChartSpace): ChartSpace {
 	const originOf = loadedGroupOrigins(loaded);
 	return editChartSpace(space, (draft) => {
+		const listed = listedSeries(draft, loaded);
 		const groups: ChartPlotGroup[] = [];
 		/** The groups kept so far by settings; more than one only when `loaded` kept them apart. */
 		const kept = new Map<string, { group: ChartPlotGroup; origin: LoadedGroup | undefined }[]>();
@@ -84,6 +110,13 @@ export function joinChartGroups(space: ChartSpace, loaded?: ChartSpace): ChartSp
 				if (series.every((item) => item.order !== undefined))
 					series.sort((a, b) => a.order! - b.order!);
 		draft.plotArea.groups = groups;
+		if (!draft.legend?.entries.length) return;
+		const now = new Map(legendOrder(groups).map((series, at) => [series, at]));
+		for (const entry of draft.legend.entries) {
+			const series = entry.index === undefined ? undefined : listed[entry.index];
+			const at = series && now.get(series);
+			if (at !== undefined) entry.index = at;
+		}
 	});
 }
 

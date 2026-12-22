@@ -213,6 +213,22 @@ describe('one series combo type changes', () => {
 		expect(back.plotArea.groups).toHaveLength(1);
 		expect(chartSeriesEntries(back).map((entry) => entry.series.order)).toEqual([0, 1, 2]);
 	});
+	it('moves legend entry overrides with the series they name', () => {
+		const source = threeColumns('clustered');
+		source.legend = {
+			entries: [
+				{ index: 1, deleted: true },
+				{ index: 3, deleted: true },
+			],
+		};
+		const entries = (space: typeof source) => space.legend!.entries.map(({ index }) => index);
+		const joined = joinChartGroups(setChartSeriesType(source, 1, { kind: 'line' }), source);
+		// B is listed last now; entry 3 belongs to no series (a trendline) and stays.
+		expect(chartSeriesEntries(joined).map(({ series }) => series.index)).toEqual([0, 2, 1]);
+		expect(entries(joined)).toEqual([2, 3]);
+		const back = joinChartGroups(setChartSeriesType(joined, 2, { kind: 'bar' }), joined);
+		expect(entries(back)).toEqual([1, 3]);
+	});
 	it('keeps groups the loaded chart already had apart', () => {
 		const source = columnChart();
 		const [group] = source.plotArea.groups;

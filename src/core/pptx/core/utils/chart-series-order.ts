@@ -34,12 +34,23 @@ export function movedSeriesOrder(
 	return order.some((at, position) => at !== position) ? order : undefined;
 }
 
-/** Puts the series of `chart`, and the format records that name them by position, in `order`. */
+/**
+ * Puts the series of `chart`, and the format records and legend entries that name them by position,
+ * in `order`.
+ */
 export function reorderChartDataSeries(chart: PptxChartData, order: readonly number[]): void {
 	if (order.length !== chart.series.length) return;
 	chart.series = order.map((at) => chart.series[at]!);
-	if (!chart.elementFormats) return;
 	const moved = new Map(order.map((from, to) => [from, to]));
+	if (chart.style?.legendEntries)
+		chart.style = {
+			...chart.style,
+			legendEntries: chart.style.legendEntries.map((entry) => ({
+				...entry,
+				index: moved.get(entry.index) ?? entry.index,
+			})),
+		};
+	if (!chart.elementFormats) return;
 	chart.elementFormats = Object.fromEntries(
 		Object.entries(chart.elementFormats).map(([key, format]) => {
 			const target = parseChartFormatTargetKey(key);

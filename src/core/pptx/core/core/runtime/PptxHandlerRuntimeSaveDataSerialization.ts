@@ -1446,6 +1446,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			(serializedBaseline
 				? chartWorkbookDataSignature(chartDataFromBaseline(serializedBaseline))
 				: undefined);
+		// The data takes the order the part writes its series in before anything below pairs the two by
+		// position: fresh ranges give each series the part's `c:idx`, and a pending workbook write
+		// keeps the data as edited, so the next save addresses its series by position too.
+		if (seriesOrder) reorderChartDataSeries(chartData, seriesOrder);
 		const retry = workbookBaseline?.retry;
 		const previousXml = await this.zip.file(chartPartPath)?.async('string');
 		const dataChanged = retry !== undefined || signature !== previousSignature;
@@ -1500,9 +1504,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			});
 		}
 		this.zip.file(chartPartPath, xml);
-		// The data describes the part from here on, whether or not it is read back below: a pending
-		// workbook write keeps it as edited, and the next save addresses its series by position.
-		if (seriesOrder) reorderChartDataSeries(chartData, seriesOrder);
 		if (!this.chartWorkbookDataBaselines.get(chartPartPath)?.retry) {
 			if (seriesOrder)
 				this.chartWorkbookDataBaselines.set(chartPartPath, {

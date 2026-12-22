@@ -25,8 +25,8 @@ async function valuesByIndex(handler: PptxHandler, slides: PptxSlide[]) {
 	);
 }
 
-/** A stacked column chart with three series whose workbook write-back cannot land. */
-async function chartWithPendingWorkbook() {
+/** A stacked column chart with three series, loaded from a file with its workbook. */
+async function loadedChart() {
 	const { handler, data, createSlide } = await PresentationBuilder.create();
 	const slide = createSlide('Blank')
 		.addChart(
@@ -48,9 +48,15 @@ async function chartWithPendingWorkbook() {
 	const loader = new PptxHandler();
 	const bytes = await handler.save(data.slides);
 	const { slides } = await loader.load(bytes.slice().buffer as ArrayBuffer);
-	const chart = chartOf(slides);
+	return { handler: loader, slides, chart: chartOf(slides) };
+}
+
+/** The same chart with a workbook its write-back cannot land in. */
+async function chartWithPendingWorkbook() {
+	const loaded = await loadedChart();
+	const { chart } = loaded;
 	chart.externalData = { ...chart.externalData!, targetPath: '../embeddings/Missing.xlsx' };
-	return { handler: loader, slides, chart };
+	return loaded;
 }
 
 describe('joined chart groups while a workbook write is pending', () => {
@@ -66,5 +72,24 @@ describe('joined chart groups while a workbook write is pending', () => {
 
 		chart.series.find(({ name }) => name === 'B')!.values = [30, 40];
 		expect(await valuesByIndex(handler, slides)).toEqual({ 0: [10, 20], 1: [30, 40], 2: [5, 6] });
+	});
+
+	it('gives each series its own index when the joining save also moves the data to new ranges', async () => {
+		const { handler, slides, chart } = await loadedChart();
+		chart.series.find(({ name }) => name === 'B')!.seriesChartType = 'line';
+		// More categories than the bounded ranges hold: the save writes the data to a new sheet.
+		chart.categories = [...chart.categories, 'East'];
+		for (const [at, series] of chart.series.entries()) series.values = [...series.values, 7 + at];
+		await handler.save(slides);
+		expect(chart.series.map(({ name, idx }) => [name, idx])).toEqual([
+			['A', 0],
+			['C', 2],
+			['B', 1],
+		]);
+		expect(await valuesByIndex(handler, slides)).toEqual({
+			0: [1, 2, 7],
+			1: [3, 4, 8],
+			2: [5, 6, 9],
+		});
 	});
 });
