@@ -15,7 +15,13 @@ import {
 	setDialogOpen,
 } from './dialog-shell';
 import type { FormatDialog } from './font-dialog';
-import { applyPictureLook, chosenPicture, settingsOf, untouchedImage } from './picture-look';
+import {
+	applyPictureLook,
+	chosenPicture,
+	hasForeignLayer,
+	settingsOf,
+	untouchedImage,
+} from './picture-look';
 import type { PictureLookDialogHost } from './picture-look-dialog';
 import { lookString, lookStrings, type LookStringKey } from './picture-look-strings';
 
@@ -108,7 +114,7 @@ export function createPictureRemovalDialog(host: PictureLookDialogHost): FormatD
 		cancel.focus();
 		if (!original) {
 			for (const node of surface.nodes) node.hidden = true;
-			status.textContent = t('rasterOnly');
+			status.textContent = t(hasForeignLayer(chosen.image) ? 'wordLayer' : 'rasterOnly');
 			return;
 		}
 		status.textContent = t('processing');

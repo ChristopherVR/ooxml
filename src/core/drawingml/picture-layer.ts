@@ -233,13 +233,22 @@ export function writePictureLayer(
 	list.appendChild(extension);
 }
 
+const holdsLayer = (
+	effect: DrawingPictureEffect,
+): effect is DrawingPictureEffect & { sourceXml: string } =>
+	(effect.kind === 'artistic' || effect.kind === 'unsupported') &&
+	Boolean(effect.sourceXml?.includes('imgProps'));
+
+/** Whether the source markup of `effects` names an untouched image, readable here or not. */
+export const keepsPictureLayer = (effects: readonly DrawingPictureEffect[]): boolean =>
+	effects.some(holdsLayer);
+
 /** `effects` without the layer their extension list names, for a picture that gets another image. */
 export function withoutPictureLayer(
 	effects: readonly DrawingPictureEffect[],
 ): DrawingPictureEffect[] {
 	return effects.flatMap((effect) => {
-		const extensions = effect.kind === 'artistic' || effect.kind === 'unsupported';
-		if (!extensions || !effect.sourceXml?.includes('imgProps')) return [effect];
+		if (!holdsLayer(effect)) return [effect];
 		const list = parseXml(effect.sourceXml).documentElement;
 		if (list.localName !== 'extLst') return [effect];
 		return dropImageProps(list)

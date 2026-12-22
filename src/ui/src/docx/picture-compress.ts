@@ -12,6 +12,7 @@ import {
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import { trackChangesPluginKey, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { keepsPictureLayer } from 'ooxml-core/drawingml';
 import {
 	compressPictureBytes,
 	pictureTargetPixels,
@@ -108,6 +109,10 @@ function isCompressible(image: InlineImage): boolean {
 		isPlainStretch(image)
 	);
 }
+
+/** Whether the picture has an original kept beside it (its own look or one from Word). */
+export const keepsOriginal = ({ pictureFill }: InlineImage): boolean =>
+	Boolean(pictureFill?.layer) || keepsPictureLayer(pictureFill?.effects ?? []);
 
 /** The pictures a run covers: the selected one, or every picture of the part being edited. */
 export function pictureTargets(view: EditorView, onlyThisPicture: boolean): PictureTarget[] {

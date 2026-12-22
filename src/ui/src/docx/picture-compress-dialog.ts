@@ -13,10 +13,12 @@ import type { DocumentModel } from 'ooxml-core/docx';
 import type { FormatDialog } from './font-dialog';
 import type { EditorLocale } from './localization';
 import { canvasRasterCodec } from './canvas-raster-codec';
+import { pictureOf } from './picture-format-commands';
 import { refusalReason } from './picture-image-edit';
 import {
 	DEFAULT_COMPRESS_PPI,
 	compressPictures,
+	keepsOriginal,
 	outsidePictures,
 	pictureTargets,
 	planCompression,
@@ -38,6 +40,8 @@ const en = {
 	done: 'Pictures compressed: {n}. Skipped: {m}. Saved: {size}.',
 	changed: 'The document changed while the pictures were compressed, so nothing was changed.',
 	refused: 'Pictures that cannot be edited: {n}.',
+	originals:
+		'Pictures that will lose the original kept for Reset Picture: {n}. This cannot be undone once the document is saved and closed.',
 } as const;
 type Key = keyof typeof en;
 const from = (values: string[]): Record<Key, string> =>
@@ -62,6 +66,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'Images compressées : {n}. Ignorées : {m}. Économisé : {size}.',
 		'Le document a changé pendant la compression, rien n’a été modifié.',
 		'Images non modifiables : {n}.',
+		'Images qui perdront l’original conservé pour Rétablir l’image : {n}. Cette action est irréversible une fois le document enregistré et fermé.',
 	]),
 	de: from([
 		'Bilder komprimieren',
@@ -78,6 +83,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'Komprimierte Bilder: {n}. Übersprungen: {m}. Eingespart: {size}.',
 		'Das Dokument hat sich während der Komprimierung geändert, daher wurde nichts geändert.',
 		'Nicht bearbeitbare Bilder: {n}.',
+		'Bilder, die das für „Bild zurücksetzen“ aufbewahrte Original verlieren: {n}. Nach dem Speichern und Schließen des Dokuments lässt sich das nicht mehr rückgängig machen.',
 	]),
 	es: from([
 		'Comprimir imágenes',
@@ -94,6 +100,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'Imágenes comprimidas: {n}. Omitidas: {m}. Ahorrado: {size}.',
 		'El documento cambió durante la compresión, por lo que no se modificó nada.',
 		'Imágenes que no se pueden editar: {n}.',
+		'Imágenes que perderán el original conservado para Restablecer imagen: {n}. No se puede deshacer una vez guardado y cerrado el documento.',
 	]),
 	'zh-CN': from([
 		'压缩图片',
@@ -110,6 +117,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'已压缩的图片：{n}。已跳过：{m}。节省：{size}。',
 		'压缩期间文档已更改，因此未做任何更改。',
 		'无法编辑的图片：{n}。',
+		'将失去为“重设图片”保留的原图的图片：{n}。文档保存并关闭后将无法撤消。',
 	]),
 };
 
@@ -182,9 +190,15 @@ export function createPictureCompressDialog(host: PictureCompressDialogHost): Fo
 		const suitable = (own?.compress.length ?? 0) + (outside?.compress.length ?? 0);
 		const left = (own?.unsuitable ?? 0) + (outside?.unsuitable ?? 0);
 		const denied = (own?.refused ?? 0) + (outside?.refused ?? 0);
+		const originals = [
+			...(own?.compress ?? []).map(({ node }) => pictureOf(node)),
+			...(outside?.compress ?? []),
+		].filter(keepsOriginal).length;
 		status.textContent =
 			suitable + left + denied
-				? fill(t().plan, { n: suitable, m: left }) + refusal(denied)
+				? fill(t().plan, { n: suitable, m: left }) +
+					(originals ? ` ${fill(t().originals, { n: originals })}` : '') +
+					refusal(denied)
 				: t().none;
 		ok.disabled = !suitable;
 	};

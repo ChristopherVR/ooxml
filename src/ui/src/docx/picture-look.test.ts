@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The look drawn into a picture, Reset Picture & Size, pictures in text boxes and Compress Pictures
 // on the whole document. The drawing itself needs a browser: `e2e/docx/picture-look.spec.ts`.
+import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import { undo } from 'prosemirror-history';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -17,7 +18,15 @@ import {
 	storyParts,
 	STORY_MEDIA,
 } from './__fixtures__/picture-stories';
-import { applyPictureLook, chosenPicture, naturalPictureSize } from './picture-look';
+import { keepsOriginal } from './picture-compress';
+import {
+	applyPictureLook,
+	chosenPicture,
+	hasForeignLayer,
+	naturalPictureSize,
+	untouchedImage,
+} from './picture-look';
+import { selectedTextBox, updateTextBox } from './text-box-commands';
 import { lookString, lookStrings } from './picture-look-strings';
 
 setUpEditors();
@@ -86,6 +95,35 @@ describe('a look drawn into a picture', () => {
 		expect(opened.core.inserts.pendingMedia.size).toBe(0);
 	});
 
+	it('leaves a look from Word alone when its original cannot be read', async () => {
+		const layer =
+			'<a:extLst><a:ext uri="{BEBA8EAE-BF5A-486C-A8C5-ECC9F3942E4B}"><a14:imgProps xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><a14:imgLayer r:embed="rId2"><a14:imgEffect><a14:sharpenSoften amount="50000"/></a14:imgEffect></a14:imgLayer></a14:imgProps></a:ext></a:extLst>';
+		const opened = await openPackage(
+			await packageOf({
+				body: paragraph(pictureRun({ id: 1, blip: layer })),
+				bodyRels: imageRel('rId1', 'media/image1.png') + imageRel('rId2', 'media/hdphoto1.wdp'),
+				parts: {
+					[IMAGE]: noisePng(240, 120),
+					'word/media/hdphoto1.wdp': new Uint8Array([0x49, 0x49, 0xbc, 1]),
+				},
+			}),
+		);
+		opened.select(0);
+		const host = hostOf(opened);
+		const chosen = chosenPicture(host)!;
+		expect(chosen.image.pictureFill?.layer).toBeUndefined();
+		expect(hasForeignLayer(chosen.image)).toBe(true);
+		expect(untouchedImage(host, chosen)).toBeUndefined();
+		expect(keepsOriginal(chosen.image)).toBe(true);
+		await expect(
+			applyPictureLook(host, chosen, { settings: { sharpen: 0.5 } }, drawn()),
+		).rejects.toThrow();
+		expect(opened.core.inserts.pendingMedia.size).toBe(0);
+		const { zip } = await opened.save();
+		expect(zip.file('word/media/hdphoto1.wdp')).not.toBeNull();
+		expect(await zip.file('word/document.xml')!.async('string')).toContain('imgProps');
+	});
+
 	it('names every string in every language', () => {
 		for (const [key, row] of Object.entries(lookStrings)) {
 			expect(row, key).toHaveLength(5);
@@ -131,6 +169,49 @@ describe('a picture in a text box', () => {
 			expect.stringMatching(CHANGED),
 			STORY_MEDIA.cell,
 		]);
+	});
+});
+
+describe('Track Changes and text boxes', () => {
+	it('records an edit in a box inside it, without replacing the box', async () => {
+		const opened = await openPackage(await everyStory({ settings: '<w:trackRevisions/>' }));
+		opened.core.pages.setViewMode('draft');
+		const drawings = opened.picturePositions().length;
+		opened.select(1);
+		const dom = opened.view.nodeDOM(opened.view.state.selection.from) as HTMLElement;
+		dom.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+		const inner = opened.core.parts.activeView()!;
+		inner.dispatch(inner.state.tr.insertText('typed', 1));
+		inner.dispatch(inner.state.tr.insertText('more', 1));
+		opened.core.parts.closeOpenStory();
+		expect(opened.picturePositions()).toHaveLength(drawings);
+		expect(opened.editor.documentModel!.blocks).toHaveLength(5);
+		const { zip } = await opened.save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).not.toContain('<w:del ');
+		expect(xml).toContain('<w:ins ');
+	});
+
+	it('does not record an adjusted WordArt transform as another box', async () => {
+		const opened = await openPackage(await everyStory({ settings: '<w:trackRevisions/>' }));
+		const { view } = opened;
+		opened.select(1);
+		const at = view.state.selection.from;
+		const wordArt = { fill: '1769A5', warp: { preset: 'textInflate' } };
+		const settings = { lines: ['Art'], widthPx: 192, heightPx: 96, border: false, wordArt };
+		// Make the box WordArt outside the recording, then drag its handle.
+		const node = view.state.doc.nodeAt(at)!;
+		view.dispatch(
+			view.state.tr
+				.setNodeMarkup(at, undefined, { ...node.attrs, textBoxEditable: true })
+				.setMeta(trackChangesPluginKey, { tracked: true }),
+		);
+		updateTextBox(view, at, settings, true);
+		const drawings = opened.picturePositions().length;
+		const warp = { preset: 'textInflate', guides: [{ name: 'adj', formula: 'val 9000' }] };
+		updateTextBox(view, at, { ...settings, wordArt: { ...wordArt, warp } }, true);
+		expect(opened.picturePositions()).toHaveLength(drawings);
+		expect(selectedTextBox(view.state)?.settings.wordArt?.warp).toEqual(warp);
 	});
 });
 

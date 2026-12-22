@@ -30,6 +30,7 @@ import type { FormatDialog } from './font-dialog';
 import {
 	applyPictureLook,
 	chosenPicture,
+	hasForeignLayer,
 	settingsOf,
 	untouchedImage,
 	type ChosenPicture,
@@ -176,7 +177,9 @@ export function createPictureLookDialog(host: PictureLookDialogHost): FormatDial
 				pictureEffectPresetOf(image, slot),
 			),
 		);
-		status.textContent = t(drawable ? 'drawnIn' : 'rasterOnly');
+		status.textContent = t(
+			drawable ? 'drawnIn' : hasForeignLayer(image) ? 'wordLayer' : 'rasterOnly',
+		);
 		return [
 			fieldset(t('adjust'), ...drawn, recolor),
 			fieldset(t('effects'), ...effects),

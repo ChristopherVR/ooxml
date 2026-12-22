@@ -1,7 +1,8 @@
 // Picture Format commands that need the picture's image: the look drawn into it (sharpness,
 // saturation, tone, an artistic effect, Remove Background) and Reset Picture & Size. Loaded with
 // the first of them. The untouched image stays in the package beside the drawn one, so each change
-// starts from it again and Reset Picture brings it back.
+// starts from it again and Reset Picture brings it back. A look Word drew in a form that is not read
+// here (its original is often HD Photo) is left alone: drawing over it would lose that original.
 import {
 	bakePictureLook,
 	formatPicture,
@@ -12,6 +13,7 @@ import {
 import {
 	hasPictureLook,
 	inspectRasterImage,
+	keepsPictureLayer,
 	readPictureRasterHeader,
 	type PictureLayerSettings,
 } from 'ooxml-core/drawingml';
@@ -62,16 +64,34 @@ export function settingsOf(image: InlineImage): PictureLayerSettings {
 	return settings;
 }
 
+/** Whether the picture keeps an original from Word that this editor cannot draw from again. */
+export const hasForeignLayer = ({ pictureFill }: InlineImage): boolean =>
+	!pictureFill?.layer && keepsPictureLayer(pictureFill?.effects ?? []);
+
 /** The untouched image of a picture, or undefined when a look cannot be drawn into it. */
 export function untouchedImage(
 	host: PictureLookHost,
 	{ node, image }: ChosenPicture,
 ): { partName: string; contentType: string; bytes: Uint8Array } | undefined {
-	if (image.svgPartName || !canReplaceImage(node)) return undefined;
+	if (image.svgPartName || !canReplaceImage(node) || hasForeignLayer(image)) return undefined;
 	const { partName, contentType } = image.pictureFill?.layer ?? image;
 	const bytes = host.media(partName);
 	if (!bytes || !readPictureRasterHeader(new Uint8Array(bytes).buffer)) return undefined;
 	return { partName, contentType, bytes };
+}
+
+async function draw(
+	view: EditorView,
+	bytes: Uint8Array,
+	settings: PictureLayerSettings,
+	widthPx: number,
+): Promise<BakedPicture> {
+	const picture = await openPicture(bytes);
+	try {
+		return await bakePicture(view.dom.ownerDocument, picture, settings, widthPx);
+	} finally {
+		picture.bitmap.close();
+	}
 }
 
 export type LookOutcome = 'applied' | 'refused' | 'changed';
@@ -99,14 +119,7 @@ export async function applyPictureLook(
 		const original = untouchedImage(host, chosen);
 		if (!original) throw new Error('This picture could not be processed.');
 		if (hasPictureLook(settings)) {
-			const drawn =
-				baked ??
-				(await bakePicture(
-					view.dom.ownerDocument,
-					await openPicture(original.bytes),
-					settings,
-					image.widthPx,
-				));
+			const drawn = baked ?? (await draw(view, original.bytes, settings, image.widthPx));
 			if (drawn.removal) settings = { ...settings, removal: drawn.removal };
 			const contentType = drawn.image.type;
 			staged = {

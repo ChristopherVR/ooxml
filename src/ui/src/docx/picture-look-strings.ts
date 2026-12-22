@@ -38,6 +38,13 @@ export const lookStrings = {
 		'Aquí solo se pueden cambiar imágenes PNG y JPEG de hasta 16 megapíxeles.',
 		'此处只能更改不超过 1600 万像素的 PNG 和 JPEG 图片。',
 	],
+	wordLayer: [
+		'Word drew an effect into this picture and kept the original in a form that is not read here. To keep that original, these settings are unavailable.',
+		'Word a dessiné un effet dans cette image et a conservé l’original sous une forme qui n’est pas lue ici. Pour préserver cet original, ces réglages ne sont pas disponibles.',
+		'Word hat einen Effekt in dieses Bild gezeichnet und das Original in einer Form aufbewahrt, die hier nicht gelesen wird. Damit dieses Original erhalten bleibt, sind diese Einstellungen nicht verfügbar.',
+		'Word dibujó un efecto en esta imagen y conservó el original en un formato que aquí no se lee. Para conservar ese original, estos ajustes no están disponibles.',
+		'Word 已将效果绘制到此图片中，并以此处无法读取的形式保留了原图。为保留该原图，这些设置不可用。',
+	],
 	changed: [
 		'The picture changed meanwhile, so nothing was changed.',
 		'L’image a changé entre-temps, rien n’a été modifié.',
