@@ -109,6 +109,34 @@ describe('conditional-format round trip', () => {
 		expect(await sheetXml(await saveXlsx(kept))).toContain('<x14:cfIcon iconSet="3Flags"');
 	});
 
+	it('leaves the icon rules of a PivotTable as they are', async () => {
+		const wb = createWorkbook();
+		const sheet = wb.sheets[0]!;
+		sheet.conditionalFormats.push({
+			ranges: [{ start: { row: 0, col: 0 }, end: { row: 9, col: 0 } }],
+			rules: [
+				{
+					type: 'iconSet',
+					iconSet: '3Stars',
+					thresholds: [0, 33, 67].map((n) => ({ type: 'percent', value: String(n) })),
+					priority: 1,
+				},
+			],
+		});
+		const part = 'xl/worksheets/sheet1.xml';
+		const zip = await JSZip.loadAsync(await saveXlsx(wb));
+		const xml = await zip.file(part)!.async('string');
+		const pivot = xml.replace(/<x14:conditionalFormatting(?=[ >])/, '$& pivot="1"');
+		expect(pivot).not.toBe(xml);
+		zip.file(part, pivot);
+		const back = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(back.sheets[0]!.conditionalFormats).toEqual([]);
+		const saved = await JSZip.loadAsync(await saveXlsx(back));
+		expect(await saved.file(part)!.async('string')).toMatch(
+			/<x14:conditionalFormatting [^>]*pivot="1"/,
+		);
+	});
+
 	it('keeps a sort by an icon of an Excel 2010 set in a compatibility choice', async () => {
 		const wb = createWorkbook();
 		const sheet = wb.sheets[0]!;

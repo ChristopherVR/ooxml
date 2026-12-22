@@ -66,6 +66,8 @@ function readIconRule(node: XmlElement): ConditionalRule | undefined {
 	const set = first(node, 'iconSet', NS.x14);
 	const iconSet = set?.getAttribute('iconSet') ?? undefined;
 	const priority = numAttr(node, 'priority') ?? 0;
+	// The formats of a PivotTable belong to its report.
+	if (boolAttr(node.parentNode as XmlElement | null, 'pivot')) return undefined;
 	if (!set || !isX14IconSet(iconSet) || priority <= 0 || elements(node).length > 1)
 		return undefined;
 	const cfvos = children(set, 'cfvo', NS.x14);

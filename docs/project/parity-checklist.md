@@ -1075,11 +1075,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; what is written has not been
       opened in Excel, and it holds no fallback for Excel 2007. A view that filters by such a set
       stays unapplied when no icon rule of the model shows it.
-- [ ] **P2** Icon rules with icons of the user's own choice (`x14:iconSet/@custom`) or with a formula
-      that turns them on are kept in the file, but not drawn, edited, filtered or sorted by. Rules
-      and sorts with the 3 stars, 3 triangles and 5 boxes are read and written in the `x14`
-      extension (`conditional-extensions.ts`, `write/sort-state.ts`); not opened in Excel.
       ActiveX controls never run and their properties and events are not read.
+- [ ] **P2** Icon rules with icons of the user's own choice (`x14:iconSet/@custom`) or with a formula
+      that turns them on, and those of a PivotTable (`@pivot`), are kept in the file, but not
+      drawn, edited, filtered or sorted by. Rules
+      and sorts with the 3 stars, 3 triangles and 5 boxes are read and written in the `x14`
+      extension (`conditional-extensions.ts`, `write/sort-state.ts`); not opened in Excel. In a room that an older
+      release started, the list of rules has none of them, and it replaces the one of a newcomer.
 - [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are
       shared, see above and Ribbon). Closed: the AutoFilter with its criteria, the saved sort,

@@ -345,6 +345,8 @@ export class VisioViewerElement extends BaseElement {
 	#newSource: number | undefined;
 	/** A File > New that runs: what it shows is new from the moment the host hears of it. */
 	#creating: { from: number } | undefined;
+	/** A downloaded copy is about to mark the drawing saved; it does not give it a file. */
+	#downloading = false;
 	#storage: DocumentStorage | undefined;
 	#fileProviders: readonly CloudFileProvider[] = [];
 	/** The storage of the drawing opened from a cloud place; it wins over `storage` until another loads. */
@@ -704,9 +706,12 @@ export class VisioViewerElement extends BaseElement {
 			downloaded: () => {
 				const { edit, loading } = this.controller.state;
 				if (edit.busy || loading) return;
-				const source = this.#newSource;
-				this.markClean();
-				this.#newSource = source;
+				this.#downloading = true;
+				try {
+					this.markClean();
+				} finally {
+					this.#downloading = false;
+				}
 			},
 			exportSvg: () => this.exportSvg(),
 			exportPicture: async (format, choice) => {
@@ -809,7 +814,11 @@ export class VisioViewerElement extends BaseElement {
 			this.#ribbonMenusBuilt((event as RibbonMenusBuiltEvent).detail.menus),
 		);
 		// A host may acknowledge its save on `viewer.controller`.
-		this.controller.onMarkClean = () => this.#stored();
+		this.controller.onMarkClean = () => {
+			// Only the call for the copy itself: a host that hears of it may store the drawing at once.
+			if (this.#downloading) this.#downloading = false;
+			else this.#stored();
+		};
 		this.#eventUnsubscribe = this.controller.onEvent((name, detail) => {
 			this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 		});

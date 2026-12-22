@@ -438,6 +438,29 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 		viewer.destroy();
 	});
 
+	it('is still new to a host that hears of the downloaded copy', async () => {
+		downloads();
+		const { viewer, root } = await editable();
+		const opened = viewer.element.document;
+		press(root, 'new-blank');
+		await vi.waitFor(() => expect(viewer.element.document).not.toBe(opened));
+		await vi.waitFor(() => expect(viewer.element.fileName).toBe('New drawing.vsdx'));
+		const page = viewer.element.document!.pages[0]!;
+		await viewer.applyEdits([{ ...rectangle('90'), pageId: page.id }]);
+		expect(viewer.controller.state.edit.dirty).toBe(true);
+		const heard: unknown[] = [];
+		viewer.element.addEventListener('document-change', (event) => {
+			if ((event as CustomEvent<{ kind?: string }>).detail.kind !== 'save') return;
+			heard.push(viewer.element.exportVsdx().keepOriginal);
+			// The host has stored it: from now on the drawing has a file.
+			viewer.element.markClean();
+		});
+		clickSave(root);
+		await vi.waitFor(() => expect(heard).toEqual([true]));
+		expect(viewer.element.exportVsdx().keepOriginal).toBeUndefined();
+		viewer.destroy();
+	});
+
 	it('stays unsaved when it is edited while the copy is being made', async () => {
 		const names = downloads();
 		const { viewer, root } = await editable();

@@ -735,6 +735,7 @@ const configs: Options[] = [
 		splitting: true,
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/loader-chunks/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	// Share the workbook code between Excel's model, UI and PDF entries and keep
