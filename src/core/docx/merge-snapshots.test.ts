@@ -50,6 +50,14 @@ describe('mergeDocxSnapshots', () => {
 		expect(await mergedXml(base, remote, local)).toContain('A B Hello');
 	});
 
+	it('asks which of two new versions of one paragraph to keep', async () => {
+		const base = await docx(paragraph('Remote note: Shared Word document. Local note'));
+		const local = await docx(paragraph('Local version retained.'));
+		const remote = await docx(paragraph('Remote version retained.'));
+		expect((await mergeDocxSnapshots(base, local, remote)).status).toBe('unresolved');
+		expect((await mergeDocxSnapshots(base, remote, local)).status).toBe('unresolved');
+	});
+
 	it('combines non-overlapping edits to one text run and produces a loadable document', async () => {
 		const base = await docx(paragraph('Hello world'));
 		const result = await mergeDocxSnapshots(

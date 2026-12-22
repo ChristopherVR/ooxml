@@ -42,6 +42,10 @@ export function mergeTextThreeWay(
 		[...mine, ...theirs].some((edit) => edit.text.trim())
 	)
 		return UNRESOLVED;
+	/** Whether an edit puts other words in the place of words. */
+	const rewords = (edit: WordEdit): boolean =>
+		wordsOf(edit.text).length > 0 && wordsOf(base.slice(edit.start, edit.end)).length > 0;
+
 	const edits: WordEdit[] = [];
 	const free = new Set<WordEdit>([...mine, ...theirs]);
 	for (const { start, end, mine: a, theirs: b, kind, edits: settled } of wordClashes(
@@ -59,6 +63,21 @@ export function mergeTextThreeWay(
 	edits.push(...free);
 	// Concurrent insertions both survive; a deterministic text order breaks snapshot ties.
 	edits.sort((a, b) => byPlace(a, b) || (a.text < b.text ? -1 : Number(a.text > b.text)));
+	// Both put the same words in one place, and one of them others right beside it: two versions of
+	// one phrase, of which the words that they share do not tell which to take.
+	if (
+		edits.some((edit, at) => {
+			const last = edits[at - 1];
+			return (
+				last !== undefined &&
+				free.has(last) !== free.has(edit) &&
+				rewords(last) &&
+				rewords(edit) &&
+				wordsOf(base.slice(last.end, edit.start)).length === 0
+			);
+		})
+	)
+		return UNRESOLVED;
 	if (
 		options.rejectInsertionTies &&
 		edits.filter(isInsertion).some((edit, at, all) => edit.start === all[at - 1]?.start)
