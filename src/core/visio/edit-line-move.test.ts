@@ -362,3 +362,20 @@ it('leaves the path of a line that is more than a straight run alone', async () 
 		editVsdx(await source(line(3, 1.5, { Width: [...stale.Width] }, geometry)), [move]),
 	).rejects.toThrow('Line transform caches disagree');
 });
+
+it.each([
+	['RelLineTo', 1],
+	['LineTo', 2],
+])('leaves a connector alone whose path its route did not draw (%s, %i)', async (type, bends) => {
+	const rows = Array.from({ length: bends }, (_, i) =>
+		row(i + 2, type, cell('X', i + 1) + cell('Y', i)),
+	);
+	const geometry = section(
+		'Geometry',
+		row(1, 'MoveTo', cell('X', 0) + cell('Y', 0)) + rows.join(''),
+	);
+	const cells = { ObjType: [2], Width: [3, 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)'] };
+	await expect(
+		editVsdx(await source(line(3, 1.5, cells as never, geometry)), [move]),
+	).rejects.toThrow();
+});

@@ -53,6 +53,15 @@ export function settleDrawnLine(shape: Element): void {
 		return;
 	const route = connectorRoute(shape);
 	const straight = route === 'straight';
+	// Nor is a path of other rows, or with bends on a straight route, one that its route drew.
+	if (
+		(straight && rowNodes.length > 2) ||
+		rowNodes.some((node, i) => {
+			const type = attribute(node, 'T') ?? '';
+			return i ? type !== 'LineTo' && type !== 'NURBSTo' : type !== 'MoveTo';
+		})
+	)
+		return;
 	const rows = rowNodes.map(cells);
 	const last = rows.at(-1);
 	const at = (row: ReadonlyMap<string, Element>, name: string) => numeric(row.get(name), 0);
