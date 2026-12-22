@@ -2,7 +2,7 @@
 // document: headers, footers, notes and text boxes. All of them are stored in the body document
 // (its attributes, and the nodes of the boxes), so they change in the body's transaction and one
 // Undo brings everything back. Comments keep their pictures: their source is not rewritten.
-import type { Block, DocumentModel, InlineImage } from 'ooxml-core/docx';
+import type { Block, DocumentModel, InlineImage, TextBoxContent } from 'ooxml-core/docx';
 import {
 	mapStoryPictures,
 	storyPictures,
@@ -14,6 +14,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { editableTargets, locatePicture, type PictureTarget } from './picture-image-edit';
 import type { writeHeaderFooter, writeNotes } from './parts-story-writes';
 import { pictureOf } from './picture-format-commands';
+import { shapeSpecOf } from './print-float-locate';
 import { textBoxStoryAttrs } from './text-box-story-open';
 
 /** How a story is stored. The editor has these loaded, so it hands them in. */
@@ -35,15 +36,28 @@ interface Box extends PictureTarget {
 	blocks: Block[];
 }
 
+/** The text box of `node` with what it holds; `pictureOf` reads the picture fields only. */
+function textBoxOf(
+	node: ProseMirrorNode,
+): (InlineImage & { textBoxContent: TextBoxContent }) | undefined {
+	const shape = shapeSpecOf(node);
+	try {
+		const textBoxContent = JSON.parse(node.attrs.textBoxContent) as TextBoxContent;
+		return { ...pictureOf(node), ...(shape && { shape }), textBoxContent };
+	} catch {
+		return undefined;
+	}
+}
+
 function textBoxes(doc: ProseMirrorNode): Box[] {
 	const boxes: Box[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name !== 'image') return true;
 		if (typeof node.attrs.textBoxContent !== 'string') return false;
-		const image = pictureOf(node);
+		const image = textBoxOf(node);
 		const deleted = node.marks.some((mark) => mark.type.name === 'deletion');
-		if (!deleted && writableTextBox(image))
-			boxes.push({ node, pos, blocks: image.textBoxContent!.blocks });
+		if (!deleted && image && writableTextBox(image))
+			boxes.push({ node, pos, blocks: image.textBoxContent.blocks });
 		return false;
 	});
 	return boxes;
