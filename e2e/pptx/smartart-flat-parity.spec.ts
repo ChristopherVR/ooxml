@@ -57,7 +57,8 @@ async function openSlide(page: Page, slideNumber: number): Promise<void> {
 		[slideNumber, SLIDE_COUNT] as const,
 	);
 	const thumb = thumbnail(page, slideNumber);
-	await thumb.scrollIntoViewIfNeeded();
+	// A click scrolls to the row, and finds it again when the rail is rebuilt as the deck finishes
+	// loading.
 	await thumb.click();
 	// Some bindings paint the clicked slide a frame later; read the stage only once it shows it.
 	await expect.poll(() => slidePosition(page)).toBe(`Slide ${slideNumber} of ${SLIDE_COUNT}`);

@@ -40,6 +40,36 @@ async function waitForDeck(page: Page): Promise<void> {
 	await page.locator('[data-pptx-element="true"]').first().waitFor({ timeout: 90_000 });
 }
 
+/** Wait until this tab's deck is stored: that starts once the whole deck has loaded. */
+async function waitForRemembered(page: Page, fileName: string): Promise<void> {
+	await expect
+		.poll(() =>
+			page.evaluate(
+				(name) =>
+					new Promise<boolean>((done) => {
+						const request = indexedDB.open('pptx-viewer-session');
+						request.onerror = () => done(false);
+						request.onsuccess = () => {
+							const db = request.result;
+							if (!db.objectStoreNames.contains('openDeck')) {
+								db.close();
+								done(false);
+								return;
+							}
+							const all = db.transaction('openDeck').objectStore('openDeck').getAll();
+							all.onerror = () => done(false);
+							all.onsuccess = () => {
+								db.close();
+								done(all.result.some((deck: { fileName?: string }) => deck.fileName === name));
+							};
+						};
+					}),
+				fileName,
+			),
+		)
+		.toBe(true);
+}
+
 /** Open the committed sample deck through the landing dropzone's file input. */
 async function openDeck(page: Page, url = './'): Promise<void> {
 	await page.goto(url);
@@ -108,6 +138,7 @@ test.describe('session restore', () => {
 		]);
 		await chooser.setFiles(pickedDeck);
 		await expect(page.getByText(/\b1 of 1\b/u).first()).toBeVisible({ timeout: 60_000 });
+		await waitForRemembered(page, 'master-views.pptx');
 
 		await page.reload();
 

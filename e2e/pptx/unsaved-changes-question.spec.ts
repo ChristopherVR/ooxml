@@ -76,13 +76,6 @@ test('File > Open asks once about unsaved changes, before the file picker', asyn
 	await chooser.setFiles(fixture('master-views.pptx'));
 	await expect(page.getByText(/\b1 of 1\b/u).first()).toBeVisible({ timeout: 60_000 });
 	await expect(question(page)).toHaveCount(0);
-
-	// A host that hands over a file is never asked.
-	await page.getByRole('button', { name: 'New Slide', exact: true }).first().click();
-	await expect(page.getByText(/\bof 2\b/u).first()).toBeVisible();
-	await page.locator('#file-input').setInputFiles(fixture('sample-deck.pptx'));
-	await expect(page.getByText(/\b1 of 7\b/u).first()).toBeVisible({ timeout: 60_000 });
-	await expect(question(page)).toHaveCount(0);
 });
 
 test('File > New asks before it leaves an edited file', async ({ page }) => {

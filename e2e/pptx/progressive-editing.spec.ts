@@ -80,6 +80,9 @@ test('an edited deck whose last slide is damaged stays open and is offered as a 
 
 	const notice = page.locator('[data-pptx-deck-incomplete]');
 	await expect(notice).toBeVisible({ timeout: 45_000 });
+	// The failure does not end the edit. Only React edits inside the element, so leave it first.
+	await expect(editor).toHaveText('Deck slide 1 shape 1Z');
+	await editor.blur();
 	await expect(
 		page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1Z', { exact: true }).first(),
 	).toBeVisible();
