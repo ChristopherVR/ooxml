@@ -492,6 +492,8 @@ export async function readPackage(
 		}
 	}
 	resolvePictureBulletIntrinsicHeights(pictureBullets, media);
+	if (scanned.has('object'))
+		await (await import('./object-labels')).labelObjects(blocks, drawings.rels, zip);
 	if (model.comments?.some((comment) => comment.textReadOnly))
 		await (
 			await import('./comment-content')

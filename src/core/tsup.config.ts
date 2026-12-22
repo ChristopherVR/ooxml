@@ -125,7 +125,7 @@ const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save|alt-chunks|comment-content))'\)/g,
+				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save|alt-chunks|comment-content|object-labels))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;

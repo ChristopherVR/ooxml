@@ -68,7 +68,7 @@ function sizePx(style: string, axis: 'width' | 'height', twips: string | undefin
 export function parseOleDrawing(node: XmlElement, context: DrawingContext): InlineImage {
 	const shape = firstChild(node, 'shape', VML_NS);
 	const object = firstChild(node, 'OLEObject', OFFICE_VML_NS);
-	const localRelId = getR(object, 'id');
+	const localRelId = getR(object ?? firstChild(node, 'control', NS.w), 'id');
 	const partName = partFor(context, localRelId, RELATIONSHIP_TYPES.package);
 	const progId = object?.getAttribute('ProgID');
 	const payload: InlineDrawingPayload | undefined =

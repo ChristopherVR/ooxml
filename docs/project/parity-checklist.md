@@ -2481,7 +2481,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       nonstandard part locations (`src/core/docx/signatures.test.ts`). A browser has no trust
       store, so a valid signature reads "signer not verified" there. The editor does not sign.
 - [ ] **P1** ActiveX controls and OLE objects without a supported preview display as placeholders.
-      OLE and ActiveX activation in the browser remains open.
+      In the main document the placeholder names the kind of embedded file, or the kind of a
+      Microsoft Forms control with the caption or text of its property bag
+      (`docx/object-labels.ts`). Still open: controls that keep their properties in a binary
+      stream (named by kind only), the presentation streams inside an OLE object without a saved
+      picture, and activating either in the browser.
 - [x] **P2** Comment metadata edits retain source bodies; plain-text edits patch existing runs;
       paragraph and durable IDs, reply anchors, UTC dates and metadata parts stay aligned.
       Evidence: `docx/comment-preservation.test.ts`, `docx/comments.test.ts`, six-binding
