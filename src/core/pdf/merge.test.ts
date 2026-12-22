@@ -88,6 +88,54 @@ describe('mergePdfs', () => {
 		expect(undrawn).toBe(1);
 	});
 
+	it('says nothing about a check box that is not ticked', async () => {
+		const box = (state: string) =>
+			`/Annots [<< /Subtype /Widget /FT /Btn /Rect [0 0 9 9] /AS /${state} /AP << /N << /Yes 6 0 R >> >> >>]`;
+		const form = [stream('BT ET', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]')];
+		const off = await merge(simple(box('Off'), form));
+		expect([off.undrawn, latin(off.bytes).includes('/Stamp')]).toEqual([0, false]);
+		const on = await merge(simple(box('Yes'), form));
+		expect([on.undrawn, latin(on.bytes).includes('/Stamp')]).toEqual([0, true]);
+		expect((await merge(simple(box('Other'), form))).undrawn).toBe(1);
+	});
+
+	it('keeps a stamp in its layer, and layers meant for print only', async () => {
+		const { bytes } = await merge(
+			simple(
+				'/Annots [<< /Subtype /Stamp /Rect [0 0 9 9] /OC 7 0 R /AP << /N 6 0 R >> >>]',
+				[
+					stream('BT ET', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
+					'<< /Type /OCG /Name (Hidden) >>',
+				],
+				'/OCProperties << /OCGs [7 0 R] /D << /OFF [7 0 R] /AS [<< /Event /Print /Category [/Print] /OCGs [7 0 R] >>] >> >>',
+			),
+		);
+		const text = latin(bytes);
+		const layer = /\/OC (\d+ 0 R)/.exec(text)![1]!;
+		expect(text).toContain(
+			`/OFF [${layer}] /AS [<< /Event /Print /Category [/Print] /OCGs [${layer}] >>]`,
+		);
+	});
+
+	it('copies names that are not UTF-8 and small numbers as they are', async () => {
+		const names = latin(simple())
+			.replace('/F1 5 0 R', '/#CB#CE 5 0 R /#BA#DA 5 0 R /#c3#8b 5 0 R')
+			.replace(
+				'/BaseFont /Helvetica',
+				'/BaseFont /#CB#CE#CC#E5 /FontMatrix [0.00048828125 0 0 .0000001 0 0]',
+			);
+		const text = latin((await merge(Uint8Array.from(names, (char) => char.charCodeAt(0)))).bytes);
+		for (const name of ['/#cb#ce ', '/#ba#da ', '/#c3#8b ', '/BaseFont /#cb#ce#cc#e5'])
+			expect(text).toContain(name);
+		expect(text).toContain('[0.00048828125 0 0 0.0000001 0 0]');
+	});
+
+	it('leaves out a link with an endless address', async () => {
+		const link = `/Annots [<< /Subtype /Link /Rect [0 0 9 9] /A << /S /URI /URI (https://e.test/${'x'.repeat(3_000)}) >> >>]`;
+		const { bytes, undrawn } = await merge(simple(link));
+		expect([undrawn, latin(bytes).includes('/Link')]).toEqual([1, false]);
+	});
+
 	it('keeps layers that start hidden hidden', async () => {
 		const { bytes } = await merge(
 			simple(
@@ -114,12 +162,12 @@ describe('mergePdfs', () => {
 		);
 		await expect(mergePdfs([{ document: missing, title: '' }])).rejects.toThrow('damaged');
 		const document = await openForMerge(simple());
-		const limits = { maxObjects: 10, maxBytes: 1e6, maxAnnotations: 10, maxTime: 1e6 };
+		const limits = { maxObjects: 10, maxBytes: 1e6, maxAnnotations: 10, deadline: Infinity };
 		const run = (change: Partial<typeof limits>) =>
 			mergePdfs([{ document, title: '', limits: { ...limits, ...change } }]);
 		await expect(run({})).resolves.toBeDefined();
 		await expect(run({ maxObjects: 1 })).rejects.toThrow('too many objects');
 		await expect(run({ maxBytes: 50 })).rejects.toThrow('too much data');
-		await expect(run({ maxTime: -1 })).rejects.toThrow('too long');
+		await expect(run({ deadline: 0 })).rejects.toThrow('too long');
 	});
 });

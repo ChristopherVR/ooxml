@@ -7,6 +7,13 @@ import { decodeFilters } from './filters';
 import { EOF, latin1, PdfKeyword, PdfLexer } from './lexer';
 import { isDict, isNumber, PdfStream, type PdfDict, type PdfValue } from './objects';
 
+/** Reading the file took longer than its `deadline` allows. */
+export class PdfTimeError extends Error {
+	constructor() {
+		super('Reading the PDF takes too long.');
+	}
+}
+
 export type XrefEntry =
 	| { type: 'offset'; offset: number; gen: number }
 	| { type: 'compressed'; stream: number; index: number };
@@ -18,17 +25,23 @@ export interface XrefTable {
 
 const STREAM_LIMIT = 64 * 1024 * 1024;
 
-/** Reads `n g obj <value> [stream ... endstream]` at `offset`; the stream's length comes from `length`. */
+/**
+ * Reads `n g obj <value> [stream ... endstream]` at `offset`; the stream's length comes from
+ * `length`. An object with another number than `expected` is not read: a damaged or hostile table
+ * can send many numbers to one large object, and each would parse all of it for nothing.
+ */
 export function readIndirect(
 	bytes: Uint8Array,
 	offset: number,
 	length: (value: PdfValue | undefined) => number | undefined,
+	expected?: number,
 ): { num: number; gen: number; value: PdfValue } | undefined {
 	const lexer = new PdfLexer(bytes, offset);
 	const num = lexer.token();
 	const gen = lexer.token();
 	const keyword = lexer.token();
 	if (typeof num !== 'number' || typeof gen !== 'number') return undefined;
+	if (expected !== undefined && num !== expected) return undefined;
 	if (!(keyword instanceof PdfKeyword) || keyword.word !== 'obj') return undefined;
 	const value = lexer.object();
 	if (value === EOF || value instanceof PdfKeyword) return { num, gen, value: null };
@@ -164,7 +177,7 @@ function readStream(bytes: Uint8Array, offset: number, table: XrefTable): PdfDic
 }
 
 /** Reads the cross-reference chain from `startxref`; `undefined` when it is damaged. */
-function readChain(bytes: Uint8Array): XrefTable | undefined {
+function readChain(bytes: Uint8Array, checkTime: () => void): XrefTable | undefined {
 	const at = lastIndexOf(bytes, 'startxref');
 	if (at < 0) return undefined;
 	const lexer = new PdfLexer(bytes, at + 9);
@@ -174,12 +187,17 @@ function readChain(bytes: Uint8Array): XrefTable | undefined {
 	let first = true;
 	while (typeof offset === 'number' && offset >= 0 && offset < bytes.length && !seen.has(offset)) {
 		seen.add(offset);
+		checkTime();
 		const trailer = readTable(bytes, offset, table) ?? readStream(bytes, offset, table);
 		if (!trailer) return first ? undefined : table;
 		if (first) table.trailer = trailer;
 		first = false;
 		const hybrid = trailer.get('XRefStm');
-		if (isNumber(hybrid)) readStream(bytes, hybrid, table);
+		// Once each: many tables may name one stream.
+		if (isNumber(hybrid) && !seen.has(hybrid)) {
+			seen.add(hybrid);
+			readStream(bytes, hybrid, table);
+		}
 		const prev = trailer.get('Prev');
 		offset = isNumber(prev) ? prev : -1;
 	}
@@ -187,26 +205,33 @@ function readChain(bytes: Uint8Array): XrefTable | undefined {
 }
 
 /** Rebuilds the table by scanning the file for object headers (a damaged file). */
-function scan(bytes: Uint8Array): XrefTable {
+function scan(bytes: Uint8Array, checkTime: () => void): XrefTable {
 	const text = latin1(bytes);
 	const table: XrefTable = { entries: new Map(), trailer: new Map() };
 	for (const match of text.matchAll(/(?:^|[\s>])(\d+)\s+(\d+)\s+obj\b/g)) {
 		const offset = match.index + match[0].indexOf(match[1]!);
 		table.entries.set(Number(match[1]), { type: 'offset', offset, gen: Number(match[2]) });
 	}
+	let end = 0;
 	for (const match of text.matchAll(/trailer\s*<</g)) {
-		const trailer = new PdfLexer(bytes, match.index + 7).object();
+		// One inside the trailer before it, which may never end, was read with that one.
+		if (match.index < end) continue;
+		checkTime();
+		const lexer = new PdfLexer(bytes, match.index + 7);
+		const trailer = lexer.object();
+		end = lexer.pos;
 		if (isDict(trailer)) for (const [key, value] of trailer) table.trailer.set(key, value);
 	}
 	return table;
 }
 
-export function readXref(bytes: Uint8Array): XrefTable {
+export function readXref(bytes: Uint8Array, checkTime: () => void = () => {}): XrefTable {
 	try {
-		const table = readChain(bytes);
+		const table = readChain(bytes, checkTime);
 		if (table) return table;
-	} catch {
+	} catch (error) {
+		if (error instanceof PdfTimeError) throw error;
 		// fall through to the scan
 	}
-	return scan(bytes);
+	return scan(bytes, checkTime);
 }

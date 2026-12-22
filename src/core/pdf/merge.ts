@@ -13,6 +13,7 @@ import {
 	isNumber,
 	PdfRef,
 	PdfStream,
+	PdfString,
 	type PdfDict,
 	type PdfValue,
 } from './objects';
@@ -21,22 +22,19 @@ import {
 export interface PdfMergeSource {
 	readonly document: PdfDocument;
 	readonly title: string;
-	/** What copying it may cost; the defaults suit a file from someone else. */
-	readonly limits?: PdfCopyLimits;
+	/** What copying it may cost; the defaults, without a deadline, suit a file from someone else. */
+	readonly limits?: Partial<PdfCopyLimits>;
 }
 
 export interface PdfMergeResult {
 	bytes: Uint8Array<ArrayBuffer>;
-	/** Notes, stamps and form fields left out, since the file does not say how they look. */
+	/** Notes, stamps and form fields whose look the file does not give, and links that are too long. */
 	undrawn: number;
 }
 
-const COPY_LIMITS: PdfCopyLimits = {
-	maxObjects: 300_000,
-	maxBytes: 256 * 1024 * 1024,
-	maxAnnotations: 5_000,
-	maxTime: 10_000,
-};
+const COPY_LIMITS = { maxObjects: 300_000, maxBytes: 256 * 1024 * 1024, maxAnnotations: 5_000 };
+/** The longest link address kept, in bytes. */
+const MAX_URI = 2048;
 /** Annotation flags: hidden, and read-only, set on what was a form field. */
 const HIDDEN = 2;
 const READ_ONLY = 64;
@@ -52,12 +50,20 @@ export async function openForMerge(
 	return document;
 }
 
-/** The normal appearance of an annotation: a stream, or the one its state selects. */
-async function appearance(document: PdfDocument, annotation: PdfDict): Promise<PdfRef | undefined> {
+/**
+ * The normal appearance of an annotation: a stream, or the one its state selects; `null` when its
+ * state draws nothing, `undefined` when the file does not say how it looks.
+ */
+async function appearance(
+	document: PdfDocument,
+	annotation: PdfDict,
+): Promise<PdfRef | null | undefined> {
 	let normal = (await document.dict(annotation.get('AP')))?.get('N');
 	const resolved = await document.resolve(normal);
 	if (isDict(resolved)) {
 		const state = await document.resolve(annotation.get('AS'));
+		// A check box that is not ticked, or a radio button not chosen, draws nothing.
+		if (isName(state, 'Off') && !resolved.has('Off')) return null;
 		normal = isName(state) ? resolved.get(state.name) : undefined;
 	}
 	return normal instanceof PdfRef && (await document.resolve(normal)) instanceof PdfStream
@@ -82,14 +88,18 @@ async function annotationText(
 		if (!isName(await document.resolve(action?.get('S')), 'URI')) return undefined;
 		const uri = await document.resolve(action?.get('URI'));
 		if (!/^(?:https?|mailto):/i.test(decodeTextString(uri) ?? '')) return undefined;
+		if (uri instanceof PdfString && uri.bytes.length > MAX_URI) return null;
 		return `<< ${box} /Subtype /Link /F 4 /Border [0 0 0] /A << /S /URI /URI ${copier.text(uri)} >> >>`;
 	}
 	if (isName(await document.resolve(annotation.get('Subtype')), 'Popup')) return undefined;
 	const drawn = await appearance(document, annotation);
 	if (isNumber(flags) && flags & HIDDEN) return undefined;
-	if (!drawn) return null;
+	if (!drawn) return drawn === null ? undefined : null;
 	const shown = (isNumber(flags) ? flags & 0xff : 4) | READ_ONLY;
-	return `<< ${box} /Subtype /Stamp /F ${shown} /AP << /N ${copier.text(drawn)} >> >>`;
+	// The layer it belongs to, which may be hidden.
+	const layer = annotation.get('OC');
+	const layerText = layer ? ` /OC ${copier.text(layer)}` : '';
+	return `<< ${box} /Subtype /Stamp /F ${shown}${layerText} /AP << /N ${copier.text(drawn)} >> >>`;
 }
 
 async function pageText(
@@ -131,8 +141,13 @@ async function pageText(
 	].join(' ');
 }
 
-/** The layers of a file, and those it starts with hidden: without the list, a viewer shows them. */
-async function layers(copier: PdfCopier): Promise<{ all: string[]; off: string[] }> {
+/**
+ * The layers of a file, those it starts with hidden (without the list, a viewer shows them) and
+ * those it shows only on screen or only in print (`/AS`).
+ */
+async function layers(
+	copier: PdfCopier,
+): Promise<{ all: string[]; off: string[]; auto: string[] }> {
 	const document = copier.source;
 	const properties = await document.dict((await document.catalog())?.get('OCProperties'));
 	const settings = await document.dict(properties?.get('D'));
@@ -146,7 +161,12 @@ async function layers(copier: PdfCopier): Promise<{ all: string[]; off: string[]
 	const hidden = isName(await document.resolve(settings?.get('BaseState')), 'OFF')
 		? all.filter((ref) => !on.has(ref.key))
 		: all.filter((ref) => off.has(ref.key));
-	return { all: all.map((ref) => copier.text(ref)), off: hidden.map((ref) => copier.text(ref)) };
+	const auto = await document.resolve(settings?.get('AS'));
+	return {
+		all: all.map((ref) => copier.text(ref)),
+		off: hidden.map((ref) => copier.text(ref)),
+		auto: Array.isArray(auto) ? auto.map((use) => copier.text(use)) : [],
+	};
 }
 
 /** Text as a PDF string: UTF-16 with its byte order mark, in hexadecimal. */
@@ -163,15 +183,19 @@ export async function mergePdfs(sources: readonly PdfMergeSource[]): Promise<Pdf
 	const kids: number[] = [];
 	let undrawn = 0;
 	const items: { id: number; title: string; page: number }[] = [];
-	const groups = { all: [] as string[], off: [] as string[] };
+	const groups = { all: [] as string[], off: [] as string[], auto: [] as string[] };
 	let entries = '';
 	let trailer = `/Root ${catalog} 0 R`;
-	for (const [index, { document, title, limits = COPY_LIMITS }] of sources.entries()) {
-		const copier = new PdfCopier(document, target, limits);
+	for (const [index, { document, title, limits }] of sources.entries()) {
+		const copier = new PdfCopier(document, target, {
+			...COPY_LIMITS,
+			deadline: Infinity,
+			...limits,
+		});
 		items.push({ id: target.allocate(), title, page: kids.length });
 		const layer = await layers(copier);
-		groups.all.push(...layer.all);
-		groups.off.push(...layer.off);
+		for (const kind of ['all', 'off', 'auto'] as const)
+			for (const item of layer[kind]) groups[kind].push(item);
 		for (const node of document.pages) {
 			const id = target.allocate();
 			kids.push(id);
@@ -188,7 +212,7 @@ export async function mergePdfs(sources: readonly PdfMergeSource[]): Promise<Pdf
 		await copier.flush();
 	}
 	if (groups.all.length)
-		entries += ` /OCProperties << /OCGs [${groups.all.join(' ')}] /D << /Name (Default) /OFF [${groups.off.join(' ')}] >> >>`;
+		entries += ` /OCProperties << /OCGs [${groups.all.join(' ')}] /D << /Name (Default) /OFF [${groups.off.join(' ')}]${groups.auto.length ? ` /AS [${groups.auto.join(' ')}]` : ''} >> >>`;
 	items.forEach((item, index) => {
 		const link = (key: string, other: { id: number } | undefined) =>
 			other ? ` /${key} ${other.id} 0 R` : '';

@@ -18,7 +18,7 @@ import {
 	type PdfValue,
 } from './objects';
 import { PdfWork } from './work-budget';
-import { readIndirect, readXref, type XrefTable } from './xref';
+import { PdfTimeError, readIndirect, readXref, type XrefTable } from './xref';
 
 export interface PdfLimits {
 	/** Largest decoded size of one stream, in bytes (64 MiB by default). */
@@ -29,6 +29,8 @@ export interface PdfLimits {
 	maxFileBytes?: number;
 	/** Most decoded bytes of all object streams together; unlimited by default. */
 	maxObjectBytes?: number;
+	/** When (as `Date.now()` counts) reading objects stops with an error; never by default. */
+	deadline?: number;
 }
 
 export interface PdfOpenOptions {
@@ -41,7 +43,12 @@ const DEFAULTS = {
 	maxPages: 10_000,
 	maxFileBytes: 512 * 1024 * 1024,
 	maxObjectBytes: Infinity,
+	deadline: Infinity,
 };
+
+function checkDeadline(deadline: number): void {
+	if (deadline !== Infinity && Date.now() > deadline) throw new PdfTimeError();
+}
 
 /** A page dictionary with the attributes it inherits from the page tree. */
 export interface PdfPageNode {
@@ -54,7 +61,8 @@ export interface PdfPageNode {
 }
 
 export class PdfDocument {
-	readonly #cache = new Map<string, PdfValue>();
+	/** Resolved objects; `undefined` for one that is missing or damaged, so it is tried once. */
+	readonly #cache = new Map<string, PdfValue | undefined>();
 	readonly #objectStreams = new Map<number, Promise<Map<number, PdfValue>>>();
 	readonly #memos = new Map<string, WeakMap<object, Promise<unknown>>>();
 	#objectBytes = 0;
@@ -63,6 +71,8 @@ export class PdfDocument {
 	readonly work: PdfWork;
 	decryptor: PdfDecryptor | undefined;
 	pages: PdfPageNode[] = [];
+	/** Entries of the page tree that are missing, damaged or listed again, and so are not pages. */
+	missingPages = 0;
 
 	private constructor(
 		readonly bytes: Uint8Array,
@@ -94,7 +104,11 @@ export class PdfDocument {
 		if (input.length > limits.maxFileBytes)
 			throw new Error('The PDF is larger than the size limit.');
 		if (!isPdf(input)) throw new Error('This file is not a PDF.');
-		const document = new PdfDocument(input, readXref(input), limits);
+		const document = new PdfDocument(
+			input,
+			readXref(input, () => checkDeadline(limits.deadline)),
+			limits,
+		);
 		const encrypt = await document.resolve(document.xref.trailer.get('Encrypt'), false);
 		if (isDict(encrypt)) {
 			const ids = document.xref.trailer.get('ID');
@@ -121,14 +135,20 @@ export class PdfDocument {
 		if (!(value instanceof PdfRef)) return value;
 		if (depth > 32) return undefined;
 		const cached = this.#cache.get(value.key);
-		if (cached !== undefined) return cached;
+		if (cached !== undefined || this.#cache.has(value.key)) return cached ?? undefined;
+		checkDeadline(this.limits.deadline);
 		const entry = this.xref.entries.get(value.num);
 		let result: PdfValue | undefined;
 		if (entry?.type === 'compressed') {
 			result = (await this.#objectStream(entry.stream)).get(value.num);
 		} else if (entry && entry.offset >= 0) {
-			const indirect = readIndirect(this.bytes, entry.offset, (length) => this.#length(length));
-			if (indirect && indirect.num === value.num) {
+			const indirect = readIndirect(
+				this.bytes,
+				entry.offset,
+				(length) => this.#length(length),
+				value.num,
+			);
+			if (indirect) {
 				result =
 					indirect.value instanceof PdfStream
 						? new PdfStream(indirect.value.dict, indirect.value.raw, value)
@@ -138,7 +158,8 @@ export class PdfDocument {
 		}
 		const resolved =
 			result instanceof PdfRef ? await this.resolve(result, decrypt, depth + 1) : result;
-		if (resolved !== undefined && decrypt) this.#cache.set(value.key, resolved);
+		// A chain cut off at its depth limit says nothing about the objects inside it.
+		if (decrypt && (resolved !== undefined || !depth)) this.#cache.set(value.key, resolved);
 		return resolved ?? undefined;
 	}
 
@@ -147,8 +168,17 @@ export class PdfDocument {
 		if (!(value instanceof PdfRef)) return undefined;
 		const entry = this.xref.entries.get(value.num);
 		if (entry?.type !== 'offset' || entry.offset < 0) return undefined;
-		const indirect = readIndirect(this.bytes, entry.offset, () => undefined);
+		const indirect = readIndirect(this.bytes, entry.offset, () => undefined, value.num);
 		return isNumber(indirect?.value) ? indirect.value : undefined;
+	}
+
+	/** A value that does not lie in an object stream. */
+	#direct(value: PdfValue | undefined): PdfValue | undefined {
+		if (!(value instanceof PdfRef)) return value;
+		const entry = this.xref.entries.get(value.num);
+		if (entry?.type !== 'offset' || entry.offset < 0) return undefined;
+		const found = readIndirect(this.bytes, entry.offset, () => undefined, value.num)?.value;
+		return found instanceof PdfRef ? undefined : found;
 	}
 
 	async #decryptStrings(value: PdfValue, ref: PdfRef): Promise<PdfValue> {
@@ -175,8 +205,15 @@ export class PdfDocument {
 		if (!pending) {
 			pending = (async () => {
 				const objects = new Map<number, PdfValue>();
-				const stream = await this.resolve(new PdfRef(num, 0));
-				if (!(stream instanceof PdfStream)) return objects;
+				// An object stream may not lie, or have its filters lie, in an object stream (ISO 32000-1
+				// section 7.5.7): waiting for one that waits for this one would never end.
+				if (this.xref.entries.get(num)?.type !== 'offset') return objects;
+				const found = await this.resolve(new PdfRef(num, 0));
+				if (!(found instanceof PdfStream)) return objects;
+				const stream = new PdfStream(new Map(found.dict), found.raw, found.ref);
+				for (const key of ['Filter', 'DecodeParms', 'F', 'DP'])
+					if (stream.dict.has(key))
+						stream.dict.set(key, this.#direct(stream.dict.get(key)) ?? null);
 				const data = await this.streamBytes(stream);
 				if ((this.#objectBytes += data.length) > this.limits.maxObjectBytes)
 					throw new Error('The PDF unpacks to too much data.');
@@ -249,13 +286,14 @@ export class PdfDocument {
 			inherited: { resources?: PdfDict; mediaBox?: number[]; cropBox?: number[]; rotate?: number },
 			depth: number,
 		): Promise<void> => {
-			if (depth > 64 || this.pages.length >= this.limits.maxPages) return;
+			if (this.pages.length >= this.limits.maxPages) return;
+			if (depth > 64) return void this.missingPages++;
 			if (value instanceof PdfRef) {
-				if (seen.has(value.key)) return;
+				if (seen.has(value.key)) return void this.missingPages++;
 				seen.add(value.key);
 			}
 			const dict = await this.dict(value);
-			if (!dict) return;
+			if (!dict) return void this.missingPages++;
 			const resources = (await this.dict(dict.get('Resources'))) ?? inherited.resources;
 			const mediaBox = (await box(dict.get('MediaBox'))) ?? inherited.mediaBox;
 			const cropBox = (await box(dict.get('CropBox'))) ?? inherited.cropBox;
@@ -272,6 +310,9 @@ export class PdfDocument {
 				for (const kid of kids) await visit(kid, next, depth + 1);
 				return;
 			}
+			// A node of the tree whose list of pages is missing.
+			if (isName(dict.get('Type'), 'Pages') && !dict.has('Contents'))
+				return void this.missingPages++;
 			const media = mediaBox ?? [0, 0, 612, 792];
 			this.pages.push({
 				dict,

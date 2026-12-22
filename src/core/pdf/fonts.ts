@@ -6,6 +6,7 @@
 import { PdfCMap } from './cmap';
 import type { PdfDocument } from './document';
 import { baseEncodingChar, glyphNameToUnicode, type BaseEncoding } from './encodings';
+import { shownName } from './lexer';
 import { readSfntNames, type SfntNames } from './sfnt-name';
 import { standardWidth } from './standard-metrics';
 import {
@@ -136,7 +137,7 @@ export class PdfFont {
 		const subtype = (await document.resolve(dict.get('Subtype'))) as PdfValue;
 		const composite = isName(subtype, 'Type0');
 		const baseName = await document.resolve(dict.get('BaseFont'));
-		const name = (baseName instanceof PdfName ? baseName.name : 'Unknown').replace(
+		const name = (baseName instanceof PdfName ? shownName(baseName.name) : 'Unknown').replace(
 			/^[A-Z]{6}\+/,
 			'',
 		);

@@ -274,6 +274,8 @@ export function unpredict(data: Uint8Array, parms: PdfDict | undefined): Uint8Ar
 	return out;
 }
 
+const MAX_CHAIN = 16;
+
 /**
  * Decodes the stream filters before the first image codec. Returns the bytes and the image
  * filter left, if any (the bytes are then that codec's input).
@@ -284,7 +286,10 @@ export function decodeFilters(
 	max: number,
 ): { bytes: Uint8Array; imageFilter?: { name: string; parms: PdfDict | undefined } } {
 	let bytes = data;
-	for (const filter of streamFilters(dict)) {
+	const chain = streamFilters(dict);
+	// Each filter may write `max` bytes again; writers use one or two.
+	if (chain.length > MAX_CHAIN) throw new Error('A PDF stream names too many filters.');
+	for (const filter of chain) {
 		if (IMAGE_FILTERS.has(filter.name)) return { bytes, imageFilter: filter };
 		if (filter.name === 'FlateDecode') bytes = unpredict(flate(bytes, max), filter.parms);
 		else if (filter.name === 'LZWDecode')

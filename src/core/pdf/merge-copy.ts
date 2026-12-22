@@ -4,6 +4,8 @@
  * object, byte and time limit, since a hostile file can point many numbers at one large stream.
  */
 import type { PdfDocument } from './document';
+import { nameBytes } from './lexer';
+import { PdfTimeError } from './xref';
 import {
 	isDict,
 	isName,
@@ -24,8 +26,8 @@ export interface PdfCopyLimits {
 	maxBytes: number;
 	/** On one page. */
 	maxAnnotations: number;
-	/** Milliseconds, checked between objects. */
-	maxTime: number;
+	/** When (as `Date.now()` counts) copying stops with an error, checked between objects. */
+	deadline: number;
 }
 
 /** The bytes of a new PDF: numbered objects, then the cross-reference table. */
@@ -75,12 +77,11 @@ export class PdfObjectWriter {
 	}
 }
 
-/** A name, which the reader decoded as UTF-8; the bytes of one that was not UTF-8 are lost. */
+/** A name with the bytes it was read from. */
 function name(value: string): string {
-	if (value.includes('\ufffd')) throw new Error('The PDF has a name that cannot be copied.');
 	if (/^[\w.+\-*,]+$/.test(value)) return `/${value}`;
 	let out = '/';
-	for (const byte of new TextEncoder().encode(value))
+	for (const byte of nameBytes(value))
 		out +=
 			byte > 0x20 && byte < 0x7f && !'#()<>[]{}/%'.includes(String.fromCharCode(byte))
 				? String.fromCharCode(byte)
@@ -111,16 +112,13 @@ export class PdfCopier {
 	readonly #ids = new Map<string, number>();
 	readonly #queue: PdfRef[] = [];
 	readonly #shared = new Map<PdfDict, number>();
-	readonly #start: number;
 	#objects = 0;
 	#bytes = 0;
 	constructor(
 		readonly source: PdfDocument,
 		readonly target: PdfObjectWriter,
 		readonly limits: PdfCopyLimits,
-	) {
-		this.#start = Date.now();
-	}
+	) {}
 	/** The new number of a referenced object, which `flush` then copies. */
 	reference(ref: PdfRef): number {
 		let id = this.#ids.get(ref.key);
@@ -171,8 +169,7 @@ export class PdfCopier {
 		this.target.object(id, body, stream);
 	}
 	checkTime(): void {
-		if (Date.now() - this.#start > this.limits.maxTime)
-			throw new Error('Copying the PDF takes too long.');
+		if (Date.now() > this.limits.deadline) throw new PdfTimeError();
 	}
 	/** Copy every object referred to so far, and what those refer to. */
 	async flush(): Promise<void> {
@@ -195,9 +192,8 @@ export class PdfCopier {
 
 function number(value: number): string {
 	if (!Number.isFinite(value)) return '0';
-	return Number.isInteger(value) && Math.abs(value) < 1e15
-		? String(value)
-		: String(Number(value.toFixed(6))).includes('e')
-			? '0'
-			: String(Number(value.toFixed(6)));
+	const text = String(value);
+	if (!text.includes('e')) return text;
+	// PDF has no exponents. Font matrices hold numbers such as 4.8828125e-7.
+	return Math.abs(value) < 1 ? value.toFixed(20).replace(/0+$/, '').replace(/\.$/, '') : '0';
 }

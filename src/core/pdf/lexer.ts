@@ -24,6 +24,33 @@ type Token = PdfValue | PdfKeyword | '[' | ']' | '<<' | '>>' | '{' | '}';
 /** Marks the end of the input. */
 export const EOF = Symbol('eof');
 
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+/**
+ * A name's text. Names should be UTF-8, but many writers use another encoding (`/#CB#CE#CC#E5` in
+ * Chinese files). The high bytes of such a name become lone surrogates U+DC80 to U+DCFF, which
+ * UTF-8 never gives, so different names stay different and `nameBytes` finds the bytes again.
+ */
+function decodeName(bytes: Uint8Array): string {
+	try {
+		return UTF8.decode(bytes);
+	} catch {
+		return Array.from(bytes, (byte) =>
+			String.fromCharCode(byte < 0x80 ? byte : 0xdc00 + byte),
+		).join('');
+	}
+}
+
+/** The bytes a name was written with. */
+export function nameBytes(name: string): Uint8Array {
+	const encoder = new TextEncoder();
+	if (!/[\udc80-\udcff]/u.test(name)) return encoder.encode(name);
+	return Uint8Array.from(name, (char) => char.charCodeAt(0) & 0xff);
+}
+
+/** A name to show: bytes that are not UTF-8 read as U+FFFD. */
+export const shownName = (name: string): string => name.replace(/[\udc80-\udcff]/gu, '\ufffd');
+
 export class PdfLexer {
 	pos: number;
 	constructor(
@@ -97,7 +124,7 @@ export class PdfLexer {
 				this.pos++;
 			}
 		}
-		return new PdfName(new TextDecoder('utf-8').decode(Uint8Array.from(out)));
+		return new PdfName(decodeName(Uint8Array.from(out)));
 	}
 
 	#hexString(): PdfString {
