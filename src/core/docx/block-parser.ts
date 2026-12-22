@@ -21,11 +21,7 @@ import { resolveHyperlink, parseSimpleHyperlinkField } from './hyperlink';
 import { paragraphBookmarkNames } from './bookmarks';
 import { blockBookmarkReader } from './block-bookmarks';
 import { readBlockBookmarkEnd, readParagraphBookmarkAnchors } from './bookmark-anchors';
-import {
-	readBlockPermissionMarkers,
-	readParagraphPermissionMarkers,
-	resolvePermissions,
-} from './permissions';
+import { readParagraphPermissionMarkers, resolvePermissions } from './permissions';
 import {
 	applyFieldResult,
 	createFieldTracker,
@@ -384,23 +380,16 @@ function parseContainer(
 ): Block[] {
 	const blocks: Block[] = [];
 	const bookmarks = blockBookmarkReader();
-	let markers: XmlElement[] = [];
 	let index = 0;
 	for (const { element: node, control, outer } of flatChildren(container, [
 		'p',
 		'tbl',
-		'permStart',
-		'permEnd',
 		'bookmarkStart',
 		'commentRangeStart',
 		'commentRangeEnd',
 		'bookmarkEnd',
 	])) {
 		if (trackBlockCommentAnchor(node, openComments)) continue;
-		if (named(node, 'permStart') || named(node, 'permEnd')) {
-			markers.push(node);
-			continue;
-		}
 		if (named(node, 'bookmarkStart')) {
 			bookmarks.marker(node);
 			continue;
@@ -414,16 +403,11 @@ function parseContainer(
 			: parseTable(node, `${idPrefix}t${index++}`, fields);
 		if (control) block.contentControl = control;
 		if (outer) block.outerContentControls = outer.map((entry) => entry.control);
-		if (markers.length) {
-			readBlockPermissionMarkers(markers, blocks.at(-1), block);
-			markers = [];
-		}
 		bookmarks.block(block);
 		blocks.push(block);
 	}
 	bookmarks.end();
-	readBlockPermissionMarkers(markers, blocks.at(-1));
-	resolvePermissions(blocks);
+	resolvePermissions(container);
 	return blocks;
 }
 

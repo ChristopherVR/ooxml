@@ -25,7 +25,7 @@ import { deepEqual } from './deep-equal';
 import { stampModified } from './save-modified';
 import { applyDataBindings } from './data-binding';
 import { writeGlossaryEntries } from './glossary-write';
-import { splitMovedRanges } from './split-moved-ranges';
+import { rangesNeedStory, splitMovedRanges } from './split-moved-ranges';
 import { writeBibliographyPart } from './bibliography-part';
 import { buildXml, parseXml, type XmlDocument } from './xml';
 import type { PackageContext } from './parse';
@@ -169,7 +169,10 @@ export async function saveDocx(
 	let source: { document: XmlDocument; serialize: (document: XmlDocument) => string } | undefined =
 		previousTextBody;
 	let originalBlocks = previousTextBody?.blocks ?? binding?.base.blocks ?? [];
-	const index = spliceIndex(binding, Boolean(copies?.size), Boolean(previousTextBody));
+	const index =
+		binding?.sourceXml.includes('permStart') && rangesNeedStory(binding.base.blocks, model.blocks)
+			? null
+			: spliceIndex(binding, Boolean(copies?.size), Boolean(previousTextBody));
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();
 	let zipSnapshot: ZipSaveSnapshot | null | undefined;
 	if (binding) {
@@ -262,7 +265,7 @@ export async function saveDocx(
 			: [];
 		const reservedRelationships = [...sourceIds, ...existingRelationships.keys()];
 		const write = (target: XmlDocument, next: DocumentModel) => {
-			splitMovedRanges(target, originalBlocks, next.blocks);
+			splitMovedRanges(target.documentElement, originalBlocks, next.blocks);
 			return applyModel(
 				target,
 				next,

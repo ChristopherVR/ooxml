@@ -1,4 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+import { joinPermissions } from './permissions';
 import type { Block, DocumentModel, Paragraph, Revision } from './model';
 import { restoreRunFormatting } from './restore-run-format';
 import { restoreParagraphFormatting } from './restore-paragraph-format';
@@ -132,7 +133,13 @@ function mergeIntoNext(blocks: Block[], paragraphId: string): Block[] {
 			`Cannot resolve the paragraph mark revision on paragraph ${paragraphId}: there is no following paragraph to merge with (merging across a table boundary is not supported).`,
 		);
 	const current = blocks[index] as Paragraph;
-	const merged: Paragraph = { ...next, runs: [...current.runs, ...next.runs] };
+	const { permissions: _permissions, ...rest } = next;
+	const permissions = joinPermissions(current, next);
+	const merged: Paragraph = {
+		...rest,
+		runs: [...current.runs, ...next.runs],
+		...(permissions && { permissions }),
+	};
 	return [...blocks.slice(0, index), merged, ...blocks.slice(index + 2)];
 }
 

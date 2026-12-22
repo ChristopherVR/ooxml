@@ -82,7 +82,6 @@ describe('an editable range around repeating items', () => {
 				it(`${NAMES[first]} to ${NAMES[last]} (${rows ? 'rows' : 'paragraphs'}, start ${startInline ? 'in' : 'before'}, end ${endInline ? 'in' : 'after'}) follows them`, async () => {
 					const loaded = await template(items(first, last, startInline, endInline, rows));
 					const before = editable(loaded.model.blocks);
-					if (rows && !endInline) delete before.After;
 					for (const [index, name] of NAMES.entries())
 						before[name] = index >= first && index <= last ? [name] : [];
 					if (rows)
@@ -107,9 +106,6 @@ describe('an editable range around repeating items', () => {
 						if (order === ORDERS[0]) continue;
 						const { model, xml } = await saveAndReload(loaded, { ...loaded.model, blocks: next });
 						const now = editable(model.blocks);
-						// The reader does not see an end marker between rows, so the text after the table
-						// says nothing there.
-						if (rows && !endInline) delete now.After;
 						expect(now, order.join()).toEqual(before);
 						expect(xml.match(/<w:permStart/g)?.length).toBe(xml.match(/<w:permEnd/g)?.length);
 					}

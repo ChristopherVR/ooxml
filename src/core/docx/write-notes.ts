@@ -8,6 +8,7 @@ import type { DocumentModel, Note, PendingMediaPart } from './model';
 import { allocatorForPart, writeNewRelationships } from './part-relationships';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { keepUntouchedMarkup } from './save-part-splice';
+import { splitMovedRanges } from './split-moved-ranges';
 import { buildXml, children, getW, parseXml } from './xml';
 import { applyBlocks } from './write';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -124,6 +125,7 @@ export async function applyNoteEdits(
 				element.setAttributeNS(WORD_NS, 'w:id', note.id);
 				doc.documentElement.appendChild(element);
 			}
+			if (original) splitMovedRanges(element, original.blocks, note.blocks);
 			applyBlocks(
 				doc,
 				element,

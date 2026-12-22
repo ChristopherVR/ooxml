@@ -18,6 +18,7 @@ import {
 import type { DocPrIdAllocator } from './docpr-ids';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { keepUntouchedMarkup } from './save-part-splice';
+import { splitMovedRanges } from './split-moved-ranges';
 import { buildXml, parseXml, type XmlDocument } from './xml';
 import { applyBlocks } from './write';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -221,6 +222,7 @@ export async function applyHeaderFooterEdits(
 				const source = await file.async('string');
 				const doc = parseXml(source);
 				const allocator = await allocatorForPart(zip, partName, doc, docPrIds);
+				splitMovedRanges(doc.documentElement, original, content);
 				applyBlocks(
 					doc,
 					doc.documentElement,

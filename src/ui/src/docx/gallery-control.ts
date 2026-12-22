@@ -159,12 +159,13 @@ function carryRanges(tr: Transaction, before: ProseMirrorNode, from: number, to:
 		const anchors = [...(index === 0 ? starts! : []), ...(index === now.length - 1 ? ends! : [])];
 		const { size } = node.content;
 		const permissions = everywhere.map(({ range, end }): Range => {
-			const { fromPrevious, toNext: _next, ...rest } = range;
+			const { fromPrevious, toNext: _next, startsOutside, ...rest } = range;
 			return {
 				...rest,
 				from: 0,
 				to: size,
 				...((index > 0 || fromPrevious) && { fromPrevious: true }),
+				...(index === 0 && startsOutside && { startsOutside: true }),
 				...((index < now.length - 1 || end.toNext) && { toNext: true }),
 			};
 		});

@@ -56,6 +56,8 @@ export interface EditableRange {
 	/** The range continues from the previous paragraph, or into the next one. */
 	fromPrevious?: true;
 	toNext?: true;
+	/** Its start marker stands before the paragraph. */
+	startsOutside?: true;
 	from: number;
 	to: number;
 	group?: string;
@@ -78,6 +80,7 @@ export function permissionRanges(doc: Node): EditableRange[] {
 					id: item.id,
 					...(item.fromPrevious && { fromPrevious: true as const }),
 					...(item.toNext && { toNext: true as const }),
+					...(item.startsOutside && { startsOutside: true as const }),
 					from: Math.min(pos + 1 + item.from, end),
 					to: Math.min(pos + 1 + item.to, end),
 					...(item.group !== undefined && { group: item.group }),
@@ -225,29 +228,52 @@ export function editRestrictionPlugin(
 			if (!ranges.length) return null;
 			const tr = state.tr;
 			const byParagraph = new Map<number, PermissionRange[]>();
+			const known = new Set<string>();
 			for (const range of ranges) {
-				const $from = state.doc.resolve(Math.min(range.from, state.doc.content.size));
-				if ($from.parent.type.name !== 'paragraph') continue;
-				const pos = $from.before();
-				const base = pos + 1;
-				const end = pos + $from.parent.nodeSize - 1;
-				byParagraph.set(pos, [
-					...(byParagraph.get(pos) ?? []),
-					{
-						id: range.id ?? '0',
-						...(range.group !== undefined && { group: range.group }),
-						...(range.user !== undefined && { user: range.user }),
-						from: range.from - base,
-						to: Math.min(range.to, end) - base,
-						...(range.fromPrevious && { fromPrevious: true as const }),
-						...(range.toNext && { toNext: true as const }),
-					},
-				]);
+				const size = state.doc.content.size;
+				// A range whose paragraph was deleted has no place in a paragraph now.
+				if (state.doc.resolve(Math.min(range.from, size)).parent.type.name !== 'paragraph')
+					continue;
+				known.add(range.id ?? '0');
+				// A split leaves one range over two paragraphs: each says which part it holds.
+				const to = Math.min(range.to, size);
+				state.doc.nodesBetween(Math.min(range.from, to), to, (node, pos) => {
+					if (node.type.name !== 'paragraph') return true;
+					const base = pos + 1;
+					const end = pos + node.nodeSize - 1;
+					if (range.from > end || to < base) return false;
+					byParagraph.set(pos, [
+						...(byParagraph.get(pos) ?? []),
+						{
+							id: range.id ?? '0',
+							...(range.group !== undefined && { group: range.group }),
+							...(range.user !== undefined && { user: range.user }),
+							from: Math.max(range.from, base) - base,
+							to: Math.min(to, end) - base,
+							...((range.fromPrevious || range.from < base) && { fromPrevious: true as const }),
+							...((range.toNext || to > end) && { toNext: true as const }),
+							...(range.startsOutside && range.from >= base && { startsOutside: true as const }),
+						},
+					]);
+					return false;
+				});
 			}
+			// A paragraph copied from another by a split or a paste has that one's ranges too: the
+			// ones that do not reach it are not its own.
+			state.doc.descendants((node, pos) => {
+				if (node.type.name !== 'paragraph') return true;
+				const own = node.attrs.permissions as PermissionRange[] | null | undefined;
+				if (own?.some(({ id }) => known.has(id)) && !byParagraph.has(pos))
+					byParagraph.set(
+						pos,
+						own.filter(({ id }) => !known.has(id)),
+					);
+				return false;
+			});
 			for (const [pos, list] of byParagraph) {
 				const node = state.doc.nodeAt(pos);
 				if (node && JSON.stringify(node.attrs.permissions) !== JSON.stringify(list))
-					tr.setNodeAttribute(pos, 'permissions', list);
+					tr.setNodeAttribute(pos, 'permissions', list.length ? list : null);
 			}
 			return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
 		},
@@ -302,7 +328,9 @@ export function setEditableRegion(
 		if (b <= a && !(node.content.size === 0 && on)) return false;
 		if (
 			own.some(
-				(range) => (range.fromPrevious || range.toNext) && touches(range, base + a, base + b),
+				(range) =>
+					(range.fromPrevious || range.toNext || range.startsOutside) &&
+					touches(range, base + a, base + b),
 			)
 		) {
 			blocked = true;
@@ -318,6 +346,7 @@ export function setEditableRegion(
 			to: range.to - base,
 			...(range.fromPrevious && { fromPrevious: true as const }),
 			...(range.toNext && { toNext: true as const }),
+			...(range.startsOutside && { startsOutside: true as const }),
 		});
 		let kept: PermissionRange[];
 		if (on) {

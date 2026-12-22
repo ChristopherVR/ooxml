@@ -76,4 +76,6 @@ export interface PermissionRange {
 	/** The range began in an earlier paragraph, or goes on into the next: the pane leaves it alone. */
 	fromPrevious?: true;
 	toNext?: true;
+	/** The range's start marker stands before this paragraph, not in it: the pane leaves it alone. */
+	startsOutside?: true;
 }

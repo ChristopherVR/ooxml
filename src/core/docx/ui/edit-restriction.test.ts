@@ -8,6 +8,7 @@ import {
 	editableRanges,
 	forcesTrackChanges,
 	locksStories,
+	permissionRanges,
 	setEditableRegion,
 } from './edit-restriction';
 
@@ -207,5 +208,34 @@ describe('exceptions', () => {
 		});
 		expect(setEditableRegion(state, false, 2, 4)).toEqual({ error: 'spansParagraphs' });
 		expect(setEditableRegion(state, true, 3, 3)).toEqual({ error: 'empty' });
+	});
+});
+
+describe('a paragraph split at or beside its editable range', () => {
+	// "LO[ed]CKED": what a rebuilt editor opens must be what this one has open.
+	const open = (state: EditorState, ranges: { from: number; to: number }[]) =>
+		ranges
+			.map(({ from, to }) => state.doc.textBetween(from, to))
+			.join('')
+			.replace(/\s/g, '');
+	it.each([1, 2, 3, 4, 6])('keeps the rest closed when split at %s', (offset) => {
+		const doc = schema.node('doc', null, [
+			schema.node('paragraph', { permissions: [everyone(2, 4)] }, schema.text('LOedCKED')),
+			schema.node('paragraph', null, schema.text('locked')),
+		]);
+		const plugin = editRestrictionPlugin(
+			() => undefined,
+			() => 'Ann',
+		);
+		const state = EditorState.create({ doc, plugins: [plugin] });
+		const split = state.applyTransaction(state.tr.split(1 + offset)).state;
+		const again = permissionRanges(split.doc);
+		expect(open(split, editableRanges(split, 'Ann'))).toBe('ed');
+		expect(open(split, again)).toBe('ed');
+		const [now] = editableRanges(split, 'Ann');
+		for (const range of again) {
+			expect(range.from).toBeGreaterThanOrEqual(now!.from);
+			expect(range.to).toBeLessThanOrEqual(now!.to);
+		}
 	});
 });

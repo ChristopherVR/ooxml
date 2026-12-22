@@ -3,13 +3,14 @@
 // come there, so the range would open other text for editing than the one it was given to.
 import { documentParagraphs } from './cell-blocks';
 import type { Block } from './model';
-import { first, getW, isElement, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { extentCovers, readPermissionStory, type PermissionExtent } from './permission-extents';
+import { first, getW, WORD_NS, type XmlElement } from './xml';
 
 /**
- * Which ranges stay as they are, given the ids of ranges: those of no paragraph between the first
- * and the last one that changed places. Undefined when none did.
+ * The ids of the ranges to split: those that open text between the first and the last
+ * paragraph that changed places. Empty when none did.
  */
-function unmovedRanges(before: readonly Block[], after: readonly Block[]): Set<string> | undefined {
+function movedRanges(before: readonly Block[], after: readonly Block[]): Set<string> {
 	const base = documentParagraphs(before);
 	const known = new Set(base.map(({ id }) => id));
 	const next = documentParagraphs(after).filter(({ id }) => known.has(id));
@@ -17,64 +18,100 @@ function unmovedRanges(before: readonly Block[], after: readonly Block[]): Set<s
 	const source = base.filter(({ id }) => kept.has(id));
 	const differs = source.map(({ id }, index) => id !== next[index]?.id);
 	const from = differs.indexOf(true);
-	if (from < 0) return undefined;
+	if (from < 0) return new Set();
 	const ids = (list: typeof source) =>
 		list.flatMap(({ permissions }) => (permissions ?? []).map(({ id }) => id));
 	const to = differs.lastIndexOf(true) + 1;
-	const unmoved = new Set(ids([...source.slice(0, from), ...source.slice(to)]));
-	for (const id of ids(source.slice(from, to))) unmoved.delete(id);
-	return unmoved;
+	return new Set(ids(source.slice(from, to)));
 }
 
 /**
- * Gives each paragraph of such a range markers of its own in `document`, the source before `after`
- * is written to it: the writer then keeps them with the paragraph wherever it goes.
+ * Whether a save must see the whole story to write its ranges: some moved, or a paragraph has one
+ * it had not, whose id no marker elsewhere may have.
+ */
+export function rangesNeedStory(before: readonly Block[], after: readonly Block[]): boolean {
+	const base = new Map(documentParagraphs(before).map((paragraph) => [paragraph.id, paragraph]));
+	return (
+		documentParagraphs(after).some(({ id, permissions }) => {
+			const known = base.get(id);
+			return (
+				known &&
+				permissions?.some((range) => !known.permissions?.some((other) => other.id === range.id))
+			);
+		}) || movedRanges(before, after).size > 0
+	);
+}
+
+const remove = (element: XmlElement) => element.parentNode?.removeChild(element);
+
+/**
+ * Gives each paragraph of such a range markers of its own in `story`, the source of the body, a
+ * header, a footer or a note, before `after` is written to it: the writer then keeps them with the paragraph wherever it goes.
  */
 export function splitMovedRanges(
-	document: XmlDocument,
+	story: XmlElement,
 	before: readonly Block[],
 	after: readonly Block[],
 ): void {
+	const document = story.ownerDocument!;
 	const starts = Array.from(document.getElementsByTagNameNS(WORD_NS, 'permStart'));
-	const unmoved = starts.length ? unmovedRanges(before, after) : undefined;
-	if (!unmoved) return;
-	const moved = new Set(starts.map((element) => getW(element, 'id') ?? ''));
-	for (const id of unmoved) moved.delete(id);
+	const moved = starts.length ? movedRanges(before, after) : undefined;
+	if (!moved?.size) return;
+	const { items, extents } = readPermissionStory(story);
 	let serial = Math.max(0, ...starts.map((element) => Number(getW(element, 'id')) || 0));
-	/** The ranges open here, by the id the file has, and in the paragraph by the id they get there. */
-	const open = new Map<string, XmlElement>();
-	const visit = (parent: XmlElement, paragraph?: Map<string, string>): void => {
-		for (const node of Array.from(parent.childNodes).filter(isElement)) {
-			const id = getW(node, 'id') ?? '';
-			if (named(node, 'permStart') && moved.has(id)) {
-				open.set(id, node);
-				if (paragraph) paragraph.set(id, id);
-				else parent.removeChild(node);
-			} else if (named(node, 'permEnd') && moved.has(id)) {
-				const own = paragraph?.get(id);
-				if (own === undefined) parent.removeChild(node);
-				else node.setAttributeNS(WORD_NS, 'w:id', own);
-				open.delete(id);
-				paragraph?.delete(id);
-			} else if (named(node, 'p') && !paragraph) {
-				const ids = new Map<string, string>();
-				const properties = first(node, 'pPr');
-				const content = properties ? properties.nextSibling : node.firstChild;
-				for (const [range, start] of open) {
-					const copy = start.cloneNode(true) as XmlElement;
-					ids.set(range, String(++serial));
-					copy.setAttributeNS(WORD_NS, 'w:id', String(serial));
-					node.insertBefore(copy, content);
-				}
-				visit(node, ids);
-				for (const own of ids.values()) {
-					const end = document.createElementNS(WORD_NS, 'w:permEnd');
-					end.setAttributeNS(WORD_NS, 'w:id', own);
-					node.appendChild(end);
-				}
-			} else if (!/^(?:drawing|pict|object|AlternateContent)$/.test(node.localName ?? ''))
-				visit(node, paragraph);
-		}
+	const open = new Set<PermissionExtent>();
+	/** A marker for the paragraph alone, so without the columns the range had in its table. */
+	const own = (marker: XmlElement, id: string) => {
+		marker.setAttributeNS(WORD_NS, 'w:id', id);
+		for (const name of ['colFirst', 'colLast', 'displacedByCustomXml'])
+			marker.removeAttributeNS(WORD_NS, name);
 	};
-	visit(document.documentElement);
+	for (const item of items) {
+		const extentAt = (marker: XmlElement) => {
+			const extent = extents.get(marker);
+			return extent && moved.has(extent.id) ? extent : undefined;
+		};
+		if (!item.paragraph) {
+			const extent = extentAt(item.marker);
+			if (!extent) continue;
+			if (item.marker === extent.start) open.add(extent);
+			else open.delete(extent);
+			remove(item.marker);
+			continue;
+		}
+		const { paragraph, markers, cell } = item;
+		const ids = new Map<PermissionExtent, string>();
+		const properties = first(paragraph, 'pPr');
+		const content = properties ? properties.nextSibling : paragraph.firstChild;
+		for (const extent of open) {
+			if (!extentCovers(extent, cell)) continue;
+			const copy = extent.start.cloneNode(true) as XmlElement;
+			ids.set(extent, String(++serial));
+			own(copy, String(serial));
+			paragraph.insertBefore(copy, content);
+		}
+		for (const marker of markers) {
+			const extent = extentAt(marker);
+			if (!extent) continue;
+			if (marker === extent.start) {
+				open.add(extent);
+				if (!extentCovers(extent, cell)) remove(marker);
+				else ids.set(extent, extent.id);
+			} else {
+				const id = ids.get(extent);
+				if (id === undefined) remove(marker);
+				else own(marker, id);
+				open.delete(extent);
+				ids.delete(extent);
+			}
+		}
+		for (const id of ids.values()) {
+			const end = document.createElementNS(WORD_NS, 'w:permEnd');
+			end.setAttributeNS(WORD_NS, 'w:id', id);
+			paragraph.appendChild(end);
+		}
+	}
+	// The starts that stayed in their paragraphs are copied until here with what they said.
+	for (const extent of new Set(extents.values()))
+		if (moved.has(extent.id) && extent.start.parentNode) own(extent.start, extent.id);
 }

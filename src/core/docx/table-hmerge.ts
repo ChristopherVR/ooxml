@@ -94,6 +94,12 @@ export function normalizeHorizontalMerges(table: XmlElement): boolean {
 	return normalizeRows(table) || changed;
 }
 
+/** The normalised copy each table with a legacy horizontal merge was read from. */
+const copies = new WeakMap<XmlElement, XmlElement>();
+
+/** The tree a table was read from: `table`, or its copy from `withoutHorizontalMerges`. */
+export const tableAsRead = (table: XmlElement): XmlElement => copies.get(table) ?? table;
+
 /** `table` itself when it has no legacy horizontal merge, else a normalised copy for reading. */
 export function withoutHorizontalMerges(table: XmlElement): XmlElement {
 	if (!table.getElementsByTagNameNS(WORD_NS, 'hMerge').length) return table;
@@ -103,5 +109,6 @@ export function withoutHorizontalMerges(table: XmlElement): XmlElement {
 			? parseXml(serializeLiteElement(table)).documentElement
 			: (table.cloneNode(true) as XmlElement);
 	normalizeHorizontalMerges(copy);
+	copies.set(table, copy);
 	return copy;
 }
