@@ -5,20 +5,10 @@ import { loadForCommand, loadOnDemand, onDemand } from '../on-demand-loader';
 import { listenForOutlineViewDismiss } from '../render';
 import type { NotesPageChange, NotesPageViewState } from '../render';
 import type { NotesPageBody } from './notes-page-body';
+import css from './notes-page.css?raw';
 
 export type NotesPageChangeEvent = CustomEvent<NotesPageChange>;
 export type NotesPageSelectEvent = CustomEvent<{ slideIndex: number }>;
-
-/** The surface alone; the rest of the styles come with the body. */
-const css = `:host {
-	position: fixed;
-	inset: 0;
-	z-index: 1300;
-	display: flex;
-	flex-direction: column;
-	background: var(--office-surface);
-	color: var(--office-foreground);
-}`;
 
 /**
  * `<pptx-ui-notes-page>`: View > Notes Page, one slide's notes page at a time. The host passes

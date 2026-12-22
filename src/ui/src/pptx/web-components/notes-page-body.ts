@@ -14,7 +14,7 @@ import { DEBOUNCE_MS, readEditorSegments, resolveNotesSegments, seedNotesEditor 
 import type { NotesPageLayout, NotesPageViewState } from '../render';
 import { isFaintOnNotesPage, notesPageLayout } from '../render/notes/notes-page';
 import { attachControlStyles } from './control-styles';
-import css from './notes-page.css?raw';
+import css from './notes-page-body.css?raw';
 
 /** The element around the body. */
 export type NotesPageHost = LitElement & { state: NotesPageViewState | undefined };
