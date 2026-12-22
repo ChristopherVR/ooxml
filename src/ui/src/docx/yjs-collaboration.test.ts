@@ -114,6 +114,38 @@ describe('Word Yjs collaboration', () => {
 				expect(saved.blocks[0]).toMatchObject({ runs: [{ text: 'New Alpha' }] });
 			}
 		});
+	it.each([true, false])(
+		'writes nothing to a paragraph whose text is still to come: viewer %s',
+		(viewer) => {
+			const peers = pair(viewer);
+			const a = mount();
+			const b = mount();
+			start(a, b, peers);
+			const { doc } = peers[1];
+			const view = viewOf(b);
+			// Another client that sends a new paragraph and its text one after the other.
+			const other = new Y.Doc();
+			Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+			const updates: Uint8Array[] = [];
+			other.on('update', (update: Uint8Array) => updates.push(update));
+			const added = new Y.XmlElement('paragraph');
+			added.setAttribute('id', 'added');
+			const body = other.getXmlFragment('docx:body');
+			body.insert(body.length, [added]);
+			added.insert(0, [new Y.XmlText()]);
+			expect(updates).toHaveLength(2);
+			const binding = wordYjsPluginKey.getState(view.state)!;
+			const undoable = binding.canUndo();
+			Y.applyUpdate(doc, updates[0]!);
+			const before = Y.encodeStateVector(doc);
+			view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+			expect(Y.encodeStateVector(doc)).toEqual(before);
+			expect(binding.canUndo()).toBe(undoable);
+			Y.applyUpdate(doc, updates[1]!);
+			expect((binding.fragment.get(body.length - 1) as Y.XmlElement).length).toBe(1);
+			other.destroy();
+		},
+	);
 	it('retains stored font formatting on a newly inserted untracked line break', () => {
 		const peers = pair();
 		const a = mount();

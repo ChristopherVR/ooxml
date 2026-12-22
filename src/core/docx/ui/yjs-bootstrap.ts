@@ -42,9 +42,25 @@ export function independentCommentAnchors(node: Node): Node {
 /** A shared empty text container avoids concurrent first-insertion text-node merging
  * in y-prosemirror (issue 160), which otherwise loses the original undo ownership. */
 export function seedEmptyParagraphText(fragment: Y.XmlFragment): void {
-	for (const child of fragment.toArray()) {
-		if (!(child instanceof Y.XmlElement)) continue;
-		if (child.nodeName === 'paragraph' && child.length === 0) child.insert(0, [new Y.XmlText()]);
-		else seedEmptyParagraphText(child);
-	}
+	for (const child of fragment.toArray()) if (child instanceof Y.XmlElement) seedElement(child);
+}
+
+function seedElement(element: Y.XmlElement): void {
+	if (element.nodeName === 'paragraph' && element.length === 0)
+		element.insert(0, [new Y.XmlText()]);
+	else seedEmptyParagraphText(element);
+}
+
+/**
+ * The same for the paragraphs alone that `transaction` has put in since this client's clock was
+ * `clock`. One that another sent can be empty because its text is still to come.
+ */
+export function seedNewParagraphText(transaction: Y.Transaction, clock: number): void {
+	const { clientID } = transaction.doc;
+	const isNew = (child: Y.XmlElement) =>
+		child._item?.id.client === clientID && child._item.id.clock >= clock;
+	for (const type of [...transaction.changed.keys()])
+		if (type instanceof Y.XmlFragment)
+			for (const child of type.toArray())
+				if (child instanceof Y.XmlElement && isNew(child)) seedElement(child);
 }

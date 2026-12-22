@@ -8,7 +8,11 @@ import { WordYjsMedia } from './yjs-media';
 import type { Comment, PendingMediaPart } from '../model';
 import { WordYjsComments } from './yjs-comments';
 import { wordInlinePropertyCodec } from './inline-run-properties';
-import { independentCommentAnchors, seedEmptyParagraphText } from './yjs-bootstrap';
+import {
+	independentCommentAnchors,
+	seedEmptyParagraphText,
+	seedNewParagraphText,
+} from './yjs-bootstrap';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
@@ -239,12 +243,15 @@ export class WordYjsCollaboration {
 						const write = binding?._prosemirrorChanged;
 						if (binding && write)
 							binding._prosemirrorChanged = (doc: Node) =>
-								this.session.doc.transact(() => {
-									renewMovedBlocks(this.fragment, doc, binding.mapping, this.placed);
+								this.session.doc.transact((transaction) => {
+									const writes = this.session.canWrite();
+									const { store, clientID } = transaction.doc;
+									const clock = Y.getState(store, clientID);
+									if (writes) renewMovedBlocks(this.fragment, doc, binding.mapping, this.placed);
 									this.placed.clear();
 									write.call(binding, doc);
 									// Here, not after: undo leaves a paragraph with a text it did not put in.
-									seedEmptyParagraphText(this.fragment);
+									if (writes) seedNewParagraphText(transaction, clock);
 								}, ySyncPluginKey);
 						const added = ({ stackItem }: { stackItem: { meta: Map<unknown, unknown> } }) => {
 							const binding = ySyncPluginKey.getState(view.state)?.binding;
