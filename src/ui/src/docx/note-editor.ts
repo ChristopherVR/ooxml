@@ -1,4 +1,5 @@
 import type { Block, Note, Paragraph, TextRun } from 'ooxml-core/docx';
+import { anchorsCurrent, paragraphAnchors, type TextAnchor } from 'ooxml-core/docx/ui';
 import { translateUiText } from './localization';
 import { openBlocksEditor, type InlineEditorOptions } from './header-footer-editor';
 import type { NoteKind } from './note-commands';
@@ -10,35 +11,57 @@ export interface NoteEditingOptions {
 	editable(blocks: readonly Block[]): boolean;
 }
 
-/** The paragraph with its editable ranges where they are without (-1) or with (1) the mark. */
-const shifted = (paragraph: Paragraph, by: 1 | -1): Paragraph =>
-	paragraph.permissions
-		? {
-				...paragraph,
-				permissions: paragraph.permissions.map((range) => ({
-					...range,
-					from: Math.max(0, range.from + by),
-					to: Math.max(0, range.to + by),
-				})),
-			}
-		: paragraph;
+/** A note's number mark while its text is edited without it, and what it had before the mark. */
+export interface NoteMark {
+	run: TextRun;
+	/** Edges of bookmarks before the mark, as `start:name`: they go back there. */
+	before: ReadonlySet<string>;
+}
+
+const edgeOf = (anchor: TextAnchor) => `${anchor.edge}:${anchor.name}`;
+
+/** `paragraph` with `runs`, which leave out (-1) or bring back (1) the mark; its ranges follow. */
+function shifted(paragraph: Paragraph, runs: TextRun[], by: 1 | -1, mark: NoteMark): Paragraph {
+	const { permissions, bookmarkAnchors } = paragraph;
+	const next: Paragraph = { ...paragraph, runs };
+	if (permissions)
+		next.permissions = permissions.map((range) => ({
+			...range,
+			from: Math.max(0, range.from + by),
+			to: Math.max(0, range.to + by),
+		}));
+	// Anchors placed among other runs stay as they are: they do not match these runs either, and
+	// the writer compares the text.
+	if (anchorsCurrent(paragraph.runs, bookmarkAnchors))
+		next.bookmarkAnchors = paragraphAnchors(
+			runs,
+			bookmarkAnchors.anchors.map((anchor) => {
+				const outside =
+					(anchor.block && anchor.edge === 'start') ||
+					(by === 1 && anchor.offset === 0 && mark.before.has(edgeOf(anchor)));
+				return outside ? anchor : { ...anchor, offset: Math.max(0, anchor.offset + by) };
+			}),
+		);
+	return next;
+}
 
 /** Splits off the note's automatic number mark so it can't be edited away. */
-export function withoutMark(blocks: Block[]): { editable: Block[]; mark?: TextRun } {
+export function withoutMark(blocks: Block[]): { editable: Block[]; mark?: NoteMark } {
 	const [first, ...rest] = blocks;
 	if (first?.type !== 'paragraph' || !first.runs[0]?.noteMark) return { editable: blocks };
-	const [mark, ...runs] = first.runs;
+	const [run, ...runs] = first.runs;
+	const before = (first.bookmarkAnchors?.anchors ?? []).filter((anchor) => anchor.offset === 0);
+	const mark: NoteMark = { run, before: new Set(before.map(edgeOf)) };
 	return {
-		editable: [{ ...shifted(first, -1), runs: runs.length ? runs : [{ text: '' }] }, ...rest],
+		editable: [shifted(first, runs.length ? runs : [{ text: '' }], -1, mark), ...rest],
 		mark,
 	};
 }
 
-export function withMark(blocks: Block[], mark: TextRun | undefined): Block[] {
+export function withMark(blocks: Block[], mark: NoteMark | undefined): Block[] {
 	const [first, ...rest] = blocks;
 	if (!mark || first?.type !== 'paragraph') return blocks;
-	const paragraph: Paragraph = { ...shifted(first, 1), runs: [mark, ...first.runs] };
-	return [paragraph, ...rest];
+	return [shifted(first, [mark.run, ...first.runs], 1, mark), ...rest];
 }
 
 /** Double-click a footnote or endnote to edit its text in place. */

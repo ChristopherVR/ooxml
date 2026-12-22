@@ -24,6 +24,12 @@ export interface PlacedAnchor extends TextAnchor {
 	pos: number;
 }
 
+/**
+ * On a transaction that shows content whose anchors were already moved with their text (what undo
+ * or a co-author made of an open header, footer or note): they are taken as they come.
+ */
+export const CARRIES_ANCHORS_META = 'dve-carries-anchors';
+
 /** The anchors stored in `attr` of each textblock of `doc`, at document positions. */
 export function collectAnchors(doc: ProseMirrorNode, attr: string): PlacedAnchor[] {
 	const placed: PlacedAnchor[] = [];
@@ -316,7 +322,10 @@ export function anchorMappingPlugin(options: {
 			const received = trs.find((tr) => receivedSteps(tr) !== undefined);
 			const rebased = received && rebasedAnchors(received, attr, rules);
 			// A collaborator's change carries the anchors that collaborator's editor moved.
-			if (trs.some(fromRoom) || (received && !rebased)) {
+			if (
+				trs.some((tr) => fromRoom(tr) || tr.getMeta(CARRIES_ANCHORS_META)) ||
+				(received && !rebased)
+			) {
 				const uncertain = holding(newState.doc, attr, staleNames(oldState.doc, attr));
 				markDocument(newState.doc, attr, oldState.doc, uncertain);
 				return null;

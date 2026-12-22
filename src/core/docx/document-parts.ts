@@ -116,6 +116,22 @@ function parseSettings(xml: string | undefined): SettingsInfo {
 	return parseSettingsFromRoot(parseReadOnly(xml).documentElement);
 }
 
+/** Parses the blocks of one header, footer or note, with its bookmarks at their characters. */
+function parseStory(
+	container: XmlElement,
+	prefix: string,
+	context: DrawingContext | undefined,
+	sink: string[],
+): Block[] {
+	const blocks = withParseWarnings(sink, () =>
+		parseBlocksFromContainer(container, prefix, context),
+	);
+	const starts = container.getElementsByTagNameNS('*', 'bookmarkStart');
+	if (starts.length)
+		resolveBookmarkAnchors(blocks, Array.from(starts), blockBookmarkTargets(blocks));
+	return blocks;
+}
+
 function parseHeaderFooter(
 	xml: string,
 	path: string,
@@ -123,14 +139,7 @@ function parseHeaderFooter(
 	sink: string[],
 ): Block[] {
 	const root = parseReadOnly(xml).documentElement;
-	const blocks = withParseWarnings(sink, () =>
-		parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
-	);
-	// A relative page reference and its target can share a header or footer paragraph.
-	const starts = root.getElementsByTagNameNS('*', 'bookmarkStart');
-	if (starts.length)
-		resolveBookmarkAnchors(blocks, Array.from(starts), blockBookmarkTargets(blocks));
-	return blocks;
+	return parseStory(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context, sink);
 }
 
 async function resolveSlots(
@@ -258,7 +267,7 @@ export async function parseDocumentParts(
 	const notesParser = async (path: string) => {
 		const context = await partContext(zip, path, drawings);
 		return (container: XmlElement, prefix: string) =>
-			withParseWarnings(warnings, () => parseBlocksFromContainer(container, prefix, context));
+			parseStory(container, prefix, context, warnings);
 	};
 	const footnotesParse = footnotesXml ? await notesParser(footnotesPath) : undefined;
 	const footnotes =

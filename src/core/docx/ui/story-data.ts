@@ -139,7 +139,10 @@ const PARAGRAPH: Readonly<Record<string, Reader>> = {
 			typeof value.basis === 'string' &&
 			every(
 				(anchor) =>
-					isObject(anchor) && typeof anchor.name === 'string' && Number.isInteger(anchor.offset),
+					isObject(anchor) &&
+					typeof anchor.name === 'string' &&
+					(anchor.edge === 'start' || anchor.edge === 'end') &&
+					isUnsignedInteger(anchor.offset),
 			)(value.anchors) !== undefined,
 	),
 };

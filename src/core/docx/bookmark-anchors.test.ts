@@ -245,12 +245,30 @@ describe('bookmark anchors', () => {
 			runs: [{ text: 'x' }],
 			bookmarks: ['n1'],
 		};
+		const box: Paragraph = {
+			type: 'paragraph',
+			id: 'box',
+			runs: [
+				{
+					text: '',
+					image: { textBoxContent: { blocks: [note] } } as unknown as NonNullable<
+						Paragraph['runs'][number]['image']
+					>,
+				},
+			],
+		};
 		expect(
 			storyBookmarkWarnings({
 				...loaded.model,
 				footnotes: [{ id: '1', blocks: [note] }],
 			} as DocumentModel),
-		).toEqual([expect.stringMatching(/^Bookmarks in headers, footers, notes and text boxes/)]);
+		).toEqual([]);
+		expect(
+			storyBookmarkWarnings({
+				...loaded.model,
+				footnotes: [{ id: '1', blocks: [box] }],
+			} as DocumentModel),
+		).toEqual([expect.stringMatching(/^Bookmarks in text boxes/)]);
 		expect(storyBookmarkWarnings(loaded.model)).toEqual([]);
 	});
 });

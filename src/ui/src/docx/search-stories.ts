@@ -21,6 +21,7 @@ import {
 	type FindStory,
 } from 'ooxml-core/docx/ui';
 import { docToModel, modelToDoc } from './model-adapter';
+import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { withMark, withoutMark } from './note-editor';
 import { findDocumentMatches, replaceTargets, type DocumentMatch } from './search-document';
 import type { ReplacementTarget } from './search-document';
@@ -224,10 +225,12 @@ export function replacedStoryBlocks(
 ): { blocks: Block[]; count: number } {
 	const { story } = unit;
 	const original = editableBlocks(story);
-	const tr = replaceTargets(EditorState.create({ doc: unit.doc }), targets, replaceFormat);
+	const state = EditorState.create({ doc: unit.doc, plugins: [bookmarkAnchorsPlugin()] });
+	const tr = replaceTargets(state, targets, replaceFormat);
 	let count = targets.length;
 	for (const box of boxes) if (rewriteTextBox(tr, box)) count += box.targets.length;
-	const blocks = docToModel(tr.doc, { ...createDocument(), blocks: original }).blocks;
+	const { doc } = state.apply(tr);
+	const blocks = docToModel(doc, { ...createDocument(), blocks: original }).blocks;
 	if (story.kind !== 'footnote' && story.kind !== 'endnote') return { blocks, count };
 	return { blocks: withMark(blocks, withoutMark([...story.blocks]).mark), count };
 }

@@ -2701,9 +2701,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       step session or a Yjs room) bookmarks stay on their text when people edit one paragraph
       while apart and when either undoes typing beside another's bookmark, and a co-author's
       bookmark is saved (`docx/ui/shared-anchors.ts`, `src/ui/src/docx/bookmark-anchors.test.ts`).
-- [ ] **P2** Bookmarks outside the body move by a text diff only: headers, footers, notes and text
-      boxes keep their markers by comparing the text before and after an edit (a load notice says
-      so). Also open: a cut bookmark comes back only when the same text is pasted in this editor
+- [ ] **P2** Bookmarks in headers, footers, footnotes and endnotes move with their text as body
+      bookmarks do (`docx/story-bookmark-anchors.test.ts`,
+      `src/ui/src/docx/story-bookmark-anchors.test.ts`, not run yet); where a paragraph's anchors
+      cannot be trusted its markers still move by comparing the text. Still open: text boxes, which
+      always do that (a load notice says so), and Insert > Bookmark and Go To, which know the body's
+      bookmarks only. Also open: a cut bookmark comes back only when the same text is pasted in this editor
       (not from another window or application), and a table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
       column range (Go To selects from its first cell). In a shared document, undoing an edit that
       itself moved a paragraph's bookmarks restores the list they had, without a bookmark that a

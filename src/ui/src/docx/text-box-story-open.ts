@@ -114,6 +114,7 @@ export function openTextBoxStory(
 			if (!store(blocks)) queueMicrotask(() => parts.closeOpenStory(false));
 		},
 		{
+			textBox: true,
 			opened: edge,
 			closed() {
 				edge();

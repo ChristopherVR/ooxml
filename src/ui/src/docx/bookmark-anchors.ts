@@ -1,4 +1,4 @@
-// Bookmarks in the body editor: each paragraph's `bookmarkAnchors` attribute holds the bookmark
+// Bookmarks in the editors of the body, headers, footers and notes: each paragraph's `bookmarkAnchors` attribute holds the bookmark
 // edges it contains at editor offsets, and `bookmarks` the names starting there. The plugin moves
 // them through every edit as Word does (`anchorMappingPlugin`); the model adapter converts them to
 // and from the model's character positions.
