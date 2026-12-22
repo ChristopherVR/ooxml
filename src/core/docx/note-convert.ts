@@ -174,7 +174,7 @@ export function planNoteConversion(
 			const inFile =
 				saved[from].has(note.id) ||
 				styles.importedContent?.some(({ story }) => story === `${from}:${note.id}`);
-			const origin = note.movedFrom ?? (inFile ? { kind: from, id: note.id } : undefined);
+			const origin = inFile ? { kind: from, id: note.id } : note.movedFrom;
 			if (origin ? holdsDiagram(note) : !movesAsModel(note)) {
 				plan.skipped.push({ kind: from, id: note.id });
 				plan[KEY[from]].push(note);
