@@ -182,6 +182,26 @@ describe('markup of a comment in a shared document', () => {
 		expect(warnings).toHaveLength(2);
 	});
 
+	it('is told again when storage refused the file, and after an exported copy', async () => {
+		const editor = shared();
+		const warnings: string[] = [];
+		editor.addEventListener('document-warning', (event) => warnings.push(event.detail));
+		await editor.saveBytes({ copy: true });
+		expect(warnings).toHaveLength(1);
+		const save = vi.fn(async (): Promise<undefined> => {
+			throw new Error('offline');
+		});
+		editor.storage = { save };
+		const { core } = editor as unknown as { core: EditorCore };
+		await core.shell.chrome!.run('save');
+		expect(save).toHaveBeenCalledTimes(1);
+		expect(warnings).toHaveLength(2);
+		save.mockImplementation(async () => undefined);
+		await core.shell.chrome!.run('save');
+		await core.shell.chrome!.run('save');
+		expect(warnings).toHaveLength(3);
+	});
+
 	it('is left to a host that cancels the event to tell it', async () => {
 		const editor = shared();
 		editor.addEventListener('document-warning', (event) => event.preventDefault());

@@ -452,9 +452,13 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		this.core.shell.chrome?.setSaveState('saved');
 	}
 
-	/** Serialized document bytes: the loaded package's own writer, else a fresh DOCX from the model. */
-	saveBytes(): Promise<Uint8Array> {
-		return this.serializeDocument(false);
+	/**
+	 * Serialized document bytes: the loaded package's own writer, else a fresh DOCX from the model.
+	 * Pass `copy: true` for bytes that do not replace the user's file (an export): what a
+	 * `document-warning` said about them is said again when the file itself is saved.
+	 */
+	saveBytes(options?: { copy?: boolean | undefined }): Promise<Uint8Array> {
+		return this.serializeDocument(false, options?.copy ? 'copy' : undefined);
 	}
 
 	protected async serializeDocument(
@@ -471,17 +475,23 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		const loaded = core.loaded;
 		const requireCurrent = core.vba.saveCheckpoint();
 		const [output, copy] = kind === 'copy' ? [undefined, true] : [kind, recovery || !!kind];
+		const { drawings } = core.collab;
 		const saved = saveEditorModel(core, modelToSave(core), output, copy);
-		// The binary copy keeps the source project in its original storage.
-		// Only WordprocessingML bytes can go through the package VBA editor.
-		const packageBytes = kind === 'doc' ? await saved : await core.vba.save(saved, recovery);
-		const bytes =
-			kind !== 'doc' && loaded?.encryptedSource
-				? await protectWordCopy(loaded, packageBytes)
-				: packageBytes;
-		requireCurrent();
-		if (core.loaded !== loaded) throw new Error('The document changed during save.');
-		return bytes;
+		try {
+			// The binary copy keeps the source project in its original storage.
+			// Only WordprocessingML bytes can go through the package VBA editor.
+			const packageBytes = kind === 'doc' ? await saved : await core.vba.save(saved, recovery);
+			const bytes =
+				kind !== 'doc' && loaded?.encryptedSource
+					? await protectWordCopy(loaded, packageBytes)
+					: packageBytes;
+			requireCurrent();
+			if (core.loaded !== loaded) throw new Error('The document changed during save.');
+			return bytes;
+		} catch (error) {
+			drawings?.notSaved();
+			throw error;
+		}
 	}
 
 	/** Hosts must keep the original when the writer cannot carry its VBA project. */

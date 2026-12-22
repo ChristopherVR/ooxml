@@ -754,8 +754,8 @@ export class EditorCore {
 			const before = this.model;
 			this.model = docToModel(view.state.doc, before, previousDoc, this.collab.shared);
 			// An undo of this user comes back from the room too: what it restores counts as their own.
-			if (remote && !transaction.getMeta('y-sync$')?.isUndoRedoOperation)
-				this.collab.drawings?.received(before, this.model);
+			const theirs = remote && !transaction.getMeta('y-sync$')?.isUndoRedoOperation;
+			this.collab.drawings?.[theirs ? 'received' : 'edited'](before, this.model);
 			// Text edits wait for a pause; a picked font, style or theme is requested at once.
 			this.webfonts.refreshAfterEdit(
 				this.element.ownerDocument,
