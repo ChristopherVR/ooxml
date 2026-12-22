@@ -31,6 +31,15 @@ const main = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite"
 const trigger = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="15" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst>${step(16, '<p:spTgt spid="5"/>').replace('indefinite', '0')}</p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`;
 const SLIDE = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${box(4, 'Text')}${box(5, 'Other')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>${main}${trigger}</p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="4" grpId="0" build="p"/><p:bldP spid="5" grpId="0"/></p:bldLst></p:timing></p:sld>`;
 
+/** The interactive sequence of `source`, started by a bookmark of "Text" instead of a click. */
+const atBookmark = (source: string) =>
+	source
+		.replaceAll('evt="onClick"', 'evt="onMediaBookmark"')
+		.replaceAll(
+			'<p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond>',
+			'<p:tgtEl><p14:bmkTgt xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" spid="4" bmkName="Bookmark 1"/></p:tgtEl></p:cond>',
+		);
+
 const buffer = (bytes: Uint8Array) =>
 	bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
@@ -85,7 +94,10 @@ describe('timing of a deck animated in PowerPoint', () => {
 			expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);
 			expect(timing).not.toContain('interactiveSeq');
 			expect(timing.match(/<p:cond delay="indefinite"/gu)).toHaveLength(2);
-			expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
+			// Told once, not on every save.
+			expect(warnings().filter((code) => code === 'SAVE_ANIMATION_TRIGGER_REMOVED')).toHaveLength(
+				1,
+			);
 			expect(timing).toMatch(/<p:bldP\b[^>]*spid="5"/u);
 			expect(reopened.nativeAnimations?.map(({ trigger }) => trigger)).toEqual([
 				'onClick',
@@ -120,11 +132,7 @@ describe('timing of a deck animated in PowerPoint', () => {
 	});
 
 	it('keeps an effect started by a bookmark of deleted media, on a click', async () => {
-		const bookmark = SLIDE.replaceAll('evt="onClick"', 'evt="onMediaBookmark"').replaceAll(
-			'<p:tgtEl><p:spTgt spid="4"/></p:tgtEl></p:cond>',
-			'<p:tgtEl><p14:bmkTgt xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" spid="4" bmkName="Bookmark 1"/></p:tgtEl></p:cond>',
-		);
-		const { slide, named, save, warnings } = await open(bookmark);
+		const { slide, named, save, warnings } = await open(atBookmark(SLIDE));
 		const { xml, timing } = await save(slide.elements.filter((e) => e !== named('Text')));
 		expect(xml).not.toMatch(/bmkTgt|interactiveSeq/u);
 		expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);

@@ -325,14 +325,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const value = Number(id);
 			return Number.isSafeInteger(value) && value <= 0xffffffff ? Math.max(max, value) : max;
 		}, this.maxCnvPrId(spTree));
-		let triggerLost = false;
+		let triggersLost = 0;
 		const shapeIdAnimations =
 			slide.animations !== undefined
 				? remapEditorAnimationsToShapeIds(
 						slide.elements,
 						slide.animations,
 						reservedShapeId,
-						() => (triggerLost = true),
+						() => (triggersLost += 1),
 					)
 				: undefined;
 		if (shapeIdAnimations !== undefined) {
@@ -627,7 +627,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const { timing: prunedTiming, untriggered } = timingToWrite
 			? pruneRawTiming(timingToWrite, { removed, textless })
 			: { timing: undefined, untriggered: 0 };
-		if (triggerLost || untriggered > 0) {
+		// Told once: the slide keeps its triggers, so every later save finds the same ones missing.
+		triggersLost += untriggered;
+		const alreadyTold = this.reportedLostTriggers.get(slide.id) ?? 0;
+		this.reportedLostTriggers.set(slide.id, triggersLost);
+		if (triggersLost > 0 && triggersLost !== alreadyTold) {
 			this.compatibilityService.reportWarning({
 				code: 'SAVE_ANIMATION_TRIGGER_REMOVED',
 				message:
