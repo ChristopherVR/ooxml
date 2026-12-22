@@ -813,7 +813,7 @@ async function runTransaction(
 		// Stencil shapes that are grouped, or sit in a group that is ungrouped, moved or rotated.
 		groupMembers = await groupInstances(pkg, roots, commands, masterTemplate(pkg), check);
 		await prepareGroupResizeInstances(roots, geometryCommands, masterTemplate(pkg), check);
-		await assertGroupMemberLayersUnlocked(pkg, roots, geometryCommands, check);
+		await assertGroupMemberLayersUnlocked(pkg, roots, geometryCommands, masterTemplate(pkg), check);
 		// Said plainly first: the master proofs below would refuse the same edit in formula terms.
 		for (const command of geometryCommands)
 			if (!command.type.startsWith('create-') && command.type !== 'delete-shape')

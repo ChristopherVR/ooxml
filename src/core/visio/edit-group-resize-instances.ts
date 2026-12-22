@@ -22,6 +22,7 @@ import {
 	type InstanceCell,
 	type InstanceSheet,
 } from './edit-instance-sheet';
+import { instanceCell, instanceFlag } from './edit-instance-shape';
 import type { MasterTemplate } from './edit-text-instance';
 import { sameMeasure } from './edit-recalculate-types';
 import { visioFormulaCachedValue } from './formula';
@@ -116,6 +117,21 @@ export async function prepareGroupResizeInstances(
 	}
 }
 
+/** The master shape a group member takes its cells from; the member itself when it has none. */
+async function memberTemplate(shape: Element, template: MasterTemplate): Promise<Element> {
+	const masterId = attribute(shape, 'Master');
+	if (masterId === undefined) return shape;
+	try {
+		return await template(masterId);
+	} catch (error) {
+		if (!(error instanceof VisioPackageError) || error.code !== 'UNSUPPORTED_TEXT_EDIT')
+			throw error;
+		// The master of several top-level shapes has none that stands for the group: its cells are local.
+		if (isGroupInstance(shape)) return shape;
+		return fail('UNSUPPORTED_GROUP_EDIT', 'The master of a stencil member cannot be resolved.');
+	}
+}
+
 /**
  * Resizing a group, or deleting one drawn here, is refused while any member sits on a locked layer,
  * as the same edit of that member on its own would be. Layer membership does not otherwise touch geometry.
@@ -124,6 +140,7 @@ export async function assertGroupMemberLayersUnlocked(
 	pkg: VisioPackage,
 	roots: ReadonlyMap<string, Element>,
 	commands: readonly VisioEdit[],
+	template: MasterTemplate,
 	check: () => void,
 ): Promise<void> {
 	for (const command of commands) {
@@ -142,10 +159,14 @@ export async function assertGroupMemberLayersUnlocked(
 			for (const container of children(pending.pop()!, 'Shapes'))
 				for (const shape of children(container, 'Shape')) {
 					pending.push(shape);
-					const layers = children(shape, 'Cell').find(
-						(cell) => attribute(cell, 'N') === 'LayerMember',
+					const target = { instance: shape, template: await memberTemplate(shape, template) };
+					if (command.type === 'delete-shape' && instanceFlag(target, 'LockDelete') !== 0)
+						fail('EDIT_PROTECTED_CELL', 'LockDelete prevents this operation.');
+					await assertInstanceLayersUnlocked(
+						pkg,
+						command.pageId,
+						attribute(instanceCell(target, 'LayerMember'), 'V'),
 					);
-					await assertInstanceLayersUnlocked(pkg, command.pageId, attribute(layers, 'V'));
 				}
 		}
 	}
