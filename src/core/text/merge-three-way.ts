@@ -42,9 +42,10 @@ export function mergeTextThreeWay(
 		[...mine, ...theirs].some((edit) => edit.text.trim())
 	)
 		return UNRESOLVED;
+	const replaces = (edit: WordEdit): boolean =>
+		wordsOf(base.slice(edit.start, edit.end)).length > 0;
 	/** Whether an edit puts other words in the place of words. */
-	const rewords = (edit: WordEdit): boolean =>
-		wordsOf(edit.text).length > 0 && wordsOf(base.slice(edit.start, edit.end)).length > 0;
+	const rewords = (edit: WordEdit): boolean => wordsOf(edit.text).length > 0 && replaces(edit);
 
 	const edits: WordEdit[] = [];
 	const free = new Set<WordEdit>([...mine, ...theirs]);
@@ -55,8 +56,7 @@ export function mergeTextThreeWay(
 	)) {
 		// What either took out is gone.
 		if (kind === 'removed') continue;
-		const isMineLonger = a.length === b.length ? a > b : a.length > b.length;
-		const [long, short] = isMineLonger ? [a, b] : [b, a];
+		const [long, short] = (a.length - b.length || Number(a > b)) > 0 ? [a, b] : [b, a];
 		if (a !== b && !(kind === 'inserted' && extendsText(long, short))) return UNRESOLVED;
 		edits.push({ start, end, text: long });
 		for (const edit of settled) free.delete(edit);
@@ -81,16 +81,13 @@ export function mergeTextThreeWay(
 		return UNRESOLVED;
 	// The same with words of the base between them, when most of the others are gone: what is left
 	// does not make them changes to different things.
-	let place = 0;
-	let kept = '';
-	for (const { start, end } of edits) {
-		kept += `${base.slice(place, start)}\n`;
-		place = Math.max(place, end);
-	}
-	kept += base.slice(place);
+	const kept = withEdits(
+		base,
+		edits.map((edit) => ({ ...edit, text: '\n' })),
+	);
 	if (
 		edits.some((edit) => !free.has(edit) && rewords(edit)) &&
-		edits.some((edit) => free.has(edit) && wordsOf(base.slice(edit.start, edit.end)).length > 0) &&
+		edits.some((edit) => free.has(edit) && replaces(edit)) &&
 		wordsOf(kept).length * 2 < wordsOf(base).length
 	)
 		return UNRESOLVED;

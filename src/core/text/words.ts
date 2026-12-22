@@ -216,8 +216,11 @@ export function wordClashes(
 		const [a, b] = [mine[i]!, theirs[j]!];
 		const order = byPlace(a, b);
 		// Of two at one place, neither may be passed over before the other's next change is seen.
-		const [own, other] = order === 0 ? [mine[i + 1], theirs[j + 1]] : [];
-		if (!clash(a, b) && !(own && clash(own, b)) && !(other && clash(a, other))) {
+		const last = order ? 1 : 2;
+		if (
+			!mine.slice(i, i + last).some((edit) => clash(edit, b)) &&
+			!theirs.slice(j, j + last).some((edit) => clash(a, edit))
+		) {
 			if (order <= 0) i++;
 			else j++;
 			continue;

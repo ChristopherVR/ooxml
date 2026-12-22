@@ -422,6 +422,8 @@ const shared = {
 const {
 	index,
 	'automation/add-ins/index': addIns,
+	'text/index': text,
+	'xml/index': xml,
 	'geometry/index': geometry,
 	'geometry/preset-shapes': presetShapes,
 	'drawingml/index': drawingml,
@@ -596,6 +598,15 @@ const configs: Options[] = [
 		splitting: true,
 		esbuildOptions(options) {
 			options.chunkNames = 'chunks/root/[name]-[hash]';
+		},
+	},
+	{
+		...shared,
+		entry: { 'text/index': text, 'xml/index': xml },
+		format: ['esm'],
+		splitting: false,
+		esbuildOptions(options) {
+			options.minifySyntax = true;
 		},
 	},
 	{
