@@ -18,8 +18,9 @@ import type {
 	ZoomPptxElement,
 } from '../core/types/elements';
 import type { PptxSmartArtDrawingShape } from '../core/types/smart-art';
+import type { Pptx3DScene } from '../core/types/';
 import type { TextStyle } from '../core/types/text';
-import { relayoutSmartArt } from '../core/utils';
+import { isDefaultSmartArtLabelScene, relayoutSmartArt } from '../core/utils';
 import {
 	POWERPOINT_SINGLE_LINE_PITCH,
 	powerPointBaseline,
@@ -369,6 +370,10 @@ function renderSmartArtBulletLabel(
 		.join('');
 }
 
+/** Every quick style names a scene; the front camera under the usual light shows nothing of it. */
+const isSpatial = (scene: Pptx3DScene | undefined) =>
+	scene !== undefined && !isDefaultSmartArtLabelScene(scene);
+
 export function renderSmartArtSvg(
 	element: SmartArtPptxElement,
 	defaultFontFamily: string,
@@ -383,8 +388,8 @@ export function renderSmartArtSvg(
 	if (shapes.length === 0) return null;
 	const chrome = data.chrome;
 	const flatProjection =
-		data.quickStyle?.scene3d ||
-		shapes.some((shape) => shape.scene3d || shape.shape3d || shape.text3d);
+		isSpatial(data.quickStyle?.scene3d) ||
+		shapes.some((shape) => isSpatial(shape.scene3d) || shape.shape3d || shape.text3d);
 	const background = chrome?.backgroundColor
 		? `<rect width="${element.width}" height="${element.height}" fill="${esc(chrome.backgroundColor)}" stroke="${esc(chrome.outlineColor ?? 'none')}" stroke-width="${chrome.outlineWidth ?? 0}" />`
 		: '';

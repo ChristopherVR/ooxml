@@ -86,6 +86,24 @@ it.each([
 	expect(messages).toContain(message);
 });
 
+it('says nothing about the flat scene every SmartArt quick style names', async () => {
+	const scene3d = {
+		cameraPreset: 'orthographicFront',
+		lightRigType: 'threePt',
+		lightRigDirection: 't',
+	};
+	const drawingShapes = [{ id: 'a', shapeType: 'rect', x: 0, y: 0, width: 50, height: 50 }];
+	const art = (scene: object) => ({
+		...box,
+		type: 'smartArt',
+		smartArtData: { nodes: [], quickStyle: { scene3d: scene }, drawingShapes },
+	});
+	expect((await draw([art(scene3d)])).messages).toEqual([]);
+	expect((await draw([art({ ...scene3d, cameraPreset: 'isometricTopUp' })])).messages).toEqual([
+		'3-D formatting is drawn flat.',
+	]);
+});
+
 it('keeps an object without height, whose shadow a browser cannot filter', async () => {
 	const { svg } = await draw([
 		shape({ height: 0, shapeStyle: { strokeColor: '#FF0000', shadowColor: '#000000' } }),
