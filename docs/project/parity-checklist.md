@@ -458,6 +458,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       buttons, multicolumn lists, MultiPage, TabStrip and Image controls, control events with
       arguments (KeyDown, BeforeUpdate, DblClick) and a designer also remain open. The order
       of option and spin button events is not compared with Office.
+- [ ] **P2** Calling `UserForm_Initialize` from code on a loaded form does nothing. In VBA it is an
+      ordinary call and a common way to clear a form. `vba-interpreter` counts it as the form's
+      first use and skips the handler, so the fix belongs there
+      ([UserForms](../shared/vba.md#userforms)).
+- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` have no type-ahead:
+      typing a letter does not move to a row ([form controls](../shared/vba.md#form-controls)).
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
       plaintext modules. Spreadsheet Save As offers a fresh selection for each ODS copy

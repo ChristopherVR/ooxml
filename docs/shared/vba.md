@@ -621,9 +621,12 @@ Use `Unload Me` or `Unload FormName` to run `QueryClose` with `vbFormCode`
 and discard the fields if the handler allows it. Replacing the document,
 editing the project or resetting the session discards the form. So does `End`, and an
 Initialize handler that fails, also when the caller's `On Error Resume Next` hides the failure:
-the next use starts from the design again, with empty lists. An explicit call of
-`UserForm_Initialize` counts as the first use, so it does not run the handler of a loaded form
-again; use `Unload` for that.
+the next use starts from the design again, with empty lists.
+
+Known gap: calling `UserForm_Initialize` from code does nothing once the form is loaded. In VBA it
+is an ordinary procedure call and a common way to clear a form. `vba-interpreter` treats the call as
+the form's first use and does not run the handler again. Use `Unload` and show the form again, or
+move the statements to a procedure of their own and call that.
 
 The dialog is the element `office-ui-vba-user-form`, in a chunk of its own that a session loads for
 a project with a form it can run. If the chunk cannot be loaded, macros run with their forms
@@ -679,6 +682,7 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
 - With [`MultiSelect`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/multiselect-property-microsoft-forms)
   `fmMultiSelectMulti` a click or Space turns one row on or off and the arrow keys only move. With
   `fmMultiSelectExtended` Shift and Ctrl extend the selection.
+  A `fmMultiSelectMulti` list has no type-ahead yet: typing a letter does not move to a row.
 
 These parts were not compared with desktop Office: the order of events where the pages give none
 (an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when
