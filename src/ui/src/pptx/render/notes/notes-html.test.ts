@@ -32,7 +32,7 @@ describe('segmentsToEditorHtml', () => {
 			'color:#ff0000',
 		);
 		expect(segmentsToEditorHtml([{ text: 'Big', style: { fontSize: 24 } }])).toContain(
-			'font-size:24pt',
+			'font-size:24px',
 		);
 		expect(segmentsToEditorHtml([{ text: 'F', style: { fontFamily: 'Arial' } }])).toContain(
 			'font-family:Arial',

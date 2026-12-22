@@ -10,7 +10,7 @@ import {
 	notesPageLayout,
 	readEditorSegments,
 	resolveNotesSegments,
-	segmentsToEditorHtml,
+	seedNotesEditor,
 } from '../render';
 import type { NotesPageChange, NotesPageLayout, NotesPageViewState } from '../render';
 import css from './notes-page.css?raw';
@@ -174,7 +174,7 @@ export class PptxUiNotesPage extends OfficeElement {
 	/** Put the slide's notes in the editor, unless they are what the reader is typing. */
 	#seed(state: NotesPageViewState, layout: NotesPageLayout): void {
 		const slide = state.slides[state.slideIndex]!;
-		const segments = resolveNotesSegments(slide, state.notesMaster?.notesStyle);
+		const segments = resolveNotesSegments(slide);
 		const notes = JSON.stringify(segments);
 		const same = this.#seeded?.id === slide.id;
 		if (same && (this.#timer !== undefined || this.#seeded?.notes === notes)) {
@@ -185,7 +185,7 @@ export class PptxUiNotesPage extends OfficeElement {
 		this.#commit();
 		this.#seeded = { index: state.slideIndex, id: slide.id, notes };
 		const editor = this.#part('.notes');
-		editor.innerHTML = segmentsToEditorHtml(segments);
+		seedNotesEditor(editor, segments, state.notesMaster?.notesStyle);
 		for (const run of editor.querySelectorAll<HTMLElement>('span[style]')) {
 			run.toggleAttribute(
 				'data-faint',

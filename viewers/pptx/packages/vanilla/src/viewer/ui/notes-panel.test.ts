@@ -102,11 +102,15 @@ describe('createNotesPanel', () => {
 		panel.update({ slide, editable: true });
 		ta.value = 'edited notes';
 		ta.dispatchEvent(new Event('change'));
-		expect(onCommit).toHaveBeenCalledExactlyOnceWith('edited notes');
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith('edited notes', [
+			{ text: 'edited notes', style: {} },
+		]);
 
 		ta.value = 'edited again';
 		ta.dispatchEvent(new Event('blur'));
-		expect(onCommit).toHaveBeenLastCalledWith('edited again');
+		expect(onCommit).toHaveBeenLastCalledWith('edited again', [
+			{ text: 'edited again', style: {} },
+		]);
 	});
 
 	it('commits rich content as plain text and segments on blur', () => {
@@ -307,7 +311,7 @@ describe('createNotesPanel', () => {
 			notesStyle,
 		});
 		// 32px master default -> 24pt inline style on the rich editor's run.
-		expect(richEditor(styledPanel.el).innerHTML).toContain('font-size:24pt');
+		expect(richEditor(styledPanel.el).innerHTML).toContain('font-size:32px');
 
 		const unstyledPanel = createNotesPanel(document, t, vi.fn(), vi.fn());
 		unstyledPanel.update({ slide: buildSlide({ notes: 'Remember the demo.' }), editable: true });

@@ -3,14 +3,14 @@ import {
 	applyParagraphCommand,
 	buildNotesPrintHtml,
 	printHtmlDocument,
-	createPlainNotesSegments,
+	editPlainNotes,
 	defaultRichEnabled,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
 	registerPptxWebControls,
 	readEditorSegments,
 	resolveNotesSegments,
-	segmentsToEditorHtml,
+	seedNotesEditor,
 	segmentsToPlainText,
 } from 'ooxml-ui/pptx';
 import type { NotesToolbarRequestEvent } from 'ooxml-ui/pptx';
@@ -139,7 +139,7 @@ export function createNotesPanel(
 		// Read the live DOM first: typing is only committed on blur.
 		segments = readEditorSegments(richEditor).segments;
 		segments = applyParagraphCommand(richEditor, segments, command).segments;
-		richEditor.innerHTML = segmentsToEditorHtml(segments);
+		seedNotesEditor(richEditor, segments, currentNotesStyle);
 	};
 	/**
 	 * Print the current slide's speaker notes via the browser's native print
@@ -172,8 +172,8 @@ export function createNotesPanel(
 				commitRich();
 				textarea.value = segmentsToPlainText(segments);
 			} else {
-				segments = createPlainNotesSegments(textarea.value);
-				richEditor.innerHTML = segmentsToEditorHtml(segments);
+				segments = editPlainNotes(segments, textarea.value);
+				seedNotesEditor(richEditor, segments, currentNotesStyle);
 			}
 			setMode(!richEnabled);
 			return;
@@ -196,7 +196,8 @@ export function createNotesPanel(
 		if (!editable) {
 			return;
 		}
-		onCommit(textarea.value);
+		segments = editPlainNotes(segments, textarea.value);
+		onCommit(textarea.value, segments);
 	};
 	textarea.addEventListener('change', commit);
 	textarea.addEventListener('blur', commit);
@@ -231,9 +232,9 @@ export function createNotesPanel(
 				return;
 			}
 			seededSlideId = slideId;
-			segments = resolveNotesSegments(slide, notesStyle);
+			segments = resolveNotesSegments(slide);
 			textarea.value = segmentsToPlainText(segments);
-			richEditor.innerHTML = segmentsToEditorHtml(segments);
+			seedNotesEditor(richEditor, segments, currentNotesStyle);
 		},
 		setExpanded(next) {
 			expanded = next;

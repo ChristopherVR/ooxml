@@ -67,7 +67,7 @@ describe('slideNotesPanel notesStyle fidelity', () => {
 
 		const span = findByText('Speaker note text');
 		expect(span).not.toBeNull();
-		expect(span?.style.fontSize).toBe('24pt');
+		expect(span?.style.fontSize).toBe('32px');
 	});
 
 	it('renders no inline font size when the deck has no notesStyle', () => {

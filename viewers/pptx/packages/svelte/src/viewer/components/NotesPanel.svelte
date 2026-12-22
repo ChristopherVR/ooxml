@@ -7,9 +7,8 @@
 	 * Reads the current slide's notes via the shared `resolveNotesSegments` /
 	 * `segmentsToPlainText` helpers (falls back to plain `slide.notes` when the
 	 * deck has no rich `notesSegments`). When the host passes `notesStyle` (the
-	 * deck's notes master `<p:notesStyle>` defaults), a seeded segment's missing
-	 * font/colour/indent fields are filled in from it without overriding any
-	 * value the segment already carries explicitly. This binding has no
+	 * deck's notes master `<p:notesStyle>` defaults), a run without its own font,
+	 * colour or indent is shown with it; those defaults are never saved. This binding has no
 	 * built-in slide-mutation channel, so writes go through the `onupdate`
 	 * callback prop; omitting it renders a read-only textarea.
 	 *
@@ -28,13 +27,14 @@
 		buildNotesPrintHtml,
 		printHtmlDocument,
 		defaultRichEnabled,
+		editPlainNotes,
 		handleEditorAnchorClick,
 		handleNotesFieldKey,
 		insertHyperlinkAtSelection,
 		observeElementHeight,
 		readEditorSegments,
 		resolveNotesSegments,
-		segmentsToEditorHtml,
+		seedNotesEditor,
 		segmentsToPlainText,
 	} from 'ooxml-ui/pptx';
 
@@ -82,15 +82,16 @@
 			return;
 		}
 		seededId = nextId;
-		segments = resolveNotesSegments(slide, notesStyle);
+		segments = resolveNotesSegments(slide);
 		text = segmentsToPlainText(segments);
-		if (editorEl) {editorEl.innerHTML = segmentsToEditorHtml(segments);}
+		if (editorEl) {seedNotesEditor(editorEl, segments, notesStyle);}
 	});
 
 	function commit(event: Event): void {
 		const value = (event.currentTarget as HTMLTextAreaElement).value;
 		text = value;
-		onupdate?.(value);
+		segments = editPlainNotes(segments, value);
+		onupdate?.(value, segments);
 	}
 
 	function commitRich(): void {
@@ -112,7 +113,7 @@
 		const next = applyParagraphCommand(editorEl, segments, command);
 		segments = next.segments;
 		text = next.text;
-		editorEl.innerHTML = segmentsToEditorHtml(next.segments);
+		seedNotesEditor(editorEl, segments, notesStyle);
 		onupdate?.(next.text, next.segments);
 		editorEl.focus();
 	}
@@ -126,7 +127,7 @@
 
 	function toggleMode(): void {
 		rich = !rich;
-		if (rich && editorEl) {editorEl.innerHTML = segmentsToEditorHtml(segments);}
+		if (rich && editorEl) {seedNotesEditor(editorEl, segments, notesStyle);}
 	}
 
 	/**

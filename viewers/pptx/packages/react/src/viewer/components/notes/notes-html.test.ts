@@ -54,7 +54,7 @@ describe('segmentsToEditorHtml', () => {
 	it('renders fontSize as pt inline style', () => {
 		const segments: TextSegment[] = [{ text: 'Big', style: { fontSize: 24 } }];
 		const html = segmentsToEditorHtml(segments);
-		expect(html).toContain('font-size:24pt');
+		expect(html).toContain('font-size:24px');
 	});
 
 	it('renders fontFamily as inline style', () => {

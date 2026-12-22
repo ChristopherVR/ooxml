@@ -48,7 +48,7 @@ import {
 	applyParagraphCommand,
 	buildNotesPrintHtml,
 	printHtmlDocument,
-	createPlainNotesSegments,
+	editPlainNotes,
 	defaultRichEnabled,
 	handleEditorAnchorClick,
 	handleNotesFieldKey,
@@ -56,7 +56,7 @@ import {
 	normalizeNotesLinkUrl,
 	readEditorSegments,
 	resolveNotesSegments,
-	segmentsToEditorHtml,
+	seedNotesEditor,
 	segmentsToPlainText,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
@@ -113,7 +113,7 @@ export class NotesPanelComponent {
 		return this.isRichEnabled() && this.slide() !== undefined;
 	}
 
-	private draftSegments: TextSegment[] = resolveNotesSegments(undefined, this.notesStyle());
+	private draftSegments: TextSegment[] = resolveNotesSegments(undefined);
 	private draftText = '';
 	private seededId: string | null = null;
 	private debounceId: ReturnType<typeof setTimeout> | null = null;
@@ -128,7 +128,7 @@ export class NotesPanelComponent {
 				return;
 			}
 			this.seededId = id;
-			this.draftSegments = resolveNotesSegments(slide, this.notesStyle());
+			this.draftSegments = resolveNotesSegments(slide);
 			this.draftText = segmentsToPlainText(this.draftSegments);
 			queueMicrotask(() => this.seedActiveSurface());
 		});
@@ -140,9 +140,7 @@ export class NotesPanelComponent {
 		if (this.isRichEnabled()) {
 			const el = this.richEditor()?.nativeElement;
 			if (el) {
-				// Built by the shared sanitising serialiser (text escaped, links/CSS
-				// allow-listed), so assigning innerHTML here is safe.
-				el.innerHTML = segmentsToEditorHtml(this.draftSegments);
+				seedNotesEditor(el, this.draftSegments, this.notesStyle());
 			}
 		} else {
 			const el = this.textarea()?.nativeElement;
@@ -219,7 +217,7 @@ export class NotesPanelComponent {
 		this.draftSegments = next.segments;
 		this.draftText = next.text;
 		// List/indent changes block structure, so re-seed the DOM.
-		el.innerHTML = segmentsToEditorHtml(next.segments);
+		seedNotesEditor(el, next.segments, this.notesStyle());
 		this.scheduleSave(next.text);
 		el.focus();
 	}
@@ -256,7 +254,7 @@ export class NotesPanelComponent {
 	onPlainCommit(event: Event): void {
 		const value = (event.target as HTMLTextAreaElement).value;
 		this.draftText = value;
-		this.draftSegments = createPlainNotesSegments(value);
+		this.draftSegments = editPlainNotes(this.draftSegments, value);
 		this.emitNow(value);
 	}
 
@@ -271,7 +269,7 @@ export class NotesPanelComponent {
 			this.draftText = next.text;
 		} else if (!this.isRichEnabled() && plainEl) {
 			this.draftText = plainEl.value;
-			this.draftSegments = createPlainNotesSegments(this.draftText);
+			this.draftSegments = editPlainNotes(this.draftSegments, this.draftText);
 		}
 		this.isRichEnabled.update((v) => !v);
 		queueMicrotask(() => this.seedActiveSurface());

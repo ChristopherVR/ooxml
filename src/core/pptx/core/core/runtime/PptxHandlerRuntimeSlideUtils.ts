@@ -373,13 +373,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const bodyShapes = new Set(selectNotesBodyShapes(shapes));
 		const notesChunks: string[] = [];
 		const allSegments: TextSegment[] = [];
+		await this.loadSlideRelationships(notesPath, partRelsPath(notesPath));
 		const parsedShapes: PptxElement[] = [];
 		shapes.forEach((shape, shapeIndex) => {
 			const txBody = shape?.['p:txBody'] as XmlObject | undefined;
 			const text = bodyShapes.has(shape) ? this.extractTextFromTxBody(txBody) : '';
 			if (text.length > 0) {
 				notesChunks.push(text);
-				const segs = this.extractTextSegmentsFromTxBodyForRewrite(txBody, undefined);
+				const segs = this.extractTextSegmentsFromTxBodyForRewrite(
+					txBody,
+					undefined,
+					this.slideRelsMap.get(notesPath),
+					true,
+				);
 				if (allSegments.length > 0 && segs.length > 0) {
 					// Insert paragraph break between shapes
 					allSegments.push({ text: '\n', isParagraphBreak: true, style: {} });
@@ -405,7 +411,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Notes pictures use the notes part's own relationships, not those of its slide.
 		const pictures = this.ensureArray(spTree['p:pic']) as XmlObject[];
 		if (pictures.length > 0) {
-			await this.loadSlideRelationships(notesPath, partRelsPath(notesPath));
 			for (const [index, picture] of pictures.entries()) {
 				const blip = xmlChild(xmlChild(picture, 'p:blipFill'), 'a:blip');
 				const embed = xmlAttr(blip, 'r:embed');

@@ -99,8 +99,8 @@ describe('resolveNotesSegments', () => {
 
 	it("fills a segment's missing fontSize from the deck's notesStyle level 0", () => {
 		const slide = makeSlide({ notes: 'Plain' });
-		const result = resolveNotesSegments(slide, { 0: { fontSize: 24 } }); // 24px -> 18pt
-		expect(result[0].style.fontSize).toBe(18);
+		const result = resolveNotesSegments(slide, { 0: { fontSize: 24 } });
+		expect(result[0].style.fontSize).toBe(24);
 	});
 
 	it('never overrides a segment that already carries an explicit style', () => {

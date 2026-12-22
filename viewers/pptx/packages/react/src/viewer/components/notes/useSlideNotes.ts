@@ -1,21 +1,19 @@
-import { defaultRichEnabled, handleNotesFieldKey } from 'ooxml-ui/pptx';
+import {
+	applyParagraphCommand,
+	defaultRichEnabled,
+	editPlainNotes,
+	handleNotesFieldKey,
+	insertHyperlinkAtSelection,
+	readEditorSegments,
+	seedNotesEditor,
+} from 'ooxml-ui/pptx';
+import type { NotesParagraphCommand } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { safeOpenUrl } from '../../utils/hyperlink-security';
-import { parseSegmentsFromRichEditor, segmentsToEditorHtml } from './notes-html';
-import {
-	DEBOUNCE_MS,
-	MAX_INDENT_LEVEL,
-	createPlainNotesSegments,
-	getCurrentParagraphIndex,
-	paragraphsToSegments,
-	resolveNotesSegments,
-	segmentsToParagraphs,
-	segmentsToPlainText,
-} from './notes-utils';
-import type { NotesParagraph } from './notes-utils';
+import { DEBOUNCE_MS, resolveNotesSegments } from './notes-utils';
 
 interface UseSlideNotesOptions {
 	activeSlide: PptxSlide | undefined;
@@ -25,9 +23,8 @@ interface UseSlideNotesOptions {
 	onUpdateNotes: (text: string, segments?: TextSegment[]) => void;
 	/**
 	 * The deck's notes master `<p:notesStyle>` (`PptxData.notesMaster.
-	 * notesStyle`), when loaded. Threaded through to `resolveNotesSegments` so
-	 * a segment with no explicit font size/colour inherits the deck's own
-	 * authored notes-text default instead of this editor's own CSS default.
+	 * notesStyle`), when loaded. The editor shows a run with no size or colour
+	 * of its own in the deck's notes-text default; it is never saved.
 	 */
 	notesStyle?: PptxTextStyleLevels;
 }
@@ -40,10 +37,7 @@ export function useSlideNotes({
 	onUpdateNotes,
 	notesStyle,
 }: UseSlideNotesOptions) {
-	const initialSegments = useMemo(
-		() => resolveNotesSegments(activeSlide, notesStyle),
-		[activeSlide, notesStyle],
-	);
+	const initialSegments = useMemo(() => resolveNotesSegments(activeSlide), [activeSlide]);
 
 	const [draft, setDraft] = useState(activeSlide?.notes ?? '');
 	const [draftSegments, setDraftSegments] = useState<TextSegment[]>(initialSegments);
@@ -94,12 +88,12 @@ export function useSlideNotes({
 		// A genuine external change: the echo guard must not outlive it, or returning to
 		// a slide whose notes equal the last save would keep the other slide's draft.
 		lastSavedTextRef.current = null;
-		const nextSegments = resolveNotesSegments(activeSlideRef.current, notesStyle);
+		const nextSegments = resolveNotesSegments(activeSlideRef.current);
 		setDraftState(nextText, nextSegments);
 		// `activeSlide?.id` is not read in the body; it's a re-sync trigger for a
 		// slide switch (see the lastSavedTextRef comment above).
 		// oxlint-disable-next-line react/exhaustive-effect-dependencies
-	}, [activeSlide?.id, activeSlide?.notes, activeSlide?.notesSegments, notesStyle, setDraftState]);
+	}, [activeSlide?.id, activeSlide?.notes, activeSlide?.notesSegments, setDraftState]);
 
 	useEffect(() => {
 		if (!isRichEditEnabled || !isExpanded || !canEdit || !richEditorRef.current) {
@@ -111,8 +105,8 @@ export function useSlideNotes({
 			isInternalInputRef.current = false;
 			return;
 		}
-		richEditorRef.current.innerHTML = segmentsToEditorHtml(draftSegments);
-	}, [canEdit, draftSegments, isExpanded, isRichEditEnabled]);
+		seedNotesEditor(richEditorRef.current, draftSegments, notesStyle);
+	}, [canEdit, draftSegments, isExpanded, isRichEditEnabled, notesStyle]);
 
 	const flush = useCallback(
 		(value: string, segments?: TextSegment[]) => {
@@ -151,7 +145,7 @@ export function useSlideNotes({
 	const handlePlainChange = useCallback(
 		(e: React.ChangeEvent<HTMLTextAreaElement>) => {
 			const value = e.target.value;
-			const segments = createPlainNotesSegments(value);
+			const segments = editPlainNotes(latestDraftRef.current.segments, value);
 			setDraftState(value, segments);
 			scheduleSave(value, segments);
 		},
@@ -175,8 +169,7 @@ export function useSlideNotes({
 		// Mark this draftSegments update as originating from in-editor typing so the
 		// seeding effect leaves the live DOM (and the caret) untouched.
 		isInternalInputRef.current = true;
-		const segments = parseSegmentsFromRichEditor(richEditorRef.current);
-		const text = segmentsToPlainText(segments);
+		const { segments, text } = readEditorSegments(richEditorRef.current);
 		setDraftState(text, segments);
 		scheduleSave(text, segments);
 	}, [scheduleSave, setDraftState]);
@@ -185,21 +178,19 @@ export function useSlideNotes({
 		flush(latestDraftRef.current.text, latestDraftRef.current.segments);
 	}, [flush]);
 
-	const updateParagraphProperty = useCallback(
-		(updater: (para: NotesParagraph, idx: number) => NotesParagraph) => {
+	const runParagraphCommand = useCallback(
+		(command: NotesParagraphCommand) => {
 			if (!richEditorRef.current) {
 				return;
 			}
-			const current = latestDraftRef.current.segments;
-			const paraIdx = getCurrentParagraphIndex(richEditorRef.current, current);
-			const paragraphs = segmentsToParagraphs(current);
-			if (paraIdx >= 0 && paraIdx < paragraphs.length) {
-				paragraphs[paraIdx] = updater(paragraphs[paraIdx], paraIdx);
-			}
-			const newSegments = paragraphsToSegments(paragraphs);
-			const newText = segmentsToPlainText(newSegments);
-			setDraftState(newText, newSegments);
-			scheduleSave(newText, newSegments);
+			const { segments, text } = applyParagraphCommand(
+				richEditorRef.current,
+				latestDraftRef.current.segments,
+				command,
+			);
+			setDraftState(text, segments);
+			scheduleSave(text, segments);
+			richEditorRef.current.focus();
 		},
 		[scheduleSave, setDraftState],
 	);
@@ -214,37 +205,13 @@ export function useSlideNotes({
 		[handleRichInput],
 	);
 
-	const toggleBulletList = useCallback(() => {
-		updateParagraphProperty((para) => ({
-			...para,
-			bulletType: para.bulletType === 'bullet' ? 'none' : 'bullet',
-		}));
-		richEditorRef.current?.focus();
-	}, [updateParagraphProperty]);
-
-	const toggleNumberedList = useCallback(() => {
-		updateParagraphProperty((para) => ({
-			...para,
-			bulletType: para.bulletType === 'numbered' ? 'none' : 'numbered',
-		}));
-		richEditorRef.current?.focus();
-	}, [updateParagraphProperty]);
-
-	const handleIndent = useCallback(() => {
-		updateParagraphProperty((para) => ({
-			...para,
-			indentLevel: Math.min(MAX_INDENT_LEVEL, para.indentLevel + 1),
-		}));
-		richEditorRef.current?.focus();
-	}, [updateParagraphProperty]);
-
-	const handleOutdent = useCallback(() => {
-		updateParagraphProperty((para) => ({
-			...para,
-			indentLevel: Math.max(0, para.indentLevel - 1),
-		}));
-		richEditorRef.current?.focus();
-	}, [updateParagraphProperty]);
+	const toggleBulletList = useCallback(() => runParagraphCommand('bullet'), [runParagraphCommand]);
+	const toggleNumberedList = useCallback(
+		() => runParagraphCommand('numbered'),
+		[runParagraphCommand],
+	);
+	const handleIndent = useCallback(() => runParagraphCommand('indent'), [runParagraphCommand]);
+	const handleOutdent = useCallback(() => runParagraphCommand('outdent'), [runParagraphCommand]);
 
 	const handleKeyDownRich = useCallback(
 		(e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -262,23 +229,7 @@ export function useSlideNotes({
 				return;
 			}
 			richEditorRef.current.focus();
-			const sel = window.getSelection();
-			if (sel && sel.rangeCount > 0) {
-				const range = sel.getRangeAt(0);
-				range.deleteContents();
-				const anchor = document.createElement('a');
-				anchor.href = url;
-				anchor.textContent = displayText;
-				anchor.style.color = '#4a9eff';
-				anchor.style.textDecoration = 'underline';
-				anchor.style.cursor = 'pointer';
-				anchor.setAttribute('data-hyperlink', url);
-				range.insertNode(anchor);
-				range.setStartAfter(anchor);
-				range.collapse(true);
-				sel.removeAllRanges();
-				sel.addRange(range);
-			}
+			insertHyperlinkAtSelection(url, displayText);
 			handleRichInput();
 		},
 		[handleRichInput],

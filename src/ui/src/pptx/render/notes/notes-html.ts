@@ -2,23 +2,58 @@
  * notes-html.ts: framework-agnostic HTML <-> segment bridge for the rich
  * speaker-notes contentEditable editor, shared by every binding.
  *
- * Ported from React's `viewer/components/notes/notes-html.tsx` (the JSX
- * read-only renderer stays per binding; only the contentEditable serialise /
- * parse pair is portable). `segmentsToEditorHtml` builds the innerHTML seeded
- * into the editor; `parseSegmentsFromRichEditor` walks the live DOM back into
- * `TextSegment[]` after each edit.
+ * {@link seedNotesEditor} fills the editor and remembers the segments it was
+ * filled with. Each run and paragraph in the DOM names the one it shows, and
+ * the browser copies that name when it splits a line or a run, so
+ * {@link parseSegmentsFromRichEditor} reads back the original segment with only
+ * the text and the bold, italic, underline or strikethrough that changed. What
+ * the editor cannot show (language, superscript, theme colours, fields,
+ * paragraph spacing) survives, and what it only shows (the notes master's
+ * defaults) is never saved. Text with no original, such as a paste, takes its
+ * format from its CSS.
  */
 
-import type { BulletInfo, TextSegment, TextStyle } from 'ooxml-core/pptx';
+import type { PptxTextStyleLevels, TextSegment, TextStyle } from 'ooxml-core/pptx';
+import { srgbHexColor } from 'ooxml-core/pptx';
 
 import { resolveHyperlinkHref } from '../hyperlink-security';
+import { applyNotesLevelDefaults, resolveNotesLevelStyle } from './notes-style-cascade';
 import {
 	INDENT_PX,
+	PX_TO_PT,
 	escapeHtml,
 	normalizeSegments,
-	parsePt,
+	paragraphBreak,
+	paragraphFields,
 	segmentsToParagraphs,
+	withoutParagraphFields,
 } from './notes-utils';
+
+/** What an editor was filled with, by the index its runs and paragraphs carry. */
+interface NotesSeed {
+	token: string;
+	/** The segments as they are saved. */
+	segments: TextSegment[];
+	/** The same segments as shown, with the notes master's defaults. */
+	shown: TextSegment[];
+}
+
+const seeds = new WeakMap<HTMLElement, NotesSeed>();
+
+/** Show `segments` in a contentEditable editor; `notesStyle` only affects how they look. */
+export function seedNotesEditor(
+	editor: HTMLElement,
+	segments: TextSegment[],
+	notesStyle?: PptxTextStyleLevels,
+): void {
+	const originals = normalizeSegments(segments);
+	const shown = applyNotesLevelDefaults(originals, resolveNotesLevelStyle(notesStyle, 0));
+	// Random, so a run pasted from another slide's notes is not taken for one of these.
+	const token = Math.random().toString(36).slice(2);
+	seeds.set(editor, { token, segments: originals, shown });
+	// Built by the serialiser below: text is escaped, links and CSS values are allow-listed.
+	editor.innerHTML = segmentsToEditorHtml(shown, token);
+}
 
 /**
  * Whitelist of CSS values safe to inline into a `style` attribute that the
@@ -37,218 +72,373 @@ function isCssValueSafe(value: string | number | undefined | null): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Style derivation from DOM elements                                 */
+/*  Reading the editor back                                            */
 /* ------------------------------------------------------------------ */
 
-function deriveStyleFromElement(element: HTMLElement, inheritedStyle: TextStyle): TextStyle {
-	const style: TextStyle = { ...inheritedStyle };
-	const tagName = element.tagName.toLowerCase();
-	if (tagName === 'b' || tagName === 'strong') {
-		style.bold = true;
-	}
-	if (tagName === 'i' || tagName === 'em') {
-		style.italic = true;
-	}
-	if (tagName === 'u') {
-		style.underline = true;
-	}
-	if (tagName === 's' || tagName === 'strike') {
-		style.strikethrough = true;
-	}
-	if (tagName === 'a') {
-		const href = element.getAttribute('href');
-		if (href) {
-			style.hyperlink = href;
-		}
-		style.underline = true;
-		style.color = '#4a9eff';
-	}
+const FLAGS = ['bold', 'italic', 'underline', 'strikethrough'] as const;
 
-	const inlineStyle = element.style;
-	if (inlineStyle.fontWeight === 'bold' || Number(inlineStyle.fontWeight) >= 600) {
-		style.bold = true;
-	}
-	if (inlineStyle.fontStyle === 'italic') {
-		style.italic = true;
-	}
-	if (
-		inlineStyle.textDecoration.includes('underline') ||
-		inlineStyle.textDecorationLine.includes('underline')
-	) {
-		style.underline = true;
-	}
-	if (
-		inlineStyle.textDecoration.includes('line-through') ||
-		inlineStyle.textDecorationLine.includes('line-through')
-	) {
-		style.strikethrough = true;
-	}
-	if (inlineStyle.color) {
-		style.color = inlineStyle.color;
-	}
-	const fontSizePt = parsePt(inlineStyle.fontSize);
-	if (fontSizePt !== undefined) {
-		style.fontSize = fontSizePt;
-	}
-	if (inlineStyle.fontFamily) {
-		style.fontFamily = inlineStyle.fontFamily;
-	}
-	return style;
+/** The format the DOM gives a piece of text. */
+interface DomFormat extends Pick<TextStyle, (typeof FLAGS)[number]> {
+	color?: string;
+	fontSize?: number;
+	fontFamily?: string;
+	hyperlink?: string;
+	/** Index of the seeded run the text is in. */
+	run?: number | undefined;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Parse segments from a contentEditable rich editor                  */
-/* ------------------------------------------------------------------ */
+const TAG_FLAGS: Readonly<Record<string, (typeof FLAGS)[number]>> = {
+	b: 'bold',
+	strong: 'bold',
+	i: 'italic',
+	em: 'italic',
+	u: 'underline',
+	a: 'underline',
+	s: 'strikethrough',
+	strike: 'strikethrough',
+	del: 'strikethrough',
+};
+
+/** A CSS font size in pixels; relative sizes have no meaning in the file. */
+function fontSizePx(value: string): number | undefined {
+	const { size, unit } = /^(?<size>\d+(?:\.\d+)?)(?<unit>px|pt)$/u.exec(value)?.groups ?? {};
+	return size && Number(size) > 0 ? Number(size) / (unit === 'pt' ? PX_TO_PT : 1) : undefined;
+}
+
+function readFormat(element: HTMLElement, inherited: DomFormat): DomFormat {
+	const format = { ...inherited };
+	const tag = element.tagName.toLowerCase();
+	const flag = Object.hasOwn(TAG_FLAGS, tag) ? TAG_FLAGS[tag] : undefined;
+	if (flag) {
+		format[flag] = true;
+	}
+	if (tag === 'a') {
+		const href = resolveHyperlinkHref(element.getAttribute('href') ?? undefined);
+		if (href) {
+			format.hyperlink = href;
+		}
+	}
+	const css = element.style;
+	if (css.fontWeight) {
+		format.bold = css.fontWeight === 'bold' || Number(css.fontWeight) >= 600;
+	}
+	if (css.fontStyle) {
+		format.italic = css.fontStyle === 'italic';
+	}
+	const decoration = `${css.textDecoration} ${css.textDecorationLine}`;
+	if (decoration.includes('underline')) {
+		format.underline = true;
+	}
+	if (decoration.includes('line-through')) {
+		format.strikethrough = true;
+	}
+	// The colour every link is shown in is not the text's own.
+	const color = tag === 'a' ? undefined : srgbHexColor(css.color);
+	if (color) {
+		format.color = `#${color}`;
+	}
+	const fontSize = fontSizePx(css.fontSize);
+	if (fontSize) {
+		format.fontSize = fontSize;
+	}
+	const family = css.fontFamily
+		.split(',')[0]!
+		.trim()
+		.replace(/^["']|["']$/gu, '');
+	if (family && !/^(?:inherit|initial|unset|system-ui|serif|sans-serif|monospace)$/u.test(family)) {
+		format.fontFamily = family;
+	}
+	return format;
+}
+
+/** The seeded segment behind `text`, with what the DOM shows differently from how it was shown. */
+function editedRun(
+	original: TextSegment,
+	shown: TextSegment,
+	text: string,
+	format: DomFormat,
+): TextSegment {
+	const segment = withoutParagraphFields(original);
+	const { style } = segment;
+	const link = resolveHyperlinkHref(shown.style.hyperlink);
+	for (const flag of FLAGS) {
+		const was = Boolean(shown.style[flag]) || (flag === 'underline' && Boolean(link));
+		const now = Boolean(format[flag]);
+		if (was !== now && !(flag === 'underline' && now && format.hyperlink)) {
+			style[flag] = now;
+			if (style.authoredRunStyle) {
+				style.authoredRunStyle = { ...style.authoredRunStyle, [flag]: now };
+			}
+		}
+	}
+	if (format.hyperlink && format.hyperlink !== link) {
+		style.hyperlink = format.hyperlink;
+		delete style.hyperlinkRId;
+		delete style.hyperlinkAction;
+		delete style.hyperlinkTooltip;
+	}
+	segment.text = text;
+	if (text !== original.text) {
+		// A field whose text was edited is that text.
+		delete segment.fieldType;
+		delete segment.fieldGuid;
+		delete segment.fieldGuidAttr;
+		delete segment.fieldParagraphPropertiesXml;
+	}
+	return segment;
+}
+
+const BLOCK = /^(?:div|p|li|h[1-6]|blockquote|pre)$/u;
+
+interface ReadParagraph {
+	/** The paragraph's own fields, for its first segment. */
+	fields: Partial<TextSegment>;
+	margin?: number | undefined;
+	runs: TextSegment[];
+	last?: { run: number | undefined; format: string } | undefined;
+}
 
 export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
-	const segments: TextSegment[] = [];
+	const seed = seeds.get(root);
+	const seededIndex = (value: string | undefined): number | undefined => {
+		const [token, index] = value?.split(':') ?? [];
+		return seed && token === seed.token && seed.segments[Number(index)] ? Number(index) : undefined;
+	};
+	const paragraphs: ReadParagraph[] = [];
+	let current: ReadParagraph | undefined;
 
-	const walk = (node: Node, inheritedStyle: TextStyle) => {
+	const blockParagraph = (block: HTMLElement): ReadParagraph => {
+		const { para, bulletType, indentLevel } = block.dataset;
+		const index = seededIndex(para);
+		if (index !== undefined) {
+			const carrier = seed!.segments[index]!;
+			return {
+				fields: paragraphFields(carrier),
+				margin: carrier.style.paragraphMarginLeft,
+				runs: [],
+			};
+		}
+		return {
+			fields:
+				bulletType === 'bullet'
+					? { bulletInfo: { char: '•' } }
+					: bulletType === 'numbered'
+						? { bulletInfo: { autoNumType: 'arabicPeriod' } }
+						: {},
+			margin: (Number.parseInt(indentLevel ?? '', 10) || 0) * INDENT_PX || undefined,
+			runs: [],
+		};
+	};
+	const close = (): void => {
+		if (current) {
+			paragraphs.push(current);
+		}
+		current = undefined;
+	};
+	const add = (segment: TextSegment, format: DomFormat): void => {
+		current ??= { fields: {}, runs: [] };
+		const { run, ...look } = format;
+		const key = JSON.stringify(look);
+		const previous = current.runs.at(-1);
+		if (
+			previous &&
+			run !== undefined &&
+			!segment.isLineBreak &&
+			!previous.isLineBreak &&
+			current.last?.run === run &&
+			current.last.format === key
+		) {
+			// The browser split one run into several text nodes.
+			const text = previous.text + segment.text;
+			current.runs[current.runs.length - 1] = editedRun(
+				seed!.segments[run]!,
+				seed!.shown[run]!,
+				text,
+				format,
+			);
+			return;
+		}
+		current.runs.push(segment);
+		current.last = { run, format: key };
+	};
+
+	const walk = (node: Node, inherited: DomFormat, block: HTMLElement): void => {
 		if (node.nodeType === Node.TEXT_NODE) {
-			const value = node.textContent ?? '';
-			if (value.length > 0) {
-				segments.push({ text: value, style: { ...inheritedStyle } });
+			const text = node.textContent ?? '';
+			if (!text) {
+				return;
+			}
+			const { run, ...style } = inherited;
+			if (style.hyperlink) {
+				delete style.underline;
+			}
+			add(
+				run === undefined
+					? { text, style }
+					: editedRun(seed!.segments[run]!, seed!.shown[run]!, text, inherited),
+				inherited,
+			);
+			return;
+		}
+		if (!(node instanceof HTMLElement) || node.dataset.notesMarker !== undefined) {
+			return;
+		}
+		const run = seededIndex(node.dataset.run);
+		if (node.tagName === 'BR') {
+			if (endsBlock(node, block)) {
+				// The browser's placeholder for an empty line or a line break at the end.
+				current ??= { fields: {}, runs: [] };
+			} else if (block === root) {
+				current ??= { fields: {}, runs: [] };
+				close();
+			} else {
+				const source = run ?? inherited.run;
+				const style = source === undefined ? {} : seed!.segments[source]!.style;
+				add(
+					run === undefined
+						? { text: '\n', style: { ...style }, isLineBreak: true }
+						: withoutParagraphFields(seed!.segments[run]!),
+					{},
+				);
 			}
 			return;
 		}
-		if (!(node instanceof HTMLElement)) {
-			return;
-		}
-
-		if (node.tagName.toLowerCase() === 'br') {
-			segments.push({ text: '', style: {}, isParagraphBreak: true });
-			return;
-		}
-
-		const nextStyle = deriveStyleFromElement(node, inheritedStyle);
-		const tag = node.tagName.toLowerCase();
-		const isBlock = ['div', 'p', 'li'].includes(tag);
-
-		let bulletInfo: BulletInfo | undefined;
-		let paraIndent = 0;
-		if (isBlock && node.dataset.bulletType) {
-			const bt = node.dataset.bulletType;
-			if (bt === 'bullet') {
-				bulletInfo = { char: '•' };
-			} else if (bt === 'numbered') {
-				bulletInfo = { autoNumType: 'arabicPeriod' };
-			}
-		}
-		if (isBlock && node.dataset.indentLevel) {
-			paraIndent = Number.parseInt(node.dataset.indentLevel, 10) || 0;
-		}
-
-		const segStartIdx = segments.length;
-		node.childNodes.forEach((child) => walk(child, nextStyle));
-
-		if (isBlock && (bulletInfo || paraIndent > 0)) {
-			for (let i = segStartIdx; i < segments.length; i++) {
-				if (!segments[i].isParagraphBreak) {
-					if (bulletInfo) {
-						segments[i].bulletInfo = bulletInfo;
-					}
-					if (paraIndent > 0) {
-						segments[i].style = {
-							...segments[i].style,
-							paragraphMarginLeft: paraIndent * INDENT_PX,
-						};
-					}
-					break;
-				}
-			}
-		}
-
+		const isBlock = BLOCK.test(node.tagName.toLowerCase());
 		if (isBlock) {
-			segments.push({ text: '', style: {}, isParagraphBreak: true });
+			// A block that only wraps other blocks is not a line of its own.
+			if (current?.runs.length) {
+				close();
+			}
+			current = blockParagraph(node);
+		}
+		const format = readFormat(node, run === undefined ? inherited : { ...inherited, run });
+		for (const child of node.childNodes) {
+			walk(child, format, isBlock ? node : block);
+		}
+		if (isBlock) {
+			close();
 		}
 	};
 
-	root.childNodes.forEach((child) => walk(child, {}));
-	return normalizeSegments(segments);
+	for (const child of root.childNodes) {
+		walk(child, {}, root);
+	}
+	close();
+
+	return normalizeSegments(
+		paragraphs.flatMap(({ fields, margin, runs }, index) => {
+			const [first = { text: '', style: {} }, ...rest] = runs;
+			const start: TextSegment = {
+				...fields,
+				...first,
+				style: margin === undefined ? first.style : { ...first.style, paragraphMarginLeft: margin },
+			};
+			return [...(index > 0 ? [paragraphBreak()] : []), start, ...rest];
+		}),
+	);
+}
+
+/** Whether nothing follows `node` in its line. */
+function endsBlock(node: Node, block: HTMLElement): boolean {
+	for (let at: Node | null = node; at && at !== block; at = at.parentNode) {
+		for (let next = at.nextSibling; next; next = next.nextSibling) {
+			if (next.nodeType !== Node.TEXT_NODE || next.textContent) {
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 /* ------------------------------------------------------------------ */
 /*  Segments -> editor HTML (for contentEditable innerHTML)            */
 /* ------------------------------------------------------------------ */
 
-export function segmentsToEditorHtml(segments: TextSegment[]): string {
-	const paragraphs = segmentsToParagraphs(segments);
-	let numberedCounter = 0;
+function runCss(style: TextStyle): string[] {
+	const css: string[] = [];
+	if (style.bold) {
+		css.push('font-weight:700');
+	}
+	if (style.italic) {
+		css.push('font-style:italic');
+	}
+	const decoration = [style.underline && 'underline', style.strikethrough && 'line-through'];
+	if (decoration.some(Boolean)) {
+		css.push(`text-decoration:${decoration.filter(Boolean).join(' ')}`);
+	}
+	if (style.baseline) {
+		css.push(`vertical-align:${style.baseline > 0 ? 'super' : 'sub'}`);
+	}
+	if (style.color && isCssValueSafe(style.color)) {
+		css.push(`color:${style.color}`);
+	}
+	if (style.fontSize && Number.isFinite(Number(style.fontSize))) {
+		css.push(`font-size:${Number(style.fontSize)}px`);
+	}
+	if (style.fontFamily && isCssValueSafe(style.fontFamily)) {
+		css.push(`font-family:${style.fontFamily}`);
+	}
+	return css;
+}
 
-	return paragraphs
+const MARKER =
+	'<span data-notes-marker style="margin-right:6px;color:#9ca3af" contenteditable="false">';
+
+/** @param token Names the runs and paragraphs for {@link seedNotesEditor}. */
+export function segmentsToEditorHtml(segments: TextSegment[], token?: string): string {
+	const normalized = normalizeSegments(segments);
+	let numbered = 0;
+	let index = 0;
+
+	return segmentsToParagraphs(normalized)
 		.map((para) => {
-			if (para.bulletType === 'numbered') {
-				numberedCounter++;
-			} else {
-				numberedCounter = 0;
+			numbered = para.bulletType === 'numbered' ? numbered + 1 : 0;
+			const attributes = token ? [`data-para="${token}:${index}"`] : [];
+			const count = index;
+			// Every segment is named by its place in the normalized list; a break takes one too.
+			while (normalized[index] && !normalized[index]!.isParagraphBreak) {
+				index += 1;
 			}
+			const runs = normalized.slice(count, index);
+			index += 1;
 
-			const runsHtml = para.segments
-				.map((segment) => {
-					if (segment.isParagraphBreak) {
-						return '';
+			const runsHtml = runs
+				.map((segment, position) => {
+					const name = token ? ` data-run="${token}:${count + position}"` : '';
+					if (segment.isLineBreak) {
+						return `<br${name}>${position === runs.length - 1 ? '<br>' : ''}`;
 					}
-					const inlineStyles: string[] = [];
-					if (segment.style.bold) {
-						inlineStyles.push('font-weight:700');
-					}
-					if (segment.style.italic) {
-						inlineStyles.push('font-style:italic');
-					}
-					if (segment.style.underline) {
-						inlineStyles.push('text-decoration:underline');
-					}
-					if (segment.style.strikethrough) {
-						inlineStyles.push('text-decoration:line-through');
-					}
-					if (segment.style.color && isCssValueSafe(segment.style.color)) {
-						inlineStyles.push(`color:${segment.style.color}`);
-					}
-					if (segment.style.fontSize && Number.isFinite(Number(segment.style.fontSize))) {
-						inlineStyles.push(`font-size:${Number(segment.style.fontSize)}pt`);
-					}
-					if (segment.style.fontFamily && isCssValueSafe(segment.style.fontFamily)) {
-						inlineStyles.push(`font-family:${segment.style.fontFamily}`);
-					}
-
+					const css = runCss(segment.style);
 					const text = escapeHtml(segment.text);
-
+					const locked = segment.fieldType ? ' contenteditable="false"' : '';
 					const link = resolveHyperlinkHref(segment.style.hyperlink);
 					if (link) {
 						const href = escapeHtml(link);
-						return `<a href="${href}" style="color:#4a9eff;text-decoration:underline;cursor:pointer" data-hyperlink="${href}">${text}</a>`;
+						const look = escapeHtml(
+							[...css, 'color:#4a9eff', 'text-decoration:underline', 'cursor:pointer'].join(';'),
+						);
+						return `<a href="${href}" style="${look}" data-hyperlink="${href}"${name}${locked}>${text}</a>`;
 					}
-
-					const styleAttr = inlineStyles.length > 0 ? ` style="${inlineStyles.join(';')}"` : '';
-					return `<span${styleAttr}>${text}</span>`;
+					const look = css.length > 0 ? ` style="${escapeHtml(css.join(';'))}"` : '';
+					return `<span${look}${name}${locked}>${text}</span>`;
 				})
 				.join('');
 
-			const attrs: string[] = [];
 			if (para.bulletType !== 'none') {
-				attrs.push(`data-bullet-type="${para.bulletType}"`);
+				attributes.push(`data-bullet-type="${para.bulletType}"`);
 			}
 			if (para.indentLevel > 0) {
-				attrs.push(`data-indent-level="${para.indentLevel}"`);
+				attributes.push(
+					`data-indent-level="${para.indentLevel}"`,
+					`style="padding-left:${para.indentLevel * INDENT_PX}px"`,
+				);
 			}
-
-			const indent = para.indentLevel * INDENT_PX;
-			const divStyles: string[] = [];
-			if (indent > 0) {
-				divStyles.push(`padding-left:${indent}px`);
-			}
-
-			let prefix = '';
-			if (para.bulletType === 'bullet') {
-				prefix = `<span style="margin-right:6px;color:#9ca3af" contenteditable="false">•</span>`;
-			} else if (para.bulletType === 'numbered') {
-				prefix = `<span style="margin-right:6px;color:#9ca3af" contenteditable="false">${numberedCounter}.</span>`;
-			}
-
-			const styleStr = divStyles.length > 0 ? ` style="${divStyles.join(';')}"` : '';
-			const attrStr = attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
-
-			return `<div${attrStr}${styleStr}>${prefix}${runsHtml || '<br />'}</div>`;
+			const marker =
+				para.bulletType === 'none'
+					? ''
+					: `${MARKER}${para.bulletType === 'bullet' ? '•' : `${numbered}.`}</span>`;
+			const attrs = attributes.length > 0 ? ` ${attributes.join(' ')}` : '';
+			return `<div${attrs}>${marker}${runsHtml || '<br />'}</div>`;
 		})
 		.join('');
 }

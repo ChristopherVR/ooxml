@@ -217,7 +217,7 @@ export function SlideNotesPanel({
 								style={{ maxHeight: EXPANDED_MAX_HEIGHT - 32, minHeight: 60 }}
 							>
 								{hasNotes ? (
-									renderRichNotesSegments(draftSegments)
+									renderRichNotesSegments(draftSegments, notesStyle)
 								) : (
 									<span className='italic text-muted-foreground'>{t('pptx.notes.noNotes')}</span>
 								)}

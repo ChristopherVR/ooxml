@@ -1,4 +1,5 @@
 import { TextSegment, TextStyle, XmlObject } from '../../types';
+import { attachParagraphSource, lineBreakFields } from './notes-paragraph-edits';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeTextRunStyleExtraction';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 import { at } from '../../../../geometry/indexed';
@@ -6,10 +7,15 @@ import { at } from '../../../../geometry/indexed';
 const REWRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(['a:r', 'a:fld', 'a:br']);
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
+	/**
+	 * @param keepStructure Speaker notes: keep each run, field, line break and paragraph as its
+	 *   own segment instead of joining equal ones and spelling every break as text.
+	 */
 	protected extractTextSegmentsFromTxBodyForRewrite(
 		txBody: XmlObject | undefined,
 		baseStyle: TextStyle | undefined,
 		relationshipMap?: Map<string, string>,
+		keepStructure = false,
 	): TextSegment[] {
 		if (!txBody) {
 			return [];
@@ -24,8 +30,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		paragraphs.forEach((paragraph, paragraphIndex) => {
 			if (!paragraph) {
+				if (keepStructure && paragraphIndex < paragraphs.length - 1) {
+					segments.push({ text: '\n', style: {}, isParagraphBreak: true });
+				}
 				return;
 			}
+			const paragraphStart = segments.length;
 
 			const paragraphProps = paragraph['a:pPr'] as XmlObject | undefined;
 			const alignMap: Record<string, NonNullable<TextStyle['align']>> = {
@@ -109,6 +119,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					style: runStyle,
 					fieldType,
 					fieldGuid,
+					...(fieldGuid === undefined && field['@_uuid']
+						? { fieldGuid: String(field['@_uuid']), fieldGuidAttr: 'uuid' as const }
+						: {}),
+					...(keepStructure && field['a:pPr'] && typeof field['a:pPr'] === 'object'
+						? { fieldParagraphPropertiesXml: field['a:pPr'] as XmlObject }
+						: {}),
 				});
 			};
 
@@ -119,6 +135,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					segments.push({
 						text: '\n',
 						style: this.cloneTextStyleValue(paragraphDefaultStyle),
+						...(keepStructure ? lineBreakFields(item) : {}),
 					});
 				} else if (tag === 'a:fld') {
 					appendField(item as XmlObject | undefined);
@@ -138,10 +155,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				segments.push({
 					text: '\n',
 					style: this.cloneTextStyleValue(paragraphDefaultStyle),
+					...(keepStructure ? { isParagraphBreak: true } : {}),
 				});
+			}
+			if (keepStructure) {
+				attachParagraphSource(paragraph, segments, paragraphStart);
 			}
 		});
 
+		if (keepStructure) {
+			return segments;
+		}
 		return this.compactTextSegments(segments, baseStyle);
 	}
 

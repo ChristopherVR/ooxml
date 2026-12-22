@@ -3,6 +3,8 @@ import type JSZip from 'jszip';
 
 import type { CompatibilityWarningInput } from '../../services';
 import type { PptxSlide, XmlObject } from '../../types';
+import { partRelsPath } from '../../utils/part-rels-path';
+import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 import type { IPptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 
 export interface PptxSlideNotesPartUpdaterInput {
@@ -17,6 +19,7 @@ export interface PptxSlideNotesPartUpdaterInput {
 		notesXmlObject: XmlObject,
 		notesText: string,
 		notesSegments?: PptxSlide['notesSegments'],
+		resolveHyperlinkRelationshipId?: (target: string) => string | undefined,
 	) => boolean;
 	compatibilityReporter: {
 		reportWarning: (warning: CompatibilityWarningInput) => void;
@@ -58,10 +61,19 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		}
 
 		const notesXmlObject = init.parser.parse(notesXml) as XmlObject;
+		const relsPath = partRelsPath(notesPath);
+		const relsXml = await init.zip.file(relsPath)?.async('string');
+		const relsRoot = relsXml
+			? (init.parser.parse(relsXml)?.['Relationships'] as XmlObject | undefined)
+			: undefined;
+		const authored = relsRoot?.['Relationship'] as XmlObject | XmlObject[] | undefined;
+		const relationships = authored ? [authored].flat() : [];
+		const known = relationships.length;
 		const didUpdate = init.updateNotesXmlText(
 			notesXmlObject,
 			init.slide.notes ?? '',
 			init.slide.notesSegments,
+			this.linkResolver(init, relationships),
 		);
 		if (!didUpdate) {
 			this.reportSkippedNotesUpdate(init);
@@ -69,6 +81,33 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		}
 
 		init.zip.file(notesPath, init.xmlBuilder.build(notesXmlObject));
+		if (relationships.length > known) {
+			init.zip.file(relsPath, this.buildRelationships(init, relationships));
+		}
+	}
+
+	/** Find or add the relationship of a link in the notes, in the notes part's own list. */
+	private linkResolver(init: PptxSlideNotesPartUpdaterInput, relationships: XmlObject[]) {
+		const registry = new PptxSlideRelationshipRegistry({
+			relationships,
+			hyperlinkRelationshipType: init.slideNotesRelationshipType.replace(
+				/notesSlide$/u,
+				'hyperlink',
+			),
+		});
+		return (target: string) => registry.resolveHyperlinkRelationshipId(target);
+	}
+
+	private buildRelationships(
+		init: PptxSlideNotesPartUpdaterInput,
+		relationships: XmlObject[],
+	): string {
+		return init.xmlBuilder.build({
+			Relationships: {
+				'@_xmlns': 'http://schemas.openxmlformats.org/package/2006/relationships',
+				Relationship: relationships,
+			},
+		});
 	}
 
 	private async createNotesPart(init: PptxSlideNotesPartUpdaterInput): Promise<void> {
@@ -92,31 +131,28 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			`../notesSlides/${fileName}`,
 		);
 		const notesXmlObject = this.buildNotesSlide(init.slide, strict);
+		const relationships: XmlObject[] = [
+			{
+				'@_Id': 'rId1',
+				'@_Type': `${relationshipBase}notesMaster`,
+				'@_Target': `../notesMasters/${notesMasterPath.slice(notesMasterPath.lastIndexOf('/') + 1)}`,
+			},
+			{
+				'@_Id': 'rId2',
+				'@_Type': `${relationshipBase}slide`,
+				'@_Target': `../slides/${init.slide.id.slice(init.slide.id.lastIndexOf('/') + 1)}`,
+			},
+		];
 		init.updateNotesXmlText(
 			notesXmlObject,
 			init.slide.notes ?? init.slide.notesSegments?.map((segment) => segment.text).join('') ?? '',
 			init.slide.notesSegments,
+			this.linkResolver(init, relationships),
 		);
 		init.zip.file(notesPath, init.xmlBuilder.build(notesXmlObject));
 		init.zip.file(
 			`ppt/notesSlides/_rels/${fileName}.rels`,
-			init.xmlBuilder.build({
-				Relationships: {
-					'@_xmlns': 'http://schemas.openxmlformats.org/package/2006/relationships',
-					Relationship: [
-						{
-							'@_Id': 'rId1',
-							'@_Type': `${relationshipBase}notesMaster`,
-							'@_Target': `../notesMasters/${notesMasterPath.slice(notesMasterPath.lastIndexOf('/') + 1)}`,
-						},
-						{
-							'@_Id': 'rId2',
-							'@_Type': `${relationshipBase}slide`,
-							'@_Target': `../slides/${init.slide.id.slice(init.slide.id.lastIndexOf('/') + 1)}`,
-						},
-					],
-				},
-			}),
+			this.buildRelationships(init, relationships),
 		);
 		await this.addNotesContentType(init, notesPath);
 	}

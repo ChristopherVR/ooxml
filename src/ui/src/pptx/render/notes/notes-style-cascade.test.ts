@@ -69,7 +69,7 @@ describe('applyNotesLevelDefaults', () => {
 			{ text: 'explicit', style: { fontSize: 30 } },
 		];
 		const result = applyNotesLevelDefaults(segments, { fontSize: 18 });
-		expect(result[0].style.fontSize).toBe(18);
+		expect(result[0].style.fontSize).toBe(24); // 18pt, in the pixels a run is measured in
 		expect(result[1].style.fontSize).toBe(30);
 	});
 

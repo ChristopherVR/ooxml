@@ -52,7 +52,7 @@ describe('createPlainNotesSegments', () => {
 		expect(segments).toHaveLength(3);
 		expect(segments[0]).toStrictEqual({ text: 'Line 1', style: {} });
 		expect(segments[1]).toStrictEqual({
-			text: '',
+			text: '\n',
 			style: {},
 			isParagraphBreak: true,
 		});
@@ -322,7 +322,7 @@ describe('paragraphsToSegments', () => {
 		expect(result[0].style.paragraphMarginLeft).toBe(72); // 3 * 24
 	});
 
-	it('removes paragraphMarginLeft for zero indent', () => {
+	it('writes a zero paragraphMarginLeft over the old one for zero indent', () => {
 		const result = paragraphsToSegments([
 			{
 				segments: [{ text: 'No indent', style: { paragraphMarginLeft: 48 } }],
@@ -330,7 +330,7 @@ describe('paragraphsToSegments', () => {
 				indentLevel: 0,
 			},
 		]);
-		expect(result[0].style.paragraphMarginLeft).toBeUndefined();
+		expect(result[0].style.paragraphMarginLeft).toBe(0);
 	});
 
 	it('inserts paragraph breaks between paragraphs', () => {

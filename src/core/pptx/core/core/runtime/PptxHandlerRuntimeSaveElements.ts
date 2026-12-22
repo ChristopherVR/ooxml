@@ -6,6 +6,7 @@ import type {
 	PptxImageLikeElement,
 } from '../../types';
 import { selectNotesBodyShapes } from './notes-body-shapes';
+import { applyNotesParagraphEdits, notesParagraphSources } from './notes-paragraph-edits';
 import { preserveNotesParagraphXml } from './notes-paragraph-scoped-xml';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveParagraphs';
 
@@ -14,6 +15,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		notesXmlObj: XmlObject,
 		notesText: string | undefined,
 		notesSegments?: TextSegment[],
+		resolveHyperlinkRelationshipId?: (target: string) => string | undefined,
 	): boolean {
 		const notesRoot = notesXmlObj?.['p:notes'] as XmlObject | undefined;
 		const spTree = (notesRoot?.['p:cSld'] as XmlObject | undefined)?.['p:spTree'] as
@@ -51,25 +53,31 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// updated plain text wins.
 		let effectiveSegments = notesSegments;
 		if (notesSegments && notesSegments.length > 0 && notesText !== undefined) {
-			const segmentsText = notesSegments.map((s) => String(s.text ?? '')).join('');
-			if (segmentsText !== notesText) {
+			// A break may carry no text, and the loaded text has no space at its ends.
+			const segmentsText = notesSegments
+				.map((s) => (s.isParagraphBreak || s.isLineBreak ? '\n' : String(s.text ?? '')))
+				.join('');
+			if (segmentsText.trim() !== notesText.trim()) {
 				effectiveSegments = undefined;
 			}
 		}
 
-		// Read the authored paragraphs BEFORE the rebuild overwrites them: the
-		// notes part is the only carrier of its own paragraph scope. Notes
-		// segments come from `extractTextSegmentsFromTxBodyForRewrite` +
-		// `compactTextSegments`, which produce `{ text, style }` and nothing
-		// else, so the slide-body helper `preserveParagraphScopedState` has no
-		// state to find here and the segmentless builder supplies none either:
-		// every authored notes `a:pPr` was coming back as a bare `<a:pPr/>`.
-		const originalParagraphs = this.ensureArray(txBody['a:p']) as XmlObject[];
-
-		txBody['a:p'] = preserveNotesParagraphXml(
-			originalParagraphs,
-			this.createParagraphsFromTextContent(notesText, undefined, effectiveSegments),
+		// Notes paragraphs carry their own `a:pPr` and `a:endParaRPr` (`tableParagraph`), so text
+		// typed between two of them cannot shift one paragraph's layout to the next. Notes set as
+		// plain text have none: those match the paragraphs already in the part by their position.
+		const sources = notesParagraphSources(effectiveSegments);
+		const paragraphs = preserveNotesParagraphXml(
+			sources ?? this.ensureArray(txBody['a:p']),
+			this.createParagraphsFromTextContent(
+				notesText,
+				undefined,
+				effectiveSegments,
+				resolveHyperlinkRelationshipId,
+			),
 		);
+		txBody['a:p'] = effectiveSegments
+			? applyNotesParagraphEdits(paragraphs, effectiveSegments, sources)
+			: paragraphs;
 
 		return true;
 	}

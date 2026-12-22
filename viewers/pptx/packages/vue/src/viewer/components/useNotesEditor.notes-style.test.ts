@@ -39,9 +39,7 @@ describe('useNotesEditor notesStyle wiring (via NotesPanel)', () => {
 
 		const rich = wrapper.get('.pptx-vue-notes-rich');
 		expect(rich.element.innerHTML).toContain('Remember quarterly goals.');
-		// 32px * 0.75 = 24pt (PlaceholderTextLevelStyle.fontSize is px; TextStyle
-		// expects pt, per notes-style-cascade.ts's PX_TO_PT conversion).
-		expect(rich.element.innerHTML).toContain('font-size:24pt');
+		expect(rich.element.innerHTML).toContain('font-size:32px');
 	});
 
 	it('never overrides a segment style the deck already set explicitly', async () => {
@@ -61,9 +59,9 @@ describe('useNotesEditor notesStyle wiring (via NotesPanel)', () => {
 
 		const html = wrapper.get('.pptx-vue-notes-rich').element.innerHTML;
 		expect(html).toContain('font-weight:700');
-		// The segment's own 10pt must win over the notes-style 24pt default.
-		expect(html).toContain('font-size:10pt');
-		expect(html).not.toContain('font-size:24pt');
+		// The segment's own 10px must win over the notes-style 32px default.
+		expect(html).toContain('font-size:10px');
+		expect(html).not.toContain('font-size:32px');
 	});
 
 	it('re-seeds with the current notesStyle prop after a slide swap', async () => {
@@ -74,13 +72,13 @@ describe('useNotesEditor notesStyle wiring (via NotesPanel)', () => {
 			props: { slide: makeSlide({ id: 'a', notes: 'first' }), notesStyle },
 		});
 		await nextTick();
-		expect(wrapper.get('.pptx-vue-notes-rich').element.innerHTML).toContain('font-size:24pt');
+		expect(wrapper.get('.pptx-vue-notes-rich').element.innerHTML).toContain('font-size:32px');
 
 		await wrapper.setProps({ slide: makeSlide({ id: 'b', notes: 'second' }), notesStyle });
 		await nextTick();
 		const html = wrapper.get('.pptx-vue-notes-rich').element.innerHTML;
 		expect(html).toContain('second');
-		expect(html).toContain('font-size:24pt');
+		expect(html).toContain('font-size:32px');
 	});
 
 	it('is fully backward compatible when notesStyle is omitted', async () => {
@@ -90,6 +88,6 @@ describe('useNotesEditor notesStyle wiring (via NotesPanel)', () => {
 		await nextTick();
 		const html = wrapper.get('.pptx-vue-notes-rich').element.innerHTML;
 		expect(html).toContain('Remember quarterly goals.');
-		expect(html).not.toContain('font-size:24pt');
+		expect(html).not.toContain('font-size:32px');
 	});
 });

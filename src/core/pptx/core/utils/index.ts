@@ -49,6 +49,7 @@ export {
 	serializeColorChoice,
 	serializeColorChoiceWithRef,
 } from './color-xml-preservation';
+export { srgbHexColor } from './srgb-hex-color';
 
 export {
 	pptxActionToElementAction,

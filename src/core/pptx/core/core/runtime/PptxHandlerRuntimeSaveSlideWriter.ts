@@ -475,8 +475,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			xmlBuilder: this.builder,
 			resolvePartPath: (slidePath, relationshipTarget) =>
 				this.resolveImagePath(slidePath, relationshipTarget),
-			updateNotesXmlText: (notesXmlObject, notesText, notesSegments) =>
-				this.updateNotesXmlText(notesXmlObject, notesText, notesSegments),
+			updateNotesXmlText: (notesXmlObject, notesText, notesSegments, resolveLink) =>
+				this.updateNotesXmlText(notesXmlObject, notesText, notesSegments, resolveLink),
 			compatibilityReporter: this.compatibilityService,
 		});
 

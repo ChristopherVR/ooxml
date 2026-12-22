@@ -13,7 +13,8 @@
  * module already exports a symbol of the same name.
  */
 
-import type { TextSegment } from 'ooxml-core/pptx';
+import type { TextSegment, XmlObject } from 'ooxml-core/pptx';
+import { editSegmentsText } from 'ooxml-core/pptx/editor/render/segments-text-edit';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                             */
@@ -55,13 +56,18 @@ export function escapeHtml(value: string): string {
 		.replace(/'/gu, '&#39;');
 }
 
+/** A paragraph break. It spells its newline, as loaded ones do, so joined text matches the notes. */
+export function paragraphBreak(): TextSegment {
+	return { text: '\n', style: {}, isParagraphBreak: true };
+}
+
 export function createPlainNotesSegments(text: string): TextSegment[] {
 	const lines = text.split('\n');
 	const segments: TextSegment[] = [];
 	lines.forEach((line, index) => {
 		segments.push({ text: line, style: {} });
 		if (index < lines.length - 1) {
-			segments.push({ text: '', style: {}, isParagraphBreak: true });
+			segments.push(paragraphBreak());
 		}
 	});
 	if (segments.length === 0) {
@@ -74,12 +80,78 @@ export function segmentsToPlainText(segments: TextSegment[]): string {
 	return segments.map((segment) => (segment.isParagraphBreak ? '\n' : segment.text)).join('');
 }
 
+/** What a paragraph's first segment says about the paragraph. */
+const PARAGRAPH_FIELDS = [
+	'tableParagraph',
+	'bulletInfo',
+	'paragraphLevel',
+	'paragraphProperties',
+	'endParaRunProperties',
+] as const;
+
+/** The paragraph fields of the segment that starts a paragraph. */
+export function paragraphFields(segment: TextSegment | undefined): Partial<TextSegment> {
+	const fields: Partial<TextSegment> = {};
+	for (const key of PARAGRAPH_FIELDS) {
+		if (segment?.[key] !== undefined) {
+			Object.assign(fields, { [key]: segment[key] });
+		}
+	}
+	return fields;
+}
+
+/** A segment without paragraph fields, for one that no longer starts its paragraph. */
+export function withoutParagraphFields(segment: TextSegment): TextSegment {
+	const run = { ...segment, style: { ...segment.style } };
+	for (const key of PARAGRAPH_FIELDS) {
+		delete run[key];
+	}
+	delete run.style.paragraphMarginLeft;
+	return run;
+}
+
+/**
+ * Drop empty runs and trailing breaks. An empty paragraph keeps its own fields on its break, and a
+ * newline inside a run is a paragraph break, as it is when the notes are saved.
+ */
 export function normalizeSegments(segments: TextSegment[]): TextSegment[] {
-	const cleaned = segments.filter((segment) => segment.isParagraphBreak || segment.text.length > 0);
+	const cleaned: TextSegment[] = [];
+	let empty: Partial<TextSegment> | undefined;
+	let started = false;
+	const push = (segment: TextSegment): void => {
+		if (!segment.isParagraphBreak && segment.text.length === 0) {
+			if (!started) {
+				empty ??= paragraphFields(segment);
+			}
+			return;
+		}
+		cleaned.push(started ? segment : { ...empty, ...segment });
+		started = !segment.isParagraphBreak;
+		if (!started) {
+			empty = undefined;
+		}
+	};
+	for (const segment of segments) {
+		if (segment.isParagraphBreak || segment.isLineBreak || !segment.text.includes('\n')) {
+			push(segment);
+			continue;
+		}
+		segment.text.split('\n').forEach((text, index) => {
+			if (index > 0) {
+				push(paragraphBreak());
+			}
+			push({ ...segment, text });
+		});
+	}
 	while (cleaned.length > 0 && cleaned[cleaned.length - 1].isParagraphBreak) {
 		cleaned.pop();
 	}
-	return cleaned.length > 0 ? cleaned : [{ text: '', style: {} }];
+	return cleaned.length > 0 ? cleaned : [{ ...empty, text: '', style: {} }];
+}
+
+/** The runs after the notes were edited as plain text: text that was not edited keeps its format. */
+export function editPlainNotes(segments: TextSegment[], text: string): TextSegment[] {
+	return normalizeSegments(editSegmentsText(segments, text));
 }
 
 export function parsePt(value: string | undefined): number | undefined {
@@ -100,29 +172,44 @@ export function parsePt(value: string | undefined): number | undefined {
 /*  Paragraph helpers (split segments into paragraphs and back)       */
 /* ------------------------------------------------------------------ */
 
-function buildParagraph(segments: TextSegment[]): NotesParagraph {
-	const first = segments[0];
-	let bulletType: NotesParagraph['bulletType'] = 'none';
-	let indentLevel = 0;
+const EMU_PER_PX = 9525;
 
-	if (first?.bulletInfo) {
-		if (first.bulletInfo.char) {
-			bulletType = 'bullet';
-		} else if (first.bulletInfo.autoNumType) {
-			bulletType = 'numbered';
-		}
-	}
-	if (first?.style.paragraphMarginLeft) {
-		indentLevel = Math.min(
-			MAX_INDENT_LEVEL,
-			Math.max(0, Math.round(first.style.paragraphMarginLeft / INDENT_PX)),
-		);
-	}
+/** The source `a:pPr` of the paragraph a segment starts. */
+function sourceProperties(segment: TextSegment | undefined): XmlObject | undefined {
+	const pPr = segment?.tableParagraph?.['a:pPr'];
+	return pPr && typeof pPr === 'object' ? (pPr as XmlObject) : undefined;
+}
 
+/** A paragraph's left indent in CSS pixels: the one set in the editor, else the file's own. */
+export function paragraphMargin(segment: TextSegment | undefined): number | undefined {
+	const authored = Number(sourceProperties(segment)?.['@_marL'] ?? Number.NaN);
+	return (
+		segment?.style.paragraphMarginLeft ??
+		(Number.isFinite(authored) ? authored / EMU_PER_PX : undefined)
+	);
+}
+
+function bulletTypeOf(segment: TextSegment | undefined): NotesParagraph['bulletType'] {
+	const bullet = segment?.bulletInfo;
+	const source = bullet ? undefined : sourceProperties(segment);
+	if (bullet?.char || source?.['a:buChar'] !== undefined || source?.['a:buBlip'] !== undefined) {
+		return 'bullet';
+	}
+	return bullet?.autoNumType || source?.['a:buAutoNum'] !== undefined ? 'numbered' : 'none';
+}
+
+function indentLevelOf(segment: TextSegment | undefined): number {
+	const level = Math.round((paragraphMargin(segment) ?? 0) / INDENT_PX);
+	return Math.min(MAX_INDENT_LEVEL, Math.max(0, level));
+}
+
+/** @param carrier The segment that holds the paragraph's fields: its first run, or its break. */
+function buildParagraph(segments: TextSegment[], carrier: TextSegment | undefined): NotesParagraph {
 	return {
-		segments: segments.length > 0 ? segments : [{ text: '', style: {} }],
-		bulletType,
-		indentLevel,
+		segments:
+			segments.length > 0 ? segments : [{ ...paragraphFields(carrier), text: '', style: {} }],
+		bulletType: bulletTypeOf(carrier),
+		indentLevel: indentLevelOf(carrier),
 	};
 }
 
@@ -133,14 +220,14 @@ export function segmentsToParagraphs(segments: TextSegment[]): NotesParagraph[] 
 
 	for (const seg of normalized) {
 		if (seg.isParagraphBreak) {
-			paragraphs.push(buildParagraph(current));
+			paragraphs.push(buildParagraph(current, current[0] ?? seg));
 			current = [];
 		} else {
 			current.push(seg);
 		}
 	}
 	if (current.length > 0) {
-		paragraphs.push(buildParagraph(current));
+		paragraphs.push(buildParagraph(current, current[0]));
 	}
 	if (paragraphs.length === 0) {
 		paragraphs.push({
@@ -152,44 +239,36 @@ export function segmentsToParagraphs(segments: TextSegment[]): NotesParagraph[] 
 	return paragraphs;
 }
 
+/**
+ * The segments of `paragraphs`. A bullet or indent is written only where it differs from what the
+ * paragraph's first segment already says, so an untouched paragraph keeps its own.
+ */
 export function paragraphsToSegments(paragraphs: NotesParagraph[]): TextSegment[] {
 	const result: TextSegment[] = [];
-	let numberedCounter = 0;
+	let numbered = 0;
 
-	paragraphs.forEach((para, pIdx) => {
-		if (para.bulletType === 'numbered') {
-			numberedCounter++;
-		} else {
-			numberedCounter = 0;
-		}
-
-		para.segments.forEach((seg, sIdx) => {
-			const updated: TextSegment = { ...seg, style: { ...seg.style } };
-
-			if (para.indentLevel > 0) {
+	paragraphs.forEach((para, index) => {
+		numbered = para.bulletType === 'numbered' ? numbered + 1 : 0;
+		const [first] = para.segments;
+		const indented = indentLevelOf(first) !== para.indentLevel;
+		const relisted = bulletTypeOf(first) !== para.bulletType;
+		para.segments.forEach((segment, position) => {
+			const updated: TextSegment = { ...segment, style: { ...segment.style } };
+			if (indented) {
 				updated.style.paragraphMarginLeft = para.indentLevel * INDENT_PX;
-			} else {
-				delete updated.style.paragraphMarginLeft;
 			}
-
-			if (sIdx === 0) {
-				if (para.bulletType === 'bullet') {
-					updated.bulletInfo = { char: '•' };
-				} else if (para.bulletType === 'numbered') {
-					updated.bulletInfo = {
-						autoNumType: 'arabicPeriod',
-						paragraphIndex: numberedCounter - 1,
-					};
-				} else {
-					delete updated.bulletInfo;
-				}
+			if (position === 0 && relisted) {
+				updated.bulletInfo =
+					para.bulletType === 'bullet'
+						? { char: '•' }
+						: para.bulletType === 'numbered'
+							? { autoNumType: 'arabicPeriod', paragraphIndex: numbered - 1 }
+							: { none: true };
 			}
-
 			result.push(updated);
 		});
-
-		if (pIdx < paragraphs.length - 1) {
-			result.push({ text: '', style: {}, isParagraphBreak: true });
+		if (index < paragraphs.length - 1) {
+			result.push(paragraphBreak());
 		}
 	});
 
@@ -206,6 +285,17 @@ export function getCurrentParagraphIndex(editorEl: HTMLElement, segments: TextSe
 		return 0;
 	}
 	const range = sel.getRangeAt(0);
+	// Each paragraph is a block of the editor.
+	let block: Node | null = range.startContainer;
+	while (block && block.parentNode !== editorEl) {
+		block = block.parentNode;
+	}
+	if (block instanceof HTMLElement) {
+		return Math.min(
+			Array.prototype.indexOf.call(editorEl.children, block),
+			segments.filter((segment) => segment.isParagraphBreak).length,
+		);
+	}
 
 	let charOffset = 0;
 	const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);

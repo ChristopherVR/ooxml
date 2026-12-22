@@ -5,7 +5,7 @@ import {
 	applyParagraphCommand,
 	buildNotesPrintHtml,
 	printHtmlDocument,
-	createPlainNotesSegments,
+	editPlainNotes,
 	defaultRichEnabled,
 	handleEditorAnchorClick,
 	handleNotesFieldKey,
@@ -13,7 +13,7 @@ import {
 	normalizeNotesLinkUrl,
 	readEditorSegments,
 	resolveNotesSegments,
-	segmentsToEditorHtml,
+	seedNotesEditor,
 	segmentsToPlainText,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
@@ -33,10 +33,9 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
  *
  * @param getNotesStyle Returns the deck's notes master `<p:notesStyle>`
  *   (`PptxData.notesMaster.notesStyle`), when the host has it. Threaded
- *   through to `resolveNotesSegments`/`buildNotesPrintHtml` so an authored
- *   deck's notes-text defaults (font size/family/colour/indent) fill in gaps
- *   left by segments that do not already carry an explicit value, instead of
- *   being silently replaced by this editor's hardcoded look.
+ *   through to `seedNotesEditor`/`buildNotesPrintHtml` so an authored deck's
+ *   notes-text defaults (font size/family/colour/indent) show where a run has
+ *   no value of its own. They are never saved.
  */
 export function useNotesEditor(
 	getSlide: () => PptxSlide | undefined,
@@ -52,7 +51,7 @@ export function useNotesEditor(
 	// textarea) owns the live content during an edit; these mirror it for
 	// seeding and for the toggle between surfaces.
 	let draftText = '';
-	let draftSegments = resolveNotesSegments(getSlide(), getNotesStyle());
+	let draftSegments = resolveNotesSegments(getSlide());
 	draftText = segmentsToPlainText(draftSegments);
 
 	let debounceId: ReturnType<typeof setTimeout> | null = null;
@@ -80,7 +79,7 @@ export function useNotesEditor(
 	function seedActiveSurface(): void {
 		if (isRichEnabled.value) {
 			if (richEditorRef.value) {
-				richEditorRef.value.innerHTML = segmentsToEditorHtml(draftSegments);
+				seedNotesEditor(richEditorRef.value, draftSegments, getNotesStyle());
 			}
 		} else if (textareaRef.value) {
 			textareaRef.value.value = draftText;
@@ -88,7 +87,7 @@ export function useNotesEditor(
 	}
 
 	function reseedFromSlide(): void {
-		draftSegments = resolveNotesSegments(getSlide(), getNotesStyle());
+		draftSegments = resolveNotesSegments(getSlide());
 		draftText = segmentsToPlainText(draftSegments);
 		void nextTick(seedActiveSurface);
 	}
@@ -160,7 +159,7 @@ export function useNotesEditor(
 		draftText = next.text;
 		// List/indent changes the block structure, so re-seed the DOM (unlike inline
 		// typing, where the live DOM is already correct).
-		editor.innerHTML = segmentsToEditorHtml(next.segments);
+		seedNotesEditor(editor, next.segments, getNotesStyle());
 		scheduleSave(next.text);
 		editor.focus();
 	}
@@ -193,7 +192,7 @@ export function useNotesEditor(
 	function onPlainCommit(event: Event): void {
 		const value = (event.target as HTMLTextAreaElement).value;
 		draftText = value;
-		draftSegments = createPlainNotesSegments(value);
+		draftSegments = editPlainNotes(draftSegments, value);
 		emitNow(value);
 	}
 
@@ -208,7 +207,7 @@ export function useNotesEditor(
 			draftText = next.text;
 		} else if (!isRichEnabled.value && textareaRef.value) {
 			draftText = textareaRef.value.value;
-			draftSegments = createPlainNotesSegments(draftText);
+			draftSegments = editPlainNotes(draftSegments, draftText);
 		}
 		isRichEnabled.value = !isRichEnabled.value;
 		void nextTick(seedActiveSurface);

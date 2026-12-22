@@ -18,6 +18,7 @@ export {
 	MAX_INDENT_LEVEL,
 	INDENT_PX,
 	createPlainNotesSegments,
+	editPlainNotes,
 	segmentsToPlainText,
 	normalizeSegments,
 	parsePt,
@@ -25,7 +26,7 @@ export {
 	paragraphsToSegments,
 	getCurrentParagraphIndex,
 } from './notes-utils';
-export { segmentsToEditorHtml, parseSegmentsFromRichEditor } from './notes-html';
+export { seedNotesEditor, segmentsToEditorHtml, parseSegmentsFromRichEditor } from './notes-html';
 export type { NotesLevelStyleDescriptor } from './notes-style-cascade';
 export {
 	DEFAULT_NOTES_FONT_SIZE_PT,

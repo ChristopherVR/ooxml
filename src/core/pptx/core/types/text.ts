@@ -1035,7 +1035,10 @@ export interface TextSegment {
 	 * style has since changed; a field stays a field while its text does.
 	 */
 	tableRun?: TableCellRunSource;
-	/** Table cells only: the source `a:p` of the paragraph this segment starts (its `a:pPr`, `a:endParaRPr`). */
+	/**
+	 * Table cells and speaker notes only: the source `a:p` of the paragraph this segment starts
+	 * (its `a:pPr` and `a:endParaRPr`; notes keep nothing else of it).
+	 */
 	tableParagraph?: XmlObject;
 	/**
 	 * Per-paragraph properties (alignment, spacing, margins, indent, tab stops,

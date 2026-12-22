@@ -1,5 +1,10 @@
-import { resolveHyperlinkHref, safeOpenUrl } from 'ooxml-ui/pptx';
-import type { TextSegment } from 'pptx-viewer-core';
+import {
+	applyNotesLevelDefaults,
+	resolveHyperlinkHref,
+	resolveNotesLevelStyle,
+	safeOpenUrl,
+} from 'ooxml-ui/pptx';
+import type { PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import React from 'react';
 
 import { INDENT_PX, segmentsToParagraphs } from './notes-utils';
@@ -16,8 +21,14 @@ export { parseSegmentsFromRichEditor, segmentsToEditorHtml } from 'ooxml-ui/pptx
 /*  Render rich notes segments as React nodes (read-only display)      */
 /* ------------------------------------------------------------------ */
 
-export function renderRichNotesSegments(segments: TextSegment[]): React.ReactNode[] {
-	const paragraphs = segmentsToParagraphs(segments);
+/** @param notesStyle The notes master's defaults, for runs without their own size or colour. */
+export function renderRichNotesSegments(
+	segments: TextSegment[],
+	notesStyle?: PptxTextStyleLevels,
+): React.ReactNode[] {
+	const paragraphs = segmentsToParagraphs(
+		applyNotesLevelDefaults(segments, resolveNotesLevelStyle(notesStyle, 0)),
+	);
 	const nodes: React.ReactNode[] = [];
 	let numberedCounter = 0;
 
@@ -70,7 +81,7 @@ export function renderRichNotesSegments(segments: TextSegment[]): React.ReactNod
 				style.color = segment.style.color;
 			}
 			if (segment.style.fontSize) {
-				style.fontSize = `${segment.style.fontSize}pt`;
+				style.fontSize = segment.style.fontSize;
 			}
 			if (segment.style.fontFamily) {
 				style.fontFamily = segment.style.fontFamily;

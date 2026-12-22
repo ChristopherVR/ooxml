@@ -4,6 +4,7 @@ import { drawingRunAttributeEntries } from '../../../../drawingml/text-run-codec
 import { XmlObject, TextStyle } from '../../types';
 import { serializeColorChoiceWithRef } from '../../utils/color-xml-preservation';
 import { objectAttributes } from '../../utils/paragraph-properties-neutral';
+import { srgbHexColor } from '../../utils/srgb-hex-color';
 import { textFontToDrawing } from '../../utils/run-properties-neutral';
 import { createRunStyleGate, type RunStyleGate } from './authored-run-style';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveSlideUtils';
@@ -288,13 +289,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (ownsFill && style.textFillNone) {
 			runProps['a:noFill'] = {};
 		} else if (ownsFill && style.color) {
+			const color = srgbHexColor(style.color);
 			const resolvedOriginalColor = style.colorXml ? this.parseColor(style.colorXml) : undefined;
-			runProps['a:solidFill'] = serializeColorChoiceWithRef(
-				style.colorRef,
-				style.colorXml,
-				resolvedOriginalColor,
-				style.color,
-			);
+			if (color || style.colorRef) {
+				runProps['a:solidFill'] = serializeColorChoiceWithRef(
+					style.colorRef,
+					style.colorXml,
+					resolvedOriginalColor,
+					color ?? '',
+				);
+			}
 		} else if (ownsFill && style.textFillGradientStops && style.textFillGradientStops.length > 0) {
 			const gradStops = style.textFillGradientStops
 				.filter((stop) => Boolean(stop?.color))
@@ -386,7 +390,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// 4. a:highlight — re-emit the preserved colour-choice verbatim (keeping
 		// a themed `a:schemeClr` highlight themed) when the resolved hex still
 		// matches; otherwise fall back to a canonical srgbClr.
-		if (style.highlightColor && owns('highlightColor')) {
+		const highlight = srgbHexColor(style.highlightColor);
+		if (highlight && owns('highlightColor')) {
 			const resolvedHighlight = style.highlightColorXml
 				? this.parseColor(style.highlightColorXml)
 				: undefined;
@@ -394,7 +399,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				undefined,
 				style.highlightColorXml,
 				resolvedHighlight,
-				style.highlightColor,
+				highlight,
 			);
 		}
 

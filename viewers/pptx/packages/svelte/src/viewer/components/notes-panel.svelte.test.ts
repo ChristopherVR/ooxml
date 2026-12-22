@@ -124,7 +124,9 @@ describe('notesPanel', () => {
 		textarea.dispatchEvent(new Event('change', { bubbles: true }));
 		flushSync();
 
-		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Updated notes text');
+		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Updated notes text', [
+			{ text: 'Updated notes text', style: {} },
+		]);
 	});
 
 	it('fires the update callback on blur', () => {
@@ -135,7 +137,9 @@ describe('notesPanel', () => {
 		textarea.dispatchEvent(new Event('blur', { bubbles: true }));
 		flushSync();
 
-		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Blurred edit');
+		expect(onupdate).toHaveBeenCalledExactlyOnceWith('Blurred edit', [
+			{ text: 'Blurred edit', style: {} },
+		]);
 	});
 
 	it('does not re-seed an in-progress edit while the slide id is unchanged', () => {
@@ -237,10 +241,8 @@ describe('notesPanel', () => {
 		try {
 			const rich = target.querySelector<HTMLDivElement>('.pptx-svelte-notes-rich');
 			expect(rich).not.toBeNull();
-			// notesStyle level-0 fontSize is in CSS px (32); resolveNotesLevelStyle
-			// converts to points (32 * 0.75 = 24) and segmentsToEditorHtml renders
-			// that as a `font-size:24pt` inline style on the seeded span.
-			expect(rich?.innerHTML).toContain('font-size:24pt');
+			// Shown in CSS pixels, like the size of every other run.
+			expect(rich?.innerHTML).toContain('font-size:32px');
 		} finally {
 			unmount(instance);
 			target.remove();

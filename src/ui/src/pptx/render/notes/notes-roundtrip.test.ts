@@ -1,0 +1,246 @@
+// @vitest-environment jsdom
+import JSZip from 'jszip';
+import { PptxHandler } from 'ooxml-core/pptx';
+import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'ooxml-core/pptx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { definePptxNotesPage } from '../../web-components/notes-page';
+import { updateSlideNotes } from '../editor-mutations';
+import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
+import { seedNotesEditor } from './notes-html';
+import { editPlainNotes } from './notes-utils';
+
+definePptxNotesPage(customElements);
+
+const NOTES = 'ppt/notesSlides/notesSlide1.xml';
+const MASTER: PptxTextStyleLevels = {
+	0: { fontSize: 16, color: '#112233', bold: true, fontFamily: 'Calibri' },
+};
+const RED =
+	'<a:r><a:rPr lang="fr-FR" sz="1200"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><a:t>Red</a:t></a:r>';
+const SUPER = '<a:r><a:rPr lang="de-DE" baseline="30000"/><a:t>up</a:t></a:r>';
+const FIELD =
+	'<a:fld type="slidenum" id="{0F9B84EA-7D68-4D60-9CB1-D50884785D1C}"><a:rPr lang="en-US"/><a:t>1</a:t></a:fld>';
+const BULLET =
+	'<a:pPr marL="171450" indent="-171450"><a:spcBef><a:spcPts val="600"/></a:spcBef><a:buChar char="•"/></a:pPr>';
+const BOLD = '<a:r><a:rPr lang="en-US" b="1"/><a:t>Bold</a:t></a:r>';
+const PLAIN = '<a:r><a:rPr lang="en-US"/><a:t> plain</a:t></a:r>';
+const BODY = `<a:p>${RED}${SUPER}${FIELD}</a:p><a:p>${BULLET}${BOLD}${PLAIN}</a:p>`;
+
+async function load(body = BODY) {
+	const { handler: builder, createSlide } = await PptxHandler.createBlank();
+	const blank = createSlide('Blank').build();
+	const bytes = await builder.save(updateSlideNotes([blank], 0, 'placeholder text'));
+	const zip = await JSZip.loadAsync(bytes);
+	const xml = await zip.file(NOTES)!.async('string');
+	zip.file(
+		NOTES,
+		xml.replace(/<a:p>(?:(?!<\/a:p>).)*placeholder text.*?<\/a:p>/su, () => body),
+	);
+	const handler = new PptxHandler();
+	const deck = await handler.load(await zip.generateAsync({ type: 'arraybuffer' }));
+	return { handler, slide: deck.slides[0]! };
+}
+
+async function save(handler: PptxHandler, slide: PptxSlide, notes: string, runs: TextSegment[]) {
+	const zip = await JSZip.loadAsync(await handler.save(updateSlideNotes([slide], 0, notes, runs)));
+	const xml = await zip.file(NOTES)!.async('string');
+	const text = /type="body".*?<p:txBody>.*?(?<text><a:p>.*)<\/p:txBody>/su.exec(xml)?.groups?.text;
+	return (text ?? '').replace(/<(?<tag>a:\w+)(?<rest>[^<>]*)><\/\k<tag>>/gu, '<$<tag>$<rest>/>');
+}
+
+/** The text node of the editor that spells `text`. */
+function textNode(editor: Node, text: string): Text {
+	const walker = editor.ownerDocument!.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode()) {
+		if (walker.currentNode.textContent === text) return walker.currentNode as Text;
+	}
+	throw new Error(`No text ${text}`);
+}
+
+/** Split the paragraph after `node`, the way browsers do on Enter: a copy of its block and run. */
+function pressEnter(node: Text, typed: string) {
+	const run = node.parentElement!;
+	const block = run.closest('div')!;
+	const next = block.cloneNode(false) as HTMLElement;
+	const copy = run.cloneNode(false) as HTMLElement;
+	copy.append(typed || '');
+	if (!typed) copy.append(node.ownerDocument.createElement('br'));
+	next.append(copy);
+	while (run.nextSibling) next.append(run.nextSibling);
+	block.after(next);
+}
+
+type Surface = (
+	slide: PptxSlide,
+	type: (editor: HTMLElement) => void,
+) => { notes: string; segments: TextSegment[] };
+
+/** The Notes panel of every binding: the shared helpers, seeded with the notes master's style. */
+const panel: Surface = (slide, type) => {
+	const editor = document.createElement('div');
+	document.body.append(editor);
+	seedNotesEditor(editor, resolveNotesSegments(slide), MASTER);
+	type(editor);
+	const { segments, text } = readEditorSegments(editor);
+	return { notes: text, segments };
+};
+
+const page: Surface = (slide, type) => {
+	const view = document.createElement('pptx-ui-notes-page');
+	view.state = {
+		slides: [slide],
+		slideIndex: 0,
+		canvasSize: { width: 960, height: 540 },
+		notesSize: { width: 720, height: 960 },
+		notesMaster: { path: '', notesStyle: MASTER } as never,
+		canEdit: true,
+	};
+	let change: { notes: string; segments: TextSegment[] } | undefined;
+	view.addEventListener('notes-page-change', (event) => (change = (event as CustomEvent).detail));
+	document.body.append(view);
+	const editor = view.shadowRoot!.querySelector<HTMLElement>('.notes')!;
+	type(editor);
+	editor.dispatchEvent(new Event('input', { bubbles: true }));
+	view.remove();
+	return change!;
+};
+
+afterEach(() => {
+	document.body.replaceChildren();
+	vi.useRealTimers();
+});
+
+describe.each([
+	['Notes panel', panel],
+	['Notes Page', page],
+])('%s: one edit keeps the rest of the notes', (_name, surface) => {
+	it('writes back every run, field and paragraph that was not edited', async () => {
+		const { handler, slide } = await load();
+		const { notes, segments } = surface(slide, (editor) => {
+			textNode(editor, ' plain').data = ' plain!';
+		});
+		expect(notes).toBe('Redup1\nBold plain!');
+		expect(await save(handler, slide, notes, segments)).toBe(BODY.replace(' plain', ' plain!'));
+	});
+
+	it('keeps bold and the bullet when Enter splits a paragraph', async () => {
+		const { handler, slide } = await load();
+		const { notes, segments } = surface(slide, (editor) =>
+			pressEnter(textNode(editor, 'Bold'), 'Next'),
+		);
+		expect(notes).toBe('Redup1\nBold\nNext plain');
+		expect(await save(handler, slide, notes, segments)).toBe(
+			`<a:p>${RED}${SUPER}${FIELD}</a:p><a:p>${BULLET}${BOLD}</a:p>` +
+				`<a:p>${BULLET}${BOLD.replace('Bold', 'Next')}${PLAIN}</a:p>`,
+		);
+	});
+
+	it('keeps an empty paragraph as one paragraph', () => {
+		const slide = { id: 's', rId: '', slideNumber: 1, elements: [], notes: 'One\n\nTwo' };
+		expect(surface(slide, () => undefined).notes).toBe('One\n\nTwo');
+	});
+
+	it('changes only what a formatting command changed', async () => {
+		const { handler, slide } = await load();
+		const { notes, segments } = surface(slide, (editor) => {
+			const run = textNode(editor, 'Red');
+			const italic = document.createElement('i');
+			run.replaceWith(italic);
+			italic.append(run);
+			textNode(editor, 'Bold').parentElement!.style.fontWeight = 'normal';
+		});
+		expect(await save(handler, slide, notes, segments)).toBe(
+			BODY.replace('sz="1200"', 'sz="1200" i="1"').replace('b="1"', 'b="0"'),
+		);
+	});
+
+	it('never saves a CSS colour or a size in points as pixels', async () => {
+		const { handler, slide } = await load();
+		const { notes, segments } = surface(slide, (editor) => {
+			editor.lastElementChild!.insertAdjacentHTML(
+				'beforeend',
+				'<span style="color: rgb(0, 128, 0); font-size: 12pt">pasted</span>',
+			);
+		});
+		const saved = await save(handler, slide, notes, segments);
+		expect(saved).toContain('sz="1200"');
+		expect(saved).toContain('<a:srgbClr val="008000"/>');
+		expect(saved).not.toMatch(/rgb\(|112233/u);
+	});
+
+	it('saves plain notes without the look of the notes master', async () => {
+		const { handler, slide } = await load(
+			'<a:p><a:r><a:rPr lang="en-US"/><a:t>Text</a:t></a:r></a:p>',
+		);
+		const { notes, segments } = surface(slide, (editor) => {
+			textNode(editor, 'Text').data = 'Text.';
+		});
+		expect(await save(handler, slide, notes, segments)).toBe(
+			'<a:p><a:r><a:rPr lang="en-US"/><a:t>Text.</a:t></a:r></a:p>',
+		);
+	});
+});
+
+describe('Notes panel commands', () => {
+	it('turns a bullet off, on and into an indent without losing the paragraph', async () => {
+		const { handler, slide } = await load();
+		const editor = document.createElement('div');
+		document.body.append(editor);
+		seedNotesEditor(editor, resolveNotesSegments(slide), MASTER);
+		document.getSelection()!.setPosition(textNode(editor, ' plain'), 2);
+		const off = applyParagraphCommand(editor, readEditorSegments(editor).segments, 'bullet');
+		expect(off.text).toBe('Redup1\nBold plain');
+		const saved = await save(handler, slide, off.text, off.segments);
+		expect(saved).toBe(BODY.replace('<a:buChar char="•"/>', '<a:buNone/>'));
+		seedNotesEditor(editor, off.segments, MASTER);
+		document.getSelection()!.setPosition(textNode(editor, 'Bold'), 1);
+		const on = applyParagraphCommand(editor, off.segments, 'bullet');
+		seedNotesEditor(editor, on.segments, MASTER);
+		expect(readEditorSegments(editor).text).toBe('Redup1\nBold plain');
+		document.getSelection()!.setPosition(textNode(editor, 'Red'), 1);
+		const indented = applyParagraphCommand(editor, on.segments, 'indent');
+		expect(await save(handler, slide, indented.text, indented.segments)).toContain(
+			`<a:p><a:pPr marL="228600"/>${RED}`,
+		);
+	});
+
+	it('keeps formatting when the notes are edited as plain text', async () => {
+		const { handler, slide } = await load();
+		const segments = editPlainNotes(resolveNotesSegments(slide), 'Redup1\nBold plainer');
+		expect(await save(handler, slide, 'Redup1\nBold plainer', segments)).toBe(
+			BODY.replace(' plain', ' plainer'),
+		);
+	});
+});
+
+describe('Notes Page typing', () => {
+	it('leaves the editor alone when its own notes come back with a loaded notes style', async () => {
+		vi.useFakeTimers();
+		const view = document.createElement('pptx-ui-notes-page');
+		view.addEventListener('notes-page-change', (event) => {
+			const { slideIndex, notes, segments } = (event as CustomEvent).detail;
+			view.state = {
+				...view.state!,
+				slides: updateSlideNotes(view.state!.slides, slideIndex, notes, segments),
+			};
+		});
+		view.state = {
+			slides: [{ id: 's', rId: '', slideNumber: 1, elements: [], notes: 'First' }],
+			slideIndex: 0,
+			canvasSize: { width: 960, height: 540 },
+			notesSize: { width: 720, height: 960 },
+			notesMaster: { path: '', notesStyle: MASTER } as never,
+			canEdit: true,
+		};
+		document.body.append(view);
+		const editor = view.shadowRoot!.querySelector<HTMLElement>('.notes')!;
+		const node = textNode(editor, 'First');
+		node.data = 'First!';
+		editor.dispatchEvent(new Event('input', { bubbles: true }));
+		vi.runAllTimers();
+		await view.updateComplete;
+		expect(view.state!.slides[0]!.notes).toBe('First!');
+		expect(node.isConnected).toBe(true);
+	});
+});

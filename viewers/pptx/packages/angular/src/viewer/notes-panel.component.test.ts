@@ -37,10 +37,10 @@ const notesStyle: PptxTextStyleLevels = {
 describe('notes panel notesStyle wiring (shared call chain)', () => {
 	it('fills in the seeded rich-editor HTML font size from the notes-style default', () => {
 		const withoutStyle = segmentsToEditorHtml(resolveNotesSegments(plainNotesSlide));
-		expect(withoutStyle).not.toContain('font-size:24pt');
+		expect(withoutStyle).not.toContain('font-size:32px');
 
 		const withStyle = segmentsToEditorHtml(resolveNotesSegments(plainNotesSlide, notesStyle));
-		expect(withStyle).toContain('font-size:24pt');
+		expect(withStyle).toContain('font-size:32px');
 	});
 
 	it('never overrides a segment that already carries an explicit font size', () => {
@@ -49,8 +49,8 @@ describe('notes panel notesStyle wiring (shared call chain)', () => {
 			notesSegments: [{ text: 'explicit', style: { fontSize: 10 } }],
 		};
 		const html = segmentsToEditorHtml(resolveNotesSegments(explicitSlide, notesStyle));
-		expect(html).toContain('font-size:10pt');
-		expect(html).not.toContain('font-size:24pt');
+		expect(html).toContain('font-size:10px');
+		expect(html).not.toContain('font-size:32px');
 	});
 
 	it('carries the notes-style default into the printed notes page', () => {
@@ -68,12 +68,13 @@ describe('notes panel notesStyle source wiring', () => {
 		);
 	});
 
-	it('threads notesStyle() into every resolveNotesSegments call', () => {
-		const calls = componentSource.match(/resolveNotesSegments\([^)]*\)/g) ?? [];
+	it('shows the runs with notesStyle() and never edits them with it', () => {
+		const calls = componentSource.match(/seedNotesEditor\([^)]*\)/g) ?? [];
 		expect(calls.length).toBeGreaterThan(0);
 		for (const call of calls) {
 			expect(call).toContain('this.notesStyle()');
 		}
+		expect(componentSource).not.toMatch(/resolveNotesSegments\([^)]*notesStyle/);
 	});
 
 	it('threads notesStyle() into the buildNotesPrintHtml call', () => {

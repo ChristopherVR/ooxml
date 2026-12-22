@@ -11,13 +11,14 @@
  * one cascade instead of re-deriving it, so an authored deck's notes-text
  * defaults reach all five without duplicating the lookup.
  *
- * `PlaceholderTextLevelStyle.fontSize` is stored in CSS pixels (the
- * convention every other consumer of that type uses); {@link TextStyle}
- * expects points, so {@link resolveNotesLevelStyle} converts once here rather
- * than leaving every call site to remember the unit mismatch.
+ * `PlaceholderTextLevelStyle.fontSize` and {@link TextStyle} are in CSS pixels; the
+ * descriptor is in points, for the print document and the schematic preview, so
+ * {@link applyNotesLevelDefaults} converts it back for a run.
  */
 
 import type { PptxTextStyleLevels, TextSegment, TextStyle } from 'ooxml-core/pptx';
+
+import { paragraphMargin } from './notes-utils';
 
 /** CSS pixels per point (96 px/in / 72 pt/in), inverted. */
 const PX_TO_PT = 0.75;
@@ -40,7 +41,7 @@ export const DEFAULT_NOTES_FONT_SIZE_PT = 9;
  */
 export interface NotesLevelStyleDescriptor {
 	fontFamily?: string;
-	/** In points, matching {@link TextStyle.fontSize}. */
+	/** In points. */
 	fontSize?: number;
 	bold?: boolean;
 	italic?: boolean;
@@ -103,7 +104,7 @@ function mergeStyleDefaults(style: TextStyle, descriptor: NotesLevelStyleDescrip
 	}
 	const merged: TextStyle = { ...style };
 	if (merged.fontSize === undefined && descriptor.fontSize !== undefined) {
-		merged.fontSize = descriptor.fontSize;
+		merged.fontSize = descriptor.fontSize / PX_TO_PT;
 	}
 	if (merged.fontFamily === undefined && descriptor.fontFamily !== undefined) {
 		merged.fontFamily = descriptor.fontFamily;
@@ -117,10 +118,13 @@ function mergeStyleDefaults(style: TextStyle, descriptor: NotesLevelStyleDescrip
 	if (merged.color === undefined && descriptor.color !== undefined) {
 		merged.color = descriptor.color;
 	}
-	if (merged.paragraphMarginLeft === undefined && descriptor.marginLeft !== undefined) {
-		merged.paragraphMarginLeft = descriptor.marginLeft;
-	}
 	return merged;
+}
+
+function withMargin(segment: TextSegment, style: TextStyle, margin: number | undefined): TextStyle {
+	return margin === undefined || paragraphMargin(segment) !== undefined
+		? style
+		: { ...style, paragraphMarginLeft: margin };
 }
 
 /**
@@ -145,7 +149,14 @@ export function applyNotesLevelDefaults(
 	return segments.map((segment) =>
 		segment.isParagraphBreak
 			? segment
-			: { ...segment, style: mergeStyleDefaults(segment.style, descriptor) },
+			: {
+					...segment,
+					style: withMargin(
+						segment,
+						mergeStyleDefaults(segment.style, descriptor),
+						descriptor.marginLeft,
+					),
+				},
 	);
 }
 

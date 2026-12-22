@@ -50,7 +50,7 @@ export function NotesPrintDialog({
 				</div>
 				<div className='flex-1 overflow-y-auto p-4 space-y-4'>
 					{slides.map((slide) => {
-						const segs = resolveNotesSegments(slide, notesStyle);
+						const segs = resolveNotesSegments(slide);
 						const hasText = segmentsToPlainText(segs).trim().length > 0;
 
 						return (
@@ -63,7 +63,7 @@ export function NotesPrintDialog({
 								</div>
 								<div className='text-xs text-foreground whitespace-pre-wrap'>
 									{hasText ? (
-										renderRichNotesSegments(segs)
+										renderRichNotesSegments(segs, notesStyle)
 									) : (
 										<span className='italic text-muted-foreground'>{t('pptx.notes.noNotes')}</span>
 									)}
