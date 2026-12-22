@@ -1,7 +1,6 @@
-import { checkedCommentRuns } from '../comment-runs';
+import { checkedCommentRuns, editedCommentRuns } from '../comment-runs';
 import type { Comment, CommentDisplayRun } from '../model';
 import { withCommentParagraphs } from '../comment-paragraphs';
-import { editedTextRuns } from '../edit-text-runs';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
@@ -203,15 +202,7 @@ export function editCommentText(
 	const next = withCommentParagraphs(comment, text);
 	if (!next) return;
 	const before = formatted ?? comment.displayRuns;
-	if (before) {
-		const values = editedTextRuns(
-			before.map((run) => run.text),
-			next.text,
-		);
-		next.displayRuns = before
-			.map((run, i) => ({ ...run, text: values[i]! }))
-			.filter((run) => run.text);
-	}
+	if (before) next.displayRuns = editedCommentRuns(before, next.text);
 	return next;
 }
 

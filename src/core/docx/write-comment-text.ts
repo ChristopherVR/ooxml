@@ -45,6 +45,10 @@ export function patchParagraphText(paragraph: XmlElement, text: string): void {
 	const values = editedTextRuns(
 		nodes.map((node) => runContentText(node)!),
 		text,
+		nodes.map((node) => {
+			const holder = node.parentNode?.parentNode;
+			return holder && named(holder as XmlElement, 'hyperlink') ? holder : undefined;
+		}),
 	);
 	nodes.forEach((node, index) => replaceTextNode(node, values[index]!));
 }
@@ -119,6 +123,7 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 	const values = editedTextRuns(
 		slots.map(({ value }) => value),
 		lines.join('\n'),
+		slots.map(({ link }) => link),
 	);
 	const used = new Set<XmlElement>();
 	const output: XmlElement[] = [];
@@ -198,6 +203,24 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 	for (const paragraph of output) element.appendChild(paragraph);
 }
 
+/** Puts an empty run at both sides of each link, for text typed there; returns those added. */
+function addLinkEdges(element: XmlElement): XmlElement[] {
+	const doc = element.ownerDocument!;
+	const isPlain = (node: ChildNode | null) =>
+		node?.nodeType === 1 && named(node as XmlElement, 'r');
+	return Array.from(element.getElementsByTagNameNS(WORD_NS, 'hyperlink')).flatMap((link) => {
+		const parent = link.parentNode;
+		if (!parent || !named(parent as XmlElement, 'p')) return [];
+		return [link, link.nextSibling].flatMap((before) => {
+			if (isPlain(before === link ? link.previousSibling : before)) return [];
+			const run = makeW(doc, 'r');
+			run.appendChild(makeW(doc, 't'));
+			parent.insertBefore(run, before);
+			return [run];
+		});
+	});
+}
+
 /** A link whose text was deleted goes with it. */
 function removeEmptyLinks(element: XmlElement): void {
 	for (const link of Array.from(element.getElementsByTagNameNS(WORD_NS, 'hyperlink')))
@@ -216,7 +239,9 @@ export function patchCommentText(
 	text: string,
 	fixed?: readonly number[],
 ): void {
+	const edges = addLinkEdges(element);
 	replaceCommentText(element, text, fixed);
+	for (const run of edges) if (!paragraphText(run)) run.parentNode?.removeChild(run);
 	removeEmptyLinks(element);
 }
 

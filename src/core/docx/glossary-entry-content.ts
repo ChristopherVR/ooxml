@@ -32,7 +32,7 @@ import {
 } from './package-parts';
 import { packageContextOf } from './save-context';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
-import { children, first, getR, named, parseXml, REL_NS, type XmlElement } from './xml';
+import { children, first, getR, getW, named, parseXml, REL_NS, type XmlElement } from './xml';
 
 type NoteKind = 'footnote' | 'endnote';
 const PICTURE_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
@@ -231,6 +231,7 @@ export async function readGlossaryEntry(
 		blocks: parse(story, ''),
 		notes,
 		threads,
+		linked: commentsWithLinks(commentsXml),
 		bytes,
 		left,
 		...(numberingXml && { lists: parseNumberingCatalog(numberingXml) }),
@@ -243,14 +244,26 @@ interface EntrySource {
 	blocks: Block[];
 	notes: Readonly<Record<NoteKind, ReadonlyMap<string, Note>>>;
 	threads: readonly Comment[];
+	/** The ids of the comments that hold links. */
+	linked: ReadonlySet<string>;
 	bytes: ReadonlyMap<string, Uint8Array>;
 	/** It names something that is not read. */
 	left: boolean;
 	lists?: NumberingCatalog;
 }
 
+/** The ids of the comments that hold links: a copy is made without them. */
+function commentsWithLinks(xml: string | undefined): ReadonlySet<string> {
+	if (!xml?.includes('hyperlink')) return new Set();
+	return new Set(
+		children(parseXml(xml).documentElement, 'comment')
+			.filter((comment) => comment.getElementsByTagNameNS('*', 'hyperlink').length)
+			.map((comment) => getW(comment, 'id') ?? ''),
+	);
+}
+
 function place(
-	{ blocks, notes, threads, bytes, left, lists }: EntrySource,
+	{ blocks, notes, threads, linked, bytes, left, lists }: EntrySource,
 	placement: GlossaryPlacement,
 ): PlacedGlossaryEntry {
 	const { prefix, newPartName, newNoteId, newCommentId, newList } = placement;
@@ -296,13 +309,15 @@ function place(
 				text,
 				resolved,
 				textReadOnly,
+				displayRuns,
 			} of members) {
-				// The copy is written from its text.
-				if (textReadOnly) placed.partial = true;
+				// The copy is written from its text and its formatting.
+				if (textReadOnly || linked.has(own)) placed.partial = true;
 				placed.comments.push({
 					id: commentIds.get(own)!,
 					author,
 					text,
+					...(displayRuns && { displayRuns }),
 					...(initials !== undefined && { initials }),
 					...(date !== undefined && { date }),
 					...(resolved !== undefined && { resolved }),

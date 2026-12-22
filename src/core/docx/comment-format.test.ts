@@ -61,6 +61,21 @@ describe('formatting in a comment', () => {
 		expect(xml.match(/w:val="thick"/g)).toHaveLength(1);
 	});
 
+	it('writes bold and italic for right-to-left text too, and takes both away', async () => {
+		const { xml } = await edited(
+			`<w:p>${text('\u05d0\u05d1', '<w:rPr><w:rtl/></w:rPr>')}</w:p>`,
+			'\u05d0\u05d1',
+			[{ text: '\u05d0\u05d1', bold: true, italic: true }],
+		);
+		for (const name of ['b', 'bCs', 'i', 'iCs']) expect(xml).toContain(`<w:${name}/>`);
+		const off = await edited(
+			`<w:p>${text('x', '<w:rPr><w:b/><w:bCs/></w:rPr>')}${text('y')}</w:p>`,
+			'xy',
+			[{ text: 'xy' }],
+		);
+		expect(off.xml).not.toMatch(/<w:b(Cs)?\/>/);
+	});
+
 	it('formats across paragraphs, tabs and breaks, with an edit of the text', async () => {
 		const { again } = await edited(
 			`<w:p><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/><w:t>c</w:t></w:r></w:p><w:p>${text('d')}</w:p>`,
@@ -139,6 +154,23 @@ describe('links in a comment', () => {
 			{ text: ' now' },
 		]);
 		expect(xml.match(/<w:hyperlink r:id="rId7"/g)).toHaveLength(2);
+	});
+
+	it('do not take in what is typed at their edges, in the pane and in the file', async () => {
+		const only = `<w:p>${link('rId7', text('page'))}</w:p>`;
+		const expected = [{ text: 'a ' }, { text: 'page', link: LINKS.rId7 }, { text: ' b' }];
+		const { next, again } = await edited(only, 'a page b');
+		expect(next.displayRuns).toEqual(expected);
+		expect(again.model.comments![0]!.displayRuns).toEqual(expected);
+		const more = await edited(only, 'a page b\nnew');
+		expect(plain(more.again.model.comments![0]!.displayRuns)).toEqual([
+			...expected,
+			{ text: 'new' },
+		]);
+		const inside = await edited(only, 'paXge');
+		expect(inside.again.model.comments![0]!.displayRuns).toEqual([
+			{ text: 'paXge', link: LINKS.rId7 },
+		]);
 	});
 
 	it('go with their text', async () => {

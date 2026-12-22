@@ -20,6 +20,22 @@ describe('the formatted text of an edit box', () => {
 		expect(edit.runs).toEqual([{ text: 'new' }]);
 	});
 
+	it('keeps the formats between two places that changed before it was there', () => {
+		const runs = [{ text: 'AAA ' }, { text: 'bold', bold: true }, { text: ' BBB' }];
+		const edit = new CommentFormatEdit('AAA bold BBB', runs);
+		edit.catchUp('xAAA bold BBBy');
+		expect(edit.runs).toEqual([{ text: 'xAAA ' }, { text: 'bold', bold: true }, { text: ' BBBy' }]);
+	});
+
+	it('leaves text typed at an edge of a link outside it', () => {
+		const link = 'https://example.com';
+		const edit = new CommentFormatEdit('link', [{ text: 'link', link }]);
+		edit.retype('alink', 1);
+		edit.retype('alinkb', 6);
+		edit.retype('aliXnkb', 4);
+		expect(edit.runs).toEqual([{ text: 'a' }, { text: 'liXnk', link }, { text: 'b' }]);
+	});
+
 	it('turns a format on for a selection and off again, and leaves links alone', () => {
 		const link = 'https://example.com';
 		const edit = new CommentFormatEdit('a link', [{ text: 'a ' }, { text: 'link', link }]);

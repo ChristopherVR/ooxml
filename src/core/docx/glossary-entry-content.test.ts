@@ -171,6 +171,18 @@ describe('the parts of a building block', () => {
 		expect(without.blocks[0]).not.toHaveProperty('numbering');
 	});
 
+	it('say that the link of a comment is left out, and keep its formatting', async () => {
+		const comment = `<w:comments ${spaces}><w:comment w:id="0" w:author="Ada">${p(`<w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r><w:hyperlink r:id="rId1">${run('link')}</w:hyperlink>`)}</w:comment></w:comments>`;
+		const { content } = await opened(p(run('text') + COMMENT), {
+			files: { 'word/glossary/comments.xml': comment },
+		});
+		const placed = content.place(placement());
+		expect(placed.partial).toBe(true);
+		expect(placed.comments).toMatchObject([
+			{ text: 'boldlink', displayRuns: [{ text: 'bold', bold: true }, { text: 'link' }] },
+		]);
+	});
+
 	it('get new ids in each copy', async () => {
 		const { content } = await opened(p(run('text') + NOTE));
 		const ids = placement();

@@ -2582,7 +2582,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       comment with fields, tracked changes or content controls shows the same way but stays read
       only, and one with a text box shows its plain text. Still open: charts, SmartArt and shapes
       (named, not drawn), pictures and tables in the PDF balloons, authoring them, adding or changing
-      a link, and formatting while a new comment or reply is written (it can be edited afterwards).
+      a link, undoing a format button in the edit box with Ctrl+Z (press it again), and formatting
+      while a new comment or reply is written (it can be edited afterwards).
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
       headers, footers, notes and text boxes in Print Layout and PDF only. It is saved byte for byte

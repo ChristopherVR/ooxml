@@ -186,7 +186,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 					this.formatTools = tools;
 					this.formatEdit = new tools.CommentFormatEdit(text, displayRuns);
 					const box = this.editBox;
-					if (box) this.formatEdit.retype(box.value, box.selectionEnd);
+					if (box) this.formatEdit.catchUp(box.value);
 					this.requestUpdate();
 				},
 				// Offline before the first use: the text can be edited without its buttons.

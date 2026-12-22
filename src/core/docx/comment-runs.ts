@@ -1,5 +1,6 @@
 // The formatted text of a comment (`Comment.displayRuns`), apart from any file format: what a run
 // can say, and the check of runs that another editor wrote.
+import { editedTextRuns } from './edit-text-runs';
 import { isWordNavigableHref } from './hyperlink';
 import type { CommentDisplayRun } from './model';
 
@@ -58,3 +59,21 @@ export const sameCommentFormat = (
 	FLAGS.every((flag) => Boolean(left[flag]) === Boolean(right[flag])) &&
 	left.underlineStyle === right.underlineStyle &&
 	left.verticalAlign === right.verticalAlign;
+
+/** `runs` with their text changed to `text`; what is typed at an edge of a link stays outside it. */
+export function editedCommentRuns(
+	runs: readonly CommentDisplayRun[],
+	text: string,
+): CommentDisplayRun[] {
+	const places = runs.flatMap((run) => {
+		if (!run.link) return [run];
+		const { link: _link, ...plain } = run;
+		return [{ ...plain, text: '' }, run, { ...plain, text: '' }];
+	});
+	const values = editedTextRuns(
+		places.map((run) => run.text),
+		text,
+		places.map((run) => run.link),
+	);
+	return places.map((run, index) => ({ ...run, text: values[index]! })).filter((run) => run.text);
+}

@@ -15,13 +15,18 @@ function setFormat(run: XmlElement, format: CommentDisplayRun): void {
 	const base: TextRun = { text: '', ...parseDirectRunProperties(first(run, 'rPr')) };
 	const now = commentRunFormat(run);
 	const next = { ...base };
-	const toggle = (on: boolean | undefined, ...keys: ('bold' | 'italic' | 'strike')[]) => {
+	const toggle = (
+		on: boolean | undefined,
+		...keys: ('bold' | 'boldComplexScript' | 'italic' | 'italicComplexScript' | 'strike')[]
+	) => {
 		for (const key of keys)
 			if (on) next[key] = true;
 			else delete next[key];
 	};
-	if (Boolean(now.bold) !== Boolean(format.bold)) toggle(format.bold, 'bold');
-	if (Boolean(now.italic) !== Boolean(format.italic)) toggle(format.italic, 'italic');
+	// Right-to-left and complex text has properties of its own for these two.
+	if (Boolean(now.bold) !== Boolean(format.bold)) toggle(format.bold, 'bold', 'boldComplexScript');
+	if (Boolean(now.italic) !== Boolean(format.italic))
+		toggle(format.italic, 'italic', 'italicComplexScript');
 	if (Boolean(now.strike) !== Boolean(format.strike)) {
 		toggle(format.strike, 'strike');
 		delete next.doubleStrike;

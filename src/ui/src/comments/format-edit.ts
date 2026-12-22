@@ -1,6 +1,7 @@
 // Formatting in the comments pane's edit box: the text is typed in a plain box, its formatting is
 // kept beside it as runs. Loaded with the first comment that is edited in a product that offers it.
 import { html, nothing, type TemplateResult } from 'lit';
+import { diffText } from 'ooxml-core/text';
 import type { OfficeCommentFormat, OfficeCommentFormatLabels, OfficeCommentRun } from './types';
 
 const FORMATS: readonly OfficeCommentFormat[] = ['bold', 'italic', 'underline', 'strike'];
@@ -78,11 +79,24 @@ export class CommentFormatEdit {
 		let start = 0;
 		const most = Math.min(text.length, old.length) - after;
 		while (start < most && text[start] === old[start]) start++;
-		const typed = text.slice(start, text.length - after);
-		const end = old.length - after;
-		const [like] =
-			end > start ? slice(this.#runs, start, start + 1) : slice(this.#runs, start - 1, start);
-		let run: OfficeCommentRun = { ...(like ?? this.#runs[0]), text: typed };
+		this.#replace(start, old.length - after, text.slice(start, text.length - after));
+	}
+
+	/** Follows all that was typed before this module was there, in however many places. */
+	catchUp(text: string): void {
+		for (const change of diffText(textOf(this.#runs), text).reverse())
+			this.#replace(change.fromStart, change.fromEnd, text.slice(change.toStart, change.toEnd));
+	}
+
+	#replace(start: number, end: number, typed: string): void {
+		const [before] = slice(this.#runs, start - 1, start);
+		const [after] = slice(this.#runs, start, start + 1);
+		let run: OfficeCommentRun = {
+			...(end > start ? after : (before ?? this.#runs[0])),
+			text: typed,
+		};
+		// Text typed at an edge of a link stays outside it, as it is saved.
+		if (end === start && run.link && !(before && after?.link === run.link)) delete run.link;
 		if (this.#typing?.at === start)
 			for (const format of FORMATS) {
 				const on = this.#typing.on[format];
@@ -92,7 +106,7 @@ export class CommentFormatEdit {
 		this.#runs = joined([
 			...slice(this.#runs, 0, start),
 			run,
-			...slice(this.#runs, end, old.length),
+			...slice(this.#runs, end, textOf(this.#runs).length),
 		]);
 	}
 
