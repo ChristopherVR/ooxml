@@ -81,6 +81,10 @@ const AREAS = {
 					find: /^ooxml-core\/opc\/compress-pictures$/,
 					replacement: `${coreSource}/opc/compress-pictures.ts`,
 				},
+				{
+					find: /^ooxml-core\/i18n\/japanese-korean$/,
+					replacement: `${coreSource}/i18n/japanese-korean.ts`,
+				},
 				{ find: /^ooxml-core\/(.+)$/, replacement: `${coreSource}/$1/index.ts` },
 				// The package imports its own subpaths by name; resolve them to source, not to dist.
 				{ find: /^ooxml-ui\/pptx\/dom$/, replacement: `${uiSource}/pptx/dom/index.ts` },
