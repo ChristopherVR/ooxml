@@ -182,7 +182,7 @@ export interface PptxSlide {
 	/**
 	 * Names the slide for as long as the deck is open. A loaded slide has its part path here
 	 * (`ppt/slides/slide1.xml`); a slide added later keeps the id it was made with, also after a
-	 * save. Do not read a part path from it.
+	 * save. Do not read a part path from it: before 3.0 a save replaced it with the part path.
 	 */
 	id: string;
 	rId: string; // Relationship ID
