@@ -220,10 +220,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       column, line, area, horizontal bar, radar, pie, pie of pie, bar of pie and doughnut
       plots. See `src/core/xlsx/pivot/pivot-chart-combo.test.ts` and
       `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
-- [ ] **P1** PivotChart edits still require unique captions and series indices, complete
-      caches, supported worksheet PivotTables and supported 2-D combinations. The worksheet
-      joins category levels into one label and does not reproduce combinations with
-      horizontal bars, radar, pie or doughnut plots faithfully
+- [ ] **P1** PivotChart edits still require unique series indices, complete caches, supported
+      worksheet PivotTables and supported 2-D combinations. Series that share a caption now match
+      in index order, and a horizontal category axis draws a row of labels per category level
+      (`chart-svg-category-levels.ts`; tests written, not yet run). Horizontal bars, date axes,
+      data tables and the print layouts still join the levels into one label, the row spacing is
+      ours, not measured, and the separators Office draws between parents are missing. The
+      worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut
+      plots faithfully: Office's placement of those plots needs a measurement
       (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).
 - [x] **P1** Chart Design: Word and Excel now have Add Chart Element (Title, Legend, Data Labels),
       Switch Row/Column (`switchChartRowColumn` in `src/core/chart/edit/data-sheet.ts`,
@@ -3841,10 +3845,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       split pie and 3-D charts. The three-product ChartEx check remains in
       `src/core/scripts/chartex-acceptance.ps1`.
 - [ ] **P2** PowerPoint chart edits still saved only by the object-tree writers
-      (`chart-neutral-save-plan.ts` leaves them unclaimed): cleared group subtype settings those
-      writers keep, a cleared series number format, a category edit made in the same save as a
-      whole-chart switch to XY, and any part the neutral parser cannot preserve or the shared
-      writer refuses. Every field of the 2026-11-16 probe now has a neutral family: group subtype
+      (`chart-neutral-save-plan.ts` leaves them unclaimed): any part the neutral parser cannot
+      preserve or the shared writer refuses. Cleared group subtype settings, a cleared series
+      number format, a category edit made in the same save as a whole-chart switch to XY, and
+      settings that belong to the type a switch leaves or reaches are now claimed (tests written,
+      not yet run). Every field of the 2026-11-16 probe now has a neutral family: group subtype
       settings (`chart-neutral-save-subtype.ts`); `varyColors`, bar direction, scatter style and
       the `standard` grouping flag (`chart-neutral-save-group-flags.ts`); the gridline flag; a
       series' own number format; the auto-update flag, colour map override, colour style part,
@@ -3859,9 +3864,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       turns between horizontal bars and a vertical family takes a secondary axis pair, a series of
       an XY chart that takes a category family turns the x axis into a category axis, and a series
       converted back rejoins the group it left, as Excel 16 saves each through `Series.ChartType`.
-      Splits inside a stack, groups with unknown extensions and a turn on a chart that already has
-      secondary axes keep the object-tree path; 3-D or bubble series types switch the whole chart,
-      as Office does. Groups of one type that are not neighbours after a conversion stay separate.
+      A series can also leave a stack, a series alone on its axis pair turns that pair in place on
+      a chart that already has secondary axes, and groups of one type, settings and axes that a
+      conversion leaves apart join again (`joinChartGroups`; tests written, not yet run). Open:
+      groups with unknown extensions and a turn when other series occupy both axis pairs keep the
+      object-tree path; 3-D or bubble series types switch the whole chart, as Office does.
 - [x] `a:linkedTxbx` (Word-style linked text boxes) is not flowed: PowerPoint ignores it (measured
       with COM `Slide.Export`: the head keeps all text unclipped, successors stay empty), so the
       renderer matches by default (`setLinkedTextBoxFlow` opts in). The link is parsed and
