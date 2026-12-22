@@ -159,6 +159,9 @@ export class ViewerProfile {
 	async #showRibbonPane(): Promise<void> {
 		const host = this.ribbon;
 		if (!host) return;
+		// The page of the last opening shows a layout that may have changed since.
+		const clear = () => this.#dialog.querySelector('[slot="pane-ribbon"]')?.remove();
+		clear();
 		const { defineRibbonCustomizer } = await import('../ribbon/customize/customizer');
 		defineRibbonCustomizer();
 		const pane = createRibbonPane(this.#dialog.ownerDocument, {
@@ -167,7 +170,7 @@ export class ViewerProfile {
 			hideTabs: (hidden) => this.#hideTabs(hidden),
 		});
 		pane.slot = 'pane-ribbon';
-		this.#dialog.querySelector('[slot="pane-ribbon"]')?.remove();
+		clear();
 		this.#dialog.append(pane);
 	}
 	#hideTabs(hidden: readonly string[]): void {
