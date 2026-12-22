@@ -73,10 +73,10 @@ button:disabled {
 	max-height: min(var(--office-select-max-height), 50vh);
 	overflow: auto;
 	border: var(--office-border-width) solid var(--office-field-border);
-	border-radius: var(--office-field-radius);
+	border-radius: var(--_office-look-menu-radius, var(--office-field-radius));
 	background: var(--office-popover);
 	color: var(--office-popover-foreground);
-	box-shadow: var(--office-shadow);
+	box-shadow: var(--_office-look-menu-shadow, var(--office-shadow));
 	font: inherit;
 	font-size: inherit;
 }
@@ -180,7 +180,7 @@ button:disabled {
 :host([variant^='ribbon-']) .menu {
 	width: var(--office-select-ribbon-menu-width);
 	padding: var(--office-space-1) 0;
-	border-radius: var(--office-radius-lg);
+	border-radius: var(--_office-look-menu-radius, var(--office-radius-lg));
 	font-size: var(--office-font-size-sm);
 }
 :host([data-font-picker='family']) .menu {

@@ -72,6 +72,12 @@ describe('the cards look', () => {
 		);
 	});
 
+	it.each(['office-ui-select', 'office-ui-context-menu'])('shapes every menu of %s', (tag) => {
+		const css = shadowCss(tag);
+		expect(css).toContain('var(--_office-look-menu-radius, ');
+		expect(css).toContain('var(--_office-look-menu-shadow, ');
+	});
+
 	it('sets and clears the scope attribute without touching anything else', () => {
 		const scope = document.createElement('div');
 		scope.setAttribute('data-office-theme', 'dark');
