@@ -280,10 +280,12 @@ export async function assertGeometryPackageScope(
 				// a shape is deleted (nothing then keeps the formula valid).
 				if (deleting.length || !isRecalculatedSheetCell(node, root))
 					inspectFormula(node, path, pageId);
+				// A comment or a data row names its page itself.
+				const on = attribute(node, 'PageID') ?? pageId;
 				if (
 					deleting.some(
 						(target) =>
-							(pageId === undefined || target.pageId === pageId) &&
+							(on === undefined || target.pageId === on) &&
 							['FromSheet', 'ToSheet', 'ShapeID', 'SheetID'].some(
 								(name) => attribute(node, name) === target.shapeId,
 							),

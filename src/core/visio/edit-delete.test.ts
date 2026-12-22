@@ -223,6 +223,21 @@ describe('atomic reference-closed deletion', () => {
 			code: 'EDIT_REFERENCED_DELETE',
 		});
 	});
+	it('deletes a group when the comment is on a shape of another page', async () => {
+		const zip = await JSZip.loadAsync(
+			await fixture({
+				pages: [
+					{ id: '0', contents: `<Shapes>${grouped(member('1'))}${control()}</Shapes>` },
+					{ id: '7', contents: `<Shapes>${leaf('1')}</Shapes>` },
+				],
+			}),
+		);
+		const comment = '<CommentList><CommentEntry ShapeID="1" PageID="7"/></CommentList>';
+		zip.file('visio/extra.xml', xml('Extra', comment));
+		const saved = await editVsdx(await zip.generateAsync({ type: 'uint8array' }), [remove('5')]);
+		const { pages } = await parseVsdx(saved.bytes);
+		expect(pages.map((page) => page.shapes.map((node) => node.id))).toEqual([['3'], ['1']]);
+	});
 	it('keeps a group when a page cell reads one of its members', async () => {
 		const bytes = await fixture({
 			pages: [
