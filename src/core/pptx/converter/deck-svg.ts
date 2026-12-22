@@ -12,7 +12,7 @@ import { usesStaticChart } from './static-chart-types';
 import { svgEffects } from './svg-effects';
 import { svgDecorationStyle } from './svg-decoration-style';
 import { drawPlacedLine } from './svg-placed-line';
-import { unpaintedFormatting } from './svg-unpainted';
+import { unpaintedFormatting, type SvgWarningKind } from './svg-unpainted';
 import { withoutIllegalXml } from './svg-xml';
 import { SvgExporter, TOO_DEEP, TOO_SLOW, type SvgMarkupLimits } from './SvgExporter';
 
@@ -72,6 +72,11 @@ export interface DeckSvgOptions {
 /** Something on the slides that the SVG leaves out or draws differently. */
 export interface DeckSvgWarning {
 	message: string;
+	/**
+	 * `missing`: content the file lacks, shows as a stand-in or cannot be read as authored.
+	 * `approximated`: the content is there and looks different, such as a shape without its glow.
+	 */
+	kind: SvgWarningKind;
 	/** Slide numbers, counted from 1. */
 	slides: number[];
 }
@@ -119,8 +124,8 @@ export async function exportDeckSvg(
 	};
 	const svgs: string[] = [];
 	let slideNumber = 0;
-	const warn = (message: string): undefined => {
-		const entry = warnings.get(message) ?? { message, slides: [] };
+	const warn = (message: string, kind: SvgWarningKind = 'missing'): undefined => {
+		const entry = warnings.get(message) ?? { message, kind, slides: [] };
 		if (!entry.slides.includes(slideNumber)) entry.slides.push(slideNumber);
 		warnings.set(message, entry);
 	};
@@ -210,7 +215,9 @@ export async function exportDeckSvg(
 			},
 			onPlaceholder: (kind) => warn(`A placeholder stands in for an object (${kind}).`),
 			onUnpainted: warn,
-			onElement: (element) => unpaintedFormatting(element).forEach(warn),
+			onElement: (element) => {
+				for (const { message, kind } of unpaintedFormatting(element)) warn(message, kind);
+			},
 		});
 		// Charts and equations write their own text.
 		svgs.push(withoutIllegalXml(svg));

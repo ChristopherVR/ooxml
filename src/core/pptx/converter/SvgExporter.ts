@@ -77,6 +77,7 @@ import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geometry';
 import { getPatternTile } from '../../drawingml/preset-pattern-tile';
+import type { SvgWarningKind } from './svg-unpainted';
 import type { SvgEffects } from './svg-effects';
 import { svgShadowOffset } from './svg-shadow-offset';
 import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
@@ -168,8 +169,8 @@ export interface SvgExportOptions {
 	 * hold ASCII letters, digits, `_` and `-`; any other character is a RangeError.
 	 */
 	idNamespace?: number | string;
-	/** Reports formatting or content that the drawing leaves out, in words. */
-	onUnpainted?: (what: string) => void;
+	/** Reports what the drawing leaves out or simplifies, in words. The kind defaults to `missing`. */
+	onUnpainted?: (what: string, kind?: SvgWarningKind) => void;
 	/** Called with each visible element, groups included, before it is drawn. */
 	onElement?: (element: PptxElement) => void;
 	/** Reports any element whose drawing falls back to a placeholder. */
@@ -1110,12 +1111,12 @@ function renderShapeShadow(
 		style.shadowSkewX ||
 		style.shadowSkewY
 	) {
-		onUnpainted?.('Scaled and skewed shadows are not drawn.');
+		onUnpainted?.('Scaled and skewed shadows are not drawn.', 'approximated');
 		return `<g data-unpainted-shadow="">${body}</g>`;
 	}
 	// A filter's region is a share of the object's box, and a browser hides an object without one.
 	if (forBrowser && !(el.width > 0 && el.height > 0)) {
-		onUnpainted?.('Shadows of lines are not drawn.');
+		onUnpainted?.('Shadows of lines are not drawn.', 'approximated');
 		return body;
 	}
 	const { dx, dy } = svgShadowOffset(
@@ -1156,7 +1157,8 @@ function renderCompoundLine(
 		return undefined;
 	const { define } = effectHost(ctx, onUnpainted);
 	const lines = effects.compoundLine({ compound, width, box: el, path, draw, stroke, define });
-	if (lines === undefined) onUnpainted?.('Some compound lines are drawn as one line.');
+	if (lines === undefined)
+		onUnpainted?.('Some compound lines are drawn as one line.', 'approximated');
 	return lines;
 }
 
@@ -2068,7 +2070,7 @@ function paintElement(
 	}
 
 	if (el.type === 'smartArt' && inner?.includes('data-flat-smartart='))
-		defaults.onUnpainted?.('3-D formatting is drawn flat.');
+		defaults.onUnpainted?.('3-D formatting is drawn flat.', 'approximated');
 	// These painters write their attributes themselves.
 	if (inner && (el.type === 'chart' || el.type === 'smartArt' || el.type === 'contentPart'))
 		inner = withSafeSvgValues(inner);

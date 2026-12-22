@@ -33,6 +33,7 @@ it('export_slide_svg embeds pictures only when asked, and names the ones it left
 	expect(plain.svg).not.toContain('<image');
 	expect(plain.warnings).toContainEqual({
 		message: 'A placeholder stands in for an object (picture).',
+		kind: 'missing',
 		slides: [1],
 	});
 	const full = await call<ExportSlideSvgResult>('export_slide_svg', deck, {

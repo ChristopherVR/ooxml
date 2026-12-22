@@ -3,6 +3,23 @@ import type { PptxElement } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
 
+/**
+ * `missing`: content the file lacks, shows as a stand-in or cannot be read as authored.
+ * `approximated`: the content is there and looks different, such as a shape without its glow.
+ */
+export type SvgWarningKind = 'missing' | 'approximated';
+
+const RUBY = 'Phonetic guides are not drawn.';
+const VERTICAL_EAST_ASIAN = 'Vertical East Asian text is drawn as horizontal text.';
+const VERTICAL_MONGOLIAN = 'Vertical Mongolian text is drawn as horizontal text.';
+const STACKED = 'Stacked text is drawn as horizontal text.';
+const MISSING: ReadonlySet<string> = new Set([
+	RUBY,
+	VERTICAL_EAST_ASIAN,
+	VERTICAL_MONGOLIAN,
+	STACKED,
+]);
+
 const drawn = (value: number | undefined) => value !== undefined && value !== 0;
 
 function shapeEffects(style: ShapeStyle): (string | false | undefined)[] {
@@ -44,7 +61,7 @@ function textEffects(style: TextStyle): (string | false | undefined)[] {
 function segmentEffects(segments: readonly TextSegment[] | undefined) {
 	return (segments ?? []).flatMap(({ style, rubyText }) => [
 		...textEffects(style ?? {}),
-		rubyText !== undefined && 'Phonetic guides are not drawn.',
+		rubyText !== undefined && RUBY,
 	]);
 }
 
@@ -58,7 +75,9 @@ const DRAWN_EFFECTS = new Set<PptxElement['type']>([
 ]);
 
 /** What the exporter knows it does not draw of one object, in words for the person exporting. */
-export function unpaintedFormatting(element: PptxElement): string[] {
+export function unpaintedFormatting(
+	element: PptxElement,
+): { message: string; kind: SvgWarningKind }[] {
 	const found =
 		'shapeStyle' in element && element.shapeStyle ? shapeEffects(element.shapeStyle) : [];
 	if (!DRAWN_EFFECTS.has(element.type) && 'shapeStyle' in element && element.shapeStyle)
@@ -74,10 +93,9 @@ export function unpaintedFormatting(element: PptxElement): string[] {
 		found.push(
 			body?.textDirection === 'eaVert' &&
 				[...(element.text ?? '')].some(isEastAsianChar) &&
-				'Vertical East Asian text is drawn as horizontal text.',
-			body?.textDirection === 'mongolianVert' &&
-				'Vertical Mongolian text is drawn as horizontal text.',
-			body?.textDirection?.startsWith('wordArtVert') && 'Stacked text is drawn as horizontal text.',
+				VERTICAL_EAST_ASIAN,
+			body?.textDirection === 'mongolianVert' && VERTICAL_MONGOLIAN,
+			body?.textDirection?.startsWith('wordArtVert') && STACKED,
 			...(body ? textEffects(body) : []),
 			...segmentEffects(element.textSegments),
 		);
@@ -89,9 +107,11 @@ export function unpaintedFormatting(element: PptxElement): string[] {
 				if (style)
 					found.push(
 						style.cell3D && '3-D formatting is drawn flat.',
-						style.textDirection?.startsWith('wordArtVert') &&
-							'Stacked text is drawn as horizontal text.',
+						style.textDirection?.startsWith('wordArtVert') && STACKED,
 					);
 			}
-	return [...new Set(found.filter((message) => typeof message === 'string'))];
+	return [...new Set(found.filter((message) => typeof message === 'string'))].map((message) => ({
+		message,
+		kind: MISSING.has(message) ? 'missing' : 'approximated',
+	}));
 }

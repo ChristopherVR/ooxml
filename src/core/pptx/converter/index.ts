@@ -8,7 +8,13 @@ export { normalizePath, getDirectory, deriveOutputPath } from './base';
 export { MediaContext, dataUrlToMediaBytes, generateMediaFilename } from './media-context';
 export { SvgExporter } from './SvgExporter';
 export type { SvgExportOptions, SvgMarkupLimits } from './SvgExporter';
-export { deckSvgLeftOut, exportDeckSvg } from './export-deck-svg';
-export type { DeckSvgOptions, DeckSvgResult, DeckSvgWarning } from './export-deck-svg';
+export { exportDeckSvg } from './export-deck-svg';
+export { unpaintedFormatting } from './svg-unpainted';
+export type {
+	DeckSvgOptions,
+	DeckSvgResult,
+	DeckSvgWarning,
+	SvgWarningKind,
+} from './export-deck-svg';
 export * from './json';
 export type { FileSystemAdapter, ConversionOptions, ConversionResult } from './types';

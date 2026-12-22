@@ -57,7 +57,9 @@ describe('exportDeckSvg', () => {
 		expect((await exportDeckSvg(data)).slideIndices).toEqual([0, 2]);
 		expect(await exportDeckSvg(data, { slideIndices: [1] })).toMatchObject({ svgs: [] });
 		const all = await exportDeckSvg(data, { includeHidden: true });
-		expect(all.warnings).toEqual([{ message: '3-D formatting is drawn flat.', slides: [1, 2, 3] }]);
+		expect(all.warnings).toEqual([
+			{ message: '3-D formatting is drawn flat.', kind: 'approximated', slides: [1, 2, 3] },
+		]);
 	});
 
 	it('fills a shape with its picture and leaves out one the file does not hold', async () => {

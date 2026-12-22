@@ -454,7 +454,11 @@ export const cases: readonly SecurityCase[] = [
 			active: [],
 			text: false,
 			slides: [
-				{ message: 'Objects were left out: the export reached its time limit.', slides: [1] },
+				{
+					message: 'Objects were left out: the export reached its time limit.',
+					kind: 'missing',
+					slides: [1],
+				},
 			],
 		},
 	},

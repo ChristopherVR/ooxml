@@ -20,12 +20,13 @@ import { drawCompoundLine } from './svg-compound-line';
 import { drawReflection, type DefineSvg, type SvgReflection } from './svg-reflection';
 import { svgShadowOffset } from './svg-shadow-offset';
 import type { SvgTextSegment } from './svg-text-runs';
+import type { SvgWarningKind } from './svg-unpainted';
 import { svgAttributes as attrs, withSafeSvgValues } from './svg-xml';
 
 interface EffectHost {
 	/** Adds a definition; the same `key` gives the same one. */
 	define: (markup: (id: string) => string, key?: string) => string;
-	onUnpainted?: ((what: string) => void) | undefined;
+	onUnpainted?: ((what: string, kind?: SvgWarningKind) => void) | undefined;
 }
 
 const SCALED_SHADOW = 'Scaled and skewed shadows are not drawn.';
@@ -97,7 +98,7 @@ function shapeShadows(
 		style.shadowSkewX ||
 		style.shadowSkewY
 	) {
-		host.onUnpainted?.(SCALED_SHADOW);
+		host.onUnpainted?.(SCALED_SHADOW, 'approximated');
 		return [];
 	}
 	return resolveOuterShadowLayers(style, undefined).map((layer) => {
@@ -166,7 +167,7 @@ function drawShapeEffects(
 				outset,
 				define,
 			);
-	if (mirrored === undefined) host.onUnpainted?.(TURNED_REFLECTION);
+	if (mirrored === undefined) host.onUnpainted?.(TURNED_REFLECTION, 'approximated');
 	return (mirrored ?? '') + drawn;
 }
 
@@ -263,7 +264,7 @@ function withTextEffects(
 		outset,
 		define,
 	);
-	if (mirrored === undefined) onUnpainted?.(TURNED_REFLECTION);
+	if (mirrored === undefined) onUnpainted?.(TURNED_REFLECTION, 'approximated');
 	return (mirrored ?? '') + drawn;
 }
 
@@ -290,7 +291,10 @@ function drawTextEffects(
 	}
 	if (groups.size === 1 && groups.has('')) return draw(runs);
 	if (groups.size > EFFECT_GROUPS) {
-		host.onUnpainted?.('Effects of text that change many times in one line are not drawn.');
+		host.onUnpainted?.(
+			'Effects of text that change many times in one line are not drawn.',
+			'approximated',
+		);
 		return draw(runs);
 	}
 	const { box, baseline, size, width } = line;
@@ -332,6 +336,7 @@ function drawWordArtEffects(
 	if (effects.some((other) => JSON.stringify(other) !== key))
 		host.onUnpainted?.(
 			'WordArt with different effects in one text is drawn with those of its start.',
+			'approximated',
 		);
 	return first && markup
 		? withTextEffects(
@@ -374,7 +379,7 @@ function pictureBullets(
 		const size = bulletMarkerFontSize(bullet, textSize) ?? textSize;
 		const url = bullet.imageDataUrl;
 		if (!url || !/^data:image\//iu.test(url) || !(size > 0)) {
-			onUnpainted?.('A picture bullet was drawn as a dot.');
+			onUnpainted?.('A picture bullet was drawn as a dot.', 'approximated');
 			return { ...segment, text: '\u2022 ' };
 		}
 		// One pattern for all bullets with this picture: its bytes are written once.

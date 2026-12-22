@@ -2,8 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PptxData, PptxSlide } from '../core/types/presentation';
 import { exportDeckSvg, type DeckSvgOptions } from './deck-svg';
-import { deckSvgLeftOut } from './export-deck-svg';
-import { TOO_DEEP, TOO_SLOW } from './SvgExporter';
 import { drawCompoundLine } from './svg-compound-line';
 import { drawReflection } from './svg-reflection';
 
@@ -295,10 +293,32 @@ describe('picture bullets', () => {
 	});
 });
 
-it('tells content that is missing from content drawn differently', () => {
-	const about = (message: string) => deckSvgLeftOut({ message, slides: [1] });
-	expect([TOO_SLOW, TOO_DEEP, 'A picture fill was left out.'].every(about)).toBe(true);
-	expect(about('A picture bullet was drawn as a dot.')).toBe(false);
+it('tells content that is missing from content that looks different', async () => {
+	const kinds = async (element: object) => {
+		const slide = { id: 's', rId: 'rId1', slideNumber: 1, elements: [element] } as PptxSlide;
+		const { warnings } = await exportDeckSvg({
+			slides: [slide],
+			width: 320,
+			height: 200,
+		} as PptxData);
+		return warnings.map(({ kind }) => kind);
+	};
+	const text = (textStyle: object, segment: object = {}) => ({
+		...box,
+		type: 'text',
+		text: '\u6587\u5b57',
+		textStyle,
+		textSegments: [{ text: '\u6587\u5b57', style: {}, ...segment }],
+	});
+	await expect(kinds(text({ textDirection: 'eaVert' }))).resolves.toEqual(['missing']);
+	await expect(kinds(text({}, { rubyText: 'a' }))).resolves.toEqual(['missing']);
+	await expect(
+		kinds({ ...box, type: 'picture', imageData: 'https://pptx.test/a.png' }),
+	).resolves.toContain('missing');
+	await expect(kinds({ ...box, type: 'unknown' })).resolves.toEqual(['missing']);
+	await expect(kinds(shape({ shape3d: { bevelTopType: 'circle' } }))).resolves.toEqual([
+		'approximated',
+	]);
 });
 
 it('leaves a reflection that cannot be drawn upright to the caller', () => {
@@ -324,6 +344,10 @@ it('stops at the time limit, says so and never writes an address it did not read
 	expect(svgs).toHaveLength(2);
 	expect(svgs.join('')).not.toMatch(/pptx\.test|#FF0000/u);
 	expect(warnings).toEqual([
-		{ message: 'Objects were left out: the export reached its time limit.', slides: [1, 2] },
+		{
+			message: 'Objects were left out: the export reached its time limit.',
+			kind: 'missing',
+			slides: [1, 2],
+		},
 	]);
 });
