@@ -1698,6 +1698,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changes nothing on such a shape, since only a file can be embedded; what PowerPoint itself
       keeps on this command and the preset gradients are not compared with PowerPoint.
 
+- [ ] **P2** The colours of a model that a host passes in go into SVG attributes (connectors, charts)
+      as they are, without the check that CSS paints have (`src/ui/src/pptx/dom/dom.ts`); those of a
+      shared room are checked.
 - [ ] **P2** Stretched slide background pictures honour positive source `a:srcRect` insets or
       separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
       embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,
