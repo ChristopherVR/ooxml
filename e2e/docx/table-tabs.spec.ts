@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import {
@@ -394,6 +394,10 @@ test('typing in the same cell leaves table ribbon state alone', async ({ page })
 	await expect(repeat).toHaveAttribute('data-pressed-writes', '1');
 });
 
+/** A tool replaces the one before it a moment after its button is pressed; a person is slower. */
+const toolReady = (editor: Locator, mode: 'draw' | 'erase') =>
+	expect(editor.locator(`[data-table-draw="${mode}"] .dve-table-draw-status`)).toBeAttached();
+
 test('Draw Table splits a cell with a drawn line and the Eraser merges it back', async ({
 	page,
 }) => {
@@ -410,6 +414,7 @@ test('Draw Table splits a cell with a drawn line and the Eraser merges it back',
 	const pen = editor.getByRole('button', { name: 'Draw Table', exact: true });
 	await reveal(editor, pen);
 	await pen.click();
+	await toolReady(editor, 'draw');
 	await expect(pen).toHaveAttribute('aria-pressed', 'true');
 	const box = (await cells.first().boundingBox())!;
 	const x = box.x + box.width / 2;
@@ -421,6 +426,7 @@ test('Draw Table splits a cell with a drawn line and the Eraser merges it back',
 	await expect(cells).toHaveCount(5);
 	const eraser = editor.getByRole('button', { name: 'Eraser', exact: true });
 	await eraser.click();
+	await toolReady(editor, 'erase');
 	await expect(eraser).toHaveAttribute('aria-pressed', 'true');
 	await expect(pen).toHaveAttribute('aria-pressed', 'false');
 	const first = (await cells.first().boundingBox())!;
@@ -450,6 +456,7 @@ test('Draw Table splits several rows with one line and the Eraser clears a dragg
 	const pen = editor.getByRole('button', { name: 'Draw Table', exact: true });
 	await reveal(editor, pen);
 	await pen.click();
+	await toolReady(editor, 'draw');
 	const table = (await editor.locator('.ProseMirror table').boundingBox())!;
 	const box = (await cells.first().boundingBox())!;
 	const drag = async (x: number) => {
@@ -462,6 +469,7 @@ test('Draw Table splits several rows with one line and the Eraser clears a dragg
 	await drag(box.x + box.width / 2);
 	await expect(cells).toHaveCount(count + rows);
 	await editor.getByRole('button', { name: 'Eraser', exact: true }).click();
+	await toolReady(editor, 'erase');
 	const first = (await cells.first().boundingBox())!;
 	await drag(first.x + first.width);
 	await expect(cells).toHaveCount(count);
