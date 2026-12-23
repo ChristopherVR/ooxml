@@ -28,6 +28,7 @@ import { detach, detachConnectors, type LeftOutReason } from './detach';
 import { sharedOrder, jumpsFit, type DeckOrder } from './deck-order';
 import { heldParts, inlineShown, inlineUrl, type Allowance } from './display';
 import {
+	isMarkupField,
 	carriedPath,
 	MAX_CARRIED_LENGTH,
 	readCarriedHeader,
@@ -295,8 +296,7 @@ async function adoptOne(
 function forgetPackage(value: unknown): void {
 	if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return;
 	delete (value as { packageFingerprint?: unknown }).packageFingerprint;
-	for (const [key, child] of Object.entries(value))
-		if (!/^raw|xml$/iu.test(key)) forgetPackage(child);
+	for (const [key, child] of Object.entries(value)) if (!isMarkupField(key)) forgetPackage(child);
 }
 
 /**

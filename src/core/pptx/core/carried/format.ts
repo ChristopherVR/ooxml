@@ -198,3 +198,9 @@ export function filterCarriedLinks(text: string, keep: (link: CarriedLink) => bo
 	if (links.length === header.links.length) return text;
 	return JSON.stringify({ ...header, links }) + splitHeader(text)[1];
 }
+
+/** Whether an element's field holds markup of its file: `rawXml`, `paragraphPropertiesXml`. */
+export function isMarkupField(name: string): boolean {
+	const lower = name.toLowerCase();
+	return lower.startsWith('raw') || lower.endsWith('xml');
+}

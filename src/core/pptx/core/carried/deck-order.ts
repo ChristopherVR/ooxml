@@ -9,6 +9,7 @@
 import { parseRelationships, resolvePartPath } from '../../../opc/relationships';
 import { NS } from '../../../xml/index';
 import type { PptxElement } from '../types';
+import { isMarkupField } from './format';
 import { readXmlPart } from './gather';
 
 const PRESENTATION = 'ppt/presentation.xml';
@@ -75,7 +76,7 @@ export function jumpsFit(element: PptxElement, source: string, order: DeckOrder)
 			if (target === undefined || order.slides[at]?.part !== target) return false;
 		}
 		return Object.entries(node).every(
-			([key, child]) => /^raw|^children$|xml$/iu.test(key) || fits(child),
+			([key, child]) => isMarkupField(key) || key === 'children' || fits(child),
 		);
 	};
 	if (!fits(element)) return false;

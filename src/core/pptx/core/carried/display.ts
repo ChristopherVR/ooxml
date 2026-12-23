@@ -15,7 +15,7 @@ import { fetchUrlToBytes, parseDataUrlToBytes } from '../utils/data-url-utils';
 import { convertMetafilePreview } from '../utils/metafile-convert';
 import { sharedFileSize } from '../utils/shared-file-size';
 import { forceSvgStretchFill } from '../utils/svg-stretch-fill';
-import { CARRIED_FIELDS, type CarriedField } from './format';
+import { CARRIED_FIELDS, isMarkupField, type CarriedField } from './format';
 import { extensionOf, partKind } from './part-kinds';
 
 type Fields = Record<string, unknown>;
@@ -118,7 +118,7 @@ export async function inlineShown(element: PptxElement, parts: ShownParts): Prom
 		seen.add(value);
 		const owner = value as Fields;
 		for (const [key, child] of Object.entries(owner)) {
-			if (/^raw|xml$/iu.test(key) || key === 'children') continue;
+			if (isMarkupField(key) || key === 'children') continue;
 			if (typeof child !== 'string') {
 				await visit(child);
 				continue;
