@@ -119,6 +119,34 @@ describe('a picture linked to a web address', () => {
 		if (floating) expect(again.placement?.offsetXPx).toBe(50);
 	});
 
+	it.each([false, true])('keeps its link in another paragraph (floating: %s)', async (floating) => {
+		const crop = '<a:srcRect l="25000"/>';
+		const loaded = await loadDocx(await linked(`${URL_}?a=1&amp;b=2`, { floating, crop }));
+		const model = structuredClone(loaded.model);
+		const first = expectParagraph(model.blocks[0]);
+		// What Enter before the picture makes of the paragraph.
+		model.blocks.push({ ...first, id: 'split', runs: first.runs.splice(1) });
+		const reopened = await loadDocx(await loaded.save(model));
+		const [picture] = expectParagraph(reopened.model.blocks[1]).runs;
+		expect(picture?.image).toMatchObject({
+			widthPx: 80,
+			linkedPicture: { url: `${URL_}?a=1&b=2`, crop: { cropLeft: 0.25 } },
+		});
+		expect(Boolean(picture?.image?.anchored)).toBe(floating);
+	});
+
+	it('writes no address that a shared room made up', async () => {
+		const loaded = await loadDocx(await linked(URL_));
+		const model = structuredClone(loaded.model);
+		const first = expectParagraph(model.blocks[0]);
+		const [run] = first.runs.splice(1);
+		must(run?.image).linkedPicture = { url: 'file://server/share/logo.png' };
+		model.blocks.push({ ...first, id: 'split', runs: [must(run)] });
+		const zip = await JSZip.loadAsync(await loaded.save(model));
+		expect(await must(zip.file(RELS)).async('string')).not.toMatch(/share|Target=""/u);
+		expect(await must(zip.file(DOCUMENT)).async('string')).toContain('<a:blip/>');
+	});
+
 	it.each([false, true])('stays the same through the editor (floating: %s)', async (floating) => {
 		const { model } = await loadDocx(await linked(URL_, { floating }));
 		const schema = new Schema({

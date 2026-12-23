@@ -5,7 +5,7 @@ import { applyPictureEffects } from '../drawingml/picture-effects';
 import { writePictureLayer } from '../drawingml/picture-layer-write';
 import { applyPictureLayout } from '../drawingml/picture-layout';
 import { MODEL3D_REL } from '../drawingml/model3d';
-import { RELATIONSHIP_TYPES } from '../opc/index';
+import { pictureAddress, RELATIONSHIP_TYPES } from '../opc/index';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Writes inline picture runs: reuses original wp:inline/pic:pic XML verbatim (only patching
 // extent/alt text) for unchanged pictures, and synthesizes a minimal valid drawing for insertions.
@@ -115,7 +115,7 @@ function appendAll(parent: XmlElement, ...items: XmlElement[]): void {
 function buildInlineDrawing(
 	doc: XmlDocument,
 	image: InlineImage,
-	relId: string,
+	relId: string | undefined,
 	docPrId: string,
 	svgRelId?: string,
 ): XmlElement {
@@ -153,13 +153,14 @@ function buildInlineDrawing(
 	const nvPicPr = el(doc, PIC_NS, 'pic:nvPicPr');
 	appendAll(nvPicPr, cNvPr, el(doc, PIC_NS, 'pic:cNvPicPr'));
 	const blip = el(doc, A_NS, 'a:blip');
-	blip.setAttributeNS(REL_NS, 'r:embed', relId);
+	if (relId) blip.setAttributeNS(REL_NS, image.linkedPicture ? 'r:link' : 'r:embed', relId);
 	if (svgRelId) setSvgPictureRelationship(blip, svgRelId);
 	const stretch = el(doc, A_NS, 'a:stretch');
 	stretch.appendChild(el(doc, A_NS, 'a:fillRect'));
 	const blipFill = el(doc, PIC_NS, 'pic:blipFill');
 	appendAll(blipFill, blip, stretch);
-	if (image.pictureFill?.crop) applyPictureCrop(blipFill, image.pictureFill.crop);
+	const crop = image.pictureFill?.crop ?? image.linkedPicture?.crop;
+	if (crop) applyPictureCrop(blipFill, crop);
 	if (image.pictureFill?.effects) applyPictureEffects(blip, image.pictureFill.effects);
 	if (image.pictureFill?.layout) applyPictureLayout(blipFill, image.pictureFill.layout);
 	const xfrm = el(doc, A_NS, 'a:xfrm');
@@ -555,7 +556,9 @@ function writeImageRun(
 			'Cannot replace an existing picture with a different one in place; remove it and insert a new picture instead.',
 		);
 	if (!allocator) throw new Error('Cannot insert a new picture without a relationship allocator.');
-	const relId = allocator.addImage(image.partName);
+	const relId = image.linkedPicture
+		? linkRelationship(image.linkedPicture.url, allocator)
+		: allocator.addImage(image.partName);
 	const svgRelId = image.svgPartName ? allocator.addImage(image.svgPartName) : undefined;
 	const drawing = buildInlineDrawing(doc, image, relId, allocator.docPrIds.next(), svgRelId);
 	if (image.webVideo) {
@@ -571,6 +574,15 @@ function writeImageRun(
 	clearNonProperties(node);
 	node.appendChild(drawing);
 	return node;
+}
+
+/**
+ * The relationship of a linked picture that moved to another paragraph or was copied. Its address
+ * can come from a shared room, so only one that a reader of a file would accept is written.
+ */
+function linkRelationship(url: unknown, allocator: RelationshipAllocator): string | undefined {
+	const target = pictureAddress(url);
+	return target && allocator.addRelationship(RELATIONSHIP_TYPES.image, { target });
 }
 
 /** The untouched image and the settings of a baked look, or neither (`a14:imgProps`). */

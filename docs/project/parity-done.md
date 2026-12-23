@@ -2090,7 +2090,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       footers, notes and text boxes, on the editing surface and in Print Layout, with their crop,
       rotation, flips and place, and without a referrer. Otherwise their frame says that the
       picture was not downloaded, and the PDF export says that it left one out. The link is kept
-      on save (`src/core/docx/linked-picture.test.ts`, `src/core/opc/picture-address.test.ts`,
+      on save, also when the picture moves to another paragraph (`src/core/docx/linked-picture.test.ts`, `src/core/opc/picture-address.test.ts`,
       `src/ui/src/docx/linked-picture.test.ts`). Not compared with a rendering by Word.
 
 - [x] **P2** `w:shadow` on table cell borders and page borders was not modeled, drawn or written
