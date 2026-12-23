@@ -2192,31 +2192,33 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Table Layout > Cell Margins: compare the viewer's Wide preset (0.1 inch on every
       side) with a table PowerPoint saves with Wide selected. Custom Margins stays in the Inspector.
 
-- [ ] **P2** Convert to SmartArt leaves out 71 of the 176 built-in layouts, because the layout
+- [ ] **P2** Convert to SmartArt leaves out 55 of the 176 built-in layouts, because the layout
       engine loses, covers, cuts off or shrinks an item of a plain or a two-level list in them
       (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures every layout and fails when
-      the list is out of date). They can still be picked in SmartArt Design > Layouts, where they
-      draw with those faults. The engine changes named below are built 2026-12-23, tests not run;
-      only that test takes a layout off the list, and `engine-first-allowlist.ts` is to be measured
-      again afterwards. By the rule that failed: - Capped by the definition itself, so Office leaves items out too (21; they stay excluded):
-      Arrow Ribbon, Balance, Basic Radial, Circle Relationship, Converging Radial,
-      Counterbalance Arrows, Diverging Radial, Gear, Hexagon Radial, Nested Target, Opposing
-      Arrows, Opposing Ideas, Phased Process, Plus and Minus, Radial Cluster, Radial Cycle,
-      Radial Picture List, Radial Venn, Reverse List, Table List, Titled Matrix. - Words too small in Office's own drawing as well: Alternating Picture Circles, Meet The
-      Team, Meet The Team Oval, Picture Frame, Picture Grid, Snapshot Picture List, Spiral
-      Picture, Theme Picture Alternating Accent, Theme Picture Grid. - Turned words, style-label fills, runs and compositions larger than the frame, shrinking by
-      rule, lengths from a fixed font (built 2026-12-23, tests not run), expected to pass: Accent
-      Process, Accented Picture, Chevron List, Circle Accent Timeline, Circular Picture Callout,
-      Continuous Arrow Process, Descending Block List, Descending Process, Detailed Process,
-      Funnel, Grouped List, Horizontal Action List, Horizontal Multi-Level Hierarchy, Lined List,
-      Numbered Linear Arrow Process, Picture Accent Blocks, Picture Accent List, Picture Lineup,
-      Pie Process, Stacked List, Target List, Vertical Chevron List. Converging Arrows, Diverging
-      Arrows and Tabbed Arc are turned too, but Office's turned boxes reach past the frame, which
-      the measuring test counts as a fault. - Still open in the engine: Ascending Picture Accent Process, Captioned Pictures, Circle
-      Process, Cycle Matrix, Horizontal Labeled Hierarchy, Icon Circle Label List, Increasing
-      Arrows Process, Name and Title Organization Chart, Picture Organization Chart, Radial List,
-      Segmented Process, Stacked Venn, Vertical Action List, Vertical Box List, Vertical Bracket
-      List, Vertical Circle List.
+      the list is out of date, last measured 2026-12-23). They can still be picked in SmartArt
+      Design > Layouts, where they draw with those faults. `engine-first-allowlist.ts` is still to
+      be measured again after the engine changes of 2026-12-23. By what is wrong:
+
+      - Capped by the definition itself, so Office leaves items out too (21; they stay excluded):
+        Arrow Ribbon, Balance, Basic Radial, Circle Relationship, Converging Radial, Counterbalance
+        Arrows, Diverging Radial, Gear, Hexagon Radial, Nested Target, Opposing Arrows, Opposing
+        Ideas, Phased Process, Plus and Minus, Radial Cluster, Radial Cycle, Radial Picture List,
+        Radial Venn, Reverse List, Table List, Titled Matrix.
+      - Words too small in Office's own drawing as well (9): Alternating Picture Circles, Meet The
+        Team, Meet The Team Oval, Picture Frame, Picture Grid, Snapshot Picture List, Spiral
+        Picture, Theme Picture Alternating Accent, Theme Picture Grid.
+      - Turned text boxes that reach past the frame, in Office as well (3): Converging Arrows,
+        Diverging Arrows, Tabbed Arc.
+      - Drawn past the frame (6): Circle Accent Timeline, Circle Process, Descending Process, Icon
+        Circle Label List, Name and Title Organization Chart, Picture Lineup.
+      - An item under another shape (7): Accented Picture, Continuous Arrow Process, Cycle Matrix,
+        Increasing Arrows Process, Picture Organization Chart, Vertical Box List, Vertical Chevron
+        List.
+      - Words too small or cut off (6): Captioned Pictures, Circular Picture Callout, Numbered
+        Linear Arrow Process, Picture Accent Blocks, Vertical Bracket List, Vertical Circle List.
+      - An item left out or drawn twice (3): Horizontal Labeled Hierarchy, Radial List, Vertical
+        Action List.
+
       Vertical Chevron List's literal spacer shrinks with its items in Office while Basic Chevron
       Process's does not; the engine tells them apart by the rule on the items' length, a reading
       of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer

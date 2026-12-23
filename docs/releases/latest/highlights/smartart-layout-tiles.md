@@ -9,4 +9,5 @@ drawings of each layout itself, instead of one picture per category.
 
 More of the layouts also draw closer to Office: the words of a turned shape are turned back so they
 can be read, text boxes that have no fill in Office are left unfilled, and several layouts that used
-to run past their frame now fit inside it.
+to run past their frame now fit inside it. Convert to SmartArt therefore offers 121 layouts instead
+of 105, among them Accent Process, Stacked List, Lined List and Funnel.
