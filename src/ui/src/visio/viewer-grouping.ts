@@ -28,7 +28,7 @@ export class ViewerGrouping {
 			return 'Select shapes on the current page.';
 		const ids = state.selectedShapes.map((shape) => shape.id);
 		if (operation === 'group' && !visioGroupCommand(page, ids))
-			return 'Select two or more top-level shapes that are not lines or connectors, have no connector glued to them and are not on a locked layer.';
+			return 'Select two or more top-level shapes that cover an area and are not on a locked layer. A connector needs the shapes it is glued to.';
 		if (operation === 'ungroup' && !visioUngroupCommand(page, ids))
 			return 'Select one group that was made here and has no connector glued to its shapes.';
 		return '';
