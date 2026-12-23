@@ -242,10 +242,7 @@ function stepAside(
 }
 
 /** What only this peer's package knows of a cache or view it had before. */
-const keptParts = (local: { uid?: string; partName?: string } | undefined) => ({
-	...(local?.uid !== undefined && { uid: local.uid }),
-	...(local?.partName !== undefined && { partName: local.partName }),
-});
+const KEPT = { uid: 0, partName: 0, sourceXml: 0, extLstXml: 0, startItem: 0 };
 
 /** The cache of an entry; undefined for a timeline on a field without dates. */
 function decodeCache(
@@ -257,39 +254,27 @@ function decodeCache(
 	const { field: sourceName, id } = raw.cache;
 	const same = <T extends Cache>(list: readonly T[] | undefined): T | undefined =>
 		list?.find((entry) => entry.name === name && entry.sourceName === sourceName);
-	if ('table' in source) {
-		const found = same(before?.caches);
-		const local = found?.source.kind === 'table' ? found : undefined;
-		return {
-			...keptParts(local),
-			...(local?.sourceXml !== undefined && { sourceXml: local.sourceXml }),
-			...settings(raw.cache, SLICER_CACHE),
-			name,
-			sourceName,
-			source: { kind: 'table', tableId: source.table.id, column: source.column },
-		};
-	}
-	const pivots = source.targets.map(({ sheet, pivot }) => ({
-		tabId: sheet.sheetId,
-		name: pivot.name,
-	}));
+	const targets = 'table' in source ? [] : source.targets;
+	const pivots = targets.map(({ sheet, pivot }) => ({ tabId: sheet.sheetId, name: pivot.name }));
 	const pivotCacheId = id!;
 	if (raw.kind === 'slicer') {
-		const found = same(before?.caches);
-		const local = found?.source.kind === 'pivot' ? found : undefined;
+		const local = same(before?.caches);
+		const to: SlicerCache['source'] =
+			'table' in source
+				? { kind: 'table', tableId: source.table.id, column: source.column }
+				: { kind: 'pivot', pivotCacheId, pivots };
 		return {
-			...keptParts(local),
-			...(local?.sourceXml !== undefined && { sourceXml: local.sourceXml }),
+			...(local?.source.kind === to.kind && settings(local, KEPT)),
 			...settings(raw.cache, SLICER_CACHE),
 			name,
 			sourceName,
-			source: { kind: 'pivot', pivotCacheId, pivots },
+			source: to,
 		};
 	}
 	const local = same(before?.timelineCaches);
 	if (local) return { ...local, pivotCacheId, pivots };
 	const { date1904 } = workbook;
-	const span = timelineSpan(source.targets[0]!.pivot, sourceName);
+	const span = timelineSpan(targets[0]!.pivot, sourceName);
 	if (!span?.every((serial) => isDay(Math.floor(serial), date1904))) return undefined;
 	return {
 		name,
@@ -308,17 +293,13 @@ function decodeView(item: Item, sources: SlicerSources): View {
 	const { raw, local: frame, cache, name, sheet } = item;
 	const local = frame && sources.modelOf(frame)?.view;
 	const own = {
-		...keptParts(local),
-		...(local?.extLstXml !== undefined && { extLstXml: local.extLstXml }),
+		...(local && settings(local, KEPT)),
 		...clone(raw.view),
 		name,
 		cache: cache.name,
 		sheet,
 	};
-	if (raw.kind === 'slicer') {
-		const start = local && 'startItem' in local ? local.startItem : undefined;
-		return { ...own, ...(start !== undefined && { startItem: start }) } as Slicer;
-	}
+	if (raw.kind === 'slicer') return own as Slicer;
 	const level = (raw.view.level as number | undefined) ?? 2;
 	const was = local as Timeline | undefined;
 	const scrollPosition =

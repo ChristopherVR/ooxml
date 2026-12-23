@@ -72,7 +72,7 @@ export const viewChecks = (kind: SharedFrame['kind']): Checks =>
 	kind === 'slicer' ? SLICER_VIEW : TIMELINE_VIEW;
 
 /** The settings `checks` names, of a view or cache. */
-export function settings(source: object, checks: Checks): Record<string, unknown> {
+export function settings(source: object, checks: object): Record<string, unknown> {
 	const from = source as Record<string, unknown>;
 	const out: Record<string, unknown> = {};
 	for (const key of Object.keys(checks)) if (from[key] !== undefined) out[key] = from[key];
