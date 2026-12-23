@@ -1,3 +1,4 @@
+import { buildElementClipboardPayload } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -44,7 +45,7 @@ function harness(elements: PptxElement[]) {
 		deleteSelected: vi.fn(),
 	} as unknown as EditorOps;
 	const actions = createClipboardActions({ store, ops });
-	return { store, actions };
+	return { store, actions, ops };
 }
 
 describe('createClipboardActions copy (system clipboard)', () => {
@@ -75,7 +76,7 @@ describe('createClipboardActions copy (system clipboard)', () => {
 describe('createClipboardActions paste (Keep Source Formatting)', () => {
 	it('records the pasted clone as its own pristine Paste Options source', () => {
 		const { store, actions } = harness([el('a')]);
-		store.set({ clipboardPayload: { element: el('a'), isTemplate: false } });
+		store.set({ clipboardPayload: buildElementClipboardPayload(el('a'), false) });
 		actions.paste();
 		const toolbar = store.get().pasteOptionsToolbar;
 		expect(toolbar).toHaveLength(1);
@@ -92,7 +93,7 @@ describe('pasting into the template layer', () => {
 			store.set({
 				editTemplateMode: true,
 				templateElementsBySlideId: { s: [el('layout-original')] },
-				clipboardPayload: { element: shape, isTemplate: false },
+				clipboardPayload: buildElementClipboardPayload(shape, false),
 			});
 
 			if (command === 'paste') {
@@ -128,7 +129,7 @@ it('routes every pasted group member to the active template, not the source slid
 	const { store, actions } = harness([group]);
 	store.set({
 		editTemplateMode: true,
-		clipboardPayload: { element: group, isTemplate: false },
+		clipboardPayload: buildElementClipboardPayload(group, false),
 	});
 	actions.paste();
 	const template = store.get().templateElementsBySlideId.s;
@@ -145,7 +146,7 @@ describe('createClipboardActions pasteWithFormat', () => {
 	it('applies use-destination-theme to the inserted clone', () => {
 		const styled = el('a', { shapeStyle: { fillColor: '#ff0000' } } as Partial<PptxElement>);
 		const { store, actions } = harness([styled]);
-		store.set({ clipboardPayload: { element: styled, isTemplate: false } });
+		store.set({ clipboardPayload: buildElementClipboardPayload(styled, false) });
 		const id = actions.pasteWithFormat('use-destination-theme');
 		expect(id).not.toBeNull();
 		const pasted = store.get().slides[0].elements.find((e) => e.id === id) as PptxElement & {
@@ -157,7 +158,7 @@ describe('createClipboardActions pasteWithFormat', () => {
 	it('inserts a bare text box for keep-text-only', () => {
 		const withText = el('a', { text: 'Hello' } as Partial<PptxElement>);
 		const { store, actions } = harness([withText]);
-		store.set({ clipboardPayload: { element: withText, isTemplate: false } });
+		store.set({ clipboardPayload: buildElementClipboardPayload(withText, false) });
 		const id = actions.pasteWithFormat('keep-text-only');
 		const pasted = store.get().slides[0].elements.find((e) => e.id === id);
 		expect(pasted).toMatchObject({ type: 'text', text: 'Hello' });
@@ -176,14 +177,14 @@ describe('createClipboardActions reformatPasted / replaceElement', () => {
 			shapeStyle: { fillColor: '#ff0000' },
 		} as Partial<PptxElement>);
 		const { store, actions } = harness([styled]);
-		store.set({ clipboardPayload: { element: styled, isTemplate: false } });
+		store.set({ clipboardPayload: buildElementClipboardPayload(styled, false) });
 		const id = actions.pasteWithFormat('keep-source-formatting') as string;
-		const sourceClone = store.get().pasteOptionsToolbar?.[0]?.sourceClone as PptxElement;
+		const pasted = store.get().pasteOptionsToolbar!;
 
-		actions.reformatPasted(id, sourceClone, 'keep-text-only');
+		actions.reformatPasted(pasted, 'keep-text-only');
 		expect(store.get().slides[0].elements.find((e) => e.id === id)?.type).toBe('text');
 
-		actions.reformatPasted(id, sourceClone, 'use-destination-theme');
+		actions.reformatPasted(pasted, 'use-destination-theme');
 		const reformatted = store.get().slides[0].elements.find((e) => e.id === id) as PptxElement & {
 			shapeStyle?: { fillColor?: string };
 		};
@@ -191,11 +192,72 @@ describe('createClipboardActions reformatPasted / replaceElement', () => {
 		expect(reformatted.shapeStyle?.fillColor).toBeUndefined();
 	});
 
-	it('is a no-op for picture (the caller rasterizes and calls replaceElement itself)', () => {
-		const { store, actions } = harness([el('a')]);
+	it('is no undo step when what was pasted is gone', () => {
+		const { store, actions, ops } = harness([el('a')]);
 		const before = store.get().slides[0].elements;
-		actions.reformatPasted('a', el('a'), 'picture');
+		actions.replaceElements([el('gone')]);
 		expect(store.get().slides[0].elements).toBe(before);
+		expect(ops.pushHistory).not.toHaveBeenCalled();
+	});
+});
+
+describe('several objects', () => {
+	const line = el('line', {
+		type: 'connector',
+		shapeStyle: {
+			connectorStartConnection: { shapeId: 'a', connectionSiteIndex: 3 },
+			connectorEndConnection: { shapeId: 'b', connectionSiteIndex: 1 },
+		},
+	} as unknown as Partial<PptxElement>);
+
+	it('copies, pastes and reformats the whole selection, one undo step each', () => {
+		vi.stubGlobal('ClipboardItem', undefined);
+		vi.stubGlobal('navigator', {});
+		try {
+			const text = { text: 'Hi' } as Partial<PptxElement>;
+			const { store, actions, ops } = harness([el('a', text), el('b', text), line, el('other')]);
+			store.set({ selectedElementId: 'b', selectedElementIds: ['line', 'a', 'b'] });
+			actions.copy();
+			actions.paste();
+			const added = store.get().slides[0].elements.slice(4);
+			const ids = added.map(({ id }) => id);
+			expect(new Set([...ids, 'a', 'b', 'line']).size).toBe(6);
+			expect(added.map(({ type }) => type)).toEqual(['shape', 'shape', 'connector']);
+			expect(added[2]).toMatchObject({
+				shapeStyle: {
+					connectorStartConnection: { shapeId: ids[0] },
+					connectorEndConnection: { shapeId: ids[1] },
+				},
+			});
+			expect(store.get().selectedElementIds).toEqual(ids);
+			expect(ops.pushHistory).toHaveBeenCalledOnce();
+			actions.reformatPasted(store.get().pasteOptionsToolbar!, 'keep-text-only');
+			expect(
+				store
+					.get()
+					.slides[0].elements.slice(4)
+					.map(({ type }) => type),
+			).toEqual(['text', 'text', 'connector']);
+			expect(ops.pushHistory).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('cuts only what it copied', () => {
+		vi.stubGlobal('ClipboardItem', undefined);
+		vi.stubGlobal('navigator', {});
+		try {
+			const { store, actions, ops } = harness([el('a'), el('b')]);
+			actions.cut();
+			expect(ops.deleteSelected).not.toHaveBeenCalled();
+			store.set({ selectedElementId: 'a', selectedElementIds: ['a', 'b'] });
+			actions.cut();
+			expect(store.get().clipboardPayload?.elements.map(({ id }) => id)).toEqual(['a', 'b']);
+			expect(ops.deleteSelected).toHaveBeenCalledOnce();
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });
 
@@ -205,6 +267,7 @@ it('pastes a copy from another file as part of the open one, with a notice', asy
 	try {
 		const shape = el('a');
 		const { store } = harness([shape]);
+		store.set({ selectedElementId: 'a', selectedElementIds: ['a'] });
 		const [first, second] = [file('first'), file('second')];
 		let open = first;
 		const ops = {

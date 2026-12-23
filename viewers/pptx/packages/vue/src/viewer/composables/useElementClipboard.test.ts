@@ -37,13 +37,16 @@ function group(id: string, children: PptxElement[]): PptxElement {
 function useHarness() {
 	const elements = new Map<string, PptxElement>();
 	const selectedElementIds = ref<string[]>([]);
+	const removeElements = vi.fn((ids: readonly string[]) =>
+		ids.forEach((id) => elements.delete(id)),
+	);
 	const clipboard = useElementClipboard({
-		findSlideElement: (id) => elements.get(id),
-		addElement: (el) => elements.set(el.id, el),
-		removeElement: (id) => elements.delete(id),
+		getSlideElements: () => [...elements.values()],
+		addElements: (added) => added.forEach((el) => elements.set(el.id, el)),
+		removeElements,
 		selectedElementIds,
 	});
-	return { elements, selectedElementIds, clipboard };
+	return { elements, selectedElementIds, clipboard, removeElements };
 }
 
 describe('useElementClipboard', () => {
@@ -73,6 +76,45 @@ describe('useElementClipboard', () => {
 		expect(new Set(childIds).size).toBe(2);
 	});
 
+	it('copies the whole selection, a connector joined to the copied shapes', () => {
+		const { elements, selectedElementIds, clipboard } = useHarness();
+		const line = {
+			...shape('line'),
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: 'a', connectionSiteIndex: 3 },
+				connectorEndConnection: { shapeId: 'b', connectionSiteIndex: 1 },
+			},
+		} as unknown as PptxElement;
+		for (const element of [shape('a'), shape('b'), line]) elements.set(element.id, element);
+		selectedElementIds.value = ['line', 'b', 'a'];
+		clipboard.copyElement('b');
+		const done = vi.fn();
+		clipboard.pasteElement(done);
+		const [a, b, copy] = [...elements.values()].slice(3);
+		expect(copy).toMatchObject({
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: a.id },
+				connectorEndConnection: { shapeId: b.id },
+			},
+		});
+		expect(done).toHaveBeenCalledExactlyOnceWith(
+			[a, b, copy].map(({ id }) => expect.objectContaining({ id })),
+		);
+	});
+
+	it('cuts the selection, or only the object that is not part of it', () => {
+		const { elements, selectedElementIds, clipboard, removeElements } = useHarness();
+		for (const id of ['a', 'b', 'c']) elements.set(id, shape(id));
+		selectedElementIds.value = ['a', 'b'];
+		clipboard.cutElement('c');
+		expect(clipboard.clipboard.value?.elements.map(({ id }) => id)).toEqual(['c']);
+		clipboard.cutElement('b');
+		expect(clipboard.clipboard.value?.elements.map(({ id }) => id)).toEqual(['a', 'b']);
+		expect(removeElements.mock.calls).toEqual([[['c']], [['a', 'b']]]);
+	});
+
 	it('pastes a copy from another file as part of the open one, with a notice', async () => {
 		const elements = new Map([['a', shape('a')]]);
 		const [first, second] = [file('first'), file('second')];
@@ -81,21 +123,24 @@ describe('useElementClipboard', () => {
 		const elsewhere = vi.fn();
 		let shown: string | undefined = 's1';
 		const clipboard = useElementClipboard({
-			findSlideElement: (id) => elements.get(id),
-			addElement: (element) => elements.set(element.id, element),
-			removeElement: (id) => elements.delete(id),
+			getSlideElements: () => [...elements.values()],
+			addElements: (added) => added.forEach((element) => elements.set(element.id, element)),
+			removeElements: vi.fn(),
 			selectedElementIds: ref<string[]>([]),
 			getHandler: () => open,
 			notify,
 			getSlides: () => ['s1', 's2'].map((id) => ({ id, elements: [] }) as unknown as PptxSlide),
 			getPasteTarget: () => (shown === undefined ? undefined : { slideId: shown }),
-			addElementElsewhere: elsewhere,
+			addElementsElsewhere: elsewhere,
 		});
 		clipboard.copyElement('a');
 		open = second;
-		expect(clipboard.pasteElement()).toBeUndefined();
+		const done = vi.fn();
+		clipboard.pasteElement(done);
+		expect(done).not.toHaveBeenCalled();
 		await vi.waitFor(() => expect(elements.size).toBe(2));
-		expect(clipboard.pasteElement()).toMatchObject({ name: 'second' });
+		clipboard.pasteElement(done);
+		expect(done).toHaveBeenCalledTimes(2);
 		expect([...elements.values()].map(({ name }) => name)).toEqual(['', 'second', 'second']);
 		expect(second.adoptElements).toHaveBeenCalledOnce();
 		expect(notify).toHaveBeenCalledOnce();
@@ -105,7 +150,7 @@ describe('useElementClipboard', () => {
 		clipboard.pasteElement();
 		shown = 's2';
 		await vi.waitFor(() => expect(elsewhere).toHaveBeenCalledOnce());
-		expect(elsewhere).toHaveBeenCalledWith('s1', expect.objectContaining({ name: 'third' }));
+		expect(elsewhere).toHaveBeenCalledWith('s1', [expect.objectContaining({ name: 'third' })]);
 
 		// The file can no longer be edited then: nothing is inserted, and a notice says so.
 		open = file('fourth');

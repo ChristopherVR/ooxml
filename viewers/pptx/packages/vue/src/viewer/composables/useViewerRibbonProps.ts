@@ -1,4 +1,4 @@
-import type { ViewerMode } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, ViewerMode } from 'ooxml-ui/pptx';
 /**
  * useViewerRibbonProps: bridge the viewer's FEATURE CONTROLLERS to the flat
  * `UseRibbonPropsInput` contract.
@@ -15,7 +15,6 @@ import type { ViewerMode } from 'ooxml-ui/pptx';
  */
 import type {
 	PptxCustomShow,
-	PptxElement,
 	PptxLayoutOption,
 	PptxPresentationProperties,
 	PptxSlide,
@@ -100,7 +99,7 @@ export interface RibbonSlideCommandsInput {
 
 /** Format painter + clipboard + shortcut-driven copy/cut. */
 export interface RibbonEditingInput {
-	clipboard: Ref<PptxElement | null>;
+	clipboard: Ref<ElementClipboardPayload | null>;
 	pasteElement: () => void;
 	copySelected: () => void;
 	cutSelected: () => void;

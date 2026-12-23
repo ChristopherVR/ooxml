@@ -187,10 +187,10 @@ const layoutGalleryAnchorEl = ref<HTMLElement | null>(null);
 		@confirm="pasteSpecial.pasteWithFormat"
 	/>
 	<PasteOptionsToolbar
-		:element-id="pasteSpecial.pasteOptionsToolbar.value?.elementId ?? null"
+		:element-id="pasteSpecial.pasteOptionsToolbar.value?.[0]?.id ?? null"
 		@choose="
 			(format) => {
-				pasteSpecial.reformatPastedElement(format);
+				pasteSpecial.reformatPastedElements(format);
 				pasteSpecial.dismissPasteOptionsToolbar();
 			}
 		"

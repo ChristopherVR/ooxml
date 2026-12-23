@@ -39,6 +39,50 @@ describe('Svelte copy writes the system clipboard', () => {
 	});
 });
 
+it('Svelte copies, cuts, pastes and reformats the whole selection, one undo step each', () => {
+	vi.stubGlobal('ClipboardItem', undefined);
+	vi.stubGlobal('navigator', {});
+	const line = {
+		...box('line', ''),
+		type: 'connector',
+		shapeStyle: {
+			connectorStartConnection: { shapeId: 'a', connectionSiteIndex: 3 },
+			connectorEndConnection: { shapeId: 'b', connectionSiteIndex: 1 },
+		},
+	} as unknown as PptxElement;
+	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
+	editor.editable = true;
+	const shapes = [box('a', 'Alpha'), box('b', 'Beta')].map(
+		(element) => ({ ...element, type: 'shape' }) as PptxElement,
+	);
+	editor.setSlides([{ id: 's1', elements: [...shapes, line] } as unknown as PptxSlide]);
+	editor.selection.setAll(['line', 'b', 'a']);
+	editor.clipboardOps.cutSelected();
+	expect(editor.slides[0].elements).toEqual([]);
+	editor.undo();
+	expect(editor.slides[0].elements).toHaveLength(3);
+	editor.clipboardOps.pasteClipboard();
+	const added = editor.slides[0].elements.slice(3);
+	const ids = added.map(({ id }) => id);
+	expect(added[2]).toMatchObject({
+		type: 'connector',
+		shapeStyle: {
+			connectorStartConnection: { shapeId: ids[0] },
+			connectorEndConnection: { shapeId: ids[1] },
+		},
+	});
+	expect(editor.selection.ids).toEqual(ids);
+	editor.clipboardOps.reformatPasted(editor.pasteOptionsToolbar!, 'keep-text-only');
+	expect(editor.slides[0].elements.slice(3).map(({ type }) => type)).toEqual([
+		'text',
+		'text',
+		'connector',
+	]);
+	editor.undo();
+	editor.undo();
+	expect(editor.slides[0].elements).toHaveLength(3);
+});
+
 it('Svelte pastes a copy from another file as part of the open one, with a notice', async () => {
 	vi.stubGlobal('ClipboardItem', undefined);
 	vi.stubGlobal('navigator', {});

@@ -1,4 +1,5 @@
 import {
+	pastedPictures,
 	armEditorKeyboard,
 	createSaveRevisionController,
 	announceSlideObject,
@@ -43,7 +44,7 @@ import type {
 import type { Translator } from '../i18n';
 import type { DrawTool, Store, ViewerState } from '../state';
 import type { ViewerChrome } from '../ui';
-import { rasterizePastedElementAsPicture } from '../ui/context-menu-format-actions';
+import { rasterizeMountedElement } from '../ui/context-menu-format-actions';
 import { openHyperlinkEditDialog } from '../ui/hyperlink-edit-dialog';
 import { openPasteSpecialDialog } from '../ui/paste-special-dialog';
 import type { RegionSet } from '../ui/region-set';
@@ -671,17 +672,14 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			}
 			openPasteSpecialDialog(doc, deps.getTranslator(), {
 				onConfirm: (format) => {
-					editActions.pasteWithFormat(format, ({ id, sourceClone }) => {
+					editActions.pasteWithFormat(format, (pasted) => {
 						if (format !== 'picture') {
 							return;
 						}
 						requestAnimationFrame(() => {
-							void rasterizePastedElementAsPicture(doc, id, sourceClone).then((picture) => {
-								if (picture) {
-									editActions.replaceElement(id, picture);
-								}
-								return undefined;
-							});
+							void pastedPictures(pasted, (id) => rasterizeMountedElement(doc, id)).then(
+								(pictures) => editActions.replaceElements(pictures),
+							);
 						});
 					});
 				},

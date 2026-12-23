@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	copyElementToClipboard,
 	pasteClipboardElement,
-	pasteClipboardElementWithFormat,
-	replaceSlideElement,
+	pasteClipboardElementsWithFormat,
+	replaceSlideElements,
 } from './editor-clipboard';
 
 function el(id: string, x = 0): PptxElement {
@@ -58,38 +58,38 @@ describe('editor-clipboard pasteClipboardElement', () => {
 	});
 });
 
-describe('editor-clipboard pasteClipboardElementWithFormat', () => {
+describe('editor-clipboard pasteClipboardElementsWithFormat', () => {
 	it('applies keep-text-only to the inserted clone and returns its pristine source clone', () => {
 		const withText = { ...el('a'), text: 'Hello' } as PptxElement;
 		const slides = [slide([withText])];
 		const payload = copyElementToClipboard(slides, 0, 'a')!;
-		const result = pasteClipboardElementWithFormat(slides, 0, payload, 'keep-text-only');
+		const result = pasteClipboardElementsWithFormat(slides, 0, payload, 'keep-text-only');
 		expect(result).not.toBeNull();
 		const pasted = result?.slides[0].elements[1];
 		expect(pasted).toMatchObject({ type: 'text', text: 'Hello' });
-		expect(result?.sourceClone.type).toBe('shape');
-		expect(result?.id).toBe(pasted?.id);
+		expect(result?.pasted[0].sourceClone.type).toBe('shape');
+		expect(result?.pasted[0].id).toBe(pasted?.id);
 	});
 
 	it('inserts the plain clone for picture (the binding rasterizes it separately)', () => {
 		const slides = [slide([el('a')])];
 		const payload = copyElementToClipboard(slides, 0, 'a')!;
-		const result = pasteClipboardElementWithFormat(slides, 0, payload, 'picture');
-		expect(result?.slides[0].elements[1]).toStrictEqual(result?.sourceClone);
+		const result = pasteClipboardElementsWithFormat(slides, 0, payload, 'picture');
+		expect(result?.slides[0].elements[1]).toStrictEqual(result?.pasted[0].sourceClone);
 	});
 
 	it('returns null when the target slide does not exist', () => {
 		const slides = [slide([el('a')])];
 		const payload = copyElementToClipboard(slides, 0, 'a')!;
-		expect(pasteClipboardElementWithFormat(slides, 5, payload, 'picture')).toBeNull();
+		expect(pasteClipboardElementsWithFormat(slides, 5, payload, 'picture')).toBeNull();
 	});
 });
 
-describe('editor-clipboard replaceSlideElement', () => {
+describe('editor-clipboard replaceSlideElements', () => {
 	it('replaces the matching element by id, leaving the rest untouched', () => {
 		const slides = [slide([el('a'), el('b')])];
 		const next = { ...el('a'), type: 'picture', imageData: 'data:x' } as unknown as PptxElement;
-		const result = replaceSlideElement(slides, 0, 'a', next);
+		const result = replaceSlideElements(slides, 0, [next]);
 		expect(result[0].elements[0]).toBe(next);
 		expect(result[0].elements[1]).toStrictEqual(el('b'));
 	});

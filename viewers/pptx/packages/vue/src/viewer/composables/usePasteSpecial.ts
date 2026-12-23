@@ -1,20 +1,19 @@
-import type { PasteSpecialFormat } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
 import {
-	applyPasteSpecialFormat,
-	buildRasterPictureElement,
-	cloneElementForPaste,
 	findCanvasElementNode,
-	isTemplateElementId,
+	pasteCopies,
+	pastedPictures,
 	rasterizeElementToDataUrl,
+	reformatPasted,
 } from 'ooxml-ui/pptx';
 /**
  * usePasteSpecial: Paste Special (Ctrl+Alt+V) + the Paste Options mini-toolbar
  * PowerPoint shows right after an ordinary paste.
  *
  * Both surfaces offer the same four choices (`PASTE_SPECIAL_OPTIONS` in
- * `pptx-viewer-shared`), applied to one frozen "source clone" (the clipboard
- * element as `cloneElementForPaste` already positions and re-ids it).
- * Re-deriving from that frozen clone on every choice, rather than
+ * `pptx-viewer-shared`), applied to frozen "source clones" (the clipboard
+ * elements as `pasteCopies` already positions and re-ids them).
+ * Re-deriving from those frozen clones on every choice, rather than
  * transforming the already-transformed element, is what keeps repeated
  * clicks non-cumulative: picking "Keep Text Only" then "Use Destination
  * Theme" must not compound, it must re-derive from the original paste, which
@@ -28,33 +27,25 @@ import { renderToCanvas } from '../../lib/canvas-export';
 import type { EditorOperations } from './useEditorOperations';
 import type { PasteClipboard } from './useElementClipboard';
 
-/** The pasted element the "Paste Options" toolbar is currently anchored to. */
-export interface PasteOptionsToolbarState {
-	elementId: string;
-	/** The pristine "Keep Source Formatting" clone every choice re-derives from. */
-	sourceClone: PptxElement;
-}
-
 export interface UsePasteSpecialInput {
-	clipboard: Ref<PptxElement | null>;
+	clipboard: Ref<ElementClipboardPayload | null>;
 	/** Paste through the clipboard, which makes a copy from another file part of this one. */
 	pasteClipboard?: PasteClipboard;
-	ops: EditorOperations;
-	selectedElementIds: Ref<string[]>;
+	ops: Pick<EditorOperations, 'addElements' | 'replaceElements'>;
 }
 
 export interface UsePasteSpecialResult {
 	isPasteSpecialDialogOpen: Ref<boolean>;
 	openPasteSpecialDialog: () => void;
 	closePasteSpecialDialog: () => void;
-	/** Ctrl+Alt+V / dialog OK: paste the clipboard element in the chosen format. */
+	/** Ctrl+Alt+V / dialog OK: paste the clipboard elements in the chosen format. */
 	pasteWithFormat: (format: PasteSpecialFormat) => Promise<void>;
-	/** The Paste Options toolbar shown right after an ordinary Ctrl+V paste. */
-	pasteOptionsToolbar: ShallowRef<PasteOptionsToolbarState | null>;
+	/** What the Paste Options toolbar shown after a paste reformats; it is anchored to the first. */
+	pasteOptionsToolbar: ShallowRef<PastedElement[] | null>;
 	/** Record an ordinary paste's result so the toolbar has something to reformat. */
-	notePastedElement: (element: PptxElement) => void;
-	/** Re-derive the pasted element in `format` from the frozen source clone. */
-	reformatPastedElement: (format: PasteSpecialFormat) => Promise<void>;
+	notePastedElements: (pasted: PastedElement[]) => void;
+	/** Re-derive the pasted elements in `format` from their frozen source clones. */
+	reformatPastedElements: (format: PasteSpecialFormat) => Promise<void>;
 	dismissPasteOptionsToolbar: () => void;
 }
 
@@ -89,14 +80,14 @@ export async function rasterizePastedNode(elementId: string): Promise<string | n
 }
 
 export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialResult {
-	const { clipboard, ops, selectedElementIds } = input;
+	const { clipboard, ops } = input;
 	const isPasteSpecialDialogOpen = ref(false);
-	// shallowRef: the state holds an unmodified PptxElement clone that
-	// `structuredClone` (via `cloneElementForPaste`) must be able to clone on
+	// shallowRef: the state holds unmodified PptxElement clones that
+	// `structuredClone` must be able to clone on
 	// the next choice; a deep-reactive `ref()` wraps it in a Proxy first, which
 	// `structuredClone` cannot clone (the same gotcha `useElementClipboard`'s
 	// own clipboard buffer documents).
-	const pasteOptionsToolbar = shallowRef<PasteOptionsToolbarState | null>(null);
+	const pasteOptionsToolbar = shallowRef<PastedElement[] | null>(null);
 
 	function openPasteSpecialDialog(): void {
 		if (clipboard.value) {
@@ -109,62 +100,48 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 	function dismissPasteOptionsToolbar(): void {
 		pasteOptionsToolbar.value = null;
 	}
-	function notePastedElement(element: PptxElement): void {
-		pasteOptionsToolbar.value = { elementId: element.id, sourceClone: element };
+	function notePastedElements(pasted: PastedElement[]): void {
+		pasteOptionsToolbar.value = pasted;
 	}
 
 	async function pasteWithFormat(format: PasteSpecialFormat): Promise<void> {
 		isPasteSpecialDialogOpen.value = false;
 		let inserted: Promise<void> | undefined;
-		const insert = (element: PptxElement): void => {
-			inserted = insertWithFormat(element, format);
+		const insert = (elements: readonly PptxElement[]): void => {
+			inserted = insertWithFormat(elements, format);
 		};
 		if (input.pasteClipboard) {
 			await input.pasteClipboard(insert, format);
 		} else if (clipboard.value) {
-			insert(clipboard.value);
+			insert(clipboard.value.elements);
 		}
 		await inserted;
 	}
 
-	async function insertWithFormat(element: PptxElement, format: PasteSpecialFormat): Promise<void> {
-		const sourceClone = cloneElementForPaste(element, {
-			intoTemplate: isTemplateElementId(element.id),
-		});
-		// "Picture" is inserted as the plain clone first (there is nothing to
-		// rasterize before it is mounted); every other format applies immediately.
-		const initial =
-			format === 'picture' ? sourceClone : applyPasteSpecialFormat(sourceClone, format);
-		ops.addElement(initial);
-		selectedElementIds.value = [initial.id];
-		pasteOptionsToolbar.value = { elementId: initial.id, sourceClone };
+	async function insertWithFormat(
+		elements: readonly PptxElement[],
+		format: PasteSpecialFormat,
+	): Promise<void> {
+		const { inserted, pasted } = pasteCopies(elements, format);
+		ops.addElements(inserted);
+		pasteOptionsToolbar.value = pasted;
 		if (format === 'picture') {
 			await new Promise<void>((resolve) => {
 				requestAnimationFrame(() => resolve());
 			});
-			const dataUrl = await rasterizePastedNode(initial.id);
-			if (dataUrl) {
-				ops.updateElement(initial.id, buildRasterPictureElement(sourceClone, dataUrl));
-			}
+			ops.replaceElements(await pastedPictures(pasted, rasterizePastedNode));
 		}
 	}
 
-	async function reformatPastedElement(format: PasteSpecialFormat): Promise<void> {
-		const toolbar = pasteOptionsToolbar.value;
-		if (!toolbar) {
-			return;
+	async function reformatPastedElements(format: PasteSpecialFormat): Promise<void> {
+		const pasted = pasteOptionsToolbar.value;
+		if (pasted) {
+			ops.replaceElements(
+				format === 'picture'
+					? await pastedPictures(pasted, rasterizePastedNode)
+					: reformatPasted(pasted, format),
+			);
 		}
-		if (format === 'picture') {
-			const dataUrl = await rasterizePastedNode(toolbar.elementId);
-			if (dataUrl) {
-				ops.updateElement(
-					toolbar.elementId,
-					buildRasterPictureElement(toolbar.sourceClone, dataUrl),
-				);
-			}
-			return;
-		}
-		ops.updateElement(toolbar.elementId, applyPasteSpecialFormat(toolbar.sourceClone, format));
 	}
 
 	return {
@@ -173,8 +150,8 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 		closePasteSpecialDialog,
 		pasteWithFormat,
 		pasteOptionsToolbar,
-		notePastedElement,
-		reformatPastedElement,
+		notePastedElements,
+		reformatPastedElements,
 		dismissPasteOptionsToolbar,
 	};
 }

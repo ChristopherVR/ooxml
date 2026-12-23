@@ -2128,8 +2128,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** Saving copies and undone edits (`element-save-source.ts`, `copied-element-ids.ts`).
       Open: shapes of the layout or master, other than tables, are still written into the markup
-      they were read with; and Copy keeps only the primary object of a selection for a paste in the
-      editor, except in Angular.
+      they were read with.
 
 - [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
       `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for

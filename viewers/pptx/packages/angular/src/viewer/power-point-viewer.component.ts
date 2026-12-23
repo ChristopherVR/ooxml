@@ -30,7 +30,7 @@ import {
 	createDrawCanvasPort,
 	notifyDrawCanvas,
 	applyPreferenceToOptions,
-	buildRasterPictureElement,
+	pastedPictures,
 	createBackstagePresentation,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
@@ -109,6 +109,7 @@ import type {
 	DeckViewPreferences,
 	MasterViewCrudActionId,
 	MasterViewTarget,
+	PastedElement,
 	PasteSpecialFormat,
 	PowerPointViewerAPI,
 	PptxSaveAcknowledgement,
@@ -4521,9 +4522,7 @@ export class PowerPointViewerComponent
 				return;
 			}
 			requestAnimationFrame(() => {
-				for (const { id, sourceClone } of entries) {
-					void this.rasterizePastedNodeAsPicture(id, sourceClone);
-				}
+				void this.replaceWithPictures(entries);
 			});
 		});
 	}
@@ -4535,29 +4534,19 @@ export class PowerPointViewerComponent
 			return;
 		}
 		if (format === 'picture') {
-			for (const { id, sourceClone } of entries) {
-				void this.rasterizePastedNodeAsPicture(id, sourceClone);
-			}
+			void this.replaceWithPictures(entries);
 			return;
 		}
 		this.editor.reformatPasted(this.activeSlideIndex(), entries, format);
 	}
 
-	/** Rasterise the mounted node for `elementId` and replace it with a picture, or no-op if unmounted. */
-	private async rasterizePastedNodeAsPicture(
-		elementId: string,
-		sourceClone: PptxElement,
-	): Promise<void> {
-		const node = findCanvasElementNode(document, elementId);
-		if (!node) {
-			return;
-		}
-		const dataUrl = await renderElementPngDataUrl(node, 2);
-		this.editor.updateElement(
-			this.activeSlideIndex(),
-			elementId,
-			buildRasterPictureElement(sourceClone, dataUrl),
-		);
+	/** Replace the pasted elements that are mounted with pictures of them. */
+	private async replaceWithPictures(pasted: readonly PastedElement[]): Promise<void> {
+		const pictures = await pastedPictures(pasted, async (id) => {
+			const node = findCanvasElementNode(document, id);
+			return node ? renderElementPngDataUrl(node, 2) : null;
+		});
+		this.editor.replaceElements(this.activeSlideIndex(), pictures);
 	}
 
 	/** Canvas marker click: bring the comments panel on screen (same as above). */

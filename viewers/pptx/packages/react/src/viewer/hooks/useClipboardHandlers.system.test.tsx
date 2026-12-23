@@ -34,7 +34,7 @@ describe('React copy writes the system clipboard', () => {
 				editTemplateMode: false,
 				clipboardPayload: null,
 				setClipboardPayload,
-				ops: {} as never,
+				ops: { activeElements: slide.elements } as never,
 				history: {} as never,
 			});
 			return null;
@@ -45,6 +45,7 @@ describe('React copy writes the system clipboard', () => {
 		act(() => root.render(<Probe />));
 		handlers?.handleCopy();
 		expect(setClipboardPayload).toHaveBeenCalledOnce();
+		expect(setClipboardPayload.mock.lastCall).toMatchObject([{ elements: slide.elements }]);
 		await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('Alpha\nBeta'));
 		act(() => root.unmount());
 	});

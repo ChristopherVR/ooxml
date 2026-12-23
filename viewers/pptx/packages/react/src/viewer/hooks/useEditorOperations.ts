@@ -347,8 +347,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 						layer: pasteLayer(masterView.target, state.editTemplateMode),
 					}
 				: undefined,
-		pasteElsewhere: (slideId, element) => {
-			ops.updateSlides((current) => withElementsOnSlide(current, slideId, [element]));
+		pasteElsewhere: (slideId, elements) => {
+			ops.updateSlides((current) => withElementsOnSlide(current, slideId, elements));
 			history.markDirty();
 		},
 	};
@@ -387,7 +387,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 			}
 		},
 		onSaveElementAsPicture: handleSaveElementAsPicture,
-		onPasted: pasteSpecial.notePastedElement,
+		onPasted: pasteSpecial.notePastedElements,
 	});
 
 	const slideOps = useSlideManagement({

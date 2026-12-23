@@ -24,9 +24,7 @@ export function useMultiSelectOps(input: UseMultiSelectOpsInput): UseMultiSelect
 	const { selectedElementIds, ops, clearSelection } = input;
 
 	function deleteSelected(): void {
-		for (const id of [...selectedElementIds.value]) {
-			ops.removeElement(id);
-		}
+		ops.removeElements([...selectedElementIds.value]);
 		clearSelection();
 	}
 	function duplicateSelected(): void {

@@ -5,7 +5,11 @@ import {
 	applyPasteSpecialFormat,
 	buildRasterPictureElement,
 	PASTE_SPECIAL_OPTIONS,
+	pasteCopies,
 	pasteElementHasText,
+	pastedPictures,
+	reformatPasted,
+	replaceElementsById,
 } from './paste-special';
 
 const SHAPE: ShapePptxElement = {
@@ -25,6 +29,35 @@ const SHAPE: ShapePptxElement = {
 	},
 	textStyle: { color: '#0000ff', fontFamily: 'Arial' },
 } as unknown as ShapePptxElement;
+
+describe('a paste of several objects', () => {
+	const shapes = [SHAPE, { ...SHAPE, id: 'shape-2' }];
+
+	it('inserts each in the format and keeps its pristine clone', () => {
+		const { inserted, pasted } = pasteCopies(shapes, 'keep-text-only');
+		expect(inserted.map(({ type }) => type)).toStrictEqual(['text', 'text']);
+		expect(pasted.map(({ id }) => id)).toStrictEqual(inserted.map(({ id }) => id));
+		expect(new Set([...pasted.map(({ id }) => id), 'shape-1', 'shape-2']).size).toBe(4);
+		const themed = reformatPasted(pasted, 'use-destination-theme');
+		expect(themed.map(({ type }) => type)).toStrictEqual(['shape', 'shape']);
+		expect(themed[0]).not.toHaveProperty('shapeStyle.fillColor');
+	});
+
+	it('draws what it can and leaves out what is not mounted or fails', async () => {
+		const { pasted } = pasteCopies([...shapes, { ...SHAPE, id: 'shape-3' }], 'picture');
+		const pictures = await pastedPictures(pasted, async (id) => {
+			if (id === pasted[1].id) throw new Error('tainted');
+			return id === pasted[0].id ? 'data:image/png;base64,abc' : null;
+		});
+		expect(pictures).toMatchObject([{ id: pasted[0].id, type: 'picture' }]);
+	});
+
+	it('replaces by id and answers the same list when nothing is there', () => {
+		const next = { ...SHAPE, x: 5 };
+		expect(replaceElementsById(shapes, [next])).toStrictEqual([next, shapes[1]]);
+		expect(replaceElementsById(shapes, [{ ...SHAPE, id: 'gone' }])).toBe(shapes);
+	});
+});
 
 describe('pasteSpecialOptions', () => {
 	it('offers the four PowerPoint Paste Special / Paste Options formats, in order', () => {

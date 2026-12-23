@@ -1,11 +1,12 @@
 import {
 	buildElementClipboardPayload,
-	cloneElementForPaste,
 	copyElementsToSystemClipboard,
 	duplicateSelection,
+	elementsToCopy,
 	noteCopySource,
+	pasteCopies,
 } from 'ooxml-ui/pptx';
-import type { ElementClipboardPayload } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, PastedElement } from 'ooxml-ui/pptx';
 /**
  * useClipboardHandlers: Copy, cut, paste, duplicate, and delete handlers
  * extracted from useElementManipulation.
@@ -33,8 +34,8 @@ interface ClipboardInput extends CopiedElementsPasteInput {
 	setClipboardPayload: (payload: ElementClipboardPayload) => void;
 	ops: ElementOperations;
 	history: EditorHistoryResult;
-	/** Notified with the freshly-inserted clone after an ordinary paste. */
-	onPasted?: (element: PptxElement) => void;
+	/** Notified with what an ordinary paste inserted. */
+	onPasted?: (pasted: PastedElement[]) => void;
 }
 
 export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
@@ -53,14 +54,15 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		if (!selectedElement) {
 			return;
 		}
-		const payload = buildElementClipboardPayload(selectedElement, editTemplateMode);
-		noteCopySource([payload.element], handlerRef?.current);
+		// An object of the slide itself stays selectable while its template is edited.
+		const selected = elementsToCopy(ops.activeElements, effectiveSelectedIds);
+		const elements = selected.length ? selected : [selectedElement];
+		const payload = buildElementClipboardPayload(elements, editTemplateMode);
+		noteCopySource(payload.elements, handlerRef?.current);
 		setClipboardPayload(payload);
 		// Other applications get a picture of the selection and its text (best effort).
-		const ids = new Set(effectiveSelectedIds);
-		const selected = activeSlide?.elements.filter((element) => ids.has(element.id)) ?? [];
 		void copyElementsToSystemClipboard({
-			elements: selected.length ? selected : [selectedElement],
+			elements,
 			rasterize: (node) => renderElementToRasterDataUrl(node, 2).catch(() => null),
 		});
 	};
@@ -84,26 +86,29 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		handleDelete();
 	};
 
-	const insertClone = (source: PptxElement): PptxElement => {
-		// In edit-template mode the clone is inserted into the template store, so
-		// it keeps a template-prefixed id so later edits route to the same store.
-		const clone = cloneElementForPaste(source, { intoTemplate: editTemplateMode });
-		ops.updateActiveElements((els) => [...els, clone]);
-		ops.applySelection(clone.id);
+	const insertCopies = (elements: readonly PptxElement[]): PastedElement[] => {
+		// In edit-template mode the clones are inserted into the template store, so
+		// they keep template-prefixed ids so later edits route to the same store.
+		const { inserted, pasted } = pasteCopies(elements, 'keep-source-formatting', {
+			intoTemplate: editTemplateMode,
+		});
+		const ids = pasted.map(({ id }) => id);
+		ops.updateActiveElements((els) => [...els, ...inserted]);
+		ops.applySelection(ids[0], ids);
 		history.markDirty();
-		return clone;
+		return pasted;
 	};
 
 	const pasteClipboard = useCopiedElementsPaste(input);
 	// A copy from another file is inserted later, into what is open then.
-	const insertPasted = useRef<(element: PptxElement) => void>(() => undefined);
-	insertPasted.current = (element) => {
+	const insertPasted = useRef<(elements: readonly PptxElement[]) => void>(() => undefined);
+	insertPasted.current = (elements) => {
 		if (activeSlide) {
-			input.onPasted?.(insertClone(element));
+			input.onPasted?.(insertCopies(elements));
 		}
 	};
 	const handlePaste = () => {
-		void pasteClipboard((element) => insertPasted.current(element), 'keep-source-formatting');
+		void pasteClipboard((elements) => insertPasted.current(elements), 'keep-source-formatting');
 	};
 
 	const duplicateElements = (elementIds: readonly string[]): string[] => {

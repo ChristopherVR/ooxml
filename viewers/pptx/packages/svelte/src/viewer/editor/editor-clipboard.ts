@@ -1,10 +1,10 @@
-import type { ElementClipboardPayload, PasteSpecialFormat } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
 import {
-	applyPasteSpecialFormat,
 	buildElementClipboardPayload,
-	cloneElementForPaste,
 	findSlideElement,
 	mapSlideElements,
+	pasteCopies,
+	replaceElementsById,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
@@ -27,8 +27,8 @@ export function copyElementToClipboard(
 }
 
 /**
- * Clone the clipboard payload's element (fresh id, offset) and append it to
- * the given slide. Returns the new slide array plus the copy's id.
+ * Clone the clipboard payload's elements (fresh ids, offset) and append them to
+ * the given slide. Returns the new slide array plus the id of the first copy.
  */
 export function pasteClipboardElement(
 	slides: readonly PptxSlide[],
@@ -36,52 +36,45 @@ export function pasteClipboardElement(
 	payload: ElementClipboardPayload,
 	intoTemplate = false,
 ): { slides: PptxSlide[]; newId: string } | null {
-	if (!slides[slideIndex]) {
-		return null;
-	}
-	const copy = cloneElementForPaste(payload.element, { intoTemplate });
-	return {
-		slides: mapSlideElements(slides, slideIndex, (elements) => [...elements, copy]),
-		newId: copy.id,
-	};
+	const result = pasteClipboardElementsWithFormat(
+		slides,
+		slideIndex,
+		payload,
+		'keep-source-formatting',
+		intoTemplate,
+	);
+	const first = result?.pasted[0];
+	return result && first ? { slides: result.slides, newId: first.id } : null;
 }
 
 /**
  * Paste Special (Ctrl+Alt+V) / the dialog's OK: clone the clipboard payload
- * and insert it with `format` already applied. Returns the inserted element's
- * own pristine "Keep Source Formatting" clone alongside it, so the Paste
- * Options toolbar can re-derive from it non-cumulatively later.
+ * and insert it with `format` already applied. Returns the ids of the inserted
+ * elements with their own pristine "Keep Source Formatting" clones, so the Paste
+ * Options toolbar can re-derive from them non-cumulatively later.
  */
-export function pasteClipboardElementWithFormat(
+export function pasteClipboardElementsWithFormat(
 	slides: readonly PptxSlide[],
 	slideIndex: number,
 	payload: ElementClipboardPayload,
 	format: PasteSpecialFormat,
 	intoTemplate = false,
-): { slides: PptxSlide[]; id: string; sourceClone: PptxElement } | null {
+): { slides: PptxSlide[]; pasted: PastedElement[] } | null {
 	if (!slides[slideIndex]) {
 		return null;
 	}
-	const sourceClone = cloneElementForPaste(payload.element, { intoTemplate });
-	// "Picture" is inserted as the plain clone first (there is nothing to
-	// rasterize before it is mounted); every other format applies immediately.
-	const inserted =
-		format === 'picture' ? sourceClone : applyPasteSpecialFormat(sourceClone, format);
+	const { inserted, pasted } = pasteCopies(payload.elements, format, { intoTemplate });
 	return {
-		slides: mapSlideElements(slides, slideIndex, (elements) => [...elements, inserted]),
-		id: inserted.id,
-		sourceClone,
+		slides: mapSlideElements(slides, slideIndex, (elements) => [...elements, ...inserted]),
+		pasted,
 	};
 }
 
-/** Replace one element by id on `slideIndex` (Paste Options toolbar / picture rasterize). */
-export function replaceSlideElement(
+/** Replace elements by id on `slideIndex` (Paste Options toolbar / picture rasterize). */
+export function replaceSlideElements(
 	slides: readonly PptxSlide[],
 	slideIndex: number,
-	elementId: string,
-	next: PptxElement,
+	next: readonly PptxElement[],
 ): PptxSlide[] {
-	return mapSlideElements(slides, slideIndex, (elements) =>
-		elements.map((el) => (el.id === elementId ? next : el)),
-	);
+	return mapSlideElements(slides, slideIndex, (elements) => replaceElementsById(elements, next));
 }

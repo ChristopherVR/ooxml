@@ -34,7 +34,7 @@ it('pastes a copy from another file as part of the open one and says what was le
 	const handlerRef = { current: first };
 	const onNotice = vi.fn();
 	const copied = buildElementClipboardPayload(shape, false);
-	noteCopySource([copied.element], first);
+	noteCopySource(copied.elements, first);
 	let paste: ReturnType<typeof useCopiedElementsPaste> | undefined;
 	const slides = ['s1', 's2'].map((id) => ({ id, elements: [] }) as unknown as PptxSlide);
 	const elsewhere = vi.fn();
@@ -57,7 +57,8 @@ it('pastes a copy from another file as part of the open one and says what was le
 	show({ slideId: 's1' });
 
 	const names: (string | undefined)[] = [];
-	const insert = (element: PptxElement): void => void names.push(element.name);
+	const insert = (elements: readonly PptxElement[]): void =>
+		void names.push(...elements.map(({ name }) => name));
 	void paste!(insert, 'keep-source-formatting');
 	expect(names).toStrictEqual([undefined]);
 
@@ -75,10 +76,9 @@ it('pastes a copy from another file as part of the open one and says what was le
 	show({ slideId: 's2' });
 	await act(() => done);
 	expect(names).toHaveLength(3);
-	expect(elsewhere).toHaveBeenCalledExactlyOnceWith(
-		's1',
+	expect(elsewhere).toHaveBeenCalledExactlyOnceWith('s1', [
 		expect.objectContaining({ name: 'third' }),
-	);
+	]);
 
 	// The file can no longer be edited then: nothing is inserted, and a notice says so.
 	handlerRef.current = file('fourth');

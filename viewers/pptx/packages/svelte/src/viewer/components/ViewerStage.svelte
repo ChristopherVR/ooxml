@@ -12,18 +12,19 @@
 	 * with the zoom instead of tracking it.
 	 */
 	import {
+		pastedPictures,
 		attachTableCellsPaste,
 		formatSectionForAnchor,
 		RULER_THICKNESS,
 		updateViewerPreference,
 	} from 'ooxml-ui/pptx';
 	// oxlint-disable-next-line import/no-duplicates -- type-only imports stay top-level (consistent-type-specifier-style).
-	import type { InspectorSectionAnchor, PasteSpecialFormat } from 'ooxml-ui/pptx';
+	import type { InspectorSectionAnchor, PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
 
 	import type { PptxLayoutOption, PptxLayoutPreview } from 'pptx-viewer-core';
 
 	import { saveContextMenuElementAsPicture } from '../export/save-element-as-picture';
-	import { rasterizePastedElementAsPicture } from '../export/rasterize-picture';
+	import { rasterizeCanvasElementDataUrl } from '../export/rasterize-picture';
 	import CanvasContextMenu from './CanvasContextMenu.svelte';
 	import ElementContextMenu from './ElementContextMenu.svelte';
 	import LayoutGalleryMenu from './ribbon/home/LayoutGalleryMenu.svelte';
@@ -172,35 +173,32 @@
 		void saveContextMenuElementAsPicture(elementId, name, t('pptx.elementType.picture'));
 	}
 
-	/** Rasterise the mounted node for `elementId` and replace it with a picture, or no-op if unmounted. */
-	async function replaceWithPicture(elementId: string, sourceClone: Parameters<typeof rasterizePastedElementAsPicture>[1]): Promise<void> {
-		const picture = await rasterizePastedElementAsPicture(elementId, sourceClone);
-		if (picture) {
-			editor.clipboardOps.replaceElement(elementId, picture);
-		}
+	/** Replace the pasted elements that are mounted with pictures of them. */
+	async function replaceWithPictures(pasted: readonly PastedElement[]): Promise<void> {
+		editor.clipboardOps.replaceElements(await pastedPictures(pasted, rasterizeCanvasElementDataUrl));
 	}
 
 	/** Paste Special dialog OK: paste with `format`, rasterizing to picture once mounted. */
 	function onPasteSpecialConfirm(format: PasteSpecialFormat): void {
 		editor.pasteSpecialDialogOpen = false;
-		editor.clipboardOps.pasteWithFormat(format, ({ id, sourceClone }) => {
+		editor.clipboardOps.pasteWithFormat(format, (pasted) => {
 			if (format === 'picture') {
-				requestAnimationFrame(() => void replaceWithPicture(id, sourceClone));
+				requestAnimationFrame(() => void replaceWithPictures(pasted));
 			}
 		});
 	}
 
-	/** Paste Options toolbar: re-derive the already-pasted element from its own pristine clone. */
+	/** Paste Options toolbar: re-derive the pasted elements from their own pristine clones. */
 	function onPasteOptionsChoose(format: PasteSpecialFormat): void {
-		const entry = editor.pasteOptionsToolbar?.[0];
-		if (!entry) {
+		const pasted = editor.pasteOptionsToolbar;
+		if (!pasted) {
 			return;
 		}
 		if (format === 'picture') {
-			void replaceWithPicture(entry.id, entry.sourceClone);
+			void replaceWithPictures(pasted);
 			return;
 		}
-		editor.clipboardOps.reformatPasted(entry.id, entry.sourceClone, format);
+		editor.clipboardOps.reformatPasted(pasted, format);
 	}
 
 	/** Rulers are an editing aid, so they never intrude on the slide show. */

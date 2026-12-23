@@ -822,6 +822,22 @@ describe('editorStateService', () => {
 		expect(svc.selectedIds()).toStrictEqual([pasted.id]);
 	});
 
+	it('copies a selected member of a group, and undoes a reformat of the paste', () => {
+		const svc = new EditorStateService();
+		const member = { ...element('member'), text: 'Hi' } as PptxElement;
+		svc.setSlides([slide('s1', [group('g', [member])])]);
+		svc.select(['member']);
+		svc.copySelected(0);
+		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
+		expect(entries).toHaveLength(1);
+		svc.reformatPasted(0, entries, 'keep-text-only');
+		expect(svc.slides()[0].elements[1].type).toBe('text');
+		svc.undo();
+		expect(svc.slides()[0].elements[1].type).toBe('shape');
+		svc.undo();
+		expect(svc.slides()[0].elements).toHaveLength(1);
+	});
+
 	it('re-ids every descendant of a pasted group, not just the root', () => {
 		const svc = new EditorStateService();
 		svc.setSlides([slide('s1', [group('g', [element('child-1'), element('child-2')])])]);

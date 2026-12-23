@@ -1,38 +1,42 @@
 import {
-	applyPasteSpecialFormat,
-	cloneElementForPaste,
+	buildElementClipboardPayload,
 	copyElementsToSystemClipboard,
-	isTemplateElementId,
+	elementsToCopy,
 	noteCopySource,
 	pasteCopiedElements,
+	pasteCopies,
+	withClipboardElements,
 } from 'ooxml-ui/pptx';
 import type {
 	CompatibilityWarningToast,
+	ElementClipboardPayload,
 	ElementNodeRasterizer,
+	PastedElement,
 	PasteSpecialFormat,
 	PasteTarget,
 } from 'ooxml-ui/pptx';
 /**
- * useElementClipboard: the in-memory single-element copy / cut / paste buffer.
+ * useElementClipboard: the in-memory copy / cut / paste buffer.
  *
  * The paste source stays this in-memory buffer: PowerPoint pastes a shape with
  * all its OOXML fidelity intact, which a text/image clipboard round-trip would
  * flatten. Copy also offers other applications a picture and the text of the
  * selection through the system clipboard (shared `copyElementsToSystemClipboard`).
  * Cloning, descendant re-id and the paste cascade offset go through the shared
- * clipboard codec so this matches paste/duplicate/ungroup everywhere else. An element copied in
+ * clipboard codec so this matches paste/duplicate/ungroup everywhere else. What was copied in
  * another file is made part of the open one first (shared `pasteCopiedElements`).
  */
-import { cloneElement } from 'pptx-viewer-core';
 import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, shallowRef } from 'vue';
 
 export interface UseElementClipboardOptions {
-	/** Resolve an element on the active slide (slide content only, not template). */
-	findSlideElement: (id: string) => PptxElement | undefined;
-	addElement: (element: PptxElement) => void;
-	removeElement: (id: string) => void;
+	/** What is on the active slide (slide content only, not template). */
+	getSlideElements: () => readonly PptxElement[];
+	/** Add elements to the active slide and select them, as one undo step. */
+	addElements: (elements: readonly PptxElement[]) => void;
+	/** Remove elements from the active slide and the selection, as one undo step. */
+	removeElements: (ids: readonly string[]) => void;
 	selectedElementIds: Ref<string[]>;
 	/** Renders a copied shape for the system clipboard's picture (optional). */
 	rasterize?: ElementNodeRasterizer;
@@ -44,29 +48,31 @@ export interface UseElementClipboardOptions {
 	getSlides?: () => readonly PptxSlide[];
 	/** The slide that is shown, while the file can be edited. */
 	getPasteTarget?: () => PasteTarget | undefined;
-	/** Add an element to a slide that is not shown (any more). */
-	addElementElsewhere?: (slideId: string, element: PptxElement) => void;
+	/** Add elements to a slide that is not shown (any more). */
+	addElementsElsewhere?: (slideId: string, elements: readonly PptxElement[]) => void;
 }
 
 /**
- * Calls `insert` with the copied element, once that is part of the open file. When another slide is
+ * Calls `insert` with the copied elements, once these are part of the open file. When another slide is
  * shown by then, the paste goes to its own slide in `format`, without `insert`.
  */
 export type PasteClipboard = (
-	insert: (element: PptxElement) => void,
+	insert: (elements: readonly PptxElement[]) => void,
 	format: PasteSpecialFormat,
 ) => Promise<void>;
 
 export interface UseElementClipboardResult {
-	clipboard: Ref<PptxElement | null>;
+	clipboard: Ref<ElementClipboardPayload | null>;
 	hasClipboard: ComputedRef<boolean>;
+	/** Copy the selection that `id` is in, or, when it is not selected, that object alone. */
 	copyElement: (id: string) => void;
+	/** {@link copyElement}, then remove what was copied. */
 	cutElement: (id: string) => void;
 	/**
-	 * Paste onto the active slide and return the freshly-inserted clone. One that was copied in
-	 * another file has to become part of this one first: only `done` gets the clone then.
+	 * Paste onto the active slide. What was copied in another file has to become part of this one
+	 * first, so `done` gets the result, which can be later.
 	 */
-	pasteElement: (done?: (pasted: PptxElement) => void) => PptxElement | undefined;
+	pasteElement: (done?: (pasted: PastedElement[]) => void) => void;
 	pasteClipboard: PasteClipboard;
 }
 
@@ -74,70 +80,68 @@ export function useElementClipboard(
 	options: UseElementClipboardOptions,
 ): UseElementClipboardResult {
 	// shallowRef: a deep-reactive ref() wraps an assigned object in a Proxy,
-	// which structuredClone (used by cloneElementForPaste) cannot clone. The
+	// which structuredClone (used by pasteCopies) cannot clone. The
 	// clipboard buffer is never rendered field-by-field, so it does not need
 	// Vue's deep reactivity.
-	const clipboard = shallowRef<PptxElement | null>(null);
+	const clipboard = shallowRef<ElementClipboardPayload | null>(null);
 	const hasClipboard = computed(() => clipboard.value !== null);
 
-	function copyElement(id: string): void {
-		const el = options.findSlideElement(id);
-		if (el) {
-			const copy = cloneElement(el);
-			noteCopySource([copy], options.getHandler?.());
-			clipboard.value = copy;
-			// Other applications get a picture of the selection and its text (best effort).
-			const ids = options.selectedElementIds.value.includes(id)
-				? options.selectedElementIds.value
-				: [id];
-			const elements = ids
-				.map((value) => options.findSlideElement(value))
-				.filter((value): value is PptxElement => Boolean(value));
-			void copyElementsToSystemClipboard({
-				elements,
-				...(options.rasterize ? { rasterize: options.rasterize } : {}),
-			});
+	/** The ids a command on `id` is about. */
+	const idsFor = (id: string): string[] => {
+		const selected = options.selectedElementIds.value;
+		return selected.includes(id) ? [...selected] : [id];
+	};
+
+	function copyIds(ids: readonly string[]): void {
+		const elements = elementsToCopy(options.getSlideElements(), ids);
+		if (elements.length === 0) {
+			return;
 		}
+		const payload = buildElementClipboardPayload(elements, false);
+		noteCopySource(payload.elements, options.getHandler?.());
+		clipboard.value = payload;
+		// Other applications get a picture of the selection and its text (best effort).
+		void copyElementsToSystemClipboard({
+			elements,
+			...(options.rasterize ? { rasterize: options.rasterize } : {}),
+		});
 	}
 
+	const copyElement = (id: string): void => copyIds(idsFor(id));
+
 	function cutElement(id: string): void {
-		copyElement(id);
-		options.removeElement(id);
-		options.selectedElementIds.value = options.selectedElementIds.value.filter((x) => x !== id);
+		const ids = idsFor(id);
+		copyIds(ids);
+		options.removeElements(ids);
 	}
 
 	const pasteClipboard: PasteClipboard = (insert, format) =>
 		pasteCopiedElements({
-			elements: () => (clipboard.value ? [clipboard.value] : []),
+			elements: () => clipboard.value?.elements ?? [],
 			deck: () => options.getHandler?.(),
 			slides: () => options.getSlides?.() ?? [],
 			target: () => options.getPasteTarget?.(),
-			replace: ([element]) => {
-				clipboard.value = element ?? null;
+			replace: (elements) => {
+				if (clipboard.value) {
+					clipboard.value = withClipboardElements(clipboard.value, elements);
+				}
 			},
 			notify: (toast) => options.notify?.(toast),
-			paste: ([element], elsewhere) => {
-				if (element && elsewhere === undefined) {
-					insert(element);
-				} else if (element && elsewhere !== undefined) {
-					const pasted = applyPasteSpecialFormat(cloneElementForPaste(element), format);
-					options.addElementElsewhere?.(elsewhere, pasted);
+			paste: (elements, elsewhere) => {
+				if (elsewhere === undefined) {
+					insert(elements);
+				} else {
+					options.addElementsElsewhere?.(elsewhere, pasteCopies(elements, format).inserted);
 				}
 			},
 		});
 
-	function pasteElement(done?: (pasted: PptxElement) => void): PptxElement | undefined {
-		let pasted: PptxElement | undefined;
-		void pasteClipboard((element) => {
-			const copy = cloneElementForPaste(element, {
-				intoTemplate: isTemplateElementId(element.id),
-			});
-			options.addElement(copy);
-			options.selectedElementIds.value = [copy.id];
-			pasted = copy;
-			done?.(copy);
+	function pasteElement(done?: (pasted: PastedElement[]) => void): void {
+		void pasteClipboard((elements) => {
+			const { inserted, pasted } = pasteCopies(elements, 'keep-source-formatting');
+			options.addElements(inserted);
+			done?.(pasted);
 		}, 'keep-source-formatting');
-		return pasted;
 	}
 
 	return { clipboard, hasClipboard, copyElement, cutElement, pasteElement, pasteClipboard };

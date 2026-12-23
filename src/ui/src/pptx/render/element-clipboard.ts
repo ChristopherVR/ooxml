@@ -5,8 +5,8 @@
  * Two layers, shared by every binding's clipboard handlers:
  *
  * 1. In-memory payload: {@link buildElementClipboardPayload} deep-clones the
- *    copied element (so later edits never mutate the clipboard) and
- *    {@link cloneElementForPaste} produces the pasted clone with a fresh id
+ *    copied elements (so later edits never mutate the clipboard) and
+ *    {@link cloneElementsForPaste} produces the pasted clones with fresh ids
  *    (template-prefix aware, see {@link makeCloneId}) and the standard
  *    {@link PASTE_OFFSET_PX} cascade offset.
  * 2. String codec: {@link serializeElementClipboard} /
@@ -38,8 +38,11 @@ export const ELEMENT_CLIPBOARD_VERSION = 1;
 /** Standard paste/duplicate cascade offset in px (applied to both axes). */
 export const PASTE_OFFSET_PX = 20;
 
-/** In-memory clipboard payload stored when an element is copied or cut. */
+/** In-memory clipboard payload stored when elements are copied or cut. */
 export interface ElementClipboardPayload {
+	/** Everything that was copied, in paint order; at least one. */
+	elements: readonly PptxElement[];
+	/** The first of {@link elements}, for hosts that show or handle one object. */
 	element: PptxElement;
 	isTemplate: boolean;
 }
@@ -104,15 +107,22 @@ export const makeCloneId = makeStoreAwareId;
  */
 export { reassignDescendantIds };
 
+/** `payload` with `elements`, at least one, as its content. */
+export const withClipboardElements = (
+	payload: ElementClipboardPayload,
+	elements: readonly PptxElement[],
+): ElementClipboardPayload => ({ ...payload, elements, element: elements[0]! });
+
 /**
- * Snapshot a copied/cut element into the in-memory clipboard payload.
- * Deep-clones so later canvas edits never mutate the clipboard content.
+ * Snapshot what is copied or cut, one element or a list in paint order with at least one, into the
+ * in-memory clipboard payload. Deep-clones so later canvas edits never mutate the clipboard content.
  */
 export function buildElementClipboardPayload(
-	element: PptxElement,
+	copied: PptxElement | readonly PptxElement[],
 	isTemplate: boolean,
 ): ElementClipboardPayload {
-	return { element: structuredClone(element), isTemplate };
+	const elements = [copied].flat().map((element) => structuredClone(element));
+	return { elements, element: elements[0]!, isTemplate };
 }
 
 /**

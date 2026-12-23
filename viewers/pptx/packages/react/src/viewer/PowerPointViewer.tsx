@@ -2104,9 +2104,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					}}
 				/>
 				<PasteOptionsToolbar
-					elementId={editorOps.pasteSpecial.pasteOptionsToolbar?.elementId ?? null}
+					elementId={editorOps.pasteSpecial.pasteOptionsToolbar?.[0]?.id ?? null}
 					onChoose={(format) => {
-						void editorOps.pasteSpecial.reformatPastedElement(format);
+						void editorOps.pasteSpecial.reformatPastedElements(format);
 						editorOps.pasteSpecial.dismissPasteOptionsToolbar();
 					}}
 					onDismiss={editorOps.pasteSpecial.dismissPasteOptionsToolbar}

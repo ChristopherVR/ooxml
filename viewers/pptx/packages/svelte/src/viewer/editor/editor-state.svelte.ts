@@ -5,6 +5,7 @@ import type {
 	ElementBoxPatch,
 	CompatibilityWarningToast,
 	ElementClipboardPayload,
+	PastedElement,
 	FontEmbeddingDescriptor,
 	HeldDeck,
 	TableStyleSaveOptions,
@@ -311,7 +312,7 @@ export class EditorState {
 	/** Shared theme editor stays mounted across ribbon/mobile layout changes. */
 	themeEditorOpen = $state(false);
 	/** The Paste Options toolbar's target: the elements a normal paste just inserted. */
-	pasteOptionsToolbar = $state.raw<{ id: string; sourceClone: PptxElement }[] | null>(null);
+	pasteOptionsToolbar = $state.raw<PastedElement[] | null>(null);
 	/**
 	 * File ▸ Info ▸ Protect Presentation state. Deliberately NOT part of
 	 * {@link EditorSnapshot}: the secret is session state, not document content,

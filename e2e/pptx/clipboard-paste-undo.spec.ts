@@ -7,6 +7,7 @@
  *   removes it; Ctrl+Shift+V pastes the text alone;
  * - a rich paste into a text box being edited is one Undo step, also after typing in the box
  *   (the typing stays as its own step, as in PowerPoint);
+ * - Cut and Paste take the whole selection, one Undo step each;
  * - copying a slide offers a picture of it (`image/png`) to other applications beside the
  *   package, rendered by the shared slide exporter in every binding.
  *
@@ -173,6 +174,26 @@ test('typing then a rich paste undoes the paste first and the typing next', asyn
 	await expect.poll(async () => (await modelOf(page, 'TARGET'))?.text).toBe('TARGETXY');
 	await pressShortcut(page, 'ControlOrMeta+z');
 	await expect.poll(async () => (await modelOf(page, 'TARGET'))?.text).toBe('TARGET');
+});
+
+test('Cut and Paste take the whole selection, one Undo step each', async ({ page }) => {
+	await loadDeck(page, TWO_SHAPES);
+	await selectElement(page, elementWithText(page, 'SOURCE'));
+	await pressShortcut(page, 'ControlOrMeta+a');
+	await pressShortcut(page, 'ControlOrMeta+x');
+	await expect(slideElements(page)).toHaveCount(0);
+	await pressShortcut(page, 'ControlOrMeta+z');
+	await expect(slideElements(page)).toHaveCount(2);
+	await pressShortcut(page, 'ControlOrMeta+v');
+	await expect(slideElements(page)).toHaveCount(4);
+	await expect(elementWithText(page, 'SOURCE')).toHaveCount(2);
+	await expect(elementWithText(page, 'TARGET')).toHaveCount(2);
+	// Both copies are selected: Delete removes them and leaves the originals.
+	await pressShortcut(page, 'Delete');
+	await expect(slideElements(page)).toHaveCount(2);
+	await pressShortcut(page, 'ControlOrMeta+z');
+	await pressShortcut(page, 'ControlOrMeta+z');
+	await expect(slideElements(page)).toHaveCount(2);
 });
 
 test('copying a slide offers a picture of it to other applications', async ({ page }) => {

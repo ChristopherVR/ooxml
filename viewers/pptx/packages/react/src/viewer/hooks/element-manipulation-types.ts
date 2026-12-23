@@ -1,7 +1,7 @@
 /**
  * Shared types for the useElementManipulation hook and its sub-hooks.
  */
-import type { ElementClipboardPayload, FormatPaneController } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, FormatPaneController, PastedElement } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, MergeShapeOperation } from 'pptx-viewer-core';
 
 import type { ElementContextMenuAction } from '../types';
@@ -49,7 +49,7 @@ export interface UseElementManipulationInput extends CopiedElementsPasteInput {
 	 * Paste Options mini-toolbar (`usePasteSpecial`) has something to reformat.
 	 * Not called for Duplicate: PowerPoint's toolbar only follows a paste.
 	 */
-	onPasted?: (element: PptxElement) => void;
+	onPasted?: (pasted: PastedElement[]) => void;
 }
 
 export interface ElementManipulationHandlers {

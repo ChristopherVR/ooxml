@@ -19,6 +19,37 @@ export interface DuplicatedSelection {
 	ids: string[];
 }
 
+/** A selected element where it is shown, and the top-level object it is in. */
+interface SelectedSource {
+	source: PptxElement;
+	owner: string;
+	/** Paint order. */
+	at: number;
+}
+
+/** What `selectedIds` names, in that order: a member of a group as it is shown, outside the group. */
+function selectedSources(
+	elements: readonly PptxElement[],
+	selectedIds: readonly string[],
+): SelectedSource[] {
+	const order = new Map(elements.map((element, index) => [element.id, index]));
+	return [...new Set(selectedIds)].flatMap((id) => {
+		const source = slideSpaceElement(elements, id);
+		const top = findElementPath(elements, id)?.[0];
+		return source && top ? [{ source, owner: top.id, at: order.get(top.id) ?? 0 }] : [];
+	});
+}
+
+const inPaintOrder = (sources: readonly SelectedSource[]): SelectedSource[] =>
+	[...sources].sort((one, other) => one.at - other.at);
+
+/** The elements that Copy and Cut put on the clipboard for a selection, in paint order. */
+export const elementsToCopy = (
+	elements: readonly PptxElement[],
+	selectedIds: readonly string[],
+): PptxElement[] =>
+	inPaintOrder(selectedSources(elements, selectedIds)).map(({ source }) => source);
+
 /**
  * Copy the elements of `elements` that `selectedIds` names. A selected member of a group is copied
  * out of its group, onto the place where it is shown. A copy of a layout or master object stays one:
@@ -28,16 +59,9 @@ export function duplicateSelection(
 	elements: readonly PptxElement[],
 	selectedIds: readonly string[],
 ): DuplicatedSelection {
-	const order = new Map(elements.map((element, index) => [element.id, index]));
-	const owners = new Map<string, string>();
-	const sources = [...new Set(selectedIds)].flatMap((id) => {
-		const source = slideSpaceElement(elements, id);
-		const top = findElementPath(elements, id)?.[0];
-		if (!source || !top) return [];
-		owners.set(source.id, top.id);
-		return [{ source, at: order.get(top.id) ?? 0 }];
-	});
-	const painted = [...sources].sort((one, other) => one.at - other.at);
+	const sources = selectedSources(elements, selectedIds);
+	const owners = new Map(sources.map(({ source, owner }) => [source.id, owner]));
+	const painted = inPaintOrder(sources);
 	const copies = placeClonedElements(
 		painted.map(({ source }) => cloneElement(source)),
 		{},
