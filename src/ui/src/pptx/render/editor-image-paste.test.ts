@@ -4,9 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { attachEditorImagePaste } from './editor-image-paste';
 import type { EditorImagePasteTarget } from './editor-image-paste';
+import {
+	ELEMENT_TRANSFER_ATTRIBUTE,
+	mayHoldElements,
+	readTransferredElements,
+} from './element-transfer';
 import { createImageElementFromFile } from './image-file-insertion';
 
 vi.mock(import('./image-file-insertion'), () => ({ createImageElementFromFile: vi.fn() }));
+vi.mock(import('./element-transfer'), async (original) => ({
+	...(await original()),
+	mayHoldElements: vi.fn(),
+	readTransferredElements: vi.fn(),
+}));
 
 const image: ImagePptxElement = {
 	id: 'pasted-image',
@@ -386,5 +396,84 @@ describe('attachEditorImagePaste', () => {
 		editor.canvas.addEventListener('pointerdown', (event) => event.stopPropagation());
 		editor.canvas.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
 		expect(document.activeElement).toBe(editor.root);
+	});
+});
+
+describe('elements copied in another window', () => {
+	const found = { elements: [image] };
+	const html = `<div ${ELEMENT_TRANSFER_ATTRIBUTE}=""><p>Hello</p></div>`;
+
+	function open() {
+		const root = document.createElement('div');
+		const canvas = document.createElement('div');
+		root.append(canvas);
+		document.body.append(root);
+		const target = { documentId: {}, slideId: 'one', canvasSize: { width: 960, height: 540 } };
+		let current: EditorImagePasteTarget | null = target;
+		const inserted = { element: vi.fn(), text: vi.fn(), elements: vi.fn() };
+		disposers.push(
+			attachEditorImagePaste(root, {
+				getCanvas: () => canvas,
+				getTarget: () => current,
+				insertElement: inserted.element,
+				insertTextBox: inserted.text,
+				insertElements: inserted.elements,
+			}),
+		);
+		root.focus();
+		const send = (texts: Record<string, string>, files: File[] = []): Event => {
+			const event = new Event('paste', { bubbles: true, cancelable: true });
+			const getData = (type: string): string => texts[type] ?? '';
+			Object.defineProperty(event, 'clipboardData', { value: { files, items: [], getData } });
+			root.dispatchEvent(event);
+			return event;
+		};
+		const leave = (): void => {
+			current = { ...target, slideId: 'two' };
+		};
+		return { inserted, send, leave };
+	}
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	it('inserts them instead of their text', async () => {
+		vi.mocked(mayHoldElements).mockResolvedValue(true);
+		vi.mocked(readTransferredElements).mockResolvedValue(found);
+		const { inserted, send } = open();
+		expect(send({ 'text/html': html, 'text/plain': 'Hello' }).defaultPrevented).toBe(true);
+		await settle();
+		expect(inserted.elements).toHaveBeenCalledExactlyOnceWith(found);
+		expect(inserted.text).not.toHaveBeenCalled();
+	});
+
+	it('inserts the text, or the picture, when they cannot be read', async () => {
+		vi.mocked(mayHoldElements).mockResolvedValue(true);
+		vi.mocked(readTransferredElements).mockResolvedValue(undefined);
+		const { inserted, send } = open();
+		send({ 'text/html': html, 'text/plain': 'Hello' });
+		await settle();
+		expect(inserted.text).toHaveBeenCalledOnce();
+		send({}, [file]);
+		await settle();
+		expect(inserted.element).toHaveBeenCalledExactlyOnceWith(image);
+		expect(inserted.elements).not.toHaveBeenCalled();
+	});
+
+	it('does not read the clipboard for a picture that is no copy of elements', async () => {
+		vi.mocked(mayHoldElements).mockResolvedValue(false);
+		const { inserted, send } = open();
+		send({}, [file]);
+		await settle();
+		expect(readTransferredElements).not.toHaveBeenCalled();
+		expect(inserted.element).toHaveBeenCalledOnce();
+	});
+
+	it('inserts nothing on a slide that was opened in the meantime', async () => {
+		vi.mocked(mayHoldElements).mockResolvedValue(true);
+		vi.mocked(readTransferredElements).mockResolvedValue(found);
+		const { inserted, send, leave } = open();
+		send({ 'text/html': html });
+		leave();
+		await settle();
+		expect(inserted.elements).not.toHaveBeenCalled();
 	});
 });

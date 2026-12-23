@@ -1,4 +1,4 @@
-import type { PptxSlide } from 'ooxml-core/pptx';
+import type { ElementCopySource, PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createSlideSorterController, slideSorterView } from './slide-sorter-controller';
@@ -102,6 +102,37 @@ describe('slide sorter controller', () => {
 		expect(deps.onPaste).toHaveBeenCalledTimes(1);
 		expect(deps.onPaste.mock.calls[0][0].insertAt).toBe(2);
 		expect(controller.pasteInsertAt()).toBe(2);
+	});
+
+	it('pastes copied slides only while the same file is open', () => {
+		const file = () => {
+			const source = {} as ElementCopySource;
+			return {
+				copySource: () => source,
+				ownsCopySource: (other: ElementCopySource) => other === source,
+			};
+		};
+		const first = file();
+		let deck = first;
+		const { controller, deps, setSlides } = setup({ deck: () => deck });
+		const canPaste = () =>
+			slideSorterView(controller.getSnapshot(), deps.slides()).menuContext.hasClipboard;
+		controller.run('copy');
+		controller.run('paste');
+		expect(deps.onPaste).toHaveBeenCalledTimes(1);
+
+		// Another file can have slides of the same names.
+		deck = file();
+		setSlides([slide('a'), slide('b')]);
+		controller.openMenu(0, 0, 0);
+		expect(canPaste()).toBe(false);
+		controller.run('paste');
+		expect(deps.onPaste).toHaveBeenCalledTimes(1);
+
+		controller.run('copy');
+		expect(canPaste()).toBe(true);
+		controller.run('paste');
+		expect(deps.onPaste).toHaveBeenCalledTimes(2);
 	});
 
 	it('ignores Copy, Ctrl+C and the menu entry when the host switched copying off', () => {

@@ -107,6 +107,7 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 		'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback',
 	SAVE_IMAGE_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveImagePayloadUnsupported',
 	SAVE_MEDIA_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveMediaPayloadUnsupported',
+	SAVE_CARRIED_PART_LEFT_OUT: 'pptx.compatibility.saveCarriedPartLeftOut',
 	SAVE_ELEMENT_SKIPPED: 'pptx.compatibility.saveElementSkipped',
 	SAVE_SLIDE_JUMP_TARGET_MISSING: 'pptx.compatibility.saveSlideJumpTargetMissing',
 	SAVE_SHAPE_ADJUSTMENT_INVALID_GUIDE: 'pptx.compatibility.saveShapeAdjustmentInvalid',

@@ -1647,6 +1647,13 @@ export * from './theme-editor-presets';
 // string codec (binary-safe) for round-tripping elements through the system
 // clipboard. Each binding's cut/copy/paste handlers are thin wrappers on this.
 export * from './element-clipboard';
+export {
+	noteCopySource,
+	pasteCopiedElements,
+	type CopiedElementsHost,
+	type CopyDeck,
+} from './element-copy-source';
+export type { TransferredElements } from './element-transfer';
 export * from './element-insertion';
 export * from './image-file-insertion';
 export * from './editor-image-paste';

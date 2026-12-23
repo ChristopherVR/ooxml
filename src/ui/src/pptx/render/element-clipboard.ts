@@ -43,6 +43,8 @@ export interface ElementClipboardPayload {
 export interface ElementClipboardData {
 	elements: PptxElement[];
 	isTemplate: boolean;
+	/** Why something of the copied elements was left out; not checked against the known reasons. */
+	leftOut?: readonly unknown[] | undefined;
 }
 
 /** Options for {@link cloneElementForPaste} / {@link prepareElementsForPaste}. */
@@ -122,10 +124,29 @@ export function cloneElementForPaste(
 	element: PptxElement,
 	options: PasteCloneOptions = {},
 ): PptxElement {
-	const clone = structuredClone(element);
-	const intoTemplate = options.intoTemplate ?? false;
+	return cloneElementsForPaste([element], options)[0]!;
+}
+
+/** {@link cloneElementForPaste} for elements copied together: connectors among them stay glued. */
+function cloneElementsForPaste(
+	elements: readonly PptxElement[],
+	options: PasteCloneOptions,
+): PptxElement[] {
 	const modelIds = new Map<string, string>();
 	const nativeIds = new Map<string, string>();
+	const clones = elements.map((element) => cloneWithIds(element, options, modelIds, nativeIds));
+	for (const clone of clones) remapConnections(clone, modelIds, nativeIds);
+	return clones;
+}
+
+function cloneWithIds(
+	element: PptxElement,
+	options: PasteCloneOptions,
+	modelIds: Map<string, string>,
+	nativeIds: Map<string, string>,
+): PptxElement {
+	const clone = structuredClone(element);
+	const intoTemplate = options.intoTemplate ?? false;
 	const mintId = (node: PptxElement): string => {
 		const id = makeCloneId(intoTemplate, element.id);
 		modelIds.set(node.id, id);
@@ -140,27 +161,31 @@ export function cloneElementForPaste(
 	// The root's ORIGINAL id decides the template store for the whole subtree,
 	// so a descendant that carries no prefix of its own cannot vote it elsewhere.
 	reassignDescendantIds(clone, mintId);
-	const remapConnections = (node: PptxElement): void => {
-		if (node.type === 'group') {
-			node.children.forEach(remapConnections);
-		}
-		if (node.type !== 'connector') {
-			return;
-		}
-		for (const ref of [
-			node.shapeStyle?.connectorStartConnection,
-			node.shapeStyle?.connectorEndConnection,
-		]) {
-			if (!ref?.shapeId) {
-				continue;
-			}
-			ref.shapeId = modelIds.get(ref.shapeId) ?? nativeIds.get(ref.shapeId) ?? ref.shapeId;
-		}
-	};
-	remapConnections(clone);
 	clone.x += options.offsetX ?? PASTE_OFFSET_PX;
 	clone.y += options.offsetY ?? PASTE_OFFSET_PX;
 	return clone;
+}
+
+function remapConnections(
+	node: PptxElement,
+	modelIds: ReadonlyMap<string, string>,
+	nativeIds: ReadonlyMap<string, string>,
+): void {
+	if (node.type === 'group') {
+		for (const child of node.children) remapConnections(child, modelIds, nativeIds);
+	}
+	if (node.type !== 'connector') {
+		return;
+	}
+	for (const ref of [
+		node.shapeStyle?.connectorStartConnection,
+		node.shapeStyle?.connectorEndConnection,
+	]) {
+		if (!ref?.shapeId) {
+			continue;
+		}
+		ref.shapeId = modelIds.get(ref.shapeId) ?? nativeIds.get(ref.shapeId) ?? ref.shapeId;
+	}
 }
 
 /** Clone every element in decoded clipboard data for insertion (fresh ids + offset). */
@@ -168,7 +193,7 @@ export function prepareElementsForPaste(
 	data: ElementClipboardData,
 	options: PasteCloneOptions = {},
 ): PptxElement[] {
-	return data.elements.map((element) => cloneElementForPaste(element, options));
+	return cloneElementsForPaste(data.elements, options);
 }
 
 /** Tag used to mark base64-encoded binary fields inside the JSON payload. */
@@ -199,6 +224,7 @@ function base64ToUint8(base64: string): Uint8Array {
 export function serializeElementClipboard(
 	elements: PptxElement[],
 	isTemplate: boolean = false,
+	leftOut: readonly string[] = [],
 ): string {
 	return JSON.stringify(
 		{
@@ -206,6 +232,7 @@ export function serializeElementClipboard(
 			version: ELEMENT_CLIPBOARD_VERSION,
 			isTemplate,
 			elements,
+			...(leftOut.length > 0 && { leftOut }),
 		},
 		(_key, value: unknown) => {
 			if (value instanceof Uint8Array) {
@@ -240,7 +267,9 @@ function isElementLike(value: unknown): value is PptxElement {
 export function deserializeElementClipboard(text: string): ElementClipboardData | null {
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(text, (_key, value: unknown) => {
+		parsed = JSON.parse(text, (key, value: unknown) => {
+			// Copying such a key on would change the prototype of the copy.
+			if (key === '__proto__') return undefined;
 			if (typeof value === 'object' && value !== null) {
 				const tagged = (value as Record<string, unknown>)[BINARY_TAG];
 				if (typeof tagged === 'string') {
@@ -268,5 +297,6 @@ export function deserializeElementClipboard(text: string): ElementClipboardData 
 	return {
 		elements: candidate.elements,
 		isTemplate: candidate.isTemplate === true,
+		...(Array.isArray(candidate.leftOut) && { leftOut: candidate.leftOut as unknown[] }),
 	};
 }

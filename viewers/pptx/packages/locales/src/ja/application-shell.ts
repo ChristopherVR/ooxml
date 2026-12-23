@@ -266,6 +266,16 @@ export const translations = {
 		'共同編集者が共有した画像またはビデオは、セッションの全員に送信するには大きすぎるため表示されません。',
 	'pptx.compatibility.collaborationValueRejected':
 		'共同編集者が送信したコンテンツは、安全でないリンクやファイルの種類など、ここでは許可されていないため除外されました。',
+	'pptx.paste.leftOut.message':
+		'別のファイルから貼り付けました。省略または変更されたもの: {{parts}}。',
+	'pptx.paste.leftOut.slideLink': 'そのファイルのスライドへのリンク',
+	'pptx.paste.leftOut.zoom': 'ズームが図に変わりました',
+	'pptx.paste.leftOut.part': '取り込めなかったコンテンツ',
+	'pptx.paste.leftOut.rebuilt': '表示内容から作り直されたオブジェクト',
+	'pptx.paste.leftOut.element': 'コピーできなかった要素',
+	'pptx.paste.failed': 'コピーしたコンテンツを読み取れなかったため、何も貼り付けられませんでした。',
+	'pptx.compatibility.saveCarriedPartLeftOut':
+		'別のファイルから貼り付けた要素の一部を保存できませんでした。',
 	'pptx.compatibility.exportBackendUnavailable':
 		'現在の環境では、この形式へのエクスポートは使用できません。',
 	'pptx.externalContent.title': 'セキュリティの警告',

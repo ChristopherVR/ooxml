@@ -21,6 +21,7 @@
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { isEditorTextInputTarget } from '../editor-key-target';
+import type { CopyDeck } from '../element-copy-source';
 import type { SlidePasteRequest } from '../slide-operations';
 import { buildSlideSorterContextMenuEntries } from '../slide-sorter-context-menu';
 import type {
@@ -38,6 +39,7 @@ import {
 	sorterMenuContext,
 	sorterPasteInsertAt,
 	sorterSelectionIndexes,
+	withOwnSorterClipboard,
 } from '../slide-sorter-state';
 import type { SlideSorterState } from '../slide-sorter-state';
 import type { PptxController } from './controller';
@@ -83,6 +85,8 @@ export interface SlideSorterControllerDeps {
 	clipboardSourceSlides?(): readonly PptxSlide[] | undefined;
 	/** Layout and master elements Copy carries with the slides. */
 	clipboardTemplates?(): Record<string, PptxElement[]> | undefined;
+	/** The open file (its handler): slides copied before another one opened are not pasted. */
+	deck?(): CopyDeck | null | undefined;
 	/** Apply `operation` to `indexes` (descending, so one-by-one removal stays correct). */
 	onOperation(operation: SlideSorterOperation, indexes: readonly number[]): void;
 	/** Insert the copied slides. */
@@ -233,9 +237,12 @@ export function createSlideSorterController(
 		sorterSelectionIndexes(store.getSnapshot().sorter, deps.slides());
 
 	const copyAllowed = (): boolean => deps.canCopy?.() !== false;
+	const dropOtherClipboard = (): void =>
+		setSorter(withOwnSorterClipboard(store.getSnapshot().sorter, deps.deck?.()));
 
 	const run = (command: SlideSorterCommand): void => {
 		closeMenu();
+		dropOtherClipboard();
 		if (command === 'copy' && !copyAllowed()) {
 			return;
 		}
@@ -248,7 +255,8 @@ export function createSlideSorterController(
 			deps.clipboardSourceSlides?.() ?? slides,
 			deps.clipboardTemplates?.() ?? {},
 		);
-		setSorter(result.state);
+		const clipboardSource = command === 'copy' ? deps.deck?.()?.copySource?.() : undefined;
+		setSorter(clipboardSource ? { ...result.state, clipboardSource } : result.state);
 		if (result.paste) {
 			deps.onPaste(result.paste);
 		}
@@ -288,6 +296,7 @@ export function createSlideSorterController(
 			if (!deps.canEdit() || !deps.slides()[index]) {
 				return false;
 			}
+			dropOtherClipboard();
 			store.update((current) => ({
 				...current,
 				sorter: selectSorterSlide(current.sorter, deps.slides(), index, {}, true),

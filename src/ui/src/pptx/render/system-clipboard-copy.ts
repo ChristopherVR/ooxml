@@ -2,7 +2,8 @@
  * Copy shapes to the system clipboard as well as the viewer's own clipboard: PowerPoint offers
  * other applications a picture of the selection and its text, so a copied shape can be pasted
  * into a chat, a mail or an image editor. The viewer keeps its in-memory element snapshot for
- * pasting back into a deck. Other apps can receive PNG, plain text, HTML and RTF.
+ * pasting back into a deck. Other apps can receive PNG, plain text, HTML and RTF; a viewer in another
+ * window can receive the elements themselves (`element-transfer.ts`).
  *
  * Best effort and quiet: a browser without the asynchronous Clipboard API, a denied permission
  * or a failed rendering never throws and never blocks the internal copy. Nothing is sent
@@ -13,7 +14,18 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 
 import { findCanvasElementNode } from './canvas-element-node';
-import { clipboardTextFormats, writeClipboardFormats } from './clipboard-text-formats';
+import {
+	clipboardTextFormats,
+	writeClipboardFormats,
+	type ClipboardFormats,
+} from './clipboard-text-formats';
+import { signalElementsCopied } from './element-copy-signal';
+import type { CopyDeck } from './element-copy-source';
+import {
+	ELEMENT_TRANSFER_ATTRIBUTE,
+	ELEMENT_TRANSFER_FORMAT,
+	packElements,
+} from './element-transfer';
 import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
 
 /** What reached the system clipboard. */
@@ -41,7 +53,13 @@ export function elementsClipboardText(elements: readonly PptxElement[]): string 
  * image is unsupported or fails.
  */
 export async function writeSystemClipboard(
-	input: { text: string; image?: Promise<Blob | null>; elements?: readonly PptxElement[] },
+	input: {
+		text: string;
+		image?: Promise<Blob | null>;
+		elements?: readonly PptxElement[];
+		/** The file the elements are of, to offer them to other windows with their parts. */
+		deck?: CopyDeck | null | undefined;
+	},
 	target: SystemClipboardTarget | undefined = globalThis.navigator?.clipboard,
 	Item: ClipboardItemConstructor | undefined = (
 		globalThis as { ClipboardItem?: ClipboardItemConstructor }
@@ -70,10 +88,22 @@ export async function writeSystemClipboard(
 				})
 			: undefined;
 	image?.catch(() => undefined);
-	if (!input.text && !image) return 'failed';
+	const packed =
+		input.elements && Item.supports?.(ELEMENT_TRANSFER_FORMAT) === true
+			? packElements(input.elements, input.deck)
+			: undefined;
+	if (!input.text && !image && !packed) return 'failed';
 	const base: Record<string, Blob> = {};
 	if (input.text) base['text/plain'] = new Blob([input.text], { type: 'text/plain' });
-	const rich = input.text && input.elements ? clipboardTextFormats(Item, [input.elements]) : {};
+	const rich: ClipboardFormats =
+		input.text && input.elements
+			? clipboardTextFormats(
+					Item,
+					[input.elements],
+					packed ? ELEMENT_TRANSFER_ATTRIBUTE : undefined,
+				)
+			: {};
+	if (packed) rich[ELEMENT_TRANSFER_FORMAT] = packed;
 	try {
 		const copied = await writeClipboardFormats(
 			(formats) => target.write!([new Item(formats)]),
@@ -81,6 +111,7 @@ export async function writeSystemClipboard(
 			rich,
 			image,
 		);
+		if (packed) signalElementsCopied();
 		return copied ? 'image-and-text' : 'text';
 	} catch {
 		return 'failed';
@@ -172,6 +203,8 @@ export function copyElementsToSystemClipboard(input: {
 	elements: readonly PptxElement[];
 	doc?: Document;
 	rasterize?: ElementNodeRasterizer;
+	/** The open file, for a paste of the elements themselves in another window. */
+	deck?: CopyDeck | null | undefined;
 	target?: SystemClipboardTarget;
 }): Promise<SystemClipboardCopyStatus> {
 	const doc = input.doc ?? globalThis.document;
@@ -185,7 +218,7 @@ export function copyElementsToSystemClipboard(input: {
 				).catch(() => null)
 			: undefined;
 	return writeSystemClipboard(
-		{ text, elements: input.elements, ...(image ? { image } : {}) },
+		{ text, elements: input.elements, deck: input.deck, ...(image ? { image } : {}) },
 		'target' in input ? input.target : globalThis.navigator?.clipboard,
 	);
 }

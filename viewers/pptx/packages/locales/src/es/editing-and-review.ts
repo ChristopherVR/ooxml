@@ -364,6 +364,15 @@ export const translations = {
 		'Una imagen o un vídeo que compartió un colaborador es demasiado grande para enviarlo a todos los participantes de la sesión, por lo que no se muestra.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Se omitió contenido enviado por un colaborador porque no está permitido aquí, como un vínculo o un tipo de archivo no seguro.',
+	'pptx.paste.leftOut.message': 'Pegado desde otro archivo. Se omitió o cambió: {{parts}}.',
+	'pptx.paste.leftOut.slideLink': 'vínculos a diapositivas de ese archivo',
+	'pptx.paste.leftOut.zoom': 'un zoom se convirtió en una imagen',
+	'pptx.paste.leftOut.part': 'contenido que no se pudo traer',
+	'pptx.paste.leftOut.rebuilt': 'un objeto se creó de nuevo a partir de lo que muestra',
+	'pptx.paste.leftOut.element': 'un elemento que no se pudo copiar',
+	'pptx.paste.failed': 'No se pudo leer el contenido copiado, por lo que no se pegó nada.',
+	'pptx.compatibility.saveCarriedPartLeftOut':
+		'No se pudo guardar una parte de un elemento pegado desde otro archivo.',
 	'pptx.compatibility.exportBackendUnavailable':
 		'La exportación a este formato no está disponible en el entorno actual.',
 } as const;

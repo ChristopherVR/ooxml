@@ -362,6 +362,17 @@ export const translations = {
 		'Ein Bild oder Video, das ein Mitbearbeiter freigegeben hat, ist zu groß, um es an alle in der Sitzung zu senden, und wird daher nicht angezeigt.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Inhalte, die ein Mitbearbeiter gesendet hat, wurden ausgelassen, weil sie hier nicht zulässig sind, etwa ein unsicherer Link oder Dateityp.',
+	'pptx.paste.leftOut.message':
+		'Aus einer anderen Datei eingefügt. Ausgelassen oder geändert: {{parts}}.',
+	'pptx.paste.leftOut.slideLink': 'Links zu Folien dieser Datei',
+	'pptx.paste.leftOut.zoom': 'ein Zoom wurde zu einem Bild',
+	'pptx.paste.leftOut.part': 'Inhalte, die nicht übernommen werden konnten',
+	'pptx.paste.leftOut.rebuilt': 'ein Objekt wurde aus seiner Darstellung neu erstellt',
+	'pptx.paste.leftOut.element': 'ein Element, das nicht kopiert werden konnte',
+	'pptx.paste.failed':
+		'Der kopierte Inhalt konnte nicht gelesen werden, daher wurde nichts eingefügt.',
+	'pptx.compatibility.saveCarriedPartLeftOut':
+		'Ein Teil eines aus einer anderen Datei eingefügten Elements konnte nicht gespeichert werden.',
 	'pptx.compatibility.exportBackendUnavailable':
 		'Der Export in dieses Format ist in der aktuellen Umgebung nicht verfügbar.',
 } as const;

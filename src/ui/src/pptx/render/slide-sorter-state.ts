@@ -8,7 +8,9 @@ import {
 	captureSlideClipboardTemplates,
 } from './slide-operations';
 import type { SlidePasteRequest } from './slide-operations';
-import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import type { ElementCopySource, PptxElement, PptxSlide } from 'ooxml-core/pptx';
+
+import type { CopyDeck } from './element-copy-source';
 
 export interface SorterSlide {
 	id: string;
@@ -20,6 +22,8 @@ export interface SlideSorterState {
 	clipboardIds: string[];
 	clipboardSlides?: PptxSlide[];
 	clipboardTemplates?: Record<string, PptxElement[]>;
+	/** The file the copied slides are from: their ids say nothing in another one. */
+	clipboardSource?: ElementCopySource;
 	zoom: number;
 }
 export function createSlideSorterState(
@@ -32,6 +36,18 @@ export function createSlideSorterState(
 		clipboardIds: [],
 		zoom: 100,
 	};
+}
+/**
+ * `state` without copied slides of another file than `deck`, which only the system clipboard's
+ * slide package can bring over with their parts.
+ */
+export function withOwnSorterClipboard(
+	state: SlideSorterState,
+	deck: CopyDeck | null | undefined,
+): SlideSorterState {
+	const { clipboardSource, clipboardSlides: _slides, clipboardTemplates: _own, ...rest } = state;
+	if (!clipboardSource || deck?.ownsCopySource?.(clipboardSource)) return state;
+	return { ...rest, clipboardIds: [] };
 }
 export function selectSorterSlide(
 	state: SlideSorterState,
