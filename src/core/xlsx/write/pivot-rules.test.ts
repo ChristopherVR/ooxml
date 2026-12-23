@@ -280,7 +280,7 @@ describe('the conditional formatting rules of a PivotTable on save', () => {
 		expect(order()).toEqual(['30', '6', '10', 'iconSet']);
 		for (let i = 0; i < 4; i++) session.undo();
 		expect(order()).toEqual(['10', 'iconSet', '30']);
-		expect(sheet.keptRules).toEqual({ 2: 2 });
+		expect(sheet.keptRules).toEqual({ [BAR]: [2, 2] });
 		expect((await saved(workbook)).x14Links).toEqual([2]);
 	});
 

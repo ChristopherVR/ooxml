@@ -12,12 +12,15 @@ import { type Peer, peer, sync } from './test-support/peers';
 
 const X14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 const XM = 'http://schemas.microsoft.com/office/excel/2006/main';
+const idOf = (n: number) => `{11111111-2222-3333-4444-55555555555${n}}`;
 const kept = (priority: number, value: number) =>
-	`<x14:conditionalFormatting><x14:cfRule type="expression" priority="${priority}" id="{11111111-2222-3333-4444-55555555555${priority}}"><xm:f>Other!A1&gt;${value}</xm:f></x14:cfRule><xm:sqref>A1</xm:sqref></x14:conditionalFormatting>`;
+	`<x14:conditionalFormatting><x14:cfRule type="expression" priority="${priority}" id="${idOf(priority)}"><xm:f>Other!A1&gt;${value}</xm:f></x14:cfRule><xm:sqref>A1</xm:sqref></x14:conditionalFormatting>`;
 const above = (value: string, priority = 1): ConditionalFormat => ({
 	ranges: [parseRange('F1:F9')!],
 	rules: [{ type: 'cellIs', operator: 'greaterThan', formulas: [value], style: {}, priority }],
 });
+
+const asRead = { [idOf(1)]: [1, 1], [idOf(4)]: [4, 4] };
 
 /** A file whose first rule stays in the package as read, and whose second one the editor holds. */
 async function file(): Promise<Workbook> {
@@ -28,7 +31,7 @@ async function file(): Promise<Workbook> {
 	]);
 	sheet!.conditionalFormats = [above('10', 2)];
 	const loaded = await loadXlsx(await saveXlsx(workbook));
-	expect(loaded.sheets[0]!.keptRules).toEqual({ 1: 1, 4: 4 });
+	expect(loaded.sheets[0]!.keptRules).toEqual(asRead);
 	return loaded;
 }
 
@@ -43,7 +46,7 @@ const order = (p: Peer): string[] => {
 				text: rule.type === 'cellIs' ? rule.formulas[0]! : rule.type,
 			})),
 		),
-		...Object.entries(keptRules).map(([read, at]) => ({ at, text: `kept ${read}` })),
+		...Object.entries(keptRules).map(([id, [, at]]) => ({ at, text: `kept ${id.at(-2)}` })),
 	]
 		.sort((a, b) => a.at - b.at)
 		.map(({ text }) => text);
@@ -79,7 +82,7 @@ describe('the rules a package keeps as read', () => {
 		for (const p of [a, b]) {
 			expect(order(p)).toEqual(before);
 			expect(await savedOrder(p)).toEqual(['Other!A1&gt;0', '10', 'Other!A1&gt;9']);
-			expect(sheetOf(p).keptRules).toEqual({ 1: 1, 4: 4 });
+			expect(sheetOf(p).keptRules).toEqual(asRead);
 		}
 		a.room.redo();
 		sync(a, b);
@@ -102,14 +105,35 @@ describe('the rules a package keeps as read', () => {
 		expect(order(a)).toEqual(order(b));
 	});
 
-	it('move for someone who opens the room with a file that was saved in between', async () => {
-		const a = peer(await file(), undefined, 1);
+	it.each([
+		[1, 2],
+		[2, 1],
+	])('are the same ones in a file that was saved in between (%i, %i)', async (first, second) => {
+		const a = peer(await file(), undefined, first);
 		a.edit.addConditionalFormat(0, above('5'));
-		const later = await loadXlsx(await saveXlsx(a.edit.workbook));
-		const b = peer(later, a, 2);
-		expect(sheetOf(b).keptRules).toMatchObject({ 2: 2 });
-		a.edit.addConditionalFormat(0, above('6'));
+		// The numbers its rules were read with are those that other rules had in the first file.
+		const b = peer(await loadXlsx(await saveXlsx(a.edit.workbook)), a, second);
+		const both = ['5', 'kept 1', '10', 'kept 4'];
+		for (const p of [a, b]) expect(order(p)).toEqual(both);
+		for (const [p, text] of [
+			[a, '6'],
+			[b, '7'],
+		] as const) {
+			p.edit.addConditionalFormat(0, above(text));
+			sync(a, b);
+			both.unshift(text);
+			for (const q of [a, b]) {
+				expect(order(q)).toEqual(both);
+				expect(await savedOrder(q)).toEqual(
+					both.map((rule) =>
+						rule.startsWith('kept') ? `Other!A1&gt;${rule.endsWith('1') ? 0 : 9}` : rule,
+					),
+				);
+			}
+		}
+		b.room.undo();
 		sync(a, b);
+		for (const p of [a, b]) expect(order(p)).toEqual(both.slice(1));
 		expect(await savedOrder(b)).toEqual(await savedOrder(a));
 	});
 
@@ -120,10 +144,10 @@ describe('the rules a package keeps as read', () => {
 		const props = (sheets.get(a.room.sheetKey(0)!) as Y.Map<unknown>).get(
 			'props',
 		) as Y.Map<unknown>;
-		for (const bad of [[1], { 1: 'x' }, { 1: -1 }, { 1: null }, { x: 1 }, { 0: 1 }, 'x']) {
+		for (const bad of [[1], { 1: 'x' }, { 1: -1 }, { 1: null }, { x: 1 }, { 1: [1, 2] }, 'x']) {
 			a.doc.transact(() => props.set('kept', bad), 'other program');
 			sync(a, b);
-			expect(sheetOf(b).keptRules).toEqual({ 1: 1, 4: 4 });
+			expect(sheetOf(b).keptRules).toEqual(asRead);
 			expect(b.leftOut.splice(0)).toEqual(['settings.kept']);
 		}
 	});

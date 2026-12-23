@@ -14,9 +14,10 @@
 //   print  print options (gridlines, headings, centring)
 //   prot   sheet protection (flags, allowed actions, password hashes)
 //   kept   the priorities now of the conditional rules that stay in a peer's package as read, by
-//          the ones they were read with: an edit of the shared rules numbers these with them
+//          rule id: an edit of the shared rules numbers these with them
 // They are read only from a room stamped `meta.settings = 1` (see write.ts), so a room written by
 // an older build leaves each peer's own settings alone. Entries are validated on read.
+import { isRuleId } from '../conditional-icons';
 import { freezeFrom } from '../freeze';
 import type * as Y from 'yjs';
 import type { AutoFilter, SheetProtection, SheetView, Worksheet } from '../model';
@@ -213,36 +214,27 @@ const field = <K extends 'sortState' | 'pageSetup' | 'printOptions' | 'protectio
 	},
 });
 
-type Numbers = Record<string, number>;
-const MAX_KEPT = 4096;
 const isPriority = (v: unknown): boolean => isInt(v, 2 ** 31) && v > 0;
 
-function isKept(raw: unknown): raw is Numbers {
-	if (!isRecord(raw)) return false;
-	const entries = Object.entries(raw);
-	return (
-		entries.length <= MAX_KEPT &&
-		entries.every(([read, at]) => /^[1-9]\d{0,9}$/.test(read) && isPriority(at))
-	);
-}
+const isKept = (raw: unknown): raw is Record<string, number> =>
+	isRecord(raw) &&
+	small(raw, 262_144) &&
+	Object.entries(raw).every(([id, now]) => isRuleId(id) && isPriority(now));
 
 const KEPT: Setting = {
 	key: 'kept',
-	read: ({ keptRules }) => (isKept(keptRules) ? { ...keptRules } : undefined),
-	decode: (raw) => (isKept(raw) ? { ...raw } : undefined),
+	read: ({ keptRules = {} }) => {
+		const kept = Object.entries(keptRules).map(([id, [, now]]) => [id, now] as const);
+		return kept.length ? Object.fromEntries(kept) : undefined;
+	},
+	decode: (raw) => (isKept(raw) ? raw : undefined),
 	put: (sheet, value) => {
-		const before: Numbers | undefined = sheet.keptRules;
-		if (!before && !value) return;
-		const shared = value as Numbers | undefined;
-		const next: Numbers = { ...shared };
-		// A file saved in between knows the same rule by a later number: it moves with that one.
-		const moved = new Map(
-			Object.entries(shared ?? {}).flatMap(([read, at]) =>
-				before?.[read] === undefined ? [] : [[before[read], at] as const],
-			),
-		);
-		for (const [read, at] of Object.entries(before ?? {}))
-			next[read] ??= shared ? (moved.get(at) ?? at) : Number(read);
+		const shared = (value ?? {}) as Record<string, number>;
+		const next: Record<string, readonly [number, number]> = {};
+		for (const [id, now] of Object.entries(shared)) next[id] = [0, now];
+		// Without numbers in the room, the rules have those they were read with again.
+		for (const [id, [read, now]] of Object.entries(sheet.keptRules ?? {}))
+			next[id] = [read, shared[id] ?? (value ? now : read || now)];
 		sheet.keptRules = next;
 	},
 };

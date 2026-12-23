@@ -1,5 +1,5 @@
 import { NS, buildXml, children, elements, first, parseXml, type XmlElement } from '../xml/index';
-import { areIconChoices, isIconSet, isX14IconRule } from './conditional-icons';
+import { areIconChoices, isIconSet, isRuleId, isX14IconRule } from './conditional-icons';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule, Worksheet } from './model';
 import { formatRange } from './address';
 import { readExtendedConditionalFormula } from './read/conditional';
@@ -17,45 +17,48 @@ interface KeptRule {
 	id: string;
 }
 
-const keptPriority = (sheet: Worksheet, read: number): number => sheet.keptRules?.[read] ?? read;
+/** The priorities now by the ones in the XML; one that is not there is as read. */
+const keptNumbers = (sheet: Worksheet): ReadonlyMap<number, number> =>
+	new Map(Object.values(sheet.keptRules ?? {}));
 
 /** The `x14` rules that stay in the extension as read. */
-export const keptRules = (sheet: Worksheet): KeptRule[] =>
-	(sheet.preserved.get('extLst') ?? [])
+export const keptRules = (sheet: Worksheet): KeptRule[] => {
+	const numbers = keptNumbers(sheet);
+	return (sheet.preserved.get('extLst') ?? [])
 		.filter((xml) => xml.includes('conditionalFormattings'))
 		.flatMap((xml) => descendants(parseXml(xml).documentElement, 'cfRule', NS.x14))
 		.map((rule) => {
 			const read = numAttr(rule, 'priority') ?? 0;
-			return { read, at: keptPriority(sheet, read), id: rule.getAttribute('id') ?? '' };
+			return { read, at: numbers.get(read) ?? read, id: rule.getAttribute('id') ?? '' };
 		})
 		.filter(({ read }) => read > 0);
+};
 
-const keptNow = <T extends ConditionalRule>(sheet: Worksheet, rule: T): T => ({
+const keptNow = <T extends ConditionalRule>(numbers: ReadonlyMap<number, number>, rule: T): T => ({
 	...rule,
-	priority: keptPriority(sheet, rule.priority),
+	priority: numbers.get(rule.priority) ?? rule.priority,
 });
 
 /** The priorities now of the rules kept as read, here or in the package of someone in the room. */
-export const keptPriorities = (sheet: Worksheet): Map<number, number> =>
-	new Map([
-		...keptRules(sheet).map(({ read, at }) => [read, at] as const),
-		...Object.entries(sheet.keptRules ?? {}).map(([read, at]) => [Number(read), at] as const),
-	]);
+export const keptPriorities = (sheet: Worksheet): number[] =>
+	Object.values(sheet.keptRules ?? {}).map(([, now]) => now);
 
 /** Gives the rules kept as read new priorities, when an edit renumbers those of the model. */
 export function renumberKept(sheet: Worksheet, next: (at: number) => number): void {
-	const kept = keptPriorities(sheet);
-	if (kept.size)
-		sheet.keptRules = Object.fromEntries([...kept].map(([read, at]) => [read, next(at)]));
+	if (sheet.keptRules)
+		sheet.keptRules = Object.fromEntries(
+			Object.entries(sheet.keptRules).map(([id, [read, now]]) => [id, [read, next(now)]]),
+		);
 }
 
 /** Whether an edit gave one of the rules kept as read another priority. */
-export const keptMoved = ({ keptRules: kept = {} }: Worksheet): boolean =>
-	Object.entries(kept).some(([read, at]) => Number(read) !== at);
+export const keptMoved = (sheet: Worksheet): boolean =>
+	Object.values(sheet.keptRules ?? {}).some(([read, now]) => read > 0 && read !== now);
 
 /** Project preserved standalone formulas for print evaluation against the base rules. */
 export function extendedConditionalFormulas(sheet: Worksheet): ConditionalFormat[] {
 	const formats: ConditionalFormat[] = [];
+	const numbers = keptNumbers(sheet);
 	for (const xml of sheet.preserved.get('extLst') ?? []) {
 		if (!xml.includes('conditionalFormattings')) continue;
 		const root = parseXml(xml).documentElement;
@@ -65,7 +68,7 @@ export function extendedConditionalFormulas(sheet: Worksheet): ConditionalFormat
 			const rules = children(group, 'cfRule', NS.x14)
 				.map(readExtendedConditionalFormula)
 				.filter((rule) => rule !== undefined)
-				.map((rule) => keptNow(sheet, rule));
+				.map((rule) => keptNow(numbers, rule));
 			if (rules.length) formats.push({ ranges, rules });
 		}
 	}
@@ -186,6 +189,7 @@ function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 	)
 		return known.formats;
 	const formats: ConditionalFormat[] = [];
+	const numbers = keptNumbers(sheet);
 	for (const text of xml)
 		for (const group of descendants(
 			parseXml(text).documentElement,
@@ -198,7 +202,7 @@ function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 				.flatMap((node) =>
 					node.getAttribute('type') === 'iconSet' ? (readIconRule(node) ?? []) : [],
 				)
-				.map((rule) => keptNow(sheet, rule));
+				.map((rule) => keptNow(numbers, rule));
 			if (ranges.length && rules.length) formats.push({ ranges, rules });
 		}
 	pivotFormats.set(sheet, { xml, numbers: sheet.keptRules, formats });
@@ -257,11 +261,12 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 		for (const rule of format.rules)
 			if (rule.type === 'dataBar' && rule.extensionId) rules.set(rule.extensionId, rule);
 	const kept: string[] = [];
-	const numbers: Record<number, number> = {};
+	const numbers: Record<string, [number, number]> = {};
 	/** A room has to know of the rules that stay as read, to number them with the others. */
 	const stays = (node: XmlElement): void => {
 		const read = numAttr(node, 'priority') ?? 0;
-		if (read > 0) numbers[read] = read;
+		const id = node.getAttribute('id') ?? '';
+		if (read > 0) numbers[isRuleId(id) && !numbers[id] ? id : read] = [read, read];
 	};
 	for (const xml of sheet.preserved.get('extLst') ?? []) {
 		const doc = parseXml(xml);

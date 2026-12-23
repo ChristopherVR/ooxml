@@ -34,7 +34,7 @@ export function renumber(
 	rules: readonly ConditionalRule[],
 	moved: readonly ConditionalRule[] = [],
 ): void {
-	const kept = [...new Set(keptPriorities(sheet).values())].sort((a, b) => a - b);
+	const kept = [...new Set(keptPriorities(sheet))].sort((a, b) => a - b);
 	const next = new Map<number, number>();
 	let last = 0;
 	for (const rule of rules) {

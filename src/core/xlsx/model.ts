@@ -1234,11 +1234,11 @@ export interface Worksheet {
 	/** Source PivotTables whose cached outputs are visible but not editable. */
 	carriedPivots?: { part: string; location: CellRange; pageRows: number }[];
 	/**
-	 * The priorities of the `x14` rules kept as read, by the ones in their XML: an edit that numbers
-	 * the rules of the sheet anew moves these with them. A room shares them, so in one they can name
-	 * rules that only the package of someone else has.
+	 * The `x14` rules kept as read, by their ids: the priority in their XML and the one now, since an
+	 * edit that numbers the rules of the sheet anew moves these with them. A room shares them, so in
+	 * one they can name rules that only the package of someone else has (`read` is 0 then).
 	 */
-	keptRules?: Readonly<Record<number, number>>;
+	keptRules?: Readonly<Record<string, readonly [read: number, now: number]>>;
 	/** What-if data tables (`{=TABLE()}`); their result cells hold plain values. */
 	dataTables?: import('./model-whatif').DataTable[];
 	/** Error Checking rules the user turned off for ranges (ignoredErrors). */

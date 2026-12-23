@@ -41,6 +41,9 @@ export const areIconChoices = (raw: unknown, count: number): raw is (IconChoice 
 				icon.index! < Number(icon.set[0])),
 	);
 
+/** The id of an `x14` rule; one without an id goes by its number. */
+export const isRuleId = (id: string): boolean => /^[-\d{}a-f]{1,40}$/i.test(id);
+
 /** A rule only the `x14` extension of the sheet can hold. */
 export const isX14IconRule = (rule: Extract<ConditionalRule, { type: 'iconSet' }>): boolean =>
 	isX14IconSet(rule.iconSet) || rule.icons !== undefined || rule.formula !== undefined;
