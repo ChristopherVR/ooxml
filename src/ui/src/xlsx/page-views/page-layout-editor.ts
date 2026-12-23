@@ -7,6 +7,7 @@ import {
 	formulaFromR1C1,
 	isFormulaText,
 	type PageViewRect,
+	type Worksheet,
 } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectCell } from 'ooxml-core/xlsx/ui';
@@ -25,7 +26,8 @@ export interface PageEditorOptions {
 export interface PageEditor {
 	readonly editing: boolean;
 	begin(row: number, col: number, text: string): void;
-	cancel(): void;
+	/** Saves the text in the box, as leaving it does. */
+	finish(): void;
 	rectFor(at: { row: number; col: number }): PageViewRect | undefined;
 }
 
@@ -38,6 +40,7 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 		node?.remove();
 	};
 	const commit = (
+		sheet: Worksheet | undefined,
 		row: number,
 		col: number,
 		text: string,
@@ -45,9 +48,10 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 		r1c1: boolean,
 	) => {
 		const session = o.ctx.session();
-		const sheetIndex = o.ctx.activeSheet();
+		// The view can show another sheet by now.
+		const sheetIndex = sheet ? (session?.workbook.sheets.indexOf(sheet) ?? -1) : -1;
 		close();
-		if (session) {
+		if (session && sheetIndex >= 0 && !o.ctx.readOnly()) {
 			try {
 				const previous = cellInputText(session.workbook, sheetIndex, row, col);
 				const corrected = correctCellInput(text, previous, excelProofing(o.ctx), {
@@ -60,8 +64,7 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 				o.ctx.toast(error instanceof Error ? error.message : String(error), 'error');
 			}
 		}
-		if (next !== 'none') {
-			const sheet = o.ctx.workbook()?.sheets[sheetIndex];
+		if (next !== 'none' && sheetIndex === o.ctx.activeSheet()) {
 			o.ctx.selection.set(
 				selectCell(sheetIndex, sheet, {
 					row: row + (next === 'down' ? 1 : 0),
@@ -82,7 +85,9 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 			if (!rect) return;
 			endCurrent?.('none', false);
 			const node = o.doc.createElement('input');
-			const r1c1 = o.ctx.workbook()?.refMode === 'R1C1';
+			const workbook = o.ctx.workbook();
+			const sheet = workbook?.sheets[o.ctx.activeSheet()];
+			const r1c1 = workbook?.refMode === 'R1C1';
 			node.className = 'xpl-edit';
 			node.type = 'text';
 			node.value = text;
@@ -96,7 +101,7 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 				if (finished) return;
 				finished = true;
 				endCurrent = undefined;
-				if (save) commit(row, col, node.value, next, r1c1);
+				if (save) commit(sheet, row, col, node.value, next, r1c1);
 				else {
 					close();
 					o.done();
@@ -122,8 +127,8 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 			node.focus();
 			node.setSelectionRange(node.value.length, node.value.length);
 		},
-		cancel() {
-			endCurrent?.('none', false);
+		finish() {
+			endCurrent?.('none', true);
 		},
 	};
 }

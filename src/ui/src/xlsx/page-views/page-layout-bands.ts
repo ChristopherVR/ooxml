@@ -119,6 +119,7 @@ export function renderBand(
 /**
  * Turns a band into three text boxes (the raw text, field codes visible) focused on `section`.
  * Leaving the band, or Enter, saves the sections to the page setup; Escape discards the edit.
+ * Returns how to save and end the edit from outside.
  */
 export function editBand(
 	o: BandOptions,
@@ -127,10 +128,10 @@ export function editBand(
 	kind: HeaderFooterKind,
 	section: HeaderFooterSection,
 	done: () => void,
-): void {
+): () => void {
 	const session = o.ctx.session();
 	const sheet = o.ctx.workbook()?.sheets[o.sheetIndex];
-	if (!session || !sheet || o.ctx.readOnly()) return;
+	if (!session || !sheet || o.ctx.readOnly()) return done;
 	const setup = sheet.pageSetup ?? {};
 	const key = headerFooterKey(setup, kind, page.number, pageNumber(o, page));
 	const current = splitHeaderFooter(setup[key] ?? '');
@@ -180,4 +181,5 @@ export function editBand(
 	});
 	inputs[section].focus();
 	inputs[section].select();
+	return () => finish(true);
 }

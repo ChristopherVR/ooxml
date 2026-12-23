@@ -76,6 +76,7 @@ export function createPageLayoutView(
 	let layout: PageViewLayout | undefined;
 	let metrics: GridMetrics | undefined;
 	let bandEditing = false;
+	let endBand: (() => void) | undefined;
 	let dragFrom: { row: number; col: number } | undefined;
 	let frame = 0;
 	let renderedKey = '';
@@ -282,8 +283,9 @@ export function createPageLayoutView(
 		const node = pageNodes.get(page.number)?.querySelector<HTMLElement>(`.xpl-${kind}`);
 		if (!o || !node || ctx.readOnly()) return;
 		bandEditing = true;
-		editBand(o, page, node, kind, section, () => {
+		endBand = editBand(o, page, node, kind, section, () => {
 			bandEditing = false;
+			endBand = undefined;
 			render();
 			root.focus({ preventScroll: true });
 		});
@@ -397,7 +399,8 @@ export function createPageLayoutView(
 				clipboard.bind();
 				render();
 			} else {
-				editor.cancel();
+				editor.finish();
+				endBand?.();
 				scaled.replaceChildren();
 			}
 		},

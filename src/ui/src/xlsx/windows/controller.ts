@@ -6,6 +6,7 @@ import {
 	arrangeWindows,
 	SheetWindowViews,
 	sheetViewOf,
+	shownSheetIndex,
 	type WindowArrangement,
 	type WindowPlace,
 } from 'ooxml-core/xlsx/ui';
@@ -146,6 +147,17 @@ export class WorkbookWindows {
 		);
 	}
 
+	/**
+	 * A file opens on the sheet of its first window. An edit made in another one, such as a new
+	 * sheet, or an undo, says otherwise.
+	 */
+	keepActiveSheet(): void {
+		const { workbook } = this.#host.core;
+		const [first] = this.#windows;
+		if (workbook && first && first !== this.#active)
+			workbook.activeSheet = shownSheetIndex(workbook.sheets, first.place.sheet);
+	}
+
 	/** Another workbook is shown: its first window is the only one. */
 	destroy(): void {
 		this.#host.core.host.removeEventListener('editor-state-change', this.#label);
@@ -174,10 +186,15 @@ export class WorkbookWindows {
 		};
 	}
 
-	/** Ends the cell edit in progress and notes where the window stands; false when it cannot end. */
+	/** Ends the edit in progress and notes where the window stands; false when it cannot end. */
 	#leave(): boolean {
-		const grid = this.#host.core.ctx.grid();
+		const { core, gridHost } = this.#host;
+		const grid = core.ctx.grid();
 		if (grid?.isEditing() && !grid.commitEdit()) return false;
+		// Page Layout saves its cell and its header boxes when they lose the focus, which has to be
+		// while this window is still the one in use.
+		const field = (gridHost.getRootNode() as Document | ShadowRoot).activeElement;
+		if (field?.closest('.xpl-root')) (field as HTMLElement).blur();
 		grid?.closePopups?.();
 		this.#active.place = this.#place();
 		return true;

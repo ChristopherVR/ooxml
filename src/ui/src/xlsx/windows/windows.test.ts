@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWorkbook, putCell } from 'ooxml-core/xlsx';
+import { createWorkbook, getCell, putCell } from 'ooxml-core/xlsx';
+import { setViewMode } from '../commands/view';
 import { defineXlsxEditor, type XlsxEditorElement } from '../component';
 import { linkScrolling } from './scroll-link';
 import type { WorkbookWindows } from './controller';
@@ -79,6 +80,49 @@ describe('View > Window', () => {
 		expect(windows.list).toHaveLength(1);
 		expect(element.shadowRoot!.querySelector('.xve-windows')).toBeNull();
 		expect(element.shadowRoot!.querySelector('.xve-workspace > .xve-grid-host')).not.toBeNull();
+	});
+
+	it('saves what is typed in Page Layout in the sheet it was typed in', async () => {
+		const { core, run, element, book } = mount();
+		await run('view.new-window');
+		const windows = core.windows!;
+		windows.activate(windows.list[0]!);
+		core.setActiveSheet(1);
+		windows.activate(windows.list[1]!);
+		setViewMode(core.ctx, 'pageLayout');
+		const root = element.shadowRoot!.querySelector('.xpl-root')!;
+		const begin = async () => {
+			await new Promise((resolve) => setTimeout(resolve, 60));
+			root.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
+			return element.shadowRoot!.querySelector<HTMLInputElement>('.xpl-edit')!;
+		};
+		(await begin()).value = 'typed';
+		windows.activate(windows.list[0]!);
+		expect(core.activeSheet).toBe(1);
+		expect(getCell(book.sheets[0]!, 0, 0)?.value).toBe('typed');
+		expect(getCell(book.sheets[1]!, 0, 0)).toBeUndefined();
+	});
+
+	it('opens the file on the sheet of its first window', async () => {
+		const { core, run, book } = mount();
+		await run('view.new-window');
+		const windows = core.windows!;
+		core.session!.addSheet('Three', 0);
+		expect(book.sheets[book.activeSheet]!.name).toBe('One');
+		core.setActiveSheet(0);
+		core.session!.setCellInput(2, 0, 0, 'x');
+		core.session!.deleteSheet(1);
+		expect(core.activeSheet).toBe(0);
+		// The sheet of the first window is gone: the first one that is left stands in for it.
+		expect(book.activeSheet).toBe(0);
+		core.session!.undo();
+		expect(book.sheets[book.activeSheet]!.name).toBe('One');
+		core.session!.undo();
+		core.session!.undo();
+		expect(book.sheets.map((sheet) => sheet.name)).toEqual(['One', 'Two']);
+		expect(book.sheets[book.activeSheet]!.name).toBe('One');
+		windows.activate(windows.list[0]!);
+		expect(core.activeSheet).toBe(0);
 	});
 
 	it('goes back to one window when another workbook is shown', async () => {

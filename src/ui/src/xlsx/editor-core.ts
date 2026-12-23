@@ -570,6 +570,7 @@ export class EditorCore {
 			this.vba.syncWorksheets();
 		}
 		if (workbook) this.followShownSheet(workbook);
+		this.windows?.keepActiveSheet();
 		if (workbook && !change.external && !change.deferredCalculation) {
 			if (change.kind === 'batch') {
 				for (const target of change.batchCells ?? []) {

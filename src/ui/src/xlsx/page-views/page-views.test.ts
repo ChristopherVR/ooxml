@@ -126,6 +126,27 @@ describe('Page Layout view', () => {
 		await frame();
 		expect(empty.ctx.root.querySelector('.xpl-blank')!.textContent).toBe('Click to add data');
 	});
+
+	it('saves the cell or the header being edited when the view is left', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const root = ctx.root.querySelector('.xpl-root')!;
+		root.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
+		ctx.root.querySelector<HTMLInputElement>('.xpl-edit')!.value = '42';
+		setViewMode(ctx, undefined);
+		expect(getCell(wb.sheets[0]!, 0, 0)?.value).toBe(42);
+		expect(ctx.root.querySelector('.xpl-edit')).toBeNull();
+
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const { header } = pageViewLayout(wb, 0).pages[0]!;
+		pointer(root, 'pointerdown', header.x + header.width / 2 + 24, header.y + 24 + 3);
+		ctx.root.querySelectorAll<HTMLInputElement>('.xpl-band-input')[1]!.value = 'Title';
+		setViewMode(ctx, undefined);
+		expect(wb.sheets[0]!.pageSetup?.header).toBe('&CTitle');
+	});
 });
 
 describe('Page Break Preview', () => {

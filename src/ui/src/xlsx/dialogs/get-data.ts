@@ -50,7 +50,8 @@ function showConversionWarnings(ctx: EditorContext, warnings: readonly string[])
 const HOST_PICKER_TIMEOUT_MS = 15 * 60_000;
 
 function showLoaded(ctx: EditorContext, t: Target, result: GetDataResult, name: string): void {
-	t.session.workbook.activeSheet = result.sheet;
+	// The workbook opens on the sheet of its first window.
+	if (!ctx.windowViews?.()) t.session.workbook.activeSheet = result.sheet;
 	ctx.setActiveSheet(result.sheet);
 	ctx.toast(
 		ctx.t(
