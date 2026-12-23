@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument } from 'ooxml-core/visio';
 import { createTemplateVsdx } from 'ooxml-core/visio/ui';
 import { fullRibbon } from './__fixtures__/full-ribbon';
+import { RIBBON_ACTION_EVENT } from './ribbon-action';
 import { renderContextualTabs } from './viewer-contextual-tabs';
 import { orgChartSelection } from './viewer-org-chart';
 import { planDeleteSelection } from './viewer-delete';
@@ -35,11 +36,27 @@ describe('Org Chart contextual tab', () => {
 			'Subordinate',
 			'Coworker',
 			'Assistant',
+			'Change Position Type',
 			'Delete Position',
 			'Layout',
 			'Import Org Chart',
 		])
 			expect(labels).toContain(name);
+		ribbon.remove();
+	});
+
+	it('offers the four kinds of position and names the one picked', async () => {
+		const ribbon = fullRibbon(globalThis.document);
+		globalThis.document.body.append(ribbon);
+		const types = ribbon.querySelector<HTMLElement>('[data-menu="org-type"]')!;
+		const actions: unknown[] = [];
+		ribbon.addEventListener(RIBBON_ACTION_EVENT, (event) =>
+			actions.push((event as CustomEvent).detail),
+		);
+		types.dispatchEvent(
+			new CustomEvent('office-command', { detail: { command: 'org-type-position' } }),
+		);
+		expect(actions).toEqual([{ type: 'org-chart', command: 'type', master: 'Position Belt' }]);
 		ribbon.remove();
 	});
 

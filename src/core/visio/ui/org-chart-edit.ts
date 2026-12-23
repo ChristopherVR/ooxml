@@ -221,6 +221,44 @@ export function visioOrgAddPosition(
 }
 
 /**
+ * Org Chart > Change Position Type: the selected position becomes another kind of position in its
+ * place, with its text, Shape Data and reporting lines, as one undo step. Nothing else moves. The
+ * line above an assistant joins whole shapes, and that above any other position its connection
+ * points (`visioOrgReportingLine`), so a change to or from an assistant glues it again.
+ * https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio
+ */
+export function visioOrgChangeType(
+	page: VisioPage,
+	shapeId: string,
+	master: VisioOrgMaster,
+): { edits: VisioEdit[]; newId: string } | undefined {
+	const { positions } = visioOrgHierarchy(page);
+	const old = positions.find((shape) => shape.id === shapeId);
+	const newId = visioOrgFreeIds(page, 1, 0)?.positions[0];
+	if (!old || !newId || masterOf(old) === master) return undefined;
+	const swap = visioOrgSwapMaster(page, old, newId, (at) =>
+		visioOrgDropPosition(page.id, newId, master, at),
+	);
+	const assistant = master === 'Assistant Belt';
+	const lines: VisioEdit[] = [];
+	if (assistant !== visioIsOrgAssistant(old)) {
+		const ids = new Set(positions.map((shape) => shape.id));
+		for (const row of page.connectors) {
+			if (row.toShapeId !== shapeId || !/^End/i.test(row.fromCell)) continue;
+			const above = page.connectors.find(
+				(other) => other.fromShapeId === row.fromShapeId && /^Begin/i.test(other.fromCell),
+			)?.toShapeId;
+			if (!above || above === shapeId || !ids.has(above)) continue;
+			lines.push(
+				...visioOrgReportingLine(page.id, row.fromShapeId, above, newId, { x: 0, y: 0 }, assistant)
+					.glue,
+			);
+		}
+	}
+	return { newId, edits: [swap.drop, ...swap.rest, ...lines, swap.removal] };
+}
+
+/**
  * Org Chart > Delete Position: the position and the connectors glued to it go; its subordinates
  * (and assistants) are joined to its manager, or become tops of their own trees when it had none.
  * One batch, so the whole command is one undo step.

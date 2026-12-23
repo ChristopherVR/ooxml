@@ -1,5 +1,6 @@
 import {
 	visioOrgAddPosition,
+	visioOrgChangeType,
 	visioOrgDeletePosition,
 	visioOrgHierarchy,
 	visioOrgImportEdits,
@@ -119,6 +120,13 @@ export class ViewerOrgChart {
 			const edits = visioOrgReLayout(page);
 			if (!edits) return;
 			this.edit(() => this.controller.applyEdits(edits), 'Laid out the org chart.');
+		} else if (action.command === 'type') {
+			const plan = action.master && visioOrgChangeType(page, id, action.master);
+			if (!plan) return;
+			this.edit(async () => {
+				await this.controller.applyEdits(plan.edits);
+				this.controller.selectShapes([{ id: plan.newId, name: '', pageId: page.id }]);
+			}, 'Changed the position type.');
 		} else {
 			const kind = { subordinate: 'subordinate', coworker: 'peer', assistant: 'assistant' }[
 				action.command
@@ -132,6 +140,13 @@ export class ViewerOrgChart {
 		}
 	}
 	render(state: ViewerState): void {
+		// The menu is found by its id: its own button carries no command.
+		const types = this.root.querySelector<RibbonCommand>('[data-menu="org-type"]');
+		if (types) {
+			const reason = this.reason(state, 'type');
+			types.disabled = reason !== undefined;
+			types.title = reason ?? types.getAttribute('label') ?? '';
+		}
 		for (const [id, command] of [
 			['org-subordinate', 'subordinate'],
 			['org-coworker', 'coworker'],

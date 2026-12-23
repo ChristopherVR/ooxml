@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, parseVsdx, type VisioEdit, type VisioPage } from '../index';
 import { visioOrgHierarchy } from './org-chart';
-import { visioOrgAddPosition } from './org-chart-edit';
+import { visioOrgAddPosition, visioOrgChangeType } from './org-chart-edit';
 import { createTemplateVsdx } from './templates';
 let templateBytes: Promise<Uint8Array> | undefined;
 const template = () => (templateBytes ??= createTemplateVsdx('organization-chart'));
@@ -210,6 +210,45 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const plan = visioOrgAddPosition(await pageOf(bytes), T(4), 'assistant')!;
 		const page = await pageOf(await apply(bytes, plan.edits));
 		expect(page.shapes.find((shape) => shape.id === T(4))?.name).toMatch(/^Position Belt/);
+	});
+
+	it('changes the type of a position in its place and keeps its lines', async () => {
+		const bytes = await template();
+		const before = await pageOf(bytes);
+		expect(visioOrgChangeType(before, T(1), 'Manager Belt')).toBeUndefined();
+		const plan = visioOrgChangeType(before, T(1), 'Position Belt')!;
+		const page = await pageOf(await apply(bytes, plan.edits));
+		const hierarchy = visioOrgHierarchy(page);
+		const changed = page.shapes.find((shape) => shape.id === plan.newId)!;
+		expect(changed.name).toMatch(/^Position Belt/);
+		expect(changed.text.plainText).toBe(
+			before.shapes.find((shape) => shape.id === T(1))!.text.plainText,
+		);
+		expect(centre(page, plan.newId).x).toBeCloseTo(centre(before, T(1)).x, 6);
+		expect(centre(page, plan.newId).y).toBeCloseTo(centre(before, T(1)).y, 6);
+		expect(hierarchy.parentOf(plan.newId)).toBe(T(0));
+		expect(hierarchy.childrenOf(plan.newId).sort()).toEqual([T(4), T(5)].sort());
+		expect(hierarchy.positions).toHaveLength(6);
+	});
+
+	it('glues the line to the side of an assistant, and to the points of one no longer', async () => {
+		const bytes = await template();
+		const cellsOf = (page: VisioPage, id: string) => {
+			const line = page.connectors.find(
+				(row) => row.toShapeId === id && /^End/.test(row.fromCell),
+			)!;
+			return page.connectors
+				.filter((row) => row.fromShapeId === line.fromShapeId)
+				.map((row) => row.toCell);
+		};
+		const first = visioOrgChangeType(await pageOf(bytes), T(4), 'Assistant Belt')!;
+		const assistant = await apply(bytes, first.edits);
+		const page = await pageOf(assistant);
+		expect(visioOrgHierarchy(page).parentOf(first.newId)).toBe(T(1));
+		for (const cell of cellsOf(page, first.newId)) expect(cell).toMatch(/^Pin[XY]$/);
+		const second = visioOrgChangeType(page, first.newId, 'Position Belt')!;
+		const after = await pageOf(await apply(assistant, second.edits));
+		expect(cellsOf(after, second.newId).sort()).toEqual(['Connections.X1', 'Connections.X4']);
 	});
 
 	it('resizes a Belt master instance, keeping the saved text extent for the text pass', async () => {

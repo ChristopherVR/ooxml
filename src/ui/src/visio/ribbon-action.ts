@@ -13,6 +13,7 @@ import type {
 import type {
 	TextCaseMode,
 	VisioArrangement,
+	VisioOrgMaster,
 	VisioRuleSetId,
 	VisioLayoutStyle,
 } from 'ooxml-core/visio/ui';
@@ -137,7 +138,9 @@ export type VisioSwimlaneAction = {
 /** The Org Chart tab: add a position under, beside or for the selected one, delete it, lay out. */
 export type VisioOrgChartAction = {
 	type: 'org-chart';
-	command: 'subordinate' | 'coworker' | 'assistant' | 'delete' | 'layout' | 'import';
+	command: 'subordinate' | 'coworker' | 'assistant' | 'delete' | 'layout' | 'import' | 'type';
+	/** For `type`: the kind of position the selected one becomes. */
+	master?: VisioOrgMaster;
 };
 /** Data-tab commands: import, refresh, data graphics, legend, windows and Shape Data. */
 export type VisioDataCommand =

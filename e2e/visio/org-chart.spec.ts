@@ -298,3 +298,20 @@ test('Import Org Chart builds a chart from a sheet with Name, Title and Reports 
 	await expect.poll(async () => (await chart(viewer)).positions.length).toBe(0);
 	expect(errors).toEqual([]);
 });
+
+test('Change Position Type replaces the position in one undo step', async ({ page }) => {
+	const viewer = await openTemplate(page);
+	await pick(viewer, LEAF);
+	await viewer.locator('office-ui-ribbon #tab-org-chart').click();
+	const types = viewer.locator(`${TAB} [data-menu="org-type"]`);
+	await types.locator('button').first().click();
+	await types.locator('[command="org-type-manager"]').click();
+	const managers = async () =>
+		(await chart(viewer)).positions.filter((item) => item.name.startsWith('Manager Belt')).length;
+	await expect.poll(managers).toBe(4);
+	const after = await chart(viewer);
+	expect(after.positions).toHaveLength(6);
+	expect(after.connectors).toBe(5);
+	await undo(viewer);
+	await expect.poll(managers).toBe(3);
+});

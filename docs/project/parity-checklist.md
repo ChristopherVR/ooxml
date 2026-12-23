@@ -2223,7 +2223,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       `record-visio-validation-rules.ps1`); any other rule reports itself as not checked. Words
       compared with `=` count as zero, a palette colour compares by its index, a connector that
       begins on a plain line counts as Visio counts it, and OnBoundaryOf is empty on a page without
-      containers (all from the recorded drawings). Open:
+      containers (all from the recorded drawings). The ordinary ShapeSheet functions for rounding,
+      powers, logarithms, trigonometry, bits and text run too, and OnLayer of a page is the error
+      Visio 16 gave (built 2026-12-23, tests not run). Open, and settled by no public
+      documentation, so each needs a recording:
       OnBoundaryOf beside a container (Visio 16 named no container for a shape on its edge), text
       that may be a date, a unit or a truth value, RGB and theme colours, names in another
       language, other glue between two lines, cells the file leaves out, and rules an add-in
@@ -2243,7 +2246,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       a chart the editor built is unverified: its Direction command opens a dialog that hangs an
       automated Visio.
 
-- [ ] **P2** Org chart remainders: a Manager Belt that loses its last subordinate does not turn
+- [ ] **P2** Change Position Type on the Org Chart tab turns a position into another of the four Belt
+      types in its place (built 2026-12-23, tests not run: `ui/org-chart-belt.test.ts`,
+      `ribbon-org-chart.test.ts`). Org chart remainders: a Manager Belt that loses its last subordinate does not turn
       back into a Position Belt, and a shape glued under a Position Belt does not promote it
       (neither could be observed through COM, where Visio's org chart add-in does not run; the
       Belt masters only show `User.ShapeType` and `msvReplaceClass`), no import from a
@@ -2290,7 +2295,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
       explicit connection points, moving existing lines when a new one is routed onto them,
       LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
-      around complex obstacles. Exact placement against Visio's router is unmeasured.
+      around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
+      pages name the settings but not the placement, so each part needs a recording in Visio (a
+      shape at a quarter turn already slides like an unturned one).
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

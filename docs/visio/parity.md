@@ -957,6 +957,11 @@ test saves and reopens the settings.
   point), the tree is laid out with the new id, and the old shape is deleted last, all in the
   one undo step. The shape id of the position changes. A coworker is always a Position Belt (an
   assistant's coworker an Assistant Belt) and an assistant never promotes its manager.
+- **Change Position Type (2026-12-23, tests not run).** The Org Chart tab turns the selected position
+  into one of the four Belt types in its place, by the same replacement, as Microsoft documents
+  [the command](https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio).
+  A change to or from an assistant glues its line again: to the whole shape for an assistant, to the
+  Bottom and Top points otherwise. A resized position takes the new master's size.
 - **Not verified.** Whether Visio also turns a Manager Belt back into a Position Belt when its
   last subordinate goes: its org chart add-in (ORGCHART.DLL) does not run under COM, so the
   rule cannot be observed from a file check. Nothing reverts here. Read through COM instead:
@@ -2058,6 +2063,9 @@ GluedShapes, ContainerMembers, ListMembers, Callouts, ParentContainers,
 ShapesOnPage, AggCount and FilterSet; see
 [Visio rules and the Flowchart rule set](<https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2010/ff847470(v=office.14)>)
 and [FilterExpression](https://learn.microsoft.com/en-us/office/vba/api/visio.validationrule.filterexpression)).
+They also call the ordinary ShapeSheet functions for rounding, powers, logarithms,
+trigonometry, bits and text, computed as in a cell; OnLayer of a page is an error, as Visio 16
+gave it, although Microsoft documents a result (added 2026-12-23, tests not run).
 Compared with the issues Visio 16 saved for 561 recorded rules on two drawings,
 every rule it checks gives Visio's issues (`visio/validation-check.test.ts`).
 A rule it cannot work out is listed as not checked, with the reason, and never
