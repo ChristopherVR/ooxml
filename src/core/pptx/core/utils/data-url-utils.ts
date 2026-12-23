@@ -1,13 +1,13 @@
+import { parseDataUrlHeaderForBytes } from '../../../opc/data-url-header';
+
 export function parseDataUrlToBytes(
 	dataUrl: string,
 ): { bytes: Uint8Array; extension: string } | null {
-	const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-	const [, mimeType, base64Payload] = match ?? [];
-	if (mimeType === undefined || base64Payload === undefined) {
-		return null;
-	}
-
-	const mime = mimeType.toLowerCase();
+	const header = parseDataUrlHeaderForBytes(dataUrl);
+	if (!header?.base64) return null;
+	const base64Payload = dataUrl.slice(dataUrl.indexOf(',') + 1);
+	if (!base64Payload) return null;
+	const { mime } = header;
 
 	const extensionByMime: Record<string, string> = {
 		'image/jpeg': 'jpg',
@@ -38,9 +38,7 @@ export function parseDataUrlToBytes(
 		'model/gltf-binary': 'glb',
 		'model/gltf.binary': 'glb',
 	};
-	// Own-property guard, a mime of `constructor` has no extension.
-	const extension =
-		(Object.hasOwn(extensionByMime, mime) ? extensionByMime[mime] : undefined) || 'bin';
+	const extension = (Object.hasOwn(extensionByMime, mime) && extensionByMime[mime]) || 'bin';
 
 	try {
 		const bufferCtor = (

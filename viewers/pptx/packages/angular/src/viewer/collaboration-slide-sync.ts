@@ -21,11 +21,11 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	createRoomBaseline,
+	createCollaborationSlidePublisher,
 	createRoomJoinTracker,
 	createSyncGate,
 	LOCAL_SYNC_ORIGIN,
 	readSlidesFromYDoc,
-	reconcileSlidesInYDoc,
 	shouldRoomSlidesReplaceLoad,
 	YDOC_SLIDES_KEY,
 } from 'ooxml-ui/pptx';
@@ -37,6 +37,9 @@ export interface SlideSyncBinding {
 	factories: YjsFactories;
 	readOnly?: boolean;
 	external?: boolean;
+	canPublish?: () => boolean;
+	onMediaWriteError?: (error: unknown) => void;
+	localOrigin?: unknown;
 	/** A `join` session waits for the room's slides before writing its own (`RoomJoinTracker`). */
 	sessionIntent?: CollaborationSessionIntent;
 	/** The slides the editor shows now, including an edit not broadcast yet. */
@@ -88,6 +91,7 @@ export class SlideSyncEngine {
 
 	#binding: SlideSyncBinding | null = null;
 	readonly #baseline = createRoomBaseline();
+	#publisher: ReturnType<typeof createCollaborationSlidePublisher> | null = null;
 	#applyingRemote = false;
 	#pending: readonly PptxSlide[] | null = null;
 	#current: readonly PptxSlide[] = [];
@@ -95,7 +99,15 @@ export class SlideSyncEngine {
 
 	/** Attach the engine to a freshly connected session's doc. */
 	bind(binding: SlideSyncBinding): void {
+		this.#publisher?.cancel();
 		this.#binding = binding;
+		this.#publisher = createCollaborationSlidePublisher(
+			binding.ydoc,
+			binding.factories,
+			(error) => binding.onMediaWriteError?.(error),
+			binding.localOrigin,
+			this.#baseline,
+		);
 		this.#join = createRoomJoinTracker();
 		if (!binding.external) {
 			this.#join.attached(binding.sessionIntent);
@@ -106,7 +118,8 @@ export class SlideSyncEngine {
 	reset(): void {
 		this.gate.reset();
 		this.#binding = null;
-		this.#pending = null;
+		this.cancelPending();
+		this.#publisher = null;
 		this.#baseline.reset();
 		this.#applyingRemote = false;
 		this.#current = [];
@@ -134,6 +147,7 @@ export class SlideSyncEngine {
 	/** Drop a queued write when host readiness is revoked; keep the displayed deck. */
 	cancelPending(): void {
 		this.#pending = null;
+		this.#publisher?.cancel();
 	}
 
 	/**
@@ -142,9 +156,11 @@ export class SlideSyncEngine {
 	 * gate, once it opens) publishes them.
 	 */
 	adoptSlides(slides: PptxSlide[], collaborating = false): void {
+		const keepEdits = collaborating && !this.#publisher?.hasUnsettledDraft();
+		this.cancelPending();
 		const current = this.#binding?.getSlides?.() ?? this.#current;
 		const merge = this.#baseline.adopt(slides);
-		const shown = collaborating ? merge(current) : slides;
+		const shown = keepEdits ? merge(current) : slides;
 		this.#current = shown;
 		this.#pending = shown === slides ? null : shown;
 		this.#applyingRemote = true;
@@ -185,13 +201,20 @@ export class SlideSyncEngine {
 			this.#pending = slides;
 			return;
 		}
-		const write = (): void =>
-			reconcileSlidesInYDoc([...slides], b.ydoc, b.factories, LOCAL_SYNC_ORIGIN);
-		if (!this.#baseline.publish(slides, write)) {
-			return;
-		}
-		this.#join.wrote();
-		b.scheduleWriteBack();
+		this.#publisher?.publish({
+			slides,
+			isCurrent: () =>
+				this.#binding === b &&
+				this.#current === slides &&
+				!this.#applyingRemote &&
+				!b.isPaused?.() &&
+				this.gate.isOpen() &&
+				(b.canPublish?.() ?? true),
+			onCommitted: () => {
+				this.#join.wrote();
+				b.scheduleWriteBack();
+			},
+		});
 	}
 
 	/** Handle a remote Y.Doc change, skipping our own local-origin transactions. */

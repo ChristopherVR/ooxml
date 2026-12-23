@@ -86,6 +86,7 @@ export interface SessionControllers {
 	getCollaborationState(): CollaborationState;
 	usesPackageBackedMedia(): boolean;
 	getPackageBackingSession(): PackageBackingSession;
+	getExternalSessionDoc(): import('ooxml-ui/pptx').YDocLike | undefined;
 	getCollaborationLivePatcher(): import('ooxml-ui/pptx').CollaborationLivePatcher;
 	/** Publish a cursor move (slide-space px); no-op when no session is active. */
 	setCollaborationCursor(x: number, y: number): void;
@@ -276,6 +277,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 			);
 		},
 		getPackageBackingSession: () => collaboration.getPackageBackingSession(),
+		getExternalSessionDoc: () => collaboration.getConfig()?.externalSession?.doc,
 		getCollaborationLivePatcher: () => collaboration.livePatcher,
 		setCollaborationCursor: (x, y) => collaboration.setCursor(x, y, deps.store.get().currentSlide),
 		publishCollaborationInlineText: (elementId, text) => {

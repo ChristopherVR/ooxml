@@ -31,6 +31,7 @@ import {
 	createSlidePackageClipboard,
 	resolveCloudDocumentView,
 	resolveCollaborationConfig,
+	trackCollaborationSave,
 	confirmExternalHyperlinkDialog,
 	isPanelVisible,
 	signatureLoadNotice,
@@ -438,7 +439,7 @@ const deckStyleHeldDeck = shallowRef<import('ooxml-ui/pptx').HeldDeck | undefine
 // Host `fonts`: registered before the first load starts, which waits for them (bounded).
 const hostFonts = useHostFonts(() => props.fonts);
 const deck = useLoadContent(() => activeContent.value, {
-	trackOutput: cloudDocument.track,
+	trackOutput: trackCollaborationSave(cloudDocument.track, getExternalCollaborationDoc),
 	preview: { getRoot: () => viewerRootRef.value, translate: (key, params) => t(key, params ?? {}) },
 	getInitialSlide: () => props.initialSlide,
 	getHeldDeck: () => deckStyleHeldDeck.value,
@@ -2600,7 +2601,11 @@ provide(
 		locale: prefs.localeCode.value,
 	})),
 );
+function getExternalCollaborationDoc() {
+	return collaboration.activeCollaboration.value?.externalSession?.doc;
+}
 const slidePackageClipboard = createSlidePackageClipboard({
+	getCollaborationDoc: getExternalCollaborationDoc,
 	getSnapshot: () =>
 		handler.value
 			? {

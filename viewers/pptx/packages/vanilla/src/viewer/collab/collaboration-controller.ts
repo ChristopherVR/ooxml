@@ -10,7 +10,7 @@ import type {
 import {
 	bindCollaborationHistory,
 	collaborationHistoryReady,
-	configureCollaborationMedia,
+	configureViewerCollaborationMedia,
 	continueRoomValues,
 	collaborationRefusalToast,
 	createCollaborationLivePatcher,
@@ -69,6 +69,7 @@ export function createCollaborationController(
 	let unsubscribeStore: (() => void) | null = null;
 	let loadApplying = false;
 	let releaseHistory: (() => void) | null = null;
+	let releaseMedia: (() => void) | undefined;
 	const livePatcher = createCollaborationLivePatcher();
 	const stateTracker = createCollaborationStateTracker(store, deps.onStateChange);
 	const join = createRoomJoinTracker();
@@ -106,7 +107,12 @@ export function createCollaborationController(
 				viewer: lastConfig?.role === 'viewer',
 			});
 		if (ready && !releaseHistory && currentYDoc) {
-			releaseHistory = bindCollaborationHistory(history, currentYDoc, collabModules.loadYjs);
+			releaseHistory = bindCollaborationHistory(
+				history,
+				currentYDoc,
+				collabModules.loadYjs,
+				lastConfig?.externalSession ? livePatcher : undefined,
+			);
 		} else if (!ready && releaseHistory) {
 			releaseHistory();
 			releaseHistory = null;
@@ -154,7 +160,18 @@ export function createCollaborationController(
 		}
 		// Writing an empty deck does not make the room this editor's: a later room deck still joins.
 		if (
-			slidesSync.flushLocalSlides(currentYDoc, yFactories, lastConfig, editState.isReadOnly()) &&
+			slidesSync.flushLocalSlides(
+				currentYDoc,
+				yFactories,
+				lastConfig,
+				editState.isReadOnly(),
+				() =>
+					syncGate.isOpen() &&
+					!editState.isReadOnly() &&
+					!loadApplying &&
+					(lastConfig?.externalSession?.getSnapshot().synced ?? true),
+				lastConfig?.externalSession ? livePatcher : undefined,
+			) &&
 			store.get().slides.length > 0
 		) {
 			join.wrote();
@@ -186,9 +203,11 @@ export function createCollaborationController(
 		// Before the room's slides are read or written.
 		const room = config.externalSession?.doc ?? created.doc;
 		continueRoomValues(room, store.get().heldDeck?.slides ?? store.get().slides);
-		configureCollaborationMedia(room, {
-			localMediaUrl: (path) => store.get().mediaDataUrls.get(path),
-		});
+		releaseMedia = configureViewerCollaborationMedia(
+			room,
+			(path) => store.get().mediaDataUrls.get(path),
+			config,
+		);
 		presence = createPresenceController(
 			store,
 			created.awareness,
@@ -239,7 +258,10 @@ export function createCollaborationController(
 				setReadOnly: editState.setReadOnly,
 				flushLocal,
 				resetBaseline: slidesSync.reset,
-				cancelWriteBack: writeBack.cancel,
+				cancelWriteBack: () => {
+					slidesSync.cancelPending();
+					writeBack.cancel();
+				},
 				adoptSlides: (slides, collaborating) =>
 					slidesSync.adoptSlides(slides, config, collaborating && !loadApplying),
 				onRoomReplacedDeck: bumpDeckLoad,
@@ -264,6 +286,8 @@ export function createCollaborationController(
 		loadApplying = false;
 		writeBack.cancel();
 		slidesSync.reset();
+		releaseMedia?.();
+		releaseMedia = undefined;
 		unobserveSlides?.();
 		unobserveSlides = null;
 		unsubscribeStore?.();

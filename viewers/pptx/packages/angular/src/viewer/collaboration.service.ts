@@ -28,7 +28,7 @@ import type {
 import {
 	bindCollaborationHistory,
 	buildCollaborationState,
-	configureCollaborationMedia,
+	configureViewerCollaborationMedia,
 	continueRoomValues,
 	collaborationFailureMessageKey,
 	collaborationHistoryReady,
@@ -116,6 +116,7 @@ export class CollaborationService {
 	/** The local awareness client id of the active session, or null. */
 	readonly clientId = signal<number | null>(null);
 	private readonly activeConfig = signal<CollaborationConfig | null>(null);
+	readonly externalDoc = computed(() => this.activeConfig()?.externalSession?.doc);
 	/** The shared `CollaborationState` a host reads (`collaborationChange`). */
 	readonly state = computed<CollaborationState>(() => {
 		const config = this.activeConfig();
@@ -143,6 +144,7 @@ export class CollaborationService {
 	private history: CollaborationHistoryTarget | null = null;
 	private readonly liveDoc = signal<unknown>(null);
 	private releaseHistory: (() => void) | null = null;
+	private releaseMedia: (() => void) | undefined;
 	private lastOptions: ConnectOptions = {};
 
 	private readonly refreshPresence = (): void => {
@@ -171,7 +173,12 @@ export class CollaborationService {
 				viewer: this.activeRole() === 'viewer',
 			});
 		if (ready && !this.releaseHistory && doc) {
-			this.releaseHistory = bindCollaborationHistory(history, doc, collabModules.loadYjs);
+			this.releaseHistory = bindCollaborationHistory(
+				history,
+				doc,
+				collabModules.loadYjs,
+				config?.externalSession ? this.livePatcher : undefined,
+			);
 		} else if (!ready && this.releaseHistory) {
 			this.releaseHistory();
 			this.releaseHistory = null;
@@ -216,9 +223,11 @@ export class CollaborationService {
 		// Before the room's slides are read or written.
 		const room = config.externalSession?.doc ?? live.doc;
 		continueRoomValues(room, options.getSlides?.() ?? []);
-		configureCollaborationMedia(room, {
-			localMediaUrl: (path) => options.getMediaDataUrls?.().get(path),
-		});
+		this.releaseMedia = configureViewerCollaborationMedia(
+			room,
+			(path) => options.getMediaDataUrls?.().get(path),
+			config,
+		);
 		const deps = {
 			slideSync: this.slideSync,
 			livePatcher: this.livePatcher,
@@ -256,6 +265,8 @@ export class CollaborationService {
 		this.writeBackState.set(undefined);
 		this.session?.dispose();
 		this.session = null;
+		this.releaseMedia?.();
+		this.releaseMedia = undefined;
 		this.livePatcher.configure(null, null);
 		this.onRemoteSlides = null;
 		this.onRoomReplacedDeck = null;

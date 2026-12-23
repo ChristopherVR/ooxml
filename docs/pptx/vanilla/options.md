@@ -217,6 +217,9 @@ already taken delivery of (for example when the host itself restored it through
 
 ## Collaboration
 
+For a borrowed session, set [`hostMedia`](/guide/host-owned-collaboration)
+on `CollaborationConfig` to opt in to host-only media storage.
+
 | Option          | Type                 | Default | Description                                                                                                                                                                                                                                                                                                                                                            |
 | --------------- | -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collaboration` | `CollaborationInput` | -       | Start a real-time collaboration session immediately (Yjs over y-websocket or serverless y-webrtc): the legacy `CollaborationConfig` or the shared `CollaborationOptions`. A `role: 'viewer'` config forces read-only. For package-backed media, see the [opt-in and loading requirements](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx). |

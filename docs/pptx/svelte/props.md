@@ -148,6 +148,9 @@ Every id, the rules and recipes are in the
 
 See [Collaboration](/svelte/collaboration) for the config shape and transports.
 
+For a borrowed session, set [`hostMedia`](/guide/host-owned-collaboration)
+on `CollaborationConfig` to opt in to host-only media storage.
+
 | Prop            | Type                                                         | Default | Description                                                                                                                                                                                                                                                                                                               |
 | --------------- | ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collaboration` | `CollaborationInput`                                         | -       | When set, connects to the room and syncs edits in real time (the legacy `CollaborationConfig` or the shared `CollaborationOptions`). Clearing it tears the session down. For package-backed media, see the [opt-in and loading requirements](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx). |

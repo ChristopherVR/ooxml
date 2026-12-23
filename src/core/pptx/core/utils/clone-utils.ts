@@ -48,6 +48,7 @@
  * @module clone-utils
  */
 import { markSlidePart, slidePartMark } from './slide-part-mark';
+import { copyTextMediaSources } from './text-media-provenance';
 import type { PptxElement, PptxSlide, TextStyle, ShapeStyle, XmlObject } from '../types';
 
 /**
@@ -107,6 +108,7 @@ function cloneValue<T>(value: T, seen: WeakMap<object, unknown>, copyXml?: CopyX
 				? child
 				: cloneValue(child, seen, copyXml);
 	}
+	copyTextMediaSources(rec, copy);
 	copyXml?.(rec as XmlObject, copy as XmlObject);
 	return copy as T;
 }

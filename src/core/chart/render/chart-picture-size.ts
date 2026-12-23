@@ -1,12 +1,14 @@
 // The pixel size a picture `data:` URL declares in its header (PNG, GIF, BMP, JPEG), which chart
 // picture fills tile and stack at.
 
+import { parseDataUrlHeader } from '../../opc/safe-resource-url';
+
 function decodeBase64Head(url: string, bytes: number): Uint8Array | undefined {
-	const match = /^data:[^;,]*;base64,/u.exec(url);
-	if (!match) return undefined;
+	if (!parseDataUrlHeader(url)?.base64) return undefined;
+	const start = url.indexOf(',') + 1;
 	const chars = Math.ceil((bytes * 4) / 3 / 4) * 4;
 	try {
-		const binary = atob(url.slice(match[0].length, match[0].length + chars).replace(/\s/gu, ''));
+		const binary = atob(url.slice(start, start + chars).replace(/\s/gu, ''));
 		return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 	} catch {
 		return undefined;

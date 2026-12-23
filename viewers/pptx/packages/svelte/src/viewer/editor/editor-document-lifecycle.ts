@@ -1,4 +1,5 @@
 import {
+	buildSaveSlides,
 	historyTheme,
 	loadedThemeName,
 	overlayPendingSlideText,
@@ -268,11 +269,16 @@ export async function serializeEditorState(
 	if (waiting) {
 		await waiting;
 	}
-	const serialize = (): Promise<Uint8Array> => serializeDocument(state, format);
+	const serialize = (roomSlides?: PptxSlide[]): Promise<Uint8Array> =>
+		serializeDocument(state, format, roomSlides);
 	return state.trackOutput ? state.trackOutput(serialize) : serialize();
 }
 
-async function serializeDocument(state: EditorState, format?: PptxSaveFormat): Promise<Uint8Array> {
+async function serializeDocument(
+	state: EditorState,
+	format?: PptxSaveFormat,
+	roomSlides?: PptxSlide[],
+): Promise<Uint8Array> {
 	const handler = state.getHandler();
 	if (!handler) {
 		throw new Error('No presentation is loaded.');
@@ -288,7 +294,10 @@ async function serializeDocument(state: EditorState, format?: PptxSaveFormat): P
 					pending.text,
 				)
 			: null;
-	const slides = overlayPendingSlideText(state.renderedSlides, pending);
+	const sourceSlides = roomSlides
+		? buildSaveSlides(roomSlides, state.templateElementsBySlideId)
+		: state.renderedSlides;
+	const slides = overlayPendingSlideText(sourceSlides, pending);
 	return saveEditorDocument(
 		handler,
 		{ ...document, ...masterWrite, slides },

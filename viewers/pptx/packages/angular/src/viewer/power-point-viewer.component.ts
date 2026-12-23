@@ -2082,6 +2082,7 @@ export class PowerPointViewerComponent
 	private readonly remoteValueNotice = createRemoteValueNotifier();
 	protected readonly editor = inject(EditorStateService);
 	private readonly slidePackageClipboard = createSlidePackageClipboard({
+		getCollaborationDoc: () => this.collab.externalDoc(),
 		getSnapshot: () => {
 			const handler = this.loader.getHandler();
 			return handler
@@ -3631,6 +3632,7 @@ export class PowerPointViewerComponent
 		// component (canEdit, the host `content` input, the File ▸ Open override,
 		// the editor's slides + template elements, and the contentChange emitter).
 		this.fileIO.bind({
+			getCollaborationDoc: () => this.collab.externalDoc(),
 			// This callback selects the save source, not interaction permission.
 			canEdit: () => this.hasEditPermission() || this.collab.active(),
 			content: () => this.content(),

@@ -9,8 +9,15 @@
  * it draws.
  */
 
+import { markTextMediaSource, textMediaRoom } from '../../core/utils/text-media-provenance';
 import type { CollaborationMedia } from './collaboration-media';
-import { isLiteralText, isLocalOnlyUrl, mediaTokenId } from './collaboration-media-token';
+import {
+	isLiteralText,
+	isLocalOnlyUrl,
+	isMediaDisplayUrl,
+	mayContainMediaDisplayUrl,
+	mediaTokenId,
+} from './collaboration-media-token';
 
 /** Why a value from the room was left out, when the reader should be told. */
 export interface MediaValueIssue {
@@ -24,11 +31,13 @@ export function inboundString(
 	key: string,
 	value: string,
 	issues: MediaValueIssue[],
+	preserveSource?: boolean,
 ): string | undefined {
 	if (isLiteralText(key)) return value;
 	if (value.startsWith('ooxml-media:')) {
 		const id = mediaTokenId(value);
-		const resolved = id === undefined ? { missing: 'invalid' as const } : media.resolve(id);
+		const resolved =
+			id === undefined ? { missing: 'invalid' as const } : media.resolve(id, false, preserveSource);
 		if ('url' in resolved) {
 			return resolved.url;
 		}
@@ -41,7 +50,7 @@ export function inboundString(
 		}
 		return value;
 	}
-	if (isLocalOnlyUrl(value) && !media.ownsUrl(value)) {
+	if (isMediaDisplayUrl(value) || (isLocalOnlyUrl(value) && !media.ownsUrl(value))) {
 		issues.push({ field: key, reason: 'invalid' });
 		return undefined;
 	}
@@ -56,11 +65,11 @@ function needsInbound(media: CollaborationMedia, json: string): boolean {
 	return (
 		json.includes('"ooxml-media:') ||
 		json.includes('"blob:') ||
-		(media.sharesDataUrls() && json.includes('"data:'))
+		(json.includes('"data:') && (media.sharesDataUrls() || mayContainMediaDisplayUrl(json)))
 	);
 }
 
-/** `JSON.parse(json)` with every string passed through {@link inboundString}. */
+/** Hydrate nested JSON, retaining media identity across rebuilt objects and displaced array slots. */
 export function parseInbound(
 	media: CollaborationMedia | undefined,
 	json: string,
@@ -70,31 +79,40 @@ export function parseInbound(
 		return JSON.parse(json);
 	}
 	return JSON.parse(json, (key, value: unknown) =>
-		typeof value === 'string' ? inboundString(media, key, value, issues) : value,
+		typeof value === 'string' ? inboundString(media, key, value, issues, true) : value,
 	);
 }
 
-/** A copy of `value` with every string passed through {@link inboundString}. */
-export function mapInbound(
+/** Hydrate rich-text fields, retaining the exact wire source of each data display URL. */
+export function mapInboundText(
 	media: CollaborationMedia,
 	value: unknown,
 	issues: MediaValueIssue[],
 	key = '',
 ): unknown {
 	if (typeof value === 'string') {
-		return inboundString(media, key, value, issues);
+		return inboundString(media, key, value, issues, true);
 	}
 	if (Array.isArray(value)) {
-		return value.map((item) => mapInbound(media, item, issues, key));
+		return value.map((item) => mapInboundText(media, item, issues, key));
 	}
 	if (typeof value !== 'object' || value === null) {
 		return value;
 	}
 	const result: Record<string, unknown> = {};
 	for (const [field, item] of Object.entries(value)) {
-		const mapped = mapInbound(media, item, issues, field);
+		const mapped = mapInboundText(media, item, issues, field);
 		if (mapped !== undefined) {
 			result[field] = mapped;
+			if (
+				typeof item === 'string' &&
+				typeof mapped === 'string' &&
+				mapped.startsWith('data:') &&
+				!isLiteralText(field)
+			) {
+				const writer = media.dataUrlIds();
+				if (writer) markTextMediaSource(result, field, textMediaRoom(writer), mapped, item);
+			}
 		}
 	}
 	return result;

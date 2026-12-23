@@ -13,6 +13,8 @@
  * have equal `data:` URLs, so those belong to one document: its bridge maps them (DataUrlIds).
  */
 
+import { textMediaRoom, textMediaSource } from '../../core/utils/text-media-provenance';
+
 const TOKEN_PREFIX = 'ooxml-media:';
 const TOKEN = /^ooxml-media:([0-9a-f]{32})$/u;
 
@@ -21,7 +23,34 @@ const urlById = new Map<string, string>();
 let collecting: Set<string> | undefined;
 
 /** The media id a document shares a `data:` URL under, or `undefined` to write its text. */
-export type DataUrlIds = (url: string) => string | undefined;
+export type DataUrlIds = (
+	url: string,
+	previousId?: string,
+	preserveSource?: boolean,
+) => string | undefined;
+
+// A valid MIME parameter: it changes neither the underlying MIME type nor the base64 body.
+// A distinct URL survives DOM/editor reconstruction and structuredClone without model metadata.
+const DISPLAY_PARAMETER = 'ooxml-live-text';
+const DISPLAY_HEADER = new RegExp(
+	`^data:[^;,]+(?:;[^;,]+)*;${DISPLAY_PARAMETER}=[0-9a-f]{32};base64,`,
+	'iu',
+);
+
+export function isMediaDisplayUrl(url: string): boolean {
+	return DISPLAY_HEADER.test(url);
+}
+
+export function mediaDisplayUrl(url: string): string {
+	return url.replace(/;base64,/iu, `;${DISPLAY_PARAMETER}=${newMediaId()};base64,`);
+}
+
+const DISPLAY_MARKER = new RegExp(`;${DISPLAY_PARAMETER}=`, 'iu');
+
+/** Fast-path hint for JSON that may contain room-local display URLs. */
+export function mayContainMediaDisplayUrl(json: string): boolean {
+	return DISPLAY_MARKER.test(json);
+}
 
 // How the document being written shares `data:` URLs.
 let dataUrlIds: DataUrlIds | undefined;
@@ -101,15 +130,28 @@ export function isLiteralText(field?: string): boolean {
 }
 
 /** A page-local media URL becomes its token in the shared document. */
-export function sharedValue<T>(value: T, field?: string): T | string {
+export function sharedValue<T>(
+	value: T,
+	field?: string,
+	current?: unknown,
+	preserveSource?: boolean,
+): T | string {
 	if (typeof value !== 'string' || isLiteralText(field)) {
 		return value;
 	}
 	const text: string = value;
-	if (isLocalOnlyUrl(text)) {
-		return shareMediaUrl(text);
+	if (text.startsWith('blob:')) return shareMediaUrl(text);
+	if (!text.startsWith('data:')) return value;
+	// A display URL never supplies authored bytes, even after its room is closed or
+	// if a caller submits a copied model to a different room.
+	const isDisplay = isMediaDisplayUrl(text);
+	const id =
+		isDisplay || value !== current
+			? dataUrlIds?.(text, mediaTokenId(current), preserveSource)
+			: undefined;
+	if (isDisplay && id === undefined) {
+		throw new Error('Collaboration media belongs to a different or closed room');
 	}
-	const id = value.startsWith('data:') ? dataUrlIds?.(value) : undefined;
 	if (id === undefined) {
 		return value;
 	}
@@ -117,15 +159,70 @@ export function sharedValue<T>(value: T, field?: string): T | string {
 	return mediaToken(id);
 }
 
-const sharedReplacer = (key: string, value: unknown): unknown => sharedValue(value, key);
+const sharedReplacer = (key: string, value: unknown): unknown =>
+	sharedValue(value, key, undefined, true);
+
+/** Use the previous slot only as a fallback for data URLs that carry no room-local identity. */
+function preserveMediaData(current: string): (key: string, value: unknown) => unknown {
+	let previous: unknown;
+	try {
+		previous = JSON.parse(current);
+	} catch {
+		return sharedReplacer;
+	}
+	const parents = new WeakMap<object, Record<string, unknown>>();
+	let root = true;
+	return function (this: object, key, value) {
+		const before = root ? previous : parents.get(this)?.[key];
+		root = false;
+		if (typeof value === 'object' && value !== null) {
+			if (typeof before === 'object' && before !== null) {
+				parents.set(value, before as Record<string, unknown>);
+			} else {
+				parents.delete(value);
+			}
+		}
+		return sharedValue(value, key, before, true);
+	};
+}
 
 /** `JSON.stringify(value)`, with every page-local URL inside written as its token. */
-export function stringifyShared(value: unknown): string {
+export function stringifyShared(value: unknown, current?: unknown): string {
 	const json = JSON.stringify(value);
-	return json !== undefined &&
-		(json.includes('"blob:') || (dataUrlIds !== undefined && json.includes('"data:')))
-		? JSON.stringify(value, sharedReplacer)
-		: json;
+	if (json === undefined) return json;
+	const hasData =
+		json.includes('"data:') && (dataUrlIds !== undefined || mayContainMediaDisplayUrl(json));
+	if (!hasData && !json.includes('"blob:')) return json;
+	const replacer =
+		hasData && typeof current === 'string' && /"(?:data:|ooxml-media:)/u.test(current)
+			? preserveMediaData(current)
+			: sharedReplacer;
+	return JSON.stringify(value, replacer);
+}
+
+/** Encode a rich-text attribute, using only the source carried by its actual URL field. */
+export function stringifySharedText(value: unknown): string {
+	const ids = dataUrlIds;
+	const json = JSON.stringify(value);
+	if (
+		json === undefined ||
+		(!json.includes('"blob:') &&
+			!(json.includes('"data:') && (ids || mayContainMediaDisplayUrl(json))))
+	) {
+		return json;
+	}
+	const room = ids && textMediaRoom(ids);
+	return JSON.stringify(value, function (this: object, key, item: unknown) {
+		if (room && typeof item === 'string' && item.startsWith('data:')) {
+			const source = textMediaSource(this, key, item, room);
+			if (source !== undefined) {
+				const id = mediaTokenId(source);
+				if (id !== undefined) collecting?.add(id);
+				return source;
+			}
+		}
+		return sharedValue(item, key, undefined, true);
+	});
 }
 
 /**

@@ -121,7 +121,14 @@ export function useCollaboration(options: UseCollaborationOptions): UseCollabora
 		[liveDoc, historyReady],
 		([doc, ready], _previous, onCleanup) => {
 			if (options.history && doc && ready) {
-				onCleanup(bindCollaborationHistory(options.history, doc, collabModules.loadYjs));
+				onCleanup(
+					bindCollaborationHistory(
+						options.history,
+						doc,
+						collabModules.loadYjs,
+						activeCollaboration.value?.externalSession ? document.livePatcher : undefined,
+					),
+				);
 			}
 		},
 		{ immediate: true },

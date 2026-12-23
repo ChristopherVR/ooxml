@@ -1,3 +1,4 @@
+import type { RoomBaseline } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
@@ -13,7 +14,29 @@ let capturedObserve: ((events: unknown, tx: { origin?: unknown }) => void) | nul
 
 vi.mock(import('ooxml-ui/pptx'), async (importOriginal) => ({
 	...(await importOriginal()),
-	reconcileSlidesInYDoc: (...args: unknown[]) => reconcileSlidesInYDoc(...args),
+	createCollaborationSlidePublisher: (
+		_doc,
+		_factories,
+		_onError,
+		_origin,
+		baseline?: RoomBaseline,
+	) => ({
+		cancel() {},
+		hasUnsettledDraft: () => false,
+		publish(write: { slides: readonly PptxSlide[]; isCurrent(): boolean; onCommitted(): void }) {
+			if (!write.isCurrent()) return false;
+			const reconcile = (): void => {
+				reconcileSlidesInYDoc(write.slides);
+			};
+			if (baseline) {
+				if (!baseline.publish(write.slides, reconcile)) return false;
+			} else {
+				reconcile();
+			}
+			write.onCommitted();
+			return true;
+		},
+	}),
 	readSlidesFromYDoc: () => readSlidesFromYDoc(),
 	observeYDocSlides: (_doc: unknown, handler: typeof capturedObserve) => {
 		capturedObserve = handler;

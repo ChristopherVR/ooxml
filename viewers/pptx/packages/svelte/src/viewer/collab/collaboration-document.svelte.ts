@@ -9,10 +9,11 @@ import type {
 	YjsFactories,
 } from 'ooxml-ui/pptx';
 import {
-	configureCollaborationMedia,
+	configureViewerCollaborationMedia,
 	continueRoomValues,
 	createCollaborationLivePatcher,
 	createRoomBaseline,
+	createCollaborationSlidePublisher,
 	createRoomJoinTracker,
 	createSyncGate,
 	createWriteBackScheduler,
@@ -58,6 +59,8 @@ export class CollaborationDocument {
 	#applyingRemote = false;
 	readonly #baseline = createRoomBaseline();
 	#external: ExternalCollaborationReadiness | null = null;
+	#publisher: ReturnType<typeof createCollaborationSlidePublisher> | null = null;
+	#releaseMedia: (() => void) | undefined;
 	#unobserve: (() => void) | null = null;
 	readonly #writeBack = createWriteBackScheduler({
 		getYDoc: () => this.#doc,
@@ -80,14 +83,25 @@ export class CollaborationDocument {
 		this.#factories = factories;
 		// Before the room's slides are read or written.
 		continueRoomValues(doc, this.#deps.getSlides());
-		configureCollaborationMedia(doc, {
-			localMediaUrl: (path) => this.#deps.getMediaDataUrls?.().get(path),
-		});
+		this.#releaseMedia?.();
+		this.#releaseMedia = configureViewerCollaborationMedia(
+			doc,
+			(path) => this.#deps.getMediaDataUrls?.().get(path),
+			this.#config,
+		);
 		const config = this.#config;
 		if (!config) {
 			return;
 		}
 		if (config.externalSession) {
+			this.#publisher?.cancel();
+			this.#publisher = createCollaborationSlidePublisher(
+				doc,
+				factories,
+				(error) => config.hostMedia?.onWriteError(error),
+				this.livePatcher,
+				this.#baseline,
+			);
 			this.#external = observeExternalCollaborationReadiness(config.externalSession, {
 				gate: this.gate,
 				livePatcher: this.livePatcher,
@@ -109,7 +123,10 @@ export class CollaborationDocument {
 					}
 					this.flush();
 				},
-				onSuspend: () => this.#writeBack.cancel(),
+				onSuspend: () => {
+					this.#publisher?.cancel();
+					this.#writeBack.cancel();
+				},
 				onReadOnlyChange: (readOnly) => {
 					this.readOnly = readOnly;
 				},
@@ -137,8 +154,10 @@ export class CollaborationDocument {
 		};
 	}
 	#adopt(slides: PptxSlide[], collaborating = false): void {
+		const keepEdits = collaborating && !this.#publisher?.hasUnsettledDraft();
+		this.#publisher?.cancel();
 		const merge = this.#baseline.adopt(slides);
-		const shown = collaborating ? merge(this.#deps.getSlides()) : slides;
+		const shown = keepEdits ? merge(this.#deps.getSlides()) : slides;
 		this.#applyingRemote = true;
 		try {
 			this.#applyRoomSlides(shown);
@@ -167,7 +186,25 @@ export class CollaborationDocument {
 		if (!this.gate.isOpen() || (!this.#config?.externalSession && !this.#join.mayWrite())) {
 			return;
 		}
-		if (this.#config?.externalSession && !this.#config.externalSession.getSnapshot().synced) {
+		const config = this.#config;
+		const external = config?.externalSession;
+		if (external) {
+			if (!external.getSnapshot().synced || this.#applyingRemote || config.role === 'viewer')
+				return;
+			const serialized = JSON.stringify(slides);
+			this.#publisher?.publish({
+				slides,
+				isCurrent: () =>
+					this.#config === config &&
+					this.gate.isOpen() &&
+					external.getSnapshot().synced &&
+					!this.#applyingRemote &&
+					serialized === JSON.stringify(this.#deps.getSlides()),
+				onCommitted: () => {
+					this.#join.wrote();
+					this.#writeBack.schedule(config);
+				},
+			});
 			return;
 		}
 		const published = publishLocalSlides({
@@ -189,9 +226,13 @@ export class CollaborationDocument {
 	stop(): void {
 		this.#external?.();
 		this.#external = null;
+		this.#publisher?.cancel();
+		this.#publisher = null;
 		this.#unobserve?.();
 		this.#unobserve = null;
 		this.#writeBack.cancel();
+		this.#releaseMedia?.();
+		this.#releaseMedia = undefined;
 		this.writeBack = undefined;
 		this.gate.reset();
 		this.livePatcher.configure(null, null);

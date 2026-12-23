@@ -4,6 +4,10 @@ import {
 	deserializeSlidePackageClipboard,
 	SLIDE_PACKAGE_CLIPBOARD_MIME,
 } from 'ooxml-core/pptx';
+import * as Y from 'yjs';
+
+import { reconcileSlidesInYDoc } from './collaboration-reconcile';
+import { configureCollaborationMedia, readSlidesFromYDoc } from './collaboration-sync';
 import { createSlidePackageClipboard } from './slide-package-clipboard';
 import type { SlidePackageClipboardSnapshot } from './slide-package-clipboard';
 import { clearInPageSlidePackage, readInPageSlidePackage } from './slide-package-page-store';
@@ -156,6 +160,46 @@ describe('slide package system clipboard controller', () => {
 		controller.dispose();
 		current.handler.dispose();
 	});
+	it.each([false, true])(
+		'rejects paste across a strict room revision (reverted: %s)',
+		async (revert) => {
+			const clipboard = transport();
+			const current = await deck('Destination');
+			const doc = new Y.Doc();
+			const factories = {
+				createMap: () => new Y.Map(),
+				createArray: () => new Y.Array(),
+				createText: () => new Y.Text(),
+			};
+			configureCollaborationMedia(doc, { storage: 'host-only' });
+			reconcileSlidesInYDoc(current.slides, doc, factories);
+			const commit = vi.fn();
+			const controller = createSlidePackageClipboard({
+				getSnapshot: () => current,
+				getCollaborationDoc: () => doc,
+				commit,
+			});
+			try {
+				await controller.copy([0]);
+				const save = vi.spyOn(current.handler, 'save');
+				const originalRead = clipboard.read.getMockImplementation()!;
+				clipboard.read.mockImplementationOnce(async () => {
+					const [slide] = readSlidesFromYDoc(doc);
+					reconcileSlidesInYDoc([{ ...slide!, notes: 'Host notes' }], doc, factories);
+					if (revert) reconcileSlidesInYDoc([slide!], doc, factories);
+					return originalRead();
+				});
+				await expect(controller.paste(1)).rejects.toThrow('Presentation changed');
+				expect(save).not.toHaveBeenCalled();
+				expect(commit).not.toHaveBeenCalled();
+				expect(readSlidesFromYDoc(doc)[0]?.notes).toBe(revert ? undefined : 'Host notes');
+			} finally {
+				controller.dispose();
+				current.handler.dispose();
+				doc.destroy();
+			}
+		},
+	);
 	it('keeps the package in the page when the browser has no custom clipboard formats (Safari)', async () => {
 		const clipboard = transport();
 		vi.stubGlobal(

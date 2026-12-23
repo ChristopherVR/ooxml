@@ -15,6 +15,7 @@ import {
 	readSlidesFromYDoc,
 	reconcileSlidesInYDoc,
 	resolveCollaborationConfig,
+	YDOC_MEDIA_KEY,
 } from 'ooxml-ui/pptx';
 import { PptxHandler } from 'pptx-viewer-core';
 import type { PptxSlide } from 'pptx-viewer-core';
@@ -45,10 +46,12 @@ const PACKAGE_ROOM_HELPER = resolve(
 	process.cwd(),
 	'../../../../src/core/pptx/__tests__/helpers/package-collaboration.ts',
 );
-const { editableDeck, restorePackageRoom } = (await import(
+const { editableDeck, otherPixel, pixel, restorePackageRoom } = (await import(
 	/* @vite-ignore */ PACKAGE_ROOM_HELPER
 )) as {
 	editableDeck(count: number): Promise<Uint8Array>;
+	otherPixel: string;
+	pixel: string;
 	restorePackageRoom(): Promise<{
 		content: Uint8Array;
 		slide: PptxSlide;
@@ -723,6 +726,141 @@ describe('host-owned Vanilla collaboration', () => {
 			release();
 			await pending;
 			vi.unstubAllGlobals();
+			room.dispose();
+			container.remove();
+		}
+	});
+
+	it('waits for host storage before sharing an inserted picture or saving the deck', async () => {
+		const room = host(true);
+		const container = document.createElement('div');
+		document.body.appendChild(container);
+		const viewer = createPptxViewer(container, { editable: true });
+		const { handler, data } = await PptxHandler.create({ initialSlideCount: 1 });
+		const reopened = new PptxHandler();
+		let complete!: (reference: string) => void;
+		const storeMedia = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					complete = resolve;
+				}),
+		);
+		const onWriteError = vi.fn();
+		const imageData =
+			'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRz0AAAAASUVORK5CYII=';
+		try {
+			await viewer.loadFile(await handler.save(data.slides));
+			await viewer.startCollaboration({
+				...config(room.session),
+				hostMedia: { storeMedia, onWriteError },
+			});
+			await expect.poll(() => readSlidesFromYDoc(room.doc).length).toBe(1);
+			(viewer as PptxViewer).editor.getEditActions().insertElement({
+				id: 'inserted-picture',
+				type: 'image',
+				imageData,
+				x: 10,
+				y: 10,
+				width: 100,
+				height: 100,
+			});
+			await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+			expect(readSlidesFromYDoc(room.doc)[0].elements).not.toContainEqual(
+				expect.objectContaining({ id: 'inserted-picture' }),
+			);
+			await expect(viewer.getContent()).rejects.toThrow('not been shared');
+			complete('stored-picture');
+			await expect.poll(() => room.doc.getMap(YDOC_MEDIA_KEY).size).toBe(1);
+			const saved = await viewer.getContent();
+			const loaded = await reopened.load(Uint8Array.from(saved).buffer, {
+				eagerDecodeImages: true,
+				preferDataUrls: true,
+			});
+			expect(loaded.slides[0].elements).toContainEqual(expect.objectContaining({ imageData }));
+			expect(onWriteError).not.toHaveBeenCalled();
+		} finally {
+			viewer.destroy();
+			handler.dispose();
+			reopened.dispose();
+			room.doc.destroy();
+			container.remove();
+		}
+	});
+
+	it('keeps original package media and saves new hosted media in the same borrowed room', async () => {
+		const room = await restorePackageRoom();
+		const container = document.body.appendChild(document.createElement('div'));
+		const viewer = createPptxViewer(container, {
+			editable: true,
+			googleFonts: false,
+		}) as PptxViewer;
+		const reopened = new PptxHandler();
+		const bytes = Uint8Array.from(atob(pixel.split(',')[1]!), (char) => char.charCodeAt(0));
+		let complete!: (reference: string) => void;
+		const storeMedia = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					complete = resolve;
+				}),
+		);
+		const onWriteError = vi.fn();
+		try {
+			const original = Y.encodeStateAsUpdate(room.doc);
+			const packagePicture = room.slide.elements.find(({ type }) => type === 'picture');
+			expect(packagePicture).toMatchObject({ imagePath: expect.any(String) });
+			await viewer.startCollaboration({
+				...room.config,
+				role: 'collaborator',
+				hostMedia: { storeMedia, onWriteError },
+			});
+			await viewer.loadFile(room.content);
+			expect(viewer.getSlides()).toEqual([room.slide]);
+			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(original);
+			expect(storeMedia).not.toHaveBeenCalled();
+
+			viewer.editor.getEditActions().insertElement({
+				id: 'hosted-picture',
+				type: 'image',
+				imageData: pixel,
+				x: 10,
+				y: 10,
+				width: 100,
+				height: 100,
+			});
+			await vi.waitFor(() =>
+				expect(storeMedia).toHaveBeenCalledExactlyOnceWith({ bytes, type: 'image/png' }),
+			);
+			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(original);
+			await expect(viewer.getContent()).rejects.toThrow('not been shared');
+			complete('stored-picture');
+			const media = room.doc.getMap(YDOC_MEDIA_KEY);
+			await expect.poll(() => media.size).toBe(1);
+			expect(Array.from(media.values())).toEqual([
+				{ t: 'image/png', r: 'stored-picture', n: bytes.length },
+			]);
+			const [shared] = readSlidesFromYDoc(room.doc);
+			expect(shared.backgroundImagePath).toBe(room.slide.backgroundImagePath);
+			expect(shared.elements.find(({ id }) => id === packagePicture?.id)).toEqual(packagePicture);
+
+			const published = Y.encodeStateAsUpdate(room.doc);
+			const saved = await viewer.getContent();
+			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(published);
+			const loaded = await reopened.load(Uint8Array.from(saved).buffer, {
+				eagerDecodeImages: true,
+				preferDataUrls: true,
+			});
+			expect(loaded.slides).toHaveLength(1);
+			expect(loaded.slides[0].backgroundImage).toBe(pixel);
+			expect(loaded.slides[0].elements).toEqual(
+				expect.arrayContaining(
+					[otherPixel, pixel].map((imageData) => expect.objectContaining({ imageData })),
+				),
+			);
+			expect(storeMedia).toHaveBeenCalledOnce();
+			expect(onWriteError).not.toHaveBeenCalled();
+		} finally {
+			viewer.destroy();
+			reopened.dispose();
 			room.dispose();
 			container.remove();
 		}

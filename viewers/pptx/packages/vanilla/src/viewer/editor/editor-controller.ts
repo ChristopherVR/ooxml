@@ -97,6 +97,7 @@ export interface EditorControllerDeps {
 	isSharedSession?: (() => boolean) | undefined;
 	/** The rest of a deck that opened early, or `undefined` (`LoadingController`). */
 	whenDeckLoaded?: () => Promise<void> | undefined;
+	getRoomSlidesForSave?(): PptxSlide[] | undefined;
 	/** Host `storage` option: Save / Save As go to `storage.save()` instead of a download. */
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
 	getSourceName?(): string | undefined;
@@ -242,6 +243,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		getHandler: deps.getHandler,
 		isSharedSession: deps.isSharedSession,
 		whenDeckLoaded: deps.whenDeckLoaded,
+		getRoomSlidesForSave: deps.getRoomSlidesForSave,
 		onChange: deps.onChange,
 		onNotesUpdate: deps.onNotesUpdate,
 		onHistoryChange: () => updateToolbar(),

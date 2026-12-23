@@ -1,5 +1,5 @@
 import type {
-	CloudDocumentController,
+	CollaborationOutputTracker,
 	DeckSavePurpose,
 	InlineTextEditSnapshot,
 	MasterViewTarget,
@@ -137,7 +137,7 @@ export interface UseSerializeInput {
 	 */
 	purpose?: DeckSavePurpose;
 	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
-	trackOutput?: CloudDocumentController['track'] | undefined;
+	trackOutput?: CollaborationOutputTracker | undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -196,7 +196,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 	} = input;
 
 	const serialize = useCallback(
-		async (format?: PptxSaveFormat): Promise<Uint8Array | null> => {
+		async (format?: PptxSaveFormat, roomSlides?: PptxSlide[]): Promise<Uint8Array | null> => {
 			const handler = handlerRef.current;
 			if (!handler) {
 				return null;
@@ -214,13 +214,16 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 			const pendingEditText = read?.snapshot.text ?? inlineEditingTextRef.current;
 			const pendingSnapshot = read?.snapshot ?? inlineEditingSnapshotRef?.current;
 			const heldDeck = heldDeckRef?.current;
+			const localSlides = heldDeck?.slides ?? slides;
+			const activeSlideId = localSlides[activeSlideIndex]?.id;
 
 			const pending = overlayPendingInlineEdit(
 				{
-					slides: heldDeck?.slides ?? slides,
+					slides: roomSlides ?? localSlides,
 					templateElementsBySlideId:
 						heldDeck?.templateElementsBySlideId ?? templateElementsBySlideId,
-					activeSlideIndex,
+					activeSlideIndex:
+						roomSlides?.findIndex((slide) => slide.id === activeSlideId) ?? activeSlideIndex,
 					editTemplateMode,
 					masterViewTarget,
 					slideMasters,
@@ -233,7 +236,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 				transformCommittedText,
 			);
 			const slidesWithGuides = pending.slides.map((slide, idx) => {
-				if (idx !== activeSlideIndex) {
+				if (roomSlides || idx !== activeSlideIndex) {
 					return slide;
 				}
 				const pptxGuides = guides.map((g) => ({
@@ -321,7 +324,8 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 		],
 	);
 	return useCallback(
-		(format) => (trackOutput ? trackOutput(() => serialize(format)) : serialize(format)),
+		(format) =>
+			trackOutput ? trackOutput((roomSlides) => serialize(format, roomSlides)) : serialize(format),
 		[serialize, trackOutput],
 	);
 }

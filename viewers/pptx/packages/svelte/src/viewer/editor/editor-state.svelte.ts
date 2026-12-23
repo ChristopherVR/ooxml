@@ -1,5 +1,6 @@
 import type {
-	CloudDocumentController,
+	CollaborationOutputTracker,
+	YDocLike,
 	DeckSaveIntent,
 	ElementBoxPatch,
 	ElementClipboardPayload,
@@ -166,7 +167,8 @@ export class EditorState {
 	/** Whether the deck is open in a shared session; the viewer's collaboration wiring sets it. */
 	isSharedSession: () => boolean = () => false;
 	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
-	trackOutput?: CloudDocumentController['track'];
+	trackOutput?: CollaborationOutputTracker;
+	getExternalCollaborationDoc?: () => YDocLike | undefined;
 	inlineListController?: InlineListController;
 	cancelInlineListEdit?: () => void;
 	/**

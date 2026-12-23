@@ -50,6 +50,23 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 	return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
+it('passes the guarded room snapshot to the PPTX writer instead of local slides', async () => {
+	const { svc, destroy } = createService();
+	const { handler, data } = await PptxHandler.create({ initialSlideCount: 1 });
+	const reopened = new PptxHandler();
+	try {
+		await svc.load(toArrayBuffer(await handler.save(data.slides)));
+		svc.trackOutput = (write) => write([{ ...svc.slides()[0]!, notes: 'Room' }]);
+		const saved = await svc.getContent();
+		const parsed = await reopened.load(toArrayBuffer(saved));
+		expect(parsed.slides[0]?.notes).toBe('Room');
+	} finally {
+		reopened.dispose();
+		handler.dispose();
+		destroy();
+	}
+});
+
 describe('loadContentService document-property persistence', () => {
 	it('shares live save metadata while preserving empty-array and override conventions', () => {
 		const { svc, destroy } = createService();

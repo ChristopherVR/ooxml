@@ -52,7 +52,7 @@ import { rememberLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
 import {
 	inboundString,
-	mapInbound,
+	mapInboundText,
 	type MediaValueIssue,
 	parseInbound,
 } from './collaboration-media-values';
@@ -72,6 +72,7 @@ import type { TextSessionPositions } from './collaboration-text-session';
 import { inlineListBodyText } from './inline-list-body';
 import { segmentsToPlainText } from './notes-segments';
 import { safeIdToken } from '../../../opc/part-name';
+import { resourceKindAccepts } from '../../../opc/safe-resource-url';
 import { markReceived, shareModel } from '../../core/utils/shared-model';
 
 export * from './collaboration-assets';
@@ -402,6 +403,20 @@ export function sharedElementRecord(
 	return url === undefined ? rec : { ...rec, mediaData: url };
 }
 
+/** @internal The first wire map of each id, matching the room reader. */
+export function wireMapsById(value: unknown): ReadonlyMap<string, YMapLike> {
+	const maps = new Map<string, YMapLike>();
+	const array = value as YArrayLike | undefined;
+	if (typeof array?.toArray === 'function') {
+		for (const item of array.toArray()) {
+			const map = item as YMapLike | undefined;
+			const id = typeof map?.get === 'function' ? map.get('id') : undefined;
+			if (typeof id === 'string' && !maps.has(id)) maps.set(id, map!);
+		}
+	}
+	return maps;
+}
+
 export function writeElementToYMap(
 	element: PptxElement,
 	ymap: YMapLike,
@@ -410,6 +425,7 @@ export function writeElementToYMap(
 	media?: CollaborationMedia,
 	slideId?: string,
 	edits?: RoomEdits,
+	previous?: YMapLike,
 ): void {
 	const rec = sharedElementRecord(element, media);
 	for (const [key, value] of Object.entries(rec)) {
@@ -417,7 +433,7 @@ export function writeElementToYMap(
 			continue;
 		}
 		if (SCALAR_ELEMENT_KEYS.has(key)) {
-			ymap.set(key, sharedValue(value, key));
+			ymap.set(key, sharedValue(value, key, previous?.get(key)));
 		} else if (key === 'textSegments') {
 			if (Array.isArray(value)) {
 				const ytext = factories.createText();
@@ -426,14 +442,15 @@ export function writeElementToYMap(
 			}
 		} else if (COMPLEX_ELEMENT_FIELDS[key]) {
 			const name = COMPLEX_ELEMENT_FIELDS[key];
+			const next = stringifyShared(value, previous?.get(name));
 			if (edits && isLoggedKey(name)) {
-				edits.write(ymap, [slideId, element.id], name, stringifyShared(value), true);
+				edits.write(ymap, [slideId, element.id], name, next, true);
 			} else {
-				ymap.set(name, stringifyShared(value));
+				ymap.set(name, next);
 			}
 		}
 	}
-	writeAssetFields(rec.id as string, rec, ymap, assets, slideId);
+	writeAssetFields(rec.id as string, rec, ymap, assets, slideId, previous);
 }
 
 /** Pass the top-level string fields of `record` through {@link inboundString}. */
@@ -476,7 +493,7 @@ export function readElementFromYMap(
 		if (key === 'textBody') {
 			if (isYTextLike(value)) {
 				const segments = decodeTextBody(value);
-				element.textSegments = media ? mapInbound(media, segments, issues) : segments;
+				element.textSegments = media ? mapInboundText(media, segments, issues) : segments;
 			}
 		} else if (isAssetRefKey(key) || isAssetVersionKey(key) || isEditNoteKey(key)) {
 			// Ref pointers are resolved by readAssetFields below; version
@@ -541,11 +558,13 @@ function writeElements(
 	media: CollaborationMedia | undefined,
 	slideId: string,
 	edits?: RoomEdits,
+	previous?: unknown,
 ): YArrayLike {
 	const array = factories.createArray();
+	const wire = previous === undefined ? undefined : wireMapsById(previous);
 	for (const el of elements) {
 		const map = factories.createMap();
-		writeElementToYMap(el, map, factories, assets, media, slideId, edits);
+		writeElementToYMap(el, map, factories, assets, media, slideId, edits, wire?.get(el.id));
 		array.push([map]);
 	}
 	return array;
@@ -558,25 +577,48 @@ export function writeSlideToYMap(
 	assets: YMapLike,
 	media?: CollaborationMedia,
 	edits?: RoomEdits,
+	previous?: YMapLike,
 ): void {
 	const rec = slideFields(slide);
 	for (const key of SCALAR_SLIDE_KEYS) {
 		if (rec[key] !== undefined) {
-			ymap.set(key, sharedValue(rec[key], key));
+			ymap.set(key, sharedValue(rec[key], key, previous?.get(key)));
 		}
 	}
 	for (const [original, prefixed] of Object.entries(COMPLEX_SLIDE_FIELDS)) {
-		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original]);
+		const next =
+			rec[original] === undefined
+				? undefined
+				: stringifyShared(rec[original], previous?.get(prefixed));
 		if (edits && isLoggedKey(prefixed)) {
 			edits.write(ymap, [slide.id], prefixed, next, true);
 		} else if (next !== undefined) {
 			ymap.set(prefixed, next);
 		}
 	}
-	ymap.set('elements', writeElements(slide.elements, factories, assets, media, slide.id, edits));
+	ymap.set(
+		'elements',
+		writeElements(
+			slide.elements,
+			factories,
+			assets,
+			media,
+			slide.id,
+			edits,
+			previous?.get('elements'),
+		),
+	);
 	// Also when there are none: two people who each add the first one add to the same list.
 	// `edits` is about the slide's own elements, whose ids these may share.
-	const notesShapes = writeElements(slide.notesShapes ?? [], factories, assets, media, slide.id);
+	const notesShapes = writeElements(
+		slide.notesShapes ?? [],
+		factories,
+		assets,
+		media,
+		slide.id,
+		undefined,
+		previous?.get('notesShapes'),
+	);
 	ymap.set('notesShapes', notesShapes);
 }
 
@@ -706,6 +748,70 @@ export function readSlideFromYMap(
 // Y.Doc-level helpers
 // ---------------------------------------------------------------------------
 
+// Collect through the real serializer so new media fields, assets, and text attributes
+// are covered without maintaining a second list of fields or changing the room.
+const ignore = () => {};
+const discardMap: YMapLike = { get: () => undefined, set: ignore, delete: ignore, forEach: ignore };
+const discardFactories: YjsFactories = {
+	createMap: () => discardMap,
+	createArray: () => ({
+		length: 0,
+		get: () => undefined,
+		push: ignore,
+		delete: ignore,
+		insert: ignore,
+		toArray: () => [],
+		observe: ignore,
+		unobserve: ignore,
+		observeDeep: ignore,
+		unobserveDeep: ignore,
+	}),
+	createText: () => ({ insert: ignore, toDelta: () => [], toString: () => '' }),
+};
+
+/** @internal The media needed by a synchronous write to a host-only room. */
+export function collectHostMediaIds(
+	slides: readonly PptxSlide[],
+	ydoc: YDocLike,
+	media: CollaborationMedia,
+): Set<string> | undefined {
+	if (!media.requiresHostStorage()) return undefined;
+	const previous = wireMapsById(ydoc.getArray(YDOC_SLIDES_KEY));
+	const assets = getAssetsMap(ydoc);
+	const readOnlyAssets: YMapLike = { ...discardMap, get: (key) => assets.get(key) };
+	return collectSharedMedia(() => {
+		for (const slide of slides) {
+			writeSlideToYMap(
+				slide,
+				discardMap,
+				discardFactories,
+				readOnlyAssets,
+				media,
+				undefined,
+				previous.get(slide.id),
+			);
+		}
+	}, media.dataUrlIds());
+}
+
+/**
+ * Store the pending media for a deck before writing it to a host-only room. This
+ * never changes the room. When it resolves, recheck that the edit is still current
+ * before writing the same candidate slides; discard a stale candidate rather than
+ * reconciling its old state over concurrent edits. Rejects on cancellation or upload
+ * failure. Calling again retries failed uploads.
+ */
+export async function prepareSlidesForHostMedia(
+	slides: readonly PptxSlide[],
+	ydoc: YDocLike,
+	signal?: AbortSignal,
+): Promise<void> {
+	signal?.throwIfAborted();
+	const media = collaborationMedia(ydoc);
+	const ids = collectHostMediaIds(slides, ydoc, media);
+	if (ids) await media.prepareHosted(ids, signal);
+}
+
 /**
  * Replace the full slides array in the Y.Doc. Coarse: prefer
  * `reconcileSlidesInYDoc` for live editing; this remains suitable for
@@ -717,31 +823,37 @@ export function writeSlidesToYDoc(
 	factories: YjsFactories,
 	origin?: unknown,
 ): void {
-	notePublishing(ydoc, slides);
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const shared = collectSharedMedia(
 		() =>
 			ydoc.transact(() => {
+				const hosted = collectHostMediaIds(slides, ydoc, media);
+				if (hosted) media.assertHosted(hosted);
+				notePublishing(ydoc, slides);
+				if (hosted) media.publishHosted(hosted);
 				const arr = ydoc.getArray(YDOC_SLIDES_KEY);
-				if (arr.length > 0) {
-					arr.delete(0, arr.length);
-				}
+				const previous = wireMapsById(arr);
+				const replacement = slides.map((slide) => {
+					const map = factories.createMap();
+					writeSlideToYMap(slide, map, factories, assets, media, undefined, previous.get(slide.id));
+					return map;
+				});
+				if (arr.length > 0) arr.delete(0, arr.length);
 				roomEdits(ydoc).clear();
-				for (const slide of slides) {
-					const ymap = factories.createMap();
-					writeSlideToYMap(slide, ymap, factories, assets, media);
-					arr.push([ymap]);
-				}
+				arr.push(replacement);
 			}, origin),
 		media.dataUrlIds(),
 	);
 	void media.upload(shared, origin);
 }
 
-function readRoom(ydoc: YDocLike, values: RoomValues): PptxSlide[] {
+function readRoom(
+	ydoc: YDocLike,
+	values: RoomValues,
+	media = collaborationMedia(ydoc),
+): PptxSlide[] {
 	const assets = getAssetsMap(ydoc);
-	const media = collaborationMedia(ydoc);
 	const edits = roomEdits(ydoc);
 	const arr = ydoc.getArray(YDOC_SLIDES_KEY);
 	const slides: PptxSlide[] = [];
@@ -803,6 +915,43 @@ export const noteLocalText = (ydoc: YDocLike, delta: readonly DeltaOp[]): void =
 export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
 	const slides = readRoom(ydoc, valuesOfRoom(ydoc));
 	rememberLiveText(ydoc, slides);
+	return slides;
+}
+
+/**
+ * Read the current room for export with writer-ready shared media, regardless of how it
+ * is displayed. Resolving a token may start a host read; retry once the media has arrived.
+ * This does not wait for unpublished local edits. Commit those before preparing the export.
+ */
+export function readSlidesForExport(ydoc: YDocLike): PptxSlide[] {
+	const media = collaborationMedia(ydoc);
+	let unresolved = false;
+	const resolvedTypes = new Map<string, string>();
+	const slides = readRoom(ydoc, valuesOfRoom(ydoc), {
+		...media,
+		sharesDataUrls: () => false,
+		noteInlineDataUrl: ignore,
+		resolve(id) {
+			try {
+				const result = media.resolve(id, true);
+				if ('missing' in result) unresolved = true;
+				else if (result.type !== undefined) resolvedTypes.set(result.url, result.type);
+				return result;
+			} catch (error) {
+				// A failed conversion in a complex field must not be silently skipped.
+				unresolved = true;
+				throw error;
+			}
+		},
+		accepts(url, kind) {
+			const type = typeof url === 'string' ? resolvedTypes.get(url) : undefined;
+			if (type === undefined) return media.accepts(url, kind);
+			const accepted = resourceKindAccepts(kind, type);
+			if (!accepted) unresolved = true;
+			return accepted;
+		},
+	});
+	if (unresolved) throw new Error('Collaboration media is not ready for export');
 	return slides;
 }
 

@@ -12,6 +12,7 @@ import {
 } from '../core/utils/baked-picture-effects';
 import { isSharedSlide } from '../core/utils/shared-model';
 import type { PptxPdfMetafileContext } from './metafile-pictures';
+import { pptxPdfPictureKind } from './picture-mime';
 
 export { backgroundTiles } from './background-tiles';
 export { inlineMetafiles } from './metafile-pictures';
@@ -130,17 +131,15 @@ export function presentationPictures(
 		current: string | undefined,
 		size: { width: number; height: number } = { width: 960, height: 540 },
 	) {
-		if (current && /^data:image\/(?:png|jpe?g);base64,/i.test(current)) return current;
-		if (current) {
-			const legacyData = /^data:image\/(?:bmp|x-ms-bmp|tiff?|gif);base64,/i.exec(current);
-			if (legacyData && current.length <= 16 * 1024 * 1024) {
-				try {
-					const decoded = decodeBase64(current.slice(legacyData[0].length));
-					const resource = decoded && (await decodePptxPictureBytes(decoded));
-					if (resource) return register(resource);
-				} catch {
-					// Fall through to path loader.
-				}
+		const kind = pptxPdfPictureKind(current);
+		if (kind === 'direct') return current;
+		if (kind === 'legacy' && current && current.length <= 16 * 1024 * 1024) {
+			try {
+				const decoded = decodeBase64(current.slice(current.indexOf(',') + 1));
+				const resource = decoded && (await decodePptxPictureBytes(decoded));
+				if (resource) return register(resource);
+			} catch {
+				// Fall through to path loader.
 			}
 		}
 		if (!load || !path) return current;

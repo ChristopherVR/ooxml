@@ -174,9 +174,11 @@ export function attachCollaborationInlineEditor(
 		controller?.dispose();
 		root.replaceChildren(...prepared.children);
 		painted = prepared;
+		const applyFormat = () => applyInput({ from: 0, to: 0 });
 		controller = attachInlineListController(root, prepared.seed, {
 			isCurrent: () => !disposed,
-			onFormat: () => applyInput({ from: 0, to: 0 }),
+			onFormat: applyFormat,
+			onIndent: applyFormat,
 		});
 		const captured = readInlineListNativeSnapshot(prepared.seed, root);
 		if (

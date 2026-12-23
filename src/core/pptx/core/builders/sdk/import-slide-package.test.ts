@@ -45,6 +45,26 @@ it('allocates master and layout native IDs independently across repeated imports
 });
 
 describe('cross-deck package slide import', () => {
+	it('does not allocate an imported slide path that would collide with a live destination id', async () => {
+		const destination = await deck('Destination', '#112233');
+		const source = await deck('Imported', '#ABCDEF');
+		const result = await importSlidePackage(destination, source, {
+			insertAt: 0,
+			reservedSlidePaths: ['ppt/slides/slide2.xml'],
+		});
+		expect(result.slidePaths).toEqual(['ppt/slides/slide3.xml']);
+		const handler = new PptxHandler();
+		try {
+			const loaded = await handler.load(arrayBuffer(result.bytes));
+			expect(loaded.slides.map(({ id }) => id)).toEqual([
+				'ppt/slides/slide3.xml',
+				'ppt/slides/slide1.xml',
+			]);
+		} finally {
+			handler.dispose();
+		}
+	});
+
 	it('retains independent master themes, notes, native IDs and opaque source XML after save/reopen', async () => {
 		const destination = await deck('Destination', '#112233');
 		const source = await deck('Imported', '#ABCDEF', 'Source speaker notes');

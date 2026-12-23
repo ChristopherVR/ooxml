@@ -239,6 +239,24 @@ describe('SVG picture source crop', () => {
 		expect(svg).toContain(`href="data:image/bmp;base64,${bitmap.toString('base64')}"`);
 	});
 
+	it('tiles a parameterized BMP background without changing the image href', () => {
+		const backgroundImage = `data:image/bmp;name=background.bmp;base64,${bitmap.toString('base64')}`;
+		const svg = SvgExporter.exportSlide(
+			{
+				id: 'slide1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [],
+				backgroundImage,
+				backgroundImageProperties: { tileScaleX: 2, tileScaleY: 3 },
+			},
+			200,
+			100,
+		);
+		expect(svg).toContain('width="6" height="6" patternUnits="userSpaceOnUse"');
+		expect(svg).toContain(`href="${backgroundImage}"`);
+	});
+
 	it('leaves a truncated BMP background on the non-tiled fallback', async () => {
 		const deck = await savedPictureBackground(
 			'<a:tile sx="100000"/>',

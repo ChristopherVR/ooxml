@@ -8,12 +8,12 @@
  * service stays within the repo's per-file size budget.
  */
 
-import { createWriteBackScheduler, readSlidesFromYDoc } from 'ooxml-ui/pptx';
+import { createWriteBackScheduler, readCollaborationSlidesForSave } from 'ooxml-ui/pptx';
 import type { CollaborationConfig, CollaborationState, YDocLike } from 'ooxml-ui/pptx';
 
 type CollaborationWriteBackState = NonNullable<CollaborationState['writeBack']>;
 import { PptxHandler } from 'pptx-viewer-core';
-import type { PptxHandlerSaveOptions, PptxSlide } from 'pptx-viewer-core';
+import type { PptxHandlerSaveOptions } from 'pptx-viewer-core';
 
 import { buildSaveSlides } from './template-mode';
 import type { TemplateElementsBySlideId } from './template-mode';
@@ -40,7 +40,7 @@ export async function serializeWriteBack(
 	if (!isCurrent()) {
 		throw new Error('Collaboration session changed during serialization');
 	}
-	const slides = buildSaveSlides(readSlidesFromYDoc(ydoc) as PptxSlide[], templateElements);
+	const slides = buildSaveSlides(readCollaborationSlidesForSave(ydoc), templateElements);
 	return handler.save(slides, { ...saveOptions, sharedSession: true });
 }
 

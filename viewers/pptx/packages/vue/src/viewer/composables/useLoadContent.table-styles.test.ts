@@ -16,7 +16,7 @@ import type {
 	PptxSlide,
 } from 'pptx-viewer-core';
 import { PptxHandler as RealPptxHandler } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
 
 import { useLoadContent } from './useLoadContent';
@@ -57,6 +57,30 @@ function recordingHandler(): { handler: PptxHandler; seen: PptxHandlerSaveOption
 const STYLE_MAP: ParsedTableStyleMap = {
 	'{guid}': { styleId: '{guid}', styleName: 'Edited' },
 };
+
+it('passes the guarded room snapshot to the PPTX writer instead of local slides', async () => {
+	const scope = effectScope();
+	const bytes = await newDeckBytes();
+	try {
+		await scope.run(async () => {
+			let roomSlides: PptxSlide[] = [];
+			const deck = useLoadContent(() => bytes, { trackOutput: (write) => write(roomSlides) });
+			await settle(deck);
+			roomSlides = [{ ...deck.slides.value[0]!, notes: 'Room' }];
+			const save = vi.fn(async (_slides: PptxSlide[]) => new Uint8Array([1]));
+			const handler = deck.handler.value!;
+			const spy = vi.spyOn(handler, 'save').mockImplementation(save);
+			try {
+				await deck.getContent();
+				expect(save.mock.calls[0]?.[0]).toMatchObject([{ notes: 'Room' }]);
+			} finally {
+				spy.mockRestore();
+			}
+		});
+	} finally {
+		scope.stop();
+	}
+});
 
 describe('table style editor edits reach the save call', () => {
 	it('forwards tableStyleMap/tableStylesDefaultId/tableStylesToDelete into saveOptions', async () => {

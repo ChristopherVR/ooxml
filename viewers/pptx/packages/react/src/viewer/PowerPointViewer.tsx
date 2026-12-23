@@ -33,6 +33,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	createCloudDocumentController,
+	trackCollaborationSave,
 	createSaveProgressController,
 	createSlidePackageClipboard,
 	applyAutoCorrectToEdit,
@@ -1270,6 +1271,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		const onSaveErrorRef = useRef(onSaveError);
 		onSaveErrorRef.current = onSaveError;
 
+		const externalSession = collaboration?.externalSession;
+		const trackOutput = useMemo(
+			() => trackCollaborationSave(cloudDocument.track, () => externalSession?.doc),
+			[cloudDocument, externalSession],
+		);
 		// ── Integration (pointers, lifecycle, I/O, annotations, etc.) ─
 		const {
 			exportHandlers: rawExportHandlers,
@@ -1312,7 +1318,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			storage,
 			cloudDocument,
 			ownFileName: cloudFile || documentKey ? fileName : undefined,
-			trackOutput: cloudDocument.track,
+			trackOutput,
 			// The host persisted the current revision: its work is in the file, so the recovery
 			// copy goes unless Options > Save asks to keep the last AutoRecover version.
 			discardRecoveryOnHostSave: () => {
@@ -1419,6 +1425,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// ── Ribbon style galleries + group/control customisation ──────
 		const slidePackageClipboardRef = useRef<SlidePackageClipboard | null>(null);
 		const slidePackageHost = {
+			getCollaborationDoc: () => externalSession?.doc,
 			getSnapshot: () =>
 				handlerRef.current
 					? {

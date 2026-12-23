@@ -78,6 +78,7 @@ export interface EditorOpsDeps {
 	isSharedSession?: (() => boolean) | undefined;
 	/** The rest of a deck that opened early, or `undefined` (`LoadingController`). */
 	whenDeckLoaded?: () => Promise<void> | undefined;
+	getRoomSlidesForSave?: (() => PptxSlide[] | undefined) | undefined;
 	/** Host `onChange` callback: fired after every committed mutation. */
 	onChange?: () => void;
 	/** Host `onNotesUpdate` callback: the new text after a speaker-notes edit lands. */
@@ -682,6 +683,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			if (waiting) {
 				await waiting;
 			}
+			const roomSlides = deps.getRoomSlidesForSave?.();
 			const handler = deps.getHandler();
 			if (!handler) {
 				throw new Error('No presentation is loaded.');
@@ -705,7 +707,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 						)
 					: null;
 			const slides = overlayPendingSlideText(
-				buildSaveSlides(state.slides, state.templateElementsBySlideId),
+				buildSaveSlides(roomSlides ?? state.slides, state.templateElementsBySlideId),
 				pending,
 				pendingText,
 			);

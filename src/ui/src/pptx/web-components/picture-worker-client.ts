@@ -1,19 +1,21 @@
 import { MAX_PICTURE_EDIT_BYTES, readPictureRasterHeader } from 'ooxml-core/pptx';
+import { pictureRasterDataMime } from './picture-raster-data-url';
 import type { PictureWorkerRequest, PictureWorkerResult } from './picture-worker-protocol';
 
 function decodeRasterDataUrl(url: string): Blob | undefined {
-	const match = /^data:(image\/(?:png|jpe?g|gif|bmp|webp));base64,/iu.exec(url);
-	if (!match) return undefined;
-	if (url.length > Math.ceil(MAX_PICTURE_EDIT_BYTES / 3) * 4 + 32) {
+	const mime = pictureRasterDataMime(url);
+	if (!mime) return undefined;
+	const payloadStart = url.indexOf(',') + 1;
+	if (url.length - payloadStart > Math.ceil(MAX_PICTURE_EDIT_BYTES / 3) * 4) {
 		throw new Error('Picture exceeds the byte limit');
 	}
-	const binary = atob(url.slice(match[0].length));
+	const binary = atob(url.slice(payloadStart));
 	if (binary.length > MAX_PICTURE_EDIT_BYTES) {
 		throw new Error('Picture exceeds the byte limit');
 	}
 	const bytes = new Uint8Array(binary.length);
 	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return new Blob([bytes], { type: match[1]!.toLowerCase() });
+	return new Blob([bytes], { type: mime });
 }
 
 /** Only local URLs minted for file content are accepted. */

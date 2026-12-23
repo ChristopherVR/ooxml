@@ -1,9 +1,9 @@
 import JSZip from 'jszip';
 import { describe, it, expect } from 'vitest';
 
-import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder';
-import { PptxHandler } from '../../core/PptxHandler';
 import type { OlePptxElement } from '../../core/types/elements';
+import { parseDataUrlToBytes } from '../../core/utils/data-url-utils';
+import { oleBytesToDataUrl, PptxHandler, PresentationBuilder } from '../../index';
 
 /**
  * Phase 3 Stream A — CH-H1 regression test.
@@ -42,6 +42,44 @@ describe('oLE element save round-trip (CH-H1)', () => {
 		expect(slideXml).toContain('p:oleObj');
 		expect(slideXml).toContain('Excel.Sheet.12');
 	});
+
+	it.each(['application/x-project-data', 'application/x-project~data'])(
+		'saves and reopens a standalone Packager attachment with MIME type %s',
+		async (mime) => {
+			const payload = Uint8Array.of(0, 255, 128);
+			const { handler, data, createSlide } = await PresentationBuilder.create();
+			const ole: OlePptxElement = {
+				id: 'embedded-custom-data',
+				type: 'ole',
+				x: 20,
+				y: 30,
+				width: 120,
+				height: 80,
+				oleProgId: 'Package',
+				oleEmbeddedFileName: 'payload.bin',
+				oleEmbeddedMimeType: mime,
+				oleEmbeddedData: oleBytesToDataUrl(payload, mime),
+			};
+			data.slides.push(createSlide('Blank').addElement(ole).build());
+
+			const saved = await handler.save(data.slides);
+			const zip = await JSZip.loadAsync(saved);
+			const part = 'ppt/embeddings/oleObject1.bin';
+			expect(await zip.file(part)?.async('uint8array')).toEqual(payload);
+			expect(await zip.file('[Content_Types].xml')?.async('string')).toContain(
+				`PartName="/${part}" ContentType="${mime}"`,
+			);
+
+			const reloaded = await new PptxHandler().load(saved.buffer as ArrayBuffer);
+			const attachment = reloaded.slides[0]?.elements.find((el) => el.type === 'ole');
+			expect(attachment).toMatchObject({
+				oleProgId: 'Package',
+				oleTarget: expect.stringContaining('oleObject1.bin'),
+				oleEmbeddedByteSize: payload.length,
+			});
+			expect(parseDataUrlToBytes(attachment?.oleEmbeddedData ?? '')?.bytes).toEqual(payload);
+		},
+	);
 
 	it('refuses to save an SDK object with neither a payload nor a relationship', async () => {
 		const { handler, data, createSlide } = await PresentationBuilder.create();

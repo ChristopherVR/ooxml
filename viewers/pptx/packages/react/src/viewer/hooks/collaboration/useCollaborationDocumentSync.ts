@@ -76,12 +76,18 @@ export function useCollaborationDocumentSync(input: CollaborationDocumentSyncInp
 	});
 	// The history object is rebuilt every render; its attach function is the stable identity.
 	const attachCollaboration = history?.attachCollaboration;
+	const localOrigin = config?.externalSession ? state.livePatcher : undefined;
 	useEffect(() => {
 		if (!attachCollaboration || !doc || !historyReady) {
 			return;
 		}
-		return bindCollaborationHistory({ attachCollaboration }, doc, collabModules.loadYjs);
-	}, [attachCollaboration, doc, historyReady]);
+		return bindCollaborationHistory(
+			{ attachCollaboration },
+			doc,
+			collabModules.loadYjs,
+			localOrigin,
+		);
+	}, [attachCollaboration, doc, historyReady, localOrigin]);
 	useYjsDocumentSync({
 		...state,
 		doc: collaboration?.doc ?? null,

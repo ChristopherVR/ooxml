@@ -13,6 +13,7 @@ import { relativePartTarget } from './clone-part-graph';
 import { ensureRelationship } from './package';
 import { RELATIONSHIP_TYPES } from './relationship-types';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from './relationships';
+import { parseDataUrlHeader } from './safe-resource-url';
 import { declaredEntrySize } from './zip-limits';
 
 /** Raster and vector picture formats a DrawingML `a:blip` may name, by file extension. */
@@ -51,11 +52,11 @@ const EXTENSION_OF: Readonly<Record<string, string>> = {
 
 /** Decodes a base64 `data:image/...` URL; undefined for any other URL or picture type. */
 export function decodeImageDataUrl(url: string): PackageImage | undefined {
-	const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]*)$/u.exec(url);
-	const extension = match && EXTENSION_OF[match[1]!.toLowerCase()];
-	if (!match || !extension) return undefined;
+	const header = parseDataUrlHeader(url);
+	const extension = header?.base64 && EXTENSION_OF[header.mime];
+	if (!extension) return undefined;
 	try {
-		const binary = atob(match[2]!.replace(/\s/gu, ''));
+		const binary = atob(url.slice(url.indexOf(',') + 1).replace(/\s/gu, ''));
 		const bytes = new Uint8Array(binary.length);
 		for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 		return bytes.length ? { bytes, extension } : undefined;

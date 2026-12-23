@@ -183,6 +183,8 @@ const viewer = createPptxViewer(container, {
 
 ## 协作 {#collaboration}
 
+对于宿主提供的会话，可在 `CollaborationConfig` 中设置 [`hostMedia`](/zh/guide/host-owned-collaboration) 来启用仅宿主存储。
+
 | 选项            | 类型                 | 默认值 | 说明                                                                                                                                                                                                                                                                                                                 |
 | --------------- | -------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collaboration` | `CollaborationInput` | -      | 立即启动实时协作会话，使用 Yjs 配合 y-websocket 或无服务器的 y-webrtc：可以是旧版 `CollaborationConfig`，也可以是共享的 `CollaborationOptions`。`role: 'viewer'` 配置会强制只读。 如需从基础 PPTX 加载图片，请参阅[启用方法与加载限制](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)。 |

@@ -1,5 +1,9 @@
 import type { CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
-import { createRoomBaseline, reconcileSlidesInYDoc, readSlidesFromYDoc } from 'ooxml-ui/pptx';
+import {
+	createCollaborationSlidePublisher,
+	createRoomBaseline,
+	readSlidesFromYDoc,
+} from 'ooxml-ui/pptx';
 /**
  * collaboration-slides-sync.ts: local<->remote slide synchronization for the
  * vanilla viewer's collaboration session.
@@ -26,6 +30,8 @@ export interface SlidesSync {
 		factories: YjsFactories | null,
 		config: CollaborationConfig | null,
 		publishSuppressed: boolean,
+		canPublish?: () => boolean,
+		origin?: unknown,
 	): boolean;
 	/**
 	 * Apply the doc's current slides into the store (skips an empty/unsynced
@@ -46,6 +52,8 @@ export interface SlidesSync {
 	adoptSlides(slides: PptxSlide[], config: CollaborationConfig, collaborating?: boolean): void;
 	/** Whether a remote apply is currently in flight (observer re-entrancy guard). */
 	isApplyingRemote(): boolean;
+	/** Cancel pending strict media publication without changing the last accepted baseline. */
+	cancelPending(): void;
 	/** Clear echo-dedupe/re-entrancy state (session teardown). */
 	reset(): void;
 }
@@ -57,24 +65,40 @@ export function createSlidesSync(
 ): SlidesSync {
 	const baseline = createRoomBaseline();
 	let applyingRemote = false;
+	let activeDoc: YDocLike | null = null;
+	let publisher: ReturnType<typeof createCollaborationSlidePublisher> | null = null;
 
 	function flushLocalSlides(
 		ydoc: YDocLike | null,
 		factories: YjsFactories | null,
 		config: CollaborationConfig | null,
 		publishSuppressed: boolean,
+		canPublish = () => true,
+		origin?: unknown,
 	): boolean {
 		if (!ydoc || !factories || applyingRemote || publishSuppressed) {
 			return false;
 		}
 		const slides = store.get().slides;
-		if (!baseline.publish(slides, () => reconcileSlidesInYDoc(slides, ydoc, factories))) {
-			return false;
+		if (activeDoc !== ydoc || !publisher) {
+			publisher?.cancel();
+			activeDoc = ydoc;
+			publisher = createCollaborationSlidePublisher(
+				ydoc,
+				factories,
+				(error) => config?.hostMedia?.onWriteError(error),
+				origin,
+				baseline,
+			);
 		}
-		if (config) {
-			scheduleWriteBack(config);
-		}
-		return true;
+		return publisher.publish({
+			slides,
+			isCurrent: () =>
+				activeDoc === ydoc && !applyingRemote && store.get().slides === slides && canPublish(),
+			onCommitted: () => {
+				if (config) scheduleWriteBack(config);
+			},
+		});
 	}
 
 	function applyRemoteSlides(
@@ -98,9 +122,11 @@ export function createSlidesSync(
 		config: CollaborationConfig,
 		collaborating = false,
 	): void {
+		const keepEdits = collaborating && !publisher?.hasUnsettledDraft();
+		publisher?.cancel();
 		const merge = baseline.adopt(remote);
 		const held = store.get().heldDeck;
-		const shown = collaborating ? merge(held?.slides ?? store.get().slides) : remote;
+		const shown = keepEdits ? merge(held?.slides ?? store.get().slides) : remote;
 		applyingRemote = true;
 		try {
 			held?.adopt({ slides: shown });
@@ -118,6 +144,9 @@ export function createSlidesSync(
 	}
 
 	function reset(): void {
+		publisher?.cancel();
+		publisher = null;
+		activeDoc = null;
 		baseline.reset();
 		applyingRemote = false;
 	}
@@ -127,6 +156,7 @@ export function createSlidesSync(
 		applyRemoteSlides,
 		adoptSlides,
 		isApplyingRemote: () => applyingRemote,
+		cancelPending: () => publisher?.cancel(),
 		reset,
 	};
 }

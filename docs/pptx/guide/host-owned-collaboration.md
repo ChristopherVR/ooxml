@@ -237,8 +237,7 @@ configureCollaborationMedia(doc, {
 	// may read it.
 	loadMedia: async (reference) =>
 		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
-	// Optional: show read media through data: URLs, for a content security policy that does not
-	// let the page read its own blob: URLs back (saving the deck reads them).
+	// Optional: display room media through data: URLs rather than blob: URLs.
 	preferDataUrls: true,
 });
 ```
@@ -266,6 +265,59 @@ only your check keeps files of other decks out of this one.
 If `storeMedia` rejects or returns nothing, the bytes go in the room as before. While it runs, the
 slide already holds the file's token: if the page closes before `storeMedia` finishes, no
 participant can show that file. Wait for running uploads before you close the viewer.
+
+For integrations that prepare edits before writing them, use `storage: 'host-only'`
+with `storeMedia` and `loadMedia`. Before calling `writeSlidesToYDoc` or `reconcileSlidesInYDoc`,
+await `prepareSlidesForHostMedia(candidateSlides, doc, signal)`. It uploads new media but writes
+nothing to the shared document. Check that the edit is still current after the await. Write the
+same candidate in the usual synchronous write path; the new media references and slides are then
+committed together. Unprepared writes are rejected without replacing the old slides. There is no
+inline fallback on upload failure. `storeMedia` must resolve only after the reference is durable
+and readable by other authorized participants.
+
+Keep failed or cancelled edits out of the room. Retry by preparing the edit again, not by writing a
+stale candidate over edits that arrived in the meantime. An abort stops publication, not an upload
+already running in host storage. Existing inline room media remains readable and is not migrated.
+
+For a built-in viewer with a borrowed session, set `hostMedia` on the viewer's `collaboration`
+configuration instead of preparing each command yourself:
+
+```ts
+const collaboration = {
+	...roomConfig,
+	externalSession,
+	hostMedia: { storeMedia, loadMedia, onWriteError: showSaveError },
+};
+```
+
+The viewer stages new media for insertion, paste and replacement. If storage rejects, the room
+retains its last accepted slides and `onWriteError` receives the error. A newer local edit or an
+incoming room edit can supersede the pending write; loading an existing picture does not. Closing
+the session or losing readiness cancels pending publication. Detaching releases the viewer's
+callbacks without clearing any separate media policy installed by the host in the core.
+
+Use `packageBackedMedia` and `hostMedia` together to keep original media in the attached PPTX
+and store newly added or replaced media through the host. The viewer does not upload existing
+package media again. Keep the matching backing PPTX attached for Save.
+
+`hostMedia.preferDataUrls` can still be used with a data-URL content policy. Display URLs for
+media tokens in rich text and nested slide data (such as table cells and group contents) are
+room-local, even when the bytes match inline media or another token. Keep those URLs unchanged
+when editing or copying within the same room. Splitting a run or reordering nested content keeps
+its media source. Use the export snapshot for standalone embedded data.
+
+PowerPoint Save serializes a hydrated snapshot of the shared slides, and refuses while a local
+media edit is pending or has failed, or while a referenced file cannot be read. Reuse Slides and
+slide-package paste also require a media-ready destination. They keep the destination's existing
+media references and stage only media from the imported slides. If a read is pending or an upload
+fails, the command rejects without changing the open deck or the room. Retry after the read
+completes or storage is available. Every participant needs a `loadMedia` implementation that
+checks both room ownership of the reference and the participant's authority to read it.
+
+After pending local edits are committed, use `readSlidesForExport(doc)` for a host export of the
+current room. Shared media is given to the PPTX writer as embedded data regardless of the display
+URL setting. The export reports unresolved media rather than saving blank pictures. If a host read
+is still pending, retry after the media observer reports its arrival.
 
 ## Trying the demos
 

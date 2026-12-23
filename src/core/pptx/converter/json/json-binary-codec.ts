@@ -14,6 +14,8 @@
  *   `data:` URLs already stored as strings, e.g. `imageData`/`mediaData`).
  */
 
+import { parseDataUrlHeader } from '../../../opc/safe-resource-url';
+
 /** Tag key used for encoded byte arrays. */
 const BYTES_TAG = '$bytes';
 
@@ -57,8 +59,6 @@ export function base64ToBytes(base64: string): Uint8Array {
 	return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }
 
-const BASE64_DATA_URL_PATTERN = /^data:[^;,]+;base64,/;
-
 /**
  * Approximate decoded byte size of a base64 payload of `length` characters.
  */
@@ -71,10 +71,9 @@ function accountString(value: string, stats: JsonAssetAccumulator | undefined): 
 	if (!stats) {
 		return;
 	}
-	const match = BASE64_DATA_URL_PATTERN.exec(value);
-	if (match) {
+	if (parseDataUrlHeader(value)?.base64) {
 		stats.count += 1;
-		stats.totalBytes += base64PayloadBytes(value.length - match[0].length);
+		stats.totalBytes += base64PayloadBytes(value.length - value.indexOf(',') - 1);
 	}
 }
 

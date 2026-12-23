@@ -17,13 +17,20 @@ const NOTICE_DELAY_MS = 250;
 interface Request {
 	readonly reference: string;
 	readonly type: string;
+	readonly entry: unknown;
+	readonly revision: number;
 }
 
 export interface HostMediaReader {
 	/** Read through `loader` from now on; files that could not be read are tried again. */
 	setLoader: (loader: HostMediaLoader | undefined) => void;
 	/** Ask for media `id`, and say whether it is on its way. */
-	request: (id: string, reference: string, type: string) => 'pending' | 'unreadable';
+	request: (
+		id: string,
+		reference: string,
+		type: string,
+		entry: unknown,
+	) => 'pending' | 'unreadable';
 	dispose: () => void;
 }
 
@@ -36,10 +43,10 @@ export function createHostMediaReader(
 	onChange: () => void,
 ): HostMediaReader {
 	const queue = new Map<string, Request>();
-	const active = new Set<string>();
-	// The reference each unreadable file was last tried under.
-	const unreadable = new Map<string, string>();
+	const active = new Map<string, Request>();
+	const unreadable = new Map<string, unknown>();
 	let loader: HostMediaLoader | undefined;
+	let revision = 0;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let disposed = false;
 
@@ -60,10 +67,12 @@ export function createHostMediaReader(
 		if (disposed) {
 			return;
 		}
-		if (bytes instanceof Uint8Array && bytes.length > 0) {
-			onLoaded(id, bytes, request);
-		} else if (from === loader) {
-			unreadable.set(id, request.reference);
+		if (request.revision === revision) {
+			if (bytes instanceof Uint8Array && bytes.length > 0) {
+				onLoaded(id, bytes, request);
+			} else {
+				unreadable.set(id, request.entry);
+			}
 		}
 		pump();
 		if (active.size === 0) {
@@ -78,33 +87,40 @@ export function createHostMediaReader(
 			if (!loader || active.size >= MAX_CONCURRENT_MEDIA_LOADS) {
 				return;
 			}
+			if (active.has(id)) continue;
 			queue.delete(id);
-			active.add(id);
+			active.set(id, request);
 			void read(id, request, loader);
 		}
 	};
 
 	return {
 		setLoader(next) {
-			if (next === loader) {
+			if (disposed || next === loader) {
 				return;
 			}
+			const retry = loader !== undefined || unreadable.size > 0;
 			loader = next;
-			if (next && unreadable.size > 0) {
-				unreadable.clear();
-				timer ??= setTimeout(flush, 0);
-			}
-			pump();
+			revision++;
+			// Queued requests belong to the old attachment. Observers can request current entries again.
+			queue.clear();
+			unreadable.clear();
+			if (retry) timer ??= setTimeout(flush, 0);
 		},
-		request(id, reference, type) {
-			if (active.has(id) || (loader && queue.has(id))) {
-				return 'pending';
-			}
-			if (!loader || unreadable.get(id) === reference) {
-				unreadable.set(id, reference);
+		request(id, reference, type, entry) {
+			if (disposed) return 'unreadable';
+			if (!loader || unreadable.get(id) === entry) {
+				unreadable.set(id, entry);
 				return 'unreadable';
 			}
-			queue.set(id, { reference, type });
+			const running = active.get(id);
+			if (
+				(running?.revision === revision && running.entry === entry) ||
+				queue.get(id)?.entry === entry
+			) {
+				return 'pending';
+			}
+			queue.set(id, { reference, type, entry, revision });
 			pump();
 			return 'pending';
 		},

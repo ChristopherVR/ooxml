@@ -107,9 +107,9 @@ it.each(['image-master-solid-layout', 'image-master-solid-slide', 'gradient-mast
 	},
 );
 
-it('keeps color and grayscale distinct when two programmatic slides share a background picture', async () => {
+it.each(['', ';name=pixel.png'])('bakes a shared background (%s)', async (parameters) => {
 	const png = encodePng(1, 1, Uint8Array.of(200, 60, 30));
-	const backgroundImage = `data:image/png;base64,${encodeBase64(png)}`;
+	const backgroundImage = `data:image/png${parameters};base64,${encodeBase64(png)}`;
 	const slide = { id: '1', rId: 'rId1', slideNumber: 1, backgroundImage, elements: [] };
 	const data: PptxData = {
 		width: 200,

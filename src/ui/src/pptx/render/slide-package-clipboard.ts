@@ -7,10 +7,19 @@ import {
 	serializeSlidePackageClipboard,
 } from 'ooxml-core/pptx';
 import { cloneSlide } from './clone';
+import { prepareSlidesForHostMedia } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+import { readHostSlidesForSave } from './collaboration-slide-publisher';
+import {
+	HOST_MEDIA_LOADED_ORIGIN,
+	observeYDocSlides,
+	readSlidesFromYDoc,
+	type YDocLike,
+} from './collaboration-sync';
 import { clipboardTextFormats, writeClipboardFormats } from './clipboard-text-formats';
 import { recoverySnapshotIntent, saveDeckWithPassword } from './deck-save-encryption';
 import { presentationCopies, presentationProjects } from './vba-save';
 import { clearInPageSlidePackage, storeInPageSlidePackage } from './slide-package-page-store';
+import { mergeRoomSlideImport } from './slide-package-room-import';
 import { readSlidePackage, writeSystemPreview } from './slide-package-transport';
 import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
 import { buildSaveSlides, partitionTemplateElements } from './template-editing';
@@ -39,6 +48,8 @@ export interface SlidePackageClipboardPaste {
 }
 export interface SlidePackageClipboardHost {
 	getSnapshot(): SlidePackageClipboardSnapshot | null;
+	/** @internal The binding's attached room, if any, for exact package serialization. */
+	getCollaborationDoc?(): YDocLike | null | undefined;
 	/**
 	 * A PNG of the first copied slide, offered to other applications beside the package (as
 	 * PowerPoint does). Optional; a failed or missing picture never fails the copy.
@@ -62,6 +73,18 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 		if (!value) throw new Error('Open a presentation first');
 		return value;
 	};
+	const alignedRoomSlides = (before: SlidePackageClipboardSnapshot, doc?: YDocLike | null) => {
+		const room = readHostSlidesForSave(doc);
+		// The command's indices refer to the displayed order, not an unseen room revision.
+		if (
+			room &&
+			(room.length !== before.slides.length ||
+				room.some((slide, i) => slide.id !== before.slides[i]?.id))
+		) {
+			throw new Error('Presentation changed. Try again');
+		}
+		return room;
+	};
 	async function importSlides(
 		insertAt: number,
 		getSource: () => Promise<ArrayBuffer | Uint8Array>,
@@ -69,23 +92,63 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 	): Promise<void> {
 		const before = snapshot();
 		if (before.editable === false) throw new Error('Presentation is read-only');
+		const doc = host.getCollaborationDoc?.();
+		const roomSlides = alignedRoomSlides(before, doc);
+		const roomSnapshot = roomSlides && JSON.stringify(roomSlides);
+		const destinationSlides = doc && roomSlides ? readSlidesFromYDoc(doc) : undefined;
 		const project = presentationProjects.get(before.handler);
 		const revision = project?.revision;
+		let roomChanged = false;
+		const unobserveRoom =
+			doc && roomSlides
+				? observeYDocSlides(doc, (_events, transaction) => {
+						if (transaction?.origin !== HOST_MEDIA_LOADED_ORIGIN) roomChanged = true;
+					})
+				: undefined;
+		const assertCurrent = () => {
+			const current = host.getSnapshot();
+			const currentDoc = host.getCollaborationDoc?.();
+			if (
+				disposed ||
+				project !== presentationProjects.get(before.handler) ||
+				revision !== project?.revision ||
+				current?.editable === false ||
+				current?.handler !== before.handler ||
+				current?.templateElementsBySlideId !== before.templateElementsBySlideId ||
+				current.slides !== before.slides ||
+				currentDoc !== doc ||
+				roomChanged ||
+				roomSnapshot !== JSON.stringify(readHostSlidesForSave(currentDoc))
+			)
+				throw new Error('Presentation changed while importing slides. Try again');
+		};
 		pending = true;
 		let handler: Handler | undefined,
 			committed = false;
 		const urls: string[] = [];
 		try {
 			const source = await getSource();
+			assertCurrent();
 			const destination = await saveDeckWithPassword(
 				before.handler,
-				buildSaveSlides(before.slides, before.templateElementsBySlideId).map(cloneSlide),
+				buildSaveSlides(roomSlides ?? before.slides, before.templateElementsBySlideId).map(
+					cloneSlide,
+				),
 				undefined,
 				recoverySnapshotIntent(),
 			);
+			if (
+				roomSlides &&
+				before.handler
+					.getCompatibilityWarnings()
+					.some(({ code }) => code === 'SAVE_ELEMENT_SKIPPED')
+			) {
+				throw new Error('Cannot import slides without preserving the destination presentation');
+			}
 			const imported = await importSlidePackage(destination, source, {
 				insertAt,
 				...(slideIndices ? { slideIndices } : {}),
+				...(destinationSlides && { reservedSlidePaths: destinationSlides.map(({ id }) => id) }),
 			});
 			handler = new PptxHandler();
 			const data = await handler.load(
@@ -118,33 +181,42 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 					if (resolved.isBlobUrl) urls.push(resolved.url);
 				} else element.mediaMissing = true;
 			}
-			const current = host.getSnapshot();
-			if (
-				disposed ||
-				project !== presentationProjects.get(before.handler) ||
-				revision !== project?.revision ||
-				current?.editable === false ||
-				current?.handler !== before.handler ||
-				current?.templateElementsBySlideId !== before.templateElementsBySlideId ||
-				current.slides !== before.slides
-			)
-				throw new Error('Presentation changed while importing slides. Try again');
-			const partition = partitionTemplateElements(data.slides);
+			assertCurrent();
+			const at = Math.min(Math.max(0, insertAt), (roomSlides ?? before.slides).length);
+			const partition = partitionTemplateElements(
+				destinationSlides ? data.slides.filter(({ id }) => importedPaths.has(id)) : data.slides,
+			);
+			const next =
+				doc && destinationSlides
+					? mergeRoomSlideImport(
+							destinationSlides,
+							before.templateElementsBySlideId,
+							partition,
+							imported.slidePaths,
+							at,
+						)
+					: partition;
+			if (doc && destinationSlides) {
+				// A failed upload must not adopt a new handler or a locally changed deck.
+				await prepareSlidesForHostMedia(next.slides, doc);
+				assertCurrent();
+			}
 			// Only a replacement built from the live destination may inherit its
 			// project session. The copied slides never supply the VBA project.
 			if (project) presentationProjects.set(handler, project);
 			host.commit({
 				handler,
 				data,
-				...partition,
+				...next,
 				mediaUrls: nextMediaUrls,
-				insertAt: Math.min(Math.max(0, insertAt), before.slides.length),
+				insertAt: at,
 				count: imported.slidePaths.length,
 			});
 			retiredHandlers.add(before.handler);
 			for (const url of urls) mediaUrls.add(url);
 			committed = true;
 		} finally {
+			unobserveRoom?.();
 			pending = false;
 			if (!committed) {
 				if (handler) presentationProjects.delete(handler);
@@ -162,9 +234,10 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 			const before = snapshot();
 			if (!indexes.length) throw new Error('Select slides to copy');
 			const clipboard = globalThis.navigator?.clipboard;
-			const slides = buildSaveSlides(before.slides, before.templateElementsBySlideId).map(
-				cloneSlide,
-			);
+			const slides = buildSaveSlides(
+				alignedRoomSlides(before, host.getCollaborationDoc?.()) ?? before.slides,
+				before.templateElementsBySlideId,
+			).map(cloneSlide);
 			pending = true;
 			try {
 				const text = before.handler

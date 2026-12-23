@@ -27,7 +27,8 @@ import {
 	slideSizeToCanvasPx,
 } from 'ooxml-ui/pptx';
 import type {
-	CloudDocumentController,
+	CollaborationOutputTracker,
+	TemplateElementMap,
 	CanvasSize,
 	DeckSaveIntent,
 	DeckSaveState,
@@ -526,13 +527,19 @@ export class LoadContentService {
 		sections: readonly PptxSection[] = this.sections(),
 		password?: DeckSaveIntent | string | null,
 	): Promise<Uint8Array> {
-		const serialize = (): Promise<Uint8Array> =>
-			this.serializeSlides(slides, outputFormat, sections, password);
+		const serialize = (roomSlides?: PptxSlide[]): Promise<Uint8Array> =>
+			this.serializeSlides(
+				roomSlides ? buildSaveSlides(roomSlides, this.getRoomSaveTemplates?.() ?? {}) : slides,
+				outputFormat,
+				sections,
+				password,
+			);
 		return this.trackOutput ? this.trackOutput(serialize) : serialize();
 	}
 
 	/** Tells the document's own bytes when the host hands them back (set by the file service). */
-	trackOutput: CloudDocumentController['track'] | undefined;
+	trackOutput: CollaborationOutputTracker | undefined;
+	getRoomSaveTemplates: (() => TemplateElementMap | undefined) | undefined;
 
 	private async serializeSlides(
 		slides: readonly PptxSlide[],

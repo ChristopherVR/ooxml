@@ -24,8 +24,11 @@ import { PptxHandler } from 'ooxml-core/pptx';
 import type { PptxElement, PptxHandlerSaveOptions, PptxSlide } from 'ooxml-core/pptx';
 
 import type { CollaborationConfig } from '../types';
+import {
+	readCollaborationSlidesForSave,
+	readHostSlidesForSave,
+} from './collaboration-slide-publisher';
 import type { YDocLike } from './collaboration-sync';
-import { readSlidesFromYDoc } from './collaboration-sync';
 
 export interface WriteBackDeps {
 	/** The live Y.Doc, or null when disconnected. */
@@ -111,6 +114,7 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 	): Promise<Uint8Array | null> {
 		if (deps.serialize) {
 			try {
+				readHostSlidesForSave(ydoc);
 				const bytes = await deps.serialize(isCurrent);
 				return bytes && isCurrent() ? bytes : null;
 			} catch (error) {
@@ -124,7 +128,7 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 		const handler = new PptxHandler();
 		await handler.load(sourceBytes.buffer as ArrayBuffer);
 		if (!isCurrent()) return null;
-		const slides = readSlidesFromYDoc(ydoc);
+		const slides = readCollaborationSlidesForSave(ydoc);
 		const merged = deps.mergeTemplateElements
 			? deps.mergeTemplateElements(slides, deps.getTemplateElements?.() ?? {})
 			: slides;

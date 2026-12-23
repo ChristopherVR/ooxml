@@ -16,7 +16,7 @@ import { collectSharedMedia } from './collaboration-media-token';
 import { reconcileElementTextBody } from './collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import { noteLocalText, YDOC_SLIDES_KEY } from './collaboration-sync';
-import { encodeSegmentsToDelta, isYTextLike } from './collaboration-text-codec';
+import { type DeltaOp, encodeSegmentsToDelta, isYTextLike } from './collaboration-text-codec';
 import { remapTextToSegments } from './remap-text';
 
 /** Interim geometry for an element mid-gesture. All fields optional. */
@@ -119,16 +119,27 @@ export function applyLivePatch(
 		if (value.length > textPatchLimit) {
 			return;
 		}
+		const media = collaborationMedia(doc);
+		const segments = remapTextToSegments(value, source.textSegments, source.textStyle);
+		let delta: DeltaOp[] = [];
+		const ids = collectSharedMedia(() => {
+			delta = encodeSegmentsToDelta(segments);
+		}, media.dataUrlIds());
+		if (media.requiresHostStorage()) {
+			try {
+				media.assertHosted(ids);
+				media.publishHosted(ids);
+			} catch {
+				// A text run can name new media. Leave it to the full prepared write.
+				return;
+			}
+		}
 		if (ymap.get('text') !== value) {
 			ymap.set('text', value);
 		}
-		const segments = remapTextToSegments(value, source.textSegments, source.textStyle);
-		noteLocalText(doc, encodeSegmentsToDelta(segments));
-		// The commit that follows shares the bytes of any media the text names.
-		collectSharedMedia(
-			() => reconcileElementTextBody(ymap, { textSegments: segments }, factories),
-			collaborationMedia(doc).dataUrlIds(),
-		);
+		noteLocalText(doc, delta);
+		// The commit that follows shares the bytes of any room-backed media the text names.
+		reconcileElementTextBody(ymap, { textSegments: segments }, factories, delta);
 		const body = ymap.get('textBody');
 		if (isYTextLike(body)) {
 			noteLiveText(doc, patch.slideId, patch.elementId, body.toDelta());

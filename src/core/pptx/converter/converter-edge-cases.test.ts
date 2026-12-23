@@ -1139,6 +1139,13 @@ describe('dataUrlToMediaBytes', () => {
 		expect(result.ext).toBe('webp');
 	});
 
+	it('extracts parameterized media and keeps the original extension rules', () => {
+		expect(dataUrlToMediaBytes('data:image/jpeg;name=picture.jpg;base64,AQID')).toEqual({
+			bytes: Uint8Array.of(1, 2, 3),
+			ext: 'jpg',
+		});
+	});
+
 	it('should throw for invalid data URL format', () => {
 		expect(() => dataUrlToMediaBytes('not-a-data-url')).toThrow('Invalid data URL format');
 	});

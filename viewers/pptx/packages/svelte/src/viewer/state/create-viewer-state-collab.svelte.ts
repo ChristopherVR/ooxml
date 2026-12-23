@@ -6,6 +6,7 @@ import type {
 import {
 	autosaveStatusKind,
 	buildDeckSaveOptions,
+	buildSaveSlides,
 	createCollaborationStateReporter,
 	createRemoteValueNotifier,
 	resolveAutosaveActivation,
@@ -250,7 +251,10 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 			}),
 		getFilePath: options.getFilePath,
 		getStorage: options.getStorage,
-		getSlides: () => editor.committedRenderedSlides,
+		getSlides: (roomSlides) =>
+			roomSlides
+				? buildSaveSlides(roomSlides, editor.templateElementsBySlideId)
+				: editor.committedRenderedSlides,
 		getPreviewHeld: () => editor.deckStyleHeld,
 		getDocumentKey: () => [editor.slides, editor.templateElementsBySlideId],
 		getSlideMasters: () => editor.slideMasters,

@@ -5,6 +5,7 @@ import {
 	buildFieldSubstitutionContext,
 	createCloudDocumentController,
 	createDeckReplacement,
+	trackCollaborationSave,
 	createSaveProgressController,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
@@ -452,7 +453,12 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		providers: options.getFileProviders?.() ?? [],
 		open: openCloudFile,
 	}));
-	editor.trackOutput = cloudDocument.track;
+	editor.getExternalCollaborationDoc = () =>
+		collabCluster.collab.activeCollaboration?.externalSession?.doc;
+	editor.trackOutput = trackCollaborationSave(
+		cloudDocument.track,
+		editor.getExternalCollaborationDoc,
+	);
 	// A host content change replaces the cloud document (the first read is a no-op clear), unless
 	// the host only hands back what `oncontentchange` gave it.
 	$effect(() => {

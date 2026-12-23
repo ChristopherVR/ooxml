@@ -1,8 +1,12 @@
 import type { PptxElement, PptxSlide } from '../../index';
+import { PptxHandler, replacePicturePatch } from '../../index';
+import { otherPixel, pictureDeck } from '../../__tests__/helpers/package-collaboration';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { assetKey, getAssetsMap } from './collaboration-assets';
 import {
+	attachCollaborationMedia,
 	collaborationMedia,
 	configureCollaborationMedia,
 	HOST_MEDIA_LOADED_ORIGIN,
@@ -15,7 +19,14 @@ import { forgetMediaUrl, rememberMediaUrl } from './collaboration-media-token';
 import { reconcileSlidesInYDoc } from './collaboration-reconcile';
 import { REMOTE_MEDIA_WITHHELD, REMOTE_VALUE_REJECTED } from './collaboration-remote-values';
 import type { YDocLike, YjsFactories } from './collaboration-sync';
-import { observeYDocSlides, readSlidesFromYDoc } from './collaboration-sync';
+import {
+	observeYDocSlides,
+	prepareSlidesForHostMedia,
+	readSlidesForExport,
+	readSlidesFromYDoc,
+	writeSlidesToYDoc,
+	YDOC_SLIDES_KEY,
+} from './collaboration-sync';
 
 const factories: YjsFactories = {
 	createMap: () => new Y.Map() as unknown as ReturnType<YjsFactories['createMap']>,
@@ -26,6 +37,8 @@ const asDoc = (doc: Y.Doc): YDocLike => doc as unknown as YDocLike;
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
 const MP4 = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 9, 9]);
+const dataUrlOf = (bytes: Uint8Array, type: string): string =>
+	`data:${type};base64,${btoa(String.fromCharCode(...bytes))}`;
 
 const urls: string[] = [];
 function objectUrl(bytes: Uint8Array, type: string): string {
@@ -68,6 +81,14 @@ const picture = (imageData: string, extra: Record<string, unknown> = {}): PptxEl
 	}) as unknown as PptxElement;
 const mediaEntries = (doc: Y.Doc): Y.Map<unknown> => doc.getMap(YDOC_MEDIA_KEY);
 
+function deferredBytes() {
+	let resolve!: (bytes: Uint8Array) => void;
+	const promise = new Promise<Uint8Array>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
 async function bytesOf(url: string | undefined): Promise<Uint8Array> {
 	expect(url).toBeTypeOf('string');
 	return new Uint8Array(await (await fetch(url!)).arrayBuffer());
@@ -76,6 +97,540 @@ async function bytesOf(url: string | undefined): Promise<Uint8Array> {
 function firstElement(doc: Y.Doc): Record<string, unknown> {
 	return readSlidesFromYDoc(asDoc(doc))[0]!.elements[0] as unknown as Record<string, unknown>;
 }
+
+describe('collaboration media: host-only writes', () => {
+	it('keeps the previous picture until storage succeeds and sends a large replacement as one small update', async () => {
+		const { sharer, joiner } = room();
+		const doc = asDoc(sharer);
+		const old = 'https://linked.test/old.png';
+		const bytes = new Uint8Array(5 * 1024 * 1024);
+		const source = objectUrl(bytes, 'image/png');
+		const replacement = [slideOf(picture(source, { imageDataEdited: true }))];
+		const storeMedia = vi
+			.fn<(media: HostMedia) => Promise<string | undefined>>()
+			.mockRejectedValueOnce(new Error('offline'))
+			.mockResolvedValue('artifact-file');
+		configureCollaborationMedia(doc, { storage: 'host-only', storeMedia });
+		configureCollaborationMedia(asDoc(joiner), { loadMedia: async () => bytes });
+		writeSlidesToYDoc([slideOf(picture(old))], doc, factories);
+		const before = Y.encodeStateAsUpdate(sharer);
+		const updates = vi.fn();
+		sharer.on('update', updates);
+
+		expect(() => reconcileSlidesInYDoc(replacement, doc, factories)).toThrow('Prepare');
+		await expect(prepareSlidesForHostMedia(replacement, doc)).rejects.toThrow('offline');
+		expect(Y.encodeStateAsUpdate(sharer)).toEqual(before);
+		expect(firstElement(joiner).imageData).toBe(old);
+		expect(updates).not.toHaveBeenCalled();
+
+		await prepareSlidesForHostMedia(replacement, doc);
+		expect(updates).not.toHaveBeenCalled();
+		reconcileSlidesInYDoc(replacement, doc, factories);
+		expect(updates).toHaveBeenCalledTimes(1);
+		expect(Y.encodeStateAsUpdate(sharer).byteLength).toBeLessThan(1024);
+		expect([...mediaEntries(joiner).values()]).toEqual([
+			{ t: 'image/png', r: 'artifact-file', n: bytes.length },
+		]);
+		firstElement(joiner);
+		await vi.waitFor(() => expect(firstElement(joiner).imageData).toMatch(/^blob:/u));
+		const loaded = await bytesOf(firstElement(joiner).imageData as string);
+		expect(Buffer.from(loaded).equals(Buffer.from(bytes))).toBe(true);
+		sharer.destroy();
+		joiner.destroy();
+	});
+
+	it('exports local blob bytes after publishing without reading them back from the host', async () => {
+		const sharer = new Y.Doc();
+		const doc = asDoc(sharer);
+		const source = objectUrl(PNG, 'image/png');
+		try {
+			configureCollaborationMedia(doc, { storage: 'host-only', storeMedia: async () => 'file' });
+			const slides = [slideOf(picture(source))];
+			await prepareSlidesForHostMedia(slides, doc);
+			writeSlidesToYDoc(slides, doc, factories);
+			expect(firstElement(sharer).imageData).toBe(source);
+			const exported = readSlidesForExport(doc)[0].elements[0] as { imageData?: string };
+			expect(exported.imageData).toMatch(/^data:image\/png;base64,/u);
+			expect(await bytesOf(exported.imageData)).toEqual(PNG);
+		} finally {
+			sharer.destroy();
+		}
+	});
+
+	it('refuses to export resolved room media that cannot fill its picture field', async () => {
+		const { sharer, joiner } = room();
+		const peer = asDoc(joiner);
+		const id = '1'.repeat(32);
+		const loadMedia = vi.fn(async () => MP4);
+		try {
+			configureCollaborationMedia(peer, { loadMedia });
+			mediaEntries(sharer).set(id, { t: 'video/mp4', r: 'video' });
+			writeSlidesToYDoc([slideOf(picture(`ooxml-media:${id}`))], asDoc(sharer), factories);
+			const before = Y.encodeStateAsUpdate(joiner);
+			expect(() => readSlidesForExport(peer)).toThrow('not ready for export');
+			await vi.waitFor(() => expect(collaborationMedia(peer).resolve(id)).toHaveProperty('url'));
+			expect(() => readSlidesForExport(peer)).toThrow('not ready for export');
+			expect(loadMedia).toHaveBeenCalledOnce();
+			expect(Y.encodeStateAsUpdate(joiner)).toEqual(before);
+		} finally {
+			joiner.destroy();
+			sharer.destroy();
+		}
+	});
+
+	it('saves a self-contained PPTX from a second client that reads a hosted replacement', async () => {
+		const file = await pictureDeck();
+		const { sharer, joiner } = room();
+		const editor = new PptxHandler();
+		const peer = new PptxHandler();
+		const standalone = new PptxHandler();
+		try {
+			const { slides } = await editor.load(file.slice().buffer);
+			await peer.load(file.slice().buffer);
+			const slide = slides[0]!;
+			const image = slide.elements[0]!;
+			if (image.type !== 'picture' && image.type !== 'image') throw Error('Expected a picture');
+			const replacement = [
+				{ ...slide, isDirty: true, elements: [{ ...image, ...replacePicturePatch(otherPixel) }] },
+			];
+			let stored: Uint8Array | undefined;
+			const doc = asDoc(sharer);
+			configureCollaborationMedia(doc, {
+				storage: 'host-only',
+				storeMedia: async ({ bytes }) => {
+					stored = bytes;
+					return 'replacement';
+				},
+			});
+			configureCollaborationMedia(asDoc(joiner), {
+				preferDataUrls: true,
+				loadMedia: async (id) => (id === 'replacement' ? stored : undefined),
+			});
+			await prepareSlidesForHostMedia(replacement, doc);
+			writeSlidesToYDoc(replacement, doc, factories);
+			expect(() => readSlidesForExport(asDoc(joiner))).toThrow('not ready for export');
+			await vi.waitFor(() => expect(firstElement(joiner).imageData).toBe(otherPixel));
+			const saved = await peer.save(readSlidesForExport(asDoc(joiner)));
+			const reopened = await standalone.load(Uint8Array.from(saved).buffer, {
+				eagerDecodeImages: true,
+				preferDataUrls: true,
+			});
+			expect(reopened.slides[0]?.elements[0]).toMatchObject({ imageData: otherPixel });
+		} finally {
+			sharer.destroy();
+			joiner.destroy();
+			editor.dispose();
+			peer.dispose();
+			standalone.dispose();
+		}
+	});
+
+	it.each(['in flight', 'cached'] as const)(
+		'exports only the current host reference when the old read is %s',
+		async (state) => {
+			const { sharer, joiner } = room();
+			const doc = asDoc(sharer);
+			const peer = asDoc(joiner);
+			const old = deferredBytes();
+			const replacement = deferredBytes();
+			const loadMedia = vi.fn(
+				(reference: string) => (reference === 'old' ? old : replacement).promise,
+			);
+			const oldData = 'data:image/png;base64,AQID';
+			const newData = 'data:image/png;base64,BAUG';
+			try {
+				configureCollaborationMedia(doc, { storage: 'host-only', storeMedia: async () => 'old' });
+				configureCollaborationMedia(peer, { loadMedia, preferDataUrls: true });
+				const slides = [slideOf(picture(oldData))];
+				await prepareSlidesForHostMedia(slides, doc);
+				writeSlidesToYDoc(slides, doc, factories);
+				expect(() => readSlidesForExport(peer)).toThrow('not ready for export');
+				expect(loadMedia).toHaveBeenCalledWith('old', 'image/png');
+				if (state === 'cached') {
+					old.resolve(new Uint8Array([1, 2, 3]));
+					await vi.waitFor(() => expect(firstElement(joiner).imageData).toBe(oldData));
+				}
+
+				const [id] = mediaEntries(sharer).keys();
+				mediaEntries(sharer).set(id!, { t: 'image/png', r: 'replacement', n: 3 });
+				old.resolve(new Uint8Array([1, 2, 3]));
+				await old.promise;
+				expect(() => readSlidesForExport(peer)).toThrow('not ready for export');
+				expect(() => readSlidesForExport(doc)).toThrow('not ready for export');
+				expect(loadMedia.mock.calls).toEqual([
+					['old', 'image/png'],
+					['replacement', 'image/png'],
+				]);
+				replacement.resolve(new Uint8Array([4, 5, 6]));
+				await vi.waitFor(() =>
+					expect(readSlidesForExport(peer)[0].elements[0]).toMatchObject({ imageData: newData }),
+				);
+			} finally {
+				old.resolve(new Uint8Array());
+				replacement.resolve(new Uint8Array());
+				sharer.destroy();
+				joiner.destroy();
+			}
+		},
+	);
+
+	it('restores the core policy after overlapping viewer attachments without retaining a detached read', async () => {
+		const { sharer, joiner } = room();
+		const doc = asDoc(sharer);
+		const peer = asDoc(joiner);
+		const detached = deferredBytes();
+		const oldLoad = vi.fn(async () => new Uint8Array([1, 2, 3]));
+		const activeLoad = vi.fn(() => detached.promise);
+		const coreLoad = vi.fn(async () => new Uint8Array([7, 8, 9]));
+		try {
+			configureCollaborationMedia(doc, {
+				storage: 'host-only',
+				storeMedia: async () => 'host-file',
+			});
+			configureCollaborationMedia(peer, {
+				storage: 'host-only',
+				loadMedia: coreLoad,
+				preferDataUrls: true,
+			});
+			const slides = [slideOf(picture('data:image/png;base64,AQID'))];
+			await prepareSlidesForHostMedia(slides, doc);
+			writeSlidesToYDoc(slides, doc, factories);
+
+			const releaseOld = attachCollaborationMedia(peer, {
+				storage: 'host-only',
+				loadMedia: oldLoad,
+			});
+			const sharedOptions = { storage: 'host-only' as const, loadMedia: activeLoad };
+			const releaseActive = attachCollaborationMedia(peer, sharedOptions);
+			const releaseOther = attachCollaborationMedia(peer, sharedOptions);
+			releaseOld();
+			releaseOld();
+			releaseOther();
+			expect(() => readSlidesForExport(peer)).toThrow('not ready for export');
+			expect(activeLoad).toHaveBeenCalledOnce();
+			expect(oldLoad).not.toHaveBeenCalled();
+			expect(coreLoad).not.toHaveBeenCalled();
+			releaseActive();
+			expect(collaborationMedia(peer).requiresHostStorage()).toBe(true);
+			expect(() => readSlidesForExport(peer)).toThrow('not ready for export');
+			detached.resolve(new Uint8Array([4, 5, 6]));
+			await vi.waitFor(() =>
+				expect(readSlidesForExport(peer)[0].elements[0]).toMatchObject({
+					imageData: 'data:image/png;base64,BwgJ',
+				}),
+			);
+			expect(coreLoad).toHaveBeenCalledOnce();
+		} finally {
+			detached.resolve(new Uint8Array());
+			sharer.destroy();
+			joiner.destroy();
+		}
+	});
+
+	it('keeps existing inline pictures readable without a loader when hosted bytes match', async () => {
+		const { sharer, joiner } = room();
+		const legacy = new Y.Doc();
+		const source = otherPixel;
+		const bytes = Uint8Array.from(Buffer.from(source.split(',')[1]!, 'base64'));
+		const storeMedia = vi.fn(async () => 'hosted');
+		const stored = () => joiner.getArray(YDOC_SLIDES_KEY).toJSON()[0];
+		try {
+			configureCollaborationMedia(asDoc(sharer), { storage: 'host-only', storeMedia });
+			const fill = { fillMode: 'image', fillImageUrl: source };
+			const slides = [slideOf(picture(source, { shapeStyle: fill, originalPictureData: source }))];
+			await prepareSlidesForHostMedia(slides, asDoc(sharer));
+			writeSlidesToYDoc(slides, asDoc(sharer), factories);
+			// A legacy client can still write an inline picture into a mixed room.
+			const elements = sharer
+				.getArray<Y.Map<Y.Array<Y.Map<string>>>>(YDOC_SLIDES_KEY)
+				.get(0)
+				.get('elements')!;
+			const inline = elements.get(0).clone();
+			inline.set('id', 'legacy');
+			inline.set('imageData', source);
+			inline.set('_ss', JSON.stringify(fill));
+			const inlineAsset = assetKey('legacy', 'originalPictureData', 's1');
+			getAssetsMap(asDoc(sharer)).set(inlineAsset, source);
+			inline.set('_opdRef', inlineAsset);
+			elements.insert(0, [inline]);
+			const [id] = mediaEntries(sharer).keys();
+			expect(id).toBeDefined();
+			const token = `ooxml-media:${id}`;
+			expect(stored()).toMatchObject({ elements: [{ imageData: source }, { imageData: token }] });
+
+			configureCollaborationMedia(asDoc(joiner), {
+				storage: 'host-only',
+				loadMedia: async () => bytes,
+				preferDataUrls: true,
+			});
+			await vi.waitFor(() =>
+				expect(readSlidesFromYDoc(asDoc(joiner))[0].elements).toMatchObject([
+					{ imageData: source },
+					{ imageData: source },
+				]),
+			);
+			const [slide] = readSlidesFromYDoc(asDoc(joiner));
+			const edit = [{ ...slide, notes: 'Unrelated notes edit' }];
+			await prepareSlidesForHostMedia(edit, asDoc(joiner));
+			reconcileSlidesInYDoc(edit, asDoc(joiner), factories);
+			Y.applyUpdate(legacy, Y.encodeStateAsUpdate(joiner));
+			expect.soft(stored()).toMatchObject({
+				notes: 'Unrelated notes edit',
+				elements: [{ imageData: source }, { imageData: token }],
+			});
+			expect(firstElement(legacy)).toMatchObject({
+				id: 'legacy',
+				imageData: source,
+				shapeStyle: fill,
+				originalPictureData: source,
+			});
+			expect(await bytesOf(firstElement(legacy).imageData as string)).toEqual(bytes);
+			expect(storeMedia).toHaveBeenCalledOnce();
+		} finally {
+			legacy.destroy();
+			joiner.destroy();
+			sharer.destroy();
+		}
+	});
+
+	it.each([
+		['blob', 'slide move', true],
+		['data', 'slide move', false],
+		['data', 'element move', true],
+		['data', 'replace array', false],
+		['blob', 'replace array', true],
+	] as const)(
+		'preserves the source of equal %s media on %s (export: %s)',
+		async (display, edit, exportFirst) => {
+			const { sharer, joiner } = room();
+			const oldPeer = new Y.Doc();
+			const doc = asDoc(joiner);
+			const source = otherPixel;
+			const bytes = Uint8Array.from(Buffer.from(source.split(',')[1]!, 'base64'));
+			const bytesId = '1'.repeat(32);
+			const hostId = '2'.repeat(32);
+			const byteToken = `ooxml-media:${bytesId}`;
+			const hostToken = `ooxml-media:${hostId}`;
+			const pictureWithFill = (id: string, url: string) =>
+				picture(url, {
+					id,
+					shapeStyle: { fillMode: 'image', fillImageUrl: url },
+					originalPictureData: url,
+					textSegments: [{ text: 'filled', style: { textFillBlipUrl: url } }],
+				});
+			const slides = [
+				{
+					...slideOf(
+						pictureWithFill('inline', source),
+						pictureWithFill('host', hostToken),
+						pictureWithFill('bytes', byteToken),
+					),
+					id: 'legacy',
+				},
+				{ ...slideOf(pictureWithFill('host', hostToken)), id: 'host' },
+				...['a', 'b', 'c'].map((id) => ({ ...slideOf(), id })),
+			];
+			const storeMedia = vi.fn(async () => 'new-host');
+			const loadMedia = vi.fn(async () => bytes);
+			try {
+				mediaEntries(sharer).set(bytesId, { t: 'image/png', b: bytes });
+				mediaEntries(sharer).set(hostId, { t: 'image/png', r: 'hosted', n: bytes.length });
+				writeSlidesToYDoc(slides, asDoc(sharer), factories);
+				const before = Y.encodeStateAsUpdate(joiner);
+				Y.applyUpdate(oldPeer, before);
+				configureCollaborationMedia(doc, {
+					storage: 'host-only',
+					storeMedia,
+					loadMedia,
+					preferDataUrls: display === 'data',
+				});
+				await vi.waitFor(() => {
+					expect(firstElement(joiner)).toHaveProperty('imageData', source);
+					expect(readSlidesFromYDoc(doc)[1].elements[0]).toHaveProperty(
+						'imageData',
+						display === 'data' ? source : expect.stringMatching(/^blob:/u),
+					);
+				});
+				const exported = exportFirst ? readSlidesForExport(doc) : undefined;
+				if (exported) {
+					expect(
+						exported[0].elements.map((el) => (el as { imageData?: string }).imageData),
+					).toEqual([source, source, source]);
+					expect(Y.encodeStateAsUpdate(joiner)).toEqual(before);
+				}
+				const [legacy, host, ...rest] =
+					(edit === 'replace array' && exported) || readSlidesFromYDoc(doc);
+				const next =
+					edit === 'slide move'
+						? [...rest, legacy, host]
+						: edit === 'element move'
+							? [
+									{
+										...legacy,
+										elements: [...legacy.elements.slice(1), { ...legacy.elements[0], x: 2 }],
+									},
+									host,
+									...rest,
+								]
+							: [legacy, host, ...rest];
+				await prepareSlidesForHostMedia(next, doc);
+				expect(Y.encodeStateAsUpdate(joiner)).toEqual(before);
+				if (edit === 'replace array') writeSlidesToYDoc(next, doc, factories);
+				else reconcileSlidesInYDoc(next, doc, factories);
+
+				const raw = joiner.getArray(YDOC_SLIDES_KEY).toJSON();
+				expect(raw.map(({ id }) => id)).toEqual(next.map(({ id }) => id));
+				const legacyElements = raw.find(({ id }) => id === 'legacy').elements;
+				const legacyMap = joiner
+					.getArray<Y.Map<unknown>>(YDOC_SLIDES_KEY)
+					.toArray()
+					.find((map) => map.get('id') === 'legacy')!;
+				const elementMaps = (legacyMap.get('elements') as Y.Array<Y.Map<unknown>>).toArray();
+				expect(legacyElements.map(({ id }) => id)).toEqual(
+					next.find(({ id }) => id === 'legacy')!.elements.map(({ id }) => id),
+				);
+				for (const [id, url] of [
+					['inline', source],
+					['bytes', byteToken],
+					['host', hostToken],
+				]) {
+					const element = legacyElements.find((item: { id: string }) => item.id === id);
+					expect.soft(element.imageData).toBe(url);
+					expect.soft(JSON.parse(element._ss).fillImageUrl).toBe(url);
+					expect.soft(getAssetsMap(doc).get(element._opdRef)).toBe(url);
+					const text = elementMaps.find((map) => map.get('id') === id)!.get('textBody') as Y.Text;
+					expect.soft(JSON.parse(text.toDelta()[0].attributes.s).textFillBlipUrl).toBe(url);
+				}
+				expect(raw.find(({ id }) => id === 'host').elements[0].imageData).toBe(hostToken);
+				Y.applyUpdate(oldPeer, Y.encodeStateAsUpdate(joiner));
+				expect(
+					readSlidesFromYDoc(asDoc(oldPeer))
+						.find(({ id }) => id === 'legacy')
+						?.elements.find(({ id }) => id === 'inline'),
+				).toMatchObject({ imageData: source, originalPictureData: source });
+				expect(storeMedia).not.toHaveBeenCalled();
+				expect(loadMedia).toHaveBeenCalledOnce();
+			} finally {
+				oldPeer.destroy();
+				joiner.destroy();
+				sharer.destroy();
+			}
+		},
+	);
+
+	it('keeps export URLs out of subsequent host media selection', async () => {
+		const doc = new Y.Doc();
+		const room = asDoc(doc);
+		const id = 'a'.repeat(32);
+		const token = `ooxml-media:${id}`;
+		const storeMedia = vi.fn(async () => 'new-host');
+		try {
+			mediaEntries(doc).set(id, { t: 'image/png', b: PNG });
+			writeSlidesToYDoc([slideOf(picture(token))], room, factories);
+			const before = Y.encodeStateAsUpdate(doc);
+			const [exported] = readSlidesForExport(room);
+			expect(exported.elements[0]).toHaveProperty('imageData', dataUrlOf(PNG, 'image/png'));
+			expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+			configureCollaborationMedia(room, { storage: 'host-only', storeMedia });
+			const [slide] = readSlidesFromYDoc(room);
+			const next = [
+				{
+					...slide,
+					elements: [...slide.elements, picture(dataUrlOf(PNG, 'image/png'), { id: 'new' })],
+				},
+			];
+			await prepareSlidesForHostMedia(next, room);
+			expect(storeMedia).toHaveBeenCalledExactlyOnceWith({ bytes: PNG, type: 'image/png' });
+			reconcileSlidesInYDoc(next, room, factories);
+			const [oldPicture, newPicture] = doc.getArray(YDOC_SLIDES_KEY).toJSON()[0].elements;
+			expect(oldPicture.imageData).toBe(token);
+			expect(newPicture.imageData).not.toBe(token);
+			expect(mediaEntries(doc).get(newPicture.imageData.slice('ooxml-media:'.length))).toEqual({
+				t: 'image/png',
+				r: 'new-host',
+				n: PNG.length,
+			});
+		} finally {
+			doc.destroy();
+		}
+	});
+
+	it('uses the same host-only barrier for seeding and leaves ordinary text alone', async () => {
+		const sharer = new Y.Doc();
+		const doc = asDoc(sharer);
+		const source = 'data:image/png;base64,AQID';
+		const storeMedia = vi.fn(async () => 'artifact-file');
+		configureCollaborationMedia(doc, { storage: 'host-only', storeMedia });
+		const slides = [{ ...slideOf(picture(source)), notes: source, backgroundImage: source }];
+		const original = Y.encodeStateAsUpdate(sharer);
+		expect(() => writeSlidesToYDoc(slides, doc, factories)).toThrow('Prepare');
+		expect(Y.encodeStateAsUpdate(sharer)).toEqual(original);
+		await prepareSlidesForHostMedia(slides, doc);
+		writeSlidesToYDoc(slides, doc, factories);
+		expect(storeMedia).toHaveBeenCalledTimes(1);
+		expect(sharer.getArray('pptx:slides').toJSON()[0]).toMatchObject({
+			notes: source,
+			backgroundImage: expect.stringMatching(/^ooxml-media:/u),
+			elements: [{ id: 'pic', imageData: expect.stringMatching(/^ooxml-media:/u) }],
+		});
+		sharer.destroy();
+	});
+
+	it('ignores a pending upload if the host storage binding changes', async () => {
+		const sharer = new Y.Doc();
+		const doc = asDoc(sharer);
+		const incoming = [slideOf(picture('data:image/png;base64,AQID'))];
+		let finish!: (reference: string) => void;
+		const previous = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		configureCollaborationMedia(doc, { storage: 'host-only', storeMedia: previous });
+		const first = prepareSlidesForHostMedia(incoming, doc);
+		const second = prepareSlidesForHostMedia(incoming, doc);
+		await vi.waitFor(() => expect(previous).toHaveBeenCalledTimes(1));
+		const current = vi.fn(async () => 'current-file');
+		configureCollaborationMedia(doc, { storeMedia: current });
+		const failed = Promise.allSettled([first, second]);
+		finish('previous-file');
+		expect(await failed).toMatchObject([{ status: 'rejected' }, { status: 'rejected' }]);
+		expect(mediaEntries(sharer).size).toBe(0);
+		await prepareSlidesForHostMedia(incoming, doc);
+		writeSlidesToYDoc(incoming, doc, factories);
+		expect(current).toHaveBeenCalledTimes(1);
+		expect([...mediaEntries(sharer).values()]).toEqual([
+			{ t: 'image/png', r: 'current-file', n: 3 },
+		]);
+		sharer.destroy();
+	});
+
+	it('does not publish a token when a pending upload is aborted', async () => {
+		const sharer = new Y.Doc();
+		const doc = asDoc(sharer);
+		const cancel = new AbortController();
+		const incoming = [slideOf(picture('data:image/png;base64,AQID'))];
+		let finish!: (reference: string) => void;
+		const storeMedia = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		configureCollaborationMedia(doc, { storage: 'host-only', storeMedia });
+		const initial = Y.encodeStateAsUpdate(sharer);
+		const preparation = prepareSlidesForHostMedia(incoming, doc, cancel.signal);
+		await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledTimes(1));
+		cancel.abort();
+		await expect(preparation).rejects.toMatchObject({ name: 'AbortError' });
+		expect(Y.encodeStateAsUpdate(sharer)).toEqual(initial);
+		sharer.destroy();
+		finish('artifact-file');
+		await Promise.resolve();
+		expect(mediaEntries(sharer).size).toBe(0);
+	});
+});
 
 describe('collaboration media: the room carries the bytes, never page-local URLs', () => {
 	it('only reads blob URLs when uploading media to a room', async () => {
@@ -320,9 +875,6 @@ describe('collaboration media: what a joiner keeps while bytes are missing', () 
 });
 
 describe('collaboration media: a host that stores media outside the room', () => {
-	const dataUrlOf = (bytes: Uint8Array, type: string): string =>
-		`data:${type};base64,${btoa(String.fromCharCode(...bytes))}`;
-
 	/** A host store shared by both participants: `storeMedia` keeps bytes, `loadMedia` reads them. */
 	function hostStore() {
 		const files = new Map<string, Uint8Array>();

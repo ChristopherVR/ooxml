@@ -155,6 +155,8 @@ import type { PowerPointViewerProps } from 'pptx-vue-viewer';
 
 这些属性用于启用和控制实时协同编辑。完整流程及 `CollaborationConfig` 结构请参见[实时协作](/zh/vue/collaboration)。
 
+对于宿主提供的会话，可在 `CollaborationConfig` 中设置 [`hostMedia`](/zh/guide/host-owned-collaboration) 来启用仅宿主存储。
+
 | 属性            | 类型                                                         | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                      |
 | --------------- | ------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collaboration` | `CollaborationInput`                                         | -      | 提供后启用协同编辑，包括实时光标、在线状态和 Yjs CRDT 同步。接受旧版 `CollaborationConfig` 或共享的 `CollaborationOptions`。需要可选的 `yjs` peer 依赖；`y-websocket` 和 `y-webrtc` 作为可选依赖提供。 如需从基础 PPTX 加载图片，请参阅[启用方法与加载限制](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)。 |

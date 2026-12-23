@@ -1,5 +1,10 @@
 import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
-import { breakAutoNumberRun, createAutoNumberSequence, nextAutoNumber } from 'ooxml-core/pptx';
+import {
+	breakAutoNumberRun,
+	createAutoNumberSequence,
+	deepCloneData,
+	nextAutoNumber,
+} from 'ooxml-core/pptx';
 
 import { formatAutoNumber } from './bullet-autonum';
 import { resolveParagraphBullet } from './bullet-list';
@@ -111,7 +116,7 @@ export function applyInlineListTabIndent(
 	if (segments.length === 0) {
 		return { handled: false };
 	}
-	const cloned = structuredClone(segments) as TextSegment[];
+	const cloned = deepCloneData([...segments]);
 	const paragraphs = splitBulletParagraphs(cloned);
 	const spans = paragraphBodySpans(paragraphs);
 	if (spans.length === 0) {

@@ -74,6 +74,15 @@ describe('shared chart picture relationships', () => {
 			expect(reopened.chartSpace.spPr?.fill).toMatchObject({ kind: 'picture', relId: 'rId2' });
 		});
 
+	it('embeds a parameterized picture while keeping the original lookup key', async () => {
+		const alias = GIF.replace(';base64', ';source=picture-1;base64');
+		const { zip, chart, root } = await packageFor('pptx');
+		const ids = await embedChartPictures(zip, chart, CHART_MEDIA_FOLDERS.pptx, [alias]);
+		expect([...ids]).toEqual([[alias, 'rId2']]);
+		const saved = await zip.file(`${root}/media/image1.gif`)!.async('uint8array');
+		expect(saved).toEqual(Uint8Array.from(atob(GIF.split(',')[1]!), (c) => c.charCodeAt(0)));
+	});
+
 	it('makes relationship targets relative to the chart part', () => {
 		expect(relativePartTarget('word/charts/chart1.xml', 'word/media/image1.png')).toBe(
 			'../media/image1.png',
