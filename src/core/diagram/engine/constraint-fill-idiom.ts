@@ -41,6 +41,7 @@
  * other fixture's `w`/`h`/`l`/`t`/`r`/`b`/`ctrX`/`ctrY` literal.
  */
 
+import { hasLiteral } from './declared-constraints';
 import type { EngineNode } from './engine-node';
 import type { LdConstraint } from './layout-def-types';
 
@@ -67,16 +68,7 @@ export function hasFillIdiomPeer(node: EngineNode, constraint: LdConstraint): bo
 	if (!peerType) {
 		return false;
 	}
-	return node.constraints.some(
-		(other) =>
-			other !== constraint &&
-			other.type === peerType &&
-			other.for === constraint.for &&
-			other.forName === constraint.forName &&
-			other.ptType === constraint.ptType &&
-			other.refType === 'none' &&
-			other.hasVal,
-	);
+	return hasLiteral(node, constraint, peerType);
 }
 
 /**

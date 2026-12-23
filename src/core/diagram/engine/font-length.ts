@@ -4,6 +4,7 @@
  */
 
 import { assign, FONT_TYPES, LENGTH_TYPES, POINTS_PER_MM } from './constraint-units';
+import { hasFontAssignment } from './declared-constraints';
 import type { EngineNode } from './engine-node';
 import type { LdConstraint, LdRule } from './layout-def-types';
 import { layoutFontRef } from './layout-font';
@@ -89,13 +90,5 @@ export function isShadowedBound(node: EngineNode, constraint: LdConstraint): boo
 	if ((constraint.op !== 'lte' && constraint.op !== 'gte') || constraint.refType === 'none') {
 		return false;
 	}
-	return node.constraints.some(
-		(other) =>
-			other !== constraint &&
-			other.type === constraint.type &&
-			other.for === constraint.for &&
-			other.forName === constraint.forName &&
-			(other.op === 'none' || other.op === 'equ') &&
-			FONT_TYPES.has(other.refType),
-	);
+	return hasFontAssignment(node, constraint);
 }

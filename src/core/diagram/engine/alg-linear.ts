@@ -11,7 +11,7 @@
  */
 
 import type { Box, EngineNode } from './engine-node';
-import { evaluateWithReference, ruledNames } from './layout-driver';
+import { evaluateWithReference } from './layout-driver';
 import {
 	runItemSize,
 	runSpan,
@@ -21,6 +21,7 @@ import {
 } from './linear-run';
 import { preferredSize } from './preferred-size';
 import type { Size } from './preferred-size';
+import { ruledNames } from './ruled-shrink';
 
 /**
  * `uniform` scales both reference axes: "Process List"'s header is `4 x`

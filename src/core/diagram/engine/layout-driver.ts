@@ -13,10 +13,9 @@
  */
 
 import { applyConstraint } from './constraint-eval';
-import { FONT_TYPES } from './constraint-units';
 import type { Box, EngineNode } from './engine-node';
-import type { LdConstraint } from './layout-def-types';
 import { fontSearchPlan, layoutWithFontSearch } from './font-search';
+import { ruledShrinker, type RuledShrink } from './ruled-shrink';
 
 /** Places `node`'s children (sets each child's `box`); `node.box` is final. */
 export type ArrangeAlgorithm = (node: EngineNode) => void;
@@ -37,6 +36,7 @@ export function evaluateWithReference(
 	// Constraints may reference values a later constraint in the list sets
 	// (PowerPoint solves them as a system, not in document order), so the
 	// list is re-run until no value changes.
+	const shrinkRuled = shrink && shrink.scale < 1 ? ruledShrinker(node, shrink) : undefined;
 	for (let pass = 0; pass < MAX_PASSES; pass++) {
 		node.groups = [];
 		node.values.set('w', refW);
@@ -46,9 +46,8 @@ export function evaluateWithReference(
 			if (constraint.for === 'self' && !constraint.forName && SELF_GEOMETRY.has(constraint.type)) {
 				continue;
 			}
-			applyConstraint(node, constraint);
-			if (shrink && shrink.scale < 1) {
-				shrinkRuled(node, constraint, shrink);
+			if (applyConstraint(node, constraint)) {
+				shrinkRuled?.(constraint);
 			}
 		}
 		node.values.set('w', refW);
@@ -57,41 +56,6 @@ export function evaluateWithReference(
 		if (pass > 0 && snapshot(node) === before) {
 			break;
 		}
-	}
-}
-
-/** Only the children a rule lets give way along `type`, at `scale` of their declared length. */
-export interface RuledShrink {
-	type: 'w' | 'h';
-	scale: number;
-}
-
-/**
- * The names of the children `node`'s rules let give way along `type`; `undefined` without such a
- * rule, when everything along the run shrinks together. "Continuous Arrow Process" has one for its
- * text columns, so the arrow behind them keeps the whole width.
- */
-export function ruledNames(node: EngineNode, type: 'w' | 'h'): Set<string> | undefined {
-	const names = node.rules.flatMap((rule) =>
-		rule.type === type && rule.for === 'ch' && rule.forName && Number.isFinite(rule.val)
-			? [rule.forName]
-			: [],
-	);
-	return names.length > 0 ? new Set(names) : undefined;
-}
-
-function shrinkRuled(node: EngineNode, constraint: LdConstraint, shrink: RuledShrink): void {
-	if (constraint.type !== shrink.type || constraint.for !== 'ch') return;
-	if (constraint.op !== 'none' && constraint.op !== 'equ') return;
-	if (constraint.refType === 'none' && !constraint.hasVal) return;
-	// Only assigned during a font search; scaling it otherwise would shrink an old value again.
-	if (FONT_TYPES.has(constraint.refType)) return;
-	const names = ruledNames(node, shrink.type);
-	for (const child of node.children) {
-		if (!names?.has(child.name) || (constraint.forName && constraint.forName !== child.name))
-			continue;
-		const value = child.values.get(shrink.type);
-		if (value !== undefined) child.values.set(shrink.type, value * shrink.scale);
 	}
 }
 

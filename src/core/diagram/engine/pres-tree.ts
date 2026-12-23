@@ -76,6 +76,22 @@ interface ExpandState {
 const MAX_DEPTH = 96;
 /** Total presentation nodes built for one tree; stops hostile data from expanding without bound. */
 const MAX_NODES = 100_000;
+/**
+ * Constraints and rules one node keeps, the first ones declared. Every evaluation of a node walks
+ * them, some against each other; the built-in layouts declare at most 505 and 8 on one node.
+ */
+const MAX_NODE_CONSTRAINTS = 2_000;
+const MAX_NODE_RULES = 100;
+
+/** Adds `more` to `list` until it holds `max` entries. */
+function append<T>(list: T[], more: readonly T[], max: number): void {
+	for (const entry of more) {
+		if (list.length >= max) {
+			return;
+		}
+		list.push(entry);
+	}
+}
 
 function lookupVariable(
 	node: PresNode,
@@ -158,10 +174,10 @@ function walk(
 				node.presOfAnchored = /self/i.test(statement.iterator.axis.at(-1) ?? '');
 				break;
 			case 'constrLst':
-				node.constraints.push(...statement.constraints);
+				append(node.constraints, statement.constraints, MAX_NODE_CONSTRAINTS);
 				break;
 			case 'ruleLst':
-				node.rules.push(...statement.rules);
+				append(node.rules, statement.rules, MAX_NODE_RULES);
 				break;
 			case 'varLst':
 				Object.assign(node.vars, statement.vars, recordedVars(point, node.name));

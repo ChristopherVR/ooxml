@@ -46,6 +46,40 @@ describe('presentation tree budgets', () => {
 		expect(flattenPresTree(tree!)).toHaveLength(100_000);
 	});
 
+	it('keeps the first constraints and rules of a node, up to a limit', () => {
+		const constraints = Array.from({ length: 300_000 }, (_, val) => ({
+			type: 'w',
+			for: 'self' as const,
+			ptType: 'all',
+			refType: 'none',
+			refFor: 'self' as const,
+			refPtType: 'all',
+			op: 'none' as const,
+			val,
+			hasVal: true,
+			fact: 1,
+		}));
+		const rules = constraints.map(({ val }) => ({
+			type: 'w',
+			for: 'self' as const,
+			ptType: 'all',
+			val,
+			fact: Number.NaN,
+			max: Number.NaN,
+		}));
+		const tree = buildPresentationTree(
+			definition([
+				{ kind: 'constrLst', constraints },
+				{ kind: 'constrLst', constraints },
+				{ kind: 'ruleLst', rules },
+			]),
+			point('doc'),
+		)!;
+		expect(tree.constraints).toHaveLength(2_000);
+		expect(tree.constraints.at(-1)?.val).toBe(1_999);
+		expect(tree.rules).toHaveLength(100);
+	});
+
 	it('keeps variable maps free of inherited names', () => {
 		// JSON.parse yields an own `__proto__` key, the shape a hostile varLst can produce.
 		const vars = JSON.parse('{"__proto__":"hostile"}') as Record<string, string>;

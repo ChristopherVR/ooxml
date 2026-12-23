@@ -175,14 +175,14 @@ function literal(node: EngineNode, constraint: LdConstraint): number | undefined
 	return LENGTH_TYPES.has(constraint.type) ? constraint.val * POINTS_PER_MM : constraint.val;
 }
 
-/** Apply one constraint declared on `node`. */
-export function applyConstraint(node: EngineNode, constraint: LdConstraint): void {
+/** Apply one constraint declared on `node`; whether it gave its targets a value or a bound. */
+export function applyConstraint(node: EngineNode, constraint: LdConstraint): boolean {
 	const targets = relatedNodes(node, constraint.for, constraint.forName, constraint.ptType);
 	if (targets.length === 0) {
-		return;
+		return false;
 	}
 	if (isShadowedBound(node, constraint)) {
-		return;
+		return false;
 	}
 	if (constraint.op === 'equ' && targets.length > 0) {
 		node.groups.push({ type: constraint.type, members: targets });
@@ -193,7 +193,7 @@ export function applyConstraint(node: EngineNode, constraint: LdConstraint): voi
 				? node
 				: relatedNodes(node, constraint.refFor, constraint.refForName, constraint.refPtType)[0];
 		if (!ref) {
-			return;
+			return false;
 		}
 		if (FONT_TYPES.has(constraint.refType)) {
 			for (const target of targets) {
@@ -211,11 +211,11 @@ export function applyConstraint(node: EngineNode, constraint: LdConstraint): voi
 				node.groups.push({ type: constraint.type, members: [...targets, ref] });
 			}
 			resolveFontLength(targets, constraint, ref);
-			return;
+			return false;
 		}
 		const base = valueOf(ref, constraint.refType);
 		if (base === undefined) {
-			return;
+			return false;
 		}
 		// A margin read off a length is that length in millimetres, as points.
 		const unit =
@@ -225,23 +225,24 @@ export function applyConstraint(node: EngineNode, constraint: LdConstraint): voi
 		for (const target of targets) {
 			assign(target, constraint, base * constraint.fact * unit);
 		}
-		return;
+		return true;
 	}
 	if (!constraint.hasVal && (constraint.op !== 'none' || COMPUTED_TYPES.has(constraint.type))) {
-		return;
+		return false;
 	}
 	// `<constr type="userC"/>` on a node itself only declares the variable: "Accented Picture"'s
 	// `pair` reads the value its list gave it, and nothing where none did.
 	if (!constraint.hasVal && constraint.for === 'self' && constraint.type.startsWith('user')) {
-		return;
+		return false;
 	}
 	const value = literal(node, constraint);
 	if (value === undefined) {
-		return;
+		return false;
 	}
 	for (const target of targets) {
 		assign(target, constraint, value);
 	}
+	return true;
 }
 
 /** Apply every constraint declared on `node`, in document order. */

@@ -6,6 +6,7 @@
  */
 
 import { applyConstraint, fontAssigned } from './constraint-eval';
+import { hasSelfMaximum, setsChild } from './declared-constraints';
 import type { EngineNode } from './engine-node';
 import type { LdConstraint } from './layout-def-types';
 import { grownSize } from './text-grow';
@@ -72,17 +73,7 @@ export function applySelfSizeConstraints(node: EngineNode): void {
  */
 function runAssigned(node: EngineNode, { type }: LdConstraint): boolean {
 	const run = node.parent;
-	return (
-		run?.alg.type === 'lin' &&
-		run.constraints.some(
-			(entry) =>
-				entry.type === type &&
-				entry.for === 'ch' &&
-				entry.forName === node.name &&
-				(entry.op === 'none' || entry.op === 'equ') &&
-				(entry.refType !== 'none' || entry.hasVal),
-		)
-	);
+	return run?.alg.type === 'lin' && setsChild(run, node.name, type);
 }
 
 /**
@@ -91,12 +82,7 @@ function runAssigned(node: EngineNode, { type }: LdConstraint): boolean {
  * wide.
  */
 function isOpenBound(node: EngineNode, constraint: LdConstraint): boolean {
-	return (
-		!constraint.hasVal &&
-		node.constraints.some(
-			(entry) => entry.type === constraint.type && entry.for === 'self' && entry.op === 'lte',
-		)
-	);
+	return !constraint.hasVal && hasSelfMaximum(node, constraint.type);
 }
 
 function clamp(node: EngineNode, type: string, value: number): number {
