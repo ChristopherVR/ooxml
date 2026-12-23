@@ -259,9 +259,14 @@ describe('elements pasted into another file', () => {
 			await targets(zip, slide.id),
 			await targets(from.zip, diagram.relationshipSourcePath!),
 		];
+		// Written anew, a part has no line break after its declaration and a tag for each end.
+		const content = async (file: JSZip, part: string) =>
+			(await text(file, part))
+				.replace(/\?>\s+</, '?><')
+				.replaceAll(/<([\w:]+)([^<>]*)><\/\1>/g, '<$1$2/>');
 		for (const key of ['layoutRelId', 'styleRelId', 'colorsRelId', 'drawingRelId'] as const)
-			expect(await text(zip, mine.get(copy.smartArtData![key]!)!)).toBe(
-				await text(from.zip, theirs.get(diagram.smartArtData![key]!)!),
+			expect(await content(zip, mine.get(copy.smartArtData![key]!)!)).toBe(
+				await content(from.zip, theirs.get(diagram.smartArtData![key]!)!),
 			);
 		expect(await text(zip, mine.get(copy.smartArtData!.dataRelId!)!)).toContain(
 			`relId="${copy.smartArtData!.drawingRelId}"`,

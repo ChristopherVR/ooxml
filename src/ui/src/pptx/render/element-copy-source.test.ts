@@ -109,7 +109,11 @@ describe('pasteCopiedElements', () => {
 		state.open = three;
 		await paste();
 		expect(pasted).toStrictEqual(['two', 'three']);
-		expect(three.adoptElements.mock.lastCall).toMatchObject([[{ name: 'two' }], two.source]);
+		expect(three.adoptElements.mock.lastCall).toMatchObject([
+			[{ name: 'two' }],
+			two.source,
+			undefined,
+		]);
 	});
 
 	it('asks for no more than the shared session still takes', async () => {
