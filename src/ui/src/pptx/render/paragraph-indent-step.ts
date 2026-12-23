@@ -29,6 +29,11 @@ export function indentStepUpdate(
 	return update;
 }
 
+/** How far `updates` moves the indent, when it is a step. */
+export function indentStepOf(updates: Partial<TextStyle>): number | undefined {
+	return (updates as SteppedUpdate)[STEP];
+}
+
 /**
  * `patch`, made for `updates` on the paragraphs of `element` that `range` touches (all without it),
  * with every paragraph's indent stepped from its own when `updates` is a step and they differ.
@@ -39,7 +44,7 @@ export function withSteppedIndents(
 	range: ParagraphRange | undefined,
 	patch: Partial<PptxElement>,
 ): Partial<PptxElement> {
-	const delta = (updates as SteppedUpdate)[STEP];
+	const delta = indentStepOf(updates);
 	if (delta === undefined) {
 		return patch;
 	}

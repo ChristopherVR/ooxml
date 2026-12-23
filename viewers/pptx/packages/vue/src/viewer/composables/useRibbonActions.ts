@@ -15,6 +15,7 @@ import {
 	formattedDraft,
 	getInlineEditorSelectionResult,
 	liveTextFormatPatch,
+	planTextCommandFanOut,
 	remapTextToSegments,
 	setElementBullets,
 	tableCellsChangeCasePatch,
@@ -132,6 +133,22 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 			: undefined;
 	}
 
+	/**
+	 * Write a text command's patch of the primary element, and what the command does to the rest of
+	 * the selection. The others take no snapshot of their own, so it is one undo step.
+	 */
+	function updateTextSelection(
+		el: PptxElement,
+		patch: Partial<PptxElement>,
+		updates: Partial<TextStyle>,
+	): void {
+		const others = planTextCommandFanOut(el, updates, selectedElements.value);
+		ops.updateElement(el.id, patch);
+		for (const other of others) {
+			ops.previewElement(other.id, other.patch);
+		}
+	}
+
 	function applyCellTextStyle(el: TablePptxElement, updates: Partial<TextStyle>): void {
 		if (!canEdit() || !el.tableData) {
 			return;
@@ -144,7 +161,7 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		if (Object.keys(patch).length === 0) {
 			return;
 		}
-		ops.updateElement(el.id, patch as Partial<PptxElement>);
+		updateTextSelection(el, patch as Partial<PptxElement>, updates);
 	}
 
 	function ribbonUpdateTextStyle(updates: Partial<TextStyle>): void {
@@ -164,7 +181,8 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		// Table cells have no shape-text bullet model; other cell formatting stays supported.
 		if (el.type === 'table') {
 			if (Object.keys(styleUpdates).length > 0) {
-				applyCellTextStyle(el, styleUpdates);
+				// As it came, where it can: a size step is known by its object.
+				applyCellTextStyle(el, listType === undefined ? updates : styleUpdates);
 			}
 			return;
 		}
@@ -222,7 +240,7 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 			const live = liveTextFormatPatch(el, wholeTextStylePatch(el, styleUpdates), draft);
 			// Empty when the paragraphs it was for are gone.
 			if (Object.keys(live).length > 0) {
-				ops.updateElement(id, live);
+				updateTextSelection(el, live, updates);
 			}
 			return;
 		}

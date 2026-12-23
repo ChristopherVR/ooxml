@@ -36,6 +36,7 @@ export function useElementOperations(input: UseElementOperationsInput): ElementO
 		activeSlideIndex,
 		selectedElement,
 		selectedElementId,
+		selectedElements,
 		editTemplateMode,
 		templateElements,
 		masterView,
@@ -204,6 +205,8 @@ export function useElementOperations(input: UseElementOperationsInput): ElementO
 			inlineEditingSnapshotRef,
 			setInlineEditingElementId,
 			updateSelectedElement,
+			updateElementsById,
+			selectedElements,
 			listConversionScope,
 		});
 

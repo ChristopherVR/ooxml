@@ -186,6 +186,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		activeSlideIndex,
 		selectedElement,
 		selectedElementId,
+		selectedElements: state.selectedElements,
 		editTemplateMode: state.editTemplateMode,
 		templateElements: state.templateElements,
 		masterView,
@@ -404,6 +405,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	const tableOps = useTableOperations({
 		selectedElement,
+		selectedElements: state.selectedElements,
 		elementLookup: state.elementLookup,
 		tableEditorState: state.tableEditorState,
 		setTableEditorState: state.setTableEditorState,

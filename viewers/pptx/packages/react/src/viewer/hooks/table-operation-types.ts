@@ -11,6 +11,8 @@ import type { ElementOperations } from './useElementOperations';
 
 export interface UseTableOperationsInput {
 	selectedElement: PptxElement | null;
+	/** Every selected element: a text command on the table also formats the others. */
+	selectedElements?: PptxElement[];
 	tableEditorState: TableCellEditorState | null;
 	elementLookup: Map<string, PptxElement>;
 	setTableEditorState: Dispatch<SetStateAction<TableCellEditorState | null>>;

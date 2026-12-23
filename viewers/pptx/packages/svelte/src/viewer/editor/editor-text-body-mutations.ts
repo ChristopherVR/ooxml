@@ -1,3 +1,4 @@
+import { textStylePatch, wholeTextStylePatch } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
@@ -22,12 +23,12 @@ export function setTextDirectionPatch(
 	el: PptxElement,
 	textDirection: TextStyle['textDirection'],
 ): Partial<PptxElement> {
-	return { textStyle: { ...textStyleBase(el), textDirection } } as Partial<PptxElement>;
+	return textStylePatch(el, { textDirection });
 }
 
 /** Set the body column count (`a:bodyPr/@numCol`). */
 export function setColumnCountPatch(el: PptxElement, columnCount: number): Partial<PptxElement> {
-	return { textStyle: { ...textStyleBase(el), columnCount } } as Partial<PptxElement>;
+	return textStylePatch(el, { columnCount });
 }
 
 /** True when the element currently carries a text shadow. */
@@ -44,23 +45,22 @@ export function hasTextShadow(el: PptxElement | undefined): boolean {
  * same in the others.
  */
 export function toggleTextShadowPatch(el: PptxElement): Partial<PptxElement> {
-	const base = textStyleBase(el);
-	const next: TextStyle = hasTextShadow(el)
-		? {
-				...base,
-				textShadowColor: undefined,
-				textShadowBlur: undefined,
-				textShadowOffsetX: undefined,
-				textShadowOffsetY: undefined,
-				textShadowOpacity: undefined,
-			}
-		: {
-				...base,
-				textShadowColor: '#000000',
-				textShadowBlur: 2,
-				textShadowOffsetX: 1,
-				textShadowOffsetY: 1,
-				textShadowOpacity: 0.5,
-			};
-	return { textStyle: next } as Partial<PptxElement>;
+	return wholeTextStylePatch(
+		el,
+		hasTextShadow(el)
+			? {
+					textShadowColor: undefined,
+					textShadowBlur: undefined,
+					textShadowOffsetX: undefined,
+					textShadowOffsetY: undefined,
+					textShadowOpacity: undefined,
+				}
+			: {
+					textShadowColor: '#000000',
+					textShadowBlur: 2,
+					textShadowOffsetX: 1,
+					textShadowOffsetY: 1,
+					textShadowOpacity: 0.5,
+				},
+	);
 }

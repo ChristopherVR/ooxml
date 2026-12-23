@@ -7,6 +7,7 @@ import {
 	formattedDraft,
 	getInlineEditorSelectionResult,
 	liveTextFormatPatch,
+	planTextPatchFanOut,
 	readEditableText,
 	setElementBullets,
 	slideSpaceElement,
@@ -114,12 +115,38 @@ export function elementInModel(
 	slideIndex: number,
 	el: PptxElement,
 ): PptxElement {
+	return findInModel(editor, slideIndex, el.id) ?? el;
+}
+
+function findInModel(
+	editor: EditorStateService,
+	slideIndex: number,
+	id: string,
+): PptxElement | undefined {
 	const slide = editor.slides()[slideIndex];
-	const current =
+	return (
 		slide &&
-		(slideSpaceElement(slide.elements, el.id) ??
-			editor.templateElementsBySlideId()[slide.id]?.find((other) => other.id === el.id));
-	return current ?? el;
+		(slideSpaceElement(slide.elements, id) ??
+			editor.templateElementsBySlideId()[slide.id]?.find((other) => other.id === id))
+	);
+}
+
+/** Write a text command's `patch` of `el` and what it does to the rest of the selection at once. */
+export function updateTextSelection(
+	editor: EditorStateService,
+	slideIndex: number,
+	el: PptxElement,
+	patch: Partial<PptxElement>,
+): void {
+	const selection = editor
+		.selectedIds()
+		.flatMap((id) => (id === el.id ? el : (findInModel(editor, slideIndex, id) ?? [])));
+	const others = planTextPatchFanOut(el, patch, selection);
+	if (others.length === 0) {
+		editor.updateElement(slideIndex, el.id, patch);
+		return;
+	}
+	editor.updateElements(slideIndex, [{ id: el.id, patch }, ...others]);
 }
 
 export function patchTextStyle(
@@ -184,7 +211,7 @@ export function patchTextStyle(
 	const live = liveTextFormatPatch(el, wholeTextStylePatch(el, patch), draft);
 	// Empty when the paragraphs it was for are gone.
 	if (Object.keys(live).length > 0) {
-		editor.updateElement(slideIndex, el.id, live);
+		updateTextSelection(editor, slideIndex, el, live);
 	}
 }
 

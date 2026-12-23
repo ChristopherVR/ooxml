@@ -32,7 +32,9 @@ function textBox(runStyle: TextSegment['style'] = sameFace): PptxElement {
 function pickFontFamily(element: PptxElement): ReturnType<typeof vi.fn> {
 	const updateElement = vi.fn();
 	const injector = Injector.create({
-		providers: [{ provide: EditorStateService, useValue: { updateElement } }],
+		providers: [
+			{ provide: EditorStateService, useValue: { updateElement, selectedIds: () => [] } },
+		],
 	});
 	const component = runInInjectionContext(injector, () => new RibbonFontControlsComponent());
 	Object.defineProperty(component, 'selectedElement', { value: () => element });

@@ -1,5 +1,10 @@
 import type { ChangeCaseMode, ListConversionScope } from 'ooxml-ui/pptx';
-import { stepFontSizePt, tableTextShadowUpdate, transformInlineListCase } from 'ooxml-ui/pptx';
+import {
+	describeFontSizeStep,
+	stepFontSizePt,
+	tableTextShadowUpdate,
+	transformInlineListCase,
+} from 'ooxml-ui/pptx';
 import type { PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
@@ -76,8 +81,9 @@ export function createTextActions(
 	const listOptions = () => ({ listConversionScope: getListConversionScope?.() });
 	// A selected table formats every run of its selected cells (shared op).
 	const table = tableTextFormatPatch.bind(null, store);
+	const formatText = (build: Parameters<ApplyToSelected>[0]) => applyToSelected(build, 'text');
 	const toggle = (key: 'bold' | 'italic' | 'underline' | 'strikethrough') =>
-		applyToSelected(
+		formatText(
 			(el) => table(el, (current) => ({ [key]: !current[key] })) ?? toggleTextProp(el, key),
 		);
 	const tableSize = (pt: number) => ({ fontSize: Math.min(400, Math.max(1, pt)) });
@@ -87,41 +93,44 @@ export function createTextActions(
 		toggleUnderline: () => toggle('underline'),
 		toggleStrikethrough: () => toggle('strikethrough'),
 		toggleTextShadow: () =>
-			applyToSelected(
+			formatText(
 				(el) =>
 					table(el, (current) => tableTextShadowUpdate(Boolean(current.textShadowColor))) ??
 					toggleTextShadow(el),
 			),
 		changeFontSize: (delta) =>
-			applyToSelected(
+			formatText(
 				(el) =>
-					table(el, (current) => tableSize((current.fontSize ?? 18) + delta)) ??
-					adjustFontSize(el, delta),
+					table(el, (current) =>
+						describeFontSizeStep(tableSize((current.fontSize ?? 18) + delta), (pt) => pt + delta),
+					) ?? adjustFontSize(el, delta),
 			),
 		stepFontSize: (direction) =>
-			applyToSelected(
+			formatText(
 				(el) =>
-					table(el, (current) => tableSize(stepFontSizePt(current.fontSize ?? 18, direction))) ??
-					stepFontSize(el, direction),
+					table(el, (current) =>
+						describeFontSizeStep(
+							tableSize(stepFontSizePt(current.fontSize ?? 18, direction)),
+							(pt) => stepFontSizePt(pt, direction),
+						),
+					) ?? stepFontSize(el, direction),
 			),
 		setFontSize: (size) =>
-			applyToSelected((el) => table(el, () => tableSize(size)) ?? setFontSize(el, size)),
+			formatText((el) => table(el, () => tableSize(size)) ?? setFontSize(el, size)),
 		setFontFamily: (family) =>
-			applyToSelected(
-				(el) => table(el, () => ({ fontFamily: family })) ?? setFontFamily(el, family),
-			),
+			formatText((el) => table(el, () => ({ fontFamily: family })) ?? setFontFamily(el, family)),
 		setTextColor: (color, ref) => {
 			recordRecentColor(store, color);
-			applyToSelected((el) => table(el, () => ({ color })) ?? setTextColor(el, color, ref));
+			formatText((el) => table(el, () => ({ color })) ?? setTextColor(el, color, ref));
 		},
 		setHighlightColor: (color) => {
 			recordRecentColor(store, color);
-			applyToSelected(
+			formatText(
 				(el) => table(el, () => ({ highlightColor: color })) ?? setHighlightColor(el, color),
 			);
 		},
 		setCharacterSpacing: (value) =>
-			applyToSelected(
+			formatText(
 				(el) => table(el, () => ({ characterSpacing: value })) ?? setCharacterSpacing(el, value),
 			),
 		changeCase: (mode) =>
@@ -137,7 +146,7 @@ export function createTextActions(
 				return { text, textSegments };
 			}),
 		clearFormatting: () =>
-			applyToSelected(
+			formatText(
 				(el) =>
 					table(el, () => ({
 						bold: false,
@@ -149,16 +158,16 @@ export function createTextActions(
 						...tableTextShadowUpdate(true),
 					})) ?? clearFormatting(el),
 			),
-		patchSelectedTextStyle: (patch) => applyToSelected((el) => patchTextStyle(el, patch)),
+		patchSelectedTextStyle: (patch) => formatText((el) => patchTextStyle(el, patch)),
 		toggleBulletList: () =>
 			applyToSelected((el, snapshot) => toggleListType(el, 'bullet', snapshot, listOptions())),
 		toggleNumberedList: () =>
 			applyToSelected((el, snapshot) => toggleListType(el, 'numbered', snapshot, listOptions())),
-		increaseIndent: () => applyToSelected((el) => adjustIndent(el, 1)),
-		decreaseIndent: () => applyToSelected((el) => adjustIndent(el, -1)),
-		setTextAlign: (align) => applyToSelected((el) => setTextAlign(el, align)),
-		setLineSpacing: (value) => applyToSelected((el) => setLineSpacing(el, value)),
-		setTextDirection: (direction) => applyToSelected((el) => setTextDirection(el, direction)),
-		setColumnCount: (count) => applyToSelected((el) => setColumnCount(el, count)),
+		increaseIndent: () => formatText((el) => adjustIndent(el, 1)),
+		decreaseIndent: () => formatText((el) => adjustIndent(el, -1)),
+		setTextAlign: (align) => formatText((el) => setTextAlign(el, align)),
+		setLineSpacing: (value) => formatText((el) => setLineSpacing(el, value)),
+		setTextDirection: (direction) => formatText((el) => setTextDirection(el, direction)),
+		setColumnCount: (count) => formatText((el) => setColumnCount(el, count)),
 	};
 }

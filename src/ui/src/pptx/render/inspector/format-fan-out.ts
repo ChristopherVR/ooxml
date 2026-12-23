@@ -40,6 +40,7 @@ import { pictureLayoutChange, pictureLayoutPatch } from './picture-layout-fields
 import { pictureShapeFillPatch, shapeFillStyleOf } from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
 import { tableTextStylePatch } from './table-text-style';
+import { textChangeForElement } from './text-step-change';
 
 /** One element's share of a multi-selection edit. */
 export interface FormatFanOutEntry {
@@ -279,7 +280,9 @@ export function planFormatFanOut(
 		if (!change || element.id === primary.id || isElementLocked(element)) {
 			return [];
 		}
-		const own = planFor(change, primary, element);
+		// A size or indent step starts from what this element has.
+		const textStyle = change.textStyle && textChangeForElement(change.textStyle, element);
+		const own = planFor(textStyle ? { ...change, textStyle } : change, primary, element);
 		return isEmpty(own) ? [] : [{ id: element.id, patch: own }];
 	});
 }

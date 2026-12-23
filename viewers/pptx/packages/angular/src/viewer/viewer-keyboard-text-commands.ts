@@ -1,5 +1,6 @@
 import {
 	deferWhileComposing,
+	describeFontSizeStepPatch,
 	liveTextFormatPatch,
 	stepFontSizePt,
 	textFontSizePatch,
@@ -30,6 +31,7 @@ import {
 	isTextElement,
 	patchTextStyle,
 	selectedTextStyleOf,
+	updateTextSelection,
 } from './ribbon-text-helpers';
 
 /** The pieces `applyTextCommand` needs from {@link ViewerCanvasEditingService}. */
@@ -88,6 +90,8 @@ export function stepSelectionFontSize(
 		applyTextCommand(editor, slideIndex, element, { fontSize: nextFontSize }, inlineEditing);
 		return;
 	}
-	const patch = liveTextFormatPatch(element, textFontSizePatch(element, nextFontSize));
-	editor.updateElement(slideIndex, element.id, patch);
+	const patch = describeFontSizeStepPatch(textFontSizePatch(element, nextFontSize), (pt) =>
+		stepFontSizePt(pt, direction),
+	);
+	updateTextSelection(editor, slideIndex, element, liveTextFormatPatch(element, patch));
 }

@@ -1,6 +1,7 @@
 import {
 	announceSlideObject,
 	cycleSelectableElement,
+	describeFontSizeStep,
 	elementAtLiveSelection,
 	isFeatureEnabled,
 	stepFontSizePt,
@@ -180,7 +181,11 @@ export function useEditorKeyboard(input: UseEditorKeyboardInput): UseEditorKeybo
 		const currentPx =
 			(el && hasTextProperties(el) ? el.textStyle?.fontSize : undefined) ?? textFontSizePtToPx(18);
 		const steppedPt = stepFontSizePt(textFontSizePxToPt(currentPx), direction);
-		ribbonUpdateTextStyle({ fontSize: textFontSizePtToPx(steppedPt) });
+		ribbonUpdateTextStyle(
+			describeFontSizeStep({ fontSize: textFontSizePtToPx(steppedPt) }, (pt) =>
+				stepFontSizePt(pt, direction),
+			),
+		);
 	}
 
 	/** Apply the copied format to every selected element, then disarm the painter. */

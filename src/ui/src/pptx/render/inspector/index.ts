@@ -198,3 +198,9 @@ export { keepFormatChange } from './format-change';
 export type { FormatChange } from './format-change';
 export { formatEditPatch, planFormatFanOut } from './format-fan-out';
 export type { FormatFanOutEntry } from './format-fan-out';
+export {
+	planTextCommandFanOut,
+	planTextPatchFanOut,
+	tableCellsCommandPatch,
+} from './text-command-fan-out';
+export { describeFontSizeStep, describeFontSizeStepPatch } from './text-step-change';

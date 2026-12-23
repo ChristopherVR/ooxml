@@ -33,7 +33,7 @@ function choose(select: Field, value: string): void {
 
 describe('shared font controls in Svelte', () => {
 	it('offers real weight faces and patches Medium and regular family choices', async () => {
-		const patchSelected = vi.fn();
+		const patchSelectedText = vi.fn();
 		const target = document.createElement('div');
 		document.body.append(target);
 		const instance = mount(FontPickerGroup, {
@@ -42,7 +42,7 @@ describe('shared font controls in Svelte', () => {
 				editor: {
 					editable: true,
 					selectedElement: { ...text, textStyle: { fontFamily: 'DM Sans' } },
-					patchSelected,
+					patchSelectedText,
 					theme: {
 						fontScheme: {
 							majorFont: { latin: 'DM Sans' },
@@ -64,9 +64,9 @@ describe('shared font controls in Svelte', () => {
 			expect(families).not.toContain('ADLaM Display Medium');
 			choose(select, 'DM Sans Medium');
 			choose(select, 'DM Sans');
-			expect(patchSelected).toHaveBeenCalledTimes(2);
-			expect(patchSelected.mock.calls[0][0](text).textStyle.fontFamily).toBe('DM Sans Medium');
-			expect(patchSelected.mock.calls[1][0](text).textStyle.fontFamily).toBe('DM Sans');
+			expect(patchSelectedText).toHaveBeenCalledTimes(2);
+			expect(patchSelectedText.mock.calls[0][0](text).textStyle.fontFamily).toBe('DM Sans Medium');
+			expect(patchSelectedText.mock.calls[1][0](text).textStyle.fontFamily).toBe('DM Sans');
 		} finally {
 			await unmount(instance);
 			target.remove();
@@ -113,31 +113,35 @@ describe('shared font controls in Svelte', () => {
 	});
 
 	it('converts one preset size edit from points to pixels', async () => {
-		const patchSelected = vi.fn();
+		const patchSelectedText = vi.fn();
 		const target = document.createElement('div');
 		document.body.append(target);
 		const instance = mount(FontPickerGroup, {
 			target,
 			props: {
-				editor: { editable: true, selectedElement: text, patchSelected } as unknown as EditorState,
+				editor: {
+					editable: true,
+					selectedElement: text,
+					patchSelectedText,
+				} as unknown as EditorState,
 			},
 		});
 		flushSync();
 		choose(picker(target, 'size'), '24');
-		expect(patchSelected).toHaveBeenCalledOnce();
-		expect(patchSelected.mock.calls[0][0](text).textStyle.fontSize).toBe(32);
+		expect(patchSelectedText).toHaveBeenCalledOnce();
+		expect(patchSelectedText.mock.calls[0][0](text).textStyle.fontSize).toBe(32);
 		await unmount(instance);
 		target.remove();
 	});
 
 	it('forwards a font-family choice once with theme metadata preserved', async () => {
-		const patchSelected = vi.fn();
+		const patchSelectedText = vi.fn();
 		const target = document.createElement('div');
 		document.body.append(target);
 		const editor = {
 			editable: true,
 			selectedElement: text,
-			patchSelected,
+			patchSelectedText,
 			theme: { fontScheme: { minorFont: { latin: 'Calibri' } } },
 		} as unknown as EditorState;
 		const instance = mount(FontPickerGroup, { target, props: { editor } });
@@ -145,8 +149,8 @@ describe('shared font controls in Svelte', () => {
 		const groups = picker(target, 'family').querySelectorAll('optgroup');
 		expect(groups[0].label).toBe('Theme fonts');
 		choose(picker(target, 'family'), 'Arial');
-		expect(patchSelected).toHaveBeenCalledOnce();
-		expect(patchSelected.mock.calls[0][0](text).textStyle.fontFamily).toBe('Arial');
+		expect(patchSelectedText).toHaveBeenCalledOnce();
+		expect(patchSelectedText.mock.calls[0][0](text).textStyle.fontFamily).toBe('Arial');
 		await unmount(instance);
 		target.remove();
 	});

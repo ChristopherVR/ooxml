@@ -25,7 +25,9 @@ export type Styled = PptxElement & { shapeStyle: ShapeStyle; textStyle?: TextSty
 export interface HarnessApi {
 	/** Element `id` (`a`, the one selected first, when omitted) as the deck holds it now. */
 	element(id?: string): Styled;
-	select(id: string): void;
+	select(id: string, others?: string[]): void;
+	/** A text command of the Home tab or the keyboard on the selection. */
+	format(updates: Partial<TextStyle>): void;
 	/** Another hand (a collaborator) edits the shape: no undo step of this user's. */
 	edit(id: string, patch: Partial<ShapeStyle>): void;
 	editText(id: string, patch: Partial<TextStyle>): void;
@@ -83,7 +85,12 @@ function Harness({ elements }: { elements: PptxElement[] }): React.ReactElement 
 		() => activeSlide?.elements.find((el) => el.id === selectedElementId) ?? null,
 		[activeSlide, selectedElementId],
 	);
+	const selectedElements = useMemo(
+		() => activeSlide?.elements.filter((el) => selectedElementIds.includes(el.id)) ?? [],
+		[activeSlide, selectedElementIds],
+	);
 	const ops = useElementOperations({
+		selectedElements,
 		slides,
 		activeSlide,
 		activeSlideIndex,
@@ -106,10 +113,11 @@ function Harness({ elements }: { elements: PptxElement[] }): React.ReactElement 
 	latest.current = { slides, history, recent };
 	api = {
 		element: (id = 'a') => latest.current.slides[0]!.elements.find((el) => el.id === id) as Styled,
-		select: (id) => {
+		select: (id, others = []) => {
 			setSelectedElementId(id);
-			setSelectedElementIds([id]);
+			setSelectedElementIds([id, ...others]);
 		},
+		format: ops.updateSelectedTextStyle,
 		edit: (id, patch) =>
 			setSlides((prev) =>
 				prev.map((slide) => ({

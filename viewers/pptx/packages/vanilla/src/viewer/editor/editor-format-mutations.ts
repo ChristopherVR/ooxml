@@ -1,6 +1,7 @@
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import {
 	applyCaseTransformToSegments,
+	describeFontSizeStepPatch,
 	elementAtLiveSelection,
 	elementBulletKind,
 	formatEditPatch,
@@ -174,7 +175,8 @@ export function setFontSize(el: PptxElement, size: number): Partial<PptxElement>
 
 /** Step the font size by `delta` points from the current effective size. */
 export function adjustFontSize(el: PptxElement, delta: number): Partial<PptxElement> {
-	return setFontSize(el, readTextFormatState(elementAtLiveSelection(el)).fontSize + delta);
+	const size = readTextFormatState(elementAtLiveSelection(el)).fontSize + delta;
+	return describeFontSizeStepPatch(setFontSize(el, size), (pt) => pt + delta);
 }
 
 /**
@@ -185,8 +187,9 @@ export function stepFontSize(
 	el: PptxElement,
 	direction: 'increase' | 'decrease',
 ): Partial<PptxElement> {
+	const step = (pt: number): number => stepFontSizePt(pt, direction);
 	const { fontSize } = readTextFormatState(elementAtLiveSelection(el));
-	return setFontSize(el, stepFontSizePt(fontSize, direction));
+	return describeFontSizeStepPatch(setFontSize(el, step(fontSize)), step);
 }
 
 /**

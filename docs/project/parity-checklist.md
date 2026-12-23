@@ -1743,7 +1743,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       other element from their own values): position, size, rotation, flips and opacity; shape style
       (a solid fill replaces a gradient or theme link, an outline colour turns a line on where there
       is none); text style including the runs (with one element selected, and from the Home tab,
-      too); picture crop, effects and their resets (pictures only); shape adjustments from the pane
+      too); the text commands of the Home tab and their shortcuts on boxes, shapes and tables alike
+      (`text-command-fan-out.ts`; size and indent steps go from each element's own value, and text
+      being typed is formatted alone); picture crop, effects and their resets (pictures only); shape adjustments from the pane
       (same preset only); shape type (shapes only); connector arrowheads; native colour drags settle
       on all of them. A locked primary is still edited, a locked other element is skipped, and a
       picture replacement, relationship id or media path never fans out. Each section lists the
@@ -1760,8 +1762,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `mixed-target.test.ts`). A checkbox, slider or colour box marks a disagreement
       (`render/inspector/mixed-control.ts`). Open: gradient stops and the boxes a binding draws by
       itself (highlight, outline width, text size and underline style of the Text section, 3-D depth
-      and bevels) show the primary's value; the Home tab's commands format the primary element of a
-      selection only, so its boxes stand for that one; a picture fill, a bevel and the size of a
+      and bevels) show the primary's value; on the Home tab, lists and Change Case still change the
+      primary element of a selection only, its boxes show that one and it decides which commands are
+      available; a picture fill, a bevel and the size of a
       group, table, SmartArt or connector have no Apply to all; position is empty but not listed
       (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
       chart, media and Alt Text edits still change the primary only; the table's Paragraph section

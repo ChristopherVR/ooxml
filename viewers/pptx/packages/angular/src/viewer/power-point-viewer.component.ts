@@ -3543,7 +3543,8 @@ export class PowerPointViewerComponent
 			// chords need to know when the caret is inside a text box so they can
 			// survive mapEditorKey's typing gate the way Ctrl+F already does.
 			isEditingText: () => this.canvasEditing.editingId() !== null,
-			selectedElement: () => this.selectedElement(),
+			// The primary of several: a text command goes from it to the rest of the selection.
+			selectedElement: () => this.primarySelectedElement(),
 		});
 
 		// Attach multi-touch gestures (pinch-zoom / swipe-nav / long-press menu)

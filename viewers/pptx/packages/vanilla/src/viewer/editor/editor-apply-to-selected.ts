@@ -8,6 +8,7 @@ import {
 	keepFormatChange,
 	liveTextFormatPatch,
 	planFormatFanOut,
+	planTextPatchFanOut,
 	updateTextSegmentStyle,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
@@ -29,12 +30,14 @@ export type ApplyToSelected = (
 		el: PptxElement,
 		snapshot?: import('ooxml-ui/pptx').InlineTextEditSnapshot,
 	) => Partial<PptxElement>,
+	/** `text`: a text command, which formats the whole selection unless text is being typed. */
+	reach?: 'text',
 ) => void;
 
 /**
  * Whether an edit also reaches the rest of a multi-selection. The Format pane
- * turns it on around its handlers (see `EditActions.inFormatPane`); the ribbon
- * and every other caller edit the primary element only.
+ * turns it on around its handlers (see `EditActions.inFormatPane`). Elsewhere a
+ * text command does too; every other caller edits the primary element only.
  */
 export interface FormatFanOutScope {
 	active: boolean;
@@ -45,11 +48,11 @@ export function createApplyToSelected(
 	ops: EditorOps,
 	scope: FormatFanOutScope = { active: false },
 ): ApplyToSelected {
-	const apply: ApplyToSelected = (build) => {
+	const apply: ApplyToSelected = (build, reach) => {
 		if (
 			deferWhileComposing(
 				() => store.get().selectedElementId,
-				() => apply(build),
+				() => apply(build, reach),
 			)
 		) {
 			return;
@@ -107,15 +110,16 @@ export function createApplyToSelected(
 			} as Partial<PptxElement>);
 		}
 		const active = getActiveElements(state);
-		const others = scope.active
-			? new Map(
-					planFormatFanOut(
-						el,
-						patch,
-						formatSelectionElements(el, state.selectedElementIds, active),
-					).map((entry) => [entry.id, entry.patch]),
-				)
-			: new Map<string, Partial<PptxElement>>();
+		const plan = scope.active
+			? planFormatFanOut
+			: reach === 'text'
+				? planTextPatchFanOut
+				: undefined;
+		const others = new Map(
+			plan?.(el, patch, formatSelectionElements(el, state.selectedElementIds, active)).map(
+				(entry) => [entry.id, entry.patch],
+			),
+		);
 		ops.pushHistory();
 		store.set(
 			replaceActiveElements(

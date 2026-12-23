@@ -38,6 +38,8 @@ export interface UseElementOperationsInput {
 	activeSlideIndex: number;
 	selectedElement: PptxElement | null;
 	selectedElementId: string | null;
+	/** Every selected element: a whole-box text command also formats the others. */
+	selectedElements?: PptxElement[] | undefined;
 	/** When true, element operations target the template store, not slide.elements. */
 	editTemplateMode: boolean;
 	/** Template (master/layout) elements for the active slide. */

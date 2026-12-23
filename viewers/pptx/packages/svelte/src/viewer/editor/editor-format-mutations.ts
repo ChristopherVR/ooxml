@@ -1,4 +1,5 @@
 import {
+	describeFontSizeStepPatch,
 	elementAtLiveSelection,
 	fontSizeOf,
 	shapeFillChange,
@@ -54,7 +55,8 @@ export function setFontSizePatch(el: PptxElement, size: number): Partial<PptxEle
 
 /** Nudge the font size by `delta` points (clamped). */
 export function adjustFontSizePatch(el: PptxElement, delta: number): Partial<PptxElement> {
-	return setFontSizePatch(el, fontSizeOf(elementAtLiveSelection(el)) + delta);
+	const size = fontSizeOf(elementAtLiveSelection(el)) + delta;
+	return describeFontSizeStepPatch(setFontSizePatch(el, size), (pt) => pt + delta);
 }
 
 /** Step the font size one rung along PowerPoint's size ladder. */
@@ -62,7 +64,9 @@ export function stepFontSizePatch(
 	el: PptxElement,
 	direction: 'increase' | 'decrease',
 ): Partial<PptxElement> {
-	return setFontSizePatch(el, stepFontSizePt(fontSizeOf(elementAtLiveSelection(el)), direction));
+	const step = (pt: number): number => stepFontSizePt(pt, direction);
+	const size = step(fontSizeOf(elementAtLiveSelection(el)));
+	return describeFontSizeStepPatch(setFontSizePatch(el, size), step);
 }
 
 /**

@@ -13,6 +13,7 @@ import {
 	fontHomeControls,
 	fontPickerHomeControls,
 	deferWhileComposing,
+	describeFontSizeStepPatch,
 	liveTextFormatPatch,
 	mergeHostFontFamilies,
 	stepFontSizePt,
@@ -48,6 +49,7 @@ import {
 	selectedTextStyleOf,
 	textStyleOf,
 	transformSelectedTextCase,
+	updateTextSelection,
 } from './ribbon-text-helpers';
 import { TableSelectionService } from './table-selection.service';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
@@ -218,7 +220,7 @@ export class RibbonFontControlsComponent {
 		if (!element || !patch) {
 			return false;
 		}
-		this.editor.updateElement(this.slideIndex(), element.id, patch);
+		updateTextSelection(this.editor, this.slideIndex(), element, patch);
 		return true;
 	}
 
@@ -301,14 +303,20 @@ export class RibbonFontControlsComponent {
 	protected stepFontSize(direction: 1 | -1): void {
 		const px = this.selectedStyle()?.fontSize;
 		const current = px === undefined ? this.curFontSize() : textFontSizePxToPt(px);
-		this.patchFontSize(textFontSizePtToPx(steppedFontSizePt(current, direction)));
+		this.patchFontSize(textFontSizePtToPx(steppedFontSizePt(current, direction)), (pt) =>
+			steppedFontSizePt(pt, direction),
+		);
 	}
 	/** The style a toggle or step starts from: of the text selected in the open editor, if any. */
 	private selectedStyle() {
 		return this.isText() ? selectedTextStyleOf(this.selectedElement()) : this.curStyle();
 	}
-	private patchFontSize(fontSize: number): void {
-		this.patchWholeBox({ fontSize }, (element) => textFontSizePatch(element, fontSize));
+	/** `step` says how a size step goes on from the size of another selected element. */
+	private patchFontSize(fontSize: number, step?: (pt: number) => number): void {
+		this.patchWholeBox({ fontSize }, (element) => {
+			const patch = textFontSizePatch(element, fontSize);
+			return step ? describeFontSizeStepPatch(patch, step) : patch;
+		});
 	}
 	/**
 	 * Font family follows the size: with no inline selection it goes to every
@@ -335,7 +343,7 @@ export class RibbonFontControlsComponent {
 			return;
 		}
 		const patch = liveTextFormatPatch(element, wholeBox(element));
-		this.editor.updateElement(this.slideIndex(), element.id, patch);
+		updateTextSelection(this.editor, this.slideIndex(), element, patch);
 	}
 	/** Clear character formatting (bold/italic/underline/strikethrough) on the selection. */
 	protected clearFormatting(): void {

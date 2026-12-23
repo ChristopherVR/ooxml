@@ -691,6 +691,12 @@ export class EditorState {
 			| Partial<PptxElement>
 			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
 	): void => this.elementOps.patchSelected(patch, 'selection');
+	/** {@link patchSelected} for a text command: the whole selection, or the text being typed. */
+	patchSelectedText = (
+		patch:
+			| Partial<PptxElement>
+			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
+	): void => this.elementOps.patchSelected(patch, 'text');
 	patchSelected = (
 		patch:
 			| Partial<PptxElement>

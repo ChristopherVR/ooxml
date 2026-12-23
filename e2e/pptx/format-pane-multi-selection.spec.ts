@@ -376,3 +376,45 @@ for (const order of [
 			]);
 	});
 }
+
+for (const order of [
+	[0, 1],
+	[1, 0],
+] as const) {
+	const name = `selected ${order[0] === 0 ? 'in order' : 'in reverse'}`;
+
+	test(`the Home tab and its shortcuts format the text of both shapes, ${name}`, async ({
+		page,
+	}) => {
+		const style = { fillMode: 'solid', fillColor: '#ffffff' };
+		await selectStyledPair(page, [style, style], order);
+		const ids = (await shapeFacts(page)).map((el) => el.id);
+		const facts = (member: 'underline' | 'fontSize'): Promise<unknown[]> =>
+			page.evaluate(
+				([key, wanted]) => {
+					const { elements } = (window as unknown as ViewerWindow).__pptxViewer.getSlides()[0]!;
+					return wanted.map((id) => {
+						const segments = elements.find((el) => el.id === id)?.textSegments ?? [];
+						return (segments[0]?.style as Record<string, unknown> | undefined)?.[key];
+					});
+				},
+				[member, ids] as const,
+			);
+		const sizes = (await facts('fontSize')) as number[];
+
+		await page.locator('[data-ribbon-control="home.font.underline"]').first().click();
+		await expect.poll(() => facts('underline')).toEqual([true, true]);
+		await page.keyboard.press('ControlOrMeta+Shift+>');
+		await expect
+			.poll(async () => ((await facts('fontSize')) as number[]).map((size, i) => size > sizes[i]!))
+			.toEqual([true, true]);
+
+		// Each command is one undo step for both shapes.
+		const undo = () => page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
+		await undo();
+		await expect.poll(() => facts('fontSize')).toEqual(sizes);
+		expect(await facts('underline')).toEqual([true, true]);
+		await undo();
+		await expect.poll(async () => (await facts('underline')).map(Boolean)).toEqual([false, false]);
+	});
+}
