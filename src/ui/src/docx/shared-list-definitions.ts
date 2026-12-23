@@ -1,7 +1,7 @@
 // The lists of a room in one editor: those defined here (a paste, the list buttons, "1. " typed, a
 // building block) are given to the others, and theirs are added to this document's numbering. Part
 // of the collaboration stack.
-import { LIST_NOT_SHARED_MESSAGE } from 'ooxml-core/collab';
+import { LIST_NOT_RECEIVED_MESSAGE, LIST_NOT_SHARED_MESSAGE } from 'ooxml-core/collab';
 import { sharedNumbering, type WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import { Plugin } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
@@ -9,6 +9,11 @@ import { reportLeftOut } from './left-out-notice';
 
 /** The rooms whose user knows that a list of theirs is not shared. */
 const told = new WeakSet<WordYjsLists>();
+/** The rooms whose user knows that others have a list which did not come. */
+const missed = new WeakSet<WordYjsLists>();
+
+/** How long a definition can take after its paragraphs before anything is said. */
+export const LIST_WAIT_MS = 10_000;
 
 /** The lists the room already has, before the document is first drawn. */
 export function installRoomLists(core: EditorCore, lists: WordYjsLists): void {
@@ -17,6 +22,32 @@ export function installRoomLists(core: EditorCore, lists: WordYjsLists): void {
 		...model,
 		numberingCatalog: sharedNumbering(model.numberingCatalog, core.fileLists),
 	};
+}
+
+/**
+ * Says once in a room that paragraphs are in a list nobody has given a definition. A definition can
+ * come later than its paragraphs: a list has to be missing at two looks, a wait apart.
+ */
+function watchMissing(core: EditorCore, lists: WordYjsLists): { look(): void; stop(): void } {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let before: ReadonlySet<string> = new Set();
+	const look = () => {
+		if (!missed.has(lists)) timer ??= setTimeout(check, LIST_WAIT_MS);
+	};
+	const check = () => {
+		timer = undefined;
+		const missing = lists.missing(core.model);
+		// While the room is out of reach, what is missing can still be on its way.
+		const synced = core.collab.yjs?.session.synced === true;
+		if (synced && [...missing].some((id) => before.has(id))) {
+			missed.add(lists);
+			reportLeftOut(core, [LIST_NOT_RECEIVED_MESSAGE]);
+			return;
+		}
+		before = synced ? missing : new Set();
+		if (missing.size) look();
+	};
+	return { look, stop: () => clearTimeout(timer) };
 }
 
 /** Before the plugin that writes the text to the room, so that a list is there before its items. */
@@ -48,8 +79,19 @@ export function sharedListsPlugin(core: EditorCore, lists: WordYjsLists): Plugin
 					core.pages.relayout();
 				});
 			});
+			const missing = watchMissing(core, lists);
 			publish();
-			return { update: publish, destroy: stop };
+			missing.look();
+			return {
+				update: (_view, previous) => {
+					publish();
+					if (view.state.doc !== previous.doc) missing.look();
+				},
+				destroy: () => {
+					stop();
+					missing.stop();
+				},
+			};
 		},
 	});
 }

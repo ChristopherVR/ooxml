@@ -19,8 +19,9 @@ import {
 	type NumberedList,
 	type SharedListDefinition,
 } from './definition';
-import { isInFile, isRoomList } from './file-lists';
+import { isInFile, isRoomList, undefinedListsOf } from './file-lists';
 import { ListLinks } from './list-links';
+import { namedLists } from './walk';
 
 /** How many lists people can put in a room. */
 export const MAX_ROOM_LISTS = 2000;
@@ -43,6 +44,8 @@ export class WordYjsLists {
 	/** The lists made here that cannot go to the others, such as one that is too large. */
 	private readonly unfit = new Set<string>();
 	private readonly listeners = new Set<() => void>();
+	/** The lists that each block names: few of them are new from one call to the next. */
+	private readonly named = new WeakMap<object, ReadonlySet<number>>();
 	/** Changes with every list and link that comes in. */
 	private version = 0;
 	/** What the last install was for: nothing to do for the same again. */
@@ -129,6 +132,31 @@ export class WordYjsLists {
 				: model;
 		this.installed = [this.version, next.numberingCatalog, next.paragraphStyles];
 		return next;
+	}
+
+	/**
+	 * The lists that the text of `model` names and that have no definition here, other than those the
+	 * file names without one: they were made by somebody whose definition did not come.
+	 */
+	missing(model: DocumentModel): ReadonlySet<string> {
+		const { blocks, numberingCatalog, ...rest } = model;
+		const inFile = undefinedListsOf(this.file);
+		const missing = new Set<string>();
+		const look = (ids: ReadonlySet<number>): void => {
+			for (const number of ids) {
+				const id = String(number);
+				// Zero is no list.
+				if (number !== 0 && !Object.hasOwn(numberingCatalog?.nums ?? {}, id) && !inFile.has(id))
+					missing.add(id);
+			}
+		};
+		look(namedLists(rest));
+		for (const block of blocks) {
+			let ids = this.named.get(block);
+			if (!ids) this.named.set(block, (ids = namedLists(block)));
+			look(ids);
+		}
+		return missing;
 	}
 
 	/** Calls `listener` when there is something to install. */

@@ -62,6 +62,13 @@ export const LIST_NOT_SHARED_MESSAGE =
 	'A list you made cannot be shared, because this document has too many lists or the list is too large. Others see its items without bullets or numbers.';
 
 /**
+ * The English message shown when text is in a list of someone else that did not come with it; its
+ * translation key.
+ */
+export const LIST_NOT_RECEIVED_MESSAGE =
+	'Some paragraphs are in a list that could not be shared. They have no bullets or numbers here, or in a file you save.';
+
+/**
  * Whether `error` is an {@link UpdateRefusedError}, also one made by another copy of this package
  * (a host's own session), which `instanceof` would miss.
  */

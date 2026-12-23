@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
+	LIST_NOT_RECEIVED_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
 	UPDATE_REFUSAL_MESSAGES,
 	UpdateRefusedError,
@@ -14,10 +15,11 @@ const english = [
 	LEFT_OUT_MESSAGE,
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
+	LIST_NOT_RECEIVED_MESSAGE,
 ];
 
 describe('collabStrings', () => {
-	it('translates every refusal and the left-out notice in every locale', () => {
+	it('translates every refusal and notice in every locale', () => {
 		for (const [locale, table] of Object.entries(collabStrings)) {
 			expect(Object.keys(table).sort()).toEqual([...english].sort());
 			for (const text of english)

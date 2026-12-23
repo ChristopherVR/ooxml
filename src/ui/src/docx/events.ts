@@ -42,8 +42,11 @@ export interface DocxEditorEventMap {
 	/** Loading, saving, printing or an edit failed. */
 	'document-error': CustomEvent<Error>;
 	/**
-	 * A non-fatal notice, for example that a print layout could not be produced faithfully. The one about content of a co-author that was left out is cancelable: the
-	 * editor shows it in a bar unless the host calls `preventDefault()` to show it itself.
+	 * A non-fatal notice, for example that a print layout could not be produced faithfully. Those of a
+	 * shared document are cancelable: the editor shows them in a bar unless the host calls
+	 * `preventDefault()` to show them itself. Their texts are the `*_MESSAGE` constants of
+	 * `ooxml-core/collab` in the editor's language (`translateCollabText`): content of a co-author was
+	 * left out, a list could not be shared, or the room's document replaced changes made before joining.
 	 */
 	'document-warning': CustomEvent<string>;
 	/**

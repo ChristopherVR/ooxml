@@ -1,12 +1,14 @@
 /**
  * Display strings every product shows when a collaboration session refuses something: an update
  * that stopped sharing (`UpdateRefusedError` of `ooxml-core/collab`) or values a collaborator sent
- * that were left out, or only their text saved. Keys are the English text, the `message` of the error, so a product merges
- * them into its own dictionary and translates the message it was given.
+ * that were left out, or only their text saved, and when a room does not have what someone made.
+ * Keys are the English text, the `message` of the error, so a product merges them into its own
+ * dictionary and translates the message it was given.
  */
 import {
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
+	LIST_NOT_RECEIVED_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
 	UPDATE_REFUSAL_MESSAGES,
 } from '../collab/refusal';
@@ -26,6 +28,7 @@ const en: CollabStrings = Object.fromEntries(
 		LEFT_OUT_MESSAGE,
 		DRAWINGS_AS_TEXT_MESSAGE,
 		LIST_NOT_SHARED_MESSAGE,
+		LIST_NOT_RECEIVED_MESSAGE,
 	].map((text) => [text, text]),
 );
 
@@ -44,6 +47,8 @@ const fr: CollabStrings = {
 		"Certains dessins ajoutés par d'autres personnes n'ont pas pu être enregistrés. Le fichier enregistré contient leur texte à la place.",
 	[LIST_NOT_SHARED_MESSAGE]:
 		'Une liste que vous avez créée ne peut pas être partagée, car ce document contient trop de listes ou la liste est trop volumineuse. Les autres personnes voient ses éléments sans puces ni numéros.',
+	[LIST_NOT_RECEIVED_MESSAGE]:
+		"Certains paragraphes sont dans une liste qui n'a pas pu être partagée. Ils n'ont ni puces ni numéros ici, ni dans un fichier que vous enregistrez.",
 };
 
 const de: CollabStrings = {
@@ -61,6 +66,8 @@ const de: CollabStrings = {
 		'Einige Zeichnungen anderer Personen konnten nicht gespeichert werden. Die gespeicherte Datei enthält stattdessen ihren Text.',
 	[LIST_NOT_SHARED_MESSAGE]:
 		'Eine von Ihnen erstellte Liste kann nicht freigegeben werden, weil dieses Dokument zu viele Listen enthält oder die Liste zu groß ist. Andere sehen ihre Einträge ohne Aufzählungszeichen und Nummern.',
+	[LIST_NOT_RECEIVED_MESSAGE]:
+		'Einige Absätze gehören zu einer Liste, die nicht freigegeben werden konnte. Sie haben hier und in einer von Ihnen gespeicherten Datei keine Aufzählungszeichen oder Nummern.',
 };
 
 const es: CollabStrings = {
@@ -78,6 +85,8 @@ const es: CollabStrings = {
 		'No se pudieron guardar algunos dibujos agregados por otras personas. El archivo guardado contiene su texto en su lugar.',
 	[LIST_NOT_SHARED_MESSAGE]:
 		'No se puede compartir una lista que ha creado, porque este documento tiene demasiadas listas o la lista es demasiado grande. Las demás personas ven sus elementos sin viñetas ni números.',
+	[LIST_NOT_RECEIVED_MESSAGE]:
+		'Algunos párrafos están en una lista que no se pudo compartir. No tienen viñetas ni números aquí, ni en un archivo que guarde.',
 };
 
 const zh: CollabStrings = {
@@ -89,6 +98,8 @@ const zh: CollabStrings = {
 	[DRAWINGS_AS_TEXT_MESSAGE]: '其他人添加的某些绘图无法保存。保存的文件中改为包含其文本。',
 	[LIST_NOT_SHARED_MESSAGE]:
 		'你创建的一个列表无法共享，因为此文档的列表过多或该列表过大。其他人看到的列表项没有项目符号或编号。',
+	[LIST_NOT_RECEIVED_MESSAGE]:
+		'某些段落所在的列表无法共享。它们在此处以及你保存的文件中都没有项目符号或编号。',
 };
 
 const ja: CollabStrings = {
@@ -106,6 +117,8 @@ const ja: CollabStrings = {
 		'他のユーザーが追加した一部の図形描画を保存できませんでした。保存したファイルには、代わりにそのテキストが含まれています。',
 	[LIST_NOT_SHARED_MESSAGE]:
 		'作成したリストを共有できません。このドキュメントのリストが多すぎるか、リストが大きすぎます。他のユーザーには、行頭文字や番号のない項目として表示されます。',
+	[LIST_NOT_RECEIVED_MESSAGE]:
+		'一部の段落は、共有できなかったリストに含まれています。ここでも、保存するファイルでも、行頭文字や番号は付きません。',
 };
 
 const ko: CollabStrings = {
@@ -123,6 +136,8 @@ const ko: CollabStrings = {
 		'다른 사용자가 추가한 일부 그리기를 저장할 수 없습니다. 저장된 파일에는 대신 해당 텍스트가 들어 있습니다.',
 	[LIST_NOT_SHARED_MESSAGE]:
 		'만든 목록을 공유할 수 없습니다. 이 문서에 목록이 너무 많거나 목록이 너무 큽니다. 다른 사용자에게는 글머리 기호나 번호 없이 항목이 표시됩니다.',
+	[LIST_NOT_RECEIVED_MESSAGE]:
+		'일부 단락이 공유할 수 없는 목록에 있습니다. 여기와 저장하는 파일에서 글머리 기호나 번호가 없습니다.',
 };
 
 /** The shared collaboration strings of each display locale. */

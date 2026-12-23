@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A list made in a room is the same list for everybody in it.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 import {
 	createDocument,
@@ -15,6 +15,7 @@ import {
 import {
 	createCollabSession,
 	createMemoryHub,
+	LIST_NOT_RECEIVED_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
 	transportProvider,
 	type CollabSession,
@@ -26,6 +27,7 @@ import './index';
 import type { EditorCore } from './editor-core';
 import { modelToDoc } from './model-adapter';
 import { runListAction, type ListAction } from './list-commands';
+import { LIST_WAIT_MS } from './shared-list-definitions';
 import { withoutUnknownLists } from './word-paste';
 
 const sessions: CollabSession[] = [];
@@ -36,6 +38,7 @@ afterEach(() => {
 		editor.remove();
 	}
 	for (const session of sessions.splice(0)) session.destroy();
+	vi.useRealTimers();
 });
 const coreOf = (editor: DocxEditorElement) => (editor as unknown as { core: EditorCore }).core;
 const viewOf = (editor: DocxEditorElement): EditorView => coreOf(editor).view!;
@@ -64,6 +67,22 @@ function room() {
 }
 const makeList = (editor: DocxEditorElement, kind: ListAction) =>
 	runListAction(viewOf(editor), kind, coreOf(editor).model);
+/** Adds a paragraph as an editor does whose list `numId` the others do not know. */
+function addItem(editor: DocxEditorElement, numId: number) {
+	const { doc, tr } = viewOf(editor).state;
+	const item = doc.firstChild!.type.create({ id: '', numId, ilvl: 0 });
+	viewOf(editor).dispatch(tr.insert(doc.content.size, item));
+}
+const LEVELS = '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1."}]}';
+/** Puts as many lists in the room of `editor` as it takes. */
+function fillRoom(editor: DocxEditorElement) {
+	const { doc } = coreOf(editor).collab.yjs!.session;
+	const lists = doc.getMap('docx:lists');
+	doc.transact(() => {
+		for (let index = 0; index < MAX_ROOM_LISTS; index++)
+			lists.set(`${2 ** 30 + index}.${LEVELS}`, true);
+	});
+}
 const numIdOf = (editor: DocxEditorElement): number | null =>
 	viewOf(editor).state.doc.firstChild!.attrs.numId;
 /** The marker text of the first paragraph's level, as this editor knows it. */
@@ -99,13 +118,7 @@ describe('a list made in a room', () => {
 	it('is not shared once the room is full, and its maker is told so once', () => {
 		const join = room();
 		const [a, b] = [join('Ada', true), join('Bob')];
-		const { doc } = coreOf(a).collab.yjs!.session;
-		const lists = doc.getMap('docx:lists');
-		doc.transact(() => {
-			const text = '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1."}]}';
-			for (let index = 0; index < MAX_ROOM_LISTS; index++)
-				lists.set(`${2 ** 30 + index}.${text}`, true);
-		});
+		fillRoom(a);
 		const warnings: unknown[] = [];
 		for (const editor of [a, b])
 			editor.addEventListener('document-warning', (event) =>
@@ -197,6 +210,103 @@ describe('a list made in a room', () => {
 		makeList(a, 'bullet');
 		b.stopCollaboration(true);
 		expect(marker(b)).toBe('•');
+	});
+});
+
+describe('a list whose definition does not come', () => {
+	beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+	const LONG = 3 * LIST_WAIT_MS;
+	/** Out of the numbers of the full room, and defined nowhere. */
+	const UNKNOWN = 2 ** 31 - 5;
+	const warningsOf = (editor: DocxEditorElement) => {
+		const warnings: string[] = [];
+		editor.addEventListener('document-warning', ({ detail }) => warnings.push(detail));
+		return warnings;
+	};
+
+	it('is told to the others once, after a wait, and not to who made it', () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		const [ada, bob] = [warningsOf(a), warningsOf(b)];
+		fillRoom(a);
+		makeList(a, 'number');
+		vi.advanceTimersByTime(LIST_WAIT_MS - 1);
+		expect(bob).toEqual([]);
+		vi.advanceTimersByTime(LONG);
+		expect(bob).toEqual([LIST_NOT_RECEIVED_MESSAGE]);
+		makeList(a, 'bullet');
+		vi.advanceTimersByTime(LONG);
+		expect(bob).toEqual([LIST_NOT_RECEIVED_MESSAGE]);
+		expect(ada).toEqual([LIST_NOT_SHARED_MESSAGE]);
+		// Also to who joins then.
+		const eve = warningsOf(join('Eve'));
+		vi.advanceTimersByTime(LONG);
+		expect(eve).toEqual([LIST_NOT_RECEIVED_MESSAGE]);
+	});
+
+	it.each([
+		['of an earlier version', 7],
+		['that was refused', UNKNOWN],
+	])('is told for one %s', (_name, numId) => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		const warnings = warningsOf(a);
+		if (numId === UNKNOWN)
+			coreOf(b).collab.yjs!.session.doc.getMap('docx:lists').set(`${numId}.{"levels":[]}`, true);
+		addItem(b, numId);
+		vi.advanceTimersByTime(LONG);
+		expect(warnings).toEqual([LIST_NOT_RECEIVED_MESSAGE]);
+	});
+
+	it('is not told when it comes late', () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		const warnings = [warningsOf(a), warningsOf(b)];
+		addItem(b, UNKNOWN);
+		vi.advanceTimersByTime(1.5 * LIST_WAIT_MS);
+		const { doc } = coreOf(b).collab.yjs!.session;
+		doc.getMap('docx:lists').set(`${UNKNOWN}.${LEVELS}`, true);
+		vi.advanceTimersByTime(LONG);
+		expect(warnings).toEqual([[], []]);
+	});
+
+	it('is not told while the room is out of reach, when it can still come', () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		const warnings = warningsOf(a);
+		addItem(b, UNKNOWN);
+		vi.advanceTimersByTime(1.5 * LIST_WAIT_MS);
+		const { session } = coreOf(a).collab.yjs!;
+		session.disconnect();
+		vi.advanceTimersByTime(LONG);
+		expect(warnings).toEqual([]);
+		session.connect();
+		vi.advanceTimersByTime(LONG);
+		expect(warnings).toEqual([LIST_NOT_RECEIVED_MESSAGE]);
+	});
+
+	it('is not told for one that the opened file names without a definition', () => {
+		const join = room();
+		const open = (editor: DocxEditorElement) =>
+			(editor.documentModel = {
+				...createDocument(),
+				blocks: [
+					{ type: 'paragraph', id: 'p', runs: [{ text: 'x' }], numbering: { numId: 5, level: 0 } },
+				],
+			});
+		const warnings = [join('Ada', true, open), join('Bob', false, open)].map(warningsOf);
+		vi.advanceTimersByTime(LONG);
+		expect(warnings).toEqual([[], []]);
+	});
+
+	it('is told by the host when it says so', () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		a.addEventListener('document-warning', (event) => event.preventDefault());
+		addItem(b, UNKNOWN);
+		vi.advanceTimersByTime(LONG);
+		const bars = [a, b].map((editor) => editor.shadowRoot!.querySelector('.dve-left-out'));
+		expect(bars.map(Boolean)).toEqual([false, true]);
 	});
 });
 

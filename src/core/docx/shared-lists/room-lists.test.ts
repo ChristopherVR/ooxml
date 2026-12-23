@@ -118,6 +118,29 @@ it('has the list as it was made when it came with the text that starts the room'
 	expect(lists.install(model)).toBe(model);
 });
 
+it('names the lists that text is in and that nobody defined', () => {
+	const [a] = pair();
+	const { model, id } = listed();
+	const item = (numId: number | string) => ({
+		type: 'paragraph' as const,
+		id: `p${numId}`,
+		runs: [],
+		numbering: { numId: Number(numId), level: 0 },
+	});
+	const other = Number(id) + (id === String(2 ** 31 - 1) ? -1 : 1);
+	const text = { ...model, blocks: [item(0), item(1), item(id), item(7), item(7)] };
+	expect([...a.missing(text)]).toEqual(['7']);
+	const note = { ...text, footnotes: [{ id: '1', blocks: [item(other)] }] };
+	expect([...a.missing(note)].sort()).toEqual([String(other), '7'].sort());
+	// The same blocks in a document that has the list.
+	const nums = { ...model.numberingCatalog.nums, 7: { id: '7', abstractNumId: '0' } };
+	const defined = { ...text, numberingCatalog: { ...model.numberingCatalog, nums } };
+	expect(a.missing(defined).size).toBe(0);
+	// What the file itself names was never made by anybody here.
+	const lists = new WordYjsLists({ doc: new Y.Doc(), canWrite: () => true }, text);
+	expect(lists.missing(text).size).toBe(0);
+});
+
 it('gives no list whose number a file could have', () => {
 	const [a, b] = pair();
 	const own = ensureListDefinition(listed().source, 'multilevel');

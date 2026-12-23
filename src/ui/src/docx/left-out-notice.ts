@@ -19,9 +19,10 @@ const show = (bar: OfficeUiMessageBar, locale: EditorCore['locale']) =>
 	});
 
 /**
- * Says that something a co-author sent is not in the document or its file: `document-warning`, and
- * unless the host cancels that event because it shows the message itself, a bar under the ribbon
- * that stays until the user closes it. `texts` are keys of `collabStrings`.
+ * Says that something a person expects is not in a shared document or its file, such as what a
+ * co-author sent: `document-warning`, and unless the host cancels that event because it shows the
+ * message itself, a bar under the ribbon that stays until the user closes it. `texts` are keys of
+ * `collabStrings`.
  */
 export function reportLeftOut(core: EditorCore, texts: readonly string[]): void {
 	const { element, locale, shell } = core;
