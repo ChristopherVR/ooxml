@@ -63,15 +63,23 @@ it('says when a list finds no room, and gives the others what it can', () => {
 	const [a, b] = pair();
 	const { model, id } = listed();
 	expect(a.publish(model)).toBe(true);
-	const map = sessions[0]!.doc.getMap('docx:lists');
-	sessions[0]!.doc.transact(() => {
-		for (let index = 1; index < MAX_ROOM_LISTS; index++) map.set(`x${index}`, '');
-	});
+	const map = sessions[1]!.doc.getMap('docx:lists');
+	const fill = (count: number, entry: (index: number) => string) =>
+		sessions[1]!.doc.transact(() => {
+			for (let index = 0; index < count; index++) map.set(entry(index), true);
+		});
+	// What is no list takes no room.
+	fill(MAX_ROOM_LISTS, (index) => `x${index}`);
 	const third = ensureListDefinition(model.numberingCatalog, 'bullet');
-	const more = { ...model, numberingCatalog: third.catalog };
-	expect(a.publish(more)).toBe(false);
-	expect(map.size).toBe(MAX_ROOM_LISTS);
-	expect(numsOf(b.install(createDocument()))).toEqual([id]);
+	expect(a.publish({ ...model, numberingCatalog: third.catalog })).toBe(true);
+	const text = '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1."}]}';
+	fill(MAX_ROOM_LISTS - 2, (index) => `${2 ** 30 + index}.${text}`);
+	const fourth = ensureListDefinition(third.catalog, 'bullet');
+	expect(a.publish({ ...model, numberingCatalog: fourth.catalog })).toBe(false);
+	const nums = numsOf(b.install(createDocument()));
+	expect(nums).toHaveLength(MAX_ROOM_LISTS);
+	expect(nums).toEqual(expect.arrayContaining([id, String(third.numId)]));
+	expect(nums).not.toContain(String(fourth.numId));
 });
 
 it('says when a list is too large, and looks at it once', () => {

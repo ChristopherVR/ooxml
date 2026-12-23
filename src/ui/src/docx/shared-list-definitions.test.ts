@@ -102,7 +102,9 @@ describe('a list made in a room', () => {
 		const { doc } = coreOf(a).collab.yjs!.session;
 		const lists = doc.getMap('docx:lists');
 		doc.transact(() => {
-			for (let index = 0; index < MAX_ROOM_LISTS; index++) lists.set(`x${index}`, '');
+			const text = '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1."}]}';
+			for (let index = 0; index < MAX_ROOM_LISTS; index++)
+				lists.set(`${2 ** 30 + index}.${text}`, true);
 		});
 		const warnings: unknown[] = [];
 		for (const editor of [a, b])

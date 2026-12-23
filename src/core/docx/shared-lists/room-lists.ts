@@ -77,7 +77,8 @@ export class WordYjsLists {
 		let all = true;
 		for (const id of Object.keys(catalog?.nums ?? {})) {
 			if (isInFile(this.file, id) || this.placed.has(id)) continue;
-			const full = this.entries.size + added.length >= MAX_ROOM_LISTS;
+			// What is no list takes no room from one.
+			const full = this.lists.size >= MAX_ROOM_LISTS;
 			const text = full || this.unfit.has(id) ? undefined : sharedListText(catalog, id);
 			const key = text === undefined ? '' : `${id}.${text}`;
 			// As the others will read it.
