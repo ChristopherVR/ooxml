@@ -10,6 +10,7 @@ import { attachGalleryStyles } from './gallery-styles';
 import { StripFit } from './gallery-strip-fit';
 import { placePopupAt } from './popup-placement';
 import { parseSvgPreview } from './safe-svg';
+import { pickPictureFile } from './gallery-picture-input';
 
 /**
  * `action` is set when a tile's context menu entry was chosen instead of the tile itself, or to the
@@ -36,11 +37,15 @@ export interface OfficeGalleryAction {
 	 * Footer only: the command asks for a colour first. `color` opens the browser's colour dialog
 	 * (Office's More Colors), starting at `value`; `eyedropper` samples one from the screen with the
 	 * EyeDropper API and is left out where the browser has none. The pick then carries the chosen
-	 * `#rrggbb` as its `action`.
+	 * `#rrggbb` as its `action`. `picture` opens the file dialog, and the pick carries the picture
+	 * as a data URL; a file that cannot be used fires `office-gallery-picture-refused` instead, with
+	 * `{ gallery, itemId, maxBytes }`.
 	 */
-	input?: 'color' | 'eyedropper' | undefined;
+	input?: 'color' | 'eyedropper' | 'picture' | undefined;
 	/** The colour a `color` input starts at (`#rrggbb`). */
 	value?: string | undefined;
+	/** The largest file a `picture` input takes. */
+	maxBytes?: number | undefined;
 }
 
 /** One tile. `preview` is SVG markup, parsed as an SVG document with executable parts removed. */
@@ -705,6 +710,22 @@ export class OfficeUiGallery extends OfficeElement {
 			input.value = /^#[0-9a-f]{6}$/iu.test(entry.value ?? '') ? entry.value! : '#000000';
 			this.dismiss();
 			input.click();
+			return;
+		}
+		if (entry.input === 'picture') {
+			this.dismiss();
+			void pickPictureFile(this.ownerDocument, entry.maxBytes).then((picture) => {
+				// The gallery is gone once the selection it fills is.
+				if (!picture || !this.isConnected) return;
+				if ('data' in picture) this.pick(entry.id, picture.data);
+				else {
+					this.fire('office-gallery-picture-refused', {
+						gallery: this.model?.id ?? '',
+						itemId: entry.id,
+						maxBytes: entry.maxBytes,
+					});
+				}
+			});
 			return;
 		}
 		if (entry.input === 'eyedropper') {

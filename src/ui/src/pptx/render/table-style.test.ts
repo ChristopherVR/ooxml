@@ -171,13 +171,13 @@ describe('cellStyleToCss', () => {
 	});
 
 	describe('image fill (a:tcPr/a:blipFill)', () => {
-		it('renders a data: URL image fill as a cover background', () => {
+		it('stretches a data: URL image fill over the cell', () => {
 			const css = cellStyleToCss({
 				fillMode: 'image',
 				backgroundImageFillData: 'data:image/png;base64,AAAA',
 			});
 			expect(css.backgroundImage).toBe('url("data:image/png;base64,AAAA")');
-			expect(css.backgroundSize).toBe('cover');
+			expect(css.backgroundSize).toBe('100% 100%');
 			expect(css.backgroundPosition).toBe('center');
 			expect(css.backgroundRepeat).toBe('no-repeat');
 		});

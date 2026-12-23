@@ -161,6 +161,7 @@ import {
 	clearCellFormattingForStyleChange,
 	tableStyleIdChanged,
 } from './table-style-change-cell-clear';
+import type { CellPictureWriter } from './table-cell-picture-save';
 import { recordTableParagraphOrder } from './table-paragraph-save-order';
 import { rebuildTableXmlFromData } from './table-structural-ops';
 import { saveColumnId } from './table-xml-rebuild';
@@ -199,6 +200,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		shape: XmlObject,
 		tableData: PptxTableData,
 		writeRichCellText?: (xmlCell: XmlObject, cell: PptxTableCell) => boolean,
+		writeCellPicture?: CellPictureWriter,
 	): void {
 		// A cell made in code with rich segments is written from them (see
 		// `PptxTableCell.textSegments`); any other cell from its flat text.
@@ -270,6 +272,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						if (styleChanged) {
 							clearCellFormattingForStyleChange(xmlCell, cell.style);
 						}
+						writeCellPicture?.(xmlCell, cell.style);
 						if (cell.style) {
 							this.writeTableCellStyle(xmlCell, cell.style, cell.paragraphs, richText);
 						}
@@ -305,6 +308,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					if (styleChanged) {
 						clearCellFormattingForStyleChange(xmlCell, cell.style);
 					}
+					writeCellPicture?.(xmlCell, cell.style);
 					if (cell.style) {
 						this.writeTableCellStyle(xmlCell, cell.style, cell.paragraphs, richText);
 					}

@@ -18,6 +18,7 @@ import { attachControlStyles } from './control-styles';
 import { bridgeCss } from './office-token-bridge';
 import { attachRibbonGalleryStyles } from './ribbon-gallery-styles';
 import { RIBBON_ICON_PATHS } from './ribbon-icons';
+import { alertNoticeDialog } from '../render/viewer-dialogs';
 
 export type GalleryTranslate = (
 	key: string,
@@ -28,7 +29,8 @@ export type RibbonGalleryPickEvent = CustomEvent<{
 	itemId: string;
 	/**
 	 * The context menu entry chosen on the tile (Background Styles: `all` or `selected`), or the
-	 * `#rrggbb` a footer command that asks for a colour brought (More Colors, Eyedropper).
+	 * `#rrggbb` a footer command that asks for a colour brought (More Colors, Eyedropper), or the
+	 * data URL of the picture one asked for.
 	 */
 	action?: string;
 }>;
@@ -114,6 +116,7 @@ export function officeGalleryState(
 			label: caption(t, action.labelKey, action.label),
 			...(action.input && { input: action.input }),
 			...(action.value && { value: action.value }),
+			...(action.maxBytes !== undefined && { maxBytes: action.maxBytes }),
 		})),
 	};
 }
@@ -166,6 +169,14 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 			if (this.shadowRoot) {
 				attachControlStyles(this.shadowRoot, bridgeCss('pptx-ui-ribbon-gallery'));
 			}
+			this.addEventListener('office-gallery-picture-refused', (event) => {
+				const { maxBytes } = (event as CustomEvent<{ maxBytes?: number }>).detail;
+				const size = ((maxBytes ?? 0) / 1024 / 1024).toFixed(1);
+				void alertNoticeDialog(this.#t('pptx.gallery.pictureRefused', { size }), {
+					t: this.#t,
+					host: this,
+				});
+			});
 		}
 		get descriptor(): RibbonGalleryDescriptor | undefined {
 			return this.#descriptor;

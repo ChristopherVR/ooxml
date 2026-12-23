@@ -9,8 +9,9 @@
  * `a:schemeClr` with its `lumMod`/`lumOff` and follows a theme change, as PowerPoint's does. A
  * standard, recent or custom colour is a plain sRGB fill; More Fill Colors and Eyedropper add
  * theirs to Recent Colors. No Fill writes an explicit `a:noFill`, so the cell no longer shows
- * the table style's fill. The gradient variations are in `table-shading-gradients.ts`. PowerPoint's
- * Picture, Texture and Table Background entries are not offered here.
+ * the table style's fill. The gradient variations are in `table-shading-gradients.ts` and Table
+ * Background in `table-background.ts`. Picture fills the cells with a picture file. PowerPoint's
+ * Texture entry is not offered: its textures are Microsoft's pictures.
  *
  * @module render/ribbon-galleries/table-shading-gallery
  */
@@ -23,10 +24,24 @@ import {
 } from './gallery-colour-sections';
 import type { RibbonGalleryModule } from './gallery-module';
 import type { RibbonGalleryContext } from './gallery-types';
+import {
+	TABLE_BACKGROUND_FOOTER,
+	tableBackgroundFill,
+	tableBackgroundSection,
+	withTableBackground,
+} from './table-background';
 import { styleCells } from './table-layout-ops';
 import { shadingGradientFill, shadingGradientSections } from './table-shading-gradients';
 
 const NO_FILL = 'noFill';
+const PICTURE = 'picture';
+
+const PICTURE_DATA = /^data:image\/(?:png|jpeg|gif|bmp);base64,[a-z0-9+/]/iu;
+/**
+ * Every filled cell holds the picture's data, and a shared session sends a table as one text that
+ * has to stay under its largest update (32 MB), so the copies together are kept under this.
+ */
+const MAX_PICTURE_DATA = 24 * 1024 * 1024;
 
 /** The fill keys a Shading pick replaces, so a gradient, pattern or picture does not win. */
 const FILL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
@@ -59,6 +74,15 @@ function currentStyle(ctx: RibbonGalleryContext): PptxTableCellStyle | undefined
 		? element.tableData.rows[first.row]?.cells[first.column]
 		: element.tableData.rows[0]?.cells[0];
 	return cell?.style;
+}
+
+/** The largest picture file the selected cells (every cell, without a selection) can take. */
+function maxPictureBytes(ctx: RibbonGalleryContext): number {
+	const rows = ctx.element?.type === 'table' ? (ctx.element.tableData?.rows ?? []) : [];
+	const all = rows.reduce((count, row) => count + row.cells.length, 0);
+	const cells = Math.max(1, ctx.selectedTableCells?.length || all);
+	// Base64 is four characters for three bytes.
+	return Math.floor((MAX_PICTURE_DATA / cells) * 0.75) - 64;
 }
 
 /** True when the cell carries a plain solid fill (not a gradient, pattern or picture). */
@@ -94,7 +118,11 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 			labelKey: 'pptx.gallery.tableDesign.shading',
 			label: 'Shading',
 			disabled: ctx.element?.type !== 'table',
-			sections: [...colourGallerySections(ctx, current), ...shadingGradientSections(style, ctx)],
+			sections: [
+				...colourGallerySections(ctx, current),
+				...shadingGradientSections(style, ctx),
+				tableBackgroundSection(ctx),
+			],
 			footer: [
 				{ id: NO_FILL, labelKey: 'pptx.gallery.tableDesign.shading.noFill', label: 'No Fill' },
 				...colourGalleryFooter(
@@ -102,6 +130,14 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 					'More Fill Colors...',
 					current?.hex,
 				),
+				{
+					id: PICTURE,
+					labelKey: 'pptx.gallery.tableDesign.shading.picture',
+					label: 'Picture...',
+					input: 'picture',
+					maxBytes: maxPictureBytes(ctx),
+				},
+				...TABLE_BACKGROUND_FOOTER,
 			],
 		};
 	},
@@ -113,6 +149,15 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 		const cells = ctx.selectedTableCells ?? [];
 		if (itemId === NO_FILL) {
 			return fillCells(element, cells, { fillMode: 'none' });
+		}
+		if (itemId === PICTURE) {
+			const longest = Math.ceil((maxPictureBytes(ctx) * 4) / 3) + 64;
+			if (!action || action.length > longest || !PICTURE_DATA.test(action)) return null;
+			return fillCells(element, cells, { fillMode: 'image', backgroundImageFillData: action });
+		}
+		const background = tableBackgroundFill(itemId, ctx, action);
+		if (background) {
+			return withTableBackground(element, background);
 		}
 		const gradient = shadingGradientFill(itemId, currentStyle(ctx), ctx);
 		if (gradient) {

@@ -50,7 +50,7 @@ describe('table cell image fill', () => {
 		const markup = renderToStaticMarkup(renderTableElement(element, {}));
 		const style = firstCellStyle(markup);
 		expect(style).toContain('background-image:url("data:image/png;base64,AAAA")');
-		expect(style).toContain('background-size:cover');
+		expect(style).toContain('background-size:100% 100%');
 	});
 
 	it('renders no background for an unresolved raw archive path', () => {

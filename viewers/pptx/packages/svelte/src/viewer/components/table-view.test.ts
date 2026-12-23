@@ -202,7 +202,7 @@ describe('tableView', () => {
 		};
 		const td = mountEl(buildTableElement(tableData)).querySelector('td') as HTMLElement;
 		expect(td.style.backgroundImage).toBe('url("data:image/png;base64,AAAA")');
-		expect(td.style.backgroundSize).toBe('cover');
+		expect(td.style.backgroundSize).toBe('100% 100%');
 	});
 
 	it('renders fractional cell font sizes in PowerPoint points', () => {

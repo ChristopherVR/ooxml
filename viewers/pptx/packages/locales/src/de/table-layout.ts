@@ -61,6 +61,13 @@ export const translations: Record<string, string> = {
 		'Klicken oder ziehen Sie entlang einer Tabellenlinie, um sie zu entfernen',
 	'pptx.gallery.tableLayout.lockAspectRatio': 'Seitenverhältnis sperren',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} Pt.',
+	'pptx.gallery.tableDesign.shading.picture': 'Bild...',
+	'pptx.gallery.tableDesign.shading.background': 'Tabellenhintergrund',
+	'pptx.gallery.tableDesign.shading.moreBackground':
+		'Weitere Farben für den Tabellenhintergrund...',
+	'pptx.gallery.tableDesign.shading.noBackground': 'Kein Tabellenhintergrund',
+	'pptx.gallery.pictureRefused':
+		'Dieses Bild kann nicht verwendet werden. Wählen Sie eine PNG-, JPEG-, GIF- oder BMP-Datei mit höchstens {{size}} MB, oder füllen Sie weniger Zellen.',
 	'pptx.gallery.tableDesign.shading.moreColors': 'Weitere Füllfarben...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'Weitere Farben...',
 	'pptx.gallery.tableDesign.dash.solid': 'Durchgehend',

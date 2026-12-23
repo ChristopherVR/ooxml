@@ -1,5 +1,5 @@
 import type { PptxElement, PptxTableCellStyle, PptxTableData } from 'ooxml-core/pptx';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
 import type { RibbonGalleryContext } from './gallery-types';
@@ -117,6 +117,25 @@ describe('Table Design > Shading', () => {
 				label: 'Eyedropper',
 				input: 'eyedropper',
 			},
+			{
+				id: 'picture',
+				labelKey: 'pptx.gallery.tableDesign.shading.picture',
+				label: 'Picture...',
+				input: 'picture',
+				// Four cells share 24 MiB of base64.
+				maxBytes: 4.5 * 1024 * 1024 - 64,
+			},
+			{
+				id: 'background-moreColors',
+				labelKey: 'pptx.gallery.tableDesign.shading.moreBackground',
+				label: 'More Table Background Colors...',
+				input: 'color',
+			},
+			{
+				id: 'background-none',
+				labelKey: 'pptx.gallery.tableDesign.shading.noBackground',
+				label: 'No Table Background',
+			},
 		]);
 		for (const item of [...(theme?.items ?? []), ...(standard?.items ?? [])]) {
 			expect(item.previewSvg).toMatch(/fill="#[0-9a-f]{6}"/i);
@@ -129,6 +148,7 @@ describe('Table Design > Shading', () => {
 			'standard',
 			'gradient-light',
 			'gradient-dark',
+			'background-colours',
 		]);
 	});
 
@@ -283,5 +303,94 @@ describe('Table Design > Shading', () => {
 			(action) => action.id === 'moreColors',
 		);
 		expect(more?.value).toBe('#0070c0');
+	});
+});
+
+describe('Table Design > Shading > Picture', () => {
+	const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+	const pick = (action: string | undefined, context = ctx()) =>
+		applyRibbonGalleryItem('tableShading', 'picture', context, action);
+
+	it('fills the selected cells with the picture and drops their old fill', () => {
+		const result = pick(PNG, ctx({ selectedTableCells: [{ row: 0, column: 0 }] }));
+		if (result?.kind !== 'element') throw new Error('expected an element result');
+		const data = (result.patch as { tableData: PptxTableData }).tableData;
+		expect(style(data, 0, 0)).toStrictEqual({
+			bold: true,
+			fillMode: 'image',
+			backgroundImageFillData: PNG,
+		});
+		expect(style(data, 0, 1)).toStrictEqual({});
+	});
+
+	it.each([
+		undefined,
+		'https://example.test/a.png',
+		'data:image/svg+xml;base64,PHN2Zy8+',
+		'data:text/html;base64,PGI+',
+		'data:image/png,x',
+	])('ignores %s', (action) => {
+		expect(pick(action)).toBeNull();
+	});
+
+	it('takes a smaller file the more cells it fills', () => {
+		const limit = (extra: Partial<RibbonGalleryContext>) =>
+			buildRibbonGallery('tableShading', ctx(extra)).footer?.find(
+				(action) => action.id === 'picture',
+			)?.maxBytes ?? 0;
+		const one = limit({ selectedTableCells: [{ row: 0, column: 0 }] });
+		expect(one).toBe(18 * 1024 * 1024 - 64);
+		expect(limit({})).toBeLessThan(one / 3);
+	});
+});
+
+describe('Table Design > Shading > Table Background', () => {
+	it('fills the table itself and leaves the cells alone', () => {
+		const before = (table() as { tableData?: PptxTableData }).tableData!;
+		const data = apply('background-theme-accent2', ctx());
+		expect(data.tableFill).toStrictEqual({ schemeColor: 'accent2' });
+		expect(data.rows).toStrictEqual(before.rows);
+		expect(apply('background-standard-red', ctx()).tableFill).toStrictEqual({
+			schemeColor: '',
+			color: '#ff0000',
+		});
+		expect(apply('background-none', ctx()).tableFill).toStrictEqual({
+			schemeColor: '',
+			noFill: true,
+		});
+	});
+
+	it('takes a colour of the user, and only a colour', () => {
+		const rememberColor = vi.fn();
+		const pick = (action?: string) =>
+			applyRibbonGalleryItem(
+				'tableShading',
+				'background-moreColors',
+				ctx({ rememberColor }),
+				action,
+			);
+		expect(pick('#3A7BD5')).toMatchObject({
+			patch: { tableData: { tableFill: { schemeColor: '', color: '#3a7bd5' } } },
+		});
+		expect(rememberColor).toHaveBeenCalledExactlyOnceWith('#3a7bd5');
+		expect(pick()).toBeNull();
+		expect(pick('url(x)')).toBeNull();
+		// A lighter step has no place in the table's fill.
+		expect(
+			applyRibbonGalleryItem('tableShading', 'background-theme-accent2-lighter-80', ctx()),
+		).toBeNull();
+	});
+
+	it('marks the colour the table has', () => {
+		const applied = (item: string) => {
+			const element = { ...table(), tableData: apply(item, ctx()) } as PptxElement;
+			return buildRibbonGallery('tableShading', ctx({ element }))
+				.sections.find((section) => section.id === 'background-colours')
+				?.items.filter((entry) => entry.applied)
+				.map((entry) => entry.id);
+		};
+		expect(applied('background-theme-accent2')).toStrictEqual(['background-theme-accent2']);
+		expect(applied('background-standard-red')).toStrictEqual(['background-standard-red']);
+		expect(applied('background-none')).toStrictEqual([]);
 	});
 });

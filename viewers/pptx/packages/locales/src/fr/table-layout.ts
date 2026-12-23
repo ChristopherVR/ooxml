@@ -61,6 +61,12 @@ export const translations: Record<string, string> = {
 		'Cliquez ou faites glisser le long d’un trait du tableau pour le supprimer',
 	'pptx.gallery.tableLayout.lockAspectRatio': 'Verrouiller les proportions',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} pt',
+	'pptx.gallery.tableDesign.shading.picture': 'Image...',
+	'pptx.gallery.tableDesign.shading.background': 'Arrière-plan du tableau',
+	'pptx.gallery.tableDesign.shading.moreBackground': 'Autres couleurs d’arrière-plan du tableau...',
+	'pptx.gallery.tableDesign.shading.noBackground': 'Aucun arrière-plan de tableau',
+	'pptx.gallery.pictureRefused':
+		'Cette image ne peut pas être utilisée. Choisissez un fichier PNG, JPEG, GIF ou BMP de {{size}} Mo au maximum, ou remplissez moins de cellules.',
 	'pptx.gallery.tableDesign.shading.moreColors': 'Autres couleurs de remplissage...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'Autres couleurs...',
 	'pptx.gallery.tableDesign.dash.solid': 'Trait plein',

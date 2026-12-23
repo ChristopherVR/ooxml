@@ -59,6 +59,12 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.gallery.tableDesign.eraser.hint': 'Click or drag along a line of the table to remove it',
 	'pptx.gallery.tableLayout.lockAspectRatio': 'Lock Aspect Ratio',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} pt',
+	'pptx.gallery.tableDesign.shading.picture': 'Picture...',
+	'pptx.gallery.tableDesign.shading.background': 'Table Background',
+	'pptx.gallery.tableDesign.shading.moreBackground': 'More Table Background Colors...',
+	'pptx.gallery.tableDesign.shading.noBackground': 'No Table Background',
+	'pptx.gallery.pictureRefused':
+		'This picture cannot be used. Choose a PNG, JPEG, GIF or BMP file of up to {{size}} MB, or fill fewer cells.',
 	'pptx.gallery.tableDesign.shading.moreColors': 'More Fill Colors...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'More Colors...',
 	'pptx.gallery.tableDesign.dash.solid': 'Solid',

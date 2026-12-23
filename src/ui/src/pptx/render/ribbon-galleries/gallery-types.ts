@@ -156,11 +156,14 @@ export interface RibbonGalleryAction {
 	label: string;
 	/**
 	 * Footer only: ask for a colour before picking (`color` is More Colors, `eyedropper` samples the
-	 * screen where the browser can). The pick's `action` is then the chosen `#rrggbb`.
+	 * screen where the browser can). The pick's `action` is then the chosen `#rrggbb`. `picture`
+	 * asks for a picture file; the `action` is its data URL.
 	 */
-	input?: 'color' | 'eyedropper';
+	input?: 'color' | 'eyedropper' | 'picture';
 	/** The colour a `color` input starts at. */
 	value?: string;
+	/** The largest file a `picture` input takes; a larger one is refused with a notice. */
+	maxBytes?: number;
 }
 
 /** A titled block of tiles (PowerPoint's "Theme Styles" / "Presets"). */

@@ -465,7 +465,7 @@ describe('buildTableViewModel - cell fill color', () => {
 		]);
 		const rows = buildTableViewModel(el);
 		expect(rows[0].cells[0].tdStyle['background-image']).toBe('url("data:image/png;base64,AAAA")');
-		expect(rows[0].cells[0].tdStyle['background-size']).toBe('cover');
+		expect(rows[0].cells[0].tdStyle['background-size']).toBe('100% 100%');
 	});
 
 	it('renders no background-image for an unresolved raw archive path', () => {

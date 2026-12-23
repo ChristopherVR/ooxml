@@ -59,6 +59,12 @@ export const translations = {
 		'表の線をクリックするか、線に沿ってドラッグすると削除できます',
 	'pptx.gallery.tableLayout.lockAspectRatio': '縦横比を固定する',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} pt',
+	'pptx.gallery.tableDesign.shading.picture': '図...',
+	'pptx.gallery.tableDesign.shading.background': '表の背景',
+	'pptx.gallery.tableDesign.shading.moreBackground': 'その他の表の背景色...',
+	'pptx.gallery.tableDesign.shading.noBackground': '表の背景なし',
+	'pptx.gallery.pictureRefused':
+		'この図は使用できません。{{size}} MB 以下の PNG、JPEG、GIF、BMP ファイルを選ぶか、塗りつぶすセルを減らしてください。',
 	'pptx.gallery.tableDesign.shading.moreColors': 'その他の塗りつぶしの色...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'その他の色...',
 	'pptx.gallery.tableDesign.dash.solid': '実線',

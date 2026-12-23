@@ -56,7 +56,8 @@ export function cellImageFillCss(style: PptxTableCellStyle): CellImageFillCss | 
 	}
 	return {
 		backgroundImage,
-		backgroundSize: 'cover',
+		// `a:stretch` over the whole cell, which is what the writers save and the SVG export draws.
+		backgroundSize: '100% 100%',
 		backgroundPosition: 'center',
 		backgroundRepeat: 'no-repeat',
 	};

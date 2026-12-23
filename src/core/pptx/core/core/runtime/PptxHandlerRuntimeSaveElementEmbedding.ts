@@ -48,6 +48,7 @@ import {
 	applyNewPictureLayout,
 	type PictureFillSaveContext,
 } from './save-picture-fill';
+import { cellPictureWriter } from './table-cell-picture-save';
 import { buildRichCellParagraphs, hasTableCellSource } from './table-cell-rich-xml';
 import { buildCellTextBody, tableCellSegmentsForSave } from './table-cell-segments-xml';
 
@@ -105,16 +106,22 @@ export interface SaveSlideContext {
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
+	/** The cell picture fills this session wrote (see `cellPictureWriter`). */
+	private readonly writtenCellPictures = new WeakSet<object>();
+
 	/** Serialize table, chart, and SmartArt data when applicable. */
 	protected applyDataSerialization(
 		shape: XmlObject,
 		el: PptxElement,
 		slideId: string,
-		links?: Pick<SaveSlideContext, 'resolveHyperlinkRelationshipId' | 'slideTargetAt'>,
+		ctx?: SaveSlideContext,
 	): void {
 		if (el.type === 'table' && 'tableData' in el && (el as TablePptxElement).tableData) {
-			this.serializeTableDataToXml(shape, (el as TablePptxElement).tableData!, (xmlCell, cell) =>
-				this.writeTableCellSegments(xmlCell, cell, links, el.id),
+			this.serializeTableDataToXml(
+				shape,
+				(el as TablePptxElement).tableData!,
+				(xmlCell, cell) => this.writeTableCellSegments(xmlCell, cell, ctx, el.id),
+				ctx && cellPictureWriter(this.pictureFillSaveContext(el, ctx), this.writtenCellPictures),
 			);
 		}
 		if (el.type === 'chart' && 'chartData' in el && el.chartData) {

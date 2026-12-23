@@ -60,6 +60,12 @@ export const translations: Record<string, string> = {
 		'Haga clic o arrastre a lo largo de una línea de la tabla para quitarla',
 	'pptx.gallery.tableLayout.lockAspectRatio': 'Bloquear relación de aspecto',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} pto',
+	'pptx.gallery.tableDesign.shading.picture': 'Imagen...',
+	'pptx.gallery.tableDesign.shading.background': 'Fondo de tabla',
+	'pptx.gallery.tableDesign.shading.moreBackground': 'Más colores de fondo de tabla...',
+	'pptx.gallery.tableDesign.shading.noBackground': 'Sin fondo de tabla',
+	'pptx.gallery.pictureRefused':
+		'No se puede usar esta imagen. Elija un archivo PNG, JPEG, GIF o BMP de hasta {{size}} MB, o rellene menos celdas.',
 	'pptx.gallery.tableDesign.shading.moreColors': 'Más colores de relleno...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'Más colores...',
 	'pptx.gallery.tableDesign.dash.solid': 'Sólido',

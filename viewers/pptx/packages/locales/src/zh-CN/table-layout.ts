@@ -59,6 +59,12 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.eraser.hint': '单击表格线或沿线拖动即可将其删除',
 	'pptx.gallery.tableLayout.lockAspectRatio': '锁定纵横比',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} 磅',
+	'pptx.gallery.tableDesign.shading.picture': '图片...',
+	'pptx.gallery.tableDesign.shading.background': '表格背景',
+	'pptx.gallery.tableDesign.shading.moreBackground': '其他表格背景颜色...',
+	'pptx.gallery.tableDesign.shading.noBackground': '无表格背景',
+	'pptx.gallery.pictureRefused':
+		'无法使用此图片。请选择不超过 {{size}} MB 的 PNG、JPEG、GIF 或 BMP 文件，或减少要填充的单元格。',
 	'pptx.gallery.tableDesign.shading.moreColors': '其他填充颜色...',
 	'pptx.gallery.tableDesign.pen.moreColors': '其他颜色...',
 	'pptx.gallery.tableDesign.dash.solid': '实线',

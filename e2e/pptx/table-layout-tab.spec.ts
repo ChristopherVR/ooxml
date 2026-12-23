@@ -290,3 +290,31 @@ test('Draw Table makes a new table beside the first, and from the Insert tab', a
 	await page.keyboard.press('ControlOrMeta+Z');
 	await expect(tables).toHaveCount(before + 1);
 });
+
+test('Table Design > Shading fills a cell with a picture, and refuses one it cannot use', async ({
+	page,
+}) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	await selectTableCell(page, cellAt(page, 1, 1));
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	const choose = async (name: string, mimeType: string, body: string) => {
+		await command(page, 'tableDesign.tableStyles.shading').click();
+		const chooser = page.waitForEvent('filechooser');
+		await page
+			.locator('[data-ribbon-gallery-popup] [data-gallery-footer="picture"]:visible')
+			.click();
+		await (await chooser).setFiles({ name, mimeType, buffer: Buffer.from(body, 'base64') });
+	};
+	const image = () => cellAt(page, 1, 1).evaluate((cell) => getComputedStyle(cell).backgroundImage);
+	await choose('notes.txt', 'text/plain', 'aGVsbG8=');
+	await expect(page.getByText('This picture cannot be used.')).toBeVisible();
+	await page.keyboard.press('Escape');
+	expect(await image()).toBe('none');
+	await choose(
+		'dot.png',
+		'image/png',
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+	);
+	await expect.poll(image).toContain('data:image/png;base64,');
+	await expect(cellAt(page, 0, 0)).not.toHaveCSS('background-image', /data:image/u);
+});

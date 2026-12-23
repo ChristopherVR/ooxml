@@ -112,6 +112,44 @@ function sameRef(a: PptxThemeColorRef | undefined, b: PptxThemeColorRef): boolea
 	);
 }
 
+/**
+ * The base theme colours over the Standard Colors in one block, with `prefix` on every id, for a
+ * second target in a gallery that already has the full picker. Drop the prefix to resolve a pick
+ * with {@link resolveColourGalleryPick}.
+ */
+export function compactColourSection(
+	ctx: RibbonGalleryContext,
+	prefix: string,
+	title: Pick<RibbonGallerySection, 'titleKey' | 'title'>,
+	current: { hex?: string | undefined; scheme?: string | undefined } | undefined,
+): RibbonGallerySection {
+	const base = themeColumns(ctx).map((column) =>
+		themeItem(
+			{ id: `theme-${column.scheme}`, swatch: column.base },
+			current?.scheme === column.scheme,
+		),
+	);
+	const items = [...base, ...standardItems(current?.hex?.toLowerCase())];
+	return {
+		id: `${prefix}colours`,
+		...title,
+		columns: OFFICE_COLOR_SWATCHES.length,
+		tileWidth: TILE,
+		tileHeight: TILE,
+		items: items.map((item) => ({ ...item, id: `${prefix}${item.id}` })),
+	};
+}
+
+function standardItems(hex: string | undefined): RibbonGalleryItem[] {
+	return OFFICE_COLOR_SWATCHES.map((swatch) => ({
+		id: `standard-${swatch.id}`,
+		labelKey: swatch.labelKey,
+		label: swatch.label,
+		previewSvg: colourTile(swatch.hex),
+		applied: hex === swatch.hex,
+	}));
+}
+
 /** The viewer's Recent Colors as `#rrggbb`, valid and unique, most recent first. */
 function recentColours(ctx: RibbonGalleryContext): string[] {
 	const seen = new Set<string>();
@@ -152,13 +190,7 @@ export function colourGallerySections(
 		columns: OFFICE_COLOR_SWATCHES.length,
 		tileWidth: TILE,
 		tileHeight: TILE,
-		items: OFFICE_COLOR_SWATCHES.map((swatch) => ({
-			id: `standard-${swatch.id}`,
-			labelKey: swatch.labelKey,
-			label: swatch.label,
-			previewSvg: colourTile(swatch.hex),
-			applied: plain && hex === swatch.hex,
-		})),
+		items: standardItems(plain ? hex : undefined),
 	});
 	const recent = recentColourSection(ctx, plain && !standardHit ? hex : undefined);
 	if (recent) sections.push(recent);

@@ -77,6 +77,8 @@ const FILL_KEYS = [
 	'gradientFillFocalPoint',
 	'gradientFillFillToRect',
 	'gradientFillCss',
+	'backgroundImageFillPath',
+	'backgroundImageFillData',
 ] as const;
 const shade =
 	(fill: PptxTableCellStyle): Restyle =>
@@ -127,5 +129,69 @@ describe('table cell shading edits on save', () => {
 		}
 		const styles = await reload(shade({ fillMode: 'none' }));
 		expect(styles.map((style) => style?.fillMode)).toStrictEqual(['none', 'none']);
+	});
+});
+
+describe('table cell picture fills on save', () => {
+	const PNG =
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+	const picture = { fillMode: 'image', backgroundImageFillData: PNG } as const;
+	const media = (zip: JSZip) =>
+		Object.keys(zip.files).filter((name) => /^ppt\/media\/.+\.png$/u.test(name));
+	const embeds = (tcPr: string | undefined) => tcPr?.match(/r:embed="([^"]+)"/u)?.[1];
+
+	/** Load the deck and return its first table, to save in more than one step. */
+	async function open() {
+		const handler = new PptxHandler();
+		const data = await handler.load(buffer(await deck()));
+		const table = data.slides[0]?.elements.find((element) => element.type === 'table');
+		if (table?.type !== 'table' || !table.tableData) throw new Error('no table');
+		const cells = table.tableData.rows[0]!.cells;
+		const save = async () => {
+			for (const slide of data.slides) slide.isDirty = true;
+			const zip = await JSZip.loadAsync(await handler.save(data.slides));
+			const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+			const tags = [...xml.matchAll(/<a:tcPr\b[\s\S]*?(?:<\/a:tcPr>|\/>)/g)].map(([tag]) => tag);
+			return { zip, tags };
+		};
+		return { cells, save };
+	}
+
+	it('writes one stretched picture part for all the cells it fills', async () => {
+		const before = media(await JSZip.loadAsync(await deck())).length;
+		const { cells, save } = await open();
+		for (const tableCell of cells) tableCell.style = shade(picture)(tableCell.style);
+		const { zip, tags } = await save();
+		expect(media(zip)).toHaveLength(before + 1);
+		expect(embeds(tags[0])).toBeTruthy();
+		expect(embeds(tags[1])).toBe(embeds(tags[0]));
+		for (const tag of tags) {
+			expect(tag).toMatch(/<a:stretch>/u);
+			expect(tag).not.toMatch(/gradFill|00FF00/u);
+		}
+		// The line stays before the fill, as CT_TableCellProperties orders them.
+		expect(tags[0]!.indexOf('<a:lnL')).toBeLessThan(tags[0]!.indexOf('<a:blipFill'));
+		const styles = await reload(shade(picture));
+		expect(styles.map((style) => style?.fillMode)).toStrictEqual(['image', 'image']);
+	});
+
+	it('keeps the picture over a second save and drops it when it is undone', async () => {
+		const { cells, save } = await open();
+		const [, b1] = cells;
+		const old = b1!.style;
+		b1!.style = shade(picture)(old);
+		const first = await save();
+		const second = await save();
+		expect(media(second.zip)).toEqual(media(first.zip));
+		expect(embeds(second.tags[1])).toBe(embeds(first.tags[1]));
+		delete b1!.style;
+		expect((await save()).tags[1] ?? '').not.toMatch(/blipFill/u);
+	});
+
+	it('writes no fill for a picture that is not data', async () => {
+		const [a1] = await saveWith(
+			shade({ fillMode: 'image', backgroundImageFillData: 'https://example.test/a.png' }),
+		);
+		expect(a1).not.toMatch(/blipFill|example\.test/u);
 	});
 });

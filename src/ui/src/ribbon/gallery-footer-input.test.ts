@@ -109,6 +109,79 @@ describe('office-ui-gallery footer commands that ask for a colour', () => {
 	});
 });
 
+describe('office-ui-gallery footer command that asks for a picture', () => {
+	const state: OfficeGalleryState = {
+		...STATE,
+		footer: [{ id: 'picture', label: 'Picture...', input: 'picture', maxBytes: 4 }],
+	};
+
+	/** Press the command and answer its file dialog with `file`, or cancel it. */
+	function answer(gallery: Gallery, file: File | undefined): void {
+		const prototype = HTMLInputElement.prototype;
+		const own = Object.getOwnPropertyDescriptor(prototype, 'click');
+		const opened: HTMLInputElement[] = [];
+		Object.defineProperty(prototype, 'click', {
+			configurable: true,
+			writable: true,
+			value(this: HTMLInputElement) {
+				opened.push(this);
+			},
+		});
+		try {
+			footer(gallery, 'picture')!.click();
+		} finally {
+			if (own) Object.defineProperty(prototype, 'click', own);
+			else Reflect.deleteProperty(prototype, 'click');
+		}
+		const [input] = opened;
+		expect(input?.type).toBe('file');
+		expect(input?.accept).toContain('image/png');
+		if (file) Object.defineProperty(input!, 'files', { value: [file] });
+		input!.dispatchEvent(new Event(file ? 'change' : 'cancel'));
+	}
+
+	function refusals(gallery: Gallery): unknown[] {
+		const out: unknown[] = [];
+		gallery.addEventListener('office-gallery-picture-refused', (event) =>
+			out.push((event as CustomEvent).detail),
+		);
+		return out;
+	}
+
+	it('picks the chosen file as a data URL', async () => {
+		const gallery = mount(state);
+		const [out, refused] = [picks(gallery), refusals(gallery)];
+		answer(gallery, new File(['abc'], 'a.png', { type: 'image/png' }));
+		expect(gallery.open).toBe(false);
+		await vi.waitFor(() => expect(out).toHaveLength(1));
+		expect(out).toEqual([
+			{ gallery: 'shading', itemId: 'picture', action: 'data:image/png;base64,YWJj' },
+		]);
+		expect(refused).toEqual([]);
+	});
+
+	it.each([
+		['too large', new File(['abcde'], 'a.png', { type: 'image/png' })],
+		['not a raster picture', new File(['<a/>'], 'a.svg', { type: 'image/svg+xml' })],
+		['empty', new File([], 'a.png', { type: 'image/png' })],
+	])('reports a file that is %s', async (_name, file) => {
+		const gallery = mount(state);
+		const [out, refused] = [picks(gallery), refusals(gallery)];
+		answer(gallery, file);
+		await vi.waitFor(() => expect(refused).toHaveLength(1));
+		expect(refused).toEqual([{ gallery: 'shading', itemId: 'picture', maxBytes: 4 }]);
+		expect(out).toEqual([]);
+	});
+
+	it('does nothing when the dialog is cancelled', async () => {
+		const gallery = mount(state);
+		const [out, refused] = [picks(gallery), refusals(gallery)];
+		answer(gallery, undefined);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect([...out, ...refused]).toEqual([]);
+	});
+});
+
 describe('office-ui-gallery labelled list sections', () => {
 	it('shows each entry on its own row with its name beside the preview', () => {
 		const gallery = mount({

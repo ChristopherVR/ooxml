@@ -236,7 +236,7 @@ describe('tableRenderer', () => {
 		const style = wrapper.get('td').attributes('style') ?? '';
 		expect(style).toContain('background-image: url(');
 		expect(style).toContain('data:image/png;base64,AAAA');
-		expect(style).toContain('background-size: cover');
+		expect(style).toContain('background-size: 100% 100%');
 	});
 
 	it('renders an explicit zero cell margin as zero padding', () => {

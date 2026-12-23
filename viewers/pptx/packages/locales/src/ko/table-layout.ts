@@ -58,6 +58,12 @@ export const translations = {
 	'pptx.gallery.tableDesign.eraser.hint': '표의 선을 클릭하거나 선을 따라 끌면 지워집니다',
 	'pptx.gallery.tableLayout.lockAspectRatio': '가로 세로 비율 고정',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}}pt',
+	'pptx.gallery.tableDesign.shading.picture': '그림...',
+	'pptx.gallery.tableDesign.shading.background': '표 배경',
+	'pptx.gallery.tableDesign.shading.moreBackground': '다른 표 배경색...',
+	'pptx.gallery.tableDesign.shading.noBackground': '표 배경 없음',
+	'pptx.gallery.pictureRefused':
+		'이 그림은 사용할 수 없습니다. {{size}}MB 이하의 PNG, JPEG, GIF 또는 BMP 파일을 선택하거나 채울 셀 수를 줄이세요.',
 	'pptx.gallery.tableDesign.shading.moreColors': '다른 채우기 색...',
 	'pptx.gallery.tableDesign.pen.moreColors': '다른 색...',
 	'pptx.gallery.tableDesign.dash.solid': '실선',
