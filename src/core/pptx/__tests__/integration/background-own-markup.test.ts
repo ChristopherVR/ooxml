@@ -138,6 +138,29 @@ describe('a background of a slide that shows nothing here', () => {
 	});
 });
 
+describe('a linked picture under a chosen background', () => {
+	it.each([
+		['alone', (slides: PptxSlide[]) => slides],
+		['in a room', shared],
+	])('is replaced in the file and comes back with undo (%s)', async (_, share) => {
+		const { handler, slides } = await open(await deck(LINKED));
+		const red = [mergeSlidePatch(slides[0]!, solidBackgroundPatch('#FF0000'))];
+		// Saved twice: the second save finds what the first one wrote in the slide.
+		for (let save = 0; save < 2; save++) {
+			const { background } = await saved(handler, share(red));
+			expect(background).toContain(RED);
+			expect(background).not.toContain('a:blip');
+		}
+		expect(await saved(handler, share(slides))).toMatchObject({ background: LINKED, linked: true });
+	});
+
+	it('is still there when only the text of the slide changed', async () => {
+		const { handler, slides } = await open(await deck(LINKED));
+		const edited = [{ ...slides[0]!, notes: 'A note', isDirty: true }];
+		expect(await saved(handler, edited)).toMatchObject({ background: LINKED, linked: true });
+	});
+});
+
 describe.each([
 	['alone', (slides: PptxSlide[]) => slides],
 	['in a room', shared],

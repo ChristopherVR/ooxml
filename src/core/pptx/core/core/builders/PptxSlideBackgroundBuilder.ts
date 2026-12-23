@@ -161,6 +161,21 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 			rawBackgroundImage === (init.authoredBackground.image ?? '');
 		const backgroundImageIsOverride =
 			hasDataUrlBackgroundImage && init.authoredBackground === undefined;
+		// Whether colour/gradient have moved since load. Computed once so the
+		// guards below agree on what "unchanged" means.
+		const backgroundColorUnchangedFromAuthored =
+			init.authoredBackground !== undefined &&
+			backgroundColorKey(init.slide.backgroundColor) ===
+				backgroundColorKey(init.authoredBackground.color);
+		const backgroundGradientUnchangedFromAuthored =
+			init.authoredBackground !== undefined &&
+			(init.slide.backgroundGradient ?? '') === (init.authoredBackground.gradient ?? '');
+		// A picture that is not shown here (a linked one, or one whose file is missing) has no image
+		// on the model, so choosing a colour or a gradient over it leaves the image as it was.
+		const paintedOverUnseenPicture =
+			init.authoredBackground !== undefined &&
+			!hasBackgroundImage &&
+			!(backgroundColorUnchangedFromAuthored && backgroundGradientUnchangedFromAuthored);
 		// A previous save can have changed or cleared the cached blip. Restore the loaded
 		// relationship and effects, not the replacement currently in the slide XML.
 		const originalPicture = init.authoredBackground?.rawBgPr;
@@ -187,7 +202,8 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 			pictureBound &&
 			!backgroundImageIsOverride &&
 			existingHasBlipFill &&
-			backgroundImageUnchangedFromAuthored
+			backgroundImageUnchangedFromAuthored &&
+			!paintedOverUnseenPicture
 		) {
 			// OOXML CT_CommonSlideData requires child order: bg, spTree, ...
 			// Reorder cSld so p:bg comes first while preserving the raw node.
@@ -195,17 +211,6 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 			init.slideNode['p:cSld'] = cSld;
 			return;
 		}
-
-		// Shared by both "restore verbatim" guards below (p:bgRef, then
-		// p:bgPr): whether colour/gradient have moved since load. Computed
-		// once so the two guards agree on what "unchanged" means.
-		const backgroundColorUnchangedFromAuthored =
-			init.authoredBackground !== undefined &&
-			backgroundColorKey(init.slide.backgroundColor) ===
-				backgroundColorKey(init.authoredBackground.color);
-		const backgroundGradientUnchangedFromAuthored =
-			init.authoredBackground !== undefined &&
-			(init.slide.backgroundGradient ?? '') === (init.authoredBackground.gradient ?? '');
 
 		// A slide-authored `<p:bgRef idx="..."><a:schemeClr .../></p:bgRef>`
 		// (a theme-referenced background, CT_Background's OTHER choice besides

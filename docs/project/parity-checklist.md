@@ -2079,7 +2079,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
       `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for
-      a slide whose background is a linked picture is not saved.
+      a slide whose background is a linked picture is not saved when it is the very colour the
+      layout already shows there: the model cannot tell the two apart.
 
 - [ ] **P3** A PowerPoint element copied in one browser window or tab and pasted in another arrives
       as its text or its picture. Bringing the element itself needs: an option for the host that

@@ -4465,6 +4465,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       their style label in the diagram's or theme's colours, for the layouts the engine draws.
       Evidence: `src/core/diagram/engine/label-paint.test.ts`.
 
+- [x] **P3** A colour or gradient chosen for a slide whose background is a linked picture (or one
+      whose file is missing) is saved in place of the picture, alone and in a shared session, and
+      undo brings the link back in the next file. Evidence:
+      `src/core/pptx/__tests__/integration/background-own-markup.test.ts`.
+
 ## Visio
 
 ### File format and model
