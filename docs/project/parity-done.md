@@ -2246,6 +2246,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       keeps the field instructions. See `src/core/docx/layout/legacy-eq.test.ts` and
       `src/core/docx/pdf-export/export-pdf.test.ts`.
 
+- [x] **P2** One legacy EQ field may hold several switches with text beside them
+      (`f(x) =\b\lc\{(...)`), drawn after each other on one line; the elements of one `\s` are
+      stacked and left-aligned; and `\i\vc` draws an operator as tall as its operand
+      (`docx/layout/legacy-eq.test.ts`). They follow Microsoft's description of the field; their
+      distances are not measured in Word.
+
 - [x] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), and so do the `\@` pictures of CREATEDATE,

@@ -807,9 +807,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       alignment and spacing, brackets, displacement, fractions, integrals, sums and products,
       lists, overstrikes with expressions inside them, radicals, shifts and boxes with chosen
       borders, with the bold and italic of each instruction run (`docx/layout/legacy-eq-math.ts`).
-      Still open: a variable-height operator (`\i \vc`), superscripts stacked in one `\s`,
-      several switches in one field, mixed sizes and colours in one expression, and a comparison
-      with Word's own layout.
+      Still open: `\up` and `\do` on several elements of one `\s` and an `\s` without options on one
+      element (neither is documented), mixed fonts, sizes and colours in one expression, and a
+      comparison with Word's own layout, which includes where it puts a stack of scripts.
 
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include legacy styles and other list families.

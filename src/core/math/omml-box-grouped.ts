@@ -22,10 +22,17 @@ export function nary(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Box 
 	const pr = child(node, 'm:naryPr');
 	const chr = val(child(pr, 'm:chr')) || '∫';
 	const big = NARY.has(chr) ? 1.4 : 1.6;
-	const op = glyph(chr, style.size * big);
-	// Display-style operators reserve the tall extent Word gives them (measured against Word).
-	op.ascent = style.size * (big > 1.5 ? 1.17 : 1.15);
-	op.descent = style.size * (big > 1.5 ? 0.55 : 0.6);
+	const body = ctx.layout(child(node, 'm:e'), style);
+	// The variable-height character of a legacy EQ field is as tall as the operand.
+	const grows = pr['m:legacyGrow'] !== undefined;
+	const op = grows
+		? glyph(chr, style.size, Math.max(1, (body.ascent + body.descent) / style.size))
+		: glyph(chr, style.size * big);
+	if (!grows) {
+		// Display-style operators reserve the tall extent Word gives them (measured against Word).
+		op.ascent = style.size * (big > 1.5 ? 1.17 : 1.15);
+		op.descent = style.size * (big > 1.5 ? 0.55 : 0.6);
+	}
 	const limits = (val(child(pr, 'm:limLoc')) || (NARY.has(chr) ? 'undOvr' : 'subSup')) === 'undOvr';
 	const sub = isOn(val(child(pr, 'm:subHide')))
 		? undefined
@@ -54,7 +61,6 @@ export function nary(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Box 
 		head = overlay(parts);
 		head.width = width;
 	} else head = scripts(op, hasSub ? sub : undefined, hasSup ? sup : undefined, style);
-	const body = ctx.layout(child(node, 'm:e'), style);
 	return row([head, body], style.size * 0.12);
 }
 

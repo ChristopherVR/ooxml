@@ -46,9 +46,9 @@ not reproduce Word's equation layout.
 
 Print Layout and PDF also draw legacy EQ fields without a saved result. They support
 the documented switches: fractions, roots, arrays with alignment and spacing, brackets,
-integrals, sums and products, shifts, lists, boxes and overstrikes, which can nest within each
-other. Saving retains the field codes. Variable-height operators, several switches in one field and
-mixed operand sizes and colours remain limited.
+integrals, sums and products, shifts, stacked scripts, lists, boxes and overstrikes, which can nest
+within each other or follow each other in one field. Saving retains the field codes. Mixed operand
+fonts, sizes and colours remain limited.
 
 The editor's `clockDefaults` supplies DATE and TIME formats for Print Layout, Update Fields
 and PDF export. A field with its own picture keeps it. The editor and PDF export also

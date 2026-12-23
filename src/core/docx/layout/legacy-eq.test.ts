@@ -201,6 +201,39 @@ describe('legacy EQ expressions in Print Layout', () => {
 		expect(drawn('\\o(x\\o(y,z),w)').at('w')).toBeDefined();
 	});
 
+	it('draws several switches of one field after each other, with the text beside them', () => {
+		// The example of Microsoft's description of the field.
+		const scripts = drawn('\\s\\up8(UB)\\s\\do8(2)');
+		expect(scripts.at('2').x).toBeGreaterThan(scripts.at('UB').x);
+		expect(scripts.at('2').y - scripts.at('UB').y).toBeCloseTo(16 * (96 / 72), 1);
+		const { svg, at } = drawn('f(x) =\\b\\lc\\{(\\f(1,2))\\s\\up10(3) end ');
+		expect([...svg.matchAll(/<text [^>]*>([^<]*)</gu)].map((match) => match[1]).join('')).toBe(
+			'f(x) ={123 end',
+		);
+		expect(at('1').x).toBeGreaterThan(at('=').x);
+		expect(at('3').x).toBeGreaterThan(at('1').x);
+		expect(drawn('\\i\\in(0,1,f(t) dt)').at('f(t) dt')).toBeDefined();
+		// A move back needs something before it, which another switch is.
+		expect(drawn('\\r(x)\\d\\ba2()\\r(y)').at('y')).toBeDefined();
+	});
+
+	it('stacks the elements of one script switch at the left edge', () => {
+		const { at } = drawn('\\s(WWW,i,jj)');
+		expect(at('i').x).toBe(at('WWW').x);
+		expect(at('jj').x).toBe(at('WWW').x);
+		expect(at('i').y).toBeGreaterThan(at('WWW').y);
+		expect(at('jj').y).toBeGreaterThan(at('i').y);
+		const heightOf = (code: string) => Number(/height="([^"]+)"/u.exec(drawn(code).svg)![1]);
+		expect(heightOf('\\s\\ai6\\di3(a,b)') - heightOf('\\s(a,b)')).toBeCloseTo(12, 1);
+	});
+
+	it('makes a variable-height operator as tall as its operand', () => {
+		const sign = (code: string) =>
+			/<text transform="[^"]*scale\(1 ([\d.]+)\)"/u.exec(drawn(code).svg);
+		expect(sign('\\i\\fc\\U(a,b,\\f(1,2))')).toBeNull();
+		expect(Number(sign('\\i\\vc\\U(a,b,\\f(1,2))')![1])).toBeGreaterThan(1.5);
+	});
+
 	it('keeps the bold and italic of each run of the instruction', () => {
 		const { runs } = field('EQ \\f(ab', 'c', 'd,2)');
 		runs[2]!.bold = true;
@@ -236,9 +269,15 @@ describe('legacy EQ expressions in Print Layout', () => {
 		'\\r()',
 		'\\r(1,2,3)',
 		'\\i(a,b)',
-		'\\i\\vc\\S(a,b,c)',
 		'\\s(a)',
 		'\\s\\up4(a,b)',
+		'plain text',
+		'a\\,b',
+		'\\r(x),\\r(y)',
+		'\\r(x))',
+		'\\r(x) (y',
+		'\\r(f(a,b))',
+		'\\r(x) \\q(y)',
 		'\\d\\fo10()',
 		'\\d\\ba10()',
 		'\\d\\li(a)',
@@ -246,7 +285,6 @@ describe('legacy EQ expressions in Print Layout', () => {
 		'\\x\\up(a)',
 		'\\a\\vs200(1,2)',
 		'\\a(,)',
-		'\\r(x) extra',
 		'\\r(\\f(a,b)',
 		'\\a\\co0(1,2)',
 		'\\r('.repeat(100) + 'a' + ')'.repeat(100),
