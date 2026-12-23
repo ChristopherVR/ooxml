@@ -104,6 +104,9 @@ function axisValue(node: EngineNode, keys: AxisKeys, want: keyof AxisKeys): numb
 			origin = end - size;
 		} else if (center !== undefined) {
 			origin = center - size / 2;
+		} else if (node.parent?.alg.type === 'composite') {
+			// Where a composite places a child no constraint positions.
+			origin = 0;
 		}
 	}
 	if (origin === undefined || size === undefined) {
@@ -225,6 +228,11 @@ export function applyConstraint(node: EngineNode, constraint: LdConstraint): voi
 		return;
 	}
 	if (!constraint.hasVal && (constraint.op !== 'none' || COMPUTED_TYPES.has(constraint.type))) {
+		return;
+	}
+	// `<constr type="userC"/>` on a node itself only declares the variable: "Accented Picture"'s
+	// `pair` reads the value its list gave it, and nothing where none did.
+	if (!constraint.hasVal && constraint.for === 'self' && constraint.type.startsWith('user')) {
 		return;
 	}
 	const value = literal(node, constraint);

@@ -5,7 +5,7 @@
 
 import { assign, FONT_TYPES, LENGTH_TYPES, POINTS_PER_MM } from './constraint-units';
 import type { EngineNode } from './engine-node';
-import type { LdConstraint } from './layout-def-types';
+import type { LdConstraint, LdRule } from './layout-def-types';
 import { layoutFontRef } from './layout-font';
 
 /**
@@ -36,7 +36,7 @@ export function resolveFontLength(
 	if (!LENGTH_TYPES.has(constraint.type)) {
 		return;
 	}
-	const font = layoutFontRef(ref, constraint.refType);
+	const font = layoutFontRef(ref, constraint.refType) ?? fixedFont(ref, constraint.refType);
 	if (font === undefined) {
 		return;
 	}
@@ -48,6 +48,34 @@ export function resolveFontLength(
 			fontAssignedTypes.set(target, types);
 		}
 	}
+}
+
+/**
+ * A font size no rule may lower is known without a search: "Numbered Linear Arrow Process" sets
+ * `parTx` to 29pt and its cached text boxes are 1.7 x 29mm tall, while the search is about `parSh`.
+ */
+function fixedFont(ref: EngineNode, refType: string): number | undefined {
+	const size = refType === 'primFontSz' ? ref.values.get(refType) : undefined;
+	if (size === undefined || !(size > 0) || ref.deferred.some((entry) => entry.type === refType)) {
+		return undefined;
+	}
+	for (let node: EngineNode | undefined = ref; node; node = node.parent) {
+		if (node.rules.some((rule) => FONT_TYPES.has(rule.type) && reaches(rule, node!, ref))) {
+			return undefined;
+		}
+	}
+	return size;
+}
+
+/** Whether `rule`, declared on `ref` or an ancestor of it, is about `ref`. */
+function reaches(rule: LdRule, declaring: EngineNode, ref: EngineNode): boolean {
+	if (rule.forName && rule.forName !== ref.name) {
+		return false;
+	}
+	if (rule.for === 'self') {
+		return declaring === ref;
+	}
+	return rule.for === 'ch' ? declaring === ref.parent : declaring !== ref;
 }
 
 /**

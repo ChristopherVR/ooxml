@@ -11,7 +11,7 @@
  */
 
 import type { Box, EngineNode } from './engine-node';
-import { evaluateWithReference } from './layout-driver';
+import { evaluateWithReference, ruledNames } from './layout-driver';
 import {
 	runItemSize,
 	runSpan,
@@ -35,9 +35,11 @@ function measure(
 	scale: number,
 	uniform = false,
 ): Measure {
-	const refW = horizontal || uniform ? box.w * scale : box.w;
-	const refH = !horizontal || uniform ? box.h * scale : box.h;
-	evaluateWithReference(node, refW, refH);
+	const type = horizontal ? 'w' : 'h';
+	const ruled = !uniform && ruledNames(node, type) !== undefined;
+	const refW = (horizontal || uniform) && !ruled ? box.w * scale : box.w;
+	const refH = (!horizontal || uniform) && !ruled ? box.h * scale : box.h;
+	evaluateWithReference(node, refW, refH, ruled ? { type, scale } : undefined);
 	scaleLiteralLengths(node, horizontal, scale);
 	const across = horizontal ? box.h : box.w;
 	const sizes = node.children.map((child) =>

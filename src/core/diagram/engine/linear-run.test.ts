@@ -112,6 +112,35 @@ describe('arrangeLinear', () => {
 		expect(make([rule])[1]!).toBeCloseTo(-42.2, 0);
 	});
 
+	it('shrinks only the items a rule lets give way', () => {
+		// "Continuous Arrow Process": the arrow keeps the row's width, the columns share what is left.
+		const names = ['pad', 'item', 'space', 'item', 'space', 'item', 'back', 'arrow'];
+		const row = node('row', {
+			alg: { type: 'lin', params: {} },
+			box: { ...FRAME },
+			constraints: [
+				constraint({ forName: 'pad', refType: 'w', fact: 0.08 }),
+				constraint({ forName: 'item', refType: 'w' }),
+				constraint({
+					forName: 'space',
+					refType: 'w',
+					refFor: 'ch',
+					refForName: 'item',
+					fact: 0.2,
+				}),
+				constraint({ forName: 'back', refType: 'w', fact: -1 }),
+				constraint({ forName: 'arrow', refType: 'w' }),
+			],
+			rules: [{ type: 'w', for: 'ch', forName: 'item', ptType: 'all', val: 0 } as LdRule],
+			children: names.map((name) => node(name, { alg: { type: 'sp', params: {} } })),
+		});
+		arrangeLinear(row);
+		const width = (name: string) => row.children.find((c) => c.name === name)!.box!.w;
+		expect(width('arrow')).toBeCloseTo(650, 0);
+		expect(width('pad')).toBeCloseTo(52, 0);
+		expect(width('item')).toBeCloseTo((650 - 52) / 3.4, 0);
+	});
+
 	it('shares a nested column among rows an ancestor made as tall as the column', () => {
 		const rows = [1, 2].map((n) => node(`row${n}`, { values: new Map([['h', 120]]) }));
 		const column = node('column', {
