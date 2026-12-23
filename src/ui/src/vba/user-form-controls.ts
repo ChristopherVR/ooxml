@@ -170,12 +170,25 @@ function suggestions({ item, index }: FormControlView) {
 }
 
 /** A list box, or a combo box whose user may only choose. `syncLists` sets the selected rows. */
-function listBox({ site, item, index, disabled, label, pick }: FormControlView) {
+function listBox({ site, item, index, disabled, label, current, pick }: FormControlView) {
 	const combo = item.kind === 'ComboBox';
 	const choose = (event: Event) => {
 		const { selectedOptions } = event.currentTarget as HTMLSelectElement;
 		const rows = Array.from(selectedOptions, (option) => option.index - Number(combo));
 		pick(rows.filter((row) => row >= 0));
+	};
+	/** `MatchEntry` decides what a typed character does; the browser's own type-ahead does not. */
+	const key = (event: KeyboardEvent) => {
+		const { list, listIndex, matchEntry, multiSelect, selected } = current().item;
+		if (!types(event)) return;
+		// Space opens a drop-down and selects a row, unless it is part of what is being typed.
+		if (event.key === ' ' && (multiSelect || matchEntry !== 1 || !recent(event))) return;
+		event.preventDefault();
+		const row = typedRow(event, { list, listIndex }, matchEntry);
+		if (row === undefined) return;
+		if (!multiSelect) {
+			if (row !== listIndex) pick([row]);
+		} else if (row !== listIndex || selected.length !== 1 || selected[0] !== row) pick([row], row);
 	};
 	return html`<select
 		data-control=${index}
@@ -187,6 +200,7 @@ function listBox({ site, item, index, disabled, label, pick }: FormControlView) 
 		?multiple=${item.multiSelect !== 0}
 		?disabled=${disabled}
 		@change=${choose}
+		@keydown=${key}
 		>${
 			// What a closed combo box shows while no row is selected.
 			combo ? html`<option hidden>${item.value}</option>` : nothing
@@ -199,6 +213,17 @@ const TYPING_MS = 1000;
 /** What was typed last in a list that matches all of it, and when. */
 const typing = new WeakMap<EventTarget, { text: string; at: number }>();
 
+/** The search that a character typed now continues. */
+function recent({ currentTarget, timeStamp }: KeyboardEvent): string | undefined {
+	const prior = typing.get(currentTarget!);
+	return prior && timeStamp - prior.at < TYPING_MS ? prior.text : undefined;
+}
+
+/** Whether a key types a character. A named key, such as Enter, is longer than one. */
+const types = (event: KeyboardEvent) =>
+	!(event.ctrlKey || event.altKey || event.metaKey || event.isComposing) &&
+	Array.from(event.key).length === 1;
+
 /**
  * The row a typed character moves to, by the list's `MatchEntry`: the next one that starts with it
  * (`fmMatchEntryFirstLetter`, 0), the first one that starts with all that was typed
@@ -210,15 +235,11 @@ function typedRow(
 	matchEntry: 0 | 1 | 2,
 ): number | undefined {
 	const { key, currentTarget, timeStamp } = event;
-	if (matchEntry === 2 || event.ctrlKey || event.altKey || event.metaKey || event.isComposing)
-		return undefined;
-	// A named key, such as Enter, is longer than its one character.
-	if (Array.from(key).length !== 1) return undefined;
+	if (matchEntry === 2 || !types(event)) return undefined;
 	let text = key;
 	let start = listIndex + 1;
 	if (matchEntry === 1) {
-		const prior = typing.get(currentTarget!);
-		if (prior && timeStamp - prior.at < TYPING_MS) text = prior.text + key;
+		text = (recent(event) ?? '') + key;
 		typing.set(currentTarget!, { text, at: timeStamp });
 		start = 0;
 	}

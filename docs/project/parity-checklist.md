@@ -296,10 +296,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       when the call names it and the form is loaded, instead of returning at once
       ([UserForms](../shared/vba.md#userforms)).
 
-- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` follow `MatchEntry`
-      when a letter is typed, which was not compared with Office
-      (`src/ui/src/vba/user-form.test.ts`). Lists that select one row or extend a selection, and
-      combo boxes, keep the browser's type-ahead whatever `MatchEntry` says ([form
+- [ ] **P2** UserForm list boxes and drop-down lists follow `MatchEntry` when a letter is typed, in
+      every selection mode, which was not compared with Office (`src/ui/src/vba/user-form.test.ts`).
+      Combo boxes with a text field keep the browser's suggestions whatever `MatchEntry` says, a
+      design set to `fmMatchEntryNone` is read as `fmMatchEntryFirstLetter` (the file leaves the
+      default out and `ole2` fills in the wrong one), and an opened drop-down was not tried in each browser ([form
       controls](../shared/vba.md#form-controls)).
 
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries

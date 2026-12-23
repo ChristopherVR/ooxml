@@ -700,11 +700,14 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
 - With [`MultiSelect`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/multiselect-property-microsoft-forms)
   `fmMultiSelectMulti` a click or Space turns one row on or off and the arrow keys only move. With
   `fmMultiSelectExtended` Shift and Ctrl extend the selection.
-  Typing in a `fmMultiSelectMulti` list moves to a row, by the
+  Typing in a list, or in a combo box whose user may only choose, moves to a row by the
   [`MatchEntry`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/matchentry-property)
   of the design or a macro: to the next row that starts with the letter, to the first that starts
-  with all that was typed within a second, or not at all. It selects nothing. The other lists are the
-  browser's own and always use the browser's type-ahead, whatever their `MatchEntry` says.
+  with all that was typed within a second, or not at all. That row
+  becomes the selection, except in a `fmMultiSelectMulti` list, where typing selects nothing. A
+  design that leaves `MatchEntry` out means `fmMatchEntryNone` but is read as
+  `fmMatchEntryFirstLetter`. Combo boxes with a text field suggest rows as the browser does, whatever
+  their `MatchEntry` says.
 
 - In a text box with `MultiLine`, [`EnterKeyBehavior`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/enterkeybehavior-property)
   gives Enter to the text and [`TabKeyBehavior`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/tabkeybehavior-property)

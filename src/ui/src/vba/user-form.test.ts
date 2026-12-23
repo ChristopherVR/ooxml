@@ -160,6 +160,77 @@ describe('typing in a list that toggles rows', () => {
 	});
 });
 
+describe('typing in a list of the browser', () => {
+	const mounted = async (item: Partial<Item>) => {
+		const page = await mount([
+			{
+				...{ name: 'City', kind: 'ListBox' },
+				...{ list: ['Bern', 'New Delhi', 'Aarau', 'New York', 'baden'] },
+				...item,
+			} as Item,
+		]);
+		page.element.action = (action) => {
+			page.actions.push(action);
+			return new Promise(() => {});
+		};
+		const rows = async () => {
+			await page.element.updateComplete;
+			const { options } = page.at(0) as HTMLSelectElement;
+			return Array.from(options)
+				.filter((option) => option.selected && !option.hidden)
+				.map((option) => option.text);
+		};
+		return { ...page, rows };
+	};
+	const lists = [
+		['a list box', {}],
+		['a drop-down list', { kind: 'ComboBox', style: 2 }],
+		['an extended list', { multiSelect: 2 }],
+	] as const;
+
+	it.each(lists)('selects the next row that starts with the letter in %s', async (_, item) => {
+		const { at, key, rows, actions } = await mounted({ ...item, matchEntry: 0 });
+		for (const row of ['Bern', 'baden', 'Bern']) {
+			expect(key(at(0), 'b')).toBe(true);
+			expect(await rows()).toEqual([row]);
+		}
+		expect(actions).toHaveLength(3);
+		// The browser would look for it itself.
+		expect(key(at(0), 'z')).toBe(true);
+		expect(key(at(0), 'ArrowDown')).toBe(false);
+		expect(key(at(0), ' ')).toBe(false);
+		expect(actions).toHaveLength(3);
+	});
+
+	it.each(lists)('matches all that was typed in %s', async (_, item) => {
+		const { at, key, rows, actions } = await mounted({ ...item, matchEntry: 1 });
+		expect(key(at(0), ' ')).toBe(false);
+		for (const letter of 'new') key(at(0), letter);
+		expect(await rows()).toEqual(['New Delhi']);
+		// A row that is selected already is not chosen again.
+		expect(actions).toHaveLength(1);
+		if ('multiSelect' in item) return expect(key(at(0), ' ')).toBe(false);
+		expect(key(at(0), ' ')).toBe(true);
+		key(at(0), 'y');
+		expect(await rows()).toEqual(['New York']);
+	});
+
+	it.each(lists)('selects nothing with fmMatchEntryNone in %s', async (_, item) => {
+		const { at, key, rows, actions } = await mounted({ ...item, matchEntry: 2 });
+		expect(key(at(0), 'b')).toBe(true);
+		expect(await rows()).toEqual([]);
+		expect(actions).toEqual([]);
+	});
+
+	it('leaves shortcuts to the browser', async () => {
+		const { at, actions } = await mounted({});
+		const event = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, cancelable: true });
+		at(0).dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+		expect(actions).toEqual([]);
+	});
+});
+
 it('toggles rows with a click and Space where the list selects single rows', async () => {
 	const { element, root, at, key, actions } = await mount([
 		{
