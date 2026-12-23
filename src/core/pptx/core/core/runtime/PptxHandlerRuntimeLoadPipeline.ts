@@ -49,7 +49,7 @@ import { resolveTemplateImages } from './resolve-template-images';
 import { SharedPresentationSave } from './shared-presentation-save';
 import { slideIdEntries } from '../../services/PptxSlideLoaderService';
 import { recordSlideFingerprints } from './slide-fingerprint';
-import { stampPackageFingerprint } from '../../utils/package-fingerprint';
+import { packageFingerprint, stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
 
 const isLostTriggerWarning = ({ code, slideId }: PptxCompatibilityWarning, part: string) =>
@@ -908,6 +908,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// The old layout's picture path no longer describes the background.
 			if (imagePath) {
 				updated.backgroundImagePath = imagePath;
+				// A slide made here has no fingerprint, and one from another deck has that deck's.
+				if (this.zipSaveSnapshot)
+					updated.packageFingerprint = packageFingerprint(this.zipSaveSnapshot.base);
 				// Keep a room's form: the path in place of this handler's URL.
 				if (shown !== slide) delete updated.backgroundImage;
 			} else delete updated.backgroundImagePath;

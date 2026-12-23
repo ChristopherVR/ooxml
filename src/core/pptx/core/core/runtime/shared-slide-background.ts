@@ -12,16 +12,20 @@ const encodedParts = new WeakMap<JSZip.JSZipObject, Promise<string>>();
  * The background a slide writer should save. A room can name an unedited picture by its
  * package path instead of carrying a URL, so it is resolved to this handler's own image here.
  * Only room slides use that form: on a slide loaded by this handler, a path without an image
- * is a background someone removed.
+ * is a background someone removed. A path of another package names no part here, whatever this
+ * package has under that name: `isOwnPath` says so for a slide this handler has no record of.
  */
 export async function slideWithPackageBackground(
 	slide: PptxSlide,
 	origin: AuthoredSlideBackground | undefined,
 	loadImage: (path: string) => Promise<string | undefined>,
+	isOwnPath: () => boolean,
 ): Promise<PptxSlide> {
 	const path = slide.backgroundImagePath;
 	if (slide.backgroundImage || !path || !isSharedSlide(slide)) return slide;
-	const image = origin?.imagePath === path ? origin.image : await loadImage(path);
+	const loaded = origin?.imagePath === path;
+	if (!loaded && !isOwnPath()) return slide;
+	const image = loaded ? origin.image : await loadImage(path);
 	return image ? { ...slide, backgroundImage: image } : slide;
 }
 

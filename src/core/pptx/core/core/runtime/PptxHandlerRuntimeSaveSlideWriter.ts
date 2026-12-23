@@ -12,6 +12,7 @@ import { applyActiveXControlsToSlide, SHAPE_TREE_ELEMENT_TAGS } from '../../util
 import { usesModernCommentFormat } from '../../utils/comment-thread-format';
 import { saveModernSlideComments } from '../../utils/modern-comment-package';
 import { MODERN_COMMENT_RELATIONSHIP } from '../../utils/modern-comment-xml';
+import { canNamePartsOf } from '../../utils/package-fingerprint';
 import { slideBackgroundGradientToWrite } from '../../utils/slide-background-gradient';
 import { saveSlideSynchronization } from '../../utils/slide-synchronization';
 import { buildClrMapOverrideXml } from '../../utils/theme-override-utils';
@@ -435,8 +436,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			!isSharedSlide(slide) && slideBackgroundIsPurelyInherited(recordedBackground, slide)
 				? recordedBackground
 				: await this.followedBackgroundOrigin(slide, recordedBackground);
-		const backgroundSlide = await slideWithPackageBackground(slide, loadedBackground, (path) =>
-			this.getImageData(path),
+		const backgroundSlide = await slideWithPackageBackground(
+			slide,
+			loadedBackground,
+			(path) => this.getImageData(path),
+			() => canNamePartsOf(slide, this.zipSaveSnapshot?.base),
 		);
 		const authoredBackground = originUnderPaint(
 			await originWithInlineBackground(this.zip, loadedBackground, backgroundSlide.backgroundImage),

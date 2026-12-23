@@ -23,6 +23,15 @@ export function packageFingerprint(archive: ZipArchiveIndex): string {
 	return fingerprint;
 }
 
+/** Whether picture paths beside this fingerprint can be read from `archive`, not another package. */
+export function canNamePartsOf(
+	record: { readonly packageFingerprint?: string | undefined },
+	archive: ZipArchiveIndex | undefined,
+): boolean {
+	const { packageFingerprint: named } = record;
+	return !named || !archive || named === packageFingerprint(archive);
+}
+
 /** One digest per opened archive: a progressive load stamps every slide on its own. */
 const FINGERPRINTS = new WeakMap<ZipArchiveIndex, string>();
 
