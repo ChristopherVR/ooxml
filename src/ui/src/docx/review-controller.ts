@@ -3,7 +3,7 @@ import type { RevisionFilter } from 'ooxml-core/docx';
 import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { reviewersOf, shownChanges } from './review-markup-controls';
 import type { EditorView } from 'prosemirror-view';
-import type { Comment, DocumentModel } from 'ooxml-core/docx';
+import type { Comment, CommentDisplayRun, DocumentModel } from 'ooxml-core/docx';
 import type { WordYjsCollaboration } from 'ooxml-core/docx/ui';
 import {
 	forcesTrackChanges,
@@ -96,12 +96,18 @@ export class ReviewController {
 				return view ? commentIdsAtSelection(view)[0] : undefined;
 			},
 			onSelect: (id) => this.goToAnchor(id),
-			onAdd: (text) => this.addComment(text),
-			onReply: (parentId, text) => {
+			onAdd: (text, runs) => this.addComment(text, runs),
+			onReply: (parentId, text, runs) => {
 				if (!host.canEditComments()) return;
 				const yjs = host.getYjs();
 				if (yjs) {
-					yjs.comments.reply(parentId, host.getReviewAuthor(), text, host.getCollaborationIds()!);
+					yjs.comments.reply(
+						parentId,
+						host.getReviewAuthor(),
+						text,
+						host.getCollaborationIds()!,
+						runs,
+					);
 					return;
 				}
 				this.updateComments(
@@ -111,6 +117,7 @@ export class ReviewController {
 						host.getReviewAuthor(),
 						text,
 						host.getCollaborationIds(),
+						runs,
 					),
 				);
 			},
@@ -211,13 +218,19 @@ export class ReviewController {
 		this.host.notifyChange();
 		this.host.refresh();
 	}
-	private addComment(text: string) {
+	private addComment(text: string, runs?: readonly CommentDisplayRun[]) {
 		if (!this.host.canEditComments()) return;
 		const view = this.host.getView();
 		if (!view) return;
 		const yjs = this.host.getYjs();
 		if (yjs) {
-			yjs.comments.add(view, this.host.getReviewAuthor(), text, this.host.getCollaborationIds()!);
+			yjs.comments.add(
+				view,
+				this.host.getReviewAuthor(),
+				text,
+				this.host.getCollaborationIds()!,
+				runs,
+			);
 			return;
 		}
 		const comment = addComment(
@@ -225,6 +238,8 @@ export class ReviewController {
 			this.host.getReviewAuthor(),
 			text,
 			this.host.getCollaborationIds(),
+			true,
+			runs,
 		);
 		if (comment && commentThreadsFromDoc(view.state.doc) === undefined)
 			this.updateComments([...(this.host.getModel().comments ?? []), comment]);

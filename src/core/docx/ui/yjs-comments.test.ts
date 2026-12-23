@@ -89,6 +89,12 @@ describe('DOM-free Word Yjs thread records', () => {
 		snapshot[0]!.text = 'External mutation';
 		expect(a.comments.all()[0]!.text).toBe('B reply');
 	});
+	it('gives a co-author the formatting of a reply', () => {
+		const { a, b } = pair();
+		const runs = [{ text: 'A ' }, { text: 'reply', bold: true, link: 'https://example.com' }];
+		a.comments.reply('root', 'Ada', 'A reply', () => 'a', runs);
+		expect(b.comments.all()[0]).toMatchObject({ displayRuns: runs, linksEdited: true });
+	});
 	it('shows a reply without its comment, and leaves out records that are no comment', () => {
 		const { a, b } = pair();
 		const records = a.session.doc.getMap<unknown>('docx:comments');

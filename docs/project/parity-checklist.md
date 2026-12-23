@@ -959,17 +959,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
       pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
-      `docx/comment-content.test.ts`). Editing a comment can make its text bold, italic, underlined
-      or struck through, and text in links can be edited, the links staying
-      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). At most 200
+      `docx/comment-content.test.ts`). Its text can be made bold, italic, underlined or struck
+      through and given links while it is written or edited, with undo of its own, and text in
+      links can be edited, the links staying (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). At most 200
       drawings (charts, SmartArt, shapes) in a file are drawn. All of an edited text is saved, also
       when a co-author's record lacks the place of its paragraphs. A comment with fields, tracked
       changes or content controls shows the same way but stays read only, and one with a text box
       shows its plain text. Still open: pictures inside a drawn shape or group, SmartArt saved
-      without a drawing (named unless the SmartArt tools are loaded), pictures and tables in the PDF
-      balloons, authoring them, undoing a format or link button in the edit box with Ctrl+Z (press
-      it again), and formatting while a new comment or reply is written (it can be edited
-      afterwards).
+      without a drawing (named unless the SmartArt tools are loaded), and pictures and tables in
+      the PDF balloons and authoring them.
 
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in

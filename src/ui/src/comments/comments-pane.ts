@@ -31,6 +31,11 @@ function lineEnd(next: MarkText): typeof nothing {
 const avatarStyle = (color = ''): string | typeof nothing =>
 	/^[\w\s#%.,()/+-]+$/u.test(color) ? `background-color:${color}` : nothing;
 
+/** The new comment and the edit; a reply is known by its thread. */
+const NEW = 'new';
+const EDIT = 'edit';
+const replyTo = (threadId: string): string => `reply:${threadId}`;
+
 const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
 
 /**
@@ -49,8 +54,8 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  * `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out),
  * `checkEdit` (host hook: why an edit cannot be saved; the draft stays open),
  * `labels` (partial, English defaults), `classNames` (product hook classes),
- * `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`,
- * `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text, runs? }`,
+ * `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text, runs? }`,
+ * `comment-reply` `{ threadId, text, runs? }`, `comment-edit` `{ threadId, commentId, text, runs? }`,
  * `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and
  * `thread-select` `{ threadId }`, `comments-close`.
  */
@@ -93,8 +98,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	declare locale: string | null;
 	private focusedId: string | undefined;
 	private editing: Pick<OfficeComment, 'id' | 'author' | 'text' | 'displayRuns'> | undefined;
-	/** The formatting of the draft, once its module is there; `formatTools` is that module. */
-	private formatEdit: CommentFormatEdit | undefined;
+	/** The formatting of what is written, by its box, once its module, `formatTools`, is there. */
+	private readonly drafts = new Map<string, CommentFormatEdit>();
 	private formatTools: typeof import('./format-edit') | undefined;
 	private editProblem: string | undefined;
 
@@ -163,23 +168,61 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	}
 
 	private submitNew(): void {
-		const box = this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.new');
-		const text = box?.value.trim();
-		if (!box || !text || this.locked || present(this.addDisabled)) return;
-		box.value = '';
-		this.fire('comment-add', { text });
+		if (present(this.addDisabled)) return;
+		const written = this.takeDraft(NEW);
+		if (written) this.fire('comment-add', written);
 	}
 
 	private submitReply(threadId: string): void {
-		const box = this.card(threadId)?.querySelector<HTMLTextAreaElement>('textarea.reply-box');
-		const text = box?.value.trim();
-		if (!box || !text || this.locked) return;
-		box.value = '';
-		this.fire('comment-reply', { threadId, text });
+		const written = this.takeDraft(replyTo(threadId));
+		if (written) this.fire('comment-reply', { threadId, ...written });
+	}
+
+	private box(key: string): HTMLTextAreaElement | null {
+		const thread = key.startsWith(replyTo('')) ? key.slice(replyTo('').length) : undefined;
+		if (thread !== undefined)
+			return this.card(thread)?.querySelector<HTMLTextAreaElement>('textarea.reply-box') ?? null;
+		return this.renderRoot.querySelector<HTMLTextAreaElement>(
+			key === NEW ? 'textarea.new' : 'textarea.edit-box',
+		);
 	}
 
 	private get editBox(): HTMLTextAreaElement | null {
-		return this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box');
+		return this.box(EDIT);
+	}
+
+	/** Empties the box of a new comment or a reply, and gives what was written in it. */
+	private takeDraft(key: string): { text: string; runs?: OfficeCommentRun[] } | undefined {
+		const box = this.box(key);
+		const text = box?.value.trim();
+		if (!box || !text || this.locked) return undefined;
+		const runs = this.drafts.get(key)?.trimmed;
+		box.value = '';
+		this.drafts.delete(key);
+		// The box that is still written in keeps its buttons.
+		if (this.shadowRoot?.activeElement === box) void this.openDraft(key);
+		this.requestUpdate();
+		return { text, ...(runs && { runs }) };
+	}
+
+	/** Keeps the formatting of a new comment or a reply once its box is used. */
+	private async openDraft(key: string): Promise<void> {
+		if (!this.text.formats || this.locked || this.drafts.has(key)) return;
+		try {
+			this.formatTools ??= await import('./format-edit');
+		} catch {
+			// Offline before the first use: the text can be written without its buttons.
+			return;
+		}
+		const box = this.box(key);
+		if (!box || this.drafts.has(key)) return;
+		// A box that nothing was written in gives its buttons to this one.
+		for (const other of this.drafts.keys())
+			if (other !== EDIT && !this.box(other)?.value) this.drafts.delete(other);
+		const draft = new this.formatTools.CommentFormatEdit('');
+		draft.catchUp(box.value);
+		this.drafts.set(key, draft);
+		this.requestUpdate();
 	}
 
 	private startEdit(comment: OfficeComment): void {
@@ -187,15 +230,16 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		const editing = { id, author, text, ...(displayRuns && { displayRuns }) };
 		this.editing = editing;
 		this.editProblem = undefined;
-		this.formatEdit = undefined;
+		this.drafts.delete(EDIT);
 		if (this.text.formats && !comment.mentions?.length)
 			void import('./format-edit').then(
 				(tools) => {
 					if (this.editing !== editing) return;
 					this.formatTools = tools;
-					this.formatEdit = new tools.CommentFormatEdit(text, displayRuns);
+					const draft = new tools.CommentFormatEdit(text, displayRuns);
+					this.drafts.set(EDIT, draft);
 					const box = this.editBox;
-					if (box) this.formatEdit.catchUp(box.value);
+					if (box) draft.catchUp(box.value);
 					this.requestUpdate();
 				},
 				// Offline before the first use: the text can be edited without its buttons.
@@ -207,7 +251,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 
 	private stopEdit(): void {
 		this.editing = undefined;
-		this.formatEdit = undefined;
+		this.drafts.delete(EDIT);
 		this.editProblem = undefined;
 		this.requestUpdate();
 	}
@@ -230,7 +274,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 			return;
 		const text = this.editBox?.value;
 		if (!text?.trim()) return;
-		const runs = this.formatEdit?.changed ? this.formatEdit.runs : undefined;
+		const draft = this.drafts.get(EDIT);
+		const runs = draft?.changed ? draft.runs : undefined;
 		this.editProblem = text === comment.text ? undefined : this.checkEdit?.(comment, text);
 		if (this.editProblem) return this.requestUpdate();
 		this.stopEdit();
@@ -251,16 +296,34 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		}
 	}
 
+	/** Undoes or redoes a change of a draft in its box. */
+	private travel(key: string, back: boolean): void {
+		const box = this.box(key);
+		const state = this.drafts.get(key)?.travel(back);
+		if (!box || !state) return;
+		if (box.value !== state.text) box.value = state.text;
+		box.setSelectionRange(state.from, state.to);
+		this.requestUpdate();
+	}
+
+	/** The keys that format a draft and undo that; whether `event` was one of them. */
+	private onFormatKey(event: KeyboardEvent, key: string): boolean {
+		const draft = this.drafts.get(key);
+		const box = this.box(key);
+		if (!draft || !box || !this.formatTools) return false;
+		const format = this.formatTools.formatOfKey(event);
+		const back = this.formatTools.undoOfKey(event);
+		if (!format && back === undefined) return false;
+		event.preventDefault();
+		event.stopPropagation();
+		if (format) draft.toggle(format, box.selectionStart, box.selectionEnd);
+		else this.travel(key, back!);
+		this.requestUpdate();
+		return true;
+	}
+
 	private onEditKey(event: KeyboardEvent, thread: OfficeCommentThread, comment: OfficeComment) {
-		const format = this.formatEdit && this.formatTools?.formatOfKey(event);
-		const box = this.editBox;
-		if (format && box) {
-			event.preventDefault();
-			event.stopPropagation();
-			this.formatEdit!.toggle(format, box.selectionStart, box.selectionEnd);
-			this.requestUpdate();
-			return;
-		}
+		if (this.onFormatKey(event, EDIT)) return;
 		if (event.key !== 'Escape') return this.onBoxKey(event, () => this.saveEdit(thread, comment));
 		// Escape cancels the edit only; the host keeps its own Escape for the pane.
 		event.preventDefault();
@@ -406,6 +469,63 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		);
 	}
 
+	/** The buttons of a draft and how it will look, once it has them. */
+	private controlsOf(key: string) {
+		const { formats } = this.text;
+		const draft = this.drafts.get(key);
+		if (!draft || !formats || this.locked) return undefined;
+		return this.formatTools?.formatControls(
+			draft,
+			formats,
+			() => this.box(key),
+			() => this.requestUpdate(),
+			// Not to be followed from the draft.
+			({ link, ...run }) =>
+				this.renderRun(link ? { ...run, underline: true } : run, (text) => text),
+			this.checkLink ?? undefined,
+		);
+	}
+
+	private onDraftInput(event: InputEvent, key: string): void {
+		const box = event.target as HTMLTextAreaElement;
+		const draft = this.drafts.get(key);
+		draft?.retype(box.value, box.selectionEnd, event.isComposing);
+		this.onDraftMove(key);
+	}
+
+	/** The menu's Undo and Redo, which the box itself cannot do for a format. */
+	private onDraftUndo(event: InputEvent, key: string): void {
+		const undo = event.inputType === 'historyUndo';
+		if (!this.drafts.has(key) || (!undo && event.inputType !== 'historyRedo')) return;
+		event.preventDefault();
+		this.travel(key, undo);
+	}
+
+	private onDraftMove(key: string): void {
+		if (this.drafts.has(key)) this.requestUpdate();
+	}
+
+	/** The box of a new comment or a reply, with the buttons and the look of its formatting. */
+	private renderDraftBox(key: string, name: string, label: string, submit: () => void) {
+		const format = this.controlsOf(key);
+		const moved = () => this.onDraftMove(key);
+		return html`${format?.toolbar ?? nothing}<textarea
+				class=${name}
+				aria-label=${label}
+				placeholder=${label}
+				?disabled=${this.locked}
+				@focus=${() => this.openDraft(key)}
+				@input=${(event: InputEvent) => this.onDraftInput(event, key)}
+				@beforeinput=${(event: InputEvent) => this.onDraftUndo(event, key)}
+				@compositionend=${() => this.drafts.get(key)?.settle()}
+				@select=${moved}
+				@keyup=${moved}
+				@click=${moved}
+				@keydown=${(event: KeyboardEvent) => this.onFormatKey(event, key) || this.onBoxKey(event, submit)}
+			></textarea
+			>${format?.preview ?? nothing}`;
+	}
+
 	private renderComment(
 		thread: OfficeCommentThread,
 		comment: OfficeComment,
@@ -413,20 +533,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	): TemplateResult {
 		const l = this.text;
 		const time = formatCommentTime(comment.created, this.locale ?? undefined);
-		const format =
-			this.editing?.id === comment.id && !this.locked && this.formatEdit && l.formats
-				? this.formatTools?.formatControls(
-						this.formatEdit,
-						l.formats,
-						() => this.editBox,
-						() => this.requestUpdate(),
-						// Not to be followed from the draft.
-						({ link, ...run }) =>
-							this.renderRun(link ? { ...run, underline: true } : run, (text) => text),
-						this.checkLink ?? undefined,
-					)
-				: undefined;
-		const moved = () => this.formatEdit && this.requestUpdate();
+		const format = this.editing?.id === comment.id ? this.controlsOf(EDIT) : undefined;
+		const moved = () => this.onDraftMove(EDIT);
 		const body =
 			this.editing?.id === comment.id && !this.locked
 				? html`<div class="edit"
@@ -434,11 +542,9 @@ export class OfficeUiCommentsPane extends OfficeElement {
 							class="edit-box"
 							aria-label=${l.edit}
 							.value=${l.editConflict ? this.editing.text : comment.text}
-							@input=${(event: Event) => {
-								const box = event.target as HTMLTextAreaElement;
-								this.formatEdit?.retype(box.value, box.selectionEnd);
-								moved();
-							}}
+							@input=${(event: InputEvent) => this.onDraftInput(event, EDIT)}
+							@beforeinput=${(event: InputEvent) => this.onDraftUndo(event, EDIT)}
+							@compositionend=${() => this.drafts.get(EDIT)?.settle()}
 							@select=${moved}
 							@keyup=${moved}
 							@click=${moved}
@@ -488,14 +594,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		const reply = present(this.listOnly)
 			? nothing
 			: html`<div class="reply">
-					<textarea
-						class="reply-box"
-						aria-label=${l.reply}
-						placeholder=${l.reply}
-						?disabled=${this.locked}
-						@keydown=${(event: KeyboardEvent) => this.onBoxKey(event, () => this.submitReply(thread.id))}
-					></textarea
-					><button
+					${this.renderDraftBox(replyTo(thread.id), 'reply-box', l.reply, () => this.submitReply(thread.id))}<button
 						type="button"
 						data-action="reply"
 						?disabled=${this.locked}
@@ -527,14 +626,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		const composer = present(this.listOnly)
 			? nothing
 			: html`<div class="composer">
-					<textarea
-						class="new"
-						aria-label=${l.newComment}
-						placeholder=${l.newComment}
-						?disabled=${this.locked}
-						@keydown=${(event: KeyboardEvent) => this.onBoxKey(event, () => this.submitNew())}
-					></textarea
-					><button
+					${this.renderDraftBox(NEW, 'new', l.newComment, () => this.submitNew())}<button
 						type="button"
 						data-action="add"
 						?disabled=${this.locked || present(this.addDisabled)}

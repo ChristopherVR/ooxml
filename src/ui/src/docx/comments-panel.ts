@@ -33,8 +33,8 @@ export interface CommentsPanelOptions {
 	pictureUrl?: (partName: string, contentType: string) => string | undefined;
 	/** The thread anchored at the caret, highlighted in the pane. */
 	activeId?: () => string | undefined;
-	onAdd: (text: string) => void;
-	onReply: (parentId: string, text: string) => void;
+	onAdd: (text: string, runs?: readonly CommentDisplayRun[]) => void;
+	onReply: (parentId: string, text: string, runs?: readonly CommentDisplayRun[]) => void;
 	onResolve: (id: string, resolved: boolean) => void;
 	onDelete: (id: string) => void;
 	/** A thread was chosen in the pane: go to its anchor. */
@@ -187,12 +187,14 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	panel.labels = labels(locale);
 	panel.checkLink = commentLinkTarget;
 	panel.addEventListener('comment-add', (event) => {
-		options.onAdd(detail(event).text);
+		const { text, runs } = detail(event);
+		options.onAdd(text, runs);
 		refresh();
 	});
-	panel.addEventListener('comment-reply', (event) =>
-		options.onReply(detail(event).threadId, detail(event).text),
-	);
+	panel.addEventListener('comment-reply', (event) => {
+		const { threadId, text, runs } = detail(event);
+		options.onReply(threadId, text, runs);
+	});
 	panel.addEventListener('comment-edit', (event) => {
 		const { commentId, threadId, text, runs } = detail(event);
 		const thread = panel.threads.find((item) => item.id === threadId);

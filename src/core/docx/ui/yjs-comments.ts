@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import type { CollabSession } from '../../collab/index';
+import { newCommentFormat } from '../comment-runs';
 import type { Comment, CommentDisplayRun } from '../model';
 import type { EditorView } from 'prosemirror-view';
 import { ySyncPluginKey } from 'y-prosemirror';
@@ -82,6 +83,7 @@ export class WordYjsComments {
 		author: string,
 		text: string,
 		idGenerator: (kind: string) => string,
+		runs?: readonly CommentDisplayRun[],
 	): Comment | null {
 		if (!view.editable || ySyncPluginKey.getState(view.state)?.type !== this.fragment) return null;
 		const id = idGenerator('comment');
@@ -89,8 +91,9 @@ export class WordYjsComments {
 		let added: Comment | null = null;
 		this.change(() => {
 			const elements = this.inlineEnabled() && this.inlineAnchors.add(view.state, id);
-			added = addComment(view, author, text, () => id, false);
-			if (!added && elements) added = { id, author, text, resolved: false };
+			added = addComment(view, author, text, () => id, false, runs);
+			if (!added && elements)
+				added = { id, author, text, ...newCommentFormat(text, runs), resolved: false };
 			if (added) this.records.set(id, added);
 		});
 		return added;
@@ -101,12 +104,15 @@ export class WordYjsComments {
 		author: string,
 		text: string,
 		idGenerator: (kind: string) => string,
+		runs?: readonly CommentDisplayRun[],
 	): boolean {
 		const root = this.record(parentId);
 		if (!root || !this.isRoot(root) || this.deleted.get(parentId)) return false;
 		const id = idGenerator('comment');
 		if (!id || this.records.has(id)) return false;
-		return this.change(() => this.records.set(id, { id, parentId, author, text }));
+		return this.change(() =>
+			this.records.set(id, { id, parentId, author, text, ...newCommentFormat(text, runs) }),
+		);
 	}
 
 	edit(
