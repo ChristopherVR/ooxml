@@ -2,7 +2,7 @@
 // key press is one undo step.
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { TextBoxContent } from 'ooxml-core/docx';
+import { textBoxOf } from 'ooxml-core/docx/ui';
 import { createWordArtHandles } from '../form/word-art-handles';
 import { localeOf } from './localization';
 import { selectedTextBox, updateTextBox } from './text-box-commands';
@@ -10,17 +10,13 @@ import { selectedTextBox, updateTextBox } from './text-box-commands';
 const EMU_PER_PX = 9525;
 
 function insets(content: unknown): string {
-	let box: Partial<TextBoxContent> = {};
-	try {
-		box = JSON.parse(String(content)) as Partial<TextBoxContent>;
-	} catch {
-		/* A box without content has the default insets. */
-	}
+	// A box without content has the default insets.
+	const box = textBoxOf(content);
 	return [
-		box.insetTopEmu ?? 45720,
-		box.insetRightEmu ?? 91440,
-		box.insetBottomEmu ?? 45720,
-		box.insetLeftEmu ?? 91440,
+		box?.insetTopEmu ?? 45720,
+		box?.insetRightEmu ?? 91440,
+		box?.insetBottomEmu ?? 45720,
+		box?.insetLeftEmu ?? 91440,
 	]
 		.map((emu) => `${emu / EMU_PER_PX}px`)
 		.join(' ');

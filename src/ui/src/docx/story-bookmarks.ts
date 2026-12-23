@@ -2,13 +2,14 @@
 // headers, footers, footnotes and endnotes, and of the text boxes anchored in them. A name is used
 // once in a document, so a bookmark added in one story leaves the others. Loaded with the dialog
 // or the panel that lists them.
-import { createDocument, withoutBookmarks, type TextBoxContent } from 'ooxml-core/docx';
+import { createDocument, withoutBookmarks } from 'ooxml-core/docx';
 import {
 	dispatchIsolatedCommand,
 	expectDefined,
 	findStories,
 	findStoryKey,
 	isSharedDocument,
+	textBoxOf,
 	type FindStory,
 } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -67,8 +68,8 @@ function boxBookmarks(node: ProseMirrorNode): BookmarkRange[] {
 	if (known) return known;
 	let ranges: BookmarkRange[] = [];
 	try {
-		const { blocks } = JSON.parse(textBoxContent) as TextBoxContent;
-		ranges = bookmarkRanges(modelToDoc({ ...createDocument(), blocks }));
+		const blocks = textBoxOf(textBoxContent)?.blocks;
+		if (blocks) ranges = bookmarkRanges(modelToDoc({ ...createDocument(), blocks }));
 	} catch {
 		// Content a co-author's editor wrote in a form this one cannot show.
 	}
@@ -131,8 +132,8 @@ function takeOut(
 	if (main) removeBookmark(tr, name);
 	for (const pos of inBody) {
 		const node = tr.doc.nodeAt(pos);
-		if (typeof node?.attrs.textBoxContent !== 'string') continue;
-		const content = JSON.parse(node.attrs.textBoxContent) as TextBoxContent;
+		const content = textBoxOf(node?.attrs.textBoxContent);
+		if (!content) continue;
 		const blocks = withoutBookmarks(content.blocks, matches);
 		tr.setNodeAttribute(pos, 'textBoxContent', JSON.stringify({ ...content, blocks }));
 	}

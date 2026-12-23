@@ -3,18 +3,25 @@
 // that is edited draws the attributes themselves, and every other view and the file the model.
 import { createDocument, type Paragraph } from 'ooxml-core/docx';
 import { shapePaint } from 'ooxml-core/docx/layout';
+import { paragraphAnchors } from 'ooxml-core/docx/ui';
 import { EditorState, NodeSelection } from 'prosemirror-state';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { EditorView } from 'prosemirror-view';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { runArrange } from './arrange-controller';
+import type { EditorCore } from './editor-core';
 import { checkSharedBodies, docToModel } from './model-adapter';
+import { picturesOutsideText } from './picture-compress-stories';
 import { pictureOf } from './picture-format-commands';
 import { paintPicture } from './picture-paint';
 import { shapeSpecOf } from './print-float-locate';
 import { schema } from './schema';
 import { selectedShape } from './shape-commands';
 import * as sharedBody from './shared-body';
+import { bookmarkStories } from './story-bookmarks';
 import { paintShape } from './story-render';
 import { selectedTextBox, textBoxDrawingAttrs } from './text-box-commands';
 import { editableTextBox } from './text-box-story';
+import { textBoxStoryAttrs } from './text-box-story-open';
 
 beforeAll(() => checkSharedBodies(sharedBody));
 
@@ -131,5 +138,68 @@ describe("a co-author's picture", () => {
 		const node = picture({ effects: {}, pictureFill: { kind: 'picture', crop, effects: [null] } });
 		expect(pictureOf(node)).toMatchObject({ pictureFill: { kind: 'picture', crop, effects: [] } });
 		expect(pictureOf(node)).not.toHaveProperty('effects');
+	});
+});
+
+describe("a command on a co-author's text box", () => {
+	const kept = { type: 'paragraph', id: 'b', runs: [{ text: 'kept' }] };
+	const views: EditorView[] = [];
+	afterEach(() => views.splice(0).forEach((view) => view.destroy()));
+	/** An editor with `node` selected, as far as these commands use one. */
+	function open(node: Drawing) {
+		const doc = schema.node('doc', null, [schema.node('paragraph', { id: 'p' }, [node])]);
+		const view = new EditorView(document.createElement('div'), {
+			state: EditorState.create({ doc, selection: NodeSelection.create(doc, 1) }),
+			handleScrollToSelection: () => true,
+		});
+		views.push(view);
+		const core = {
+			view,
+			model: createDocument(),
+			readOnly: false,
+			pages: { viewMode: 'web' },
+			parts: { activeView: () => undefined, activeStoryKey: () => undefined },
+			targetView: () => view,
+		} as unknown as EditorCore;
+		return { core, view, content: () => view.state.doc.nodeAt(1)!.attrs.textBoxContent };
+	}
+
+	it('turns its text without what is wrong in it, and does nothing without any blocks', () => {
+		const action = { key: 'direction', value: 'clockwise' };
+		const box = open(drawing({ preset: 'rect' }, { blocks: [null, kept], insetTopEmu: odd }));
+		runArrange(box.core, box.view, action);
+		expect(JSON.parse(box.content())).toEqual({ blocks: [kept], vertical: 'vert' });
+		const none = open(drawing({ preset: 'rect' }, { blocks: 5 }));
+		runArrange(none.core, none.view, action);
+		expect(none.content()).toBe('{"blocks":5}');
+	});
+
+	it('lists and deletes its bookmarks where its blocks are', () => {
+		const runs = [{ text: 'A marked word' }];
+		const anchors = paragraphAnchors(runs, [
+			{ name: 'marked', edge: 'start', offset: 2 },
+			{ name: 'marked', edge: 'end', offset: 8 },
+		]);
+		const marked = { ...kept, runs, bookmarks: ['marked'], bookmarkAnchors: anchors };
+		const { core, content } = open(drawing({ preset: 'rect' }, { blocks: [null, marked] }));
+		const stories = bookmarkStories(core);
+		expect(stories.list()).toEqual(['marked']);
+		expect(stories.remove('marked')).toBe(true);
+		expect(stories.list()).toEqual([]);
+		expect(JSON.parse(content()).blocks).toHaveLength(1);
+		const none = open(drawing({ preset: 'rect' }, { blocks: { bookmark: 1 } }));
+		expect(bookmarkStories(none.core).list()).toEqual([]);
+	});
+
+	it('finds its pictures, and stores its blocks, without what is wrong in it', () => {
+		const image = { relId: 'r', partName: 'word/media/a.png', contentType: 'image/png' };
+		const run = { text: '', image: { ...image, widthPx: 5, heightPx: 5 } };
+		const blocks = [null, { ...kept, runs: [run] }];
+		const node = drawing({ preset: 'rect' }, { blocks, insetTopEmu: odd });
+		const none = drawing({ preset: 'rect' }, { blocks: 5 });
+		const doc = schema.node('doc', null, [schema.node('paragraph', { id: 'p' }, [node, none])]);
+		expect(picturesOutsideText(doc, createDocument())).toEqual([run.image]);
+		expect(JSON.parse(textBoxStoryAttrs(node, []).textBoxContent)).toEqual({ blocks: [] });
+		expect(JSON.parse(textBoxStoryAttrs(none, []).textBoxContent)).toEqual({ blocks: [] });
 	});
 });

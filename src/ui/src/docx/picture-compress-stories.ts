@@ -8,7 +8,7 @@ import {
 	storyPictures,
 	writableTextBox,
 } from 'ooxml-core/docx/picture-look-edit';
-import { findStories } from 'ooxml-core/docx/ui';
+import { findStories, textBoxOf } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { editableTargets, locatePicture, type PictureTarget } from './picture-image-edit';
@@ -37,16 +37,12 @@ interface Box extends PictureTarget {
 }
 
 /** The text box of `node` with what it holds; `pictureOf` reads the picture fields only. */
-function textBoxOf(
+function boxOf(
 	node: ProseMirrorNode,
 ): (InlineImage & { textBoxContent: TextBoxContent }) | undefined {
 	const shape = shapeSpecOf(node);
-	try {
-		const textBoxContent = JSON.parse(node.attrs.textBoxContent) as TextBoxContent;
-		return { ...pictureOf(node), ...(shape && { shape }), textBoxContent };
-	} catch {
-		return undefined;
-	}
+	const textBoxContent = textBoxOf(node.attrs.textBoxContent);
+	return textBoxContent && { ...pictureOf(node), ...(shape && { shape }), textBoxContent };
 }
 
 function textBoxes(doc: ProseMirrorNode): Box[] {
@@ -54,7 +50,7 @@ function textBoxes(doc: ProseMirrorNode): Box[] {
 	doc.descendants((node, pos) => {
 		if (node.type.name !== 'image') return true;
 		if (typeof node.attrs.textBoxContent !== 'string') return false;
-		const image = textBoxOf(node);
+		const image = boxOf(node);
 		const deleted = node.marks.some((mark) => mark.type.name === 'deletion');
 		if (!deleted && image && writableTextBox(image))
 			boxes.push({ node, pos, blocks: image.textBoxContent.blocks });

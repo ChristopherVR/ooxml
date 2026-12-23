@@ -17,9 +17,8 @@ import {
 	type DrawingTransform,
 	type InlineImage,
 	type PicturePlacement,
-	type TextBoxContent,
 } from 'ooxml-core/docx';
-import { drawingField, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { drawingField, textBoxOf, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type Transaction } from 'prosemirror-state';
@@ -195,7 +194,9 @@ function direction(
 ) {
 	if (value !== 'horizontal' && value !== 'clockwise' && value !== 'counterclockwise') return;
 	if (node?.attrs.textBoxContent) {
-		const { vertical: _old, ...content }: TextBoxContent = JSON.parse(node.attrs.textBoxContent);
+		const before = textBoxOf(node.attrs.textBoxContent);
+		if (!before) return;
+		const { vertical: _old, ...content } = before;
 		const vertical =
 			value === 'clockwise' ? 'vert' : value === 'counterclockwise' ? 'vert270' : undefined;
 		tr.setNodeAttribute(

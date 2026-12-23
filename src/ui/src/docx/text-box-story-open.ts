@@ -1,7 +1,7 @@
 // Opens a text box in the in-place editor and stores each edit in its drawing. Loaded with the first
 // box opened (`text-box-story.ts`), or when a command changes the pictures of every box.
 import type { Block, TextBoxContent } from 'ooxml-core/docx';
-import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
+import { textBoxOf, trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
@@ -17,10 +17,9 @@ const linesOf = (blocks: readonly Block[]): string[] =>
 
 /** The attributes of a text box's node once it holds `blocks`. */
 export function textBoxStoryAttrs(node: ProseMirrorNode, blocks: readonly Block[]) {
-	const content = JSON.parse(String(node.attrs.textBoxContent)) as TextBoxContent;
 	return {
 		...node.attrs,
-		textBoxContent: JSON.stringify({ ...content, blocks }),
+		textBoxContent: JSON.stringify({ ...textBoxOf(node.attrs.textBoxContent), blocks }),
 		...(node.attrs.textBoxText && { textBoxText: JSON.stringify(linesOf(blocks)) }),
 	};
 }
