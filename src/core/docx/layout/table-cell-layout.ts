@@ -14,6 +14,7 @@ import type { TextMeasurer } from './measure';
 import { layoutRow, stackParagraphs } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import type { CellSides } from './cell-floats';
+import { nestedTurnedCells, type RotatedTableCell } from './rotated-table-cell-layout';
 import type { TokenPosition } from './text-breaks';
 import { wordPdfBorderPx } from '../pdf-export/pdf-units';
 /** All nested source paragraphs, in OOXML story order. */
@@ -84,6 +85,7 @@ export function stackCellBlocks(
 		const reserveBorders = profile !== undefined;
 		const paintedWidth = tableWidth + (profile ? (profile.leftPx + profile.rightPx) / 2 : 0);
 		let rowTop = frameTop;
+		const turned = new Map<number, ReadonlyMap<number, RotatedTableCell>>();
 		const frame: LayoutTableBox = {
 			kind: 'table',
 			blockId: block.id,
@@ -122,6 +124,7 @@ export function stackCellBlocks(
 				undefined,
 				sides?.drawingSizePage,
 			);
+			if (layout.rotatedCells) turned.set(frame.rows.length, layout.rotatedCells);
 			frame.rows.push({
 				yPx: rowTop - frameTop,
 				heightPx: layout.heightPx,
@@ -152,6 +155,8 @@ export function stackCellBlocks(
 			});
 			rowTop += layout.heightPx;
 		}
+		if (turned.size)
+			boxes.push(...nestedTurnedCells(frame.rows, turned, x, frameTop, measurer, note, starts));
 		const bottomBorder = profile?.bottomPx ?? 0;
 		if (frame.rows.length) {
 			frame.rows.at(-1)!.heightPx += bottomBorder;

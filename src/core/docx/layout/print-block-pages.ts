@@ -1,4 +1,4 @@
-import type { LayoutBlockBox, LayoutResult } from './result';
+import { storyParagraphs, type LayoutBlockBox, type LayoutResult } from './result';
 
 /** Locate a paragraph's first page, or the page containing a source offset. */
 export function printBlockPages(result: LayoutResult) {
@@ -10,6 +10,10 @@ export function printBlockPages(result: LayoutResult) {
 			for (const row of block.rows)
 				if (!row.repeated)
 					for (const cell of row.cells) for (const paragraph of cell) visit(paragraph, page);
+			return;
+		}
+		if (block.turnedText) {
+			for (const paragraph of storyParagraphs(block)) visit(paragraph, page);
 			return;
 		}
 		const first = block.lines[0];

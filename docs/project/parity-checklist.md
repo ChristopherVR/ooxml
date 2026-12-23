@@ -699,8 +699,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
 
-- [ ] **P2** Turned table cells in nested tables and rows that can split still need layout
-      support. Floating-table cases need more native checks.
+- [ ] **P2** Turned table cells in nested tables turn like those of a body table, in Print Layout and
+      PDF, and stay whole at a page break (`layout/rotated-table-cell-layout.ts`,
+      `layout/nested-turned-cells.test.ts`; built 2026-12-23, tests not run). Open: a turned cell in
+      a row that splits across pages keeps all its text in the row's first part, because where Word
+      puts the rest is not measured. Floating-table cases need more native checks.
 
 - [ ] **P2** Match header wrapping, body flow around VML shapes and shape dimensions in
       `shape-anchored-in-follow`.
@@ -1223,8 +1226,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       cell spacing (`w:tblCellSpacing` is kept on save but neither sized nor drawn; the standard
       does not say how AutoFit counts it).
 
-- [ ] **P2** Rotated cells with nested tables, floats, or notes and upright East Asian cell
-      writing directions need Print Layout and PDF coverage. The table border raster in
+- [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
+      laid out unturned, and the upright East Asian writing directions are not drawn: the standard
+      does not say whether Word turns the nested table or picture itself, nor how such a cell sizes
+      its row, so each needs a measurement in Word. The table border raster in
       `tdf127118.docx` still differs from Word.
 
 - [ ] **P2** An exact-height row can centre its text higher in Word when the text and bottom

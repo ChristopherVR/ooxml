@@ -10,7 +10,12 @@ import {
 	type StyleReference,
 } from '../style-ref';
 import { withStyleRefResults } from '../style-ref-fields';
-import type { LayoutBlockBox, LayoutPageBox, LayoutParagraphBox } from './result';
+import {
+	storyParagraphs,
+	type LayoutBlockBox,
+	type LayoutPageBox,
+	type LayoutParagraphBox,
+} from './result';
 import { reviewSourceLength } from './review-display';
 
 /** STYLEREF results of the pages of one layout. */
@@ -49,7 +54,8 @@ function paragraphsByPage(
 				else
 					for (const row of block.rows)
 						// A header row repeated on a later page is not text of that page.
-						if (!row.repeated) for (const cell of row.cells) for (const box of cell) add(box);
+						if (!row.repeated)
+							for (const box of row.cells.flat()) storyParagraphs(box).forEach(add);
 		};
 		for (const column of page.columns) visit(column.blocks);
 		return found;

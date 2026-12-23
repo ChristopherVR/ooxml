@@ -176,6 +176,12 @@ export interface LayoutParagraphBox {
 	floats?: LayoutCellFloat[];
 	/** A framed paragraph (`w:framePr`) placed out of the text flow; `xPx` and `widthPx` are set. */
 	floating?: LayoutParagraphFloating;
+	/**
+	 * Turned text of a cell in a nested table. This box then stands for the whole cell: it spans the
+	 * cell's area, its one empty line keeps a page cut out of the cell, and `boxes` are the cell's
+	 * paragraphs in the turned flow.
+	 */
+	turnedText?: LayoutTurnedText;
 	/** A note paragraph under widow and orphan control: a page break leaves two lines on each side. */
 	widowControl?: true;
 }
@@ -258,15 +264,28 @@ export interface LayoutCellGeometry {
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;
 	/** Rotated text origin relative to the cell's outer edge in this page fragment. */
-	textRotation?: {
-		degrees: 90 | 270;
-		xPx: number;
-		yPx: number;
-		lengthPx: number;
-		cellHeightPx: number;
-	};
+	textRotation?: LayoutTextRotation;
 	/** Rotated text uses this physical frame in cell coordinates. */
 	textFrame?: LayoutCellTextFrame;
+}
+
+/** Where the flow of turned text starts in its cell, how far a line runs and the cell's height. */
+export interface LayoutTextRotation {
+	degrees: 90 | 270;
+	xPx: number;
+	yPx: number;
+	lengthPx: number;
+	cellHeightPx: number;
+}
+
+export interface LayoutTurnedText {
+	rotation: LayoutTextRotation;
+	boxes: LayoutParagraphBox[];
+}
+
+/** The paragraphs a box holds: itself, or those of the turned cell it stands for. */
+export function storyParagraphs(box: LayoutParagraphBox): readonly LayoutParagraphBox[] {
+	return box.turnedText?.boxes ?? [box];
 }
 
 export interface LayoutCellTextFrame {

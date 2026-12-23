@@ -395,6 +395,23 @@ function renderBlock(
 			el.dataset.readOnly = 'true';
 			el.title = 'Read-only content';
 		}
+		if (box.turnedText) {
+			const { rotation, boxes } = box.turnedText;
+			el.style.overflow = 'hidden';
+			const turned = document.createElement('div');
+			Object.assign(turned.style, {
+				position: 'absolute',
+				left: `${rotation.xPx}px`,
+				top: `${rotation.yPx}px`,
+				width: `${rotation.lengthPx}px`,
+				transformOrigin: '0 0',
+				transform: `rotate(${rotation.degrees}deg)`,
+			});
+			for (const paragraph of boxes)
+				turned.append(renderBlock(paragraph, hitboxes, media, rotation.lengthPx));
+			el.append(turned);
+			return el;
+		}
 		if (box.frame) el.append(paragraphFrame(box.frame, box.heightPx));
 		const paragraphX = originXPx + (box.xPx ?? 0);
 		for (const line of box.lines)

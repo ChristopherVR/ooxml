@@ -607,18 +607,16 @@ export function adaptTable(
 				);
 				const lastBlock = cellBlocks.at(-1);
 				previousCellLast = lastBlock?.kind === 'paragraph' ? lastBlock : undefined;
-				const textRotation =
-					parentLayout === undefined &&
-					cellBlocks.every(
-						(block) =>
-							block.kind === 'paragraph' && !block.floats?.length && !block.footnotes?.length,
-					)
-						? cell.textDirection === 'tbRl'
-							? 90
-							: cell.textDirection === 'btLr'
-								? 270
-								: undefined
-						: undefined;
+				const textRotation = cellBlocks.every(
+					(block) =>
+						block.kind === 'paragraph' && !block.floats?.length && !block.footnotes?.length,
+				)
+					? cell.textDirection === 'tbRl'
+						? 90
+						: cell.textDirection === 'btLr'
+							? 270
+							: undefined
+					: undefined;
 				return {
 					paragraphs: cellBlocks.filter((block) => block.kind === 'paragraph'),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),

@@ -5,6 +5,7 @@ import type { DocxPdfPicture } from './pdf-pictures';
 export function* blockPictures(blocks: readonly LayoutBlockBox[]): Generator<DocxPdfPicture> {
 	for (const block of blocks) {
 		if (block.kind === 'paragraph') {
+			if (block.turnedText) yield* blockPictures(block.turnedText.boxes);
 			for (const line of block.lines)
 				for (const fragment of line.fragments) if (fragment.object) yield fragment.object;
 		} else

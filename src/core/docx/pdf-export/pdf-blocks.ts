@@ -17,6 +17,7 @@ import {
 	type LayoutParagraphBox,
 	type LayoutParagraphFrame,
 	type LayoutTableBox,
+	type LayoutTurnedText,
 	type ParagraphShadowRect,
 } from '../layout/index';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
@@ -370,6 +371,31 @@ function paintRunBackgrounds(
 	flush();
 }
 
+/** Paints turned text in the cell at `x` and `y`, clipped to it. */
+function paintTurnedText(
+	painter: DocxPdfPainter,
+	{ rotation, boxes }: LayoutTurnedText,
+	x: number,
+	y: number,
+	widthPx: number,
+): void {
+	const { page, hooks } = painter;
+	page.save();
+	page.rect(x, y, widthPx, rotation.cellHeightPx);
+	page.op('W n');
+	const direction = rotation.degrees === 90 ? 1 : -1;
+	const tx = x + rotation.xPx;
+	const ty = y + rotation.yPx;
+	page.concat([0, direction, -direction, 0, tx, ty]);
+	const paint = () => {
+		for (const paragraph of boxes) paintParagraph(painter, paragraph, 0, 0);
+		hooks?.close();
+	};
+	if (hooks) hooks.withTransform((px, py) => [tx - py * direction, ty + px * direction], paint);
+	else paint();
+	page.restore();
+}
+
 export function paintParagraph(
 	painter: DocxPdfPainter,
 	box: LayoutParagraphBox,
@@ -381,6 +407,11 @@ export function paintParagraph(
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const frameX = originX + (box.xPx ?? 0);
+	if (box.turnedText) {
+		hooks?.close();
+		paintTurnedText(painter, box.turnedText, frameX, originY + box.yPx, box.widthPx ?? 0);
+		return;
+	}
 	const x = box.floating?.pageOffsetX ? wordFrameTextOriginPx(frameX) : frameX;
 	const y = originY + box.yPx;
 	// Objects floating in table cells (`box.floats`) are on the page's floats, drawn with them.
@@ -910,21 +941,7 @@ function paintTable(
 				const clip = frame || !(geometry.mergeRows && geometry.mergeRows > 1);
 				hooks?.close();
 				if (rotation) {
-					page.save();
-					page.rect(x, rowY, width, rotation.cellHeightPx);
-					page.op('W n');
-					const direction = rotation.degrees === 90 ? 1 : -1;
-					const tx = x + rotation.xPx;
-					const ty = rowY + rotation.yPx;
-					page.concat([0, direction, -direction, 0, tx, ty]);
-					const paint = () => {
-						for (const paragraph of paragraphs) paintParagraph(painter, paragraph, 0, 0);
-						hooks?.close();
-					};
-					if (hooks)
-						hooks.withTransform((px, py) => [tx - py * direction, ty + px * direction], paint);
-					else paint();
-					page.restore();
+					paintTurnedText(painter, { rotation, boxes: paragraphs }, x, rowY, width);
 				} else {
 					if (clip) {
 						page.save();
