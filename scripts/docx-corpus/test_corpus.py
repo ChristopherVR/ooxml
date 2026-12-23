@@ -12,8 +12,9 @@ import fitz
 from PIL import Image
 
 from compare import (
-    STRICT_CASE_ID, STRICT_LOAD_ERROR, STRICT_OPEN_MANIFEST, STRICT_REJECTED_MANIFEST,
-    baseline_recoveries, browser_font_digest, compare, digest_file, regressions,
+    CORRECTED_FIRST_PAGES, CORRECTED_REVISION, STRICT_CASE_ID, STRICT_LOAD_ERROR, STRICT_OPEN_MANIFEST, STRICT_REJECTED_MANIFEST,
+    baseline_recoveries, browser_font_digest, compare, correct_first_pages, digest_file,
+    regressions,
 )
 from manifest import DEFAULT_MANIFEST, document_url, read_manifest
 from pdf_metrics import different_pixels, exact_pixels
@@ -183,6 +184,19 @@ class CorpusTests(unittest.TestCase):
         for bad in [{"error": "Load failed"}, measured | {"referenceSha256": "changed"}]:
             self.assertTrue(regressions({STRICT_CASE_ID: old}, {STRICT_CASE_ID: bad}, 0, recoveries))
         self.assertTrue(regressions({"other": old}, {"other": measured}, 0, recoveries))
+
+    def test_only_the_known_wrong_pages_of_one_report_are_corrected(self):
+        for id_, (measured, corrected) in CORRECTED_FIRST_PAGES.items():
+            def first_page(revision=CORRECTED_REVISION, document=id_, **page):
+                pages = [measured | {"pixels": 9} | page, dict(measured)]
+                correct_first_pages({"revision": revision, "results": {document: {"pages": pages}}})
+                self.assertEqual(pages[1], measured)
+                return pages[0]
+
+            self.assertEqual(first_page(), measured | {"pixels": 9} | corrected)
+            for other in [{"revision": "later"}, {"document": "other"}]:
+                self.assertEqual(first_page(**other), measured | {"pixels": 9})
+            self.assertEqual(first_page(pixelDifference=0.5), measured | {"pixels": 9, "pixelDifference": 0.5})
 
     def test_viewer_cli_binds_candidate_and_reference_to_the_docx(self):
         with TemporaryDirectory() as temp:
