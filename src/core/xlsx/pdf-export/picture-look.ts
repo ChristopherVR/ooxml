@@ -82,7 +82,6 @@ export function worksheetPictureLook(
 	let left =
 		shows3d(picture) ||
 		!!picture.effectDag ||
-		!!picture.line?.customDash?.length ||
 		(!ink && !!lineFill && lineFill !== 'none') ||
 		// A shape without a preset outline here is drawn as its box.
 		(!shaped && !!picture.geometry && picture.geometry !== 'rect');

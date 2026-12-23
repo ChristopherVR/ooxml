@@ -140,6 +140,11 @@ export class PictureWriter {
 		return frames;
 	}
 
+	/** What the shapes keep with the named styles, once every sheet is written. */
+	get named(): string {
+		return this.shapes.named;
+	}
+
 	/** Automatic styles of the shapes, once every sheet is written. */
 	get styles(): string {
 		return this.shapes.automatic;

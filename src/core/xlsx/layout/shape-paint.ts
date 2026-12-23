@@ -113,7 +113,8 @@ export function shapeStroke(
 	const width = calcPrint
 		? (Math.max(1, Math.round((emu * scale) / 360)) * 360) / EMU_PER_PX
 		: Math.max(0.5, (emu / EMU_PER_PX) * scale);
-	const dash = dashPatternUnits(line?.dash);
+	const custom = line.customDash;
+	const dash = dashPatternUnits(custom?.length ? 'custom' : line.dash, custom);
 	return {
 		stroke,
 		width,

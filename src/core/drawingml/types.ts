@@ -98,6 +98,8 @@ export interface DrawingTextRun {
 	bold?: boolean;
 	italic?: boolean;
 	underline?: boolean;
+	/** Struck through, once or twice; read for worksheet shapes only. */
+	strike?: boolean;
 	color?: DrawingColor;
 	typeface?: string;
 }

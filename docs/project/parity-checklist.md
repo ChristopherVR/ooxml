@@ -417,8 +417,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and
       print settings. Rectangles (with rounded corners), ellipses, straight lines and text boxes
-      transfer with solid fills, outlines and text (font, size, bold, italic, underline, colour,
-      paragraph and vertical alignment); a sheet password transfers between
+      transfer with solid fills, outlines (dashes, and the arrowheads of lines and connectors:
+      `xlsx/ods/line-ends.test.ts`) and text (font, size, bold, italic, underline, strikethrough,
+      colour, paragraph and vertical alignment, line spacing, points before and after); a sheet password transfers between
       OpenDocument files (`table:protection-key`, SHA-1 or SHA-256; `xlsx/ods/shapes.test.ts`).
       In a shared workbook, an editor released before this password was read does not know it and
       unprotects such a sheet without asking. One that unfreezes panes and freezes as many rows
@@ -426,7 +427,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Pictures keep their turn, mirroring and crop (`xlsx/ods/pictures.test.ts`; not opened in
       another application), but not their borders, shapes, effects and colour adjustments.
       Custom shapes, paths, curved connectors, the link between a connector and the shapes it
-      joins, arrowheads, groups, spacing, lists and effects of text in shapes, custom
+      joins, groups, character spacing, lists and effects of text in shapes, custom
       ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
       sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so
       those are reported as lost, as are sparklines, comment replies, note formatting, scenarios,

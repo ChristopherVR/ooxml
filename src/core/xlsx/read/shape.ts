@@ -155,7 +155,7 @@ export function readShapeNode(
 		if (style) node.style = style;
 		const body = own(element, 'txBody');
 		if (first(body, 'bodyPr', NS.a)?.getAttribute('wrap') === 'none') node.wrapText = false;
-		const text = parseDrawingTextBody(body);
+		const text = parseDrawingTextBody(body, true);
 		const equations = readEquationParagraphs(element, branches?.fallback);
 		if (equations) {
 			node.equationParagraphs = equations;

@@ -9,9 +9,11 @@ import type {
 	DrawingLine,
 	DrawingTextBody,
 	DrawingTextRun,
+	DrawingTextSpacing,
 } from '../../drawingml/types';
 import type { ShapeNode } from '../model-shapes';
 import { readElbow } from './connectors';
+import { readDash, readLineEnd } from './line-ends';
 import { NS, attr, child, is, kids, lengthToPoints } from './odf';
 import type { Font } from '../model';
 import { cellText, MAX_CELL_TEXT } from './read-cell';
@@ -128,7 +130,7 @@ export function readShape(
 
 	const props = styles.graphic(attr(el, NS.draw, 'style-name'));
 	if (!line) node.fill = readFill(props, warn);
-	node.line = readLine(props, line, warn);
+	node.line = readLine(props, line, styles, warn);
 	// A text box holds block content: lists and tables have no counterpart in a sheet shape.
 	const holder = textBox ?? el;
 	const { text } = cellText(holder);
@@ -186,7 +188,7 @@ const ALIGN: Readonly<Record<string, string>> = {
 const ANCHOR: Readonly<Record<string, string>> = { top: 't', middle: 'ctr', bottom: 'b' };
 
 function textRun(text: string, font: Font, partial: () => void): DrawingTextRun {
-	if (font.strike || font.vertAlign) partial();
+	if (font.vertAlign) partial();
 	const value = color(font.color?.rgb && `#${font.color.rgb.slice(-6)}`, 1);
 	return {
 		text,
@@ -194,9 +196,21 @@ function textRun(text: string, font: Font, partial: () => void): DrawingTextRun 
 		...(font.bold ? { bold: true } : {}),
 		...(font.italic ? { italic: true } : {}),
 		...(font.underline ? { underline: true } : {}),
+		...(font.strike ? { strike: true } : {}),
 		...(font.name ? { typeface: font.name } : {}),
 		...(value ? { color: value } : {}),
 	};
+}
+
+/** A line height or margin; nothing for one that changes nothing or is out of DrawingML's range. */
+function spacing(raw: string | undefined): DrawingTextSpacing | undefined {
+	const percent = /^(\d+(?:\.\d+)?)%$/.exec(raw?.trim() ?? '');
+	if (percent) {
+		const value = Math.round(Number(percent[1]) * 1_000) / 100_000;
+		return value > 0 && value <= 132 && value !== 1 ? { unit: 'percent', value } : undefined;
+	}
+	const value = Math.round((lengthToPoints(raw) ?? 0) * 100) / 100;
+	return value > 0 && value <= 1_584 ? { unit: 'points', value } : undefined;
 }
 
 /** Paragraphs with their alignment and the character formatting a sheet shape can hold. */
@@ -222,11 +236,23 @@ function readShapeText(
 		const base = style?.font ?? {};
 		const read = cellText(kid, styles, base, undefined, kid);
 		const align = Object.hasOwn(ALIGN, style?.align ?? '') ? ALIGN[style!.align!] : undefined;
+		const lineSpacing = spacing(style?.lineHeight);
+		// A margin in percent is one of the parent style, which DrawingML has no word for.
+		const [spaceBefore, spaceAfter] = [style?.before, style?.after].map((margin) => {
+			if (margin?.includes('%') && Number.parseFloat(margin)) partial();
+			return margin?.includes('%') ? undefined : spacing(margin);
+		});
 		const begin = () => {
-			paragraphs.push({ ...(align ? { align } : {}), runs: [] });
+			paragraphs.push({
+				...(align ? { align } : {}),
+				...(lineSpacing ? { lineSpacing } : {}),
+				runs: [],
+			});
 			lines.push('');
 		};
 		begin();
+		// A line break starts a paragraph here, without the space around the whole.
+		if (spaceBefore) paragraphs.at(-1)!.spaceBefore = spaceBefore;
 		for (const run of read.runs ?? [{ text: read.text }])
 			for (const [i, part] of run.text.slice(0, room).split('\n').entries()) {
 				if (i) begin();
@@ -235,6 +261,7 @@ function readShapeText(
 				paragraphs.at(-1)!.runs.push(textRun(part, run.font ?? base, partial));
 				lines.push(lines.pop() + part);
 			}
+		if (spaceAfter) paragraphs.at(-1)!.spaceAfter = spaceAfter;
 	}
 	if (!paragraphs.length) paragraphs.push({ runs: [] });
 	const vertical = props.get('graphic:textarea-vertical-align') ?? '';
@@ -258,7 +285,8 @@ function readFill(
 
 function readLine(
 	props: ReadonlyMap<string, string>,
-	always: boolean,
+	open: boolean,
+	styles: OdsStyleBook,
 	warn: (message: string) => void,
 ): DrawingLine {
 	const kind = props.get('graphic:stroke');
@@ -266,11 +294,26 @@ function readLine(
 		props.get('graphic:stroke-color'),
 		opacity(props.get('graphic:stroke-opacity')),
 	);
-	if (kind === 'none' || (!kind && !stroke && !always)) return { fill: { kind: 'none' } };
-	if (kind === 'dash' || props.get('graphic:marker-start') || props.get('graphic:marker-end'))
-		warn(APPROXIMATE);
+	if (kind === 'none' || (!kind && !stroke && !open)) return { fill: { kind: 'none' } };
 	const width = points(props.get('graphic:stroke-width'));
+	// A line without a width is drawn as thin as can be; its ends and dashes need some width.
+	const thickness = width && width > 0 ? width : 0.75;
+	const partial = () => warn(APPROXIMATE);
+	const dash =
+		kind === 'dash'
+			? readDash(styles.drawing('stroke-dash', props.get('graphic:stroke-dash')), thickness)
+			: undefined;
+	if (kind === 'dash' && !dash) partial();
+	const end = (side: 'start' | 'end') => {
+		const name = open ? props.get(`graphic:marker-${side}`) : undefined;
+		const size = props.get(`graphic:marker-${side}-width`);
+		return readLineEnd(name, styles.drawing('marker', name), size, thickness, partial);
+	};
+	const [headEnd, tailEnd] = [end('start'), end('end')];
 	return {
+		...dash,
+		...(headEnd ? { headEnd } : {}),
+		...(tailEnd ? { tailEnd } : {}),
 		fill: { kind: 'solid', color: stroke ?? { kind: 'srgb', value: '000000', transforms: [] } },
 		...(width !== undefined && width >= 0
 			? { widthEmu: Math.min(20_116_800, Math.round(width * EMU_PER_POINT)) }
