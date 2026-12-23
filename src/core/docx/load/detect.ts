@@ -1,5 +1,5 @@
+import { isEncryptedOoxmlPackage } from '../../crypto/detect';
 import { PasswordRequiredError } from '../../crypto/errors';
-import { decryptOoxmlPackage, isEncryptedOoxmlPackage } from '../../crypto/index';
 import type { LoadedDocument } from '../model';
 import type { DocxLoadLimits } from '../package-limits';
 import { prepareListNumberFormats } from '../numbering-list-format';
@@ -70,6 +70,8 @@ export async function loadDocument(
 			'This document is password protected. Enter the password to open it.',
 		);
 	}
+	// Few documents have a password, so the code that opens one downloads only for them.
+	const { decryptOoxmlPackage } = await import('../../crypto/index');
 	const plain = await decryptOoxmlPackage(input, options.password);
 	if (!isZip(plain)) throw new Error('The decrypted file is not a Word document package.');
 	const loaded = await loadDocx(plain, docxOptions);
