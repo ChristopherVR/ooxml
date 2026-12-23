@@ -22,6 +22,7 @@ import type { ShapeStyle } from '../core/types/shape-style';
 import type { ParsedTableStyleFill, PptxTableCell, PptxTableCellStyle } from '../core/types/table';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
+import { textBodyTurnDegrees } from '../core/utils/text-body-rotation';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
 import { svgBackgroundTilePattern } from './svg-background-tile';
 import { escapeSvgXml as escXml, svgAttributes as attrs, withSafeSvgValues } from './svg-xml';
@@ -633,6 +634,23 @@ function renderUnmirroredText(
 	return text
 		? `<g${attrs({ transform: `translate(${2 * textRectCentre(el, defaults)},0) scale(-1,1)` })}>${text}</g>`
 		: '';
+}
+
+/**
+ * The text of a shape as it lies in it: mirrored back where a flip mirrors it, then turned
+ * (`a:bodyPr/@rot`) about the point the slides turn it about (`text-block-style.ts` in the UI).
+ */
+function renderShapeText(
+	el: PptxElement,
+	defaults: ReturnType<typeof resolveDefaults>,
+	ctx: RenderContext,
+): string {
+	const mirrored = ctx.mirrored !== mirrorsContent(el);
+	const text = mirrored ? renderUnmirroredText(el, defaults, ctx) : renderText(el, defaults, ctx);
+	const turn = textBodyTurnDegrees(el);
+	if (!text || !turn) return text;
+	const centre = mirrored ? textRectCentre(el, defaults) : el.width / 2;
+	return `<g${attrs({ transform: `rotate(${turn},${centre},${el.height / 2})` })}>${text}</g>`;
 }
 
 function renderText(
@@ -1997,9 +2015,7 @@ function paintElement(
 		case 'shape':
 			inner = renderShapeEffects(
 				renderShapeBody(el, ctx, defaults),
-				ctx.mirrored !== mirrorsContent(el)
-					? renderUnmirroredText(el, defaults, ctx)
-					: renderText(el, defaults, ctx),
+				renderShapeText(el, defaults, ctx),
 				el,
 				ctx,
 				defaults,

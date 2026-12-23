@@ -2,6 +2,7 @@
 import type { PptxElementWithShapeStyle } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
+import { textBodyTurnDegrees } from '../core/utils/text-body-rotation';
 import { bulletMarkerFontSize } from '../editor/render/bullet-marker-size';
 import {
 	glowCssLengths,
@@ -126,8 +127,10 @@ function drawShapeEffects(
 	const style = el.shapeStyle;
 	if (!style || !body) return body;
 	const { define } = host;
-	// Arrow heads and mitred corners reach past the box.
-	const outset = 5 * Math.max(0, style.strokeWidth ?? 1);
+	// Arrow heads and mitred corners reach past the box, and so do the ends of a turned text.
+	const outset =
+		5 * Math.max(0, style.strokeWidth ?? 1) +
+		(textBodyTurnDegrees(el) ? Math.hypot(el.width, el.height) / 2 : 0);
 	let own = body;
 	const { softEdgeRadius, blurRadius } = style;
 	if (positive(softEdgeRadius))

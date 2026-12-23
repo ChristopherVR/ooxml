@@ -4237,6 +4237,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/pptx/render/live-font-state.test.ts`, `src/ui/src/form/checkbox.test.ts`,
       `e2e/pptx/inspector-text-effects.spec.ts`.
 
+- [x] **P2** The headless slide SVG and PDF exports turn a text body inside its shape (`a:bodyPr`
+      `rot`, `textBodyRotation`) and keep `upright` text level, by the angle the slides use
+      (`text-body-rotation.ts`), flipped shapes and WordArt included. The words of a PDF stay
+      selectable. Not measured against PowerPoint: the point a mirrored or off-centre text rectangle
+      turns about is the one the slides use. Evidence:
+      `src/core/pptx/converter/svg-turned-text.test.ts`.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

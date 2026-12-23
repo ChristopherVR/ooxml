@@ -1824,11 +1824,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       insert on an unparsed slide (Vue, Angular, vanilla), or a refused change of its background,
       transition or notes (vanilla), still leaves an undo step that changes nothing and clears Redo.
 
-- [ ] **P2** The headless slide SVG and PDF exports ignore the turn of a text body inside its shape
-      (`a:bodyPr` `rot`, `textBodyRotation`): the words are drawn at the shape's own angle. Slides show
-      it in all five bindings. Convert to Shapes avoids it for turned SmartArt labels by writing them
-      as text boxes of their own (`smartart-to-shapes.ts`).
-
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
       transformed text slices) and shaping across glyphs in them, 3-D, effect overlays, stacked and
       East Asian vertical text, phonetic guides, picture text fills, scaled and skewed shadows,

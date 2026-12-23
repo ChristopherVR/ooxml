@@ -26,6 +26,7 @@ export * from '../drawingml/plain-raster-header';
 // Exported here, where the save already has it: `ooxml-core/math` would load it for every formula.
 export { plainEquation } from '../math/plain-equation';
 export * from './core/utils/powerpoint-baseline';
+export { textBodyTurnDegrees } from './core/utils/text-body-rotation';
 export { resolveParagraphSpacingProperties } from './core/utils/paragraph-spacing';
 export {
 	createPresentationFromOutline,

@@ -26,7 +26,7 @@
  */
 
 import type { PptxElement, TextStyle } from 'ooxml-core/pptx';
-import { hasTextProperties } from 'ooxml-core/pptx';
+import { hasTextProperties, textBodyTurnDegrees } from 'ooxml-core/pptx';
 
 import { getKinsokuLineBreakStyles } from './kinsoku-styles';
 import { shrinkBlockOffset } from './text-shrink-block';
@@ -299,6 +299,9 @@ export function buildTextBodyLayoutStyle(element: PptxElement): TextBodyLayoutSt
  * transform (the text body nested inside the already-rotated shape), so they
  * compose into one `rotate()` rather than two separate declarations.
  *
+ * The angle itself is the core's `textBodyTurnDegrees`, which the headless SVG
+ * and PDF exports turn the text by as well.
+ *
  * Returns `undefined` when neither angle is authored, so a caller can compose
  * this with its own transforms without emitting a no-op `rotate(0deg)`.
  *
@@ -306,23 +309,8 @@ export function buildTextBodyLayoutStyle(element: PptxElement): TextBodyLayoutSt
  * @returns e.g. `'rotate(45deg)'`, or `undefined`.
  */
 export function getTextBodyRotationTransform(element: PptxElement): string | undefined {
-	if (!hasTextProperties(element)) {
-		return undefined;
-	}
-	const bodyRotation = element.textStyle?.textBodyRotation;
-	const bodyDeg =
-		typeof bodyRotation === 'number' && Number.isFinite(bodyRotation) ? bodyRotation : 0;
-
-	const shapeRotation = element.rotation;
-	const uprightDeg =
-		element.textStyle?.upright === true &&
-		typeof shapeRotation === 'number' &&
-		Number.isFinite(shapeRotation)
-			? -shapeRotation
-			: 0;
-
-	const totalDeg = bodyDeg + uprightDeg;
-	return totalDeg !== 0 ? `rotate(${totalDeg}deg)` : undefined;
+	const turn = textBodyTurnDegrees(element);
+	return turn ? `rotate(${turn}deg)` : undefined;
 }
 
 /**
