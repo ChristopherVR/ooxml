@@ -77,7 +77,7 @@ function giveMarkup(element: PptxElement, given: Given, byNode: boolean): void {
 	if (original) {
 		const shared = given.taken.has(original);
 		given.taken.add(original);
-		if (!byNode || shared) {
+		if (!byNode || shared || element.type === 'table') {
 			const raw = copyMarkup(original, element.type === 'group');
 			copyEnvelope(raw, given.envelopes);
 			element.rawXml = raw;
@@ -107,7 +107,8 @@ function giveMarkup(element: PptxElement, given: Given, byNode: boolean): void {
 /**
  * Give the elements that are written into one part markup of their own, before anything reads their
  * ids. With `byNode`, for a layout or master, an element keeps the node it has unless an element
- * before it has it too: the slides that show the shape find it by that node.
+ * before it has it too: the slides that show the shape find it by that node. A table does not: what
+ * it would lose is more, and it can be found by its id and name.
  */
 export function giveElementsOwnMarkup(elements: readonly PptxElement[], byNode = false): void {
 	const given: Given = {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
-import { PptxHandler } from '../../index';
+import { duplicateElement, PptxHandler } from '../../index';
 import type { PptxTableData, TablePptxElement } from '../../index';
 
 const fixture = fileURLToPath(new URL('../fixtures/table-paragraph-layout.pptx', import.meta.url));
@@ -60,9 +60,11 @@ async function open() {
 	const handler = new PptxHandler();
 	const { slides } = await handler.load(await zip.generateAsync({ type: 'arraybuffer' }));
 	const table = slides[0]!.elements.find((element) => element.type === 'table')!;
-	/** Save the deck with `element` for its table; the table as the file has it. */
-	const save = async (element: TablePptxElement) => {
-		const elements = slides[0]!.elements.map((other) => (other === table ? element : other));
+	/** Save the deck with `replacements` for its table; the table as the file has it, or all of them. */
+	const save = async (...replacements: TablePptxElement[]) => {
+		const elements = slides[0]!.elements.flatMap((other) =>
+			other === table ? replacements : [other],
+		);
 		const saved = await handler.save([
 			{ ...slides[0]!, elements, isDirty: true },
 			...slides.slice(1),
@@ -141,5 +143,50 @@ describe('a table edit undone after a save', () => {
 		expect(await save(edited)).toBe(first);
 		expect(await save(table)).toBe(before);
 		expect(await save(edited)).toBe(first);
+	});
+});
+
+describe('a table edited again after an undo', () => {
+	it('is written without what was undone, and keeps what was never edited', async () => {
+		const { table, save } = await open();
+		const typed = (element: TablePptxElement) =>
+			withData(element, ({ rows }) => ({
+				rows: rows.map((row) => ({
+					...row,
+					cells: row.cells.map((old, index) => (index === 1 ? { ...old, text: 'Typed' } : old)),
+				})),
+			}));
+		const expected = await save(typed(table));
+		expect(expected).toContain('Typed');
+		expect(expected).toContain('srcRect');
+		expect(expected).toMatch(/type="slidenum"/u);
+
+		const other = await open();
+		const coloured = withCells(other.table, () => ({
+			style: { fillMode: 'solid', backgroundColor: '#abcdef' },
+		}));
+		expect(await other.save(coloured)).toMatch(/ABCDEF/iu);
+		expect(await other.save(typed(other.table))).toBe(expected);
+	});
+
+	it('is the same in a copy of the table, also one made after the save', async () => {
+		const { table, save } = await open();
+		const before = await save(table);
+		const coloured = withCells(table, () => ({
+			style: { fillMode: 'solid', backgroundColor: '#abcdef' },
+		}));
+		await save(coloured);
+		const copy = duplicateElement(table) as TablePptxElement;
+		copy.y += 200;
+		const frames = (await save(table, copy)).split('</p:graphicFrame>').slice(0, 2);
+		const cells = (xml: string) => /<a:tbl>.*<\/a:tbl>/su.exec(xml)?.[0];
+		expect(frames.map(cells)).toStrictEqual([cells(before), cells(before)]);
+		const place = (xml: string) => /<a:off [^>]*y="(\d+)"/u.exec(xml)?.[1];
+		expect(new Set(frames.map(place)).size).toBe(2);
+		// An edit to one of the two is not written into the other.
+		const [first, second] = (await save(coloured, copy)).split('</p:graphicFrame>');
+		expect(first).toMatch(/ABCDEF/iu);
+		expect(second).not.toMatch(/ABCDEF/iu);
+		expect(cells(second!)).toBe(cells(before));
 	});
 });

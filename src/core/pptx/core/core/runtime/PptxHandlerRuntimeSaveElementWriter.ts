@@ -40,10 +40,10 @@ import {
 	writeNewShapePictureFill,
 } from './save-picture-fill';
 import { giveElementsOwnMarkup, writeShapeId } from './element-save-source';
+import { packageSaveCopy } from './package-save-copy';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
-import { scaleTableGridToFrame } from './table-column-width-save';
-import { startTableSave } from './table-save-source';
+import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
 import { collapseOrderedXmlChildren, replaceXmlNodeContents } from './template-group-node';
 
 export type { SaveSlideContext };
@@ -611,6 +611,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		let shape = el.rawXml as XmlObject | undefined;
+		// The slide's own elements have markup that no undo step shares by now. An inherited one keeps
+		// the node it is found by in its part, but not when it is a table: too much would be lost.
+		if (ownTemplate && el.type === 'table') shape = packageSaveCopy(shape);
 		if (ownTemplate && el.type === 'group') giveElementsOwnMarkup(el.children);
 
 		// Image embedding
@@ -845,7 +848,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Transform
-		const savedFrameWidth = el.type === 'table' ? startTableSave(shape) : 0;
+		const savedFrameWidth = el.type === 'table' ? frameExtentWidth(shape) : 0;
 		this.elementTransformUpdater.applyTransform(
 			shape,
 			el,
