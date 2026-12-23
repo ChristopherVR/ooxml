@@ -96,6 +96,37 @@ describe('SmartArt in Print Layout and the PDF export', () => {
 		const page = await (await openPdf(exported.bytes)).page(0);
 		expect(page.spans.map((span) => span.text).join(' ')).toMatch(/Report\s+2/u);
 	});
+
+	it('draws the gradient fills of the saved drawing as gradients, not as one colour', async () => {
+		const zip = await JSZip.loadAsync(fixture());
+		const part = 'word/diagrams/drawing1.xml';
+		const gradient =
+			'<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="12AB34"/></a:gs>' +
+			'<a:gs pos="100000"><a:srgbClr val="5678EF"/></a:gs></a:gsLst>' +
+			'<a:lin ang="5400000" scaled="0"/></a:gradFill>';
+		const xml = await zip.file(part)!.async('string');
+		// Every box of the diagram (the fill follows its preset geometry), not the outlines.
+		const pieces = xml.split('</a:prstGeom><a:solidFill>');
+		expect(pieces.length).toBeGreaterThan(1);
+		const [head, ...boxes] = pieces;
+		zip.file(
+			part,
+			[head, ...boxes.map((box) => gradient + box.slice(box.indexOf('</a:solidFill>') + 14))].join(
+				'</a:prstGeom>',
+			),
+		);
+		const { model, media } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const [first] = laidOutObjects(model).filter((object) => object.chart?.label !== 'Shape');
+		const svg = first!.chart!.svg!;
+		expect(svg.match(/<linearGradient /gu)).toHaveLength(boxes.length);
+		expect(svg).toMatch(/stop-color="#12ab34"/iu);
+		expect(svg).toMatch(/stop-color="#5678ef"/iu);
+		expect(svg.match(/fill="url\(#/gu)).toHaveLength(boxes.length);
+		const exported = await exportDocxPdf(model, media ? { media } : {});
+		const raw = Buffer.from(exported.bytes).toString('latin1');
+		// One axial shading per box.
+		expect(raw.match(/\/ShadingType 2\b/gu)).toHaveLength(boxes.length);
+	});
 });
 
 describe('diagramTextBoxContent', () => {

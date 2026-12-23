@@ -1299,10 +1299,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `samples/docx/technical-report.docx` and `community-newsletter.docx`).
 
 - [ ] **P2** Drawings still shown as a labelled placeholder: a chart whose part is missing or has no
-      chart group and unknown graphics. In Print Layout and the PDF export SmartArt gradient fills
-      take their first colour, 3-D is drawn flat and picture fills are left out; a headless export
-      draws SmartArt without a saved layout as its frame (`docx/placeholder-drawing.ts`,
-      `docx/diagram-paint.ts`).
+      chart group and unknown graphics. In Print Layout and the PDF export SmartArt 3-D is drawn
+      flat and picture fills are left out; a headless export draws SmartArt without a saved layout
+      as its frame (`docx/placeholder-drawing.ts`, `docx/diagram-paint.ts`).
 
 - [ ] **P2** The editing view's CSS line height splits the extra space of multiple line spacing above
       and below the text, where Word puts it below. Print Layout follows Word: exact spacing puts the

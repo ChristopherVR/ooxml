@@ -3052,6 +3052,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       one, in the editor, from the approximate layout of its nodes) as shapes with real, selectable
       text (`docx/diagram-shapes.test.ts`).
 
+- [x] **P2** SmartArt gradient fills, set on a shape or taken from the theme's format scheme, are
+      drawn as gradients in Print Layout and as shadings in the PDF export, through the drawing the
+      Word shapes use (`docx/diagram-shapes.test.ts`). Not compared with Word's own output.
+
 - [x] **P2** Standard area charts use Word's automatic nonzero value-axis bounds when all the data
       values sit in the farthest sixth of the range from zero. Word exports of `tdf130380.docx` and
       variants verify the threshold and the positive and negative bounds.
