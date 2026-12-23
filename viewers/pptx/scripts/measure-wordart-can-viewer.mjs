@@ -42,12 +42,14 @@ const meta = JSON.parse(await readFile(metaPath, 'utf8'));
 await mkdir(outDir, { recursive: true });
 
 const FONT_DIR = 'C:/Windows/Fonts';
-const NOTO_CSS = [400, 700]
-	.map(
-		(w) =>
-			`@font-face { font-family: 'Noto Sans'; font-style: normal; font-weight: ${w}; src: url(https://fonts.gstatic.com/pptx-local/${w}.ttf) format('truetype'); unicode-range: U+0000-00FF; }`,
-	)
-	.join('\n');
+const NOTO_SOURCES = [
+	[400, 'url(https://fonts.gstatic.com/pptx-local/400.ttf)'],
+	[700, 'url(https://fonts.gstatic.com/pptx-local/700.ttf)'],
+];
+const NOTO_CSS = NOTO_SOURCES.map(
+	([weight, source]) =>
+		`@font-face { font-family: 'Noto Sans'; font-style: normal; font-weight: ${weight}; src: ${source} format('truetype'); unicode-range: U+0000-00FF; }`,
+).join('\n');
 
 const DSF = 2;
 const browser = await chromium.launch();

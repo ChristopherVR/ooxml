@@ -164,6 +164,42 @@ describe('security lint rules', () => {
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
 		],
 	];
+	const rawUrls = {
+		'an address of a host': 'export const f = (x: string) => `url("https://a.test/${x}")`;',
+		'an address of a host before a fragment':
+			'export const f = (x: string) => `url(https://a.test/${x}#a)`;',
+		'an address before a fragment': 'export const f = (x: string) => `url(${x}#a)`;',
+		'a drawing that is not encoded':
+			'export const f = (x: string) => `url("data:image/svg+xml,${x}")`;',
+		'an encoded text between the wrong quotes':
+			"export const f = (x: string) => `url('data:image/svg+xml,${encodeURIComponent(x)}')`;",
+		'a second url()': 'export const f = (x: string) => `url(#a) url("${x}")`;',
+		'a cast': "export const f = (x: unknown) => ('url(' as string) + (x as string) + ')';",
+		'an opening text of its own': "export const OPEN = 'url(\"';",
+		'a text that is added to':
+			"export const f = (x: string) => { let s = 'url(\"'; s += x; return s + '\")'; };",
+		'concat()': "export const f = (x: string) => 'url('.concat(x, ')');",
+		'join()': "export const f = (x: string) => ['url(', x, ')'].join('');",
+	};
+	for (const [what, source] of Object.entries(rawUrls)) {
+		it(`no-raw-css-url flags ${what}`, () => {
+			assert.deepEqual(findings(source), ['no-raw-css-url']);
+		});
+	}
+
+	it('no-raw-css-url allows a reference, a drawing of our own and a search', () => {
+		const allowed = [
+			'export const a = (id: string) => `url(#${id})` + `url("#${id}")`;',
+			"export const b = (id: string) => 'url(#' + id + ')';",
+			'export const c = (svg: string) => { const encoded = encodeURIComponent(svg); return `url("data:image/svg+xml,${encoded}")`; };',
+			'export const d = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()]/gu, \'\')}") no-repeat ${svg.length}px`;',
+			"export const e = (x: string) => x.startsWith('url(') && x.slice('url('.length) !== 'url(';",
+			'export const g = (x: string) => `url("a.png") ${x}`;',
+			'export const h = (x: string) => `new URL(import.meta.${x})`;',
+		];
+		assert.deepEqual(findings(allowed.join('\n')), []);
+	});
+
 	for (const [rule, flagged, allowed] of cases) {
 		it(`${rule} flags the alert's shape and allows the fix`, () => {
 			assert.deepEqual(findings(flagged), [rule]);

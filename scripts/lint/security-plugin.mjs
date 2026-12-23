@@ -1369,14 +1369,62 @@ const noUncheckedPartWrite = {
 	},
 };
 
-/** Text that ends inside a `url(`, with or without its opening quote. */
+/** Text that ends with a `url(` or the opening quote of its address. */
 const OPENS_CSS_URL = /\burl\(\s*["']?$/iu;
+/** The start of a drawing of our own, which an encoded text may follow: `'` stays in such a text. */
+const DRAWING = /^"data:image\/svg\+xml(?:;[\w=-]+)*,/iu;
+const QUOTE_NAME = /^(?:q|quote|\w+Quote)$/u;
 
-/** The static text a `+` chain ends with, before the next operand. */
-function trailingText(node) {
-	if (node?.type === 'BinaryExpression' && node.operator === '+') return trailingText(node.right);
-	if (node?.type === 'TemplateLiteral') return node.quasis.at(-1)?.value.cooked ?? undefined;
-	return staticString(node);
+/** A string built from parts, as its static texts and the nodes between them. */
+function partsOf(node) {
+	const part = unwrap(node);
+	const text = staticString(part);
+	if (text !== undefined) return [text];
+	if (part?.type === 'BinaryExpression' && part.operator === '+') {
+		return [...partsOf(part.left), ...partsOf(part.right)];
+	}
+	if (part?.type === 'TemplateLiteral') {
+		return part.quasis.flatMap(({ value }, index) => [
+			value.cooked ?? '',
+			...(index < part.expressions.length ? partsOf(part.expressions[index]) : []),
+		]);
+	}
+	return part ? [part] : [];
+}
+
+/** What `text` holds behind its last `url(` when the address goes on after it. */
+function openAddress(text) {
+	const start = text.toLowerCase().lastIndexOf('url(');
+	// `new URL(` in generated code is no CSS.
+	if (start < 0 || /(?:[\w-]|new\s)$/u.test(text.slice(0, start))) return undefined;
+	const address = text.slice(start + 4).trimStart();
+	const quote = /^["']/u.exec(address)?.[0];
+	return address.includes(quote ?? ')', quote ? 1 : 0) ? undefined : address;
+}
+
+/** Whether `node` is `encodeURIComponent(...)`, with what a `replace` still changes in it. */
+function isEncoded(node, code) {
+	let at = unwrap(node);
+	while (at?.type === 'CallExpression' && /^replace(?:All)?$/u.test(methodName(at) ?? '')) {
+		at = unwrap(at.callee.object);
+	}
+	if (at?.type === 'Identifier') {
+		const name = at.name.replaceAll('$', '\\$');
+		return new RegExp(`\\bconst ${name}\\s*=\\s*encodeURIComponent\\(`, 'u').test(code);
+	}
+	return at?.type === 'CallExpression' && at.callee.name === 'encodeURIComponent';
+}
+
+const SEARCHES = /^(?:startsWith|endsWith|includes|indexOf|lastIndexOf|split)$/u;
+
+/** Whether the text `node` is only looked for in another one, or measured. */
+function isSearched(node) {
+	const { parent } = node;
+	if (parent.type === 'CallExpression') {
+		return parent.arguments.includes(node) && SEARCHES.test(methodName(parent) ?? '');
+	}
+	if (parent.type === 'MemberExpression') return propertyName(parent) === 'length';
+	return parent.type === 'BinaryExpression' && /^[!=]==?$/u.test(parent.operator);
 }
 
 const noRawCssUrl = {
@@ -1389,20 +1437,57 @@ const noRawCssUrl = {
 		schema: [],
 	},
 	create(context) {
+		const { sourceCode } = context;
+		/** Whether `node` is a part of a longer string that is looked at as a whole. */
+		const isPart = (node) => {
+			let { parent } = node;
+			while (parent.type === 'TSNonNullExpression' || parent.type === 'TSAsExpression') {
+				parent = parent.parent;
+			}
+			return (
+				(parent.type === 'BinaryExpression' && parent.operator === '+') ||
+				(parent.type === 'TemplateLiteral' && node.type !== 'TemplateElement')
+			);
+		};
+		const check = (node) => {
+			if (isPart(node)) return;
+			const parts = partsOf(node);
+			let text = '';
+			parts.forEach((part, index) => {
+				if (typeof part === 'string') {
+					text += part;
+					return;
+				}
+				const address = openAddress(text);
+				// Something stands here, whatever it is.
+				text += '\u0001';
+				if (address === undefined || address.startsWith('#') || /^["']#/u.test(address)) return;
+				const next = parts[index + 1];
+				const isQuote =
+					address === '' &&
+					part.type === 'Identifier' &&
+					QUOTE_NAME.test(part.name) &&
+					typeof next === 'string' &&
+					next.startsWith('#');
+				if (isQuote) {
+					text = `${text.slice(0, -1)}"`;
+					return;
+				}
+				const isDrawing =
+					DRAWING.test(address) &&
+					!address.includes('\u0001') &&
+					isEncoded(part, sourceCode.getText());
+				if (!isDrawing) context.report({ node: part, messageId: 'raw' });
+			});
+			// The address is put behind it elsewhere, out of sight.
+			if (OPENS_CSS_URL.test(text) && !isSearched(node)) {
+				context.report({ node, messageId: 'raw' });
+			}
+		};
 		return {
-			TemplateLiteral(node) {
-				node.expressions.forEach((expression, index) => {
-					if (!OPENS_CSS_URL.test(node.quasis[index]?.value.cooked ?? '')) return;
-					// `url(${quote}#${id}${quote})` names an element of the same document.
-					if (node.quasis[index + 1]?.value.cooked?.startsWith('#')) return;
-					context.report({ node: expression, messageId: 'raw' });
-				});
-			},
-			BinaryExpression(node) {
-				if (node.operator !== '+' || !OPENS_CSS_URL.test(trailingText(node.left) ?? '')) return;
-				if (staticString(node.right) === undefined)
-					context.report({ node: node.right, messageId: 'raw' });
-			},
+			Literal: (node) => typeof node.value === 'string' && check(node),
+			TemplateLiteral: check,
+			BinaryExpression: (node) => node.operator === '+' && check(node),
 		};
 	},
 };
