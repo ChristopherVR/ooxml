@@ -5,6 +5,11 @@ import { demoReady, dialogByHeading, newDocument, reopenDocument, saveButton } f
 
 test.describe.configure({ mode: 'parallel' });
 
+// The list of loaded files ends at 250 by default, which some demos reach before the tab opens.
+test.beforeEach(({ page }) =>
+	page.addInitScript(() => performance.setResourceTimingBufferSize(4000)),
+);
+
 const requestedDesignAssets = (page: Page) =>
 	page.evaluate(() => {
 		const files = performance.getEntriesByType('resource').map(({ name }) => name);

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { expect, test } from '@playwright/test';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 import JSZip from 'jszip';
@@ -51,7 +53,8 @@ for (const mode of ['steps', 'yjs']) {
 							),
 						),
 					);
-					return models[0] === models[1];
+					// By content: a person who joined may hold the same entries in another order.
+					return isDeepStrictEqual(JSON.parse(models[0]!), JSON.parse(models[1]!));
 				})
 				.toBe(true);
 			await expect(page.locator('#collaboration-status')).toContainText('Synced');
