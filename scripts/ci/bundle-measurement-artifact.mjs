@@ -56,6 +56,9 @@ function readZip(args, maxBuffer) {
 		return execFileSync('unzip', args, {
 			maxBuffer,
 			timeout: EXTRACT_TIMEOUT_MS,
+			// Both limits send one signal and then wait for the exit. SIGTERM once left an unzip running
+			// that never exited, and the CI job with it.
+			killSignal: 'SIGKILL',
 			stdio: ['ignore', 'pipe', 'ignore'],
 		});
 	} catch {

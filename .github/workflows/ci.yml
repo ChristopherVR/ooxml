@@ -354,6 +354,8 @@ jobs:
     needs: plan
     if: fromJSON(needs.plan.outputs.plan).scripts
     runs-on: ubuntu-latest
+    # Takes about two minutes. A hung test would otherwise hold up every later push to main.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

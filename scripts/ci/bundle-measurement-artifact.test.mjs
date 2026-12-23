@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { compare } from '../perf/bundle-size.mjs';
 import { checkBundleArchiveSize, stageBundleMeasurement } from './bundle-measurement-artifact.mjs';
@@ -76,6 +76,38 @@ test(
 				() => stageBundleMeasurement(MEASUREMENT, dir, { measurementLimit: 32 }),
 				/decode limits|decoded size limit/u,
 			);
+			assert.deepEqual(readdirSync(dir), []);
+		});
+	},
+);
+
+test(
+	'stops an unzip that ignores SIGTERM once it passes the decoded limit',
+	{ skip: process.platform === 'win32' ? 'needs a POSIX shell script on PATH' : false },
+	() => {
+		withDirectory((dir) => {
+			const bin = join(dir, '..', 'bin');
+			mkdirSync(bin);
+			const script = [
+				'#!/bin/sh',
+				"trap '' TERM",
+				'if [ "$1" = -Z ]; then echo bundle-size.json; exit; fi',
+				"printf '%064d' 0",
+				'exec sleep 20',
+			];
+			writeFileSync(join(bin, 'unzip'), `${script.join('\n')}\n`, { mode: 0o755 });
+			const path = process.env.PATH;
+			process.env.PATH = `${bin}${delimiter}${path}`;
+			const started = performance.now();
+			try {
+				assert.throws(
+					() => stageBundleMeasurement(MEASUREMENT, dir, { measurementLimit: 32 }),
+					/decode limits/u,
+				);
+			} finally {
+				process.env.PATH = path;
+			}
+			assert.ok(performance.now() - started < 15_000, 'the extraction was not stopped');
 			assert.deepEqual(readdirSync(dir), []);
 		});
 	},
