@@ -8,7 +8,8 @@ import { schema } from './schema';
 /** The editor's document model, brought up to date with a collaboration session's shared state. */
 export function currentModel(core: EditorCore): DocumentModel {
 	if (core.collab.yjs) {
-		core.model = docToModel(core.collab.yjs.state(schema).doc, core.model, undefined, true);
+		const model = core.collab.yjs.listDefinitions.install(core.model);
+		core.model = docToModel(core.collab.yjs.state(schema).doc, model, undefined, true);
 		if (core.collab.yjs.sharedComments)
 			core.model = { ...core.model, comments: core.collab.yjs.comments.all() };
 	}

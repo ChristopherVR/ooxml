@@ -18,6 +18,8 @@ export {
 } from './comment-lifecycle';
 export * from './yjs-collaboration';
 export * from './yjs-media';
+export * from './yjs-lists';
+export { sharedNumbering } from '../shared-numbering';
 export * from './yjs-comments';
 export * from './yjs-presence';
 export * from './defined';

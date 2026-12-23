@@ -35,8 +35,8 @@ There is also a [single-page demo](/demo/collaboration.html){target="_self"} wit
 | Supported                                                                     | Not supported                                                                                       |
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Ordered, validated ProseMirror step batches through an authority              | A hosted server, networking, authentication or persistence (the host owns these)                    |
-| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles, numbering definitions and the text of one note, header or footer      |
-| Notes, headers, footers, page setup and section breaks, entry by entry        | Table commands other than adding a row; mail merge, themes and reference tables while collaborating |
+| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles and the text of one note, header or footer                             |
+| Notes, headers, footers, page setup, section breaks and new lists, one by one | Table commands other than adding a row; mail merge, themes and reference tables while collaborating |
 | A reference in-memory authority for tests and the local demo                  |                                                                                                     |
 
 ## Yjs mode
@@ -142,6 +142,17 @@ In a table a row can be added above or below while others edit too, unless the t
 has merged cells. Every other table command is off, with its reason: it would build
 the table anew or take cells out, and with them what a co-author is typing there.
 Undoing an added row removes the text others typed in it.
+
+### Lists
+
+In a Yjs room a list made by a paste, the list buttons, typing `1. ` or a building block is
+shared with its definition: everybody sees its numbers or bullets and can save it. The
+number that names a new list in the file is drawn at random, so two people who start
+lists at the same time get two lists. A picture bullet reaches the others as the character
+beside it. Undoing the list leaves its definition in the room. A definition from a
+co-author's editor is checked (known fields, within bounds, at most 2,000 lists) and left out
+when it is none. In authority-step mode definitions are not shared: a list made there
+shows its marker only in the editor that made it.
 
 ### Moved paragraphs
 

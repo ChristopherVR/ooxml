@@ -4,6 +4,7 @@ import { SHARED_DOCUMENT } from './shared-document';
 import { isWordYjsRemoteTransaction, rememberYjsSyncKey, wordYjsPluginKey } from './yjs-commands';
 import type { CollabSession } from '../../collab/index';
 import * as Y from 'yjs';
+import { WordYjsLists } from './yjs-lists';
 import { WordYjsMedia } from './yjs-media';
 import type { Comment, PendingMediaPart } from '../model';
 import { WordYjsComments } from './yjs-comments';
@@ -66,6 +67,8 @@ export interface WordYjsViewOptions {
 export class WordYjsCollaboration {
 	readonly fragment: Y.XmlFragment;
 	readonly media: WordYjsMedia;
+	/** The definitions of the lists made in the room. */
+	readonly listDefinitions: WordYjsLists;
 	readonly comments: WordYjsComments;
 	readonly sharedComments: boolean;
 	readonly sharedInlineComments: boolean;
@@ -105,6 +108,7 @@ export class WordYjsCollaboration {
 		rememberYjsSyncKey(ySyncPluginKey);
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
+		this.listDefinitions = new WordYjsLists(session);
 		this.attributes = session.doc.getMap('docx:attributes');
 		this.lists = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
 		this.sourceAttributes = initial.attrs;

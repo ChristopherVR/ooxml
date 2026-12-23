@@ -16,6 +16,7 @@ import {
 import { EditorPresence } from './editor-presence';
 import { clearLeftOut, reportLeftOut } from './left-out-notice';
 import * as sharedBody from './shared-body';
+import { installRoomLists, sharedListsPlugin } from './shared-list-definitions';
 import { SharedDrawings } from './shared-save';
 import { yjsPresence } from './yjs-presence';
 
@@ -25,11 +26,13 @@ export const docxCollaborationStack = {
 	clearLeftOut,
 	WordYjsCollaboration,
 	equationEdited,
+	installRoomLists,
 	openCollaborationSession,
 	ownMarkup,
 	refreshWordYjsPresence,
 	reportLeftOut,
 	sharedBody,
+	sharedListsPlugin,
 	SharedDrawings,
 	withOwnMarkup,
 	yjsPresence,

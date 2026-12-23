@@ -7,6 +7,7 @@ import type {
 	NumDefinition,
 } from './numbering-model';
 import type { ParagraphStyleCatalog } from './model-paragraph';
+import { idInRange, randomIdSource } from '../opc/reproducible';
 import { expectDefined } from './expect-defined';
 import { signedTwips, twips } from './units';
 import { Checker, DocxModelValidationError, type ValidationIssue } from './validate-issues';
@@ -49,6 +50,20 @@ function nextId(ids: string[], floor: number): string {
 		return Number.isSafeInteger(value) ? Math.max(max, value) : max;
 	}, floor - 1);
 	return String(max + 1);
+}
+
+const MAX_RANDOM_NUM_ID = 32_767;
+
+/** The id of a new list: the next free one, or a free one at random in a shared document. */
+function newNumId(nums: Readonly<Record<string, unknown>>, shared: boolean): string {
+	if (shared) {
+		const drawn = idInRange(randomIdSource, 1, MAX_RANDOM_NUM_ID);
+		for (let tries = 0; tries < MAX_RANDOM_NUM_ID; tries++) {
+			const id = String(((drawn - 1 + tries) % MAX_RANDOM_NUM_ID) + 1);
+			if (!Object.hasOwn(nums, id)) return id;
+		}
+	}
+	return nextId(Object.keys(nums), 1);
 }
 
 function buildLevels(kind: ListKind): Record<number, NumberingLevelDefinition> {
@@ -98,6 +113,7 @@ export function createPictureBulletList(
 			...(catalog?.pictureBullets ?? {}),
 			[pictureBulletId]: { ...picture, id: pictureBulletId },
 		},
+		...(catalog?.shared && { shared: true as const }),
 		warnings: catalog?.warnings ?? [],
 	};
 	const levels = Object.values(buildLevels('bullet')).map((level) => ({
@@ -108,10 +124,14 @@ export function createPictureBulletList(
 	return { ...created, pictureBulletId };
 }
 
-/** Adds a validated independent definition without modifying any imported list. */
+/**
+ * Adds a validated independent definition without modifying any imported list. `asNumId` gives it an
+ * id that is known to be free.
+ */
 export function createListDefinition(
 	catalog: NumberingCatalog | undefined,
 	levels: readonly NumberingLevelDefinition[],
+	asNumId?: number,
 ): { catalog: NumberingCatalog; numId: number } {
 	if (
 		!levels.length ||
@@ -131,7 +151,7 @@ export function createListDefinition(
 	const abstractNums: Record<string, AbstractNumDefinition> = { ...(catalog?.abstractNums ?? {}) };
 	const nums: Record<string, NumDefinition> = { ...(catalog?.nums ?? {}) };
 	const abstractId = nextId(Object.keys(abstractNums), 0);
-	const numId = nextId(Object.keys(nums), 1);
+	const numId = asNumId === undefined ? newNumId(nums, catalog?.shared === true) : String(asNumId);
 	abstractNums[abstractId] = { id: abstractId, levels: copied };
 	nums[numId] = { id: numId, abstractNumId: abstractId };
 	return {
@@ -139,6 +159,7 @@ export function createListDefinition(
 			abstractNums,
 			nums,
 			...(catalog?.pictureBullets ? { pictureBullets: catalog.pictureBullets } : {}),
+			...(catalog?.shared && { shared: true as const }),
 			warnings: catalog?.warnings ?? [],
 		},
 		numId: Number(numId),

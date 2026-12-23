@@ -907,9 +907,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       at the formatting of the one after its old place. This is read from the code of the editor's
       drop, not confirmed in a browser or compared with Word.
 
-- [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons or a building
-      block sends the others its number but not its definition (`docs/docx/collaboration.md`: numbering
-      definitions are not shared), so their editors do not show it as the list it is.
+- [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons, typing or a
+      building block is sent with its definition, checked and bounded on arrival
+      (`docx/shared-numbering.test.ts`, `docx/ui/yjs-lists.test.ts`,
+      `src/ui/src/docx/shared-list-definitions.test.ts`, built 2026-12-23, tests not run). Open: in an
+      authority-step session definitions are not shared, a picture bullet arrives as its character,
+      and Define New Multilevel List stays off while collaborating.
 
 - [ ] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
       which Word does not write) covers the text up to its other end, stays where it was on save,

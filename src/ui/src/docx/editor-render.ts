@@ -25,6 +25,7 @@ export function renderDocument(core: EditorCore): void {
 	paper.replaceChildren();
 	core.pages.refreshPageStyles();
 	const yjs = core.collab.yjs?.state(schema, { selectionVisible });
+	if (core.collab.yjs) docxCollaborationStack().installRoomLists(core, core.collab.yjs);
 	if (!yjs && core.viewOptions.customization.forceTrackChanges)
 		core.model = withForcedTracking(core.model);
 	const state =
@@ -74,6 +75,9 @@ export function renderDocument(core: EditorCore): void {
 						commentThreads: core.collab.yjs.comments.threadStore(core.collab.ids),
 					}),
 				collaborationPlugins: [
+					...(core.collab.yjs
+						? [docxCollaborationStack().sharedListsPlugin(core, core.collab.yjs)]
+						: []),
 					...(yjs?.plugins ?? []),
 					...(core.collab.yjs
 						? [docxCollaborationStack().yjsPresence(core.collab.yjs.session, () => core.locale)]
