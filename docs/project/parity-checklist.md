@@ -264,22 +264,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       arguments (KeyDown, BeforeUpdate, DblClick) and a designer also remain open. The order
       of option and spin button events is not compared with Office.
 
-- [ ] **P2** Calling `UserForm_Initialize` from code runs the handler again on a loaded form, from the
-      form's module and through the form's name (`src/core/vba/worker/form-initialize.ts`,
-      `src/core/vba/run/form-initialize-call.test.ts`), and in a `With` block of the form's name
-      (built 2026-12-23, tests not run). A call through a
-      variable that holds the form, through `CallByName` or from the Immediate window still does not
-      run it. That part waits for `vba-interpreter`: it finds a form's procedures by the form's name
-      only, and `UserForms.procedure` should run the handler
+- [ ] **P2** Calling `UserForm_Initialize` from code through a variable that holds the form, through
+      `CallByName` or from the Immediate window does not run the handler again on a loaded form
+      (`src/core/vba/worker/form-initialize.ts`). That part waits for `vba-interpreter`: it finds a
+      form's procedures by the form's name only, and `UserForms.procedure` should run the handler
       when the call names it and the form is loaded, instead of returning at once
       ([UserForms](../shared/vba.md#userforms)).
 
-- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` move to the row a
-      typed letter starts, by the design's `MatchEntry` (`src/ui/src/vba/user-form.test.ts`;
-      not compared with Office). Macros read and set `MatchEntry` (built 2026-12-23, tests not run:
-      `src/core/vba/run/form-review.test.ts`). Lists that select one row or extend a selection, and
-      combo boxes, keep the browser's type-ahead whatever it says
-      ([form controls](../shared/vba.md#form-controls)).
+- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` follow `MatchEntry`
+      when a letter is typed, which was not compared with Office
+      (`src/ui/src/vba/user-form.test.ts`). Lists that select one row or extend a selection, and
+      combo boxes, keep the browser's type-ahead whatever `MatchEntry` says ([form
+      controls](../shared/vba.md#form-controls)).
 
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
@@ -303,14 +299,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       assignments and calls are refused there. Other compound expressions and multi-line
       input still use a fresh program. `WithEvents` on product objects is not wired, and locked
       projects are never unlocked (their macros still run).
-
-- [ ] **P2** In a high-contrast (forced-colors) theme, the text of primary buttons such as Share and a
-      Word dialog's main button was hidden: `--office-accent-foreground` was HighlightText, which the
-      browser paints on its own Canvas text background. The token is now CanvasText, and the shared,
-      Word, Excel and PowerPoint accent fills use a system pair without that background (built
-      2026-12-23, tests not run: `forced-colors.test.ts` in `ooxml-ui`, `e2e/a11y/forced-colors.spec.ts`).
-      Marks that are not text (focus rings, icons, the File view's navigation) use HighlightText or
-      leave the accent, also in the AI and review panels of every PowerPoint binding.
 
 ### Screen capture and slide creation
 
@@ -430,25 +418,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       does, but what Excel does with it once that table or sheet is deleted too is unmeasured, so it
       stays; table-based (Power Query) refresh is untested against Excel.
 
-- [ ] **P2** Slicers and timelines in a shared room (built 2026-12-23, tests not run): inserting,
-      moving, restyling, reconnecting and deleting one reaches everyone
-      (`collab/slicer-spec.ts`, `collab/share-slicers.test.ts`), and what they select travels as
-      the filter of the table or PivotTable (`slicer/follow.ts`). Open: the last change wins per
-      slicer, so a move and a new style at the same moment keep one of them; the scroll position
-      stays with each user; one on a PivotTable the room cannot carry stays on its own device, and
-      in a room with an earlier release that release's users do not see these changes. A timeline
-      stays as it is, and a save may leave it out, when its reports filter different ranges. A
-      report that gets another source is disconnected from those that also filter other reports.
-      While a co-author's refresh has reached only one of two reports, a save writes them as two
-      caches, and a slicer or timeline on both is saved with the first one only. The frame written
-      for a slicer of a co-author has not been opened in Excel. A room carries at most 1,024 of
-      them. Two tables that two people add at the same moment get an id and a name of their own, the
-      same for everybody whatever arrived first, and keep them when one is renamed, deleted or
-      undone; slicers, sheet views and a PivotTable made of one follow it (`collab/table-ids.ts`). In
-      a room of an earlier release, the first person with slicers decides which ones the room has: a
-      colleague who joins later with others loses those. A formula that already names the later one
-      reads the first, and a PivotTable made of one of two such tables with the same columns takes
-      the first of them.
+- [ ] **P2** Slicers and timelines in a shared room (`collab/slicer-spec.ts`,
+      `collab/table-ids.ts`): the last change wins per slicer, so a move and a new style at the same
+      moment keep one of them; the scroll position stays with each user; one on a PivotTable the
+      room cannot carry stays on its own device, and in a room with an earlier release that
+      release's users do not see these changes. A timeline stays as it is, and a save may leave it
+      out, when its reports filter different ranges. A report that gets another source is
+      disconnected from those that also filter other reports. While a co-author's refresh has
+      reached only one of two reports, a save writes them as two caches, and a slicer or timeline on
+      both is saved with the first one only. The frame written for a slicer of a co-author has not
+      been opened in Excel. A room carries at most 1,024 of them. In a room of an earlier release,
+      the first person with slicers decides which ones the room has: a colleague who joins later
+      with others loses those. Of two tables that two people add at the same moment under one name,
+      a formula that already names the later one reads the first, and a PivotTable made of one of
+      two such tables with the same columns takes the first of them.
 
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
@@ -475,71 +458,61 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       refused because Excel 16 never saves one (it refuses to create or grow a report over
       another).
 
-- [ ] **P2** The Sheet Views dialog can switch, create, rename, update and delete supported
-      views, also while the workbook is shared: the list of views is shared, the view shown is each
-      user's own, and collaborators only receive the Default state
-      (`xlsx/edit/default-views.ts`, `collab/share-views.test.ts`). Colour filters (with the format
-      MS-XLSX 2.6.209 stores in the view) and icon filters on the sheet's AutoFilter are applied and
-      saved, and so are date, custom, top 10, dynamic, colour and icon filters on tables (held by
-      the view, never by the table part) and sorts by cell colour, font colour and icon (with the
-      format MS-XLSX 2.6.213 stores in the level; `edit/named-view-filters.test.ts`). In a sorted
-      view, selections shown to and from collaborators are mapped to the sorted rows
-      (`collab/view-rows.test.ts`; at most 1,000 rows and 32 pieces of a selection). An editor
-      released before colour and icon sorts leaves such a shared view alone. Still preserved
-      without being applied: sorts by stroke (the order Excel uses for it is not published and was not
-      measured) and sorts of rich values. Two sort levels on one column
-      and filters by the Excel 2010 icon sets (3 stars, 3 triangles, 5 boxes, as
-      `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; what is written has not been
-      opened in Excel, and it holds no fallback for Excel 2007. A view that filters by such a set
-      stays unapplied when no icon rule the editor draws shows it; icons of the user's own choice
-      and those of a PivotTable count since 2026-12-23 (tests not run).
-      ActiveX controls never run and their properties and events are not read.
+- [ ] **P2** The Sheet Views dialog can switch, create, rename, update and delete supported views,
+      also while the workbook is shared: the list of views is shared, the view shown is each user's
+      own, and collaborators only receive the Default state (`xlsx/edit/default-views.ts`,
+      `collab/share-views.test.ts`). Colour filters (with the format MS-XLSX 2.6.209 stores in the
+      view) and icon filters on the sheet's AutoFilter are applied and saved, and so are date,
+      custom, top 10, dynamic, colour and icon filters on tables (held by the view, never by the
+      table part) and sorts by cell colour, font colour and icon (with the format MS-XLSX 2.6.213
+      stores in the level; `edit/named-view-filters.test.ts`). In a sorted view, selections shown to
+      and from collaborators are mapped to the sorted rows (`collab/view-rows.test.ts`; at most
+      1,000 rows and 32 pieces of a selection). An editor released before colour and icon sorts
+      leaves such a shared view alone. Still preserved without being applied: sorts by stroke (the
+      order Excel uses for it is not published and was not measured) and sorts of rich values. Two
+      sort levels on one column and filters by the Excel 2010 icon sets (3 stars, 3 triangles, 5
+      boxes, as `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; what is written has not
+      been opened in Excel, and it holds no fallback for Excel 2007. A view that filters by such a
+      set stays unapplied when no icon rule the editor draws shows it (icons of the user's own
+      choice and a PivotTable's icon rules count). ActiveX controls never run and their properties
+      and events are not read.
 
-- [ ] **P2** Icon rules (built 2026-12-23, tests not run): icons of the user's own choice
-      (`x14:iconSet/@custom`, with No Cell Icon) and a formula that turns the icons on are read,
-      drawn, filtered and sorted by, written and shared; the icons can be chosen in the rule
-      dialog, the formula is kept but has no field there (`conditional-extensions.ts`,
-      `write/conditional.test.ts`). The `x14` icon rules of a PivotTable (`@pivot`) are drawn,
-      filtered and sorted by, but stay as read: the report names each by its priority, so they are
-      not listed or edited, and other people in a room do not see them. A rule of a PivotTable
-      outside the extension keeps its `pivot` mark, and the report is given its new priority when
-      rules are added, removed or reordered (`write/pivot-rules.ts`); a copy, or a rule given
-      another area, is a rule of the sheet. An `x14` rule that stays as read keeps its place in the
-      order when the rules around it change, whoever changes or undoes that in a room
-      (`collab/share-rules.test.ts`); an earlier release in the room does not move it. Two rules added
-      to a sheet at once have one priority until the rules are edited again, and a new rule cannot be
-      undone once a co-author added another one after it. Open: here No Cell Icon holds back an icon
-      rule below it, which is an assumption: it is not documented and needs a measurement in Excel; a
+- [ ] **P2** Icon rules: a formula that turns the icons on is kept but has no field in the rule
+      dialog (`conditional-extensions.ts`, `write/conditional.test.ts`). The `x14` icon rules of a
+      PivotTable (`@pivot`) stay as read: the report names each by its priority, so they are not
+      listed or edited, and other people in a room do not see them. A copy of a PivotTable rule, or
+      one given another area, is a rule of the sheet. An earlier release in the room does not move
+      an `x14` rule that stays as read when the rules around it change. Two rules added to a sheet
+      at once have one priority until the rules are edited again, and a new rule cannot be undone
+      once a co-author added another one after it. Open: here No Cell Icon holds back an icon rule
+      below it, which is an assumption: it is not documented and needs a measurement in Excel; a
       rule of the older sets that is in the extension for another reason (a threshold on another
-      sheet) is kept but not drawn; an `.xlsb`
-      file's rules of a PivotTable are not read; an earlier release in a room shows the icons of the
-      plain set and would save those. None of what is written has been opened in Excel. In a room
-      that an older release started, the list of rules has none of the `x14` rules, and it replaces
-      the one of a newcomer.
+      sheet) is kept but not drawn; an `.xlsb` file's rules of a PivotTable are not read; an earlier
+      release in a room shows the icons of the plain set and would save those. None of what is
+      written has been opened in Excel. In a room that an older release started, the list of rules
+      has none of the `x14` rules, and it replaces the one of a newcomer.
 
-- [ ] **P2** Insert cells and delete cells (a band). Hyperlink ranges are done: one that the shift
-      only partly crosses stays as it is, and one the band covers moves, resizes or goes (measured
-      in Excel 16, `xlsx/edit/shift-hyperlinks.test.ts`). What is open is below. Allow Edit Ranges
-      can split when crossed (measured in Excel 16); its saved ordering still needs native
-      verification. Ignored errors move with their existing cells, leaving inserted cells unflagged,
-      including whole-row and whole-column edits (measured in Excel 16,
-      `xlsx/edit/shift-ignored-errors.test.ts`). The auto-filter, whose live range and saved range
-      disagree after a band shift in Excel 16, keeps the saved-markup rule; Excel 16's worksheet
-      AutoFilter restrictions are covered for vertical shifts that would split the filter header and
-      for partial-cell inserts anywhere on a sheet with active criteria. Delete Cells shifted left
-      preserves active criteria and hidden rows, removes the filter if its full header is deleted,
-      and moves an arrows-only filter only when all its cells move together (measured). A right
-      shift starting at or before the first arrows-only filter column is refused if it moves only
-      some filter rows, and moves the filter when all filter rows move together (measured). Some
-      table filter shifts still differ. Excel 16 allows horizontal cell shifts entirely left of a
-      table when the selection includes all table rows, including with active filters. A column
-      inserted into a table by Insert cells continues the header to its left as Excel does (the
-      recorded `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of
-      a table keeps a one-row table, as in Excel (the recorded `delete-rows-2-to-9` table case
-      passes); a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the
-      deleted cell with `#REF!` and wraps the other formula to `B1048575`) is not reproduced; a
-      multi-range rule is not extended into cells inserted inside its bounding box, and Excel's
-      piece order for the other multi-range bands is not replicated.
+- [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed
+      (measured in Excel 16); its saved ordering still needs native verification. Ignored errors
+      move with their existing cells, leaving inserted cells unflagged, including whole-row and
+      whole-column edits (measured in Excel 16, `xlsx/edit/shift-ignored-errors.test.ts`). The
+      auto-filter, whose live range and saved range disagree after a band shift in Excel 16, keeps
+      the saved-markup rule; Excel 16's worksheet AutoFilter restrictions are covered for vertical
+      shifts that would split the filter header and for partial-cell inserts anywhere on a sheet
+      with active criteria. Delete Cells shifted left preserves active criteria and hidden rows,
+      removes the filter if its full header is deleted, and moves an arrows-only filter only when
+      all its cells move together (measured). A right shift starting at or before the first
+      arrows-only filter column is refused if it moves only some filter rows, and moves the filter
+      when all filter rows move together (measured). Some table filter shifts still differ. Excel 16
+      allows horizontal cell shifts entirely left of a table when the selection includes all table
+      rows, including with active filters. A column inserted into a table by Insert cells continues
+      the header to its left as Excel does (the recorded `hB3` case passes,
+      `xlsx/edit/structural-shifts.test.ts`); deleting every data row of a table keeps a one-row
+      table, as in Excel (the recorded `delete-rows-2-to-9` table case passes); a rule whose
+      bounding-box anchor lies in none of its ranges (Excel splits off the deleted cell with `#REF!`
+      and wraps the other formula to `B1048575`) is not reproduced; a multi-range rule is not
+      extended into cells inserted inside its bounding box, and Excel's piece order for the other
+      multi-range bands is not replicated.
 
 ### Calculation
 
@@ -615,39 +588,33 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`xlsx/links/host-query.test.ts`; the written parts follow ECMA-376 and have not been
       opened in Excel). The editor has no connectors and no query editor.
 
-- [ ] **P2** View > Window: New Window, Arrange All, Hide, Unhide, View Side by Side and Switch
-      Windows work for the windows of one workbook, in every binding (built 2026-12-23, tests not
-      run; `xlsx/windows/` in `src/ui`, `xlsx/ui/window-views.ts`). Each window has its own sheet,
-      scroll position, selection, zoom, mode, panes, gridlines, headings and formulas shown. What is
-      left: only the first window is saved and shared, and the view edits of the others are no undo
-      steps; rows a co-author inserts do not move the frozen panes of a further window, as nothing
-      in the room says so; the further windows a file has are kept (`Worksheet.windowViews`) but not
-      opened; a window without the focus shows a sheet in Page Layout as the normal grid; the
-      ribbon, formula bar and sheet tabs are there once, for the window in use; Custom Views save
-      and show the first window; Arrange All has no "Windows of active workbook", and the sizes
-      Excel gives tiled and cascaded windows are unmeasured. Synchronous Scrolling is always on in
-      Side by Side and, with Reset Window Position, not in the ribbon. Freeze Panes, Freeze Top Row
-      and Freeze First Column freeze the visible cells of a scrolled window, and files frozen that
-      way keep their first frozen cell (`FreezePane.start`, `sheetView/@topLeftCell`;
-      `xlsx/freeze.test.ts`); what Excel freezes when the active cell is outside the window or is
-      its first cell, and how it moves such a pane when rows above it are inserted, is unmeasured.
-      Accessibility rules are not compared with Excel's, and the Convert to Comments output was not
-      compared with Excel's own command (not reachable through COM).
+- [ ] **P2** View > Window, several windows on one workbook (`xlsx/windows/` in `src/ui`,
+      `xlsx/ui/window-views.ts`): only the first window is saved and shared, and the view edits of
+      the others are no undo steps; rows a co-author inserts do not move the frozen panes of a
+      further window, as nothing in the room says so; the further windows a file has are kept
+      (`Worksheet.windowViews`) but not opened; a window without the focus shows a sheet in Page
+      Layout as the normal grid; the ribbon, formula bar and sheet tabs are there once, for the
+      window in use; Custom Views save and show the first window; Arrange All has no "Windows of
+      active workbook", and the sizes Excel gives tiled and cascaded windows are unmeasured.
+      Synchronous Scrolling is always on in Side by Side and, with Reset Window Position, not in the
+      ribbon. Freeze Panes, Freeze Top Row and Freeze First Column freeze the visible cells of a
+      scrolled window, and files frozen that way keep their first frozen cell (`FreezePane.start`,
+      `sheetView/@topLeftCell`; `xlsx/freeze.test.ts`); what Excel freezes when the active cell is
+      outside the window or is its first cell, and how it moves such a pane when rows above it are
+      inserted, is unmeasured. Accessibility rules are not compared with Excel's, and the Convert to
+      Comments output was not compared with Excel's own command (not reachable through COM).
 
 ## Word
 
-- [ ] **P2** Extend import fidelity for complex fields, RTF annotations and nested tables,
-      floating text frames and advanced style and list options. RTF import reads tracked
-      insertions, deletions and moves with their authors and dates, bookmarks of the main text,
-      and the borders, shading, height, header and keep-together of table rows, nested ones
-      included (`docx/load/rtf-revisions.ts`, `rtf-bookmarks.ts`, `rtf-cell.ts`). It also reads comment
-      replies, tracked formatting of text and paragraphs (up to 20,000 changes), cell margins, rows
-      that start or end at other places than the table's, and bookmarks in notes, headers and
-      footers (`rtf-format-changes.ts`, `rtf-margins.ts`, `rtf-table-shape.ts`; built 2026-12-23,
-      tests not run). Still open: tracked formatting of tables and sections
-      (`\oldtprops`, `\oldsprops`), the row starts of right-to-left tables, tables of more than 256
-      different cell edges, and a check in Word of a cell's left and top margins, which are read
-      the way Word is reported to write them (`\clpadt` is the left one).
+- [ ] **P2** Extend import fidelity for complex fields, RTF annotations and nested tables, floating
+      text frames and advanced style and list options. RTF import reads tracked insertions,
+      deletions and moves with their authors and dates, bookmarks of the main text, and the borders,
+      shading, height, header and keep-together of table rows, nested ones included
+      (`docx/load/rtf-revisions.ts`, `rtf-bookmarks.ts`, `rtf-cell.ts`). Still open: tracked
+      formatting of tables and sections (`\oldtprops`, `\oldsprops`), the row starts of
+      right-to-left tables, tables of more than 256 different cell edges, and a check in Word of a
+      cell's left and top margins, which are read the way Word is reported to write them (`\clpadt`
+      is the left one).
 
 - [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
       text when a tab separates them, as in `n758883.docx`.
@@ -741,11 +708,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
 
-- [ ] **P2** Turned table cells in nested tables turn like those of a body table, in Print Layout and
-      PDF, and stay whole at a page break (`layout/rotated-table-cell-layout.ts`,
-      `layout/nested-turned-cells.test.ts`; built 2026-12-23, tests not run). Open: a turned cell in
-      a row that splits across pages keeps all its text in the row's first part, because where Word
-      puts the rest is not measured. Floating-table cases need more native checks.
+- [ ] **P2** Turned table cells (`layout/rotated-table-cell-layout.ts`): a turned cell in a row that
+      splits across pages keeps all its text in the row's first part, because where Word puts the
+      rest is not measured. Floating-table cases need more native checks.
 
 - [ ] **P2** Match header wrapping, body flow around VML shapes and shape dimensions in
       `shape-anchored-in-follow`.
@@ -865,25 +830,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       in PDF. Font substitution and the placement of the equation and the text that follows it
       still differ from the Word print reference.
 
-- [ ] **P1** VML frame fills can share a shape with a text story, including inside a group.
-      A frame fill is cut to its shape's preset or path (`docx/vml-frame-fill.test.ts`). The corner
-      size of a `v:roundrect` (`arcsize`), tiled pictures and straight, fitted legacy WordArt are
-      drawn (built 2026-12-23, tests not run: `docx/vml-tile.test.ts`, `docx/vml-word-art.test.ts`).
-      Open: legacy WordArt on a bent or slanted path, laid along a line (`fitshape="f"`) or with
-      `v-same-letter-heights`, and its gradients and outline in PDF; the letters' height with
-      `trim` is an estimate, not the font's; `pattern` fills with a picture. Drawing canvases (`wpc:wpc`, with their background
-      and outline) and pictures inside `wpg` groups and canvases are drawn in every view and PDF
-      export, the canvas picture matching Word 16's PDF position (`docx/picture-look.test.ts`,
-      `docx/pdf-export/pdf-picture-look.test.ts`). A click inside a selected group or canvas
-      selects one member, which can be moved, resized, turned, flipped, refilled, outlined,
-      retexted (as plain text) or deleted, the writer patching only that member's XML
-      (`docx/group-member-edit.test.ts`, `e2e/docx/group-member.spec.ts`); the members of a
-      locked canvas or of a turned or flipped group cannot be selected, and a group holding a
-      picture still cannot be ungrouped, nor a picture grouped.
-      DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
-      legacy VML ink (`o:ink`) is drawn read only from its shape path (its ISF strokes are not
-      decoded), cannot be edited on the Draw tab, and is saved as read, moved or resized through
-      its style when floating (`docx/vml-ink.test.ts`).
+- [ ] **P1** VML frame fills can share a shape with a text story, including inside a group. A frame
+      fill is cut to its shape's preset or path (`docx/vml-frame-fill.test.ts`). Open: legacy
+      WordArt on a bent or slanted path, laid along a line (`fitshape="f"`) or with
+      `v-same-letter-heights`, and its gradients and outline in PDF; the letters' height with `trim`
+      is an estimate, not the font's; `pattern` fills with a picture. Drawing canvases (`wpc:wpc`,
+      with their background and outline) and pictures inside `wpg` groups and canvases are drawn in
+      every view and PDF export, the canvas picture matching Word 16's PDF position
+      (`docx/picture-look.test.ts`, `docx/pdf-export/pdf-picture-look.test.ts`). A click inside a
+      selected group or canvas selects one member, which can be moved, resized, turned, flipped,
+      refilled, outlined, retexted (as plain text) or deleted, the writer patching only that
+      member's XML (`docx/group-member-edit.test.ts`, `e2e/docx/group-member.spec.ts`); the members
+      of a locked canvas or of a turned or flipped group cannot be selected, and a group holding a
+      picture still cannot be ungrouped, nor a picture grouped. DrawingML ink (`w14:contentPart`) is
+      drawn and edited on the Draw tab (`docx/ink.test.ts`); legacy VML ink (`o:ink`) is drawn read
+      only from its shape path (its ISF strokes are not decoded), cannot be edited on the Draw tab,
+      and is saved as read, moved or resized through its style when floating
+      (`docx/vml-ink.test.ts`).
 
 - [ ] **P1** Support guides containing fields or drawings and upright vertical
       paragraphs. Ordinary `tbRl` and `btLr` table cells already rotate their paragraphs.
@@ -936,26 +899,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       at the formatting of the one after its old place. This is read from the code of the editor's
       drop, not confirmed in a browser or compared with Word.
 
-- [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons, typing or a
-      building block is sent with its definition, checked and bounded on arrival, under an id drawn at
-      random that 32 bits hold; a saved file has small numbers, the same for all who have the same
-      lists, and a number that nobody defined is saved as no list; the room's lists win on joining,
-      each heading follows the list chosen for it last, a new room gets text and lists at once or
-      nothing at all, the maker of a list that cannot be shared and the others are told, and so is who
-      joins with changes to the text, looks, lists, page setup, Track Changes or comments that the room
-      does not have, deletions out of its reach included (`docx/shared-lists/*.test.ts`,
-      `docx/ui/same-writing.test.ts`, `docx/ui/yjs-room-contents.test.ts`,
-      `docx/ui/yjs-collaboration.test.ts`, `src/ui/src/docx/shared-list-definitions.test.ts`,
-      `src/ui/src/docx/known-lists.test.ts`, `src/ui/src/docx/collaboration-failed-join.test.ts`,
-      `src/ui/src/docx/replaced-changes.test.ts`, built 2026-12-23, tests not run). Open: in an
+- [ ] **P2** Lists in a shared document (a Yjs room, `docx/shared-lists/`). Open: in an
       authority-step session definitions are not shared; a picture bullet arrives as its character;
       the changes that joining replaces are not kept, so the notice cannot offer to save a copy of
       them; it is given too when the room has the same change and others besides, or tracked by
       somebody else; the numbers of a list that could not be shared differ in its maker's file from
-      those of the others; a paragraph of a list that this editor does not know loses the list for its maker too
-      when it is cut and pasted, or dragged between the body and a header, footer or note; a
-      definition that replaced another and was deleted stays for those who were there, not for those
-      who join later; and Define New Multilevel List stays off while collaborating.
+      those of the others; a paragraph of a list that this editor does not know loses the list for
+      its maker too when it is cut and pasted, or dragged between the body and a header, footer or
+      note; a definition that replaced another and was deleted stays for those who were there, not
+      for those who join later; and Define New Multilevel List stays off while collaborating.
 
 - [ ] **P2** A person who starts a shared document while its server is connected but does not answer
       within 3 seconds takes an existing room for a new one: both documents are in the room then, one
@@ -970,18 +922,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
       pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
-      `docx/comment-content.test.ts`). Editing a comment can make its text bold,
-      italic, underlined or struck through, and text in links can be edited, the links staying
-      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). Charts, SmartArt and
-      shapes are drawn (at most 200 in a file, `docx/comment-drawings.test.ts`), and links can be added,
-      changed and removed while a comment is edited (built 2026-12-23, tests not run). All of
-      an edited text is saved, also when a co-author's record lacks the place of its paragraphs. A
-      comment with fields, tracked changes or content controls shows the same way but stays read
-      only, and one with a text box shows its plain text. Still open: a new link does
-      not get Word's Hyperlink character style nor a removed one lose it, pictures inside a drawn shape or
-      group, SmartArt saved without a drawing (named unless the SmartArt tools are loaded), pictures and tables in the PDF
-      balloons, authoring them, undoing a format or link button in the edit box with Ctrl+Z (press it again), and formatting
-      while a new comment or reply is written (it can be edited afterwards).
+      `docx/comment-content.test.ts`). Editing a comment can make its text bold, italic, underlined
+      or struck through, and text in links can be edited, the links staying
+      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). At most 200
+      drawings (charts, SmartArt, shapes) in a file are drawn. All of an edited text is saved, also
+      when a co-author's record lacks the place of its paragraphs. A comment with fields, tracked
+      changes or content controls shows the same way but stays read only, and one with a text box
+      shows its plain text. Still open: a new link does not get Word's Hyperlink character style nor
+      a removed one lose it, pictures inside a drawn shape or group, SmartArt saved without a
+      drawing (named unless the SmartArt tools are loaded), pictures and tables in the PDF balloons,
+      authoring them, undoing a format or link button in the edit box with Ctrl+Z (press it again),
+      and formatting while a new comment or reply is written (it can be edited afterwards).
 
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
@@ -994,15 +945,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       footnotes and endnotes, numbered with the document's in Print Layout (the editor numbers those
       of each chunk on their own). `<style>` rules with simple selectors apply to the HTML for
       colour, font, size, weight, italic, underline and alignment; linked and imported sheets are
-      never fetched. A web archive's pictures are also found by the location they were saved from, in
-      the archive only, and the comments of a chunk in the body are in the PDF export (built
-      2026-12-23, tests not run: `docx/alt-chunks/alt-chunks.test.ts`). Still open: these chunks on
-      the editing surface outside the body, a chunk's comments in the Comments pane, its headers and
-      section breaks (what Word keeps of them needs measuring: users report that a chunk's headers
-      are lost), other CSS, and a comparison with Word's own placement. Art page borders are drawn as plain lines (the PDF
-      export says so in its report), not with their art. Embedded fonts are used: the editor
-      registers them as the document's faces, Print Layout measures with them
-      (`layout/glyph-fallback.ts`) and the PDF export embeds them (`embedded-fonts.ts`).
+      never fetched. A web archive's pictures are found by saved location in the archive only. Still
+      open: these chunks on the editing surface outside the body, a chunk's comments in the Comments
+      pane, its headers and section breaks (what Word keeps of them needs measuring: users report
+      that a chunk's headers are lost), other CSS, and a comparison with Word's own placement. Art
+      page borders are drawn as plain lines (the PDF export says so in its report), not with their
+      art. Embedded fonts are used: the editor registers them as the document's faces, Print Layout
+      measures with them (`layout/glyph-fallback.ts`) and the PDF export embeds them
+      (`embedded-fonts.ts`).
 
 - [ ] **P2** Verify gradient, texture, picture and pattern page fills against Word's own rendering
       (tile size at the picture's resolution, pattern pixel size when printed, radial gradient
@@ -1011,37 +961,34 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 ### Editing and behaviour
 
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
-      `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters and
-      sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN and
-      IF, previews a record, checks for errors and writes one document or one per record; desktop
-      Word 16 opens a merged result without repair. Fields that span paragraphs and fields in
-      DrawingML text boxes merge (`mail-merge/cross-paragraph.ts`), and local CSV and TSV
+      `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters
+      and sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN
+      and IF, previews a record, checks for errors and writes one document or one per record;
+      desktop Word 16 opens a merged result without repair. Fields that span paragraphs and fields
+      in DrawingML text boxes merge (`mail-merge/cross-paragraph.ts`), and local CSV and TSV
       recipients are read in slices up to 100,000 records, 255 fields and 32 MiB (2026-11-27).
       Templates fill headlessly (`listMergeFields`, `mergeFields`): values in every story,
-      TableStart/TableEnd regions over table rows or paragraphs, HTML values through an
-      allow-list, fields kept or unlinked; results take Word's MERGEFORMAT, CHARFORMAT and
-      default formatting, and Word 16 opens the output without repair (#361). HTML `rowspan` and
-      `colspan` round-trip together through the DOCX writer and reader, including `rowspan="0"`
-      and optional cell, row and row-group end tags (`docx/mail-merge/headless-round-trip.test.ts`).
-      Regions inside regions, picture values, PNG and JPEG `data:` pictures in HTML and
-      `lockResults`, which keeps results through Word's F9, are covered by
-      `docx/mail-merge/headless-nested.test.ts`. IF branches containing complete tables merge as
-      document blocks (#675). Legacy VML-only text boxes merge, and so does a field that begins before
-      a table and ends in its first cell (built 2026-12-23, tests not run:
-      `docx/mail-merge/vml-text-box.test.ts`). Open: fields that end in a later cell or whose
-      instruction runs into the table (what Word leaves of the table needs measuring), recipient lists beyond the in-memory caps, and locale-specific number and
-      date results checked against Word.
+      TableStart/TableEnd regions over table rows or paragraphs, HTML values through an allow-list,
+      fields kept or unlinked; results take Word's MERGEFORMAT, CHARFORMAT and default formatting,
+      and Word 16 opens the output without repair (#361). HTML `rowspan` and `colspan` round-trip
+      together through the DOCX writer and reader, including `rowspan="0"` and optional cell, row
+      and row-group end tags (`docx/mail-merge/headless-round-trip.test.ts`). Regions inside
+      regions, picture values, PNG and JPEG `data:` pictures in HTML and `lockResults`, which keeps
+      results through Word's F9, are covered by `docx/mail-merge/headless-nested.test.ts`. IF
+      branches containing complete tables merge as document blocks (#675). Open: fields that end in
+      a later cell or whose instruction runs into the table (what Word leaves of the table needs
+      measuring), recipient lists beyond the in-memory caps, and locale-specific number and date
+      results checked against Word.
 
-- [ ] **P2** Bookmarks in headers, footers, footnotes, endnotes and text boxes move with their text as
-      body bookmarks do (`docx/story-bookmark-anchors.test.ts`,
-      `src/ui/src/docx/story-bookmark-anchors.test.ts`; text boxes: `docx/bookmark-anchors.test.ts`,
-      built 2026-12-23, tests not run); where a paragraph's anchors cannot be trusted its markers
-      still move by comparing the text. Insert > Bookmark and Go To list, add, delete and go to the
-      bookmarks of all of these stories (`src/ui/src/docx/story-bookmarks.test.ts`, built
-      2026-12-23, tests not run; in Print Layout, going to one switches to Draft, as Find does). Open:
-      a bookmark in a text box inside a text box or a group is not listed, one in a text box of a
-      header or note selects the box, and a plain text box, edited by its dialog, takes none. Also open: a cut bookmark comes back only when the same text is pasted in this editor
-      (not from another window or application), and a table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
+- [ ] **P2** Bookmarks in headers, footers, footnotes and endnotes move with their text as body
+      bookmarks do (`docx/story-bookmark-anchors.test.ts`,
+      `src/ui/src/docx/story-bookmark-anchors.test.ts`); where a paragraph's anchors cannot be
+      trusted its markers still move by comparing the text. In Print Layout, going to a bookmark
+      outside the body switches to Draft, as Find does. Open: a bookmark in a text box inside a text
+      box or a group is not listed, one in a text box of a header or note selects the box, and a
+      plain text box, edited by its dialog, takes none. Also open: a cut bookmark comes back only
+      when the same text is pasted in this editor (not from another window or application), and a
+      table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
       column range (Go To selects from its first cell). In a shared document, undoing an edit that
       itself moved a paragraph's bookmarks restores the list they had, without a bookmark that a
       co-author has since added to that paragraph.
@@ -1147,14 +1094,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       hidden by an applied character style is removed in the body, tables, headers and footers and
       notes (Word 16.0.20625 does the same); explicit visible overrides stay. Text hidden by a
       paragraph style goes too, as in Word, and so does hidden text in text boxes and nested tables
-      (what Word does there is not measured). Collapsed Headings (`w15:collapsed`, any paragraph)
-      is a category of the dialog and its removal is one undoable step. Invisible Content (objects with
-      `hidden` on their `docPr`) is found and removed in every story (built 2026-12-23, tests not run).
-      Open: objects hidden inside a group or by VML are not found, and hidden objects are still drawn
-      in the editor; hidden paragraph marks stay when their text goes (Word's result is not measured).
-      Emptied
-      comment parts are kept where Word deletes them, the glossary is not scrubbed,
-      and the privacy flag cannot be turned off.
+      (what Word does there is not measured). Collapsed Headings (`w15:collapsed`, any paragraph) is
+      a category of the dialog and its removal is one undoable step. Open: objects hidden inside a
+      group or by VML are not found, and hidden objects are still drawn in the editor; hidden
+      paragraph marks stay when their text goes (Word's result is not measured). Emptied comment
+      parts are kept where Word deletes them, the glossary is not scrubbed, and the privacy flag
+      cannot be turned off.
 
 - [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the
       document's and the host's shared building blocks, not those of the user's Word templates or
@@ -1179,13 +1124,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       save, moved ones included (`docx/section-binding.test.ts`,
       `docs/docx/dev/content-controls.md`).
 
-- [ ] **P2** With Track Changes on, an edit of a content control around a cell or a paragraph records
-      its text and what the control stores beside it (a check box's tick, a date, its placeholder), so
-      rejecting gives back both, and accepting a deletion shows the placeholder and takes a control
-      around a paragraph of that cell (`docx/content-control-pending.test.ts`,
-      `src/ui/src/docx/content-control-ranges.test.ts`, built 2026-12-23, tests not run). Open: a file
-      has no place for that state, so after saving and opening again rejecting brings back only the
-      text; a temporary control goes at the edit and rejecting does not bring it back.
+- [ ] **P2** With Track Changes on, an edit of a content control around a cell or a paragraph: a
+      file has no place for the state a control stores beside its text, so after saving and opening
+      again rejecting brings back only the text; a temporary control goes at the edit and rejecting
+      does not bring it back.
 
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
@@ -1252,14 +1194,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** East Asian layout: kinsoku (per-language default sets measured from Word 16,
       `w:strictFirstAndLastChars`, `w:noLineBreaksBefore`/`After`), `w:autoSpaceDE`/`DN` (a quarter
       em) and hanging punctuation in justified paragraphs (`w:overflowPunct`) are applied
-      (`text/kinsoku.ts`, `text/east-asian.ts`, `layout/text-breaks.ts`). `w:wordWrap` off
-      breaks a word at the last character that fits (ECMA-376 17.3.1.45; `layout/paragraph-tokens.ts`,
-      built 2026-12-23, tests not run); East Asian punctuation that may not start a line still takes
-      the whole Latin word before it down. Open, each needing a measurement in Word because the
-      standard names no amounts: punctuation compression (`w:characterSpacingControl`: which marks,
-      how far and when a line is compressed) and justified CJK lines spread between characters (how
-      the space is shared with the spaces between words). Also open: the font-dependent gap after Western text, and checks on a Word with East Asian
-      editing languages enabled.
+      (`text/kinsoku.ts`, `text/east-asian.ts`, `layout/text-breaks.ts`). With `w:wordWrap` off,
+      East Asian punctuation that may not start a line still takes the whole Latin word before it
+      down. Open, each needing a measurement in Word because the standard names no amounts:
+      punctuation compression (`w:characterSpacingControl`: which marks, how far and when a line is
+      compressed) and justified CJK lines spread between characters (how the space is shared with
+      the spaces between words). Also open: the font-dependent gap after Western text, and checks on
+      a Word with East Asian editing languages enabled.
 
 - [ ] **P2** Document grids still need exact horizontal distribution in `snapToChars` mode and
       table-cell compatibility settings.
@@ -1278,40 +1219,34 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       where Word keeps the stale result until F9.
 
 - [ ] **P1** Right-to-left text: paragraph direction is applied and runs are reordered by the
-      bidirectional algorithm in Print Layout and the PDF export, `w:dir` and `w:bdo` embeddings
-      and overrides included (`text/bidi-runs.ts`, `text/bidi.ts`,
-      `docx/layout/bidi-run-order.test.ts`). The weak-type and neutral rules are those of
-      Unicode, resolved over the whole paragraph, but in a left-to-right paragraph a number keeps
-      the direction of its run, as in Word; a word with text of both directions is split
-      where its direction changes, for Print Layout, PDF, caret, selection and hit test alike, and
-      the text between two tabs is ordered on its own (`docx/layout/bidi-order.ts`,
-      `text/bidi-levels.test.ts`). Built 2026-12-23, tests not run: a right-to-left
-      line fills the space at the right of a picture first, its tab stops and hanging indent are
-      measured from the right margin whatever its indents, and it can be justified; the text on each
-      side of a picture is ordered on its own. Still open: the last line of a justified right-to-left
-      paragraph without tabs starts at the left; the result is
-      compared with Word only for the documents of the PDF corpus; the PDF holds right-to-left text in the order it is drawn,
-      without `ActualText`, so copying it in reading order depends on the PDF reader and is unproven; and the Word UI has no right-to-left locale or mirrored
-      chrome.
+      bidirectional algorithm in Print Layout and the PDF export, `w:dir` and `w:bdo` embeddings and
+      overrides included (`text/bidi-runs.ts`, `text/bidi.ts`,
+      `docx/layout/bidi-run-order.test.ts`). The weak-type and neutral rules are those of Unicode,
+      resolved over the whole paragraph, but in a left-to-right paragraph a number keeps the
+      direction of its run, as in Word; a word with text of both directions is split where its
+      direction changes, for Print Layout, PDF, caret, selection and hit test alike, and the text
+      between two tabs is ordered on its own (`docx/layout/bidi-order.ts`,
+      `text/bidi-levels.test.ts`). Still open: the last line of a justified right-to-left paragraph
+      without tabs starts at the left; the result is compared with Word only for the documents of
+      the PDF corpus; the PDF holds right-to-left text in the order it is drawn, without
+      `ActualText`, so copying it in reading order depends on the PDF reader and is unproven; and
+      the Word UI has no right-to-left locale or mirrored chrome.
 
-- [ ] **P2** Several pictures with both-sides wrapping on one line: text fills every strip they
-      leave that is as wide as the side Word asks for beside one picture (`layout/wrap.ts`,
-      `layout/several-pictures-one-line.test.ts`; built 2026-12-23, tests not run). Open: the least
+- [ ] **P2** Several pictures with both-sides wrapping on one line (`layout/wrap.ts`): the least
       width of a strip between two pictures is not measured in Word, and a line beside two floating
       tables or text frames still takes the larger side of each.
 
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
-      and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table
-      grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
-      wider than the available text area. Built 2026-12-23, tests not run: a percentage
-      `wBefore`/`wAfter` is a share of the text width (ECMA-376 17.4.86). Open, each needing Word's
-      saved grids: a merged cell whose preferred width disagrees with those of its columns (it is
-      sized like its content; 17.18.87 widens the last column only in the fixed width steps, and
-      then lets AutoFit change the result), a percentage gap beside percentage columns or in a
-      nested table, a gap without a width, and cell spacing (`w:tblCellSpacing` is kept on save but
-      neither sized nor drawn; the standard does not say how AutoFit counts it).
+      and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table grows
+      past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is wider
+      than the available text area. Open, each needing Word's saved grids: a merged cell whose
+      preferred width disagrees with those of its columns (it is sized like its content; 17.18.87
+      widens the last column only in the fixed width steps, and then lets AutoFit change the
+      result), a percentage gap beside percentage columns or in a nested table, a gap without a
+      width, and cell spacing (`w:tblCellSpacing` is kept on save but neither sized nor drawn; the
+      standard does not say how AutoFit counts it).
 
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard
@@ -1477,15 +1412,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Equation: an equation whose runs are formatted differently (a bold or coloured term,
       bold math styles) is edited as linear text: characters that stay keep their formats and new
       ones take that of the character before them (`math/equation-run-formats.ts`, up to 1,000
-      characters). Upright, script, fraktur and double-struck styles and formatted control
-      characters are kept too (built 2026-12-23, tests not run: `math/equation-control-formats.ts`,
-      up to 200 structures; an equation with formatted control characters is not shown in Linear).
-      Open: one with tracked changes inside it, a format on an argument's end mark, or properties its
-      notation cannot spell (alignment points, manual breaks) opens read-only and the editor says
-      which. A display paragraph with several equations is edited one equation at a
-      time, the others kept byte for byte (`math/equation-parts.ts`). Ink Equation opens the Ink
-      Equation dialog with the host's recognizer (`setInkMathRecognizer`, none built in; disabled
-      with its reason without one; `docx/ink-equation.test.ts`).
+      characters). Formatted control characters are kept for up to 200 structures
+      (`math/equation-control-formats.ts`), and such an equation is not shown in Linear. Open: one
+      with tracked changes inside it, a format on an argument's end mark, or properties its notation
+      cannot spell (alignment points, manual breaks) opens read-only and the editor says which. A
+      display paragraph with several equations is edited one equation at a time, the others kept
+      byte for byte (`math/equation-parts.ts`). Ink Equation opens the Ink Equation dialog with the
+      host's recognizer (`setInkMathRecognizer`, none built in; disabled with its reason without
+      one; `docx/ink-equation.test.ts`).
 
 - [ ] **P1** Picture Format: Remove Background (with marks to keep and to remove), and Picture Look
       with sharpening and softening, saturation, color tone, the wider recolour set, 20 artistic
@@ -1720,11 +1654,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       stays, the other person gets a notice. Undo leaves an edit to such a value that somebody
       changed again, or after which a released client or more than 64 further edits wrote it.
 
-- [ ] **P3** A file saved while the notes field has the focus takes along what was typed in it in the
-      last moment, and a word an input method is still composing (`render/notes/pending-notes.ts`,
-      read by every binding's saves and recovery snapshots in `render/deck-save-encryption.ts`; built
-      2026-12-23, tests not run). Open: the file an owner writes back in a shared session is made
-      from the room and has it only once the field reports it.
+- [ ] **P3** The file an owner writes back in a shared session is made from the room and has what
+      was just typed in the notes field only once the field reports it (other saves and recovery
+      snapshots take it along, `render/notes/pending-notes.ts`).
 
 - [ ] **P2** A person's change to a shared table or chart that is unshared, or made at the same
       moment as another's, is dropped, with a notice, when
@@ -1747,11 +1679,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Somebody who joins a shared deck while a table, chart or group is still arriving sees none
       there until the rest of it has come, and a copy of the slide made at that moment lacks it.
 
-- [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a slide that another
-      person adds, or gives another layout, gets that layout's pictures and shapes from each page's
-      own package once it arrives (`render/room-layout-artwork.ts`, `followSlideLayout` in the core;
-      built 2026-12-23, tests not run). Open: a page whose own copy of the presentation does not have
-      that layout shows the slide without them, since the room does not carry layouts.
+- [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a page whose own copy
+      of the presentation does not have that layout shows the slide without them, since the room
+      does not carry layouts (`render/room-layout-artwork.ts`).
 
 - [ ] **P2** Presentation properties > Theme no longer takes back a collaborator's change that
       arrives while the theme part loads: `applyThemeByPath` reads the slides once the part is
@@ -1759,36 +1689,33 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Format pane: the Properties tab shows selection-aware collapsible sections in all five
       bindings, and Format Shape, Size and Position and Alt Text open it on their section. With
-      several elements selected, a Format pane edit also reaches the other unlocked elements, in
-      one write and one undo step, in all five bindings (a control describes its change with
+      several elements selected, a Format pane edit also reaches the other unlocked elements, in one
+      write and one undo step, in all five bindings (a control describes its change with
       `formatEditPatch` in `render/inspector/format-fan-out.ts`, which plans the primary and every
-      other element from their own values): position, size, rotation,
-      flips and opacity; shape style (a solid fill replaces a gradient or theme link, an outline
-      colour turns a line on where there is none); text style including the runs (with one element selected, and from the Home
-      tab, too); picture crop, effects and their resets (pictures only); shape adjustments from the pane (same preset only); shape type (shapes only);
-      connector arrowheads; native colour drags settle on all of them. A locked primary is still
-      edited, a locked other element is skipped, and a picture replacement, relationship id or
-      media path never fans out. Each section lists the fields the selection disagrees on (fill,
-      outline, effects, font, paragraph, picture adjustments, colour effects and crop, shape type,
-      size, rotation, flips), each with Apply to all, which gives the value the pane shows to every
-      selected element as one edit (`render/inspector/format-mixed-fields.ts`). A table has Font and
-      Paragraph (alignment) sections that format every cell, and a text change made on a text box
-      or a table reaches the other kind too (`table-text-fields.ts`). A picture effect colour drag
-      in React previews and is one undo step. Number
-      boxes and drop-downs are empty where the selection, or the paragraphs of a text box,
-      disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a gradient or
-      pattern line, an artistic effect, line compound, join and cap, character spacing, indents and
-      paragraph spacing have Apply to all
-      (`format-mixed-fields.test.ts`, `mixed-target.test.ts`). A checkbox shows a dash, a slider hides
-      its thumb and a colour box is crossed out where the selection disagrees
-      (`render/inspector/mixed-control.ts`), and the Font family and size boxes of the Home tab are
-      empty where the selected text or cells have several (`render/live-font-state.ts`; built
-      2026-12-23, tests not run). Open: gradient stops and the boxes a binding draws by itself
-      (highlight, outline width, text size and underline style of the Text section, 3-D depth and
-      bevels) show the primary's value; the Home tab's commands format the primary element of
-      a selection only, so its boxes stand for that one; a picture fill, a bevel and
-      the size of a group, table, SmartArt or connector have no Apply to all; position is empty but
-      not listed (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
+      other element from their own values): position, size, rotation, flips and opacity; shape style
+      (a solid fill replaces a gradient or theme link, an outline colour turns a line on where there
+      is none); text style including the runs (with one element selected, and from the Home tab,
+      too); picture crop, effects and their resets (pictures only); shape adjustments from the pane
+      (same preset only); shape type (shapes only); connector arrowheads; native colour drags settle
+      on all of them. A locked primary is still edited, a locked other element is skipped, and a
+      picture replacement, relationship id or media path never fans out. Each section lists the
+      fields the selection disagrees on (fill, outline, effects, font, paragraph, picture
+      adjustments, colour effects and crop, shape type, size, rotation, flips), each with Apply to
+      all, which gives the value the pane shows to every selected element as one edit
+      (`render/inspector/format-mixed-fields.ts`). A table has Font and Paragraph (alignment)
+      sections that format every cell, and a text change made on a text box or a table reaches the
+      other kind too (`table-text-fields.ts`). A picture effect colour drag in React previews and is
+      one undo step. Number boxes and drop-downs are empty where the selection, or the paragraphs of
+      a text box, disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a
+      gradient or pattern line, an artistic effect, line compound, join and cap, character spacing,
+      indents and paragraph spacing have Apply to all (`format-mixed-fields.test.ts`,
+      `mixed-target.test.ts`). A checkbox, slider or colour box marks a disagreement
+      (`render/inspector/mixed-control.ts`). Open: gradient stops and the boxes a binding draws by
+      itself (highlight, outline width, text size and underline style of the Text section, 3-D depth
+      and bevels) show the primary's value; the Home tab's commands format the primary element of a
+      selection only, so its boxes stand for that one; a picture fill, a bevel and the size of a
+      group, table, SmartArt or connector have no Apply to all; position is empty but not listed
+      (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
       chart, media and Alt Text edits still change the primary only; the table's Paragraph section
       has no spacing or indents; section reordering is visual only (tab order unchanged).
 
@@ -2080,22 +2007,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Ribbon
 
-- [ ] **P3** While a PowerPoint text box is being edited, an indent, spacing or alignment given to one
-      paragraph is drawn at once (the open editor becomes the one that draws paragraphs,
+- [ ] **P3** While a PowerPoint text box is being edited, an indent, spacing or alignment given to
+      one paragraph is drawn at once (the open editor becomes the one that draws paragraphs,
       `inline-list-seed.ts`), the ribbon and the Format pane show the format of the caret's or the
       selected paragraphs and nothing where they disagree (`live-paragraph-state.ts`), an indent
       step moves each paragraph from its own indent (`paragraph-indent-step.ts`), and a paragraph
-      started with Enter takes the level, indent, spacing and alignment of the one it was opened from
-      (`remap-text.ts`). When a deletion runs from the start of one paragraph to the start of a later
-      one, the later paragraph keeps its own format (`inline-list-deletion.ts`; "inline first
+      started with Enter takes the level, indent, spacing and alignment of the one it was opened
+      from (`remap-text.ts`). When a deletion runs from the start of one paragraph to the start of a
+      later one, the later paragraph keeps its own format (`inline-list-deletion.ts`; "inline first
       paragraph deletion" in `e2e/pptx/desktop-manipulation.spec.ts`, all five bindings). A click
-      into the Format pane still ends the text edit, but its paragraph fields go on showing and
-      changing the paragraphs that were being edited until the next click on the slide
-      (`held-paragraphs.ts`; built 2026-12-23, tests not run). Open: its character fields change
-      the whole box then, not the words that were selected. Dragging a whole paragraph to
-      another place in the same box adds a block the list editor does not know: from reading the
-      code, paragraph formats then stop being drawn until the edit ends, and in a shared deck the
-      edit is cancelled (not tried yet).
+      into the Format pane ends the text edit (its paragraph fields keep the edited paragraphs,
+      `held-paragraphs.ts`). Open: its character fields change the whole box then, not the words
+      that were selected. Dragging a whole paragraph to another place in the same box adds a block
+      the list editor does not know: from reading the code, paragraph formats then stop being drawn
+      until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
 
 - [ ] **P1** PowerPoint Insert still lacks stock 3D assets, other 3D formats, desktop OLE activation,
       Create New, link-to-file, live previews of newly inserted objects.
@@ -2115,34 +2040,27 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       change, since saving updates that part but does not add one.
 
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
-      (`runtime/paragraph-equation.ts`), and the rich notes editors (the notes pane and the Notes
-      Page) draw it as maths (`notes/notes-equation.ts`; built 2026-12-23, tests not run) and take
-      one copied from other notes. Open: it cannot be changed there, and the plain text field, the
-      presenter's notes and printed notes still say `[Equation]`. Maths of a web page is pasted as
-      plain text (x squared as `x 2`), not as an equation; a formula that the page also draws, as
-      KaTeX and MathJax do, is pasted once (`notes/pasted-equations.ts`; built 2026-12-23, tests not
-      run). In a shared session an equation a co-author sent is saved without what is not part of an
-      equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
+      (`runtime/paragraph-equation.ts`). The rich notes editors draw it as maths. Open: it cannot be
+      changed there, and the plain text field, the presenter's notes and printed notes still say
+      `[Equation]`. Maths of a web page is pasted as plain text (x squared as `x 2`), not as an
+      equation. In a shared session an equation a co-author sent is saved without what is not part
+      of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
 
 - [ ] **P3** What a PowerPoint element pasted from another file still leaves behind, in all five
-      bindings. It now brings its pictures, charts with their workbook, diagrams, objects, clips,
-      models and cell pictures, and the notice names what was left out (built 2026-12-23, tests not
-      run; `src/core/pptx/core/carried/`). Still open: a slide link or zoom to a slide of the other
-      file, a clip over 100 MiB, workbooks and the original parts of an element over about 12 MiB,
-      the custom table styles and the theme of the other file, and the click sound, which plays
-      after the next open. In a shared session what does not fit the room's file budget stays
-      behind too, and a person on version 3.0.0 cannot save while a pasted picture, chart or
-      object is on a slide.
-      The Paste button of the ribbon reads only the viewer's own clipboard. Slides copied inside
-      the slide sorter are forgotten when another file is opened.
+      bindings. A notice names what was left out (`src/core/pptx/core/carried/`). Still open: a
+      slide link or zoom to a slide of the other file, a clip over 100 MiB, workbooks and the
+      original parts of an element over about 12 MiB, the custom table styles and the theme of the
+      other file, and the click sound, which plays after the next open. In a shared session what
+      does not fit the room's file budget stays behind too, and a person on version 3.0.0 cannot
+      save while a pasted picture, chart or object is on a slide. The Paste button of the ribbon
+      reads only the viewer's own clipboard. Slides copied inside the slide sorter are forgotten
+      when another file is opened.
 
-- [ ] **P3** An object of a PowerPoint file and its duplicate are saved as two objects, with ids of
-      their own, and an object whose edit was undone after a save starts from its own markup again
-      (`element-save-source.ts`, `copied-element-ids.ts`; built 2026-12-23, tests not run). Open:
-      shapes of the layout or master, other than tables, are still written into the markup they were
-      read with; and a connector duplicated together with its shapes stays attached to the originals
-      in Vue and Angular, which duplicate a selection one by one (plain JavaScript duplicates only
-      the first selected object).
+- [ ] **P3** Saving copies and undone edits (`element-save-source.ts`, `copied-element-ids.ts`).
+      Open: shapes of the layout or master, other than tables, are still written into the markup
+      they were read with; and a connector duplicated together with its shapes stays attached to the
+      originals in Vue and Angular, which duplicate a selection one by one (plain JavaScript
+      duplicates only the first selected object).
 
 - [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
       `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for
@@ -2175,26 +2093,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       & Size, formats other than PNG and JPEG for Compress and Remove Background; Picture Layout has no live hover preview on the slide and picks the
       layout in a dialog rather than a ribbon dropdown.
 
-- [ ] **P3** Table drawing and effects still missing: inner and perspective shadows in Table Design > Effects (one that
-      a file has is kept but not drawn), and a table's reflection in Firefox, which has no
-      `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle only removes
-      its line; what PowerPoint does there is not measured. Draw Table now makes a new table of one cell from a
-      rectangle drawn beside the tables, or from Insert > Table > Draw Table
-      (`render/drawn-table.ts`; built 2026-12-23, tests not run). How PowerPoint styles that table
-      is not measured: ours has the pen's outline and no table style, and from the Insert tab it is
-      always the 1 pt black pen and draws one table.
+- [ ] **P3** Table drawing and effects still missing: inner and perspective shadows in Table Design > Effects (one that a file has is kept but not drawn), and a table's reflection in Firefox,
+      which has no `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle
+      only removes its line; what PowerPoint does there is not measured. How PowerPoint styles a
+      table made with Draw Table (`render/drawn-table.ts`) is not measured: ours has the pen's
+      outline and no table style, and from the Insert tab it is always the 1 pt black pen and draws
+      one table.
 
 - [ ] **P3** Table Design > Shading lacks PowerPoint's Texture entry: its textures are Microsoft's
       pictures, so it needs a set of our own, and a tiled cell fill in the model (`a:tile` in a cell
-      is kept in the file and drawn stretched). Picture and Table Background are there
-      (`ribbon-galleries/table-background.ts`, `table-cell-picture-save.ts`; built 2026-12-23, tests
-      not run). Picture takes PNG, JPEG, GIF and BMP files; every filled cell holds the picture's
-      data, so all cells together take 24 MB of it and a larger file is refused with a notice. Table
-      Background has the base theme colours, the Standard Colors and a colour of one's own, without
-      the lighter and darker theme steps, and no picture (`a:tblPr` pictures are read, not written).
-      What PowerPoint shows of it under a table style that fills its cells is not measured: here the
-      style's fill covers it. Gradient has light and dark variations of the
-      cell's colour in PowerPoint's directions, saved with their theme colours
+      is kept in the file and drawn stretched). Picture takes PNG, JPEG, GIF and BMP files; every
+      filled cell holds the picture's data, so all cells together take 24 MB of it and a larger file
+      is refused with a notice. Table Background has the base theme colours, the Standard Colors and
+      a colour of one's own, without the lighter and darker theme steps, and no picture (`a:tblPr`
+      pictures are read, not written). What PowerPoint shows of it under a table style that fills
+      its cells is not measured: here the style's fill covers it. Gradient has light and dark
+      variations of the cell's colour in PowerPoint's directions, saved with their theme colours
       (`ribbon-galleries/table-shading-gradients.ts`, `table-cell-gradient.ts`); how light and dark
       they are is not measured, and More Gradients is the Inspector's gradient fill. Its Eyedropper
       needs the browser's EyeDropper API (Chromium) and is left out elsewhere; the pointer-sampling
@@ -2236,14 +2150,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer
       list, can still give very small words.
 
-- [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's, are drawn by
-      their style label (`src/core/diagram/engine/label-paint.ts`, built 2026-12-23, tests not run).
-      Their colours are those of the diagram's own colour definition, or else of the deck's theme.
-      Left: the older family interpreter, which draws the layouts outside
-      `engine-first-allowlist.ts`, still fills them; how far one sees through a panel is the default
-      definition's; a diagram inserted in this session gets white panels when its layout is changed
-      in the format pane rather than the ribbon; and a deck that swaps its light and dark colours
-      in the slide master's colour map is not compared with Office.
+- [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's
+      (`src/core/diagram/engine/label-paint.ts`): the older family interpreter, which draws the
+      layouts outside `engine-first-allowlist.ts`, still fills them; how far one sees through a
+      panel is the default definition's; a diagram inserted in this session gets white panels when
+      its layout is changed in the format pane rather than the ribbon; and a deck that swaps its
+      light and dark colours in the slide master's colour map is not compared with Office.
 
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
       superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
@@ -2358,24 +2270,21 @@ installed Visio 16 build is used to check that saved files open without repair.
       saved text-box height where Visio fits it; the viewer reports it
       (`src/ui/src/visio/render-text.ts`).
 
-- [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter
-      and RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and
+- [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter and
+      RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and
       target they can prove (`visio/validation-check.test.ts` with fixtures from
       `record-visio-validation-rules.ps1`); any other rule reports itself as not checked. Words
       compared with `=` count as zero, a palette colour compares by its index, a connector that
       begins on a plain line counts as Visio counts it, and OnBoundaryOf is empty on a page without
-      containers (all from the recorded drawings). The ordinary ShapeSheet functions for rounding,
-      powers, logarithms, trigonometry, bits and text run too, and OnLayer of a page is the error
-      Visio 16 gave (built 2026-12-23, tests not run). Open, and settled by no public
-      documentation, so each needs a recording:
-      OnBoundaryOf beside a container (Visio 16 named no container for a shape on its edge), text
-      that may be a date, a unit or a truth value, RGB and theme colours, names in another
-      language, powers of zero and of two negative numbers (the two references disagree), other glue
-      between two lines, cells the file leaves out, and rules an add-in
-      checks by code (BPMN). Check Diagram runs them and saves their issues, ignored issues and
-      ignored rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in
-      `ooxml-ui`), and Import Rules From copies the rule sets of another drawing. Visio's built-in
-      Flowchart rule set is not offered.
+      containers (all from the recorded drawings). Open, and settled by no public documentation, so
+      each needs a recording: OnBoundaryOf beside a container (Visio 16 named no container for a
+      shape on its edge), text that may be a date, a unit or a truth value, RGB and theme colours,
+      names in another language, powers of zero and of two negative numbers (the two references
+      disagree), other glue between two lines, cells the file leaves out, and rules an add-in checks
+      by code (BPMN). Check Diagram runs them and saves their issues, ignored issues and ignored
+      rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in `ooxml-ui`),
+      and Import Rules From copies the rule sets of another drawing. Visio's built-in Flowchart rule
+      set is not offered.
 
 ### Editing and behaviour
 
@@ -2388,54 +2297,45 @@ installed Visio 16 build is used to check that saved files open without repair.
       a chart the editor built is unverified: its Direction command opens a dialog that hangs an
       automated Visio.
 
-- [ ] **P2** Change Position Type on the Org Chart tab turns a position into another of the four Belt
-      types in its place, keeping all it holds (built 2026-12-23, tests not run:
-      `ui/org-chart-belt.test.ts`, `ribbon-org-chart.test.ts`). Org chart remainders: a Manager Belt that loses its last subordinate does not turn
-      back into a Position Belt, and a shape glued under a Position Belt does not promote it
-      (neither could be observed through COM, where Visio's org chart add-in does not run; the
-      Belt masters only show `User.ShapeType` and `msvReplaceClass`), no import from a
-      directory, the Organization Chart Wizard's options or Compare/Update, an assistant's line
-      still glues to the whole shape (it enters the assistant's side), the masters' theme-driven
-      colours and line patterns are reported as warnings, and formatting leaves what the Belt
-      masters compute by formula: the font colour, style and size of a position are passed over
-      without a message, and its fill is refused. A page that already holds connectors
-      now grows for an imported chart too, unless its formulas read the page size in a way that
-      cannot be recalculated (`edit-page-dependencies.ts`).
+- [ ] **P2** Org chart remainders: a Manager Belt that loses its last subordinate does not turn back
+      into a Position Belt, and a shape glued under a Position Belt does not promote it (neither
+      could be observed through COM, where Visio's org chart add-in does not run; the Belt masters
+      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, the
+      Organization Chart Wizard's options or Compare/Update, an assistant's line still glues to the
+      whole shape (it enters the assistant's side), the masters' theme-driven colours and line
+      patterns are reported as warnings, and formatting leaves what the Belt masters compute by
+      formula: the font colour, style and size of a position are passed over without a message, and
+      its fill is refused. A page that already holds connectors now grows for an imported chart too,
+      unless its formulas read the page size in a way that cannot be recalculated
+      (`edit-page-dependencies.ts`).
 
-- [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a member
-      (by its master too) or its layer is locked. Comments, with their replies, and data links go
-      with any shape, group member, lane or page that is deleted and come back with the same undo
-      (`edit-validation-prune.ts`). They go over to the shape that replaces one (a redrawn
-      Data Visualizer step, Create Subprocess from Selection). Ungrouping
-      removes the comments on the group itself, whose number goes. A stencil shape is kept while
-      other metadata or a page formula names it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
-      connectors.
-      In a shared session comments merge one by one (`collab/comments.test.ts`); one made on a shape
-      while someone deletes it shows again when the
-      deletion is undone. The data links are one part, and the last person to write it wins. With
-      an earlier release in the room, a comment that release deletes comes back, and one it
-      adds at the very moment of another change can be lost.
-      A batch may delete a group among other edits; it runs as several transactions within the time of one
-      (built 2026-12-23, tests not run: `edit-delete-runs.test.ts`).
-      Open: merging data links per row in a room; deleting a stencil shape in one transaction with
-      other kinds of edits; ungrouping a turned group that holds connectors with bends, whose
-      result in Visio was not recorded.
+- [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a
+      member (by its master too) or its layer is locked. Comments, with their replies, and data
+      links go with any shape, group member, lane or page that is deleted and come back with the
+      same undo (`edit-validation-prune.ts`). They go over to the shape that replaces one (a redrawn
+      Data Visualizer step, Create Subprocess from Selection). Ungrouping removes the comments on
+      the group itself, whose number goes. A stencil shape is kept while other metadata or a page
+      formula names it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
+      connectors. In a shared session comments merge one by one (`collab/comments.test.ts`); one
+      made on a shape while someone deletes it shows again when the deletion is undone. The data
+      links are one part, and the last person to write it wins. With an earlier release in the room,
+      a comment that release deletes comes back, and one it adds at the very moment of another
+      change can be lost. Open: merging data links per row in a room; deleting a stencil shape in
+      one transaction with other kinds of edits; ungrouping a turned group that holds connectors
+      with bends, whose result in Visio was not recorded.
 
-- [ ] **P1** Lines and connectors with a free end can be grouped, move and turn with the group, and stencil
-      shapes leave a turned or flipped group with their pin, angle and flips on the page (built
-      2026-12-23, tests not run: `edit-group-free-ends.test.ts`).
-      Still refused: resizing a group that holds a line with a free end (how Visio scales that end was not
-      recorded), grouping a connector glued to a shape outside the group (whether Visio routes it
-      again when the outer shape moves was not recorded), lines that together have no height or no
-      width (the box Visio gives them was not recorded), or a line of a stencil that is not the
-      Dynamic connector, and a group holding one; ungrouping a turned or flipped group that holds
-      a connector with bends; resizing a group whose
-      stencil member has a part with a fixed size of its own;
-      stencil members whose pose cells carry formulas other than the group's own size, a selected
-      connector with a free end or an end glued outside the selection, and a locked layer on any
-      member. Not modelled: Visio also slides a dynamic end along a turned shape's side to line up
-      with the other end (seen at 1.2 rad), and a selection resize of stencil instances is proved
-      by the caller after the fact, not measured against Visio.
+- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): resizing a group that holds a
+      line with a free end (how Visio scales that end was not recorded), grouping a connector glued
+      to a shape outside the group (whether Visio routes it again when the outer shape moves was not
+      recorded), lines that together have no height or no width (the box Visio gives them was not
+      recorded), or a line of a stencil that is not the Dynamic connector, and a group holding one;
+      ungrouping a turned or flipped group that holds a connector with bends; resizing a group whose
+      stencil member has a part with a fixed size of its own; stencil members whose pose cells carry
+      formulas other than the group's own size, a selected connector with a free end or an end glued
+      outside the selection, and a locked layer on any member. Not modelled: Visio also slides a
+      dynamic end along a turned shape's side to line up with the other end (seen at 1.2 rad), and a
+      selection resize of stencil instances is proved by the caller after the fact, not measured
+      against Visio.
 
 - [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
       explicit connection points, moving existing lines when a new one is routed onto them,

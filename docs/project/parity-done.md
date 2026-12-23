@@ -5,6 +5,8 @@ of each item and the tests or native evidence behind it. What is still missing i
 [Office parity checklist](parity-checklist.md), under the same headings.
 
 An item here works within the scope it describes. It is not a claim of Office parity.
+Entries for work built on 2026-12-23 name the tests added with it, most of them written without
+being run; the CI run of those files shows whether they pass.
 
 ## Shared layer and every product
 
@@ -302,6 +304,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       ([form controls](../shared/vba.md#form-controls), `src/core/vba/run/form-choices.test.ts`,
       `src/core/vba/run/form-review.test.ts`,
       `src/ui/src/vba/session/forms.test.ts`, `e2e/xlsx/vba-form.spec.ts`).
+
+- [x] **P2** VBA: `UserForm_Initialize` called in a `With` block of the form's name runs the handler
+      again on a loaded form, as calls from the form's module and through its name do. Calls through
+      a variable, `CallByName` or the Immediate window stay open. Evidence:
+      `src/core/vba/run/form-initialize-call.test.ts`.
+
+- [x] **P2** VBA: macros read and set a list box's `MatchEntry`. Not compared with Office. Evidence:
+      `src/core/vba/run/form-review.test.ts`.
+
+- [x] **P2** In a high-contrast (forced-colors) theme, primary buttons such as Share and a Word
+      dialog's main button keep their text: `--office-accent-foreground` is CanvasText, and the
+      shared, Word, Excel and PowerPoint accent fills use a system colour pair without the browser's
+      text background. Marks that are not text use HighlightText or leave the accent. Visio and
+      Teams screens were not checked separately. Evidence: `src/ui/src/forced-colors.test.ts`,
+      `e2e/a11y/forced-colors.spec.ts`,
+      `viewers/pptx/packages/react/src/styles/forced-colors.test.ts` (and the Vue and Angular ones).
 
 ### Screen capture and slide creation
 
@@ -949,6 +967,27 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`xlsx/edit/table-body-delete.ts`).
       Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
 
+- [x] **P2** Slicers and timelines are shared in a room: inserting, moving, restyling, reconnecting
+      and deleting one reaches everyone (at most 1,024), and tables that two people add at the same
+      moment get ids and names of their own that slicers, sheet views and PivotTables follow. What
+      they select reaches everyone as the filter of the table or PivotTable. The last change to a
+      slicer wins and scroll position stays local. Evidence:
+      `src/core/xlsx/collab/share-slicers.test.ts`, `src/core/xlsx/collab/table-ids.test.ts`.
+
+- [x] **P2** Icon rules with icons of the user's own choice (`x14:iconSet/@custom`, with No Cell
+      Icon) or a formula that turns them on are read, drawn, filtered and sorted by, written and
+      shared, and the icons can be chosen in the rule dialog; rules and sorts with the 3 stars, 3
+      triangles and 5 boxes are read and written in the `x14` extension. The `x14` icon rules of a
+      PivotTable are drawn, filtered and sorted by but stay as read, and rules added, removed or
+      reordered keep the report's priorities and the order around rules kept as read. Nothing
+      written was opened in Excel. Evidence: `src/core/xlsx/write/conditional.test.ts`,
+      `src/core/xlsx/write/pivot-rules.test.ts`, `src/core/xlsx/edit/pivot-icon-rules.test.ts`,
+      `src/core/xlsx/collab/share-rules.test.ts`, `src/ui/src/xlsx/dialogs/cf-rule.test.ts`.
+
+- [x] **P2** Insert cells and delete cells (a band) keep a hyperlink range that the shift only
+      partly crosses, and move, resize or remove one that the band covers, as measured in Excel 16
+      (`src/core/xlsx/edit/shift-hyperlinks.test.ts`).
+
 ### Calculation
 
 - [x] **P2** XIRR checks explicit array sizes and retains invalid-entry errors instead of silently
@@ -1357,6 +1396,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Close with the unsaved-changes prompt, File > Account with a host profile, and Help >
       Help, Training and Feedback as host links (`e2e/xlsx/review-notes-accessibility.spec.ts`,
       six bindings; Convert to Comments reopened by Excel 16 with threaded comments).
+
+- [x] **P2** View > Window: New Window, Arrange All, Hide, Unhide, View Side by Side and Switch
+      Windows work for the windows of one workbook in every binding; each window has its own sheet,
+      scroll position, selection, zoom, mode, panes and view toggles. Only the first window is saved
+      and shared, view edits of the others are not undo steps, and tiled and cascaded sizes are not
+      measured. Evidence: `src/core/xlsx/ui/window-views.test.ts`,
+      `src/ui/src/xlsx/windows/windows.test.ts`, `e2e/xlsx/windows.spec.ts`.
 
 ## Word
 
@@ -2022,6 +2068,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).
 
+- [x] **P2** RTF import reads comment replies, tracked formatting of text and paragraphs (up to
+      20,000 changes), cell margins, rows that start or end at other places than the table's, and
+      bookmarks in notes, headers and footers. Tracked formatting of tables and sections stays open,
+      and left and top cell margins were not checked in Word. Evidence:
+      `src/core/docx/load/rtf-format-changes.test.ts`.
+
+- [x] **P2** Turned text in the cells of nested tables is drawn turned in Print Layout and PDF, and
+      such cells stay whole at a page break. Evidence:
+      `src/core/docx/layout/nested-turned-cells.test.ts`,
+      `src/ui/src/docx/print-turned-text.test.ts`.
+
 ### File format and preservation
 
 - [x] **P2** `w:shadow` on table cell borders and page borders was not modeled, drawn or written
@@ -2451,6 +2508,31 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/docx/page-fill.test.ts`, `src/core/docx/pdf-export/export-pdf-page-fill.test.ts`,
       `src/ui/src/docx/print-page-fill.test.ts`.
 
+- [x] **P1** Legacy VML draws the corner size of a `v:roundrect` (`arcsize`), tiled pictures and
+      straight, fitted WordArt. Bent or slanted WordArt stays open and the letter height with `trim`
+      is an estimate. Evidence: `src/core/docx/vml-tile.test.ts`,
+      `src/core/docx/vml-word-art.test.ts`, `src/core/docx/vml-frame-fill.test.ts`.
+
+- [x] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons, typing or
+      a building block is sent with its definition, checked and bounded on arrival; saved files have
+      small list numbers that agree between people with the same lists, and users are told of a list
+      that cannot be shared or of changes that joining replaced. Authority-step sessions do not
+      share definitions. Evidence: `src/core/docx/shared-lists/room-lists.test.ts` (and the other
+      tests there), `src/core/docx/ui/yjs-room-contents.test.ts`,
+      `src/core/docx/ui/yjs-collaboration.test.ts`,
+      `src/ui/src/docx/shared-list-definitions.test.ts`, `src/ui/src/docx/known-lists.test.ts`,
+      `src/ui/src/docx/replaced-changes.test.ts`,
+      `src/ui/src/docx/collaboration-failed-join.test.ts`.
+
+- [x] **P2** Charts, SmartArt and shapes in comments are drawn (at most 200 in a file), and links
+      can be added, changed and removed while a comment is edited. A new link does not get Word's
+      Hyperlink style. Evidence: `src/core/docx/comment-drawings.test.ts`,
+      `src/core/docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`.
+
+- [x] **P2** `altChunk` web archives find their pictures by the location they were saved from, in
+      the archive only, and the comments of a chunk in the body are in the PDF export (not in the
+      Comments pane). Evidence: `src/core/docx/alt-chunks/alt-chunks.test.ts`.
+
 ### Editing and behaviour
 
 - [x] **P2** Word's Page Setup could silently save a cleared margin as zero. The
@@ -2606,6 +2688,27 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
+
+- [x] **P1** Mail merge fills legacy VML-only text boxes and a field that begins before a table and
+      ends in its first cell. Fields ending in a later cell stay open. Evidence:
+      `src/core/docx/mail-merge/vml-text-box.test.ts`.
+
+- [x] **P2** Bookmarks in text boxes move with their text, and Insert > Bookmark and Go To list,
+      add, delete and go to the bookmarks of headers, footers, footnotes, endnotes and text boxes. A
+      text box inside another or in a group is not listed, and a plain text box takes none.
+      Evidence: `src/core/docx/bookmark-anchors.test.ts`, `src/core/docx/bookmark-removal.test.ts`,
+      `src/ui/src/docx/story-bookmarks.test.ts`.
+
+- [x] **P2** Inspect Document finds and removes Invisible Content (objects with `hidden` on their
+      `docPr`) in every story. Objects hidden inside a group or by VML are not found. Evidence:
+      `src/core/docx/inspect-document.test.ts`, `src/core/docx/remove-document-information.test.ts`,
+      `src/ui/src/docx/document-inspector.test.ts`.
+
+- [x] **P2** With Track Changes on, rejecting an edit of a content control around a cell or a
+      paragraph gives back its text and what the control stores beside it (tick, date, placeholder),
+      and accepting a deletion shows the placeholder. The state is not saved in the file. Evidence:
+      `src/core/docx/content-control-pending.test.ts`,
+      `src/ui/src/docx/content-control-ranges.test.ts`.
 
 ### Layout and rendering
 
@@ -3196,6 +3299,26 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`EXTTEMPLATE=1`), and renders `wpg:wgp` groups as vector SVG shapes in the Word editor
       instead of placeholders (#319).
 
+- [x] **P2** With `w:wordWrap` off, a word breaks at the last character that fits (ECMA-376
+      17.3.1.45), except before East Asian punctuation that may not start a line. Evidence:
+      `src/core/docx/layout/east-asian-line-breaks.test.ts`,
+      `src/core/docx/kinsoku-settings.test.ts`.
+
+- [x] **P1** A right-to-left line fills the space at the right of a picture first, measures its tab
+      stops and hanging indent from the right margin whatever its indents, can be justified, and
+      orders the text on each side of a picture on its own. Compared with Word only for the PDF
+      corpus. Evidence: `src/core/docx/layout/several-pictures-one-line.test.ts`,
+      `src/core/docx/layout/tab-stops.test.ts`.
+
+- [x] **P2** With several both-sides wrapped pictures on one line, text fills every strip they leave
+      that is wide enough. The least strip width between two pictures is not measured in Word.
+      Evidence: `src/core/docx/layout/several-pictures-one-line.test.ts`,
+      `src/core/docx/picture-wrap.test.ts`.
+
+- [x] **P1** Table AutoFit reads, keeps and counts a percentage `wBefore`/`wAfter` as a share of the
+      text width (ECMA-376 17.4.86). Not compared with Word's saved grids. Evidence:
+      `src/core/docx/layout/table-autofit-gaps.test.ts`.
+
 ### Ribbon
 
 - [x] **P1** Mailings: Start Mail Merge (letters, directory), Select Recipients (local CSV, TSV
@@ -3389,6 +3512,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `w14` effect; Print Layout and PDF export do not apply stylistic sets or contextual alternates (the
       dialog says which); no custom colours, widths, angles or several sets at once
       (`src/core/docx/text-effects.test.ts`, `src/ui/src/docx/text-effects.test.ts`, `e2e/docx/text-effects.spec.ts`).
+
+- [x] **P2** Equations with upright, script, fraktur or double-struck letters or formatted control
+      characters (up to 200 structures) are edited as linear text and keep those formats. Evidence:
+      `src/core/math/equation-control-formats.test.ts`,
+      `src/core/math/equation-run-formats.test.ts`, `src/ui/src/docx/equation-editing.test.ts`.
 
 ## PowerPoint
 
@@ -3960,6 +4088,24 @@ An item here works within the scope it describes. It is not a claim of Office pa
       mode (#659–#665). Evidence: `pptx/pdf-export/chart-issue-attachments.test.ts` and the
       PowerPoint PDFs on the issues.
 
+- [x] **P3** A save or recovery snapshot taken while the notes field has the focus includes what was
+      just typed, a word still being composed too. The file an owner writes back in a shared session
+      has it only once the field reports it. Evidence:
+      `src/ui/src/pptx/render/notes/notes-field-session.test.ts`.
+
+- [x] **P2** In a shared session in React, Vue, Angular and plain JavaScript, an added slide or a
+      changed layout shows the layout's pictures and shapes, taken from each page's own copy of the
+      presentation. Evidence: `src/ui/src/pptx/render/room-layout-artwork.test.ts`,
+      `viewers/pptx/packages/react/src/viewer/hooks/collaboration/useRoomLayoutArtwork.test.tsx`,
+      `viewers/pptx/packages/vue/src/viewer/composables/useCollaborationWiring.test.ts`.
+
+- [x] **P2** Where a selection disagrees, a Format pane checkbox shows a dash, a slider hides its
+      thumb, a colour box is crossed out, and the Home tab's Font and size boxes are empty. Some
+      boxes a binding draws by itself still show the primary's value. Evidence:
+      `src/ui/src/pptx/render/inspector/mixed-control.test.ts`,
+      `src/ui/src/pptx/render/live-font-state.test.ts`, `src/ui/src/form/checkbox.test.ts`,
+      `e2e/pptx/inspector-text-effects.spec.ts`.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.
@@ -4139,6 +4285,48 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `smartart-builtin-layouts/text-layout.test.ts`, `e2e/pptx/convert-to-smartart.spec.ts`,
       2026-12-22).
 
+- [x] **P3** After a click into the Format pane ends a text edit, its paragraph fields still show
+      and change the paragraphs that were being edited until the next click on the slide. Character
+      fields change the whole box. Evidence: `src/ui/src/pptx/render/held-paragraphs.test.ts`,
+      `e2e/pptx/inline-edit-formatting.spec.ts`.
+
+- [x] **P3** The rich speaker notes editors draw equations as maths and take one copied from other
+      notes; a web page formula that is also drawn is pasted once, as text. Equations cannot be
+      edited there. Evidence: `src/ui/src/pptx/render/notes/notes-roundtrip.test.ts`.
+
+- [x] **P3** A PowerPoint element pasted from another file brings its pictures, charts with their
+      workbook, diagrams, objects, clips, models and cell pictures in all five bindings, with a
+      notice naming what was left out. Links to the other file's slides, its theme and custom table
+      styles stay behind. Evidence: `src/core/pptx/core/carried/pasted-elements.test.ts`,
+      `src/core/pptx/editor/render/collaboration-pasted-elements.test.ts`.
+
+- [x] **P3** An object and its duplicate save as two objects with their own ids, and an object whose
+      edit was undone after a save starts from its own markup again (layout and master shapes, other
+      than tables, excepted). Evidence:
+      `src/core/pptx/__tests__/integration/duplicate-element-save.test.ts`,
+      `src/core/pptx/__tests__/integration/table-undo-after-save.test.ts`.
+
+- [x] **P3** Draw Table makes a new table of one cell from a rectangle drawn beside the tables, or
+      from Insert > Table > Draw Table. PowerPoint's style for it is not measured. Evidence:
+      `src/ui/src/pptx/dom/table-draw-tool.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`.
+
+- [x] **P3** Table Design > Shading has Picture (PNG, JPEG, GIF and BMP, 24 MB of cell data in all)
+      and Table Background (colours only). Evidence:
+      `src/core/pptx/__tests__/integration/table-cell-shading-edit.test.ts`,
+      `src/ui/src/pptx/render/ribbon-galleries/table-shading-gallery.test.ts`,
+      `e2e/pptx/table-layout-tab.spec.ts`.
+
+- [x] **P2** Convert to SmartArt offers 121 of the 176 built-in layouts (16 more than before), and
+      the tiles of the SmartArt galleries are small drawings of each layout itself. Evidence:
+      `src/core/pptx/core/utils/smartart-builtin-layouts/text-layout-drawing.test.ts`,
+      `src/core/pptx/core/utils/smartart-builtin-layouts/fitted-layouts-drawing.test.ts`,
+      `src/ui/src/pptx/render/ribbon-galleries/smartart-live-tiles.test.ts`,
+      `src/ui/src/ribbon/live-tiles.test.ts`.
+
+- [x] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's, are drawn by
+      their style label in the diagram's or theme's colours, for the layouts the engine draws.
+      Evidence: `src/core/diagram/engine/label-paint.test.ts`.
+
 ## Visio
 
 ### File format and model
@@ -4266,6 +4454,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `visio/ui/diagram-check-stored.ts`; evidence `visio/validation.test.ts` with
       `__fixtures__/validation-native.vsdx` from `record-visio-validation.ps1`, and
       `viewer-review.test.ts` in `ooxml-ui`).
+
+- [x] **P2** Validation rules run the ordinary ShapeSheet functions for rounding, powers,
+      logarithms, trigonometry, bits and text, and OnLayer of a page gives the error Visio 16 gave.
+      Evidence: `src/core/visio/validation-check.test.ts`.
 
 ### Editing and behaviour
 
@@ -4518,6 +4710,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`edit-master-instance-group.ts`, `edit-instance-connectors.ts`, `edit-instance-group.test.ts`,
       `edit-master-instance-picture.test.ts`, `edit-master-instance-multiroot.test.ts`,
       `edit-connector-random.test.ts`).
+
+- [x] **P2** Change Position Type on the Org Chart tab turns a position into another of the four
+      Belt types in its place, keeping all it holds. Evidence:
+      `src/core/visio/ui/org-chart-belt.test.ts`, `src/ui/src/visio/ribbon-org-chart.test.ts`,
+      `e2e/visio/org-chart.spec.ts`.
+
+- [x] **P1** A batch of edits may delete a group among other edits, run as several transactions
+      within the time of one. Evidence: `src/core/visio/edit-delete-runs.test.ts`.
+
+- [x] **P1** Lines and connectors with a free end can be grouped and move and turn with the group,
+      and stencil shapes leave a turned or flipped group with their pin, angle and flips on the
+      page. Resizing a group that holds such a line is still refused. Evidence:
+      `src/core/visio/edit-group-free-ends.test.ts`, `src/core/visio/ui/shape-group.test.ts`.
 
 ### Ribbon
 
