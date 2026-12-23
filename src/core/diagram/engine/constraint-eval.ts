@@ -92,7 +92,7 @@ function axisValue(node: EngineNode, keys: AxisKeys, want: keyof AxisKeys): numb
 		} else if (center !== undefined && end !== undefined) {
 			size = (end - center) * 2;
 		} else {
-			size = keys.size === 'w' ? node.box?.w : node.box?.h;
+			size = (keys.size === 'w' ? node.box?.w : node.box?.h) ?? node.maxValues.get(keys.size);
 		}
 	}
 	if (want === 'size') {

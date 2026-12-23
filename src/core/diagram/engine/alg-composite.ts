@@ -6,9 +6,10 @@
  * defaults to the origin.
  */
 
+import { compositeRatio } from './composite-ratio';
 import type { Box, EngineNode } from './engine-node';
 import { evaluateWithReference } from './layout-driver';
-import { preferredSize } from './preferred-size';
+import { applySelfSizeConstraints, preferredSize } from './preferred-size';
 
 function resolveAxis(
 	values: Map<string, number>,
@@ -99,8 +100,8 @@ function alignStart(free: number, align: string | undefined, start: string, end:
  * aligned by `horzAlign`/`vertAlign` (centred by default).
  */
 export function compositeFrame(node: EngineNode, box: Box): Box {
-	const ratio = Number(node.alg.params.ar);
-	if (!Number.isFinite(ratio) || ratio <= 0 || box.w <= 0 || box.h <= 0) {
+	const ratio = compositeRatio(node);
+	if (ratio === undefined || box.w <= 0 || box.h <= 0) {
 		return box;
 	}
 	const w = Math.min(box.w, box.h * ratio);
@@ -122,8 +123,103 @@ export function arrangeComposite(node: EngineNode): void {
 	if (frame !== box) {
 		evaluateWithReference(node, frame.w, frame.h);
 	}
-	compositeChildBoxes(node, frame);
+	if (learnBounds(node)) {
+		evaluateWithReference(node, frame.w, frame.h);
+	}
+	placeChildren(node, frame);
+	if (!node.parent) {
+		shrinkToFrame(node, frame);
+	}
 	alignChildren(node, frame);
+}
+
+/**
+ * Place the children, twice where one is bounded by the size of another that no constraint gives:
+ * that size is only known once it is placed ("Circular Picture Callout"'s `w gte 2 x h`).
+ */
+function placeChildren(node: EngineNode, frame: Box): void {
+	compositeChildBoxes(node, frame);
+	const bounded = node.constraints.some(
+		({ for: target, op, refFor, refType }) =>
+			target !== 'self' &&
+			(op === 'gte' || op === 'lte') &&
+			refFor === 'ch' &&
+			(refType === 'w' || refType === 'h'),
+	);
+	if (bounded) {
+		evaluateWithReference(node, frame.w, frame.h);
+		compositeChildBoxes(node, frame);
+	}
+}
+
+/** Read the children's own size bounds, which a sibling placed after one depends on. */
+function learnBounds(node: EngineNode): boolean {
+	let learned = false;
+	for (const child of node.children) {
+		if (child.constraints.some((entry) => entry.for === 'self' && entry.op === 'lte')) {
+			const before = child.maxValues.size;
+			applySelfSizeConstraints(child);
+			learned ||= child.maxValues.size > before;
+		}
+	}
+	return learned;
+}
+
+const MAX_SHRINKS = 8;
+
+/**
+ * A whole diagram that comes out larger than its frame is laid out for a smaller one until it fits:
+ * "Circular Picture Callout" asks for twice its height in width, and is cached 650 x 325pt in a
+ * 650 x 400pt frame.
+ */
+function shrinkToFrame(node: EngineNode, frame: Box): void {
+	let scale = 1;
+	let last = Infinity;
+	for (let i = 0; i < MAX_SHRINKS; i++) {
+		const bounds = childBounds(node, drawsSomething);
+		const over = bounds ? Math.max(bounds.w / frame.w, bounds.h / frame.h) : 0;
+		if (!(over > 1.001) || !(over < last - 1e-6)) {
+			return;
+		}
+		last = over;
+		scale /= over;
+		// The bounds follow the reference, so they are read again rather than kept from the full size.
+		for (const child of node.children) {
+			child.minValues.clear();
+			child.maxValues.clear();
+			delete child.box;
+		}
+		const [w, h] = [frame.w * scale, frame.h * scale];
+		evaluateWithReference(node, w, h);
+		if (learnBounds(node)) {
+			evaluateWithReference(node, w, h);
+		}
+		placeChildren(node, { x: frame.x, y: frame.y, w, h });
+	}
+}
+
+/** Not a spacer or an anchor point, which may lie anywhere, nor a connector, placed later. */
+const drawsSomething = ({ alg, shape }: EngineNode): boolean =>
+	alg.type !== 'conn' &&
+	(alg.type !== 'sp' || Boolean(shape?.type && shape.type !== 'none' && !shape.hideGeom));
+
+/** The upright box around `node`'s placed children, or those of them that `counts` takes. */
+function childBounds(
+	node: EngineNode,
+	counts: (child: EngineNode) => boolean = () => true,
+): Box | undefined {
+	const boxes = node.children.flatMap((child) => (child.box && counts(child) ? [child.box] : []));
+	if (boxes.length === 0) {
+		return undefined;
+	}
+	const x = Math.min(...boxes.map((b) => b.x));
+	const y = Math.min(...boxes.map((b) => b.y));
+	return {
+		x,
+		y,
+		w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+		h: Math.max(...boxes.map((b) => b.y + b.h)) - y,
+	};
 }
 
 /**
@@ -131,25 +227,23 @@ export function arrangeComposite(node: EngineNode): void {
  * `vertAlign` (centred by default; `none` leaves the constraint positions).
  */
 function alignChildren(node: EngineNode, frame: Box): void {
-	const boxes = node.children.map((child) => child.box).filter((b): b is Box => Boolean(b));
-	if (boxes.length === 0) {
+	const bounds = childBounds(node);
+	if (!bounds) {
 		return;
 	}
-	const left = Math.min(...boxes.map((b) => b.x));
-	const top = Math.min(...boxes.map((b) => b.y));
-	const right = Math.max(...boxes.map((b) => b.x + b.w));
-	const bottom = Math.max(...boxes.map((b) => b.y + b.h));
 	const horz = node.alg.params.horzAlign;
 	const vert = node.alg.params.vertAlign;
 	const dx =
-		horz === 'none' ? 0 : frame.x + alignStart(frame.w - (right - left), horz, 'l', 'r') - left;
+		horz === 'none' ? 0 : frame.x + alignStart(frame.w - bounds.w, horz, 'l', 'r') - bounds.x;
 	const dy =
-		vert === 'none' ? 0 : frame.y + alignStart(frame.h - (bottom - top), vert, 't', 'b') - top;
+		vert === 'none' ? 0 : frame.y + alignStart(frame.h - bounds.h, vert, 't', 'b') - bounds.y;
 	if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) {
 		return;
 	}
-	for (const b of boxes) {
-		b.x += dx;
-		b.y += dy;
+	for (const { box } of node.children) {
+		if (box) {
+			box.x += dx;
+			box.y += dy;
+		}
 	}
 }

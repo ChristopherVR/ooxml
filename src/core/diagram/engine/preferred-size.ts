@@ -7,6 +7,7 @@
 
 import { applyConstraint, fontAssigned } from './constraint-eval';
 import type { EngineNode } from './engine-node';
+import type { LdConstraint } from './layout-def-types';
 import { grownSize } from './text-grow';
 
 const SIZE_TYPES = new Set(['w', 'h']);
@@ -58,8 +59,44 @@ export function applySelfSizeConstraints(node: EngineNode): void {
 		if (literal && fontAssigned.has(node, constraint.type)) {
 			continue;
 		}
+		if (literal && (runAssigned(node, constraint) || isOpenBound(node, constraint))) {
+			continue;
+		}
 		applyConstraint(node, constraint);
 	}
+}
+
+/**
+ * Whether the run `node` is an item of sizes it, which a literal default yields to: "Vertical
+ * Chevron List"'s `sp` is 37.5mm by itself, but a step back of 14.88mm in its list.
+ */
+function runAssigned(node: EngineNode, { type }: LdConstraint): boolean {
+	const run = node.parent;
+	return (
+		run?.alg.type === 'lin' &&
+		run.constraints.some(
+			(entry) =>
+				entry.type === type &&
+				entry.for === 'ch' &&
+				entry.forName === node.name &&
+				(entry.op === 'none' || entry.op === 'equ') &&
+				(entry.refType !== 'none' || entry.hasVal),
+		)
+	);
+}
+
+/**
+ * A size declared without a value beside an upper bound is that bound, not zero: "Horizontal
+ * Action List"'s `parTx` declares a bare `h` and `h lte 0.3 x w`, and is cached 0.3 x as tall as
+ * wide.
+ */
+function isOpenBound(node: EngineNode, constraint: LdConstraint): boolean {
+	return (
+		!constraint.hasVal &&
+		node.constraints.some(
+			(entry) => entry.type === constraint.type && entry.for === 'self' && entry.op === 'lte',
+		)
+	);
 }
 
 function clamp(node: EngineNode, type: string, value: number): number {

@@ -12,15 +12,15 @@
 
 import type { Box, EngineNode } from './engine-node';
 import { evaluateWithReference } from './layout-driver';
+import {
+	runItemSize,
+	runSpan,
+	scaleLiteralLengths,
+	withinInherited,
+	type RunMeasure as Measure,
+} from './linear-run';
 import { preferredSize } from './preferred-size';
 import type { Size } from './preferred-size';
-
-interface Measure {
-	sizes: Size[];
-	total: number;
-	cross: number;
-	spacing: number;
-}
 
 /**
  * `uniform` scales both reference axes: "Process List"'s header is `4 x`
@@ -38,21 +38,24 @@ function measure(
 	const refW = horizontal || uniform ? box.w * scale : box.w;
 	const refH = !horizontal || uniform ? box.h * scale : box.h;
 	evaluateWithReference(node, refW, refH);
+	scaleLiteralLengths(node, horizontal, scale);
+	const across = horizontal ? box.h : box.w;
 	const sizes = node.children.map((child) =>
-		boundedSize(
+		runItemSize(
 			child,
-			preferredSize(child, horizontal ? { w: 0, h: refH } : { w: refW, h: 0 }),
+			boundedSize(
+				child,
+				preferredSize(child, horizontal ? { w: 0, h: refH } : { w: refW, h: 0 }),
+				horizontal,
+			),
 			horizontal,
+			across,
 		),
 	);
 	const spacing = node.values.get('sibSp') ?? 0;
-	let total = spacing * Math.max(0, sizes.length - 1);
-	let cross = 0;
-	for (const size of sizes) {
-		total += horizontal ? size.w : size.h;
-		cross = Math.max(cross, horizontal ? size.h : size.w);
-	}
-	return { sizes, total, cross, spacing };
+	const cross = Math.max(0, ...sizes.map((size) => (horizontal ? size.h : size.w)));
+	const lengths = sizes.map((size) => (horizontal ? size.w : size.h));
+	return { sizes, ...runSpan(lengths, spacing), cross, spacing };
 }
 
 /**
@@ -145,14 +148,18 @@ export function fitLinear(node: EngineNode, box: Box, horizontal: boolean): Meas
 		current = next;
 	}
 	// Only a run the flow reference left clearly too long (the loop above
-	// stops within 0.001% of an exact fit).
-	if (current.total > along * 1.001) {
+	// stops within 0.001% of an exact fit), or a whole diagram wider than its
+	// frame: "Chevron List"'s rows are sized by the column's width, which the
+	// height reference does not reach, and the widest one fills the frame.
+	const tooThick = !node.parent && across > 0 && current.cross > across * 1.001;
+	if (current.total > along * 1.001 || tooThick) {
 		const uniform = fitUniform(node, box, horizontal, current);
 		if (uniform) {
-			return uniform;
+			return withinInherited(node, box, horizontal, uniform);
 		}
 	}
-	return refineAlong(node, box, horizontal, scale, current, full, crossLimited);
+	const refined = refineAlong(node, box, horizontal, scale, current, full, crossLimited);
+	return withinInherited(node, box, horizontal, refined);
 }
 
 /** Shrink both reference axes until a run the flow reference cannot shorten fits. */
@@ -163,20 +170,25 @@ function fitUniform(
 	stuck: Measure,
 ): Measure | undefined {
 	const along = horizontal ? box.w : box.h;
-	let scale = 1;
-	let current = measure(node, box, horizontal, 1, true);
-	for (let iteration = 0; iteration < 12 && current.total > along + 1e-3; iteration++) {
-		const next = measure(node, box, horizontal, scale * (along / current.total), true);
-		if (next.total >= current.total - 1e-6) {
-			break;
-		}
-		scale *= along / current.total;
-		current = next;
-	}
-	if (current.total >= stuck.total - 1e-6) {
+	const across = horizontal ? box.h : box.w;
+	if (!(along > 0)) {
 		return undefined;
 	}
-	return current;
+	// Only a whole diagram is also held to its thickness (see `fitLinear`).
+	const overrun = ({ total, cross }: Measure): number =>
+		Math.max(total / along, !node.parent && across > 0 ? cross / across : 0);
+	let scale = 1;
+	let current = measure(node, box, horizontal, 1, true);
+	for (let iteration = 0; iteration < 12 && overrun(current) > 1 + 1e-5; iteration++) {
+		const factor = 1 / overrun(current);
+		const next = measure(node, box, horizontal, scale * factor, true);
+		if (overrun(next) >= overrun(current) - 1e-9) {
+			break;
+		}
+		scale *= factor;
+		current = next;
+	}
+	return overrun(current) < overrun(stuck) - 1e-9 ? current : undefined;
 }
 
 /**
@@ -255,7 +267,7 @@ export function arrangeLinear(node: EngineNode): void {
 	const bandOffset = horizontal
 		? alignOffset(across - band, params.vertAlign, 't', 'b')
 		: alignOffset(across - band, params.horzAlign, 'l', 'r');
-	let cursor = groupOffset;
+	let cursor = groupOffset + fitted.lead;
 	node.children.forEach((child, index) => {
 		const size = fitted.sizes[index]!;
 		const length = horizontal ? size.w : size.h;
