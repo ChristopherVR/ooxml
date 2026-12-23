@@ -226,6 +226,48 @@ describe('the number of a list made in a room', () => {
 		}
 	});
 
+	/** The numbers that the text of the saved file names. */
+	async function inFile(editor: DocxEditorElement): Promise<number[]> {
+		const zip = await JSZip.loadAsync(await editor.saveBytes({ copy: true }));
+		const text = await zip.file('word/document.xml')!.async('string');
+		return [...text.matchAll(/<w:numId w:val="(\d+)"/g)].map(([, id]) => Number(id));
+	}
+
+	it('is not that of a list which an earlier version made and nobody else knows', async () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		// That version gives a list the next free number, and only its own editor the definition.
+		const { doc, tr } = viewOf(b).state;
+		const theirs = doc.firstChild!.type.create({ id: '', numId: 1, ilvl: 0 });
+		viewOf(b).dispatch(tr.insert(doc.content.size, theirs));
+		makeList(a, 'number');
+		await Promise.resolve();
+		for (const editor of [a, b, join('Eve')]) {
+			expect(numbersOf(editor.documentModel!)).toMatchObject({ text: [1, 0], lists: ['1'] });
+			expect(await inFile(editor)).toEqual([1, 0]);
+		}
+	});
+
+	it('is not one that the text of the file names without a definition', async () => {
+		const zip = new JSZip();
+		const numbered = '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>';
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>One</w:t></w:r></w:p><w:p>${numbered}<w:r><w:t>Two</w:t></w:r></w:p></w:body></w:document>`,
+		);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const [first, second] = [await loadDocx(bytes), await loadDocx(bytes)];
+		const join = room();
+		const a = join('Ada', true, (editor) => editor.setLoadedDocument(first));
+		const b = join('Bob', false, (editor) => editor.setLoadedDocument(second));
+		makeList(a, 'number');
+		await Promise.resolve();
+		for (const editor of [a, b]) {
+			expect(numbersOf(editor.documentModel!)).toMatchObject({ text: [2, 1], lists: ['2'] });
+			expect(await inFile(editor)).toEqual([2, 1]);
+		}
+	});
+
 	it('goes back into the document as the list it was, once the room is left', () => {
 		const join = room();
 		const a = join('Ada', true);

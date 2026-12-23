@@ -7,7 +7,7 @@ import type { DocumentModel } from '../model';
 import { newNumId } from '../numbering-editing';
 import type { NumberingCatalog, NumDefinition } from '../numbering-model';
 import { sharedNumbering, type ListSource } from './definition';
-import { isInFile, isRoomList } from './file-lists';
+import { isInFile, isRoomList, undefinedListsOf } from './file-lists';
 import { replacing, withNumbers, type Numbers } from './walk';
 
 /** The largest number to count on from: a file can have any, and Word stays far below. */
@@ -34,16 +34,19 @@ interface Saved extends Numbers {
 
 /** `catalog` as a file has it: small numbers for the lists of a room, and for their definitions. */
 function savedNumbers(catalog: NumberingCatalog | undefined, file: ListSource | undefined): Saved {
-	const inFile = file?.numberingCatalog;
 	const ofRoom = (id: string) => isRoomList(file, id);
+	const undefinedInFile = undefinedListsOf(file);
 	const numbers = new Map<string, string>();
 	return {
 		file,
-		catalog: catalog && withSmallNumbers(catalog, inFile, ofRoom, numbers),
-		// One that nobody defined is no list: 0 says so in a file, and it shows no marks here either.
+		catalog: catalog && withSmallNumbers(catalog, file, ofRoom, numbers),
+		// One that nobody defined shows no marks here, but in a file its number can be that of another
+		// list: 0 says there that it is none. Only what the file had stays as it was, and no list of a
+		// room gets its number.
 		numberOf(numId) {
 			const id = String(numId);
-			return ofRoom(id) ? Number(numbers.get(id) ?? 0) : numId;
+			if (ofRoom(id)) return Number(numbers.get(id) ?? 0);
+			return Object.hasOwn(catalog?.nums ?? {}, id) || undefinedInFile.has(id) ? numId : 0;
 		},
 		done: new WeakMap(),
 	};
@@ -51,7 +54,7 @@ function savedNumbers(catalog: NumberingCatalog | undefined, file: ListSource | 
 
 function withSmallNumbers(
 	catalog: NumberingCatalog,
-	inFile: NumberingCatalog | undefined,
+	file: ListSource | undefined,
 	ofRoom: (id: string) => boolean,
 	/** Gets the number of each list of the room. */
 	numbers: Map<string, string>,
@@ -59,11 +62,9 @@ function withSmallNumbers(
 	const { shared, ...rest } = catalog;
 	const ids = Object.keys(catalog.nums).sort((a, b) => Number(a) - Number(b));
 	if (!shared && !ids.some(ofRoom)) return catalog;
-	const newNumber = freeNumbers(
-		ids.filter((id) => !ofRoom(id)),
-		1,
-	);
-	const definitions = new Map(Object.keys(inFile?.abstractNums ?? {}).map((id) => [id, id]));
+	const newNumber = freeNumbers([...ids.filter((id) => !ofRoom(id)), ...undefinedListsOf(file)], 1);
+	const inFile = Object.keys(file?.numberingCatalog?.abstractNums ?? {});
+	const definitions = new Map(inFile.map((id) => [id, id]));
 	const newDefinition = freeNumbers([...definitions.keys()], 0);
 	/** The definitions are numbered here as they came in, which is another order for everybody. */
 	const definitionOf = (id: string): string => {

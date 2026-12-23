@@ -112,6 +112,50 @@ describe('the numbers of a saved model', () => {
 		expect(saved!.runs).toBe(runs);
 	});
 
+	it('leave out a small number that nobody defined, which could become that of a list', () => {
+		const text = { formatRevision: { previousParagraphPropertiesXml: kept(4) } as never };
+		const model = document(catalogWith(EARLY), item(4, text), item(EARLY), item(3), item(0));
+		const saved = withSavedNumbers(model, file);
+		expect(saved.blocks.map(listOf)).toEqual([0, 4, 3, 0]);
+		expect((saved.blocks[0] as Paragraph).formatRevision!.previousParagraphPropertiesXml).toBe(
+			kept(0),
+		);
+		// Also while the room has no list.
+		const { numberingCatalog: _none, ...plain } = model;
+		expect(withSavedNumbers(plain, undefined).blocks.map(listOf)).toEqual([0, 0, 0, 0]);
+	});
+
+	it('are not one that the file names without a definition, which stays there', () => {
+		const opened = document(file.numberingCatalog, item(3), item(4), item(6));
+		const model = document(catalogWith(EARLY, LATE), ...(opened.blocks as Paragraph[]));
+		model.blocks.push(item(LATE), item(EARLY), item(5));
+		const saved = withSavedNumbers(model, opened);
+		expect(saved.blocks.map(listOf)).toEqual([3, 4, 6, 8, 7, 0]);
+		expect(Object.keys(saved.numberingCatalog!.nums)).toEqual(['3', '7', '8']);
+		// Whoever deleted that text has the same numbers.
+		const [, ...others] = model.blocks.slice(2);
+		expect(withSavedNumbers({ ...model, blocks: others }, opened).blocks.map(listOf)).toEqual([
+			8, 7, 0,
+		]);
+	});
+
+	it('leave the building blocks of the file and imported content alone, which have own lists', () => {
+		const entry = { name: 'A', gallery: 'docParts', category: 'General' };
+		const model: DocumentModel = {
+			...document(catalogWith(EARLY), item(EARLY)),
+			glossary: [
+				{ ...entry, blocks: [item(1)], loaded: true },
+				{ ...entry, name: 'B', blocks: [item(1), item(EARLY)] },
+			],
+			importedContent: [{ blocks: [item(1_000_000_000)] } as never],
+		};
+		const saved = withSavedNumbers(model, file);
+		expect(saved.glossary![0]).toBe(model.glossary![0]);
+		// Made here: its lists are those of the document.
+		expect(saved.glossary![1]!.blocks.map(listOf)).toEqual([0, 4]);
+		expect(saved.importedContent).toBe(model.importedContent);
+	});
+
 	it('leave the lists of a file alone, whatever their numbers', () => {
 		const own = fileWith(EARLY);
 		const model = document(own.numberingCatalog, item(EARLY));
