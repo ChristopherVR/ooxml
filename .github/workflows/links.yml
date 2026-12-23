@@ -30,8 +30,9 @@ jobs:
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # Rate limits and bot walls (npm, LinkedIn and the like) are not broken links.
+          # Nor is a slow answer: a timeout stays in the run's report but does not open an issue.
           args: >-
-            --no-progress --max-retries 3 --timeout 30
+            --no-progress --max-retries 3 --timeout 30 --accept-timeouts
             --accept '100..=103,200..=299,403,429'
             --exclude-path node_modules
             --exclude '^https://github\.com/ChristopherVR/ooxml/(compare|edit|new)/'
