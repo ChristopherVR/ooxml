@@ -122,9 +122,15 @@ Eine aktive Sitzung mit `role: 'viewer'` macht den Editor schreibgeschützt und 
 
 Der Viewer verwaltet `pptx:slides`, `pptx:assets` und `pptx:media` mit ihren verschachtelten Yjs-Typen. Der Raum überträgt eingebettete Bilder und Medien in `pptx:media` (bis zu 16 MiB pro Raum bzw. 128 KiB bei Peer-to-Peer). Für Master, Layouts und Design benötigen alle dieselbe Quell-PPTX. Verwenden Sie für Anwendungsdaten eigene Yjs-Schlüssel. Gleichen Sie vollständige Folien-Snapshots nicht im Host ab.
 
+Dateien, die während der Sitzung eingefügt werden, und alles, was ein aus einer anderen Präsentation eingefügtes Element mitbringt (etwa die Arbeitsmappe eines Diagramms), zählen zum selben Budget. Eine Datei, die nicht mehr passt, bleibt bei der Person, die sie hinzugefügt hat: Dort trägt die Folie die Warnung `COLLABORATION_MEDIA_UNSENT`, bei allen anderen `COLLABORATION_MEDIA_WITHHELD`, und der Viewer weist darauf hin. Beim Einfügen aus einer anderen Präsentation wird für alle weggelassen, was nicht passt, und der Hinweis nennt es. Mit `storeMedia` zählt nur, was der Raum selbst enthält: Eine Datei in Ihrem Speicher ist nur ein Verweis und kostet nichts, die Teile eines eingefügten Elements bleiben dagegen im Raum und werden nie an `storeMedia` übergeben.
+
 Prüfen Sie die Nachrichten- und Speicherlimits des Hosts anhand repräsentativer Präsentationen. Dazu gehören das initiale Dokument-Update und `Y.encodeStateAsUpdate(doc)` nach dem Bearbeiten. Die Dateigröße einer komprimierten PPTX ist nicht ihre Yjs-Snapshot-Größe: Das gemeinsame Schema trägt außerdem geparstes XML, Form- und Gruppenmetadaten sowie Asset-Nutzdaten. Allein das Auslagern von Bildern aus dem Dokument reicht möglicherweise nicht aus. Diese Sitzungs-API fügt kein Transport-Chunking hinzu und ändert keine Limits des Hosts.
 
 Sie ergänzt keine Anbindung an ein Kommentar-Backend, keine neue lokale Rückgängig-Implementierung und keine Synchronisation für jedes Feld auf Präsentationsebene. Prüfen Sie diese Abläufe separat, bevor Sie sie in einem kollaborativen Produkt anbieten. Ein erneutes Öffnen in nativem PowerPoint ist ebenfalls eine eigene Treueprüfung, getrennt davon, ob zwei Browser-Teilnehmer konvergieren.
+
+### Verschiedene Versionen in einem Raum {#mixed-versions}
+
+Aktualisieren Sie alle Teilnehmer, bevor zwischen Präsentationen eingefügt wird. Ein Bild, Diagramm, SmartArt, Clip oder eingebettetes Objekt, das aus einer anderen Präsentation eingefügt wurde, bringt seine eigenen Teile in den Raum mit. Version 3.0.0 kennt sie nicht: Ein Teilnehmer mit dieser Version kann nicht speichern, solange ein solches Element auf einer Folie liegt. Das Speichern funktioniert wieder, sobald das Element gelöscht ist oder der Teilnehmer die neue Version hat. Das gilt auch für einen Owner, dessen `onWriteBack` die Präsentation speichert; aktualisieren Sie diesen Client zuerst.
 
 ### Medien im Speicher des Hosts {#host-stored-media}
 

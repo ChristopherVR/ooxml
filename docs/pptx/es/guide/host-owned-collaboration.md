@@ -122,9 +122,15 @@ Una sesión activa con `role: 'viewer'` hace que el editor sea de solo lectura y
 
 El visor controla `pptx:slides`, `pptx:assets` y `pptx:media` y sus tipos Yjs anidados. La sala transfiere las imágenes y los medios incrustados mediante `pptx:media` (hasta 16 MiB por sala o 128 KiB en una sala entre pares). Proporcione a todos el mismo PPTX para los patrones, diseños y tema. Use claves Yjs separadas para datos de la aplicación. Evite conciliar instantáneas completas desde el host.
 
+Los archivos insertados durante la sesión, y lo que trae consigo un elemento pegado desde otra presentación (el libro de un gráfico, por ejemplo), cuentan para el mismo presupuesto. Un archivo que ya no cabe se queda con la persona que lo añadió: allí la diapositiva lleva el aviso `COLLABORATION_MEDIA_UNSENT`, y para los demás `COLLABORATION_MEDIA_WITHHELD`, y el visualizador lo indica. Al pegar desde otra presentación, lo que no cabe se omite para todos y el aviso lo nombra. Con `storeMedia` solo cuenta lo que contiene la propia sala: un archivo guardado en su almacenamiento es una referencia y no cuesta nada, pero las partes de un elemento pegado se quedan en la sala y nunca se entregan a `storeMedia`.
+
 Compruebe los límites de mensajes y de persistencia del host con presentaciones representativas, incluidas la actualización inicial del documento y `Y.encodeStateAsUpdate(doc)` tras editar. El tamaño de un archivo PPTX comprimido no es su tamaño de instantánea Yjs: el esquema compartido también transporta XML analizado, metadatos de formas y grupos y cargas de recursos. Mover las imágenes fuera del documento por sí solo puede no bastar. Esta API de sesión no añade fragmentación de transporte ni cambia los límites del host.
 
 No añade integración con un backend de comentarios, una implementación nueva de deshacer solo local, ni sincronización de cada campo de nivel de presentación. Valide esos flujos por separado antes de exponerlos en un producto colaborativo. Reabrir la presentación en PowerPoint nativo también es una comprobación de fidelidad distinta de la convergencia entre dos pares en el navegador.
+
+### Versiones distintas en una sala {#mixed-versions}
+
+Actualice a todos los participantes antes de que se pegue entre presentaciones. Una imagen, un gráfico, un SmartArt, un clip o un objeto incrustado que se pega desde otra presentación lleva sus propias partes a la sala. La versión 3.0.0 no las conoce: un participante que aún la tenga no puede guardar mientras haya un elemento así en una diapositiva. Podrá guardar de nuevo cuando se elimine el elemento o cuando tenga la versión nueva. Lo mismo vale para un owner cuyo `onWriteBack` almacena la presentación, así que actualice primero ese cliente.
 
 ### Medios en el almacenamiento del host {#host-stored-media}
 

@@ -209,6 +209,14 @@ The room carries the bytes of the pictures and media the slides embed (`pptx:med
 same source PPTX for the masters, layouts and theme. Other application data can occupy
 separate Yjs keys. Do not independently reconcile complete slide snapshots from the host.
 
+Files inserted during the session, and what an element pasted from another presentation brings
+along (a chart's workbook, for example), count against the same budget. A file that no longer fits
+stays with the person who added it: the slide carries a `COLLABORATION_MEDIA_UNSENT` warning there
+and `COLLABORATION_MEDIA_WITHHELD` for everyone else, and the viewer says so. A paste leaves out
+what does not fit for everyone, and its notice names it. With `storeMedia` only what the room itself
+holds counts: a file your storage keeps is a reference and costs nothing, but the parts of a pasted
+element stay in the room and are never handed to `storeMedia`.
+
 Check the host's message and persistence limits against representative decks, including
 the initial document update and `Y.encodeStateAsUpdate(doc)` after editing. A compressed
 PPTX file's size is not its Yjs snapshot size: the shared schema also carries parsed XML,
@@ -219,6 +227,15 @@ It does not add comments-backend integration, a new local-only undo implementati
 or synchronization for every deck-level field. Validate those workflows separately
 before exposing them in a collaborative product. A native PowerPoint reopen is also
 a separate fidelity check from two browser peers converging.
+
+### Mixed versions in one room {#mixed-versions}
+
+Update every participant before people paste between presentations. A picture, chart, SmartArt
+diagram, clip or embedded object pasted from another presentation carries its own parts in the
+room. Version 3.0.0 does not know them: a participant who still has it cannot save while such an
+element is on a slide. Saving works again once the element is deleted or that participant has the
+new version. The same goes for an owner whose `onWriteBack` stores the deck, so update that client
+first.
 
 ### Media in the host's storage {#host-stored-media}
 

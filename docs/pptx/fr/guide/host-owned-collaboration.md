@@ -122,9 +122,15 @@ Une session active avec `role: 'viewer'` rend l'éditeur en lecture seule et blo
 
 La visionneuse gère `pptx:slides`, `pptx:assets` et `pptx:media` et leurs types Yjs imbriqués. La salle transmet les images et médias incorporés par `pptx:media` (16 Mio par salle, ou 128 Kio en pair à pair). Fournissez le même PPTX source à tous pour les masques, les dispositions et le thème. Réservez des clés Yjs distinctes aux données de l’application. Évitez de réconcilier les instantanés complets depuis l’hôte.
 
+Les fichiers insérés pendant la session, et ce qu'apporte un élément collé depuis une autre présentation (le classeur d'un graphique, par exemple), comptent dans le même budget. Un fichier qui ne tient plus reste chez la personne qui l'a ajouté : la diapositive y porte l'avertissement `COLLABORATION_MEDIA_UNSENT`, et `COLLABORATION_MEDIA_WITHHELD` chez les autres, et la visionneuse le signale. Un collage depuis une autre présentation laisse de côté pour tous ce qui ne tient pas, et son avis le nomme. Avec `storeMedia`, seul compte ce que la salle contient elle-même : un fichier conservé dans votre stockage est une référence et ne coûte rien, mais les parties d'un élément collé restent dans la salle et ne sont jamais transmises à `storeMedia`.
+
 Vérifiez les limites de messages et de persistance de l'hôte sur des présentations représentatives, y compris la mise à jour initiale du document et `Y.encodeStateAsUpdate(doc)` après modification. La taille d'un fichier PPTX compressé n'est pas la taille de son instantané Yjs : le schéma partagé transporte aussi le XML analysé, les métadonnées de formes et de groupes et les charges utiles des ressources. Sortir les images du document ne suffit peut-être pas. Cette API de session n'ajoute ni découpage de transport ni modification des limites de l'hôte.
 
 Elle n'ajoute pas d'intégration au backend de commentaires, de nouvelle implémentation d'annulation locale seule, ni de synchronisation de chaque champ au niveau de la présentation. Validez séparément ces flux de travail avant de les exposer dans un produit collaboratif. Une réouverture native dans PowerPoint est aussi une vérification de fidélité distincte de la convergence entre deux pairs de navigateur.
+
+### Versions différentes dans une salle {#mixed-versions}
+
+Mettez à jour tous les participants avant que l'on colle d'une présentation à l'autre. Une image, un graphique, un SmartArt, un clip ou un objet incorporé collé depuis une autre présentation apporte ses propres parties dans la salle. La version 3.0.0 ne les connaît pas : un participant qui l'utilise encore ne peut pas enregistrer tant qu'un tel élément se trouve sur une diapositive. L'enregistrement fonctionne de nouveau une fois l'élément supprimé ou la nouvelle version installée. Il en va de même pour un owner dont `onWriteBack` stocke la présentation : mettez ce client à jour en premier.
 
 ### Médias dans le stockage de l'hôte {#host-stored-media}
 

@@ -341,8 +341,9 @@ Sessions start only when the user (or host) starts one.
   file sees the same deck.
   Each participant turns those bytes into its own `blob:` or `data:` URLs; no URL of one page is
   sent to another. A room holds at most 16 MiB of such files (128 KiB in a peer-to-peer room,
-  whose first message to a joiner must fit a WebRTC data channel); a larger one is left out and the
-  other participants are told it was too large to share. The media reader decodes base64 `data:`
+  whose first message to a joiner must fit a WebRTC data channel), files inserted during the session
+  and those of an element pasted from another presentation included; one that does not fit is left
+  out, and the participants are told it was too large to share. The media reader decodes base64 `data:`
   URLs directly. Node and Bun look up object URLs in local memory. Browsers read only `blob:`
   URLs matching the page's own origin and a single object ID, without credentials or redirects.
   Linked (external) pictures and media
@@ -355,7 +356,9 @@ Sessions start only when the user (or host) starts one.
   request of its own for this: where the files go is up to the host's functions. By default a failed
   `storeMedia` falls back to room bytes. With `storage: 'host-only'` in the core or `hostMedia` on a
   viewer's borrowed collaboration session, the edit is not published until host storage succeeds;
-  if it fails, new bytes do not fall back to the room. Existing room media remains readable.
+  if it fails, new bytes do not fall back to the room. Existing room media remains readable. What an
+  element pasted from another presentation brings along besides its pictures and clips, such as a
+  chart's workbook, is part of the slide and travels in the room in either case.
   Omit `hostMedia` to leave viewer-managed host storage off; detaching releases that viewer's
   callbacks without removing a separate policy installed by the host in the core.
 

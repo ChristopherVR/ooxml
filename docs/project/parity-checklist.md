@@ -2128,10 +2128,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       bindings. It now brings its pictures, charts with their workbook, diagrams, objects, clips,
       models and cell pictures, and the notice names what was left out (built 2026-12-23, tests not
       run; `src/core/pptx/core/carried/`). Still open: a slide link or zoom to a slide of the other
-      file, a clip over 100 MiB, the custom table styles and the theme of the other file, and the
-      click sound, which plays after the next open. Between two windows this needs a browser with
-      web custom clipboard formats (Chromium) and its permission to read the clipboard, carries
-      parts up to 16 MiB and no online video links; elsewhere the text or the picture is pasted.
+      file, a clip over 100 MiB, workbooks and the original parts of an element over about 12 MiB,
+      the custom table styles and the theme of the other file, and the click sound, which plays
+      after the next open. In a shared session what does not fit the room's file budget stays
+      behind too, and a person on version 3.0.0 cannot save while a pasted picture, chart or
+      object is on a slide.
       The Paste button of the ribbon reads only the viewer's own clipboard. Slides copied inside
       the slide sorter are forgotten when another file is opened.
 
@@ -2146,6 +2147,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
       `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for
       a slide whose background is a linked picture is not saved.
+
+- [ ] **P3** A PowerPoint element copied in one browser window or tab and pasted in another arrives
+      as its text or its picture. Bringing the element itself needs: an option for the host that
+      turns it off, no file paths in what is copied, a chart's workbook written once, the bounds and
+      type checks that content of a shared room gets (any page can write the clipboard), the newer
+      copy winning over what the viewer copied earlier, and an entry in `PRIVACY.md`.
+
+- [ ] **P2** Values that arrive from a shared PowerPoint room are checked by type, address and depth,
+      but numbers have no range yet (`editor/render/collaboration-remote-values.ts`). Also, the files
+      of an element that was deleted stay in the room as text and keep counting against its file
+      budget.
 
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
       gives the pasted notes that deck's notes master, since a presentation has one
