@@ -6,6 +6,7 @@ import type { PptxSmartArtData } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { registerPptxWebControls } from '../../../../../../src/ui/src/pptx/web-components';
+import { LoadContentService } from './load-content.service';
 import { SmartArtPropertiesComponent } from './smart-art-properties.component';
 
 beforeAll(() => {
@@ -22,10 +23,13 @@ const smartArtData: PptxSmartArtData = {
 	],
 };
 
-function mount(inputs: Record<string, unknown>) {
+function mount(inputs: Record<string, unknown>, theme?: Record<string, string>) {
 	TestBed.configureTestingModule({
 		imports: [SmartArtPropertiesComponent],
-		providers: [provideTranslateService({ fallbackLang: 'en' })],
+		providers: [
+			provideTranslateService({ fallbackLang: 'en' }),
+			{ provide: LoadContentService, useValue: { themeColorMap: () => theme } },
+		],
 	});
 	// The Vitest JIT build does not wire signal inputs, so declare them and hand each
 	// field a plain signal.
@@ -69,6 +73,15 @@ describe('smartArtPropertiesComponent (angular)', () => {
 		inputs()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
 		expect(emitted).toHaveLength(1);
 		expect(emitted[0]!.nodes.find((node) => node.id === 'b')?.parentId).toBe('a');
+	});
+
+	it("gives a diagram made here the deck's light colour on a layout switch", () => {
+		const { fixture, emitted } = mount({ smartArtData, canEdit: true }, { lt1: '#1E1E1E' });
+		const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+			'.pptx-sa-props__layouts button',
+		);
+		[...buttons].find((button) => /cycle/iu.test(button.title + button.textContent))!.click();
+		expect(emitted[0]).toMatchObject({ resolvedLayoutType: 'cycle', themeLightColor: '#1E1E1E' });
 	});
 
 	it('is read-only without edit rights', () => {

@@ -72,6 +72,14 @@ describe('useSmartArtEditing', () => {
 		expect(next.nodes).toHaveLength(3);
 	});
 
+	it("switchLayout gives a diagram made here the deck's light colour", () => {
+		const { computed: data } = dataRef(baseData());
+		const apply = vi.fn();
+		const themeColorMap = ref({ lt1: '#1E1E1E' });
+		useSmartArtEditing({ smartArtData: data, apply, themeColorMap }).switchLayout('cycle');
+		expect(patchData(apply.mock.calls[0][0]).themeLightColor).toBe('#1E1E1E');
+	});
+
 	it('switchLayout drops the previous layout definition so the new layout is drawn', () => {
 		const { computed: data } = dataRef(
 			baseData({

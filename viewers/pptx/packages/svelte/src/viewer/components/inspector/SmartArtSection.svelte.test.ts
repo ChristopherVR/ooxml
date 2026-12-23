@@ -1,4 +1,9 @@
-import type { PptxElement, PptxSmartArtData, SmartArtPptxElement } from 'pptx-viewer-core';
+import type {
+	PptxElement,
+	PptxSmartArtData,
+	PptxTheme,
+	SmartArtPptxElement,
+} from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -98,6 +103,14 @@ describe('smartArtSection structural reflow', () => {
 		const shapes = currentData(editor)?.drawingShapes ?? [];
 		expect(shapes).toHaveLength(2);
 		expect(shapes[0]?.id).toBe('reflow-cycle-n1');
+	});
+
+	it("gives a diagram made here the deck's light colour on a layout switch", () => {
+		const { editor, target } = render();
+		editor.theme = { colorScheme: { lt1: '#1E1E1E' } } as PptxTheme;
+		target.querySelector<HTMLButtonElement>('[data-testid="smartart-layout-cycle"]')?.click();
+		flushSync();
+		expect(currentData(editor)?.themeLightColor).toMatch(/^#?1E1E1E$/u);
 	});
 
 	it('leaves an intact cached drawing alone on a node-text edit', () => {

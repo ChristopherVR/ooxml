@@ -55,11 +55,16 @@ export function setStyle(data: PptxSmartArtData, style: SmartArtStyle): PptxSmar
 
 /**
  * Switch the diagram to a new layout, preserving node data and connections.
- * Returns the original data unchanged when the target equals the current layout.
+ * Returns the original data unchanged when the target equals the current layout. `theme` is the
+ * deck's colours, for a diagram that has none of its own yet.
  */
-export function setLayout(data: PptxSmartArtData, layout: SmartArtLayoutType): PptxSmartArtData {
+export function setLayout(
+	data: PptxSmartArtData,
+	layout: SmartArtLayoutType,
+	theme?: Record<string, string>,
+): PptxSmartArtData {
 	if (currentLayout(data) === layout) {
 		return data;
 	}
-	return switchSmartArtLayoutData(data, layout);
+	return switchSmartArtLayoutData(data, layout, theme);
 }

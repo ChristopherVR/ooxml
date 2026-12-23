@@ -18,6 +18,7 @@ vi.mock<typeof import('../../i18n/use-translation')>(import('../../i18n/use-tran
 }));
 
 const { SmartArtPropertiesPanel } = await import('./SmartArtPropertiesPanel');
+const { ThemeColorMapProvider } = await import('./ThemeColorMapContext');
 
 function render(el: React.ReactElement): string {
 	return renderToStaticMarkup(el);
@@ -43,7 +44,7 @@ afterEach(() => {
 	}
 });
 
-function mount(data: PptxSmartArtData, canEdit = true) {
+function mount(data: PptxSmartArtData, canEdit = true, theme?: Record<string, string>) {
 	const onUpdateElement = vi.fn<(updates: Partial<PptxElement>) => void>();
 	const target = document.createElement('div');
 	document.body.append(target);
@@ -51,11 +52,13 @@ function mount(data: PptxSmartArtData, canEdit = true) {
 	mounted.push({ root, target });
 	act(() =>
 		root.render(
-			<SmartArtPropertiesPanel
-				smartArtData={data}
-				canEdit={canEdit}
-				onUpdateElement={onUpdateElement}
-			/>,
+			<ThemeColorMapProvider value={theme}>
+				<SmartArtPropertiesPanel
+					smartArtData={data}
+					canEdit={canEdit}
+					onUpdateElement={onUpdateElement}
+				/>
+			</ThemeColorMapProvider>,
 		),
 	);
 	const pane = target.querySelector('pptx-ui-smartart-text-pane')!;
@@ -64,6 +67,17 @@ function mount(data: PptxSmartArtData, canEdit = true) {
 	];
 	return { onUpdateElement, pane, inputs, target };
 }
+
+describe('smartArtPropertiesPanel - layout', () => {
+	it("gives a diagram made here the deck's light colour", () => {
+		const { onUpdateElement, target } = mount(listData(2), true, { lt1: '#1E1E1E' });
+		const button = target.querySelector<HTMLButtonElement>('[data-testid="smartart-layout-cycle"]');
+		act(() => button!.click());
+		expect(onUpdateElement.mock.lastCall?.[0]).toMatchObject({
+			smartArtData: { resolvedLayoutType: 'cycle', themeLightColor: '#1E1E1E' },
+		});
+	});
+});
 
 describe('smartArtPropertiesPanel - shared text pane', () => {
 	it('wraps the panel in a labelled group and feeds the pane the nodes', () => {

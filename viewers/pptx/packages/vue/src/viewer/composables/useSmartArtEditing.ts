@@ -12,7 +12,7 @@ import type {
 	SmartArtStyle,
 } from 'pptx-viewer-core';
 import { computed } from 'vue';
-import type { ComputedRef } from 'vue';
+import type { ComputedRef, Ref } from 'vue';
 
 /**
  * useSmartArtEditing: editing logic for the Vue SmartArt inspector panel,
@@ -40,6 +40,8 @@ export interface UseSmartArtEditingInput {
 	 */
 	elementId?: string;
 	box?: ComputedRef<BoundingBox | undefined>;
+	/** The deck's theme colours, for a diagram that has none of its own yet. */
+	themeColorMap?: Readonly<Ref<Record<string, string> | undefined>> | undefined;
 }
 
 export interface SmartArtEditingApi {
@@ -107,7 +109,7 @@ export function useSmartArtEditing(input: UseSmartArtEditingInput): SmartArtEdit
 		}
 		// Cleared fields (the old layoutDefinition, drawingShapes) must be forwarded
 		// too, or the old layout keeps driving the relayout.
-		patchData(smartArtLayoutSwitchPatch(smartArtData.value, layout));
+		patchData(smartArtLayoutSwitchPatch(smartArtData.value, layout, input.themeColorMap?.value));
 	}
 
 	return {

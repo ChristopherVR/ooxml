@@ -6,6 +6,7 @@ import React from 'react';
 import { useTranslation } from '../../i18n/use-translation';
 import { cn } from '../../utils';
 import { THUMB_COMPONENTS } from './smartart-layout-thumbnails';
+import { useThemeColorMap } from './ThemeColorMapContext';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                             */
@@ -53,6 +54,7 @@ export function SmartArtLayoutSwitcher({
 	onUpdateSmartArt,
 }: SmartArtLayoutSwitcherProps): React.ReactElement {
 	const { t } = useTranslation();
+	const themeColorMap = useThemeColorMap();
 	const currentLayout = smartArtData.resolvedLayoutType ?? 'list';
 
 	const handleLayoutSwitch = (newLayout: SmartArtLayoutType): void => {
@@ -62,7 +64,7 @@ export function SmartArtLayoutSwitcher({
 
 		// Cleared fields (the old layoutDefinition, drawingShapes) must be forwarded
 		// too, or the old layout keeps driving the relayout.
-		onUpdateSmartArt(smartArtLayoutSwitchPatch(smartArtData, newLayout));
+		onUpdateSmartArt(smartArtLayoutSwitchPatch(smartArtData, newLayout, themeColorMap));
 	};
 
 	return (

@@ -89,7 +89,11 @@ export interface InspectorActions {
 	setSmartArtColorScheme(scheme: string): void;
 }
 
-export function createInspectorActions(applyToSelected: ApplyToSelected): InspectorActions {
+export function createInspectorActions(
+	applyToSelected: ApplyToSelected,
+	/** The deck's theme colours, for a diagram that has none of its own yet. */
+	themeColorMap?: () => Record<string, string> | undefined,
+): InspectorActions {
 	return {
 		// Shared decides both what reads as "locked" and what the toggle writes,
 		// so the button's state can never drift from what the canvas enforces.
@@ -233,7 +237,9 @@ export function createInspectorActions(applyToSelected: ApplyToSelected): Inspec
 
 		replaceSmartArtData: (data) => applyToSelected((el) => smartArtPatch(el, () => data)),
 		setSmartArtLayout: (layout) =>
-			applyToSelected((el) => smartArtPatch(el, (data) => switchSmartArtLayoutData(data, layout))),
+			applyToSelected((el) =>
+				smartArtPatch(el, (data) => switchSmartArtLayoutData(data, layout, themeColorMap?.())),
+			),
 		setSmartArtColorScheme: (scheme) =>
 			applyToSelected((el) => smartArtPatch(el, (data) => setSmartArtInspectorColor(data, scheme))),
 	};

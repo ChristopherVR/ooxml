@@ -62,27 +62,41 @@ export function applySmartArtDataPatch(
 		: next;
 }
 
+type ThemeColors = Readonly<Record<string, string>>;
+
+/**
+ * The light colour of the deck's `theme` for a diagram that has none: one of the file gets it on
+ * load, one made here has no theme of its own yet. Its panels are drawn from it.
+ */
+function lightColorPatch(data: PptxSmartArtData, theme?: ThemeColors): Partial<PptxSmartArtData> {
+	const light = data.themeLightColor ?? theme?.lt1;
+	return light ? { themeLightColor: light } : {};
+}
+
 /**
  * The fields a layout switch changes, for a binding that sends a patch rather
  * than the whole data. A switch also CLEARS the previous layout's parsed
  * `layoutDefinition` and `presLayoutVars`; a patch that leaves them out keeps
  * them on the element, and the layout engine then runs the old definition ahead
  * of the new family (the diagram keeps its old arrangement or breaks).
- * `drawingShapes` is forwarded cleared so the shapes are rebuilt.
+ * `drawingShapes` is forwarded cleared so the shapes are rebuilt. `theme` is the deck's colours.
  */
 export function smartArtLayoutSwitchPatch(
 	data: PptxSmartArtData,
 	layout: SmartArtLayoutType,
+	theme?: ThemeColors,
 ): Partial<PptxSmartArtData> {
+	const light = lightColorPatch(data, theme);
 	const updated = switchSmartArtLayout(data, layout);
 	// A bare category used to leave no layout definition, so a coarse family renderer drew the
 	// diagram. Apply the family's own built-in layout so the real DiagramML engine lays it out.
 	const defaultId = smartArtBuiltinLayouts()?.defaultBuiltinSmartArtLayoutId(layout);
 	const builtin = defaultId ? builtinLayoutPatch(data, defaultId) : undefined;
 	if (builtin) {
-		return { ...builtin, resolvedLayoutType: layout, layoutType: layout };
+		return { ...builtin, ...light, resolvedLayoutType: layout, layoutType: layout };
 	}
 	return {
+		...light,
 		layoutType: updated.layoutType,
 		resolvedLayoutType: updated.resolvedLayoutType,
 		layout: updated.layout,
@@ -103,29 +117,29 @@ export function smartArtLayoutSwitchPatch(
 export function switchSmartArtLayoutData(
 	data: PptxSmartArtData,
 	layout: SmartArtLayoutType,
+	theme?: ThemeColors,
 ): PptxSmartArtData {
 	if ((data.resolvedLayoutType ?? 'list') === layout) {
 		return data;
 	}
-	return { ...data, ...smartArtLayoutSwitchPatch(data, layout) };
+	return { ...data, ...smartArtLayoutSwitchPatch(data, layout, theme) };
 }
 
 /**
- * The element patch for a SmartArt style / colour change, or null for a non-SmartArt. A diagram
- * made here has no theme of its own yet, so its light colour comes from the deck's `theme`.
+ * The element patch for a SmartArt style / colour change, or null for a non-SmartArt. `theme` is
+ * the deck's colours.
  */
 export function smartArtElementPatch(
 	element: PptxElement | null,
 	patch: Partial<PptxSmartArtData>,
-	theme?: Readonly<Record<string, string>>,
+	theme?: ThemeColors,
 ): { elementId: string; patch: Partial<PptxElement> } | null {
 	if (element?.type !== 'smartArt' || !element.smartArtData) {
 		return null;
 	}
-	const light = element.smartArtData.themeLightColor ?? theme?.lt1;
 	const smartArtData = applySmartArtDataPatch(
 		element.smartArtData,
-		{ ...patch, ...(light && { themeLightColor: light }) },
+		{ ...patch, ...lightColorPatch(element.smartArtData, theme) },
 		{ width: element.width, height: element.height },
 		element.id,
 	);
