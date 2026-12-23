@@ -1,7 +1,39 @@
 import { DRAW_STAGE } from '../render/draw-canvas';
 import { clientToSlidePoint } from '../render/edit-points/edit-points-dom';
-import { drawnTextBoxBounds } from '../render/editor-insert';
-import { insertLabel, type RibbonInsertState } from '../render/ribbon-insert-state';
+import { newDrawnTable } from '../render/drawn-table';
+import { drawnTextBoxBounds, type TextBoxBounds } from '../render/editor-insert';
+import {
+	insertLabel,
+	type InsertLabel,
+	type RibbonGraphicTarget,
+	type RibbonInsertState,
+} from '../render/ribbon-insert-state';
+
+/** What the rectangle becomes: a text box to type in, or a table of one cell. */
+type Drawn = 'textBox' | 'table';
+
+const KINDS: Record<Drawn, { control: string; hint: InsertLabel }> = {
+	textBox: {
+		control: 'insert.text.textBox',
+		hint: [
+			'pptx.insert.drawTextBoxHint',
+			'Drag on the slide to draw a text box. Press Esc to cancel.',
+		],
+	},
+	table: {
+		control: 'insert.tables.table',
+		hint: ['pptx.insert.drawTableHint', 'Drag on the slide to draw a table. Press Esc to cancel.'],
+	},
+};
+
+function insertion(
+	kind: Drawn,
+	target: RibbonGraphicTarget | undefined,
+): ((bounds: TextBoxBounds) => void) | undefined {
+	return kind === 'textBox'
+		? target?.insertTextBox
+		: target && ((bounds) => target.insert(newDrawnTable(bounds)));
+}
 
 /** A single pointer gesture. The host owns the actual undoable insertion. */
 export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsertState) {
@@ -12,18 +44,19 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 		session = undefined;
 	}
 
-	function start() {
+	function start(kind: Drawn = 'textBox') {
 		cancel();
 		const state = read();
 		const target = state.getGraphicTarget?.();
 		const slide = target?.slides[target.slideIndex];
 		const stage = host.closest('[data-pptx-editor-chrome]')?.querySelector<HTMLElement>(DRAW_STAGE);
-		if (!state.editable || !target?.insertTextBox || !slide || !stage) return;
+		if (!state.editable || !insertion(kind, target) || !target || !slide || !stage) return;
 		const { width, height } = target.canvasSize;
 		if (!(width > 0 && height > 0)) return;
 
 		const layer = doc.createElement('div');
-		layer.dataset.pptxDrawTextBox = '';
+		if (kind === 'table') layer.dataset.pptxDrawTable = '';
+		else layer.dataset.pptxDrawTextBox = '';
 		layer.style.cssText =
 			'position:absolute;inset:0;z-index:10000;cursor:crosshair;touch-action:none;user-select:none;pointer-events:auto';
 		const hint = doc.createElement('span');
@@ -36,10 +69,7 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 		preview.hidden = true;
 		layer.append(hint, preview);
 		stage.append(layer);
-		hint.textContent = insertLabel(state, [
-			'pptx.insert.drawTextBoxHint',
-			'Drag on the slide to draw a text box. Press Esc to cancel.',
-		]);
+		hint.textContent = insertLabel(state, KINDS[kind].hint);
 
 		const listeners = new AbortController();
 		const { signal } = listeners;
@@ -50,7 +80,7 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 				current?.slides[current.slideIndex] === slide &&
 				current.canvasSize.width === width &&
 				current.canvasSize.height === height
-				? current.insertTextBox
+				? insertion(kind, current)
 				: undefined;
 		};
 		session = {
@@ -66,11 +96,12 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 		let drag:
 			| { id: number; start: ReturnType<typeof point>; clientX: number; clientY: number }
 			| undefined;
+		const isTap = (event: PointerEvent) =>
+			!!drag && Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) < 3;
 		function bounds(event: PointerEvent) {
 			if (!drag || drag.id !== event.pointerId) return;
 			event.stopPropagation();
-			const tap = Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) < 3;
-			return drawnTextBoxBounds({ width, height }, drag.start, point(event), tap);
+			return drawnTextBoxBounds({ width, height }, drag.start, point(event), isTap(event));
 		}
 
 		layer.addEventListener(
@@ -108,7 +139,8 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 			(event) => {
 				const box = bounds(event);
 				if (!box) return;
-				const insert = live();
+				// A click gives a text box its usual size; a table needs its rectangle.
+				const insert = kind === 'table' && isTap(event) ? undefined : live();
 				cancel();
 				insert?.(box);
 			},
@@ -139,7 +171,7 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 					cancel();
 					host
 						.querySelector<HTMLButtonElement>(
-							'[data-ribbon-control="insert.text.textBox"] .trigger',
+							`[data-ribbon-control="${KINDS[kind].control}"] .trigger`,
 						)
 						?.focus();
 				} else if (event.key === 'Tab') cancel();

@@ -166,6 +166,31 @@ describe('Draw Text Box', () => {
 		});
 	});
 
+	it('draws a table of one cell the same way, but not from a click', () => {
+		const { host, target, insertTextBox } = setup();
+		const armTable = () => {
+			button(host, 'insert.tables.table').click();
+			host.querySelector<HTMLButtonElement>('[data-insert-item="drawTable"]')!.click();
+			const layer = document.querySelector<HTMLElement>('[data-pptx-draw-table]')!;
+			vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 400, 200));
+			return layer;
+		};
+		let layer = armTable();
+		fire(layer, 'pointerdown', 60, 60);
+		fire(layer, 'pointerup', 60, 60);
+		expect(layer.isConnected).toBe(false);
+		expect(target.insert).not.toHaveBeenCalled();
+		layer = armTable();
+		fire(layer, 'pointerdown', 210, 120);
+		fire(layer, 'pointerup', 60, 70);
+		expect(insertTextBox).not.toHaveBeenCalled();
+		expect(target.insert).toHaveBeenCalledOnce();
+		const [table] = target.insert.mock.calls[0]!;
+		expect(table).toMatchObject({ type: 'table', x: 100, y: 100, width: 300, height: 100 });
+		expect(table.id).toBeTruthy();
+		expect(table.tableData).toMatchObject({ columnWidths: [1], rows: [{ height: 100 }] });
+	});
+
 	it.each([
 		'escape',
 		'pointercancel',
@@ -286,10 +311,13 @@ describe('shared Insert view', () => {
 		const table = control(host, 'insert.tables.table');
 		button(host, 'insert.tables.table').click();
 		const draw = table.querySelector<HTMLButtonElement>('[data-insert-item="drawTable"]')!;
+		// Without a slide to draw on, and never a request to the host.
 		expect(draw.disabled).toBeTruthy();
-		expect(draw.title).toBe('Not available in this viewer yet.');
 		draw.click();
 		expect(requests).toHaveBeenCalledTimes(5);
+		const sheet = table.querySelector<HTMLButtonElement>('[data-insert-item="excelSpreadsheet"]')!;
+		expect(sheet.disabled).toBeTruthy();
+		expect(sheet.title).toBe('Not available in this viewer yet.');
 	});
 
 	it('sizes a table on the Table grid: hover shows the size, a click inserts it', () => {

@@ -204,6 +204,8 @@ export const translations: Record<string, string> = {
 		'Ajoute une action à l’objet sélectionné, par exemple un bouton qui renvoie à une autre diapositive.',
 	'pptx.insert.tip.comment': 'Ajoute un commentaire sur la diapositive.',
 	'pptx.insert.drawTextBox': 'Dessiner une zone de texte',
+	'pptx.insert.drawTableHint':
+		'Faites glisser sur la diapositive pour dessiner un tableau. Appuyez sur Échap pour annuler.',
 	'pptx.insert.drawTextBoxHint':
 		'Faites glisser sur la diapositive pour dessiner une zone de texte. Appuyez sur Échap pour annuler.',
 	'pptx.insert.tip.textBox': 'Ajoute une zone de texte à la diapositive.',

@@ -136,7 +136,7 @@ export const INSERT_GROUPS: readonly InsertGroupSpec[] = [
 						'Insert Table...',
 						command('table'),
 					),
-					entry('drawTable', 'pptx.insert.drawTable', 'Draw Table'),
+					entry('drawTable', 'pptx.insert.drawTable', 'Draw Table', { kind: 'drawTable' }),
 					entry('excelSpreadsheet', 'pptx.insert.excelSpreadsheet', 'Excel Spreadsheet'),
 				],
 			}),

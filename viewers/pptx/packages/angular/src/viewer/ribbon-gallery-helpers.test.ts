@@ -2,7 +2,7 @@ import { applyRibbonGalleryItem, createTableBorderPen } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { galleryContextFor } from './ribbon-gallery-helpers';
+import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
 import { TableBorderPenService } from './table-border-pen.service';
 
 const table = {
@@ -35,4 +35,16 @@ describe('galleryContextFor: colour and pen extras', () => {
 		expect(service.pen.get()).toMatchObject({ dash: 'solid', weight: 1, color: '#000000' });
 		expect(service.pen).toBe(service.pen);
 	});
+});
+
+it('adds the element a gallery made to the slide being edited', () => {
+	const addElement = vi.fn();
+	const editor = { updateElement: vi.fn(), addElement };
+	expect(
+		dispatchGalleryResult(
+			{ kind: 'insertElement', element: table },
+			{ editor, slideIndex: 2, themes: null },
+		),
+	).toBe(true);
+	expect(addElement).toHaveBeenCalledExactlyOnceWith(2, table);
 });

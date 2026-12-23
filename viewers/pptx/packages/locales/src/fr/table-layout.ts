@@ -55,7 +55,7 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.effects.cellBevel': 'Biseau de cellule',
 	'pptx.gallery.tableDesign.drawTable': 'Dessiner un tableau',
 	'pptx.gallery.tableDesign.drawTable.hint':
-		'Faites glisser sur le tableau pour dessiner des bordures, des lignes et des colonnes',
+		'Faites glisser sur le tableau pour dessiner des bordures, des lignes et des colonnes, ou à côté pour dessiner un nouveau tableau',
 	'pptx.gallery.tableDesign.eraser': 'Gomme',
 	'pptx.gallery.tableDesign.eraser.hint':
 		'Cliquez ou faites glisser le long d’un trait du tableau pour le supprimer',

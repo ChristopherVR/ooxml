@@ -70,7 +70,7 @@ export function galleryContextFor(
 /** What {@link dispatchGalleryResult} writes through. */
 export interface GalleryDispatchTargets {
 	editor: Pick<EditorStateService, 'updateElement'> &
-		Partial<Pick<EditorStateService, 'replaceElement'>>;
+		Partial<Pick<EditorStateService, 'replaceElement' | 'addElement'>>;
 	slideIndex: number;
 	themes: Pick<ViewerThemeGalleryService, 'applyThemeVariant'> | null;
 	/** The Design galleries' hover preview and their effect and background commits. */
@@ -119,6 +119,10 @@ export function dispatchGalleryResult(
 	}
 	if (result.kind === 'replaceElement') {
 		targets.editor.replaceElement?.(targets.slideIndex, result.elementId, result.elements);
+		return true;
+	}
+	if (result.kind === 'insertElement') {
+		targets.editor.addElement?.(targets.slideIndex, result.element);
 		return true;
 	}
 	if (result.kind === 'element') {

@@ -52,7 +52,8 @@ export const translations = {
 	'pptx.gallery.tableDesign.effects': '효과',
 	'pptx.gallery.tableDesign.effects.cellBevel': '셀 입체 효과',
 	'pptx.gallery.tableDesign.drawTable': '표 그리기',
-	'pptx.gallery.tableDesign.drawTable.hint': '표 위에서 끌어 셀 테두리, 행, 열을 그립니다',
+	'pptx.gallery.tableDesign.drawTable.hint':
+		'표 위에서 끌어 셀 테두리, 행, 열을 그리거나 표 옆에서 끌어 새 표를 그립니다',
 	'pptx.gallery.tableDesign.eraser': '지우개',
 	'pptx.gallery.tableDesign.eraser.hint': '표의 선을 클릭하거나 선을 따라 끌면 지워집니다',
 	'pptx.gallery.tableLayout.lockAspectRatio': '가로 세로 비율 고정',

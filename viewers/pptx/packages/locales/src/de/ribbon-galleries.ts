@@ -204,6 +204,8 @@ export const translations: Record<string, string> = {
 		'Fügt dem ausgewählten Objekt eine Aktion hinzu, zum Beispiel eine Schaltfläche, die zu einer anderen Folie springt.',
 	'pptx.insert.tip.comment': 'Fügt einen Kommentar zur Folie hinzu.',
 	'pptx.insert.drawTextBox': 'Textfeld zeichnen',
+	'pptx.insert.drawTableHint':
+		'Ziehen Sie auf der Folie, um eine Tabelle zu zeichnen. Drücken Sie Esc, um abzubrechen.',
 	'pptx.insert.drawTextBoxHint':
 		'Ziehen Sie auf der Folie, um ein Textfeld zu zeichnen. Drücken Sie Esc, um abzubrechen.',
 	'pptx.insert.tip.textBox': 'Fügt der Folie ein Textfeld hinzu.',

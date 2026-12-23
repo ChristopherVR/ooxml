@@ -198,6 +198,7 @@ export const translations = {
 	'pptx.insert.tip.action': '다른 슬라이드로 이동하는 단추처럼 선택한 개체에 실행을 추가합니다.',
 	'pptx.insert.tip.comment': '슬라이드에 대한 메모를 추가합니다.',
 	'pptx.insert.drawTextBox': '텍스트 상자 그리기',
+	'pptx.insert.drawTableHint': '슬라이드에서 끌어 표를 그립니다. 취소하려면 Esc 키를 누르세요.',
 	'pptx.insert.drawTextBoxHint':
 		'슬라이드에서 끌어 텍스트 상자를 그립니다. 취소하려면 Esc 키를 누르세요.',
 	'pptx.insert.tip.textBox': '슬라이드에 텍스트 상자를 추가합니다.',

@@ -53,6 +53,8 @@ export interface RibbonGallerySinks {
 	updateElement: (id: string, patch: Partial<PptxElement>) => void;
 	/** History-tracked element replacement (e.g. SmartArt Convert to Shapes). */
 	replaceElement?: (id: string, elements: PptxElement[]) => void;
+	/** Add an element on top of the active slide and select it (Draw Table beside a table). */
+	insertElement?: (element: PptxElement) => void;
 	/** Host command triggered by a gallery/command button (e.g. SmartArt Text Pane). */
 	onCommand?: (command: RibbonGalleryCommandId) => void;
 	/** Make these cells the table's cell selection (Table Layout > Select). */
@@ -87,6 +89,9 @@ export function dispatchRibbonGalleryResult(
 			return;
 		case 'replaceElement':
 			sinks.replaceElement?.(result.elementId, result.elements);
+			return;
+		case 'insertElement':
+			sinks.insertElement?.(result.element);
 			return;
 		case 'command':
 			sinks.onCommand?.(result.command);

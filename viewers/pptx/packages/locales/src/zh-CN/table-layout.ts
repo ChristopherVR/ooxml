@@ -53,7 +53,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.effects': '效果',
 	'pptx.gallery.tableDesign.effects.cellBevel': '单元格凹凸效果',
 	'pptx.gallery.tableDesign.drawTable': '绘制表格',
-	'pptx.gallery.tableDesign.drawTable.hint': '在表格上拖动以绘制单元格边框、行和列',
+	'pptx.gallery.tableDesign.drawTable.hint':
+		'在表格上拖动以绘制单元格边框、行和列，或在表格旁拖动以绘制新表格',
 	'pptx.gallery.tableDesign.eraser': '橡皮擦',
 	'pptx.gallery.tableDesign.eraser.hint': '单击表格线或沿线拖动即可将其删除',
 	'pptx.gallery.tableLayout.lockAspectRatio': '锁定纵横比',

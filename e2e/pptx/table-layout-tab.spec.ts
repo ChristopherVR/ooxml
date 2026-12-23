@@ -256,3 +256,37 @@ test('Table Design > Effects gives the table a shadow and a cell a bevel', async
 	await items.nth(1).click();
 	await expect.poll(frameShadow).toContain(drop);
 });
+
+test('Draw Table makes a new table beside the first, and from the Insert tab', async ({ page }) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	const slide = page.locator('[aria-roledescription="slide"]').first();
+	const tables = slide.locator('table');
+	const before = await tables.count();
+	const drag = async (from: [number, number], to: [number, number]) => {
+		const box = (await slide.boundingBox())!;
+		const at = ([x, y]: [number, number]) =>
+			[box.x + box.width * x, box.y + box.height * y] as const;
+		await page.mouse.move(...at(from));
+		await page.mouse.down();
+		await page.mouse.move(...at(to), { steps: 4 });
+		await page.mouse.up();
+	};
+	await page.locator('[data-ribbon-tab="insert"]').first().click();
+	await page.locator('[data-ribbon-control="insert.tables.table"] .trigger').first().click();
+	await page.locator('[data-insert-item="drawTable"]').first().click();
+	await drag([0.05, 0.86], [0.25, 0.96]);
+	await expect(tables).toHaveCount(before + 1);
+	await expect(tables.last().locator('td')).toHaveCount(1);
+	// The new table is selected, so its tools are on the ribbon.
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	await command(page, 'tableDesign.drawBorders.drawTable').click();
+	await expect(page.locator('[data-pptx-table-tool="draw"]')).toHaveCount(1);
+	await drag([0.7, 0.86], [0.95, 0.97]);
+	await expect(tables).toHaveCount(before + 2);
+	const [drawn, stage] = [(await tables.last().boundingBox())!, (await slide.boundingBox())!];
+	expect((drawn.x - stage.x) / stage.width).toBeCloseTo(0.7, 1);
+	expect(drawn.width / stage.width).toBeCloseTo(0.25, 1);
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('ControlOrMeta+Z');
+	await expect(tables).toHaveCount(before + 1);
+});

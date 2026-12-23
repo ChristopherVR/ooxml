@@ -1498,6 +1498,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			viewRootRef: containerRef,
 			selectTableCells: (next) => state.setTableEditorState(next),
 			updateElementById: editorOps.ops.updateElementById,
+			insertElement: editorOps.insertHandlers.addElement,
 			replaceElement: (elementId, elements) => {
 				const index = editorOps.ops.activeElements.findIndex((el) => el.id === elementId);
 				if (index < 0) {

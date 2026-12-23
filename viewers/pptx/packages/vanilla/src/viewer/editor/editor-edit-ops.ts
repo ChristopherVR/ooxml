@@ -252,7 +252,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		...createLiveColorActions({ store, ops, applyToSelected }),
 		...createInkActions({ store, ops }),
 		...deckActions,
-		...createGalleryActions({ store, ops, getHandler: deps.getHandler }),
+		...createGalleryActions({ store, ops, getHandler: deps.getHandler, insertElement }),
 		...createMergeActions({ store, ops }),
 		...createCropActions({ doc, store, ops }),
 		...createChartFormatActions({ store, applyToSelected }),

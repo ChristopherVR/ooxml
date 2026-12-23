@@ -200,6 +200,8 @@ export const translations = {
 		'別のスライドに移動するボタンなど、選択したオブジェクトに動作を追加します。',
 	'pptx.insert.tip.comment': 'スライドについてのコメントを追加します。',
 	'pptx.insert.drawTextBox': 'テキスト ボックスの描画',
+	'pptx.insert.drawTableHint':
+		'スライド上でドラッグして表を描画します。Esc キーでキャンセルします。',
 	'pptx.insert.drawTextBoxHint':
 		'スライド上でドラッグしてテキスト ボックスを描画します。Esc キーでキャンセルします。',
 	'pptx.insert.tip.textBox': 'スライドにテキスト ボックスを追加します。',

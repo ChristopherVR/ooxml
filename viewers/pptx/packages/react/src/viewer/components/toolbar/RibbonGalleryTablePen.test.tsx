@@ -41,6 +41,8 @@ function table(): PptxElement {
 let container: HTMLDivElement;
 let root: Root;
 const updates: Array<Partial<PptxElement>> = [];
+const inserted: PptxElement[] = [];
+let commandsNow: ReturnType<typeof useRibbonGalleryCommands> | undefined;
 
 beforeEach(() => {
 	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +50,8 @@ beforeEach(() => {
 	document.body.appendChild(container);
 	root = createRoot(container);
 	updates.length = 0;
+	inserted.length = 0;
+	commandsNow = undefined;
 });
 
 afterEach(async () => {
@@ -71,9 +75,11 @@ function Harness({ recentColors }: { recentColors?: string[] }) {
 			updates.push(patch);
 			setElement((prev) => ({ ...prev, ...patch }) as PptxElement);
 		},
+		insertElement: (added) => inserted.push(added),
 		updateThemeColorScheme: vi.fn<() => Promise<void>>(),
 		updateThemeFontScheme: vi.fn<() => Promise<void>>(),
 	});
+	commandsNow = commands;
 	return (
 		<RibbonGalleryCommandsContext.Provider value={commands}>
 			<RibbonGallery placement={placement('tablePenWeight')} />
@@ -112,5 +118,13 @@ describe('table Draw Borders pen', () => {
 		);
 		act(() => trigger?.click());
 		expect(container.querySelector('[data-gallery-item="recent-3a7bd5"]')).not.toBeNull();
+	});
+
+	it('adds a table a gallery made', () => {
+		act(() => root.render(<Harness />));
+		const drawn = { ...table(), id: 't2' } as PptxElement;
+		act(() => commandsNow?.dispatch({ kind: 'insertElement', element: drawn }));
+		expect(inserted).toEqual([drawn]);
+		expect(updates).toHaveLength(0);
 	});
 });

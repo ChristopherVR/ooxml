@@ -352,6 +352,11 @@ export type RibbonGalleryApplyResult =
 			elements: PptxElement[];
 	  }
 	| {
+			/** Add `element` on top of the active slide and select it (Draw Table outside a table). */
+			kind: 'insertElement';
+			element: PptxElement;
+	  }
+	| {
 			/** A whole theme: colour and font scheme together (Design > Themes). */
 			kind: 'theme';
 			colorScheme: PptxThemeColorScheme;

@@ -54,7 +54,7 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.effects.cellBevel': 'Bisel de celda',
 	'pptx.gallery.tableDesign.drawTable': 'Dibujar tabla',
 	'pptx.gallery.tableDesign.drawTable.hint':
-		'Arrastre sobre la tabla para dibujar bordes de celda, filas y columnas',
+		'Arrastre sobre la tabla para dibujar bordes de celda, filas y columnas, o junto a ella para dibujar una tabla nueva',
 	'pptx.gallery.tableDesign.eraser': 'Borrador',
 	'pptx.gallery.tableDesign.eraser.hint':
 		'Haga clic o arrastre a lo largo de una línea de la tabla para quitarla',

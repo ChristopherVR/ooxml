@@ -150,6 +150,7 @@ export type RibbonInsertAction =
 	| RibbonInsertIntent
 	| GraphicInsertIntent
 	| { kind: 'drawTextBox' }
+	| { kind: 'drawTable' }
 	| { kind: 'addIns'; value: 'getAddIns' | 'myAddIns' };
 
 export type InsertLabel = [key: string, fallback: string];
@@ -310,6 +311,10 @@ export function canRequestInsert(state: RibbonInsertState, intent: RibbonInsertA
 		case 'drawTextBox': {
 			const target = state.editable ? state.getGraphicTarget?.() : undefined;
 			return !!target?.slides[target.slideIndex] && !!target.insertTextBox;
+		}
+		case 'drawTable': {
+			const target = state.editable ? state.getGraphicTarget?.() : undefined;
+			return !!target?.slides[target.slideIndex];
 		}
 		case 'graphic': {
 			const target = state.editable ? state.getGraphicTarget?.() : undefined;

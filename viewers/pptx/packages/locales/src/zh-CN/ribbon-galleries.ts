@@ -194,6 +194,7 @@ export const translations: Record<string, string> = {
 	'pptx.insert.tip.action': '为所选对象添加操作，例如跳转到其他幻灯片的按钮。',
 	'pptx.insert.tip.comment': '添加关于幻灯片的批注。',
 	'pptx.insert.drawTextBox': '绘制文本框',
+	'pptx.insert.drawTableHint': '在幻灯片上拖动以绘制表格。按 Esc 取消。',
 	'pptx.insert.drawTextBoxHint': '在幻灯片上拖动以绘制文本框。按 Esc 取消。',
 	'pptx.insert.tip.textBox': '向幻灯片添加文本框。',
 	'pptx.insert.tip.headerFooter': '编辑幻灯片的页眉和页脚文本。',

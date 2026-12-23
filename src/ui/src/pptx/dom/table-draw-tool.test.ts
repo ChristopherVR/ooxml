@@ -107,3 +107,26 @@ it('ends when the button leaves the page', async () => {
 	expect(ctx.tablePen.tool()).toBeNull();
 	expect(root.hasAttribute('data-pptx-table-tool')).toBe(false);
 });
+
+it('makes a table of a rectangle dragged where no table is', async () => {
+	const { picks, ctx, pointer } = await open();
+	const slide = document.querySelector<HTMLElement>('[aria-roledescription="slide"]')!;
+	slide.getBoundingClientRect = () => box(50, 50, 800, 450);
+	pointer('pointerdown', 600, 400);
+	pointer('pointermove', 500, 300);
+	const outline = document.querySelector<SVGElement>('body > svg rect')!;
+	expect(outline.style.display).toBe('');
+	expect(outline.getAttribute('width')).toBe('100');
+	// It ends beyond the slide's left edge, so the table stops there.
+	pointer('pointerup', 20, 300);
+	expect(picks).toHaveLength(1);
+	const { action } = picks[0]!;
+	expect(JSON.parse(action!)).toEqual({ rect: [0, 250, 550, 100], tables: { t1: 200 } });
+	const half = { ...ctx, element: { ...element, width: 100 } };
+	const result = applyRibbonGalleryItem('tableDrawTable', 'stroke', half, action);
+	expect(result).toMatchObject({
+		kind: 'insertElement',
+		element: { type: 'table', x: 0, y: 125, width: 275, height: 50 },
+	});
+	expect(applyRibbonGalleryItem('tableEraser', 'stroke', half, action)).toBeNull();
+});

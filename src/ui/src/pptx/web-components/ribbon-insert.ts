@@ -36,8 +36,8 @@ export function definePptxRibbonInsert(registry: CustomElementRegistry): void {
 		private readonly insertGraphic = createGraphicInsert(this, () => this.model);
 		private readonly view = createRibbonInsertView(this.ownerDocument, (intent) => {
 			if (canRequestInsert(this.model, intent)) {
-				if (intent.kind === 'drawTextBox') {
-					this.drawing.start();
+				if (intent.kind === 'drawTextBox' || intent.kind === 'drawTable') {
+					this.drawing.start(intent.kind === 'drawTable' ? 'table' : 'textBox');
 					return;
 				}
 				if (intent.kind === 'addIns') {

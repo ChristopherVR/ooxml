@@ -2194,6 +2194,7 @@ provideRibbonGalleryHost({
 		tableSelection.value = next;
 	},
 	updateElement: (id, patch) => ops.updateElement(id, patch),
+	insertElement: (element) => ops.addElement(element),
 	replaceElement: (id, elements) => {
 		const slide = activeSlide.value;
 		if (!slide) return;

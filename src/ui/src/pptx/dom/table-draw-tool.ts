@@ -1,11 +1,15 @@
 /**
  * The pointer half of Draw Table and Eraser: while it runs, a drag on the slide draws a line
  * instead of selecting, and each finished stroke over a table is handed on in fractions of that
- * table. Escape drops the stroke in progress, or ends the tool.
+ * table. With Draw Table, a rectangle dragged where no table is becomes a new one. Escape drops the
+ * stroke in progress, or ends the tool.
  *
  * It listens on the editor root in the capture phase, so no binding needs to know about it.
  */
-import type { TableStrokeAction } from '../render/ribbon-galleries/table-draw-galleries';
+import type {
+	TableRectAction,
+	TableStrokeAction,
+} from '../render/ribbon-galleries/table-draw-galleries';
 
 export interface TableDrawToolOptions {
 	/** An element inside the editor (the ribbon button). */
@@ -13,7 +17,7 @@ export interface TableDrawToolOptions {
 	tool: 'draw' | 'erase';
 	/** The pen's colour, for the line that follows the pointer. */
 	color: string;
-	onStroke: (stroke: TableStrokeAction) => void;
+	onStroke: (stroke: TableStrokeAction | TableRectAction) => void;
 	onEnd: () => void;
 }
 
@@ -27,6 +31,8 @@ const VIEWPORT = '[data-pptx-viewport]';
 const STAGE = `${VIEWPORT} [aria-roledescription="slide"]`;
 /** Screen px within which a stroke is on a line of the table. */
 const SNAP_PX = 6;
+/** A rectangle with a shorter side than this is a slip of the pointer, not a table. */
+const MIN_TABLE_PX = 8;
 const SVG = 'http://www.w3.org/2000/svg';
 /** What the page would do with the same press; the tool takes them all. */
 const SWALLOWED = ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'] as const;
@@ -68,6 +74,18 @@ function strokeOver(stage: Element, from: Point, to: Point): TableStrokeAction |
 		rows: [0, ...rows.slice(0, -1), 1],
 		snap: [SNAP_PX / box.width, SNAP_PX / box.height],
 	};
+}
+
+/** The rectangle between two points, kept on the slide. */
+function rectOn(stage: Element, from: Point, to: Point): TableRectAction | undefined {
+	const box = stage.getBoundingClientRect();
+	const clamp = (value: number, limit: number) => Math.min(Math.max(value, 0), limit);
+	const xs = [from.x, to.x].map((x) => clamp(x - box.left, box.width)).sort((a, b) => a - b);
+	const ys = [from.y, to.y].map((y) => clamp(y - box.top, box.height)).sort((a, b) => a - b);
+	const rect = [xs[0]!, ys[0]!, xs[1]! - xs[0]!, ys[1]! - ys[0]!];
+	if (rect[2]! < MIN_TABLE_PX || rect[3]! < MIN_TABLE_PX) return undefined;
+	const tables = tablesOn(stage).map(({ id, table }) => [id, table.getBoundingClientRect().width]);
+	return { rect, tables: Object.fromEntries(tables) };
 }
 
 export function startTableDrawTool(
@@ -116,10 +134,27 @@ export function startTableDrawTool(
 			line.setAttribute('stroke-width', '2');
 			line.setAttribute('stroke', tool === 'erase' ? '#d13438' : session.color);
 			if (tool === 'erase') line.setAttribute('stroke-dasharray', '4 3');
-			preview.append(line);
+			const rect = doc.createElementNS(SVG, 'rect');
+			rect.setAttribute('fill', 'none');
+			rect.setAttribute('stroke-width', '2');
+			rect.setAttribute('stroke', session.color);
+			preview.append(line, rect);
 			doc.body.append(preview);
 		}
 		const line = preview.firstElementChild!;
+		const outline = preview.lastElementChild!;
+		const stage = tool === 'draw' ? root.querySelector(STAGE) : null;
+		const drawsTable = !!stage && !strokeOver(stage, from, to) && !!rectOn(stage, from, to);
+		(line as SVGElement).style.display = drawsTable ? 'none' : '';
+		(outline as SVGElement).style.display = drawsTable ? '' : 'none';
+		for (const [name, value] of [
+			['x', Math.min(from.x, to.x)],
+			['y', Math.min(from.y, to.y)],
+			['width', Math.abs(to.x - from.x)],
+			['height', Math.abs(to.y - from.y)],
+		] as const) {
+			outline.setAttribute(name, String(value));
+		}
 		for (const [name, value] of [
 			['x1', from.x],
 			['y1', from.y],
@@ -169,8 +204,10 @@ export function startTableDrawTool(
 			const start = from;
 			drop();
 			const stage = root.querySelector(STAGE);
+			if (!start || !stage) return;
+			const end = { x: event.clientX, y: event.clientY };
 			const stroke =
-				start && stage && strokeOver(stage, start, { x: event.clientX, y: event.clientY });
+				strokeOver(stage, start, end) ?? (tool === 'draw' ? rectOn(stage, start, end) : undefined);
 			if (stroke) onStroke(stroke);
 		},
 		capture,

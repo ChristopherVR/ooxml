@@ -95,3 +95,33 @@ describe('Table Design > Draw Table and Eraser', () => {
 		}
 	});
 });
+
+describe('Draw Table beside the tables', () => {
+	const pick = (value: unknown, ctx = context()) =>
+		applyRibbonGalleryItem('tableDrawTable', 'stroke', ctx, JSON.stringify(value));
+
+	it('makes one cell outlined with the pen', () => {
+		const ctx = context();
+		ctx.tablePen!.set({ dash: 'dash', weight: 3, color: '#c00000' });
+		const result = pick({ rect: [10, 20, 100, 50], tables: { t1: 400 } }, ctx);
+		if (result?.kind !== 'insertElement') throw new Error('expected a new table');
+		const { tableData, ...frame } = result.element as TablePptxElement;
+		expect(frame).toMatchObject({ x: 5, y: 10, width: 50, height: 25 });
+		expect(frame.id).not.toBe('t1');
+		expect(tableData!.rows[0]!.cells[0]!.style).toMatchObject({
+			borderLeftWidth: 4,
+			borderBottomColor: '#c00000',
+			borderTopDash: 'dash',
+		});
+	});
+
+	it.each([
+		{ rect: [0, 0, 10], tables: { t1: 200 } },
+		{ rect: [0, 0, 10, 0], tables: { t1: 200 } },
+		{ rect: [0, 0, 10, 10], tables: { t1: 0 } },
+		{ rect: [0, 0, 10, 10], tables: { other: 200 } },
+		{ rect: [0, 0, 10, 10] },
+	])('ignores %j', (value) => {
+		expect(pick(value)).toBeNull();
+	});
+});

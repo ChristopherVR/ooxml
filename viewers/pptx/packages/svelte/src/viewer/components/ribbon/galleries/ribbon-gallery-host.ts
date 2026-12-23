@@ -111,6 +111,8 @@ export function createRibbonGalleryHost(
 			editor.applyElementPatch(result.elementId, result.patch);
 		} else if (result.kind === 'replaceElement') {
 			editor.replaceElement(result.elementId, result.elements);
+		} else if (result.kind === 'insertElement') {
+			editor.insertElement(result.element);
 		} else if (result.kind === 'command') {
 			oncommand?.(result.command);
 		} else if (result.kind === 'tableSelection') {

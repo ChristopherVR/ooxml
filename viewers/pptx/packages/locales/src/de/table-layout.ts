@@ -55,7 +55,7 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.effects.cellBevel': 'Zellenabschrägung',
 	'pptx.gallery.tableDesign.drawTable': 'Tabelle zeichnen',
 	'pptx.gallery.tableDesign.drawTable.hint':
-		'Ziehen Sie über die Tabelle, um Zellrahmen, Zeilen und Spalten zu zeichnen',
+		'Ziehen Sie über die Tabelle, um Zellrahmen, Zeilen und Spalten zu zeichnen, oder daneben, um eine neue Tabelle zu zeichnen',
 	'pptx.gallery.tableDesign.eraser': 'Radierer',
 	'pptx.gallery.tableDesign.eraser.hint':
 		'Klicken oder ziehen Sie entlang einer Tabellenlinie, um sie zu entfernen',

@@ -35,6 +35,8 @@ export interface GalleryActionsDeps {
 	store: Store<ViewerState>;
 	ops: Pick<EditorOps, 'pushHistory' | 'commitChange'>;
 	getHandler?: () => PptxHandler | null;
+	/** Append an element to the current slide, selected. */
+	insertElement?: (element: PptxElement) => void;
 }
 
 /** The Design galleries' preview and commit over the viewer store. */
@@ -132,6 +134,10 @@ export function createGalleryActions(deps: GalleryActionsDeps): GalleryActions {
 					selectedElementIds: result.elements.map((element) => element.id),
 				});
 				ops.commitChange();
+				return;
+			}
+			if (result.kind === 'insertElement') {
+				deps.insertElement?.(result.element);
 				return;
 			}
 			if (result.kind === 'element') {

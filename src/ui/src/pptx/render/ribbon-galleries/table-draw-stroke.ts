@@ -7,6 +7,7 @@
 import type { TablePptxElement } from 'ooxml-core/pptx';
 import { drawTableStroke, eraseTableStroke } from 'ooxml-core/pptx/editor/render/table-draw';
 
+import { newDrawnTable } from '../drawn-table';
 import { canInteractWithElement } from '../element-locks';
 import type {
 	RibbonGalleryApplyResult,
@@ -14,28 +15,51 @@ import type {
 	TableDrawTool,
 } from './gallery-types';
 import { penWidthPx, tablePenOf } from './table-border-pen';
-import type { TableStrokeAction } from './table-draw-galleries';
+import type { TableRectAction, TableStrokeAction } from './table-draw-galleries';
 
 const MAX_ACTION_LENGTH = 100_000;
 
-function readStroke(action: string | undefined): TableStrokeAction | undefined {
-	if (!action || action.length > MAX_ACTION_LENGTH) return undefined;
+const numbers = (list: unknown, length?: number): list is number[] =>
+	Array.isArray(list) &&
+	(length === undefined || list.length === length) &&
+	list.every((entry) => typeof entry === 'number' && Number.isFinite(entry));
+
+function readAction(action: string | undefined): Partial<TableStrokeAction & TableRectAction> {
+	if (!action || action.length > MAX_ACTION_LENGTH) return {};
 	try {
-		const value = JSON.parse(action) as Partial<TableStrokeAction> | null;
-		const numbers = (list: unknown, length?: number) =>
-			Array.isArray(list) &&
-			(length === undefined || list.length === length) &&
-			list.every((entry) => typeof entry === 'number' && Number.isFinite(entry));
-		return value &&
-			typeof value.elementId === 'string' &&
-			numbers(value.stroke, 4) &&
-			numbers(value.snap, 2) &&
-			numbers(value.rows)
-			? (value as TableStrokeAction)
-			: undefined;
+		const value: unknown = JSON.parse(action);
+		return value && typeof value === 'object' ? value : {};
 	} catch {
-		return undefined;
+		return {};
 	}
+}
+
+function isStroke(value: Partial<TableStrokeAction>): value is TableStrokeAction {
+	return (
+		typeof value.elementId === 'string' &&
+		numbers(value.stroke, 4) &&
+		numbers(value.snap, 2) &&
+		numbers(value.rows)
+	);
+}
+
+/** The table a rectangle beside the tables makes, at the zoom the selected table is drawn at. */
+function drawnTable(
+	{ rect, tables }: Partial<TableRectAction>,
+	ctx: RibbonGalleryContext,
+): TablePptxElement | undefined {
+	const known = ctx.element;
+	const drawn = known && tables && Object.hasOwn(tables, known.id) ? tables[known.id] : undefined;
+	if (!known || !numbers(rect, 4) || !numbers([drawn]) || !((drawn ?? 0) > 0)) return undefined;
+	const [x, y, width, height] = rect.map((value) => (value * known.width) / drawn!) as [
+		number,
+		number,
+		number,
+		number,
+	];
+	return width > 0 && height > 0
+		? newDrawnTable({ x, y, width, height }, tablePenOf(ctx))
+		: undefined;
 }
 
 function tableById(ctx: RibbonGalleryContext, id: string): TablePptxElement | undefined {
@@ -74,9 +98,13 @@ export function tableStrokePatch(
 	tool: TableDrawTool,
 	ctx: RibbonGalleryContext,
 ): RibbonGalleryApplyResult | null {
-	const stroke = readStroke(action);
-	const table = stroke && tableById(ctx, stroke.elementId);
-	if (!stroke || !table) return null;
+	const stroke = readAction(action);
+	if (stroke.rect) {
+		const element = tool === 'draw' ? drawnTable(stroke, ctx) : undefined;
+		return element ? { kind: 'insertElement', element } : null;
+	}
+	const table = isStroke(stroke) ? tableById(ctx, stroke.elementId) : undefined;
+	if (!isStroke(stroke) || !table) return null;
 	const next = strokeTable(table, stroke, tool, ctx);
 	if (next === table) return null;
 	return {

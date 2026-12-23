@@ -2984,6 +2984,7 @@ export const translationsEn: Record<string, string> = {
 		'Add an action to the selected object, such as a button that jumps to another slide.',
 	'pptx.insert.tip.comment': 'Add a comment about the slide.',
 	'pptx.insert.drawTextBox': 'Draw Text Box',
+	'pptx.insert.drawTableHint': 'Drag on the slide to draw a table. Press Esc to cancel.',
 	'pptx.insert.drawTextBoxHint': 'Drag on the slide to draw a text box. Press Esc to cancel.',
 	'pptx.insert.tip.textBox': 'Add a text box to the slide.',
 	'pptx.insert.tip.headerFooter': 'Edit the header and footer text for the slides.',

@@ -52,7 +52,8 @@ export const translations = {
 	'pptx.gallery.tableDesign.effects': '効果',
 	'pptx.gallery.tableDesign.effects.cellBevel': 'セルの面取り',
 	'pptx.gallery.tableDesign.drawTable': '罫線を引く',
-	'pptx.gallery.tableDesign.drawTable.hint': '表の上をドラッグして、セルの罫線、行、列を引きます',
+	'pptx.gallery.tableDesign.drawTable.hint':
+		'表の上をドラッグして、セルの罫線、行、列を引きます。表の外をドラッグすると新しい表を描画します',
 	'pptx.gallery.tableDesign.eraser': '罫線の削除',
 	'pptx.gallery.tableDesign.eraser.hint':
 		'表の線をクリックするか、線に沿ってドラッグすると削除できます',

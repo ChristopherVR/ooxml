@@ -52,6 +52,8 @@ export interface UseRibbonGalleryCommandsInput {
 	updateElementById: (elementId: string, updates: Partial<PptxElement>) => void;
 	/** Replace one element on the active slide with one or more elements (e.g. Convert to Shapes). */
 	replaceElement?: (elementId: string, elements: PptxElement[]) => void;
+	/** Add an element on top of the active slide and select it (Draw Table beside a table). */
+	insertElement?: (element: PptxElement) => void;
 	/** Run a host command requested by a gallery/command button (e.g. SmartArt Text Pane). */
 	onCommand?: (command: RibbonGalleryCommandId) => void;
 	updateThemeColorScheme: (colorScheme: PptxThemeColorScheme) => Promise<void>;
@@ -86,6 +88,7 @@ export function useRibbonGalleryCommands(
 		selectTableCells,
 		updateElementById,
 		replaceElement,
+		insertElement,
 		onCommand,
 		updateThemeColorScheme,
 		updateThemeFontScheme,
@@ -159,6 +162,9 @@ export function useRibbonGalleryCommands(
 				case 'replaceElement':
 					replaceElement?.(result.elementId, result.elements);
 					return;
+				case 'insertElement':
+					insertElement?.(result.element);
+					return;
 				case 'command':
 					onCommand?.(result.command);
 					return;
@@ -183,6 +189,7 @@ export function useRibbonGalleryCommands(
 			editable,
 			updateElementById,
 			replaceElement,
+			insertElement,
 			onCommand,
 			selectTableCells,
 			updateThemeColorScheme,

@@ -4,7 +4,7 @@ import type { PptxElement } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref, shallowRef } from 'vue';
 
-import { provideRibbonGalleryHost } from './useRibbonGalleryHost';
+import { dispatchRibbonGalleryResult, provideRibbonGalleryHost } from './useRibbonGalleryHost';
 import type { RibbonGalleryHost } from './useRibbonGalleryHost';
 
 const table = {
@@ -55,4 +55,13 @@ describe('provideRibbonGalleryHost colour and pen context', () => {
 		applyRibbonGalleryItem('tableShading', 'moreColors', context, '#112233');
 		expect(remembered).toStrictEqual(['#112233']);
 	});
+});
+
+it('adds the element a gallery made', () => {
+	const insertElement = vi.fn();
+	dispatchRibbonGalleryResult(
+		{ kind: 'insertElement', element: table },
+		{ updateElement: vi.fn(), applyTheme: vi.fn(), insertElement },
+	);
+	expect(insertElement).toHaveBeenCalledExactlyOnceWith(table);
 });

@@ -2097,11 +2097,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       & Size, formats other than PNG and JPEG for Compress and Remove Background; Picture Layout has no live hover preview on the slide and picks the
       layout in a dialog rather than a ribbon dropdown.
 
-- [ ] **P3** Table drawing and effects still missing: a new table drawn as a rectangle with Draw
-      Table (use Insert > Table), inner and perspective shadows in Table Design > Effects (one that
+- [ ] **P3** Table drawing and effects still missing: inner and perspective shadows in Table Design > Effects (one that
       a file has is kept but not drawn), and a table's reflection in Firefox, which has no
       `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle only removes
-      its line; what PowerPoint does there is not measured.
+      its line; what PowerPoint does there is not measured. Draw Table now makes a new table of one cell from a
+      rectangle drawn beside the tables, or from Insert > Table > Draw Table
+      (`render/drawn-table.ts`; built 2026-12-23, tests not run). How PowerPoint styles that table
+      is not measured: ours has the pen's outline and no table style, and from the Insert tab it is
+      always the 1 pt black pen and draws one table.
 
 - [ ] **P3** Table Design > Shading lacks PowerPoint's Picture, Texture and Table Background
       entries (a picture fill a file has is kept). Gradient has light and dark variations of the

@@ -34,4 +34,17 @@ describe('ribbon gallery host: colour and pen context', () => {
 		expect(host.context().tablePen?.get().weight).toBe(4.5);
 		expect(host.context().tablePen).toBe(context.tablePen);
 	});
+
+	it('adds a table drawn beside the others to the slide, selected', async () => {
+		const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
+		editor.editable = true;
+		editor.setSlides([{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [table] }]);
+		editor.select('t1');
+		const drawn = JSON.stringify({ rect: [10, 60, 80, 30], tables: { t1: 100 } });
+		await createRibbonGalleryHost(editor).apply('tableDrawTable', 'stroke', drawn);
+		const added = editor.slides[0]!.elements[1]!;
+		expect(editor.slides[0]!.elements).toHaveLength(2);
+		expect(added).toMatchObject({ type: 'table', x: 10, y: 60, width: 80, height: 30 });
+		expect(editor.selectedElement?.id).toBe(added.id);
+	});
 });

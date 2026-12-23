@@ -54,7 +54,7 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.gallery.tableDesign.effects.cellBevel': 'Cell Bevel',
 	'pptx.gallery.tableDesign.drawTable': 'Draw Table',
 	'pptx.gallery.tableDesign.drawTable.hint':
-		'Drag across the table to draw cell borders, rows and columns',
+		'Drag across the table to draw cell borders, rows and columns, or beside it to draw a new table',
 	'pptx.gallery.tableDesign.eraser': 'Eraser',
 	'pptx.gallery.tableDesign.eraser.hint': 'Click or drag along a line of the table to remove it',
 	'pptx.gallery.tableLayout.lockAspectRatio': 'Lock Aspect Ratio',
