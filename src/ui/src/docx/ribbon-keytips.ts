@@ -63,7 +63,7 @@ const WORD_KEYS: Record<string, string> = {
 };
 
 const nameOf = (el: HTMLElement) =>
-	el.dataset.localearialabel ?? el.getAttribute('aria-label') ?? '';
+	el.dataset.localearialabel ?? el.getAttribute('aria-label') ?? el.dataset.keytipName ?? '';
 
 /** The control a badge belongs on, and how to operate it. */
 function targetOf(el: HTMLElement): KeyTipTarget | null {
@@ -93,7 +93,7 @@ export function collectKeyTips(panel: HTMLElement): KeyTipTarget[] {
 	const seen = new Set<HTMLElement>();
 	const targets: KeyTipTarget[] = [];
 	const controls = panel.querySelectorAll<HTMLElement>(
-		'button[aria-label]:not(.ribbon-launcher):not([data-split-caret]):not(.ribbon-combo-caret):not(.style-tile), select[aria-label], .ribbon-combo input[aria-label], button.ribbon-overflow-button',
+		'button[aria-label]:not(.ribbon-launcher):not([data-split-caret]):not(.ribbon-combo-caret):not(.style-tile), select[aria-label], .ribbon-combo input[aria-label], button.ribbon-overflow-button, .ribbon-custom-command',
 	);
 	for (const control of controls) {
 		const target = targetOf(control);

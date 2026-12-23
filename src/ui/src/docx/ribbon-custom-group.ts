@@ -28,6 +28,9 @@ function mirror(source: HTMLButtonElement): HTMLButtonElement {
 	const button = source.ownerDocument.createElement('button');
 	button.type = 'button';
 	button.className = 'ribbon-large ribbon-custom-command';
+	// Its KeyTip follows the command's English name, as the KeyTip of the command itself does.
+	button.dataset.keytipName =
+		source.dataset.localearialabel ?? source.getAttribute('aria-label') ?? '';
 	const icon = source.querySelector('svg')?.cloneNode(true);
 	const caption = source.ownerDocument.createElement('span');
 	caption.textContent = source.getAttribute('aria-label');

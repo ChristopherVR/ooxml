@@ -2766,6 +2766,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       ribbon back on Cancel (`src/ui/src/docx/ribbon-layout.ts`; evidence: `ribbon-layout.test.ts`,
       `backstage.test.ts`, `e2e/docx/ribbon-customize.spec.ts`).
 
+- [x] **P3** A tab made with Customize Ribbon has a KeyTip in Word: the first letter of its name that
+      no tab of Word uses, the hidden contextual ones included, then the next free letter or digit,
+      so 22 such tabs have one. The buttons of a group the user made show the KeyTip of their
+      command. Which letter Word itself picks is not measured. Evidence:
+      `src/ui/src/docx/ribbon-behavior.test.ts`.
+
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
 

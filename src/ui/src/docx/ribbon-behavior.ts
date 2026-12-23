@@ -1,3 +1,4 @@
+import { isCustomTab } from '../ribbon/customize/layout';
 import { showCommandTips } from './ribbon-keytips';
 import { fileButton, panelOf, tabButtons } from './ribbon-tab-api';
 
@@ -17,6 +18,32 @@ const KEY_TIPS: Record<string, string> = {
 	'header-footer': 'J',
 };
 
+const FREE_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789';
+
+/**
+ * The KeyTip of each tab: Word's own, and for a tab the user made the first letter of its name that
+ * no tab of Word uses, shown now or not, so a table or header tab that appears never takes it over.
+ * A name without such a letter gets the next free letter or digit. Past the last one a tab has none.
+ */
+export function tabKeyTips(
+	tabs: ReadonlyArray<{ key: string; label: string }>,
+): Map<string, string> {
+	const free = new Set(FREE_KEYS);
+	for (const letter of ['F', ...Object.values(KEY_TIPS)]) free.delete(letter);
+	const tips = new Map<string, string>();
+	for (const { key, label } of tabs) {
+		let tip = Object.hasOwn(KEY_TIPS, key) ? KEY_TIPS[key] : undefined;
+		if (!tip && isCustomTab(key)) {
+			// An accented letter counts as its base letter, which is on the keyboard.
+			const letters = [...label.normalize('NFD').toUpperCase(), ...free];
+			tip = letters.find((letter) => free.has(letter));
+			if (tip) free.delete(tip);
+		}
+		if (tip) tips.set(key, tip);
+	}
+	return tips;
+}
+
 /** The badge style. The tabs live in the shared ribbon's shadow root, which editor CSS cannot reach. */
 const BADGE_STYLE =
 	'position:absolute;bottom:-2px;left:50%;z-index:70;transform:translateX(-50%);min-width:16px;' +
@@ -34,12 +61,16 @@ export function attachRibbonBehavior(root: HTMLElement): void {
 	let hideTips: (() => void) | undefined;
 	root.addEventListener('dve-keytips', () => {
 		hideTips?.();
+		const tabs = tabButtons(root);
+		const tips = tabKeyTips(
+			tabs.map((tab) => ({ key: tab.dataset.tab ?? '', label: tab.textContent ?? '' })),
+		);
 		const targets: Array<{ tab: HTMLElement; key: string | undefined; panel: string | undefined }> =
 			[
 				...(fileButton(root) ? [{ tab: fileButton(root)!, key: 'F', panel: undefined }] : []),
-				...tabButtons(root).map((tab) => ({
+				...tabs.map((tab) => ({
 					tab,
-					key: KEY_TIPS[tab.dataset.tab ?? ''],
+					key: tips.get(tab.dataset.tab ?? ''),
 					panel: tab.dataset.tab,
 				})),
 			];
