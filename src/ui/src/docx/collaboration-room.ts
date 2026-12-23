@@ -261,16 +261,10 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 		// Whatever was open or on its way for the document goes on with it, and nobody sees a guest.
 		Object.assign(core, { loadGeneration, fileGeneration });
 		session.awareness.setLocalState(presence);
-		if (!started && stack.wordRoomStarted(session)) keepInRoom(core, session);
+		if (!started && stack.wordRoomStarted(session)) core.keep(stack.wordRoomContents(session));
 		throw error;
 	}
 	if (!core.collab.yjs!.created) stack.reportReplacedChanges(core, before);
-}
-
-/** Notes that the room has the document as it is here, for when somebody joins one with it. */
-function keepInRoom(core: EditorCore, session: CollabSession): void {
-	const room = docxCollaborationStack().wordRoomContents(session);
-	core.kept = { revision: core.revision, model: { ...core.model }, room };
 }
 
 function bindRoom(
@@ -338,7 +332,7 @@ export function leaveYjs(core: EditorCore): void {
 				// Reported above.
 			}
 		}
-		keepInRoom(core, yjs.session);
+		core.keep(docxCollaborationStack().wordRoomContents(yjs.session));
 	}
 	core.collab.stop();
 	core.detachedState = undefined;

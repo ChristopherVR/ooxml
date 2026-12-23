@@ -170,8 +170,8 @@ export class EditorCore {
 	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
 	revision = 0;
 	/**
-	 * The document as it last was somewhere else too: as it was opened, or in the `room` that was
-	 * left. Undefined for one that is only here, such as a recovered copy.
+	 * The document as it last was somewhere else too: as it was opened or saved, or in the `room` that
+	 * was left. Undefined for one that is only here, such as a recovered copy.
 	 */
 	kept: { revision: number; model: DocumentModel; room?: WordRoomContents } | undefined = {
 		revision: 0,
@@ -340,7 +340,10 @@ export class EditorCore {
 					}
 				: null,
 		);
-		this.dirtyState = new DirtyState((dirty) => emit(element, 'dirty-change', dirty));
+		this.dirtyState = new DirtyState((dirty) => {
+			if (!dirty) this.keep();
+			emit(element, 'dirty-change', dirty);
+		});
 		this.pageTracker = new PageTracker(element);
 		this.collab = new CollaborationSession(element, () => this.view);
 		this.room = roomFor(this);
@@ -668,6 +671,11 @@ export class EditorCore {
 	/** The ribbon acts on an open header/footer/note editor, otherwise on the main text. */
 	targetView(): EditorView | undefined {
 		return this.parts.activeView() ?? this.view;
+	}
+
+	/** Notes that the document as it is now is somewhere else too (`kept`). */
+	keep(room?: WordRoomContents): void {
+		this.kept = { revision: this.revision, model: { ...this.model }, ...(room && { room }) };
 	}
 
 	notifyChange(): void {
