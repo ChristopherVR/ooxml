@@ -197,3 +197,13 @@
 	font-size: 12px;
 	cursor: pointer;
 }
+
+/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+@media (forced-colors: active) {
+	.dve-backstage-primary {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
+		color: HighlightText;
+	}
+}

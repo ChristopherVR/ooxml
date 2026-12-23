@@ -31,6 +31,11 @@ ${COMMENTS} button[data-pptx-comment-post] {
   color: var(--pptx-primary-foreground, var(--office-accent-foreground, white));
   font: inherit; font-weight: 600; cursor: pointer;
 }
+@media (forced-colors: active) {
+  ${COMMENTS} button[data-pptx-comment-post] {
+    forced-color-adjust: none; background: Highlight; color: HighlightText;
+  }
+}
 ${COMMENTS} button[data-pptx-comment-post]:disabled { opacity: .45; cursor: default; }
 ${COMMENTS} button[data-pptx-comment-post]:hover:enabled { filter: brightness(.92); }
 @media (max-width: 767px), (pointer: coarse) {

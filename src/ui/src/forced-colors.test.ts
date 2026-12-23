@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cssInTypeScript, specificity } from './forced-colors-audit';
+import { THEME_CSS } from './theme';
 
 /**
  * Forced-colours (Windows contrast themes) replace every author colour that is not a system
@@ -141,6 +142,43 @@ describe('forced colours', () => {
 				.map((r) => `${file} ${r.selectors.join(', ')}`),
 		);
 		expect(backplated).toEqual([]);
+	});
+});
+
+describe('accent fills in forced colours', () => {
+	/** A label on the accent, painted with the shared accent pair (or a product alias of it). */
+	const accentLabel = (body: string) =>
+		/(?:^|[;\s])background(?:-color)?\s*:/.test(body) &&
+		/(?:^|[;\s])color\s*:[^;]*--office-accent-foreground/.test(body);
+
+	it('gives every label on an accent fill a later rule with a system pair', () => {
+		const missing: string[] = [];
+		let labels = 0;
+		for (const [file, css] of stylesheets(ROOT)) {
+			const all = rules(css);
+			all.forEach((rule, index) => {
+				if (rule.forced || !accentLabel(rule.body)) return;
+				for (const selector of rule.selectors) {
+					labels++;
+					const covered = all.some(
+						(other, at) =>
+							at > index &&
+							other.forced &&
+							other.selectors.includes(selector) &&
+							/(?:^|[;\s])background(?:-color)?\s*:/.test(other.body) &&
+							/(?:^|[;\s])color\s*:\s*(?:HighlightText|ButtonText)/.test(other.body),
+					);
+					if (!covered) missing.push(`${file} ${selector}`);
+				}
+			});
+		}
+		expect(labels).toBeGreaterThan(20);
+		expect(missing).toEqual([]);
+	});
+
+	it('keeps the shared accent label readable on the text backplate of the browser', () => {
+		const forced = THEME_CSS.slice(THEME_CSS.indexOf('@media (forced-colors: active)'));
+		expect(/--office-accent-foreground:\s*(\w+)/.exec(forced)?.[1]).toBe('CanvasText');
 	});
 });
 

@@ -283,3 +283,14 @@ ul {
 		outline: var(--office-focus-width) solid Highlight;
 	}
 }
+
+/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+@media (forced-colors: active) {
+	button.primary,
+	.icon {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
+		color: HighlightText;
+	}
+}

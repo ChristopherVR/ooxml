@@ -149,7 +149,10 @@ ${modeCss(':where([data-office-theme="dark"])', true)}
 		--office-border: CanvasText;
 		--office-control-border: CanvasText;
 		--office-accent: Highlight;
-		--office-accent-foreground: HighlightText;
+		/* Never HighlightText: the browser paints its own text background (Canvas) behind a label,
+		 * and most contrast themes give both the same colour. An element that wants HighlightText
+		 * sets it with \`forced-color-adjust: none\`, which removes that background. */
+		--office-accent-foreground: CanvasText;
 		--office-ring: Highlight;
 		--office-danger: CanvasText;
 		--office-card-border: CanvasText;

@@ -300,9 +300,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       input still use a fresh program. `WithEvents` on product objects is not wired, and locked
       projects are never unlocked (their macros still run).
 
-- [ ] **P2** In a high-contrast (forced-colors) theme, the text of some primary buttons, such as Share
-      and a Word dialog's main button, is hidden behind the browser's own text background. Seen in one
-      screenshot of Word; the other products and dialogs were not checked.
+- [ ] **P2** In a high-contrast (forced-colors) theme, the text of primary buttons such as Share and a
+      Word dialog's main button was hidden: `--office-accent-foreground` was HighlightText, which the
+      browser paints on its own Canvas text background. The token is now CanvasText, and the shared,
+      Word, Excel and PowerPoint accent fills use a system pair without that background (built
+      2026-12-23, tests not run: `forced-colors.test.ts` in `ooxml-ui`, `e2e/a11y/forced-colors.spec.ts`).
+      Icons in PowerPoint binding buttons that only read the token sit on Highlight in CanvasText,
+      which some contrast themes may show weakly.
 
 ### Screen capture and slide creation
 

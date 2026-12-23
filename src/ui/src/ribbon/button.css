@@ -175,8 +175,18 @@ svg.glyph:not([data-painted]) {
 	button[aria-pressed='true'] svg,
 	button[aria-expanded='true'] svg,
 	:host([active]) button img.glyph,
-	svg {
+	:host([active]) button svg {
 		forced-color-adjust: none;
+		color: HighlightText;
+	}
+}
+
+/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+@media (forced-colors: active) {
+	.badge {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
 		color: HighlightText;
 	}
 }

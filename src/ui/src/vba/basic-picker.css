@@ -69,3 +69,13 @@ button:disabled {
 	margin-top: var(--office-space-2);
 	color: var(--office-danger);
 }
+
+/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+@media (forced-colors: active) {
+	button.primary {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
+		color: HighlightText;
+	}
+}

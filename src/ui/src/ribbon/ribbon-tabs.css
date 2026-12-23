@@ -246,3 +246,14 @@ slot[name='actions'] {
 		background: Highlight;
 	}
 }
+
+/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+@media (forced-colors: active) {
+	.file,
+	.file:hover {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
+		color: HighlightText;
+	}
+}

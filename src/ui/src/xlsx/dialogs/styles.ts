@@ -72,6 +72,7 @@ textarea.xve-input { resize: vertical; }
 @media (max-width: 600px) { .xve-field { grid-template-columns: 1fr; } .xve-symbols { grid-template-columns: repeat(8, 28px); } }
 @media (forced-colors: active) {
 .xve-tab[aria-selected="true"] { border-bottom-color: Highlight; }
+.xve-btn-primary, .xve-mention-option[aria-selected="true"], .xve-mention-option:hover,
 .xve-option[aria-selected="true"], .xve-tile[aria-pressed="true"], .xve-results tr[aria-selected="true"] td {
 	forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
 }

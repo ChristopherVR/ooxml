@@ -295,3 +295,13 @@ input[type='checkbox']:focus-visible {
 		outline: var(--office-border-width) solid Highlight;
 	}
 }
+
+/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+@media (forced-colors: active) {
+	.actions .primary {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
+		color: HighlightText;
+	}
+}
