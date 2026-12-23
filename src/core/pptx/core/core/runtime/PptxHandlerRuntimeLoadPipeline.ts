@@ -14,6 +14,7 @@ import type { PptxSection, PptxLayoutOption } from '../../types';
 import { parseEmbeddedFontList } from '../../utils/embedded-font-list';
 import { parsePresentationDrawingGuides } from '../../utils/guide-utils';
 import { resolveLayoutDisplayName } from '../../utils/layout-display-name';
+import { continueNewPictureParts } from '../../utils/new-picture-parts';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { loadThemeVariants } from '../../utils/theme-variants';
 import { parsePresentationSmartTags } from '../../utils/smart-tags-parser';
@@ -513,6 +514,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			(part) => this.slideMap.has(part) && !slideMap.has(part),
 		);
 		SharedPresentationSave.continueFrom(previous.zip, this.zip);
+		continueNewPictureParts(previous.zip, this.zip);
 		continueMasterPartBackgrounds(previous, this);
 		this.compatibilityService.continueFrom(previous.compatibilityService);
 		// The editor's notes objects have the names and the history of the previous handler.

@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { PptxTableCellStyle } from '../../index';
 import { PptxHandler } from '../../index';
+import { cloneSlide } from '../../core/utils/clone-utils';
+import { shareModel } from '../../core/utils/shared-model';
 
 const fixture = fileURLToPath(new URL('../fixtures/table-paragraph-layout.pptx', import.meta.url));
 const NS =
@@ -147,9 +149,13 @@ describe('table cell picture fills on save', () => {
 		const table = data.slides[0]?.elements.find((element) => element.type === 'table');
 		if (table?.type !== 'table' || !table.tableData) throw new Error('no table');
 		const cells = table.tableData.rows[0]!.cells;
-		const save = async () => {
+		/** `shared`: a shared session hands each save the room's own copy of the slides. */
+		const save = async (shared = false) => {
 			for (const slide of data.slides) slide.isDirty = true;
-			const zip = await JSZip.loadAsync(await handler.save(data.slides));
+			const slides = shared
+				? data.slides.map((slide) => shareModel(cloneSlide(slide)))
+				: data.slides;
+			const zip = await JSZip.loadAsync(await handler.save(slides));
 			const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
 			const tags = [...xml.matchAll(/<a:tcPr\b[\s\S]*?(?:<\/a:tcPr>|\/>)/g)].map(([tag]) => tag);
 			return { zip, tags };
@@ -186,6 +192,27 @@ describe('table cell picture fills on save', () => {
 		expect(embeds(second.tags[1])).toBe(embeds(first.tags[1]));
 		delete b1!.style;
 		expect((await save()).tags[1] ?? '').not.toMatch(/blipFill/u);
+	});
+
+	it.each([
+		['on its own', false],
+		['in a shared session', true],
+	])('writes a picture once over all the saves of a deck opened %s', async (_name, shared) => {
+		const { cells, save } = await open();
+		const [a1, b1] = cells;
+		const old = b1!.style;
+		b1!.style = shade(picture)(old);
+		const first = await save(shared);
+		// Another cell gets the picture, the first loses it and is given it again.
+		a1!.style = shade(picture)(a1!.style);
+		b1!.style = old!;
+		await save(shared);
+		b1!.style = shade(picture)(old);
+		const last = await save(shared);
+		expect(media(last.zip)).toEqual(media(first.zip));
+		expect(last.tags.map(embeds)).toEqual([embeds(first.tags[1]), embeds(first.tags[1])]);
+		const rels = await last.zip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+		expect(rels.split('/image"')).toHaveLength(2);
 	});
 
 	it('writes no fill for a picture that is not data', async () => {

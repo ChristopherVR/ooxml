@@ -437,7 +437,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.slideBackgroundBuilder.applyBackground({
 			slideNode,
 			slide: backgroundSlide,
-			zip: this.zip,
 			saveState: saveSession,
 			relationshipRegistry: slideRelationshipRegistry,
 			slideImageRelationshipType: constants.slideImageRelationshipType,
@@ -468,19 +467,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					if (!target || key !== '@_r:embed' || this.externalRelsMap.get(slide.id)?.has(id)) return;
 					const path = this.resolveImagePath(slide.id, target);
 					if (!path.startsWith('ppt/media/') || !this.zip.file(path)) return;
-					const existing = slideRelationships.find(
-						(rel) =>
-							rel['@_Type'] === type &&
-							rel['@_TargetMode'] !== 'External' &&
-							rel['@_Target'] === target,
-					)?.['@_Id'];
-					if (typeof existing === 'string') {
-						node[key] = existing;
-						return;
-					}
-					const next = slideRelationshipRegistry.nextRelationshipId();
-					slideRelationshipRegistry.upsertRelationship(next, type, target);
-					node[key] = next;
+					node[key] = slideRelationshipRegistry.relationshipIdFor(type, target);
 				});
 				return !embedded || typeof embed() === 'string';
 			},

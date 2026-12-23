@@ -199,10 +199,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					hasPart: (part) => Boolean(this.zip.file(part)),
 					storeDataUrl: (url) => {
 						const parsed = this.parseDataUrlToBytes(url);
-						if (!parsed) return undefined;
-						const media = ctx.saveSession.mediaPathForContent(parsed.bytes, parsed.extension);
-						if (!media.reused) this.zip.file(media.path, parsed.bytes);
-						return media.path;
+						return parsed
+							? ctx.saveSession.mediaPathForContent(parsed.bytes, parsed.extension)
+							: undefined;
 					},
 				})
 			: undefined;

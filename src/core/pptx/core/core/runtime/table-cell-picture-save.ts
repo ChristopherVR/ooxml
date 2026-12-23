@@ -22,15 +22,6 @@ export function cellPictureWriter(
 	ctx: PictureFillSaveContext,
 	written: WeakSet<object>,
 ): CellPictureWriter {
-	const embedded = new Map<string, string>();
-	const pictures: PictureFillSaveContext = {
-		...ctx,
-		embed: (dataUrl, current) => {
-			const id = embedded.get(dataUrl) ?? ctx.embed(dataUrl, current);
-			if (id) embedded.set(dataUrl, id);
-			return id;
-		},
-	};
 	return (xmlCell, style) => {
 		if (style?.fillMode !== 'image') {
 			const tcPr = xmlChild(xmlCell, 'a:tcPr');
@@ -43,7 +34,7 @@ export function cellPictureWriter(
 		writeNewShapePictureFill(
 			tcPr,
 			{ fillMode: 'image', fillImageUrl: style.backgroundImageFillData },
-			pictures,
+			ctx,
 		);
 		const fill = xmlChild(tcPr, 'a:blipFill');
 		if (fill) written.add(fill);

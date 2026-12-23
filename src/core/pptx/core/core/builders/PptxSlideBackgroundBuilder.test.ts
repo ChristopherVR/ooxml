@@ -7,7 +7,7 @@ import type { PptxSlideBackgroundBuilderInput } from './PptxSlideBackgroundBuild
 /**
  * Create a minimal PptxSlideBackgroundBuilderInput with sensible stubs.
  * Only the slide-level properties and the slideNode vary per test;
- * the zip, saveState, and relationship registry are stubbed.
+ * the saveState and relationship registry are stubbed.
  */
 function createInput(
 	slide: Partial<PptxSlide>,
@@ -21,15 +21,11 @@ function createInput(
 			elements: [],
 			...slide,
 		} as PptxSlide,
-		zip: {
-			file: vi.fn<() => void>(),
-		} as unknown as PptxSlideBackgroundBuilderInput['zip'],
 		saveState: {
-			nextMediaPath: vi.fn<() => void>().mockReturnValue('ppt/media/image1.png'),
+			mediaPathForContent: vi.fn<() => string>().mockReturnValue('ppt/media/image1.png'),
 		} as unknown as PptxSlideBackgroundBuilderInput['saveState'],
 		relationshipRegistry: {
-			nextRelationshipId: vi.fn<() => void>().mockReturnValue('rId10'),
-			upsertRelationship: vi.fn<() => void>(),
+			relationshipIdFor: vi.fn<() => string>().mockReturnValue('rId10'),
 		} as unknown as PptxSlideBackgroundBuilderInput['relationshipRegistry'],
 		slideImageRelationshipType:
 			'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
@@ -140,15 +136,14 @@ describe('pptxSlideBackgroundBuilder', () => {
 		expect(blipFill['a:stretch']).toStrictEqual({ 'a:fillRect': {} });
 	});
 
-	it('writes image bytes to zip and registers relationship', async () => {
+	it('gives the image bytes a media part and relates the slide to it', async () => {
 		const input = createInput({
 			backgroundImage: 'data:image/png;base64,iVBOR...',
 		});
 		await builder.applyBackground(input);
 
-		expect(input.zip.file).toHaveBeenCalledWith('ppt/media/image1.png', expect.any(Uint8Array));
-		expect(input.relationshipRegistry.upsertRelationship).toHaveBeenCalledWith(
-			'rId10',
+		expect(input.saveState.mediaPathForContent).toHaveBeenCalledWith(expect.any(Uint8Array), 'png');
+		expect(input.relationshipRegistry.relationshipIdFor).toHaveBeenCalledWith(
 			'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
 			'../media/image1.png',
 		);
@@ -256,7 +251,7 @@ describe('pptxSlideBackgroundBuilder', () => {
 		expect(stretchFillRect['@_t']).toBe('-17000');
 		expect(stretchFillRect['@_b']).toBe('-17000');
 		// No new relationships were registered.
-		expect(input.relationshipRegistry.upsertRelationship).not.toHaveBeenCalled();
+		expect(input.relationshipRegistry.relationshipIdFor).not.toHaveBeenCalled();
 		// p:bg still precedes p:spTree in the cSld.
 		const keys = Object.keys(cSld).filter((k) => !k.startsWith('@_'));
 		expect(keys.indexOf('p:bg')).toBeLessThan(keys.indexOf('p:spTree'));
@@ -319,8 +314,7 @@ describe('pptxSlideBackgroundBuilder', () => {
 		const blipFill = bgPr['a:blipFill'] as XmlObject;
 		// New rId from the registry mock; not the original.
 		expect((blipFill['a:blip'] as XmlObject)['@_r:embed']).toBe('rId10');
-		expect(input.relationshipRegistry.upsertRelationship).toHaveBeenCalledWith(
-			'rId10',
+		expect(input.relationshipRegistry.relationshipIdFor).toHaveBeenCalledWith(
 			'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
 			'../media/image1.png',
 		);
@@ -656,9 +650,8 @@ describe('pptxSlideBackgroundBuilder', () => {
 		expect(blipFill).toBeDefined();
 		expect((blipFill['a:blip'] as XmlObject)['@_r:embed']).toBe('rId10');
 		expect(input.resolveImageToBytes).toHaveBeenCalledWith('https://cdn.example.com/theme-bg.jpg');
-		expect(input.zip.file).toHaveBeenCalledWith('ppt/media/image1.png', expect.any(Uint8Array));
-		expect(input.relationshipRegistry.upsertRelationship).toHaveBeenCalledWith(
-			'rId10',
+		expect(input.saveState.mediaPathForContent).toHaveBeenCalledWith(expect.any(Uint8Array), 'png');
+		expect(input.relationshipRegistry.relationshipIdFor).toHaveBeenCalledWith(
 			'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
 			'../media/image1.png',
 		);

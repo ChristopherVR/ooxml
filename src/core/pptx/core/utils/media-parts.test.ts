@@ -93,4 +93,11 @@ describe('the media part a model value may write', () => {
 		expect(media.use(path, SLIDE, data('second'))).toBeUndefined();
 		expect(media.use(path, SLIDE, data('first'))).toBe('keep');
 	});
+
+	it('does not write other bytes over a part that something else of this save shows', async () => {
+		const path = 'ppt/media/own.png';
+		const { media } = await parts(picture(path, 'other'));
+		media.hold(path);
+		expect(media.use(path, SLIDE, data('other'))).toBeUndefined();
+	});
 });

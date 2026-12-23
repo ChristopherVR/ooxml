@@ -68,6 +68,7 @@ export interface PptxSlideRelationshipRegistryOptions {
 export interface IPptxSlideRelationshipRegistry {
 	nextRelationshipId(): string;
 	ownRelationshipId(relationshipId: string | undefined, relationshipType: string): string;
+	relationshipIdFor(relationshipType: string, relationshipTarget: string): string;
 	upsertRelationship(
 		relationshipId: string,
 		relationshipType: string,
@@ -126,6 +127,20 @@ export class PptxSlideRelationshipRegistry implements IPptxSlideRelationshipRegi
 		return !existing || kindOf(existing['@_Type']) === kindOf(relationshipType)
 			? relationshipId
 			: this.nextRelationshipId();
+	}
+
+	/** The id of a relationship of this type to an internal part, adding one when there is none. */
+	public relationshipIdFor(relationshipType: string, relationshipTarget: string): string {
+		const existing = this.relationships.find(
+			(entry) =>
+				entry?.['@_Type'] === relationshipType &&
+				entry['@_TargetMode'] !== 'External' &&
+				entry['@_Target'] === relationshipTarget,
+		)?.['@_Id'];
+		if (typeof existing === 'string') return existing;
+		const relationshipId = this.nextRelationshipId();
+		this.upsertRelationship(relationshipId, relationshipType, relationshipTarget);
+		return relationshipId;
 	}
 
 	public upsertRelationship(

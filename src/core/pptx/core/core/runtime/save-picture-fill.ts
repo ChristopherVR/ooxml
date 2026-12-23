@@ -26,7 +26,7 @@ export interface PictureFillSaveContext {
 	readonly emuPerPx: number;
 	/** Parse an XML string into this area's XML object form. */
 	parse(xml: string): XmlObject;
-	/** Add `dataUrl` as a media part of the slide, once; its relationship id, or `undefined`. */
+	/** The relationship of the slide to a media part with `dataUrl`, or `undefined` without one. */
 	embed(dataUrl: string): string | undefined;
 	/** Report a compatibility warning for the element being saved. */
 	warn(code: string, message: string): void;
@@ -123,8 +123,8 @@ function checkedBlipFill(
 
 /**
  * Write the `a:blipFill` of a shape filled with a picture in the editor, embedding
- * the picture as a media part of the slide unless an earlier save did. A picture that cannot be
- * embedded (not a data URL) leaves the shape unfilled with a warning.
+ * the picture as a media part of the slide. A picture that cannot be embedded (not a data URL)
+ * leaves the shape unfilled with a warning.
  * `rotWithShape` defaults to `1`, as PowerPoint writes picture fills.
  */
 export function writeNewShapePictureFill(

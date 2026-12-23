@@ -227,4 +227,39 @@ describe('a part name in the model', () => {
 		expect(rels!.match(layouts)).toHaveLength(1);
 		expect(rels).toMatch(/Id="rId1"[^>]*slideLayout|slideLayout[^>]*Id="rId1"/u);
 	});
+
+	it('shows a picture changed on one of two slides that share its part after every save', async () => {
+		const other =
+			'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMIYGAAAAD0AFHPAznNAAAAAElFTkSuQmCC';
+		const { handler: builder, data, createSlide } = await PresentationBuilder.create();
+		for (let i = 0; i < 2; i++)
+			data.slides.push(
+				createSlide('Blank')
+					.addImage(PNG, { ...box })
+					.build(),
+			);
+		const made = await builder.save(data.slides);
+		const load = async (bytes: Uint8Array) => {
+			const handler = new PptxHandler();
+			const { slides } = await handler.load(Uint8Array.from(bytes).buffer, {
+				eagerDecodeImages: true,
+				preferDataUrls: true,
+			});
+			return { handler, slides };
+		};
+		const pictures = (slides: PptxSlide[]) =>
+			slides.map(({ elements: [element] }) => (element as { imageData?: string }).imageData);
+		const { handler, slides } = await load(made);
+		expect(pictures(slides)).toEqual([PNG, PNG]);
+		(slides[0]!.elements[0] as { imageData?: string }).imageData = other;
+		const saves = [];
+		for (let i = 0; i < 3; i++) {
+			slides[0]!.isDirty = true;
+			const saved = await handler.save(slides);
+			expect(pictures((await load(saved)).slides)).toEqual([other, PNG]);
+			saves.push(Object.keys((await JSZip.loadAsync(saved)).files));
+		}
+		// The changed picture has one new part, however often the deck is saved.
+		expect(saves[2]).toEqual(saves[0]);
+	});
 });

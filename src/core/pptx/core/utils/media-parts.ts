@@ -118,6 +118,11 @@ export class MediaParts {
 		return 'write';
 	}
 
+	/** Another object of this save shows `path` as it is: nothing may write other bytes there. */
+	hold(path: string): void {
+		if (!this.same.has(path)) this.same.set(path, new Set());
+	}
+
 	private remember(path: string, data: string): void {
 		this.same.set(path, (this.same.get(path) ?? new Set()).add(data));
 	}

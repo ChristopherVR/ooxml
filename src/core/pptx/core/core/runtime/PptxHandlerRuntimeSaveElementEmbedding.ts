@@ -344,42 +344,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				return picture;
 			}
 			const use = ctx.saveSession.media.use(el.imagePath, ctx.slide.id, el.imageData!);
-			let targetImagePath = use || shape ? el.imagePath : undefined;
+			const targetImagePath = use || shape ? el.imagePath : undefined;
 			if (!targetImagePath) {
 				// A new picture: identical bytes share one media part (and, on one
 				// slide, one relationship) instead of a copy per picture.
-				const media = ctx.saveSession.mediaPathForContent(parsedImage.bytes, parsedImage.extension);
-				targetImagePath = media.path;
-				const relativeMediaPath = targetImagePath.replace(/^ppt\//u, '../');
-				const existingRelationshipId = media.reused
-					? ctx.slideRelationships.find(
-							(rel) =>
-								rel['@_Type'] === ctx.slideImageRelationshipType &&
-								rel['@_Target'] === relativeMediaPath,
-						)?.['@_Id']
-					: undefined;
-				const relationshipId =
-					typeof existingRelationshipId === 'string'
-						? existingRelationshipId
-						: ctx.slideRelationshipRegistry.nextRelationshipId();
-				if (relationshipId !== existingRelationshipId) {
-					ctx.slideRelationships.push({
-						'@_Id': relationshipId,
-						'@_Type': ctx.slideImageRelationshipType,
-						'@_Target': relativeMediaPath,
-					});
-				}
-				shape = this.createPictureXml(el, relationshipId);
+				shape = this.createPictureXml(el, this.embedEditedPictureBytes(parsedImage, ctx));
 				this.embedNewSvgVariant(el, shape, ctx);
 				const blipFill = shape['p:blipFill'] as XmlObject | undefined;
 				if (blipFill) {
 					applyNewPictureLayout(blipFill, el, this.pictureFillSaveContext(el, ctx));
 				}
-				if (media.reused) {
-					return shape;
-				}
+				return shape;
 			}
-			if (targetImagePath && use !== 'keep') {
+			if (use !== 'keep') {
 				// Never write bytes of one format into a file with a different
 				// extension. EMF/WMF parts are converted to PNG data URLs at
 				// load time so the browser can render them; if we blindly wrote
@@ -398,16 +375,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					!(targetExt === 'jpg' && parsedExt === 'jpeg') &&
 					!(targetExt === 'jpeg' && parsedExt === 'jpg');
 				if (!extensionMismatch) {
-					if (shape && !use && targetImagePath === el.imagePath) {
+					if (shape && !use) {
 						// Other bytes under the name of a part that is not this picture's alone.
+						// `imagePath` keeps naming the part `rawXml` shows, or the next save would write
+						// the new part and still show that one.
 						const relationshipId = this.embedEditedPictureBytes(parsedImage, ctx);
-						const rebound = rebindPictureBlip(shape, relationshipId);
-						if (!rebound) return shape;
-						el.imagePath = ctx.saveSession.mediaPathForContent(
-							parsedImage.bytes,
-							parsedImage.extension,
-						).path;
-						return rebound;
+						return rebindPictureBlip(shape, relationshipId) ?? shape;
 					}
 					this.zip.file(targetImagePath, parsedImage.bytes);
 				}
@@ -443,25 +416,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		image: { bytes: Uint8Array; extension: string },
 		ctx: SaveSlideContext,
 	): string {
-		const media = ctx.saveSession.mediaPathForContent(image.bytes, image.extension);
-		if (!media.reused) this.zip.file(media.path, image.bytes);
-		const target = relativePartTarget(ctx.slide.id, media.path);
-		const existing = ctx.slideRelationships.find(
-			(rel) => rel['@_Type'] === ctx.slideImageRelationshipType && rel['@_Target'] === target,
-		)?.['@_Id'];
-		return typeof existing === 'string'
-			? existing
-			: this.addSlideImageRelationship(media.path, ctx);
+		const path = ctx.saveSession.mediaPathForContent(image.bytes, image.extension);
+		return this.relationshipForCopiedImage(path, ctx);
 	}
-
-	/**
-	 * The relationship each fill picture has, by package, slide and data URL. The markup of a shape
-	 * cannot tell: an undo gives it back as it was before the save that embedded the picture.
-	 */
-	private readonly shapeFillPictures = new WeakMap<
-		object,
-		Map<string, Map<string, { id: string; target: string }>>
-	>();
 
 	/** What the picture-fill writers need, bound to `el` on the slide being saved. */
 	protected pictureFillSaveContext(el: PptxElement, ctx: SaveSlideContext): PictureFillSaveContext {
@@ -469,33 +426,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
 			parse: (xml) => this.parser.parse(xml) as XmlObject,
 			embed: (dataUrl) => {
-				const slides = this.shapeFillPictures.get(this.zip) ?? new Map();
-				this.shapeFillPictures.set(this.zip, slides);
-				const pictures = slides.get(ctx.slide.id) ?? new Map();
-				slides.set(ctx.slide.id, pictures);
-				const known = pictures.get(dataUrl);
-				if (
-					known &&
-					ctx.slideRelationships.some(
-						(rel) => rel['@_Id'] === known.id && rel['@_Target'] === known.target,
-					)
-				) {
-					return known.id;
-				}
-				// In browsers a loaded picture is shown through a blob: URL; its part is still here.
 				const parsed = this.parseDataUrlToBytes(dataUrl);
-				const loadedPath = parsed ? undefined : this.backgroundImagePartPath(dataUrl);
-				if (!parsed && !loadedPath) {
-					return undefined;
-				}
-				const mediaPath = loadedPath ?? ctx.saveSession.nextMediaPath(parsed!.extension);
-				if (parsed) this.zip.file(mediaPath, parsed.bytes);
-				const relationshipId = this.addSlideImageRelationship(mediaPath, ctx);
-				pictures.set(dataUrl, {
-					id: relationshipId,
-					target: relativePartTarget(ctx.slide.id, mediaPath),
-				});
-				return relationshipId;
+				if (parsed) return this.embedEditedPictureBytes(parsed, ctx);
+				// In browsers a loaded picture is shown through a blob: URL; its part is still here.
+				const loadedPath = this.backgroundImagePartPath(dataUrl);
+				return loadedPath && this.relationshipForCopiedImage(loadedPath, ctx);
 			},
 			warn: (code, message) =>
 				this.compatibilityService.reportWarning({
@@ -526,26 +461,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!parsed || parsed.extension.toLowerCase() !== 'svg') {
 			return;
 		}
-		const media = ctx.saveSession.mediaPathForContent(parsed.bytes, 'svg');
-		const target = media.path.replace(/^ppt\//u, '../');
-		const existing = media.reused
-			? ctx.slideRelationships.find(
-					(rel) => rel['@_Type'] === ctx.slideImageRelationshipType && rel['@_Target'] === target,
-				)?.['@_Id']
-			: undefined;
-		const relationshipId =
-			typeof existing === 'string' ? existing : ctx.slideRelationshipRegistry.nextRelationshipId();
-		if (relationshipId !== existing) {
-			ctx.slideRelationships.push({
-				'@_Id': relationshipId,
-				'@_Type': ctx.slideImageRelationshipType,
-				'@_Target': target,
-			});
-		}
-		if (!media.reused) {
-			this.zip.file(media.path, parsed.bytes);
-		}
-		addSvgBlipExtension(picture, relationshipId);
+		addSvgBlipExtension(
+			picture,
+			this.embedEditedPictureBytes({ bytes: parsed.bytes, extension: 'svg' }, ctx),
+		);
 	}
 
 	/** Embed media data and manage relationships for media elements. */

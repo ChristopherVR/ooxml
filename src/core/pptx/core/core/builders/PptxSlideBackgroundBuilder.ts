@@ -1,5 +1,3 @@
-import type JSZip from 'jszip';
-
 import type { PptxSlide, XmlObject } from '../../types';
 import { backgroundRefNode, backgroundStyleRefIsCurrent } from '../../utils/background-style-ref';
 import { BLIP_FILL_ORDER, reorderObjectKeys } from '../../utils/xml-reorder';
@@ -14,7 +12,6 @@ import type { IPptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegi
 export interface PptxSlideBackgroundBuilderInput {
 	slideNode: XmlObject;
 	slide: PptxSlide;
-	zip: JSZip;
 	saveState: PptxSaveState;
 	relationshipRegistry: IPptxSlideRelationshipRegistry;
 	slideImageRelationshipType: string;
@@ -281,14 +278,13 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		if (hasBackgroundImage) {
 			const parsedBackgroundImage = await init.resolveImageToBytes(rawBackgroundImage);
 			if (parsedBackgroundImage) {
-				const backgroundImagePath = init.saveState.nextMediaPath(parsedBackgroundImage.extension);
-				init.zip.file(backgroundImagePath, parsedBackgroundImage.bytes);
-				const backgroundRelationshipId = init.relationshipRegistry.nextRelationshipId();
-				const relativeBackgroundImagePath = backgroundImagePath.replace(/^ppt\//, '../');
-				init.relationshipRegistry.upsertRelationship(
-					backgroundRelationshipId,
+				const backgroundImagePath = init.saveState.mediaPathForContent(
+					parsedBackgroundImage.bytes,
+					parsedBackgroundImage.extension,
+				);
+				const backgroundRelationshipId = init.relationshipRegistry.relationshipIdFor(
 					init.slideImageRelationshipType,
-					relativeBackgroundImagePath,
+					backgroundImagePath.replace(/^ppt\//, '../'),
 				);
 				backgroundProperties['a:blipFill'] = reorderObjectKeys(
 					{

@@ -4,6 +4,7 @@ import type { PptxCommentAuthor, XmlObject } from '../../types';
 import { at } from '../../../../geometry/indexed';
 import { isFiniteNumber } from '../../../../units/finite';
 import { MediaParts } from '../../utils/media-parts';
+import { newPicturePart } from '../../utils/new-picture-parts';
 
 export type PptxSaveMediaKind = 'image' | 'audio' | 'video';
 
@@ -37,16 +38,13 @@ export class PptxSaveState {
 
 	private readonly emuPerPx: number;
 
+	private zip: JSZip;
+
 	private readonly usedSlideNumbers = new Set<number>();
 
 	private readonly usedMediaPaths = new Set<string>();
 	// Part names are case-insensitive, so ppt/Media/image1.png also takes ppt/media/image1.png.
 	private readonly usedMediaPartNames = new Set<string>();
-	/** New pictures' media parts in this save, by content (see `mediaPathForContent`). */
-	private readonly newMediaByContent = new Map<
-		string,
-		Array<{ bytes: Uint8Array; path: string }>
-	>();
 	private readonly usedInkPaths = new Set<string>();
 	private maxInkPartIndex = 0;
 
@@ -70,6 +68,7 @@ export class PptxSaveState {
 		this.commentAuthorDetails = config.commentAuthorDetails ?? new Map();
 		this.commentAuthorsRootXml = config.commentAuthorsRootXml;
 		this.emuPerPx = config.emuPerPx;
+		this.zip = config.zip;
 
 		this.initializeZipState(config.zip);
 		this.initializeCommentAuthorState(config.commentAuthorMap);
@@ -77,6 +76,7 @@ export class PptxSaveState {
 
 	/** Include parts copied during slide reconciliation before allocating new parts. */
 	public refreshPackageState(zip: JSZip): void {
+		this.zip = zip;
 		this.initializeZipState(zip);
 	}
 
@@ -106,24 +106,14 @@ export class PptxSaveState {
 	}
 
 	/**
-	 * The media part for a NEW picture's bytes: the part an identical picture
-	 * already got in this save, or a fresh one. Pictures loaded from the deck
-	 * keep their own parts and never come through here.
+	 * The media part with a NEW picture's bytes, which is written when no save of the open package
+	 * made it yet (see `newPicturePart`). Pictures loaded from the deck keep their own parts and
+	 * never come through here.
 	 */
-	public mediaPathForContent(
-		bytes: Uint8Array,
-		extension: string,
-	): { path: string; reused: boolean } {
-		const key = `${extension.toLowerCase()}:${bytes.length}:${fnv1a(bytes)}`;
-		const candidates = this.newMediaByContent.get(key) ?? [];
-		const same = candidates.find((candidate) => sameBytes(candidate.bytes, bytes));
-		if (same) {
-			return { path: same.path, reused: true };
-		}
-		const path = this.nextMediaPath(extension);
-		candidates.push({ bytes, path });
-		this.newMediaByContent.set(key, candidates);
-		return { path, reused: false };
+	public mediaPathForContent(bytes: Uint8Array, extension: string): string {
+		const path = newPicturePart(this.zip, bytes, extension, () => this.nextMediaPath(extension));
+		this.media.hold(path);
+		return path;
 	}
 
 	public getUsedMediaPaths(): Set<string> {
@@ -397,24 +387,3 @@ export class PptxSaveStateBuilder {
 }
 
 export { PptxSaveState as PptxSaveSession, PptxSaveStateBuilder as PptxSaveSessionBuilder };
-
-function fnv1a(bytes: Uint8Array): number {
-	let hash = 0x811c9dc5;
-	for (const byte of bytes) {
-		hash ^= byte;
-		hash = Math.imul(hash, 0x01000193) >>> 0;
-	}
-	return hash;
-}
-
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-	if (a.length !== b.length) {
-		return false;
-	}
-	for (let i = 0; i < a.length; i++) {
-		if (a[i] !== b[i]) {
-			return false;
-		}
-	}
-	return true;
-}
