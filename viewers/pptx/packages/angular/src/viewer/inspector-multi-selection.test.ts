@@ -6,8 +6,13 @@
  */
 import { computed, Injector, runInInjectionContext, signal } from '@angular/core';
 import type { OutputEmitterRef } from '@angular/core';
-import { buildQuickStylesGallery, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
-import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
+import {
+	buildQuickStylesGallery,
+	createLiveParagraphs,
+	formatEditPatch,
+	SHAPE_QUICK_STYLES,
+} from 'ooxml-ui/pptx';
+import type { PptxElement, PptxSlide, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 
 import { componentSource } from './component-source.test-support';
@@ -167,4 +172,46 @@ describe('the Angular Format pane over a multi-selection', () => {
 		patchTextStyle(editor, 0, editor.slides()[0]!.elements[0]!, { color: '#ff0000' });
 		expect(facts()[0]!.textSegments[0]!.style.color).toBe('#ff0000');
 	});
+});
+
+it('formats the paragraph that was being edited before a click into the pane', () => {
+	createLiveParagraphs();
+	const box = {
+		...shape('a'),
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+	} as PptxElement;
+	const surface = document.createElement('div');
+	surface.setAttribute('data-inline-editor', '');
+	surface.innerHTML = '<div>One</div><div>Two</div>';
+	const pane = document.createElement('div');
+	pane.setAttribute('data-pptx-inspector', '');
+	document.body.append(surface, pane);
+	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
+	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	surface.remove();
+	const { editor, panel } = harness([box]);
+	try {
+		(panel as unknown as { onPatch(patch: Partial<PptxElement>): void }).onPatch(
+			formatEditPatch(box, { textStyle: { align: 'center' } }),
+		);
+	} finally {
+		const slide = document.createElement('div');
+		slide.setAttribute('data-pptx-viewport', '');
+		document.body.append(slide);
+		slide.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		slide.remove();
+		pane.remove();
+	}
+	const [written] = editor.slides()[0]!.elements as unknown as { textSegments: TextSegment[] }[];
+	expect(written!.textSegments.map((run) => run.paragraphProperties?.align)).toEqual([
+		undefined,
+		undefined,
+		'center',
+	]);
 });

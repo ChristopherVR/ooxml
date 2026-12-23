@@ -4,6 +4,8 @@
  *
  * @module render/live-reading
  */
+import { HELD_PARAGRAPHS_EVENT } from './held-paragraphs';
+
 export interface LiveReading<S, V> {
 	/** The value for `subject` now: the same object until what it stands for changes. */
 	read(subject: S | undefined): V;
@@ -17,9 +19,11 @@ export interface LiveReading<S, V> {
 function listen(check: () => void): () => void {
 	document.addEventListener('selectionchange', check);
 	document.addEventListener('input', check);
+	document.addEventListener(HELD_PARAGRAPHS_EVENT, check);
 	return () => {
 		document.removeEventListener('selectionchange', check);
 		document.removeEventListener('input', check);
+		document.removeEventListener(HELD_PARAGRAPHS_EVENT, check);
 	};
 }
 

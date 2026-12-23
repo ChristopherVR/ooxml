@@ -13,6 +13,7 @@ import type { PptxElement, PptxElementWithText, TextSegment, TextStyle } from 'o
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
+import { heldParagraphs } from './held-paragraphs';
 import { placeCaretAtTextOffset } from './inline-caret-offset';
 import { getInlineEditorSelectionResult } from './inline-editor-selection';
 import { readListActivationSelection } from './inline-list-activation';
@@ -178,7 +179,8 @@ export function textChangeOf(
  * `patch`, a formatting patch for `element`, made over the text being typed into it instead of the
  * text in the model. `snapshot` is the rich draft of an open list editor; the caller shows the
  * returned runs in it. With no editor open, or a patch that brings its own text or no text
- * formatting, `patch` comes back as it is.
+ * formatting, `patch` comes back as it is; but a paragraph format reaches only the paragraphs held
+ * for the Format pane (`held-paragraphs.ts`).
  */
 export function liveTextFormatPatch(
 	element: PptxElement,
@@ -214,7 +216,7 @@ export function liveTextFormatPatch(
 				changes,
 				live.selection,
 				undefined,
-				live.paragraphs,
+				live.paragraphs ?? heldParagraphs(live.element),
 			);
 			formatted = { text: live.text, ...update.patch };
 			showFormattedText(
@@ -222,6 +224,10 @@ export function liveTextFormatPatch(
 				{ ...live.element, ...update.patch } as PptxElement,
 				update.newSelection,
 			);
+		} else {
+			const paragraphs = heldParagraphs(element);
+			formatted =
+				paragraphs && applyTextStyleUpdate(element, changes, null, undefined, paragraphs).patch;
 		}
 	}
 	if (!formatted) {

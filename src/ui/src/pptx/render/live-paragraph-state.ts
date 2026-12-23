@@ -1,6 +1,7 @@
 /**
  * What the Paragraph controls show: the format of the paragraph that holds the caret, of the
- * selected ones, or of the whole text box while it is not being edited. A property on which those
+ * selected ones, of those that were being edited when the user went to the Format pane, or of the
+ * whole text box. A property on which those
  * paragraphs disagree is marked mixed ({@link withOtherTargets}), so a field shows no value.
  *
  * @module render/live-paragraph-state
@@ -8,6 +9,7 @@
 import type { PptxElement, TextStyle } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
+import { followHeldParagraphs, heldParagraphs } from './held-paragraphs';
 import { getActiveInlineListSelection } from './inline-list-controller';
 import { elementWithDraft } from './inline-list-draft';
 import { activeInlineListParagraphs } from './inline-paragraph-range';
@@ -28,11 +30,12 @@ function liveParagraphStyles(element: PptxElement): TextStyle[] {
 			return [];
 		}
 		const draft = elementWithDraft(element, list.snapshot);
-		const range = activeInlineListParagraphs(draft);
+		const range = activeInlineListParagraphs(draft) ?? heldParagraphs(draft);
 		return range ? paragraphStyleEntries(draft, range).map(({ style }) => style) : [];
 	}
 	const live = readLivePlainText(element);
-	return paragraphStyleEntries(live?.element ?? element, live?.paragraphs).map(
+	const shown = live?.element ?? element;
+	return paragraphStyleEntries(shown, live?.paragraphs ?? heldParagraphs(shown)).map(
 		({ style }) => style,
 	);
 }
@@ -71,6 +74,7 @@ export interface LiveParagraphs {
 }
 
 export function createLiveParagraphs(): LiveParagraphs {
+	followHeldParagraphs();
 	const reading = createLiveReading(
 		(element: PptxElement | undefined) => element && paragraphStyleAtLiveSelection(element),
 		(style, element) => [element?.id, style, otherTargetsOf(style)],

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
-import { formatEditPatch, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
-import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
+import { createLiveParagraphs, formatEditPatch, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
+import type { PptxElement, PptxSlide, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
 import type { Component } from 'vue';
@@ -192,4 +192,43 @@ describe('useInspectorWiring with the panels that edit', () => {
 			expect(patch.textSegments[0]!.style.color).toBe('#ff00ff');
 		}
 	});
+});
+
+it('formats the paragraph that was being edited before a click into the pane', () => {
+	createLiveParagraphs();
+	const box = shape('a', '#111111', {
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+	});
+	const surface = document.createElement('div');
+	surface.setAttribute('data-inline-editor', '');
+	surface.innerHTML = '<div>One</div><div>Two</div>';
+	const pane = document.createElement('div');
+	pane.setAttribute('data-pptx-inspector', '');
+	document.body.append(surface, pane);
+	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
+	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	surface.remove();
+	const { wiring, updateElement } = setup([box]);
+	try {
+		wiring.onInspectorUpdate(formatEditPatch(box, { textStyle: { align: 'center' } }));
+	} finally {
+		const slide = document.createElement('div');
+		slide.setAttribute('data-pptx-viewport', '');
+		document.body.append(slide);
+		slide.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		slide.remove();
+		pane.remove();
+	}
+	const [, patch] = updateElement.mock.calls[0] as [string, { textSegments: TextSegment[] }];
+	expect(patch.textSegments.map((run) => run.paragraphProperties?.align)).toEqual([
+		undefined,
+		undefined,
+		'center',
+	]);
 });

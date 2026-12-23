@@ -362,6 +362,32 @@ for (const list of [true, false]) {
 				]);
 		});
 
+		test('a Format pane paragraph field keeps to the paragraph that was being edited', async ({
+			page,
+		}) => {
+			const paragraph = list ? { bulletInfo: { char: '•' } } : {};
+			const id = await typeIntoBox(page, list, [
+				{ text: 'One', ...paragraph },
+				{ text: '\n', isParagraphBreak: true },
+				{ text: 'Item', ...paragraph },
+			]);
+			await leave(page);
+			const section = await openFormatSection(page, 'paragraph');
+			await elementWithText(page, 'Item typed').dblclick();
+			await page.keyboard.press('ControlOrMeta+End');
+			const before = section.getByTestId('paragraph-marginLeft');
+			await before.click();
+			await before.fill('36');
+			await before.press('Tab');
+			await expect
+				.poll(() => paragraphs(page, id))
+				.toEqual([
+					{ text: 'One', align: undefined, marginLeft: undefined },
+					{ text: 'Item typed', align: undefined, marginLeft: 48 },
+				]);
+			await expect(before).toHaveValue('36');
+		});
+
 		test('Enter carries the format on, and the Home tab follows the caret', async ({ page }) => {
 			const paragraph = list ? { bulletInfo: { char: '•' } } : {};
 			const id = await typeIntoBox(page, list, [

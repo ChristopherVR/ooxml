@@ -1,6 +1,7 @@
 import {
 	deferWhileComposing,
 	formatLiveText,
+	liveTextFormatPatch,
 	motionPathFor,
 	planFormatFanOut,
 	setMotionPath,
@@ -130,7 +131,8 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 		const live =
 			options.inlineEdit?.elementId() === el.id
 				? formatLiveText(el, patch, options.inlineEdit)
-				: patch;
+				: // Paragraphs left for the pane are still the ones a paragraph field changes.
+					liveTextFormatPatch(el, patch);
 		if (!live) {
 			return;
 		}

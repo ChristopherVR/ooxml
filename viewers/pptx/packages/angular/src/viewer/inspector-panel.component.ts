@@ -41,6 +41,7 @@ import {
 	elementLockTogglePatch,
 	formatEditPatch,
 	formatLiveText,
+	liveTextFormatPatch,
 	formatSelectionElements,
 	planFormatFanOut,
 	handleLiveColorEvent,
@@ -1178,7 +1179,8 @@ export class InspectorPanelComponent {
 						read: () => editing.readInlineSnapshot(),
 						format: (next) => editing.formatInlineSnapshot(next),
 					})
-				: patch;
+				: // Paragraphs left for the pane are still the ones a paragraph field changes.
+					liveTextFormatPatch(cur, patch);
 		if (live) {
 			this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch: live }, ...others]);
 		}

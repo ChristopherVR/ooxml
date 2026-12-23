@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createLiveParagraphs } from 'ooxml-ui/pptx';
 import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -180,4 +181,60 @@ describe('useTextElementOperations while the text is typed', () => {
 			globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 		}
 	});
+});
+
+it('formats the paragraph that was being edited before a click into the Format pane', () => {
+	createLiveParagraphs();
+	const element = {
+		...authoredElement(),
+		text: 'One\nTwo',
+		paragraphIndents: undefined,
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+	} as PptxElement;
+	const surface = document.createElement('div');
+	surface.setAttribute('data-inline-editor', '');
+	surface.innerHTML = '<div>One</div><div>Two</div>';
+	const pane = document.createElement('div');
+	pane.setAttribute('data-pptx-inspector', '');
+	document.body.append(surface, pane);
+	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
+	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	surface.remove();
+	const updateSelectedElement = vi.fn();
+	let ops: ReturnType<typeof useTextElementOperations> | undefined;
+	function Probe(): null {
+		ops = useTextElementOperations({
+			selectedElement: element,
+			inlineEditingElementId: null,
+			inlineEditingText: '',
+			setInlineEditingElementId: vi.fn(),
+			updateSelectedElement,
+		});
+		return null;
+	}
+	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+	const root = createRoot(document.createElement('div'));
+	try {
+		act(() => root.render(<Probe />));
+		ops?.updateSelectedTextStyle({ align: 'center' });
+	} finally {
+		act(() => root.unmount());
+		const slide = document.createElement('div');
+		slide.setAttribute('data-pptx-viewport', '');
+		document.body.append(slide);
+		slide.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		slide.remove();
+		pane.remove();
+		globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+	}
+	const patch = updateSelectedElement.mock.calls[0]?.[0] as { textSegments: TextSegment[] };
+	expect(patch.textSegments.map((run) => run.paragraphProperties?.align)).toStrictEqual([
+		undefined,
+		undefined,
+		'center',
+	]);
 });

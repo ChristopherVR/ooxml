@@ -6,8 +6,10 @@ import {
 	deferWhileComposing,
 	draftIndents,
 	elementWithDraft,
+	formatEditPatch,
 	formattedDraft,
 	getInlineEditorSelectionResult,
+	heldParagraphs,
 	inlineListBodyText,
 	liveTextFormatPatch,
 	readLiveTextSelection,
@@ -15,7 +17,6 @@ import {
 	transformInlineListCase,
 	remapTextToSegments,
 	toggleSelectionBullets,
-	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, TextSegment, TextStyle } from 'pptx-viewer-core';
@@ -116,14 +117,17 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			}
 			currentSegments = selectionResult.snapshot?.textSegments ?? currentSegments;
 			const inlineSel = selectionResult.selection;
-			if (isLiveEditing && !selectionResult.snapshot && updates.listType === undefined) {
+			if (
+				(isLiveEditing || heldParagraphs(selectedElement)) &&
+				!selectionResult.snapshot &&
+				updates.listType === undefined
+			) {
 				// The plain editor owns its DOM: the shared helper reads the typed text and the selection
-				// from it and redraws it, as in the other bindings.
-				const live = liveTextFormatPatch(
-					selectedElement,
-					wholeTextStylePatch(selectedElement, updates),
-				);
-				if ('text' in live) {
+				// from it and redraws it, as in the other bindings. It also finds the paragraphs that were
+				// being edited before a click into the Format pane.
+				const whole = formatEditPatch(selectedElement, { textStyle: updates });
+				const live = liveTextFormatPatch(selectedElement, whole);
+				if (live !== whole) {
 					updateSelectedElement(live);
 					return;
 				}
