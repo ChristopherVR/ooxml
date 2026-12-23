@@ -190,7 +190,7 @@ export async function renameLayout(
 					),
 				},
 	);
-	const bytes = await handler.save(data.slides, { slideMasters });
+	const bytes = await handler.save(data.slides, { slideMasters, keepUnusedPictures: true });
 	return reloadBytes(handler, bytes.buffer as ArrayBuffer);
 }
 

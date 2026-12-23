@@ -520,10 +520,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	continueFrom(previous: IPptxHandlerRuntime): void {
 		if (!(previous instanceof PptxHandlerRuntime)) return;
 		const { slideMap } = previous;
-		this.slideParts.continueFrom(
-			previous.slideParts,
-			(part) => this.slideMap.has(part) && !slideMap.has(part),
-		);
+		const isNew = (part: string) => this.slideMap.has(part) && !slideMap.has(part);
+		this.slideParts.continueFrom(previous.slideParts, isNew);
+		for (const [part, ids] of previous.shownPictures)
+			if (!isNew(part) && this.zip.file(part)) this.shownPictures.set(part, new Set(ids));
 		SharedPresentationSave.continueFrom(previous.zip, this.zip);
 		continueNewPictureParts(previous.zip, this.zip);
 		continueDeck(previous.zip, this.zip);

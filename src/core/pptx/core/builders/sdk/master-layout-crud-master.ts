@@ -152,7 +152,7 @@ export async function renameSlideMaster(
 	const slideMasters = (data.slideMasters ?? []).map((m) =>
 		m.path === masterId ? { ...m, name } : m,
 	);
-	const bytes = await handler.save(data.slides, { slideMasters });
+	const bytes = await handler.save(data.slides, { slideMasters, keepUnusedPictures: true });
 	return reloadBytes(handler, bytes.buffer as ArrayBuffer);
 }
 

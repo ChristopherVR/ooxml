@@ -189,7 +189,8 @@ export class PptxHandlerCore {
 	/**
 	 * Go on with a deck that was open in `previous`: call this after loading the bytes that
 	 * `previous` saved, when the editor keeps its slides. Without it the slides added since the deck
-	 * was opened are written again as new parts.
+	 * was opened are written again as new parts. Save those bytes with `keepUnusedPictures`, so that
+	 * an undo still finds a picture that was deleted before.
 	 */
 	public continueFrom(previous: PptxHandlerCore): void {
 		this.runtime.continueFrom?.(previous.runtime);

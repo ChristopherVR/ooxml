@@ -320,7 +320,7 @@ export async function createLayout(
 	masterIndex = 1,
 ): Promise<LayoutCreationResult> {
 	// Save the current state to get the ZIP bytes
-	const bytes = await handler.save(data.slides);
+	const bytes = await handler.save(data.slides, { keepUnusedPictures: true });
 
 	// Open the ZIP for modification
 	const zip = await openPptxZip(bytes);
@@ -390,7 +390,7 @@ export async function createLayouts(
 	}
 
 	// Save once
-	const bytes = await handler.save(data.slides);
+	const bytes = await handler.save(data.slides, { keepUnusedPictures: true });
 	const zip = await openPptxZip(bytes);
 
 	const existingCount = countExistingLayouts(zip);

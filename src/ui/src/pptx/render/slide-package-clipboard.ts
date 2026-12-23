@@ -134,7 +134,7 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 				buildSaveSlides(roomSlides ?? before.slides, before.templateElementsBySlideId).map(
 					cloneSlide,
 				),
-				undefined,
+				{ keepUnusedPictures: true },
 				recoverySnapshotIntent(),
 			);
 			if (

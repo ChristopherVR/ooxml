@@ -24,7 +24,7 @@ import { nextMasterLayoutId } from './master-layout-ids';
 
 /** Serialise the current handler state and reopen it as a mutable JSZip. */
 export async function saveToZip(handler: PptxHandler, data: PptxData): Promise<JSZip> {
-	const bytes = await handler.save(data.slides);
+	const bytes = await handler.save(data.slides, { keepUnusedPictures: true });
 	return openPptxZip(bytes);
 }
 
