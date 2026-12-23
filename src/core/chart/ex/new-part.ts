@@ -18,6 +18,7 @@ import {
 } from '../workbook/new-part';
 import { chartExDataLayout } from './data-layout';
 import type { ChartExSpace } from './model';
+import { CHART_EX_PART_CONTENT_TYPE } from './part-types';
 import { writeChartExSpace } from './write';
 import { CHART_COLOR_STYLE_CONTENT_TYPE, CHART_COLOR_STYLE_REL } from '../color-style';
 import {
@@ -27,10 +28,7 @@ import {
 	chartExStyleXml,
 } from './style-part';
 
-export const CHART_EX_PART_CONTENT_TYPE = 'application/vnd.ms-office.chartex+xml';
-/** The relationship type from a document part to an extended chart part. */
-export const CHART_EX_RELATIONSHIP_TYPE =
-	'http://schemas.microsoft.com/office/2014/relationships/chartEx';
+export { CHART_EX_PART_CONTENT_TYPE, CHART_EX_RELATIONSHIP_TYPE } from './part-types';
 
 export interface NewChartExPartOptions {
 	/** The chart part's folder, with its trailing slash (`word/charts/`, `ppt/charts/`). */
