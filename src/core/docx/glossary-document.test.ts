@@ -235,6 +235,9 @@ describe('glossary building blocks', () => {
 		expect(again!.runs[0]!.fieldInstanceId).not.toBe(copy.runs[0]!.fieldInstanceId);
 		const kept = copyGlossaryBlocks([source], 'z', { keepLists: true });
 		expect(kept).toMatchObject({ partial: false, blocks: [{ numbering: { numId: 3 } }] });
+		const gone = copyGlossaryBlocks([source], 'g', { keepLists: (numId) => numId !== 3 });
+		expect(gone.partial).toBe(true);
+		expect(gone.blocks[0]).not.toHaveProperty('numbering');
 		expect(copyGlossaryBlocks([source], 't', { asText: true }).partial).toBe(false);
 	});
 

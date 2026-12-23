@@ -18,6 +18,7 @@ import {
 import { Fragment, Slice, type Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
+import { knownLists } from './known-lists';
 import { docToModel, modelToDoc, readableParagraph } from './model-adapter';
 
 /** How many of the first `at` positions of `was` hold field markers that `now` lacks, for each `at`. */
@@ -101,15 +102,18 @@ export function entryCopyOptions(
 	return { usedBookmarks, asText, checkStory: (blocks) => checkStory(blocks, onReduced) };
 }
 
-/** A copy of the entry as listed, without what its part of a file keeps beside it. */
+/** A copy of the entry as listed, for `doc`, without what its part of a file keeps beside it. */
 export function copyListedEntry(
 	entry: GlossaryEntry,
 	prefix: string,
 	model: DocumentModel,
+	doc: Node,
 	options: GlossaryCopyOptions,
 ): { blocks: Block[]; partial: boolean } {
-	// An entry made in this document since it was opened names this document's lists.
-	const keepLists = !entry.loaded && model.glossary?.includes(entry) === true;
+	// An entry made in this document since it was opened names this document's lists. Some of them it
+	// can have left behind, by joining a room.
+	const isOwn = !entry.loaded && model.glossary?.includes(entry) === true;
+	const keepLists = isOwn && knownLists(model, doc);
 	const { blocks, partial } = copyGlossaryBlocks(entry.blocks, prefix, { ...options, keepLists });
 	return { blocks, partial: partial || entry.partial === true };
 }

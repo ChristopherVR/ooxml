@@ -12,8 +12,11 @@ import { anchorsCurrent, paragraphAnchors, type TextAnchor } from './text-anchor
 export interface GlossaryCopyOptions {
 	/** The bookmark names the document has, in lower case: the copy gets no second one. */
 	usedBookmarks?: ReadonlySet<string> | undefined;
-	/** The entry was made in this document, whose lists its paragraphs are in. */
-	keepLists?: boolean | undefined;
+	/**
+	 * The entry was made in this document, whose lists its paragraphs are in: `true` for all, or
+	 * whether the document still has the list `numId`.
+	 */
+	keepLists?: boolean | ((numId: number) => boolean) | undefined;
 	/** The entry goes in as text, so its paragraph is in no list. */
 	asText?: boolean | undefined;
 	/** Last look at a story in the copy that is not its body: a note or a text box. */
@@ -114,7 +117,9 @@ export class GlossaryCopy {
 
 	private list(numbering: { numId: number; level: number }) {
 		// Zero takes the paragraph out of its style's list.
-		if (this.options.keepLists || numbering.numId === 0) return numbering;
+		const { keepLists } = this.options;
+		const kept = typeof keepLists === 'function' ? keepLists(numbering.numId) : keepLists;
+		if (kept || numbering.numId === 0) return numbering;
 		if (this.options.asText) return undefined;
 		const numId = this.listOf(numbering.numId);
 		if (numId !== undefined) return { ...numbering, numId };

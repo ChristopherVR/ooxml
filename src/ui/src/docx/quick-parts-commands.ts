@@ -79,7 +79,8 @@ export function insertGlossaryEntry(
 	};
 	const options = entryCopyOptions(view, model, asText, onReduced);
 	const placed = whole?.parts.placeEntry(view, whole.host, whole.content, prefix, options);
-	const { blocks, partial } = placed ?? copyListedEntry(entry, prefix, model, options);
+	const { blocks, partial } =
+		placed ?? copyListedEntry(entry, prefix, model, view.state.doc, options);
 	let content: Fragment;
 	try {
 		content = withoutOutsideFields(modelToDoc({ ...model, blocks }).content, onReduced);

@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { createDocument, type Paragraph, type TextRun } from 'ooxml-core/docx';
+import {
+	createDocument,
+	ensureListDefinition,
+	type DocumentModel,
+	type GlossaryEntry,
+	type Paragraph,
+	type TextRun,
+} from 'ooxml-core/docx';
 import { paragraphAnchors, type TextAnchor } from 'ooxml-core/docx/ui';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
-import { withoutOutsideFields } from './glossary-copy';
+import { copyListedEntry, withoutOutsideFields } from './glossary-copy';
 import { modelToDoc } from './model-adapter';
 
 const complex = (instr: string, id: string): TextRun[] => [
@@ -59,5 +66,42 @@ describe('fields of a building block that reach outside the document', () => {
 		const content = contentOf([...complex('PAGE', '1'), { text: 'after' }], 'after');
 		expect(withoutOutsideFields(content, onReduced)).toBe(content);
 		expect(onReduced).not.toHaveBeenCalled();
+	});
+});
+
+describe('a building block made in this document', () => {
+	const item = (numId: number): Paragraph => ({
+		type: 'paragraph',
+		id: `p${numId}`,
+		runs: [{ text: 'item' }],
+		numbering: { numId, level: 0 },
+	});
+	/** An entry with an item of each of `lists`, copied in a shared document whose one list is 1. */
+	function copied(...lists: number[]) {
+		const entry: GlossaryEntry = {
+			name: 'Steps',
+			gallery: 'docParts',
+			category: 'General',
+			blocks: lists.map(item),
+		};
+		const { catalog } = ensureListDefinition(undefined, 'bullet');
+		const model: DocumentModel = {
+			...createDocument(),
+			numberingCatalog: { ...catalog, shared: ['3'] },
+			glossary: [entry],
+		};
+		const { blocks, partial } = copyListedEntry(entry, 'x', model, modelToDoc(model), {});
+		return [blocks.map((block) => (block as Paragraph).numbering?.numId), partial];
+	}
+
+	it('keeps the lists that the document has, and one that its file names', () => {
+		expect(copied(1, 3, 0)).toEqual([[1, 3, 0], false]);
+	});
+
+	it.each([
+		['made before its document joined a room, which left it behind', 2],
+		['of a room that the document was in before', 1_500_000_001],
+	])('leaves out a list %s, and says so', (_name, numId) => {
+		expect(copied(1, numId)).toEqual([[1, undefined], true]);
 	});
 });

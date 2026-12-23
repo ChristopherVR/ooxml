@@ -281,7 +281,7 @@ function insertInControl(
 	};
 	const options = entryCopyOptions(view, host.model(), inline, onReduced);
 	const placed = whole?.parts.placeEntry(view, host, whole.content, prefix, options);
-	const copy = placed ?? copyListedEntry(entry, prefix, host.liveModel(), options);
+	const copy = placed ?? copyListedEntry(entry, prefix, host.liveModel(), doc, options);
 	const blocks = core.blocksInControls(copy.blocks, around, inline, used);
 	let content: Fragment;
 	try {
