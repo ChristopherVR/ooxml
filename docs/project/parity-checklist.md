@@ -2379,10 +2379,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       headings are not known), an assistant's line still glues to the
       whole shape (it enters the assistant's side), the masters' theme-driven colours and line
       patterns are reported as warnings, and formatting leaves what the Belt masters compute by
-      formula: the font colour, style and size of a position are passed over without a message, and
-      its fill is refused. A page that already holds connectors now grows for an imported chart too,
-      unless its formulas read the page size in a way that cannot be recalculated
-      (`edit-page-dependencies.ts`).
+      formula: a command that asks only for the font colour, style or size of a position changes
+      nothing and says so (`org-chart-belt.test.ts`), one that also changes something else passes
+      them over without a message, and its fill is refused. A page that already holds connectors now
+      grows for an imported chart too, unless its formulas read the page size in a way that cannot be
+      recalculated (`edit-page-dependencies.ts`).
 
 - [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a
       member (by its master too) or its layer is locked. Comments, with their replies, and data

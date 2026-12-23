@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, parseVsdx, type VisioEdit, type VisioPage } from '../index';
+import { FORMATTING_COMPUTED } from '../edit-formatting-commands';
 import { visioOrgHierarchy } from './org-chart';
 import { visioOrgAddPosition, visioOrgChangeType } from './org-chart-edit';
 import { createTemplateVsdx } from './templates';
@@ -284,6 +285,30 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const alignments = text.paragraphs?.map((paragraph) => paragraph.horizontalAlign);
 		expect(new Set(alignments)).toEqual(new Set(['left']));
 		expect(text.plainText).toBe('Name\nPosition');
+	});
+
+	it('says when the formulas of a position hold the formatting asked for', async () => {
+		const bytes = await template();
+		const bold = (shapeId: string): VisioEdit => ({
+			type: 'format-text',
+			pageId: '0',
+			shapeId,
+			bold: true,
+		});
+		await expect(editVsdx(bytes, [bold(T(4))])).rejects.toThrow(FORMATTING_COMPUTED);
+		// Next to a shape that takes its formatting, nothing is refused.
+		const line = (await pageOf(bytes)).connectors[0]!.fromShapeId;
+		const mixed = await apply(bytes, [
+			bold(T(4)),
+			{ type: 'format-shape', pageId: '0', shapeId: line, lineColor: '#ff0000' },
+		]);
+		const shapes = (await pageOf(mixed)).shapes;
+		expect(shapes.find((shape) => shape.id === line)!.style.lineColor.toLowerCase()).toBe(
+			'#ff0000',
+		);
+		// Formatting the shape already has is no refusal.
+		const regular = { ...bold(T(4)), bold: false } as VisioEdit;
+		expect((await editVsdx(bytes, [regular])).changedParts).toEqual([]);
 	});
 
 	it('loses nothing of a position when its type changes, by command or by a subordinate', async () => {

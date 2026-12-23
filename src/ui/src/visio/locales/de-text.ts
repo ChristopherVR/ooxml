@@ -161,4 +161,6 @@ export const deText: Readonly<Record<string, string>> = {
 		'Der Dokumentschutz schützt die Hintergrundseiten dieser Zeichnung.',
 	'Protect Document keeps this shape from being selected.':
 		'Der Dokumentschutz verhindert, dass dieses Shape markiert wird.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'Das Shape berechnet diese Formatierung mit einer Formel, daher wurde sie nicht geändert.',
 };

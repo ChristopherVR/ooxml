@@ -163,4 +163,6 @@ export const frText: Readonly<Record<string, string>> = {
 		'Protéger le document protège les pages d’arrière-plan de ce dessin.',
 	'Protect Document keeps this shape from being selected.':
 		'Protéger le document empêche de sélectionner cette forme.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'La forme calcule cette mise en forme avec une formule ; elle n’a donc pas été modifiée.',
 };

@@ -37,6 +37,7 @@ export * from './formatting';
 export * from './shape-arrange';
 
 export * from './selection';
+export { FORMATTING_COMPUTED } from '../edit-formatting-commands';
 export {
 	PROTECTED_BACKGROUNDS,
 	PROTECTED_MASTERS,

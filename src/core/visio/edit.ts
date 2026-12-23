@@ -60,7 +60,7 @@ import { emptyMasterMoveProof } from './edit-master-move';
 import { editVsdxPages } from './edit-pages';
 import { applyFormattingEdit } from './edit-formatting';
 import { takeAddedFaceNames } from './edit-formatting-font';
-import { isVisioFormatEdit } from './edit-formatting-commands';
+import { FORMATTING_COMPUTED, isVisioFormatEdit } from './edit-formatting-commands';
 import { reorderVisioShape, assertShapeOrderPackageScope } from './edit-shape-order';
 import { duplicateVisioShapes } from './edit-duplicate';
 import { pasteVisioShapes } from './edit-paste';
@@ -949,6 +949,7 @@ async function runTransaction(
 			await orderTargetsAreStructural(roots, commands, masterTemplate(pkg)),
 		);
 	let formatChanged = false;
+	let formatPassedOver = false;
 	let orderChanged = false;
 	let duplicateChanged = false;
 	let pasteChanged = false;
@@ -1007,7 +1008,16 @@ async function runTransaction(
 				await noteTextSize(command, root);
 			}
 		} else if (isVisioFormatEdit(command)) {
-			if (await applyFormattingEdit(pkg, pagePaths, roots, document!, command, check)) {
+			const changed = await applyFormattingEdit(
+				pkg,
+				pagePaths,
+				roots,
+				document!,
+				command,
+				check,
+				() => (formatPassedOver = true),
+			);
+			if (changed) {
 				dirty.set(path, root);
 				// A font the drawing did not list yet was added to its FaceNames.
 				if (takeAddedFaceNames(document!)) dirty.set(documentPath!, document!);
@@ -1218,6 +1228,9 @@ async function runTransaction(
 			if (command.type === 'resize-shape') await noteTextSize(command, roots.get(command.pageId)!);
 		}
 	}
+	// Saying nothing would look like the formatting had been applied.
+	if (formatPassedOver && !formatChanged && commands.every(isVisioFormatEdit))
+		fail('EDIT_PROTECTED_CELL', FORMATTING_COMPUTED);
 	// Cells that measure text kept their caches while geometry was recalculated.
 	for (const [pageId, root] of roots)
 		for (const shapeId of takeDeferredTextSizes(root)) clock.textSizes.push({ pageId, shapeId });

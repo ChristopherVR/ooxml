@@ -155,4 +155,6 @@ export const koText: Readonly<Record<string, string>> = {
 		'문서 보호가 이 드로잉의 배경 페이지를 보호합니다.',
 	'Protect Document keeps this shape from being selected.':
 		'문서 보호로 인해 이 셰이프를 선택할 수 없습니다.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'이 셰이프는 수식으로 이 서식을 계산하므로 변경하지 않았습니다.',
 };

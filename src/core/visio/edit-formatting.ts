@@ -70,13 +70,25 @@ export async function applyFormattingEdit(
 	document: Element,
 	edit: VisioFormatEdit,
 	check: () => void,
+	/** Told of a cell of a group that keeps another value than the asked one, being protected. */
+	passedOver?: () => void,
 ): Promise<boolean> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	// A stencil instance is planned on its effective sheet and saved as local overrides.
 	const instances = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
 	const format = (instance: FormattingInstance | undefined, lenient: boolean) =>
-		formatTarget(pkg, pagePaths, roots, document, edit, check, instance, root, lenient);
+		formatTarget(
+			pkg,
+			pagePaths,
+			roots,
+			document,
+			edit,
+			check,
+			instance,
+			root,
+			lenient ? (passedOver ?? (() => {})) : undefined,
+		);
 	if (!instances || instances.length === 1) return format(instances?.[0], false);
 	if (edit.type === 'format-text' && edit.range)
 		fail('UNSUPPORTED_TEXT_RANGE', 'Select one part of the stencil group to format its text.');
@@ -114,7 +126,7 @@ async function formatTarget(
 	instance: FormattingInstance | undefined,
 	root: Element,
 	/** A member of a group: a protected cell is passed over instead of refusing the command. */
-	lenient: boolean,
+	passedOver: (() => void) | undefined,
 ): Promise<boolean> {
 	const shape = instance?.view ?? targetShape(root, edit.shapeId);
 	if (
@@ -167,9 +179,14 @@ async function formatTarget(
 		try {
 			assertEditableFormattingCell(effective);
 		} catch (error) {
-			if (lenient && error instanceof VisioPackageError && error.code === 'EDIT_PROTECTED_CELL')
-				continue;
-			throw error;
+			if (
+				!passedOver ||
+				!(error instanceof VisioPackageError) ||
+				error.code !== 'EDIT_PROTECTED_CELL'
+			)
+				throw error;
+			if (attribute(effective, 'V') !== write.value) passedOver();
+			continue;
 		}
 		if (
 			/^(ConLineJump(?:Code|Style|DirX|DirY)|LinePattern|FillPattern|FillGradientEnabled|LineGradientEnabled|LineColorTrans|FillForegndTrans|FillBkgndTrans|FillBkgnd|ShdwPattern|ShdwForegndTrans|ShapeShdwType|GlowColorTrans|ReflectionTrans|ReflectionSize|QuickStyle[A-Za-z]+)$/.test(

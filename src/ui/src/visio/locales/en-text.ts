@@ -154,4 +154,6 @@ export const enText: Readonly<Record<string, string>> = {
 		'Protect Document protects the background pages of this drawing.',
 	'Protect Document keeps this shape from being selected.':
 		'Protect Document keeps this shape from being selected.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'The shape works this formatting out by formula, so it was not changed.',
 };

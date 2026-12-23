@@ -158,4 +158,6 @@ export const esText: Readonly<Record<string, string>> = {
 		'Proteger documento protege las páginas de fondo de este dibujo.',
 	'Protect Document keeps this shape from being selected.':
 		'Proteger documento impide seleccionar esta forma.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'La forma calcula este formato con una fórmula, por lo que no se cambió.',
 };

@@ -160,4 +160,6 @@ export const jaText: Readonly<Record<string, string>> = {
 		'「ドキュメントの保護」により、この図面の背景ページは保護されています。',
 	'Protect Document keeps this shape from being selected.':
 		'「ドキュメントの保護」により、この図形は選択できません。',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'この書式は図形の数式で決まるため、変更されませんでした。',
 };
