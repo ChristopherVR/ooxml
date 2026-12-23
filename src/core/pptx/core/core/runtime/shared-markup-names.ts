@@ -6,6 +6,10 @@
  * @module core/core/runtime/shared-markup-names
  */
 import type { PptxSlide } from '../../types';
+import {
+	chartFormatTargetKey,
+	parseChartFormatTargetKey,
+} from '../../utils/chart-element-format-keys';
 import { isTemplateElementId } from '../../utils/group-ops';
 import { isXmlName } from '../../utils/raw-markup-names';
 
@@ -35,12 +39,19 @@ export function dropInvalidMarkupNames(slides: readonly PptxSlide[]): string[] {
 		.map(({ id }) => id);
 }
 
+/** Whether `key` names an element of a chart (`axis:0`), as the model keeps its format under. */
+function isFormatKey(key: string): boolean {
+	const target = parseChartFormatTargetKey(key);
+	return target !== undefined && chartFormatTargetKey(target) === key;
+}
+
 /** Whether `value` has a key that is no name; with `drop` every such key is taken out. */
 function hasInvalidNames(
 	value: unknown,
 	raw: boolean,
 	seen: WeakSet<object>,
 	drop: boolean,
+	formats = false,
 ): boolean {
 	if (typeof value !== 'object' || value === null || seen.has(value)) return false;
 	if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return false;
@@ -50,14 +61,20 @@ function hasInvalidNames(
 		for (const item of value) found = hasInvalidNames(item, raw, seen, drop) || found;
 		return found;
 	}
+	const isKey = (key: string): boolean =>
+		formats
+			? isFormatKey(key)
+			: !/[<>]/u.test(key) && (!(raw || MARKUP_KEY.test(key)) || isXmlName(key));
 	const fields = value as Record<string, unknown>;
 	for (const [key, child] of Object.entries(fields)) {
-		if (/[<>]/u.test(key) || ((raw || MARKUP_KEY.test(key)) && !isXmlName(key))) {
+		if (!isKey(key)) {
 			if (drop) delete fields[key];
 			found = true;
-		} else {
-			found = hasInvalidNames(child, raw || isMarkupField(key), seen, drop) || found;
+			continue;
 		}
+		const inMarkup = raw || (!formats && isMarkupField(key));
+		const isFormats = !inMarkup && !formats && key === 'elementFormats';
+		found = hasInvalidNames(child, inMarkup, seen, drop, isFormats) || found;
 	}
 	return found;
 }

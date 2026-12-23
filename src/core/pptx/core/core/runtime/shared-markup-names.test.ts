@@ -36,6 +36,27 @@ describe('dropInvalidMarkupNames', () => {
 		expect(JSON.stringify(value)).not.toContain('p:pic');
 	});
 
+	it('keeps the formats of the parts of a chart, which are stored under keys of their own', () => {
+		const formats = {
+			chartArea: { shape: { fillColor: '#ffffff' } },
+			'axis:0': { shape: { strokeColor: '#111111' } },
+			'majorGridlines:1': { shape: { strokeColor: '#222222' } },
+			'series:2': { shape: { fillColor: '#333333' } },
+		};
+		const chart = (elementFormats: object) =>
+			slide({ elements: [{ id: 'c', type: 'chart', chartData: { elementFormats } }] });
+		const value = chart(formats);
+		const before = structuredClone(value);
+		expect(dropInvalidMarkupNames([value])).toEqual([]);
+		expect(value).toEqual(before);
+
+		for (const key of ['axis:0><p:pic', 'axis:01', 'p:pic', 'series:-1'])
+			expect(dropInvalidMarkupNames([chart({ ...formats, [key]: {} })]), key).toEqual(['s1']);
+		// What a format holds is checked as before.
+		const raw = { 'axis:0': { rawXml: { 'axis:0><p:pic/><p:y': '' } } };
+		expect(dropInvalidMarkupNames([chart(raw)])).toEqual(['s1']);
+	});
+
 	it('looks into groups, and takes an inherited shape off the slide unchanged', () => {
 		const raw = (): object => ({ rawXml: { 'p:x><p:pic/><p:y': '' } });
 		const child = { id: 'layout-1', type: 'shape', ...raw() };
