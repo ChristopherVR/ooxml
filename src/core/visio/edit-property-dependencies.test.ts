@@ -24,6 +24,31 @@ describe('native Property section dependency names', () => {
 		expect(indexed.get('prop.offset')).toBe(indexed.get('prop.offset.value'));
 		expect(indexed.get('prop.offset')?.getAttribute('F')).toBe('Width/1IN*0.25');
 	});
+	it('tells named Connection rows without IX apart, by order in a master and by name in an instance', () => {
+		const rows = ['Top', 'Left'].map(
+			(name) => `<Row N="${name}"><Cell N="X" V="1" F="Inh"/><Cell N="Y" V="2"/></Row>`,
+		);
+		const sheet = (attributes: string) =>
+			parseXml(
+				`<Shape xmlns="${VISIO_NS}" ID="1"${attributes}><Section N="Connection">${rows.join('')}</Section></Shape>`,
+			).documentElement;
+		const cellOf = (shape: Element, row: number) =>
+			shape
+				.getElementsByTagNameNS(VISIO_NS, 'Row')
+				[row]!.getElementsByTagNameNS(VISIO_NS, 'Cell')[1];
+		const master = sheet('');
+		expect(masterCells(master).get('connections.y1')).toBe(cellOf(master, 0));
+		expect(masterCells(master).get('connections.y2')).toBe(cellOf(master, 1));
+		// An instance may hold only some of the master's rows, so their order there says nothing.
+		const instance = sheet(' Master="2"');
+		expect(masterCells(instance).get('connection.left.y')).toBe(cellOf(instance, 1));
+		expect(masterCells(instance).has('connections.y2')).toBe(false);
+		// The index of a page keeps them apart too: an edit elsewhere on it is not refused.
+		const page = root(
+			`<Section N="Connection">${rows.join('').replaceAll(' F="Inh"', '')}</Section>`,
+		);
+		expect(recalculateVisioCells(new Map([['0', page]]), changed)).toEqual(['0']);
+	});
 	it('updates native Visio property caches through resize and save/reopen', async () => {
 		const bytes = new Uint8Array(
 			await readFile(new URL('./__fixtures__/native-property-dependencies.vsdx', import.meta.url)),

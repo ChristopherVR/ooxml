@@ -233,8 +233,6 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const on = { pageId: '0', shapeId: T(4) };
 		const edited = await apply(await template(), [
 			{ type: 'resize-shape', ...on, width: 2, height: 1.2 },
-			{ type: 'format-shape', ...on, fillColor: '#ff0000' },
-			{ type: 'format-text', ...on, italic: true, fontColor: '#0000ff' },
 			{
 				type: 'set-shape-data',
 				...on,
@@ -252,9 +250,14 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const link =
 			'<Section N="Hyperlink"><Row N="Row_1"><Cell N="Description" V="Team page"/>' +
 			'<Cell N="Address" V="https://example.test/team"/></Row></Section><Section N="Property">';
-		// A Currency row (Type 7) and a link on a stencil shape, which only Visio writes.
+		const characters =
+			'<Section N="Character"><Row IX="0"><Cell N="Color" V="#0000ff"/><Cell N="Style" V="2"/></Row></Section>';
+		// A Currency row (Type 7) and a link on a stencil shape, which only Visio writes, and the
+		// colours and style the Belt masters compute by formula, which no command here replaces.
 		const own = xml
 			.slice(start)
+			.replace('<Text>', `${characters}<Text>`)
+			.replace('<Cell ', '<Cell N="FillForegnd" V="#ff0000"/><Cell ')
 			.replace('<Section N="Property">', link)
 			.replace(/(<Row N="Budget">[\s\S]*?<Cell N="Type" V=")2"/, '$17"');
 		zip.file(path, xml.slice(0, start) + own);
@@ -269,12 +272,32 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		links: shape.hyperlinks,
 	});
 
+	it('formats the text of a position that was resized', async () => {
+		const on = { pageId: '0', shapeId: T(4) };
+		const resized = await apply(await template(), [
+			{ type: 'resize-shape', ...on, width: 2, height: 1.2 },
+		]);
+		const page = await pageOf(
+			await apply(resized, [{ type: 'format-text', ...on, horizontalAlign: 'left' }]),
+		);
+		const text = page.shapes.find((shape) => shape.id === T(4))!.text;
+		expect(text.paragraphs.map((paragraph) => paragraph.horizontalAlign)).toEqual(
+			text.paragraphs.map(() => 'left'),
+		);
+		expect(text.plainText).toBe('Name\nPosition');
+	});
+
 	it('loses nothing of a position when its type changes, by command or by a subordinate', async () => {
 		const bytes = await furnished();
 		const before = await parseVsdx(bytes);
 		const old = before.pages[0]!.shapes.find((shape) => shape.id === T(4))!;
 		expect(old.shapeData?.find((row) => row.name === 'Budget')?.valueKind).toBe('currency');
 		expect(old.hyperlinks?.map((link) => link.address)).toEqual(['https://example.test/team']);
+		expect(kept(old)).toMatchObject({
+			size: [2, 1.2],
+			fill: '#ff0000',
+			runs: [{ italic: true, color: '#0000ff' }],
+		});
 		for (const edits of [
 			visioOrgChangeType(before.pages[0]!, T(4), 'Executive Belt')!,
 			visioOrgAddPosition(before.pages[0]!, T(4), 'subordinate')!.edits,

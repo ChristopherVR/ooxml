@@ -32,6 +32,7 @@ export function masterCells(
 ): Map<string, Element> {
 	const result = new Map<string, Element>();
 	if (!sheet) return result;
+	const instance = sheet.hasAttribute('Master') || sheet.hasAttribute('MasterShape');
 	const add = (name: string, node: Element) => {
 		charge();
 		const id = name.toLowerCase();
@@ -50,7 +51,7 @@ export function masterCells(
 					: name;
 		for (const node of children(section, 'Cell'))
 			add(`${prefix}.${attribute(node, 'N') ?? ''}`, node);
-		for (const row of children(section, 'Row'))
+		for (const [position, row] of children(section, 'Row').entries())
 			for (const node of children(row, 'Cell')) {
 				const n = attribute(node, 'N') ?? '';
 				const rowName = attribute(row, 'N');
@@ -59,7 +60,14 @@ export function masterCells(
 					(prefix === 'Controls' && /^Row_\d+$/.test(rowName ?? '')
 						? String(Number(rowName!.slice(4)) - 1)
 						: undefined);
-				const ix = index ?? '0',
+				// Visio saves the named connection points of a master without IX: their order counts.
+				// An instance may hold only some of them, so there the name alone says which one it is.
+				const byName = prefix === 'Connection' && rowName !== undefined && index === undefined;
+				if (byName && instance) {
+					add(`${prefix}.${rowName}.${n}`, node);
+					continue;
+				}
+				const ix = index ?? (byName ? String(position) : '0'),
 					r = rowName ?? (prefix === 'Controls' ? `Row_${Number(ix) + 1}` : ix);
 				// Formulas count Scratch, Controls and Connections rows from one (Scratch.Y1 is the
 				// row with IX 0) and say Connections for the Connection section; geometry rows

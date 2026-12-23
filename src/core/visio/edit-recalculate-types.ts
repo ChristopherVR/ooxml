@@ -128,7 +128,7 @@ export function cellUnit(name: string, relative: boolean): VisioFormulaValue['un
 		)
 	)
 		return 'length';
-	return !relative && /\.[XY]\d+$/i.test(name) ? 'length' : 'scalar';
+	return !relative && /\.[XY]\d+$|^Connection\.[^.]+\.[XY]$/i.test(name) ? 'length' : 'scalar';
 }
 /** TRUE and FALSE parse as names; they are the ShapeSheet constants 1 and 0, not cells. */
 export const isBooleanLiteral = (ref: { shapeId?: string; cell: string }): boolean =>

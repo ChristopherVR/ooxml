@@ -2396,7 +2396,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       Belt masters only show `User.ShapeType` and `msvReplaceClass`), no import from a
       directory, the Organization Chart Wizard's options or Compare/Update, an assistant's line
       still glues to the whole shape (it enters the assistant's side), the masters' theme-driven
-      colours and line patterns are reported as warnings. A page that already holds connectors
+      colours and line patterns are reported as warnings, and formatting leaves what the Belt
+      masters compute by formula: the font colour, style and size of a position are passed over
+      without a message, and its fill is refused. A page that already holds connectors
       now grows for an imported chart too, unless its formulas read the page size in a way that
       cannot be recalculated (`edit-page-dependencies.ts`).
 

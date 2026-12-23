@@ -369,11 +369,14 @@ export function indexCells(
 							for (let rCur = sCur.firstChild; rCur; rCur = rCur.nextSibling) {
 								if (!isVisioEl(rCur) || rCur.localName !== 'Cell') continue;
 								const n = attribute(rCur, 'N') ?? '';
-								const rowCell = indexedRow
-									? `${prefix}.${n}${ix}`
-									: n === 'Value' && namedValueSection
-										? `${prefix}.${rowLabel}`
-										: `${prefix}.${rowLabel}.${n}`;
+								// Visio's own masters name their connection points and save them without IX.
+								const byName = rowName !== undefined && !sCur.hasAttribute('IX');
+								const rowCell =
+									indexedRow && !byName
+										? `${prefix}.${n}${ix}`
+										: n === 'Value' && namedValueSection
+											? `${prefix}.${rowLabel}`
+											: `${prefix}.${rowLabel}.${n}`;
 								addNode(rCur, rowCell, rowRelative, rowDeleted);
 							}
 						}
