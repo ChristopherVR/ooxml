@@ -251,6 +251,23 @@ describe('paragraphs held for the Format pane', () => {
 		expect(clicked!.textStyle?.paragraphSpacingBefore).toBe(4);
 	});
 
+	it('that are lost stay so for the step buttons of the field itself', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		const without = withLines(element, ['One', 'Three']);
+		heldParagraphs(element);
+		heldParagraphs(without);
+		const host = field.parentElement!.appendChild(document.createElement('div'));
+		host.attachShadow({ mode: 'open' }).innerHTML = '<input><button></button>';
+		const [input, button] = host.shadowRoot!.children as unknown as HTMLElement[];
+		// Focused in the press that left the text, as the first field one goes to is.
+		input!.focus();
+		press(button!);
+		button!.click();
+		expect(spaceBefore(without, 8)).toEqual({});
+	});
+
 	it('are kept while the text that is closing is not in the model yet', () => {
 		createLiveParagraphs();
 		const element = box();

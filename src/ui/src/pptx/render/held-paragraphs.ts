@@ -101,10 +101,12 @@ const isLostBefore = (): boolean => held?.isLost === true && held.gesture !== ge
 
 /** A button can act without taking the focus from a field, whose value is still for the lost ones. */
 function onClick(event: Event): void {
-	const focused = isIn(document.activeElement, PANE) ? deepActiveElement(document) : null;
-	if (!isLostBefore() || (focused && event.composedPath().includes(focused))) {
+	// The field with all its parts, such as the step buttons of a number box.
+	const field = isIn(document.activeElement, PANE) ? document.activeElement : null;
+	if (!isLostBefore() || (field && event.composedPath().includes(field))) {
 		return;
 	}
+	const focused = field && deepActiveElement(document);
 	if (focused instanceof HTMLElement) {
 		focused.blur();
 	}
