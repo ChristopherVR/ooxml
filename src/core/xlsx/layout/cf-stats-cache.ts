@@ -2,6 +2,7 @@
 // evaluator to the next, per format, so an edit recomputes only the formats whose ranges it
 // reached instead of every colour scale, top-10 and duplicate rule of the sheet.
 import { rangesIntersect, type CellRange } from '../address';
+import { shownConditionalFormats } from '../conditional-extensions';
 import type { ConditionalFormat, Worksheet } from '../model';
 import type { RangeStats } from './cf-values';
 
@@ -31,8 +32,8 @@ export class ConditionalStatsCache {
 			this.#sheetIndex = sheetIndex;
 			return;
 		}
-		for (const format of [...this.#kept.keys()])
-			if (!sheet.conditionalFormats.includes(format)) this.#kept.delete(format);
+		const shown = new Set(shownConditionalFormats(sheet));
+		for (const format of [...this.#kept.keys()]) if (!shown.has(format)) this.#kept.delete(format);
 		if (!changed.length || !this.#kept.size) return;
 		const areas = changed.filter((area) => area.sheet === sheetIndex);
 		if (!areas.length) return;

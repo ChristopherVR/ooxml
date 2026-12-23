@@ -11,6 +11,7 @@ import {
 	rangesIntersect,
 	usedRange,
 } from '../../index';
+import { shownConditionalFormats } from '../../conditional-extensions';
 import type { EditorContext } from '../context';
 import { target } from './util';
 
@@ -64,6 +65,8 @@ export function findSpecial(ctx: EditorContext, query: SpecialQuery): CellRange[
 		return false;
 	};
 	const at = (cell: CellAddress): CellRange => ({ start: cell, end: cell });
+	const formatted =
+		query.kind === 'conditional' ? shownConditionalFormats(t.ws).flatMap((cf) => cf.ranges) : [];
 	const matches = (row: number, col: number): boolean => {
 		const cell = getCell(t.ws, row, col);
 		switch (query.kind) {
@@ -82,9 +85,7 @@ export function findSpecial(ctx: EditorContext, query: SpecialQuery): CellRange[
 			case 'comments':
 				return t.ws.comments.some((c) => c.address.row === row && c.address.col === col);
 			case 'conditional':
-				return t.ws.conditionalFormats.some((cf) =>
-					cf.ranges.some((r) => rangesIntersect(r, at({ row, col }))),
-				);
+				return formatted.some((r) => rangesIntersect(r, at({ row, col })));
 			case 'validation':
 				return t.ws.dataValidations.some((dv) =>
 					dv.ranges.some((r) => rangesIntersect(r, at({ row, col }))),

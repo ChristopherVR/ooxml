@@ -2,6 +2,7 @@
 // range, conditional formatting included. Backs the colour and icon pickers of Data > Sort.
 import { type CellRange, normalizeRange } from '../address';
 import { getCell } from '../cells';
+import { shownConditionalFormats } from '../conditional-extensions';
 import { cellFillColor, cellFontColor } from '../filter-criteria';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import type { IconView } from '../layout/types';
@@ -38,7 +39,7 @@ export function sortChoices(
 	if (!sheet) return out;
 	const r = normalizeRange(range);
 	let cf: ReturnType<typeof createConditionalFormatEvaluator> | undefined;
-	if (sheet.conditionalFormats.length) {
+	if (shownConditionalFormats(sheet).length) {
 		try {
 			cf = createConditionalFormatEvaluator(workbook, sheetIndex, evaluate);
 		} catch {

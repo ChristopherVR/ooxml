@@ -1,3 +1,4 @@
+import { shownConditionalFormats } from '../conditional-extensions';
 import type { FilterEvalOptions } from '../filter-rows';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import type { AutoFilter, Worksheet } from '../model';
@@ -11,7 +12,7 @@ export function filterOptions(
 ): FilterEvalOptions {
 	const needs = filter.columns?.some((c) => c.color || c.icon);
 	const index = ctx.workbook.sheets.indexOf(sheet);
-	if (!needs || index < 0 || !sheet.conditionalFormats.length) return {};
+	if (!needs || index < 0 || !shownConditionalFormats(sheet).length) return {};
 	try {
 		const cf = createConditionalFormatEvaluator(ctx.workbook, index, (formula, at) =>
 			ctx.calc.evaluate(formula, at),

@@ -1,5 +1,6 @@
 // Sort levels as they are saved and as they are applied, for a sheet's sort and a sheet view's.
 import { SOLID } from '../color-match';
+import { shownConditionalFormats } from '../conditional-extensions';
 import { colorFilterCriteria } from '../filter-menu';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import { resolveColor } from '../layout/colors';
@@ -56,7 +57,7 @@ export function resolveSortOptions(
 	const sheet = sheetAt(ctx.workbook, s);
 	const resolved: SortOptions = { ...options, workbook: ctx.workbook };
 	const needsFormats = keys.some((k) => k.sortOn && k.sortOn !== 'value');
-	if (needsFormats && sheet.conditionalFormats.length) {
+	if (needsFormats && shownConditionalFormats(sheet).length) {
 		try {
 			const cf = createConditionalFormatEvaluator(ctx.workbook, s, (formula, at) =>
 				ctx.calc.evaluate(formula, at),

@@ -16,6 +16,8 @@ import {
 	type SheetView,
 	type Worksheet,
 } from '../../index';
+import type { CellRange } from '../../address';
+import { shownConditionalFormats } from '../../conditional-extensions';
 import { ConditionalStatsCache } from '../../layout/cf-stats-cache';
 import { SheetOverlayIndex } from '../../layout/sheet-overlay-index';
 import { tableStyles } from '../../layout/table-style';
@@ -34,7 +36,9 @@ export interface ViewSource {
 	sheetView?(): SheetView | undefined;
 }
 
+/** The ranges of the conditional formats shown, and the box around them. */
 interface CfBounds {
+	ranges: readonly CellRange[];
 	minRow: number;
 	maxRow: number;
 	minCol: number;
@@ -42,31 +46,27 @@ interface CfBounds {
 }
 
 function computeCfBounds(sheet: Worksheet): CfBounds | null {
-	if (sheet.conditionalFormats.length === 0) return null;
+	const ranges = shownConditionalFormats(sheet).flatMap((cf) => cf.ranges);
 	let minRow = Infinity;
 	let maxRow = -1;
 	let minCol = Infinity;
 	let maxCol = -1;
-	for (const cf of sheet.conditionalFormats) {
-		for (const r of cf.ranges) {
-			if (r.start.row < minRow) minRow = r.start.row;
-			if (r.end.row > maxRow) maxRow = r.end.row;
-			if (r.start.col < minCol) minCol = r.start.col;
-			if (r.end.col > maxCol) maxCol = r.end.col;
-		}
+	for (const r of ranges) {
+		if (r.start.row < minRow) minRow = r.start.row;
+		if (r.end.row > maxRow) maxRow = r.end.row;
+		if (r.start.col < minCol) minCol = r.start.col;
+		if (r.end.col > maxCol) maxCol = r.end.col;
 	}
-	return maxRow >= 0 ? { minRow, maxRow, minCol, maxCol } : null;
+	return maxRow >= 0 ? { ranges, minRow, maxRow, minCol, maxCol } : null;
 }
 
-const cfCovers = (sheet: Worksheet, bounds: CfBounds | null, row: number, col: number): boolean => {
+const cfCovers = (bounds: CfBounds | null, row: number, col: number): boolean => {
 	if (!bounds) return false;
 	if (row < bounds.minRow || row > bounds.maxRow || col < bounds.minCol || col > bounds.maxCol) {
 		return false;
 	}
-	return sheet.conditionalFormats.some((cf) =>
-		cf.ranges.some(
-			(r) => row >= r.start.row && row <= r.end.row && col >= r.start.col && col <= r.end.col,
-		),
+	return bounds.ranges.some(
+		(r) => row >= r.start.row && row <= r.end.row && col >= r.start.col && col <= r.end.col,
 	);
 };
 
@@ -118,7 +118,7 @@ export class CellViewCache {
 				!pivot &&
 				!tableStyle &&
 				(sheet.rowInfo.get(row)?.styleId ?? overlay.columnStyleId(col)) === 0 &&
-				!cfCovers(sheet, this.#cfBoundsFor(sheet), row, col) &&
+				!cfCovers(this.#cfBoundsFor(sheet), row, col) &&
 				!hasSparklineAt(sheet, row, col);
 			if (!plain) {
 				const window = this.#source.sheetView?.();
@@ -168,7 +168,7 @@ export class CellViewCache {
 		const workbook = this.#source.workbook();
 		const session = this.#source.session();
 		const sheet = this.#source.sheet();
-		if (!workbook || !sheet?.conditionalFormats.length) return undefined;
+		if (!workbook || !sheet || !shownConditionalFormats(sheet).length) return undefined;
 		try {
 			// One read scope per evaluator: the ranges and aggregates its formulas read are kept
 			// until the next model change drops this evaluator.
