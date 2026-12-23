@@ -140,11 +140,6 @@ export interface WorkbookChange {
 	batchCells?: readonly { readonly sheet: number; readonly ranges: readonly CellRange[] }[];
 	/** Rows, columns or sheets moved: views must rebuild metrics, not only repaint cells. */
 	structural: boolean;
-	/**
-	 * Whole rows or columns this change inserted (a positive count) or deleted, when it did nothing
-	 * else. Other windows move their own frozen panes with it.
-	 */
-	shift?: { sheet: number; axis: 'row' | 'col'; at: number; count: number };
 	/** Applied through `applyExternal` (a collaborator or a shared undo), not recorded in history. */
 	external?: true;
 	/** Cached formula results refreshed after their implementation finished loading. */

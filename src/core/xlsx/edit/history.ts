@@ -12,6 +12,7 @@ import {
 } from './history-refs';
 import { cloneCell } from './clone-cell';
 import { type RowInfoEntries, captureRowInfo, restoreRowInfo } from './history-rows';
+import { movePanes, type PaneMove } from './window-panes';
 
 /** Worksheet properties a `parts` scope can record (everything but the cells). */
 export type SheetPart = Exclude<keyof Worksheet, 'rows'>;
@@ -42,6 +43,7 @@ type Snapshot =
 	| { kind: 'rowInfo'; sheet: number; rows: RowInfoEntries }
 	| { kind: 'sheet'; sheet: number; data: Worksheet }
 	| { kind: 'refs'; data: RefsData; activeSheet: number }
+	| { kind: 'panes'; moves: readonly PaneMove[]; to: 'before' | 'after' }
 	| {
 			kind: 'shift';
 			spec: ShiftSpec;
@@ -297,6 +299,7 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		restoreSettings(workbook, snapshot.settings);
 		return;
 	}
+	if (snapshot.kind === 'panes') return movePanes(snapshot.moves, snapshot.to);
 	const sheet = workbook.sheets[snapshot.sheet];
 	if (!sheet) return;
 	if (snapshot.kind === 'rowInfo') return restoreRowInfo(sheet, snapshot.rows);

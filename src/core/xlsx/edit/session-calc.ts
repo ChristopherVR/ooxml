@@ -37,7 +37,7 @@ const NON_CALC_PARTS = new Set<string>([
 const isStructural = (step: HistoryStep): boolean =>
 	step.structural === true ||
 	step.entries.some(({ before }) => {
-		if (before.kind === 'cells') return false;
+		if (before.kind === 'cells' || before.kind === 'panes') return false;
 		if (before.kind === 'rowInfo' && step.structural === 'layout') return false;
 		if (before.kind === 'parts' && before.parts.every((part) => NON_CALC_PARTS.has(part)))
 			return false;

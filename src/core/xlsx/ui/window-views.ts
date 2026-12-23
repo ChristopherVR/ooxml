@@ -1,17 +1,17 @@
 // The windows of one workbook (View > New Window): what each shows, without a DOM. The first window
 // keeps its views in the workbook (`Worksheet.view`), so files, undo steps and rooms see what they
-// always saw. A further window owns a view of each sheet, which no undo step touches and no room
-// or file receives; its view edits are not undo steps.
-import type { EditSession, SheetView, WorkbookChange, Worksheet } from '../index';
+// always saw. A further window owns a view of each sheet, which no room or file receives; its view
+// edits are not undo steps. Its frozen panes move with their cells (`edit/window-panes.ts`).
+import type { EditSession, SheetView, Worksheet } from '../index';
 import {
 	normalFreeze,
 	normalSplit,
 	patchedView,
 	putFreeze,
 	putSplit,
-	shiftViewFreeze,
 	viewWithState,
 } from '../edit/view-state';
+import { addWindowView, type WindowView } from '../edit/window-panes';
 import type { Selection, WindowViews } from './context';
 
 /** Where a window stood when another one took the focus. */
@@ -26,7 +26,8 @@ export interface WindowPlace {
 
 /** The views of a window that is not the workbook's first one. */
 export class SheetWindowViews implements WindowViews {
-	readonly #views = new WeakMap<Worksheet, SheetView>();
+	readonly #views = new Map<Worksheet, WindowView>();
+	readonly #leave: (() => void)[] = [];
 	readonly #sheetAt: (index: number) => Worksheet | undefined;
 	readonly #changed: (sheet: number, label: string) => void;
 
@@ -40,17 +41,17 @@ export class SheetWindowViews implements WindowViews {
 
 	/** Starts the window with the view another one has of `sheet`. */
 	copy(sheet: Worksheet, from: SheetView): void {
-		this.#views.set(sheet, structuredClone(from));
+		this.#put(sheet, structuredClone(from));
+	}
+
+	/** The window is closed: edits no longer move its panes. */
+	release(): void {
+		for (const leave of this.#leave.splice(0)) leave();
 	}
 
 	/** The window's view of `sheet`; a sheet added later starts as the first window shows it. */
 	viewOf(sheet: Worksheet): SheetView {
-		let view = this.#views.get(sheet);
-		if (!view) {
-			view = structuredClone(sheet.view);
-			this.#views.set(sheet, view);
-		}
-		return view;
+		return (this.#views.get(sheet) ?? this.#put(sheet, structuredClone(sheet.view))).view;
 	}
 
 	setFreeze: EditSession['setFreeze'] = (s, freeze) =>
@@ -65,12 +66,15 @@ export class SheetWindowViews implements WindowViews {
 	setViewState: EditSession['setViewState'] = (s, patch) =>
 		this.#edit(s, 'View', (view) => viewWithState(view, patch));
 
-	/** Moves the frozen pane with rows or columns inserted or deleted (undo and redo included). */
-	follow(change: Pick<WorkbookChange, 'shift'>): void {
-		const { shift } = change;
-		const sheet = shift && this.#sheetAt(shift.sheet);
-		const view = sheet && this.#views.get(sheet);
-		if (shift && view) shiftViewFreeze(view, shift);
+	#put(sheet: Worksheet, view: SheetView): WindowView {
+		let window = this.#views.get(sheet);
+		if (window) window.view = view;
+		else {
+			window = { view };
+			this.#views.set(sheet, window);
+			this.#leave.push(addWindowView(sheet, window));
+		}
+		return window;
 	}
 
 	/** Runs a view edit; one that returns a view replaces the window's own. */
@@ -78,7 +82,7 @@ export class SheetWindowViews implements WindowViews {
 		const sheet = this.#sheetAt(s);
 		if (!sheet) throw new RangeError(`No sheet at index ${s}`);
 		const next = edit(this.viewOf(sheet));
-		if (next) this.#views.set(sheet, next);
+		if (next) this.#put(sheet, next);
 		this.#changed(s, label);
 	}
 }

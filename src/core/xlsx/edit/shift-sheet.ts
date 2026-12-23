@@ -22,6 +22,7 @@ import {
 import { shiftSortStates } from './shift-sort-states';
 import { moveViewFilter } from './shift-named-views';
 import { shiftViewFreeze } from './view-state';
+import { windowViewsOf } from './window-panes';
 import { deletesFilterHeaderUp, insertsRightWithinFilterColumns, tornByBand } from './band-guards';
 import {
 	type PristineRules,
@@ -206,7 +207,7 @@ export function shiftSheetContent(
 			sheet.autoFilter = filter;
 		}
 	}
-	if (!band) shiftViewFreeze(sheet.view, shift);
+	if (!band) for (const { view } of [sheet, ...windowViewsOf(sheet)]) shiftViewFreeze(view, shift);
 	const printArea = sheet.pageSetup?.printArea;
 	if (sheet.pageSetup && printArea) {
 		const moved = moveRange(printArea);

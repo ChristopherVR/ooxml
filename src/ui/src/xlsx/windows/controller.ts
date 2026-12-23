@@ -121,12 +121,12 @@ export class WorkbookWindows {
 	/** Closes a further window. The first one holds what is saved with the workbook and stays. */
 	close(window: OpenWindow): boolean {
 		if (!window.views || !this.#windows.includes(window)) return false;
-		if (window.hidden) this.#windows = this.#windows.filter((other) => other !== window);
-		else if (
-			!this.#remove(window, () => {
-				this.#windows = this.#windows.filter((other) => other !== window);
-			})
-		)
+		const drop = (): void => {
+			this.#windows = this.#windows.filter((other) => other !== window);
+			window.views?.release();
+		};
+		if (window.hidden) drop();
+		else if (!this.#remove(window, drop))
 			// The other windows are all hidden: the first of them comes back in its place.
 			return this.activate(this.#windows.find((other) => other !== window)!) && this.close(window);
 		return true;
@@ -146,17 +146,11 @@ export class WorkbookWindows {
 		);
 	}
 
-	/** Moves the panes of the windows with rows or columns inserted or deleted. */
-	follow(change: unknown): void {
-		if (typeof change !== 'object' || !change || !('shift' in change)) return;
-		for (const { views } of this.#windows)
-			views?.follow(change as Parameters<SheetWindowViews['follow']>[0]);
-	}
-
 	/** Another workbook is shown: its first window is the only one. */
 	destroy(): void {
 		this.#host.core.host.removeEventListener('editor-state-change', this.#label);
 		this.#clear();
+		for (const { views } of this.#windows) views?.release();
 		this.#area.replaceWith(this.#host.gridHost);
 	}
 

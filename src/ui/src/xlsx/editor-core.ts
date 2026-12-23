@@ -405,7 +405,6 @@ export class EditorCore {
 	}
 
 	notifyModel(change: unknown): void {
-		this.windows?.follow(change);
 		for (const listener of [...this.modelListeners]) {
 			try {
 				listener(change);

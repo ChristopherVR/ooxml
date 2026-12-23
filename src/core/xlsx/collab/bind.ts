@@ -7,6 +7,7 @@ import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
 import type { ExternalChange } from '../edit/external';
+import { movedPanes, movePanes, type PaneMove } from '../edit/window-panes';
 import type { PivotTable } from '../model';
 import { REDRAW_PIVOTS } from '../edit/context-key';
 import type { redrawPivots, RedrawResult } from '../edit/pivot-redraw';
@@ -115,6 +116,8 @@ export function bindWorkbookSession(
 	let unsentCalculation = false;
 	let replaying: 'undo' | 'redo' | undefined;
 	let undone: UndoneStep | undefined;
+	/** The panes of further windows that each undo step moved with its rows and columns. */
+	const panes = new WeakMap<UndoneStep, readonly PaneMove[]>();
 	let dirty = emptyDirty();
 	/** The room was empty but an earlier writer is present: wait for its workbook, then adopt. */
 	let waiting = false;
@@ -159,6 +162,7 @@ export function bindWorkbookSession(
 		undoManager.stopCapturing();
 		stamps = new Set(STAMPS);
 	};
+	const panesOf = (step: UndoneStep | undefined) => (step && panes.get(step)) ?? [];
 	const publishCalculation = (): void => {
 		unsentCalculation = inView();
 		if (unsentCalculation) return;
@@ -234,6 +238,7 @@ export function bindWorkbookSession(
 					(value) => leftOut.push(value),
 					ownItems,
 				);
+				if (kind !== 'remote') movePanes(panesOf(undone), kind === 'undo' ? 'before' : 'after');
 				redrawn = redraw(change, before, transaction);
 				const whole = redrawn ? redrawn.change : change;
 				if (whole) whole.kind = kind;
@@ -342,6 +347,7 @@ export function bindWorkbookSession(
 			unsent = true;
 			return;
 		}
+		const last = undoManager.undoStack.at(-1);
 		const leaving = shownView;
 		shownView = inView();
 		if (change.kind === 'view' && change.structural && (leaving || shownView)) {
@@ -349,6 +355,9 @@ export function bindWorkbookSession(
 			write(scopeOf(change), XLSX_EDIT_ORIGIN, false);
 			publishCalculation();
 		} else write(scopeOf(change), XLSX_EDIT_ORIGIN);
+		const moves = movedPanes.get(change);
+		const step = undoManager.undoStack.at(-1);
+		if (moves && step && step !== last) panes.set(step, moves);
 	});
 	const stopReady = host.on('ready', settle);
 	const stopSynced = host.on('synced', (synced) => {
@@ -382,6 +391,8 @@ export function bindWorkbookSession(
 	const replay = (kind: 'undo' | 'redo'): boolean => {
 		const stack = kind === 'undo' ? undoManager.undoStack : undoManager.redoStack;
 		if (disposed || !stack.length) return false;
+		const other = kind === 'undo' ? undoManager.redoStack : undoManager.undoStack;
+		const last = other.at(-1);
 		replaying = kind;
 		const popped = ({ stackItem }: { stackItem: UndoneStep }): void => {
 			undone = stackItem;
@@ -395,6 +406,8 @@ export function bindWorkbookSession(
 				if (undone) restoreUndonePivots(shared.parts.pivots, transaction, undone);
 				undoManager[kind === 'undo' ? 'undoing' : 'redoing'] = true;
 			}, undoManager);
+			const reverse = other.at(-1);
+			if (reverse && reverse !== last) panes.set(reverse, panesOf(undone));
 		} finally {
 			undoManager.undoing = false;
 			undoManager.redoing = false;

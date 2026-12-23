@@ -611,18 +611,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       run; `xlsx/windows/` in `src/ui`, `xlsx/ui/window-views.ts`). Each window has its own sheet,
       scroll position, selection, zoom, mode, panes, gridlines, headings and formulas shown. What is
       left: only the first window is saved and shared, and the view edits of the others are no undo
-      steps; the further windows a file has are kept (`Worksheet.windowViews`) but not opened; a
-      window without the focus shows a sheet in Page Layout as the normal grid; the ribbon, formula
-      bar and sheet tabs are there once, for the window in use; Custom Views save and show the first
-      window; Arrange All has no "Windows of active workbook", and the sizes Excel gives tiled and
-      cascaded windows are unmeasured. Synchronous Scrolling is always on in Side by Side and, with
-      Reset Window Position, not in the ribbon. Freeze Panes, Freeze Top Row and Freeze First Column
-      freeze the visible cells of a scrolled window, and files frozen that way keep their first
-      frozen cell (`FreezePane.start`, `sheetView/@topLeftCell`; `xlsx/freeze.test.ts`); what Excel
-      freezes when the active cell is outside the window or is its first cell, and how it moves such
-      a pane when rows above it are inserted, is unmeasured. Accessibility rules
-      are not compared with Excel's, and the Convert to Comments
-      output was not compared with Excel's own command (not reachable through COM).
+      steps; rows a co-author inserts do not move the frozen panes of a further window, as nothing
+      in the room says so; the further windows a file has are kept (`Worksheet.windowViews`) but not
+      opened; a window without the focus shows a sheet in Page Layout as the normal grid; the
+      ribbon, formula bar and sheet tabs are there once, for the window in use; Custom Views save
+      and show the first window; Arrange All has no "Windows of active workbook", and the sizes
+      Excel gives tiled and cascaded windows are unmeasured. Synchronous Scrolling is always on in
+      Side by Side and, with Reset Window Position, not in the ribbon. Freeze Panes, Freeze Top Row
+      and Freeze First Column freeze the visible cells of a scrolled window, and files frozen that
+      way keep their first frozen cell (`FreezePane.start`, `sheetView/@topLeftCell`;
+      `xlsx/freeze.test.ts`); what Excel freezes when the active cell is outside the window or is
+      its first cell, and how it moves such a pane when rows above it are inserted, is unmeasured.
+      Accessibility rules are not compared with Excel's, and the Convert to Comments output was not
+      compared with Excel's own command (not reachable through COM).
 
 ## Word
 
