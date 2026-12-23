@@ -247,6 +247,20 @@ describe('Word room bootstrap', () => {
 			expect(joined.created).toBe(false);
 			expect(joined.state(schema).doc.textContent).toBe('Text');
 		});
+
+		it('leaves no callback on the document of the host, as after its end', () => {
+			const [a] = pair() as [CollabSession, CollabSession];
+			const callbacks = () =>
+				[...a.doc.share.values()].reduce((sum, type) => sum + type._eH.l.length, 0);
+			const before = callbacks();
+			const options = { documentId: 'package-id', initializeIfEmpty: true };
+			expect(() => new WordYjsCollaboration(a, initial, options, fail)).toThrow('no lists');
+			expect(callbacks()).toBe(before);
+			const binding = bind(a, initial, true);
+			expect(callbacks()).toBeGreaterThan(before);
+			binding.destroy();
+			expect(callbacks()).toBe(before);
+		});
 	});
 
 	it('creates a shared empty text container without adding initial content to local undo', () => {

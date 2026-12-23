@@ -76,11 +76,20 @@ export class SharedList {
 		const name = `docx:${this.notes ? 'notes' : attribute}`;
 		this.records = attributes.doc!.getMap(name);
 		this.recorded = attributes.doc!.getMap(`${name}:recorded`);
-		const changed = () => (this.cached = undefined);
-		attributes.observe(changed);
-		this.records.observe(changed);
-		this.recorded.observe(changed);
+		for (const map of this.maps()) map.observe(this.changed);
 	}
+
+	destroy(): void {
+		for (const map of this.maps()) map.unobserve(this.changed);
+	}
+
+	private maps(): Y.Map<unknown>[] {
+		return [this.attributes, this.records, this.recorded] as Y.Map<unknown>[];
+	}
+
+	private readonly changed = (): void => {
+		this.cached = undefined;
+	};
 
 	/** Whether `entry` is one that `key` may name. */
 	private holds(key: string, entry: unknown): boolean {

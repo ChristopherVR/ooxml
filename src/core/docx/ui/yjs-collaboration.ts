@@ -128,21 +128,29 @@ export class WordYjsCollaboration {
 		} else if (identity.get('format') !== format) {
 			throw new Error('Unsupported Word collaboration room format.');
 		}
-		this.lists = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
-		if (this.created) {
-			const { fragment, attributes, media, comments } = this;
-			seedRoom(
-				{ session, fragment, attributes, identity, media, comments },
-				{
-					initial,
-					documentId: options.documentId,
-					format,
-					media: options.initialMedia,
-					comments: options.initialComments,
-					alongside,
-				},
-				this,
-			);
+		const lists: SharedList[] = [];
+		this.lists = lists;
+		try {
+			for (const name of ROOM_LISTS)
+				lists.push(new SharedList(this.attributes, name, this.fragment));
+			if (this.created) {
+				const { fragment, attributes, media, comments } = this;
+				seedRoom(
+					{ session, fragment, attributes, identity, media, comments },
+					{
+						initial,
+						documentId: options.documentId,
+						format,
+						media: options.initialMedia,
+						comments: options.initialComments,
+						alongside,
+					},
+					this,
+				);
+			}
+		} catch (error) {
+			for (const list of lists) list.destroy();
+			throw error;
 		}
 		this.sharedComments =
 			identity.get('comments') === 'independent-v1' ||
@@ -322,5 +330,6 @@ export class WordYjsCollaboration {
 		this.destroyed = true;
 		this.session.doc.off('afterTransaction', this.ensureTextContainers);
 		this.undoManager.destroy();
+		for (const list of this.lists) list.destroy();
 	}
 }

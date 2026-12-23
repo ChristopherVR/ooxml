@@ -137,6 +137,20 @@ describe('joining a room', () => {
 		}
 	});
 
+	it('leaves nothing of it when it fails: no name in the room, and dialogs go on', () => {
+		const { editor } = mount('one');
+		const core = coreOf(editor);
+		const session = sessionIn(createMemoryHub(), 'Ada');
+		const before = session.awareness.getLocalState();
+		const { loadGeneration, fileGeneration } = core;
+		vi.spyOn(core.parts, 'render').mockImplementationOnce(() => {
+			throw new Error('not drawn');
+		});
+		expect(() => editor.startYjsCollaboration(session, SOURCE)).toThrow('not drawn');
+		expect(session.awareness.getLocalState()).toEqual(before);
+		expect(core).toMatchObject({ loadGeneration, fileGeneration });
+	});
+
 	it('through the property says why it failed, and leaves the session of the host alone', async () => {
 		const { editor, errors } = mount('one');
 		const session = sessionIn(createMemoryHub(), 'Ada');

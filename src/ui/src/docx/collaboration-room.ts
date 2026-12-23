@@ -246,6 +246,19 @@ export class DocxRoom {
  * still empty then, or has all of the document: who tries again starts it or joins it.
  */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
+	const { loadGeneration, fileGeneration } = core;
+	const presence = session.awareness.getLocalState();
+	try {
+		bindRoom(core, session, options);
+	} catch (error) {
+		// Whatever was open or on its way for the document goes on with it, and nobody sees a guest.
+		Object.assign(core, { loadGeneration, fileGeneration });
+		session.awareness.setLocalState(presence);
+		throw error;
+	}
+}
+
+function bindRoom(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
 	const stack = docxCollaborationStack();
 	const { fileLists, model: before } = core;
