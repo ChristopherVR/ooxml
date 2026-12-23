@@ -2109,10 +2109,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
       (`runtime/paragraph-equation.ts`), and the rich notes editors (the notes pane and the Notes
       Page) draw it as maths (`notes/notes-equation.ts`; built 2026-12-23, tests not run) and take
-      one copied from other notes; maths of a web page is pasted as its text. Open: it
-      cannot be changed there, and the plain text field, the presenter's notes and printed notes
-      still say `[Equation]`. In a shared session an equation a co-author sent is saved without what is
-      not part of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
+      one copied from other notes. Open: it cannot be changed there, and the plain text field, the
+      presenter's notes and printed notes still say `[Equation]`. Maths of a web page is pasted as
+      plain text (x squared as `x 2`), not as an equation; a formula that the page also draws, as
+      KaTeX and MathJax do, is pasted once (`notes/pasted-equations.ts`; built 2026-12-23, tests not
+      run). In a shared session an equation a co-author sent is saved without what is not part of an
+      equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
 
 - [ ] **P3** What a PowerPoint element pasted from another file still leaves behind, in all five
       bindings. It now brings its pictures, charts with their workbook, diagrams, objects, clips,
@@ -2125,10 +2127,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The Paste button of the ribbon reads only the viewer's own clipboard. Slides copied inside
       the slide sorter are forgotten when another file is opened.
 
-- [ ] **P3** A table duplicated or copied after a save and an undo, before the next save, starts from
-      the markup of the undone edit, so the copy can keep what the model does not say (a cell
-      picture's crop, a fill that was undone). The table itself gets its own markup back
-      (`table-save-source.ts`). Found by reading the code, not yet reproduced.
+- [ ] **P3** An object of a PowerPoint file and its duplicate are saved as two objects, with ids of
+      their own, and an object whose edit was undone after a save starts from its own markup again
+      (`element-save-source.ts`, `copied-element-ids.ts`; built 2026-12-23, tests not run). Open:
+      shapes of the layout or master, other than tables, are still written into the markup they were
+      read with; and a connector duplicated together with its shapes stays attached to the originals
+      in Vue and Angular, which duplicate a selection one by one (plain JavaScript duplicates only
+      the first selected object).
+
+- [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
+      `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for
+      a slide whose background is a linked picture is not saved.
 
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
       gives the pasted notes that deck's notes master, since a presentation has one
