@@ -236,7 +236,7 @@ test('a version for each overlap is saved through the merge, and asked again whe
 	const remote = { file: { ...file(), eTag: 'remote' }, bytes: bytes('remote') };
 	const saves = [];
 	const asked = [];
-	const answers = [{ choices: { one: 'mine' } }, { choices: { one: 'mine', two: 'theirs' } }];
+	const answers = [{ choices: { one: 'mine' } }, { choices: { two: 'theirs' } }];
 	const { cloud, library } = harness('docx', {
 		conflict: async ({ conflict, choices }) => {
 			asked.push([conflict.overlaps.map(({ id }) => id), choices]);
@@ -246,7 +246,8 @@ test('a version for each overlap is saved through the merge, and asked again whe
 			save: async (local, options) => {
 				saves.push(options.choices);
 				if (options.choices?.two) return { ...file(), eTag: 'merged' };
-				const overlaps = [{ id: 'one' }, ...(options.choices ? [{ id: 'two' }] : [])];
+				// A merge in two steps: the second one does not know what the first asked for.
+				const overlaps = [{ id: options.choices?.one ? 'two' : 'one' }];
 				throw Object.assign(new Error('conflict'), { conflict: { remote, overlaps } });
 			},
 			getSnapshot: () => ({ baseBytes: bytes('merged') }),
@@ -260,7 +261,7 @@ test('a version for each overlap is saved through the merge, and asked again whe
 	assert.deepEqual(saves, [undefined, { one: 'mine' }, { one: 'mine', two: 'theirs' }]);
 	assert.deepEqual(asked, [
 		[['one'], undefined],
-		[['one', 'two'], { one: 'mine' }],
+		[['two'], { one: 'mine' }],
 	]);
 	assert.equal(saved.cloud.pending, false);
 	assert.deepEqual(saved.bytes, bytes('merged'));

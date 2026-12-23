@@ -226,7 +226,8 @@ export class SuiteCloudStorage {
 			}
 			const action = await this.conflict?.({ doc, conflict: error.conflict, choices });
 			// A version for each overlap: merge again, against what the provider has by now.
-			if (action?.choices) return this.upload(doc, action.choices);
+			// Earlier choices stay: a merge in two steps asks for those of one step at a time.
+			if (action?.choices) return this.upload(doc, { ...choices, ...action.choices });
 			if (action === 'copy') return this.persist(doc, await connection.saveCopy(doc.bytes));
 			if (action === 'latest') {
 				if (error.conflict.remote.file.kind !== doc.kind)
