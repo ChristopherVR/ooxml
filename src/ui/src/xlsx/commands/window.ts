@@ -1,6 +1,5 @@
-// View > Window and Macros. The browser editor shows one window per workbook, so New Window,
-// Arrange All, Hide, Unhide, View Side by Side and Switch Windows are present as in Excel but
-// disabled with that reason: they would need a host that can show the same workbook twice.
+// View > Window and Macros. The windows of a workbook load on the first New Window
+// (`windows/controller.ts`); until then the commands that need a second one say so.
 import { canReplaceMacro, drawingMacro, groupKeptMacros, keptMacro } from 'ooxml-core/xlsx';
 import {
 	editing,
@@ -12,9 +11,16 @@ import {
 } from 'ooxml-core/xlsx/ui';
 import { requestVbaCommand } from '../../vba/product';
 import { selectedDrawings } from '../drawing-selection';
+import { hasWindowHost, openWindows, windowsOf } from '../windows/host';
 
-const ONE_WINDOW =
-	'This editor shows one window per workbook. Open the workbook in another browser tab to see it twice.';
+const ONE_WINDOW = 'The workbook has one window. Use New Window to open another one.';
+const NONE_HIDDEN = 'No window of this workbook is hidden.';
+/** The workbook must keep a window on screen, and a sixteenth window is the last (`MAX_WINDOWS`). */
+const LAST_SHOWN = 'The last visible window of the workbook cannot be hidden.';
+const MOST_WINDOWS = 16;
+
+const visibleWindows = (ctx: EditorContext): number => windowsOf(ctx)?.visible.length ?? 1;
+const several = (ctx: EditorContext): boolean => visibleWindows(ctx) > 1;
 
 function selectedButton(ctx: EditorContext) {
 	const t = target(ctx);
@@ -39,22 +45,60 @@ function selectedButton(ctx: EditorContext) {
 }
 
 export function windowCommands(): Command[] {
-	const window = (id: string, label: string, glyph: Parameters<typeof icon>[0]): Command =>
-		viewing({
-			id,
-			label,
-			icon: icon(glyph),
-			enabled: () => false,
-			unavailable: ONE_WINDOW,
-			run: () => undefined,
-		});
+	const window = (
+		id: string,
+		label: string,
+		glyph: Parameters<typeof icon>[0],
+		more: Pick<Command, 'enabled' | 'unavailable' | 'checked' | 'run'>,
+	): Command => viewing({ id, label, icon: icon(glyph), ...more });
+	const dialogs = () => import('../windows/dialogs');
 	return [
-		window('view.new-window', 'New Window', 'newWindow'),
-		window('view.arrange-all', 'Arrange All', 'arrangeAll'),
-		window('view.hide-window', 'Hide', 'hideWindow'),
-		window('view.unhide-window', 'Unhide', 'unhideWindow'),
-		window('view.side-by-side', 'View Side by Side', 'sideBySide'),
-		window('view.switch-windows', 'Switch Windows', 'switchWindows'),
+		window('view.new-window', 'New Window', 'newWindow', {
+			enabled: (ctx) => hasWindowHost(ctx) && (windowsOf(ctx)?.list.length ?? 1) < MOST_WINDOWS,
+			run: async (ctx) => void (await openWindows(ctx))?.open(),
+		}),
+		window('view.arrange-all', 'Arrange All', 'arrangeAll', {
+			enabled: several,
+			unavailable: ONE_WINDOW,
+			run: async (ctx) => {
+				const { arrangeDialog } = await dialogs();
+				const windows = windowsOf(ctx);
+				if (windows) await arrangeDialog(ctx, windows);
+			},
+		}),
+		window('view.hide-window', 'Hide', 'hideWindow', {
+			enabled: several,
+			unavailable: LAST_SHOWN,
+			run: (ctx) => void windowsOf(ctx)?.hide(),
+		}),
+		window('view.unhide-window', 'Unhide', 'unhideWindow', {
+			enabled: (ctx) => !!windowsOf(ctx)?.hidden.length,
+			unavailable: NONE_HIDDEN,
+			run: async (ctx) => {
+				const { unhideDialog } = await dialogs();
+				const windows = windowsOf(ctx);
+				if (windows?.hidden.length) await unhideDialog(ctx, windows);
+			},
+		}),
+		window('view.side-by-side', 'View Side by Side', 'sideBySide', {
+			enabled: several,
+			unavailable: ONE_WINDOW,
+			checked: (ctx) => windowsOf(ctx)?.sideBySide === true,
+			run: async (ctx) => {
+				const { toggleSideBySide } = await dialogs();
+				const windows = windowsOf(ctx);
+				if (windows) await toggleSideBySide(ctx, windows);
+			},
+		}),
+		window('view.switch-windows', 'Switch Windows', 'switchWindows', {
+			enabled: several,
+			unavailable: ONE_WINDOW,
+			run: async (ctx) => {
+				const { switchWindows } = await dialogs();
+				const windows = windowsOf(ctx);
+				if (windows) switchWindows(ctx, windows);
+			},
+		}),
 		viewing({
 			id: 'view.macros',
 			label: 'Macros',

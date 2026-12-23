@@ -2,14 +2,14 @@
 // Help tab commands (keyboard shortcuts, feature status).
 import { createGridMetrics, type CellAddress, type SheetViewMode } from 'ooxml-core/xlsx';
 import type { Command } from 'ooxml-core/xlsx/ui';
-import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { activeView, viewEditsOf, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { icon } from 'ooxml-core/xlsx/ui';
 import { target, viewing } from 'ooxml-core/xlsx/ui';
 import { customizationOf } from '../customization';
 import { followHelpLink } from '../help-links';
 
 export const currentZoom = (ctx: EditorContext): number =>
-	ctx.grid()?.zoom() ?? target(ctx)?.ws.view.zoom ?? 100;
+	ctx.grid()?.zoom() ?? activeView(ctx)?.zoom ?? 100;
 
 export function setZoom(ctx: EditorContext, percent: number): void {
 	const value = Math.max(10, Math.min(400, Math.round(percent)));
@@ -17,7 +17,7 @@ export function setZoom(ctx: EditorContext, percent: number): void {
 	if (grid) grid.setZoom(value);
 	else {
 		const t = target(ctx);
-		if (t) t.session.setViewState(t.sheet, { zoom: value });
+		if (t) viewEditsOf(ctx)?.setViewState(t.sheet, { zoom: value });
 	}
 	ctx.requestRender();
 }
@@ -38,12 +38,12 @@ export function zoomToFit(ctx: EditorContext): number | undefined {
 	return Math.max(10, Math.min(400, Math.floor(fit * 100)));
 }
 
-const frozen = (ctx: EditorContext): boolean => !!target(ctx)?.ws.view.freeze;
+const frozen = (ctx: EditorContext): boolean => !!activeView(ctx)?.freeze;
 
 function freeze(ctx: EditorContext, rows: number, cols: number, start?: CellAddress): void {
 	const t = target(ctx);
 	if (!t) return;
-	t.session.setFreeze(
+	viewEditsOf(ctx)?.setFreeze(
 		t.sheet,
 		rows || cols ? { rows, cols, ...(start ? { start } : {}) } : undefined,
 	);
@@ -71,15 +71,15 @@ function freezeFirst(ctx: EditorContext, axis: 'row' | 'col'): void {
 	freeze(ctx, axis === 'row' ? count : 0, axis === 'col' ? count : 0, first);
 }
 
-const split = (ctx: EditorContext): boolean => !!target(ctx)?.ws.view.split;
+const split = (ctx: EditorContext): boolean => !!activeView(ctx)?.split;
 
 /** View > Split: splits the window above and left of the active cell, or removes the split. */
 function toggleSplit(ctx: EditorContext): void {
 	const t = target(ctx);
 	if (!t) return;
-	if (split(ctx)) return t.session.setSplit(t.sheet, undefined);
+	if (split(ctx)) return viewEditsOf(ctx)?.setSplit(t.sheet, undefined);
 	const next = ctx.grid()?.splitAt?.(t.active);
-	if (next) t.session.setSplit(t.sheet, next.split, next.topLeft);
+	if (next) viewEditsOf(ctx)?.setSplit(t.sheet, next.split, next.topLeft);
 }
 
 interface FormulaBarHost {
@@ -88,13 +88,13 @@ interface FormulaBarHost {
 const formulaBarHost = (ctx: EditorContext): FormulaBarHost | undefined =>
 	'showFormulaBar' in ctx.host ? (ctx.host as unknown as FormulaBarHost) : undefined;
 
-const viewMode = (ctx: EditorContext) => target(ctx)?.ws.view?.mode;
+const viewMode = (ctx: EditorContext) => activeView(ctx)?.mode;
 
 /** Switches the active sheet's view (`sheetView/@view`); Normal is no mode. */
 export function setViewMode(ctx: EditorContext, mode: SheetViewMode | undefined): void {
 	const t = target(ctx);
-	if (!t || t.ws.view?.mode === mode) return;
-	t.session.setViewState(t.sheet, { mode });
+	if (!t || viewMode(ctx) === mode) return;
+	viewEditsOf(ctx)?.setViewState(t.sheet, { mode });
 	ctx.requestRender();
 }
 

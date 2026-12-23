@@ -9,6 +9,7 @@ import type {
 	DifferentialStyle,
 	Hyperlink,
 	Workbook,
+	SheetView,
 	Worksheet,
 } from '../model';
 import { isCellError } from '../model';
@@ -79,6 +80,8 @@ export function rotationDegrees(textRotation: number | undefined): {
 }
 
 export interface CellViewOptions {
+	/** How the window shows the sheet (zeros, formulas); the first window's view when absent. */
+	window?: SheetView;
 	/** Known merge membership from a render index; skips scanning all sheet merges. */
 	merged?: boolean;
 	/** Pixels per indent level (default 9, Excel's step with 11pt Calibri). */
@@ -103,13 +106,14 @@ function displayText(
 	numFmt: string,
 	workbook: Workbook,
 	sheet: Worksheet,
+	view: SheetView,
 	calcPrint?: boolean,
 	locale?: NumberFormatLocale,
 	numberFill?: boolean,
 	printErrors?: boolean,
 ): FormattedValue {
 	if (value === null || value === '') return { text: '' };
-	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
+	if (typeof value === 'number' && value === 0 && !view.showZeros) return { text: '' };
 	if (typeof value === 'boolean') return { text: value ? 'TRUE' : 'FALSE' };
 	if (isCellError(value)) {
 		switch (printErrors ? sheet.pageSetup?.errors : undefined) {
@@ -147,6 +151,7 @@ export function cellView(
 ): CellView {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError(`No sheet at index ${sheetIndex}`);
+	const window = options.window ?? sheet.view;
 	const overlay = options.overlay;
 	const cell = getCell(sheet, row, col);
 	const value: CellValue = cell?.value ?? null;
@@ -165,7 +170,7 @@ export function cellView(
 	const font = mergeFont(cellFont(fontWithTable, baseFont), dxf?.font);
 	// Show Formulas mode (Ctrl+`): formula cells show their text, left aligned, unformatted.
 	const formulaText =
-		sheet.view.showFormulas && cell?.formula !== undefined
+		window.showFormulas && cell?.formula !== undefined
 			? displayFormula(workbook, cell.formula, row, col)
 			: undefined;
 	const numFmt =
@@ -191,6 +196,7 @@ export function cellView(
 					numFmt,
 					workbook,
 					sheet,
+					window,
 					options.calcPrint,
 					options.numberLocale,
 					options.numberFill,

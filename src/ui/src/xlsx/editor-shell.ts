@@ -39,6 +39,7 @@ import { hideKeyTips } from './ribbon/keytips';
 import { shellCommands } from './shell-commands';
 import { createShortcutHelp } from './shortcut-help';
 import { commandsOnlyInTabs, ribbonTabs } from 'ooxml-core/xlsx/ui';
+import { provideWindowHost } from './windows/host';
 import { createStatusBar } from './status-bar';
 import { editorStyleText } from './theme';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
@@ -307,6 +308,7 @@ export function buildShell(core: EditorCore): Shell {
 
 	safeMount('formula bar', () => mountFormulaBar(ctx, formulaRow));
 	safeMount('grid', () => mountGrid(ctx, gridHost));
+	provideWindowHost(ctx, { core, gridHost });
 	let pageViews: { refresh(): void } | undefined;
 	safeMount('page views', () => {
 		pageViews = mountPageViews(ctx, gridHost, () => core.fileName);

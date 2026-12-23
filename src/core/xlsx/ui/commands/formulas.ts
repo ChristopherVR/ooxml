@@ -2,7 +2,7 @@
 // FUNCTION_CATALOG), Defined Names, Show Formulas and Calculation.
 import { FUNCTION_CATALOG, type FunctionInfo } from '../../index';
 import type { Command } from '../commands';
-import type { EditorContext } from '../context';
+import { activeView, viewEditsOf, type EditorContext } from '../context';
 import { auditCommands } from './audit';
 import { icon } from './icons';
 import { editing, refresh, target, viewing } from './util';
@@ -127,10 +127,13 @@ export function formulaCommands(): Command[] {
 			label: 'Show Formulas',
 			icon: icon('showFormulas'),
 			shortcut: 'Ctrl+`',
-			checked: (ctx) => !!target(ctx)?.ws.view.showFormulas,
+			checked: (ctx) => !!activeView(ctx)?.showFormulas,
 			run: (ctx) => {
 				const t = target(ctx);
-				if (t) t.session.setSheetView(t.sheet, { showFormulas: !t.ws.view.showFormulas });
+				if (t)
+					viewEditsOf(ctx)?.setSheetView(t.sheet, {
+						showFormulas: !activeView(ctx)?.showFormulas,
+					});
 			},
 		}),
 		...(['auto', 'manual'] as const).map((mode) =>

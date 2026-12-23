@@ -5,8 +5,10 @@ import type {
 	CellRange,
 	EditSession,
 	RemoteRange,
+	SheetView,
 	SplitPane,
 	Workbook,
+	Worksheet,
 } from '../index';
 import type { CommandRegistry } from './commands';
 import type { DialogRegistry } from './dialogs';
@@ -108,6 +110,12 @@ export interface EditorContext {
 	workbook(): Workbook | undefined;
 	activeSheet(): number;
 	setActiveSheet(index: number): void;
+	/**
+	 * The view state of the window in use while it is not the workbook's first one (View > New
+	 * Window). Undefined for the first window, whose views are in the workbook itself. Read it
+	 * through `sheetViewOf` and `viewEditsOf`.
+	 */
+	windowViews?(): WindowViews | undefined;
 	readonly selection: SelectionModel;
 	readOnly(): boolean;
 	/**
@@ -147,6 +155,34 @@ export interface EditorContext {
 	/** Fires when collaborators' selections (or who is in the room) change. */
 	onRemoteSelectionsChange?(listener: () => void): () => void;
 }
+
+/** The edits of a session that change only how a window shows a sheet. */
+export type ViewEdits = Pick<
+	EditSession,
+	'setFreeze' | 'setSplit' | 'setSheetView' | 'setViewState'
+>;
+
+/** A window's own view of each sheet: panes, zoom, mode, gridlines, scroll position, selection. */
+export interface WindowViews extends ViewEdits {
+	viewOf(sheet: Worksheet): SheetView;
+}
+
+/** How the window in use shows `sheet`. */
+export const sheetViewOf = (ctx: EditorContext, sheet: Worksheet): SheetView =>
+	ctx.windowViews?.()?.viewOf(sheet) ?? sheet.view;
+
+/** How the window in use shows the active sheet. */
+export const activeView = (ctx: EditorContext): SheetView | undefined => {
+	const sheet = ctx.workbook()?.sheets[ctx.activeSheet()];
+	return sheet && sheetViewOf(ctx, sheet);
+};
+
+/**
+ * Where view edits of the window in use go: the edit session for the first window (undoable, saved
+ * and shared), the window itself for a further one.
+ */
+export const viewEditsOf = (ctx: EditorContext): ViewEdits | undefined =>
+	ctx.windowViews?.() ?? ctx.session();
 
 /** The part of an edit session the undo and redo commands use. */
 export type EditHistory = Pick<

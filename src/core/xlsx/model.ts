@@ -1182,7 +1182,7 @@ export interface Worksheet {
 	view: SheetView;
 	/**
 	 * The sheet's views in further workbook windows (New Window in Excel), in file order. They are
-	 * kept and written back; the editor shows one window.
+	 * kept and written back; the editor does not open them, nor save the windows it opens.
 	 */
 	windowViews?: SheetWindowView[];
 	namedSheetViews?: NamedSheetView[];

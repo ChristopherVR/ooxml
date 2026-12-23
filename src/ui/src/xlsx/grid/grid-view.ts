@@ -13,6 +13,7 @@ import {
 	splitAtCell,
 	type CellAddress,
 	type CellRange,
+	type SheetView,
 	type SplitPane,
 	type CellView,
 	type GridMetrics,
@@ -24,6 +25,8 @@ import {
 	auditState,
 	findErrorsInRange,
 	onAuditChange,
+	sheetViewOf,
+	viewEditsOf,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
 import { buildItems } from 'ooxml-core/xlsx/ui';
@@ -39,6 +42,7 @@ import {
 	type Hit,
 	type Quadrant,
 	type Selection,
+	type WindowPlace,
 } from 'ooxml-core/xlsx/ui';
 import { GridlineLayer } from './gridlines';
 import { paintChrome, type HeaderPane } from './pane-chrome';
@@ -91,6 +95,7 @@ export class GridView {
 	extentRow = 0;
 	extentCol = 0;
 	#cache: CellViewCache = new CellViewCache({
+		sheetView: () => this.sheetView(),
 		workbook: () => this.workbook(),
 		sheet: () => this.sheet(),
 		sheetIndex: () => this.sheetIndex(),
@@ -196,19 +201,25 @@ export class GridView {
 		return this.workbook()?.sheets[this.sheetIndex()];
 	}
 
+	/** How this grid's window shows the active sheet. */
+	sheetView(): SheetView | undefined {
+		const sheet = this.sheet();
+		return sheet && sheetViewOf(this.ctx, sheet);
+	}
+
 	zoom(): number {
 		const sheet = this.sheet();
-		return (sheet && this.#zoomOverride.get(sheet)) ?? sheet?.view?.zoom ?? 100;
+		return (sheet && this.#zoomOverride.get(sheet)) ?? this.sheetView()?.zoom ?? 100;
 	}
 	/** Sets the zoom of the view shown (Normal, Page Layout or Page Break Preview), saved with the sheet (no undo step, as in Excel). */
 	setZoom(percent: number): void {
 		const sheet = this.sheet();
 		if (!sheet) return;
 		const value = Math.max(10, Math.min(400, Math.round(percent)));
-		const session = this.ctx.session();
-		if (session) {
+		const edits = viewEditsOf(this.ctx);
+		if (edits) {
 			this.#zoomOverride.delete(sheet);
-			session.setViewState(this.sheetIndex(), { zoom: value });
+			edits.setViewState(this.sheetIndex(), { zoom: value });
 			return;
 		}
 		this.#zoomOverride.set(sheet, value);
@@ -294,7 +305,7 @@ export class GridView {
 	}
 
 	headerSizes(): { w: number; h: number } {
-		if (this.sheet()?.view.showHeaders === false) return { w: 0, h: 0 };
+		if (this.sheetView()?.showHeaders === false) return { w: 0, h: 0 };
 		const zoom = this.metrics.zoom;
 		return { w: rowHeaderWidth(this.extentRow, zoom), h: columnHeaderHeight(zoom) };
 	}
@@ -311,7 +322,7 @@ export class GridView {
 		const height = this.scroller.clientHeight || this.root.clientHeight || 600;
 		return new GridGeometry({
 			metrics: this.metrics,
-			freeze: this.sheet()?.view.freeze,
+			freeze: this.sheetView()?.freeze,
 			headerW: w,
 			headerH: hh,
 			width,
@@ -325,7 +336,7 @@ export class GridView {
 	/** The split window in pixels with the scroll of its left and top panes, or undefined. */
 	splitState(): { x: number; y: number; left: number; top: number } | undefined {
 		const sheet = this.sheet();
-		const split = sheet?.view.split;
+		const split = this.sheetView()?.split;
 		if (!sheet || !split || (split.x <= 0 && split.y <= 0)) {
 			// No split any more: a later one starts from its own top-left cell.
 			if (sheet) this.#splitScroll.delete(sheet);
@@ -364,7 +375,7 @@ export class GridView {
 	 * pane's first cell is `pane/@topLeftCell` (`view.topLeft`), the top-left pane's `split.topLeft`.
 	 */
 	#syncSplitView(): void {
-		const view = this.sheet()?.view;
+		const view = this.sheetView();
 		const state = this.splitState();
 		if (!view?.split || !state || this.splitDrag) return;
 		const m = this.metrics;
@@ -382,10 +393,27 @@ export class GridView {
 
 	/** Shows `cell` at the top-left of the scrolling pane (a loaded sheet's saved scroll position). */
 	showTopLeft(cell: CellAddress): void {
-		if (!this.sheet()?.view.split) return this.reveal(cell.row, cell.col);
+		if (!this.sheetView()?.split) return this.reveal(cell.row, cell.col);
 		this.ensureExtent(cell.row, cell.col);
 		this.scroller.scrollLeft = this.metrics.colLeft(cell.col);
 		this.scroller.scrollTop = this.metrics.rowTop(cell.row);
+		this.schedule();
+	}
+
+	/** Shows the sheet as another window has it: its own panes and zoom, scrolled to `place`. */
+	showWindow(place: Pick<WindowPlace, 'scrollLeft' | 'scrollTop'>): void {
+		this.#splitScroll = new WeakMap();
+		this.#paintedMode = undefined;
+		this.scroller.scrollLeft = 0;
+		this.scroller.scrollTop = 0;
+		this.rebuild();
+		const { cellsW, cellsH } = this.geometry;
+		this.ensureExtent(
+			this.metrics.rowAt(place.scrollTop + cellsH),
+			this.metrics.colAt(place.scrollLeft + cellsW),
+		);
+		this.scroller.scrollLeft = place.scrollLeft;
+		this.scroller.scrollTop = place.scrollTop;
 		this.schedule();
 	}
 
@@ -501,7 +529,8 @@ export class GridView {
 			this.ensureExtent(this.extentRow + 200, 0);
 		if (g.scrollLeft + g.width > this.metrics.totalWidth(this.extentCol) - 300)
 			this.ensureExtent(0, this.extentCol + 10);
-		const freeze = sheet?.view.freeze;
+		const sheetView = this.sheetView();
+		const freeze = sheetView?.freeze;
 		const viewport = {
 			scrollLeft: g.scrollLeft,
 			scrollTop: g.scrollTop,
@@ -548,7 +577,7 @@ export class GridView {
 		const zoom = this.metrics.zoom;
 		const selection = this.ctx.selection.get();
 		const overlay = { ...this.overlay, showHandle: !this.ctx.readOnly() };
-		const gridlines = sheet?.view.showGridLines !== false;
+		const gridlines = sheetView?.showGridLines !== false;
 		const workbook = this.workbook();
 		const image = sheet?.backgroundPicture;
 		const address = workbook && image ? workbookImageUrl(workbook, image) : undefined;

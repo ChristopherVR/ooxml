@@ -51,9 +51,10 @@ export class GridSelection {
 		const sheet = view.sheet();
 		if (!sheet) return;
 		const selection = this.get();
+		const freeze = view.sheetView()?.freeze;
 		if (extend) {
 			const from = movingEnd(selection);
-			const to = navigate(sheet, from, key, this.pageRows());
+			const to = navigate(sheet, from, key, this.pageRows(), undefined, freeze);
 			this.set(extendSelection(selection, sheet, to), to);
 			return;
 		}
@@ -62,7 +63,7 @@ export class GridSelection {
 		let from = selection.active;
 		if (key === 'down' || key === 'ctrlDown') from = { row: range.end.row, col: from.col };
 		else if (key === 'right' || key === 'ctrlRight') from = { row: from.row, col: range.end.col };
-		const to = navigate(sheet, from, key, this.pageRows());
+		const to = navigate(sheet, from, key, this.pageRows(), undefined, freeze);
 		this.cellAt(to);
 	}
 

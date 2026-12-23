@@ -1,0 +1,59 @@
+/* Several windows on one workbook (View > Window), in the place of the single grid. */
+.xve-windows {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+	overflow: hidden;
+	background: var(--chrome);
+}
+.xve-window {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	background: var(--xve-sheet-bg, var(--office-paper));
+}
+.xve-window[data-active] {
+	border-color: var(--accent, currentColor);
+}
+.xve-window-caption {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 24px;
+	background: var(--chrome);
+	color: var(--ink);
+}
+.xve-window[data-active] > .xve-window-caption {
+	font-weight: 600;
+}
+.xve-window-caption button {
+	height: 24px;
+	padding: 0 8px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.xve-window-caption button:hover {
+	background: var(--xl-soft);
+}
+.xve-window-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xve-window-body {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}

@@ -10,7 +10,7 @@ import { defineStatusBar, defineZoomSlider } from '../controls-chrome';
 import type { OfficeStatusBarState } from '../controls';
 import { registerIcon } from '../icons';
 import { statusLayout, watchStatusWidth, type StatusLayout } from '../chrome/status-layout';
-import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { activeView, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { formatNumber, normalizeEditorLocale } from 'ooxml-core/xlsx/ui';
 import { el } from './ribbon/controls';
 import { openMenu } from './ribbon/popover';
@@ -164,7 +164,7 @@ export function createStatusBar(ctx: EditorContext, handlers: StatusBarHandlers)
 
 	const render = () => {
 		const sheet = ctx.workbook()?.sheets[ctx.activeSheet()];
-		const mode = sheet?.view?.mode;
+		const mode = activeView(ctx)?.mode;
 		const hasSheet = !!sheet;
 		const count = ctx.workbook()?.warnings.length ?? 0;
 		const infoAvailable = handlers.infoAvailable?.() !== false;

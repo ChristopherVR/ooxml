@@ -27,12 +27,19 @@ import {
 	workbookModulePlan,
 } from 'ooxml-core/xlsx';
 import {
+	activeView,
 	auditState,
 	createCommandRegistry,
 	editBridge,
 	type CommandRegistry,
 } from 'ooxml-core/xlsx/ui';
-import type { EditorContext, GridController, SelectionModel } from 'ooxml-core/xlsx/ui';
+import type {
+	EditorContext,
+	GridController,
+	SelectionModel,
+	WindowPlace,
+	WindowViews,
+} from 'ooxml-core/xlsx/ui';
 import { attachCopyGate } from './copy-gate';
 import { createDialogRegistry, type DialogRegistry } from 'ooxml-core/xlsx/ui';
 import { DirtyState } from 'ooxml-core/xlsx/ui';
@@ -52,8 +59,10 @@ import {
 	initialSelection,
 	selectionRef,
 	SheetSelections,
+	shownSheetIndex,
 } from 'ooxml-core/xlsx/ui';
 import type { CalculationMode } from './backstage';
+import type { WorkbookWindows } from './windows/controller';
 import type { SurfaceHostActions } from './surface-actions';
 import { CalcPreparation } from './calc-preparation';
 import { DEFAULT_OPEN_LIMITS } from './workbook-opener';
@@ -171,7 +180,11 @@ export class EditorCore {
 	private lastSelection = '';
 	private selectionSheet: Worksheet | undefined;
 	private selectionAddress = '';
-	private readonly sheetSelections = new SheetSelections();
+	/** View > Window: the windows once there are several (windows/controller.ts, loaded on use). */
+	windows: WorkbookWindows | undefined;
+	/** The views of the window in use; undefined for the first one, whose views the workbook holds. */
+	private windowViews: WindowViews | undefined;
+	private sheetSelections = new SheetSelections();
 	/** The worksheet object on screen, to notice sheets inserted, moved or deleted around it. */
 	private shownSheet: Worksheet | undefined;
 	private moduleSheets: Worksheet[] = [];
@@ -317,6 +330,7 @@ export class EditorCore {
 			workbook: () => core.workbook,
 			activeSheet: () => core.activeSheet,
 			setActiveSheet: (index) => core.setActiveSheet(index),
+			windowViews: () => core.windowViews,
 			selection: core.selection,
 			readOnly: () => core.readOnly,
 			t: translator(() => core.locale),
@@ -378,9 +392,7 @@ export class EditorCore {
 
 	/** The zoom of the shown sheet, in percent: the grid's own when it is mounted. */
 	get zoom(): number {
-		return (
-			this.gridController?.zoom() ?? this.workbook?.sheets[this.activeSheet]?.view?.zoom ?? 100
-		);
+		return this.gridController?.zoom() ?? activeView(this.ctx)?.zoom ?? 100;
 	}
 
 	/** Announces `zoom-change` once per change of the shown zoom (a zoom command, a sheet switch, a load). */
@@ -393,6 +405,7 @@ export class EditorCore {
 	}
 
 	notifyModel(change: unknown): void {
+		this.windows?.follow(change);
 		for (const listener of [...this.modelListeners]) {
 			try {
 				listener(change);
@@ -435,6 +448,9 @@ export class EditorCore {
 		}
 		this.stopSession?.();
 		this.stopSession = undefined;
+		this.windows?.destroy();
+		this.windows = undefined;
+		this.useViews(undefined);
 		this.workbook = workbook;
 		const pending =
 			workbook && calculate && needsCalculationOnOpen(workbook)
@@ -579,7 +595,7 @@ export class EditorCore {
 		if (this.gridController?.isEditing() && !this.gridController.commitEdit()) return;
 		const previous = this.shownSheet;
 		this.activeSheet = index;
-		if (this.workbook) this.workbook.activeSheet = index;
+		if (this.workbook && !this.windowViews) this.workbook.activeSheet = index;
 		this.shownSheet = sheet;
 		this.selection.set(this.sheetSelections.restore(index, this.workbook));
 		if (previous !== sheet) {
@@ -588,6 +604,32 @@ export class EditorCore {
 		}
 		emit(this.host, 'sheet-change', { index, name: sheet.name });
 		this.notifyModel({ kind: 'sheet', sheet: index });
+	}
+
+	/** Reads and writes selections in the views of the window in use. */
+	private useViews(views: WindowViews | undefined): void {
+		this.windowViews = views;
+		this.sheetSelections = new SheetSelections(views ? (sheet) => views.viewOf(sheet) : undefined);
+	}
+
+	/** Moves the editor to another window on the workbook, at the sheet and cells it stood on. */
+	enterWindow(views: WindowViews | undefined, place: WindowPlace): void {
+		const { workbook } = this;
+		if (!workbook) return;
+		this.useViews(views);
+		const index = shownSheetIndex(workbook.sheets, place.sheet);
+		const sheet = workbook.sheets[index];
+		const moved = index !== this.activeSheet;
+		this.activeSheet = index;
+		this.shownSheet = sheet;
+		if (!views) workbook.activeSheet = index;
+		// Changing window is no SelectionChange of the worksheet.
+		this.selectionSheet = undefined;
+		const { active, anchor, ranges } =
+			(sheet === place.sheet && place.selection) || this.sheetSelections.restore(index, workbook);
+		this.selection.set({ sheet: index, active, anchor, ranges });
+		if (moved && sheet) emit(this.host, 'sheet-change', { index, name: sheet.name });
+		this.notifyModel({ kind: 'window', place });
 	}
 
 	/**
@@ -601,7 +643,7 @@ export class EditorCore {
 		const moved = shown ? workbook.sheets.indexOf(shown) : -1;
 		if (moved >= 0 && shown) {
 			this.activeSheet = moved;
-			workbook.activeSheet = moved;
+			if (!this.windowViews) workbook.activeSheet = moved;
 			this.selection.set({ ...this.selection.get(), sheet: moved });
 			emit(this.host, 'sheet-change', { index: moved, name: shown.name });
 			return;

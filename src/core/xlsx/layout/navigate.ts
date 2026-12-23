@@ -105,6 +105,7 @@ export function navigate(
 	key: NavigationKey,
 	pageRows = 20,
 	maxProbes = Infinity,
+	freeze = sheet.view.freeze,
 ): CellAddress {
 	const { row, col } = from;
 	// A host can bound a Ctrl+arrow lookup, including the initial sparse line
@@ -162,7 +163,7 @@ export function navigate(
 			return { row, col: jump(col, 1, MAX_COL, isColHidden, filledInRow(sheet, row)) };
 		case 'ctrlHome': {
 			// The first cell of the scrolling pane (below and right of frozen panes).
-			const { bottom: r0, right: c0 } = freezeEdges(sheet.view.freeze);
+			const { bottom: r0, right: c0 } = freezeEdges(freeze);
 			return {
 				row: isRowHidden(r0) ? step(r0, 1, MAX_ROW, isRowHidden) : r0,
 				col: isColHidden(c0) ? step(c0, 1, MAX_COL, isColHidden) : c0,

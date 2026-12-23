@@ -39,7 +39,7 @@ describe('saved worksheet selections', () => {
 		const memory = new SheetSelections();
 		current.set({ active: { row: 8, col: 6 } });
 		memory.remember(sheet, current.get());
-		setSelectionPane(sheet, 'topLeft');
+		setSelectionPane(sheet.view, 'topLeft');
 		current.set({ active: { row: 1, col: 1 } });
 		memory.remember(sheet, current.get());
 		const reloaded = await loadXlsx(await saveXlsx(workbook));
@@ -47,7 +47,7 @@ describe('saved worksheet selections', () => {
 		expect(view.split?.activePane).toBe('topLeft');
 		expect(view.split?.paneSelections?.bottomRight?.active).toEqual({ row: 8, col: 6 });
 		expect(view.selection?.active).toEqual({ row: 1, col: 1 });
-		setSelectionPane(sheet, 'bottomRight');
+		setSelectionPane(sheet.view, 'bottomRight');
 		current.set({ active: { row: 10, col: 7 } });
 		memory.remember(sheet, current.get());
 		const again = (await loadXlsx(await saveXlsx(workbook))).sheets[0]!.view;
@@ -59,7 +59,7 @@ describe('saved worksheet selections', () => {
 		const workbook = createWorkbook();
 		const sheet = workbook.sheets[0]!;
 		sheet.view.freeze = { rows: 3, cols: 2 };
-		setSelectionPane(sheet, 'topLeft');
+		setSelectionPane(sheet.view, 'topLeft');
 		const current = createSelectionModel();
 		current.set({ active: { row: 1, col: 1 } });
 		new SheetSelections().remember(sheet, current.get());

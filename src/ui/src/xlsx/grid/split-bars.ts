@@ -2,6 +2,7 @@
 // step per pixel) and commits one `setSplit` on release; a double click removes the bar, and both
 // when it lands on the crossing.
 import { clampSplitBar, pxToSplit, type SplitPane } from 'ooxml-core/xlsx';
+import { viewEditsOf } from 'ooxml-core/xlsx/ui';
 import type { GridView } from './grid-view';
 import { SPLIT_BAR } from './pane-chrome';
 
@@ -9,11 +10,10 @@ type Axis = 'x' | 'y';
 
 export function installSplitBars(view: GridView): () => void {
 	const commit = (next: SplitPane | undefined) => {
-		const session = view.ctx.session();
-		if (session && !view.ctx.readOnly()) session.setSplit(view.sheetIndex(), next);
+		if (!view.ctx.readOnly()) viewEditsOf(view.ctx)?.setSplit(view.sheetIndex(), next);
 	};
 
-	const current = (): SplitPane | undefined => view.sheet()?.view.split;
+	const current = (): SplitPane | undefined => view.sheetView()?.split;
 
 	const remove = (axes: readonly Axis[]) => {
 		const split = current();

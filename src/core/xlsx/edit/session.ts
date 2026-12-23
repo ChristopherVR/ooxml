@@ -32,6 +32,7 @@ import * as filter from './filter';
 import * as find from './find';
 import * as format from './format';
 import {
+	type CalcHint,
 	type EditScope,
 	History,
 	type HistoryStep,
@@ -137,6 +138,12 @@ function committedCells(runs: readonly RunInfo[]) {
 	return Array.from(sheets, ([sheet, ranges]) => ({ sheet, ranges }));
 }
 
+/** The rows or columns a step inserted or deleted, as change listeners receive them. */
+const stepShift = (hint: Extract<CalcHint, { kind: 'shift' }>) => ({
+	sheet: hint.sheet,
+	...hint.shift,
+});
+
 /** Wraps a workbook in an undoable editing session. */
 export function createEditSession(
 	workbook: Workbook,
@@ -218,6 +225,7 @@ export function createEditSession(
 		};
 		if (current.sheet !== undefined) change.sheet = current.sheet;
 		if (current.ranges.length) change.ranges = current.ranges;
+		if (current.step.calc?.kind === 'shift') change.shift = stepShift(current.step.calc);
 		// Addresses captured before a row, column or sheet shift may no
 		// longer point to the cells edited. Layout-only changes are safe.
 		if (current.cellRuns?.length && current.step.structural !== true)
@@ -398,7 +406,12 @@ export function createEditSession(
 		if (!step) return false;
 		for (const entry of step.entries) arrays.changed(entry);
 		recalc(step, kind);
-		emit({ kind, label: step.label, structural: !!step.structural });
+		const change: WorkbookChange = { kind, label: step.label, structural: !!step.structural };
+		if (step.calc?.kind === 'shift') {
+			const shift = stepShift(step.calc);
+			change.shift = kind === 'undo' ? { ...shift, count: -shift.count } : shift;
+		}
+		emit(change);
 		return true;
 	};
 

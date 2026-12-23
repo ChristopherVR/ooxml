@@ -122,7 +122,7 @@ export function wirePointer(host: PointerHost): () => void {
 			return;
 		}
 		if (event.button === 2) {
-			if (hit.area === 'cell') setSelectionPane(view.sheet(), g.paneAt(x, y));
+			if (hit.area === 'cell') setSelectionPane(view.sheetView(), g.paneAt(x, y));
 			if (hit.area === 'cell' && !inSelection(selection.get().ranges, hit)) selection.cellAt(hit);
 			editor.focus();
 			return;
@@ -160,7 +160,7 @@ export function wirePointer(host: PointerHost): () => void {
 			if (!editor.commit('none', false)) return;
 		}
 		editor.focus();
-		setSelectionPane(sheet, g.paneAt(x, y));
+		setSelectionPane(view.sheetView(), g.paneAt(x, y));
 		const ctrl = event.ctrlKey || event.metaKey;
 		if (hit.area === 'corner') return selection.all();
 		if (hit.area === 'col-header') {
@@ -212,7 +212,7 @@ export function wirePointer(host: PointerHost): () => void {
 			if (editor.editing && editor.point.pointRange(hit, hit)) return;
 			if (editor.editing && !editor.commit('none', false)) return;
 			const { x, y } = view.clientToView(event.clientX, event.clientY);
-			setSelectionPane(view.sheet(), view.geometry.paneAt(x, y));
+			setSelectionPane(view.sheetView(), view.geometry.paneAt(x, y));
 			selection.cellAt(hit);
 			editor.focus();
 			return;

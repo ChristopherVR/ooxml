@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { createWorkbook, putCell } from 'ooxml-core/xlsx';
+import { defineXlsxEditor, type XlsxEditorElement } from '../component';
+import { linkScrolling } from './scroll-link';
+import type { WorkbookWindows } from './controller';
+
+const mounted: HTMLElement[] = [];
+afterEach(() => {
+	for (const element of mounted.splice(0)) element.remove();
+});
+
+function mount() {
+	defineXlsxEditor();
+	const element = document.createElement('xlsx-editor') as XlsxEditorElement;
+	mounted.push(element);
+	document.body.append(element);
+	const book = createWorkbook({ sheets: ['One', 'Two'] });
+	putCell(book.sheets[0]!, 0, 0, { value: 'shared' });
+	element.workbook = book;
+	const core = (element as unknown as { core: import('../editor-core').EditorCore }).core;
+	return { element, book, core, run: (id: string) => core.commands.run(id) };
+}
+
+describe('View > Window', () => {
+	it('has one window until New Window opens another', async () => {
+		const { core, run, element } = mount();
+		for (const id of ['arrange-all', 'hide-window', 'unhide-window', 'side-by-side'])
+			expect(core.commands.isEnabled(`view.${id}`)).toBe(false);
+		await run('view.new-window');
+		const windows = core.windows as WorkbookWindows;
+		expect(windows.list).toHaveLength(2);
+		expect(windows.title(windows.active)).toBe('Book1.xlsx:2');
+		expect(core.commands.isEnabled('view.arrange-all')).toBe(true);
+		expect(element.shadowRoot!.querySelectorAll('.xve-window')).toHaveLength(1);
+	});
+
+	it('gives each window its own sheet, selection and panes over the same cells', async () => {
+		const { core, run, book } = mount();
+		await run('view.new-window');
+		const windows = core.windows!;
+		core.setActiveSheet(1);
+		core.selection.set({ active: { row: 4, col: 2 } });
+		await run('view.freeze-top-row');
+		expect(book.activeSheet).toBe(0);
+		expect(book.sheets[1]!.view.freeze).toBeUndefined();
+		expect(core.session!.canUndo()).toBe(false);
+		windows.activate(windows.list[0]!);
+		expect(core.activeSheet).toBe(0);
+		core.session!.setCellInput(0, 0, 0, 'changed');
+		windows.activate(windows.list[1]!);
+		expect(core.activeSheet).toBe(1);
+		expect(core.selection.get().active).toEqual({ row: 4, col: 2 });
+		expect(core.ctx.windowViews!()!.viewOf(book.sheets[1]!).freeze?.rows).toBe(1);
+	});
+
+	it('arranges, compares, hides, unhides and closes windows', async () => {
+		const { core, run, element } = mount();
+		await run('view.new-window');
+		const windows = core.windows!;
+		const frames = () => element.shadowRoot!.querySelectorAll('.xve-window');
+		windows.arrange('vertical');
+		expect(frames()).toHaveLength(2);
+		// Only the window in use takes input, and only it is the `grid` part.
+		expect(element.shadowRoot!.querySelectorAll('.xve-windows [part~="grid"]')).toHaveLength(1);
+		await run('view.side-by-side');
+		expect(windows.sideBySide).toBe(true);
+		await run('view.side-by-side');
+		expect(windows.sideBySide).toBe(false);
+		expect(frames()).toHaveLength(1);
+		await run('view.hide-window');
+		expect(windows.active).toBe(windows.list[0]);
+		expect(core.commands.isEnabled('view.hide-window')).toBe(false);
+		expect(core.commands.isEnabled('view.unhide-window')).toBe(true);
+		windows.activate(windows.hidden[0]!);
+		expect(windows.hidden).toHaveLength(0);
+		expect(windows.close(windows.list[0]!)).toBe(false);
+		expect(windows.close(windows.list[1]!)).toBe(true);
+		expect(windows.list).toHaveLength(1);
+		expect(element.shadowRoot!.querySelector('.xve-windows')).toBeNull();
+		expect(element.shadowRoot!.querySelector('.xve-workspace > .xve-grid-host')).not.toBeNull();
+	});
+
+	it('goes back to one window when another workbook is shown', async () => {
+		const { core, run, element } = mount();
+		await run('view.new-window');
+		element.workbook = createWorkbook({ sheets: ['Other'] });
+		expect(core.windows).toBeUndefined();
+		expect(core.ctx.windowViews!()).toBeUndefined();
+		expect(element.shadowRoot!.querySelector('.xve-windows')).toBeNull();
+	});
+});
+
+it('scrolls two windows together from where each stands', () => {
+	const make = (top: number) => {
+		const el = document.createElement('div');
+		let at = top;
+		Object.defineProperty(el, 'scrollTop', { get: () => at, set: (value: number) => (at = value) });
+		return el;
+	};
+	const a = make(100);
+	const b = make(20);
+	const off = linkScrolling(a, b);
+	a.scrollTop = 160;
+	a.dispatchEvent(new Event('scroll'));
+	expect(b.scrollTop).toBe(80);
+	b.dispatchEvent(new Event('scroll'));
+	expect(a.scrollTop).toBe(160);
+	off();
+	a.scrollTop = 0;
+	a.dispatchEvent(new Event('scroll'));
+	expect(b.scrollTop).toBe(80);
+});

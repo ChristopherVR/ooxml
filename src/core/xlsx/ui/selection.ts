@@ -8,6 +8,7 @@ import {
 	parseRange,
 	type CellAddress,
 	type CellRange,
+	type SheetView,
 	type Workbook,
 	type Worksheet,
 } from '../index';
@@ -18,8 +19,12 @@ import { splitActivePane } from '../layout/split';
 const A1: CellAddress = { row: 0, col: 0 };
 const cellRange = (at: CellAddress): CellRange => ({ start: { ...at }, end: { ...at } });
 
-export function initialSelection(sheet: number, workbook?: Workbook): Selection {
-	const saved = workbook?.sheets[sheet]?.view?.selection;
+export function initialSelection(
+	sheet: number,
+	workbook?: Workbook,
+	view: SheetView | undefined = workbook?.sheets[sheet]?.view,
+): Selection {
+	const saved = view?.selection;
 	const active = saved?.active ?? A1;
 	const ranges = saved?.ranges?.length ? saved.ranges.map(normalizeRange) : [cellRange(active)];
 	return { sheet, active: { ...active }, anchor: { ...active }, ranges };
@@ -73,10 +78,13 @@ export function createSelectionModel(initial: Selection = initialSelection(0)): 
 export class SheetSelections {
 	private readonly saved = new WeakMap<Worksheet, Selection>();
 
+	/** `viewOf` is the view of the window whose selections these are (the workbook's by default). */
+	constructor(private readonly viewOf: (sheet: Worksheet) => SheetView = (sheet) => sheet.view) {}
+
 	remember(sheet: Worksheet | undefined, selection: Selection): void {
 		if (sheet) {
 			this.saved.set(sheet, selection);
-			sheet.view.selection = structuredClone({
+			this.viewOf(sheet).selection = structuredClone({
 				active: selection.active,
 				ranges: selection.ranges,
 			});
@@ -87,7 +95,7 @@ export class SheetSelections {
 	restore(index: number, workbook: Workbook | undefined): Selection {
 		const sheet = workbook?.sheets[index];
 		const saved = sheet ? this.saved.get(sheet) : undefined;
-		if (!saved) return initialSelection(index, workbook);
+		if (!saved) return initialSelection(index, workbook, sheet && this.viewOf(sheet));
 		const { drawing: _drawing, drawings: _drawings, ...cells } = saved;
 		return { ...cells, sheet: index };
 	}
@@ -95,10 +103,9 @@ export class SheetSelections {
 
 /** Split panes keep separate selections; frozen panes share the sheet's selection in Excel. */
 export function setSelectionPane(
-	sheet: Worksheet | undefined,
+	view: SheetView | undefined,
 	pane: SplitPaneName | undefined,
 ): void {
-	const view = sheet?.view;
 	const window = view?.split;
 	if (!view || !window || !pane) return;
 	const previous = splitActivePane(window);

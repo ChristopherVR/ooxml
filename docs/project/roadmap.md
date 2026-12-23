@@ -51,46 +51,30 @@ record the byte limits and tests that guard improvements.
 
 ## Excel: several windows on one workbook
 
-A design for View > Window (New Window, Switch Windows, Arrange All, View Side by Side). Nothing of
-it is built, and the commands stay disabled.
+View > Window opens further windows on the open workbook (`src/ui/src/xlsx/windows/`,
+`src/core/xlsx/ui/window-views.ts`). How it is built, and what is left.
 
-**Where the view lives today.** Scroll position, zoom, view mode, frozen and split panes, gridlines,
-headings, zeros, formulas and the saved selection are fields of `Worksheet.view`, and the active tab
-is `Workbook.activeSheet`. The painter, the metrics, row autofit, cell text, the page views, the
-status bar and the View, Page Layout and Formulas commands read them there. View edits go through
-`EditSession`, so they are undo steps, and `collab/settings.ts` shares them. One `EditorContext`
-holds one selection, one active sheet and one attached grid, and commands act on that context.
+| State                                                     | Owner        | Undo                        | Shared room           | File                  |
+| --------------------------------------------------------- | ------------ | --------------------------- | --------------------- | --------------------- |
+| Cells, formats, structure, filters, hidden rows, drawings | The workbook | One history for all windows | Yes                   | Yes                   |
+| Active tab, scroll, selection, zoom, mode                 | The window   | Never a step                | Presence of the focus | The first window only |
+| Panes, gridlines, headings, zeros, formulas shown         | The window   | A step in the first window  | The first window only | The first window only |
 
-**What a window would own.**
+- The first window keeps using `Worksheet.view` and `Workbook.activeSheet`, so files, rooms, undo
+  steps and released editors see what they always saw. A further window holds a `SheetView` for each
+  sheet in `SheetWindowViews`.
+- Commands, the grid and the page views read the view through `sheetViewOf(ctx, sheet)` or
+  `activeView(ctx)`, and change it through `viewEditsOf(ctx)`: the edit session for the first window,
+  the window itself for another one. New code must do the same and never read `sheet.view` in the UI.
+- One window has the focus. It is the live grid, and the ribbon, formula bar, sheet tabs and dialogs
+  act on it. Every other window on screen is a second grid painted from its own state, without
+  input; a press on it gives it the focus. A cell edit is committed before the focus moves.
+- Inserting or deleting rows and columns moves the frozen panes of the other windows too
+  (`WorkbookChange.shift`).
 
-| State                                                            | Owner        | Undo                          | Shared room                   | File                                    |
-| ---------------------------------------------------------------- | ------------ | ----------------------------- | ----------------------------- | --------------------------------------- |
-| Cells, formats, structure, filters, hidden rows, drawings        | The workbook | One history for all windows   | As today                      | As today                                |
-| Active tab, scroll, selection, zoom, mode                        | The window   | Never a step                  | Only the presence of one user | `workbookView` and one `sheetView`      |
-| Panes, gridlines, headings, zeros, formulas shown, right to left | The window   | A step tagged with its window | The first window only         | The same `sheetView` (`workbookViewId`) |
-
-- `SheetView` stays the type, and the first window keeps using `Worksheet.view`, so files, rooms and
-  released editors see what they see now. A further window holds a `SheetWindowView` for each sheet,
-  read from and written to `Worksheet.windowViews`.
-- Every reader takes the view as an argument (`viewOf(window, sheet)`) instead of reading
-  `sheet.view`. That covers the layout functions, the grid, the page views and the commands.
-- `EditSession` view methods take the window. An undo step names the window it belongs to; undoing it
-  changes that window, or nothing once the window has closed. Inserting or deleting rows, columns or
-  sheets moves the panes and selections of every window, as `shift-sheet.ts` does for one.
-- Each window has its own `EditorContext` (selection, active sheet, grid) over the same session. The
-  ribbon, formula bar, name box, dialogs and shortcuts follow the focused window. A cell edit in
-  progress is committed before the focus changes window.
-- A shared room carries the first window only. Presence shows the focused window's selection.
-
-**Order of work.** First pass the view as an argument with one window and no visible change. Then
-tag view edits with a window. Then New Window and Switch Windows, showing one window at a time, and
-last Arrange All, View Side by Side and Synchronous Scrolling with several live grids.
-
-**Why New Window and Switch Windows are not built first.** Even with one window shown at a time,
-switching has to exchange `Worksheet.view` on every sheet. As an edit that would be an undo step and
-would reach collaborators; outside the history, a later undo of a freeze or a split would put one
-window's panes into the other, because a step restores the whole view. Both need the first two steps
-above, which touch every view command and about twenty core modules.
+Left to do: read and write the further windows of a file (`Worksheet.windowViews` with their
+`workbookView` entries), Page Layout in a window without the focus, and Synchronous Scrolling and
+Reset Window Position as commands.
 
 ## Performance follow-ups
 

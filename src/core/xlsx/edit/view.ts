@@ -1,26 +1,25 @@
 import { parseAddress, type CellAddress } from '../address';
 import type { DefinedName, FreezePane, IgnoredError, SheetView, SplitPane } from '../model';
-import { freezeFrom } from '../freeze';
-import { applyViewState, type ViewStatePatch } from '../view-zoom';
+import type { ViewStatePatch } from '../view-zoom';
 import { type EditContext, sheetAt } from './context';
+import {
+	normalFreeze,
+	normalSplit,
+	patchedView,
+	putFreeze,
+	putSplit,
+	viewWithState,
+} from './view-state';
 
 /** Freezes `rows` and `cols` from `start`, A1 by default (both zero, or undefined, unfreezes). */
 export function setFreeze(ctx: EditContext, s: number, freeze: FreezePane | undefined): void {
 	const sheet = sheetAt(ctx.workbook, s);
-	const next =
-		freeze && (freeze.rows > 0 || freeze.cols > 0)
-			? freezeFrom(Math.max(0, freeze.rows), Math.max(0, freeze.cols), freeze.start)
-			: undefined;
+	const next = normalFreeze(freeze);
 	ctx.run(
 		next ? 'Freeze panes' : 'Unfreeze panes',
 		'view',
 		[{ kind: 'parts', sheet: s, parts: ['view'] }],
-		() => {
-			// Freeze Panes and Split exclude each other, as in Excel.
-			if (next) delete sheet.view.split;
-			if (next) sheet.view.freeze = next;
-			else delete sheet.view.freeze;
-		},
+		() => putFreeze(sheet.view, next),
 		{ sheet: s, structural: 'layout' },
 	);
 }
@@ -36,21 +35,12 @@ export function setSplit(
 	topLeft?: CellAddress,
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
-	const next =
-		split && (split.x > 0 || split.y > 0)
-			? { ...split, x: Math.max(0, Math.round(split.x)), y: Math.max(0, Math.round(split.y)) }
-			: undefined;
+	const next = normalSplit(split);
 	ctx.run(
 		next ? 'Split window' : 'Remove split',
 		'view',
 		[{ kind: 'parts', sheet: s, parts: ['view'] }],
-		() => {
-			if (next) {
-				delete sheet.view.freeze;
-				sheet.view.split = structuredClone(next);
-				if (topLeft) sheet.view.topLeft = { ...topLeft };
-			} else delete sheet.view.split;
-		},
+		() => putSplit(sheet.view, next, topLeft),
 		{ sheet: s, structural: next && topLeft ? true : 'layout' },
 	);
 }
@@ -62,9 +52,8 @@ export function setSplit(
  */
 export function setViewState(ctx: EditContext, s: number, patch: ViewStatePatch): boolean {
 	const sheet = sheetAt(ctx.workbook, s);
-	const next = structuredClone(sheet.view);
-	applyViewState(next, patch);
-	if (JSON.stringify(next) === JSON.stringify(sheet.view)) return false;
+	const next = viewWithState(sheet.view, patch);
+	if (!next) return false;
 	sheet.view = next;
 	return true;
 }
@@ -77,18 +66,7 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 		'view',
 		[{ kind: 'parts', sheet: s, parts: ['view'] }],
 		() => {
-			const view = { ...sheet.view, ...structuredClone(patch) } as SheetView;
-			// Each view keeps its own zoom: leaving one stores it, entering one restores its own.
-			if ('mode' in patch) {
-				view.mode = sheet.view.mode;
-				view.zoom = sheet.view.zoom;
-				if (sheet.view.otherZooms) view.otherZooms = { ...sheet.view.otherZooms };
-				applyViewState(view, { mode: patch.mode });
-			}
-			for (const key of Object.keys(view) as (keyof SheetView)[])
-				if (view[key] === undefined) delete view[key];
-			if (patch.zoom !== undefined) applyViewState(view, { zoom: patch.zoom });
-			sheet.view = view;
+			sheet.view = patchedView(sheet.view, patch);
 		},
 		{
 			sheet: s,

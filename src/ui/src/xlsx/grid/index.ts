@@ -3,7 +3,7 @@
 // registers the grid's `edit.*` commands and attaches the GridController to the context.
 import type { CellRange } from 'ooxml-core/xlsx';
 import { createGridClipboard, type GridClipboard } from '../clipboard';
-import type { EditorContext, GridController, Selection } from 'ooxml-core/xlsx/ui';
+import type { EditorContext, GridController, Selection, WindowPlace } from 'ooxml-core/xlsx/ui';
 import { wireGridInk } from './ink-wiring';
 import { CellEditor } from './cell-editor';
 import { ensureStyle } from './dom';
@@ -175,7 +175,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 	const restoreSelection = () => {
 		const sheet = view.sheet();
 		const index = view.sheetIndex();
-		const fromFile = sheet?.view.selection;
+		const fromFile = view.sheetView()?.selection;
 		if (fromFile?.ranges.length)
 			ctx.selection.set({
 				sheet: index,
@@ -197,6 +197,17 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		const referenceStyleChanged = shownReferenceStyle !== workbook?.refMode;
 		shownReferenceStyle = workbook?.refMode;
 		drawings.invalidate();
+		// Another window on the workbook: its own view of the sheet, where that window stood.
+		const place = (change as { kind?: string; place?: WindowPlace } | undefined)?.place;
+		if (place) {
+			if (editor.editing) editor.end();
+			if (marqueeSheet >= 0) clipboard.clearMarquee();
+			shownWorkbook = workbook;
+			shownSheet = sheet;
+			view.showWindow(place);
+			a11y.update(ctx.selection.get());
+			return;
+		}
 		if (workbook !== shownWorkbook || sheet !== shownSheet) {
 			if (editor.editing) editor.end();
 			if (marqueeSheet >= 0) clipboard.clearMarquee();
@@ -221,7 +232,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 				view.schedule();
 				return;
 			}
-			const top = sheet?.view.topLeft;
+			const top = view.sheetView()?.topLeft;
 			if (top) view.showTopLeft(top);
 			return;
 		}

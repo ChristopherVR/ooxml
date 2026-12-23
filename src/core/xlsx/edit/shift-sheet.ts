@@ -1,4 +1,3 @@
-import { freezeEdges, freezeFrom } from '../freeze';
 import type { CellRange } from '../address';
 import { putCell } from '../cells';
 import { hasFilterCriteria } from '../filter-menu';
@@ -22,6 +21,7 @@ import {
 } from './range-math';
 import { shiftSortStates } from './shift-sort-states';
 import { moveViewFilter } from './shift-named-views';
+import { shiftViewFreeze } from './view-state';
 import { deletesFilterHeaderUp, insertsRightWithinFilterColumns, tornByBand } from './band-guards';
 import {
 	type PristineRules,
@@ -206,7 +206,7 @@ export function shiftSheetContent(
 			sheet.autoFilter = filter;
 		}
 	}
-	if (!band) shiftFreeze(sheet, shift);
+	if (!band) shiftViewFreeze(sheet.view, shift);
 	const printArea = sheet.pageSetup?.printArea;
 	if (sheet.pageSetup && printArea) {
 		const moved = moveRange(printArea);
@@ -336,29 +336,4 @@ function shiftAxisFormats(sheet: Worksheet, shift: AxisShift): void {
 			return span ? [{ ...info, min: span.start, max: span.end }] : [];
 		}),
 	);
-}
-
-function shiftFreeze(sheet: Worksheet, shift: AxisShift): void {
-	const freeze = sheet.view.freeze;
-	if (!freeze) return;
-	const key = shift.axis === 'row' ? 'rows' : 'cols';
-	const frozen = freeze[key];
-	const edges = freezeEdges(freeze);
-	const from = shift.axis === 'row' ? edges.top : edges.left;
-	if (shift.at >= from + frozen) return;
-	// Cells inserted or deleted before a pane that starts further down move the pane with its cells.
-	const removed = shift.count < 0 ? shift.at - shift.count : shift.at;
-	const before =
-		shift.at >= from ? 0 : shift.count > 0 ? shift.count : shift.at - Math.min(removed, from);
-	const inside =
-		shift.count > 0
-			? shift.at >= from
-				? shift.count
-				: 0
-			: Math.max(shift.at, from) - Math.max(from, Math.min(removed, from + frozen));
-	const next = { rows: freeze.rows, cols: freeze.cols, [key]: frozen + inside };
-	sheet.view.freeze = freezeFrom(next.rows, next.cols, {
-		row: edges.top + (shift.axis === 'row' ? before : 0),
-		col: edges.left + (shift.axis === 'row' ? 0 : before),
-	});
 }

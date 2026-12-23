@@ -68,6 +68,7 @@ export * from './ribbon/tabs/theme-palette';
 export { loadThemeEffectItems, themeEffectItems } from './ribbon/tabs/theme-effects';
 export * from './ribbon/tell-me';
 export * from './selection';
+export * from './window-views';
 export * from './theme/css-vars';
 export * from './theme/defaults';
 export * from './theme/element';

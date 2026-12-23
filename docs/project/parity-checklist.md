@@ -588,16 +588,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`xlsx/links/host-query.test.ts`; the written parts follow ECMA-376 and have not been
       opened in Excel). The editor has no connectors and no query editor.
 
-- [ ] **P2** View > Window (New Window, Arrange All, Hide, Unhide, View Side by Side, Switch
-      Windows: present but disabled, the editor has one window per workbook). A second window does
-      not fit the current design: the scroll position, zoom, selection, panes and active tab are
-      fields of the one shared model (`Worksheet.view`, `Workbook.activeSheet`), and undo steps and
-      collaboration restore and share them there, so two live grids would move each other, and
-      swapping the saved views of two windows would let undo put one window's panes into the other.
-      It needs a view state per window outside the model first; the design and the order of work
-      are in [roadmap.md](roadmap.md#excel-several-windows-on-one-workbook). Files with several windows keep
-      them (`Worksheet.windowViews`). Synchronous Scrolling and Reset Window Position depend on
-      Side by Side and are not in the ribbon. Freeze Panes, Freeze Top Row and Freeze First Column
+- [ ] **P2** View > Window: New Window, Arrange All, Hide, Unhide, View Side by Side and Switch
+      Windows work for the windows of one workbook, in every binding (built 2026-12-23, tests not
+      run; `xlsx/windows/` in `src/ui`, `xlsx/ui/window-views.ts`). Each window has its own sheet,
+      scroll position, selection, zoom, mode, panes, gridlines, headings and formulas shown. What is
+      left: only the first window is saved and shared, and the view edits of the others are no undo
+      steps; the further windows a file has are kept (`Worksheet.windowViews`) but not opened; a
+      window without the focus shows a sheet in Page Layout as the normal grid; the ribbon, formula
+      bar and sheet tabs are there once, for the window in use; Custom Views save and show the first
+      window; Arrange All has no "Windows of active workbook", and the sizes Excel gives tiled and
+      cascaded windows are unmeasured. Synchronous Scrolling is always on in Side by Side and, with
+      Reset Window Position, not in the ribbon. Freeze Panes, Freeze Top Row and Freeze First Column
       freeze the visible cells of a scrolled window, and files frozen that way keep their first
       frozen cell (`FreezePane.start`, `sheetView/@topLeftCell`; `xlsx/freeze.test.ts`); what Excel
       freezes when the active cell is outside the window or is its first cell, and how it moves such

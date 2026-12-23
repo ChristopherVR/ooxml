@@ -27,7 +27,7 @@ it('disables Spelling, Thesaurus and Translate with a reason until the host supp
 	expect(ctx.commands.isEnabled('review.spelling')).toBe(false);
 });
 
-it('hides Help buttons without a link and disables the single-window commands', () => {
+it('hides Help buttons without a link and disables the window commands without a second window', () => {
 	const none = resolveExcelCustomization();
 	expect([...none.hiddenHelp]).toEqual(['help.help', 'help.training', 'help.feedback']);
 	const some = resolveExcelCustomization({

@@ -7,7 +7,7 @@ import {
 	type PageSetup,
 } from '../../index';
 import type { Command } from '../commands';
-import type { EditorContext } from '../context';
+import { activeView, viewEditsOf, type EditorContext } from '../context';
 import { loadThemeEffectPreset } from '../ribbon/tabs/theme-effects';
 import { icon } from './icons';
 import { printScalingCommands } from './print-scaling';
@@ -201,20 +201,24 @@ export function pageLayoutCommands(): Command[] {
 			id: 'page.gridlines-view',
 			label: 'View Gridlines',
 			icon: icon('gridlines'),
-			checked: (ctx) => target(ctx)?.ws.view.showGridLines !== false,
+			checked: (ctx) => activeView(ctx)?.showGridLines !== false,
 			run: (ctx) => {
 				const t = target(ctx);
-				if (t) t.session.setSheetView(t.sheet, { showGridLines: !t.ws.view.showGridLines });
+				if (t)
+					viewEditsOf(ctx)?.setSheetView(t.sheet, {
+						showGridLines: !activeView(ctx)?.showGridLines,
+					});
 			},
 		}),
 		viewing({
 			id: 'page.headings-view',
 			label: 'View Headings',
 			icon: icon('headings'),
-			checked: (ctx) => target(ctx)?.ws.view.showHeaders !== false,
+			checked: (ctx) => activeView(ctx)?.showHeaders !== false,
 			run: (ctx) => {
 				const t = target(ctx);
-				if (t) t.session.setSheetView(t.sheet, { showHeaders: !t.ws.view.showHeaders });
+				if (t)
+					viewEditsOf(ctx)?.setSheetView(t.sheet, { showHeaders: !activeView(ctx)?.showHeaders });
 			},
 		}),
 		...(['gridLines', 'headings'] as const).map((name) =>

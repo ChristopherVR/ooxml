@@ -15,7 +15,7 @@ import {
 	type PageViewPage,
 	type PageViewRect,
 } from 'ooxml-core/xlsx';
-import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { activeView, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { extendSelection, selectCell } from 'ooxml-core/xlsx/ui';
 import { createPageLayoutClipboard, pageRects } from './page-layout-clipboard';
 import { pageTable } from '../print-pages';
@@ -84,7 +84,7 @@ export function createPageLayoutView(
 
 	/** The user's zoom when set; otherwise the page fitted to the width, never above 100%. */
 	const zoom = () => {
-		const user = ctx.grid()?.zoom() ?? ctx.workbook()?.sheets[ctx.activeSheet()]?.view.zoom ?? 100;
+		const user = ctx.grid()?.zoom() ?? activeView(ctx)?.zoom ?? 100;
 		if (user !== 100) return Math.max(0.1, user / 100);
 		const available = root.clientWidth - 20;
 		if (available <= 0) return 1;
@@ -128,7 +128,7 @@ export function createPageLayoutView(
 						metrics!.colWidth(page.columns[page.columns.length - 1]!)
 					: 0,
 			},
-			{ headings: false, gridLines: sheet.view.showGridLines !== false },
+			{ headings: false, gridLines: activeView(ctx)?.showGridLines !== false },
 		);
 		content.append(inner);
 	};
@@ -146,7 +146,7 @@ export function createPageLayoutView(
 	const headings = (page: PageViewPage, node: HTMLElement) => {
 		const workbook = ctx.workbook();
 		const sheet = workbook?.sheets[sheetIndex()];
-		if (!layout || !metrics || sheet?.view.showHeaders === false) return;
+		if (!layout || !metrics || activeView(ctx)?.showHeaders === false) return;
 		page.columns.forEach((col, i) => {
 			const cell = el(doc, 'div', 'xpl-colhdr');
 			cell.textContent = workbook?.refMode === 'R1C1' ? String(col + 1) : columnLabel(col);

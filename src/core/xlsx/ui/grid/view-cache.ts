@@ -13,6 +13,7 @@ import {
 	type ConditionalFormatEvaluator,
 	type EditSession,
 	type Workbook,
+	type SheetView,
 	type Worksheet,
 } from '../../index';
 import { ConditionalStatsCache } from '../../layout/cf-stats-cache';
@@ -29,6 +30,8 @@ export interface ViewSource {
 	sheet(): Worksheet | undefined;
 	sheetIndex(): number;
 	session(): EditSession | undefined;
+	/** The window's view of the sheet; absent means the sheet's own. */
+	sheetView?(): SheetView | undefined;
 }
 
 interface CfBounds {
@@ -118,8 +121,10 @@ export class CellViewCache {
 				!cfCovers(sheet, this.#cfBoundsFor(sheet), row, col) &&
 				!hasSparklineAt(sheet, row, col);
 			if (!plain) {
+				const window = this.#source.sheetView?.();
 				const view = cellView(workbook, this.#source.sheetIndex(), row, col, this.#evaluator(), {
 					overlay,
+					...(window ? { window } : {}),
 					...(tableStyle ? { tableStyle } : {}),
 				});
 				if (pivot) paintPivotStyle(view, pivot, row, col, workbook.theme);
