@@ -7,10 +7,11 @@ import type { TextBoxContent } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { EditorCore } from './editor-core';
 import type { PartsController } from './parts-controller';
 import { floatElements, selectedFloat, shapeSpecOf } from './print-float-locate';
 
-const TEXT_BOX_EDITOR_CLASS = 'dve-text-box-editor';
+export const TEXT_BOX_EDITOR_CLASS = 'dve-text-box-editor';
 
 /**
  * The blocks of a text box that is edited in place, or undefined: a plain box has its own dialog
@@ -42,6 +43,22 @@ export interface TextBoxStoryHost {
 	printActive(): boolean;
 	holdLayout(held: boolean, page?: number): void;
 	reportError(cause: unknown): void;
+}
+
+/** The editor's surfaces for its text boxes, once it has them. */
+export function textBoxStoryHost(core: EditorCore): TextBoxStoryHost | undefined {
+	const { printLayout, paper } = core.shell;
+	if (!printLayout || !paper) return undefined;
+	return {
+		pages: printLayout.element,
+		paper,
+		parts: core.parts,
+		view: () => core.view,
+		refreshControls: () => core.refreshControls(),
+		printActive: () => core.pages.viewMode === 'print',
+		holdLayout: (held, page) => core.shell.printLayout?.holdLayout(held, page),
+		reportError: (cause) => core.host.reportError(cause),
+	};
 }
 
 /** The element a selected text box is drawn in, when `event` is on it. */

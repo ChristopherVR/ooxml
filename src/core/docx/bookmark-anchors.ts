@@ -1,14 +1,14 @@
-// Where each bookmark of the body, a header, footer or note starts and ends, at character precision (text-anchors.ts).
+// Where each bookmark of the body, a header, footer, note or text box starts and ends, at character
+// precision (text-anchors.ts).
 // A paragraph's markers are read as it is parsed; ends name their bookmark only by `w:id`, so
 // the names are joined once the whole story is read. Markers between blocks (Word writes the end
 // of a bookmark that takes in a paragraph mark after that paragraph) become block anchors.
 import { documentParagraphs } from './cell-blocks';
-import { documentBlockLists } from './document-paragraphs';
-import { textBoxBookmarks } from './text-box-bookmarks';
 import { collectInlineSlots } from './inline-slots';
 import { runPositions } from './inline-marker-positions';
 import type { Block, DocumentModel, Paragraph } from './model';
 import { paragraphAnchors, paragraphTextLength, type TextAnchor } from './text-anchors';
+import { blockBookmarkTargets } from './block-bookmarks';
 import { getW, named, type XmlElement } from './xml';
 
 interface Edge {
@@ -122,17 +122,9 @@ export function resolveBookmarkAnchors(
 	}
 }
 
-/**
- * The notice for bookmarks the editor does not move exactly: those in text boxes, whose markers
- * are carried through an edit by comparing the text before and after.
- */
-export function storyBookmarkWarnings(model: DocumentModel): string[] {
-	const found = documentBlockLists(model).some((blocks) =>
-		documentParagraphs(blocks).some((paragraph) => textBoxBookmarks(paragraph).length),
-	);
-	return found
-		? [
-				'Bookmarks in text boxes keep their place through an edit by comparing the text before and after it; only bookmarks outside text boxes move with their text exactly as in Word.',
-			]
-		: [];
+/** {@link resolveBookmarkAnchors} for a story parsed from `container` alone: a header, a note, a text box. */
+export function resolveStoryBookmarks(container: XmlElement, blocks: readonly Block[]): void {
+	const starts = container.getElementsByTagNameNS('*', 'bookmarkStart');
+	if (starts.length)
+		resolveBookmarkAnchors(blocks, Array.from(starts), blockBookmarkTargets(blocks));
 }

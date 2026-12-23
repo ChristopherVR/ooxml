@@ -450,6 +450,7 @@ export class EditorCore {
 				canEdit: () => this.host.canEditOutsideBody(),
 				apply: (columns, footnoteColumns) => this.pages.applyColumns(columns, footnoteColumns),
 			},
+			bookmarks: async () => (await import('./story-bookmarks')).bookmarkStories(this),
 			inspector: async () =>
 				(await import('./document-inspector-apply')).inspectorActions({
 					view: () => this.view,

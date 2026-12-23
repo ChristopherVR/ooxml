@@ -205,10 +205,10 @@ export class PartsController {
 		container: HTMLElement,
 		blocks: Block[],
 		change: (blocks: Block[]) => void,
-		story: { textBox?: boolean; opened(view: EditorView): void; closed(): void },
+		story: { opened(view: EditorView): void; closed(): void },
 		header = false,
 	): void {
-		const base = this.editorOptions(header, story.textBox);
+		const base = this.editorOptions(header);
 		openBlocksEditor(container, container, blocks, change, {
 			...base,
 			activate: (view) => {
@@ -281,7 +281,7 @@ export class PartsController {
 		);
 	}
 
-	private editorOptions(header = false, textBox = false): InlineEditorOptions {
+	private editorOptions(header = false): InlineEditorOptions {
 		return {
 			contextModel: () => this.host.model(),
 			addStyles: (catalogs) => {
@@ -306,8 +306,8 @@ export class PartsController {
 					this.host.revisionIds?.(),
 					() => this.host.forcesTracking?.() ?? false,
 				),
-				// After tracked changes, as in the body. Bookmarks in text boxes are not anchored.
-				...(textBox ? [] : [bookmarkAnchorsPlugin()]),
+				// After tracked changes, as in the body.
+				bookmarkAnchorsPlugin(),
 				reviewDisplayPlugin(this.reviewMode),
 				reviewRunMarksPlugin(this.reviewMode),
 				runStylesPlugin(() => this.host.model(), this.reviewMode),

@@ -28,7 +28,7 @@ import { remember } from './save-context';
 import { clonePlain } from './deep-clone';
 import { sourceBookmarkEnds } from './bookmarks';
 import { blockBookmarkTargets } from './block-bookmarks';
-import { resolveBookmarkAnchors, storyBookmarkWarnings } from './bookmark-anchors';
+import { resolveBookmarkAnchors } from './bookmark-anchors';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
 import { parseBlocksFromContainer } from './block-parser';
@@ -476,11 +476,7 @@ export async function readPackage(
 		);
 	}
 	await resolveDocumentInk(pictureBlocks, async (partName) => zip.file(partName)?.async('string'));
-	model.warnings.push(
-		...imageWarnings(blocks),
-		...storyBookmarkWarnings(model),
-		...diagramWarnings(pictureBlocks),
-	);
+	model.warnings.push(...imageWarnings(blocks), ...diagramWarnings(pictureBlocks));
 	for (const warning of schemaWarnings)
 		if (!model.warnings.includes(warning)) model.warnings.push(warning);
 	// Pictures anywhere in the document: body, headers, footers, footnotes and endnotes.

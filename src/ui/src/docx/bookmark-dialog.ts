@@ -8,6 +8,7 @@ import {
 	MAX_BOOKMARK_LENGTH,
 	type BookmarkNameProblem,
 } from './bookmark-commands';
+import type { BookmarkStories } from './story-bookmarks';
 import { checkbox, dialogButton, labelled, textInput } from './dialog-fields';
 import { focusView } from './focus-view';
 import type { FormatDialog } from './font-dialog';
@@ -40,9 +41,13 @@ let dialogs = 0;
 
 /**
  * Word's Bookmark dialog: bookmark the selection under a name, or go to or delete a bookmark.
- * The list is sorted by name or by location, and shows Word's hidden bookmarks on request.
+ * The list has the bookmarks of the body, headers, footers, notes and text boxes, is sorted by name or by location, and shows Word's hidden bookmarks on request.
  */
-export function createBookmarkDialog(getView: () => EditorView | undefined): FormatDialog {
+export function createBookmarkDialog(
+	getView: () => EditorView | undefined,
+	/** The bookmarks of every story; without it, those of the view. */
+	stories?: BookmarkStories,
+): FormatDialog {
 	const element = createDialogShell('Bookmark', 'dve-format-dialog dve-bookmark-dialog');
 	const name = textInput();
 	const list = document.createElement('select');
@@ -85,12 +90,11 @@ export function createBookmarkDialog(getView: () => EditorView | undefined): For
 	};
 	const refresh = () => {
 		const view = getView();
-		const names = view
-			? listBookmarks(view, {
-					order: byLocation.input.checked ? 'location' : 'name',
-					hidden: hidden.input.checked,
-				})
-			: [];
+		const options = {
+			order: byLocation.input.checked ? ('location' as const) : ('name' as const),
+			hidden: hidden.input.checked,
+		};
+		const names = view ? (stories?.list(options) ?? listBookmarks(view, options)) : [];
 		list.replaceChildren(...names.map((n) => new Option(n, n)));
 		const selected = names.includes(name.value) ? name.value : '';
 		list.value = selected;
@@ -119,13 +123,13 @@ export function createBookmarkDialog(getView: () => EditorView | undefined): For
 	add.addEventListener('click', () => {
 		const view = getView();
 		if (!view) return;
-		const result = addBookmark(view, name.value);
+		const result = stories?.add(name.value) ?? addBookmark(view, name.value);
 		if (result === 'added' || result === 'moved') hide();
 		else if (result !== 'unavailable') say(MESSAGES[result]);
 	});
 	remove.addEventListener('click', () => {
 		const view = getView();
-		if (view && deleteBookmark(view, list.value)) {
+		if (view && (stories?.remove(list.value) ?? deleteBookmark(view, list.value))) {
 			name.value = '';
 			say('');
 			refresh();
@@ -133,7 +137,7 @@ export function createBookmarkDialog(getView: () => EditorView | undefined): For
 	});
 	goTo.addEventListener('click', () => {
 		const view = getView();
-		if (view) goToBookmark(view, list.value);
+		if (view && !stories?.goTo(list.value)) goToBookmark(view, list.value);
 	});
 	close.addEventListener('click', hide);
 	onDialogDismiss(element, hide);

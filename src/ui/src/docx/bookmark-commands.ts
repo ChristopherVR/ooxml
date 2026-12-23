@@ -31,15 +31,17 @@ export function bookmarkNameProblem(name: string): BookmarkNameProblem | null {
 	return null;
 }
 
-/** A bookmark of the body and the document range it covers. */
+/** A bookmark of a story and the range of its document it covers. */
 export interface BookmarkRange {
 	name: string;
 	from: number;
 	to: number;
 }
 
-const isHidden = (name: string) => name.startsWith('_');
-const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+export const isHiddenBookmark = (name: string) => name.startsWith('_');
+/** Bookmark names are compared without regard to case, as in Word. */
+export const sameBookmarkName = (a: string, b: string) =>
+	a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
 /**
  * Every bookmark edge of `doc`. A name a paragraph lists without anchors (an older document
@@ -65,7 +67,7 @@ function allAnchors(doc: ProseMirrorNode): PlacedAnchor[] {
 
 /**
  * The bookmarks of `doc` in document order (by where they start), each from its start to its end.
- * A bookmark whose end is outside the body ends with the paragraph it starts in.
+ * A bookmark whose end is outside `doc` ends with the paragraph it starts in.
  */
 export function bookmarkRanges(doc: ProseMirrorNode): BookmarkRange[] {
 	const anchors = allAnchors(doc);
@@ -102,7 +104,7 @@ function currentAnchors(tr: Transaction): PlacedAnchor[] {
  * replacing a bookmark of the same name compared without regard to case, as Word does.
  */
 export function setBookmark(tr: Transaction, name: string, from: number, to = from): Transaction {
-	const kept = currentAnchors(tr).filter((anchor) => !sameName(anchor.name, name));
+	const kept = currentAnchors(tr).filter((anchor) => !sameBookmarkName(anchor.name, name));
 	return store(tr, [
 		...kept,
 		{ name, edge: 'start', offset: 0, pos: Math.min(from, to) },
@@ -138,7 +140,17 @@ export function keepBookmarks(tr: Transaction, pos: number): Transaction {
 		.setNodeAttribute(at, 'bookmarks', anchorStartNames(list));
 }
 
+/** Takes the bookmark `name`, compared without regard to case, out of `tr.doc`. */
+export function removeBookmark(tr: Transaction, name: string): Transaction {
+	return store(
+		tr,
+		currentAnchors(tr).filter((anchor) => !sameBookmarkName(anchor.name, name)),
+	);
+}
+
 export type BookmarkOrder = 'name' | 'location';
+/** What adding a bookmark did, or why it did nothing. */
+export type BookmarkAdded = 'added' | 'moved' | BookmarkNameProblem | 'unavailable';
 
 /** Bookmark names, by name or in document order; Word's hidden `_` ones only with `hidden`. */
 export function listBookmarks(
@@ -147,31 +159,32 @@ export function listBookmarks(
 ): string[] {
 	const names = bookmarkRanges(view.state.doc)
 		.map((range) => range.name)
-		.filter((name) => hidden || !isHidden(name));
+		.filter((name) => hidden || !isHiddenBookmark(name));
 	return order === 'name' ? names.sort((a, b) => a.localeCompare(b)) : names;
 }
 
 /**
  * Word's Bookmark > Add: bookmarks the selection (an empty bookmark at the caret). A bookmark of
  * the same name (compared without regard to case) moves here, as in Word. Returns `added`,
- * `moved`, or the naming problem.
+ * `moved`, or the naming problem. `also` adds to the transaction, before it is dispatched.
  */
 export function addBookmark(
 	view: EditorView,
 	name: string,
-): 'added' | 'moved' | BookmarkNameProblem | 'unavailable' {
+	also?: (tr: Transaction) => void,
+): BookmarkAdded {
 	if (!view.editable) return 'unavailable';
 	const problem = bookmarkNameProblem(name);
 	if (problem) return problem;
 	const { from, to, $from } = view.state.selection;
 	if (!$from.parent.isTextblock && !view.state.doc.resolve(to).parent.isTextblock)
 		return 'unavailable';
-	const existing = bookmarkRanges(view.state.doc).some((range) => sameName(range.name, name));
-	dispatchIsolatedCommand(
-		view.state,
-		(tr) => view.dispatch(tr),
-		setBookmark(view.state.tr, name, from, to),
+	const existing = bookmarkRanges(view.state.doc).some((range) =>
+		sameBookmarkName(range.name, name),
 	);
+	const tr = setBookmark(view.state.tr, name, from, to);
+	also?.(tr);
+	dispatchIsolatedCommand(view.state, (next) => view.dispatch(next), tr);
 	return existing ? 'moved' : 'added';
 }
 

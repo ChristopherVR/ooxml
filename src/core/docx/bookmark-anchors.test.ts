@@ -3,8 +3,7 @@ import JSZip from 'jszip';
 import { loadDocx } from './index';
 import type { DocumentModel, Paragraph } from './model';
 import { expectParagraph } from './test-support/access';
-import { anchorBasis, type TextAnchor } from './text-anchors';
-import { storyBookmarkWarnings } from './bookmark-anchors';
+import { anchorBasis, paragraphAnchors, type TextAnchor } from './text-anchors';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const run = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
@@ -236,39 +235,66 @@ describe('bookmark anchors', () => {
 		expect(xml).not.toContain('bookmark');
 	});
 
-	it('gives no notice for body bookmarks, and one for bookmarks the editor moves by text diff', async () => {
-		const loaded = await load(`<w:p>${start(1, 'bm')}${run('Body')}${end(1)}</w:p>`);
+	it('gives no notice for bookmarks, in the body or in a text box', async () => {
+		const loaded = await load(
+			`<w:p>${start(1, 'bm')}${run('Body')}${end(1)}</w:p><w:p>${textBox(`<w:p>${start(2, 'inBox')}${run('x')}${end(2)}</w:p>`)}</w:p>`,
+		);
 		expect(loaded.model.warnings.join(' ')).not.toMatch(/bookmark/i);
-		const note: Paragraph = {
-			type: 'paragraph',
-			id: 'n',
-			runs: [{ text: 'x' }],
-			bookmarks: ['n1'],
-		};
-		const box: Paragraph = {
-			type: 'paragraph',
-			id: 'box',
-			runs: [
-				{
-					text: '',
-					image: { textBoxContent: { blocks: [note] } } as unknown as NonNullable<
-						Paragraph['runs'][number]['image']
-					>,
-				},
+	});
+});
+
+const DRAWING = {
+	a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
+	wp: 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing',
+	wps: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape',
+};
+/** A run with an inline text box holding `story`. */
+const textBox = (story: string) =>
+	`<w:r><w:drawing><wp:inline xmlns:wp="${DRAWING.wp}" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="914400" cy="914400"/><wp:docPr id="7" name="Box"/><a:graphic xmlns:a="${DRAWING.a}"><a:graphicData uri="${DRAWING.wps}"><wps:wsp xmlns:wps="${DRAWING.wps}"><wps:cNvSpPr txBox="1"/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>${story}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+
+describe('bookmarks in a text box', () => {
+	const STORY = `<w:p>${run('One ')}${start(3, 'span')}${run('two')}</w:p><w:p>${run('three')}${end(3)}${run(' four')}</w:p>`;
+	const body = `<w:p>${start(1, 'around')}${run('Before')}${textBox(STORY)}${end(1)}</w:p>`;
+	const inBox = (block: DocumentModel['blocks'][number]) =>
+		expectParagraph(block)
+			.runs.find((item) => item.image)!
+			.image!.textBoxContent!.blocks.map(expectParagraph);
+	const places = (paragraph: Paragraph) =>
+		paragraph.bookmarkAnchors?.anchors.map(({ name, edge, offset }) => `${edge} ${name} ${offset}`);
+
+	it('are read at their characters, apart from those around the box', async () => {
+		const { model } = await load(body);
+		expect(inBox(model.blocks[0]!).map(places)).toEqual([['start span 4'], ['end span 5']]);
+		expect(places(expectParagraph(model.blocks[0]!))).toEqual(['start around 0', 'end around 7']);
+	});
+
+	it('are saved where an edit moved them', async () => {
+		const loaded = await load(body);
+		const outer = expectParagraph(loaded.model.blocks[0]!);
+		const [first, second] = inBox(outer);
+		const story = [
+			edited(first!, 'One twoo', [{ name: 'span', edge: 'start', offset: 7 }]),
+			edited(second!, 'three four', [{ name: 'span', edge: 'end', offset: 2 }]),
+		];
+		const runs = outer.runs.map((item) =>
+			item.image
+				? {
+						...item,
+						image: {
+							...item.image,
+							textBoxContent: { ...item.image.textBoxContent!, blocks: story },
+						},
+					}
+				: item,
+		);
+		const xml = await savedBody(loaded, {
+			...loaded.model,
+			blocks: [
+				{ ...outer, runs, bookmarkAnchors: paragraphAnchors(runs, outer.bookmarkAnchors!.anchors) },
 			],
-		};
-		expect(
-			storyBookmarkWarnings({
-				...loaded.model,
-				footnotes: [{ id: '1', blocks: [note] }],
-			} as DocumentModel),
-		).toEqual([]);
-		expect(
-			storyBookmarkWarnings({
-				...loaded.model,
-				footnotes: [{ id: '1', blocks: [box] }],
-			} as DocumentModel),
-		).toEqual([expect.stringMatching(/^Bookmarks in text boxes/)]);
-		expect(storyBookmarkWarnings(loaded.model)).toEqual([]);
+		});
+		expect(xml).toMatch(/One two<\/w:t>.*bookmarkStart w:id="3" w:name="span".*>o<\/w:t>/s);
+		expect(xml).toMatch(/>th<\/w:t>.*bookmarkEnd w:id="3".*>ree four<\/w:t>/s);
+		expect(xml.match(/w:name="around"/g)).toHaveLength(1);
 	});
 });

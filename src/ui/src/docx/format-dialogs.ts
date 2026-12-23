@@ -15,6 +15,7 @@ import { blockPageNumbers } from './toc-commands';
 import { focusView } from './focus-view';
 import type { FormattingRestrictionsHost } from './formatting-restrictions-dialog';
 import type { RestrictEditingHost } from './restrict-editing-pane';
+import type { BookmarkStories } from './story-bookmarks';
 import type { DocumentInspectorHost } from './document-inspector-dialog';
 
 /** The dialogs most documents open some of, as one module. */
@@ -86,6 +87,8 @@ export interface FormatDialogsHost {
 	restrictEditing?: Omit<RestrictEditingHost, 'view' | 'chooseStyles'>;
 	/** Review > Restrict Editing > Formatting restrictions > Settings. */
 	formattingRestrictions?: Pick<FormattingRestrictionsHost, 'canEdit' | 'store'>;
+	/** Insert > Bookmark: the bookmarks of every story; without it, those of the view. */
+	bookmarks?(this: void): Promise<BookmarkStories>;
 	/** File > Info > Inspect Document: removing what the inspector finds. */
 	inspector?(this: void): Promise<Omit<DocumentInspectorHost, 'model' | 'restoreFocus'>>;
 	/** The document theme, for chart previews. */
@@ -123,7 +126,11 @@ export class FormatDialogs {
 					),
 				),
 			),
-			bookmark: lazy(() => loadSet().then((m) => m.createBookmarkDialog(() => host.view()))),
+			bookmark: lazy(() =>
+				Promise.all([loadSet(), host.bookmarks?.()]).then(([m, stories]) =>
+					m.createBookmarkDialog(() => host.view(), stories),
+				),
+			),
 			caption: lazy(() =>
 				loadSet().then((m) =>
 					m.createCaptionDialog(

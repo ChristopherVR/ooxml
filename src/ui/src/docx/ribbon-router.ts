@@ -11,7 +11,6 @@ import { emit } from './events';
 import { insertCoverPage } from './cover-page';
 import { openTablePicker } from './table-picker';
 import { openShapePicker } from './shape-picker';
-import { openGoToPanel } from './go-to-panel';
 import { selectNextObject } from './go-to';
 import { closeRibbonPopover } from './ribbon-popover';
 import { setHeadingLevel } from './heading-commands';
@@ -275,7 +274,19 @@ export function routeRibbonAction(
 		const anchor = shell.toolbar?.querySelector<HTMLElement>(
 			'[aria-label="Find options"], [data-localearialabel="Find options"]',
 		);
-		if (anchor) openGoToPanel(anchor, target, core.model, closeRibbonPopover);
+		if (anchor)
+			void Promise.all([import('./go-to-panel'), import('./story-bookmarks')])
+				.then(([panel, stories]) => {
+					if (target.isDestroyed || !anchor.isConnected) return;
+					panel.openGoToPanel(
+						anchor,
+						target,
+						core.model,
+						closeRibbonPopover,
+						stories.bookmarkStories(core),
+					);
+				})
+				.catch((error: unknown) => core.host.reportError(error));
 	} else if (action.type === 'selectObjects' && target) {
 		selectNextObject(target);
 	} else if (action.type === 'addText' && target) {

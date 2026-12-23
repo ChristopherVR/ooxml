@@ -20,7 +20,11 @@ import { parseDrawing, type DrawingContext } from './drawing';
 import { resolveHyperlink, parseSimpleHyperlinkField } from './hyperlink';
 import { paragraphBookmarkNames } from './bookmarks';
 import { blockBookmarkReader } from './block-bookmarks';
-import { readBlockBookmarkEnd, readParagraphBookmarkAnchors } from './bookmark-anchors';
+import {
+	readBlockBookmarkEnd,
+	readParagraphBookmarkAnchors,
+	resolveStoryBookmarks,
+} from './bookmark-anchors';
 import { readParagraphPermissionMarkers, resolvePermissions } from './permissions';
 import {
 	applyFieldResult,
@@ -83,7 +87,11 @@ function findDrawing(content: XmlElement[]): XmlElement | undefined {
 function textBoxContext(context: DrawingContext): DrawingContext {
 	return {
 		...context,
-		parseBlocks: (container, idPrefix) => parseBlocksFromContainer(container, idPrefix, context),
+		parseBlocks: (container, idPrefix) => {
+			const blocks = parseBlocksFromContainer(container, idPrefix, context);
+			resolveStoryBookmarks(container, blocks);
+			return blocks;
+		},
 	};
 }
 

@@ -979,12 +979,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       instruction runs into the table (what Word leaves of the table needs measuring), recipient lists beyond the in-memory caps, and locale-specific number and
       date results checked against Word.
 
-- [ ] **P2** Bookmarks in headers, footers, footnotes and endnotes move with their text as body
-      bookmarks do (`docx/story-bookmark-anchors.test.ts`,
-      `src/ui/src/docx/story-bookmark-anchors.test.ts`); where a paragraph's anchors
-      cannot be trusted its markers still move by comparing the text. Still open: text boxes, which
-      always do that (a load notice says so), and Insert > Bookmark and Go To, which know the body's
-      bookmarks only. Also open: a cut bookmark comes back only when the same text is pasted in this editor
+- [ ] **P2** Bookmarks in headers, footers, footnotes, endnotes and text boxes move with their text as
+      body bookmarks do (`docx/story-bookmark-anchors.test.ts`,
+      `src/ui/src/docx/story-bookmark-anchors.test.ts`; text boxes: `docx/bookmark-anchors.test.ts`,
+      built 2026-12-23, tests not run); where a paragraph's anchors cannot be trusted its markers
+      still move by comparing the text. Insert > Bookmark and Go To list, add, delete and go to the
+      bookmarks of all of these stories (`src/ui/src/docx/story-bookmarks.test.ts`, built
+      2026-12-23, tests not run; in Print Layout, going to one switches to Draft, as Find does). Open:
+      a bookmark in a text box inside a text box or a group is not listed, one in a text box of a
+      header or note selects the box, and a plain text box, edited by its dialog, takes none. Also open: a cut bookmark comes back only when the same text is pasted in this editor
       (not from another window or application), and a table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
       column range (Go To selects from its first cell). In a shared document, undoing an edit that
       itself moved a paragraph's bookmarks restores the list they had, without a bookmark that a

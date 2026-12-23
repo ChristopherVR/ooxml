@@ -77,7 +77,8 @@ function editableBlocks(story: FindStory): Block[] {
 	return story.kind === 'header' || story.kind === 'footer' ? [...story.blocks] : [];
 }
 
-function storyDoc(story: FindStory & { blocks: readonly Block[] }): ProseMirrorNode {
+/** A header, footer or note as its in-place editor has it. */
+export function storyDoc(story: FindStory & { blocks: readonly Block[] }): ProseMirrorNode {
 	const cached = docs.get(story.blocks);
 	if (cached) return cached;
 	const doc = modelToDoc({ ...createDocument(), blocks: editableBlocks(story) });

@@ -1,6 +1,7 @@
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
-import { goToTarget, goToTargets, type GoToKind } from './go-to';
+import { goToTarget, goToTargets, type GoToKind, type GoToTarget } from './go-to';
+import type { BookmarkStories } from './story-bookmarks';
 import { localeOf, translate } from './localization';
 import { mountPopover } from './ribbon-popover';
 
@@ -17,6 +18,8 @@ export function openGoToPanel(
 	view: EditorView,
 	model: DocumentModel,
 	onClose: () => void,
+	/** The bookmarks of every story; without it, those of `view`. */
+	stories?: BookmarkStories,
 ): void {
 	const locale = localeOf(anchor);
 	const pop = document.createElement('div');
@@ -34,7 +37,10 @@ export function openGoToPanel(
 	list.className = 'go-to-list';
 	list.setAttribute('role', 'listbox');
 	const fill = () => {
-		const targets = goToTargets(view.state.doc, model, kind.value as GoToKind);
+		const targets: GoToTarget[] =
+			stories && kind.value === 'bookmark'
+				? stories.list().map((name) => ({ label: name, pos: -1 }))
+				: goToTargets(view.state.doc, model, kind.value as GoToKind);
 		if (!targets.length) {
 			const empty = document.createElement('p');
 			empty.textContent = translate(locale, 'Nothing to go to.');
@@ -50,6 +56,12 @@ export function openGoToPanel(
 				item.style.whiteSpace = 'pre';
 				item.addEventListener('mousedown', (event) => event.preventDefault());
 				item.addEventListener('click', () => {
+					if (target.pos < 0) {
+						// Closed first: a story that opens keeps the focus.
+						onClose();
+						stories?.goTo(target.label);
+						return;
+					}
 					goToTarget(view, target);
 					onClose();
 				});

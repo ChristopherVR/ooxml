@@ -24,7 +24,7 @@ import { createPrintEditingBridge } from './print-editing';
 import { editableControlShading } from './editable-control-shading';
 import { decorationShading, fieldShading } from './field-shading';
 import { attachPrintNoteEditing } from './print-note-editing';
-import { attachTextBoxStories } from './text-box-story';
+import { attachTextBoxStories, textBoxStoryHost } from './text-box-story';
 import { attachPrintFloatSelection } from './print-float-selection';
 import { attachPrintStoryEditing } from './print-story-editing';
 import { moveCursorToBlock } from './print-layout-cursor';
@@ -414,16 +414,7 @@ function attachPrintEditing(core: EditorCore): void {
 	shell.printLayout?.connect();
 	if (shell.printEditing || !shell.printLayout || !shell.paper) return;
 	// Before the bridge, so a selected picture takes the arrow keys ahead of caret navigation.
-	shell.textBoxStories = attachTextBoxStories({
-		pages: shell.printLayout.element,
-		paper: shell.paper,
-		parts: core.parts,
-		view: () => core.view,
-		refreshControls: () => core.refreshControls(),
-		printActive: () => core.pages.viewMode === 'print',
-		holdLayout: (held, page) => shell.printLayout?.holdLayout(held, page),
-		reportError: (cause) => core.host.reportError(cause),
-	});
+	shell.textBoxStories = attachTextBoxStories(textBoxStoryHost(core)!);
 	shell.printFloats = attachPrintFloatSelection({
 		pages: shell.printLayout.element,
 		paper: shell.paper,

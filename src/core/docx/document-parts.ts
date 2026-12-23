@@ -22,8 +22,7 @@ import { relationshipsPartFor, resolvePartPath, type Relationship } from '../opc
 import { parseRawSections, type RawHeaderFooterRef } from './sections';
 import { parseFootnoteSeparators, parseNotesPart } from './notes';
 import { parseBlocksFromContainer } from './block-parser';
-import { resolveBookmarkAnchors } from './bookmark-anchors';
-import { blockBookmarkTargets } from './block-bookmarks';
+import { resolveStoryBookmarks } from './bookmark-anchors';
 import type { DrawingContext } from './drawing';
 import { readTiledPictureSizes } from './vml-tile';
 import {
@@ -130,9 +129,7 @@ function parseStory(
 	const blocks = withParseWarnings(sink, () =>
 		parseBlocksFromContainer(container, prefix, context),
 	);
-	const starts = container.getElementsByTagNameNS('*', 'bookmarkStart');
-	if (starts.length)
-		resolveBookmarkAnchors(blocks, Array.from(starts), blockBookmarkTargets(blocks));
+	resolveStoryBookmarks(container, blocks);
 	return blocks;
 }
 
