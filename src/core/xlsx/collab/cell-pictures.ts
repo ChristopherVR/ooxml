@@ -17,7 +17,7 @@ import {
 	cellPictureInfo,
 	embeddedPicture,
 	type EmbeddedCellPicture,
-} from '../rich-values';
+} from '../embedded-picture';
 import { sharedPictureAccepted } from '../shared-picture';
 import { isRecord } from './schema';
 

@@ -1,5 +1,13 @@
-import { inspectRasterImage, type RasterImageInfo } from '../drawingml/raster-image';
+import type { RasterImageInfo } from '../drawingml/raster-image';
+import { cellPictureInfo, embeddedPicture, type EmbeddedCellPicture } from './embedded-picture';
 import { type Cell, type CellError, type ErrorCode, isCellError, type Workbook } from './model';
+
+export {
+	cellPictureInfo,
+	embeddedPicture,
+	type EmbeddedCellPicture,
+	MAX_SHARED_CELL_PICTURE_BYTES,
+} from './embedded-picture';
 
 export const RICH_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2017/richdata';
 export const RICH_REL_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2022/richvaluerel';
@@ -38,8 +46,6 @@ export const RICH_PARTS = {
 } as const;
 
 export const LOCAL_IMAGE_KEY = '_rvRel:LocalImageIdentifier';
-/** The largest in-cell picture a collaboration room carries (`xlsx/collab`): 4 MiB. */
-export const MAX_SHARED_CELL_PICTURE_BYTES = 4 * 1024 * 1024;
 /**
  * [MS-XLSX] 2.3.6.1.3 rich error types: the errors a cell stores as `#VALUE!` with an `_error`
  * rich value, because the cell XML has no form for them (`#SPILL!`, `#CALC!`, and the external
@@ -59,11 +65,6 @@ export interface RichValueField {
 	readonly name: string;
 	readonly type: string;
 	readonly value: string;
-}
-
-export interface EmbeddedCellPicture {
-	readonly partName: string;
-	readonly altText: string;
 }
 
 export interface CellPicture extends RasterImageInfo {
@@ -109,27 +110,6 @@ export interface LinkedDataCard {
 /** Reserved host contract. A future refresh operation must explicitly opt in to this provider. */
 export interface LinkedDataTypeProvider {
 	refresh(value: RichValueRecord): Promise<RichValueRecord>;
-}
-
-const inspected = new WeakMap<Uint8Array, RasterImageInfo | undefined>();
-export function cellPictureInfo(bytes: Uint8Array): RasterImageInfo | undefined {
-	if (!inspected.has(bytes)) {
-		try {
-			inspected.set(bytes, inspectRasterImage(bytes));
-		} catch {
-			inspected.set(bytes, undefined);
-		}
-	}
-	return inspected.get(bytes);
-}
-
-export function embeddedPicture(workbook: Workbook, cell: Cell): EmbeddedCellPicture | undefined {
-	if (cell.inCellPicture) return cell.inCellPicture;
-	if (!isCellError(cell.value)) return undefined;
-	const store = workbook.richValues;
-	const index =
-		cell.valueMetadata === undefined ? undefined : store?.byMetadata.get(cell.valueMetadata);
-	return index === undefined ? undefined : store?.records[index]?.picture;
 }
 
 /** Formula results carry an Excel-compatible fallback for consumers that only handle scalar values. */

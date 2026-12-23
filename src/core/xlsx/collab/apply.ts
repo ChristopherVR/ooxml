@@ -3,7 +3,7 @@
 // form controls, zoom and scroll position, theme, calculation settings) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, putCell } from '../cells';
-import { moveAddedSheetBinding } from '../document-modules';
+import { moveAddedSheetBinding } from '../sheet-bindings';
 import type { ExternalChange } from '../edit/external';
 import { isSpilledCell } from '../formula/spilled-cell';
 import type { DefinedName, Workbook, Worksheet } from '../model';

@@ -24,7 +24,7 @@ import type {
 	Table,
 } from '../model';
 import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/mention-check';
-import { validNoteAnchor } from '../read/note-box';
+import { validNoteAnchor } from '../note-anchor';
 import { decodePhonetic, decodeRuns } from './codec';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';

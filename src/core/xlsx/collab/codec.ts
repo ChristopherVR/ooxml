@@ -12,7 +12,7 @@ import {
 	isCellError,
 	isErrorCode,
 } from '../model';
-import type { EmbeddedCellPicture } from '../rich-values';
+import type { EmbeddedCellPicture } from '../embedded-picture';
 import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
 import type { PictureRef } from './cell-pictures';
 import { isRecord } from './schema';

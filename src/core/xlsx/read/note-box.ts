@@ -1,18 +1,9 @@
 import { NS, first } from '../../xml/index';
 import { MAX_COL, MAX_ROW } from '../address';
 import type { Comment } from '../model';
+import { validNoteAnchor } from '../note-anchor';
 
 type NoteBox = NonNullable<Comment['noteBox']>;
-
-export function validNoteAnchor(value: unknown): value is number[] {
-	return (
-		Array.isArray(value) &&
-		value.length === 8 &&
-		value.every(
-			(n, index) => Number.isInteger(n) && Math.abs(n) <= (index % 4 === 0 ? MAX_COL : MAX_ROW),
-		)
-	);
-}
 
 /** Read only the numeric position and flags. VML styles and markup from a
  * source shape must never be interpolated directly into a regenerated shape. */

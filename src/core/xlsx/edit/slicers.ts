@@ -2,7 +2,7 @@ import { createGridMetrics } from '../layout/metrics';
 import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import type { PivotTable, Slicer, SlicerCache, Table, Workbook, Worksheet } from '../model';
 import { pivotItems, pivotValueKey } from '../pivot/data';
-import { nextFrameId, slicerFrameXml } from '../slicer/frame';
+import { nextFrameId, slicerFrameXml } from '../slicer/frame-xml';
 import { slicerItems, slicerTarget } from '../slicer/items';
 import {
 	itemFiltersHiding,

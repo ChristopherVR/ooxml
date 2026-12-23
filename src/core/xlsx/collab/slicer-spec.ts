@@ -15,7 +15,7 @@ import type {
 	Workbook,
 	Worksheet,
 } from '../model';
-import { nextFrameId, slicerFrameXml } from '../slicer/frame';
+import { nextFrameId, slicerFrameXml } from '../slicer/frame-xml';
 import { isDay } from '../slicer/follow';
 import { boundsOfSpan, timelineSpan } from '../slicer/timeline-bounds';
 import { type PartIds, type PrefixStore, push, type WriteOptions, writeKeyed } from './keyed';

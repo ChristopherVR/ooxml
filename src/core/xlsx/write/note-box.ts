@@ -5,7 +5,7 @@
 import type { GridMetrics } from '../layout/metrics';
 import { MAX_COL, MAX_ROW } from '../address';
 import type { Comment } from '../model';
-import { validNoteAnchor } from '../read/note-box';
+import { validNoteAnchor } from '../note-anchor';
 
 /** Excel's new-note box, in pixels at 100% zoom: 108 by 59.25 points. */
 export const NOTE_WIDTH_PX = 144;

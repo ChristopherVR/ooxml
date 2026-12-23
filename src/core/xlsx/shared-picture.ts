@@ -1,4 +1,4 @@
-import { MAX_SHARED_CELL_PICTURE_BYTES, cellPictureInfo } from './rich-values';
+import { MAX_SHARED_CELL_PICTURE_BYTES, cellPictureInfo } from './embedded-picture';
 
 /**
  * Whether a shared workbook can carry a picture to collaborators: a PNG, JPEG or GIF the raster

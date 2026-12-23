@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DrawingAnchor } from '../model';
-import { slicerFrameXml } from './frame';
+import { slicerFrameXml } from './frame-xml';
 
 const anchor: DrawingAnchor = {
 	from: { col: 1, row: 1, colOffset: 0, rowOffset: 0 },

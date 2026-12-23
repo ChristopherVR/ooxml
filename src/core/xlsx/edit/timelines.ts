@@ -7,7 +7,7 @@ import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
 import { supportsTimelineField } from '../pivot/condition';
 import { pivotByRef } from '../slicer/connections';
 import { timelineCacheKept } from '../slicer/kept';
-import { nextFrameId, slicerFrameXml } from '../slicer/frame';
+import { nextFrameId, slicerFrameXml } from '../slicer/frame-xml';
 import { toIsoDate, type TimelineSelection } from '../slicer/timeline-periods';
 import { type EditContext, sheetAt } from './context';
 import { ensureSlicerCacheId, pivotCacheSheets, timelineBounds } from './pivot-cache-group';
