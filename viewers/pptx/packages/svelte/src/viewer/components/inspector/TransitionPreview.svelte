@@ -20,6 +20,7 @@
 
 	import { useTranslator } from '../../../i18n/context';
 	import { ensurePresentationKeyframes } from '../../presentation/keyframes';
+	import { styleToString } from '../../style';
 
 	const { transition }: { transition: PptxSlideTransition } = $props();
 	const t = useTranslator();
@@ -38,6 +39,11 @@
 			transition.spokes,
 			transition.pattern,
 		),
+	);
+	const outgoingAnimation = $derived(
+		animations.outgoing !== 'none'
+			? animations.outgoing
+			: `pptx-tr-fade-out ${durationMs}ms ease-in-out forwards`,
 	);
 	// 'none' and 'cut' have nothing to show: React hides the preview entirely.
 	const previewable = $derived(transition.type !== 'none' && transition.type !== 'cut');
@@ -69,20 +75,15 @@
 				<span
 					class="pptx-svelte-transition-layer pptx-svelte-transition-incoming"
 					style={playing && animations.incoming !== 'none'
-						? `animation:${animations.incoming}`
+						? styleToString({ animation: animations.incoming })
 						: undefined}>B</span
 				>
 				<span
 					class="pptx-svelte-transition-layer pptx-svelte-transition-outgoing"
-					style={`z-index:${animations.outgoingOnTop ? 2 : 0}${
-						playing
-							? `;animation:${
-									animations.outgoing !== 'none'
-										? animations.outgoing
-										: `pptx-tr-fade-out ${durationMs}ms ease-in-out forwards`
-								}`
-							: ''
-					}`}>A</span
+					style={styleToString({
+						zIndex: animations.outgoingOnTop ? 2 : 0,
+						animation: playing ? outgoingAnimation : undefined,
+					})}>A</span
 				>
 			{/key}
 		</button>

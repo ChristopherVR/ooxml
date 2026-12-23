@@ -33,6 +33,7 @@
 
 import type { PptxAnimationKeyframe, PptxNativeAnimation } from 'ooxml-core/pptx';
 import { resolveThemeColorRef } from 'ooxml-core/pptx';
+import { finiteNumberText } from 'ooxml-core/units';
 
 import { resolveCssProperties } from './animation-color';
 
@@ -58,8 +59,8 @@ export function buildAbsoluteRotationKeyframe(
 	if (anim.rotationFrom === undefined && anim.rotationTo === undefined) {
 		return undefined;
 	}
-	const from = anim.rotationFrom ?? anim.rotationTo ?? 0;
-	const to = anim.rotationTo ?? anim.rotationFrom ?? 0;
+	const from = finiteNumberText(anim.rotationFrom ?? anim.rotationTo);
+	const to = finiteNumberText(anim.rotationTo ?? anim.rotationFrom);
 	const name = `${namePrefix}-${uid}`;
 	return {
 		keyframeName: name,
@@ -96,10 +97,10 @@ export function buildAbsoluteScaleKeyframe(
 	) {
 		return undefined;
 	}
-	const fromX = anim.scaleFromX ?? 1;
-	const fromY = anim.scaleFromY ?? 1;
-	const toX = anim.scaleToX ?? fromX;
-	const toY = anim.scaleToY ?? fromY;
+	const fromX = finiteNumberText(anim.scaleFromX, 1);
+	const fromY = finiteNumberText(anim.scaleFromY, 1);
+	const toX = finiteNumberText(anim.scaleToX ?? fromX, 1);
+	const toY = finiteNumberText(anim.scaleToY ?? fromY, 1);
 	const name = `${namePrefix}-${uid}`;
 	return {
 		keyframeName: name,

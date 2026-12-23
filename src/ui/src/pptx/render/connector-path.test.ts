@@ -272,6 +272,23 @@ describe('buildWrapperStyle', () => {
 		expect(style).toContain('transform:rotate(45deg)');
 		expect(style).not.toContain('scale');
 	});
+
+	it('writes only finite numbers, whatever a saved model holds in the fields of the box', () => {
+		const text = '0deg);color:red';
+		const el = {
+			type: 'connector',
+			x: text,
+			y: 4,
+			width: Number.NaN,
+			height: '50',
+			rotation: text,
+			opacity: text,
+		} as unknown as PptxElement;
+		expect(buildWrapperStyle(el, 2)).toBe(
+			'position:absolute;left:0px;top:4px;width:0px;height:50px;z-index:2;pointer-events:none;overflow:visible',
+		);
+		expect(connectorWrapperTransform(el)).toBeUndefined();
+	});
 });
 
 describe('connectorSnapTransform', () => {

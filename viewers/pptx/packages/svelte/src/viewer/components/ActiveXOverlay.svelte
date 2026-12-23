@@ -12,6 +12,8 @@
 	import type { CanvasSize } from 'ooxml-ui/pptx';
 	import { getActiveXControlOverlayView } from 'ooxml-ui/pptx';
 
+	import { styleToString } from '../style';
+
 	const {
 		controls,
 		canvasSize,
@@ -19,6 +21,14 @@
 		controls: readonly PptxActiveXControl[];
 		canvasSize: CanvasSize;
 	} = $props();
+
+	const boxStyle = (box: { left: number; top: number; width: number; height: number }): string =>
+		styleToString({
+			left: `${box.left}px`,
+			top: `${box.top}px`,
+			width: `${box.width}px`,
+			height: `${box.height}px`,
+		});
 </script>
 
 <div class="pptx-svelte-activex-overlay" data-testid="pptx-activex-overlay">
@@ -31,13 +41,13 @@
 				alt={view.label}
 				draggable="false"
 				title={`ActiveX control: ${view.label}`}
-				style={`left:${view.left}px;top:${view.top}px;width:${view.width}px;height:${view.height}px`}
+				style={boxStyle(view)}
 			/>
 		{:else}
 			<div
 				class="pptx-svelte-activex-overlay-placeholder"
 				title={`ActiveX control: ${view.label} (interactive controls are not supported in the viewer)`}
-				style={`left:${view.left}px;top:${view.top}px;width:${view.width}px;height:${view.height}px`}
+				style={boxStyle(view)}
 			>{view.label}</div>
 		{/if}
 	{/each}

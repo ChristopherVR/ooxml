@@ -16,7 +16,7 @@
 	 * Pointer-downs are left to bubble: the stage handler re-arms the keyboard
 	 * and ignores anything inside `[data-pptx-crop-overlay]`.
 	 */
-	import type { PptxElement } from 'pptx-viewer-core';
+	import { withFiniteGeometry, type PptxElement } from 'pptx-viewer-core';
 	import type { CropHandleId } from 'ooxml-ui/pptx';
 	import {
 		CROP_HANDLE_ARIA_KEY,
@@ -42,7 +42,9 @@
 	const t = useTranslator();
 
 	const crop = $derived(editor.cropOps);
-	const element = $derived<PptxElement | undefined>(crop.active ? crop.element : undefined);
+	const element = $derived<PptxElement | undefined>(
+		crop.active && crop.element ? withFiniteGeometry(crop.element) : undefined,
+	);
 	const zoom = $derived(scale > 0 ? scale : 1);
 	const overlay = $derived(element ? buildCropOverlay(element, zoom) : null);
 	// The picture under the crop frame, as this viewer may fetch it; the crop edits the model.

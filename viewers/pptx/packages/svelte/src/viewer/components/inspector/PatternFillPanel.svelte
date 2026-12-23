@@ -8,6 +8,7 @@
 	import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
+	import { ownStyleValue } from '../../style';
 
 	const {
 		pattern,
@@ -45,7 +46,7 @@
 				{#if swatch.backgroundImage}
 					<span
 						class="pptx-svelte-pattern-swatch-fill"
-						style:background-image={swatch.backgroundImage}
+						style:background-image={ownStyleValue(swatch.backgroundImage)}
 					></span>
 				{/if}
 			</button>

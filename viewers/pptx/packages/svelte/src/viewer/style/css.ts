@@ -1,4 +1,5 @@
 import {
+	cssDeclarationValue,
 	cssPropertyName,
 	ownDeclarations,
 	type CssStyleMap,
@@ -24,6 +25,14 @@ export function styleToString(style: StyleDeclarations | undefined): string {
 				.map(([name, value]) => `${name}: ${value}`)
 				.join('; ')
 		: '';
+}
+
+/**
+ * One value for a `style:` directive, which Svelte writes into the same attribute text: the value,
+ * or `undefined` (no declaration) when it would not stay inside its own property.
+ */
+export function ownStyleValue(value: string | number | undefined): string | undefined {
+	return value === undefined || value === '' ? undefined : cssDeclarationValue(String(value));
 }
 
 /** Merge any number of style maps (later maps win) into one attribute string. */

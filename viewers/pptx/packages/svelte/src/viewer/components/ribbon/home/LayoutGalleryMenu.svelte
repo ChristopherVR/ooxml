@@ -7,7 +7,7 @@
 	 * enough to tell "Title and Content" from "Two Content" in a themed deck.
 	 */
 	import type { PptxLayoutOption, PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
-	import { buildLayoutPreviewGeometry, isCurrentLayout } from 'ooxml-ui/pptx';
+	import { buildLayoutPreviewGeometry, cssPaint, isCurrentLayout } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import SlideStage from '../../SlideStage.svelte';
@@ -78,7 +78,7 @@
 					class="pptx-svelte-lgal-thumb"
 					style:width={`${tile.geometry.boxWidth}px`}
 					style:height={`${tile.geometry.boxHeight}px`}
-					style:background-color={tile.geometry.backgroundColor}
+					style:background-color={cssPaint(tile.geometry.backgroundColor)}
 				>
 					<SlideStage
 						slide={tile.slide}

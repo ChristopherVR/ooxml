@@ -460,6 +460,23 @@ export const cases: readonly SecurityCase[] = [
 		expected: { name: 'Logo', altText: null, isPlain: true },
 	},
 	{
+		name: 'a box and a size from a room are numbers, so a style written from them is one value',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const text = '0deg);color:red';
+			const shapeStyle = { strokeWidth: text, shadowBlur: 4 };
+			const [shape] = received([
+				{ ...box, id: 's1', type: 'shape', x: text, y: 3, rotation: text, shapeStyle },
+			]);
+			return {
+				place: [shape?.x, shape?.y],
+				rotation: shape?.rotation ?? null,
+				shapeStyle: shape?.shapeStyle,
+			};
+		},
+		expected: { place: [0, 3], rotation: null, shapeStyle: { shadowBlur: 4 } },
+	},
+	{
 		name: 'a value a peer spoils and takes out again leaves the deck readable',
 		limits: { ms: 2_000, heapMb: 160 },
 		run() {

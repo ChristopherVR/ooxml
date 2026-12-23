@@ -309,6 +309,57 @@ describe('remote values that are not plain data', () => {
 	});
 });
 
+describe('remote values in fields of numbers', () => {
+	const TWO_VALUES = '0deg);color:red';
+
+	it('draws a box from finite numbers, in groups too', () => {
+		const child = { ...ole({}), id: 'c', type: 'shape', x: TWO_VALUES, y: 7 };
+		const group = {
+			...ole({ x: 5, width: '40', height: TWO_VALUES, rotation: TWO_VALUES, opacity: TWO_VALUES }),
+			id: 'g',
+			type: 'group',
+			children: [child],
+		};
+		const { slides } = receive([slideWith(group)]);
+		const read = slides[0]?.elements[0] as unknown as typeof group;
+		expect(read).toMatchObject({ x: 5, y: 0, width: 40, height: 0 });
+		expect(read).not.toHaveProperty('rotation');
+		expect(read).not.toHaveProperty('opacity');
+		expect(read.children[0]).toMatchObject({ x: 0, y: 7, width: 100 });
+		expect(rejections(slides[0]).map((warning) => warning.elementId)).toEqual(
+			expect.arrayContaining(['g', 'c']),
+		);
+	});
+
+	it('leaves other text out of a size, an angle or a time and keeps the words they take', () => {
+		const shape = {
+			...ole({}),
+			id: 's',
+			type: 'shape',
+			shapeStyle: {
+				strokeWidth: TWO_VALUES,
+				shadowBlur: 4,
+				connectorEndArrow: 'triangle',
+				connectorEndArrowWidth: 'lg',
+			},
+			textSegments: [{ text: TWO_VALUES, style: { fontSize: TWO_VALUES, bold: true } }],
+		};
+		const slide = {
+			...slideWith(shape),
+			nativeAnimations: [{ targetId: 's', durationMs: TWO_VALUES, delayMs: 20 }],
+		} as unknown as PptxSlide;
+		const [read] = receive([slide]).slides;
+		const element = read?.elements[0] as unknown as typeof shape;
+		expect(element.shapeStyle).toEqual({
+			shadowBlur: 4,
+			connectorEndArrow: 'triangle',
+			connectorEndArrowWidth: 'lg',
+		});
+		expect(element.textSegments).toEqual([{ text: TWO_VALUES, style: { bold: true } }]);
+		expect(read?.nativeAnimations).toEqual([{ targetId: 's', delayMs: 20 }]);
+	});
+});
+
 describe('remote values from real decks', () => {
 	const fixtures = resolve(__dirname, '../../__tests__/fixtures');
 	const decks = [

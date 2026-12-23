@@ -76,6 +76,16 @@
 		}
 		return styleToString(style);
 	}
+
+	const bulletPictureStyle = (sizePx: number): string =>
+		styleToString({
+			width: `${sizePx}px`,
+			height: `${sizePx}px`,
+			display: 'inline-block',
+			verticalAlign: 'middle',
+			marginInlineEnd: '4px',
+			objectFit: 'contain',
+		});
 </script>
 
 <div class="pptx-svelte-text" style={textStyle}>
@@ -86,8 +96,7 @@
 					src={para.bulletPicture.src}
 					alt={para.bulletPicture.accessibleLabel}
 					draggable="false"
-					style="width: {para.bulletPicture.sizePx}px; height: {para.bulletPicture
-						.sizePx}px; display: inline-block; vertical-align: middle; margin-inline-end: 4px; object-fit: contain;"
+					style={bulletPictureStyle(para.bulletPicture.sizePx)}
 				/>{:else if para.bulletMarker !== undefined}<span
 					class="pptx-svelte-bullet"
 					style={styleToString(para.bulletStyle)}

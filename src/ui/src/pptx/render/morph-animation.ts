@@ -5,6 +5,9 @@
  * unmatched elements, including fill colour interpolation, stroke
  * interpolation, and text morph animations.
  *
+ * A keyframe is text, so every generator takes its boxes through `withFiniteGeometry`, and the
+ * whole transition takes both slides through `withNumberFields`.
+ *
  * Pure: produces CSS keyframe strings only. DOM injection of the generated
  * keyframes (creating/removing `<style>` elements) is a binding concern and
  * stays in the consuming framework.
@@ -12,7 +15,13 @@
  * @module render/morph-animation
  */
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
-import { hasTextProperties, hasShapeProperties } from 'ooxml-core/pptx';
+import {
+	hasShapeProperties,
+	hasTextProperties,
+	withFiniteGeometry,
+	withNumberFields,
+} from 'ooxml-core/pptx';
+import { finiteNumberText } from 'ooxml-core/units';
 
 import { generateMorphCarryAnimations } from './morph-carry';
 import { isCarriedPathConnector } from './morph-connector-carry';
@@ -439,6 +448,15 @@ function crossfadeIncomingMayFadeIn(element: PptxElement): boolean {
 // Generate CSS keyframes for morph pairs
 // ---------------------------------------------------------------------------
 
+/** `element` with a box that can be written into a keyframe. */
+const withBox = (element: PptxElement): PptxElement => withFiniteGeometry(element);
+
+const finitePair = (pair: MorphPair): MorphPair => ({
+	...pair,
+	fromElement: withBox(pair.fromElement),
+	toElement: withBox(pair.toElement),
+});
+
 /**
  * Generate morph animation keyframes for matched element pairs.
  *
@@ -470,7 +488,7 @@ export function generateMorphAnimations(
 	const animations: MorphAnimationStyle[] = [];
 
 	for (let index = 0; index < pairs.length; index++) {
-		const { fromElement, toElement } = pairs[index];
+		const { fromElement, toElement } = finitePair(pairs[index]);
 		const ghosted = ghostIds?.has(fromElement.id) ?? true;
 		// Nothing moved, nothing changed, and no ghost is painted over it: the
 		// element already looks exactly as it should, for the whole morph. Leaving
@@ -658,8 +676,12 @@ export function generateMorphAnimations(
 			? null
 			: buildStrokeInterpolationProps(fromElement, toElement);
 		if (strokeInterp) {
-			fromProps.push(`\t\toutline: ${strokeInterp.fromWidth}px solid ${strokeInterp.fromStroke};`);
-			toProps.push(`\t\toutline: ${strokeInterp.toWidth}px solid ${strokeInterp.toStroke};`);
+			fromProps.push(
+				`\t\toutline: ${finiteNumberText(strokeInterp.fromWidth)}px solid ${strokeInterp.fromStroke};`,
+			);
+			toProps.push(
+				`\t\toutline: ${finiteNumberText(strokeInterp.toWidth)}px solid ${strokeInterp.toStroke};`,
+			);
 		}
 
 		const keyframes = `
@@ -740,7 +762,7 @@ export function generateMorphGhostAnimations(
 ): MorphAnimationStyle[] {
 	const animations: MorphAnimationStyle[] = [];
 	for (let index = 0; index < pairs.length; index++) {
-		const { fromElement, toElement } = pairs[index];
+		const { fromElement, toElement } = finitePair(pairs[index]);
 		if (ghostIds && !ghostIds.has(fromElement.id)) {
 			continue;
 		}
@@ -946,7 +968,7 @@ export function generateUnmatchedFadeOutAnimations(
 	startIndex: number,
 ): MorphAnimationStyle[] {
 	const covered = coveredStackedCopyIds(elements);
-	return elements.map((el, i) => {
+	return elements.map(withBox).map((el, i) => {
 		const safeName = `pptx-morph-fadeout-${startIndex + i}-${el.id.replace(/[^a-zA-Z0-9]/gu, '')}`;
 		const transform = `\t\ttransform: scale(1)${staticTransformSuffix(el)};`;
 		const keyframes = covered.has(el.id)
@@ -1010,7 +1032,7 @@ export function generateUnmatchedFadeInAnimations(
 	startIndex: number,
 ): MorphAnimationStyle[] {
 	const covered = coveredStackedCopyIds(elements);
-	return elements.map((el, i) => {
+	return elements.map(withBox).map((el, i) => {
 		const safeName = `pptx-morph-fadein-${startIndex + i}-${el.id.replace(/[^a-zA-Z0-9]/gu, '')}`;
 		const transform = `\t\ttransform: scale(1)${staticTransformSuffix(el)};`;
 		const keyframes = covered.has(el.id)
@@ -1115,6 +1137,26 @@ export function generateFullMorphTransition(
 	zIndexBase = 0,
 	measure?: MorphTextMeasure,
 	view?: MorphViewSize,
+): MorphAnimationStyle[] {
+	return morphSlides(
+		withNumberFields(fromSlide),
+		withNumberFields(toSlide),
+		Number(finiteNumberText(durationMs)),
+		mode,
+		zIndexBase,
+		measure,
+		view,
+	);
+}
+
+function morphSlides(
+	fromSlide: PptxSlide,
+	toSlide: PptxSlide,
+	durationMs: number,
+	mode: MorphMode,
+	zIndexBase: number,
+	measure: MorphTextMeasure | undefined,
+	view: MorphViewSize | undefined,
 ): MorphAnimationStyle[] {
 	const matchResult = matchMorphElementsFull(fromSlide, toSlide);
 	const allAnimations: MorphAnimationStyle[] = [];

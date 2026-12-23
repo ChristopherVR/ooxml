@@ -7,7 +7,12 @@
  * @module render/animation-sequencer
  */
 
-import type { PptxSlide, PptxElement, PptxAnimationTrigger } from 'ooxml-core/pptx';
+import {
+	type PptxAnimationTrigger,
+	type PptxElement,
+	type PptxSlide,
+	withNumberFields,
+} from 'ooxml-core/pptx';
 
 import { resolveAnimationStart } from './animation-advanced-triggers';
 import { getInitialStyleForEffect } from './animation-effects';
@@ -40,10 +45,11 @@ export class AnimationSequencer {
 	 *   `animation-filter-effects.ts` and `docs/guide/visual-effects.md`.
 	 */
 	public constructor(slide: PptxSlide, pixelateMosaic?: boolean) {
-		this.slide = slide;
+		// The keyframes and shorthands are text, so a number field may hold nothing but a number.
+		this.slide = withNumberFields(slide);
 		this.pixelateMosaic = pixelateMosaic;
 		this.elementMap = new Map<string, PptxElement>();
-		for (const el of slide.elements) {
+		for (const el of this.slide.elements) {
 			this.elementMap.set(el.id, el);
 		}
 	}

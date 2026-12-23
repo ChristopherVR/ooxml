@@ -24,7 +24,7 @@
 		THEME_COLOR_SCHEME_KEYS,
 		THEME_PRESETS,
 	} from 'pptx-viewer-core';
-	import { schemaLabel, THEME_COLOR_SLOT_LABEL_KEYS } from 'ooxml-ui/pptx';
+	import { cssPaint, schemaLabel, THEME_COLOR_SLOT_LABEL_KEYS } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -97,10 +97,12 @@
 				<label>
 					{alias}
 					<span
-						style:background-color={current.colorScheme?.[
-							(activeSlide.clrMapOverride[alias] ??
-								DEFAULT_COLOR_MAP[alias]) as keyof PptxThemeColorScheme
-						] ?? 'transparent'}
+						style:background-color={cssPaint(
+							current.colorScheme?.[
+								(activeSlide.clrMapOverride[alias] ??
+									DEFAULT_COLOR_MAP[alias]) as keyof PptxThemeColorScheme
+							],
+						) ?? 'transparent'}
 					></span>
 					<pptx-ui-select
 						aria-label={alias}

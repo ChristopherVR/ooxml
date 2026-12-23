@@ -2,6 +2,11 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
+	generateFullMorphTransition,
+	generateUnmatchedFadeInAnimations,
+	generateUnmatchedFadeOutAnimations,
+} from './morph-animation';
+import {
 	buildMorphAnimationRules,
 	buildMorphScopedCss,
 	buildMorphTransitionPlan,
@@ -55,6 +60,52 @@ describe('morph CSS attribute escaping', () => {
 		const css = buildMorphAnimationRules(plan, '', 'incoming');
 
 		expect(css).toBe('[data-element-id="a\\22 b\\5c c\\a d"] { animation: spin 1s; }');
+	});
+});
+
+describe('number fields that hold something else', () => {
+	const text = '0deg);color:red;x:(';
+	const spoiled = (id: string, name: string, x: number): PptxElement =>
+		({
+			...shape(id, name, x, 0),
+			shapeType: 'rect',
+			rotation: text,
+			opacity: text,
+			height: text,
+			shapeStyle: { fillColor: '#112233', strokeColor: '#445566', strokeWidth: text },
+			text: 'One two',
+			textStyle: { fontSize: text },
+			textSegments: [{ text: 'One two', style: { fontSize: text } }],
+		}) as unknown as PptxElement;
+
+	it.each(['object', 'word', 'character'] as const)(
+		'never reach the keyframes of a morph by %s',
+		(mode) => {
+			const from = slide('a', [spoiled('a-1', '!!Box', 0), spoiled('a-2', '!!Gone', 900)]);
+			const to = slide('b', [spoiled('b-1', '!!Box', 200), spoiled('b-3', '!!New', 5)]);
+			const plan = buildMorphTransitionPlan(from, to, 500, mode);
+			expect(plan?.keyframesCss).toContain('@keyframes');
+			const css = (['incoming', 'outgoing', 'lifted'] as const)
+				.map((which) => buildMorphScopedCss(plan!, 'data-pptx-morph', which))
+				.join('');
+			expect(css).not.toContain('color:red');
+			expect(css).not.toContain('NaN');
+			const animations = generateFullMorphTransition(from, to, 500, mode);
+			expect(animations.length).toBeGreaterThan(0);
+			expect(animations.map((each) => each.keyframes).join('')).not.toContain('color:red');
+		},
+	);
+
+	it('never reach the keyframes of one element that fades', () => {
+		const elements = [spoiled('a-1', 'Box', 0)];
+		for (const generate of [
+			generateUnmatchedFadeInAnimations,
+			generateUnmatchedFadeOutAnimations,
+		]) {
+			const [animation] = generate(elements, 500, 0);
+			expect(animation?.keyframes).toContain('@keyframes');
+			expect(animation?.keyframes).not.toContain('color:red');
+		}
 	});
 });
 

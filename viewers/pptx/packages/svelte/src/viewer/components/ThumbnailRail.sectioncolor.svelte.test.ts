@@ -73,6 +73,17 @@ describe('thumbnail rail section colour', () => {
 		expect(swatches[0].style.background).toMatch(/#ff0000|rgb\(255, 0, 0\)/);
 	});
 
+	it('paints only a colour', () => {
+		const target = mountRail([
+			{ id: 'sec1', name: 'Intro', slideIds: ['s1'], color: 'red;width:9px' } as PptxSection,
+		]);
+
+		const swatch = target.querySelector<HTMLElement>('[data-pptx-section-color]');
+		expect(swatch).not.toBeNull();
+		expect(swatch?.style.width).toBe('');
+		expect(swatch?.style.backgroundColor).toBe('');
+	});
+
 	it('renders no marker when no section declares a colour', () => {
 		const target = mountRail([
 			{ id: 'sec1', name: 'Intro', slideIds: ['s1'] } as PptxSection,

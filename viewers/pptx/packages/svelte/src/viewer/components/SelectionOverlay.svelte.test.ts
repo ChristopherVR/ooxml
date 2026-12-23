@@ -47,7 +47,7 @@ function plainRect(): PptxElement {
 function mountOverlay(
 	elements: PptxElement[],
 	scale = 1,
-	extra: { editing?: boolean } = {},
+	extra: { editing?: boolean; box?: typeof BOX } = {},
 ): HTMLElement {
 	const target = document.createElement('div');
 	document.body.append(target);
@@ -103,6 +103,21 @@ describe('selectionOverlay adjustment handle', () => {
 		const target = mountOverlay([roundRect()], 2);
 		const style = target.querySelector('[data-pptx-adjust-handle]')?.getAttribute('style') ?? '';
 		expect(style).toContain(`left: ${(descriptor?.left ?? 0) * 2}px`);
+	});
+});
+
+describe('selectionOverlay box', () => {
+	it('turns with the element, and writes nothing else into its style', () => {
+		const style = (rotation: unknown): string =>
+			mountOverlay([plainRect()], 1, { box: { ...BOX, rotation: rotation as number } })
+				.querySelector('.pptx-svelte-sel-box')
+				?.getAttribute('style') ?? '';
+		expect(style(30)).toContain('rotate(30deg)');
+		cleanup?.();
+		const spoiled = style('0deg);color:red');
+		expect(spoiled).toContain('left: 100px');
+		expect(spoiled).not.toContain('color:red');
+		expect(spoiled).not.toContain('color: red');
 	});
 });
 

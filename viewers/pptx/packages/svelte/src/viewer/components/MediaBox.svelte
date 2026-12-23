@@ -52,7 +52,12 @@
 
 	import { useTranslator } from '../../i18n/context';
 	import { registerCrossSlideAudio, resolveMediaView } from '../render';
-	import { getContainerStyle, getElementHitTargetStyle, styleToString } from '../style';
+	import {
+		getContainerStyle,
+		getElementHitTargetStyle,
+		ownStyleValue,
+		styleToString,
+	} from '../style';
 	import type { ElementRendererProps } from './props';
 
 	const {
@@ -257,7 +262,7 @@
 			     provider's own iframe embed instead. -->
 			<iframe
 				class="pptx-svelte-media-video pptx-svelte-media-iframe"
-				style:clip-path={artworkClipPath}
+				style:clip-path={ownStyleValue(artworkClipPath)}
 				src={view.onlineVideoEmbedUrl}
 				title={t('pptx.media.onlineVideoTitle')}
 				allow={ONLINE_VIDEO_IFRAME_ALLOW}
@@ -269,7 +274,7 @@
 			<video
 				bind:this={mediaEl}
 				class="pptx-svelte-media-video"
-				style:clip-path={artworkClipPath}
+				style:clip-path={ownStyleValue(artworkClipPath)}
 				src={view.mediaSrc}
 				poster={view.posterSrc}
 				controls={showControls}
@@ -288,7 +293,7 @@
 		{:else if fallback.poster && view.posterSrc}
 			<img
 				class="pptx-svelte-media-poster"
-				style:clip-path={artworkClipPath}
+				style:clip-path={ownStyleValue(artworkClipPath)}
 				class:pptx-svelte-media-dim={fallback.dimPoster}
 				src={view.posterSrc}
 				alt=""

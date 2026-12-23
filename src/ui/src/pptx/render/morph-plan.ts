@@ -37,7 +37,7 @@
  *
  * @module render/morph-plan
  */
-import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import { type PptxElement, type PptxSlide, withNumberFields } from 'ooxml-core/pptx';
 
 import { generateFullMorphTransition, resolveMorphGhostIds } from './morph-animation';
 import { flattenMorphElements } from './morph-flatten';
@@ -83,6 +83,23 @@ export function buildMorphTransitionPlan(
 	if (!fromSlide || !toSlide) {
 		return undefined;
 	}
+	// The plan is text in the end, so nothing in it may come from a field that holds no number.
+	return planMorph(
+		withNumberFields(fromSlide),
+		withNumberFields(toSlide),
+		durationMs,
+		mode,
+		options,
+	);
+}
+
+function planMorph(
+	fromSlide: PptxSlide,
+	toSlide: PptxSlide,
+	durationMs: number,
+	mode: MorphMode,
+	options: MorphPlanOptions,
+): MorphTransitionPlan | undefined {
 	const match = matchMorphElementsFull(fromSlide, toSlide);
 	if (
 		match.pairs.length === 0 &&

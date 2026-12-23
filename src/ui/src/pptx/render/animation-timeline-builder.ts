@@ -13,7 +13,7 @@
  * @module render/animation-timeline-builder
  */
 
-import type { PptxNativeAnimation } from 'ooxml-core/pptx';
+import { type PptxNativeAnimation, withNumberFields } from 'ooxml-core/pptx';
 
 import { injectHideOnNextClickSteps } from './animation-after-effect';
 import { getEffectKeyframes } from './animation-keyframes';
@@ -138,7 +138,8 @@ export function buildTimeline(
 	const restartableInteractiveSequences = new Set<string>();
 	const hoverAnims: PptxNativeAnimation[] = [];
 
-	for (const anim of nativeAnimations) {
+	// The keyframes and shorthands are text, so a number field may hold nothing but a number.
+	for (const anim of withNumberFields(nativeAnimations)) {
 		if (
 			(anim.interactiveSequence === true || anim.trigger === 'onShapeClick') &&
 			anim.triggerShapeId

@@ -49,7 +49,14 @@
 	// thick when zoomed out on mobile, where React's has shrunk below 1px.
 	const boxStyle = $derived(
 		box
-			? `left:${box.x * scale}px;top:${box.y * scale}px;width:${box.width * scale}px;height:${box.height * scale}px;border-width:${scale}px;${box.rotation ? `transform:rotate(${box.rotation}deg);` : ''}`
+			? styleToString({
+					left: `${box.x * scale}px`,
+					top: `${box.y * scale}px`,
+					width: `${box.width * scale}px`,
+					height: `${box.height * scale}px`,
+					borderWidth: `${scale}px`,
+					transform: box.rotation ? `rotate(${box.rotation}deg)` : undefined,
+				})
 			: '',
 	);
 </script>

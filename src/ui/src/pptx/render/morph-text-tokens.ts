@@ -12,6 +12,7 @@
  * @module render/morph-text-tokens
  */
 import { cssPaint } from 'ooxml-core/color';
+import { finiteNumberText } from 'ooxml-core/units';
 
 import { parseHexColor, lerpColor } from './morph-color';
 import type { MorphAnimationStyle, MorphTextToken } from './morph-types';
@@ -115,7 +116,7 @@ function sharedKeyframes(name: string, op: MorphTokenOp): string {
 \tfrom {
 \t\tleft: ${Number((from.x * 100).toFixed(2))}%;
 \t\ttop: ${Number((from.y * 100).toFixed(2))}%;
-\t\tfont-size: ${from.fontSize}pt;
+\t\tfont-size: ${finiteNumberText(from.fontSize, 14)}pt;
 \t\tfont-weight: ${from.fontWeight};
 \t\tcolor: ${tokenColor(from)};
 \t\topacity: 1;
@@ -123,7 +124,7 @@ function sharedKeyframes(name: string, op: MorphTokenOp): string {
 \tto {
 \t\tleft: ${Number((to.x * 100).toFixed(2))}%;
 \t\ttop: ${Number((to.y * 100).toFixed(2))}%;
-\t\tfont-size: ${to.fontSize}pt;
+\t\tfont-size: ${finiteNumberText(to.fontSize, 14)}pt;
 \t\tfont-weight: ${to.fontWeight};
 \t\tcolor: ${tokenColor(to)};
 \t\topacity: 1;

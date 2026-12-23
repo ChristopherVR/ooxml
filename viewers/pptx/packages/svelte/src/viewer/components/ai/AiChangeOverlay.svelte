@@ -17,6 +17,8 @@
 	import type { AiChangeBatch, AiElementChange, ResolvedAiChangeAnimationConfig } from 'ooxml-ui/pptx/ai/host';
 	import { aiChangeAnimationCss, changeGhostStyle } from 'ooxml-ui/pptx/ai/host';
 
+	import { styleToString } from '../../style';
+
 	const {
 		batch,
 		activeSlideIndex,
@@ -64,21 +66,13 @@
 	/** Serialise the shared React-style `GhostStyle` object into a CSS string. */
 	function ghostStyle(change: AiElementChange, config: ResolvedAiChangeAnimationConfig): string {
 		const s = changeGhostStyle(change, phase, config);
-		return [
-			`position:${s.position}`,
-			`left:${s.left}px`,
-			`top:${s.top}px`,
-			`width:${s.width}px`,
-			`height:${s.height}px`,
-			`opacity:${s.opacity}`,
-			`transform:${s.transform}`,
-			`transition:${s.transition}`,
-			`box-shadow:${s.boxShadow}`,
-			`border:${s.border}`,
-			`border-radius:${s.borderRadius}`,
-			`pointer-events:${s.pointerEvents}`,
-			`z-index:${s.zIndex}`,
-		].join(';');
+		return styleToString({
+			...s,
+			left: `${s.left}px`,
+			top: `${s.top}px`,
+			width: `${s.width}px`,
+			height: `${s.height}px`,
+		});
 	}
 </script>
 

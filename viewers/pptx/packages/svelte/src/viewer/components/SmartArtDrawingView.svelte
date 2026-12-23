@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { SMARTART_SVG_STYLE } from '../render';
+	import { styleToString } from '../style';
 	import type { SmartArtDrawingViewProps } from './props';
 	import { refreshSmartArtPictureImage } from 'ooxml-ui/pptx';
 
@@ -14,7 +15,10 @@
 >
 	{#each view.shapes as shape (shape.key)}
 		<g
-			style={`${view.shadow ? `filter: ${view.shadow};` : ''}${shape.nodeId && canEditNodeText ? 'pointer-events: auto; cursor: text;' : ''}`}
+			style={styleToString({
+				filter: view.shadow,
+				...(shape.nodeId && canEditNodeText ? { pointerEvents: 'auto', cursor: 'text' } : {}),
+			})}
 			data-smartart-node-id={shape.nodeId}
 			role={shape.ariaLabel ? 'img' : undefined}
 			aria-label={shape.ariaLabel}

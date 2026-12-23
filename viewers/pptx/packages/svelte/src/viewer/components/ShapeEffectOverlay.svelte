@@ -265,11 +265,11 @@
 				stroke-dasharray={strokeOutline.dashArray}
 				stroke-linecap={strokeOutline.lineCap}
 				stroke-linejoin={strokeOutline.lineJoin}
-				style={strand.cssTransform
-					? `transform:${strand.cssTransform}`
-					: strand.offset !== 0
-						? `transform:translate(0, ${strand.offset}px)`
-						: undefined}
+				style={styleToString({
+					transform:
+						strand.cssTransform ||
+						(strand.offset !== 0 ? `translate(0, ${strand.offset}px)` : undefined),
+				}) || undefined}
 			/>
 		{/each}
 	</svg>

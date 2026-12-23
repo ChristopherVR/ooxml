@@ -1,4 +1,4 @@
-export { cssPropertyName, mergeStyles, styleToString } from './css';
+export { cssPropertyName, mergeStyles, ownStyleValue, styleToString } from './css';
 export {
 	getContainerStyle,
 	getElementHitTargetStyle,

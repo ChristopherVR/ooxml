@@ -14,6 +14,7 @@
 	 */
 	import { formatCursorLabel } from 'ooxml-ui/pptx';
 
+	import { styleToString } from '../../style';
 	import type { RemoteSelectionOverlayProps } from './props';
 	import type { RemoteSelectionBox } from './remote-selection';
 	import { resolveRemoteSelectionBoxes } from './remote-selection';
@@ -23,12 +24,12 @@
 	const boxes = $derived(resolveRemoteSelectionBoxes(presences, elements, activeSlideIndex));
 
 	function boxStyle(box: RemoteSelectionBox): string {
-		return [
-			`transform: translate(${box.x * zoom}px, ${box.y * zoom}px)`,
-			`width: ${box.width * zoom}px`,
-			`height: ${box.height * zoom}px`,
-			`border-color: ${box.color}`,
-		].join('; ');
+		return styleToString({
+			transform: `translate(${box.x * zoom}px, ${box.y * zoom}px)`,
+			width: `${box.width * zoom}px`,
+			height: `${box.height * zoom}px`,
+			borderColor: box.color,
+		});
 	}
 </script>
 

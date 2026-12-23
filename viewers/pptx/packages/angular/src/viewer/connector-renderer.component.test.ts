@@ -162,6 +162,14 @@ describe('buildWrapperStyle', () => {
 		const style = buildWrapperStyle(connector({ hidden: true }), 0);
 		expect(style).toContain('display:none');
 	});
+
+	it('writes only numbers into the style text, whatever a saved model holds', () => {
+		const text = '0deg);color:red' as unknown as number;
+		const style = buildWrapperStyle(connector({ x: text, rotation: text, opacity: text }), 1);
+		expect(style).toBe(
+			'position:absolute;left:0px;top:20px;width:200px;height:0px;z-index:1;pointer-events:none;overflow:visible',
+		);
+	});
 });
 
 // ---------------------------------------------------------------------------

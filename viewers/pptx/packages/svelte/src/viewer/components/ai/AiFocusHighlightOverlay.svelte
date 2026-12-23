@@ -12,9 +12,10 @@
 	 * Purely presentational: it reads element bounds from the active slide and the
 	 * highlight list computed by {@link AiPanelController}.
 	 */
-	import type { PptxElement } from 'pptx-viewer-core';
+	import { withFiniteGeometry, type PptxElement } from 'pptx-viewer-core';
 
 	import type { AiCanvasHighlight } from '../../ai/ai-panel-controller.svelte';
+	import { styleToString } from '../../style';
 
 	const {
 		highlights,
@@ -42,7 +43,13 @@
 	);
 
 	function ringStyle(el: PptxElement): string {
-		return `left:${el.x - 3}px;top:${el.y - 3}px;width:${el.width + 6}px;height:${el.height + 6}px`;
+		const { x, y, width, height } = withFiniteGeometry(el);
+		return styleToString({
+			left: `${x - 3}px`,
+			top: `${y - 3}px`,
+			width: `${width + 6}px`,
+			height: `${height + 6}px`,
+		});
 	}
 </script>
 

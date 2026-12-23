@@ -41,6 +41,18 @@ describe('buildAbsoluteRotationKeyframe', () => {
 		expect(result).toBeUndefined();
 	});
 
+	it('writes only finite numbers', () => {
+		const text = '0deg); } } a { color: red' as unknown as number;
+		const turn = buildAbsoluteRotationKeyframe({ rotationFrom: text, rotationTo: 90 }, 'r', 6);
+		expect(turn?.css).toBe(
+			'@keyframes r-6 {\n\tfrom { transform: rotate(0deg); }\n\tto { transform: rotate(90deg); }\n}',
+		);
+		const scale = buildAbsoluteScaleKeyframe({ scaleFromX: text, scaleToY: 2 }, 's', 7);
+		expect(scale?.css).toBe(
+			'@keyframes s-7 {\n\tfrom { transform: scale(1, 1); }\n\tto { transform: scale(1, 2); }\n}',
+		);
+	});
+
 	it('returns undefined when neither absolute nor relative rotation is present', () => {
 		expect(buildAbsoluteRotationKeyframe({}, 'pptx-rot', 5)).toBeUndefined();
 	});

@@ -198,7 +198,12 @@
 					{/each}
 					{#each view.layout.nodes as node (node.key)}
 						<g
-							style={`${view.layout.shadowFilter ? `filter: ${view.layout.shadowFilter};` : ''}${node.nodeId && onsmartartnodecommit ? 'pointer-events: auto; cursor: text;' : ''}`}
+							style={styleToString({
+								filter: view.layout.shadowFilter,
+								...(node.nodeId && onsmartartnodecommit
+									? { pointerEvents: 'auto', cursor: 'text' }
+									: {}),
+							})}
 							data-smartart-node-id={node.nodeId}
 							role={node.ariaLabel ? 'img' : undefined}
 							aria-label={node.ariaLabel}

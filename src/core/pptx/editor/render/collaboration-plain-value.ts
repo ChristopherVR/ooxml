@@ -6,14 +6,7 @@
  * reader), and code that follows one would read far more than the value.
  */
 
-/** Deeper than any structure of the model, and shallow enough for every engine's call stack. */
-export const MAX_VALUE_DEPTH = 200;
-
-/** Whether `value` is an object literal, of this page or of another realm. */
-export function isPlainRecord(value: object): value is Record<string, unknown> {
-	const proto: unknown = Object.getPrototypeOf(value);
-	return proto === null || Object.getPrototypeOf(proto) === null;
-}
+import { isPlainRecord, MAX_VALUE_DEPTH } from '../../core/utils/checked-values';
 
 function isPlainObject(value: object, depth: number, seen: Map<object, boolean>): boolean {
 	const known = seen.get(value);

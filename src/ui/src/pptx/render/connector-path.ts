@@ -12,7 +12,8 @@
  */
 
 import type { PptxElement } from 'ooxml-core/pptx';
-import { getConnectorPathGeometry, hasShapeProperties } from 'ooxml-core/pptx';
+import { getConnectorPathGeometry, hasShapeProperties, withFiniteGeometry } from 'ooxml-core/pptx';
+import { declarationsText } from 'ooxml-core/text';
 
 import { DEFAULT_STROKE_COLOR } from '../constants';
 import { buildDashArray, connectorSquareCapPath } from './connector-dash';
@@ -331,7 +332,8 @@ export function buildConnectorPathD(
  * the OpenXML parity audit.
  */
 export function connectorWrapperTransform(element: PptxElement): string | undefined {
-	return element.rotation ? `rotate(${element.rotation}deg)` : undefined;
+	const { rotation } = withFiniteGeometry(element);
+	return rotation ? `rotate(${rotation}deg)` : undefined;
 }
 
 /**
@@ -339,25 +341,18 @@ export function connectorWrapperTransform(element: PptxElement): string | undefi
  * Position, size, z-index, rotation, opacity, and visibility.
  */
 export function buildWrapperStyle(element: PptxElement, zIndex: number): string {
-	const parts: string[] = [
-		'position:absolute',
-		`left:${element.x}px`,
-		`top:${element.y}px`,
-		`width:${element.width}px`,
-		`height:${element.height}px`,
-		`z-index:${zIndex}`,
-		'pointer-events:none',
-		'overflow:visible',
-	];
-	const transform = connectorWrapperTransform(element);
-	if (transform) {
-		parts.push(`transform:${transform}`);
-	}
-	if (typeof element.opacity === 'number') {
-		parts.push(`opacity:${element.opacity}`);
-	}
-	if (element.hidden) {
-		parts.push('display:none');
-	}
-	return parts.join(';');
+	const { x, y, width, height, opacity, hidden } = withFiniteGeometry(element);
+	return declarationsText({
+		position: 'absolute',
+		left: `${x}px`,
+		top: `${y}px`,
+		width: `${width}px`,
+		height: `${height}px`,
+		zIndex,
+		pointerEvents: 'none',
+		overflow: 'visible',
+		transform: connectorWrapperTransform(element),
+		opacity,
+		display: hidden ? 'none' : undefined,
+	});
 }

@@ -107,14 +107,11 @@
 							vector-effect="non-scaling-stroke"
 							stroke-dasharray={replayStyles[index]?.strokeDasharray}
 							stroke-dashoffset={replayStyles[index]?.strokeDashoffset}
-							style={[
-								replayStyles[index]
-									? `animation: ${replayStyles[index].animation}; --ink-path-length: ${replayStyles[index].pathLength}`
-									: undefined,
-								blendStyle(stroke.blendMode),
-							]
-								.filter(Boolean)
-								.join(';') || undefined}
+							style={styleToString({
+								animation: replayStyles[index]?.animation,
+								'--ink-path-length': replayStyles[index]?.pathLength,
+								mixBlendMode: stroke.blendMode === 'multiply' ? 'multiply' : undefined,
+							}) || undefined}
 						/>
 					{/if}
 				{/each}

@@ -12,6 +12,7 @@
 		createVirtualWindow,
 		focusCurrentRow,
 		isSlideRailInsertKey,
+		cssPaint,
 		railHasFocus,
 		groupSlidesBySection,
 		HIDDEN_SLIDE_DIM_OPACITY,
@@ -273,7 +274,7 @@
 						<span class="pptx-svelte-section-caret" class:is-collapsed={group.section?.collapsed}><ChevronDown size={12} aria-hidden="true" /></span>
 						<!-- `p15:sectionPr/@clr`: parsed and round-tripped by core, but
 						     shown by React alone until this. -->
-						{#if group.section?.color}<span class="pptx-svelte-section-color" data-pptx-section-color={group.section.color} style:background-color={group.section.color}></span>{/if}
+						{#if group.section?.color}<span class="pptx-svelte-section-color" data-pptx-section-color={group.section.color} style:background-color={cssPaint(group.section.color)}></span>{/if}
 						{#if group.section && renamingId === group.section.id}
 							<input bind:this={renameInput} class="pptx-svelte-section-rename" type="text" bind:value={renameValue} onkeydown={onRenameKeydown} onclick={(event) => event.stopPropagation()} onblur={commitRename} />
 						{:else}
