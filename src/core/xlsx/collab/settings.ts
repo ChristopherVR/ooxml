@@ -19,24 +19,21 @@
 // an older build leaves each peer's own settings alone. Entries are validated on read.
 import { freezeFrom } from '../freeze';
 import type * as Y from 'yjs';
-import type {
-	AutoFilter,
-	PageSetup,
-	PrintOptions,
-	SheetProtection,
-	SheetView,
-	Worksheet,
-} from '../model';
+import type { AutoFilter, SheetProtection, SheetView, Worksheet } from '../model';
 import { isColumns, isSort } from './filter-checks';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
 import {
+	checkEach,
+	type Checks,
 	clone,
 	isArea,
 	isBool,
 	isInt,
 	isNum,
 	isText,
+	oneOf,
 	optional,
+	pass,
 	type Setting,
 	small,
 } from './setting-checks';
@@ -155,63 +152,26 @@ function decodeFilter(raw: unknown, local: AutoFilter | undefined): AutoFilter |
 	return filter;
 }
 
-const PAGE_ENUMS: Record<string, readonly string[]> = {
-	orientation: ['portrait', 'landscape'],
-	pageOrder: ['downThenOver', 'overThenDown'],
-};
-
-const PAGE_TEXT = new Set([
-	'header',
-	'footer',
-	'evenHeader',
-	'evenFooter',
-	'firstHeader',
-	'firstFooter',
-]);
-const PAGE_FLAGS = new Set([
-	'differentFirst',
-	'differentOddEven',
-	'scaleWithDoc',
-	'alignWithMargins',
-]);
-const PAGE_NUMBERS = new Set([
-	'firstPageNumber',
-	'paperSize',
-	'scale',
-	'fitToWidth',
-	'fitToHeight',
-]);
 const MARGINS = ['left', 'right', 'top', 'bottom', 'header', 'footer'];
-
-function isPage(raw: unknown): raw is PageSetup {
-	if (!isRecord(raw)) return false;
-	for (const [key, value] of Object.entries(raw)) {
-		const allowed = PAGE_ENUMS[key];
-		const ok = allowed
-			? allowed.includes(value as string)
-			: key === 'margins'
-				? isRecord(value) &&
-					Object.keys(value).length === MARGINS.length &&
-					MARGINS.every((side) => isNum(value[side], 0, 100))
-				: key === 'printArea'
-					? isArea(value)
-					: PAGE_TEXT.has(key)
-						? isText(value, 8192)
-						: PAGE_FLAGS.has(key)
-							? isBool(value)
-							: PAGE_NUMBERS.has(key) && isNum(value, -32_768, 32_767);
-		if (!ok) return false;
-	}
-	return true;
-}
-
-const isPrint = (raw: unknown): raw is PrintOptions =>
-	isRecord(raw) &&
-	Object.entries(raw).every(
-		([key, value]) =>
-			['gridLines', 'headings', 'horizontalCentered', 'verticalCentered'].includes(key) &&
-			isBool(value),
-	);
+const PAGE: Checks = {
+	orientation: oneOf('portrait', 'landscape'),
+	pageOrder: oneOf('downThenOver', 'overThenDown'),
+	margins: (raw) =>
+		isRecord(raw) &&
+		Object.keys(raw).length === MARGINS.length &&
+		MARGINS.every((side) => isNum(raw[side], 0, 100)),
+	printArea: isArea,
+	...checkEach(
+		(raw) => isText(raw, 8192),
+		'header footer evenHeader evenFooter firstHeader firstFooter',
+	),
+	...checkEach(isBool, 'differentFirst differentOddEven scaleWithDoc alignWithMargins'),
+	...checkEach(
+		(raw) => isNum(raw, -32_768, 32_767),
+		'firstPageNumber paperSize scale fitToWidth fitToHeight',
+	),
+};
+const PRINT = checkEach(isBool, 'gridLines headings horizontalCentered verticalCentered');
 
 /** A password hash a peer wrote (verification work is bounded where it is checked). */
 export const isModernHash = (raw: unknown): boolean =>
@@ -298,8 +258,8 @@ const SETTINGS: readonly Setting[] = [
 	},
 	field('sort', 'sortState', isSort),
 	...VIEW,
-	field('page', 'pageSetup', (raw) => isPage(raw) && small(raw, 65_536)),
-	field('print', 'printOptions', isPrint),
+	field('page', 'pageSetup', (raw) => isRecord(raw) && pass(raw, PAGE) && small(raw, 65_536)),
+	field('print', 'printOptions', (raw) => isRecord(raw) && pass(raw, PRINT)),
 	field('prot', 'protection', isProtection),
 	KEPT,
 ];

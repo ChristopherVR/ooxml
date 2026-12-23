@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { encodePng } from '../../drawingml/raster-encode';
 import { parseRange } from '../address';
+import { getCell } from '../cells';
 import { createEditSession } from '../edit/session';
 import type { EditSession } from '../edit/types';
 import type { ImageObject, Workbook } from '../model';
@@ -220,6 +221,20 @@ describe('sharing sheet settings', () => {
 		expect(sheet(b).view.showGridLines).toBe(true);
 		expect(sheet(b).pageSetup).toBeUndefined();
 		expect(b.leftOut).toEqual(['settings.grid', 'settings.page', 'settings.prot']);
+	});
+
+	it.each(['toString', 'valueOf'])('knows no page setting %s', (name) => {
+		const [a, b] = pair();
+		const props = (sharedWorkbook(a.doc).sheets.get(b.binding.sheetKey(0)!) as Y.Map<unknown>).get(
+			'props',
+		) as Y.Map<unknown>;
+		a.doc.transact(() => props.set('page', { [name]: 1 }), 'test');
+		sync(a, b);
+		expect(sheet(b).pageSetup).toBeUndefined();
+		expect(b.leftOut).toEqual(['settings.page']);
+		b.edit.setCellInput(0, 0, 0, 'still here');
+		sync(a, b);
+		expect(getCell(sheet(a), 0, 0)?.value).toBe('still here');
 	});
 
 	it('leaves the settings of a room written by an older build alone', () => {

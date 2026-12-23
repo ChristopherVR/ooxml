@@ -219,9 +219,13 @@ export const cases: readonly SecurityCase[] = [
 					{ ...format, font: { ...format.font, size: [1] } },
 				].forEach((style, n) => styles.set(`x${n}`, style));
 				const cells = (sheets.get(data) as Y.Map<Y.Map<unknown>>).get('cells')!;
-				for (let n = 0; n < 4; n++) cells.set(`D${n + 1}`, { v: n, s: `x${n}` });
-				const props = (sheets.get(data) as Y.Map<Y.Map<unknown>>).get('props')!;
+				for (let n = 0; n < 4; n++) cells.set(`D${n + 1}`, { v: n, t: 'n', s: `x${n}` });
+				const [props, others] = [data, summary].map((key) =>
+					(sheets.get(key) as Y.Map<Y.Map<unknown>>).get('props')!,
+				) as [Y.Map<unknown>, Y.Map<unknown>];
 				props.set('page', { printArea: 'A1' });
+				// A setting with the name of something every object has.
+				others.set('page', { toString: 'A1' });
 				props.set('af', { range: { start: { row: 5, col: 0 }, end: { row: 0, col: 0 } } });
 				props.set('tab', { rgb: {} });
 			});
@@ -268,7 +272,7 @@ export const cases: readonly SecurityCase[] = [
 			const known = [...parts.slicers.values()] as { d: { cache: object } }[];
 			doc.transact(() => {
 				for (let n = 0; n < 20_000; n++) {
-					const { d } = known[n % 2]!;
+					const { d } = known[(n >> 1) % 2]!;
 					const entry = { ...d, name: 'S', cache: { ...d.cache, name: 'A' } };
 					parts.slicers.set(`${keys[n % keys.length]}/x${n}`, { i: n + 10, d: entry });
 				}

@@ -36,6 +36,9 @@ export const oneOf =
 		typeof v === 'string' && values.includes(v);
 
 export type Checks = Record<string, (value: unknown) => boolean>;
+/** The same check for each of `names`, which spaces separate. */
+export const checkEach = (check: (value: unknown) => boolean, names: string): Checks =>
+	Object.fromEntries(names.split(' ').map((name) => [name, check]));
 /** Whether every field of `raw` passes its check. Those without one pass if `others` names them. */
 export const pass = (
 	raw: Record<string, unknown>,

@@ -7,51 +7,11 @@
 import type * as Y from 'yjs';
 import type { CustomProperty, ModernPasswordHash, Workbook, WorkbookProperties } from '../model';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
-import { clone, every, isBool, isText } from './setting-checks';
+import { checkEach, type Checks, clone, every, isBool, isText, pass } from './setting-checks';
 import { isModernHash } from './settings';
 
 const isCount = (v: unknown): boolean =>
 	typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 2 ** 53;
-
-const NUMBERS = new Set([
-	'docSecurity',
-	'totalTime',
-	'pages',
-	'words',
-	'characters',
-	'charactersWithSpaces',
-	'lines',
-	'paragraphs',
-	'slides',
-	'notes',
-	'hiddenSlides',
-	'mmClips',
-]);
-const FLAGS = new Set(['scaleCrop', 'linksUpToDate', 'sharedDoc', 'hyperlinksChanged']);
-const TEXTS = new Set([
-	'title',
-	'subject',
-	'creator',
-	'keywords',
-	'description',
-	'lastModifiedBy',
-	'created',
-	'modified',
-	'category',
-	'contentStatus',
-	'revision',
-	'language',
-	'identifier',
-	'lastPrinted',
-	'version',
-	'application',
-	'appVersion',
-	'company',
-	'manager',
-	'hyperlinkBase',
-	'template',
-	'presentationFormat',
-]);
 
 const isCustom = (raw: unknown): raw is CustomProperty => {
 	if (!isRecord(raw) || !isText(raw.name, 255)) return false;
@@ -61,6 +21,25 @@ const isCustom = (raw: unknown): raw is CustomProperty => {
 	if (type === 'lpwstr' || type === 'filetime') return isText(value);
 	if (type === 'i4' || type === 'r8') return isCount(value);
 	return type === 'bool' && isBool(value);
+};
+
+const PROPERTIES: Checks = {
+	...checkEach(
+		isText,
+		'title subject creator keywords description lastModifiedBy created modified category ' +
+			'contentStatus revision language identifier lastPrinted version application appVersion ' +
+			'company manager hyperlinkBase template presentationFormat',
+	),
+	...checkEach(
+		isCount,
+		'docSecurity totalTime pages words characters charactersWithSpaces lines paragraphs slides ' +
+			'notes hiddenSlides mmClips',
+	),
+	...checkEach(isBool, 'scaleCrop linksUpToDate sharedDoc hyperlinksChanged'),
+	titlesOfParts: (raw) => every(raw, 65_536, (v) => isText(v, 255)),
+	headingPairs: (raw) =>
+		every(raw, 64, (p) => isRecord(p) && isText(p.name, 255) && isCount(p.count)),
+	custom: (raw) => every(raw, 4096, isCustom),
 };
 
 function encodeProperties(properties: WorkbookProperties): Record<string, unknown> {
@@ -77,20 +56,7 @@ function decodeProperties(
 	if (!isRecord(raw)) return undefined;
 	const out: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(raw)) {
-		const ok = TEXTS.has(key)
-			? isText(value)
-			: NUMBERS.has(key)
-				? isCount(value)
-				: FLAGS.has(key)
-					? isBool(value)
-					: key === 'titlesOfParts'
-						? every(value, 65_536, (v) => isText(v, 255))
-						: key === 'headingPairs'
-							? every(value, 64, (p) => isRecord(p) && isText(p.name, 255) && isCount(p.count))
-							: key === 'custom'
-								? every(value, 4096, isCustom)
-								: false;
-		if (ok) out[key] = clone(value);
+		if (pass({ [key]: value }, PROPERTIES)) out[key] = clone(value);
 		else refuse?.(`properties.${key}`);
 	}
 	if (out.custom) {
