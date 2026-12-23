@@ -1,9 +1,11 @@
-// Ordinary RTF message bodies as simple HTML: paragraphs with their alignment, indents and
-// spacing, and runs with their weight, slant, underline, strike, size, colour, shading and font.
+// Ordinary RTF message bodies as simple HTML: paragraphs with their alignment, indents, spacing
+// and borders, and runs with their weight, slant, underline, strike, size, colour, shading and font.
 // Only the control words a mail body uses are read; Word's full RTF reader (`docx/load/rtf`)
 // stays out of the mail entry, which every `.eml` reader downloads.
 
 import type { RtfGroup } from '../docx/load/rtf-syntax';
+import { RTF_SIDES, RtfBorder } from './rtf-border';
+import { RtfFrame, type RtfParagraph } from './rtf-paragraph';
 import { RtfRowFormat, rtfTableHtml, type RtfCell } from './rtf-table';
 
 /** A run's formatting, as CSS needs it. */
@@ -21,22 +23,13 @@ export interface RtfRun {
 	font?: string;
 }
 
-/** A paragraph's formatting, in twips. */
-export interface RtfParagraph {
-	align?: 'center' | 'right' | 'justify';
-	left?: number;
-	right?: number;
-	before?: number;
-	after?: number;
-}
-
 const ALIGN: Readonly<Record<string, RtfParagraph['align'] | null>> = {
 	ql: null,
 	qc: 'center',
 	qr: 'right',
 	qj: 'justify',
 };
-const PARAGRAPH: Readonly<Record<string, Exclude<keyof RtfParagraph, 'align'>>> = {
+const PARAGRAPH: Readonly<Record<string, Exclude<keyof RtfParagraph, 'align' | 'borders'>>> = {
 	li: 'left',
 	ri: 'right',
 	sb: 'before',
@@ -55,6 +48,8 @@ export class RtfStyles {
 	readonly fonts = new Map<number, string>();
 	readonly colors: (string | undefined)[] = [];
 	readonly defaultRun: RtfRun = {};
+	/** The paragraph border the next words describe. */
+	#border: RtfBorder | undefined;
 	constructor(root: RtfGroup, decode: (raw: string) => string) {
 		// Each font is `\fN ... Name;`, in a group of its own or one after another.
 		const fontTable = tableOf(root, 'fonttbl');
@@ -96,7 +91,16 @@ export class RtfStyles {
 	apply(word: string, value: number | undefined, run: RtfRun, para: RtfParagraph): boolean {
 		const on = value !== 0;
 		const color = this.colors[value ?? 0];
-		if (word in ALIGN) {
+		if (/^(?:brdr(?:[tlbr]|btw)|box)$/.test(word)) {
+			const border = (this.#border = new RtfBorder());
+			const sides = word === 'box' ? Object.keys(RTF_SIDES) : [word.slice(4)];
+			para.borders = {
+				...para.borders,
+				...Object.fromEntries(sides.map((side) => [side, border])),
+			};
+		} else if (/^(?:brdrbar|chbrdr|pgbrdr[tlbr])$/.test(word)) this.#border = undefined;
+		else if (this.#border?.apply(word, value, color)) return true;
+		else if (word in ALIGN) {
 			const align = ALIGN[word];
 			if (align) para.align = align;
 			else delete para.align;
@@ -124,8 +128,6 @@ export class RtfStyles {
 	}
 }
 
-const points = (twips: number | undefined) => `${Math.round((twips ?? 0) / 2) / 10}pt`;
-
 /** The CSS of a run's formatting; empty for plain text. */
 export function rtfRunCss(run: RtfRun): string {
 	const css: string[] = [];
@@ -139,15 +141,6 @@ export function rtfRunCss(run: RtfRun): string {
 	const family = run.font?.replace(/["';{}<>\\]/g, '').trim();
 	if (family) css.push(`font-family:'${family.slice(0, 64)}'`);
 	return css.join(';');
-}
-
-/** The CSS of a paragraph's formatting, its margins always set (RTF has no default spacing). */
-export function rtfParagraphCss(para: RtfParagraph): string {
-	const css = [`margin:${points(para.before)} 0 ${points(para.after)}`];
-	if (para.align) css.push(`text-align:${para.align}`);
-	if (para.left && para.left > 0) css.push(`margin-left:${points(para.left)}`);
-	if (para.right && para.right > 0) css.push(`margin-right:${points(para.right)}`);
-	return css.join(';').replace(/\b0pt\b/g, '0');
 }
 
 const escape = (text: string) =>
@@ -166,6 +159,8 @@ export class RtfHtmlOut {
 	#cells: RtfCell[] = [];
 	#rows: RtfCell[][] = [];
 	#cell: string[] = [];
+	/** The borders around the last paragraphs of the cell or of the body. */
+	readonly #frame = new RtfFrame();
 	run(text: string, css: string): void {
 		if (!text) return;
 		if (css !== this.#css) {
@@ -185,15 +180,19 @@ export class RtfHtmlOut {
 		this.#css = undefined;
 	}
 	/** End a paragraph: an empty one is a blank line. */
-	paragraph(css: string): void {
+	paragraph(para: RtfParagraph): void {
 		this.#closeSpan();
-		const html = `<p style="${css}">${this.#inner.join('') || '&nbsp;'}</p>`;
+		const inner = this.#inner.join('') || '&nbsp;';
 		this.#inner = [];
-		if (this.#format) this.#cell.push(html);
-		else this.#out.push(this.#table() + html);
+		if (this.#format) this.#cell.push(this.#frame.add(para, inner));
+		else {
+			const table = this.#table();
+			this.#out.push(table + this.#frame.add(para, inner));
+		}
 	}
-	trowd(css: string): void {
-		if (this.#inner.length) this.paragraph(css);
+	trowd(para: RtfParagraph): void {
+		if (this.#inner.length) this.paragraph(para);
+		if (!this.#format) this.#out.push(this.#frame.end());
 		this.#format = new RtfRowFormat();
 	}
 	/** A control word of the row's cell definitions; false when it is not one. */
@@ -203,20 +202,21 @@ export class RtfHtmlOut {
 	cellx(edge: number): void {
 		if (this.#format && this.#format.cells.length < MAX_CELLS) this.#format.cellx(edge);
 	}
-	cell(css: string): void {
-		if (!this.#format) return this.paragraph(css);
-		if (this.#inner.length || !this.#cell.length) this.paragraph(css);
+	cell(para: RtfParagraph): void {
+		if (!this.#format) return this.paragraph(para);
+		if (this.#inner.length || !this.#cell.length) this.paragraph(para);
 		// The last cell allowed also takes the text of the ones after it.
 		if (this.#cells.length < MAX_CELLS - 1) this.#close();
 	}
 	#close(): void {
+		this.#cell.push(this.#frame.end());
 		const format = this.#format?.cells[this.#cells.length];
 		this.#cells.push({ html: this.#cell.join(''), format });
 		this.#cell = [];
 	}
-	row(css: string): void {
+	row(para: RtfParagraph): void {
 		if (!this.#format) return;
-		if (this.#inner.length) this.paragraph(css);
+		if (this.#inner.length) this.paragraph(para);
 		if (this.#cell.length) this.#close();
 		this.#rows.push(this.#cells);
 		if (this.#rows.length >= MAX_CELLS * 32) this.#out.push(this.#table());
@@ -227,9 +227,10 @@ export class RtfHtmlOut {
 		this.#rows = [];
 		return rtfTableHtml(rows);
 	}
-	result(css: string): string {
-		if (this.#format) this.row(css);
-		else if (this.#inner.length) this.paragraph(css);
-		return this.#out.join('\n') + this.#table();
+	result(): string {
+		if (this.#format) this.row({});
+		else if (this.#inner.length) this.paragraph({});
+		const rest = this.#table() + this.#frame.end();
+		return this.#out.filter(Boolean).join('\n') + rest;
 	}
 }

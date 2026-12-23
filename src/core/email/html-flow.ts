@@ -4,13 +4,14 @@
 // shared tokenizer drops scripts, and pictures are only named here.
 
 import { computeStyle, type BoxState, type TextState } from './computed-style';
-import type { EmailBlock, EmailHtmlFlow, EmailInline } from './html-blocks';
+import type { EmailBlock, EmailHtmlFlow } from './html-blocks';
 import { Builder } from './html-builder';
+import { inlineColumns, isInlineBox, type StyledElement } from './html-columns';
 import { flexBlock } from './html-flex';
-import { boxStyle, localPicture, runStyle, spacing, type FlowContext } from './html-flow-style';
+import { boxStyle, localPicture, spacing, type FlowContext } from './html-flow-style';
+import { drawing, image, placePicture } from './html-pictures';
 import { elementDeclarations, readEmailStyleSheet, type EmailStyleSheet } from './html-style';
 import { emailTable } from './html-table';
-import { decodeHtmlEntities } from '../text/html-tokens';
 import { parseHtmlTree, type HtmlElement, type HtmlNode } from './html-tree';
 
 export type * from './html-blocks';
@@ -31,26 +32,67 @@ const BLOCKS = new Set(
 	).split(' '),
 );
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
-/** Walk `node` into `builder`. */
-function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
-	if (typeof node === 'string') {
-		builder.text(node, parent);
-		return;
-	}
-	const context = builder.context;
-	const { name } = node;
+function styledElement(node: HtmlElement, parent: TextState, context: FlowContext): StyledElement {
 	const { text, box } = computeStyle(elementDeclarations(node, context.sheet), parent);
-	if (box.hidden) return;
+	const href = node.name === 'a' && node.attrs.get('href');
+	if (href) text.href = href;
+	return { node, text, box };
+}
+
+const isBlock = ({ node: { name }, box: { display } }: StyledElement) =>
+	display === 'block' || (BLOCKS.has(name) && !display?.startsWith('inline'));
+
+/** Walk the children of a container into `builder`, boxes side by side in it as columns. */
+function walkAll(builder: Builder, nodes: readonly HtmlNode[], parent: TextState): void {
+	const context = builder.context;
+	/** The boxes at the start of a line, with the white space between them. */
+	let run: (string | StyledElement)[] = [];
+	/** Ends the run before `next`; true when it became columns. */
+	const end = (next?: string | StyledElement): boolean => {
+		const parts = run;
+		run = [];
+		const items = parts.filter((part) => typeof part !== 'string');
+		const beside =
+			next !== undefined &&
+			(typeof next === 'string' || !(isBlock(next) || /^(?:br|hr|table)$/.test(next.node.name)));
+		// A space in the parent's font is about a quarter of its size.
+		const gap = parts.slice(0, -1).some((part) => typeof part === 'string') ? parent.size / 4 : 0;
+		const row = inlineColumns(items, { gap, beside }, parent, context, blocksOf);
+		if (row) builder.push(row);
+		else
+			for (const part of parts)
+				if (typeof part === 'string') builder.text(part, parent);
+				else place(builder, part, parent);
+		return row !== undefined;
+	};
+	for (const node of nodes) {
+		if (typeof node === 'string') {
+			if (run.length && !node.trim()) run.push(node);
+			else {
+				end(node);
+				builder.text(node, parent);
+			}
+			continue;
+		}
+		const element = styledElement(node, parent, context);
+		if (element.box.hidden) continue;
+		const starts = !builder.current && !builder.marker && !parent.pre;
+		if ((run.length || starts) && isInlineBox(element)) run.push(element);
+		// The line break after columns ends their line.
+		else if (!end(element) || node.name !== 'br') place(builder, element, parent);
+	}
+	end();
+}
+
+/** Walk a styled element into `builder`. */
+function place(builder: Builder, element: StyledElement, parent: TextState): void {
+	const context = builder.context;
+	const { node, text, box } = element;
+	const { name } = node;
 	if (box.backgroundImage && !(box.backgroundUrl && localPicture(box.backgroundUrl)))
 		context.simplified.add(
 			'Background pictures on the web are not downloaded; their colour is printed.',
 		);
-	if (name === 'a') {
-		const href = node.attrs.get('href');
-		if (href) text.href = href;
-	}
 	if (name === 'br') {
 		if (/^(left|right|all|both)$/i.test(node.attrs.get('clear') ?? '')) {
 			builder.flush();
@@ -97,14 +139,13 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	if (box.float) {
 		// A floated element is a box, whatever its kind.
 		const inner = new Builder(context);
-		for (const child of node.children) walk(inner, child, text);
+		walkAll(inner, node.children, text);
 		inner.flush();
 		const style = { ...boxStyle(box, text), float: box.float };
 		builder.float({ kind: 'box', blocks: inner.blocks, style, ...spacing(box) });
 		return;
 	}
-	const block = display === 'block' || (BLOCKS.has(name) && !display?.startsWith('inline'));
-	if (!block) {
+	if (!isBlock(element)) {
 		const isolate = inlineDirection(name, box);
 		if (isolate) builder.control(isolate[0], parent);
 		walkInline(builder, node, text, box);
@@ -117,7 +158,7 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 		const pushed = builder.lists.length < 32;
 		if (pushed)
 			builder.lists.push({ ordered: name === 'ol', next: Number.isFinite(start) ? start : 1 });
-		for (const child of node.children) walk(builder, child, text);
+		walkAll(builder, node.children, text);
 		builder.flush();
 		if (pushed) builder.lists.pop();
 		return;
@@ -127,7 +168,7 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 		const inner = new Builder(context);
 		inner.lists.push(...builder.lists.map((list) => ({ ...list })));
 		inner.heading = builder.heading;
-		for (const child of node.children) walk(inner, child, text);
+		walkAll(inner, node.children, text);
 		inner.flush();
 		builder.push({ kind: 'box', blocks: inner.blocks, style: style ?? {}, ...spacing(box) });
 		return;
@@ -141,7 +182,7 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	const heading = /^h([1-6])$/.exec(name);
 	const outerHeading = builder.heading;
 	if (heading) builder.heading = Number(heading[1]);
-	for (const child of node.children) walk(builder, child, text);
+	walkAll(builder, node.children, text);
 	if (name === 'li' && builder.marker) builder.paragraph(text);
 	builder.flush();
 	builder.marker = undefined;
@@ -171,83 +212,11 @@ function inlineDirection(name: string, box: BoxState): [string, string] | undefi
 const floats = (block: EmailBlock) =>
 	(block.kind === 'box' || block.kind === 'table') && block.style.float !== undefined;
 
-const px = (value: number | undefined) => (value ? round(value / 0.75) : undefined);
-
-/** The width and height a picture's attributes or CSS give it, in pixels. */
-function pictureSize(box: BoxState) {
-	const width = box.width && 'pt' in box.width ? px(box.width.pt) : undefined;
-	const height = px(box.height);
-	return { ...(width && { width }), ...(height && { height }) };
-}
-
-function image(node: HtmlElement, box: BoxState): EmailInline {
-	const src = node.attrs.get('src') ?? '';
-	const alt = node.attrs.get('alt');
-	return { kind: 'image', src, ...(alt && { alt }), ...pictureSize(box) };
-}
-
-/** An `<svg>` element as an inline drawing. */
-function drawing(
-	builder: Builder,
-	node: HtmlElement,
-	text: TextState,
-	box: BoxState,
-): EmailInline | undefined {
-	const markup = node.markup;
-	if (!markup) return undefined;
-	const title = /<title>([^<]{1,500})</i.exec(markup)?.[1]?.trim();
-	const alt = node.attrs.get('aria-label') ?? (title && decodeHtmlEntities(title));
-	const view = (node.attrs.get('viewbox') ?? '')
-		.trim()
-		.split(/[\s,]+/)
-		.map(Number);
-	const ratio = view.length === 4 && view[2]! > 0 && view[3]! > 0 ? view[2]! / view[3]! : undefined;
-	const percent = box.width && 'percent' in box.width ? box.width.percent : undefined;
-	return {
-		...runStyle(text, builder.context.base),
-		kind: 'drawing',
-		markup,
-		size: text.size,
-		...(alt && { alt }),
-		...(ratio && Number.isFinite(ratio) && { ratio }),
-		...(percent && { percent }),
-		...pictureSize(box),
-	};
-}
-
-/** A picture in the line, or in a box of its own beside the text when it floats. */
-function placePicture(
-	builder: Builder,
-	picture: EmailInline,
-	text: TextState,
-	box: BoxState,
-): void {
-	if (box.float) {
-		const [top, right, bottom, left] = box.margin.map((side) =>
-			typeof side === 'number' ? round(Math.min(Math.max(side, 0), 500)) : 0,
-		) as [number, number, number, number];
-		builder.float({
-			kind: 'box',
-			blocks: [{ kind: 'paragraph', inlines: [picture], indent: 0 }],
-			style: {
-				float: box.float,
-				...(left && { marginLeft: left }),
-				...(right && { marginRight: right }),
-			},
-			...(top && { spaceBefore: top }),
-			...(bottom && { spaceAfter: bottom }),
-		});
-		return;
-	}
-	builder.emitSpace();
-	builder.inline(picture, text);
-}
-
 /** An inline element: its children join the paragraph, padded and painted with its background. */
 function walkInline(builder: Builder, node: HtmlElement, text: TextState, box: BoxState): void {
 	const background = box.background;
 	if (!background) {
-		for (const child of node.children) walk(builder, child, text);
+		walkAll(builder, node.children, text);
 		return;
 	}
 	const pad = Math.min(Math.max(box.padding[0], box.padding[2]), 100);
@@ -257,14 +226,14 @@ function walkInline(builder: Builder, node: HtmlElement, text: TextState, box: B
 	};
 	builder.emitSpace();
 	space(Math.min(box.padding[3], 200));
-	for (const child of node.children) walk(builder, child, own);
+	walkAll(builder, node.children, own);
 	space(Math.min(box.padding[1], 200));
 }
 
 /** The blocks of `nodes` in a new container (a table cell). */
 export function blocksOf(nodes: readonly HtmlNode[], text: TextState, context: FlowContext) {
 	const builder = new Builder(context);
-	for (const node of nodes) walk(builder, node, text);
+	walkAll(builder, nodes, text);
 	builder.flush();
 	return builder.blocks;
 }

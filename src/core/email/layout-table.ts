@@ -16,6 +16,7 @@ import {
 } from './layout-frame';
 import { horizontalFrame } from './layout-intrinsic';
 import { moveOps, stackSlices, type Op, type Slice } from './layout-ops';
+import { boxLines } from './layout-wrap';
 
 export { tableIntrinsic } from './layout-columns';
 
@@ -27,8 +28,13 @@ export function layoutTable(
 	background: string,
 	context: LayoutContext,
 ): Slice[] {
+	const { boxes, style } = table;
+	if (boxes)
+		return boxLines(table, boxes, width, context).flatMap((line, index) => [
+			...(index && boxes.rowGap ? [{ height: boxes.rowGap, ops: [] }] : []),
+			...layoutTable(line, x, width, background, context),
+		]);
 	const layout = grid(table);
-	const style = table.style;
 	const spacing = table.cellSpacing;
 	const frame = horizontalFrame(style, false) + spacing * (layout.columns + 1);
 	const available = width - (style.marginLeft ?? 0) - (style.marginRight ?? 0);

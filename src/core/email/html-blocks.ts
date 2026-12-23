@@ -111,6 +111,17 @@ export interface EmailTableRow {
 	height?: number;
 }
 
+/** How boxes side by side (flex items, `inline-block` boxes) are set. */
+export interface EmailBoxRow {
+	/** The room between the boxes of a line, and between the lines, in points. */
+	gap: number;
+	rowGap: number;
+	/** Boxes that do not fit go on to a next line, below or above; without it, one line holds all. */
+	wrap?: 'down' | 'up';
+	/** Where the room left on a line goes (`justify-content: space-between` and the like). */
+	spread?: 'between' | 'around' | 'evenly';
+}
+
 export type EmailBlock =
 	| EmailParagraph
 	| ({ kind: 'rule'; color?: string; thickness?: number } & EmailBlockSpacing)
@@ -124,7 +135,11 @@ export type EmailBlock =
 			collapse: boolean;
 			/** Columns run from right to left. */
 			rtl?: boolean;
+			/** The cells of its one row are boxes side by side, set in lines by the layout. */
+			boxes?: EmailBoxRow;
 	  } & EmailBlockSpacing);
+
+export type EmailTable = Extract<EmailBlock, { kind: 'table' }>;
 
 export interface EmailHtmlFlow {
 	blocks: EmailBlock[];

@@ -3,7 +3,14 @@
 
 import type { BoxState, TextState } from './computed-style';
 import type { EmailBackgroundImage } from './css-background';
-import type { EmailBlockSpacing, EmailBoxStyle, EmailTextStyle } from './html-blocks';
+import type {
+	EmailBlockSpacing,
+	EmailBoxRow,
+	EmailBoxStyle,
+	EmailTable,
+	EmailTableCell,
+	EmailTextStyle,
+} from './html-blocks';
 import type { EmailStyleSheet } from './html-style';
 
 export interface FlowContext {
@@ -39,6 +46,49 @@ export function boxStyle(box: BoxState, text: TextState): EmailBoxStyle | undefi
 	// A narrower box starts at the right edge of a right-to-left container.
 	else if (text.direction === 'rtl' && (box.width || box.maxWidth)) style.align = 'right';
 	return Object.keys(style).length ? style : undefined;
+}
+
+/** `points` as the width of the content, without what `box-sizing: border-box` counts in it. */
+export const contentWidth = ({ borderBox, padding, borders }: BoxState, points: number) =>
+	borderBox ? Math.max(points - horizontalFrame({ padding, borders }), 0) : points;
+
+/** Boxes side by side as a row; `at` says where it sits when it does not fill its column. */
+export function boxRow(
+	cells: EmailTableCell[],
+	boxes: EmailBoxRow,
+	at: string | undefined,
+	text: TextState,
+): EmailTable {
+	const rtl = text.direction === 'rtl';
+	const style: EmailBoxStyle = {};
+	if (at === 'center') style.align = at;
+	else if (at === 'stretch') style.width = { percent: 100 };
+	if (
+		at === 'right' ||
+		(!/^(?:left|center)$/.test(at ?? '') && rtl !== /^(?:flex-)?end$/.test(at ?? ''))
+	)
+		style.align = 'right';
+	return {
+		kind: 'table',
+		rows: [{ cells }],
+		style,
+		cellSpacing: 0,
+		collapse: false,
+		...(rtl && { rtl }),
+		boxes,
+	};
+}
+
+/** The horizontal padding, borders and margins of a box style. */
+export function horizontalFrame(style: EmailBoxStyle, margins = true): number {
+	const [, padRight = 0, , padLeft = 0] = style.padding ?? [];
+	const borders = (style.borders?.[1]?.width ?? 0) + (style.borders?.[3]?.width ?? 0);
+	return (
+		padLeft +
+		padRight +
+		borders +
+		(margins ? (style.marginLeft ?? 0) + (style.marginRight ?? 0) : 0)
+	);
 }
 
 /** Whether `url` names a picture the printer may draw: an attachment or inline data, never the web. */

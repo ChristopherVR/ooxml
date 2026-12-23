@@ -14,11 +14,17 @@ import { htmlSpan } from '../text/html-table-grid';
 export const EMAIL_TABLE_LIMITS = {
 	maxRows: 5000,
 	maxColumns: 100,
+	/** Boxes in a line with an empty cell between them and one at each end. */
+	maxSpacedColumns: 50,
 	maxCells: 50_000,
 	maxDepth: 12,
 } as const;
 
-type BlocksOf = (nodes: readonly HtmlNode[], text: TextState, context: FlowContext) => EmailBlock[];
+export type BlocksOf = (
+	nodes: readonly HtmlNode[],
+	text: TextState,
+	context: FlowContext,
+) => EmailBlock[];
 
 const ROW_GROUPS = new Set(['tbody', 'thead', 'tfoot']);
 const CELLS = new Set(['td', 'th']);

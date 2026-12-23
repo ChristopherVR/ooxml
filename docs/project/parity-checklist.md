@@ -135,19 +135,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](../shared/email.md)) lays HTML bodies
       out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background
-      pictures, solid, dashed, dotted and double borders, simple left and right floats, one-line
-      flex rows and simple `<style>` rules (#702; 2026-12-17 evidence:
+      pictures, solid, dashed, dotted and double borders, simple left and right floats, flex
+      rows and simple `<style>` rules (#702; 2026-12-17 evidence:
       `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`), with right-to-left text and
       joined Arabic letters (#1141), inline `<svg>` drawings (#1143; `<use>` of an element of the
       same drawing, with bounded depth and copies, a symbol's view box not applied) and `<noscript>`
       content (#1142; 2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`).
       Still open: Arabic mark positioning, SVG filters, masks and patterns, grid (printed
-      as blocks), wrapping flex rows (one line), `inline-block` columns, text wrapping inside a
+      as blocks), text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
       and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
       character formatting, PNG and JPEG pictures and its tables with cell borders and merged cells
-      (2026-12-22 evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`); row and
-      paragraph borders, nested tables' columns and metafile pictures stay open. Invitations and
+      (2026-12-22 evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`);
+      nested tables' columns and metafile pictures stay open. Invitations and
       Outlook items print When, Where, Repeats (common rules in words, any other as written and
       marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
       `email/msg-calendar.test.ts`); a series' changed, added and

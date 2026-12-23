@@ -68,6 +68,8 @@ export interface BoxState {
 	margin: Sides<number | 'auto'>;
 	width?: CssWidth;
 	maxWidth?: number;
+	/** `box-sizing: border-box`: the widths count the padding and the borders. */
+	borderBox?: boolean;
 	height?: number;
 	valign?: 'top' | 'middle' | 'bottom';
 	collapse: boolean;
@@ -254,6 +256,9 @@ export function computeStyle(
 					const width = cssWidth(value, size);
 					if (width) box.width = width;
 				}
+				break;
+			case 'box-sizing':
+				box.borderBox = lower === 'border-box';
 				break;
 			case 'max-width': {
 				const points = length(value);

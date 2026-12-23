@@ -2,12 +2,12 @@
 // fixed cell widths (`width`, percentages), then content widths, spans shared across their
 // columns, and the room left shared out in proportion.
 
-import type { EmailBlock, EmailTableCell } from './html-blocks';
+import type { EmailTable, EmailTableCell } from './html-blocks';
 import { htmlTableGrid, type HtmlGrid } from '../text/html-table-grid';
 import type { LayoutContext } from './layout-blocks';
 import { horizontalFrame, intrinsic, type Intrinsic } from './layout-intrinsic';
 
-export type Table = Extract<EmailBlock, { kind: 'table' }>;
+export type Table = EmailTable;
 
 const MAX_COLUMNS = 100;
 
@@ -92,8 +92,16 @@ export function columnWidths(
 export function tableBox(table: Table, layout: Grid, context: LayoutContext): Intrinsic {
 	const { min, max, fixed } = columnWidths(table, layout, context, undefined);
 	const frame = horizontalFrame(table.style, false) + table.cellSpacing * (layout.columns + 1);
-	const sumMin = min.reduce((sum, value, at) => sum + Math.max(value, fixed[at] ?? 0), 0) + frame;
-	const sumMax = max.reduce((sum, value, at) => sum + (fixed[at] ?? value), 0) + frame;
+	const { boxes } = table;
+	const gaps = boxes ? boxes.gap * (layout.columns - 1) : 0;
+	// A row that wraps can be as narrow as its widest box.
+	const sumMin =
+		min.reduce(
+			(sum, value, at) =>
+				boxes?.wrap ? Math.max(sum, value) : sum + Math.max(value, fixed[at] ?? 0),
+			boxes?.wrap ? 0 : gaps,
+		) + frame;
+	const sumMax = max.reduce((sum, value, at) => sum + (fixed[at] ?? value), gaps) + frame;
 	const own = table.style.width;
 	if (own && 'pt' in own) {
 		const width = Math.max(own.pt, sumMin);

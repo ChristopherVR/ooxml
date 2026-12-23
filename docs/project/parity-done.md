@@ -362,6 +362,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Wingdings, Wingdings 2, Wingdings 3 and Webdings. The dingbat mappings use the published
       WG2 N4384 source references. Word exposes these through Insert > Symbol > More Symbols.
 
+- [x] **P2** E-mail to PDF breaks a flex row that wraps (`flex-wrap`) into lines, with its row and
+      column gaps, its items growing into the room left on each line up to their `max-width`, and
+      `justify-content` applied to every line (`email/layout-wrap.ts`). Boxes set side by side with
+      `display: inline-block`, such as the columns of a mail that stack on a phone, print as columns
+      and go on to a next line when the page is full (`email/html-columns.ts`); a box alone, buttons
+      without a width, and sized boxes of plain text with other text beside them stay in the line.
+      An ordinary RTF body keeps the borders of its
+      paragraphs (those with the same borders share a frame) and of its table rows, which its cells
+      take unless they have their own. Not compared with a browser or with Outlook. Evidence (not
+      native): `src/core/email/pdf-layout-wrap.test.ts`, `src/core/email/rtf-border.test.ts`.
+
 ## Excel
 
 - [x] **P2** R1C1 reference style is available in File > Options > Formulas. The editor

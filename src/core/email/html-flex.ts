@@ -1,18 +1,16 @@
 // A flex container of a mail body (`display: flex`, in a row) as a one-row table: each item a
-// cell with its own background, borders, padding and width (`width` or `flex-basis`), the gap as
-// empty cells between them, `align-items` as the cells' vertical alignment and `justify-content`
-// or `flex-grow` deciding whether the row fills its column. A column direction is left to the
-// block flow, and a wrapping row is printed on one line.
+// cell with its own background, borders, padding and width (`flex-basis` or `width`) and
+// `align-items` as its vertical alignment. The layout, which knows how many fit on a line, sets
+// their gap and the room `justify-content` or `flex-grow` shares. A column direction is left to
+// the block flow.
 
 import { computeStyle, type BoxState, type TextState } from './computed-style';
 import { cssLength, cssTokens, cssWidth, type CssWidth } from './css-values';
-import type { EmailBlock, EmailTableCell } from './html-blocks';
-import { boxStyle, spacing, type FlowContext } from './html-flow-style';
+import type { EmailBlock, EmailBoxRow, EmailTableCell } from './html-blocks';
+import { boxRow, boxStyle, contentWidth, spacing, type FlowContext } from './html-flow-style';
 import { elementDeclarations, type Declarations } from './html-style';
-import { EMAIL_TABLE_LIMITS } from './html-table';
+import { EMAIL_TABLE_LIMITS, type BlocksOf } from './html-table';
 import type { HtmlNode } from './html-tree';
-
-type BlocksOf = (nodes: readonly HtmlNode[], text: TextState, context: FlowContext) => EmailBlock[];
 
 /** The value of the last declaration of `name`, lower case. */
 const last = (declarations: Declarations, name: string) => {
@@ -24,6 +22,8 @@ const last = (declarations: Declarations, name: string) => {
 interface FlexItem {
 	grow: number;
 	basis?: CssWidth;
+	/** The basis is 0 (`flex: 1`): on a line of its own the item takes only what it must. */
+	zero?: boolean;
 }
 
 /** `flex`, `flex-grow` and `flex-basis` of an item, in cascade order. */
@@ -42,6 +42,7 @@ function flexItem(declarations: Declarations, size: number): FlexItem {
 			const basis = tokens.length > 1 ? cssWidth(tokens.at(-1), size) : undefined;
 			if (basis) item.basis = basis;
 			else delete item.basis;
+			item.zero = !basis && /^[\d.]/.test(value) && !/(?:auto|content)$/.test(value);
 		}
 	}
 	return item;
@@ -58,7 +59,7 @@ const VALIGN: Readonly<Record<string, EmailTableCell['valign']>> = {
 export function flexBlock(
 	node: Extract<HtmlNode, object>,
 	text: TextState,
-	box: BoxState,
+	container: BoxState,
 	context: FlowContext,
 	blocksOf: BlocksOf,
 ): EmailBlock | undefined {
@@ -67,38 +68,41 @@ export function flexBlock(
 	const direction =
 		last(declarations, 'flex-direction') ?? flow.find((t) => t.includes('row')) ?? '';
 	if (direction.startsWith('column')) return undefined;
-	if ((last(declarations, 'flex-wrap') ?? flow.join(' ')).includes('wrap'))
-		context.simplified.add('Flex rows are printed on one line.');
+	const wrapping = last(declarations, 'flex-wrap') ?? flow.find((t) => t.includes('wrap'));
+	const wraps = /^wrap(?:-reverse)?$/.test(wrapping ?? '');
 	if (context.tables >= EMAIL_TABLE_LIMITS.maxDepth || context.cells >= EMAIL_TABLE_LIMITS.maxCells)
 		return undefined;
 	const justify = last(declarations, 'justify-content') ?? '';
 	const alignItems = last(declarations, 'align-items') ?? '';
 	let gap = 0;
-	for (const [name, value] of declarations)
-		if (name === 'gap' || name === 'column-gap') {
-			const tokens = cssTokens(value);
-			const points = cssLength(name === 'gap' ? (tokens[1] ?? tokens[0]) : tokens[0], text.size);
-			if (points !== undefined) gap = Math.min(Math.max(points, 0), 200);
-		}
+	let rowGap = 0;
+	for (const [name, value] of declarations) {
+		const property = /^(row-|column-)?gap$/.exec(name);
+		if (!property) continue;
+		const tokens = cssTokens(value);
+		const points = (token: string | undefined, before: number) =>
+			Math.min(Math.max(cssLength(token, text.size) ?? before, 0), 200);
+		if (property[1] !== 'column-') rowGap = points(tokens[0], rowGap);
+		if (property[1] !== 'row-')
+			gap = points(property[1] ? tokens[0] : (tokens[1] ?? tokens[0]), gap);
+	}
+	const boxes: EmailBoxRow = { gap, rowGap };
+	const spread = /^space-(between|around|evenly)$/.exec(justify)?.[1];
+	if (spread) boxes.spread = spread as NonNullable<EmailBoxRow['spread']>;
+	if (wraps) boxes.wrap = wrapping === 'wrap' ? 'down' : 'up';
+	const most = wraps
+		? Infinity
+		: EMAIL_TABLE_LIMITS[gap || spread ? 'maxSpacedColumns' : 'maxColumns'] - 1;
 	const cells: EmailTableCell[] = [];
-	/** The empty cells between items: the gap, and the room `justify-content` spreads. */
-	const spacers: EmailTableCell[] = [];
-	const spacer = (): EmailTableCell => {
-		const cell: EmailTableCell = { blocks: [], colSpan: 1, style: {}, valign: 'top' };
-		if (gap > 0) cell.style.width = { pt: gap };
-		spacers.push(cell);
-		return cell;
-	};
-	let grows = false;
-	const spread = /^space-(between|around|evenly)$/.test(justify);
-	const add = (cell: EmailTableCell) => {
-		if (cells.length && (gap > 0 || spread)) cells.push(spacer());
-		cells.push(cell);
-	};
 	let loose: HtmlNode[] = [];
 	const addLoose = () => {
 		if (loose.some((part) => typeof part !== 'string' || part.trim()))
-			add({ blocks: blocksOf(loose, text, context), colSpan: 1, style: {}, valign: 'top' });
+			cells.push({
+				blocks: blocksOf(loose, text, context),
+				colSpan: 1,
+				style: {},
+				valign: 'top',
+			});
 		loose = [];
 	};
 	context.tables++;
@@ -112,28 +116,31 @@ export function flexBlock(
 			const own = elementDeclarations(child, context.sheet);
 			const styled = computeStyle(own, text);
 			if (styled.box.hidden) continue;
-			if (
-				cells.length >= EMAIL_TABLE_LIMITS.maxColumns - 1 ||
-				context.cells >= EMAIL_TABLE_LIMITS.maxCells
-			) {
+			if (cells.length >= most || context.cells >= EMAIL_TABLE_LIMITS.maxCells) {
 				// Past the bounds, the rest joins the last item.
 				cells.at(-1)?.blocks.push(...blocksOf([child], text, context));
 				continue;
 			}
 			context.cells++;
 			const item = flexItem(own, styled.text.size);
-			if (item.grow > 0) grows = true;
 			const self = last(own, 'align-self');
 			const valign = VALIGN[self && self !== 'auto' ? self : alignItems] ?? 'top';
 			if (child.name === 'img' || child.name === 'table') {
-				add({ blocks: blocksOf([child], text, context), colSpan: 1, style: {}, valign });
+				cells.push({
+					blocks: blocksOf([child], text, context),
+					colSpan: 1,
+					style: {},
+					valign,
+				});
 				continue;
 			}
 			const childText = { ...styled.text };
 			if (child.name === 'a' && child.attrs.get('href')) childText.href = child.attrs.get('href')!;
 			const style = boxStyle(styled.box, childText) ?? {};
-			const width = styled.box.width ?? item.basis;
-			add({
+			const box = styled.box;
+			const width = wraps && item.zero ? { pt: 0 } : (item.basis ?? box.width);
+			const least = cssLength(last(own, 'min-width'), styled.text.size) ?? 0;
+			cells.push({
 				blocks: blocksOf(child.children, childText, context),
 				colSpan: 1,
 				style: {
@@ -141,10 +148,13 @@ export function flexBlock(
 					...(style.backgroundImage && { backgroundImage: style.backgroundImage }),
 					...(style.borders && { borders: style.borders }),
 					...(style.padding && { padding: style.padding }),
-					...(width && { width }),
+					...(width && {
+						width: 'pt' in width ? { pt: contentWidth(box, Math.max(width.pt, least)) } : width,
+					}),
+					...(wraps && box.maxWidth && { maxWidth: contentWidth(box, box.maxWidth) }),
 				},
 				valign,
-				...(styled.box.height && { height: styled.box.height }),
+				...(box.height && { height: box.height }),
 				...(item.grow > 0 && { grow: Math.min(item.grow, 1000) }),
 			});
 		}
@@ -152,40 +162,8 @@ export function flexBlock(
 	} finally {
 		context.tables--;
 	}
-	if (spread && !grows && cells.length) {
-		// The free room goes between the items (and around them), not into them.
-		for (const cell of spacers) cell.grow = 2;
-		if (justify !== 'space-between') {
-			const edge = justify === 'space-around' ? 1 : 2;
-			const first = spacer();
-			const end = spacer();
-			first.grow = end.grow = edge;
-			delete first.style.width;
-			delete end.style.width;
-			cells.unshift(first);
-			cells.push(end);
-		}
-	}
-	const rtl = text.direction === 'rtl';
-	const fill = grows || spread || justify === 'stretch';
-	const align = /^(center)$/.test(justify)
-		? 'center'
-		: /^(flex-end|end)$/.test(justify)
-			? rtl
-				? 'left'
-				: 'right'
-			: justify === 'right' || (rtl && justify !== 'left')
-				? 'right'
-				: undefined;
-	const row: EmailBlock = {
-		kind: 'table',
-		rows: [{ cells }],
-		style: { ...(fill && { width: { percent: 100 } }), ...(align && { align }) },
-		cellSpacing: 0,
-		collapse: false,
-		...(rtl && { rtl: true }),
-	};
-	const outer = boxStyle(box, text);
-	if (!outer) return { ...row, ...spacing(box) };
-	return { kind: 'box', blocks: [row], style: outer, ...spacing(box) };
+	const row = boxRow(cells, boxes, justify, text);
+	const outer = boxStyle(container, text);
+	if (!outer) return { ...row, ...spacing(container) };
+	return { kind: 'box', blocks: [row], style: outer, ...spacing(container) };
 }

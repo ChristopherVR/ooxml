@@ -32,6 +32,7 @@ export {
 	type EmailBackgroundImage,
 	type EmailBlockSpacing,
 	type EmailBorder,
+	type EmailBoxRow,
 	type EmailBoxStyle,
 	type EmailHtmlFlow,
 	type EmailHtmlOptions,

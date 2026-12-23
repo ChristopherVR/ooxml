@@ -23,8 +23,8 @@ const { bytes: pdf, report, attachments } = await exportEmailPdf(message, { pdfA
   bodies, attachments and embedded messages. Compressed RTF ([MS-OXRTFCP]) is decompressed and
   its CRC checked; HTML encapsulated in RTF ([MS-OXRTFEX] `\fromhtml1`) is recovered, and other
   RTF gives its plain text and its formatting as simple HTML (`htmlSource: 'rtf'`): paragraphs
-  with their alignment, indents and spacing, runs with their weight, slant, underline, strike,
-  size, colour, shading and font, tables with their column widths, cell borders, shading,
+  with their alignment, indents, spacing and borders, runs with their weight, slant, underline, strike,
+  size, colour, shading and font, tables with their column widths, row and cell borders, shading,
   vertical alignment and merged cells, and PNG and JPEG pictures. Files attached within RTF text
   stand where the text places them: a picture itself, any other file by its name. An
   appointment, meeting request, answer or cancellation (`IPM.Appointment`,
@@ -133,7 +133,13 @@ An HTML body is laid out the way a browser prints it, in outline:
   item with its background, borders, padding and width (`width` or `flex-basis`), `gap` between
   them, `align-items` / `align-self` as vertical alignment, `flex-grow` sharing the room left,
   and `justify-content` packing the items to the start, centre or end or spreading the room
-  between them. A column direction flows as blocks.
+  between them. With `flex-wrap`, items that do not fit go on to a next line, and each line shares
+  its own room. A column direction flows as blocks.
+- **Columns of inline blocks.** Boxes side by side with `display: inline-block` or `inline-table`
+  (the columns of a mail that stack on a phone) are laid out in lines like a wrapping flex row, with
+  `text-align` placing each line and `vertical-align` each box; a space between them in the markup
+  is a space on the page. A box alone, boxes of plain text without a width (buttons), and sized
+  boxes of plain text beside other text stay in the line of text.
 - **Tables.** Rows and cells with `colspan` and `rowspan` (a spanning cell is drawn once over the
   rows it spans, which grow to hold it; a span never crosses its row group, and `rowspan="0"`
   runs to the group's end), cell padding and spacing, borders (separate or collapsed), table,
@@ -250,9 +256,8 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
 
 ## What is not supported
 
-- CSS layout beyond the above: grid (printed as one block under another), a wrapping flex row
-  (printed on one line), `inline-block` boxes side by side, text wrapping inside a decorated box
-  next to a float (the whole box is narrowed instead), absolute positioning, columns,
+- CSS layout beyond the above: grid (printed as one block under another), the margins of flex
+  items, text wrapping inside a decorated box next to a float (the whole box is narrowed instead), absolute positioning, columns,
   `line-height`, `letter-spacing`, rounded corners and shadows are not applied. Background
   pictures on the web are not printed; their colour is.
 - Arabic marks (harakat) keep the place their glyph gives them (the font's mark positioning is not
@@ -264,8 +269,7 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG and the first frame
   of a GIF. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
-- Of an ordinary RTF body (not encapsulated HTML), borders of whole rows and of paragraphs,
-  a table within a cell (its text is kept, not its columns), lists' numbering beyond their text and
+- Of an ordinary RTF body (not encapsulated HTML), a table within a cell (its text is kept, not its columns), lists' numbering beyond their text and
   drawings are not kept. Metafile and bitmap pictures are replaced by a note in the text. An
   object is shown only by the picture stored for it.
 - `.msg` OLE object attachments are named on the page but not extracted. S/MIME signatures are not

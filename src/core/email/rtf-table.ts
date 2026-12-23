@@ -2,10 +2,11 @@
 // cells' right edges, borders, shading and merging, and the edges of all rows make the columns a
 // cell spans.
 
+import { RTF_SIDE_NAMES, RtfBorder, type RtfSide } from './rtf-border';
+
 const MAX_GRID = 100;
 /** Edges closer than this (twips) are one column edge. */
 const SNAP = 15;
-const SIDES = ['top', 'left', 'bottom', 'right'];
 const BLANK = /^(?:<p[^>]*>&nbsp;<\/p>)*$/;
 
 const points = (twips: number) => `${Math.round(twips / 2) / 10}pt`;
@@ -15,6 +16,9 @@ interface CellFormat {
 	right: number;
 	/** One value for each CSS property, however often the row sets it. */
 	css: Map<string, string>;
+	/** The sides the cell gives a line or none; the row's borders (`\trbrdr`) are for the others. */
+	own: Set<string>;
+	row: ReadonlyMap<string, RtfBorder>;
 	/** `\clmgf` or `\clmrg`, and `\clvmgf` or `\clvmrg`: the first cell of a merge, or one after it. */
 	across?: 'first' | 'next';
 	down?: 'first' | 'next';
@@ -25,28 +29,27 @@ export interface RtfCell {
 	format?: CellFormat | undefined;
 }
 
-interface Border {
-	style?: string;
-	width: number;
-	color: string;
-}
-
 /** The cell definitions of one row, read from the control words before its text. */
 export class RtfRowFormat {
 	readonly cells: CellFormat[] = [];
 	#left = 0;
 	#merge: Pick<CellFormat, 'across' | 'down'> = {};
 	#css = new Map<string, string>();
-	#borders: (Border | undefined)[] = [];
-	#border: Border | undefined;
+	/** By their letter, those of the row with `h` and `v` for the lines between its cells. */
+	#borders = new Map<string, RtfBorder>();
+	readonly #row = new Map<string, RtfBorder>();
+	#border: RtfBorder | undefined;
 	/** Take in a control word; false when it does not define a cell. */
 	apply(word: string, value: number | undefined, color: string | undefined): boolean {
-		const side = /^clbrdr([tlbr])$/.exec(word)?.[1];
+		const side = /^(cl|tr)brdr([tlbrhv])$/.exec(word);
 		if (side) {
-			this.#border = { width: 0.5, color: '#000000' };
-			this.#borders['tlbr'.indexOf(side)] = this.#border;
-		} else if (/^(?:tr|pg)?brdr(?:[tlbrhv]|btw|bar)$/.test(word)) this.#border = undefined;
-		else if (word === 'trleft') this.#left = value ?? 0;
+			this.#border = new RtfBorder();
+			(side[1] === 'cl' ? this.#borders : this.#row).set(side[2]!, this.#border);
+		} else if (/^(?:(?:pg)?brdr(?:[tlbr]|btw|bar)|chbrdr|box)$/.test(word)) {
+			// A paragraph's border: what describes it is not the cell's.
+			this.#border = undefined;
+			return false;
+		} else if (word === 'trleft') this.#left = value ?? 0;
 		else if (word === 'clmgf' || word === 'clmrg')
 			this.#merge.across = word === 'clmgf' ? 'first' : 'next';
 		else if (word === 'clvmgf' || word === 'clvmrg')
@@ -58,27 +61,22 @@ export class RtfRowFormat {
 				'vertical-align',
 				{ t: 'top', c: 'middle', b: 'bottom' }[word.slice(-1)] ?? 'top',
 			);
-		else if (this.#border && word === 'brdrw')
-			this.#border.width = Math.min(Math.max(value ?? 0, 0), 255) / 20;
-		else if (this.#border && word === 'brdrcf') this.#border.color = color ?? '#000000';
-		else if (this.#border && /^brdr/.test(word))
-			this.#border.style =
-				{ brdrdb: 'double', brdrdot: 'dotted', brdrnone: 'none', brdrnil: 'none' }[word] ??
-				(word.startsWith('brdrdash') ? 'dashed' : 'solid');
-		else return false;
+		else return this.#border?.apply(word, value, color) ?? false;
 		return true;
 	}
 	cellx(right: number): void {
 		const css = this.#css;
-		this.#borders.forEach((border, side) => {
-			if (border?.style && border.style !== 'none' && border.width)
-				css.set(`border-${SIDES[side]}`, `${border.width}pt ${border.style} ${border.color}`);
-		});
+		const own = new Set<string>();
+		for (const [side, name] of RTF_SIDE_NAMES) {
+			const border = this.#borders.get(side);
+			if (border?.style) own.add(side);
+			if (border?.css) css.set(`border-${name}`, border.css);
+		}
 		const left = this.cells.at(-1)?.right ?? this.#left;
-		this.cells.push({ left, right, css, ...this.#merge });
+		this.cells.push({ left, right, css, own, row: this.#row, ...this.#merge });
 		this.#merge = {};
 		this.#css = new Map();
-		this.#borders = [];
+		this.#borders = new Map();
 		this.#border = undefined;
 	}
 }
@@ -97,9 +95,29 @@ function columnEdges(rows: readonly (readonly RtfCell[])[]): number[] {
 	return edges.length > MAX_GRID ? [] : edges;
 }
 
+/** Give the cells the borders of their rows: the outer ones at the table's edge, else the inner. */
+function rowBorders(rows: readonly (readonly RtfCell[])[]): void {
+	rows.forEach((row, index) =>
+		row.forEach(({ format }, column) => {
+			if (!format?.row.size) return;
+			const from: Record<RtfSide, string> = {
+				t: index ? 'h' : 't',
+				r: column < row.length - 1 ? 'v' : 'r',
+				b: index < rows.length - 1 ? 'h' : 'b',
+				l: column ? 'v' : 'l',
+			};
+			for (const [side, name] of RTF_SIDE_NAMES) {
+				const css = format.own.has(side) ? undefined : format.row.get(from[side])?.css;
+				if (css) format.css.set(`border-${name}`, css);
+			}
+		}),
+	);
+}
+
 /** The rows as an HTML table; the text of a cell merged into another joins it. */
 export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 	if (!rows.length) return '';
+	rowBorders(rows);
 	const edges = columnEdges(rows);
 	const column = (at: number) => {
 		const next = edges.findIndex((edge) => edge > at);
@@ -145,7 +163,8 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 		let at = 0;
 		for (const cell of merged) {
 			const { format } = cell;
-			if (format && SIDES.some((side) => format.css.has(`border-${side}`))) bordered = true;
+			if (format && RTF_SIDE_NAMES.some(([, name]) => format.css.has(`border-${name}`)))
+				bordered = true;
 			if (!format || !edges.length || cell.right <= format.left) {
 				placed.push(cell);
 				continue;

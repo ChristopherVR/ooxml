@@ -2,10 +2,13 @@
 // and the width it takes unwrapped, memoised per block. And the width a fixed-width layout asks
 // for, which the printer scales down to the page as a browser does when printing.
 
-import type { EmailBlock, EmailBoxStyle } from './html-blocks';
+import type { EmailBlock } from './html-blocks';
+import { horizontalFrame } from './html-flow-style';
 import { paragraphItems, type LayoutContext } from './layout-blocks';
 import { floatOf } from './layout-float';
 import { INDENT } from './layout-text';
+
+export { horizontalFrame } from './html-flow-style';
 
 export interface Intrinsic {
 	min: number;
@@ -13,18 +16,6 @@ export interface Intrinsic {
 }
 
 const memo = new WeakMap<EmailBlock, Intrinsic>();
-
-/** The horizontal padding, borders and margins of a box style. */
-export function horizontalFrame(style: EmailBoxStyle, margins = true): number {
-	const [, padRight = 0, , padLeft = 0] = style.padding ?? [];
-	const borders = (style.borders?.[1]?.width ?? 0) + (style.borders?.[3]?.width ?? 0);
-	return (
-		padLeft +
-		padRight +
-		borders +
-		(margins ? (style.marginLeft ?? 0) + (style.marginRight ?? 0) : 0)
-	);
-}
 
 /** The min and max content widths of `blocks`. */
 export function intrinsic(
@@ -115,11 +106,14 @@ export function requiredWidth(blocks: readonly EmailBlock[], depth = 0): number 
 			const own = block.style.width;
 			let columns = 0;
 			for (const row of block.rows) {
-				let sum = 0;
+				const { gap = 0, wrap } = block.boxes ?? {};
+				let sum = wrap ? 0 : gap * (row.cells.length - 1);
 				for (const cell of row.cells) {
 					const fixed = cell.style.width && 'pt' in cell.style.width ? cell.style.width.pt : 0;
 					const inner = Math.max(fixed, requiredWidth(cell.blocks, depth + 1));
-					sum += inner ? inner + horizontalFrame(cell.style) : 0;
+					const item = inner ? inner + horizontalFrame(cell.style) : 0;
+					// The boxes of a wrapping row need not fit side by side.
+					sum = wrap ? Math.max(sum, item) : sum + item;
 				}
 				columns = Math.max(columns, sum);
 			}

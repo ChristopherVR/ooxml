@@ -84,7 +84,7 @@ describe('rtfBody', () => {
 		expect(tables.match(/<table>/g)).toHaveLength(2);
 		const open = String.raw`{\rtf1\ansi\trowd\cellx900 last}`;
 		expect(rtfBody(bytes(open)).html).toContain(
-			'<td style="width:45pt"><p style="margin:0">last</p></td>',
+			'<td style="width:45pt"><p style="margin:0 0 0">last</p></td>',
 		);
 	});
 

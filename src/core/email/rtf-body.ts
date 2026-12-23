@@ -6,14 +6,8 @@
 import { parseRtf, type RtfGroup, type RtfToken } from '../docx/load/rtf-syntax';
 import { codePageLabel } from './charsets';
 import { RtfPictures } from './rtf-picture';
-import {
-	rtfParagraphCss,
-	rtfRunCss,
-	RtfHtmlOut,
-	RtfStyles,
-	type RtfParagraph,
-	type RtfRun,
-} from './rtf-html';
+import { rtfRunCss, RtfHtmlOut, RtfStyles, type RtfRun } from './rtf-html';
+import type { RtfParagraph } from './rtf-paragraph';
 import { trimEndOf } from './trim';
 
 /** Font charsets (`\fcharsetN`) to Windows code pages. */
@@ -142,15 +136,15 @@ class Writer {
 		this.flush();
 		this.html?.markup(html);
 	}
-	paragraph(css: string): void {
+	paragraph(para: RtfParagraph): void {
 		this.flush();
 		this.#parts.push('\n');
-		this.html?.paragraph(css);
+		this.html?.paragraph(para);
 	}
-	table(word: 'trowd' | 'cell' | 'row', css: string): void {
+	table(word: 'trowd' | 'cell' | 'row', para: RtfParagraph): void {
 		this.flush();
 		if (word !== 'trowd') this.#parts.push(word === 'cell' ? '\t' : '\n');
-		this.html?.[word](css);
+		this.html?.[word](para);
 	}
 	flush(): void {
 		if (!this.#bytes.length) return;
@@ -261,7 +255,7 @@ export function readRtfBody(bytes: Uint8Array, attached: readonly RtfPlacedFile[
 		omitted.push(
 			'Drawings and embedded objects in the RTF body are not shown, or only by their picture.',
 		);
-	return { text, html: html.result('margin:0'), ...(omitted.length && { omitted }) };
+	return { text, html: html.result(), ...(omitted.length && { omitted }) };
 }
 
 function walk(
@@ -331,19 +325,19 @@ function walk(
 			case 'page':
 				if (state.suppress) break;
 				if (mode === 'html') writer.text('\r\n');
-				else writer.paragraph(formatting ? rtfParagraphCss(state.para) : '');
+				else writer.paragraph(state.para);
 				break;
 			case 'trowd':
 			case 'cell':
 			case 'row':
-				if (!state.suppress && mode === 'rtf') writer.table(item.word, rtfParagraphCss(state.para));
+				if (!state.suppress && mode === 'rtf') writer.table(item.word, state.para);
 				break;
 			// The cells of a table within a cell are not laid out: their text follows on.
 			case 'nestcell':
 				if (!state.suppress) writer.text('\t', css());
 				break;
 			case 'nestrow':
-				if (!state.suppress && mode === 'rtf') writer.paragraph(rtfParagraphCss(state.para));
+				if (!state.suppress && mode === 'rtf') writer.paragraph(state.para);
 				break;
 			case 'objattph': {
 				const attached = writer.attached[writer.placeholder++];
