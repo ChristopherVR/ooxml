@@ -251,7 +251,7 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
 	const { loadGeneration, fileGeneration, revision } = core;
 	const { state } = core.view;
-	const before = { doc: state.doc, comments: core.model.comments, revision };
+	const open = { doc: state.doc, model: core.model, revision };
 	const presence = session.awareness.getLocalState();
 	const stack = docxCollaborationStack();
 	const started = stack.wordRoomStarted(session);
@@ -264,7 +264,7 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 		if (!started && stack.wordRoomStarted(session)) core.keep(stack.wordRoomContents(session));
 		throw error;
 	}
-	if (!core.collab.yjs!.created) stack.reportReplacedChanges(core, before);
+	if (!core.collab.yjs!.created) stack.reportReplacedChanges(core, open);
 }
 
 function bindRoom(

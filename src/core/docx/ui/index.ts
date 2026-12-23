@@ -19,6 +19,7 @@ export {
 export * from './yjs-collaboration';
 export * from './yjs-media';
 export * from './yjs-room-contents';
+export * from './same-writing';
 export * from './yjs-comments';
 export * from './yjs-presence';
 export * from './defined';

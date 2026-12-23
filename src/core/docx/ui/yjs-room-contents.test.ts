@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { wordRoomContents, wordRoomHasAll, wordRoomStarted } from './yjs-room-contents';
+import { Schema } from 'prosemirror-model';
+import { markSpecs } from './schema-marks';
+import { asFromRoom, wordRoomContents, wordRoomHasAll, wordRoomStarted } from './yjs-room-contents';
 
 const roomWith = (update?: Uint8Array) => {
 	const doc = new Y.Doc();
@@ -53,4 +55,22 @@ it('says whether somebody put a document in a room', () => {
 	expect(wordRoomStarted(room)).toBe(false);
 	room.doc.getMap('docx:identity').set('documentId', 'x');
 	expect(wordRoomStarted(room)).toBe(true);
+});
+
+it('gives a document back as a room does that starts with it', () => {
+	const schema = new Schema({
+		nodes: {
+			doc: { content: 'paragraph+', attrs: { pageColor: { default: null } } },
+			paragraph: { content: 'text*' },
+			text: {},
+		},
+		marks: markSpecs,
+	});
+	const doc = schema.node('doc', { pageColor: 'FF0000' }, [
+		schema.node('paragraph', null, schema.text('one')),
+	]);
+	const comment = { id: 'c', author: 'Ada', text: 'x', resolved: true };
+	const read = asFromRoom(doc, [comment]);
+	expect(read.doc.toJSON()).toEqual(doc.toJSON());
+	expect(read.comments).toEqual([comment]);
 });
