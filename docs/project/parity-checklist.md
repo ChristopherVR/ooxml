@@ -1482,8 +1482,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       sets the letters along a path.
 
 - [ ] **P2** Signing: no `ValidSigLnImg`/`InvalidSigLnImg` pictures (unverified how Word draws the signed
-      line), no XAdES-T timestamps or ECDSA keys, signature lines in headers and footers are not
-      offered by Sign, and the suite has no certificate import of its own.
+      line), no XAdES-T timestamps, ECDSA keys on P-256 and P-384 only, signature lines in headers
+      and footers are not offered by Sign, and the suite has no certificate import of its own. The
+      Node verifier asks no OCSP responder about an ECDSA certificate (`pptx/signature-node/ocsp.ts`
+      builds the request with RSA certificates only).
 
 - [ ] **P1** Insert still needs stock models, other model formats, interactive 3D controls,
       Create New and link-to-file.

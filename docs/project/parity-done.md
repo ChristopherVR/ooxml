@@ -3523,6 +3523,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `buildingBlocksStore` (IndexedDB per profile in the suite) next to the document's
       (`opc/signature/sign/`, 2026-11-27).
 
+- [x] **P2** A host's signing key may be ECDSA on P-256 or P-384 as well as RSA
+      (`ecdsa-sha256`, `ecdsa-sha384`), and signatures made with such keys are verified in every
+      product, where they used to read as unsupported. The kind of key comes from the certificate,
+      never from the method the file names (`opc/signature/verify/ecdsa.test.ts`,
+      `opc/signature/sign/sign-package-ecdsa.test.ts`). Checked against OpenSSL and Web Crypto
+      values; not opened in Office.
+
 - [x] **P1** Insert group order, command placement and label fit at 1600px and 1280px match Word
       in all six bindings (`e2e/docx/ribbon-insert-order.spec.ts`, 2026-11-27).
 

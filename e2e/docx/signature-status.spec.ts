@@ -33,7 +33,7 @@ const unsupported = () =>
 				name,
 				xml.replace(
 					/(SignatureMethod Algorithm=")[^"]+"/u,
-					'$1http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256"',
+					'$1http://www.w3.org/2009/xmldsig11#dsa-sha256"',
 				),
 			);
 		}

@@ -43,7 +43,7 @@ export const unsupportedMethod = (signed: Uint8Array): Promise<Uint8Array> =>
 				path,
 				xml.replace(
 					/(<(?:\w+:)?SignatureMethod Algorithm=")[^"]+"/u,
-					'$1http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256"',
+					'$1http://www.w3.org/2009/xmldsig11#dsa-sha256"',
 				),
 			);
 		}

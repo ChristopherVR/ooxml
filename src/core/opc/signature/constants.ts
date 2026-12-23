@@ -40,6 +40,10 @@ export const INCLUSIVE_C14N_WITH_COMMENTS = `${INCLUSIVE_C14N}#WithComments`;
 export const EXCLUSIVE_C14N = 'http://www.w3.org/2001/10/xml-exc-c14n#';
 export const EXCLUSIVE_C14N_WITH_COMMENTS = `${EXCLUSIVE_C14N}WithComments`;
 
+/** ECDSA signature methods of XML-DSig (RFC 6931, section 2.3.6). */
+export const ECDSA_SHA256 = 'http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256';
+export const ECDSA_SHA384 = 'http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384';
+
 /** Set of supported XML canonicalization transform algorithm URIs. */
 export const SUPPORTED_XML_CANON_TRANSFORMS = new Set<string>([
 	INCLUSIVE_C14N,

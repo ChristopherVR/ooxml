@@ -1,11 +1,13 @@
 /** Verification of `SignatureValue` over the canonical `SignedInfo`. Platform-neutral. */
 
 import { decodeBase64 } from '../../../digest/index';
+import { ECDSA_SHA256, ECDSA_SHA384 } from '../constants';
 import { canonicalize } from './c14n';
 import type { XmlSignature } from './document';
+import { verifyEcdsa } from './ecdsa';
 import { SIGNATURE_LIMITS } from './limits';
 import { verifyRsaPkcs1 } from './rsa';
-import { readCertificateBase64 } from './x509';
+import { readCertificateBase64, type CertificateFields } from './x509';
 
 /**
  * The outcome of checking `SignatureValue`. `canonicalSignedInfo` is exactly the text the signer
@@ -17,12 +19,29 @@ export type SignedInfoVerification =
 	| { status: 'verified'; canonicalSignedInfo: string; signerCertificate: string }
 	| { status: 'invalid' | 'not-checked' };
 
-const SIGNATURE_METHOD_TO_HASH: Readonly<Record<string, string>> = {
-	'http://www.w3.org/2000/09/xmldsig#rsa-sha1': 'SHA-1',
-	'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256': 'SHA-256',
-	'http://www.w3.org/2001/04/xmldsig-more#rsa-sha384': 'SHA-384',
-	'http://www.w3.org/2001/04/xmldsig-more#rsa-sha512': 'SHA-512',
-};
+type Verifier = (message: Uint8Array, signature: Uint8Array) => boolean;
+
+/** How a signature method checks with a certificate; undefined when its key is of another kind. */
+type SignatureMethod = (certificate: CertificateFields) => Verifier | undefined;
+
+const rsa =
+	(hash: string): SignatureMethod =>
+	({ rsaPublicKey: key }) =>
+		key && ((message, signature) => verifyRsaPkcs1(key, hash, message, signature));
+
+const ecdsa =
+	(hash: string): SignatureMethod =>
+	({ ecPublicKey: key }) =>
+		key && ((message, signature) => verifyEcdsa(key, hash, message, signature));
+
+const SIGNATURE_METHODS: ReadonlyMap<string, SignatureMethod> = new Map([
+	['http://www.w3.org/2000/09/xmldsig#rsa-sha1', rsa('SHA-1')],
+	['http://www.w3.org/2001/04/xmldsig-more#rsa-sha256', rsa('SHA-256')],
+	['http://www.w3.org/2001/04/xmldsig-more#rsa-sha384', rsa('SHA-384')],
+	['http://www.w3.org/2001/04/xmldsig-more#rsa-sha512', rsa('SHA-512')],
+	[ECDSA_SHA256, ecdsa('SHA-256')],
+	[ECDSA_SHA384, ecdsa('SHA-384')],
+]);
 
 /**
  * Verify `SignatureValue` over the canonical `SignedInfo`. The signer is whichever `KeyInfo`
@@ -31,12 +50,14 @@ const SIGNATURE_METHOD_TO_HASH: Readonly<Record<string, string>> = {
  * more remain untried is `not-checked`, not `invalid`.
  */
 export function verifySignedInfo(signature: XmlSignature): SignedInfoVerification {
-	const hash = SIGNATURE_METHOD_TO_HASH[signature.signatureMethod];
+	const method = SIGNATURE_METHODS.get(signature.signatureMethod);
+	// The method only selects among keys: what a key is, its certificate says.
 	const keys = signature.certificates.flatMap((certificate) => {
-		const key = readCertificateBase64(certificate)?.rsaPublicKey;
-		return key ? [{ certificate, key }] : [];
+		const fields = method && readCertificateBase64(certificate);
+		const verify = fields && method(fields);
+		return verify ? [{ certificate, verify }] : [];
 	});
-	if (!hash || keys.length === 0) return { status: 'not-checked' };
+	if (keys.length === 0) return { status: 'not-checked' };
 	const tried = keys.slice(0, SIGNATURE_LIMITS.maxCertificatesTried);
 	const signatureValue = decodeBase64(signature.signatureValueBase64);
 	if (!signatureValue || signatureValue.length === 0) return { status: 'invalid' };
@@ -47,7 +68,7 @@ export function verifySignedInfo(signature: XmlSignature): SignedInfoVerificatio
 		return { status: 'invalid' };
 	}
 	const message = new TextEncoder().encode(canonicalSignedInfo);
-	const signer = tried.find(({ key }) => verifyRsaPkcs1(key, hash, message, signatureValue));
+	const signer = tried.find(({ verify }) => verify(message, signatureValue));
 	if (signer)
 		return { status: 'verified', canonicalSignedInfo, signerCertificate: signer.certificate };
 	return { status: tried.length < keys.length ? 'not-checked' : 'invalid' };

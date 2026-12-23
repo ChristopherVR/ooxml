@@ -1,7 +1,8 @@
 // Signs an OPC package the way Office does (ECMA-376 Part 2 clause 13, W3C XML-DSig, XAdES-BES):
 // a `Manifest` of every part (relationship parts through the relationship transform, so a later
 // signature's origin relationship does not break this one), the Office object and the XAdES
-// signed properties, all protected by one RSA-SHA256 `SignedInfo` that the host's signer signs.
+// signed properties, all protected by one `SignedInfo` that the host's signer signs with its RSA or
+// ECDSA key.
 // Signatures already in the package are kept, so several people can sign one document.
 // DOM-free and platform-neutral: digests are synchronous, the signature is the host's.
 import type JSZip from 'jszip';
@@ -21,6 +22,8 @@ import { buildXml, decodeXmlBytes, parseXml } from '../../../xml/index';
 import {
 	DIGITAL_SIGNATURE_ORIGIN_REL_TYPE,
 	DIGITAL_SIGNATURE_REL_TYPE,
+	ECDSA_SHA256,
+	ECDSA_SHA384,
 	INCLUSIVE_C14N,
 	OPC_DIGITAL_SIGNATURE_NS,
 	OPC_RELATIONSHIP_TRANSFORM,
@@ -33,7 +36,7 @@ import { childElements, parseStrictXml } from '../verify/dom';
 import { verifySignedPackage } from '../verify/inspect';
 import { computeDigestBase64 } from '../verify/references';
 import { applyReferenceTransforms } from '../verify/transforms';
-import { readCertificate } from '../verify/x509';
+import { readCertificate, type CertificateFields } from '../verify/x509';
 import { isVerifiedSignatureState } from '../state';
 import type { PackageSigner } from './signer';
 import {
@@ -63,6 +66,13 @@ const sha256 = (bytes: Uint8Array) => computeDigestBase64(bytes, SHA256)!;
 const utf8 = (text: string) => new TextEncoder().encode(text);
 const storedItems = (zip: JSZip) => Object.keys(zip.files).filter((name) => !zip.files[name]!.dir);
 const isRels = (name: string) => /(^|\/)_rels\/[^/]*\.rels$/iu.test(name);
+
+/** The signature method for the key in the signer's certificate; undefined for any other key. */
+function signatureMethodFor(fields: CertificateFields | undefined): string | undefined {
+	if (fields?.rsaPublicKey) return RSA_SHA256;
+	const curve = fields?.ecPublicKey?.curve;
+	return curve && (curve === 'P-384' ? ECDSA_SHA384 : ECDSA_SHA256);
+}
 
 /** The origin part (existing or new) and the free name for this signature's part. */
 async function prepareOrigin(zip: JSZip): Promise<{ origin: string; signature: string }> {
@@ -194,7 +204,9 @@ export async function signPackage(
 ): Promise<Uint8Array> {
 	const certificate = await signer.certificate();
 	const fields = readCertificate(certificate);
-	if (!fields?.rsaPublicKey) throw new Error('The signing certificate is not an RSA certificate.');
+	const method = signatureMethodFor(fields);
+	if (!fields || !method)
+		throw new Error('The signing certificate has no RSA, ECDSA P-256 or ECDSA P-384 key.');
 	const zip = await openZip(bytes);
 	const { origin, signature } = await prepareOrigin(zip);
 	await registerSignature(zip, origin, signature);
@@ -222,7 +234,7 @@ export async function signPackage(
 	const context = parseStrictXml(`${open}${objects}</Signature>`);
 	const signedInfo =
 		`<SignedInfo><CanonicalizationMethod Algorithm="${INCLUSIVE_C14N}"/>` +
-		`<SignatureMethod Algorithm="${RSA_SHA256}"/>` +
+		`<SignatureMethod Algorithm="${method}"/>` +
 		objectReference(context, PACKAGE_OBJECT_ID, OBJECT_TYPE, false) +
 		objectReference(context, OFFICE_OBJECT_ID, OBJECT_TYPE, false) +
 		objectReference(context, SIGNED_PROPERTIES_ID, SIGNED_PROPERTIES_TYPE, true) +

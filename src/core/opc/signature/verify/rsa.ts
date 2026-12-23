@@ -7,6 +7,7 @@
  */
 
 import { digestSync } from '../../../digest/index';
+import { bytesToBigInt, modPow } from './integers';
 import type { RsaPublicKey } from './x509';
 
 /** DER `DigestInfo` prefixes (RFC 8017, section 9.2, note 1), with the NULL parameters. */
@@ -34,16 +35,6 @@ function withoutNullParameters(prefix: readonly number[]): number[] {
 	result.splice(result.length - 4, 2);
 	result[1]! -= 2;
 	result[3]! -= 2;
-	return result;
-}
-
-function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
-	let result = 1n;
-	let factor = base % modulus;
-	for (let rest = exponent; rest > 0n; rest >>= 1n) {
-		if (rest & 1n) result = (result * factor) % modulus;
-		factor = (factor * factor) % modulus;
-	}
 	return result;
 }
 
@@ -84,8 +75,7 @@ export function verifyRsaPkcs1(
 	const prefix = DIGEST_INFO_PREFIX[hash];
 	const digest = digestSync(hash, message);
 	if (!prefix || !digest || signature.length !== key.size) return false;
-	let value = 0n;
-	for (const byte of signature) value = (value << 8n) | BigInt(byte);
+	const value = bytesToBigInt(signature);
 	if (value >= key.modulus) return false;
 	const recovered = toBytes(modPow(value, key.exponent, key.modulus), key.size);
 	if (!recovered) return false;

@@ -1,10 +1,12 @@
 /**
  * The few X.509 certificate fields signature verification needs, read from DER (ITU-T X.690) with
- * no platform crypto: the RSA public key, the issuer and subject names, the serial number and the
+ * no platform crypto: the RSA or ECDSA public key, the issuer and subject names, the serial number and the
  * validity period. Anything this reader does not understand makes it return `undefined`.
  */
 
 import { decodeBase64 } from '../../../digest/index';
+import { readEcPublicKey, type EcPublicKey } from './ecdsa';
+import { bytesToBigInt } from './integers';
 import { SIGNATURE_LIMITS } from './limits';
 
 interface Tlv {
@@ -61,6 +63,7 @@ const BIT_STRING = 0x03;
 const OBJECT_IDENTIFIER = 0x06;
 
 const RSA_ENCRYPTION = '1.2.840.113549.1.1.1';
+const EC_PUBLIC_KEY = '1.2.840.10045.2.1';
 
 const NAME_ATTRIBUTES: Readonly<Record<string, string>> = {
 	'2.5.4.3': 'CN',
@@ -148,9 +151,6 @@ function magnitude(bytes: Uint8Array, value: Tlv): Uint8Array {
 const bitLength = (magnitude: Uint8Array): number =>
 	magnitude.length === 0 ? 0 : (magnitude.length - 1) * 8 + (32 - Math.clz32(magnitude[0]!));
 
-const toBigInt = (magnitude: Uint8Array): bigint =>
-	magnitude.length === 0 ? 0n : BigInt(`0x${hex(magnitude)}`);
-
 /** An RSA public key. */
 export interface RsaPublicKey {
 	modulus: bigint;
@@ -171,15 +171,28 @@ export interface CertificateFields {
 	 * 16384 bits and an exponent of at most 2^32.
 	 */
 	rsaPublicKey?: RsaPublicKey | undefined;
+	/** Set when the subject key is an ECDSA key on P-256 or P-384 and its point is on the curve. */
+	ecPublicKey?: EcPublicKey | undefined;
 }
 
-function rsaKey(bytes: Uint8Array, subjectPublicKeyInfo: Tlv): RsaPublicKey | undefined {
+type SubjectKey = Pick<CertificateFields, 'rsaPublicKey' | 'ecPublicKey'>;
+
+/** The subject key, of the kind its own algorithm identifier names. */
+function subjectKey(bytes: Uint8Array, subjectPublicKeyInfo: Tlv): SubjectKey {
 	const [algorithm, key] = children(bytes, expectTag(subjectPublicKeyInfo, SEQUENCE));
-	const [oid] = children(bytes, expectTag(algorithm, SEQUENCE));
-	if (objectIdentifier(bytes, expectTag(oid, OBJECT_IDENTIFIER)) !== RSA_ENCRYPTION)
-		return undefined;
+	const [oid, parameters] = children(bytes, expectTag(algorithm, SEQUENCE));
+	const type = objectIdentifier(bytes, expectTag(oid, OBJECT_IDENTIFIER));
+	if (type !== RSA_ENCRYPTION && type !== EC_PUBLIC_KEY) return {};
 	const bitString = expectTag(key, BIT_STRING);
-	if (bytes[bitString.start] !== 0) return undefined;
+	if (bytes[bitString.start] !== 0) return {};
+	if (type === RSA_ENCRYPTION) return { rsaPublicKey: rsaKey(bytes, bitString) };
+	// Only a named curve: a certificate that spells out its own curve is not read.
+	if (parameters?.tag !== OBJECT_IDENTIFIER) return {};
+	const point = bytes.subarray(bitString.start + 1, bitString.end);
+	return { ecPublicKey: readEcPublicKey(objectIdentifier(bytes, parameters), point) };
+}
+
+function rsaKey(bytes: Uint8Array, bitString: Tlv): RsaPublicKey | undefined {
 	const sequence = readTlv(bytes, bitString.start + 1, bitString.end);
 	const [modulusInteger, exponentInteger] = children(bytes, expectTag(sequence, SEQUENCE));
 	const modulus = magnitude(bytes, expectTag(modulusInteger, INTEGER));
@@ -193,9 +206,9 @@ function rsaKey(bytes: Uint8Array, subjectPublicKeyInfo: Tlv): RsaPublicKey | un
 		exponentBytes.length > 5
 	)
 		return undefined;
-	const exponent = toBigInt(exponentBytes);
+	const exponent = bytesToBigInt(exponentBytes);
 	if (exponent > SIGNATURE_LIMITS.maxRsaExponent) return undefined;
-	return { modulus: toBigInt(modulus), exponent, size: modulus.length };
+	return { modulus: bytesToBigInt(modulus), exponent, size: modulus.length };
 }
 
 /** Read the fields of a DER certificate, or `undefined` when it is not one this reader parses. */
@@ -213,7 +226,7 @@ export function readCertificate(der: Uint8Array): CertificateFields | undefined 
 			subject: distinguishedName(der, expectTag(subject, SEQUENCE)),
 			validFrom: time(der, notBefore),
 			validTo: time(der, notAfter),
-			rsaPublicKey: rsaKey(der, expectTag(spki, SEQUENCE)),
+			...subjectKey(der, expectTag(spki, SEQUENCE)),
 		};
 	} catch (error) {
 		if (error instanceof DerError) return undefined;

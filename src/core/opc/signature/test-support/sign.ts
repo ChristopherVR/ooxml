@@ -63,17 +63,18 @@ export const tamperSignedPart = (signed: Uint8Array, part: string): Promise<Uint
 		zip.file(part, `${text.slice(0, rootEnd + 1)}<!-- changed -->${text.slice(rootEnd + 1)}`);
 	});
 
+/** A signed package whose signature names the signature method `algorithm` instead of its own. */
+export const withSignatureMethod = (signed: Uint8Array, algorithm: string): Promise<Uint8Array> =>
+	editSignature(signed, (xml) =>
+		xml.replace(/(<SignatureMethod Algorithm=")[^"]+"/u, `$1${algorithm}"`),
+	);
+
 /**
  * A signed package whose signature names a signature method the verifier does not implement, so
  * it can be verified neither way.
  */
 export const withUnsupportedSignatureMethod = (signed: Uint8Array): Promise<Uint8Array> =>
-	editSignature(signed, (xml) =>
-		xml.replace(
-			/(<SignatureMethod Algorithm=")[^"]+"/u,
-			'$1http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256"',
-		),
-	);
+	withSignatureMethod(signed, 'http://www.w3.org/2009/xmldsig11#dsa-sha256');
 
 /**
  * A Base64 DER certificate, issued by {@link testRoot}, for an RSA public key of any size and
