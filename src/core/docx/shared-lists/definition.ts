@@ -2,13 +2,13 @@
 // its own numbering catalog, so a definition travels whole: its resolved levels, under the `numId`
 // its paragraphs name. What arrives was written by someone else: it is rebuilt from known fields,
 // each within bounds, and one that is no list is left out.
-import { each, integer, list, object, on, oneOf, when, within, type Reader } from './data-readers';
-import { isStNumberFormat } from './generated/wml-simple-types';
-import type { DocumentModel } from './model';
-import { createListDefinition, linkStylesToList } from './numbering-editing';
-import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
-import { MAX_LIST_START, MIN_LIST_START, resolveNumberingLevel } from './numbering-parse';
-import { isNumberForm, isNumberSpacing } from './number-typography';
+import { each, integer, list, object, on, oneOf, when, within, type Reader } from '../data-readers';
+import { isStNumberFormat } from '../generated/wml-simple-types';
+import type { DocumentModel } from '../model';
+import { linkStylesToList, listLevels, withListDefinitions } from '../numbering-editing';
+import type { NumberingCatalog, NumberingLevelDefinition } from '../numbering-model';
+import { MAX_LIST_START, MIN_LIST_START, resolveNumberingLevel } from '../numbering-parse';
+import { isNumberForm, isNumberSpacing } from '../number-typography';
 
 /** The largest text of one definition, in characters. */
 export const MAX_SHARED_LIST_TEXT = 32 * 1024;
@@ -115,35 +115,30 @@ export function readSharedList(text: unknown): SharedListDefinition | undefined 
 	if (typeof text !== 'string' || text.length > MAX_SHARED_LIST_TEXT) return undefined;
 	try {
 		const read = readDefinition(JSON.parse(text)) as SharedListDefinition | undefined;
-		return read?.levels.length ? read : undefined;
+		// Throws for what the levels cannot be together, such as two with one number.
+		return read && Object.keys(listLevels(read.levels)).length ? read : undefined;
 	} catch {
 		return undefined;
 	}
 }
 
-/**
- * `model` with the list `text` defines as `numId`. A list the model already has under that id
- * stays, and then, as when `text` defines none, `model` itself is returned.
- */
-export function withSharedList(model: DocumentModel, numId: string, text: unknown): DocumentModel {
-	const { numberingCatalog: catalog } = model;
-	if (!isSharedListId(numId) || (catalog && Object.hasOwn(catalog.nums, numId))) return model;
-	const definition = readSharedList(text);
-	if (!definition) return model;
-	try {
-		const created = createListDefinition(catalog, definition.levels, Number(numId));
-		const styles =
-			definition.linked &&
-			linkStylesToList(model.paragraphStyles, definition.levels, created.numId);
-		return {
-			...model,
-			numberingCatalog: created.catalog,
-			...(styles && { paragraphStyles: styles }),
-		};
-	} catch {
-		// Two levels with one number, say.
-		return model;
-	}
+/** `model` with each of `lists` under its number, all in one copy; `model` itself without any. */
+export function withSharedLists(
+	model: DocumentModel,
+	lists: readonly (readonly [numId: string, definition: SharedListDefinition])[],
+): DocumentModel {
+	if (!lists.length) return model;
+	let styles = model.paragraphStyles;
+	for (const [numId, { levels, linked }] of lists)
+		if (linked) styles = linkStylesToList(styles, levels, Number(numId));
+	return {
+		...model,
+		numberingCatalog: withListDefinitions(
+			model.numberingCatalog,
+			lists.map(([numId, { levels }]) => [numId, levels] as const),
+		),
+		...(styles && { paragraphStyles: styles }),
+	};
 }
 
 /** `catalog` for a document that others define lists in too (`NumberingCatalog.shared`). */

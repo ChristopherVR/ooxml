@@ -429,6 +429,11 @@
 			"import": "./dist/docx/picture-look-edit/index.mjs",
 			"require": "./dist/docx/picture-look-edit/index.cjs"
 		},
+		"./docx/shared-lists": {
+			"types": "./dist/docx/shared-lists/index.d.ts",
+			"import": "./dist/docx/shared-lists/index.mjs",
+			"require": "./dist/docx/shared-lists/index.cjs"
+		},
 		"./docx/ui": {
 			"types": "./dist/docx/ui/index.d.ts",
 			"import": "./dist/docx/ui/index.mjs",

@@ -57,6 +57,10 @@ export const LEFT_OUT_MESSAGE =
 export const DRAWINGS_AS_TEXT_MESSAGE =
 	'Some drawings added by others could not be saved. The saved file has their text instead.';
 
+/** The English message shown when a list someone made cannot be shared; its translation key. */
+export const LIST_NOT_SHARED_MESSAGE =
+	'A list you made cannot be shared, because this document has too many lists or the list is too large. Others see its items without bullets or numbers.';
+
 /**
  * Whether `error` is an {@link UpdateRefusedError}, also one made by another copy of this package
  * (a host's own session), which `instanceof` would miss.

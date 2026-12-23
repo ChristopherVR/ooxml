@@ -5,9 +5,11 @@ import { resolveNumberingLevel } from 'ooxml-core/docx';
 import {
 	createCollabSession,
 	createMemoryHub,
+	LIST_NOT_SHARED_MESSAGE,
 	transportProvider,
 	type CollabSession,
 } from 'ooxml-core/collab';
+import { MAX_ROOM_LISTS } from 'ooxml-core/docx/shared-lists';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement } from './index';
 import './index';
@@ -77,6 +79,26 @@ describe('a list made in a room', () => {
 		expect(marker(a)).toBe('%1.');
 		expect(marker(b)).toBe('%1.');
 		expect(Object.keys(coreOf(a).model.numberingCatalog!.nums)).toHaveLength(2);
+	});
+
+	it('is not shared once the room is full, and its maker is told so once', () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		const { doc } = coreOf(a).collab.yjs!.session;
+		const lists = doc.getMap('docx:lists');
+		doc.transact(() => {
+			for (let index = 0; index < MAX_ROOM_LISTS; index++) lists.set(`x${index}`, '');
+		});
+		const warnings: unknown[] = [];
+		for (const editor of [a, b])
+			editor.addEventListener('document-warning', (event) =>
+				warnings.push((event as CustomEvent).detail),
+			);
+		makeList(a, 'number');
+		makeList(a, 'bullet');
+		expect(marker(a)).toBe('•');
+		expect(warnings).toEqual([LIST_NOT_SHARED_MESSAGE]);
+		expect(marker(b)).toBeUndefined();
 	});
 
 	it('stays defined when its maker undoes it, and after leaving', () => {

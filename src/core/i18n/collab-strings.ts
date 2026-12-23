@@ -7,6 +7,7 @@
 import {
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
+	LIST_NOT_SHARED_MESSAGE,
 	UPDATE_REFUSAL_MESSAGES,
 } from '../collab/refusal';
 import { normalizeLocale } from './locale';
@@ -17,10 +18,15 @@ const { 'too-large': tooLarge, malformed, 'server-rejected': rejected } = UPDATE
 const full = UPDATE_REFUSAL_MESSAGES['server-full'];
 
 const en: CollabStrings = Object.fromEntries(
-	[tooLarge, malformed, rejected, full, LEFT_OUT_MESSAGE, DRAWINGS_AS_TEXT_MESSAGE].map((text) => [
-		text,
-		text,
-	]),
+	[
+		tooLarge,
+		malformed,
+		rejected,
+		full,
+		LEFT_OUT_MESSAGE,
+		DRAWINGS_AS_TEXT_MESSAGE,
+		LIST_NOT_SHARED_MESSAGE,
+	].map((text) => [text, text]),
 );
 
 const fr: CollabStrings = {
@@ -36,6 +42,8 @@ const fr: CollabStrings = {
 		"Du contenu envoyé par un collaborateur a été ignoré, car il n'est pas autorisé ici, par exemple un lien ou un type de fichier non sécurisé.",
 	[DRAWINGS_AS_TEXT_MESSAGE]:
 		"Certains dessins ajoutés par d'autres personnes n'ont pas pu être enregistrés. Le fichier enregistré contient leur texte à la place.",
+	[LIST_NOT_SHARED_MESSAGE]:
+		'Une liste que vous avez créée ne peut pas être partagée, car ce document contient trop de listes ou la liste est trop volumineuse. Les autres personnes voient ses éléments sans puces ni numéros.',
 };
 
 const de: CollabStrings = {
@@ -51,6 +59,8 @@ const de: CollabStrings = {
 		'Inhalte, die ein Mitbearbeiter gesendet hat, wurden ausgelassen, weil sie hier nicht zulässig sind, etwa ein unsicherer Link oder Dateityp.',
 	[DRAWINGS_AS_TEXT_MESSAGE]:
 		'Einige Zeichnungen anderer Personen konnten nicht gespeichert werden. Die gespeicherte Datei enthält stattdessen ihren Text.',
+	[LIST_NOT_SHARED_MESSAGE]:
+		'Eine von Ihnen erstellte Liste kann nicht freigegeben werden, weil dieses Dokument zu viele Listen enthält oder die Liste zu groß ist. Andere sehen ihre Einträge ohne Aufzählungszeichen und Nummern.',
 };
 
 const es: CollabStrings = {
@@ -66,6 +76,8 @@ const es: CollabStrings = {
 		'Se omitió contenido enviado por un colaborador porque no está permitido aquí, como un vínculo o un tipo de archivo no seguro.',
 	[DRAWINGS_AS_TEXT_MESSAGE]:
 		'No se pudieron guardar algunos dibujos agregados por otras personas. El archivo guardado contiene su texto en su lugar.',
+	[LIST_NOT_SHARED_MESSAGE]:
+		'No se puede compartir una lista que ha creado, porque este documento tiene demasiadas listas o la lista es demasiado grande. Las demás personas ven sus elementos sin viñetas ni números.',
 };
 
 const zh: CollabStrings = {
@@ -75,6 +87,8 @@ const zh: CollabStrings = {
 	[full]: '共享文档已达到服务器的大小限制，因此共享已停止。你的副本保留了你的最新更改。',
 	[LEFT_OUT_MESSAGE]: '协作者发送的内容因不允许在此使用（例如不安全的链接或文件类型）而被省略。',
 	[DRAWINGS_AS_TEXT_MESSAGE]: '其他人添加的某些绘图无法保存。保存的文件中改为包含其文本。',
+	[LIST_NOT_SHARED_MESSAGE]:
+		'你创建的一个列表无法共享，因为此文档的列表过多或该列表过大。其他人看到的列表项没有项目符号或编号。',
 };
 
 const ja: CollabStrings = {
@@ -90,6 +104,8 @@ const ja: CollabStrings = {
 		'共同編集者が送信したコンテンツは、安全でないリンクやファイルの種類など、ここでは許可されていないため除外されました。',
 	[DRAWINGS_AS_TEXT_MESSAGE]:
 		'他のユーザーが追加した一部の図形描画を保存できませんでした。保存したファイルには、代わりにそのテキストが含まれています。',
+	[LIST_NOT_SHARED_MESSAGE]:
+		'作成したリストを共有できません。このドキュメントのリストが多すぎるか、リストが大きすぎます。他のユーザーには、行頭文字や番号のない項目として表示されます。',
 };
 
 const ko: CollabStrings = {
@@ -105,6 +121,8 @@ const ko: CollabStrings = {
 		'공동 작업자가 보낸 콘텐츠는 안전하지 않은 링크나 파일 형식처럼 여기에서 허용되지 않아 제외되었습니다.',
 	[DRAWINGS_AS_TEXT_MESSAGE]:
 		'다른 사용자가 추가한 일부 그리기를 저장할 수 없습니다. 저장된 파일에는 대신 해당 텍스트가 들어 있습니다.',
+	[LIST_NOT_SHARED_MESSAGE]:
+		'만든 목록을 공유할 수 없습니다. 이 문서에 목록이 너무 많거나 목록이 너무 큽니다. 다른 사용자에게는 글머리 기호나 번호 없이 항목이 표시됩니다.',
 };
 
 /** The shared collaboration strings of each display locale. */

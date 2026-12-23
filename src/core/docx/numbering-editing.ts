@@ -124,15 +124,10 @@ export function createPictureBulletList(
 	return { ...created, pictureBulletId };
 }
 
-/**
- * Adds a validated independent definition without modifying any imported list. `asNumId` gives it an
- * id that is known to be free.
- */
-export function createListDefinition(
-	catalog: NumberingCatalog | undefined,
+/** A copy of `levels` by their number, as a definition holds them. Throws when they are no list. */
+export function listLevels(
 	levels: readonly NumberingLevelDefinition[],
-	asNumId?: number,
-): { catalog: NumberingCatalog; numId: number } {
+): Record<number, NumberingLevelDefinition> {
 	if (
 		!levels.length ||
 		levels.length > 9 ||
@@ -148,10 +143,19 @@ export function createListDefinition(
 		warnings: [],
 	});
 	if (issues.length) throw new DocxModelValidationError(issues);
+	return copied;
+}
+
+/** Adds a validated independent definition without modifying any imported list. */
+export function createListDefinition(
+	catalog: NumberingCatalog | undefined,
+	levels: readonly NumberingLevelDefinition[],
+): { catalog: NumberingCatalog; numId: number } {
+	const copied = listLevels(levels);
 	const abstractNums: Record<string, AbstractNumDefinition> = { ...(catalog?.abstractNums ?? {}) };
 	const nums: Record<string, NumDefinition> = { ...(catalog?.nums ?? {}) };
 	const abstractId = nextId(Object.keys(abstractNums), 0);
-	const numId = asNumId === undefined ? newNumId(nums, catalog?.shared === true) : String(asNumId);
+	const numId = newNumId(nums, catalog?.shared === true);
 	abstractNums[abstractId] = { id: abstractId, levels: copied };
 	nums[numId] = { id: numId, abstractNumId: abstractId };
 	return {
@@ -164,6 +168,32 @@ export function createListDefinition(
 		},
 		numId: Number(numId),
 	};
+}
+
+/**
+ * `catalog` with each of `lists`, whose levels were checked (`listLevels`), under its own number, all
+ * in one copy. A list that had the number goes, with its definition unless another list uses that.
+ */
+export function withListDefinitions(
+	catalog: NumberingCatalog | undefined,
+	lists: Iterable<readonly [numId: string, levels: readonly NumberingLevelDefinition[]]>,
+): NumberingCatalog {
+	const abstractNums: Record<string, AbstractNumDefinition> = { ...(catalog?.abstractNums ?? {}) };
+	const nums: Record<string, NumDefinition> = { ...(catalog?.nums ?? {}) };
+	let next = Number(nextId(Object.keys(abstractNums), 0));
+	const replaced = new Set<string>();
+	for (const [numId, levels] of lists) {
+		if (Object.hasOwn(nums, numId)) replaced.add(nums[numId]!.abstractNumId);
+		const id = String(next++);
+		const copied = Object.fromEntries(levels.map((level) => [level.level, { ...level }]));
+		abstractNums[id] = { id, levels: copied };
+		nums[numId] = { id: numId, abstractNumId: id };
+	}
+	if (replaced.size) {
+		for (const { abstractNumId } of Object.values(nums)) replaced.delete(abstractNumId);
+		for (const id of replaced) delete abstractNums[id];
+	}
+	return { ...catalog, abstractNums, nums, warnings: catalog?.warnings ?? [] };
 }
 
 /**

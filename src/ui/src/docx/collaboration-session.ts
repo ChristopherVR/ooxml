@@ -9,6 +9,7 @@ import type {
 } from 'ooxml-core/docx/ui';
 import { createCollaborationIdGenerator, type OwnMarkup } from 'ooxml-core/docx/ui';
 import type { DocumentModel } from 'ooxml-core/docx';
+import type { WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import type { EditorPresence } from './editor-presence';
 import type { CollabSession } from 'ooxml-core/collab/light';
 import type { Node } from 'prosemirror-model';
@@ -23,6 +24,8 @@ import type { SharedDrawings } from './shared-save';
 export class CollaborationSession {
 	client?: CollaborationClient | undefined;
 	yjs?: WordYjsCollaboration | undefined;
+	/** The lists made in the room of `yjs`. */
+	lists?: WordYjsLists | undefined;
 	presence?: EditorPresence | undefined;
 	ids?: ((kind: string) => string) | undefined;
 	/** Called after a Yjs binding starts (with its session) or stops (undefined). */
@@ -89,6 +92,7 @@ export class CollaborationSession {
 		// Before the first content of a co-author is in the document.
 		this.noteOwn(own);
 		this.yjs = new stack.WordYjsCollaboration(session, doc, options);
+		this.lists = new stack.WordYjsLists(session);
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,
 			color: session.identity.userColor,
@@ -101,6 +105,7 @@ export class CollaborationSession {
 		const hadYjs = Boolean(this.yjs);
 		this.yjs?.destroy();
 		this.yjs = undefined;
+		this.lists = undefined;
 		this.client = undefined;
 		this.presence?.leave();
 		this.presence = undefined;

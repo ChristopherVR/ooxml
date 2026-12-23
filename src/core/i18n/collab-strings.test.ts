@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
+	LIST_NOT_SHARED_MESSAGE,
 	UPDATE_REFUSAL_MESSAGES,
 	UpdateRefusedError,
 } from '../collab/refusal';
@@ -12,6 +13,7 @@ const english = [
 	...Object.values(UPDATE_REFUSAL_MESSAGES),
 	LEFT_OUT_MESSAGE,
 	DRAWINGS_AS_TEXT_MESSAGE,
+	LIST_NOT_SHARED_MESSAGE,
 ];
 
 describe('collabStrings', () => {

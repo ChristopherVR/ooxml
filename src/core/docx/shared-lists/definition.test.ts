@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument, ensureListDefinition, resolveNumberingLevel } from './index';
-import type { DocumentModel } from './model';
+import { createDocument, ensureListDefinition, resolveNumberingLevel } from '../index';
+import type { DocumentModel } from '../model';
 import {
 	MAX_SHARED_LIST_TEXT,
 	readSharedList,
 	sharedListText,
 	sharedNumbering,
-	withSharedList,
-} from './shared-numbering';
+	withSharedLists,
+	isSharedListId,
+} from './definition';
+
+/** `model` with the one list that `text` gives, as a room installs it. */
+function withSharedList(model: DocumentModel, numId: string, text: unknown): DocumentModel {
+	const definition = isSharedListId(numId) ? readSharedList(text) : undefined;
+	return withSharedLists(model, definition ? [[numId, definition]] : []);
+}
 
 function withList(kind: 'bullet' | 'multilevel') {
 	const { catalog, numId } = ensureListDefinition(undefined, kind);
@@ -41,11 +48,17 @@ describe('a list sent to another editor', () => {
 		expect(resolveNumberingLevel(other.numberingCatalog!, numId, 0)!.start).toBe(start);
 	});
 
-	it('leaves a list the document has under that number alone', () => {
+	it('goes in place of what has its number, and takes no definition others use', () => {
 		const own = withList('bullet');
 		const { model, numId } = withList('multilevel');
 		expect(own.numId).toBe(numId);
-		expect(withSharedList(own.model, numId, sharedListText(model, numId))).toBe(own.model);
+		const other = withSharedList(own.model, numId, sharedListText(model, numId));
+		expect(resolveNumberingLevel(other.numberingCatalog!, numId, 0)!.lvlText).toBe('%1.');
+		expect(Object.keys(other.numberingCatalog!.abstractNums)).toHaveLength(1);
+		const [abstractNumId] = Object.keys(own.model.numberingCatalog!.abstractNums);
+		own.model.numberingCatalog!.nums['9'] = { id: '9', abstractNumId: abstractNumId! };
+		const both = withSharedList(own.model, numId, sharedListText(model, numId));
+		expect(resolveNumberingLevel(both.numberingCatalog!, '9', 0)!.lvlText).toBe('•');
 	});
 
 	it('numbers the styles it is linked to', () => {

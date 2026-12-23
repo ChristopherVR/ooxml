@@ -325,6 +325,7 @@ const shared = {
 		'drawingml/text-warp/index': 'drawingml/text-warp/index.ts',
 		'drawingml/picture-look/index': 'drawingml/picture-look/index.ts',
 		'docx/picture-look-edit/index': 'docx/picture-look-edit/index.ts',
+		'docx/shared-lists/index': 'docx/shared-lists/index.ts',
 		'drawingml/word-art-edit/index': 'drawingml/word-art-edit/index.ts',
 		'diagram/index': 'diagram/index.ts',
 		'diagram/builtin/index': 'diagram/builtin/index.ts',
