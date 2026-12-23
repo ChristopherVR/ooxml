@@ -1046,7 +1046,9 @@ test saves and reopens the settings.
   level, siblings keep their order).
 - **Import.** Org Chart > Import Org Chart (also on the Data tab) reads a CSV or Excel sheet through
   the Data tab's reader: Name, Title and Reports To columns (the manager's name, or ID when there is
-  an ID column), optional Department, Telephone, E-Mail and Type (Assistant). Tops are Executive
+  an ID column), optional Department, Telephone, E-Mail and Type (Assistant). When the headings of
+  the first three are not known (another language, say), a dialog asks which columns hold what;
+  Title is optional there (`viewer-org-import.test.ts`). Tops are Executive
   Belts, people with subordinates Manager Belts, the rest Position Belts; the chart goes to the
   right of what the page holds, the page grows when nothing is glued on it, one undo step.
 - **Text and data.** The text of a position is its Name, then its Title; the Define Shape Data
@@ -1058,7 +1060,7 @@ test saves and reopens the settings.
   joining the bottom of the manager to the top of the subordinate; a group master's photo no longer
   blocks moving the group; masters with pictures are imported; page edits in a drop batch run first.
 - **Not done.** Resizing a position (the master's text-height formula is not evaluated), the type
-  change when a position gains subordinates, directory import, the wizard's options; Visio's own
+  change when a position gains subordinates, directory import, the wizard's other options; Visio's own
   re-routing is not run: its connectors glue to Top and Bottom connection points where ours glue to
   the whole shape, so Visio re-routes them when a position moves.
 

@@ -2373,8 +2373,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Org chart remainders: a Manager Belt that loses its last subordinate does not turn back
       into a Position Belt, and a shape glued under a Position Belt does not promote it (neither
       could be observed through COM, where Visio's org chart add-in does not run; the Belt masters
-      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, the
-      Organization Chart Wizard's options or Compare/Update, an assistant's line still glues to the
+      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, no Compare/Update
+      and, of the Organization Chart Wizard's options, only the choice of columns (asked for when the
+      headings are not known), an assistant's line still glues to the
       whole shape (it enters the assistant's side), the masters' theme-driven colours and line
       patterns are reported as warnings, and formatting leaves what the Belt masters compute by
       formula: the font colour, style and size of a position are passed over without a message, and

@@ -505,6 +505,7 @@ export class ViewerCommands {
 			disposeReview();
 			this.#shapeSheet.dispose();
 			this.#shapeDesign.dispose();
+			this.#orgChart.dispose();
 			disposeData();
 			disposeLayout();
 			this.layoutCommands.close();
