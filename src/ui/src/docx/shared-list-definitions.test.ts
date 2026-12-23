@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // A list made in a room is the same list for everybody in it.
 import { afterEach, describe, expect, it } from 'vitest';
-import { resolveNumberingLevel } from 'ooxml-core/docx';
+import JSZip from 'jszip';
+import { loadDocx, resolveNumberingLevel } from 'ooxml-core/docx';
 import {
 	createCollabSession,
 	createMemoryHub,
@@ -30,7 +31,7 @@ const viewOf = (editor: DocxEditorElement): EditorView => coreOf(editor).view!;
 
 function room() {
 	const hub = createMemoryHub();
-	return (name: string, creator = false) => {
+	return (name: string, creator = false, before?: (editor: DocxEditorElement) => void) => {
 		const session = createCollabSession({
 			roomId: 'word',
 			provider: transportProvider({ transport: hub.createTransport('word') }),
@@ -42,6 +43,7 @@ function room() {
 		const editor = document.createElement('docx-editor') as DocxEditorElement;
 		document.body.append(editor);
 		editors.push(editor);
+		before?.(editor);
 		editor.startYjsCollaboration(session, {
 			documentId: 'source',
 			...(creator && { initializeIfEmpty: true }),
@@ -99,6 +101,35 @@ describe('a list made in a room', () => {
 		expect(marker(a)).toBe('•');
 		expect(warnings).toEqual([LIST_NOT_SHARED_MESSAGE]);
 		expect(marker(b)).toBeUndefined();
+	});
+
+	it('has its own marks for who had another list of that number before joining', () => {
+		const join = room();
+		join('Ada', true, (editor) => makeList(editor, 'bullet'));
+		const bob = join('Bob', false, (editor) => {
+			makeList(editor, 'number');
+			expect(viewOf(editor).state.doc.firstChild!.attrs.numId).toBe(1);
+			expect(marker(editor)).toBe('%1.');
+		});
+		expect(viewOf(bob).state.doc.firstChild!.attrs.numId).toBe(1);
+		expect(marker(bob)).toBe('•');
+		expect(Object.keys(coreOf(bob).model.numberingCatalog!.nums)).toEqual(['1']);
+	});
+
+	it('is shared when it was made in an opened file before the file was', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>One</w:t></w:r></w:p></w:body></w:document>',
+		);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const [first, second] = [await loadDocx(bytes), await loadDocx(bytes)];
+		const join = room();
+		join('Ada', true, (editor) => {
+			editor.setLoadedDocument(first);
+			makeList(editor, 'bullet');
+		});
+		expect(marker(join('Bob', false, (editor) => editor.setLoadedDocument(second)))).toBe('•');
 	});
 
 	it('stays defined when its maker undoes it, and after leaving', () => {

@@ -17,11 +17,12 @@ export const cases: readonly SecurityCase[] = [
 			const doc = new Y.Doc();
 			const map = doc.getMap('docx:lists');
 			doc.transact(() => {
-				for (let id = 1; id <= 1_000; id++)
-					map.set(String(id), JSON.stringify({ levels: [level] }));
-				for (let id = 1_001; id <= 1_900; id++) map.set(String(id), refused);
+				for (let id = 1; id <= 1_000; id++) map.set(`${id}.1`, JSON.stringify({ levels: [level] }));
+				for (let id = 1_001; id <= 1_900; id++) map.set(`${id}.1`, refused);
 			});
-			const lists = new WordYjsLists({ doc, canWrite: () => true } as unknown as CollabSession);
+			const session = { doc, canWrite: () => true } as unknown as CollabSession;
+			const fragment = doc.getXmlFragment('docx:body');
+			const lists = new WordYjsLists({ session, fragment, stories: [] });
 			let model = lists.install(createDocument());
 			const installed = Object.keys(model.numberingCatalog?.nums ?? {}).length;
 			for (let round = 0; round < 50; round++) model = lists.install({ ...model });

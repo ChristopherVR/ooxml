@@ -27,6 +27,7 @@ import { FormatDialogs } from './format-dialogs';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'ooxml-core/docx';
+import type { ListSource } from 'ooxml-core/docx/shared-lists';
 import { createDocument } from 'ooxml-core/docx';
 import type { WordProofingCommand } from './proofing';
 import { syncInkButton } from './ink-visibility';
@@ -133,6 +134,8 @@ export class EditorCore {
 	ribbonAddIns: readonly RibbonAddInTab[] = [];
 	view?: EditorView | undefined;
 	loaded?: LoadedDocument | undefined;
+	/** The lists of `loaded` as it was read: a list made since goes into its model. */
+	fileLists?: ListSource | undefined;
 
 	get requiresMacroCopy(): boolean {
 		return (

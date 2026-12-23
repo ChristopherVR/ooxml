@@ -148,11 +148,20 @@ Undoing an added row removes the text others typed in it.
 In a Yjs room a list made by a paste, the list buttons, typing `1. ` or a building block is
 shared with its definition: everybody sees its numbers or bullets and can save it. The
 number that names a new list in the file is drawn at random, so two people who start
-lists at the same time get two lists. A picture bullet reaches the others as the character
-beside it. Undoing the list leaves its definition in the room. A definition from a
-co-author's editor is checked (known fields, within bounds, at most 2,000 lists) and left out
-when it is none. In authority-step mode definitions are not shared: a list made there
-shows its marker only in the editor that made it.
+lists at the same time get two lists. When two people who are apart draw the same number,
+one list gets another number once they are connected again, with its paragraphs in the
+text, notes, headers, footers and text boxes: the same number in every editor. Until
+somebody who can write is there, all of them show the marks of the other list.
+
+Whoever joins a room takes its lists. A list made before joining that is not in the
+opened file is left out, as is the text it was made for. The person who makes a list that
+cannot be shared, because the room has its most lists or the list is too large, is told so.
+
+A picture bullet reaches the others as the character beside it. Undoing the list leaves its
+definition in the room. A definition from a co-author's editor is checked (known fields,
+within bounds, at most 2,000 lists) and left out when it is none. In authority-step mode
+definitions are not shared: a list made there shows its marker only in the editor that made
+it.
 
 ### Moved paragraphs
 

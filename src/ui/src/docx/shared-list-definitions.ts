@@ -25,8 +25,7 @@ export function sharedListsPlugin(core: EditorCore, lists: WordYjsLists): Plugin
 				const { numberingCatalog } = core.model;
 				if (numberingCatalog === published || !lists.canWrite()) return;
 				published = numberingCatalog;
-				if (lists.publish(core.model, core.loaded?.model.numberingCatalog) || told.has(lists))
-					return;
+				if (lists.publish(core.model) || told.has(lists)) return;
 				told.add(lists);
 				reportLeftOut(core, [LIST_NOT_SHARED_MESSAGE]);
 			};

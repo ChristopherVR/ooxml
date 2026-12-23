@@ -239,12 +239,16 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
 	const { doc } = core.view.state;
 	// Also as the room will give it back: a model read from the editor can write a drawing otherwise.
-	const own = [core.loaded?.model, core.model, docToModel(doc, core.model)];
-	core.collab.startYjs(session, doc, own, {
+	const model = docToModel(doc, core.model);
+	const own = [core.loaded?.model, core.model, model];
+	const joining = {
 		...options,
 		initialMedia: new Map([...(options.initialMedia ?? []), ...core.inserts.pendingMedia]),
 		initialComments: options.initialComments ?? core.model.comments ?? [],
-	});
+	};
+	core.collab.startYjs(session, doc, own, joining, core.fileLists);
+	if (!core.collab.yjs!.created)
+		core.model = docxCollaborationStack().withFileLists(model, core.fileLists);
 	if (options.initialComments) core.collab.addOwnMarkup({ comments: [...options.initialComments] });
 	core.loadGeneration++;
 	core.fileGeneration++;

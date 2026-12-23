@@ -16,6 +16,12 @@ const MAX_NUM_ID = 2 ** 31 - 1;
 /** 22 inches, the widest page Word has. */
 const MAX_TWIPS = 31_680;
 
+/** What a document knows of its lists: a model, or what a file had when it was read. */
+export interface ListSource {
+	readonly numberingCatalog?: NumberingCatalog | undefined;
+	readonly paragraphStyles?: DocumentModel['paragraphStyles'] | undefined;
+}
+
 export interface SharedListDefinition {
 	levels: NumberingLevelDefinition[];
 	/** The paragraph styles its levels name are numbered by it, as a heading list's are. */
@@ -85,22 +91,26 @@ const readDefinition = object(
 export const isSharedListId = (id: string): boolean =>
 	/^[1-9]\d{0,9}$/.test(id) && Number(id) <= MAX_NUM_ID;
 
+/** The levels of the list `numId` as they apply. */
+export function levelsOf(catalog: NumberingCatalog, numId: string): NumberingLevelDefinition[] {
+	const levels: NumberingLevelDefinition[] = [];
+	for (let level = 0; level < 9; level++) {
+		const found = resolveNumberingLevel(catalog, numId, level);
+		if (found) levels.push({ ...found, level });
+	}
+	return levels;
+}
+
 /**
  * The text that gives others the list `numId`, or undefined when there is no such list or it is too
  * large. A level with a picture bullet goes with the character it has beside the picture.
  */
 export function sharedListText(
-	{ numberingCatalog: catalog, paragraphStyles }: DocumentModel,
+	{ numberingCatalog: catalog, paragraphStyles }: ListSource,
 	numId: string,
 ): string | undefined {
 	if (!catalog || !isSharedListId(numId)) return undefined;
-	const levels: NumberingLevelDefinition[] = [];
-	for (let level = 0; level < 9; level++) {
-		const found = resolveNumberingLevel(catalog, numId, level);
-		if (!found) continue;
-		const { pictureBulletId: _picture, ...rest } = found;
-		levels.push({ ...rest, level });
-	}
+	const levels = levelsOf(catalog, numId).map(({ pictureBulletId: _picture, ...level }) => level);
 	if (!levels.length) return undefined;
 	const linked = levels.some(({ paragraphStyleId }) => {
 		const style = paragraphStyleId && paragraphStyles?.styles[paragraphStyleId];
@@ -138,6 +148,30 @@ export function withSharedLists(
 			lists.map(([numId, { levels }]) => [numId, levels] as const),
 		),
 		...(styles && { paragraphStyles: styles }),
+	};
+}
+
+/**
+ * `model` with the lists of `file` only, as someone who joins a room starts: the text comes from the
+ * room, and a list made here before could have the number of another one there. Styles are numbered
+ * as in the file.
+ */
+export function withFileLists(model: DocumentModel, file: ListSource | undefined): DocumentModel {
+	const { numberingCatalog: _own, paragraphStyles, ...rest } = model;
+	const catalog = file?.numberingCatalog;
+	const styles = Object.entries(paragraphStyles?.styles ?? {}).map(([id, style]) => {
+		const { numbering, ...others } = style;
+		if (!numbering || Object.hasOwn(catalog?.nums ?? {}, String(numbering.numId)))
+			return [id, style] as const;
+		const before = file?.paragraphStyles?.styles[id]?.numbering;
+		return [id, before ? { ...others, numbering: before } : others] as const;
+	});
+	return {
+		...rest,
+		...(catalog && { numberingCatalog: catalog }),
+		...(paragraphStyles && {
+			paragraphStyles: { ...paragraphStyles, styles: Object.fromEntries(styles) },
+		}),
 	};
 }
 

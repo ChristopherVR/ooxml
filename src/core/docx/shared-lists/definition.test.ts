@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, ensureListDefinition, resolveNumberingLevel } from '../index';
 import type { DocumentModel } from '../model';
+import type { ParagraphStyleCatalog, ParagraphStyleDefinition } from '../model-paragraph';
 import {
 	MAX_SHARED_LIST_TEXT,
 	readSharedList,
 	sharedListText,
 	sharedNumbering,
+	withFileLists,
 	withSharedLists,
 	isSharedListId,
 } from './definition';
@@ -129,4 +131,33 @@ describe('new lists of a shared document', () => {
 		expect(ids.every((id) => id >= 1 && id <= 32_767)).toBe(true);
 		expect(ids).not.toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
 	});
+});
+
+it('leaves the lists that are not in the file, and what they number, on joining', () => {
+	const { model, numId } = withList('bullet');
+	const inFile = { numId: Number(numId), level: 0 };
+	const heading = { id: 'Heading1', name: 'heading 1', formatting: {} };
+	const mine = { id: 'Mine', name: 'Mine', formatting: {} };
+	const styles = (...list: ParagraphStyleDefinition[]): ParagraphStyleCatalog => ({
+		docDefaults: {},
+		styles: Object.fromEntries(list.map((style) => [style.id, style])),
+		warnings: [],
+	});
+	const file = {
+		numberingCatalog: model.numberingCatalog,
+		paragraphStyles: styles({ ...heading, numbering: inFile }),
+	};
+	const own = ensureListDefinition(model.numberingCatalog, 'multilevel');
+	const numbering = { numId: own.numId, level: 0 };
+	const joiner: DocumentModel = {
+		...model,
+		numberingCatalog: own.catalog,
+		paragraphStyles: styles({ ...heading, numbering }, { ...mine, numbering }),
+	};
+	const joined = withFileLists(joiner, file);
+	expect(joined.numberingCatalog).toBe(model.numberingCatalog);
+	expect(joined.paragraphStyles).toEqual(styles({ ...heading, numbering: inFile }, mine));
+	const blank = withFileLists(joiner, undefined);
+	expect(blank).not.toHaveProperty('numberingCatalog');
+	expect(blank.paragraphStyles).toEqual(styles(heading, mine));
 });

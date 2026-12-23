@@ -13,7 +13,7 @@ import {
 	withOwnMarkup,
 	WordYjsCollaboration,
 } from 'ooxml-core/docx/ui';
-import { WordYjsLists } from 'ooxml-core/docx/shared-lists';
+import { withFileLists, WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import { EditorPresence } from './editor-presence';
 import { clearLeftOut, reportLeftOut } from './left-out-notice';
 import * as sharedBody from './shared-body';
@@ -36,6 +36,7 @@ export const docxCollaborationStack = {
 	sharedBody,
 	sharedListsPlugin,
 	SharedDrawings,
+	withFileLists,
 	withOwnMarkup,
 	yjsPresence,
 };

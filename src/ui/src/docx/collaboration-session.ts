@@ -9,7 +9,7 @@ import type {
 } from 'ooxml-core/docx/ui';
 import { createCollaborationIdGenerator, type OwnMarkup } from 'ooxml-core/docx/ui';
 import type { DocumentModel } from 'ooxml-core/docx';
-import type { WordYjsLists } from 'ooxml-core/docx/shared-lists';
+import type { ListSource, WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import type { EditorPresence } from './editor-presence';
 import type { CollabSession } from 'ooxml-core/collab/light';
 import type { Node } from 'prosemirror-model';
@@ -86,13 +86,15 @@ export class CollaborationSession {
 		doc: Node,
 		own: readonly (DocumentModel | undefined)[],
 		options: WordYjsOptions,
+		/** The lists of the file that everybody in the room loaded. */
+		file?: ListSource,
 	): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
 		const stack = this.stack();
 		// Before the first content of a co-author is in the document.
 		this.noteOwn(own);
 		this.yjs = new stack.WordYjsCollaboration(session, doc, options);
-		this.lists = new stack.WordYjsLists(session);
+		this.lists = new stack.WordYjsLists(this.yjs, file);
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,
 			color: session.identity.userColor,
@@ -105,6 +107,7 @@ export class CollaborationSession {
 		const hadYjs = Boolean(this.yjs);
 		this.yjs?.destroy();
 		this.yjs = undefined;
+		this.lists?.destroy();
 		this.lists = undefined;
 		this.client = undefined;
 		this.presence?.leave();

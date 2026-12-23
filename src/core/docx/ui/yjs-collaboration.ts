@@ -66,11 +66,14 @@ export interface WordYjsViewOptions {
 export class WordYjsCollaboration {
 	readonly fragment: Y.XmlFragment;
 	readonly media: WordYjsMedia;
+	/** The notes, headers, footers and page setup. */
+	readonly stories: readonly SharedList[];
+	/** Whether the room got its text from here: it was empty before. */
+	readonly created: boolean;
 	readonly comments: WordYjsComments;
 	readonly sharedComments: boolean;
 	readonly sharedInlineComments: boolean;
 	private readonly attributes: Y.Map<unknown>;
-	private readonly lists: readonly SharedList[];
 	private readonly sourceAttributes: Node['attrs'];
 	private readonly roomFormat: ReturnType<typeof wordInlinePropertyCodec>;
 	private readonly undoManager: Y.UndoManager;
@@ -106,9 +109,10 @@ export class WordYjsCollaboration {
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
 		this.attributes = session.doc.getMap('docx:attributes');
-		this.lists = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
-		this.sourceAttributes = initial.attrs;
+		this.stories = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
 		const identity = session.doc.getMap<string>('docx:identity');
+		this.created = !identity.has('documentId');
+		this.sourceAttributes = initial.attrs;
 		const format = wordInlinePropertyCodec(initial.type.schema);
 		this.roomFormat = format;
 		this.comments = new WordYjsComments(
@@ -119,7 +123,7 @@ export class WordYjsCollaboration {
 			(action) => this.commitWithText(action),
 			() => this.sharedInlineComments,
 		);
-		if (!identity.has('documentId')) {
+		if (this.created) {
 			if (!options.initializeIfEmpty || !session.canWrite() || this.fragment.length)
 				throw new Error('The Word room has not been initialized by its designated creator.');
 			session.doc.transact(() => {
@@ -160,7 +164,7 @@ export class WordYjsCollaboration {
 			[
 				this.fragment,
 				this.attributes,
-				...this.lists.map(({ records }) => records),
+				...this.stories.map(({ records }) => records),
 				this.comments.records,
 				this.comments.resolved,
 				this.comments.deleted,
@@ -194,7 +198,7 @@ export class WordYjsCollaboration {
 		if (wordInlinePropertyCodec(schema) !== this.roomFormat)
 			throw new Error('Unsupported Word collaboration schema for this room format.');
 		const { doc, mapping } = initProseMirrorDoc(this.fragment, schema);
-		const lists = this.lists.map((list) => [list.attribute, list.value()] as const);
+		const lists = this.stories.map((list) => [list.attribute, list.value()] as const);
 		const attributes: Node['attrs'] = {
 			...this.sourceAttributes,
 			...this.attributes.toJSON(),
@@ -211,7 +215,7 @@ export class WordYjsCollaboration {
 				wordYjsDocumentAttributes(
 					this.attributes,
 					() => this.session.canWrite(),
-					this.lists,
+					this.stories,
 					(action) => this.commitWithText(action),
 				),
 				...(this.sharedInlineComments ? [this.comments.inlineAnchors.plugin()] : []),
