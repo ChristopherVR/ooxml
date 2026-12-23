@@ -28,6 +28,9 @@ export function formFlag(value: VbaWireValue): boolean {
 export function defineControls(objects: VbaHostObjects) {
 	officeCollectionClass(objects, 'Controls');
 	objects.defineEnum({
+		fmMatchEntryFirstLetter: 0,
+		fmMatchEntryComplete: 1,
+		fmMatchEntryNone: 2,
 		fmMultiSelectSingle: 0,
 		fmMultiSelectMulti: 1,
 		fmMultiSelectExtended: 2,
@@ -152,6 +155,9 @@ function assignMember(
 			return [];
 		case 'MultiSelect':
 			assignSetting(c, 'multiSelect', officeIndex(value));
+			return [];
+		case 'MatchEntry':
+			assignSetting(c, 'matchEntry', officeIndex(value));
 			return [];
 		case 'Style':
 			assignSetting(c, 'style', officeIndex(value));

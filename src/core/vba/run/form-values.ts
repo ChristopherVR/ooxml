@@ -133,11 +133,12 @@ export function replaceRows(
 /** Assigns a setting that decides how a control works. None of them raises an event. */
 export function assignSetting(
 	c: Control,
-	setting: 'multiSelect' | 'style' | 'orientation' | 'maxLength',
+	setting: 'multiSelect' | 'matchEntry' | 'style' | 'orientation' | 'maxLength',
 	value: number,
 ): void {
 	const allowed = {
 		multiSelect: [0, 1, 2],
+		matchEntry: [0, 1, 2],
 		style: [0, 2],
 		orientation: [-1, 0, 1],
 		maxLength: undefined,

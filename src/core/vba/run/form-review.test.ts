@@ -175,6 +175,11 @@ describe('UserForm text and list settings', () => {
 End With`),
 				work('Panel.Cities.MultiSelect = 3', 'Bad1'),
 				work('Panel.Carrier.Style = 1', 'Bad2'),
+				work('Panel.Cities.MatchEntry = 3', 'Bad5'),
+				work(
+					'Debug.Print Panel.Cities.MatchEntry\nPanel.Cities.MatchEntry = fmMatchEntryNone\nDebug.Print Panel.Cities.MatchEntry',
+					'Match',
+				),
 				work('Panel.Count.Orientation = 2', 'Bad3'),
 				work('Panel.Note.MaxLength = -1', 'Bad4'),
 				work('Panel.Cities.MultiSelect = 0\nDebug.Print Panel.Cities.ListIndex', 'Alone'),
@@ -184,11 +189,13 @@ End With`),
 		expect(control('Cities')).toMatchObject({ multiSelect: 1, selected: [0, 1] });
 		expect(control('Carrier')).toMatchObject({ style: 2, matchRequired: true });
 		expect(control('Count').orientation).toBe(1);
-		for (const bad of ['Bad1', 'Bad2', 'Bad3', 'Bad4']) expect(await run(bad)).toBe(380);
+		for (const bad of ['Bad1', 'Bad2', 'Bad3', 'Bad4', 'Bad5']) expect(await run(bad)).toBe(380);
 		await expect(form.input('Note', 'abc')).rejects.toMatchObject({ number: 380 });
 		output.length = 0;
 		await form.act('Cash', { kind: 'press' });
 		expect(output).toEqual(['Pickup_Change', 'Cash_Change', 'Cash_Click']);
+		expect(await run('Match')).toEqual(['0', '2']);
+		expect(control('Cities').matchEntry).toBe(2);
 		expect(await run('Alone')).toEqual(['-1']);
 		expect(control('Cities')).toMatchObject({ multiSelect: 0, selected: [], value: null });
 	});

@@ -624,14 +624,14 @@ Initialize handler that fails, also when the caller's `On Error Resume Next` hid
 the next use starts from the design again, with empty lists.
 
 Code can call `UserForm_Initialize` as an ordinary procedure, a common way to clear a form: from the
-form's module by its name or through `Me`, and from another module through the form's name when the
-handler is not `Private`. On a form that is not loaded the handler runs twice, first as the event.
+form's module by its name or through `Me`, and from another module through the form's name, or in a
+`With` block of that name, when the handler is not `Private`. On a form that is not loaded the handler runs twice, first as the event.
 `vba-interpreter` takes such a call for the form's first use and skips it, so the Worker compiles a
 copy of the form's module in which the handler has another name and a short procedure stands in as
 the event. Errors, positions and the debugger show the module as it is written.
 
-Known gap: a call through a variable that holds the form, inside a `With` block (`.UserForm_Initialize`),
-through `CallByName`, or from the Immediate window still does nothing on a loaded form.
+Known gap: a call through a variable that holds the form, through `CallByName` or from the Immediate
+window still does not run the handler.
 
 The dialog is the element `office-ui-vba-user-form`, in a chunk of its own that a session loads for
 a project with a form it can run. If the chunk cannot be loaded, macros run with their forms
@@ -655,17 +655,17 @@ rather than from the Immediate window, where its first event would initialize it
 
 #### Form controls
 
-| Control                  | Members beside those every control has                                                                                      | Events                         |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Label                    | `Caption`                                                                                                                   |                                |
-| Command button           | `Caption`, `Value` (True presses it)                                                                                        | `Click`                        |
-| Text box                 | `Text`, `Value`, `MaxLength`                                                                                                | `Change`                       |
-| Check box, toggle button | `Caption`, `Value` (True, False or Null)                                                                                    | `Change`, `Click`              |
-| Option button            | `Caption`, `Value`, `GroupName`                                                                                             | `Change`, `Click`              |
-| List box                 | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Selected`, `MultiSelect`, `Text`, `Value`              | `Change`, `Click`              |
-| Combo box                | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Style`, `MatchRequired`, `MatchFound`, `Text`, `Value` | `Change`, `Click`              |
-| Spin button              | `Value`, `Min`, `Max`, `SmallChange`, `Orientation`                                                                         | `Change`, `SpinUp`, `SpinDown` |
-| Scroll bar               | `Value`, `Min`, `Max`, `SmallChange`, `LargeChange`, `Orientation`                                                          | `Change`, `Scroll`             |
+| Control                  | Members beside those every control has                                                                                                    | Events                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Label                    | `Caption`                                                                                                                                 |                                |
+| Command button           | `Caption`, `Value` (True presses it)                                                                                                      | `Click`                        |
+| Text box                 | `Text`, `Value`, `MaxLength`                                                                                                              | `Change`                       |
+| Check box, toggle button | `Caption`, `Value` (True, False or Null)                                                                                                  | `Change`, `Click`              |
+| Option button            | `Caption`, `Value`, `GroupName`                                                                                                           | `Change`, `Click`              |
+| List box                 | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Selected`, `MatchEntry`, `MultiSelect`, `Text`, `Value`              | `Change`, `Click`              |
+| Combo box                | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Style`, `MatchEntry`, `MatchRequired`, `MatchFound`, `Text`, `Value` | `Change`, `Click`              |
+| Spin button              | `Value`, `Min`, `Max`, `SmallChange`, `Orientation`                                                                                       | `Change`, `SpinUp`, `SpinDown` |
+| Scroll bar               | `Value`, `Min`, `Max`, `SmallChange`, `LargeChange`, `Orientation`                                                                        | `Change`, `Scroll`             |
 
 Every control has `Name`, `Enabled`, `Visible`, `Tag` and `ControlTipText`, and all but the label
 have `TabStop` and `SetFocus`. `Name`, `ListCount` and `MatchFound` are read-only; the other
@@ -689,9 +689,9 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
   `fmMultiSelectExtended` Shift and Ctrl extend the selection.
   Typing in a `fmMultiSelectMulti` list moves to a row, by the
   [`MatchEntry`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/matchentry-property)
-  of the design: to the next row that starts with the letter, to the first that starts with all
-  that was typed within a second, or not at all. It selects nothing. The other lists are the
-  browser's own and always use the browser's type-ahead. Macros cannot read or set `MatchEntry`.
+  of the design or a macro: to the next row that starts with the letter, to the first that starts
+  with all that was typed within a second, or not at all. It selects nothing. The other lists are the
+  browser's own and always use the browser's type-ahead, whatever their `MatchEntry` says.
 
 These parts were not compared with desktop Office: the order of events where the pages give none
 (an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when

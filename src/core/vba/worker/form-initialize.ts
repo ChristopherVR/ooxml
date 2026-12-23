@@ -9,6 +9,8 @@
  * it on a loaded form, where VBA makes an ordinary call. So where the project has such a call, the
  * handler takes another name in the copy, the calls follow it, and a short procedure after the last
  * line of the module stands in as the event. Neither the name nor that procedure is ever reported.
+ * The interpreter finds a form's procedures by the form's name alone, so a call in a `With` of a form
+ * gets that name too. A form held in a variable is still not followed.
  */
 import { parseModule, tokenize } from 'vba-interpreter/lang';
 import { noMember, EMPTY, type VbaObject } from 'vba-interpreter/runtime';
@@ -43,20 +45,56 @@ type Token = ReturnType<typeof tokenize>['tokens'][number];
 
 const HANDLER = 'UserForm_Initialize';
 /** The name in a token, without the brackets a foreign name may have. */
-const nameOf = (token: Token | undefined) => token?.text.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+const plainName = (text: string) => text.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+const nameOf = (token: Token | undefined) => token && plainName(token.text);
+
+interface HandlerCall {
+	readonly token: Token;
+	readonly form: string;
+	/** In a `With`: the leading dot, and the subject to write before it. */
+	readonly subject?: { readonly dot: Token; readonly text: string };
+}
+
+/** The subject of the `With` at `at` when it is one plain name, as a form's is. */
+function withSubject(tokens: readonly Token[], at: number): string | undefined {
+	const end = tokens[at + 2];
+	const alone =
+		!end || end.text === ':' || end.lineStart || /^(?:newline|comment|eof)$/.test(end.kind);
+	return alone && tokens[at + 1]?.kind === 'word' ? tokens[at + 1]!.text : undefined;
+}
 
 /** The calls of a form's Initialize in one module, each with the form it belongs to. */
-function handlerCalls(module: string, tokens: readonly Token[]): { token: Token; form: string }[] {
-	return tokens.flatMap((token, at) => {
-		if (nameOf(token) !== HANDLER.toLowerCase()) return [];
-		if (/^(?:sub|function)$/i.test(tokens[at - 1]?.text ?? '')) return [];
-		const dot = tokens[at - 1];
-		if (dot?.text !== '.') return [{ token, form: module.toLowerCase() }];
+function handlerCalls(module: string, tokens: readonly Token[]): HandlerCall[] {
+	const own = module.toLowerCase();
+	const calls: HandlerCall[] = [];
+	/** The subjects of the open `With` blocks, innermost last. */
+	const subjects: (string | undefined)[] = [];
+	tokens.forEach((token, at) => {
+		const name = nameOf(token);
+		const before = tokens[at - 1];
+		if (name === 'with' && before?.text !== '.') {
+			if (nameOf(before) === 'end') subjects.pop();
+			else subjects.push(withSubject(tokens, at));
+			return;
+		}
+		if (name !== HANDLER.toLowerCase() || token.kind !== 'word') return;
+		if (/^(?:sub|function)$/i.test(before?.text ?? '')) return;
+		if (before?.text !== '.') {
+			calls.push({ token, form: own });
+			return;
+		}
+		const formOf = (owner: string) => (owner === 'me' ? own : owner);
 		// A leading dot belongs to a `With`, and a name after another dot is no form.
-		if (dot.lineStart || dot.spaceBefore || tokens[at - 3]?.text === '.') return [];
-		const owner = nameOf(tokens[at - 2]);
-		return owner ? [{ token, form: owner === 'me' ? module.toLowerCase() : owner }] : [];
+		if (before.lineStart || before.spaceBefore || tokens[at - 2]?.text === ':') {
+			const text = subjects.at(-1);
+			if (text)
+				calls.push({ token, form: formOf(plainName(text)), subject: { dot: before, text } });
+			return;
+		}
+		const owner = tokens[at - 3]?.text === '.' ? undefined : nameOf(tokens[at - 2]);
+		if (owner) calls.push({ token, form: formOf(owner) });
 	});
+	return calls;
 }
 
 /** A name no module contains. */
@@ -90,7 +128,7 @@ export class FormInitialize {
 		const name = forms.size ? unusedName(modules) : '';
 		const marked: string[] = [];
 		this.#body = name + 'Body';
-		const calls = new Map<string, { token: Token; form: string }[]>();
+		const calls = new Map<string, HandlerCall[]>();
 		const called = new Set<string>();
 		// A module without the name needs no scan.
 		for (const m of forms.size ? modules : []) {
@@ -115,10 +153,13 @@ export class FormInitialize {
 			const own = edits.get(m.name);
 			const key = m.name.toLowerCase();
 			const changes = [...(own?.edits ?? [])];
-			for (const { token, form } of calls.get(m.name) ?? []) {
+			for (const { token, form, subject } of calls.get(m.name) ?? []) {
 				if (!this.#renamed.has(form) || (form !== key && !open.has(form))) continue;
-				const { start, end } = token.span;
-				changes.push({ ...start, at: start.offset, end: end.offset, text: this.#body });
+				const change = ({ span }: Token, text: string) =>
+					changes.push({ ...span.start, at: span.start.offset, end: span.end.offset, text });
+				// The dot is replaced, not added to: the statement still starts where it did.
+				if (subject) change(subject.dot, subject.text + '.');
+				change(token, this.#body);
 			}
 			if (!changes.length) return m;
 			return { ...m, source: this.#edit(m, changes) + (own?.event ?? '') };

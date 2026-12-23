@@ -266,15 +266,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Calling `UserForm_Initialize` from code runs the handler again on a loaded form, from the
       form's module and through the form's name (`src/core/vba/worker/form-initialize.ts`,
-      `src/core/vba/run/form-initialize-call.test.ts`). A call through a
-      variable that holds the form, in a `With` block, through `CallByName` or from the Immediate window still does
-      nothing. That part waits for `vba-interpreter`: `UserForms.procedure` should run the handler
+      `src/core/vba/run/form-initialize-call.test.ts`), and in a `With` block of the form's name
+      (built 2026-12-23, tests not run). A call through a
+      variable that holds the form, through `CallByName` or from the Immediate window still does not
+      run it. That part waits for `vba-interpreter`: it finds a form's procedures by the form's name
+      only, and `UserForms.procedure` should run the handler
       when the call names it and the form is loaded, instead of returning at once
       ([UserForms](../shared/vba.md#userforms)).
 
 - [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` move to the row a
       typed letter starts, by the design's `MatchEntry` (`src/ui/src/vba/user-form.test.ts`;
-      not compared with Office). Macros cannot read or set `MatchEntry`
+      not compared with Office). Macros read and set `MatchEntry` (built 2026-12-23, tests not run:
+      `src/core/vba/run/form-review.test.ts`). Lists that select one row or extend a selection, and
+      combo boxes, keep the browser's type-ahead whatever it says
       ([form controls](../shared/vba.md#form-controls)).
 
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries

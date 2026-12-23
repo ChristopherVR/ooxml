@@ -27,6 +27,8 @@ export interface VbaUserFormControl {
 	/** 2 restricts a combo box to its list. */
 	readonly style?: 0 | 2;
 	readonly matchRequired?: boolean;
+	/** How a list searches while the user types: 0 by first letter, 1 by all that was typed, 2 not. */
+	readonly matchEntry?: 0 | 1 | 2;
 	readonly min?: number;
 	readonly max?: number;
 	readonly smallChange?: number;
@@ -62,6 +64,7 @@ const list = [
 	text('Text'),
 	text('Value'),
 	long('ListIndex'),
+	long('MatchEntry'),
 	read('ListCount'),
 	{ ...text('List'), params: ['Index', 'Column'] },
 	{ name: 'AddItem', call: true, params: ['Item', 'Index'], as: 'text' },
@@ -203,6 +206,7 @@ export function validateControls(
 			multiSelect: c.multiSelect ?? 0,
 			style: c.style ?? 0,
 			matchRequired: c.matchRequired ?? false,
+			matchEntry: c.matchEntry ?? 0,
 			min,
 			max,
 			smallChange,

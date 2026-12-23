@@ -200,7 +200,7 @@ function toggleList({ site, item, index, disabled, label, current, pick }: FormC
 		if (row !== undefined && !disabled) toggle(Number(row));
 	};
 	const key = (event: KeyboardEvent) => {
-		const { list, listIndex, selected } = current().item;
+		const { list, listIndex, matchEntry, selected } = current().item;
 		const active = Math.max(listIndex, 0);
 		const last = list.length - 1;
 		if (disabled || last < 0) return;
@@ -218,7 +218,7 @@ function toggleList({ site, item, index, disabled, label, current, pick }: FormC
 		else if (Object.hasOwn(moves, event.key))
 			pick(selected, Math.min(last, Math.max(0, moves[event.key]!)));
 		else {
-			const row = typedRow(event, { list, listIndex }, site.matchEntry ?? 0);
+			const row = typedRow(event, { list, listIndex }, matchEntry);
 			if (row === undefined) return;
 			pick(selected, row);
 		}

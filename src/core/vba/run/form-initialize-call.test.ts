@@ -35,6 +35,20 @@ describe('UserForm_Initialize called from code', () => {
 		expect(await run('Work')).toEqual(['filled']);
 	});
 
+	it.each([
+		'With Panel\n.UserForm_Initialize\nEnd With',
+		'With Panel: Call .UserForm_Initialize: End With',
+		// Only the innermost block counts, and an ended one no longer does.
+		'With Panel\nWith .Cities\n.AddItem "b"\nEnd With\n.UserForm_Initialize\nEnd With',
+	])('runs for a With block of the form: %s', async (body) => {
+		const { run, control } = await setup(
+			work(`Panel.Cities.AddItem "c"\n${body}`),
+			`Public ${FILL}`,
+		);
+		expect(await run('Work')).toEqual(['filled', 'filled']);
+		expect(control('Cities').list).toEqual(['a']);
+	});
+
 	it('stays out of reach of another module when it is private', async () => {
 		const { run } = await setup(work('Panel.UserForm_Initialize'), `Private ${FILL}`);
 		expect(typeof (await run('Work'))).toBe('number');
