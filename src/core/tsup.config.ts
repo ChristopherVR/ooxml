@@ -279,8 +279,9 @@ const xlsxEntries = {
 	'xlsx/ods/index': 'xlsx/ods/index.ts',
 };
 // The Excel Binary Workbook reader; `xlsx/load` imports it by name on first use. It is bundled on its
-// own (ESM without splitting) so the chunks the other Excel entries share are not split again for
-// the code it shares with them, which would grow the main entry for a reader few users load.
+// own so the chunks the other Excel entries share are not split again for the code it shares with
+// them, which would grow the main entry for a reader few users load. Its own chunks hold what only
+// some workbooks need (macros, drawings, pivots, signatures) and the writer.
 const xlsbEntry = { 'xlsx/xlsb/index': 'xlsx/xlsb/index.ts' };
 const visioEntries = {
 	'visio/index': 'visio/index.ts',
@@ -764,7 +765,15 @@ const configs: Options[] = [
 			options.chunkNames = 'xlsx/chunks/[name]-[hash]';
 		},
 	},
-	{ ...shared, entry: xlsbEntry, format: ['esm'], splitting: false },
+	{
+		...shared,
+		entry: xlsbEntry,
+		format: ['esm'],
+		splitting: true,
+		esbuildOptions(options) {
+			options.chunkNames = 'xlsx/xlsb/chunks/[name]-[hash]';
+		},
+	},
 	{
 		...shared,
 		entry: { ...xlsxEntries, ...xlsxLocaleEntries, ...xlsbEntry },
