@@ -50,7 +50,7 @@ export class PdfWork {
 		this.imageLeft = 500_000_000 + 1_000 * fileBytes;
 		this.keptBytesLeft = 1024 * 1024 * 1024 + 64 * fileBytes;
 		this.jpegBytesLeft = 256 * 1024 * 1024 + 8 * fileBytes;
-		this.clip = { left: 40_000_000 + 200 * fileBytes };
+		this.clip = { left: 10_000_000 + 50 * fileBytes };
 		this.expansion = { left: 2_000_000 + 200 * fileBytes };
 	}
 

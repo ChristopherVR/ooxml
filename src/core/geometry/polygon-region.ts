@@ -28,6 +28,8 @@ const MAX_COORDINATE = 1e7;
 const EPSILON = 1e-6;
 /** Crossings one slab may hold; a denser tangle is refused. */
 const MAX_CROSSINGS = 50_000;
+/** Pieces one outline is built from at most: they are kept until it is joined. */
+const MAX_PIECES = 1_000_000;
 
 /** An edge from its upper to its lower end. */
 interface Edge {
@@ -46,6 +48,18 @@ interface Span {
 	left1: number;
 	right0: number;
 	right1: number;
+	/** The edge each side lies on; undefined where rounding moved the side off it. */
+	leftEdge: Edge | undefined;
+	rightEdge: Edge | undefined;
+}
+
+/** A side that runs on through several slabs. */
+interface Run {
+	left: boolean;
+	x0: number;
+	y0: number;
+	x1: number;
+	y1: number;
 }
 
 const xAt = (edge: Edge, y: number): number =>
@@ -55,8 +69,21 @@ const xAt = (edge: Edge, y: number): number =>
 			? edge.x1
 			: edge.x0 + ((y - edge.y0) * (edge.x1 - edge.x0)) / (edge.y1 - edge.y0);
 
+/** The edges of a clip, kept as every shape under it is measured against the same ones. */
+const clipEdges = new WeakMap<Region, ReturnType<typeof readEdges>>();
+
+/** `readEdges`, paid for: in full the first time, then only for looking through them. */
+function edgesOf(region: Region, second: boolean, budget: RegionBudget) {
+	const known = second ? clipEdges.get(region) : undefined;
+	const points = region.polygons.reduce((sum, polygon) => sum + polygon.length, 0);
+	if ((budget.left -= known ? points >> 4 : points) < 0) return undefined;
+	const read = known ?? readEdges(region, second);
+	if (second && !known) clipEdges.set(region, read);
+	return read;
+}
+
 /** The edges of `region`, and the rows it covers; undefined for coordinates out of range. */
-function edgesOf(region: Region, second: boolean) {
+function readEdges(region: Region, second: boolean) {
 	const edges: Edge[] = [];
 	let top = Infinity;
 	let bottom = -Infinity;
@@ -99,9 +126,32 @@ function crossings(active: Edge[], from: number, to: number, budget: RegionBudge
 /** The outline under construction: each piece leads from the point it is filed under to `x`, `y`. */
 class Outline {
 	readonly #from = new Map<string, { x: number; y: number }[]>();
+	readonly #runs = new Map<Edge, Run>();
+	pieces = 0;
+
+	/** Adds a side of a slab, as one piece with the side of the slab above on the same edge. */
+	side(edge: Edge | undefined, left: boolean, x0: number, y0: number, x1: number, y1: number) {
+		const run = edge && this.#runs.get(edge);
+		if (run && run.left === left && run.x1 === x0 && run.y1 === y0) {
+			run.x1 = x1;
+			run.y1 = y1;
+			return;
+		}
+		if (run) this.#finish(run);
+		const next = { left, x0, y0, x1, y1 };
+		if (edge) this.#runs.set(edge, next);
+		else this.#finish(next);
+	}
+
+	/** Left sides lead down and right ones up, so the inside is always on the same hand. */
+	#finish({ left, x0, y0, x1, y1 }: Run): void {
+		if (left) this.add(x0, y0, x1, y1);
+		else this.add(x1, y1, x0, y0);
+	}
 
 	add(x0: number, y0: number, x1: number, y1: number): void {
 		if (x0 === x1 && y0 === y1) return;
+		this.pieces++;
 		const key = `${x0},${y0}`;
 		const pieces = this.#from.get(key);
 		if (pieces) pieces.push({ x: x1, y: y1 });
@@ -110,6 +160,8 @@ class Outline {
 
 	/** The pieces joined end to end; every point has as many arriving as leaving. */
 	polygons(): RegionPoint[][] {
+		for (const run of this.#runs.values()) this.#finish(run);
+		this.#runs.clear();
 		const out: RegionPoint[][] = [];
 		for (const [start, pieces] of this.#from)
 			while (pieces.length) {
@@ -141,7 +193,8 @@ function withoutFlats(points: readonly RegionPoint[]): RegionPoint[] {
 		kept = [];
 		for (const [index, point] of apart.entries()) {
 			const last = kept.at(-1) ?? apart.at(-1)!;
-			const next = apart[(index + 1) % apart.length]!;
+			// Round the end comes the first corner still there, or one gone already would take this too.
+			const next = apart[index + 1] ?? kept[0] ?? apart[0]!;
 			const [dx, dy] = [next[0] - last[0], next[1] - last[1]];
 			const [px, py] = [point[0] - last[0], point[1] - last[1]];
 			const length = Math.hypot(dx, dy);
@@ -189,8 +242,8 @@ export function intersectRegions(
 	second: Region | undefined,
 	budget: RegionBudget,
 ): Region | undefined {
-	const a = edgesOf(first, false);
-	const b = second ? edgesOf(second, true) : undefined;
+	const a = edgesOf(first, false, budget);
+	const b = second ? edgesOf(second, true, budget) : undefined;
 	if (!a || (second && !b)) return undefined;
 	const top = Math.max(a.top, b?.top ?? -Infinity);
 	const bottom = Math.min(a.bottom, b?.bottom ?? Infinity);
@@ -224,9 +277,10 @@ export function intersectRegions(
 			const below = slab(active, start, end, first.evenOdd, second && { rule: second.evenOdd });
 			addBorder(outline, start, above, below);
 			for (const span of below) {
-				outline.add(span.left0, start, span.left1, end);
-				outline.add(span.right1, end, span.right0, start);
+				outline.side(span.leftEdge, true, span.left0, start, span.left1, end);
+				outline.side(span.rightEdge, false, span.right0, start, span.right1, end);
 			}
+			if (outline.pieces > MAX_PIECES) return undefined;
 			above = below;
 			start = end;
 		}
@@ -249,23 +303,28 @@ function slab(
 	const spans: Span[] = [];
 	const count = [0, 0];
 	const isIn = (value: number, rule: boolean | undefined) => (rule ? value % 2 !== 0 : value !== 0);
-	let open: { x0: number; x1: number } | undefined;
+	let open: { x0: number; x1: number; edge: Edge | undefined } | undefined;
 	let [x0, x1] = [-Infinity, -Infinity];
 	for (const side of sides) {
 		// Rounding may leave two sides that meet at a crossing a hair the wrong way round.
 		x0 = Math.max(x0, side.x0);
 		x1 = Math.max(x1, side.x1);
+		const edge = x0 === side.x0 && x1 === side.x1 ? side.edge : undefined;
 		count[side.edge.second ? 1 : 0]! += side.edge.winding;
 		const inside = isIn(count[0]!, evenOdd) && (!second || isIn(count[1]!, second.rule));
-		if (inside && !open) open = { x0, x1 };
+		if (inside && !open) open = { x0, x1, edge };
 		else if (!inside && open) {
 			const last = spans.at(-1);
 			// Two pieces that share a side are one.
 			if (last && last.right0 === open.x0 && last.right1 === open.x1) {
 				last.right0 = x0;
 				last.right1 = x1;
+				last.rightEdge = edge;
 			} else if (x0 > open.x0 || x1 > open.x1)
-				spans.push({ left0: open.x0, left1: open.x1, right0: x0, right1: x1 });
+				spans.push({
+					...{ left0: open.x0, left1: open.x1, right0: x0, right1: x1 },
+					...{ leftEdge: open.edge, rightEdge: edge },
+				});
 			open = undefined;
 		}
 	}

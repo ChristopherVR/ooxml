@@ -31,6 +31,70 @@ function random(seed: number): () => number {
 }
 
 describe('intersectRegions', () => {
+	it('keeps a part whose corners come together at a spike', () => {
+		const third = (points: [number, number][]): RegionPoint[] =>
+			points.map(([x, y]) => [x / 3, y / 3]);
+		// Sides that lie on each other leave a spike of no width at the top of one part.
+		const first = {
+			polygons: [
+				third([
+					[0, 0],
+					[20, 20],
+					[24, 8],
+					[8, 4],
+					[8, 16],
+				]),
+			],
+		};
+		const second = {
+			polygons: [
+				third([
+					[4, 12],
+					[4, 4],
+					[24, 8],
+					[8, 0],
+					[0, 16],
+				]),
+				third([
+					[24, 20],
+					[8, 8],
+					[0, 0],
+				]),
+				third([
+					[24, 24],
+					[4, 4],
+					[4, 20],
+				]),
+			],
+			evenOdd: true,
+		};
+		const cut = intersectRegions(first, second, budget())!;
+		expect(filled(cut, 2, 2.2)).toBe(true);
+		expect(regionArea(cut)).toBeCloseTo(4.22029, 4);
+	});
+
+	it('joins long sides as it goes, and refuses what costs too much', () => {
+		// Every slab passes most of the spikes, whose sides would be millions of pieces.
+		const comb: RegionPoint[] = [[0, 0]];
+		for (let at = 0; at < 1000; at++) comb.push([at, 780 - at * 0.1], [at + 0.5, 1 + at * 0.1]);
+		const work = { left: 10_000_000 };
+		expect(
+			intersectRegions({ polygons: [comb] }, undefined, work)!.polygons.length,
+		).toBeGreaterThan(0);
+		expect(intersectRegions({ polygons: [comb] }, undefined, { left: 100_000 })).toBeUndefined();
+	});
+
+	it('charges for a clip each time a shape is measured against it', () => {
+		const clip = { polygons: Array.from({ length: 4000 }, (_, at) => square(at, 100, 0.5)) };
+		const work = { left: 100_000 };
+		const cut = () => intersectRegions({ polygons: [square(0, 10, 200)] }, clip, work);
+		expect(cut()).toBeDefined();
+		const missed = { polygons: [square(0, 0, 50)] };
+		let count = 0;
+		while (count < 1000 && intersectRegions(missed, clip, work)) count++;
+		expect(count).toBeLessThan(1000);
+	});
+
 	it('keeps dents, holes and separate parts', () => {
 		const comb: RegionPoint[] = [
 			[0, 0],
