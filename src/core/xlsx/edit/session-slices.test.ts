@@ -1,10 +1,13 @@
 // Recalculations that pause (`calculationSlice`): only for edits asked for interactively, with
 // everything that needs final values finishing them, and announced once when they end.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadWorkbook, saveWorkbook } from '../load/detect';
+import { saveLegacyXls } from '../load/legacy-xls';
+import { saveXlsb } from '../xlsb/source';
 import { getCell, putCell } from '../cells';
 import type { Workbook } from '../model';
-import { finishCalculation } from '../pending-calculation';
+import { finishCalculation, notePausedCalculation } from '../pending-calculation';
 import { createWorkbook } from '../workbook';
 import { createEditSession } from './session';
 import type { EditSession, WorkbookChange } from './types';
@@ -178,6 +181,33 @@ describe('calculationSlice', () => {
 			if (format === 'xlsx')
 				expect(getCell((await loadWorkbook(bytes)).sheets[0]!, 0, 2)?.value).toBe(total(5));
 		}
+	});
+
+	it.each([
+		['xls/workbook-features.xls', saveLegacyXls],
+		['xlsb/linked-formulas.xlsb', saveXlsb],
+	])('finishes what an edit pauses while the writer of %s loads', async (name, save) => {
+		const bytes = readFileSync(new URL(`../__fixtures__/${name}`, import.meta.url));
+		const options = { fileName: name };
+		const workbook = await loadWorkbook(bytes, options);
+		const number = (book: Workbook) =>
+			book.sheets
+				.flatMap((sheet) => [...sheet.rows.values()].flatMap((row) => [...row.values()]))
+				.find((cell) => typeof cell.value === 'number' && cell.formula === undefined)!;
+		const saving = save(workbook);
+		notePausedCalculation(workbook, () => (number(workbook).value = 4321));
+		const saved = await loadWorkbook(await saving, options);
+		notePausedCalculation(workbook, undefined);
+		expect(number(saved).value).toBe(4321);
+	});
+
+	it('hands a workbook to its next session with final values', () => {
+		const { workbook, calculation, type } = open();
+		type(0, 0, '5');
+		const next = createEditSession(workbook, { calculationSlice: 0 });
+		expect(calculation.progress()).toBeUndefined();
+		expect(last(next)).toBe(ROWS + 4);
+		expect(workbook.valuesStale).toBeUndefined();
 	});
 
 	it('finishes through the workbook for code that has no session', () => {

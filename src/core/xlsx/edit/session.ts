@@ -39,6 +39,7 @@ import {
 } from './history';
 import { SessionCalculator } from './session-calc';
 import { SessionSlices } from './session-slices';
+import { finishCalculation } from '../pending-calculation';
 import { restoreRefs } from './history-refs';
 import * as calcMode from './calc-mode';
 import * as dataTable from './data-table';
@@ -147,6 +148,9 @@ export function createEditSession(
 	reserveSheetIds(workbook);
 	attachProjectSource(workbook);
 	if (workbook.vba?.trusted || workbook.vba?.macroSheets) rememberProjectSheets(workbook);
+	// An earlier session of this workbook may have paused: its results are due, and its queue would
+	// not follow the edits made here.
+	finishCalculation(workbook);
 	// Row AutoFit measures wrapped text with Excel's whole-pixel advances, loaded on demand.
 	if (workbookWrapsText(workbook)) void loadHintedAdvances();
 	const waitingForFunctions = new Map<Promise<void>, boolean>();

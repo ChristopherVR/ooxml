@@ -118,11 +118,11 @@ export function rememberBinaryPackage(book: Workbook, source: BinaryPackage): vo
 export async function saveXlsb(book: Workbook, project?: VbaProjectModel): Promise<Uint8Array> {
 	const source = packages.get(book);
 	if (!source || book.format !== 'xlsb') throw new Error('The original .xlsb file is unavailable.');
-	finishCalculation(book);
 	return withWorkbookBindings(
 		book,
 		async () => {
 			const { writeBinaryPackage } = await import('./write');
+			finishCalculation(book);
 			return writeBinaryPackage(defaultViewWorkbook(book), source, project);
 		},
 		project,

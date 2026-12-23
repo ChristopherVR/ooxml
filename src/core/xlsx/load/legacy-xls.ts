@@ -7,6 +7,7 @@ import {
 import { readLegacyOfficeMetadata } from '@christophervr/ole2/legacy-office-metadata';
 import { sharedWeakMap } from '../../opc/shared-state';
 import { defaultViewWorkbook } from '../named-views';
+import { finishCalculation } from '../pending-calculation';
 import type { VbaProjectModel } from '../../vba/project';
 import type { DefinedName, Workbook, WorkbookProperties } from '../model';
 import { internStyle } from '../styles';
@@ -87,6 +88,7 @@ export async function saveLegacyXls(
 		throw new Error('A binary copy requires the original .xls workbook.');
 	const { writeLegacyCopy } = await import('./legacy-xls-save');
 	const base = await readLegacyWorkbook(original.bytes, false);
+	finishCalculation(workbook);
 	const copy = writeLegacyCopy(
 		original.bytes,
 		original.tabs,
