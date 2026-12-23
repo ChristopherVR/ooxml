@@ -212,9 +212,6 @@
 	"src/core/xlsx/pivot/cache-xml.ts": {
 		"security(no-raw-markup-attribute)": 4
 	},
-	"src/core/xlsx/slicer/frame.ts": {
-		"security(no-raw-markup-attribute)": 2
-	},
 	"src/core/xlsx/slicer/table-filter.ts": {
 		"security(no-raw-markup-attribute)": 1
 	},

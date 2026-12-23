@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DrawingAnchor } from '../model';
-import { slicerFrameXml } from './frame-xml';
+import type { DrawingAnchor, DrawingObject } from '../model';
+import { nextFrameId, slicerFrameXml } from './frame-xml';
 
 const anchor: DrawingAnchor = {
 	from: { col: 1, row: 1, colOffset: 0, rowOffset: 0 },
@@ -27,5 +27,14 @@ describe('slicer frame fallback', () => {
 	it('writes a name with characters XML cannot carry, or that it would change, as text', () => {
 		const xml = slicerFrameXml('slicer', 'a\ufffeb\ud800\nc>', 3, anchor, box);
 		expect(ids(xml).map((match) => match[2])).toEqual(['ab&#10;c&gt;', 'ab&#10;c&gt;']);
+	});
+
+	it('numbers a new frame after the others, whatever a drawing calls itself', () => {
+		const drawing = (id: string) =>
+			({ sourceXml: `<xdr:sp><xdr:cNvPr id="${id}" name="x"/></xdr:sp>` }) as DrawingObject;
+		expect(nextFrameId([])).toBe(2);
+		expect(nextFrameId([drawing('7'), drawing('3')])).toBe(8);
+		expect(nextFrameId([drawing('4294967295'), drawing('9'.repeat(400))])).toBe(2);
+		expect(slicerFrameXml('slicer', 'a', Number.NaN, anchor, box)).toContain('cNvPr id="0"');
 	});
 });
