@@ -271,7 +271,7 @@ test('Draw Table makes a new table beside the first, and from the Insert tab', a
 		await page.mouse.move(...at(to), { steps: 4 });
 		await page.mouse.up();
 	};
-	await page.locator('[data-ribbon-tab="insert"]').first().click();
+	await page.getByRole('tab', { name: 'Insert', exact: true }).first().click();
 	await page.locator('[data-ribbon-control="insert.tables.table"] .trigger').first().click();
 	await page.locator('[data-insert-item="drawTable"]').first().click();
 	await drag([0.05, 0.86], [0.25, 0.96]);
