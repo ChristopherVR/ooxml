@@ -60,6 +60,7 @@ export class DeckTransaction {
 	#loadedValues = 0;
 	#createdCells = 0;
 	#saves = 0;
+	#exported = 0;
 	/** Where ids were repaired; once each, as a kind of shape may not keep its id. */
 	readonly #repairedParts = new Set<string>();
 	readonly #deliveries: (() => void)[] = [];
@@ -118,10 +119,20 @@ export class DeckTransaction {
 			throw limitExceeded(`One batch may create ${this.limits.createdCells} table cells`);
 	}
 
-	/** Counts writing the whole file: saving the deck, or copying slides into it. */
+	/** Counts writing the whole file: saving the deck, copying slides into it or exporting one. */
 	countSave(): void {
 		if (++this.#saves > this.limits.saves)
 			throw limitExceeded(`One batch may save its changes ${this.limits.saves} times`);
+	}
+
+	/** Counts the characters of a presentation handed to the script as Base64. */
+	countExported(characters: number): void {
+		this.#exported += characters;
+		const { packageLength, batchPackageLength } = this.limits;
+		if (characters > packageLength || this.#exported > batchPackageLength)
+			throw limitExceeded(
+				`An exported presentation may have ${packageLength} characters, those of one batch ${batchPackageLength}`,
+			);
 	}
 
 	async deck(): Promise<PptxData> {
