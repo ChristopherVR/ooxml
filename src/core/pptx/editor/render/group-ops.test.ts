@@ -95,3 +95,47 @@ describe('ungroupElements: nested groups', () => {
 		expect((elements[0] as GroupPptxElement).children[0].x).toBe(1);
 	});
 });
+
+describe('ungroupElements: a turned or flipped group', () => {
+	const group = (over: Partial<GroupPptxElement>): GroupPptxElement => ({
+		type: 'group',
+		id: 'g',
+		x: 100,
+		y: 100,
+		width: 200,
+		height: 100,
+		children: [{ ...shape('a', 0, 0), width: 40, height: 20, rotation: 30 } as PptxElement],
+		...over,
+	});
+	const member = (over: Partial<GroupPptxElement>) =>
+		ungroupElements([group(over)], 'g', []).elements[0];
+
+	it('turns a member about the middle of the group', () => {
+		// The middle of the member is 80 left of and 40 above that of the group, at (200, 150).
+		const turned = member({ rotation: 90 });
+		expect(turned.x + turned.width / 2).toBeCloseTo(240);
+		expect(turned.y + turned.height / 2).toBeCloseTo(70);
+		expect(turned.rotation).toBeCloseTo(120);
+		expect(turned.flipHorizontal).toBe(false);
+	});
+
+	it('mirrors a member with its group', () => {
+		const mirrored = member({ flipHorizontal: true });
+		expect([mirrored.x, mirrored.y]).toEqual([260, 100]);
+		expect(mirrored.rotation).toBeCloseTo(330);
+		expect(mirrored.flipHorizontal).toBe(true);
+		expect(mirrored.flipVertical).toBe(false);
+	});
+
+	it('turns the same way when the group is flipped both ways', () => {
+		const both = member({ flipHorizontal: true, flipVertical: true, rotation: 10 });
+		expect(both.rotation).toBeCloseTo(40);
+		expect([both.flipHorizontal, both.flipVertical]).toEqual([true, true]);
+	});
+
+	it('leaves the turn and flips of members of a plain group alone', () => {
+		const plain = member({});
+		expect(plain.rotation).toBe(30);
+		expect(plain).not.toHaveProperty('flipHorizontal');
+	});
+});

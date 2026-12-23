@@ -21,6 +21,8 @@
  *       childRelX = childAbsX - groupX
  *   - ungrouping -> child group-relative -> child slide-absolute:
  *       childAbsX = childRelX + groupX
+ *     and, when the group is turned or flipped, the same turn and flip put on
+ *     the child itself, so it stays where it is seen.
  *
  * @module group-ops
  */
@@ -197,6 +199,34 @@ export function groupElements(
 	};
 }
 
+type Placement = Pick<PptxElement, 'x' | 'y' | 'rotation' | 'flipHorizontal' | 'flipVertical'>;
+
+/**
+ * The place, turn and flips that show a child of `group` as the group shows it. A group flips and
+ * turns its content about the middle of its own box, after each child was flipped and turned.
+ */
+function placeOutsideGroup(child: PptxElement, group: GroupPptxElement): Placement {
+	const turn = group.rotation ?? 0;
+	const across = group.flipHorizontal === true;
+	const down = group.flipVertical === true;
+	if (turn === 0 && !across && !down) return { x: child.x + group.x, y: child.y + group.y };
+	const fromMiddleX = (child.x + child.width / 2 - group.width / 2) * (across ? -1 : 1);
+	const fromMiddleY = (child.y + child.height / 2 - group.height / 2) * (down ? -1 : 1);
+	const angle = (turn * Math.PI) / 180;
+	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+	const middleX = group.x + group.width / 2 + fromMiddleX * cos - fromMiddleY * sin;
+	const middleY = group.y + group.height / 2 + fromMiddleX * sin + fromMiddleY * cos;
+	// A mirror image turns the other way.
+	const rotation = turn + (across === down ? 1 : -1) * (child.rotation ?? 0);
+	return {
+		x: middleX - child.width / 2,
+		y: middleY - child.height / 2,
+		rotation: ((rotation % 360) + 360) % 360,
+		flipHorizontal: (child.flipHorizontal === true) !== across,
+		flipVertical: (child.flipVertical === true) !== down,
+	};
+}
+
 /**
  * Replace the group identified by `groupId` with its children IN PLACE, each
  * converted back to slide-absolute coordinates and assigned a fresh id from
@@ -233,8 +263,7 @@ export function ungroupElements(
 		usedChildIds.push(newChildId);
 		const promoted = cloneElement(child);
 		promoted.id = newChildId;
-		promoted.x = child.x + group.x;
-		promoted.y = child.y + group.y;
+		Object.assign(promoted, placeOutsideGroup(child, group));
 		// Keep the whole promoted subtree in one store. A descendant already on
 		// the right side keeps its id, so ungrouping on a slide does not churn
 		// ids that animations and collaborators still refer to.

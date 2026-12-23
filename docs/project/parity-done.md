@@ -4262,6 +4262,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`pdf-export/equations.ts`); before, it wrote `[Equation]`. Text highlights are painted there
       too (`pdf-export/equations.test.ts`). The look was not compared with a PDF from PowerPoint.
 
+- [x] **P1** Ungrouping a turned or flipped group leaves its shapes where they are seen: each takes
+      the turn and the flips of the group (`core/utils/group-ops.ts`); before, they fell back to
+      their places in the group's unturned box. Used by the editor in all five bindings and by the
+      `ungroup_elements` tool (`editor/render/group-ops.test.ts`). The pictures before and after
+      are the same here; the numbers were not compared with those PowerPoint writes.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.
