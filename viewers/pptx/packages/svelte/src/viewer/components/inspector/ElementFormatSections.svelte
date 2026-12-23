@@ -10,7 +10,12 @@
 	import { formatSelectionElements } from 'ooxml-ui/pptx';
 	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
 
-	import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
+	import {
+		TABLE_TEXT_SECTIONS,
+		tableParagraphPatch,
+		tableParagraphSections,
+		tableParagraphTarget,
+	} from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import type { InspectorDeckActions } from '../../state/inspector-deck';
@@ -56,6 +61,8 @@
 			selected,
 		);
 	});
+	// The table's spacing and indents are about the selected cells, or every cell without any.
+	const tableCells = $derived(editor.tableCells.cellsFor(el.id));
 	// React gates Quick Styles on shape/text: the presets are shape-fill recipes.
 	const canQuickStyle = $derived(el.type === 'shape' || el.type === 'text');
 </script>
@@ -75,6 +82,17 @@
 					onpatch={(patch) => editor.patchSelectedFormat(patch)}
 					oncolorcommit={(hex) => editor.recordRecentColor(hex)}
 				/>
+				{#if view.id === 'paragraph'}
+					<InspectorFields
+						sections={tableParagraphSections(tableCells)}
+						target={tableParagraphTarget(el, tableCells)}
+						read={(other) => tableParagraphTarget(other)}
+						targetKey={el.id}
+						disabled={!editor.editable}
+						onpatch={(change) =>
+							editor.patchSelectedFormat(tableParagraphPatch(el, tableCells, change))}
+					/>
+				{/if}
 			{/if}
 		{:else if view.id === 'fill'}
 			{#if canQuickStyle}<QuickStylesGallery {editor} {el} />{/if}

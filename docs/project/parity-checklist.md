@@ -1714,8 +1714,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       fields the selection disagrees on (fill, outline, effects, font, paragraph, picture
       adjustments, colour effects and crop, shape type, size, rotation, flips), each with Apply to
       all, which gives the value the pane shows to every selected element as one edit
-      (`render/inspector/format-mixed-fields.ts`). A table has Font and Paragraph (alignment)
-      sections that format every cell, and a text change made on a text box or a table reaches the
+      (`render/inspector/format-mixed-fields.ts`). A table has Font and Paragraph
+      sections that format every cell (spacing and indents: the selected cells, if any), and a text change made on a text box or a table reaches the
       other kind too (`table-text-fields.ts`). A picture effect colour drag in React previews and is
       one undo step. Number boxes and drop-downs are empty where the selection, or the paragraphs of
       a text box, disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a
@@ -1729,7 +1729,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       group, table, SmartArt or connector have no Apply to all; position is empty but not listed
       (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
       chart, media and Alt Text edits still change the primary only; the table's Paragraph section
-      has no spacing or indents; section reordering is visual only (tab order unchanged).
+      has no right-to-left switch, and shows 0 for spacing that a cell takes from the table's own
+      list style or the presentation defaults; section reordering is visual only (tab order
+      unchanged).
 
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
       background) are one shared section in all five bindings, and a slide background fill saves

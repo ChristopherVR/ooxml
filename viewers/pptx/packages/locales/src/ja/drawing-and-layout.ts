@@ -45,6 +45,7 @@ export const translations = {
 	'pptx.formatPane.mixedHint':
 		'選択したオブジェクト間でこれらの値が異なります。下に表示されている値をすべてに適用できます。',
 	'pptx.formatPane.wholeTable': '表のすべてのセル',
+	'pptx.formatPane.selectedCells': '選択したセル',
 	'pptx.formatPane.sections': '書式のセクション',
 	'pptx.inspector.softEdge': 'ぼかし',
 	'pptx.inspector.softEdgeRadius': 'ぼかしのサイズ',

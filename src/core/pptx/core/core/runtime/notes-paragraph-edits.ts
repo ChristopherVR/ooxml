@@ -10,7 +10,7 @@ const BULLET_TYPES = ['a:buNone', 'a:buAutoNum', 'a:buChar', 'a:buBlip'] as cons
 const BULLET_FONTS = ['a:buFontTx', 'a:buFont'] as const;
 
 /** CT_TextParagraphProperties child order. */
-const PARAGRAPH_CHILD_ORDER = [
+export const PARAGRAPH_CHILD_ORDER = [
 	'a:lnSpc',
 	'a:spcBef',
 	'a:spcAft',

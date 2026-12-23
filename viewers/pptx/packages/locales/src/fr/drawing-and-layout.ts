@@ -45,6 +45,7 @@ export const translations = {
 	'pptx.formatPane.mixedHint':
 		'Ces valeurs diffèrent entre les objets sélectionnés. Appliquez à tous celle affichée ci-dessous.',
 	'pptx.formatPane.wholeTable': 'Toutes les cellules du tableau',
+	'pptx.formatPane.selectedCells': 'Cellules sélectionnées',
 	'pptx.formatPane.sections': 'Sections de mise en forme',
 	'pptx.inspector.softEdge': 'Bord doux',
 	'pptx.inspector.softEdgeRadius': 'Rayon de bord doux',

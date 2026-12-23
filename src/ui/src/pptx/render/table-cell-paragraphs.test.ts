@@ -243,6 +243,13 @@ describe('cellParagraphBlocks', () => {
 		]);
 	});
 
+	it('spaces the lines of a cell that has only plain text', () => {
+		const layout = { paragraphSpacingAfter: 8 };
+		const blocks = cellParagraphBlocks({ text: 'a\nb', paragraphs: [layout, layout] });
+		expect(blocks?.map((block) => block.runs)).toStrictEqual([[{ text: 'a' }], [{ text: 'b' }]]);
+		expect(blocks?.[0]?.css.marginBlockEnd).toBe('8px');
+	});
+
 	describe('baseline placement', () => {
 		// Calibri's Windows ascent and descent (em), as the browser measures them.
 		const calibri: FontBoxMeasure = (font) => {

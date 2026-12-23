@@ -170,6 +170,30 @@ describe('vanilla Format pane sections', () => {
 		expect(written.map((cell) => cell.style?.bold)).toEqual([true, true]);
 	});
 
+	it('sets the spacing of the selected table cells, or of every cell without any', () => {
+		const { inspector, handlers } = mount(createFormatPaneController());
+		const cells = ['a', 'b'].map((text) => ({ text }));
+		const table = {
+			...shape('t'),
+			type: 'table',
+			tableData: { columnWidths: [0.5, 0.5], rows: [{ cells }] },
+		} as unknown as TablePptxElement;
+		const spacing = (cell: { row: number; column: number } | null) => {
+			inspector.update({ selection: [table], ...buildInspectorState(table, cell) });
+			const field = inspector.el.querySelector<HTMLInputElement>(
+				'[data-testid="table-paragraph-spaceBefore"]',
+			)!;
+			field.value = '6';
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+			const [patch] = vi.mocked(handlers.patchSelectedElement).mock.calls.at(-1)!;
+			return (patch as TablePptxElement).tableData!.rows[0]!.cells.map((one) => one.paragraphs);
+		};
+		const spaced = [{ paragraphSpacingBefore: 8 }];
+		expect(spacing({ row: 0, column: 1 })).toEqual([undefined, spaced]);
+		expect(inspector.el.textContent).toContain('pptx.formatPane.selectedCells');
+		expect(spacing(null)).toEqual([spaced, spaced]);
+	});
+
 	it('drops Size and position and tags differing values for a multi-selection', () => {
 		const { select } = mount(createFormatPaneController());
 		const a = shape('a', '#ff0000');

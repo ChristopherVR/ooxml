@@ -6,7 +6,7 @@
  */
 import { createFormatPaneController, planFormatFanOut } from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -139,5 +139,45 @@ describe('React Format pane sections', () => {
 		expect(sectionIds()).not.toContain('sizePosition');
 		expect(section('fill')!.mixed).toBe(true);
 		expect(section('outline')!.mixed).toBe(false);
+	});
+
+	it('sets the spacing of the selected table cells, or of every cell without any', () => {
+		const table = {
+			...shape('t'),
+			type: 'table',
+			tableData: { columnWidths: [0.5, 0.5], rows: [{ cells: [{ text: 'a' }, { text: 'b' }] }] },
+		} as unknown as TablePptxElement;
+		const onUpdateElement = vi.fn();
+		const spacing = (tableEditorState: { rowIndex: number; columnIndex: number } | null) => {
+			act(() => {
+				root.render(
+					<ElementInspectorBody
+						selectedElement={table}
+						selectedElements={[table]}
+						canEdit
+						slides={[]}
+						customShows={[]}
+						tableEditorState={tableEditorState}
+						onUpdateElement={onUpdateElement}
+						onUpdateElementStyle={vi.fn()}
+						onUpdateTextStyle={vi.fn()}
+						onMoveLayer={vi.fn()}
+					/>,
+				);
+			});
+			const field = section('paragraph')!.querySelector<HTMLInputElement>(
+				'[data-testid="table-paragraph-spaceBefore"]',
+			)!;
+			act(() => {
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '6');
+				field.dispatchEvent(new Event('input', { bubbles: true }));
+			});
+			const patch = onUpdateElement.mock.calls.at(-1)![0] as TablePptxElement;
+			return patch.tableData!.rows[0]!.cells.map((cell) => cell.paragraphs);
+		};
+		const spaced = [{ paragraphSpacingBefore: 8 }];
+		expect(spacing({ rowIndex: 0, columnIndex: 1 })).toEqual([undefined, spaced]);
+		expect(section('paragraph')!.textContent).toContain('Selected cells');
+		expect(spacing(null)).toEqual([spaced, spaced]);
 	});
 });

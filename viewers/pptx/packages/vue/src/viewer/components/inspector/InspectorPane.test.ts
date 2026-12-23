@@ -1,12 +1,16 @@
 // oxlint-disable react-hooks/rules-of-hooks
 import { mount } from '@vue/test-utils';
-import type { PptxElement, PptxElementAnimation } from 'pptx-viewer-core';
+import type { PptxElement, PptxElementAnimation, TablePptxElement } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
+import { ref } from 'vue';
 
+import { TableSelectionKey } from '../../composables/table-selection';
+import type { TableSelectionState } from '../../composables/table-selection';
 import AccessibilityPanel from './AccessibilityPanel.vue';
 import AnimationPanel from './AnimationPanel.vue';
 import ConnectorArrowsPanel from './ConnectorArrowsPanel.vue';
 import InspectorPane from './InspectorPane.vue';
+import { setControlValue } from './test-control-value';
 
 function shape(overrides: Partial<PptxElement> = {}): PptxElement {
 	return {
@@ -156,5 +160,28 @@ describe('inspectorPane quick styles', () => {
 		expect(quickStyleTile(wrapper, 'blueOutline').disabled).toBeTruthy();
 		quickStyleTile(wrapper, 'blueOutline').click();
 		expect(wrapper.emitted('update')).toBeUndefined();
+	});
+});
+
+describe('inspectorPane table paragraph', () => {
+	const table = shape({
+		type: 'table',
+		id: 't',
+		tableData: { columnWidths: [0.5, 0.5], rows: [{ cells: [{ text: 'a' }, { text: 'b' }] }] },
+	} as never);
+	const spaced = [{ paragraphSpacingBefore: 8 }];
+
+	it.each([
+		['the selected cells', 't', [undefined, spaced]],
+		['every cell without a selection in it', 'other', [spaced, spaced]],
+	])('sets the spacing of %s', async (_, elementId, written) => {
+		const selection = ref<TableSelectionState | null>({ elementId, rowIndex: 0, columnIndex: 1 });
+		const wrapper = mount(InspectorPane, {
+			props: { element: table, canEdit: true },
+			global: { provide: { [TableSelectionKey as symbol]: { selection } } },
+		});
+		await setControlValue(wrapper.get('[data-testid="table-paragraph-spaceBefore"]'), '6');
+		const patch = wrapper.emitted('update')!.at(-1)![0] as TablePptxElement;
+		expect(patch.tableData!.rows[0].cells.map((cell) => cell.paragraphs)).toEqual(written);
 	});
 });

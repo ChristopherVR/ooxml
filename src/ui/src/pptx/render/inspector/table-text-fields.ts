@@ -7,17 +7,25 @@
  * The descriptors read the element and write a described patch, so a
  * multi-selection of tables (or of tables and shapes) follows it.
  *
+ * Spacing and indents are a text box's own fields ({@link tableParagraphSections}). They read and
+ * change the selected cells, or every cell while none is selected.
+ *
  * @module render/inspector/table-text-fields
  */
 import { normalizeHexColor } from 'ooxml-core/color';
 import type { PptxElement, TextStyle } from 'ooxml-core/pptx';
+import type { TableCellRef } from 'ooxml-core/pptx/editor/render/table-cells-text-style';
 
-import { tableCellsTextFormat } from '../table-cells-format';
+import { tableCellsTextFormat, targetCells } from '../table-cells-format';
 import { COMMON_FONT_FAMILIES } from '../text-format-presets';
+import { describeFormatPatch } from './format-change';
 import { formatEditPatch } from './format-fan-out';
 import type { InspectorFieldDescriptor, InspectorSectionDescriptor } from './inspector-field-model';
+import { textStyleTarget, withOtherTargets } from './mixed-target';
+import { PARAGRAPH_SPACING_SECTION } from './paragraph-fields';
+import type { ParagraphFieldsSection, ParagraphFieldsTarget } from './paragraph-fields';
 import { TABLE_CELL_TEXT_SECTION } from './table-cell-fields';
-import { tableTextStyleOf } from './table-text-style';
+import { tableParagraphLayout, tableTextStyleOf, tableTextStylePatch } from './table-text-style';
 
 export type TableTextSection = InspectorSectionDescriptor<PptxElement, Partial<PptxElement>>;
 type TableTextField = InspectorFieldDescriptor<PptxElement, Partial<PptxElement>>;
@@ -115,3 +123,53 @@ const PARAGRAPH: TableTextSection = {
 export const TABLE_TEXT_SECTIONS: Readonly<
 	Record<'font' | 'paragraph', readonly TableTextSection[]>
 > = { font: [FONT], paragraph: [PARAGRAPH] };
+
+/** A text box's spacing and indents. A cell has no direction switch yet. */
+const EVERY_CELL_SPACING: ParagraphFieldsSection = {
+	id: 'tableParagraphSpacing',
+	fields: PARAGRAPH_SPACING_SECTION.fields
+		.filter((field) => field.id !== 'rtl')
+		.map((field) => ({ ...field, testId: `table-${field.testId}` })),
+};
+/** Under the title of the alignment above it, which is about every cell. */
+const EVERY_CELL: readonly ParagraphFieldsSection[] = [EVERY_CELL_SPACING];
+const SELECTED_CELLS: readonly ParagraphFieldsSection[] = [
+	{ ...EVERY_CELL_SPACING, labelKey: 'pptx.formatPane.selectedCells' },
+];
+
+type Cells = readonly TableCellRef[] | undefined;
+
+/** The spacing and indent fields of a table, titled when they are about the selected cells only. */
+export const tableParagraphSections = (cells: Cells): readonly ParagraphFieldsSection[] =>
+	cells?.length ? SELECTED_CELLS : EVERY_CELL;
+
+/**
+ * What those fields read: the first paragraph of the cells, with the others beside it, so one they
+ * disagree on is empty. For another selected element that is no table, its own text style.
+ */
+export function tableParagraphTarget(element: PptxElement, cells?: Cells): ParagraphFieldsTarget {
+	if (element.type !== 'table') {
+		return textStyleTarget(element);
+	}
+	const layouts = new Map<string, TextStyle>();
+	for (const { row, col } of targetCells(element, cells)) {
+		const cell = element.tableData?.rows[row]?.cells[col];
+		// An empty cell says nothing of its paragraph, so it does not disagree with the others.
+		if (cell && !cell.hMerge && !cell.vMerge && (cell.text || cell.paragraphs)) {
+			for (const paragraph of cell.paragraphs?.length ? cell.paragraphs : [{}]) {
+				const layout = tableParagraphLayout(paragraph);
+				layouts.set(JSON.stringify(layout), layout);
+			}
+		}
+	}
+	const [first = {}, ...others] = layouts.values();
+	return withOtherTargets(first, others);
+}
+
+/** Their change on the cells, described so the rest of a selection follows it. */
+export const tableParagraphPatch = (
+	element: PptxElement,
+	cells: Cells,
+	change: Partial<TextStyle>,
+): Partial<PptxElement> =>
+	describeFormatPatch(tableTextStylePatch(element, change, cells), { textStyle: change });

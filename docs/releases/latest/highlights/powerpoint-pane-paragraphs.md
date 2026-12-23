@@ -7,3 +7,6 @@ date: 2026-12-24
 Put the caret in one paragraph, then set its indent, spacing or alignment in the Format pane: only
 that paragraph changes. Before, a click into the pane made its paragraph fields change the whole
 text box.
+
+A table has the same spacing and indent fields: they change the cells you selected, or every cell
+when you selected none.

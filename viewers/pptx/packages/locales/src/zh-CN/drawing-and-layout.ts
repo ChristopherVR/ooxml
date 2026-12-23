@@ -44,6 +44,7 @@ export const translations = {
 	'pptx.formatPane.applyToAll': '应用于全部',
 	'pptx.formatPane.mixedHint': '所选对象的这些值不同。可将下方显示的值应用于全部对象。',
 	'pptx.formatPane.wholeTable': '表格的所有单元格',
+	'pptx.formatPane.selectedCells': '所选单元格',
 	'pptx.formatPane.sections': '格式部分',
 	'pptx.inspector.softEdge': '软边',
 	'pptx.inspector.softEdgeRadius': '软边半径',

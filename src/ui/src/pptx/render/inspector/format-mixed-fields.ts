@@ -97,23 +97,6 @@ function textField<K extends keyof TextStyle>(
 	};
 }
 
-/** A paragraph length; the cells of a table keep their own. */
-function paragraphField(
-	key:
-		| 'paragraphMarginLeft'
-		| 'paragraphIndent'
-		| 'paragraphSpacingBefore'
-		| 'paragraphSpacingAfter',
-	labelKey: string,
-): MixedField {
-	const field = textField(key, labelKey, 0);
-	return {
-		...field,
-		change: (primary, selection) =>
-			selection.every(hasTextProperties) ? field.change(primary, selection) : undefined,
-	};
-}
-
 function geometryField(
 	key: 'rotation' | 'flipHorizontal' | 'flipVertical',
 	labelKey: string,
@@ -343,10 +326,10 @@ const FIELDS: Partial<Record<FormatSectionId, readonly MixedField[]>> = {
 	paragraph: [
 		textField('align', 'pptx.textPanel.horizontalAlign', 'left'),
 		textField('lineSpacing', 'pptx.paragraph.lineSpacing', undefined, ['lineSpacingExactPt']),
-		paragraphField('paragraphMarginLeft', 'pptx.textAdvanced.marginLeft'),
-		paragraphField('paragraphIndent', 'pptx.textAdvanced.indent'),
-		paragraphField('paragraphSpacingBefore', 'pptx.textAdvanced.spaceBefore'),
-		paragraphField('paragraphSpacingAfter', 'pptx.textAdvanced.spaceAfter'),
+		textField('paragraphMarginLeft', 'pptx.textAdvanced.marginLeft', 0),
+		textField('paragraphIndent', 'pptx.textAdvanced.indent', 0),
+		textField('paragraphSpacingBefore', 'pptx.textAdvanced.spaceBefore', 0),
+		textField('paragraphSpacingAfter', 'pptx.textAdvanced.spaceAfter', 0),
 	],
 	arrange: [
 		SHAPE_TYPE,

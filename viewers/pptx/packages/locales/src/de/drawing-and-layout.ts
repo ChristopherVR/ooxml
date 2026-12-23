@@ -45,6 +45,7 @@ export const translations = {
 	'pptx.formatPane.mixedHint':
 		'Diese Werte unterscheiden sich zwischen den ausgewählten Objekten. Wenden Sie den unten angezeigten Wert auf alle an.',
 	'pptx.formatPane.wholeTable': 'Alle Zellen der Tabelle',
+	'pptx.formatPane.selectedCells': 'Ausgewählte Zellen',
 	'pptx.formatPane.sections': 'Formatabschnitte',
 	'pptx.inspector.softEdge': 'Weiche Kante',
 	'pptx.inspector.softEdgeRadius': 'Weicher Kantenradius',

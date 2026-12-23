@@ -4327,6 +4327,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `PptxViewer.progressive-open.test.ts`, `load-content-progressive.test.ts`,
       `useEditorOperations.test.ts` and the advance tests of each binding.
 
+- [x] The Paragraph section of a table in the Format pane has indents, space before and after, and
+      line spacing (a multiple or exact points) in all five bindings. They change every paragraph of
+      the selected cells, titled "Selected cells", or of every cell when none is selected; a box is
+      empty where those cells disagree, and the change reaches the text boxes and tables selected
+      with the table in one undo step. They are saved in each paragraph's `a:pPr`, also for a table
+      made in the editor, and held to the limits of the schema
+      (`table-cells-paragraph-layout.test.ts`, `table-text-fields.test.ts`,
+      `table-cell-paragraphs.test.ts`, each binding's Format pane test). Not measured against Office:
+      what PowerPoint's own pane shows for a cell that inherits its spacing (ours shows 0).
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

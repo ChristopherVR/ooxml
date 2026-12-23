@@ -162,6 +162,7 @@ import {
 	tableStyleIdChanged,
 } from './table-style-change-cell-clear';
 import type { CellPictureWriter } from './table-cell-picture-save';
+import { writeCellParagraphLayout } from './table-cell-paragraph-xml';
 import { recordTableParagraphOrder } from './table-paragraph-save-order';
 import { rebuildTableXmlFromData } from './table-structural-ops';
 import { saveColumnId } from './table-xml-rebuild';
@@ -276,6 +277,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						if (cell.style) {
 							this.writeTableCellStyle(xmlCell, cell.style, cell.paragraphs, richText);
 						}
+						writeCellParagraphLayout(xmlCell, cell.paragraphs);
 						serializeCellExtraAttributes(xmlCell, cell.extraAttributes, cell.style?.anchorCtr);
 					}
 				}
@@ -312,6 +314,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					if (cell.style) {
 						this.writeTableCellStyle(xmlCell, cell.style, cell.paragraphs, richText);
 					}
+					writeCellParagraphLayout(xmlCell, cell.paragraphs);
 
 					// Preserve legacy tcPr attributes; the edited typed anchor wins.
 					serializeCellExtraAttributes(xmlCell, cell.extraAttributes, cell.style?.anchorCtr);

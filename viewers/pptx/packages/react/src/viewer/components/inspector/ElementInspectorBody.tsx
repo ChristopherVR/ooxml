@@ -1,6 +1,11 @@
 import { sizePositionSections, elementLockTogglePatch, isElementLocked } from 'ooxml-ui/pptx';
 import type { FormatSectionView } from 'ooxml-ui/pptx';
-import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
+import {
+	TABLE_TEXT_SECTIONS,
+	tableParagraphPatch,
+	tableParagraphSections,
+	tableParagraphTarget,
+} from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 import type {
 	PptxElement,
 	PptxSlide,
@@ -17,6 +22,7 @@ import { LuLock, LuLockOpen } from 'react-icons/lu';
 
 import { useTranslation } from '../../i18n/use-translation';
 import type { TableCellEditorState } from '../../types';
+import { selectedTableCells } from '../toolbar/text-section-state';
 import { ActionSettingsPanel } from './ActionSettingsPanel';
 import { ChartDataPanel } from './ChartDataPanel';
 import {
@@ -129,6 +135,9 @@ export function ElementInspectorBody({
 		onUpdateElement({ locks: elementLockTogglePatch(!isLocked) } as Partial<PptxElement>);
 	};
 
+	// The table's spacing and indents are about the selected cells, or every cell without any.
+	const tableCells = selectedTableCells(tableEditorState);
+
 	const shapeText = (part: ShapeTextPart): React.ReactElement => (
 		<ShapeTextPanels
 			selectedElement={selectedElement}
@@ -157,6 +166,17 @@ export function ElementInspectorBody({
 							liveTarget={(element) => element}
 							livePatch={() => ({})}
 						/>
+						{view.id === 'paragraph' && (
+							<InspectorFields
+								sections={tableParagraphSections(tableCells)}
+								target={tableParagraphTarget(selectedElement, tableCells)}
+								disabled={!canEdit}
+								onPatch={(change) =>
+									onUpdateElement(tableParagraphPatch(selectedElement, tableCells, change))
+								}
+								read={(element) => tableParagraphTarget(element)}
+							/>
+						)}
 					</div>
 				) : (
 					shapeText(view.id)

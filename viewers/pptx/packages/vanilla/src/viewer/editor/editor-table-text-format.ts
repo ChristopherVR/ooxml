@@ -9,7 +9,9 @@ import type { PptxElement } from 'pptx-viewer-core';
 import type { Store, ViewerState } from '../state';
 
 /** The selected cells of the selected table (the Shift range, else the active cell). */
-export function selectedCells(state: ViewerState): Array<{ row: number; col: number }> | undefined {
+export function selectedCells(
+	state: Pick<ViewerState, 'selectedTableCell' | 'selectedTableCells'>,
+): Array<{ row: number; col: number }> | undefined {
 	if (state.selectedTableCells.length > 0) {
 		return state.selectedTableCells.map(({ row, column }) => ({ row, col: column }));
 	}

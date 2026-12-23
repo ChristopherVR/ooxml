@@ -207,7 +207,7 @@ describe('fields added to Apply to all', () => {
 		});
 	});
 
-	it('gives indents and spacing to text boxes, and has no action beside a table', () => {
+	it('gives indents and spacing to text boxes and to every cell of a table', () => {
 		const a = shape('a', {
 			text: 'A',
 			textStyle: { paragraphMarginLeft: 24, paragraphSpacingAfter: 6 },
@@ -223,9 +223,11 @@ describe('fields added to Apply to all', () => {
 		);
 		const [, next] = applied([a, b], 'paragraph', 'paragraphMarginLeft');
 		expect(next).toMatchObject({ textStyle: { paragraphMarginLeft: 24 } });
+		const [, cells] = applied([a, table('t', 12)], 'paragraph', 'paragraphMarginLeft');
 		expect(
-			formatMixedFieldPatch([a, table('t', 12)], 'paragraph', 'paragraphMarginLeft'),
-		).toBeUndefined();
+			(cells as TablePptxElement).tableData!.rows[0]!.cells.map((cell) => cell.paragraphs),
+		).toEqual([[{ paragraphMarginLeft: 24 }], [{ paragraphMarginLeft: 24 }]]);
+		expect(ids([a, cells!], 'paragraph')).not.toContain('paragraphMarginLeft');
 	});
 
 	it('gives an artistic effect to the other pictures', () => {

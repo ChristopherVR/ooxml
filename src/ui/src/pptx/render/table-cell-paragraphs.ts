@@ -51,6 +51,21 @@ function hasContentRuns(runs: readonly CellTextRun[]): boolean {
 	return runs.some((run) => run.text !== '' && !run.isLineBreak);
 }
 
+/** A cell's runs; plain text is one run, or one per line when the cell has several paragraphs. */
+function runsOf(cell: PptxTableCell, paragraphCount: number): readonly CellTextRun[] {
+	if (cell.textRuns?.length) {
+		return cell.textRuns;
+	}
+	if (paragraphCount === 1) {
+		return [{ text: cell.text }];
+	}
+	return (cell.text ?? '')
+		.split('\n')
+		.flatMap((text, index) =>
+			index ? [{ text: '', isParagraphBreak: true }, { text }] : [{ text }],
+		);
+}
+
 /** Split runs at their paragraph markers. */
 function groupRuns(runs: readonly CellTextRun[]): CellTextRun[][] {
 	const groups: CellTextRun[][] = [[]];
@@ -217,7 +232,8 @@ function needsBlocks(
  * Resolve a cell's paragraphs into blocks.
  *
  * A cell edited to plain text has no runs; its text is then one run in its
- * one remaining paragraph.
+ * one remaining paragraph. A cell typed in a table made here has none either,
+ * and gets a block for each of its lines once they have a layout.
  *
  * @param cell - The cell being painted.
  * @param options - `cellCss`, the cell's resolved style (its font and line
@@ -237,9 +253,7 @@ export function cellParagraphBlocks(
 	if (!paragraphs || paragraphs.length === 0) {
 		return undefined;
 	}
-	const runs: CellTextRun[] =
-		cell.textRuns && cell.textRuns.length > 0 ? cell.textRuns : [{ text: cell.text }];
-	const groups = groupRuns(runs);
+	const groups = groupRuns(runsOf(cell, paragraphs.length));
 	const follows = groups.map((_, index) =>
 		followsCellAlign(cell, paragraphs[index], paragraphs[0]),
 	);

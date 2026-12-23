@@ -1138,6 +1138,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.formatPane.mixedHint':
 		'These values differ between the selected objects. Apply the one shown below to all of them.',
 	'pptx.formatPane.wholeTable': 'Every cell of the table',
+	'pptx.formatPane.selectedCells': 'Selected cells',
 	'pptx.formatPane.sections': 'Format sections',
 	'pptx.inspector.softEdge': 'Soft Edge',
 	'pptx.inspector.softEdgeRadius': 'Soft Edge Radius',

@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
+import {
+	TABLE_TEXT_SECTIONS,
+	tableParagraphPatch,
+	tableParagraphSections,
+	tableParagraphTarget,
+} from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 import type {
 	ParsedTableStyleMap,
 	PptxAnimationTimelineAnchor,
@@ -10,6 +15,7 @@ import type {
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { injectTableSelection } from '../../composables/table-selection';
 import AccessibilityPanel from './AccessibilityPanel.vue';
 import ActionSettingsPanel from './ActionSettingsPanel.vue';
 import AnimationPanel from './AnimationPanel.vue';
@@ -83,6 +89,18 @@ const formatElements = computed(() => props.selection ?? [props.element]);
 function relay(patch: Partial<PptxElement>): void {
 	emit('update', patch);
 }
+
+// The selected cells of this table: what its spacing and indents are about (every cell without any).
+const tableSelection = injectTableSelection();
+const tableCells = computed(() => {
+	const cell = tableSelection?.selection.value;
+	if (!cell || cell.elementId !== props.element.id) {
+		return undefined;
+	}
+	return cell.selectedCells?.length
+		? cell.selectedCells
+		: [{ row: cell.rowIndex, col: cell.columnIndex }];
+});
 </script>
 
 <template>
@@ -103,6 +121,15 @@ function relay(patch: Partial<PptxElement>): void {
 				:target-key="element.id"
 				:disabled="!props.canEdit"
 				@patch="relay"
+			/>
+			<InspectorFields
+				v-if="element.type === 'table' && view.id === 'paragraph'"
+				:sections="tableParagraphSections(tableCells)"
+				:read="(other: PptxElement) => tableParagraphTarget(other)"
+				:target="tableParagraphTarget(element, tableCells)"
+				:target-key="element.id"
+				:disabled="!props.canEdit"
+				@patch="(change) => relay(tableParagraphPatch(element, tableCells, change))"
 			/>
 			<TextPanel
 				v-else-if="view.id === 'font' || view.id === 'paragraph'"

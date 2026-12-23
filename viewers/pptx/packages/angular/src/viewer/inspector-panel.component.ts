@@ -51,7 +51,12 @@ import {
 	shapeFillChange,
 	textFontSizePtToPx,
 } from 'ooxml-ui/pptx';
-import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
+import {
+	TABLE_TEXT_SECTIONS,
+	tableParagraphPatch,
+	tableParagraphSections,
+	tableParagraphTarget,
+} from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 import type {
 	ChartPptxElement,
 	MediaPptxElement,
@@ -100,12 +105,14 @@ import { MediaPropertiesPanelComponent } from './media-properties-panel.componen
 import { injectMixedControls, MixedControlDirective } from './mixed-control.directive';
 import { RecentColorsRowComponent } from './recent-colors-row.component';
 import { RecentColorsService } from './recent-colors.service';
+import { tableFontCells } from './ribbon-font-table';
 import { ShapeAuthoringPanelComponent } from './shape-authoring-panel.component';
 import { ShapeFillSectionComponent } from './shape-fill-section.component';
 import { SmartArtPropertiesComponent } from './smart-art-properties.component';
 import { TableCellFormattingComponent } from './table-cell-formatting.component';
 import { TableDataEditorComponent } from './table-data-editor.component';
 import { TablePropertiesComponent } from './table-properties.component';
+import { TableSelectionService } from './table-selection.service';
 import { Text3DPanelComponent } from './text-3d-panel.component';
 import { TextAdvancedPanelComponent } from './text-advanced-panel.component';
 import { TextEffectsPanelComponent } from './text-effects-panel.component';
@@ -273,6 +280,14 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 							[targetKey]="el().id"
 							[disabled]="!canEdit()"
 							(patch)="onPatch($event)"
+						/>
+						<pptx-inspector-fields
+							[sections]="tableParagraphFields()"
+							[read]="tableParagraphOf"
+							[target]="tableParagraph()"
+							[targetKey]="el().id"
+							[disabled]="!canEdit()"
+							(patch)="onTableParagraph($event)"
 						/>
 					}
 					@if (el().type !== 'table') {
@@ -949,6 +964,7 @@ export class InspectorPanelComponent {
 	 * show them (their animation controls are never behind a collapsed group).
 	 */
 	private readonly inspectorPane = inject(ViewerInspectorPanelService, { optional: true });
+	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 
 	/**
 	 * The ribbon request count at which the user last collapsed the Animation
@@ -1078,8 +1094,22 @@ export class InspectorPanelComponent {
 	protected readonly currentItalic = computed(() => isItalic(this.el()));
 	protected readonly currentUnderline = computed(() => isUnderline(this.el()));
 
-	/** The selected element narrowed to a table, or undefined. */
 	protected readonly tableText = TABLE_TEXT_SECTIONS;
+	/** The selected cells its spacing and indents are about; undefined for every cell. */
+	private readonly tableCells = computed(() => {
+		const element = this.el();
+		return element.type === 'table'
+			? tableFontCells(element, this.tableSelection?.selection())
+			: undefined;
+	});
+	protected readonly tableParagraphFields = computed(() =>
+		tableParagraphSections(this.tableCells()),
+	);
+	protected readonly tableParagraph = computed(() =>
+		tableParagraphTarget(this.el(), this.tableCells()),
+	);
+	protected readonly tableParagraphOf = (element: PptxElement) => tableParagraphTarget(element);
+	/** The selected element narrowed to a table, or undefined. */
 	protected readonly tableEl = computed(() =>
 		this.el().type === 'table' ? (this.el() as TablePptxElement) : undefined,
 	);
@@ -1147,6 +1177,10 @@ export class InspectorPanelComponent {
 	/** Commit a partial-element patch from an advanced sub-panel as one history entry. */
 	protected onPatch(patch: Partial<PptxElement>): void {
 		this.commitFormat(patch);
+	}
+
+	protected onTableParagraph(change: Partial<TextStyle>): void {
+		this.commitFormat(tableParagraphPatch(this.el(), this.tableCells(), change));
 	}
 
 	/**

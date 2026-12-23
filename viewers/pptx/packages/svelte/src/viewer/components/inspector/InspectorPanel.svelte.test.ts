@@ -1,4 +1,4 @@
-import type { PptxElement, PptxHandler } from 'pptx-viewer-core';
+import type { PptxElement, PptxHandler, TablePptxElement } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -223,6 +223,30 @@ describe('inspectorPanel', () => {
 			'altText',
 			'action',
 		]);
+	});
+
+	it('sets the spacing of the selected table cells, then of every cell', () => {
+		const el = tableEl() as TablePptxElement;
+		el.tableData!.rows[0].cells.push({ text: 'B' });
+		const editor = makeEditor([el]);
+		editor.select(el.id);
+		editor.tableCells.begin(el.id, { rowIndex: 0, columnIndex: 1 }, el.tableData!);
+		const { target } = mountInspector(editor);
+		const type = (points: string) => {
+			const field = target.querySelector<HTMLInputElement>(
+				'[data-testid="table-paragraph-spaceBefore"]',
+			)!;
+			field.value = points;
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+			flushSync();
+			const { tableData } = editor.selectedElement as TablePptxElement;
+			return tableData!.rows[0].cells.map((cell) => cell.paragraphs);
+		};
+		expect(type('6')).toStrictEqual([undefined, [{ paragraphSpacingBefore: 8 }]]);
+		editor.tableCells.clear();
+		flushSync();
+		const every = [{ paragraphSpacingBefore: 4 }];
+		expect(type('3')).toStrictEqual([every, every]);
 	});
 
 	it('offers Quick Styles for a shape but not for an image (React FillStrokeProperties gating)', () => {

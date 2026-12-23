@@ -15,6 +15,7 @@
  */
 import type {
 	PptxTableCell,
+	PptxTableCellParagraph,
 	PptxTableCellStyle,
 	PptxTableCellTextRun,
 	TablePptxElement,
@@ -22,9 +23,17 @@ import type {
 } from 'ooxml-core/pptx';
 import { updateCellTextStyleInRawXml } from 'ooxml-core/pptx';
 
+import {
+	updateCellParagraphsInRawXml,
+	withParagraphLayoutXml,
+} from '../../core/core/runtime/table-cell-paragraph-xml';
+import type { TableCellParagraphLayout } from '../../core/core/runtime/table-cell-paragraph-xml';
 import { withCellStyle } from './table-cell-edit';
 import { tableCellSegments, withCellSegments } from './table-cell-rich-text';
 import { updateTextSegmentStyle } from './update-text-segment-style';
+
+export { TABLE_CELL_LAYOUT_KEYS } from '../../core/core/runtime/table-cell-paragraph-xml';
+export type { TableCellParagraphLayout };
 
 /** A cell position in grid coordinates. */
 export interface TableCellRef {
@@ -166,4 +175,84 @@ export function applyTableCellsTextStyle(
 		next.rawXml = rawXml;
 	}
 	return next;
+}
+
+/** `paragraph` with `layout` over it; a key without a value takes the paragraph's own off. */
+function withLayout<T extends PptxTableCellParagraph | TextStyle>(
+	paragraph: T | undefined,
+	layout: TableCellParagraphLayout,
+): T {
+	const next = { ...paragraph, ...layout };
+	for (const key of Object.keys(layout) as (keyof TableCellParagraphLayout)[]) {
+		if (next[key] === undefined) {
+			delete next[key];
+		}
+	}
+	return next as T;
+}
+
+/** One cell with the layout on every paragraph, and on the segments and source of an edited one. */
+function withCellParagraphLayout(
+	cell: PptxTableCell,
+	layout: TableCellParagraphLayout,
+): PptxTableCell {
+	const paragraphs = (cell.text ?? '')
+		.split('\n')
+		.map((_, index) => withLayout(cell.paragraphs?.[index], layout));
+	let index = -1;
+	let startsParagraph = true;
+	const segments = cell.textSegments?.map((segment) => {
+		if (segment.isParagraphBreak) {
+			startsParagraph = true;
+			return segment;
+		}
+		const next = { ...segment };
+		if (startsParagraph) {
+			startsParagraph = false;
+			index++;
+			next.paragraphProperties = withLayout<TextStyle>(
+				segment.paragraphProperties ?? cell.paragraphs?.[index],
+				layout,
+			);
+		}
+		if (segment.tableParagraph) {
+			// The save writes the paragraph from the markup it was read from.
+			next.tableParagraph = {
+				...segment.tableParagraph,
+				'a:pPr': withParagraphLayoutXml(segment.tableParagraph['a:pPr'], layout),
+			};
+		}
+		return next;
+	});
+	return { ...cell, paragraphs, ...(segments ? { textSegments: segments } : {}) };
+}
+
+/**
+ * Set the spacing and indents of every paragraph of the given cells (every cell of the table when
+ * `cells` is empty or omitted), keeping `rawXml` in step.
+ * Returns the element itself when it has no table data.
+ */
+export function applyTableCellsParagraphLayout(
+	element: TablePptxElement,
+	cells: readonly TableCellRef[] | undefined,
+	layout: TableCellParagraphLayout,
+): TablePptxElement {
+	const { tableData } = element;
+	if (!tableData) {
+		return element;
+	}
+	const targets = targetCells(element, cells);
+	const keys = new Set(targets.map(({ row, col }) => `${row}:${col}`));
+	const rows = tableData.rows.map((row, rowIndex) => ({
+		...row,
+		cells: row.cells.map((cell, colIndex) =>
+			keys.has(`${rowIndex}:${colIndex}`) ? withCellParagraphLayout(cell, layout) : cell,
+		),
+	}));
+	const rawXml = element.rawXml && updateCellParagraphsInRawXml(element.rawXml, targets, layout);
+	return {
+		...element,
+		tableData: { ...tableData, rows },
+		...(rawXml ? { rawXml } : {}),
+	};
 }

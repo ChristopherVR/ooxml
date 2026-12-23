@@ -15,7 +15,7 @@ import {
 	heldParagraphs,
 	SHAPE_QUICK_STYLES,
 } from 'ooxml-ui/pptx';
-import type { PptxElement, PptxSlide, TextSegment } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide, TablePptxElement, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 
 import { componentSource } from './component-source.test-support';
@@ -28,6 +28,7 @@ import { RecentColorsService } from './recent-colors.service';
 import { patchTextStyle } from './ribbon-text-helpers';
 import { ShapeAuthoringPanelComponent } from './shape-authoring-panel.component';
 import { ShapeFillSectionComponent } from './shape-fill-section.component';
+import { TableSelectionService } from './table-selection.service';
 import {
 	colorInputEvent,
 	fireTemplateEvent,
@@ -57,7 +58,7 @@ const shape = (id: string, shapeStyle: Record<string, unknown> = {}): PptxElemen
 
 const source = (file: string): string => componentSource(import.meta.dirname, file);
 
-function harness(elements: PptxElement[]) {
+function harness(elements: PptxElement[], cells = new TableSelectionService()) {
 	const editor = new EditorStateService();
 	editor.setSlides([{ id: 's1', rId: 'r1', slideNumber: 1, elements } as PptxSlide]);
 	editor.selectedIds.set(elements.map((el) => el.id));
@@ -69,6 +70,7 @@ function harness(elements: PptxElement[]) {
 					{ provide: RecentColorsService, useValue: { recent: signal([]), push: () => {} } },
 					{ provide: IsMobileService, useValue: { isMobile: () => false } },
 					FormatSelectionService,
+					{ provide: TableSelectionService, useValue: cells },
 				],
 			}),
 			build,
@@ -225,4 +227,34 @@ it.each([
 		align,
 	]);
 	expect(editor.canUndo()).toBe(align !== undefined);
+});
+
+it('sets the spacing of the selected table cells, or of every cell without any', () => {
+	const cells = new TableSelectionService();
+	const table = {
+		...shape('t'),
+		type: 'table',
+		tableData: { columnWidths: [0.5, 0.5], rows: [{ cells: [{ text: 'a' }, { text: 'b' }] }] },
+	} as unknown as TablePptxElement;
+	const { editor, panel } = harness([table], cells);
+	const type = (paragraphSpacingBefore: number) => {
+		fireTemplateEvent(
+			panel,
+			templateEventBindings(source('inspector-panel.component.ts'), '"tableParagraphFields()"'),
+			'patch',
+			{ paragraphSpacingBefore },
+		);
+		const written = editor.slides()[0]!.elements[0] as TablePptxElement;
+		return written.tableData!.rows[0]!.cells.map((cell) => cell.paragraphs);
+	};
+	const { tableParagraphFields } = panel as unknown as {
+		tableParagraphFields(): readonly { labelKey?: string }[];
+	};
+	cells.selectCell('t', 0, 1);
+	expect(tableParagraphFields()[0]!.labelKey).toBe('pptx.formatPane.selectedCells');
+	expect(type(8)).toEqual([undefined, [{ paragraphSpacingBefore: 8 }]]);
+	cells.selection.set(null);
+	expect(tableParagraphFields()[0]!.labelKey).toBeUndefined();
+	const every = [{ paragraphSpacingBefore: 4 }];
+	expect(type(4)).toEqual([every, every]);
 });

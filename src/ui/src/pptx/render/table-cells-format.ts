@@ -95,7 +95,11 @@ export function ensureArray<T>(value: T | T[] | undefined): T[] {
 	return Array.isArray(value) ? value : [value];
 }
 
-function targetCells(element: TablePptxElement, cells?: readonly TableCellRef[]): TableCellRef[] {
+/** The cells a table edit is about: the given ones, or every anchor cell. */
+export function targetCells(
+	element: TablePptxElement,
+	cells?: readonly TableCellRef[],
+): TableCellRef[] {
 	if (cells && cells.length > 0) {
 		return [...cells];
 	}

@@ -7,6 +7,14 @@
  */
 import { themeColorRefFromColorChoice } from 'ooxml-core/pptx';
 import type { PptxElement, TablePptxElement, TextStyle, XmlObject } from 'ooxml-core/pptx';
+import {
+	applyTableCellsParagraphLayout,
+	TABLE_CELL_LAYOUT_KEYS,
+} from 'ooxml-core/pptx/editor/render/table-cells-text-style';
+import type {
+	TableCellParagraphLayout,
+	TableCellRef,
+} from 'ooxml-core/pptx/editor/render/table-cells-text-style';
 
 import {
 	ensureArray,
@@ -55,7 +63,15 @@ export function tableTextStyleOf(element: PptxElement): Partial<TextStyle> | und
 		colorRef: color === undefined ? undefined : firstRunColorRef(element),
 		fontSize: fontSize === undefined ? undefined : fontSize / PT_PER_PX,
 		align: cell?.style?.align ?? 'left',
+		...tableParagraphLayout(cell?.paragraphs?.[0] ?? {}),
 	};
+}
+
+/** The spacing and indents of a paragraph: what of its style a table cell's paragraph can have. */
+export function tableParagraphLayout(style: Partial<TextStyle>): TableCellParagraphLayout {
+	return Object.fromEntries(
+		TABLE_CELL_LAYOUT_KEYS.filter((key) => key in style).map((key) => [key, style[key]]),
+	);
 }
 
 /**
@@ -85,10 +101,14 @@ function firstRunColorRef(element: TablePptxElement): TextStyle['colorRef'] {
 	return cell?.style?.colorRef;
 }
 
-/** The patch a text change makes on every cell of a table; empty when none of it applies. */
+/**
+ * The patch a text change makes on the given cells of a table, or on every cell; empty when none
+ * of it applies.
+ */
 export function tableTextStylePatch(
 	element: PptxElement,
 	change: Partial<TextStyle>,
+	cells?: readonly TableCellRef[],
 ): Partial<PptxElement> {
 	if (element.type !== 'table') {
 		return {};
@@ -105,5 +125,15 @@ export function tableTextStylePatch(
 	if (CELL_ALIGNMENTS.includes(change.align)) {
 		update.align = change.align;
 	}
-	return tableCellsTextStylePatch(element, undefined, update as TableCellsFontUpdate);
+	const patch = tableCellsTextStylePatch(element, cells, update as TableCellsFontUpdate);
+	const layout = tableParagraphLayout(change);
+	if (Object.keys(layout).length === 0 || !element.tableData) {
+		return patch;
+	}
+	const { tableData, rawXml } = applyTableCellsParagraphLayout(
+		{ ...element, ...patch } as TablePptxElement,
+		cells,
+		layout,
+	);
+	return { tableData, ...(rawXml ? { rawXml } : {}) } as Partial<PptxElement>;
 }
