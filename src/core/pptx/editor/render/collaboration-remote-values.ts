@@ -30,8 +30,13 @@ import {
 	parseDataUrlHeader,
 	type ResourceRule,
 } from '../../../opc/safe-resource-url';
-import type { CollaborationMedia } from './collaboration-media';
-import { dropInvalidNested, takeFields } from './collaboration-remote-nested';
+import { dropInvalidNested, type MediaCheck, takeFields } from './collaboration-remote-nested';
+import {
+	ELEMENT_OWN,
+	ELEMENT_RESOURCES,
+	SLIDE_OWN,
+	SLIDE_RESOURCES,
+} from './collaboration-resource-fields';
 
 export { REMOTE_VALUE_REJECTED };
 
@@ -98,39 +103,6 @@ const REJECTIONS = {
 	},
 } as const;
 
-/**
- * Element fields that hold a resource URL, with where each may point. Web URLs are the
- * linked pictures and media a loader keeps when the host allows external content; paths
- * are package parts the loader did not decode.
- */
-const ELEMENT_RESOURCES: Readonly<Record<string, ResourceRule>> = {
-	imageData: { kind: 'image', web: true },
-	originalPictureData: { kind: 'image' },
-	originalPicturePath: { kind: 'image', path: true },
-	svgData: { kind: 'image' },
-	posterImage: { kind: 'image', web: true, path: true },
-	posterFrameData: { kind: 'image', web: true },
-	previewImage: { kind: 'image', path: true },
-	previewImageData: { kind: 'image' },
-	mediaData: { kind: 'media', web: true },
-	modelData: { kind: 'model' },
-	oleEmbeddedData: { kind: 'file' },
-};
-
-const SLIDE_RESOURCES: Readonly<Record<string, ResourceRule>> = {
-	backgroundImage: { kind: 'image', web: true },
-};
-
-/** The fields the nested check leaves to the rules above and to {@link sanitizeRemoteElements}. */
-const ELEMENT_OWN: ReadonlySet<string> = new Set([...Object.keys(ELEMENT_RESOURCES), 'children']);
-const SLIDE_OWN: ReadonlySet<string> = new Set([
-	...Object.keys(SLIDE_RESOURCES),
-	'elements',
-	'notesShapes',
-	'customerData',
-	'warnings',
-]);
-
 const CONTENT_TYPE_FIELDS = [
 	'mediaMimeType',
 	'modelMimeType',
@@ -146,7 +118,7 @@ function dropInvalidResources(
 	rules: Readonly<Record<string, ResourceRule>>,
 	rejected: RemoteValueRejection[],
 	elementId: string | undefined,
-	media: CollaborationMedia | undefined,
+	media: MediaCheck | undefined,
 ): void {
 	for (const [field, rule] of Object.entries(rules)) {
 		const value = record[field];
@@ -169,7 +141,7 @@ function dropInvalidResources(
 export function sanitizeRemoteElement(
 	element: Record<string, unknown>,
 	rejected: RemoteValueRejection[],
-	media?: CollaborationMedia,
+	media?: MediaCheck,
 ): boolean {
 	if (typeof element.id !== 'string' || element.id.length === 0) {
 		rejected.push({ field: 'id' });
@@ -217,7 +189,7 @@ export function sanitizeRemoteElement(
 export function sanitizeRemoteElements(
 	elements: readonly unknown[],
 	rejected: RemoteValueRejection[],
-	media?: CollaborationMedia,
+	media?: MediaCheck,
 ): PptxElement[] {
 	return elements.filter(
 		(element) => isRecord(element) && sanitizeRemoteElement(element, rejected, media),
@@ -270,7 +242,7 @@ export function isRefusedSlideField(slide: Record<string, unknown>, field: strin
 export function sanitizeRemoteSlide(
 	slide: Record<string, unknown>,
 	rejected: RemoteValueRejection[],
-	media?: CollaborationMedia,
+	media?: MediaCheck,
 ): void {
 	dropInvalidResources(slide, SLIDE_RESOURCES, rejected, undefined, media);
 	dropInvalidNested(slide, SLIDE_OWN, (field) => rejected.push({ field }), media);

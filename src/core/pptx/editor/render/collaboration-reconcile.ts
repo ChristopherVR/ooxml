@@ -13,6 +13,8 @@
  *  - textBody is edited in place (minimal char-level diff via
  *    collaboration-text-merge.ts) when its canonical decoded form differs;
  *    wholesale replacement is only a fallback
+ *  - a field of which this page has what it was shown stays as the room holds it, with what
+ *    the reader left out (collaboration-kept-values.ts)
  *  - removed items are deleted, new ones inserted at their position; moves
  *    are delete+reinsert (Yjs has no move primitive), of as few items as
  *    possible, because an edit made at the same time to an item that is
@@ -28,8 +30,11 @@ import { getAssetsMap, reconcileAssetFields } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
 import { type EditPlace, isLoggedKey, type RoomEdits, roomEdits } from './collaboration-edits';
 import { forgetLiveText } from './collaboration-live-text';
+import { isLeftAlone, keptText, roomTextOf } from './collaboration-kept-values';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
+import { isPlainValue } from './collaboration-plain-value';
 import { isRefusedSlideField } from './collaboration-remote-values';
+import { ELEMENT_OWN, SLIDE_OWN } from './collaboration-resource-fields';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import {
 	collectHostMediaIds,
@@ -73,6 +78,7 @@ function reconcileScalars(
 	ymap: YMapLike,
 	rec: Record<string, unknown>,
 	keys: ReadonlySet<string>,
+	elsewhere: ReadonlySet<string>,
 	skipKey?: string,
 ): void {
 	for (const key of keys) {
@@ -82,11 +88,16 @@ function reconcileScalars(
 		const current = ymap.get(key);
 		// A page-local URL is written as its media token (collaboration-media-token.ts).
 		const next = sharedValue(rec[key], key, current);
+		// A shared type under the key is of a version that knows it. Nothing was shown for it.
+		const isDone = isPlainValue(current)
+			? jsonEqual(current, next) || isLeftAlone(key, current, next, elsewhere)
+			: next === undefined;
+		if (isDone) {
+			continue;
+		}
 		if (next === undefined) {
-			if (current !== undefined) {
-				ymap.delete(key);
-			}
-		} else if (!jsonEqual(current, next)) {
+			ymap.delete(key);
+		} else {
 			ymap.set(key, next);
 		}
 	}
@@ -96,14 +107,19 @@ function reconcileComplexFields(
 	ymap: YMapLike,
 	rec: Record<string, unknown>,
 	fields: Readonly<Record<string, string>>,
+	elsewhere: ReadonlySet<string>,
 	place: EditPlace,
 	edits: RoomEdits | undefined,
 	isKept?: (field: string) => boolean,
 ): void {
 	for (const [original, prefixed] of Object.entries(fields)) {
 		const current = ymap.get(prefixed);
-		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original], current);
-		if (next === undefined && isKept?.(original)) continue;
+		const own = rec[original] === undefined ? undefined : stringifyShared(rec[original], current);
+		if (own === undefined && isKept?.(original)) continue;
+		const next =
+			current === own
+				? own
+				: keptText(original, roomTextOf(ymap, prefixed, place, edits), own, elsewhere);
 		if (edits && isLoggedKey(prefixed)) {
 			edits.write(ymap, place, prefixed, next);
 			continue;
@@ -145,7 +161,10 @@ export function reconcileElementTextBody(
 	const desiredDelta = prepared ?? encodeSegmentsToDelta(segments);
 	const desired = decodeDelta(desiredDelta);
 	const existing = previous && decodeDelta(previous);
-	if (existing !== undefined && jsonEqual(existing, desired)) {
+	if (
+		existing !== undefined &&
+		(jsonEqual(existing, desired) || isLeftAlone('textSegments', existing, desired, ELEMENT_OWN))
+	) {
 		return;
 	}
 	// Prefer an in-place minimal edit so concurrent edits to the same text
@@ -169,8 +188,9 @@ export function reconcileElementYMap(
 ): void {
 	const rec = sharedElementRecord(element, media);
 	const ownsText = hasCollaborationTextLease(ymap, element);
-	reconcileScalars(ymap, rec, SCALAR_ELEMENT_KEYS, ownsText ? 'text' : undefined);
-	reconcileComplexFields(ymap, rec, COMPLEX_ELEMENT_FIELDS, [slideId, element.id], edits);
+	reconcileScalars(ymap, rec, SCALAR_ELEMENT_KEYS, ELEMENT_OWN, ownsText ? 'text' : undefined);
+	const place = [slideId, element.id] as const;
+	reconcileComplexFields(ymap, rec, COMPLEX_ELEMENT_FIELDS, ELEMENT_OWN, place, edits);
 	if (!ownsText) {
 		reconcileElementTextBody(ymap, rec, factories);
 	}
@@ -338,8 +358,8 @@ export function reconcileSlideYMap(
 	edits?: RoomEdits,
 ): void {
 	const rec = slideFields(slide);
-	reconcileScalars(ymap, rec, SCALAR_SLIDE_KEYS);
-	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS, [slide.id], edits, (field) =>
+	reconcileScalars(ymap, rec, SCALAR_SLIDE_KEYS, SLIDE_OWN);
+	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS, SLIDE_OWN, [slide.id], edits, (field) =>
 		isRefusedSlideField(slide as unknown as Record<string, unknown>, field),
 	);
 

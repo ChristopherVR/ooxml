@@ -16,6 +16,9 @@ import { checkedValues } from '../../core/utils/checked-values';
 import { numberFieldText } from '../../core/utils/number-fields';
 import type { CollaborationMedia } from './collaboration-media';
 
+/** What decides whether a value is a picture or file of the room itself. */
+export type MediaCheck = Pick<CollaborationMedia, 'accepts'>;
+
 const RESOURCE_FIELD = /(?:path|data|url|image|src)$/iu;
 const PAINT_FIELD =
 	/(?:colou?rs?|gradient|gradient(?:fill)?css|background|foreground|^fill|^stroke)$/iu;
@@ -23,7 +26,7 @@ const PAINT_FIELD =
 /** What ends an address early in the places an address is written into. */
 const NOT_BASE64 = ['"', "'", '(', ')', '\\', '<'];
 
-function isInlineResource(value: string, media: CollaborationMedia | undefined): boolean {
+function isInlineResource(value: string, media: MediaCheck | undefined): boolean {
 	if (media?.accepts(value, 'file') === true) return true;
 	if (!isAllowedResourceUrl(value, { kind: 'file' })) return false;
 	return !parseDataUrlHeader(value)?.base64 || !NOT_BASE64.some((mark) => value.includes(mark));
@@ -32,7 +35,7 @@ function isInlineResource(value: string, media: CollaborationMedia | undefined):
 function checkedText(
 	field: string,
 	value: string,
-	media: CollaborationMedia | undefined,
+	media: MediaCheck | undefined,
 ): string | undefined {
 	if (PAINT_FIELD.test(field)) {
 		// Versions before this one kept the palette index that VML writes behind a colour.
@@ -64,7 +67,7 @@ export function dropInvalidNested(
 	record: Record<string, unknown>,
 	skip: ReadonlySet<string>,
 	refuse: (field: string) => void,
-	media?: CollaborationMedia,
+	media?: MediaCheck,
 ): void {
 	const told = new Set<string>();
 	const checked = checkedValues(record, {
