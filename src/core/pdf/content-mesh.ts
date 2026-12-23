@@ -105,9 +105,11 @@ async function readShading(
 	const data = await document.streamBytes(stream);
 	// Reading costs a few steps a byte, and what is read stays for the other pages.
 	document.work.bytesLeft -= data.length;
-	document.work.keptBytesLeft -= data.length * 8;
 	if (document.work.bytesLeft < 0 || document.work.keptBytesLeft < 0) return undefined;
 	const mesh = readMesh(data, layout);
+	if (!mesh) return undefined;
+	const triangles = mesh.kind === 'triangles' ? mesh.triangles.length : 0;
+	document.work.keptBytesLeft -= 8 * (mesh.points.length + mesh.colors.length + triangles);
 	const bounds = await numbers(document, stream.dict.get('BBox'), 4);
 	const background = await numbers(document, stream.dict.get('Background'), 32);
 	const around = background.length >= space.components ? new Uint8Array(3) : undefined;

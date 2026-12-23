@@ -7,7 +7,7 @@
 import { inlineImage, unitBox, xobjectImage } from './content-images';
 import { PAGE_IMAGE_WORK } from './images';
 import { insideClip, intersectClips, type ClipBox } from './content-clip';
-import { PathBuilder } from './content-paths';
+import { MAX_SEGMENTS, PathBuilder } from './content-paths';
 import type { PdfDocument } from './document';
 import { PdfFont } from './fonts';
 import { EOF, PdfKeyword, PdfLexer } from './lexer';
@@ -80,6 +80,8 @@ function colorOf(values: number[]): string {
 	}
 	return '#000000';
 }
+
+const isEmpty = (clip: ClipBox | undefined) => !!clip && !(clip.x1 > clip.x0 && clip.y1 > clip.y0);
 
 const MAX_RULES = 20_000;
 const MAX_PATHS = 2_000;
@@ -304,11 +306,14 @@ export class ContentReader {
 			// A clip set by `W` applies after the path that sets it is painted.
 			const clip = clipping ? path.bounds(this.page, state.ctm, clipping === 'W*') : undefined;
 			if (filled && state.fillMesh) {
-				await this.#paintMesh(state.fillMesh.shading, state.fillMesh.matrix, state, {
-					segments: path.segments(),
-					matrix: multiply(state.ctm, this.page),
-					evenOdd,
-				});
+				const segments = path.segments();
+				if (segments.length > MAX_SEGMENTS) this.#leftOut('size');
+				else
+					await this.#paintMesh(state.fillMesh.shading, state.fillMesh.matrix, state, {
+						segments,
+						matrix: multiply(state.ctm, this.page),
+						evenOdd,
+					});
 				filled = false;
 			}
 			const painted =
@@ -559,6 +564,8 @@ export class ContentReader {
 					clipping = op;
 					break;
 				case 'sh': {
+					// An empty clip lets nothing through, so nothing is left out either.
+					if (isEmpty(state.clip)) break;
 					const name = operands[0];
 					const shadings =
 						name instanceof PdfName
@@ -569,12 +576,7 @@ export class ContentReader {
 						name instanceof PdfName && shadings
 							? await readPdfShading(this.document, shadings.get(name.name), state.ctm, this.page)
 							: undefined;
-					if (
-						gradient &&
-						state.clip &&
-						state.clip.x1 > state.clip.x0 &&
-						state.clip.y1 > state.clip.y0
-					) {
+					if (gradient && state.clip) {
 						if (state.clip.rect) {
 							const { x0, y0, x1, y1 } = state.clip;
 							this.#addRules([
@@ -678,6 +680,7 @@ export class ContentReader {
 		state: State,
 		path?: MeshPaint['path'],
 	): Promise<void> {
+		if (isEmpty(state.clip)) return;
 		const type = await this.document.resolve(
 			(await this.document.dict(shading))?.get('ShadingType'),
 		);

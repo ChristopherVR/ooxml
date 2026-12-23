@@ -40,6 +40,8 @@ export type Mesh = TriangleMesh | PatchMesh;
 
 /** Most vertices, and control points of patches, one mesh is read for. */
 const MAX_POINTS = 1_000_000;
+/** Most colour values one mesh is read for. */
+const MAX_COLOR_VALUES = 8_000_000;
 
 const COORDINATE_BITS = [1, 2, 4, 8, 12, 16, 24, 32];
 const COMPONENT_BITS = [1, 2, 4, 8, 12, 16];
@@ -128,14 +130,21 @@ class MeshReader {
 	}
 }
 
-/** Reads a mesh; what a damaged or cut-off stream still holds is kept. */
-export function readMesh(data: Uint8Array, layout: MeshLayout): Mesh {
-	// Bits are counted in 32-bit numbers, so a longer stream is not read past this.
-	const reader = new MeshReader(data.subarray(0, 128 * 1024 * 1024), layout);
+/**
+ * Reads a mesh; what a damaged or cut-off stream still holds is kept. Undefined for a mesh of more
+ * than is read, which would show in part.
+ */
+export function readMesh(data: Uint8Array, layout: MeshLayout): Mesh | undefined {
+	// Bits are counted in 32-bit numbers.
+	if (data.length > 128 * 1024 * 1024) return undefined;
+	const reader = new MeshReader(data, layout);
 	return layout.type < 6 ? readTriangles(reader) : readPatches(reader);
 }
 
-function readTriangles(reader: MeshReader): TriangleMesh {
+const isOver = ({ points, colors }: Mesh) =>
+	points.length > 2 * MAX_POINTS || colors.length > MAX_COLOR_VALUES;
+
+function readTriangles(reader: MeshReader): TriangleMesh | undefined {
 	const { layout } = reader;
 	const mesh: TriangleMesh = { kind: 'triangles', points: [], colors: [], triangles: [] };
 	const free = layout.type === 4;
@@ -152,7 +161,8 @@ function readTriangles(reader: MeshReader): TriangleMesh {
 	};
 	if (free) {
 		let last: [number, number, number] | undefined;
-		while (count < MAX_POINTS && reader.has(vertexBits)) {
+		while (reader.has(vertexBits)) {
+			if (isOver(mesh)) return undefined;
 			const flag = reader.flag();
 			const next = vertex();
 			if (last && flag === 1) last = [last[1], last[2], next];
@@ -171,7 +181,10 @@ function readTriangles(reader: MeshReader): TriangleMesh {
 		}
 		return mesh;
 	}
-	while (count < MAX_POINTS && reader.has(vertexBits)) vertex();
+	while (reader.has(vertexBits)) {
+		if (isOver(mesh)) return undefined;
+		vertex();
+	}
 	const { perRow } = layout;
 	for (let row = 1; (row + 1) * perRow <= count; row++)
 		for (let column = 1; column < perRow; column++) {
@@ -184,7 +197,7 @@ function readTriangles(reader: MeshReader): TriangleMesh {
 /** Where the points of a patch stand in the stream: around the edge, then the inner four. */
 const STREAM_ORDER = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4, 5, 6, 10, 9];
 
-function readPatches(reader: MeshReader): PatchMesh {
+function readPatches(reader: MeshReader): PatchMesh | undefined {
 	const { layout } = reader;
 	const mesh: PatchMesh = { kind: 'patches', points: [], colors: [] };
 	const size = layout.type === 6 ? 12 : 16;
@@ -194,7 +207,8 @@ function readPatches(reader: MeshReader): PatchMesh {
 	/** The points around the edge and the colours of the patch before, which a flag continues. */
 	let edge: number[] = [];
 	let corners: number[] = [];
-	while (mesh.points.length < 2 * MAX_POINTS && reader.has(layout.flagBits)) {
+	while (reader.has(layout.flagBits)) {
+		if (isOver(mesh)) return undefined;
 		const flag = reader.flag();
 		const shared = flag && edge.length ? flag : 0;
 		if (!reader.has(shared ? bitsFor(size - 4, 2) : bitsFor(size, 4))) break;

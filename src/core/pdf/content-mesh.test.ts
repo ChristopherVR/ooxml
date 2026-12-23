@@ -3,7 +3,7 @@ import { decodePng } from '../drawingml/raster-decode';
 import { PdfDocument } from './document';
 import { openPdf } from './index';
 import type { PdfPageImage } from './page-content';
-import { buildPdf } from './test-support/build';
+import { buildPdf, stream } from './test-support/build';
 import { meshStream, type MeshRecord } from './test-support/mesh';
 
 const RED = [1, 0, 0];
@@ -247,5 +247,37 @@ describe('mesh shadings', () => {
 		expect(reader.result.drawings.get('shading')).toBeGreaterThan(400);
 		// Once the work is spent nothing more is painted.
 		expect(document.work.imageLeft).toBeGreaterThan(-5_000_000);
+	});
+
+	it('charges what a mesh keeps in memory, and refuses one it would read only in part', async () => {
+		const zeros = (length: number) =>
+			stream(
+				'/ShadingType 4 /ColorSpace /DeviceGray /BitsPerCoordinate 1 /BitsPerComponent 1 ' +
+					'/BitsPerFlag 2 /Decode [0 1 0 1 0 1]',
+				new Uint8Array(length),
+			);
+		const { meshPicture } = await import('./content-mesh');
+		const read = async (bytes: Uint8Array) => {
+			const document = await PdfDocument.open(pdf(bytes, ''));
+			const before = document.work.keptBytesLeft;
+			const shadings = await document.dict(document.pages[0]!.resources.get('Shading'));
+			const picture = await meshPicture(document, shadings!.get('S'), {
+				...{ matrix: [1, 0, 0, 1, 0, 0], clip: undefined, alpha: 1 },
+				...{ size: { width: 300, height: 300 }, budget: { left: 100_000_000 } },
+			});
+			return [picture, before - document.work.keptBytesLeft];
+		};
+		// One byte a vertex: two coordinates, a colour and a triangle corner, as numbers.
+		expect(await read(zeros(30_000))).toEqual(['none', 30_000 * 4 * 8]);
+		expect((await read(zeros(1_100_000)))[0]).toBe('shading');
+	});
+
+	it('reports nothing under a clip that lets nothing through, and a path too long to cut', async () => {
+		const shading = meshStream(4, triangle);
+		const empty = await page(shading, '0 0 9 9 re W n 20 20 9 9 re W n /S sh');
+		expect([empty.images, empty.notes]).toEqual([[], []]);
+		const long = await page(shading, `/Pattern cs /P scn 0 0 m ${'9 0 0 9 9 9 c '.repeat(5000)} f`);
+		expect(long.images).toEqual([]);
+		expect(long.notes.join()).toContain('too many segments');
 	});
 });
