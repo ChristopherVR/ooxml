@@ -30,6 +30,9 @@ const APP = 'docProps/app.xml';
 const CUSTOM = 'docProps/custom.xml';
 const ROOT_RELS = '_rels/.rels';
 
+/** A `<Relationship>` with any prefix, self-closing or written as an empty open and close pair. */
+const RELATIONSHIP = /<(?:\w+:)?Relationship\b[^<>]*(?:\/>|>\s*<\/(?:\w+:)?Relationship\s*>)/g;
+
 /** Removes the `<Relationship/>` tags `drop` selects from a `.rels` part, keeping the rest as written. */
 export async function removeRelationships(
 	zip: JSZip,
@@ -40,13 +43,14 @@ export async function removeRelationships(
 	if (!xml) return;
 	const rels = parseRelationships(xml);
 	let next = xml;
-	for (const tag of xml.match(/<Relationship\b[^>]*\/>/g) ?? []) {
-		const id = /\bId="([^"]*)"/.exec(tag)?.[1];
+	for (const tag of xml.match(RELATIONSHIP) ?? []) {
+		const [, double, single] = /\bId\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(tag) ?? [];
+		const id = double ?? single;
 		const rel = id ? rels.get(id) : undefined;
 		if (rel && drop(rel.type, rel.target)) next = next.replace(tag, '');
 	}
 	if (next === xml) return;
-	if (/<Relationship\b/.test(next)) zip.file(relsPath, next);
+	if (/<(?:\w+:)?Relationship\b/.test(next)) zip.file(relsPath, next);
 	else zip.remove(relsPath);
 }
 

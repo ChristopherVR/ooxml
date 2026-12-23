@@ -73,6 +73,28 @@ describe('removeDocumentInformation', () => {
 		expect(saved.file('word/media/shared.png')).not.toBeNull();
 	});
 
+	it.each([
+		['an open and close pair', (xml: string) => xml.replace(/\/>/g, '></Relationship>')],
+		['single quotes', (xml: string) => xml.replace(/"/g, "'")],
+		[
+			'a prefix',
+			(xml: string) =>
+				xml.replace(/<(\/?)Relationship/g, '<$1p:Relationship').replace('xmlns=', 'xmlns:p='),
+		],
+	])('leaves no relationship to a deleted part when they are written with %s', async (_as, as) => {
+		const zip = await JSZip.loadAsync(await inspectFixture());
+		const rels = 'word/_rels/document.xml.rels';
+		zip.file(rels, as(await zip.file(rels)!.async('string')));
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(loaded.model.comments?.length).toBeGreaterThan(0);
+		const parts = await xmlParts(
+			await loaded.save(removeDocumentInformation(loaded.model, ['comments'])),
+		);
+		expect(parts.has('word/comments.xml')).toBe(false);
+		expect(parts.get(rels)).toContain('header1.xml');
+		expect(parts.get(rels)).not.toMatch(/comments/i);
+	});
+
 	it('writes the comment parts again for a comment added after the removal', async () => {
 		const loaded = await loadDocx(await inspectFixture());
 		const bytes = await loaded.save(removeDocumentInformation(loaded.model, ['comments']));
