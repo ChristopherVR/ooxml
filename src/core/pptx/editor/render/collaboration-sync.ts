@@ -493,8 +493,13 @@ export function readElementFromYMap(
 	ymap.forEach((value: unknown, key: string) => {
 		if (key === 'textBody') {
 			if (isYTextLike(value)) {
-				const segments = decodeTextBody(value);
-				element.textSegments = media ? mapInboundText(media, segments, issues) : segments;
+				try {
+					const segments = decodeTextBody(value);
+					element.textSegments = media ? mapInboundText(media, segments, issues) : segments;
+				} catch {
+					// Formatting nested too deep to follow: the element keeps its plain text.
+					issues.push({ field: 'textSegments', reason: 'invalid' });
+				}
 			}
 		} else if (isAssetRefKey(key) || isAssetVersionKey(key) || isEditNoteKey(key)) {
 			// Ref pointers are resolved by readAssetFields below; version

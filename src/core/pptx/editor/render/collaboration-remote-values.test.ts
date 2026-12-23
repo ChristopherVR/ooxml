@@ -322,6 +322,31 @@ describe('remote values that are not plain data', () => {
 	});
 });
 
+describe('remote formatting that is nested without end', () => {
+	it('leaves a text its words, and is taken out by the next write', () => {
+		const textSegments = [{ text: 'One', style: { bold: true } }];
+		const text = { ...ole({}), id: 's', type: 'text', text: 'One', textSegments };
+		const { doc } = receive([slideWith(text, { ...text, id: 'o' })]);
+		const body = () =>
+			(
+				doc.getArray<Y.Map<unknown>>('pptx:slides').get(0).get('elements') as Y.Array<
+					Y.Map<unknown>
+				>
+			)
+				.get(0)
+				.get('textBody') as Y.Text | undefined;
+		const deep = `{"a":${'['.repeat(200_000)}${']'.repeat(200_000)}}`;
+		body()!.format(0, 3, { s: deep });
+		const [slide] = readSlidesFromYDoc(asDoc(doc));
+		const [first, other] = slide!.elements as unknown as (typeof text)[];
+		expect(first!.text).toBe('One');
+		expect(first!.textSegments ?? []).not.toEqual(textSegments);
+		expect(other!.textSegments).toEqual(textSegments);
+		reconcileSlidesInYDoc([slide!], asDoc(doc), factories);
+		expect(JSON.stringify(body()?.toDelta() ?? '')).not.toContain('[[[');
+	});
+});
+
 describe('remote values in fields of numbers', () => {
 	const TWO_VALUES = '0deg);color:red';
 

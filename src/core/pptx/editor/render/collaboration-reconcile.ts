@@ -71,7 +71,13 @@ export { rebaseTextSegments } from './collaboration-rebase-text';
 export const LOCAL_SYNC_ORIGIN = 'pptx-viewer:local-sync';
 
 function jsonEqual(a: unknown, b: unknown): boolean {
-	return a === b || JSON.stringify(a) === JSON.stringify(b);
+	if (a === b) return true;
+	try {
+		return JSON.stringify(a) === JSON.stringify(b);
+	} catch {
+		// What the room holds is nested too deep to compare.
+		return false;
+	}
 }
 
 function reconcileScalars(

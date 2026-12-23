@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
 import { SharedPresentationSave } from '../../../pptx/core/core/runtime/shared-presentation-save';
-import type { PptxSlide } from '../../../pptx/core/types';
+import type { PptxSlide, TextPptxElement } from '../../../pptx/core/types';
 import { originsOf } from '../../../pptx/core/utils/shared-model';
 import { slidePartMark } from '../../../pptx/core/utils/slide-part-mark';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
@@ -205,6 +205,40 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { data: null, path: null },
+	},
+	{
+		name: 'a room stays readable when the formatting of one text is nested without end',
+		limits: { ms: 3_000, heapMb: 256 },
+		run() {
+			const doc = new Y.Doc();
+			const room = doc as unknown as YDocLike;
+			const shape = (id: string) => ({
+				...box,
+				id,
+				type: 'text',
+				text: 'One',
+				textSegments: [{ text: 'One', style: { bold: true } }],
+			});
+			const deck = [{ id: 's1', slideNumber: 1, elements: [shape('a'), shape('b')] }];
+			writeSlidesToYDoc(deck as unknown as PptxSlide[], room, factories);
+			const elements = doc
+				.getArray<Y.Map<Y.Array<Y.Map<Y.Text>>>>(YDOC_SLIDES_KEY)
+				.get(0)
+				.get('elements')!;
+			const deep = `{"a":${'['.repeat(100_000)}${']'.repeat(100_000)}}`;
+			elements.get(0).get('textBody')!.format(0, 3, { s: deep });
+			const slides = readSlidesFromYDoc(room);
+			reconcileSlidesInYDoc(slides, room, factories);
+			const read = (at: number) => {
+				const { text, textSegments } = slides[0]!.elements[at] as TextPptxElement;
+				return { text, bold: textSegments?.[0]?.style?.bold ?? false };
+			};
+			return [read(0), read(1)];
+		},
+		expected: [
+			{ text: 'One', bold: false },
+			{ text: 'One', bold: true },
+		],
 	},
 	{
 		name: 'a flood of edit notes from a peer is read in bounded time and does not block later edits',
