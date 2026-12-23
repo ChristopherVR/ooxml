@@ -13,18 +13,23 @@ import {
 	alignSpan,
 	alignmentsIn,
 	bulletsIn,
-	plainText,
 	replaceSpan,
 	setBullets,
 	styleSpan,
 	stylesIn,
-	type Span,
 } from '../model/text-ranges';
+import { plainText, type Span } from '../model/text-pieces';
 import { ClientObject } from '../runtime/client-object';
 import { queueCall, queueItem } from '../runtime/calls';
 import type { ObjectMembers, PropertyMember } from '../runtime/object-types';
 import { hasNonXml } from '../../../../xml/lite-node';
 import { EnumMap, booleanValue, common, numberValue } from '../runtime/values';
+import {
+	HyperlinkScopedCollection,
+	linkOfText,
+	type Hyperlink,
+	type HyperlinkAddOptions,
+} from './hyperlinks';
 import { TextFrame, type FrameModel } from './text-frame';
 
 export class ShapeFont extends ClientObject {
@@ -105,7 +110,7 @@ export interface RangeModel {
 	move(extent: Span): void;
 }
 
-const spanOf = ({ element, extent }: RangeModel): Span => {
+export const spanOf = ({ element, extent }: RangeModel): Span => {
 	const { length } = plainText(element);
 	return extent
 		? { start: Math.min(extent.start, length), end: Math.min(extent.end, length) }
@@ -167,6 +172,7 @@ export class TextRange extends ClientObject {
 	declare length: number;
 	declare readonly font: ShapeFont;
 	declare readonly paragraphFormat: ParagraphFormat;
+	declare readonly hyperlinks: HyperlinkScopedCollection;
 
 	static readonly members: ObjectMembers<RangeModel> = {
 		properties: {
@@ -200,8 +206,14 @@ export class TextRange extends ClientObject {
 				}),
 			},
 			paragraphFormat: { type: () => ParagraphFormat, get: (range) => range },
+			hyperlinks: { type: () => HyperlinkScopedCollection, get: (range) => range },
 		},
 	};
+
+	/** Makes the text of the range a link, in place of the links it has. */
+	setHyperlink(options: HyperlinkAddOptions): Hyperlink {
+		return linkOfText(this, options);
+	}
 
 	/** Part of the range: `length` characters from `start`, or all that follow. */
 	getSubstring(start: number, length?: number): TextRange {

@@ -13,6 +13,7 @@ export const ConnectorType = members('Curve', 'Elbow', 'Straight');
 export const GeometricShapeType: Readonly<Record<string, string>> = members(
 	...Object.keys(GEOMETRY_NAMES),
 );
+export const HyperlinkType = members('Shape', 'TextRange');
 export const InsertSlideFormatting = members('KeepSourceFormatting', 'UseDestinationTheme');
 export const ParagraphHorizontalAlignment = members(
 	'Center',

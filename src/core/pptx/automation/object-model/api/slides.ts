@@ -13,6 +13,7 @@ import { ClientCollection } from '../runtime/collection';
 import type { DeckTransaction } from '../runtime/deck-transaction';
 import { indexValue, numberValue } from '../runtime/values';
 import { CustomXmlPartCollection, TagCollection } from './attached';
+import { HyperlinkCollection } from './hyperlinks';
 import { ShapeCollection } from './shapes';
 
 interface LayoutModel {
@@ -144,6 +145,7 @@ export class Slide extends ClientObject {
 	declare readonly layout: SlideLayout;
 	declare readonly slideMaster: SlideMaster;
 	declare readonly shapes: ShapeCollection;
+	declare readonly hyperlinks: HyperlinkCollection;
 	declare readonly tags: TagCollection;
 	declare readonly customXmlParts: CustomXmlPartCollection;
 
@@ -163,6 +165,11 @@ export class Slide extends ClientObject {
 			},
 			shapes: {
 				type: () => ShapeCollection,
+				get: async (slide, transaction) =>
+					shapesIn({ data: await slideOwner(slide, transaction), slide }, transaction),
+			},
+			hyperlinks: {
+				type: () => HyperlinkCollection,
 				get: async (slide, transaction) =>
 					shapesIn({ data: await slideOwner(slide, transaction), slide }, transaction),
 			},

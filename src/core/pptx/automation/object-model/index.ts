@@ -25,6 +25,12 @@ export type {
 export type { DocumentProperties, Presentation } from './api/presentation';
 export type { Adjustments } from './api/adjustments';
 export type { ShapeGroup, ShapeScopedCollection } from './api/groups';
+export type {
+	Hyperlink,
+	HyperlinkAddOptions,
+	HyperlinkCollection,
+	HyperlinkScopedCollection,
+} from './api/hyperlinks';
 export type { Shape, ShapeCollection } from './api/shapes';
 export type { ShapeAddOptions, TableAddOptions } from './model/add-options';
 export type {

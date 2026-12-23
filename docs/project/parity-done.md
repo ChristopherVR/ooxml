@@ -4293,6 +4293,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`__tests__/integration/shape-link-roundtrip.test.ts`). The files were not opened in
       PowerPoint.
 
+- [x] **P2** The headless PowerPoint object model has hyperlinks: `Slide.hyperlinks` with `add`,
+      `TextRange.hyperlinks`, `setHyperlink` of shapes and text ranges, and `Hyperlink` with
+      `address`, `screenTip`, `type`, `delete` and the linked shape or text. Addresses are checked
+      and bounded (`automation/__tests__/object-model-links.test.ts`). The `manage_hyperlinks` tool
+      also links words, lists their links, bounds its inputs, refuses an address that leads
+      nowhere, and no longer writes a web link as one to another presentation
+      (`automation/__tests__/tools/hyperlink-tools.test.ts`). How PowerPoint counts links that
+      touch or go over a line break was not measured.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

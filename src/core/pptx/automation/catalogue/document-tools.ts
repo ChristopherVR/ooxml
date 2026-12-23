@@ -80,7 +80,7 @@ export const documentTools: readonly AutomationTool[] = [
 	deckTool(
 		'edit',
 		'manage_hyperlinks',
-		'List, set, or remove hyperlinks/actions on elements',
+		'List, set, or remove hyperlinks/actions on elements, or links on words in their text',
 		schemas.ManageHyperlinksSchema,
 		(ctx, params) => hyperlinkTools.manageHyperlinks(ctx, params),
 		{ returnsText: true },

@@ -1860,8 +1860,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       borders and margins, adjustments, tags and custom XML, one undoable step per sync
       (`docs/pptx/packages/object-model.md`), and `pptxTools` has the matching tools. Its tests are
       `object-model.test.ts` and `object-model-identity.test.ts`. Still open: selection, events,
-      images and
-      exports, hyperlinks, border transparency, and the
+      images and exports, links in table cells and on hover, border transparency, and the
       connection to add-ins in the editor.
 
 - [ ] **P2** Customization hides single ribbon controls by id (`ribbon.hiddenButtons`) and puts host

@@ -2617,7 +2617,8 @@
 				},
 				"elementId": {
 					"description": "Element ID (for set/remove)",
-					"type": "string"
+					"type": "string",
+					"maxLength": 1000
 				},
 				"trigger": {
 					"description": "Action trigger (default: click)",
@@ -2627,13 +2628,21 @@
 						"hover"
 					]
 				},
+				"text": {
+					"description": "Link or unlink these words in the text of the element (first match), not the element",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 1000
+				},
 				"url": {
-					"description": "URL for the hyperlink",
-					"type": "string"
+					"description": "Full address with its scheme, such as https://example.com or mailto:a@example.com",
+					"type": "string",
+					"maxLength": 4096
 				},
 				"tooltip": {
 					"description": "Tooltip text",
-					"type": "string"
+					"type": "string",
+					"maxLength": 1024
 				},
 				"targetSlideIndex": {
 					"description": "Target slide index for internal links",

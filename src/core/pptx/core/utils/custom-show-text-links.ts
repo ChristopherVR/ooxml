@@ -1,7 +1,8 @@
 import type { TextStyle } from '../types';
 import { rewriteCustomShowAction, type CustomShowActionRewrite } from './custom-show-link';
 
-const CLICK_KEYS = [
+/** What a run says about its click link. */
+export const TEXT_LINK_KEYS = [
 	'hyperlink',
 	'hyperlinkRId',
 	'hyperlinkTooltip',
@@ -13,6 +14,7 @@ const CLICK_KEYS = [
 	'hyperlinkHistory',
 	'hyperlinkHighlightClick',
 	'hyperlinkEndSound',
+	'hyperlinkExtensionXml',
 ] as const satisfies readonly (keyof TextStyle)[];
 
 /** Rewrites canonical text links and their action metadata without changing parse provenance. */
@@ -28,7 +30,7 @@ export function mapCustomShowTextLinks(style: TextStyle, rewrite: CustomShowActi
 			(url.changed && url.action === undefined) ||
 			(action.changed && action.action === undefined)
 		) {
-			for (const key of CLICK_KEYS) delete next[key];
+			for (const key of TEXT_LINK_KEYS) delete next[key];
 		} else {
 			if (url.changed && url.action !== undefined) next.hyperlink = url.action;
 			if (action.changed && action.action !== undefined) {

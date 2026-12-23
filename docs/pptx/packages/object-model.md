@@ -41,17 +41,19 @@ const saved = session.bytes;
 
 ## What is covered
 
-| Object                       | Members                                                                                                                                                                            |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Presentation`               | `title`, `properties`, `slides`, `slideMasters`, `tags`, `customXmlParts`, `insertSlidesFromBase64`                                                                                |
-| `Slide`                      | `id`, `index`, `layout`, `slideMaster`, `shapes`, `tags`, `customXmlParts`, `applyLayout`, `moveTo`, `delete`                                                                      |
-| `SlideMaster`, `SlideLayout` | `id`, `name`, `shapes`, `customXmlParts`, and the `layouts` of a master                                                                                                            |
-| `Shape`                      | name, position, size, rotation, visibility, alt text, `fill`, `lineFormat`, `adjustments`, `tags`, `textFrame`, `getTable`, `setZOrder`, `delete`, `level`, `group`, `parentGroup` |
-| `ShapeCollection`            | `addGeometricShape`, `addTextBox`, `addLine`, `addTable` (with `values`), `addGroup`                                                                                               |
-| `ShapeGroup`                 | `id`, `shape`, `shapes`, `ungroup`                                                                                                                                                 |
-| `TextFrame`, `TextRange`     | margins, auto size, anchor, wrap; `text`, `start`, `length`, `getSubstring`, `font`, `paragraphFormat` (alignment, bullets on or off)                                              |
-| `Table`, `TableCell`         | `values`, `getCellOrNullObject`, `mergeCells`, `getMergedAreas`; `text`, `font`, `fill`, `borders`, `margins`, alignment, `split`, `resize`                                        |
-| `CustomXmlPart`              | `getXml`, `setXml`, `delete`, `getByNamespace`                                                                                                                                     |
+| Object                       | Members                                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Presentation`               | `title`, `properties`, `slides`, `slideMasters`, `tags`, `customXmlParts`, `insertSlidesFromBase64`                                                                                                |
+| `Slide`                      | `id`, `index`, `layout`, `slideMaster`, `shapes`, `hyperlinks`, `tags`, `customXmlParts`, `applyLayout`, `moveTo`, `delete`                                                                        |
+| `SlideMaster`, `SlideLayout` | `id`, `name`, `shapes`, `customXmlParts`, and the `layouts` of a master                                                                                                                            |
+| `Shape`                      | name, position, size, rotation, visibility, alt text, `fill`, `lineFormat`, `adjustments`, `tags`, `textFrame`, `getTable`, `setHyperlink`, `setZOrder`, `delete`, `level`, `group`, `parentGroup` |
+| `ShapeCollection`            | `addGeometricShape`, `addTextBox`, `addLine`, `addTable` (with `values`), `addGroup`                                                                                                               |
+| `ShapeGroup`                 | `id`, `shape`, `shapes`, `ungroup`                                                                                                                                                                 |
+| `TextFrame`, `TextRange`     | margins, auto size, anchor, wrap; `text`, `start`, `length`, `getSubstring`, `font`, `paragraphFormat` (alignment, bullets on or off), `hyperlinks`, `setHyperlink`                                |
+| `Table`, `TableCell`         | `values`, `getCellOrNullObject`, `mergeCells`, `getMergedAreas`; `text`, `font`, `fill`, `borders`, `margins`, alignment, `split`, `resize`                                                        |
+| `HyperlinkCollection`        | `add` (a shape or a text range), `getCount`, `getItemAt`, `items`                                                                                                                                  |
+| `Hyperlink`                  | `address`, `screenTip`, `type`, `delete`, `getLinkedShapeOrNullObject`, `getLinkedTextRangeOrNullObject`                                                                                           |
+| `CustomXmlPart`              | `getXml`, `setXml`, `delete`, `getByNamespace`                                                                                                                                                     |
 
 Details that are worth knowing:
 
@@ -59,13 +61,14 @@ Details that are worth knowing:
 - **Cell borders:** a line between two cells is set on both. A border property is `null` while the table style decides it.
 - **Groups:** `addGroup` takes two or more shapes of the slide, layout or master, as objects or ids, and puts the group in the place of the lowest one. Placeholders, tables and shapes locked against grouping are refused. `left` and `top` of a shape in a group are measured from the edge of the slide, before the group is turned or flipped, and its stacking order is that within the group. `ungroup` leaves every shape where it is seen, with the turn and flips of the group. After you set the size of a group, sync before you use the shapes in it. A shape you reached through `group.shapes` is gone with the group: get it again from the slide by its `id`, which stays the same.
 - **Merged cells:** `mergeCells` keeps the text of every cell, one paragraph after another, and refuses an area that cuts through a merged cell. `split` makes parts of the same size: the other cells of the table span the new grid lines, and a merged cell split into as many rows and columns as it spans gets those cells back. `resize(1, 1)` takes a merged cell apart. A `TableCell` stands for a position, so get it again after rows or columns were added before it. How PowerPoint sizes and fills the new cells was not measured.
+- **Links:** `setHyperlink` and `hyperlinks.add` take an `address` with its scheme, such as `https://example.com` or `mailto:help@example.com`, and an optional `screenTip`, and replace the links the shape or text has. An address that can run a script or a program is refused. `slide.hyperlinks` lists the shapes in stacking order, those in groups too, each with its own link first and then those in its text. A link over several paragraphs is one per paragraph. A link to a slide of the presentation is listed with an empty `address`; give it an address to turn it into a web link. Links in table cells, links on hover, and shapes that play, run a macro or start a program are not listed. A link in text is found by where it starts, so get it again after you changed the text before it.
 - **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
 - **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works. Load its `id` again in the next sync: one loaded in the sync that makes the copy is still the old one.
 - **Inserting slides:** both decks need the same slide size, and a source deck with embedded fonts or its own table styles is refused.
 
 ## What is not covered
 
-Selection, events, images and exports, hyperlinks, bindings, backgrounds, theme colours, page setup, custom XML of a shape, border transparency, and double or wavy underlines in a table. The Office.js script from Microsoft's CDN is not used or needed.
+Selection, events, images and exports, bindings, backgrounds, theme colours, page setup, custom XML of a shape, border transparency, and double or wavy underlines in a table. The Office.js script from Microsoft's CDN is not used or needed.
 
 `PowerPoint.isSetSupported('PowerPointApi', '1.1')` is true when the host passes `createPresentation`, which is all that set holds. Every member of sets 1.2 to 1.4 exists, but the sets are not reported as supported because of the limits on inserting slides.
 

@@ -47,6 +47,7 @@ import { EnumMap, booleanValue, countValue, numberValue, textValue } from '../ru
 import { Adjustments } from './adjustments';
 import { TagCollection } from './attached';
 import { ShapeGroup } from './groups';
+import { linkOfShape, type Hyperlink, type HyperlinkAddOptions } from './hyperlinks';
 import { Table, tableValues } from './tables';
 import { ShapeFill, ShapeLineFormat } from './text';
 import { TextFrame, textFrameOf } from './text-frame';
@@ -178,6 +179,11 @@ export class Shape extends ClientObject {
 		queueCall<ShapeModel>(this, 'setZOrder', [position], (shape, args) =>
 			restackShape(shape, args[0]),
 		);
+	}
+
+	/** Makes the shape a link, in place of the one it has. */
+	setHyperlink(options: HyperlinkAddOptions): Hyperlink {
+		return linkOfShape(this, options);
 	}
 
 	getTable(): Table {

@@ -264,7 +264,7 @@ export const MCP_TOOL_ENTRIES: Record<string, McpToolEntry> = {
 		'Set element lock',
 	),
 	manage_hyperlinks: entry(
-		'List, set, or remove hyperlinks/actions on elements.',
+		'List, set, or remove hyperlinks/actions on elements, or links on words in their text.',
 		mcpSchemas.ManageHyperlinksSchema,
 		mcp.manageHyperlinks,
 		'slides',

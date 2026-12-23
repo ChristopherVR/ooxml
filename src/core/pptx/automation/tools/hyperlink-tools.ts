@@ -1,7 +1,20 @@
-import type { PptxAction } from '../../index';
+import {
+	elementActionToPptxAction,
+	hasTextProperties,
+	type ElementAction,
+	type PptxAction,
+	type PptxElement,
+	type PptxElementWithText,
+	type PptxSlide,
+	type TextStyle,
+} from '../../index';
+import { mapLinkToRunStyle } from '../../core/builders/sdk/link-input';
+import { linkText, textLinks, unlinkText } from '../object-model/model/text-links';
+import { plainText, type Span } from '../object-model/model/text-pieces';
 
 import type { ToolContext, ToolResult } from '../types';
 import { validateSlideIndex } from './helpers';
+import { linkAddressRefusal } from './link-address';
 import { at } from '../../../geometry/indexed';
 
 // ── manageHyperlinks ─────────────────────────────────────────────────────────
@@ -11,6 +24,8 @@ export interface ManageHyperlinksParams {
 	action: 'list' | 'set' | 'remove';
 	elementId?: string | undefined;
 	trigger?: 'click' | 'hover' | undefined;
+	/** Words in the text of the element: they are the link, not the element. */
+	text?: string | undefined;
 	url?: string | undefined;
 	tooltip?: string | undefined;
 	targetSlideIndex?: number | undefined;
@@ -28,6 +43,8 @@ export interface ManageHyperlinksParams {
 export interface HyperlinkInfo {
 	elementId: string;
 	trigger: 'click' | 'hover';
+	/** The words that are the link; absent for a link of the element. */
+	text?: string | undefined;
 	url?: string | undefined;
 	tooltip?: string | undefined;
 	targetSlideIndex?: number | undefined;
@@ -40,128 +57,132 @@ export interface ManageHyperlinksResult {
 	elementId?: string | undefined;
 }
 
+function listLinks({ elements }: PptxSlide): HyperlinkInfo[] {
+	return elements.flatMap((element) => {
+		const { id: elementId, actionClick, actionHover } = element;
+		const ofElement = (trigger: 'click' | 'hover', action: PptxAction | undefined) =>
+			action
+				? [
+						{
+							elementId,
+							trigger,
+							url: action.url,
+							tooltip: action.tooltip,
+							targetSlideIndex: action.targetSlideIndex,
+							actionType: action.action,
+						},
+					]
+				: [];
+		return [
+			...ofElement('click', actionClick),
+			...ofElement('hover', actionHover),
+			...(hasTextProperties(element) ? listTextLinks(element) : []),
+		];
+	});
+}
+
+const listTextLinks = (element: PptxElementWithText): HyperlinkInfo[] => {
+	const text = plainText(element);
+	return textLinks(element).map(({ span: { start, end }, link, style }) => ({
+		elementId: element.id,
+		trigger: 'click',
+		text: text.slice(start, end),
+		url: link.address || undefined,
+		tooltip: link.screenTip || undefined,
+		targetSlideIndex: style?.hyperlinkTargetSlideIndex,
+		actionType: style?.hyperlinkAction,
+	}));
+};
+
+/** The action the parameters describe, checked; undefined when they name no target. */
+function actionOf(params: ManageHyperlinksParams, slides: number): PptxAction | undefined {
+	const { url, targetSlideIndex, tooltip } = params;
+	const type =
+		params.actionType ??
+		(targetSlideIndex !== undefined ? 'slide' : url !== undefined ? 'url' : undefined);
+	if (!type) return undefined;
+	const action: ElementAction = { trigger: params.trigger ?? 'click', type };
+	if (type === 'url') {
+		const refused = linkAddressRefusal(url ?? '');
+		if (refused) throw new Error(`${refused}.`);
+		action.url = url?.trim() ?? '';
+	}
+	if (type === 'slide') {
+		const missing =
+			targetSlideIndex === undefined
+				? 'A link to a slide needs targetSlideIndex.'
+				: validateSlideIndex(targetSlideIndex, slides);
+		if (missing) throw new Error(missing);
+		action.slideIndex = targetSlideIndex ?? 0;
+	}
+	const made = elementActionToPptxAction(action);
+	return made && { ...made, ...(tooltip && { tooltip }) };
+}
+
+/** The first place of the words. */
+function spanOf(element: PptxElement, text: string): { element: PptxElementWithText; span: Span } {
+	if (!hasTextProperties(element)) throw new Error(`Element '${element.id}' has no text.`);
+	const start = text === '' ? -1 : plainText(element).indexOf(text);
+	if (start < 0) throw new Error(`The text of element '${element.id}' does not have these words.`);
+	return { element, span: { start, end: start + text.length } };
+}
+
+/** Words get an address or a slide; the other actions belong to elements. */
+function runStyle({ url, targetSlideIndex, tooltip }: PptxAction): Partial<TextStyle> {
+	const tip = tooltip === undefined ? {} : { tooltip };
+	if (targetSlideIndex !== undefined)
+		return mapLinkToRunStyle({ slideIndex: targetSlideIndex, ...tip });
+	if (url === undefined) throw new Error('Words can link to an address or a slide.');
+	return mapLinkToRunStyle({ url, ...tip });
+}
+
+function setLink(element: PptxElement, params: ManageHyperlinksParams, slides: number): void {
+	const key = params.trigger === 'hover' ? 'actionHover' : 'actionClick';
+	const action = actionOf(params, slides);
+	if (params.text !== undefined) {
+		if (key === 'actionHover') throw new Error('Words can only be linked for a click.');
+		if (!action) throw new Error('Give a url, a targetSlideIndex or an actionType.');
+		const place = spanOf(element, params.text);
+		linkText(place.element, place.span, runStyle(action));
+		return;
+	}
+	// A tip by itself goes to the link that is there.
+	const next = action ?? (params.tooltip !== undefined && element[key]);
+	if (!next) throw new Error('Give a url, a targetSlideIndex or an actionType.');
+	element[key] = { ...next, ...(params.tooltip !== undefined && { tooltip: params.tooltip }) };
+}
+
+function removeLink(element: PptxElement, { trigger, text }: ManageHyperlinksParams): void {
+	if (text !== undefined) {
+		const place = spanOf(element, text);
+		unlinkText(place.element, place.span);
+	} else if (trigger === 'hover') element.actionHover = undefined;
+	else element.actionClick = undefined;
+}
+
 export function manageHyperlinks(
 	ctx: ToolContext,
 	params: ManageHyperlinksParams,
 ): ToolResult<ManageHyperlinksResult> {
-	const err = validateSlideIndex(params.slideIndex, ctx.pptxData.slides.length);
+	const { pptxData } = ctx;
+	const { slideIndex, action, elementId } = params;
+	const err = validateSlideIndex(slideIndex, pptxData.slides.length);
 	if (err) {
 		throw new Error(err);
 	}
-
-	const slide = at(ctx.pptxData.slides, params.slideIndex);
-
-	switch (params.action) {
-		case 'list': {
-			const hyperlinks: HyperlinkInfo[] = [];
-			for (const el of slide.elements) {
-				if (el.actionClick) {
-					hyperlinks.push({
-						elementId: el.id,
-						trigger: 'click',
-						url: el.actionClick.url,
-						tooltip: el.actionClick.tooltip,
-						targetSlideIndex: el.actionClick.targetSlideIndex,
-						actionType: el.actionClick.action,
-					});
-				}
-				if (el.actionHover) {
-					hyperlinks.push({
-						elementId: el.id,
-						trigger: 'hover',
-						url: el.actionHover.url,
-						tooltip: el.actionHover.tooltip,
-						targetSlideIndex: el.actionHover.targetSlideIndex,
-						actionType: el.actionHover.action,
-					});
-				}
-			}
-			return { pptxData: ctx.pptxData, dirty: false, result: { action: 'list', hyperlinks } };
-		}
-
-		case 'set': {
-			if (!params.elementId) {
-				throw new Error('elementId is required for set action.');
-			}
-			const el = slide.elements.find((e) => e.id === params.elementId);
-			if (!el) {
-				throw new Error(`Element '${params.elementId}' not found on slide ${params.slideIndex}.`);
-			}
-
-			const trigger = params.trigger ?? 'click';
-			const action: PptxAction = {};
-			if (params.url) {
-				action.url = params.url;
-			}
-			if (params.tooltip) {
-				action.tooltip = params.tooltip;
-			}
-			if (params.targetSlideIndex !== undefined) {
-				action.targetSlideIndex = params.targetSlideIndex;
-			}
-			if (params.actionType) {
-				switch (params.actionType) {
-					case 'url':
-						action.action = 'ppaction://hlinkpres';
-						break;
-					case 'slide':
-						action.action = 'ppaction://hlinksldjump';
-						break;
-					case 'nextSlide':
-						action.action = 'ppaction://hlinkshowjump?jump=nextslide';
-						break;
-					case 'prevSlide':
-						action.action = 'ppaction://hlinkshowjump?jump=previousslide';
-						break;
-					case 'firstSlide':
-						action.action = 'ppaction://hlinkshowjump?jump=firstslide';
-						break;
-					case 'lastSlide':
-						action.action = 'ppaction://hlinkshowjump?jump=lastslide';
-						break;
-					case 'endShow':
-						action.action = 'ppaction://hlinkshowjump?jump=endshow';
-						break;
-				}
-			}
-
-			if (trigger === 'click') {
-				el.actionClick = action;
-			} else {
-				el.actionHover = action;
-			}
-
-			return {
-				pptxData: ctx.pptxData,
-				dirty: true,
-				result: { action: 'set', elementId: params.elementId },
-			};
-		}
-
-		case 'remove': {
-			if (!params.elementId) {
-				throw new Error('elementId is required for remove action.');
-			}
-			const el = slide.elements.find((e) => e.id === params.elementId);
-			if (!el) {
-				throw new Error(`Element '${params.elementId}' not found on slide ${params.slideIndex}.`);
-			}
-
-			const trigger = params.trigger ?? 'click';
-			if (trigger === 'click') {
-				el.actionClick = undefined;
-			} else {
-				el.actionHover = undefined;
-			}
-
-			return {
-				pptxData: ctx.pptxData,
-				dirty: true,
-				result: { action: 'remove', elementId: params.elementId },
-			};
-		}
-
-		default:
-			throw new Error(`Unknown hyperlink action: ${String(params.action)}`);
+	const slide = at(pptxData.slides, slideIndex);
+	if (action === 'list')
+		return { pptxData, dirty: false, result: { action, hyperlinks: listLinks(slide) } };
+	if (action !== 'set' && action !== 'remove')
+		throw new Error(`Unknown hyperlink action: ${String(action)}`);
+	if (!elementId) {
+		throw new Error(`elementId is required for ${action} action.`);
 	}
+	const element = slide.elements.find(({ id }) => id === elementId);
+	if (!element) {
+		throw new Error(`Element '${elementId}' not found on slide ${slideIndex}.`);
+	}
+	if (action === 'set') setLink(element, params, pptxData.slides.length);
+	else removeLink(element, params);
+	return { pptxData, dirty: true, result: { action, elementId } };
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PptxElementWithText, TextSegment } from '../../index';
-import { plainText, replaceSpan } from '../object-model/model/text-ranges';
+import { plainText } from '../object-model/model/text-pieces';
+import { replaceSpan } from '../object-model/model/text-ranges';
 
 const run = (text: string, more: Partial<TextSegment> = {}): TextSegment => ({
 	text,

@@ -1,7 +1,4 @@
-/**
- * The text of a shape as a script counts it, over the runs that hold it: paragraphs end in `\n`,
- * line breaks are `\v`, and the drawn list markers are not part of the text.
- */
+/** Changes to a part of the text of a shape: its characters, their format and their paragraphs. */
 import type { PptxElementWithText, TextSegment, TextStyle } from '../../../index';
 import {
 	applyToSelectedParagraphs,
@@ -9,90 +6,23 @@ import {
 } from '../../../editor/render/text-style-scope';
 import { setElementBullets, paragraphBulletKind } from '../../../editor/render/bullet-toggle';
 import { restoreParagraphMetadata } from '../../../editor/render/remap-paragraph-sources';
-import {
-	continueListParagraph,
-	dedicatedBulletMarker,
-	renumberRemappedParagraphs,
-} from '../../../editor/render/remap-text-bullets';
+import { continueListParagraph } from '../../../editor/render/remap-text-bullets';
 import { TEXT_DECORATION_FLAGS } from '../../../editor/render/text-content-style';
 import { textRunsStylePatch } from '../../../editor/render/text-runs-style-patch';
 import { updateTextSegmentStyle } from '../../../editor/render/update-text-segment-style';
 import { isParagraphSeparatorSegment } from '../../../core/utils/text-segment-paragraph-break';
-import { invalid } from '../errors';
-
-interface Piece {
-	segment: TextSegment;
-	kind: 'text' | 'line' | 'paragraph' | 'marker';
-	start: number;
-	end: number;
-}
-
-export interface Span {
-	start: number;
-	end: number;
-}
-
-export function segmentsOf(element: PptxElementWithText): TextSegment[] {
-	if (element.textSegments?.length) return element.textSegments;
-	return (element.text ?? '')
-		.split('\n')
-		.flatMap((text, index) => [...(index > 0 ? [paragraphBreak()] : []), { text, style: {} }]);
-}
-
-const paragraphBreak = (): TextSegment => ({ text: '\n', style: {}, isParagraphBreak: true });
-
-function piecesOf(segments: readonly TextSegment[]): Piece[] {
-	const pieces: Piece[] = [];
-	let offset = 0;
-	let opens = true;
-	for (const segment of segments) {
-		const kind: Piece['kind'] = isParagraphSeparatorSegment(segment)
-			? 'paragraph'
-			: segment.isLineBreak
-				? 'line'
-				: opens && dedicatedBulletMarker([segment])
-					? 'marker'
-					: 'text';
-		const length = kind === 'text' ? segment.text.length : kind === 'marker' ? 0 : 1;
-		pieces.push({ segment, kind, start: offset, end: offset + length });
-		offset += length;
-		opens = kind === 'paragraph';
-	}
-	return pieces;
-}
-
-export function plainText(element: PptxElementWithText): string {
-	return piecesOf(segmentsOf(element))
-		.map(({ segment, kind }) =>
-			kind === 'text' ? segment.text : kind === 'line' ? '\v' : kind === 'paragraph' ? '\n' : '',
-		)
-		.join('');
-}
-
-/** A segment without what only the first one of a paragraph carries. */
-function withoutParagraph(segment: TextSegment): TextSegment {
-	const [bare] = restoreParagraphMetadata(undefined, [segment]);
-	const next = { ...(bare ?? segment) };
-	delete next.bulletInfo;
-	return next;
-}
-
-/** A run that stands for something else than its text, which may be empty. */
-const isObject = ({ fieldType, fieldGuid, equationXml }: TextSegment) =>
-	Boolean(fieldType || fieldGuid || equationXml);
-
-/** The segments with a boundary at `offset`. */
-function splitAt(segments: readonly TextSegment[], offset: number): TextSegment[] {
-	return piecesOf(segments).flatMap(({ segment, kind, start, end }) => {
-		if (kind !== 'text' || offset <= start || offset >= end) return [segment];
-		if (isObject(segment) || segment.rubyText)
-			throw invalid('The range splits a field, an equation or text with a phonetic guide');
-		return [
-			{ ...segment, text: segment.text.slice(0, offset - start) },
-			{ ...withoutParagraph(segment), text: segment.text.slice(offset - start) },
-		];
-	});
-}
+import {
+	isObject,
+	paragraphBreak,
+	piecesOf,
+	plainText,
+	segmentsOf,
+	splitAt,
+	storeSegments,
+	withoutParagraph,
+	type Piece,
+	type Span,
+} from './text-pieces';
 
 const within = ({ start, end }: Piece, span: Span) => start >= span.start && end <= span.end;
 
@@ -169,7 +99,7 @@ export function replaceSpan(
 	const tail = after.map((piece) => piece.segment);
 	// What follows the span now belongs to the paragraph the new text ends in.
 	if (tail[0] && !isParagraphSeparatorSegment(tail[0])) tail[0] = withoutParagraph(tail[0]);
-	store(element, withOpening(next.concat(tail), lastBreak + 1, opening, donor));
+	storeSegments(element, withOpening(next.concat(tail), lastBreak + 1, opening, donor));
 }
 
 const emptyRun = (donor: TextSegment | undefined): TextSegment => ({
@@ -193,11 +123,6 @@ function withOpening(
 	const run: TextSegment = { ...(restored ?? emptyRun(donor)) };
 	if (source?.bulletInfo) run.bulletInfo = source.bulletInfo;
 	return [...segments.slice(0, index), run, ...segments.slice(index + (empty ? 0 : 1))];
-}
-
-function store(element: PptxElementWithText, segments: TextSegment[]): void {
-	element.textSegments = renumberRemappedParagraphs(segments);
-	element.text = element.textSegments.map((segment) => segment.text).join('');
 }
 
 /** The styles a span shows: each run's own over the shape's. An empty span shows the next run's. */
@@ -236,7 +161,7 @@ export function styleSpan(
 	const flags = TEXT_DECORATION_FLAGS.filter((flag) => flag in updates);
 	const { textStyle, textSegments } = reconcileDecorationFlags(styled, element.textStyle, flags);
 	element.textStyle = textStyle;
-	store(element, textSegments);
+	storeSegments(element, textSegments);
 }
 
 /** The indexes of the paragraphs a span touches, and their segments. */
@@ -279,7 +204,7 @@ export function alignSpan(
 	const touched = paragraphsIn(element, span).flatMap(({ pieces }) => pieces);
 	const [first, last] = [touched[0], touched.at(-1)];
 	if (first && last)
-		store(
+		storeSegments(
 			element,
 			applyToSelectedParagraphs(
 				segmentsOf(element),
