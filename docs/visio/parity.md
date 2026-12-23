@@ -720,15 +720,16 @@ in an Image section; the viewer draws them with an SVG colour transfer. Crop to 
 Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` (inches) and keep the
 picture's scale. Free-drag cropping is not offered.
 
-For an embedded PNG or JPEG, **Auto Balance** measures the visible crop's luminance, weighting
+For an embedded PNG, JPEG, GIF or TIFF, **Auto Balance** measures the visible crop's luminance, weighting
 pixels by opacity. It fits the 1st to 99th percentile range to the viewer's brightness and contrast
 controls and writes both cells. The original image remains available for manual adjustments.
 This approximation has no independent measurement against Visio's Auto Balance.
 
 **Compression** offers 330, 220, 150 and 96 ppi at the picture's full displayed size, accounting
-for drawing scale. It keeps the original format, PNG transparency and cropped areas. It declines
-shared media parts and replacements that would not reduce the image size. Other picture formats
-are outside these two commands. `edit-picture-raster.test.ts` checks package changes and
+for drawing scale. It keeps the format of a PNG or JPEG, transparency and cropped areas; a GIF of one
+frame or a TIFF becomes a PNG, and the part it replaces is removed. A picture other shapes use gets a
+part of its own. It declines an animated GIF and replacements that would not reduce the image size.
+Other picture formats are outside these two commands. `edit-picture-raster.test.ts` checks package changes and
 `e2e/visio/picture-adjustments.spec.ts` checks both commands through undo, redo and reopening in
 all six demos.
 

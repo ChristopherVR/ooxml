@@ -410,8 +410,8 @@ export const deCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppi)',
 	'Email (96 ppi)': 'E-Mail (96 ppi)',
 	'Compressed the picture.': 'Bild komprimiert.',
-	'Select an embedded PNG or JPEG picture.':
-		'Wählen Sie ein eingebettetes PNG- oder JPEG-Bild aus.',
+	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
+		'Wählen Sie ein eingebettetes PNG-, JPEG-, GIF- oder TIFF-Bild aus.',
 	'Compression requires a picture used only once.':
 		'Nur einmal verwendete Bilder können komprimiert werden.',
 	'No automatic adjustment is needed for this picture.':

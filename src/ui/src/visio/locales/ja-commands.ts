@@ -408,8 +408,8 @@ export const jaCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppi)',
 	'Email (96 ppi)': '電子メール (96 ppi)',
 	'Compressed the picture.': '画像を圧縮しました。',
-	'Select an embedded PNG or JPEG picture.':
-		'埋め込まれた PNG または JPEG の画像を選択してください。',
+	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
+		'埋め込まれた PNG、JPEG、GIF、または TIFF の画像を選択してください。',
 	'Compression requires a picture used only once.':
 		'圧縮できるのは、1 回だけ使用されている画像です。',
 	'No automatic adjustment is needed for this picture.': 'この画像には自動調整は不要です。',

@@ -2485,7 +2485,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** Compression creates a private PNG or JPEG part when other shapes use the original.
       It still skips results no smaller than the source; a private part can increase the file size
-      because the other shapes retain the original. Other image formats and comparison with
+      because the other shapes retain the original. A GIF of one frame and a TIFF are saved as PNG
+      (`edit-picture-raster.test.ts`); an animated GIF is not compressed. BMP and comparison with
       Visio's own Auto Balance algorithm are open.
       The de/es/fr/zh-CN strings of the Picture and Container Format tabs are
       new and need a native review. A terminology pass (2026-10-31) aligned the command names with

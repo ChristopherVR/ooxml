@@ -6,6 +6,7 @@ import { encodeJpeg } from '../drawingml/raster-resample';
 import { createVsdx } from './create-document';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
+import { tiffPicture } from './picture-test-fixtures';
 import { copySnapshotScene } from './ui/snapshot-scene';
 
 const target = { pageId: '0', shapeId: '1' };
@@ -193,4 +194,98 @@ it('refuses invalid resolution, larger output and empty histograms', async () =>
 	});
 	await expect(editVsdx(bytes, [compress])).rejects.toMatchObject({ code: 'PICTURE_NOT_SMALLER' });
 	await expect(editVsdx(bytes, [balance])).rejects.toMatchObject({ code: 'PICTURE_BALANCED' });
+});
+
+/** A GIF of grey noise, one index a pixel; index 0 is transparent. */
+function gif(width: number, height: number, frames = 1): Uint8Array {
+	const size = [width & 255, width >> 8, height & 255, height >> 8];
+	const codes: number[] = [];
+	for (let i = 0; i < width * height; i++) {
+		// A clear code in time keeps every code at nine bits.
+		if (i % 200 === 0) codes.push(256);
+		codes.push(i % width === 0 ? 0 : 32 + ((i * 7919 + (i >> 4)) % 96));
+	}
+	codes.push(257);
+	const data = new Uint8Array(Math.ceil((codes.length * 9) / 8));
+	codes.forEach((code, index) => {
+		const bit = index * 9;
+		data[bit >> 3]! |= (code << (bit & 7)) & 255;
+		data[(bit >> 3) + 1]! |= code >> (8 - (bit & 7));
+	});
+	const blocks: number[] = [];
+	for (let at = 0; at < data.length; at += 255) {
+		const block = data.subarray(at, at + 255);
+		blocks.push(block.length, ...block);
+	}
+	const frame = [0x21, 0xf9, 4, 1, 0, 0, 0, 0, 0x2c, 0, 0, 0, 0, ...size, 0, 8, ...blocks, 0];
+	return Uint8Array.from([
+		...new TextEncoder().encode('GIF89a'),
+		...size,
+		0xf7,
+		0,
+		0,
+		...Array.from({ length: 256 }, (_, grey) => [grey, grey, grey]).flat(),
+		...Array.from({ length: frames }, () => frame).flat(),
+		0x3b,
+	]);
+}
+/** The fixture's uncompressed TIFF, grown to this size. */
+function tiff(width: number, height: number): Uint8Array {
+	const samples = pixels.subarray(0, width * height * 3);
+	const bytes = new Uint8Array(128 + samples.length);
+	bytes.set(tiffPicture());
+	const view = new DataView(bytes.buffer);
+	for (const [tag, value] of [
+		[0, width],
+		[1, height],
+		[7, height],
+		[8, samples.length],
+	] as const)
+		view[tag === 8 ? 'setUint32' : 'setUint16'](18 + tag * 12, value, true);
+	bytes.set(samples, 128);
+	return bytes;
+}
+
+it.each([
+	['gif', gif(384, 192)],
+	['tiff', tiff(384, 192)],
+] as const)('saves a compressed %s as PNG and removes the original', async (format, image) => {
+	const bytes = await insert(image);
+	const result = await editVsdx(bytes, [compress]);
+	const zip = await JSZip.loadAsync(result.bytes);
+	expect(Object.keys(zip.files).filter((name) => name.startsWith('visio/media/image'))).toEqual([
+		'visio/media/image2.png',
+	]);
+	expect(await zip.file('visio/pages/_rels/page1.xml.rels')!.async('string')).not.toContain(
+		`.${format}"`,
+	);
+	expect(await zip.file('visio/pages/page1.xml')!.async('string')).toContain(
+		'CompressionType="PNG"',
+	);
+	const saved = (await shape(result.bytes)).image!;
+	expect(saved).toMatchObject({ mimeType: 'image/png', pixelWidth: 192, pixelHeight: 96 });
+	expect(saved.sourceMimeType).toBeUndefined();
+	expect(!!decodePng(saved.bytes)!.alpha).toBe(format === 'gif');
+	const both = await editVsdx(bytes, [compress, balance]);
+	expect((await shape(both.bytes)).image).toMatchObject({ mimeType: 'image/png', contrast: 1 });
+	// Auto Balance reads the picture and leaves it as it is.
+	const balanced = await editVsdx(bytes, [balance]);
+	expect(balanced.changedParts).toEqual(['visio/pages/page1.xml']);
+	expect((await shape(balanced.bytes)).image!.brightness).toBeGreaterThan(0.5);
+});
+
+it('keeps a GIF another shape uses, and the frames of an animated one', async () => {
+	const zip = await JSZip.loadAsync(await insert(gif(384, 192)));
+	const path = 'visio/pages/page1.xml';
+	const xml = await zip.file(path)!.async('string');
+	const one = xml.match(/<Shape ID="1"[\s\S]*?<\/Shape>/)![0];
+	zip.file(path, xml.replace(one, one + one.replace('ID="1"', 'ID="2"')));
+	const result = await editVsdx(await zip.generateAsync({ type: 'uint8array' }), [compress]);
+	const [first, second] = (await parseVsdx(result.bytes)).pages[0]!.shapes;
+	expect(first!.image!.mimeType).toBe('image/png');
+	expect(second!.image!.bytes).toEqual(gif(384, 192));
+
+	const animated = await insert(gif(384, 192, 2));
+	await expect(editVsdx(animated, [compress])).rejects.toThrow(/animated GIF/);
+	expect((await editVsdx(animated, [balance])).changedParts).toEqual(['visio/pages/page1.xml']);
 });

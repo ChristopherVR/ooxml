@@ -404,7 +404,8 @@ export const esCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppp)',
 	'Email (96 ppi)': 'Correo electrónico (96 ppp)',
 	'Compressed the picture.': 'Imagen comprimida.',
-	'Select an embedded PNG or JPEG picture.': 'Seleccione una imagen PNG o JPEG incrustada.',
+	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
+		'Seleccione una imagen PNG, JPEG, GIF o TIFF incrustada.',
 	'Compression requires a picture used only once.':
 		'Solo se pueden comprimir imágenes que se usen una sola vez.',
 	'No automatic adjustment is needed for this picture.':
