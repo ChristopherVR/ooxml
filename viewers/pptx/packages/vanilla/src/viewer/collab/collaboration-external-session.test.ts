@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
 import {
 	preparePackageSlides,
@@ -20,10 +22,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import {
-	editableDeck,
-	restorePackageRoom,
-} from '../../../../../../../src/core/pptx/__tests__/helpers/package-collaboration';
-import {
 	holdPresentationAsset,
 	presentationLoadFixtures,
 } from '../../../../shared/test-utils/presentation-load.mjs';
@@ -37,6 +35,28 @@ import { createCollaborationController } from './collaboration-controller';
 import { createCollabProvider } from './collaboration-provider';
 
 vi.mock(import('./collaboration-provider'), () => ({ createCollabProvider: vi.fn() }));
+
+/**
+ * The package-backed room from its one definition, next to the core tests. Loaded at run time
+ * rather than imported, because this package's type check (`rootDir: src`) cannot follow an
+ * import out of the package.
+ */
+const PACKAGE_ROOM_HELPER = resolve(
+	process.cwd(),
+	'../../../../src/core/pptx/__tests__/helpers/package-collaboration.ts',
+);
+const { editableDeck, restorePackageRoom } = (await import(
+	/* @vite-ignore */ PACKAGE_ROOM_HELPER
+)) as {
+	editableDeck(count: number): Promise<Uint8Array>;
+	restorePackageRoom(): Promise<{
+		content: Uint8Array;
+		slide: PptxSlide;
+		doc: Y.Doc;
+		config: CollaborationConfig;
+		dispose(): void;
+	}>;
+};
 
 const factories = {
 	createMap: () => new Y.Map(),
