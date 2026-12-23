@@ -1,11 +1,12 @@
 import {
 	isTemplateElementId,
 	masterViewElements,
+	pasteLayer,
 	replaceMasterViewElements,
 	slideSpaceElement,
 	updateElementInTree,
 } from 'ooxml-ui/pptx';
-import type { MasterViewDocument, MasterViewTarget } from 'ooxml-ui/pptx';
+import type { MasterViewDocument, MasterViewTarget, PasteTarget } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { ViewerState } from '../state';
@@ -30,6 +31,14 @@ function masterViewOf(state: ViewerState): {
 			layoutIndex: state.masterViewTarget.layoutIndex,
 		},
 	};
+}
+
+/** Where a paste goes (shared `pasteCopiedElements`); `undefined` while nothing can be edited. */
+export function pasteTarget(state: ViewerState): PasteTarget | undefined {
+	const slide = state.slides[state.currentSlide];
+	return state.editable && slide
+		? { slideId: slide.id, layer: pasteLayer(masterViewOf(state)?.target, state.editTemplateMode) }
+		: undefined;
 }
 
 /** Return the element collection currently targeted by editing operations. */

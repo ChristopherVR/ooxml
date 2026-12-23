@@ -41,8 +41,13 @@ export class RoomValues implements ValueOrigins {
 	/** @param readRoom - Pass every slide a room has now to {@link received}. */
 	constructor(private readonly readRoom: (ydoc: object, values: RoomValues) => void) {}
 
+	/** The rooms the deck is or was in, as far as this page still has them. */
+	rooms(): object[] {
+		return [...this.facts.rooms].flatMap((room) => room.deref() ?? []);
+	}
+
 	enter(ydoc: object): void {
-		if (![...this.facts.rooms].some((room) => room.deref() === ydoc)) {
+		if (!this.rooms().includes(ydoc)) {
 			this.facts.rooms.add(new WeakRef(ydoc));
 		}
 	}
@@ -90,14 +95,11 @@ export class RoomValues implements ValueOrigins {
 	}
 
 	isLocal(fact: string): boolean {
-		const { local, foreign, rooms } = this.facts;
+		const { local, foreign } = this.facts;
 		if (local.has(fact)) return true;
 		if (foreign.has(fact)) return false;
 		try {
-			for (const room of rooms) {
-				const ydoc = room.deref();
-				if (ydoc) this.readRoom(ydoc, this);
-			}
+			for (const ydoc of this.rooms()) this.readRoom(ydoc, this);
 		} catch {
 			return false;
 		}

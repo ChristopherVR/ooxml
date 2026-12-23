@@ -8,7 +8,7 @@ export type ClipboardFormats = Record<string, Blob | Promise<Blob>>;
 export async function writeClipboardFormats(
 	write: (formats: ClipboardFormats) => Promise<void>,
 	base: ClipboardFormats,
-	rich: ClipboardFormats,
+	rich: Record<string, Blob>,
 	picture?: Promise<Blob>,
 ): Promise<boolean> {
 	const extra = Object.keys(rich).length > 0;
@@ -46,8 +46,6 @@ export async function writeClipboardFormats(
 export function clipboardTextFormats(
 	item: { supports?: (type: string) => boolean } | undefined,
 	slides: readonly (readonly PptxElement[])[],
-	/** An attribute for the HTML, by which a paste recognises a copy of its own kind. */
-	attribute?: string,
 ): Record<string, Blob> {
 	try {
 		const html = item?.supports?.('text/html');
@@ -59,9 +57,8 @@ export function clipboardTextFormats(
 		if (!html && !rtf) return {};
 		const rich = presentationClipboardText(slides);
 		if (!rich) return {};
-		const markup = attribute ? `<div ${attribute}="">${rich.html}</div>` : rich.html;
 		return {
-			...(html && { 'text/html': new Blob([markup], { type: 'text/html' }) }),
+			...(html && { 'text/html': new Blob([rich.html], { type: 'text/html' }) }),
 			...(rtf && { [rtf]: new Blob([rich.rtf], { type: rtf }) }),
 		};
 	} catch {

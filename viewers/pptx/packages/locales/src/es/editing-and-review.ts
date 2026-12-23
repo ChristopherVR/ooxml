@@ -362,15 +362,22 @@ export const translations = {
 		'No se pudo leer desde su ubicación de almacenamiento una imagen o un vídeo que compartió un colaborador, por lo que no se muestra.',
 	'pptx.compatibility.collaborationMediaWithheld':
 		'Una imagen o un vídeo que compartió un colaborador es demasiado grande para enviarlo a todos los participantes de la sesión, por lo que no se muestra.',
+	'pptx.compatibility.collaborationMediaUnsent':
+		'Un archivo de esta diapositiva es demasiado grande para enviarlo a todos los participantes de la sesión. Usted lo conserva; los demás no lo ven.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Se omitió contenido enviado por un colaborador porque no está permitido aquí, como un vínculo o un tipo de archivo no seguro.',
 	'pptx.paste.leftOut.message': 'Pegado desde otro archivo. Se omitió o cambió: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': 'vínculos a diapositivas de ese archivo',
 	'pptx.paste.leftOut.zoom': 'un zoom se convirtió en una imagen',
 	'pptx.paste.leftOut.part': 'contenido que no se pudo traer',
+	'pptx.paste.leftOut.size': 'contenido demasiado grande para traerlo',
 	'pptx.paste.leftOut.rebuilt': 'un objeto se creó de nuevo a partir de lo que muestra',
 	'pptx.paste.leftOut.element': 'un elemento que no se pudo copiar',
 	'pptx.paste.failed': 'No se pudo leer el contenido copiado, por lo que no se pegó nada.',
+	'pptx.paste.slideGone':
+		'La diapositiva o el patrón donde pegó ya no está abierto, por lo que no se pegó nada.',
+	'pptx.paste.stopped':
+		'La presentación se cerró o ya no se puede editar, por lo que no se pegó nada.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'No se pudo guardar una parte de un elemento pegado desde otro archivo.',
 	'pptx.compatibility.exportBackendUnavailable':

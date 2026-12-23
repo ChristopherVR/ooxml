@@ -133,7 +133,7 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 			let inserted: Promise<void> | undefined;
 			await pasteClipboard((element) => {
 				inserted = insert.current(element, format);
-			});
+			}, format);
 			await inserted;
 		},
 		[pasteClipboard],

@@ -90,17 +90,17 @@ export function inferOleExtensionFromTarget(oleTarget: string | undefined): stri
  * Map of well-known file extensions to MIME types for embedded OLE payloads.
  * Lower-case extension (no leading dot) -> MIME type.
  */
-const OLE_EXTENSION_MIME_MAP: ReadonlyMap<string, string> = new Map([
-	['pdf', 'application/pdf'],
-	['rtf', 'application/rtf'],
-	['png', 'image/png'],
-	['jpg', 'image/jpeg'],
-	['jpeg', 'image/jpeg'],
-	['gif', 'image/gif'],
-	['wmf', 'image/wmf'],
-	['emf', 'image/emf'],
-	['zip', 'application/zip'],
-]);
+export const OLE_FILE_TYPES: Readonly<Record<string, string>> = {
+	pdf: 'application/pdf',
+	rtf: 'application/rtf',
+	png: 'image/png',
+	jpg: 'image/jpeg',
+	jpeg: 'image/jpeg',
+	gif: 'image/gif',
+	wmf: 'image/wmf',
+	emf: 'image/emf',
+	zip: 'application/zip',
+};
 
 /**
  * Resolve a MIME type for an embedded OLE payload from its file name or
@@ -115,7 +115,7 @@ export function mimeTypeForOleFile(fileNameOrExtension: string | undefined): str
 	const ext = (lastDot === -1 ? fileNameOrExtension : fileNameOrExtension.slice(lastDot + 1))
 		.toLowerCase()
 		.trim();
-	return OLE_EXTENSION_MIME_MAP.get(ext) ?? documentMimeType(`.${ext}`);
+	return Object.hasOwn(OLE_FILE_TYPES, ext) ? OLE_FILE_TYPES[ext]! : documentMimeType(`.${ext}`);
 }
 
 /**

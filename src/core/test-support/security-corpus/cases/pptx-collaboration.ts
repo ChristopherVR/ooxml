@@ -28,7 +28,6 @@ import {
 	YDOC_MEDIA_KEY,
 	YDOC_SLIDES_KEY,
 } from '../../../pptx/editor/render/collaboration-sync';
-import { acceptTransferredElements } from '../../../pptx/editor/render/transferred-elements';
 import type { SecurityCase } from '../case';
 
 const SAFE_ID = /^[A-Za-z0-9\-._~/%]+$/u;
@@ -52,6 +51,36 @@ function received(elements: Record<string, unknown>[]): Record<string, unknown>[
 const box = { x: 0, y: 0, width: 10, height: 10 };
 
 export const cases: readonly SecurityCase[] = [
+	{
+		name: 'a file inserted into a slide never takes a room over its media budget',
+		limits: { ms: 6_000, heapMb: 192 },
+		run() {
+			const maxBytes = 64 * 1024;
+			const doc = new Y.Doc();
+			const room = doc as unknown as YDocLike;
+			configureCollaborationMedia(room, { maxBytes });
+			const file = (fill: string) => `data:image/png;base64,${fill.repeat(maxBytes)}`;
+			const elements = ['A', 'B'].map((fill, at) => ({
+				...box,
+				id: `e${at}`,
+				type: 'picture',
+				imageData: file(fill),
+				// What an element pasted from another file brings along is one of its files.
+				carriedParts: `{"v":1,"relations":[],"links":[]}${' '.repeat(maxBytes)}${fill}`,
+			}));
+			const slide = { id: 'ppt/slides/slide1.xml', rId: 'rId2', slideNumber: 1, elements };
+			reconcileSlidesInYDoc([slide as unknown as PptxSlide], room, factories);
+			const update = Y.encodeStateAsUpdate(doc);
+			const receiver = new Y.Doc();
+			Y.applyUpdate(receiver, update);
+			const [read] = readSlidesFromYDoc(receiver as unknown as YDocLike);
+			return {
+				withinBudget: update.length < maxBytes,
+				codes: [...new Set(read?.warnings?.map(({ code }) => code))],
+			};
+		},
+		expected: { withinBudget: true, codes: ['COLLABORATION_MEDIA_WITHHELD'] },
+	},
 	{
 		name: 'a part name in the model never replaces a part of another kind',
 		limits: { ms: 12_000, heapMb: 256 },
@@ -652,37 +681,5 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { presentation: true, master: true, typed: false, other: false, named: true },
-	},
-	{
-		name: 'elements from the clipboard name no part of the deck, no file and no program',
-		limits: { ms: 2_000, heapMb: 160 },
-		run() {
-			const part = 'ppt/media/image1.png';
-			const accepted = acceptTransferredElements([
-				{
-					...box,
-					id: 'a',
-					type: 'picture',
-					imagePath: part,
-					imageData: 'https://pictures.test/a.png',
-					relationshipSourcePath: 'ppt/slides/slide1.xml',
-					rawXml: { 'p:blipFill': { 'a:blip': { '@_r:embed': 'rId1' } } },
-				},
-				{
-					...box,
-					id: 'b',
-					type: 'shape',
-					actionClick: { action: 'ppaction://program', url: 'tool.exe' },
-				},
-			]);
-			const text = JSON.stringify(accepted?.elements);
-			return {
-				count: accepted?.elements.length,
-				dropped: accepted?.dropped,
-				source: accepted?.elements[0]?.relationshipSourcePath,
-				found: [part, 'pictures.test', 'program', 'tool.exe'].filter((name) => text.includes(name)),
-			};
-		},
-		expected: { count: 2, dropped: true, source: 'carried/none/source.xml', found: [] },
 	},
 ];

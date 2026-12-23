@@ -13,6 +13,7 @@ import { decodeTiffToPngBlob } from '../core/runtime/tiff-to-png';
 import type { PptxElement } from '../types';
 import { fetchUrlToBytes, parseDataUrlToBytes } from '../utils/data-url-utils';
 import { convertMetafilePreview } from '../utils/metafile-convert';
+import { sharedFileSize } from '../utils/shared-file-size';
 import { forceSvgStretchFill } from '../utils/svg-stretch-fill';
 import { CARRIED_FIELDS, type CarriedField } from './format';
 import { extensionOf, partKind } from './part-kinds';
@@ -36,10 +37,17 @@ const SHOWN_PATHS: ReadonlySet<string> = new Set([
 	'modelPath',
 ]);
 
+/** What may still come along; endless outside a shared session. */
+export interface Allowance {
+	/** Characters the session still takes of files and parts together. */
+	left: number;
+	/** The host keeps the files, so that only the parts count. */
+	readonly hostStoresFiles?: boolean | undefined;
+}
+
 export interface ShownParts {
 	bytes(part: string): Promise<Uint8Array | undefined>;
-	/** The largest file to take along, when that is less than usual. */
-	readonly maxBytes?: number | undefined;
+	readonly allowance: Allowance;
 	/** The part behind a URL of the page. */
 	partOf(url: string): string | undefined;
 }
@@ -83,16 +91,26 @@ export async function inlineUrl(url: string): Promise<string | undefined> {
 
 /**
  * Replace every page URL in `element` (a private copy) by inline data, and fill the data fields the
- * viewer has not read yet. Markup kept for the round trip holds no URLs of the page.
+ * viewer has not read yet. Markup kept for the round trip holds no URLs of the page. False when a
+ * file the element holds itself, one that was inserted and not saved yet, is too large to come along.
  */
-export async function inlineShown(element: PptxElement, parts: ShownParts): Promise<void> {
+export async function inlineShown(element: PptxElement, parts: ShownParts): Promise<boolean> {
 	const seen = new WeakSet<object>();
+	const { allowance } = parts;
+	let whole = true;
+	/** Show `url`, or nothing when it does not fit. */
+	const keep = (owner: Fields, field: string, url: string | undefined): void => {
+		const size = url && !allowance.hostStoresFiles ? sharedFileSize(url) : 0;
+		if (url && size <= allowance.left) {
+			owner[field] = url;
+			allowance.left -= size;
+		} else if (/^(?:blob|data):/u.test(String(owner[field]))) delete owner[field];
+	};
 	const fill = async (owner: Fields, field: string, part: string): Promise<void> => {
 		const bytes = await parts.bytes(part);
-		const fits = bytes && bytes.length <= (parts.maxBytes ?? MAX_INLINE_BYTES);
-		const url = fits ? await inlinePart(part, field, bytes) : undefined;
-		if (url) owner[field] = url;
-		else if (String(owner[field] ?? '').startsWith('blob:')) delete owner[field];
+		const most = allowance.hostStoresFiles ? Infinity : allowance.left;
+		const fits = bytes && bytes.length <= Math.min(MAX_INLINE_BYTES, most);
+		keep(owner, field, fits ? await inlinePart(part, field, bytes) : undefined);
 	};
 	const visit = async (value: unknown): Promise<void> => {
 		if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return;
@@ -113,10 +131,13 @@ export async function inlineShown(element: PptxElement, parts: ShownParts): Prom
 				}
 				const url = await inlineUrl(child);
 				const path = owner[key.replace(/(?:Data|Url)$/u, 'Path')];
-				if (url) owner[key] = url;
+				if (url) keep(owner, key, url);
 				// The path of an edited picture still names the one before the edit.
 				else if (typeof path === 'string' && !owner.imageDataEdited) await fill(owner, key, path);
 				else delete owner[key];
+			} else if (child.startsWith('data:')) {
+				keep(owner, key, child);
+				whole &&= owner[key] !== undefined;
 			} else if (SHOWN_PATHS.has(key)) {
 				const field = key.replace(/Path$/u, 'Data');
 				if (!owner[field]) await fill(owner, field, child);
@@ -127,6 +148,7 @@ export async function inlineShown(element: PptxElement, parts: ShownParts): Prom
 		}
 	};
 	await visit(element);
+	return whole;
 }
 
 /** The fields of `element` that hold exactly the bytes of the part named next to them. */

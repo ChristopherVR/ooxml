@@ -1650,10 +1650,12 @@ export * from './element-clipboard';
 export {
 	noteCopySource,
 	pasteCopiedElements,
+	pasteLayer,
+	withElementsOnSlide,
 	type CopiedElementsHost,
 	type CopyDeck,
+	type PasteTarget,
 } from './element-copy-source';
-export type { TransferredElements } from './element-transfer';
 export * from './element-insertion';
 export * from './image-file-insertion';
 export * from './editor-image-paste';

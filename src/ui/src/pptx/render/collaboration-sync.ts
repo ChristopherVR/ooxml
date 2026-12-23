@@ -34,6 +34,7 @@ export {
 	collaborationMedia,
 	configureCollaborationMedia,
 	continueRoomValues,
+	roomSpace,
 	MAX_SHARED_MEDIA_BYTES,
 	MAX_PEER_TO_PEER_MEDIA_BYTES,
 	YDOC_MEDIA_KEY,

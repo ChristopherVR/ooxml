@@ -31,6 +31,7 @@
 
 import type { PptxSlide, PptxElement, TextSegment } from 'ooxml-core/pptx';
 
+import type { Allowance } from '../../core/carried/display';
 import {
 	ASSET_ELEMENT_FIELDS,
 	getAssetsMap,
@@ -434,7 +435,7 @@ export function writeElementToYMap(
 			continue;
 		}
 		if (SCALAR_ELEMENT_KEYS.has(key)) {
-			ymap.set(key, sharedValue(value, key, previous?.get(key)));
+			ymap.set(key, sharedValue(value, key, previous?.get(key), previous !== undefined));
 		} else if (key === 'textSegments') {
 			if (Array.isArray(value)) {
 				const ytext = factories.createText();
@@ -443,7 +444,7 @@ export function writeElementToYMap(
 			}
 		} else if (COMPLEX_ELEMENT_FIELDS[key]) {
 			const name = COMPLEX_ELEMENT_FIELDS[key];
-			const next = stringifyShared(value, previous?.get(name));
+			const next = stringifyShared(value, previous?.get(name), previous !== undefined);
 			if (edits && isLoggedKey(name)) {
 				edits.write(ymap, [slideId, element.id], name, next, true);
 			} else {
@@ -590,14 +591,14 @@ export function writeSlideToYMap(
 	const rec = slideFields(slide);
 	for (const key of SCALAR_SLIDE_KEYS) {
 		if (rec[key] !== undefined) {
-			ymap.set(key, sharedValue(rec[key], key, previous?.get(key)));
+			ymap.set(key, sharedValue(rec[key], key, previous?.get(key), previous !== undefined));
 		}
 	}
 	for (const [original, prefixed] of Object.entries(COMPLEX_SLIDE_FIELDS)) {
 		const next =
 			rec[original] === undefined
 				? undefined
-				: stringifyShared(rec[original], previous?.get(prefixed));
+				: stringifyShared(rec[original], previous?.get(prefixed), previous !== undefined);
 		if (edits && isLoggedKey(prefixed)) {
 			edits.write(ymap, [slide.id], prefixed, next, true);
 		} else if (next !== undefined) {
@@ -911,6 +912,21 @@ export function notePublishing(ydoc: YDocLike, slides: readonly PptxSlide[]): vo
 		values.startOver(ydoc);
 	}
 	values.publishing(slides);
+}
+
+/**
+ * What the session that shows `slides` still takes of the files of its elements; `undefined` when
+ * they are not shown in one. The room itself keeps to the same budget.
+ */
+export function roomSpace(slides: readonly PptxSlide[]): Allowance | undefined {
+	const spaces = (valuesOfDeck(slides)?.rooms() ?? []).flatMap(
+		(ydoc) => collaborationMedia(ydoc as YDocLike).space() ?? [],
+	);
+	if (spaces.length === 0) return undefined;
+	return {
+		left: Math.min(...spaces.map(({ left }) => left)),
+		hostStoresFiles: spaces.every(({ hostStoresFiles }) => hostStoresFiles),
+	};
 }
 
 /** Tell the room's record of values that `delta` is about to be typed into it at this page. */

@@ -15,9 +15,9 @@
 
 /** The most characters of one element's text: the most a room takes as one file. */
 export const MAX_CARRIED_LENGTH = 16 * 1024 * 1024;
-const MAX_PARTS = 512;
-const MAX_RELATIONSHIPS = 4096;
-const MAX_HEADER_LENGTH = 1024 * 1024;
+export const MAX_PARTS = 512;
+export const MAX_RELATIONSHIPS = 4096;
+export const MAX_HEADER_LENGTH = 1024 * 1024;
 const MAX_VALUE_LENGTH = 8192;
 
 /** Where the parts of a carried element are until a save gives them their place. */
@@ -47,8 +47,6 @@ export interface CarriedHeader {
 	readonly links: readonly CarriedLink[];
 	/** Digest of the data of an unedited chart, see `chartDigest`. */
 	readonly chart?: string | undefined;
-	/** The parts came from outside this page: only actions of the show itself stay in them. */
-	readonly foreign?: true | undefined;
 }
 
 /** Element fields that can hold the bytes of a carried part, so that they are not kept twice. */
@@ -88,7 +86,8 @@ export const carriedPath = (key: string, part: string): string => `${CARRIED_FOL
 
 type Fields = Record<string, unknown>;
 
-const isText = (value: unknown): value is string =>
+/** Whether `value` can be a name, a type or an address in the text: with any other it is refused. */
+export const isCarriedValue = (value: unknown): value is string =>
 	typeof value === 'string' && value.length > 0 && value.length <= MAX_VALUE_LENGTH;
 
 function parseLine(line: string): Fields | undefined {
@@ -120,10 +119,15 @@ function readList<T>(
 }
 
 const readRelation = ({ id, type, part }: Fields): CarriedRelation | undefined =>
-	isText(id) && isText(type) && isText(part) ? { id, type, part } : undefined;
+	isCarriedValue(id) && isCarriedValue(type) && isCarriedValue(part)
+		? { id, type, part }
+		: undefined;
 
 const readLink = ({ from, id, type, target }: Fields): CarriedLink | undefined =>
-	(from === undefined || isText(from)) && isText(id) && isText(type) && isText(target)
+	(from === undefined || isCarriedValue(from)) &&
+	isCarriedValue(id) &&
+	isCarriedValue(type) &&
+	isCarriedValue(target)
 		? { ...(from !== undefined && { from }), id, type, target }
 		: undefined;
 
@@ -143,14 +147,8 @@ export function readCarriedHeader(text: unknown): CarriedHeader | undefined {
 	const relations = header && readList(header.relations, MAX_RELATIONSHIPS, readRelation);
 	const links = header && readList(header.links, MAX_RELATIONSHIPS, readLink);
 	if (!relations || !links) return undefined;
-	const chart = isText(header.chart) ? header.chart : undefined;
-	return {
-		v: 1,
-		relations,
-		links,
-		...(chart !== undefined && { chart }),
-		...(header.foreign === true && { foreign: true }),
-	};
+	const chart = isCarriedValue(header.chart) ? header.chart : undefined;
+	return { v: 1, relations, links, ...(chart !== undefined && { chart }) };
 }
 
 /** Read the whole text, or nothing of it when a part of it is not valid. */
@@ -167,7 +165,12 @@ export function readCarried(
 		if (line === '') continue;
 		const entry = parseLine(line);
 		const relations = entry && readList(entry.relations, MAX_RELATIONSHIPS, readRelation);
-		if (!relations || !isText(entry.part) || !isText(entry.type) || parts.has(entry.part))
+		if (
+			!relations ||
+			!isCarriedValue(entry.part) ||
+			!isCarriedValue(entry.type) ||
+			parts.has(entry.part)
+		)
 			return undefined;
 		relationships += relations.length;
 		const { part, type, data } = entry;
@@ -187,24 +190,11 @@ export function readCarried(
 export const writeCarried = (header: CarriedHeader, parts: Iterable<CarriedPart>): string =>
 	[header, ...parts].map((line) => JSON.stringify(line)).join('\n');
 
-const withHeader = (text: string, header: CarriedHeader): string =>
-	JSON.stringify(header) + splitHeader(text)[1];
-
 /** The text without the links that `keep` refuses; the text itself when it keeps them all. */
 export function filterCarriedLinks(text: string, keep: (link: CarriedLink) => boolean): string {
 	const header = readCarriedHeader(text);
 	if (!header) return text;
 	const links = header.links.filter(keep);
-	return links.length === header.links.length ? text : withHeader(text, { ...header, links });
-}
-
-/**
- * The text of an element that came from outside this page: of its addresses only those of
- * hyperlinks stay, so nothing is read from elsewhere. `undefined` when it is no such text.
- */
-export function asForeignParts(text: unknown): string | undefined {
-	const header = readCarriedHeader(text);
-	if (!header) return undefined;
-	const links = header.links.filter(({ type }) => type.endsWith('/hyperlink'));
-	return withHeader(text as string, { ...header, links, foreign: true });
+	if (links.length === header.links.length) return text;
+	return JSON.stringify({ ...header, links }) + splitHeader(text)[1];
 }

@@ -9,9 +9,11 @@
  * it draws.
  */
 
-import { markTextMediaSource, textMediaRoom } from '../../core/utils/text-media-provenance';
+import { markTextMediaSource } from '../../core/utils/text-media-provenance';
 import type { CollaborationMedia } from './collaboration-media';
+import { MAX_UNCOUNTED_FILE } from './collaboration-media-scan';
 import {
+	holdsFiles,
 	isLiteralText,
 	isLocalOnlyUrl,
 	isMediaDisplayUrl,
@@ -22,7 +24,7 @@ import {
 /** Why a value from the room was left out, when the reader should be told. */
 export interface MediaValueIssue {
 	readonly field: string;
-	readonly reason: 'invalid' | 'withheld' | 'unreadable';
+	readonly reason: 'invalid' | 'withheld' | 'unsent' | 'unreadable';
 }
 
 /** One string from the room as this viewer uses it, or `undefined` to leave it out. */
@@ -37,8 +39,15 @@ export function inboundString(
 	if (value.startsWith('ooxml-media:')) {
 		const id = mediaTokenId(value);
 		const resolved =
-			id === undefined ? { missing: 'invalid' as const } : media.resolve(id, false, preserveSource);
+			id === undefined
+				? { missing: 'invalid' as const }
+				: key === 'carriedParts'
+					? media.resolveParts(id)
+					: media.resolve(id, false, preserveSource);
 		if ('url' in resolved) {
+			if (resolved.unsent) {
+				issues.push({ field: key, reason: 'unsent' });
+			}
 			return resolved.url;
 		}
 		if (resolved.missing === 'invalid') {
@@ -65,7 +74,10 @@ function needsInbound(media: CollaborationMedia, json: string): boolean {
 	return (
 		json.includes('"ooxml-media:') ||
 		json.includes('"blob:') ||
-		(json.includes('"data:') && (media.sharesDataUrls() || mayContainMediaDisplayUrl(json)))
+		(holdsFiles(json) &&
+			(media.sharesDataUrls() ||
+				json.length > MAX_UNCOUNTED_FILE ||
+				mayContainMediaDisplayUrl(json)))
 	);
 }
 
@@ -110,8 +122,8 @@ export function mapInboundText(
 				mapped.startsWith('data:') &&
 				!isLiteralText(field)
 			) {
-				const writer = media.dataUrlIds();
-				if (writer) markTextMediaSource(result, field, textMediaRoom(writer), mapped, item);
+				const room = media.textRoom();
+				if (room) markTextMediaSource(result, field, room, mapped, item);
 			}
 		}
 	}

@@ -61,7 +61,6 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		void copyElementsToSystemClipboard({
 			elements: selected.length ? selected : [selectedElement],
 			rasterize: (node) => renderElementToRasterDataUrl(node, 2).catch(() => null),
-			deck: handlerRef?.current,
 		});
 	};
 
@@ -103,7 +102,7 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		}
 	};
 	const handlePaste = () => {
-		void pasteClipboard((element) => insertPasted.current(element));
+		void pasteClipboard((element) => insertPasted.current(element), 'keep-source-formatting');
 	};
 
 	const handleDuplicate = () => {

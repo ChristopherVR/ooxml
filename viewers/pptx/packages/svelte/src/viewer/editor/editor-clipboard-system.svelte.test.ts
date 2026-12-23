@@ -45,15 +45,19 @@ it('Svelte pastes a copy from another file as part of the open one, with a notic
 	const [first, second] = [file('first'), file('second')];
 	let open = first;
 	const onNotice = vi.fn();
-	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => open, onNotice });
-	editor.setSlides([{ id: 's1', elements: [box('a', 'Alpha')] } as unknown as PptxSlide]);
+	let current = 0;
+	const editor = new EditorState({ getCurrent: () => current, getHandler: () => open, onNotice });
+	editor.setSlides([
+		{ id: 's1', elements: [box('a', 'Alpha')] } as unknown as PptxSlide,
+		{ id: 's2', elements: [] } as unknown as PptxSlide,
+	]);
 	editor.selection.set('a');
 	editor.clipboardOps.copySelected();
 	open = second;
 	const done = vi.fn();
-	editor.clipboardOps.pasteWithFormat('keep-source-formatting', done);
+	expect(editor.clipboardOps.pasteWithFormat('keep-source-formatting', done)).toBeNull();
 	await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
-	editor.clipboardOps.pasteClipboard();
+	expect(editor.clipboardOps.pasteClipboard()).toBe(editor.selectedElementId);
 	expect(editor.slides[0].elements.map(({ name }) => name)).toEqual([
 		undefined,
 		'second',
@@ -61,4 +65,14 @@ it('Svelte pastes a copy from another file as part of the open one, with a notic
 	]);
 	expect(second.adoptElements).toHaveBeenCalledOnce();
 	expect(onNotice).toHaveBeenCalledOnce();
+
+	// Another slide is shown when the paste ends: it still goes to its own, and selects nothing.
+	open = file('third');
+	const selected = editor.selectedElementId;
+	editor.clipboardOps.pasteWithFormat('keep-source-formatting', done);
+	current = 1;
+	await vi.waitFor(() => expect(editor.slides[0].elements).toHaveLength(4));
+	expect(editor.slides[1].elements).toEqual([]);
+	expect(editor.selectedElementId).toBe(selected);
+	expect(done).toHaveBeenCalledOnce();
 });

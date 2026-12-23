@@ -1,6 +1,6 @@
 import { computed, DestroyRef, effect, inject } from '@angular/core';
 import { attachEditorImagePaste } from 'ooxml-ui/pptx';
-import type { CompatibilityWarningToast, EditorImagePasteTarget } from 'ooxml-ui/pptx';
+import type { EditorImagePasteTarget } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { EditorStateService } from './editor-state.service';
@@ -13,15 +13,13 @@ interface ImagePasteHost {
 	blocked(): boolean;
 	activeSlide(): PptxSlide | undefined;
 	activeSlideIndex(): number;
-	/** Shows what of elements copied in another window was left out. */
-	notify?(toast: CompatibilityWarningToast): void;
 }
 
 /** Bind the shared native-paste controller to Angular's current canvas lifecycle. */
 export function setupViewerImagePaste(
 	host: ImagePasteHost,
 	loader: Pick<LoadContentService, 'deckLoad' | 'loading' | 'error' | 'canvasSize'>,
-	editor: Pick<EditorStateService, 'addElement' | 'addPasted'>,
+	editor: Pick<EditorStateService, 'addElement'>,
 ): void {
 	// Element edits replace the editable slide, but must not cancel an image
 	// decode, nor must slides that arrive while a long deck still parses. `deckLoad` changes only
@@ -76,15 +74,6 @@ export function setupViewerImagePaste(
 			insertElement: (element) => {
 				if (getTarget()) {
 					editor.addElement(host.activeSlideIndex(), element);
-				}
-			},
-			insertElements: ({ elements, notice }) => {
-				if (!getTarget()) {
-					return;
-				}
-				editor.addPasted(host.activeSlideIndex(), elements);
-				if (notice) {
-					host.notify?.(notice);
 				}
 			},
 		});

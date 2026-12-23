@@ -360,21 +360,81 @@ describe('elements pasted into another file', () => {
 		await save(to, step);
 	});
 
-	it('brings elements for a deck in another window', async () => {
+	it.each([
+		['an empty address', ''],
+		['an address that is too long', `https://example.test/${'a'.repeat(8192)}`],
+	])('loses only the link of a chart with %s, not its workbook', async (_name, target) => {
+		const zip = await JSZip.loadAsync(fixture(CHARTS));
+		const rels = relationshipsPartFor(chartPart(find((await open(CHARTS)).slides, 'chart')));
+		const link = `<Relationship Id="rId90" Type="${RELATIONSHIPS}/hyperlink" Target="${target}" TargetMode="External"/>`;
+		zip.file(rels, (await text(zip, rels)).replace('</Relationships>', `${link}</Relationships>`));
+		const from = await open(await zip.generateAsync({ type: 'uint8array' }));
+		const to = await open(DIAGRAMS);
+		const chart = find(from.slides, 'chart');
+		const { leftOut } = await paste(from, [chart], to);
+		expect(leftOut).toStrictEqual(['part']);
+		const saved = await save(to);
+		const part = chartPart(pasted(to.slides[0]!));
+		expect(await text(saved, part)).toBe(await text(from.zip, chartPart(chart)));
+		expect(await workbookOf(saved, part)).toBe(await workbookOf(from.zip, chartPart(chart)));
+		expect(await text(saved, relationshipsPartFor(part))).not.toContain('hyperlink');
+		expect(to.handler.getCompatibilityWarnings().map(({ code }) => code)).not.toContain(
+			'SAVE_CARRIED_PART_LEFT_OUT',
+		);
+	});
+
+	it.each([
+		['oleObject1.pdf', []],
+		// Not a kind of part that is taken along: the object is made again around the file it holds.
+		['oleObject1.exe', ['rebuilt']],
+	] as const)('brings the embedded file %s and says nothing else', async (name, reasons) => {
+		const zip = await JSZip.loadAsync(fixture('e2e/ole-embed.pptx'));
+		const old = 'ppt/embeddings/oleObject1.pdf';
+		const part = `ppt/embeddings/${name}`;
+		const bytes = await zip.file(old)!.async('uint8array');
+		zip.remove(old);
+		zip.file(part, bytes);
+		for (const rels of Object.keys(zip.files).filter((entry) => entry.endsWith('.rels')))
+			zip.file(rels, (await text(zip, rels)).replaceAll('oleObject1.pdf', name));
+		const from = await open(await zip.generateAsync({ type: 'uint8array' }));
+		const to = await open(CHARTS);
+		const { leftOut } = await paste(from, [find(from.slides, 'ole')], to);
+		expect(leftOut).toStrictEqual(reasons);
+		const saved = await save(to);
+		const [embedded] = [...(await targets(saved, 'ppt/slides/slide1.xml')).values()].filter(
+			(target) => target.startsWith('ppt/embeddings/'),
+		);
+		expect(await saved.file(embedded!)!.async('uint8array')).toStrictEqual(bytes);
+	});
+
+	it('leaves behind what a shared session has no room for', async () => {
 		const from = await open(CHARTS);
+		const to = await open(DIAGRAMS);
 		const chart = find(from.slides, 'chart');
 		const source = from.handler.copySource()!;
-		const { elements, leftOut } = await from.handler.adoptElements([chart], source, true);
-		expect(leftOut).toStrictEqual([]);
-		const [plain] = JSON.parse(JSON.stringify(elements)) as PptxElement[];
-		expect(plain!.carriedParts).toBeTypeOf('string');
-		// Also into the file the chart is from: what comes over the clipboard names no part of it.
-		const to = await open(CHARTS);
-		to.slides[0]!.elements.push({ ...plain!, id: 'paste-0' });
-		const zip = await save(to);
-		expect(await text(zip, chartPart(pasted(to.slides[0]!)))).toBe(
-			await text(from.zip, chartPart(chart)),
-		);
+		const lengths = async (left?: number, hostStoresFiles?: boolean) => {
+			const room = left === undefined ? undefined : { left, hostStoresFiles };
+			const { elements, leftOut } = await to.handler.adoptElements([chart, chart], source, room);
+			return { sizes: elements.map(({ carriedParts }) => carriedParts?.length ?? 0), leftOut };
+		};
+		const [length] = (await lengths()).sizes;
+		const spare = 1000;
+		expect(await lengths(2 * length! + spare)).toStrictEqual({
+			sizes: [length, length],
+			leftOut: [],
+		});
+		// Room for one of the two: the other is made again from its numbers.
+		expect(await lengths(length! + spare)).toStrictEqual({
+			sizes: [length, 0],
+			leftOut: ['size', 'rebuilt'],
+		});
+		// Less than one: the chart part goes first, and what is below it as far as it fits.
+		const { sizes } = await lengths(length! - 1);
+		expect(sizes[0]).toBeGreaterThan(0);
+		expect(sizes[0]! + sizes[1]!).toBeLessThan(length!);
+		expect((await lengths(0)).sizes).toStrictEqual([0, 0]);
+		// The parts are markup of the slide: they count where the host stores the files, too.
+		expect((await lengths(0, true)).sizes).toStrictEqual([0, 0]);
 	});
 
 	it('makes a chart again from its numbers when the text of its parts is broken', async () => {

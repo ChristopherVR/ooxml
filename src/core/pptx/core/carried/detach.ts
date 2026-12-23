@@ -22,8 +22,10 @@ export type LeftOutReason =
 	| 'slideLink'
 	/** A zoom became a picture of its preview. */
 	| 'zoom'
-	/** A part was missing, too large or of a kind that is not taken along. */
+	/** A part was missing or of a kind that is not taken along, or an address was no address. */
 	| 'part'
+	/** A part was larger than an element, or the shared session, can take. */
+	| 'size'
 	/** The element was made again from what is shown, without its original part. */
 	| 'rebuilt'
 	/** Nothing of the element could be shown without its part. */
@@ -212,6 +214,8 @@ export function detach(
 	const { reasons } = detacher;
 	if (!detacher.lostMain && (element.type !== 'zoom' || !dropJumps)) return { element, reasons };
 	const plain = plainElement(element);
+	// It still holds its file, of whatever kind that is: only the markup around it is new.
+	if (plain?.type === 'ole') reasons.delete('part');
 	reasons.add(!plain ? 'element' : element.type === 'zoom' ? 'zoom' : 'rebuilt');
 	return { element: plain, reasons };
 }

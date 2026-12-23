@@ -828,8 +828,7 @@ describe('editorStateService', () => {
 		svc.setEditTemplateMode(true);
 		svc.select([template.id]);
 		svc.copySelected(0);
-		let entries: { id: string; sourceClone: PptxElement }[] = [];
-		svc.pasteWithFormat(0, 'keep-source-formatting', (pasted) => (entries = pasted));
+		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
 		expect(entries).toHaveLength(1);
 		svc.reformatPasted(0, entries, 'keep-text-only');
 		expect(svc.templateElementsBySlideId().s1.at(-1)).toMatchObject({
@@ -848,8 +847,7 @@ describe('editorStateService', () => {
 		svc.setSlides([slide('s1', [styled])]);
 		svc.select(['a']);
 		svc.copySelected(0);
-		let entries: { id: string; sourceClone: PptxElement }[] = [];
-		svc.pasteWithFormat(0, 'use-destination-theme', (pasted) => (entries = pasted));
+		const entries = svc.pasteWithFormat(0, 'use-destination-theme');
 		expect(entries).toHaveLength(1);
 		const pasted = svc.slides()[0].elements.at(-1) as PptxElement & {
 			shapeStyle?: { fillColor?: string };
@@ -891,8 +889,7 @@ describe('editorStateService', () => {
 		svc.setSlides([slide('s1', [styled])]);
 		svc.select(['a']);
 		svc.copySelected(0);
-		let entries: { id: string; sourceClone: PptxElement }[] = [];
-		svc.pasteWithFormat(0, 'keep-source-formatting', (pasted) => (entries = pasted));
+		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
 
 		svc.reformatPasted(0, entries, 'keep-text-only');
 		expect(svc.slides()[0].elements.at(-1)?.type).toBe('text');
@@ -924,27 +921,42 @@ describe('editorStateService', () => {
 		});
 		const svc = runInInjectionContext(injector, () => new EditorStateService());
 		const notify = vi.fn();
-		svc.bindNotices(notify);
-		svc.setSlides([slide('s1', [element('a')])]);
+		let [slideIndex, canEdit] = [0, true];
+		svc.bindPasteHost({ notify, canEdit: () => canEdit, slideIndex: () => slideIndex });
+		svc.setSlides([slide('s1', [element('a')]), slide('s2', [])]);
 		svc.select(['a']);
 		svc.copySelected(0);
 		open = second;
 		const done = vi.fn();
-		svc.pasteWithFormat(0, 'keep-source-formatting', done);
+		expect(svc.pasteWithFormat(0, 'keep-source-formatting', done)).toEqual([]);
 		await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
-		svc.paste(0);
+		expect(svc.pasteWithFormat(0, 'keep-source-formatting')).toHaveLength(1);
 		const [, ...pasted] = svc.slides()[0].elements;
 		expect(pasted.map(({ name }) => name)).toEqual(['second', 'second']);
 		expect(second.adoptElements).toHaveBeenCalledOnce();
 		expect(notify).toHaveBeenCalledOnce();
-	});
 
-	it('adds elements copied in another window in one step and selects them', () => {
-		const svc = service();
-		svc.addPasted(0, [element('x'), element('y')]);
-		expect(svc.selectedIds()).toEqual(['x', 'y']);
-		svc.undo();
-		expect(svc.slides()[0].elements.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+		// Another slide is shown when the paste ends: it still goes to its own, and selects nothing.
+		const third = file('third');
+		open = third;
+		svc.select(['a']);
+		svc.pasteWithFormat(0, 'keep-source-formatting', done);
+		slideIndex = 1;
+		await vi.waitFor(() => expect(svc.slides()[0].elements).toHaveLength(4));
+		expect(svc.slides()[1].elements).toEqual([]);
+		expect(svc.selectedIds()).toEqual(['a']);
+		expect(done).toHaveBeenCalledOnce();
+
+		// It can no longer be edited then: nothing is inserted, and a notice says so.
+		open = file('fourth');
+		svc.paste(0);
+		canEdit = false;
+		await vi.waitFor(() =>
+			expect(notify).toHaveBeenLastCalledWith(
+				expect.objectContaining({ messageKey: 'pptx.paste.stopped' }),
+			),
+		);
+		expect(svc.slides()[0].elements).toHaveLength(4);
 	});
 
 	it('cuts elements (copy then delete)', () => {

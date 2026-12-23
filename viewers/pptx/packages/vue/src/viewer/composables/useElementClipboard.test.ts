@@ -1,4 +1,4 @@
-import type { PptxElement, PptxHandler } from 'pptx-viewer-core';
+import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
@@ -78,6 +78,8 @@ describe('useElementClipboard', () => {
 		const [first, second] = [file('first'), file('second')];
 		let open = first;
 		const notify = vi.fn();
+		const elsewhere = vi.fn();
+		let shown: string | undefined = 's1';
 		const clipboard = useElementClipboard({
 			findSlideElement: (id) => elements.get(id),
 			addElement: (element) => elements.set(element.id, element),
@@ -85,14 +87,34 @@ describe('useElementClipboard', () => {
 			selectedElementIds: ref<string[]>([]),
 			getHandler: () => open,
 			notify,
+			getSlides: () => ['s1', 's2'].map((id) => ({ id }) as PptxSlide),
+			getPasteTarget: () => (shown === undefined ? undefined : { slideId: shown }),
+			addElementElsewhere: elsewhere,
 		});
 		clipboard.copyElement('a');
 		open = second;
-		clipboard.pasteElement();
+		expect(clipboard.pasteElement()).toBeUndefined();
 		await vi.waitFor(() => expect(elements.size).toBe(2));
-		clipboard.pasteElement();
+		expect(clipboard.pasteElement()).toMatchObject({ name: 'second' });
 		expect([...elements.values()].map(({ name }) => name)).toEqual(['', 'second', 'second']);
 		expect(second.adoptElements).toHaveBeenCalledOnce();
 		expect(notify).toHaveBeenCalledOnce();
+
+		// Another slide is shown when the paste ends: it still goes to its own, as a clone.
+		open = file('third');
+		clipboard.pasteElement();
+		shown = 's2';
+		await vi.waitFor(() => expect(elsewhere).toHaveBeenCalledOnce());
+		expect(elsewhere).toHaveBeenCalledWith('s1', expect.objectContaining({ name: 'third' }));
+
+		// The file can no longer be edited then: nothing is inserted, and a notice says so.
+		open = file('fourth');
+		clipboard.pasteElement();
+		shown = undefined;
+		await vi.waitFor(() =>
+			expect(notify.mock.lastCall).toMatchObject([{ messageKey: 'pptx.paste.stopped' }]),
+		);
+		expect(elements.size).toBe(3);
+		expect(elsewhere).toHaveBeenCalledOnce();
 	});
 });

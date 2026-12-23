@@ -1,5 +1,5 @@
 import { attachEditorImagePaste } from 'ooxml-ui/pptx';
-import type { EditorImagePasteTarget, TransferredElements } from 'ooxml-ui/pptx';
+import type { EditorImagePasteTarget } from 'ooxml-ui/pptx';
 import type { PptxHandler, ImagePptxElement, TextPptxElement } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
@@ -9,7 +9,6 @@ interface ImagePasteDeps {
 	getHandler(): PptxHandler | null;
 	isEditing(): boolean;
 	insertElement(element: ImagePptxElement | TextPptxElement): void;
-	insertPasted(pasted: TransferredElements): void;
 }
 
 /** Canvas-owned native paste, rebound when the store changes its editable destination. */
@@ -44,7 +43,6 @@ export function attachCanvasImagePaste(
 			getTarget,
 			insertElement: deps.insertElement,
 			insertTextBox: deps.insertElement,
-			insertElements: deps.insertPasted,
 		});
 	let previous = getTarget();
 	let detach = attach();

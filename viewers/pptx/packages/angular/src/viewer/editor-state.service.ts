@@ -35,6 +35,7 @@ import {
 	mergeSlidePatch,
 	noteCopySource,
 	pasteCopiedElements,
+	pasteLayer,
 	replaceElementInList,
 	rerouteConnectorsForMovedElements,
 	slideSpaceElement,
@@ -101,6 +102,15 @@ interface EditorSnapshot extends RecordedTheme {
 	headerFooter: PptxHeaderFooter;
 }
 
+/** What a paste from another file asks when it ends, some time after it was made. */
+export interface EditorPasteHost {
+	/** Shows what the paste left out, or why it came to nothing. */
+	notify(toast: CompatibilityWarningToast): void;
+	canEdit(): boolean;
+	/** The slide that is shown. */
+	slideIndex(): number;
+}
+
 @Injectable()
 export class EditorStateService {
 	readonly importSlides = signal<
@@ -148,12 +158,12 @@ export class EditorStateService {
 		this.showSlide = goTo;
 	}
 
-	/** Shows what a paste from another file left out, once the viewer binds its notices. */
-	private showNotice: (toast: CompatibilityWarningToast) => void = () => undefined;
+	/** What a paste asks the viewer, once it {@link bindPasteHost binds} itself. */
+	private pasteHost: EditorPasteHost | undefined;
 
-	/** Wire the viewer's notice stack (called once from its constructor). */
-	bindNotices(notify: (toast: CompatibilityWarningToast) => void): void {
-		this.showNotice = notify;
+	/** Wire the viewer's notices, slide and edit rights (called once from its constructor). */
+	bindPasteHost(host: EditorPasteHost): void {
+		this.pasteHost = host;
 	}
 
 	/**
@@ -925,15 +935,13 @@ export class EditorStateService {
 		if (picked.length === 0) {
 			return;
 		}
-		const deck = this.loader?.getHandler?.();
 		this.clipboard = picked.map(cloneElement);
-		noteCopySource(this.clipboard, deck);
+		noteCopySource(this.clipboard, this.loader?.getHandler?.());
 		this.hasClipboard.set(true);
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
 			elements: picked,
 			rasterize: (node) => renderElementPngDataUrl(node, 2).catch(() => null),
-			deck,
 		});
 	}
 
@@ -950,39 +958,59 @@ export class EditorStateService {
 
 	/**
 	 * Paste Special (Ctrl+Alt+V) / the dialog's OK: paste the clipboard with one
-	 * of the four PowerPoint formats already applied, and hand `done` each
+	 * of the four PowerPoint formats already applied, and hand back each
 	 * inserted element's id alongside its own pristine "Keep Source Formatting"
 	 * clone, so the Paste Options toolbar can re-derive from it non-cumulatively.
-	 * Elements copied in another file are made part of this one first (shared
-	 * `pasteCopiedElements`); all others are inserted before this returns.
+	 * Elements copied in another file have to become part of this one first
+	 * (shared `pasteCopiedElements`): the result is empty then, and only `done`
+	 * gets the entries.
 	 */
 	pasteWithFormat(
 		slideIndex: number,
 		format: PasteSpecialFormat,
 		done?: (entries: { id: string; sourceClone: PptxElement }[]) => void,
-	): void {
+	): { id: string; sourceClone: PptxElement }[] {
 		const slideId = this.slides()[slideIndex]?.id;
-		void pasteCopiedElements({
-			elements: () => this.clipboard,
-			deck: () => this.loader?.getHandler?.(),
-			replace: (elements) => (this.clipboard = elements),
-			notify: (toast) => this.showNotice(toast),
-			paste: (elements) => {
-				const at = this.slides().findIndex(({ id }) => id === slideId);
-				const entries = this.insertCopies(at, elements, format);
-				if (entries.length > 0) {
-					done?.(entries);
-				}
+		if (slideId === undefined) {
+			return [];
+		}
+		let entries: { id: string; sourceClone: PptxElement }[] = [];
+		const viewer = this.pasteHost;
+		const layer = (): string | undefined => pasteLayer(null, this.editTemplateMode());
+		void pasteCopiedElements(
+			{
+				elements: () => this.clipboard,
+				deck: () => this.loader?.getHandler?.(),
+				slides: () => this.slides(),
+				target: () => {
+					const shown = viewer ? this.slides()[viewer.slideIndex()]?.id : slideId;
+					return shown !== undefined && viewer?.canEdit() !== false
+						? { slideId: shown, layer: layer() }
+						: undefined;
+				},
+				replace: (elements) => (this.clipboard = elements),
+				notify: (toast) => viewer?.notify(toast),
+				paste: (elements, elsewhere) => {
+					const isShown = elsewhere === undefined;
+					entries = this.insertCopies(slideId, elements, format, isShown);
+					if (isShown && entries.length > 0) {
+						done?.(entries);
+					}
+				},
 			},
-		});
+			{ slideId, layer: layer() },
+		);
+		return entries;
 	}
 
 	private insertCopies(
-		slideIndex: number,
+		slideId: string,
 		elements: readonly PptxElement[],
 		format: PasteSpecialFormat,
+		isShown: boolean,
 	): { id: string; sourceClone: PptxElement }[] {
-		if (!this.slides()[slideIndex]) {
+		const slideIndex = this.slides().findIndex(({ id }) => id === slideId);
+		if (slideIndex < 0) {
 			return [];
 		}
 		const intoTemplate = this.editTemplateMode();
@@ -993,16 +1021,18 @@ export class EditorStateService {
 			...elements,
 			...additions,
 		]);
-		this.selectedIds.set(additions.map((el) => el.id));
 		const entries = sourceClones.map((sourceClone, i) => ({ id: additions[i].id, sourceClone }));
-		this.pasteOptionsToolbar.set(entries);
+		if (isShown) {
+			this.selectedIds.set(additions.map((el) => el.id));
+			this.pasteOptionsToolbar.set(entries);
+		}
 		return entries;
 	}
 
 	/**
 	 * Re-derive already-pasted elements (the Paste Options toolbar) from their
 	 * own pristine source clones. Non-cumulative: every choice starts over from
-	 * the clone `pasteWithFormat` handed on, matching PowerPoint's own toolbar.
+	 * the clone `pasteWithFormat` returned, matching PowerPoint's own toolbar.
 	 * "Picture" is handled by the caller (it needs a DOM rasterize step this
 	 * service does not perform) via a plain `updateElement` call instead.
 	 */
@@ -1033,18 +1063,6 @@ export class EditorStateService {
 	}
 
 	// ── Element insertion ────────────────────────────────────────────────────
-
-	/** Add elements copied in another window to a slide in one undo step, and select them. */
-	addPasted(slideIndex: number, elements: readonly PptxElement[]): void {
-		if (!this.slides()[slideIndex]) {
-			return;
-		}
-		this.commit(this.t('pptx.undoAction.paste'), slideIndex, (current) => [
-			...current,
-			...elements,
-		]);
-		this.selectedIds.set(elements.map(({ id }) => id));
-	}
 
 	/** Append a new element to a slide (records history) and select it. */
 	addElement(slideIndex: number, element: PptxElement): string | undefined {

@@ -11,8 +11,13 @@
  * update over `MAX_UPDATE_BYTES` (`ooxml-core/collab`), so the media of one room are kept
  * under {@link MAX_SHARED_MEDIA_BYTES}. A file that would go over it is not sent: its entry
  * keeps only its type and size (`{ t, n }`), and the participants who read it are told it
- * was too large to share. Entries no slide refers to any more are removed before new bytes
- * are added.
+ * was too large to share, and so is the one who added it. Entries no slide refers to any more
+ * are removed before new bytes are added.
+ *
+ * A file inserted at this page (a `data:` URL), and what an element pasted from another file
+ * brings along (its carried parts), counts too. It is text of the slide while the budget has room
+ * for that text, a clip is always sent as bytes, and what does not fit is not sent; a later write
+ * tries it again.
  *
  * Linked content (a picture or video at an `http(s)` URL) is never fetched and re-sent: it
  * stays a link in the room, and each viewer decides where it draws the deck whether its
@@ -22,10 +27,18 @@
  * `loadMedia`. New bytes are then given to `storeMedia`, and the room keeps only the
  * reference it returns (`{ t, r, n }`); every participant reads them back through its own
  * `loadMedia`. Such a room also shares `data:` URLs as tokens, so a picture inserted from a
- * `data:` URL leaves the slide as a token instead of its base64 text.
+ * `data:` URL leaves the slide as a token instead of its base64 text. The budget is about what the
+ * room itself has to carry: a file the host keeps is a reference there and costs nothing. Carried
+ * parts are markup of the slide, never given to the host, and count in every room.
  */
 
-import { resourceKindAccepts, type ResourceKind } from '../../../opc/safe-resource-url';
+import {
+	parseDataUrlHeader,
+	resourceKindAccepts,
+	type ResourceKind,
+} from '../../../opc/safe-resource-url';
+import type { Allowance } from '../../core/carried/display';
+import { isClipUrl } from '../../core/utils/shared-file-size';
 import {
 	entrySize,
 	isMediaReference,
@@ -36,10 +49,11 @@ import {
 	readLocalUrl,
 } from './collaboration-media-entry';
 import { createHostMediaReader } from './collaboration-media-host';
-import { referencedMediaIds } from './collaboration-media-scan';
+import { filesInUse, MAX_UNCOUNTED_FILE } from './collaboration-media-scan';
 import {
 	type DataUrlIds,
 	forgetMediaUrl,
+	type HeldFile,
 	isInlineDataUrl,
 	isLocalOnlyUrl,
 	isMediaDisplayUrl,
@@ -102,7 +116,8 @@ export interface HostMedia {
 
 /** What a media token stands for here. */
 export type MediaResolution =
-	| { readonly url: string; readonly type?: string }
+	/** `unsent`: this page has the file, the others do not, because it was too large to send. */
+	| { readonly url: string; readonly type?: string; readonly unsent?: true | undefined }
 	| { readonly missing: 'pending' | 'withheld' | 'unreadable' | 'invalid' };
 
 export interface CollaborationMedia {
@@ -112,6 +127,8 @@ export interface CollaborationMedia {
 	localMediaUrl: (path: string) => string | undefined;
 	/** Resolve for display (optionally preserving source identity), or for the package writer. */
 	resolve: (id: string, forExport?: boolean, preserveSource?: boolean) => MediaResolution;
+	/** The carried parts a token stands for: they were too large to send, so only their author has them. */
+	resolveParts: (id: string) => MediaResolution;
 	/**
 	 * Whether `url` may stay in a field of `kind`: a URL this page made for the room's bytes of
 	 * a fitting type, or a media token whose bytes have not arrived (or were too large to send).
@@ -132,17 +149,27 @@ export interface CollaborationMedia {
 	/** Call `onChange` when the room's media change, or media stored outside it arrive. */
 	observe: (onChange: YDeepObserver) => () => void;
 	/**
-	 * The media id a write to this room shares each `data:` URL under, or `undefined` when it
-	 * shares none. A `data:` URL the room already holds as text stays text.
+	 * For one write to this room: the media id it shares each file of text under (a `data:` URL,
+	 * the parts of a pasted element). One the room already holds as text stays text.
 	 */
-	dataUrlIds: () => DataUrlIds | undefined;
+	dataUrlIds: () => DataUrlIds;
+	/**
+	 * Identifies this room for text runs, which remember the source of their files; `undefined`
+	 * while no file here goes by another name than its text.
+	 */
+	textRoom: () => object | undefined;
 	/** Whether new `data:` URLs are shared as tokens (the host stores media). */
 	sharesDataUrls: () => boolean;
 	/** Note a `data:` URL read from the room as text, so writing it back keeps it as text. */
 	noteInlineDataUrl: (url: string) => void;
+	/** What the room still takes; `undefined` while no viewer shows it. */
+	space: () => Allowance | undefined;
 }
 
-/** The origin of the change reported when media stored outside the room were read, or failed. */
+/**
+ * The origin of the change reported when media stored outside the room were read, or failed, and
+ * when a file of this page was not sent.
+ */
 export const HOST_MEDIA_LOADED_ORIGIN = 'pptx-viewer:host-media-loaded';
 
 /** Stop waiting on storage without letting a later rejection escape. */
@@ -233,8 +260,11 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 	const preparing = new Map<string, Promise<void>>();
 	let storageRevision = 0;
 	const listeners = new Set<YDeepObserver>();
-	// `data:` URLs read from this room as text.
+	// `data:` URLs this room holds as text.
 	const inline = new Set<string>();
+	// Files of this page that would not fit as text, and that no host keeps.
+	const refused = new Set<string>();
+	const textRoom = {};
 	// `data:` URLs shared as tokens. Equal files have equal URLs, so unlike `blob:` URLs they are
 	// kept per document, and one URL can stand for several ids.
 	const dataUrlById = new Map<string, string>();
@@ -261,9 +291,8 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 		if (typeof entry !== 'object') return undefined;
 		return entry.r !== undefined ? 'host' : entry.b !== undefined ? 'room' : undefined;
 	};
-	const dataUrlId: DataUrlIds = (url, previousId, preserveSource) => {
-		if (isMediaDisplayUrl(url)) return idByDisplay.get(url);
-		if (hasStrictViewer && preserveSource && inline.has(url)) return undefined;
+	/** The token that stands for a `data:` URL already, `previousId` being the one of its place. */
+	const tokenOf = (url: string, previousId?: string): string | undefined => {
 		const known = idByDataUrl.get(url);
 		if (previousId !== undefined && previousId !== known) {
 			if (dataUrlById.get(previousId) === url && known !== undefined) {
@@ -280,23 +309,77 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 				}
 			}
 		}
-		if (
-			known !== undefined ||
-			(!options.storeMedia && options.storage !== 'host-only') ||
-			inline.has(url)
-		) {
-			return known;
-		}
-		if (options.storage === 'host-only' && !isInlineDataUrl(url)) {
-			throw new Error('Unsupported collaboration media URL');
-		}
-		if (!isInlineDataUrl(url)) {
-			return known;
-		}
-		const id = newMediaId();
-		linkDataUrl(url, id);
-		return id;
+		return known;
 	};
+
+	const budget = (): number => options.maxBytes ?? MAX_SHARED_MEDIA_BYTES;
+	const bytesUsed = (files = filesInUse(doc)): number => {
+		let total = files.text;
+		map().forEach((value, key) => {
+			total += files.ids.has(key) ? entrySize(value) : 0;
+		});
+		return total;
+	};
+	const hostStoresFiles = (): boolean =>
+		options.storeMedia !== undefined || options.storage === 'host-only';
+
+	const dataUrlIds = (): DataUrlIds => {
+		// The files of one write are added up here: the room shows those of a new slide at its end.
+		// Counted twice at worst, never left out: the next write puts too much right.
+		let used: number | undefined;
+		let added = 0;
+		const idOf = (url: string, held?: HeldFile): string | undefined => {
+			if (isMediaDisplayUrl(url)) return idByDisplay.get(url);
+			const isInline = inline.has(url);
+			const isHeld = held ? held.takes(url) : isInline;
+			// In a strict viewer every token of a nested file has a display URL, so this is text.
+			const isText =
+				held?.current === url || (hasStrictViewer && held?.isNested !== false && isInline);
+			if (!isText) {
+				const token = tokenOf(url, mediaTokenId(held?.current));
+				if (token !== undefined && !refused.has(token)) return token;
+			}
+			const isCounted = url.length > MAX_UNCOUNTED_FILE;
+			if (isHeld) {
+				// Counted where it is now, before that place goes.
+				if (held?.isMoved && isCounted) used ??= bytesUsed();
+				return undefined;
+			}
+			const isBase64 = isInlineDataUrl(url);
+			if (options.storage === 'host-only' && url.startsWith('data:') && !isBase64 && !isInline) {
+				throw new Error('Unsupported collaboration media URL');
+			}
+			const canStore = isBase64 && hostStoresFiles();
+			if (!canStore || isInline) {
+				if (!isCounted) return undefined;
+				if (!(isBase64 && isClipUrl(url))) {
+					used ??= bytesUsed();
+					const replaced = held?.replaced ?? 0;
+					const size = url.length - (replaced > MAX_UNCOUNTED_FILE ? replaced : 0);
+					if (used + added + size <= budget()) {
+						added += size;
+						inline.add(url);
+						return undefined;
+					}
+				}
+			}
+			let id = idByDataUrl.get(url);
+			if (canStore && id !== undefined && refused.has(id)) {
+				// The host keeps it now. The others know the refused one as too large.
+				idByDataUrl.delete(url);
+				id = undefined;
+			}
+			id ??= newMediaId();
+			if (!canStore && !(isBase64 && isClipUrl(url))) refused.add(id);
+			linkDataUrl(url, id);
+			return id;
+		};
+		return Object.assign(idOf, { room: roomOfText() });
+	};
+	const roomOfText = (): object | undefined =>
+		hostStoresFiles() || idByDataUrl.size > 0 || idByDisplay.size > 0 || hasExportDataUrls
+			? textRoom
+			: undefined;
 
 	const destroyable = doc as { on?: (event: string, handler: () => void) => void };
 	destroyable.on?.('destroy', () => {
@@ -306,6 +389,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 		received.clear();
 		listeners.clear();
 		inline.clear();
+		refused.clear();
 		dataUrlById.clear();
 		idByDataUrl.clear();
 		displayById.clear();
@@ -352,26 +436,24 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 		return url;
 	};
 
-	const reader = createHostMediaReader(
-		(id, bytes, { entry, reference, type }) => {
-			const key = entry as object; // Host reads start only for validated room entries.
-			if (map().get(id) === entry && !payloads.has(key)) {
-				downloaded.add(id);
-				if (!unobserveReferences) {
-					const entries = map();
-					entries.observeDeep?.(invalidateReplacedReferences);
-					unobserveReferences = () => entries.unobserveDeep?.(invalidateReplacedReferences);
-				}
-				received.set(id, { entry, reference: { t: type, r: reference, n: bytes.length } });
-				payloads.set(key, { bytes: bytes.slice() });
+	const readAgain = (): void => {
+		for (const listener of [...listeners]) {
+			listener(undefined, { origin: HOST_MEDIA_LOADED_ORIGIN });
+		}
+	};
+	const reader = createHostMediaReader((id, bytes, { entry, reference, type }) => {
+		const key = entry as object; // Host reads start only for validated room entries.
+		if (map().get(id) === entry && !payloads.has(key)) {
+			downloaded.add(id);
+			if (!unobserveReferences) {
+				const entries = map();
+				entries.observeDeep?.(invalidateReplacedReferences);
+				unobserveReferences = () => entries.unobserveDeep?.(invalidateReplacedReferences);
 			}
-		},
-		() => {
-			for (const listener of [...listeners]) {
-				listener(undefined, { origin: HOST_MEDIA_LOADED_ORIGIN });
-			}
-		},
-	);
+			received.set(id, { entry, reference: { t: type, r: reference, n: bytes.length } });
+			payloads.set(key, { bytes: bytes.slice() });
+		}
+	}, readAgain);
 
 	// The reference `storeMedia` keeps these bytes under, or `undefined` to keep the bytes.
 	const store = async (bytes: Uint8Array, type: string): Promise<string | undefined> => {
@@ -383,27 +465,26 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 		}
 	};
 
+	const isUnsent = (entry: ReturnType<typeof readEntry>): boolean =>
+		typeof entry === 'object' && !entry.b && entry.r === undefined;
 	const put = (id: string, entry: MediaEntry, origin: unknown): void => {
 		doc.transact(() => {
 			const entries = map();
 			if (entries.get(id) !== undefined) {
 				return;
 			}
-			const used = referencedMediaIds(doc);
+			const files = filesInUse(doc);
 			const unused: string[] = [];
-			let total = 0;
-			entries.forEach((value, key) => {
-				if (used && !used.has(key)) {
+			entries.forEach((_value, key) => {
+				if (!files.ids.has(key)) {
 					unused.push(key);
-				} else {
-					total += entrySize(value);
 				}
 			});
 			for (const key of unused) {
 				entries.delete(key);
 			}
 			const size = entry.b?.length ?? 0;
-			const fits = size === 0 || total + size <= (options.maxBytes ?? MAX_SHARED_MEDIA_BYTES);
+			const fits = size === 0 || bytesUsed(files) + size <= budget();
 			const stored = fits ? entry : { t: entry.t, n: size };
 			publishedByThisPage.set(id, stored);
 			entries.set(id, stored);
@@ -416,6 +497,8 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 	};
 	const stage = async (id: string): Promise<void> => {
 		if (destroyed) throw new Error('Collaboration document is closed');
+		// Too large for the room, and nothing the host is asked to keep.
+		if (refused.has(id)) return;
 		if (hasPublished(id) || retained(id) || staged.has(id)) return;
 		const current = preparing.get(id);
 		if (current) return current;
@@ -494,7 +577,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 		},
 		assertHosted(ids) {
 			for (const id of ids) {
-				if (!hasPublished(id) && !retained(id) && !staged.has(id)) {
+				if (!hasPublished(id) && !retained(id) && !staged.has(id) && !refused.has(id)) {
 					throw new Error('Prepare collaboration media before writing slides');
 				}
 			}
@@ -532,15 +615,16 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 			return isLocalOnlyUrl(url) ? url : undefined;
 		},
 		resolve(id, forExport, preserveSource) {
-			const display = (url: string): MediaResolution => ({
+			const display = (url: string, unsent = false): MediaResolution => ({
 				url: preserveSource && !forExport ? sourceDisplay(id, url) : url,
+				...(unsent && { unsent }),
 			});
 			const current = map().get(id);
 			if (!forExport) {
 				const cached = minted.get(id);
 				if (cached && cached.entry === current) return display(cached.url);
 				const known = publishedByThisPage.get(id) === current ? written.get(id) : undefined;
-				if (known !== undefined) return display(known);
+				if (known !== undefined) return display(known, isUnsent(readEntry(current)));
 			}
 			const entry = readEntry(current);
 			if (entry === undefined) {
@@ -570,6 +654,10 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 			}
 			return display(mint(id, entry.b, entry.t, key));
 		},
+		resolveParts(id) {
+			const parts = refused.has(id) ? written.get(id) : undefined;
+			return parts === undefined ? { missing: 'withheld' } : { url: parts, unsent: true };
+		},
 		accepts(url, kind) {
 			if (typeof url !== 'string') {
 				return false;
@@ -587,8 +675,10 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 			return mediaIdOf(url) !== undefined;
 		},
 		async upload(ids, origin) {
-			if (requiresHostStorage()) return;
-			const pending = [...ids];
+			const isStrict = requiresHostStorage();
+			// A strict write has published its media; only what it left out is still to be told.
+			const pending = isStrict ? [...ids].filter((id) => refused.has(id)) : [...ids];
+			let unsent = false;
 			for (const id of pending) {
 				const url = dataUrlById.get(id) ?? mediaUrlOf(id);
 				if (url !== undefined && !written.has(id)) {
@@ -608,6 +698,12 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 				if (url === undefined || downloaded.has(id)) {
 					continue;
 				}
+				if (refused.has(id)) {
+					const type = parseDataUrlHeader(url)?.mime ?? 'application/octet-stream';
+					put(id, { t: type, n: url.length }, origin);
+					unsent = true;
+					continue;
+				}
 				const revision = storageRevision;
 				inflight.add(id);
 				try {
@@ -621,6 +717,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 						}
 						if (!destroyed && revision === storageRevision && !requiresHostStorage()) {
 							put(id, hosted.get(id) ?? { t: type, b: bytes }, origin);
+							unsent ||= isUnsent(readEntry(map().get(id)));
 						}
 					}
 				} catch {
@@ -628,6 +725,11 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 				} finally {
 					inflight.delete(id);
 				}
+			}
+			if (unsent) {
+				// After the write that is under way here: the slides then say what was not sent.
+				await Promise.resolve();
+				readAgain();
 			}
 		},
 		observe(onChange) {
@@ -643,22 +745,17 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 				listeners.delete(listener);
 			};
 		},
-		dataUrlIds() {
-			return options.storeMedia ||
-				options.storage === 'host-only' ||
-				idByDataUrl.size > 0 ||
-				idByDisplay.size > 0 ||
-				hasExportDataUrls
-				? dataUrlId
-				: undefined;
-		},
-		sharesDataUrls() {
-			return options.storeMedia !== undefined || options.storage === 'host-only';
-		},
+		dataUrlIds,
+		textRoom: roomOfText,
+		sharesDataUrls: hostStoresFiles,
 		noteInlineDataUrl(url) {
-			if (options.storeMedia !== undefined || options.storage === 'host-only') {
+			if (hostStoresFiles() || url.length > MAX_UNCOUNTED_FILE) {
 				inline.add(url);
 			}
+		},
+		space() {
+			if (listeners.size === 0) return undefined;
+			return { left: Math.max(0, budget() - bytesUsed()), hostStoresFiles: hostStoresFiles() };
 		},
 	};
 }

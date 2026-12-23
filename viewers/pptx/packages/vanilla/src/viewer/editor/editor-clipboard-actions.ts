@@ -1,8 +1,4 @@
-import type {
-	CompatibilityWarningToast,
-	PasteSpecialFormat,
-	TransferredElements,
-} from 'ooxml-ui/pptx';
+import type { CompatibilityWarningToast, PasteSpecialFormat } from 'ooxml-ui/pptx';
 import {
 	applyPasteSpecialFormat,
 	buildElementClipboardPayload,
@@ -10,6 +6,7 @@ import {
 	copyElementsToSystemClipboard,
 	noteCopySource,
 	pasteCopiedElements,
+	withElementsOnSlide,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler } from 'pptx-viewer-core';
 
@@ -18,6 +15,7 @@ import { rasterizeElementNode } from '../ui/context-menu-format-actions';
 import {
 	findActiveElementsByIds,
 	getActiveElements,
+	pasteTarget,
 	replaceActiveElements,
 } from './editor-active-elements';
 import type { EditorOps } from './editor-operations';
@@ -33,15 +31,14 @@ export interface ClipboardActions {
 	cut(): void;
 	paste(): void;
 	/**
-	 * Paste Special (Ctrl+Alt+V) / the dialog's OK: paste with `format` applied. `done` gets the
-	 * inserted element's id and its pristine clone.
+	 * Paste Special (Ctrl+Alt+V) / the dialog's OK: paste with `format` applied. Returns the id of
+	 * the inserted element. One that was copied in another file has to become part of this one first:
+	 * the result is null then, and only `done` gets the id, with the pristine clone.
 	 */
 	pasteWithFormat(
 		format: PasteSpecialFormat,
 		done?: (pasted: { id: string; sourceClone: PptxElement }) => void,
-	): void;
-	/** Add elements copied in another window in one undo step, and select them. */
-	insertPasted(pasted: TransferredElements): void;
+	): string | null;
 	/**
 	 * Re-derive an already-pasted element (the Paste Options toolbar) from its
 	 * own pristine source clone. Non-cumulative: every choice starts over from
@@ -70,7 +67,6 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		void copyElementsToSystemClipboard({
 			elements: selected.length ? selected : [fallback],
 			rasterize: (node) => rasterizeElementNode(node.ownerDocument, node).catch(() => null),
-			deck: deps.getHandler?.(),
 		});
 	};
 	const copyElement = (element: PptxElement): void => {
@@ -83,32 +79,19 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		const others = store.get().compatToasts.filter((entry) => entry.id !== toast.id);
 		store.set({ compatToasts: [toast, ...others] });
 	};
-	/** Add `elements` to what is edited now, selected, in one undo step. */
-	const insert = (elements: readonly PptxElement[], more: Partial<ViewerState> = {}): void => {
-		const state = store.get();
-		ops.pushHistory();
-		store.set({
-			...replaceActiveElements(state, [...getActiveElements(state), ...elements]),
-			selectedElementId: elements[0]?.id ?? null,
-			selectedElementIds: elements.map(({ id }) => id),
-			...more,
-		});
-		ops.commitChange();
-	};
-	const canInsert = (): boolean => {
-		const state = store.get();
-		return state.editable && Boolean(state.slides[state.currentSlide]);
-	};
 	const pasteWithFormat: ClipboardActions['pasteWithFormat'] = (format, done) => {
-		if (!canInsert()) {
-			return;
+		if (!pasteTarget(store.get())) {
+			return null;
 		}
+		let newId: string | null = null;
 		void pasteCopiedElements({
 			elements: () => {
 				const payload = store.get().clipboardPayload;
 				return payload ? [payload.element] : [];
 			},
 			deck: () => deps.getHandler?.(),
+			slides: () => store.get().slides,
+			target: () => pasteTarget(store.get()),
 			replace: ([element]) => {
 				const payload = store.get().clipboardPayload;
 				if (element && payload) {
@@ -116,22 +99,38 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 				}
 			},
 			notify,
-			paste: ([element]) => {
-				if (!element || !canInsert()) {
+			paste: ([element], elsewhere) => {
+				if (!element) {
 					return;
 				}
+				const state = store.get();
+				const isShown = elsewhere === undefined;
 				const sourceClone = cloneElementForPaste(element, {
-					intoTemplate: store.get().editTemplateMode,
+					intoTemplate: isShown && state.editTemplateMode,
 				});
 				// "Picture" is inserted as the plain clone first (there is nothing to
 				// rasterize before it is mounted); every other format applies immediately.
 				const inserted =
 					format === 'picture' ? sourceClone : applyPasteSpecialFormat(sourceClone, format);
+				ops.pushHistory();
+				if (!isShown) {
+					store.set({ slides: withElementsOnSlide(state.slides, elsewhere, [inserted]) });
+					ops.commitChange();
+					return;
+				}
 				const pasted = { id: inserted.id, sourceClone };
-				insert([inserted], { pasteOptionsToolbar: [pasted] });
+				store.set({
+					...replaceActiveElements(state, [...getActiveElements(state), inserted]),
+					selectedElementId: inserted.id,
+					selectedElementIds: [inserted.id],
+					pasteOptionsToolbar: [pasted],
+				});
+				ops.commitChange();
+				newId = inserted.id;
 				done?.(pasted);
 			},
 		});
+		return newId;
 	};
 
 	return {
@@ -155,18 +154,8 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		// A plain paste IS "Keep Source Formatting": the clone is its own pristine
 		// source, so the Paste Options toolbar's later choices always re-derive
 		// from it, never from an already-transformed element.
-		paste: () => pasteWithFormat('keep-source-formatting'),
+		paste: () => void pasteWithFormat('keep-source-formatting'),
 		pasteWithFormat,
-
-		insertPasted({ elements, notice }) {
-			if (!canInsert()) {
-				return;
-			}
-			insert(elements);
-			if (notice) {
-				notify(notice);
-			}
-		},
 
 		reformatPasted(elementId, sourceClone, format) {
 			if (format === 'picture') {

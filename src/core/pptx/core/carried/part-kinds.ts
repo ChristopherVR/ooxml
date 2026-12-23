@@ -8,6 +8,7 @@
  */
 import { PACKAGE_IMAGE_CONTENT_TYPES } from '../../../opc/package-image';
 import { normalizeNamespaceUri } from '../../../xml/strict-namespace-map';
+import { OLE_FILE_TYPES } from '../utils/ole-utils';
 
 export interface PartKind {
 	/** Folder and name, before the number. */
@@ -29,7 +30,8 @@ const xml = (stem: string, type: string, root: string, shared?: true): PartKind 
 	...(shared && { shared }),
 });
 
-const OFFICE_TYPES: Readonly<Record<string, string>> = {
+const EMBEDDED_TYPES: Readonly<Record<string, string>> = {
+	...OLE_FILE_TYPES,
 	xlsx: `${OPEN_XML}spreadsheetml.sheet`,
 	xltx: `${OPEN_XML}spreadsheetml.template`,
 	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
@@ -115,8 +117,8 @@ const KINDS: Readonly<Record<string, PartKind>> = {
 		'userShapes',
 	),
 	themeOverride: xml('ppt/theme/themeOverride', `${OPEN_XML}themeOverride+xml`, 'themeOverride'),
-	package: { stem: 'ppt/embeddings/package', types: OFFICE_TYPES },
-	oleObject: { stem: 'ppt/embeddings/oleObject', types: OFFICE_TYPES },
+	package: { stem: 'ppt/embeddings/package', types: EMBEDDED_TYPES },
+	oleObject: { stem: 'ppt/embeddings/oleObject', types: EMBEDDED_TYPES },
 	diagramData: xml('ppt/diagrams/data', `${OPEN_XML}drawingml.diagramData+xml`, 'dataModel'),
 	diagramLayout: xml('ppt/diagrams/layout', `${OPEN_XML}drawingml.diagramLayout+xml`, 'layoutDef'),
 	diagramQuickStyle: xml(

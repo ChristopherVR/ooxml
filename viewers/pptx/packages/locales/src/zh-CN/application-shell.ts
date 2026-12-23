@@ -242,15 +242,20 @@ export const translations = {
 		'无法从存储位置读取协作者共享的图片或视频，因此不会显示。',
 	'pptx.compatibility.collaborationMediaWithheld':
 		'协作者共享的图片或视频太大，无法发送给会话中的所有人，因此不会显示。',
+	'pptx.compatibility.collaborationMediaUnsent':
+		'此幻灯片上的一个文件太大，无法发送给会话中的所有人。您仍可看到它，其他人看不到。',
 	'pptx.compatibility.collaborationValueRejected':
 		'协作者发送的内容因不允许在此使用（例如不安全的链接或文件类型）而被省略。',
 	'pptx.paste.leftOut.message': '已从另一个文件粘贴。省略或更改的内容：{{parts}}。',
 	'pptx.paste.leftOut.slideLink': '指向该文件中幻灯片的链接',
 	'pptx.paste.leftOut.zoom': '缩放定位已变为图片',
 	'pptx.paste.leftOut.part': '无法带过来的内容',
+	'pptx.paste.leftOut.size': '太大而无法带过来的内容',
 	'pptx.paste.leftOut.rebuilt': '根据显示内容重新创建的对象',
 	'pptx.paste.leftOut.element': '无法复制的元素',
 	'pptx.paste.failed': '无法读取复制的内容，因此未粘贴任何内容。',
+	'pptx.paste.slideGone': '您粘贴到的幻灯片或母版已不再打开，因此未粘贴任何内容。',
+	'pptx.paste.stopped': '演示文稿已关闭或无法再编辑，因此未粘贴任何内容。',
 	'pptx.compatibility.saveCarriedPartLeftOut': '从另一个文件粘贴的元素有一部分无法保存。',
 	'pptx.compatibility.exportBackendUnavailable': '当前环境中无法导出为此格式。',
 	'pptx.externalContent.title': '安全警告',

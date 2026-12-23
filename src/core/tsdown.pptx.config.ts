@@ -135,7 +135,6 @@ export default defineConfig({
 		'pptx/editor/render/text-theme': 'pptx/editor/render/text-theme.ts',
 		'pptx/editor/render/theme-editor-model': 'pptx/editor/render/theme-editor-model.ts',
 		'pptx/editor/render/theme-editor-presets': 'pptx/editor/render/theme-editor-presets.ts',
-		'pptx/editor/render/transferred-elements': 'pptx/editor/render/transferred-elements.ts',
 
 		'pptx/automation/index': 'pptx/automation/index.ts',
 		'pptx/automation/object-model/index': 'pptx/automation/object-model/index.ts',

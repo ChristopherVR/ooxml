@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	asForeignParts,
 	carrierName,
 	filterCarriedLinks,
 	isCarrier,
@@ -87,14 +86,6 @@ describe('the text of carried parts', () => {
 		expect(filtered.header.links.map(({ id }) => id)).toStrictEqual(['rId2']);
 		expect(filtered.header.chart).toBe('digest');
 		expect([...filtered.parts.keys()]).toStrictEqual(['p']);
-	});
-
-	it('keeps only hyperlinks of a text from outside, and remembers where it is from', () => {
-		const foreign = readCarried(asForeignParts(writeCarried(header, [part('p')])))!;
-		expect(foreign.header.links.map(({ id }) => id)).toStrictEqual(['rId2']);
-		expect(foreign.header.foreign).toBe(true);
-		expect(foreign.parts.size).toBe(1);
-		expect(asForeignParts('{"v":1,"relations":[')).toBeUndefined();
 	});
 
 	it('knows the names it gives to sources', () => {

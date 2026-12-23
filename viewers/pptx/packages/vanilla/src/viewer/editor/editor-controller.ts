@@ -877,7 +877,6 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 				getHandler: deps.getHandler,
 				isEditing: interactions.inlineActive,
 				insertElement: editActions.insertElement,
-				insertPasted: editActions.insertPasted,
 			});
 			detachRichPaste = attachCanvasInlineRichPaste(attachedRoot, {
 				store,

@@ -3466,7 +3466,11 @@ export class PowerPointViewerComponent
 		this.findReplace.bind((index) => this.goTo(index));
 		// New Slide shows the slide it adds, from every place that offers it.
 		this.editor.bindSlideNavigation((index) => this.goTo(index));
-		this.editor.bindNotices((toast) => this.loadNotices.notify(toast));
+		this.editor.bindPasteHost({
+			notify: (toast) => this.loadNotices.notify(toast),
+			canEdit: () => this.canEdit(),
+			slideIndex: () => this.activeSlideIndex(),
+		});
 
 		// Hand the custom-shows controller the active-slide-index accessor (so a
 		// normal show starts at the current slide) and the LIVE edited-slides
@@ -3784,7 +3788,6 @@ export class PowerPointViewerComponent
 					this.activeDrawTool() !== 'select' ||
 					this.canvasEditing.editingId() !== null ||
 					tableSelection.selection()?.isEditing === true,
-				notify: (toast) => this.loadNotices.notify(toast),
 			},
 			this.loader,
 			this.editor,

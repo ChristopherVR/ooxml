@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { buildElementClipboardPayload, noteCopySource } from 'ooxml-ui/pptx';
-import type { ElementClipboardPayload } from 'ooxml-ui/pptx';
-import type { PptxElement, PptxHandler } from 'pptx-viewer-core';
+import type { ElementClipboardPayload, PasteTarget } from 'ooxml-ui/pptx';
+import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -36,30 +36,57 @@ it('pastes a copy from another file as part of the open one and says what was le
 	const copied = buildElementClipboardPayload(shape, false);
 	noteCopySource([copied.element], first);
 	let paste: ReturnType<typeof useCopiedElementsPaste> | undefined;
-	function Probe() {
+	const slides = ['s1', 's2'].map((id) => ({ id, elements: [] }) as unknown as PptxSlide);
+	const elsewhere = vi.fn();
+	function Probe({ target }: { target: PasteTarget | undefined }) {
 		const [clipboardPayload, setClipboardPayload] = useState<ElementClipboardPayload>(copied);
 		paste = useCopiedElementsPaste({
 			clipboardPayload,
 			setClipboardPayload,
 			handlerRef,
 			onNotice,
+			slides,
+			pasteTarget: target,
+			pasteElsewhere: elsewhere,
 		});
 		return null;
 	}
 	const root = createRoot(document.body.appendChild(document.createElement('div')));
-	act(() => root.render(<Probe />));
+	const show = (target: PasteTarget | undefined): void =>
+		act(() => root.render(<Probe target={target} />));
+	show({ slideId: 's1' });
 
 	const names: (string | undefined)[] = [];
 	const insert = (element: PptxElement): void => void names.push(element.name);
-	void paste!(insert);
+	void paste!(insert, 'keep-source-formatting');
 	expect(names).toStrictEqual([undefined]);
 
 	handlerRef.current = second;
-	await act(() => paste!(insert));
-	await act(() => paste!(insert));
+	await act(() => paste!(insert, 'keep-source-formatting'));
+	await act(() => paste!(insert, 'keep-source-formatting'));
 	expect(names).toStrictEqual([undefined, 'second', 'second']);
 	expect(second.adoptElements).toHaveBeenCalledOnce();
 	expect(onNotice).toHaveBeenCalledOnce();
 	expect(onNotice.mock.lastCall).toMatchObject([{ messageKey: 'pptx.paste.leftOut.message' }]);
+
+	// Another slide is shown when the paste ends: it still goes to its own, as a clone.
+	handlerRef.current = file('third');
+	let done = paste!(insert, 'keep-source-formatting');
+	show({ slideId: 's2' });
+	await act(() => done);
+	expect(names).toHaveLength(3);
+	expect(elsewhere).toHaveBeenCalledExactlyOnceWith(
+		's1',
+		expect.objectContaining({ name: 'third' }),
+	);
+
+	// The file can no longer be edited then: nothing is inserted, and a notice says so.
+	handlerRef.current = file('fourth');
+	done = paste!(insert, 'keep-source-formatting');
+	show(undefined);
+	await act(() => done);
+	expect(names).toHaveLength(3);
+	expect(elsewhere).toHaveBeenCalledOnce();
+	expect(onNotice.mock.lastCall).toMatchObject([{ messageKey: 'pptx.paste.stopped' }]);
 	act(() => root.unmount());
 });

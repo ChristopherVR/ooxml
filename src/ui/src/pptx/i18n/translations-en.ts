@@ -4485,15 +4485,22 @@ export const translationsEn: Record<string, string> = {
 		'A picture or video a collaborator shared could not be read from where it is stored, so it is not shown.',
 	'pptx.compatibility.collaborationMediaWithheld':
 		'A picture or video a collaborator shared is too large to send to everyone in the session, so it is not shown.',
+	'pptx.compatibility.collaborationMediaUnsent':
+		'A file on this slide is too large to send to everyone in the session. You keep it, the others do not see it.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Content a collaborator sent was left out because it is not allowed here, such as an unsafe link or file type.',
 	'pptx.paste.leftOut.message': 'Pasted from another file. Left out or changed: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': 'links to slides of that file',
 	'pptx.paste.leftOut.zoom': 'a zoom became a picture',
 	'pptx.paste.leftOut.part': 'content that could not be taken along',
+	'pptx.paste.leftOut.size': 'content that is too large to take along',
 	'pptx.paste.leftOut.rebuilt': 'an object was made again from what it shows',
 	'pptx.paste.leftOut.element': 'an element that could not be copied',
 	'pptx.paste.failed': 'The copied content could not be read, so nothing was pasted.',
+	'pptx.paste.slideGone':
+		'The slide or master you pasted on is no longer open, so nothing was pasted.',
+	'pptx.paste.stopped':
+		'The presentation was closed or can no longer be edited, so nothing was pasted.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'Part of an element pasted from another file could not be saved.',
 	'pptx.compatibility.exportBackendUnavailable':

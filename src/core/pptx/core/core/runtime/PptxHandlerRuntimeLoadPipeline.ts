@@ -2,6 +2,7 @@ import type JSZip from 'jszip';
 
 import { PptxXmlBuilder } from '../../builders/fluent';
 import type { AdoptedElements } from '../../carried/adopt';
+import type { Allowance } from '../../carried/display';
 import {
 	continueDeck,
 	createCopySource,
@@ -555,11 +556,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	async adoptElements(
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
-		forAnyDeck = false,
+		room?: Allowance,
 	): Promise<AdoptedElements> {
 		const { adoptElements } = await import('../../carried/adopt');
 		const deck = { zip: this.zip, pictureUrl: (part: string) => this.getImageData(part) };
-		return adoptElements(elements, source, forAnyDeck ? undefined : deck);
+		return adoptElements(elements, source, deck, room);
 	}
 
 	markCompatibilityWarningsRead(told: readonly PptxCompatibilityWarning[]): void {

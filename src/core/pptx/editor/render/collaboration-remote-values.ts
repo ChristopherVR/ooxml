@@ -31,6 +31,7 @@ import {
 	parseDataUrlHeader,
 	type ResourceRule,
 } from '../../../opc/safe-resource-url';
+import { mediaTokenId } from './collaboration-media-token';
 import { dropInvalidNested, type MediaCheck, takeFields } from './collaboration-remote-nested';
 import {
 	ELEMENT_OWN,
@@ -43,6 +44,9 @@ export { REMOTE_VALUE_REJECTED };
 
 /** Warning code for a picture or media file a peer could not share because it is too large. */
 export const REMOTE_MEDIA_WITHHELD = 'COLLABORATION_MEDIA_WITHHELD';
+
+/** Warning code for a file of this participant that was too large to share with the others. */
+export const REMOTE_MEDIA_UNSENT = 'COLLABORATION_MEDIA_UNSENT';
 
 /** Warning code for a file kept in the host's storage that this participant could not read. */
 export const REMOTE_MEDIA_UNREADABLE = 'COLLABORATION_MEDIA_UNREADABLE';
@@ -73,15 +77,16 @@ export interface RemoteValueRejection {
 	readonly elementId?: string | undefined;
 	readonly field: string;
 	/**
-	 * `withheld`: the file was too large to share; `unreadable`: the host could not read it;
-	 * otherwise the value was not allowed.
+	 * `withheld`: the file was too large to share; `unsent`: the same, seen by who has the file;
+	 * `unreadable`: the host could not read it; otherwise the value was not allowed.
 	 */
-	readonly reason?: 'invalid' | 'withheld' | 'unreadable' | undefined;
+	readonly reason?: 'invalid' | 'withheld' | 'unsent' | 'unreadable' | undefined;
 }
 
 const VIEW_ONLY_CODES: ReadonlySet<string> = new Set([
 	REMOTE_VALUE_REJECTED,
 	REMOTE_MEDIA_WITHHELD,
+	REMOTE_MEDIA_UNSENT,
 	REMOTE_MEDIA_UNREADABLE,
 	REMOTE_EDIT_DROPPED,
 ]);
@@ -96,6 +101,11 @@ const REJECTIONS = {
 		code: REMOTE_MEDIA_WITHHELD,
 		message: (field: string) =>
 			`A collaborator's file for ${field} is too large to share, so it is not shown.`,
+	},
+	unsent: {
+		code: REMOTE_MEDIA_UNSENT,
+		message: (field: string) =>
+			`The file for ${field} is too large to share, so the others in the session do not have it.`,
 	},
 	unreadable: {
 		code: REMOTE_MEDIA_UNREADABLE,
@@ -160,7 +170,13 @@ export function sanitizeRemoteElement(
 	}
 	const refuse = (field: string): void => void rejected.push({ elementId, field });
 	// What is in it is checked where it is used: by the guard of a shared save, and part by part.
-	if (element.carriedParts !== undefined && !mayBeCarried(element.carriedParts)) {
+	// A token stands for parts that were too large to share.
+	const { carriedParts } = element;
+	if (
+		carriedParts !== undefined &&
+		!mayBeCarried(carriedParts) &&
+		mediaTokenId(carriedParts) === undefined
+	) {
 		delete element.carriedParts;
 		rejected.push({ elementId, field: 'carriedParts' });
 	}

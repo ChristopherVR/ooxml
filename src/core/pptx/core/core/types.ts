@@ -1,6 +1,7 @@
 import type { ReproducibleSaveOptions } from '../../../opc/reproducible';
 import type { PptxXmlBuilder } from '../builders/fluent';
 import type { AdoptedElements } from '../carried/adopt';
+import type { Allowance } from '../carried/display';
 import type { ElementCopySource } from '../carried/copy-source';
 import type { PptxSvgRasterizer } from './svg-rasterizer';
 import type {
@@ -437,7 +438,7 @@ export interface IPptxHandlerRuntime {
 	adoptElements?(
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
-		forAnyDeck?: boolean,
+		room?: Allowance,
 	): Promise<AdoptedElements>;
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;

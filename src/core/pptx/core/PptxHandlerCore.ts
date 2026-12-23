@@ -1,5 +1,6 @@
 import { PptxXmlBuilder } from './builders/fluent';
 import type { AdoptedElements } from './carried/adopt';
+import type { Allowance } from './carried/display';
 import type { ElementCopySource } from './carried/copy-source';
 import { createDefaultPptxHandlerRuntime } from './core';
 import type {
@@ -213,15 +214,14 @@ export class PptxHandlerCore {
 
 	/**
 	 * Elements copied from another deck, with their pictures, charts, diagrams, objects and clips, as
-	 * elements of this one. What cannot come along is taken off and listed in `leftOut`. With
-	 * `forAnyDeck` they fit every deck, also one in another window.
+	 * elements of this one. What cannot come along is taken off and listed in `leftOut`.
 	 */
 	public async adoptElements(
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
-		forAnyDeck = false,
+		room?: Allowance,
 	): Promise<AdoptedElements> {
-		const adopted = await this.runtime.adoptElements?.(elements, source, forAnyDeck);
+		const adopted = await this.runtime.adoptElements?.(elements, source, room);
 		return adopted ?? { elements: [...elements], leftOut: [] };
 	}
 

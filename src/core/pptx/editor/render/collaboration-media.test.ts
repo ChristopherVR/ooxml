@@ -17,13 +17,19 @@ import {
 } from './collaboration-media';
 import { forgetMediaUrl, rememberMediaUrl } from './collaboration-media-token';
 import { reconcileSlidesInYDoc } from './collaboration-reconcile';
-import { REMOTE_MEDIA_WITHHELD, REMOTE_VALUE_REJECTED } from './collaboration-remote-values';
+import {
+	REMOTE_MEDIA_UNSENT,
+	REMOTE_MEDIA_WITHHELD,
+	REMOTE_VALUE_REJECTED,
+} from './collaboration-remote-values';
 import type { YDocLike, YjsFactories } from './collaboration-sync';
 import {
+	notePublishing,
 	observeYDocSlides,
 	prepareSlidesForHostMedia,
 	readSlidesForExport,
 	readSlidesFromYDoc,
+	roomSpace,
 	writeSlidesToYDoc,
 	YDOC_SLIDES_KEY,
 } from './collaboration-sync';
@@ -844,6 +850,174 @@ describe('collaboration media: the room carries the bytes, never page-local URLs
 			[REMOTE_VALUE_REJECTED, 'raw'],
 			[REMOTE_VALUE_REJECTED, 'bad'],
 		]);
+	});
+});
+
+describe('collaboration media: files inserted at this page count against the budget', () => {
+	const KB = 1024;
+	const file = (size: number, type: string, fill = 'A'): string =>
+		`data:${type};base64,${fill.repeat(size)}`;
+	const codes = (doc: Y.Doc): string[] =>
+		readSlidesFromYDoc(asDoc(doc)).flatMap(
+			({ warnings }) => warnings?.map(({ code }) => code) ?? [],
+		);
+	const images = (doc: Y.Doc): (string | undefined)[] =>
+		readSlidesFromYDoc(asDoc(doc))[0]!.elements.map(
+			(element) => (element as { imageData?: string }).imageData,
+		);
+	const publish = (doc: Y.Doc, ...elements: PptxElement[]): void =>
+		reconcileSlidesInYDoc([slideOf(...elements)], asDoc(doc), factories);
+
+	it('shares pictures as text while they fit, and tells both sides about the one that does not', async () => {
+		const { sharer, joiner } = room();
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });
+		const changed = vi.fn();
+		const stop = observeYDocSlides(asDoc(sharer), changed);
+		const [first, second] = [file(60 * KB, 'image/png'), file(60 * KB, 'image/png', 'B')];
+		publish(sharer, picture(first), picture(second, { id: 'two' }));
+		await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+
+		expect(images(joiner)).toEqual([first, expect.stringMatching(/^ooxml-media:/u)]);
+		expect(codes(joiner)).toEqual([REMOTE_MEDIA_WITHHELD]);
+		expect(images(sharer)).toEqual([first, second]);
+		expect(codes(sharer)).toEqual([REMOTE_MEDIA_UNSENT]);
+		expect([...mediaEntries(joiner).values()]).toEqual([{ t: 'image/png', n: second.length }]);
+		expect(Y.encodeStateAsUpdate(joiner).length).toBeLessThan(100 * KB);
+
+		// Writing back what it read changes nothing, on either side.
+		const before = Y.encodeStateVector(joiner);
+		publish(joiner, ...readSlidesFromYDoc(asDoc(joiner))[0]!.elements);
+		publish(sharer, ...readSlidesFromYDoc(asDoc(sharer))[0]!.elements);
+		expect(Y.encodeStateVector(joiner)).toEqual(before);
+		stop();
+	});
+
+	it('sends a clip as bytes, never as text of the slide', async () => {
+		const { sharer, joiner } = room();
+		const clip = { type: 'media', mediaType: 'video', mediaData: file(40 * KB, 'video/mp4') };
+		publish(sharer, picture('', { ...clip, imageData: undefined, imagePath: undefined }));
+		await vi.waitFor(() => expect(mediaEntries(joiner).size).toBe(1));
+		expect((await bytesOf(firstElement(joiner).mediaData as string)).length).toBe(30 * KB);
+		expect(codes(joiner)).toEqual([]);
+	});
+
+	it('counts the parts of a pasted element, and leaves out those that do not fit', async () => {
+		const { sharer, joiner } = room();
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });
+		const parts = (size: number): string => `{"v":1,"relations":[],"links":[]}${' '.repeat(size)}`;
+		const pasted = (id: string, carriedParts: string): PptxElement =>
+			picture(file(4, 'image/png'), { id, carriedParts });
+		const [first, second] = [parts(70 * KB), parts(71 * KB)];
+		publish(sharer, pasted('a', first), pasted('b', second));
+		await vi.waitFor(() => expect(mediaEntries(joiner).size).toBe(1));
+		const read = readSlidesFromYDoc(asDoc(joiner))[0]!.elements;
+		expect(read.map(({ carriedParts }) => carriedParts)).toEqual([
+			first,
+			expect.stringMatching(/^ooxml-media:/u),
+		]);
+		expect(codes(joiner)).toEqual([REMOTE_MEDIA_WITHHELD]);
+	});
+
+	it('counts every copy of a file, and keeps the ones that are there when they move', () => {
+		const { sharer, joiner } = room();
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });
+		const source = file(40 * KB, 'image/png');
+		const copies = ['a', 'b', 'c'].map((id) => picture(source, { id }));
+		publish(sharer, copies[0]!);
+		publish(sharer, ...copies);
+		const isText = (doc: Y.Doc): boolean[] => images(doc).map((url) => url === source);
+		expect(isText(joiner)).toEqual([true, true, false]);
+
+		publish(sharer, copies[1]!, copies[2]!, copies[0]!);
+		expect(isText(joiner)).toEqual([true, false, true]);
+		expect(images(sharer)).toEqual([source, source, source]);
+
+		// The one that was left out is sent as soon as there is room for it.
+		publish(sharer, copies[1]!, copies[2]!);
+		expect(isText(joiner)).toEqual([true, true]);
+	});
+
+	it('does not count a file twice when an undo brings its element back', () => {
+		const { sharer, joiner } = room();
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });
+		const oleEmbeddedData = file(60 * KB, 'application/pdf');
+		const object = picture(file(4, 'image/png'), { id: 'object', oleEmbeddedData });
+		publish(sharer, object);
+		publish(sharer);
+		publish(sharer, object);
+		expect(readSlidesFromYDoc(asDoc(joiner))[0]!.elements).toMatchObject([{ oleEmbeddedData }]);
+		expect(codes(joiner)).toEqual([]);
+	});
+
+	it('tells a paste what the room still takes, only while its slides are shown there', () => {
+		const { sharer } = room();
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });
+		const slides = [slideOf(picture(file(60 * KB, 'image/png')))];
+		expect(roomSpace(slides)).toBeUndefined();
+		const stop = observeYDocSlides(asDoc(sharer), () => undefined);
+		notePublishing(asDoc(sharer), slides);
+		reconcileSlidesInYDoc(slides, asDoc(sharer), factories);
+		const space = roomSpace(slides)!;
+		expect(space.left).toBeGreaterThan(39 * KB);
+		expect(space.left).toBeLessThan(40 * KB);
+		expect(space.hostStoresFiles).toBe(false);
+		stop();
+		expect(roomSpace(slides)).toBeUndefined();
+	});
+
+	it('does not count what the host stores: the room has a reference', async () => {
+		const { sharer, joiner } = room();
+		const storeMedia = vi.fn(async () => 'stored');
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 50 * KB, storeMedia });
+		const stop = observeYDocSlides(asDoc(sharer), () => undefined);
+		const slides = [slideOf(picture(file(60 * KB, 'image/png')))];
+		notePublishing(asDoc(sharer), slides);
+		reconcileSlidesInYDoc(slides, asDoc(sharer), factories);
+		await vi.waitFor(() => expect(mediaEntries(joiner).size).toBe(1));
+		expect([...mediaEntries(joiner).values()]).toEqual([
+			{ t: 'image/png', r: 'stored', n: 45 * KB },
+		]);
+		expect(codes(sharer)).toEqual([]);
+		expect(roomSpace(slides)).toEqual({ left: 50 * KB, hostStoresFiles: true });
+		stop();
+	});
+
+	it('leaves carried parts that do not fit out of a host-only room, which goes on and saves', async () => {
+		const { sharer, joiner } = room();
+		const hosted = new Map<string, Uint8Array>();
+		const options = {
+			storage: 'host-only' as const,
+			maxBytes: 50 * KB,
+			storeMedia: vi.fn(async ({ bytes }: { bytes: Uint8Array }) => {
+				hosted.set('stored', bytes);
+				return 'stored';
+			}),
+			loadMedia: async (reference: string) => hosted.get(reference),
+		};
+		configureCollaborationMedia(asDoc(sharer), options);
+		configureCollaborationMedia(asDoc(joiner), options);
+		const carriedParts = `{"v":1,"relations":[],"links":[]}${' '.repeat(60 * KB)}`;
+		const slides = [slideOf(picture(file(60 * KB, 'image/png'), { carriedParts }))];
+		await prepareSlidesForHostMedia(slides, asDoc(sharer));
+		expect(sharer.getArray(YDOC_SLIDES_KEY).length).toBe(0);
+		expect(mediaEntries(sharer).size).toBe(0);
+
+		reconcileSlidesInYDoc(slides, asDoc(sharer), factories);
+		// The host was asked for the picture alone.
+		expect(options.storeMedia).toHaveBeenCalledOnce();
+		expect([...mediaEntries(joiner).values()]).toEqual(
+			expect.arrayContaining([
+				{ t: 'image/png', r: 'stored', n: 45 * KB },
+				{ t: 'application/octet-stream', n: carriedParts.length },
+			]),
+		);
+		expect(codes(sharer)).toEqual([REMOTE_MEDIA_UNSENT]);
+		await vi.waitFor(() => expect(images(joiner)[0]).toMatch(/^blob:/u));
+		expect(codes(joiner)).toEqual([REMOTE_MEDIA_WITHHELD]);
+		const [own] = readSlidesForExport(asDoc(sharer))[0]!.elements;
+		expect(own).toMatchObject({ carriedParts, imageData: file(60 * KB, 'image/png') });
+		const [theirs] = readSlidesForExport(asDoc(joiner))[0]!.elements;
+		expect(theirs!.carriedParts).toMatch(/^ooxml-media:/u);
 	});
 });
 

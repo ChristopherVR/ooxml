@@ -218,12 +218,6 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 		insertElement: (element) => {
 			editor.insertElement(element);
 		},
-		insertElements: ({ elements, notice }) => {
-			editor.clipboardOps.insertElements(elements);
-			if (notice) {
-				editor.notify(notice);
-			}
-		},
 	});
 	// oxlint-disable-next-line react-hooks/rules-of-hooks
 	useInlineRichTextPaste(() => options.getRootEl() ?? null, {

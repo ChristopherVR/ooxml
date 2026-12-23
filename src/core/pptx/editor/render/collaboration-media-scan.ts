@@ -3,13 +3,18 @@
  *
  * Used before new bytes are added to `pptx:media`, so the entries of pictures nobody uses
  * any more (a replaced deck, a deleted picture) do not count against the room's budget and
- * do not reach the next joiner. The walk is structural (no `yjs` import): maps, arrays and
- * text, whose formatting attributes can name a picture too.
+ * do not reach the next joiner. The files the slides hold as text do count, so the walk measures
+ * those as well. It is structural (no `yjs` import): maps, arrays and text, whose formatting
+ * attributes can name a picture too.
  */
 
+import { isAssetRefKey, YDOC_ASSETS_KEY } from './collaboration-assets';
 import type { YDocLike } from './collaboration-sync';
 
 const TOKENS = /ooxml-media:([0-9a-f]{32})/gu;
+
+/** A file up to this length is part of the slide it is on. */
+export const MAX_UNCOUNTED_FILE = 16 * 1024;
 
 interface Walkable {
 	forEach?: (cb: (value: unknown, key: unknown) => void) => void;
@@ -17,16 +22,28 @@ interface Walkable {
 	toDelta?: () => { insert?: unknown; attributes?: Record<string, unknown> }[];
 }
 
-function collect(text: string, into: Set<string>): void {
-	if (!text.includes('ooxml-media:')) {
-		return;
+/** What the slides and assets of a room use. */
+export interface RoomFiles {
+	/** The ids of every media token in them. */
+	readonly ids: Set<string>;
+	/** Characters of the files they hold as text. */
+	text: number;
+	/** The assets the elements name. */
+	readonly assets: Set<string>;
+}
+
+function collect(text: string, into: RoomFiles, isUsed = true): void {
+	if (isUsed && text.includes('ooxml-media:')) {
+		for (const match of text.matchAll(TOKENS)) {
+			into.ids.add(match[1]!);
+		}
 	}
-	for (const match of text.matchAll(TOKENS)) {
-		into.add(match[1]!);
+	if (text.length > MAX_UNCOUNTED_FILE && /^\{"v":1,|(?:^|")data:|"carriedParts":/u.test(text)) {
+		into.text += text.length;
 	}
 }
 
-function walk(value: unknown, into: Set<string>, depth: number): void {
+function walk(value: unknown, into: RoomFiles, depth: number): void {
 	if (typeof value === 'string') {
 		collect(value, into);
 		return;
@@ -50,14 +67,24 @@ function walk(value: unknown, into: Set<string>, depth: number): void {
 		return;
 	}
 	if (typeof node.forEach === 'function') {
-		node.forEach((item) => walk(item, into, depth + 1));
+		node.forEach((item, key) => {
+			if (typeof item === 'string' && typeof key === 'string' && isAssetRefKey(key)) {
+				into.assets.add(item);
+			}
+			walk(item, into, depth + 1);
+		});
 	}
 }
 
-/** The ids of every media token in the room's slides and assets. */
-export function referencedMediaIds(doc: YDocLike): Set<string> {
-	const ids = new Set<string>();
-	walk(doc.getArray('pptx:slides'), ids, 0);
-	walk(doc.getMap('pptx:assets'), ids, 0);
-	return ids;
+/** The files in the room's slides and assets. */
+export function filesInUse(doc: YDocLike): RoomFiles {
+	const files: RoomFiles = { ids: new Set(), text: 0, assets: new Set() };
+	walk(doc.getArray('pptx:slides'), files, 0);
+	// An asset outlives its element. Its text is still in the room; the bytes it names need not be.
+	doc.getMap(YDOC_ASSETS_KEY).forEach((value, key) => {
+		if (typeof value === 'string') {
+			collect(value, files, files.assets.has(key));
+		}
+	});
+	return files;
 }

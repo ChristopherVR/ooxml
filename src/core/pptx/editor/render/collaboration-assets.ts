@@ -92,6 +92,22 @@ export function isAssetRefKey(key: string): boolean {
 }
 
 /**
+ * `value` as it is written to `key`. What the element holds now is what its reference names. An
+ * element without one, which an undo brings back say, finds what it left at its own key: an asset
+ * outlives its element.
+ */
+function sharedAsset(
+	value: unknown,
+	field: string,
+	key: string,
+	existingRef: unknown,
+	assets: YMapLike,
+): unknown {
+	const heldAt = typeof existingRef === 'string' ? existingRef : key;
+	return sharedValue(value, field, assets.get(heldAt), heldAt !== key);
+}
+
+/**
  * Writes any present asset-routed fields from `rec` into `assets`, storing
  * only a small ref pointer (not the payload) on the element's own `ymap`.
  * Never reads from `ymap` itself, so it's safe to call on a brand-new,
@@ -110,8 +126,7 @@ export function writeAssetFields(
 	for (const field of ASSET_ELEMENT_FIELDS) {
 		const key = assetKey(elementId, field, slideId);
 		const existingRef = previous?.get(ASSET_REF_KEYS[field]);
-		const current = typeof existingRef === 'string' ? assets.get(existingRef) : undefined;
-		const value = sharedValue(rec[field], field, current);
+		const value = sharedAsset(rec[field], field, key, existingRef, assets);
 		if (typeof value === 'string' && value.length > 0) {
 			if (assets.get(key) !== value) {
 				assets.set(key, value);
@@ -138,8 +153,7 @@ export function reconcileAssetFields(
 		const refKey = ASSET_REF_KEYS[field];
 		const key = assetKey(elementId, field, slideId);
 		const existingRef = ymap.get(refKey);
-		const current = assets.get(typeof existingRef === 'string' ? existingRef : key);
-		const value = sharedValue(rec[field], field, current);
+		const value = sharedAsset(rec[field], field, key, existingRef, assets);
 		if (typeof value === 'string' && value.length > 0) {
 			if (assets.get(key) !== value) {
 				assets.set(key, value);
@@ -159,7 +173,7 @@ export function reconcileAssetFields(
 				ymap.delete(refKey);
 				// Another slide may still reference a legacy entry. Never remove
 				// someone else's data via a stale pointer in a moved shape.
-				if (existingRef === assetKey(elementId, field, slideId)) assets.delete(existingRef);
+				if (existingRef === key) assets.delete(existingRef);
 			}
 		}
 	}

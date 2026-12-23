@@ -26,18 +26,19 @@ import { chartDigest, hex } from './chart-digest';
 import type { ElementCopySource } from './copy-source';
 import { detach, detachConnectors, type LeftOutReason } from './detach';
 import { sharedOrder, jumpsFit, type DeckOrder } from './deck-order';
-import { heldParts, inlineShown, inlineUrl } from './display';
+import { heldParts, inlineShown, inlineUrl, type Allowance } from './display';
 import {
 	carriedPath,
+	MAX_CARRIED_LENGTH,
 	readCarriedHeader,
 	writeCarried,
 	type CarriedHeader,
-	type CarriedLink,
 	type CarriedRelation,
 } from './format';
 import { PartGatherer, type PartReader } from './gather';
-import { mayLinkOut, plainType, relationshipKind } from './part-kinds';
+import { plainType, relationshipKind } from './part-kinds';
 import { renameParts, rootedTarget } from './part-names';
+import { plainElement } from './plain-element';
 
 export interface AdoptedElements {
 	/** The elements in their order; one of which nothing could be shown is not in it. */
@@ -52,9 +53,6 @@ export interface AdoptingDeck {
 	/** URL of a picture part, as the loader gives it. */
 	pictureUrl(part: string): Promise<string | undefined>;
 }
-
-/** The largest clip that goes over the clipboard of the system. */
-const MAX_TRANSFERRED_BYTES = 16 * 1024 * 1024;
 
 /** Reads the snapshot of the file the elements come from; each part is unpacked once. */
 class SourceFile implements PartReader {
@@ -177,7 +175,7 @@ async function adoptOne(
 	source: ElementCopySource,
 	file: SourceFile,
 	report: Set<LeftOutReason>,
-	maxBytes?: number,
+	allowance: Allowance,
 ): Promise<PptxElement | undefined> {
 	const from = element.relationshipSourcePath ?? '';
 	const chart = element.type === 'chart' ? element.chartData : undefined;
@@ -185,12 +183,14 @@ async function adoptOne(
 	const unedited =
 		chart?.chartPartPath !== undefined &&
 		matchesChartDataBaseline(source.charts.get(chart.chartPartPath), chart);
-	const before = readCarriedHeader(element.carriedParts);
+	const text = element.carriedParts;
+	const tooLong = text !== undefined && text.length > allowance.left;
+	const before = tooLong ? undefined : readCarriedHeader(text);
 	if (!before) delete element.carriedParts;
-	await inlineShown(element, {
+	const whole = await inlineShown(element, {
 		bytes: (part) => file.bytes(part),
 		partOf: (url) => source.shown.get(url),
-		maxBytes,
+		allowance,
 	});
 	const olePart =
 		element.type === 'ole' && element.oleTarget && !element.isLinked
@@ -199,10 +199,10 @@ async function adoptOne(
 	const gatherer = new PartGatherer(
 		file,
 		before ? new Map() : await heldParts(element, (part) => file.bytes(part), olePart),
+		Math.min(MAX_CARRIED_LENGTH, allowance.left),
 	);
 	const lost = new Map<string, LeftOutReason>();
 	const relations: CarriedRelation[] = [];
-	const links: CarriedLink[] = [];
 	const kept = new Set(
 		before &&
 			[...before.relations, ...before.links.filter((link) => !link.from)].map(({ id }) => id),
@@ -212,23 +212,31 @@ async function adoptOne(
 		if (kept.has(id)) continue;
 		const relationship = table.get(id);
 		if (!relationship) {
-			lost.set(id, 'part');
+			lost.set(id, tooLong ? 'size' : 'part');
 			continue;
 		}
-		const { type, target, mode } = relationship;
-		const part = resolvePartPath(from, target);
-		if (mode === 'External') {
-			if (mayLinkOut(type)) links.push({ id, type: plainType(type), target });
-			else lost.set(id, 'part');
-		} else if (relationshipKind(type) === 'slide') lost.set(id, 'slideLink');
-		else if (await gatherer.add(part, type)) relations.push({ id, type: plainType(type), part });
-		else lost.set(id, 'part');
+		const { target, mode } = relationship;
+		const type = plainType(relationship.type);
+		let reason: LeftOutReason | undefined;
+		if (mode === 'External') reason = gatherer.addLink({ id, type, target });
+		else if (relationshipKind(type) === 'slide') reason = 'slideLink';
+		else {
+			const relation = { id, type, part: resolvePartPath(from, target) };
+			reason = await gatherer.add(relation);
+			if (!reason) relations.push(relation);
+		}
+		if (reason) lost.set(id, reason);
 	}
-	if (gatherer.droppedJump) report.add('slideLink');
-	if (gatherer.droppedPart) report.add('part');
+	for (const reason of gatherer.dropped) report.add(reason);
 	const detached = detach(element, lost, true);
 	for (const reason of detached.reasons) report.add(reason);
-	const adopted = detached.element;
+	let adopted = detached.element;
+	if (!whole) {
+		report.add('size');
+		// The file it held was all there was of it: no part of the other package has it as well.
+		if (adopted && elementRelationshipIds(adopted).size === 0) adopted = plainElement(adopted);
+		if (!adopted) report.add('element');
+	}
 	if (!adopted) return undefined;
 	delete adopted.relationshipSourcePath;
 	// Only read when a file is opened, as a target on the slide it was on.
@@ -245,13 +253,15 @@ async function adoptOne(
 	// An element that was made again names no ids: it goes without the parts it had.
 	const ids = elementRelationshipIds(adopted);
 	const used = relations.filter(({ id }) => ids.has(id));
-	const usedLinks = links.filter(({ id }) => ids.has(id));
 	if (before) {
 		if (ids.size > 0) adopted.relationshipSourcePath = from;
 		else delete adopted.carriedParts;
+		allowance.left -= adopted.carriedParts?.length ?? 0;
 		return adopted;
 	}
 	const needed = used.length > 0;
+	// Those of the element itself have no `from`; those of parts go with the parts.
+	const usedLinks = gatherer.links.filter((link) => (link.from ? needed : ids.has(link.id)));
 	const key = hex(globalThis.crypto.getRandomValues(new Uint8Array(8)));
 	const names = new Map(
 		needed ? [...parts.keys()].map((part) => [part, carriedPath(key, part)] as const) : [],
@@ -263,10 +273,7 @@ async function adoptOne(
 	const header: CarriedHeader = {
 		v: 1,
 		relations: named(used),
-		links: [
-			...usedLinks,
-			...(needed ? gatherer.links : []).map((link) => ({ ...link, from: names.get(link.from!)! })),
-		],
+		links: usedLinks.map((link) => (link.from ? { ...link, from: names.get(link.from)! } : link)),
 		...(unedited && adopted.type === 'chart' && adopted.chartData
 			? { chart: chartDigest(adopted.chartData) }
 			: {}),
@@ -279,6 +286,7 @@ async function adoptOne(
 			...(part.relations && { relations: named(part.relations) }),
 		})),
 	);
+	allowance.left -= adopted.carriedParts.length;
 	adopted.relationshipSourcePath = carriedPath(key, 'source.xml');
 	return adopted;
 }
@@ -292,24 +300,26 @@ function forgetPackage(value: unknown): void {
 }
 
 /**
- * `elements`, copied from `source`, as elements of `deck`, or of any deck without one. The elements
- * given are not changed. Within one deck a copy shares the parts it names and needs none of this.
+ * `elements`, copied from `source`, as elements of `deck`. The elements given are not changed. Within
+ * one deck a copy shares the parts it names and needs none of this. In a shared session `room` is
+ * what it still takes: what does not fit stays behind.
  */
 export async function adoptElements(
 	elements: readonly PptxElement[],
 	source: ElementCopySource,
-	deck?: AdoptingDeck,
+	deck: AdoptingDeck,
+	room: Allowance = { left: Infinity },
 ): Promise<AdoptedElements> {
 	const file = new SourceFile(source);
-	const home = deck && new Home(file, deck.zip);
+	const home = new Home(file, deck.zip);
 	const report = new Set<LeftOutReason>();
-	const maxBytes = deck ? undefined : MAX_TRANSFERRED_BYTES;
+	const allowance: Allowance = { ...room };
 	const adopt = async (original: PptxElement): Promise<PptxElement | undefined> => {
 		const element = deepCloneData(original);
 		const from = element.relationshipSourcePath;
-		const atHome = deck && from !== undefined && (await home?.has(element, from));
+		const atHome = from !== undefined && (await home.has(element, from));
 		if (atHome) await refreshUrls(element, source, deck);
-		const adopted = atHome ? element : await adoptOne(element, source, file, report, maxBytes);
+		const adopted = atHome ? element : await adoptOne(element, source, file, report, allowance);
 		if (adopted && !atHome) forgetPackage(adopted);
 		if (adopted?.type !== 'group') return adopted;
 		const children: PptxElement[] = [];

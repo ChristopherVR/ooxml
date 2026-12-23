@@ -21,6 +21,7 @@ import type { UpdateRefusalCode } from 'ooxml-core/collab';
 import {
 	REMOTE_EDIT_DROPPED,
 	REMOTE_MEDIA_UNREADABLE,
+	REMOTE_MEDIA_UNSENT,
 	REMOTE_MEDIA_WITHHELD,
 	REMOTE_VALUE_REJECTED,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
@@ -127,6 +128,7 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	// `collaboration-remote-values.ts`); see {@link createRemoteValueNotifier}.
 	[REMOTE_VALUE_REJECTED]: 'pptx.compatibility.collaborationValueRejected',
 	[REMOTE_MEDIA_WITHHELD]: 'pptx.compatibility.collaborationMediaWithheld',
+	[REMOTE_MEDIA_UNSENT]: 'pptx.compatibility.collaborationMediaUnsent',
 	[REMOTE_EDIT_DROPPED]: 'pptx.compatibility.collaborationEditDropped',
 	[REMOTE_MEDIA_UNREADABLE]: 'pptx.compatibility.collaborationMediaUnreadable',
 };
@@ -215,7 +217,7 @@ interface SlideWarningsSource {
  * Watch the slides a binding adopts from a collaboration room for values a
  * peer sent that were left out (`COLLABORATION_REMOTE_VALUE_REJECTED`), or for a
  * picture or media file a peer could not share because it is too large
- * (`COLLABORATION_MEDIA_WITHHELD`) or this participant could not read from the
+ * (`COLLABORATION_MEDIA_WITHHELD`, `COLLABORATION_MEDIA_UNSENT` for who has it) or this participant could not read from the
  * host's storage (`COLLABORATION_MEDIA_UNREADABLE`), or for this person's own unshared change to a
  * table, chart, group, notes or comments that could not be kept (`COLLABORATION_EDIT_DROPPED`).
  * Returns a function to call with each newly adopted slide list: it gives the
@@ -249,6 +251,7 @@ export function remoteValueWarnings(
 			(warning) =>
 				warning.code === REMOTE_VALUE_REJECTED ||
 				warning.code === REMOTE_MEDIA_WITHHELD ||
+				warning.code === REMOTE_MEDIA_UNSENT ||
 				warning.code === REMOTE_EDIT_DROPPED ||
 				warning.code === REMOTE_MEDIA_UNREADABLE,
 		),

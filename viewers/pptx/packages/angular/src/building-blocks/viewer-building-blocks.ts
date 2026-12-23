@@ -182,6 +182,11 @@ export class ViewerBuildingBlocks {
 			applySlides: (slides, label) => shell.editor.applyReplacement(slides, label),
 		});
 		shell.editor.bindSlideNavigation((index) => this.goTo(index));
+		shell.editor.bindPasteHost({
+			notify: (toast) => this.notices.notify(toast),
+			canEdit: () => shell.canEdit(),
+			slideIndex: () => shell.activeSlideIndex(),
+		});
 		this.keyboard.bind({
 			canEdit: shell.canEdit,
 			presenting: () => false,

@@ -262,15 +262,22 @@ export const translations = {
 		'공동 작업자가 공유한 그림이나 동영상을 저장 위치에서 읽을 수 없어 표시되지 않습니다.',
 	'pptx.compatibility.collaborationMediaWithheld':
 		'공동 작업자가 공유한 그림이나 동영상이 세션의 모든 사람에게 보내기에는 너무 커서 표시되지 않습니다.',
+	'pptx.compatibility.collaborationMediaUnsent':
+		'이 슬라이드의 파일이 세션의 모든 사람에게 보내기에는 너무 큽니다. 내 화면에는 유지되지만 다른 참가자에게는 표시되지 않습니다.',
 	'pptx.compatibility.collaborationValueRejected':
 		'공동 작업자가 보낸 콘텐츠는 안전하지 않은 링크나 파일 형식처럼 여기에서 허용되지 않아 제외되었습니다.',
 	'pptx.paste.leftOut.message': '다른 파일에서 붙여넣었습니다. 제외되거나 변경된 항목: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': '해당 파일의 슬라이드로 연결되는 링크',
 	'pptx.paste.leftOut.zoom': '확대/축소가 그림으로 바뀜',
 	'pptx.paste.leftOut.part': '가져올 수 없는 콘텐츠',
+	'pptx.paste.leftOut.size': '너무 커서 가져올 수 없는 콘텐츠',
 	'pptx.paste.leftOut.rebuilt': '표시된 내용으로 다시 만든 개체',
 	'pptx.paste.leftOut.element': '복사할 수 없는 요소',
 	'pptx.paste.failed': '복사한 콘텐츠를 읽을 수 없어 아무것도 붙여넣지 않았습니다.',
+	'pptx.paste.slideGone':
+		'붙여넣은 슬라이드나 마스터가 더 이상 열려 있지 않아 아무것도 붙여넣지 않았습니다.',
+	'pptx.paste.stopped':
+		'프레젠테이션이 닫혔거나 더 이상 편집할 수 없어 아무것도 붙여넣지 않았습니다.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'다른 파일에서 붙여넣은 요소의 일부를 저장할 수 없습니다.',
 	'pptx.compatibility.exportBackendUnavailable': '현재 환경에서는 이 형식으로 내보낼 수 없습니다.',

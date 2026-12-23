@@ -120,7 +120,7 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 			inserted = insertWithFormat(element, format);
 		};
 		if (input.pasteClipboard) {
-			await input.pasteClipboard(insert);
+			await input.pasteClipboard(insert, format);
 		} else if (clipboard.value) {
 			insert(clipboard.value);
 		}

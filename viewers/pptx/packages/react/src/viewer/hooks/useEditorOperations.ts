@@ -8,7 +8,9 @@ import {
 	downloadBlob,
 	elementIdSelector,
 	elementPictureFilename,
+	pasteLayer,
 	rasterResultToPngBlob,
+	withElementsOnSlide,
 } from 'ooxml-ui/pptx';
 import type {
 	ChangeCaseMode,
@@ -26,6 +28,7 @@ import { useCanvasImagePaste } from './useCanvasImagePaste';
 import { useCanvasInteractions } from './useCanvasInteractions';
 import type { CanvasInteractionHandlers } from './useCanvasInteractions';
 import { useComments } from './useComments';
+import type { CopiedElementsPasteInput } from './useCopiedElementsPaste';
 import type { EditorHistoryResult } from './useEditorHistory';
 import { useElementManipulation } from './useElementManipulation';
 import type { ElementManipulationHandlers } from './useElementManipulation';
@@ -286,17 +289,6 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		canEdit,
 		handlerRef,
 		insertElement: insertHandlers.addElement,
-		insertElements: ({ elements, notice }) => {
-			ops.updateActiveElements((current) => [...current, ...elements]);
-			ops.applySelection(
-				elements[0]?.id ?? null,
-				elements.map(({ id }) => id),
-			);
-			history.markDirty();
-			if (notice) {
-				onNotice?.(notice);
-			}
-		},
 	});
 	const richTextPaste = useInlineRichTextPaste({
 		elementLookup: state.elementLookup,
@@ -342,11 +334,27 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		[state.elementLookup],
 	);
 
-	const pasteSpecial = usePasteSpecial({
+	const copiedPaste: CopiedElementsPasteInput = {
 		clipboardPayload: state.clipboardPayload,
-		setClipboardPayload: state.setClipboardPayload,
 		handlerRef,
 		onNotice,
+		slides,
+		pasteTarget:
+			canEdit && activeSlide
+				? {
+						slideId: activeSlide.id,
+						layer: pasteLayer(masterView.target, state.editTemplateMode),
+					}
+				: undefined,
+		pasteElsewhere: (slideId, element) => {
+			ops.updateSlides((current) => withElementsOnSlide(current, slideId, [element]));
+			history.markDirty();
+		},
+	};
+
+	const pasteSpecial = usePasteSpecial({
+		...copiedPaste,
+		setClipboardPayload: state.setClipboardPayload,
 		editTemplateMode: state.editTemplateMode,
 		ops,
 		markDirty: history.markDirty,
@@ -362,10 +370,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		elementLookup: state.elementLookup,
 		editTemplateMode: state.editTemplateMode,
 		canvasSize: state.stageSize,
-		clipboardPayload: state.clipboardPayload,
+		...copiedPaste,
 		setClipboardPayload: state.setClipboardPayload,
-		handlerRef,
-		onNotice,
 		setSelectedElementIds: state.setSelectedElementIds,
 		setIsInspectorPaneOpen: state.setIsInspectorPaneOpen,
 		setSidebarPanelMode: state.setSidebarPanelMode,

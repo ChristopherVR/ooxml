@@ -88,6 +88,7 @@ import {
 	shouldOpenInProtectedView,
 	shouldConfirmExternalHyperlink,
 	shouldShowAutosaveRecoveryPrompt,
+	withElementsOnSlide,
 } from 'ooxml-ui/pptx';
 import type { CloudFileProvider, CloudOpenedFile, ViewerAddinStatus } from 'ooxml-ui/pptx';
 import {
@@ -1037,6 +1038,15 @@ const clipboard = useElementClipboard({
 	rasterize: (_node, id) => rasterizePastedNode(id).catch(() => null),
 	getHandler: () => handler.value,
 	notify: (toast) => compatToasts.notify(toast),
+	getSlides: () => slides.value,
+	getPasteTarget: () => {
+		const slide = activeSlide.value;
+		return slide && canEditEffective.value ? { slideId: slide.id } : undefined;
+	},
+	addElementElsewhere: (slideId, element) => {
+		history.pushHistory();
+		slides.value = withElementsOnSlide(slides.value, slideId, [element]);
+	},
 });
 
 // -- Paste Special (Ctrl+Alt+V) + the post-paste Paste Options toolbar ---
@@ -2448,12 +2458,6 @@ useCanvasImagePaste(viewerRootRef, {
 	},
 	insertElement: ops.addElement,
 	insertTextBox: ops.addElement,
-	insertElements: ({ elements, notice }) => {
-		ops.addElements(elements);
-		if (notice) {
-			compatToasts.notify(notice);
-		}
-	},
 });
 useInlineRichTextPaste(viewerRootRef, {
 	editingElement: () => inlineEdit.inlineEditingElement.value,

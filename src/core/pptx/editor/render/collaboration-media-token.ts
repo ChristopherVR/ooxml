@@ -13,7 +13,7 @@
  * have equal `data:` URLs, so those belong to one document: its bridge maps them (DataUrlIds).
  */
 
-import { textMediaRoom, textMediaSource } from '../../core/utils/text-media-provenance';
+import { textMediaSource } from '../../core/utils/text-media-provenance';
 
 const TOKEN_PREFIX = 'ooxml-media:';
 const TOKEN = /^ooxml-media:([0-9a-f]{32})$/u;
@@ -22,12 +22,30 @@ const idByUrl = new Map<string, string>();
 const urlById = new Map<string, string>();
 let collecting: Set<string> | undefined;
 
-/** The media id a document shares a `data:` URL under, or `undefined` to write its text. */
-export type DataUrlIds = (
-	url: string,
-	previousId?: string,
-	preserveSource?: boolean,
-) => string | undefined;
+/** What a place of the shared document holds now, for the file that is written there next. */
+export interface HeldFile {
+	/** The value there: a token, by which a file keeps its id, or the text of a file. */
+	readonly current: unknown;
+	/** Whether the text of the file is there. In a value with many files it is, once for each copy. */
+	takes(url: string): boolean;
+	/** The place is one of many in a value, where only a display URL tells equal files apart. */
+	readonly isNested: boolean;
+	/** The value is written at a new place, and the one it is at now goes. */
+	readonly isMoved: boolean;
+	/** Characters of the file that goes when another takes its place. */
+	readonly replaced: number;
+}
+
+/** How one write to a document shares files that are text: `data:` URLs, and carried parts. */
+export interface DataUrlIds {
+	/**
+	 * The media id the file is shared under, or `undefined` to write its text. A text run does not
+	 * know the place it is written to, and gives no `held`.
+	 */
+	(url: string, held?: HeldFile): string | undefined;
+	/** The room, when text runs remember the source of their files in it. */
+	readonly room?: object | undefined;
+}
 
 // A valid MIME parameter: it changes neither the underlying MIME type nor the base64 body.
 // A distinct URL survives DOM/editor reconstruction and structuredClone without model metadata.
@@ -129,50 +147,99 @@ export function isLiteralText(field?: string): boolean {
 	return field === 'notes' || field === 'text' || field === 'a:t' || field === '#text';
 }
 
-/** A page-local media URL becomes its token in the shared document. */
-export function sharedValue<T>(
+/** A file as text: a `data:` URL, or the parts a pasted element brought along. */
+const isFileText = (value: string, field?: string): boolean =>
+	value.startsWith('data:') || field === 'carriedParts';
+
+/** Whether a JSON text may hold files as text. */
+export const holdsFiles = (json: string): boolean =>
+	json.includes('"data:') || json.includes('"carriedParts":');
+
+function sharedFile<T>(
 	value: T,
-	field?: string,
-	current?: unknown,
-	preserveSource?: boolean,
+	field: string | undefined,
+	heldThere?: () => HeldFile,
 ): T | string {
 	if (typeof value !== 'string' || isLiteralText(field)) {
 		return value;
 	}
 	const text: string = value;
-	if (text.startsWith('blob:')) return shareMediaUrl(text);
-	if (!text.startsWith('data:')) return value;
-	// A display URL never supplies authored bytes, even after its room is closed or
-	// if a caller submits a copied model to a different room.
-	const isDisplay = isMediaDisplayUrl(text);
-	const id =
-		isDisplay || value !== current
-			? dataUrlIds?.(text, mediaTokenId(current), preserveSource)
-			: undefined;
-	if (isDisplay && id === undefined) {
-		throw new Error('Collaboration media belongs to a different or closed room');
-	}
+	if (isLocalOnlyUrl(text)) return shareMediaUrl(text);
+	if (!isFileText(text, field)) return value;
+	const id = dataUrlIds?.(text, heldThere?.());
 	if (id === undefined) {
+		// A display URL never supplies authored bytes, even after its room is closed or
+		// if a caller submits a copied model to a different room.
+		if (isMediaDisplayUrl(text)) {
+			throw new Error('Collaboration media belongs to a different or closed room');
+		}
 		return value;
 	}
 	collecting?.add(id);
 	return mediaToken(id);
 }
 
-const sharedReplacer = (key: string, value: unknown): unknown =>
-	sharedValue(value, key, undefined, true);
+/**
+ * A page-local media URL becomes its token in the shared document, and a file its token when the
+ * document does not take its text. `current` is what the document has there, nothing for a new
+ * place; with `isMoved` the value is written at another place than that.
+ */
+export function sharedValue<T>(
+	value: T,
+	field?: string,
+	current?: unknown,
+	isMoved = false,
+): T | string {
+	return sharedFile(value, field, () => ({
+		current,
+		takes: (url) => url === current,
+		isNested: false,
+		isMoved,
+		replaced:
+			!isMoved && typeof current === 'string' && isFileText(current, field) ? current.length : 0,
+	}));
+}
 
-/** Use the previous slot only as a fallback for data URLs that carry no room-local identity. */
-function preserveMediaData(current: string): (key: string, value: unknown) => unknown {
-	let previous: unknown;
-	try {
-		previous = JSON.parse(current);
-	} catch {
-		return sharedReplacer;
+/** How often each file is in `value` as text. */
+function countFiles(value: unknown): Map<string, number> {
+	const counts = new Map<string, number>();
+	const pending: unknown[] = [value];
+	while (pending.length > 0) {
+		const next = pending.pop();
+		if (typeof next !== 'object' || next === null) continue;
+		for (const [key, child] of Object.entries(next)) {
+			if (typeof child !== 'string') pending.push(child);
+			else if (isFileText(child, key)) counts.set(child, (counts.get(child) ?? 0) + 1);
+		}
 	}
+	return counts;
+}
+
+/**
+ * Writes the files in a value with regard to `current`, the JSON text the document has there. The
+ * value at the same path is only a fallback for data URLs that carry no room-local identity.
+ */
+function shareNested(
+	current: unknown,
+	isMoved: boolean,
+): (this: object, key: string, value: unknown) => unknown {
+	let previous: unknown;
+	if (typeof current === 'string' && (current.includes('"ooxml-media:') || holdsFiles(current))) {
+		try {
+			previous = JSON.parse(current);
+		} catch {
+			// What cannot be read holds no file that could stay.
+		}
+	}
+	let counts: Map<string, number> | undefined;
+	const takes = (url: string): boolean => {
+		const left = (counts ??= countFiles(previous)).get(url) ?? 0;
+		if (left > 0) counts.set(url, left - 1);
+		return left > 0;
+	};
 	const parents = new WeakMap<object, Record<string, unknown>>();
 	let root = true;
-	return function (this: object, key, value) {
+	return function (key, value) {
 		const before = root ? previous : parents.get(this)?.[key];
 		root = false;
 		if (typeof value === 'object' && value !== null) {
@@ -182,22 +249,30 @@ function preserveMediaData(current: string): (key: string, value: unknown) => un
 				parents.delete(value);
 			}
 		}
-		return sharedValue(value, key, before, true);
+		return sharedFile(value, key, () => ({
+			current: before,
+			takes,
+			isNested: true,
+			isMoved,
+			replaced: 0,
+		}));
 	};
 }
 
-/** `JSON.stringify(value)`, with every page-local URL inside written as its token. */
-export function stringifyShared(value: unknown, current?: unknown): string {
+/**
+ * `JSON.stringify(value)`, with every page-local URL inside written as its token. For `current`,
+ * a JSON text here, and `isMoved` see {@link sharedValue}.
+ */
+export function stringifyShared(value: unknown, current?: unknown, isMoved = false): string {
 	const json = JSON.stringify(value);
 	if (json === undefined) return json;
-	const hasData =
-		json.includes('"data:') && (dataUrlIds !== undefined || mayContainMediaDisplayUrl(json));
-	if (!hasData && !json.includes('"blob:')) return json;
-	const replacer =
-		hasData && typeof current === 'string' && /"(?:data:|ooxml-media:)/u.test(current)
-			? preserveMediaData(current)
-			: sharedReplacer;
-	return JSON.stringify(value, replacer);
+	const hasFiles = holdsFiles(json);
+	if (!json.includes('"blob:')) {
+		// What the document has already stays as it is, with the files in it.
+		const staysAsItIs = !dataUrlIds || (json === current && !isMoved);
+		if (!hasFiles || (staysAsItIs && !mayContainMediaDisplayUrl(json))) return json;
+	}
+	return JSON.stringify(value, shareNested(current, isMoved));
 }
 
 /** Encode a rich-text attribute, using only the source carried by its actual URL field. */
@@ -211,7 +286,7 @@ export function stringifySharedText(value: unknown): string {
 	) {
 		return json;
 	}
-	const room = ids && textMediaRoom(ids);
+	const room = ids?.room;
 	return JSON.stringify(value, function (this: object, key, item: unknown) {
 		if (room && typeof item === 'string' && item.startsWith('data:')) {
 			const source = textMediaSource(this, key, item, room);
@@ -221,7 +296,7 @@ export function stringifySharedText(value: unknown): string {
 				return source;
 			}
 		}
-		return sharedValue(item, key, undefined, true);
+		return sharedFile(item, key);
 	});
 }
 

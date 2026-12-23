@@ -3,13 +3,6 @@ import type { ImagePptxElement, TextPptxElement } from 'ooxml-core/pptx';
 import type { CanvasSize } from '../types';
 import { createImageElementFromFile } from './image-file-insertion';
 import { clipboardTextBox } from './canvas-text-paste';
-import { listenForCopiedElements } from './element-copy-signal';
-import {
-	ELEMENT_TRANSFER_ATTRIBUTE,
-	mayHoldElements,
-	readTransferredElements,
-	type TransferredElements,
-} from './element-transfer';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** A currently editable slide. Return null while loading or outside canvas editing. */
@@ -26,11 +19,6 @@ export interface EditorImagePasteOptions {
 	insertElement(element: ImagePptxElement): void;
 	/** A native HTML or text paste outside an inline editor creates a text box. */
 	insertTextBox?(element: TextPptxElement): void;
-	/**
-	 * Elements copied in a viewer of another window: add all of them in one step, select them and
-	 * show the notice. Without it such a paste gives their text or picture.
-	 */
-	insertElements?(pasted: TransferredElements): void;
 }
 
 const ROOT_ATTRIBUTE = 'data-pptx-image-paste-root';
@@ -87,7 +75,6 @@ export function attachEditorImagePaste(
 	}
 	const pending = new Set<AbortController>();
 	let disposed = false;
-	const stopListening = options.insertElements ? listenForCopiedElements() : undefined;
 	const cancelPending = (): void => {
 		for (const abort of pending) {
 			abort.abort();
@@ -114,57 +101,6 @@ export function attachEditorImagePaste(
 			// when focus previously belonged to a ribbon button or inline editor.
 			root.focus({ preventScroll: true, focusVisible: false });
 		}
-	};
-
-	/** A paste that ends after its event: `target` is the slide it began on, while that is shown. */
-	const begin = ({ documentId, slideId }: EditorImagePasteTarget) => {
-		const abort = new AbortController();
-		pending.add(abort);
-		return {
-			signal: abort.signal,
-			end: () => pending.delete(abort),
-			target: (): EditorImagePasteTarget | undefined => {
-				if (disposed || abort.signal.aborted || !root.isConnected) return undefined;
-				const current = options.getTarget();
-				return current?.documentId === documentId && current.slideId === slideId
-					? current
-					: undefined;
-			},
-		};
-	};
-	const insertText = (
-		html: string,
-		plain: string,
-		size: CanvasSize,
-		textOnly: boolean,
-	): boolean => {
-		const box = options.insertTextBox && clipboardTextBox(html, plain, size, textOnly);
-		if (!box) return false;
-		options.insertTextBox?.(box);
-		return true;
-	};
-	const insertPicture = (file: File, target: EditorImagePasteTarget): void => {
-		const paste = begin(target);
-		void createImageElementFromFile(file, target.canvasSize, paste.signal).then((element) => {
-			paste.end();
-			if (element && paste.target()) options.insertElement(element);
-			return undefined;
-		});
-	};
-	/** The elements of a copy in another window; its text or picture when they cannot be read. */
-	const insertCopiedElements = async (
-		target: EditorImagePasteTarget,
-		copy: { html: string; plain: string; file: File | null; pictureOnly: boolean },
-	): Promise<void> => {
-		const paste = begin(target);
-		const mayRead = await mayHoldElements(copy.html, copy.pictureOnly);
-		const found = mayRead ? await readTransferredElements() : undefined;
-		paste.end();
-		const current = paste.target();
-		if (!current) return;
-		if (found) options.insertElements?.(found);
-		else if (!insertText(copy.html, copy.file ? '' : copy.plain, current.canvasSize, false))
-			if (copy.file?.size) insertPicture(copy.file, current);
 	};
 
 	let plainNext = false;
@@ -197,33 +133,30 @@ export function attachEditorImagePaste(
 		) {
 			return;
 		}
+		const { documentId, slideId } = target;
 		const file = imageFile(event.clipboardData);
-		if (options.insertElements && event.clipboardData && !textOnly) {
-			const html = event.clipboardData.getData('text/html');
-			const plain = event.clipboardData.getData('text/plain');
-			const pictureOnly = Boolean(file?.size && !html && !plain);
-			if (pictureOnly || html.includes(ELEMENT_TRANSFER_ATTRIBUTE)) {
-				event.preventDefault();
-				void insertCopiedElements(target, { html, plain, file, pictureOnly });
-				return;
-			}
-		}
 		if (options.insertTextBox && event.clipboardData) {
 			const html = event.clipboardData.getData('text/html');
 			const plain = !file || textOnly ? event.clipboardData.getData('text/plain') : '';
 			const rtf = !file && clipboardRtf(event.clipboardData, html, plain, textOnly);
 			if (rtf) {
 				event.preventDefault();
-				const paste = begin(target);
+				const abort = new AbortController();
+				pending.add(abort);
 				void rtf.then((content) => {
-					paste.end();
-					const current = paste.target();
-					if (current) insertText(content.html, content.text, current.canvasSize, textOnly);
+					pending.delete(abort);
+					if (disposed || abort.signal.aborted || !root.isConnected) return;
+					const current = options.getTarget();
+					if (current?.documentId !== documentId || current.slideId !== slideId) return;
+					const box = clipboardTextBox(content.html, content.text, current.canvasSize, textOnly);
+					if (box) options.insertTextBox?.(box);
 				});
 				return;
 			}
-			if (insertText(html, plain, target.canvasSize, textOnly)) {
+			const box = clipboardTextBox(html, plain, target.canvasSize, textOnly);
+			if (box) {
 				event.preventDefault();
+				options.insertTextBox(box);
 				return;
 			}
 		}
@@ -231,7 +164,19 @@ export function attachEditorImagePaste(
 			return;
 		}
 		event.preventDefault();
-		insertPicture(file, target);
+		const abort = new AbortController();
+		pending.add(abort);
+		void createImageElementFromFile(file, target.canvasSize, abort.signal).then((element) => {
+			pending.delete(abort);
+			if (!element || disposed || abort.signal.aborted || !root.isConnected) {
+				return;
+			}
+			const current = options.getTarget();
+			if (current?.documentId === documentId && current.slideId === slideId) {
+				options.insertElement(element);
+			}
+			return undefined;
+		});
 	};
 	root.addEventListener('keydown', onKeyDown, true);
 	root.addEventListener('paste', onPaste);
@@ -246,7 +191,6 @@ export function attachEditorImagePaste(
 		root.removeEventListener('paste', onPaste);
 		root.removeEventListener('pointerdown', onPointerDown, true);
 		root.removeEventListener('focusin', onFocusIn);
-		stopListening?.();
 		cancelPending();
 		// The slide viewport stays a Tab stop: the slide pane owns it and outlives this
 		// listener, which rebinds on every slide, so removing it would drop focus.
