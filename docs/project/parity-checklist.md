@@ -111,10 +111,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       or captions refreshes from the report, its captionless series paired in index order
       (`pivot-chart-combo.test.ts`). Series that share a caption now match
       in index order, and a horizontal category axis draws a row of labels per category level
-      (`chart-svg-category-levels.test.ts`). Horizontal bars, date axes,
-      data tables and the print layouts still join the levels into one label, the row spacing is
-      ours, not measured, and the separators Office draws between parents are missing. The
-      worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut
+      or, beside horizontal bars, a column per level
+      (`chart-svg-category-levels.test.ts`). Date axes,
+      data tables and the print layouts still join the levels into one label, the row and column
+      spacing and the upright text of the columns are ours, not measured, and the separators
+      Office draws between parents are missing. The worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut
       plots faithfully: Office's placement of those plots needs a measurement
       (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).
 

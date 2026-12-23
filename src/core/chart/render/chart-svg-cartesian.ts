@@ -1,5 +1,7 @@
 import {
 	categoryLevelRow,
+	categoryLevelColumns,
+	categoryLevelColumnsSvg,
 	categoryLevelsSvg,
 	drawnCategoryLevels,
 } from './chart-svg-category-levels';
@@ -94,7 +96,7 @@ export function cartesianAxes(
 	const levels = drawnCategoryLevels(
 		model,
 		categoryLabels,
-		{ height: area.h, fontSize: categorySize },
+		{ width: area.w, height: area.h, fontSize: categorySize },
 		options,
 	);
 	const levelRows = levels ? (levels.length - 1) * categoryLevelRow(categorySize) : 0;
@@ -137,10 +139,16 @@ export function cartesianAxes(
 					? columnMargin + 0.83 - 2 * CSS_PX_PER_HUNDREDTH_MM
 					: 0;
 	const cats = Math.max(1, model.categories.length);
-	const catW = Math.min(
+	const leafW = Math.min(
 		area.w * 0.3,
-		Math.max(extentOf(model.categories.map((c) => textWidth(c, categorySize))).max, 8) + 6,
+		Math.max(
+			extentOf((levels?.[0] ?? model.categories).map((c) => textWidth(c, categorySize))).max,
+			8,
+		) + 6,
 	);
+	const levelColumns =
+		levels && horizontal ? categoryLevelColumns(levels, area.w, categorySize) : [];
+	const catW = levelColumns.reduce((sum, width) => sum + width, leafW);
 	const second = horizontal ? undefined : model.secondaryAxis;
 	const secondLabels =
 		second?.ticks.map((t) => axisTickText(t, model.axes?.secondary, second.percent)) ?? [];
@@ -305,6 +313,8 @@ export function cartesianAxes(
 		wordValueLabels,
 	);
 	const plot = dates?.plot ?? initialPlot;
+	// A plot area placed by hand can leave the parents no room beside horizontal bars.
+	const drawnLevels = levels && horizontal && plot.x < catW ? undefined : levels;
 	const value = horizontal
 		? (v: number): number => plot.x + chartAxisRatio(v, scale, model.axes?.value) * plot.w
 		: (v: number): number => plot.y + plot.h - chartAxisRatio(v, scale, model.axes?.value) * plot.h;
@@ -524,7 +534,7 @@ export function cartesianAxes(
 		const label =
 			printPlot && printOptions
 				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
-				: fit(levels ? (levels[0]?.[i] ?? '') : c, bandSize * step, categorySize);
+				: fit(drawnLevels?.[0] ? (drawnLevels[0][i] ?? '') : c, bandSize * step, categorySize);
 		const deviceLength =
 			categoryDevice && options
 				? (categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
@@ -543,7 +553,9 @@ export function cartesianAxes(
 					p + categorySize * 0.3,
 					printPlot && printOptions
 						? fitChartText(c, plot.x - categoryPrintGap, categoryAttrs, printOptions)
-						: fit(c, catW - 6, categorySize),
+						: drawnLevels
+							? fit(drawnLevels[0]?.[i] ?? '', leafW - 6, categorySize)
+							: fit(c, catW - 6, categorySize),
 					{
 						anchor: 'end',
 						...categoryAttrs,
@@ -579,14 +591,22 @@ export function cartesianAxes(
 				),
 			);
 	});
-	if (levels && !dates)
+	if (drawnLevels && !dates)
 		out.push(
-			categoryLevelsSvg(
-				levels,
-				{ count: cats, band, bandSize, baseline: categoryLabelBaseline },
-				categorySize,
-				categoryAttrs,
-			),
+			horizontal
+				? categoryLevelColumnsSvg(
+						drawnLevels,
+						levelColumns,
+						{ count: cats, band, bandSize, right: plot.x - leafW },
+						categorySize,
+						categoryAttrs,
+					)
+				: categoryLevelsSvg(
+						drawnLevels,
+						{ count: cats, band, bandSize, baseline: categoryLabelBaseline },
+						categorySize,
+						categoryAttrs,
+					),
 		);
 	if (options?.calcPrint) out.push(...valueText);
 	const frame: Frame = {
