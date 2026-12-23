@@ -277,10 +277,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** UserForms with nested frames do not open: `readVbaUserForm` in `ole2` returns no
       design for a form with a container site or a nested storage, so the reader must
-      support them there first. Multi-line text boxes, three-state check boxes and toggle
+      support them there first. Three-state check boxes and toggle
       buttons, multicolumn lists, MultiPage, TabStrip and Image controls, control events with
       arguments (KeyDown, BeforeUpdate, DblClick) and a designer also remain open. The order
-      of option and spin button events is not compared with Office.
+      of option and spin button events, and how `MaxLength` counts a line break in a multi-line
+      text box, are not compared with Office.
 
 - [ ] **P2** Calling `UserForm_Initialize` from code through a variable that holds the form, through
       `CallByName` or from the Immediate window does not run the handler again on a loaded form

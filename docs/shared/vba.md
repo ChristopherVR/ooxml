@@ -645,7 +645,7 @@ Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
 initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers
 initialize immediately. A host can call `form.hide()` to dismiss the window.
 Only the default instance of a form is bound. The built-in editors run forms with every control
-the reader supports, except multi-line text boxes and check boxes or toggle buttons whose
+the reader supports, except check boxes or toggle buttons whose
 `TripleState` is set. Those forms remain available for inspection and preservation. So does a form
 with frames or other containers: the reader reports no design for it. The editor cannot change the
 design or reproduce custom styling or third-party controls.
@@ -661,7 +661,7 @@ rather than from the Immediate window, where its first event would initialize it
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | Label                    | `Caption`                                                                                                                                 |                                |
 | Command button           | `Caption`, `Value` (True presses it)                                                                                                      | `Click`                        |
-| Text box                 | `Text`, `Value`, `MaxLength`                                                                                                              | `Change`                       |
+| Text box                 | `Text`, `Value`, `MaxLength`, `MultiLine`, `WordWrap`, `EnterKeyBehavior`, `TabKeyBehavior`                                               | `Change`                       |
 | Check box, toggle button | `Caption`, `Value` (True, False or Null)                                                                                                  | `Change`, `Click`              |
 | Option button            | `Caption`, `Value`, `GroupName`                                                                                                           | `Change`, `Click`              |
 | List box                 | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Selected`, `MatchEntry`, `MultiSelect`, `Text`, `Value`              | `Change`, `Click`              |
@@ -695,7 +695,15 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
   with all that was typed within a second, or not at all. It selects nothing. The other lists are the
   browser's own and always use the browser's type-ahead, whatever their `MatchEntry` says.
 
-These parts were not compared with desktop Office: the order of events where the pages give none
+- In a text box with `MultiLine`, [`EnterKeyBehavior`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/enterkeybehavior-property)
+  gives Enter to the text and [`TabKeyBehavior`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/tabkeybehavior-property)
+  gives Tab to it; Ctrl+Enter always starts a line and Shift+Tab always leaves the box. Browsers
+  keep Ctrl+Tab for themselves. What a user types reaches the macro with `vbCrLf` between the
+  lines, and each counts as two characters of `MaxLength`; what does not fit is cut. Text a macro
+  sets keeps its own line breaks until the user edits it.
+
+These parts were not compared with desktop Office: how `MaxLength` counts a line break, that the
+Default button comes before the next control when Enter leaves a multi-line text box, the order of events where the pages give none
 (an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when
 a selected row is removed (nothing), that a list keeps each item as text, and that
 `List` of an empty list is Null. Nor were changes a macro makes to the settings of a control:
@@ -710,8 +718,8 @@ stops at the run's event and call depth limits.
 
 A form can be used from the keyboard alone. Tab follows the design's tab order and skips a control
 whose `TabStop` is False. An option group is one stop, and the arrow keys choose within it. Enter
-presses the form's Default button unless a command button or drop-down list has the focus, and
-Escape presses its Cancel button, or hides a form without one. Screen readers announce a field by
+presses the form's Default button unless a command button or drop-down list has the focus, moves on
+from a text box when the form has no such button, and Escape presses its Cancel button, or hides a form without one. Screen readers announce a field by
 the label that comes before it in the tab order, then by its `ControlTipText` or its name.
 `MatchRequired` marks unmatched text as invalid but does not hold the focus in the box.
 

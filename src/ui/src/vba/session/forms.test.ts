@@ -201,6 +201,24 @@ End Sub`,
 		expect(scroll.value).toBe('5');
 	});
 
+	it('opens a form whose design holds a multi-line text box', async () => {
+		const { get, caption } = await open({
+			multiLine: true,
+			code: `Private Sub UserForm_Initialize()
+Entry.Text = "one" & vbCrLf & "two"
+End Sub
+Private Sub Entry_Change()
+Caption = UBound(Split(Entry.Text, vbCrLf)) + 1 & " lines"
+End Sub`,
+		});
+		const box = get<HTMLTextAreaElement>('textarea');
+		expect(box.value).toBe('one\ntwo');
+		box.value = 'one\ntwo\nthree';
+		change(box, 'input');
+		await expect.poll(caption).toBe('3 lines');
+		expect(box.value).toBe('one\ntwo\nthree');
+	});
+
 	it('names fields by the label before them and follows SetFocus', async () => {
 		const { root, get } = await open({
 			code: `Private Sub UserForm_Initialize()

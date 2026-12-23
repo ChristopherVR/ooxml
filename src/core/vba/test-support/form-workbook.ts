@@ -63,9 +63,12 @@ export function formProject(
 		code?: string;
 		main?: string;
 		streams?: { f: string; o: string };
+		/** Sets `MultiLine` (fMultiLine, bit 31) of the text box Entry. */
+		multiLine?: boolean;
 	} = {},
 ) {
 	const name = 'MainForm';
+	const entry = options.multiLine ? controls.replace('1b48802c', '1b4880ac') : controls;
 	const project = createVbaProject({ host: 'excel' });
 	project.modules.push({
 		...createVbaModule({
@@ -87,7 +90,7 @@ export function formProject(
 	project.preserved.push(
 		{ path: [name] },
 		{ path: [name, 'f'], data: bytes(options.streams?.f ?? sites) },
-		{ path: [name, 'o'], data: bytes(options.streams?.o ?? controls) },
+		{ path: [name, 'o'], data: bytes(options.streams?.o ?? entry) },
 		{
 			path: [name, '\u0003VBFrame'],
 			data: encodeVbaText(

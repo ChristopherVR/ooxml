@@ -104,8 +104,6 @@ export function runnableForms(
 						return !c.tripleState && typeof c.value === 'boolean';
 					case 'OptionButton':
 						return typeof c.value === 'boolean';
-					case 'TextBox':
-						return !c.multiLine;
 					default:
 						return true;
 				}

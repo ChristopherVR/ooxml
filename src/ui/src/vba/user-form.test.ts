@@ -433,3 +433,82 @@ it('leaves the focus alone when it is closed before its update runs', async () =
 	await element.updateComplete;
 	expect(focus).not.toHaveBeenCalled();
 });
+
+describe('a multi-line text box', () => {
+	const texts = (actions: readonly FormAction[]) =>
+		actions.map((a) => a.kind === 'act' && (a.action.kind === 'text' ? a.action.value : a.name));
+	const page = async (box: Partial<Item> = {}, ok = true) => {
+		const mounted = await mount([
+			{ name: 'Notes', kind: 'TextBox', multiLine: true, value: 'a\r\nb', ...box },
+			{ name: 'Ok', kind: 'CommandButton', default: ok },
+		]);
+		return { ...mounted, box: mounted.at(0) as HTMLTextAreaElement };
+	};
+
+	it('shows the lines of the macro and wraps as WordWrap says', async () => {
+		const { box } = await page();
+		expect([box.localName, box.value, box.getAttribute('wrap')]).toEqual([
+			'textarea',
+			'a\nb',
+			'soft',
+		]);
+		expect((await page({ wordWrap: false })).box.getAttribute('wrap')).toBe('off');
+	});
+
+	it('leaves Enter to the Default button unless EnterKeyBehavior keeps it', async () => {
+		const plain = await page();
+		expect(plain.key(plain.box, 'Enter')).toBe(true);
+		expect(texts(plain.actions)).toEqual(['Ok']);
+		const lines = await page({ enterKeyBehavior: true });
+		expect(lines.key(lines.box, 'Enter')).toBe(false);
+		expect(lines.actions).toEqual([]);
+	});
+
+	it('moves on with Enter when the form has no Default button', async () => {
+		const { root, at, box, key } = await page({}, false);
+		expect(key(box, 'Enter')).toBe(true);
+		expect(root.activeElement).toBe(at(1));
+	});
+
+	it('starts a line with Ctrl+Enter', async () => {
+		const { box, actions } = await page();
+		box.setSelectionRange(1, 1);
+		box.dispatchEvent(
+			new KeyboardEvent('keydown', {
+				key: 'Enter',
+				ctrlKey: true,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		expect(texts(actions)).toEqual(['a\n\nb']);
+	});
+
+	it('types a tab only with TabKeyBehavior, and lets Shift+Tab out', async () => {
+		const plain = await page();
+		expect(plain.key(plain.box, 'Tab')).toBe(false);
+		const { box, key, actions } = await page({ tabKeyBehavior: true });
+		box.setSelectionRange(3, 3);
+		expect(key(box, 'Tab')).toBe(true);
+		expect(texts(actions)).toEqual(['a\nb\t']);
+		const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true });
+		box.dispatchEvent(back);
+		expect(actions).toHaveLength(1);
+	});
+
+	it('cuts what was added past MaxLength, a line break counting as two', async () => {
+		const { box, actions } = await page({ maxLength: 6 });
+		const enter = (value: string, caret: number, composing = false) => {
+			box.value = value;
+			box.setSelectionRange(caret, caret);
+			box.dispatchEvent(new InputEvent('input', { isComposing: composing }));
+		};
+		enter('a\n\nb', 2);
+		enter('aXYZ\nb', 4);
+		// The end of a composition cuts it, not a step of it.
+		enter('aXYZ\nb', 4, true);
+		expect(actions).toHaveLength(2);
+		box.dispatchEvent(new CompositionEvent('compositionend'));
+		expect(texts(actions)).toEqual(['a\n\nb', 'aXY\nb', 'aXY\nb']);
+	});
+});

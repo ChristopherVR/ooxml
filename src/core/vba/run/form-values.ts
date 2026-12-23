@@ -12,7 +12,8 @@ export type CodeEvent = readonly [control: Control, type: 'Change' | 'Click'];
 
 /** What a user does to a control. */
 export type VbaUserFormAction =
-	/** The whole text of a text box or an editable combo box. */
+	/** The whole text of a text box or an editable combo box. Line breaks of any kind reach the
+	 * macro as `vbCrLf`. */
 	| { readonly kind: 'text'; readonly value: string }
 	/** Presses a command, check, option or toggle button. */
 	| { readonly kind: 'press' }
@@ -177,8 +178,10 @@ export function applyAction(
 		case 'text': {
 			if (c.kind !== 'TextBox' && (c.kind !== 'ComboBox' || c.style === 2)) break;
 			// Text a macro made too long can be edited, but not made longer.
-			const limit = c.maxLength && Math.max(c.maxLength, String(c.value).length);
-			const text = formString(action.value, limit || undefined);
+			const [value, prior] = [action.value, String(c.value)].map((t) =>
+				c.multiLine ? t.replace(/\r\n?|\n/g, '\r\n') : t,
+			) as [string, string];
+			const text = formString(value, Math.max(c.maxLength || 32767, prior.length));
 			return c.kind === 'TextBox' ? changed(c, text) : assignText(c, text);
 		}
 		case 'press':

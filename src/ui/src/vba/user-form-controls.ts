@@ -52,7 +52,7 @@ export function formControl(view: FormControlView): TemplateResult {
 				>${item.caption}</span
 			>`;
 		case 'TextBox':
-			return textInput(view);
+			return item.multiLine ? textArea(view) : textInput(view);
 		case 'CommandButton':
 		case 'ToggleButton': {
 			const pressed = item.kind === 'ToggleButton' ? String(item.value ?? 'mixed') : nothing;
@@ -115,6 +115,52 @@ function textInput({ site, item, index, disabled, label, pending, type }: FormCo
 		.value=${live(text)}
 		@input=${(event: Event) => type((event.currentTarget as HTMLInputElement).value)}
 	/>`;
+}
+
+/** The length a macro sees: a line break is `vbCrLf`, two characters. */
+const macroLength = (text: string) => text.replace(/\r\n?|\n/g, '\r\n').length;
+
+function textArea({ site, item, index, disabled, label, pending, current, type }: FormControlView) {
+	const input = (event: Event) => {
+		const box = event.currentTarget as HTMLTextAreaElement;
+		const now = current();
+		const limit = Math.max(
+			now.item.maxLength || 32767,
+			macroLength(now.pending ?? String(now.item.value)),
+		);
+		if (macroLength(box.value) > limit) {
+			// Text that is still being composed cannot be cut; `compositionend` follows.
+			if ((event as InputEvent).isComposing) return;
+			// `maxlength` would count a line break once. What was added last ends at the caret.
+			const { value, selectionEnd: end } = box;
+			let start = end;
+			for (let excess = macroLength(value) - limit; start > 0 && excess > 0; start--)
+				excess -= value[start - 1] === '\n' ? 2 : 1;
+			box.setRangeText('', start, end, 'end');
+		}
+		type(box.value);
+	};
+	return html`<textarea
+		data-control=${index}
+		aria-label=${label}
+		style=${bounds(site)}
+		title=${item.controlTipText || nothing}
+		tabindex=${item.tabStop ? nothing : '-1'}
+		wrap=${item.wordWrap ? 'soft' : 'off'}
+		?disabled=${disabled}
+		autocomplete="off"
+		spellcheck="false"
+		.value=${live((pending ?? String(item.value)).replace(/\r\n?/g, '\n'))}
+		@input=${input}
+		@compositionend=${input}
+	></textarea>`;
+}
+
+/** Types into a text box as the keyboard would, so that the browser can undo it. */
+export function typeInto(box: HTMLTextAreaElement, text: string): void {
+	if (box.ownerDocument.execCommand?.('insertText', false, text)) return;
+	box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+	box.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function suggestions({ item, index }: FormControlView) {

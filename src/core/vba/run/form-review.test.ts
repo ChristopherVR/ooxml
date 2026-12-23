@@ -217,3 +217,61 @@ End With`),
 			});
 	});
 });
+
+describe('UserForm multi-line text boxes', () => {
+	const several = (body: string) =>
+		work(`With Panel.Note
+.MultiLine = True
+.MaxLength = 0
+${body}
+End With`);
+
+	it('exchanges line breaks with a macro as vbCrLf', async () => {
+		const { run, form, control } = await setup(
+			[
+				several('.Text = "a" & vbCrLf & "b"\nPanel.Show'),
+				work('Dim t\nFor Each t In Split(Panel.Note.Text, vbCrLf)\nDebug.Print t\nNext', 'Lines'),
+			].join('\n'),
+		);
+		await run('Work');
+		expect(control('Note').value).toBe('a\r\nb');
+		await form.input('Note', 'one\ntwo\r\nthree\rfour');
+		expect(control('Note').value).toBe('one\r\ntwo\r\nthree\r\nfour');
+		expect(await run('Lines')).toEqual(['one', 'two', 'three', 'four']);
+	});
+
+	it('counts a line break as two characters of MaxLength', async () => {
+		const { run, form, control } = await setup(several('.MaxLength = 4\nPanel.Show'));
+		await run('Work');
+		await form.input('Note', 'ab\n');
+		await expect(form.input('Note', 'ab\nc')).rejects.toMatchObject({ number: 380 });
+		expect(control('Note').value).toBe('ab\r\n');
+	});
+
+	it('lets a user edit text whose line feeds make it longer than MaxLength', async () => {
+		const { run, form, control } = await setup(
+			several('.MaxLength = 5\n.Text = "a" & vbLf & "b" & vbLf & "c"\nPanel.Show'),
+		);
+		await run('Work');
+		await form.input('Note', 'a\nb\nd');
+		expect(control('Note').value).toBe('a\r\nb\r\nd');
+	});
+
+	it('reads and sets the properties of the box', async () => {
+		const print = 'Debug.Print .MultiLine; .WordWrap; .EnterKeyBehavior; .TabKeyBehavior';
+		const { run, control } = await setup(
+			work(`With Panel.Note
+${print}
+.MultiLine = True
+.WordWrap = False
+.EnterKeyBehavior = True
+.TabKeyBehavior = True
+${print}
+End With`),
+		);
+		expect(await run('Work')).toEqual(['FalseTrueFalseFalse', 'TrueFalseTrueTrue']);
+		expect(control('Note')).toMatchObject({
+			...{ multiLine: true, wordWrap: false, enterKeyBehavior: true, tabKeyBehavior: true },
+		});
+	});
+});
