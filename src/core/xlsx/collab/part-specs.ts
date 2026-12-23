@@ -29,7 +29,17 @@ import { decodePhonetic, decodeRuns } from './codec';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';
 import { isConditionalRule } from './rule-checks';
-import { clone, every, isBool, isInt, isText, optional } from './setting-checks';
+import {
+	type Checks,
+	clone,
+	every,
+	isBool,
+	isInt,
+	isMarkup,
+	isText,
+	optional,
+	pass,
+} from './setting-checks';
 
 type Reply = NonNullable<Comment['replies']>[number];
 
@@ -213,13 +223,33 @@ export const conditionalSpec: PartSpec<ConditionalFormat> = {
 		isConditionalFormat(raw) ? (clone(raw) as unknown as ConditionalFormat) : undefined,
 };
 
-export const validationSpec: PartSpec<DataValidation> = {
-	encode: (dv) => clone(dv),
-	decode: (raw) =>
-		isRecord(raw) && rangeList(raw.ranges) && isText(raw.type, 32)
-			? (clone(raw) as unknown as DataValidation)
-			: undefined,
+/** What a save reads of a validation. A field of a later build passes. */
+const VALIDATION: Checks = {
+	ranges: rangeList,
+	type: (v) => isText(v, 32),
+	operator: (v) => isText(v, 32),
+	errorStyle: (v) => isText(v, 32),
+	formula1: isText,
+	formula2: isText,
+	allowBlank: isBool,
+	showDropDown: isBool,
+	showErrorMessage: isBool,
+	showInputMessage: isBool,
+	errorTitle: isText,
+	error: isText,
+	promptTitle: isText,
+	prompt: isText,
+	extensionXml: isMarkup,
 };
+function validation(raw: unknown): DataValidation | undefined {
+	const item = isRecord(raw) ? clone(raw) : undefined;
+	return item?.ranges && item.type && pass(item, VALIDATION, 'any')
+		? (item as unknown as DataValidation)
+		: undefined;
+}
+
+// One that peers would refuse stays with the peer it is from.
+export const validationSpec: PartSpec<DataValidation> = { encode: validation, decode: validation };
 
 export const linkSpec: PartSpec<Hyperlink> = {
 	encode: (link) => {

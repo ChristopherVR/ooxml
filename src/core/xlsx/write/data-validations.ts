@@ -4,6 +4,7 @@ import { tokenize } from '../formula/tokenizer';
 import type { DataValidation } from '../model';
 import { VALIDATION_XM } from '../read/data-validations';
 import { writeFormulaText } from '../read/formula-text';
+import { keptElement } from '../read/xml-util';
 import { attrs, escapeText, xstring } from './xml-out';
 
 /** Direct sheet references require the Excel 2010 form; quoted list items do not. */
@@ -48,10 +49,11 @@ export function dataValidationXml(dv: DataValidation, extended: boolean): string
 			? `<dataValidation${values}>${formulas}</dataValidation>`
 			: `<dataValidation${values}/>`;
 	}
-	const doc = parseXml(
-		dv.extensionXml || `<x14:dataValidation xmlns:x14="${NS.x14}" xmlns:xm="${VALIDATION_XM}"/>`,
-	);
-	const node = doc.documentElement;
+	const node =
+		keptElement(dv.extensionXml, 'dataValidation') ??
+		parseXml(`<x14:dataValidation xmlns:x14="${NS.x14}" xmlns:xm="${VALIDATION_XM}"/>`)
+			.documentElement;
+	const doc = node.ownerDocument;
 	for (const [key, value] of Object.entries(validationAttributes(dv))) {
 		if (value === undefined) node.removeAttribute(key);
 		else node.setAttribute(key, typeof value === 'boolean' ? '1' : value);
@@ -80,7 +82,7 @@ export function dataValidationXml(dv: DataValidation, extended: boolean): string
 		node.appendChild(ranges);
 	}
 	ranges.textContent = sqref;
-	return buildXml(doc);
+	return buildXml(node);
 }
 
 export function dataValidationsXml(validations: readonly DataValidation[]): string {

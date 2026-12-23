@@ -3,12 +3,13 @@ import * as Y from 'yjs';
 
 import { LEFT_OUT_MESSAGE, scanUpdate, MIN_BYTES_PER_STRUCT } from '../../collab/index';
 import { putCell } from '../cells';
-import type { ConditionalFormat } from '../model';
+import { dataBarAppearance } from '../layout/data-bar-appearance';
+import type { ConditionalFormat, ConditionalRule } from '../model';
 import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { createWorkbook } from '../workbook';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
-import { conditionalSpec, linkSpec } from './part-specs';
+import { conditionalSpec, linkSpec, validationSpec } from './part-specs';
 import { sharedWorkbook } from './schema';
 import { peer, sync } from './test-support/peers';
 
@@ -46,7 +47,7 @@ describe('conditionalSpec.decode', () => {
 
 	it('refuses a rule of any type without what saving it reads', () => {
 		const style = { fill: { pattern: 'solid', bgColor: { rgb: 'FFFF0000' } } };
-		const bar = (extensionXml: string) => ({
+		const bar = (extensionXml: string | null) => ({
 			type: 'dataBar',
 			min: { type: 'min' },
 			max: { type: 'max' },
@@ -54,7 +55,6 @@ describe('conditionalSpec.decode', () => {
 			extensionId: '{11111111-2222-3333-4444-555555555555}',
 			extensionXml,
 		});
-		const x14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 		const only = (rule: Record<string, unknown>) =>
 			conditionalSpec.decode({ ...format({}), rules: [{ priority: 1, ...rule }] });
 		for (const good of [
@@ -63,7 +63,7 @@ describe('conditionalSpec.decode', () => {
 			{ type: 'colorScale', thresholds: [{ type: 'min' }], colors: [{ theme: 4, tint: -0.5 }] },
 			{ type: 'timePeriod', timePeriod: 'today', style: { font: { bold: true } } },
 			{ type: 'containsBlanks', style: {} },
-			bar(`<x14:cfRule xmlns:x14="${x14}" type="dataBar"/>`),
+			bar('<x14:cfRule type="dataBar"/>'),
 		])
 			expect(only(good)).toBeDefined();
 		for (const bad of [
@@ -78,10 +78,76 @@ describe('conditionalSpec.decode', () => {
 			{ type: 'colorScale', thresholds: [{ type: 'min' }], colors: [null] },
 			{ type: 'timePeriod', timePeriod: 'someday', style },
 			{ type: 'laterType', style },
-			bar('<x14:cfRule'),
-			bar('<other/>'),
+			bar('x'.repeat(65_537)),
+			bar(null),
 		])
 			expect(only(bad as Record<string, unknown>)).toBeUndefined();
+	});
+
+	it('refuses a validation whose fields are not what saving it reads', () => {
+		const ranges = [{ start: { row: 0, col: 0 }, end: { row: 1, col: 0 } }];
+		const list = { ranges, type: 'list', formula1: '"a,b"', showDropDown: true, laterField: 1 };
+		expect(validationSpec.decode(list)).toEqual(list);
+		for (const bad of [
+			{ formula1: 5 },
+			{ formula2: null },
+			{ error: {} },
+			{ promptTitle: ['x'] },
+			{ operator: 1 },
+			{ showErrorMessage: 'no' },
+			{ extensionXml: {} },
+			{ type: undefined },
+			{ ranges: undefined },
+		])
+			expect(validationSpec.decode({ ...list, ...bad })).toBeUndefined();
+	});
+
+	it('saves what an entry says when the markup it keeps cannot be read', async () => {
+		const workbook = createWorkbook();
+		const sheet = workbook.sheets[0]!;
+		const ranges = [{ start: { row: 0, col: 0 }, end: { row: 3, col: 0 } }];
+		for (const [n, kept] of ['<', '<other/>', '<x14:cfRule/>'].entries()) {
+			sheet.conditionalFormats.push({
+				ranges,
+				rules: [
+					{
+						type: 'dataBar',
+						priority: n + 1,
+						min: { type: 'min' },
+						max: { type: 'max' },
+						color: { rgb: 'FF638EC6' },
+						extensionId: `{11111111-2222-3333-4444-55555555555${n}}`,
+						extensionXml: kept,
+					},
+				],
+			});
+			sheet.dataValidations.push({
+				ranges: [{ start: { row: n, col: 3 }, end: { row: n, col: 3 } }],
+				type: 'whole',
+				operator: 'equal',
+				formula1: '7',
+				extensionXml: kept,
+			});
+			sheet.comments.push({
+				address: { row: n, col: 5 },
+				author: 'Ada',
+				text: 'Said',
+				replies: [],
+				date: '2026-01-01T00:00:00Z',
+				threadedXml: kept,
+				threadedPersons: { '{11111111-2222-3333-4444-555555555555}': kept },
+			});
+		}
+		dataBarAppearance(
+			sheet.conditionalFormats[0]!.rules[0] as Extract<ConditionalRule, { type: 'dataBar' }>,
+			workbook,
+		);
+		const again = (await loadXlsx(await saveXlsx(workbook))).sheets[0]!;
+		expect(again.conditionalFormats.map(({ rules }) => rules[0]!.type)).toEqual(
+			Array(3).fill('dataBar'),
+		);
+		expect(again.dataValidations.map(({ formula1 }) => formula1)).toEqual(['7', '7', '7']);
+		expect(again.comments.map(({ text }) => text)).toEqual(['Said', 'Said', 'Said']);
 	});
 
 	it('keeps a rule peers would refuse with the peer it is from', () => {

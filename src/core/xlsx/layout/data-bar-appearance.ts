@@ -1,6 +1,6 @@
-import { NS, first, parseXml, elements } from '../../xml/index';
+import { NS, first, elements } from '../../xml/index';
 import type { ConditionalRule, Workbook } from '../model';
-import { boolAttr } from '../read/xml-util';
+import { boolAttr, keptElement } from '../read/xml-util';
 import { dataBarBaseLengths, dataBarLengths } from '../conditional-extensions';
 import { parseColor } from '../read/style-parts';
 import { resolveColor } from './colors';
@@ -28,9 +28,7 @@ export function dataBarAppearance(
 	workbook: Workbook,
 	calcPrint = false,
 ): BarAppearance {
-	const node = rule.extensionXml
-		? first(parseXml(rule.extensionXml).documentElement, 'dataBar', NS.x14)
-		: undefined;
+	const node = first(keptElement(rule.extensionXml, 'cfRule'), 'dataBar', NS.x14);
 	const color = (name: string, fallback: string) =>
 		resolveColor(
 			node ? parseColor(first(node, name, NS.x14), undefined) : undefined,

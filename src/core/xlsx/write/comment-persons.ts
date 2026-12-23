@@ -1,6 +1,7 @@
 import { stripNonXml } from '../../xml/xml-chars';
 import { stripUnsafeLabel } from '../../text/safe-label';
 import { NS, buildXml, children, first, parseXml, type XmlElement } from '../../xml/index';
+import { keptElement } from '../read/xml-util';
 import { guidFrom } from './comment-ids';
 import { XML_HEADER } from './xml-out';
 
@@ -40,13 +41,8 @@ export class PersonRegistry {
 		for (const [sourceId, xml] of Object.entries(records ?? {})) {
 			const known = this.identities.get(sourceId.toUpperCase());
 			if (known && (this.source || this.retained.has(known))) continue;
-			const node = parseXml(xml).documentElement;
-			if (
-				node.localName !== 'person' ||
-				node.namespaceURI !== NS.tc ||
-				node.getAttribute('id')?.toUpperCase() !== sourceId.toUpperCase()
-			)
-				continue;
+			const node = keptElement(xml, 'person', NS.tc);
+			if (node?.getAttribute('id')?.toUpperCase() !== sourceId.toUpperCase()) continue;
 			const name = node.getAttribute('displayName') ?? '';
 			const id = known ?? node.getAttribute('id')!;
 			this.retained.set(id, xml);

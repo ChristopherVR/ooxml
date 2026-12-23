@@ -1,5 +1,5 @@
 // What the name of a cell range or formula in a workbook can be.
-import { hasNonXml } from '../xml/index';
+import { hasNonXml } from './write/xml-out';
 import { parseAddress } from './address';
 
 /** Defined name attributes the model keeps without interpreting them. */

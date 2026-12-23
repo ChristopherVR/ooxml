@@ -14,6 +14,8 @@ export const encodeEscapes = (text: string): string =>
 // importing the shared one would cost every reader entry a chunk of its own.
 const NON_XML = /[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/gu;
 const stripNonXml = (text: string): string => text.replace(NON_XML, '');
+/** Whether `text` holds a character XML 1.0 cannot carry. */
+export const hasNonXml = (text: string): boolean => stripNonXml(text) !== text;
 
 // One pass over the text decides whether it needs work: markup characters, or a character XML
 // cannot carry (C0 controls, U+FFFE, U+FFFF, surrogates; paired ones are kept by the strip).

@@ -95,6 +95,24 @@ export function selfContainedXml(element: XmlElement): string {
 	return outerXml(clone);
 }
 
+/**
+ * The root of an element kept as text (`extensionXml`, `threadedXml`), or undefined when the text
+ * is not one: a peer of a room can have written anything there, and that must not stop a save.
+ */
+export function keptElement(
+	xml: string | undefined,
+	local: string,
+	ns: string = NS.x14,
+): XmlElement | undefined {
+	if (!xml) return undefined;
+	try {
+		const root = parseXml(xml).documentElement;
+		return root.localName === local && root.namespaceURI === ns ? root : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** All descendant elements named `local` in `ns` (document order). */
 export function descendants(root: XmlElement, local: string, ns: string): XmlElement[] {
 	return Array.from(root.getElementsByTagNameNS(ns, local));

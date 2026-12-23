@@ -4,6 +4,8 @@ import type { Worksheet } from '../model';
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const isText = (v: unknown, max = 32_767): v is string =>
 	typeof v === 'string' && v.length <= max;
+/** Markup kept as text; a reader leaves out what it cannot parse (`read/xml-util.ts`). */
+export const isMarkup = (v: unknown): boolean => isText(v, 65_536);
 export const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 export const isNum = (v: unknown, min = 0, max = 1e9): v is number =>
 	typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;

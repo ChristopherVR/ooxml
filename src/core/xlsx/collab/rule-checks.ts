@@ -1,6 +1,5 @@
 // What a conditional rule of a room has to be: every field that drawing, editing or saving it reads
 // has its type, so one bad rule of a peer cannot stop a save. Fields of a later build pass.
-import { NS, parseXml } from '../../xml/index';
 import { areIconChoices, isIconSet } from '../conditional-icons';
 import { TIME_PERIODS } from '../model';
 import { isRecord } from './schema';
@@ -9,6 +8,7 @@ import {
 	every,
 	isBool,
 	isInt,
+	isMarkup,
 	isNum,
 	isText,
 	oneOf,
@@ -72,17 +72,6 @@ const isThreshold = (v: unknown): boolean =>
 	oneOf('min', 'max', 'num', 'percent', 'percentile', 'formula')(v.type) &&
 	optional(v.value, isFormula);
 
-/** The bar settings of Excel 2010, which each save parses. */
-function isBarExtension(v: unknown): boolean {
-	if (!isText(v, 65_536)) return false;
-	try {
-		const root = parseXml(v).documentElement;
-		return root.localName === 'cfRule' && root.namespaceURI === NS.x14;
-	} catch {
-		return false;
-	}
-}
-
 const FIELDS: Checks = {
 	priority: (v) => isAmount(v) && Number.isInteger(v),
 	stopIfTrue: isBool,
@@ -109,7 +98,7 @@ const FIELDS: Checks = {
 	minLength: isAmount,
 	maxLength: isAmount,
 	extensionId: isShort,
-	extensionXml: isBarExtension,
+	extensionXml: isMarkup,
 	iconSet: isIconSet,
 	reverse: isBool,
 	showValue: isBool,

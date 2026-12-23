@@ -2,6 +2,7 @@ import { decodeXstring } from '../../xml/xstring';
 import { encodeXstring } from '../../xml/xstring';
 import { NS, buildXml, children, first, parseXml, type XmlDocument } from '../../xml/index';
 import type { Comment, CommentMessage } from '../model';
+import { keptElement } from '../read/xml-util';
 import { CommentIds } from './comment-ids';
 import { addCommentMentions, patchCommentMentions } from './comment-mentions';
 import type { PersonRegistry } from './comment-persons';
@@ -32,7 +33,8 @@ export class ThreadedCommentsWriter {
 		this.persons.retain(comment.threadedPersons);
 		const preserve = !comment.regenerateThreadIds;
 		const prepare = (message: CommentMessage, seed: string) => {
-			const source = parseXml(message.threadedXml ?? `<threadedComment xmlns="${NS.tc}"/>`);
+			const kept = keptElement(message.threadedXml, 'threadedComment', NS.tc);
+			const source = kept?.ownerDocument ?? parseXml(`<threadedComment xmlns="${NS.tc}"/>`);
 			const priorId = source.documentElement.getAttribute('id') ?? '';
 			const id = this.ids.claim(priorId, seed, message, preserve);
 			return { message, source, priorId, id };

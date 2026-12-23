@@ -5,7 +5,7 @@ import { formatRange } from './address';
 import { readExtendedConditionalFormula } from './read/conditional';
 import { readFormulaText, writeFormulaText } from './read/formula-text';
 import { parseSqref } from './read/sheet-props';
-import { boolAttr, descendants, selfContainedXml, numAttr } from './read/xml-util';
+import { boolAttr, descendants, keptElement, numAttr, selfContainedXml } from './read/xml-util';
 import { el, escapeText, inlineFragment } from './write/xml-out';
 
 const URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
@@ -305,11 +305,7 @@ export function dataBarLengths(
 	rule: Extract<ConditionalRule, { type: 'dataBar' }>,
 	node?: XmlElement,
 ) {
-	const bar =
-		node ??
-		(rule.extensionXml
-			? first(parseXml(rule.extensionXml).documentElement, 'dataBar', NS.x14)
-			: undefined);
+	const bar = node ?? first(keptElement(rule.extensionXml, 'cfRule'), 'dataBar', NS.x14);
 	return {
 		minLength: rule.minLength ?? numAttr(bar, 'minLength') ?? 10,
 		maxLength: rule.maxLength ?? numAttr(bar, 'maxLength') ?? 90,
@@ -321,10 +317,10 @@ export function rewriteConditionalExtension(
 	rule: Extract<ConditionalRule, { type: 'dataBar' }>,
 	rewrite: (formula: string) => string,
 ): void {
-	if (!rule.extensionXml) return;
-	const doc = parseXml(rule.extensionXml);
+	const root = keptElement(rule.extensionXml, 'cfRule');
+	if (!root) return;
 	let changed = false;
-	for (const formula of descendants(doc.documentElement, 'f', NS.xm)) {
+	for (const formula of descendants(root, 'f', NS.xm)) {
 		const before = formula.textContent ?? '';
 		const next = rewrite(before);
 		if (before !== next) {
@@ -332,7 +328,7 @@ export function rewriteConditionalExtension(
 			changed = true;
 		}
 	}
-	if (changed) rule.extensionXml = buildXml(doc);
+	if (changed) rule.extensionXml = buildXml(root);
 }
 
 /**
@@ -357,11 +353,12 @@ export function conditionalExtensionsXml(
 	let collection = first(ext, 'conditionalFormattings', NS.x14);
 	for (const format of formats)
 		for (const rule of format.rules) {
-			const icons = rule.type === 'iconSet' && isX14IconRule(rule) && iconRuleXml(rule);
-			const bar =
-				rule.type === 'dataBar' && rule.extensionXml && rule.extensionId ? rule : undefined;
-			const xml = icons || bar?.extensionXml;
-			if (!xml || !format.ranges.length) continue;
+			const bar = rule.type === 'dataBar' && rule.extensionId ? rule : undefined;
+			const root =
+				rule.type === 'iconSet' && isX14IconRule(rule)
+					? parseXml(iconRuleXml(rule)).documentElement
+					: keptElement(bar?.extensionXml, 'cfRule');
+			if (!root || !format.ranges.length) continue;
 			if (!ext) {
 				ext = doc.createElementNS(NS.x, 'ext');
 				ext.setAttribute('uri', URI);
@@ -373,7 +370,7 @@ export function conditionalExtensionsXml(
 			}
 			const group = doc.createElementNS(NS.x14, 'x14:conditionalFormatting');
 			if (rule.pivot !== undefined) group.setAttribute('pivot', '1');
-			const node = doc.importNode(parseXml(xml).documentElement, true);
+			const node = doc.importNode(root, true);
 			if (bar) {
 				writeSettings(node, bar);
 				node.setAttribute('id', bar.extensionId!);

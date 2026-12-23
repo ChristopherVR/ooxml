@@ -90,7 +90,7 @@ export const cases: readonly SecurityCase[] = [
 		},
 	},
 	{
-		name: 'a conditional rule a room peer wrote never stops a save',
+		name: 'a rule, validation or comment a room peer wrote never stops a save',
 		// Each of these threw while the workbook was written, for everybody and every save after.
 		limits: { ms: 5_000, heapMb: 256 },
 		async run() {
@@ -112,22 +112,42 @@ export const cases: readonly SecurityCase[] = [
 				{ type: 'dataBar', min: {}, max: {}, color: {}, extensionId: 'x', extensionXml: '<' },
 				{ type: 'expression', formula: '1', style: { numFmt: null } },
 				{ type: 'expression', formula: '1', style: {} },
+				{
+					type: 'dataBar',
+					min: { type: 'min' },
+					max: { type: 'max' },
+					color: { rgb: 'FF000000' },
+					extensionId: 'x',
+					extensionXml: '<',
+				},
+			];
+			const area = [{ start: cell, end: cell }];
+			const validations = [
+				{ ranges: area, type: 'list', formula1: 1 },
+				{ ranges: area, type: 'whole', formula1: '1', extensionXml: '<' },
 			];
 			doc.transact(() => {
 				for (const [i, rule] of rules.entries())
 					parts.cf.set(`${sheet}/x${i}`, {
 						i,
-						d: { ranges: [{ start: cell, end: cell }], rules: [{ priority: 1, ...rule }] },
+						d: { ranges: area, rules: [{ priority: 1, ...rule }] },
 					});
+				for (const [i, d] of validations.entries()) parts.dv.set(`${sheet}/x${i}`, { i, d });
+				parts.comments.set(`${sheet}/A1`, {
+					i: 0,
+					d: { a: 'A1', author: 'a', text: 't', threaded: true, threadedXml: '<' },
+				});
 			});
 			const bytes = await saveXlsx(edit.workbook);
 			return {
 				leftOut: leftOut.length,
 				rules: edit.workbook.sheets[0]?.conditionalFormats.length,
+				validations: edit.workbook.sheets[0]?.dataValidations.length,
+				comments: edit.workbook.sheets[0]?.comments.length,
 				saved: bytes.byteLength > 0,
 			};
 		},
-		expected: { leftOut: 6, rules: 1, saved: true },
+		expected: { leftOut: 7, rules: 2, validations: 1, comments: 1, saved: true },
 	},
 	{
 		name: 'slicers of one name in a room are bounded for the workbook and named in one pass',

@@ -1,5 +1,5 @@
 // What the entry of a slicer or timeline in a room has to be before this peer draws it.
-import { hasNonXml } from '../../xml/index';
+import { hasNonXml } from '../write/xml-out';
 import type { DrawingAnchor, SlicerFrameObject } from '../model';
 import { isNameText } from '../name-text';
 import { isRecord } from './schema';

@@ -1,6 +1,7 @@
-import { NS, children, first, parseXml } from '../../xml/index';
+import { NS, children, first } from '../../xml/index';
 import { formatAddress } from '../address';
 import type { CommentMessage, Workbook } from '../model';
+import { keptElement } from '../read/xml-util';
 
 /** A deterministic GUID-shaped id (`{XXXXXXXX-XXXX-...}`) from a seed string. */
 export function guidFrom(seed: string): string {
@@ -35,8 +36,8 @@ export class CommentIds {
 				for (const comment of sheet.comments)
 					for (const message of [comment, ...(comment.replies ?? [])]) {
 						if (comment.regenerateThreadIds) continue;
-						if (!message.threadedXml) continue;
-						const node = parseXml(message.threadedXml).documentElement;
+						const node = keptElement(message.threadedXml, 'threadedComment', NS.tc);
+						if (!node) continue;
 						if ((node.getAttribute('ref') === formatAddress(comment.address)) !== matching)
 							continue;
 						this.reserve(node.getAttribute('id') ?? '', message);
