@@ -2,6 +2,7 @@ import { isStencilMasterChange } from './edit-change-shape-commands';
 import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
 import { fail } from './package-common';
 import { visioBuiltInMaster } from './stencil-masters';
+import { snapshotStencilSource, type VisioStencilSource } from './stencil-source';
 
 /**
  * Drop a master of a built-in stencil (Basic Shapes, Basic Flowchart Shapes, Arrow Shapes...) on
@@ -19,10 +20,10 @@ export interface VisioStencilMasterDropEdit {
 	/** A built-in master id, or the master's ID inside `stencil` when that is given. */
 	master: string;
 	/**
-	 * The bytes of an opened stencil file (.vssx, .vstx or a drawing) the master comes from: the
-	 * master is copied from it into the drawing's masters part the first time.
+	 * The stencil file the master comes from: the master is copied from it into the drawing's
+	 * masters part the first time.
 	 */
-	stencil?: Uint8Array;
+	stencil?: VisioStencilSource;
 	x: number;
 	y: number;
 }
@@ -46,9 +47,8 @@ export function snapshotStencilMasterDrop(
 		fail('INVALID_EDIT', 'Invalid edit target.');
 	if (typeof edit.shapeId !== 'string' || !ID.test(edit.shapeId) || Number(edit.shapeId) > 2 ** 31)
 		fail('INVALID_EDIT', 'Invalid edit shape target.');
-	if (edit.stencil !== undefined) {
-		if (!(edit.stencil instanceof Uint8Array) || !edit.stencil.length)
-			fail('INVALID_EDIT', 'The stencil must be package bytes.');
+	const stencil = edit.stencil === undefined ? undefined : snapshotStencilSource(edit.stencil);
+	if (stencil) {
 		if (typeof edit.master !== 'string' || !MASTER_ID.test(edit.master))
 			fail('INVALID_EDIT', 'The stencil has no such master.');
 	} else if (typeof edit.master !== 'string' || !visioBuiltInMaster(edit.master))
@@ -61,7 +61,7 @@ export function snapshotStencilMasterDrop(
 		pageId: edit.pageId,
 		shapeId: edit.shapeId,
 		master: edit.master,
-		...(edit.stencil ? { stencil: edit.stencil.slice() } : {}),
+		...(stencil ? { stencil } : {}),
 		x: edit.x,
 		y: edit.y,
 	};

@@ -3,6 +3,7 @@ import {
 	createVsdx,
 	editVsdx,
 	parseVsdx,
+	readVisioStencil,
 	type VisioDocument,
 	type VisioEdit,
 	type VisioPage,
@@ -15,7 +16,9 @@ import {
 	visioOrgHierarchy,
 	visioOrgText,
 } from './org-chart';
+import { orgStencilBytes } from '../org-chart-stencil-data';
 import {
+	ORG_STENCIL_MASTER_IDS,
 	visioOrgAddPosition,
 	visioOrgDeletePosition,
 	visioOrgDropPosition,
@@ -43,16 +46,29 @@ const byName = (page: VisioPage, name: RegExp) => page.shapes.filter((s) => name
 const T = (index: number) => String(1 + index * 16);
 
 describe('org chart', () => {
-	it('gives each planned drop its own copy of the stencil bytes', () => {
-		const stencil = () => {
-			const drop = visioOrgDropPosition('0', '1', 'Executive Belt', { x: 5.5, y: 7 });
-			if (drop.type !== 'drop-stencil-master' || !drop.stencil)
-				throw new Error('Expected a stencil drop');
-			return drop.stencil;
-		};
-		const first = stencil();
-		first[0] = 0;
-		expect(Array.from(stencil().subarray(0, 4))).toEqual([0x50, 0x4b, 3, 4]);
+	it('names the org chart stencil in a planned drop instead of carrying its bytes', async () => {
+		expect(visioOrgDropPosition('0', '1', 'Executive Belt', { x: 5.5, y: 7 })).toEqual({
+			type: 'drop-stencil-master',
+			pageId: '0',
+			shapeId: '1',
+			master: '2',
+			stencil: 'org-chart',
+			x: 5.5,
+			y: 7,
+		});
+		// The IDs the edits use are the ones the shipped stencil gives these masters.
+		const { masters } = await readVisioStencil(orgStencilBytes());
+		expect(Object.fromEntries(masters.map((master) => [master.name, master.id]))).toEqual(
+			ORG_STENCIL_MASTER_IDS,
+		);
+	});
+	it('refuses a stencil that is neither package bytes nor one this package ships', async () => {
+		const drop = visioOrgDropPosition('0', '1', 'Position Belt', { x: 2, y: 2 });
+		const bytes = await createVsdx();
+		for (const stencil of ['basic', 'constructor', '', new Uint8Array()])
+			await expect(
+				editVsdx(bytes, [{ ...drop, stencil } as unknown as VisioEdit]),
+			).rejects.toMatchObject({ code: 'INVALID_EDIT' });
 	});
 
 	it('writes the template as instances of Visio org chart masters with their Shape Data', async () => {

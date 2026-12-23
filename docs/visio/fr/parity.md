@@ -607,7 +607,7 @@ enregistre et rouvre les paramètres.
 - **Masters.** Une position est une instance du master Executive Belt, Manager Belt, Position Belt ou
   Assistant Belt de Visio et une ligne hiérarchique une instance du connecteur Dynamic du stencil
   Organization Chart. Les cinq masters (avec leurs styles et l'espace réservé à la photo) sont copiés depuis
-  ORGCH_M.VSTX dans `ui/org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) et ajoutés aux
+  ORGCH_M.VSTX dans `org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) et ajoutés aux
   masters du dessin lors du premier dépôt, en conservant chaque UniqueID et BaseID, si bien que le stencil du document
   les liste comme le fait Visio. Lu par COM : Visio 16 a ouvert le modèle, un organigramme avec un
   assistant et un subordonné ajoutés, un autre avec une position supprimée et un import de douze personnes, a listé

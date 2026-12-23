@@ -668,7 +668,7 @@ speichert die Einstellungen und öffnet sie erneut.
 - **Master.** Eine Position ist eine Instanz des Masters Executive Belt, Manager Belt, Position Belt
   oder Assistant Belt von Visio, und eine Berichtslinie eine Instanz des dynamischen Verbinders der
   Schablone Organization Chart. Die fünf Master (mit ihren Formatvorlagen und dem Fotoplatzhalter) werden
-  aus ORGCH_M.VSTX nach `ui/org-chart-stencil-data.ts` kopiert
+  aus ORGCH_M.VSTX nach `org-chart-stencil-data.ts` kopiert
   (`scripts/office/visio/gen-visio-org-stencil.mjs`) und beim ersten Ablegen den Mastern der Zeichnung
   hinzugefügt, wobei jede UniqueID und BaseID erhalten bleibt, sodass die Dokumentschablone sie wie
   die von Visio auflistet. Über COM gelesen: Visio 16 öffnete die Vorlage, ein Diagramm mit hinzugefügtem

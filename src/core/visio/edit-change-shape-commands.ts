@@ -1,5 +1,6 @@
 import { fail } from './package-common';
 import { isVisioBasicShape, type VisioBasicShape } from './basic-shapes';
+import { snapshotStencilSource, type VisioStencilSource } from './stencil-source';
 
 /** A Basic Shapes outline, or the native Ellipse row (`circle` keeps the shape's own size). */
 export type VisioChangeShapeTarget = VisioBasicShape | 'ellipse' | 'circle';
@@ -15,13 +16,13 @@ export type VisioChangeShapeEdit =
 	| { type: 'change-shape'; pageId: string; shapeId: string; shape: VisioChangeShapeTarget }
 	| { type: 'change-shape'; pageId: string; shapeId: string; masterId: string }
 	| VisioStencilMasterChangeEdit;
-/** Take a master of an opened stencil file. The master's ID is the one it has in that file. */
+/** Take a master of a stencil file. The master's ID is the one it has in that file. */
 export interface VisioStencilMasterChangeEdit {
 	type: 'change-shape';
 	pageId: string;
 	shapeId: string;
 	master: string;
-	stencil: Uint8Array;
+	stencil: VisioStencilSource;
 }
 export const isStencilMasterChange = (edit: {
 	type: string;
@@ -41,8 +42,7 @@ export function snapshotChangeShape(edit: VisioChangeShapeEdit): VisioChangeShap
 	if (isStencilMasterChange(edit)) {
 		if (typeof edit.master !== 'string' || !/^\d{1,10}$/.test(edit.master))
 			fail('INVALID_EDIT', 'The stencil has no such master.');
-		if (!(edit.stencil instanceof Uint8Array) || !edit.stencil.length)
-			fail('INVALID_EDIT', 'The stencil must be package bytes.');
+		const stencil = snapshotStencilSource(edit.stencil);
 		if ('shape' in edit || 'masterId' in edit)
 			fail('INVALID_EDIT', 'Change Shape takes an outline or a master.');
 		return {
@@ -50,7 +50,7 @@ export function snapshotChangeShape(edit: VisioChangeShapeEdit): VisioChangeShap
 			pageId: edit.pageId,
 			shapeId: edit.shapeId,
 			master: edit.master,
-			stencil: edit.stencil.slice(),
+			stencil,
 		};
 	}
 	if ('masterId' in edit) {

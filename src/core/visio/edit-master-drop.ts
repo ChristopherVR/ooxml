@@ -6,6 +6,8 @@ import { importStencilMaster } from './edit-stencil-import';
 import { isStencilMasterChange } from './edit-change-shape-commands';
 import { isVisioMasterDrop } from './edit-master-drop-commands';
 import { isVisioPageEdit } from './edit-commands';
+import { loadModule } from './load-module';
+import type { VisioStencilSource } from './stencil-source';
 import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
 import type { EditVsdxOptions, EditVsdxResult, VisioEdit } from './edit';
 
@@ -31,6 +33,10 @@ export async function editVsdxMasterDrops(
 ): Promise<EditVsdxResult> {
 	const limits = { ...DEFAULTS, ...options.limits };
 	const maxOutput = options.maxOutputBytes ?? limits.maxInputBytes;
+	// Loaded before the clock starts, so a slow download does not count as slow work.
+	const orgStencil = commands.some((edit) => 'stencil' in edit && edit.stencil === 'org-chart')
+		? (await loadModule(() => import('./org-chart-stencil-data'))).orgStencilBytes()
+		: undefined;
 	const deadline = Date.now() + limits.maxRuntimeMs;
 	const check = () => {
 		if (Date.now() >= deadline) fail('LIMIT_RUNTIME', 'Visio edit deadline exceeded.');
@@ -49,10 +55,10 @@ export async function editVsdxMasterDrops(
 	// first: a page with glued connectors cannot be resized.
 	const pageEdits = commands.filter(isVisioPageEdit);
 	if (pageEdits.length) keep(await apply(bytes, pageEdits));
-	const fromStencil = async (stencil: Uint8Array, master: string): Promise<string> => {
+	const fromStencil = async (stencil: VisioStencilSource, master: string): Promise<string> => {
 		const ensured = await importStencilMaster(
 			bytes,
-			stencil,
+			stencil === 'org-chart' ? orgStencil! : stencil,
 			master,
 			limits,
 			maxOutput,

@@ -2,7 +2,6 @@ import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
 import { visioShapePageBounds } from './diagram-parts';
 import { layoutOrgPage } from './org-chart-layout';
-import { ORG_STENCIL_MASTER_IDS, orgStencilBytes } from './org-chart-stencil-data';
 import {
 	visioIsOrgAssistant,
 	visioOrgDataEdits,
@@ -13,6 +12,14 @@ import {
 
 /** The org chart masters of Visio's Organization Chart stencil that a position can be. */
 export type VisioOrgMaster = 'Executive Belt' | 'Manager Belt' | 'Position Belt' | 'Assistant Belt';
+/** The IDs these masters and the reporting line's have in that stencil (`org-chart-stencil-data.ts`). */
+export const ORG_STENCIL_MASTER_IDS = {
+	'Executive Belt': '2',
+	'Manager Belt': '4',
+	'Position Belt': '5',
+	'Assistant Belt': '6',
+	'Dynamic connector': '15',
+} as const;
 export type VisioOrgAddKind = 'subordinate' | 'peer' | 'assistant';
 
 /** Every Belt master is this large, in drawing inches (the master's User.Width and Height). */
@@ -76,7 +83,7 @@ export function visioOrgDropPosition(
 		pageId,
 		shapeId,
 		master: ORG_STENCIL_MASTER_IDS[master],
-		stencil: orgStencilBytes(),
+		stencil: 'org-chart',
 		x: at.x,
 		y: at.y,
 	};
@@ -106,7 +113,7 @@ export function visioOrgReportingLine(
 			pageId,
 			shapeId: lineId,
 			master: ORG_STENCIL_MASTER_IDS['Dynamic connector'],
-			stencil: orgStencilBytes(),
+			stencil: 'org-chart',
 			x: between.x,
 			y: between.y,
 		},
@@ -142,7 +149,7 @@ const becomes = (pageId: string, shapeId: string, master: VisioOrgMaster): Visio
 	pageId,
 	shapeId,
 	master: ORG_STENCIL_MASTER_IDS[master],
-	stencil: orgStencilBytes(),
+	stencil: 'org-chart',
 });
 
 const masterOf = (shape: VisioShape): VisioOrgMaster => {

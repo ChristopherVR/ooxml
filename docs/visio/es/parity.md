@@ -605,7 +605,7 @@ guarda y vuelve a abrir los ajustes.
 
 - **Maestros.** Una posición es una instancia del maestro Executive Belt, Manager Belt, Position Belt o
   Assistant Belt de Visio, y una línea de dependencia es una instancia del conector Dynamic de la plantilla Organization Chart. Los cinco maestros (con sus estilos y el marcador de posición de foto) se copian
-  de ORGCH_M.VSTX a `ui/org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) y se añaden a
+  de ORGCH_M.VSTX a `org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) y se añaden a
   los maestros del dibujo en la primera suelta, conservando cada UniqueID y BaseID, de modo que la plantilla del documento
   los lista como lo hace Visio. Leído mediante COM: Visio 16 abrió la plantilla, un organigrama con un
   asistente y un subordinado añadidos, uno con una posición eliminada y una importación de doce personas, listó

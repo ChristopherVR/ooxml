@@ -38,6 +38,7 @@ export { parseVsdx, getVisioPageLayers, type ParseVsdxOptions } from './parser';
 export { visioBackgroundFieldShapes, type VisioForegroundPage } from './background-fields';
 export type { VisioDocumentCache } from './document-level';
 export { readVisioStencil, type VisioStencilFile } from './stencil-file';
+export type { VisioStencilSource } from './stencil-source';
 export {
 	visioPrintTileCount,
 	VISIO_PRINT_COUNT_LIMITS,

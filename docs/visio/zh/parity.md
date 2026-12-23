@@ -586,7 +586,7 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
 - **母版。** 职位是 Visio 的 Executive Belt、Manager Belt、Position Belt 或
   Assistant Belt 母版的实例，汇报线是 Organization Chart 模具的 Dynamic
   connector 的实例。这五个母版（连同其样式和照片占位符）从
-  ORGCH_M.VSTX 复制到 `ui/org-chart-stencil-data.ts`（`scripts/office/visio/gen-visio-org-stencil.mjs`），并在首次放置时
+  ORGCH_M.VSTX 复制到 `org-chart-stencil-data.ts`（`scripts/office/visio/gen-visio-org-stencil.mjs`），并在首次放置时
   加入图纸的母版，保留每个 UniqueID 和 BaseID，因此文档模具
   会像 Visio 那样列出它们。通过 COM 读取：Visio 16 打开了模板、添加了
   助理和下属的图表、删除了一个职位的图表以及十二人导入的图表，

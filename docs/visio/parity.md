@@ -1000,7 +1000,7 @@ test saves and reopens the settings.
 - **Masters.** A position is an instance of Visio's Executive Belt, Manager Belt, Position Belt or
   Assistant Belt master and a reporting line an instance of the Organization Chart stencil's Dynamic
   connector. The five masters (with their styles and the photo placeholder) are copied from
-  ORGCH_M.VSTX into `ui/org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) and added to
+  ORGCH_M.VSTX into `org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) and added to
   the drawing's masters on the first drop, keeping each UniqueID and BaseID, so the document stencil
   lists them as Visio's does. Read through COM: Visio 16 opened the template, a chart with an
   assistant and a subordinate added, one with a position deleted and a twelve person import, listed
