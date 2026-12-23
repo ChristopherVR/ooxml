@@ -285,14 +285,6 @@ export const PIVOT_STRINGS: Translations = {
 		'値が行にある場合、小計はグループの下に表示されます。',
 		'값이 행에 있으면 부분합이 그룹 아래에 표시됩니다.',
 	],
-	'Multiple value fields use Values on columns.': [
-		'Plusieurs champs de valeur utilisent les valeurs en colonnes.',
-		'Mehrere Wertfelder verwenden Werte in Spalten.',
-		'Varios campos de valor usan Valores en columnas.',
-		'多个值字段的值位于列轴上。',
-		'値フィールドが複数ある場合、値は列に配置されます。',
-		'값 필드가 여러 개이면 값이 열에 표시됩니다.',
-	],
 	'Add Value Field': [
 		'Ajouter un champ de valeur',
 		'Wertfeld hinzufügen',
@@ -324,14 +316,6 @@ export const PIVOT_STRINGS: Translations = {
 		'值标题：',
 		'値のキャプション:',
 		'값 캡션:',
-	],
-	'Multiple value fields use tabular layout with Values on columns.': [
-		'Plusieurs champs de valeur utilisent la forme tabulaire avec les valeurs en colonnes.',
-		'Mehrere Wertfelder verwenden das Tabellenformat mit Werten in Spalten.',
-		'Varios campos de valor usan el formato tabular con Valores en columnas.',
-		'多个值字段使用表格布局，值位于列轴上。',
-		'値フィールドが複数ある場合は、値を列に配置した表形式のレイアウトを使用します。',
-		'값 필드가 여러 개이면 값이 열에 있는 테이블 형식 레이아웃을 사용합니다.',
 	],
 	'Compact Form': [
 		'Forme compacte',

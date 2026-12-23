@@ -74,14 +74,6 @@ export const RIBBON_AUTHORING_STRINGS: Translations = {
 		'オブジェクトを許可する編集可能なシートが必要です。',
 		'개체를 허용하는 편집 가능한 시트가 필요합니다.',
 	],
-	'Grouping pictures, mixed drawings and nested drawing groups': [
-		'Groupement des images, des dessins mixtes et des groupes de dessins imbriqués',
-		'Gruppierung von Bildern, gemischten Zeichnungen und verschachtelten Zeichnungsgruppen',
-		'Agrupación de imágenes, dibujos mixtos y grupos de dibujo anidados',
-		'图片、混合绘图和嵌套绘图组的组合',
-		'図、混在する描画オブジェクト、入れ子の描画グループのグループ化',
-		'그림, 혼합 그리기 개체 및 중첩된 그리기 그룹의 그룹화',
-	],
 	Shapes: ['Formes', 'Formen', 'Formas', '形状', '図形', '도형'],
 	'Text Box': [
 		'Zone de texte',

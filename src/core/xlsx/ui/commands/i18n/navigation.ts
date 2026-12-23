@@ -151,15 +151,6 @@ export const NAVIGATION_STRINGS: Translations = {
 		'スパークライン (作成、書式設定、クリア)',
 		'스파크라인(만들기, 서식 지정, 지우기)',
 	],
-	'Worksheet-range PivotTables (up to two row fields and sixteen values, one optional column field and one cached report filter)':
-		[
-			'Tableaux croisés dynamiques de plages (jusqu’à deux champs de ligne et seize valeurs, un champ de colonne facultatif et un filtre de rapport mis en cache)',
-			'PivotTables aus Arbeitsblattbereichen (bis zu zwei Zeilenfelder und sechzehn Werte, ein optionales Spaltenfeld und ein zwischengespeicherter Berichtsfilter)',
-			'Tablas dinámicas de rangos (hasta dos campos de fila y dieciséis valores, un campo de columna opcional y un filtro de informe en caché)',
-			'工作表区域数据透视表（最多两个行字段和十六个值字段、一个可选列字段和一个缓存报表筛选器）',
-			'ワークシート範囲のピボットテーブル (行フィールド 2 個と値 16 個まで、省略可能な列フィールド 1 個とキャッシュされたレポート フィルター 1 個)',
-			'워크시트 범위 피벗 테이블(행 필드 최대 2개, 값 최대 16개, 선택적 열 필드 1개, 캐시된 보고서 필터 1개)',
-		],
 	'Unmodeled PivotTable layouts, grouping, slicers and external data sources (preserved)': [
 		'Dispositions non prises en charge, regroupements, segments et sources externes de tableaux croisés dynamiques (conservés)',
 		'Nicht modellierte PivotTable-Layouts, Gruppierung, Datenschnitte und externe Datenquellen (erhalten)',
@@ -817,22 +808,6 @@ export const NAVIGATION_STRINGS: Translations = {
 		'ウィンドウ枠の固定',
 		'틀 고정',
 	],
-	'Pivot tables (kept in the file but not shown)': [
-		'Tableaux croisés dynamiques (conservés dans le fichier mais non affichés)',
-		'PivotTables (in der Datei erhalten, aber nicht angezeigt)',
-		'Tablas dinámicas (se conservan en el archivo, pero no se muestran)',
-		'数据透视表(保留在文件中但不显示)',
-		'ピボットテーブル (ファイルに保持されますが表示されません)',
-		'피벗 테이블(파일에 유지되지만 표시되지 않음)',
-	],
-	'Creating or editing sparklines (existing ones are shown)': [
-		'Création ou modification de graphiques sparkline (ceux existants sont affichés)',
-		'Sparklines erstellen oder bearbeiten (vorhandene werden angezeigt)',
-		'Crear o editar minigráficos (los existentes se muestran)',
-		'创建或编辑迷你图(现有迷你图会显示)',
-		'スパークラインの作成と編集 (既存のものは表示されます)',
-		'스파크라인 만들기 또는 편집(기존 스파크라인은 표시됨)',
-	],
 	'Show Formulas': [
 		'Afficher les formules',
 		'Formeln anzeigen',
@@ -971,14 +946,6 @@ export const NAVIGATION_STRINGS: Translations = {
 		'解决和重新打开批注',
 		'コメントの解決と再開',
 		'메모 해결 및 다시 열기',
-	],
-	'Macros (VBA is kept in the file but never run)': [
-		'Macros (le code VBA est conservé dans le fichier mais jamais exécuté)',
-		'Makros (VBA bleibt in der Datei erhalten, wird aber nie ausgeführt)',
-		'Macros (el código VBA se conserva en el archivo, pero nunca se ejecuta)',
-		'宏(VBA 保留在文件中，但从不运行)',
-		'マクロ (VBA はファイルに保持されますが実行されません)',
-		'매크로(VBA는 파일에 유지되지만 실행되지 않음)',
 	],
 	'Changing the workbook theme': [
 		'Modification du thème du classeur',

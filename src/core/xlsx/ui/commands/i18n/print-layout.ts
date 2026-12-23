@@ -50,14 +50,6 @@ export const PRINT_LAYOUT_STRINGS: Translations = {
 		'プレビューでは描画オブジェクトは表示されません。',
 		'미리 보기에서는 그리기 개체를 표시하지 않습니다.',
 	],
-	'Unsupported header or footer formatting and image fields are preserved but not rendered.': [
-		'Les formats et champs d’image non pris en charge des en-têtes et pieds sont conservés mais non rendus.',
-		'Nicht unterstützte Formatierungen und Bildfelder in Kopf- und Fußzeilen bleiben erhalten, werden aber nicht dargestellt.',
-		'Se conservan los formatos y campos de imagen no compatibles del encabezado y pie, pero no se muestran.',
-		'保留不支持的页眉和页脚格式及图像字段，但不显示。',
-		'サポートされていないヘッダーまたはフッターの書式と画像フィールドは保持されますが、表示されません。',
-		'지원되지 않는 머리글이나 바닥글 서식과 이미지 필드는 유지되지만 표시되지 않습니다.',
-	],
 	'Merged print ranges are too large.': [
 		'Les plages fusionnées à imprimer sont trop grandes.',
 		'Die verbundenen Druckbereiche sind zu groß.',
@@ -114,14 +106,6 @@ export const PRINT_LAYOUT_STRINGS: Translations = {
 		'{page}/{count} ページ',
 		'{count}페이지 중 {page}페이지',
 	],
-	'Repeated print titles are preserved but not rendered in preview.': [
-		'Les titres d’impression répétés sont conservés mais non rendus dans l’aperçu.',
-		'Wiederholte Drucktitel bleiben erhalten, werden aber in der Vorschau nicht dargestellt.',
-		'Se conservan los títulos repetidos, pero no se muestran en la vista previa.',
-		'保留重复打印标题，但不在预览中显示。',
-		'繰り返し印刷タイトルは保持されますが、プレビューには表示されません。',
-		'반복 인쇄 제목은 유지되지만 미리 보기에 표시되지 않습니다.',
-	],
 	'Merged cells crossing pages are rendered separately on each page.': [
 		'Les cellules fusionnées sur plusieurs pages sont rendues séparément sur chaque page.',
 		'Seitenübergreifende verbundene Zellen werden auf jeder Seite getrennt dargestellt.',
@@ -130,15 +114,6 @@ export const PRINT_LAYOUT_STRINGS: Translations = {
 		'ページをまたぐ結合セルは、ページごとに個別に表示されます。',
 		'페이지를 넘어가는 병합 셀은 각 페이지에 따로 표시됩니다.',
 	],
-	'Browser printing uses paper size, margins, scaling and manual page breaks. Drawings, headers, footers and repeated titles are not rendered.':
-		[
-			'L’impression du navigateur utilise le format du papier, les marges, l’échelle et les sauts manuels. Les dessins, en-têtes, pieds de page et titres répétés ne sont pas rendus.',
-			'Der Browserdruck verwendet Papierformat, Ränder, Skalierung und manuelle Seitenumbrüche. Zeichnungen, Kopf- und Fußzeilen sowie wiederholte Titel werden nicht dargestellt.',
-			'La impresión del navegador usa tamaño de papel, márgenes, escala y saltos manuales. No muestra dibujos, encabezados, pies ni títulos repetidos.',
-			'浏览器打印使用纸张尺寸、边距、缩放和手动分页符。不显示绘图、页眉、页脚或重复标题。',
-			'ブラウザーでの印刷では、用紙サイズ、余白、拡大縮小、手動改ページが使用されます。描画オブジェクト、ヘッダー、フッター、繰り返しタイトルは表示されません。',
-			'브라우저 인쇄는 용지 크기, 여백, 배율, 수동 페이지 나누기를 사용합니다. 그리기 개체, 머리글, 바닥글, 반복 제목은 표시되지 않습니다.',
-		],
 	'Print Preview': [
 		'Aperçu avant impression',
 		'Druckvorschau',
@@ -211,14 +186,6 @@ export const PRINT_LAYOUT_STRINGS: Translations = {
 		'调整为指定页数时忽略手动分页符。',
 		'指定ページ数に合わせると、手動改ページは無視されます。',
 		'페이지에 맞춤을 사용하면 수동 페이지 나누기가 무시됩니다.',
-	],
-	'Preview does not render drawings, headers or footers.': [
-		'L’aperçu ne rend pas les dessins, en-têtes ou pieds de page.',
-		'Die Vorschau stellt Zeichnungen, Kopf- und Fußzeilen nicht dar.',
-		'La vista previa no muestra dibujos, encabezados ni pies de página.',
-		'预览不显示绘图、页眉或页脚。',
-		'プレビューでは描画オブジェクト、ヘッダー、フッターは表示されません。',
-		'미리 보기에서는 그리기 개체, 머리글, 바닥글을 표시하지 않습니다.',
 	],
 	'This paper size is not supported in preview; Letter is used.': [
 		'Ce format n’est pas pris en charge dans l’aperçu ; Letter est utilisé.',

@@ -710,14 +710,6 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 		'このボタンに登録されたマクロは使用できません。',
 		'이 단추에 지정된 매크로를 사용할 수 없습니다.',
 	],
-	'This workbook has macros. They are kept when you save but never run or listed here.': [
-		'Ce classeur contient des macros. Elles sont conservées à l’enregistrement, mais jamais exécutées ni listées ici.',
-		'Diese Arbeitsmappe enthält Makros. Sie bleiben beim Speichern erhalten, werden hier aber weder ausgeführt noch aufgelistet.',
-		'Este libro tiene macros. Se conservan al guardar, pero nunca se ejecutan ni se enumeran aquí.',
-		'此工作簿包含宏。保存时会保留，但此处不会运行或列出。',
-		'このブックにはマクロがあります。保存時に保持されますが、ここで実行されたり一覧表示されたりすることはありません。',
-		'이 통합 문서에는 매크로가 있습니다. 저장할 때 유지되지만 여기에서는 실행되거나 나열되지 않습니다.',
-	],
 	'This workbook has no macros.': [
 		'Ce classeur ne contient aucune macro.',
 		'Diese Arbeitsmappe enthält keine Makros.',
@@ -751,14 +743,6 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 		'通过宿主提供的服务实现拼写检查、同义词库和翻译',
 		'ホストが提供するプロバイダーによるスペル チェック、類義語辞典、翻訳',
 		'호스트가 제공하는 공급자를 통한 맞춤법 검사, 동의어 사전, 번역',
-	],
-	'Macros (VBA is kept in the file but never run or listed)': [
-		'Macros (VBA est conservé dans le fichier mais jamais exécuté ni listé)',
-		'Makros (VBA bleibt in der Datei erhalten, wird aber weder ausgeführt noch aufgelistet)',
-		'Macros (VBA se conserva en el archivo, pero nunca se ejecuta ni se enumera)',
-		'宏（VBA 保留在文件中，但从不运行或列出）',
-		'マクロ (VBA はファイルに保持されますが、実行も一覧表示もされません)',
-		'매크로(VBA는 파일에 유지되지만 실행되거나 나열되지 않음)',
 	],
 	'Saving or sharing the further windows of a workbook (New Window)': [
 		'L’enregistrement ou le partage des autres fenêtres d’un classeur (Nouvelle fenêtre)',

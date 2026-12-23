@@ -75,14 +75,6 @@ export const PIVOT_CALCULATED_ITEM_STRINGS: Translations = {
 		'アイテムの挿入',
 		'항목 삽입',
 	],
-	'Clear the formula to delete the calculated item.': [
-		'Effacez la formule pour supprimer l’élément calculé.',
-		'Löschen Sie die Formel, um das berechnete Element zu entfernen.',
-		'Borre la fórmula para eliminar el elemento calculado.',
-		'清除公式即可删除计算项。',
-		'数式を消去すると、集計アイテムが削除されます。',
-		'수식을 지우면 계산 항목이 삭제됩니다.',
-	],
 	'Enter a unique item name and a formula over the items of its field.': [
 		'Saisissez un nom d’élément unique et une formule portant sur les éléments de son champ.',
 		'Geben Sie einen eindeutigen Elementnamen und eine Formel über die Elemente seines Felds ein.',

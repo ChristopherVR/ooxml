@@ -289,14 +289,6 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'ソースを変更する前に、接続されたスライサーとタイムラインを削除してください。',
 		'원본을 변경하기 전에 연결된 슬라이서와 시간 표시 막대를 제거하세요.',
 	],
-	'Use connected slicers and timelines to clear their filters.': [
-		'Utilisez les segments et chronologies connectés pour effacer leurs filtres.',
-		'Löschen Sie Filter über die verbundenen Datenschnitte und Zeitachsen.',
-		'Use las segmentaciones y escalas de tiempo conectadas para borrar sus filtros.',
-		'请通过连接的切片器和日程表清除其筛选器。',
-		'フィルターをクリアするには、接続されたスライサーとタイムラインを使用してください。',
-		'필터를 지우려면 연결된 슬라이서와 시간 표시 막대를 사용하세요.',
-	],
 	'Refresh All requires editable PivotTables on unprotected worksheets.': [
 		'L’actualisation globale nécessite des tableaux croisés dynamiques modifiables sur des feuilles non protégées.',
 		'Alle aktualisieren erfordert bearbeitbare PivotTables auf ungeschützten Arbeitsblättern.',
@@ -376,14 +368,6 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'可编辑工作表数据透视表的分析与设计',
 		'編集可能なワークシート ピボットテーブルの [ピボットテーブル分析] と [デザイン]',
 		'편집 가능한 워크시트 피벗 테이블의 분석 및 디자인',
-	],
-	'PivotTable calculated items, date report filters and shared caches with slicers (preserved)': [
-		'Éléments calculés, filtres de rapport sur des dates et caches partagés avec segments des tableaux croisés dynamiques (conservés)',
-		'Berechnete PivotTable-Elemente, Berichtsfilter auf Datumsfeldern und gemeinsame Caches mit Datenschnitten (bleiben erhalten)',
-		'Elementos calculados, filtros de informe de fechas y cachés compartidas con segmentaciones de tablas dinámicas (se conservan)',
-		'保留数据透视表计算项、日期报表筛选器以及带切片器的共享缓存',
-		'ピボットテーブルの集計アイテム、日付のレポート フィルター、スライサーを持つ共有キャッシュ (保持されます)',
-		'피벗 테이블 계산 항목, 날짜 보고서 필터, 슬라이서가 있는 공유 캐시(유지됨)',
 	],
 	'PivotTable date fields on the rows, columns and values, Date Filters and filters on date group items':
 		[

@@ -278,12 +278,4 @@ export const PIVOT_FILTER_STRINGS: Translations = {
 			'集計フィールドには、ユーザー設定の小計がなく、値フィールドをもう 1 つ追加できるピボットテーブルが必要です。',
 			'계산 필드를 사용하려면 사용자 지정 부분합이 없고 값 필드를 하나 더 추가할 수 있는 피벗 테이블이어야 합니다.',
 		],
-	'A calculated field cannot use a grouped field.': [
-		'Un champ calculé ne peut pas utiliser un champ groupé.',
-		'Ein berechnetes Feld kann kein gruppiertes Feld verwenden.',
-		'Un campo calculado no puede usar un campo agrupado.',
-		'计算字段不能使用已分组的字段。',
-		'集計フィールドでは、グループ化されたフィールドを使用できません。',
-		'계산 필드는 그룹화된 필드를 사용할 수 없습니다.',
-	],
 };
