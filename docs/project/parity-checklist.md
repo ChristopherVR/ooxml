@@ -1172,9 +1172,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** East Asian layout: kinsoku (per-language default sets measured from Word 16,
       `w:strictFirstAndLastChars`, `w:noLineBreaksBefore`/`After`), `w:autoSpaceDE`/`DN` (a quarter
       em) and hanging punctuation in justified paragraphs (`w:overflowPunct`) are applied
-      (`text/kinsoku.ts`, `text/east-asian.ts`, `layout/text-breaks.ts`). Open: punctuation
-      compression (`w:characterSpacingControl`), `w:wordWrap`, justified CJK lines spread between
-      characters, the font-dependent gap after Western text, and checks on a Word with East Asian
+      (`text/kinsoku.ts`, `text/east-asian.ts`, `layout/text-breaks.ts`). `w:wordWrap` off
+      breaks a word at the last character that fits (ECMA-376 17.3.1.45; `layout/paragraph-tokens.ts`,
+      built 2026-12-23, tests not run); East Asian punctuation that may not start a line still takes
+      the whole Latin word before it down. Open, each needing a measurement in Word because the
+      standard names no amounts: punctuation compression (`w:characterSpacingControl`: which marks,
+      how far and when a line is compressed) and justified CJK lines spread between characters (how
+      the space is shared with the spaces between words). Also open: the font-dependent gap after Western text, and checks on a Word with East Asian
       editing languages enabled.
 
 - [ ] **P2** Document grids still need exact horizontal distribution in `snapToChars` mode and

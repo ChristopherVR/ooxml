@@ -13,7 +13,7 @@ export const PARAGRAPH_KEEP_KEYS = [
 ] as const;
 
 /**
- * East Asian typography toggles (`w:kinsoku`, `w:autoSpaceDE`, `w:autoSpaceDN`,
+ * East Asian typography toggles (`w:kinsoku`, `w:wordWrap`, `w:autoSpaceDE`, `w:autoSpaceDN`,
  * `w:overflowPunct`) carried through the editor so layout keeps them after an edit. They are read
  * only: null means the paragraph has no such element, and saving never adds one.
  */
@@ -107,6 +107,7 @@ export function paragraphAttrs(paragraph: Paragraph): Attrs {
 		contextualSpacing: paragraph.contextualSpacing ?? null,
 		suppressLineNumbers: paragraph.suppressLineNumbers ?? null,
 		kinsoku: paragraph.kinsoku ?? null,
+		wordWrap: paragraph.wordWrap ?? null,
 		autoSpaceDE: paragraph.autoSpaceDE ?? null,
 		autoSpaceDN: paragraph.autoSpaceDN ?? null,
 		overflowPunct: paragraph.overflowPunct ?? null,

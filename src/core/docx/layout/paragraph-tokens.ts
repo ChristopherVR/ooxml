@@ -19,6 +19,7 @@ import {
 	tokenizeRun,
 	type BreakToken,
 } from './text-breaks';
+import { fittingWordPrefix } from './word-overflow';
 import type { LayoutParagraph, LayoutRun } from './input';
 import {
 	NO_TWIPS,
@@ -311,6 +312,36 @@ export function prefixBeforeHangingMark(
 		return undefined;
 	const next = tokens[index + 1];
 	return next?.kind === 'word' && next.glue ? undefined : token.text.slice(0, -mark.length);
+}
+
+/**
+ * The part of a word that ends its line when words break between characters (`w:wordWrap` off,
+ * ECMA-376 17.3.1.45): all the characters that fit in `widthPx`, less those kinsoku keeps off a
+ * line's end or with the character after them. Undefined when the word goes down whole.
+ */
+export function characterWrapPrefix(
+	paragraph: LayoutParagraph,
+	token: BreakToken,
+	widthPx: number,
+	measure: (text: string) => number,
+): string | undefined {
+	if (paragraph.wordWrap !== false || token.kind !== 'word') return undefined;
+	if (token.glue && token.glue !== 'word') return undefined;
+	const run = paragraph.runs[token.runIndex];
+	if (run?.synthetic || run?.marker || run?.contentControlTag) return undefined;
+	const prefix = fittingWordPrefix(token.text, widthPx, measure);
+	if (prefix.length === token.text.length || measure(prefix) > widthPx) return undefined;
+	const sets = runKinsoku(paragraph, run);
+	if (!sets) return prefix;
+	const kept = graphemesOf(prefix);
+	// A character is short: the next few code units hold it.
+	let after = graphemesOf(token.text.slice(prefix.length, prefix.length + 32))[0]!;
+	let length = prefix.length;
+	while (kept.length && kinsokuForbids(kept.at(-1)!, after, sets, sets)) {
+		after = kept.pop()!;
+		length -= after.length;
+	}
+	return length ? token.text.slice(0, length) : undefined;
 }
 
 export function tokenizeParagraph(paragraph: LayoutParagraph): {

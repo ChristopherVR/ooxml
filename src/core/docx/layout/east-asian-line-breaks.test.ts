@@ -168,6 +168,36 @@ describe('Thai, Lao, Khmer and Myanmar line breaking', () => {
 	});
 });
 
+describe('words that break between characters (w:wordWrap off)', () => {
+	const wordWrap = false as const;
+
+	it('ends the line at the last character that fits (ECMA-376 17.3.1.45)', () => {
+		expect(lines([{ text: 'hello world' }], {}, 80)).toEqual(['hello', 'world']);
+		expect(lines([{ text: 'hello world' }], { wordWrap }, 80)).toEqual(['hello wo', 'rld']);
+		expect(lines([{ text: 'abcdefghijkl mn' }], { wordWrap }, 50)).toEqual([
+			'abcde',
+			'fghij',
+			'kl mn',
+		]);
+	});
+
+	it('moves the word down when not one character fits after the space', () => {
+		expect(lines([{ text: 'hello world' }], { wordWrap }, 60)).toEqual(['hello', 'world']);
+	});
+
+	it('breaks a word at and inside its runs', () => {
+		const runs = [{ text: 'hello wo' }, { text: 'rld', bold: true }];
+		expect(lines(runs, { wordWrap }, 80)).toEqual(['hello wo', 'rld']);
+		expect(lines(runs, { wordWrap }, 90)).toEqual(['hello wor', 'ld']);
+	});
+
+	it('breaks Latin words beside East Asian text and keeps kinsoku', () => {
+		const options = { wordWrap, autoSpaceDE: false as const };
+		expect(lines([ja('一二三four')], options, 50)).toEqual(['一二三fo', 'ur']);
+		expect(lines([ja('一two!')], options, 40)).toEqual(['一tw', 'o!']);
+	});
+});
+
 describe('hanging punctuation (w:overflowPunct)', () => {
 	const justify = { align: 'justify' as const };
 	const nine = '一'.repeat(9);

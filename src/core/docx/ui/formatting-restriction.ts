@@ -19,7 +19,7 @@ import { inlineRunProperties } from './inline-run-properties';
 const PARAGRAPH_FORMAT_ATTRIBUTES: readonly string[] = [
 	...PARAGRAPH_FORMAT_KEYS.filter((key) => key !== 'style'),
 	...['numId', 'ilvl', 'listSuffix', 'listIndentLeftTwips', 'listHangingTwips'],
-	...['listFirstLineTwips', 'kinsoku', 'autoSpaceDE', 'autoSpaceDN', 'overflowPunct'],
+	...['listFirstLineTwips', 'kinsoku', 'wordWrap', 'autoSpaceDE', 'autoSpaceDN', 'overflowPunct'],
 	...['snapToGrid', 'shadingThemeFill'],
 ];
 const isFormatMark = ({ type }: Mark): boolean => RUN_FORMAT_MARKS.has(type.name);

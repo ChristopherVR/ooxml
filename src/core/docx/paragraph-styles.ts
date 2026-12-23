@@ -57,6 +57,7 @@ export const PAGINATION_KEYS = [
 /** East Asian typography toggles (`w:kinsoku`...); read-only, kept in the source XML on save. */
 export const EAST_ASIAN_TYPOGRAPHY_KEYS = [
 	'kinsoku',
+	'wordWrap',
 	'autoSpaceDE',
 	'autoSpaceDN',
 	'overflowPunct',

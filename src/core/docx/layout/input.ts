@@ -447,6 +447,8 @@ export interface LayoutParagraph {
 	shading?: string;
 	/** `w:kinsoku w:val="0"`: no line-start or line-end prohibition (on when absent). */
 	kinsoku?: false;
+	/** `w:wordWrap w:val="0"`: a word breaks between any two characters where the line ends. */
+	wordWrap?: false;
 	/** `w:autoSpaceDE w:val="0"` / `w:autoSpaceDN w:val="0"`: no space between East Asian text and Western letters / digits. */
 	autoSpaceDE?: false;
 	autoSpaceDN?: false;

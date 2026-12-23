@@ -19,6 +19,7 @@ import {
 	runTextWidth,
 	resolveIndents,
 	tokenizeParagraph,
+	characterWrapPrefix,
 	prefixBeforeHangingMark,
 	sourceLengthOf,
 	type PlacedToken,
@@ -1224,9 +1225,25 @@ function measureParagraph(
 			passedHoles = pastHole.index + 1;
 			jumps.push({ ...jump, endPx: partEnd(lineIndex, passedHoles) });
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
+			if (paragraph.wordWrap === false && token.kind === 'word') {
+				const available =
+					(jump ? partEnd(lineIndex, passedHoles) - jump.shiftPx : limit) - lineWidthPx;
+				const measure = (text: string) => tokenWidth({ ...token, text });
+				const prefix = characterWrapPrefix(paragraph, token, available, measure);
+				if (prefix) {
+					placeWordPrefix(tokenIndex, token, prefix, measure(prefix));
+					tokenIndex--;
+					continue;
+				}
+			}
 			// The first word after a left tab does not fit: Word moves the tab to the next line, where
 			// it goes to the first stop after the line's start, instead of leaving it behind (#420).
-			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
+			// Words that break between characters may break between the runs of one too.
+			const breaksHere = paragraph.wordWrap === false && token.glue === 'word';
+			const carry =
+				jump || !token.glue || breaksHere
+					? 0
+					: gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			// The same when the word is split across runs (page fields, R-coupure-pied-17): the tab goes
 			// down with the pieces of the word already on the line.
 			const tabAt = placed.length - 1 - (carry < placed.length ? carry : 0);
@@ -1246,7 +1263,7 @@ function measureParagraph(
 				tokenIndex -= moved + 1;
 				continue;
 			}
-			if (token.kind === 'word' && !jump) {
+			if (token.kind === 'word' && !jump && paragraph.wordWrap !== false) {
 				// Legacy squeezing accounts for existing hyphens above. Its interaction with automatic
 				// hyphenation is unmeasured.
 				const hyphenSqueezePx = halfAverageSqueeze
@@ -1317,7 +1334,8 @@ function measureParagraph(
 				width > available &&
 				(breaksAfterTabs || placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic))
 			) {
-				const resume = jump ? undefined : tryHyphenate(tokenIndex, limit);
+				const resume =
+					jump || paragraph.wordWrap === false ? undefined : tryHyphenate(tokenIndex, limit);
 				if (resume !== undefined) {
 					tokenIndex = resume - 1;
 					continue;

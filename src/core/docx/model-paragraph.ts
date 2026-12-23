@@ -117,6 +117,8 @@ export interface Paragraph {
 	 * `borders`: the source XML keeps it and it is not written for new paragraphs.
 	 */
 	kinsoku?: boolean;
+	/** `w:wordWrap`: a Latin word moves whole to the next line (on when absent); read-only. */
+	wordWrap?: boolean;
 	/** `w:autoSpaceDE`: space between East Asian and Western letters (on when absent); read-only. */
 	autoSpaceDE?: boolean;
 	/** `w:autoSpaceDN`: space between East Asian letters and digits (on when absent); read-only. */
@@ -194,6 +196,7 @@ export type ParagraphFormatting = Pick<
 	| 'snapToGrid'
 	| 'suppressAutoHyphens'
 	| 'kinsoku'
+	| 'wordWrap'
 	| 'autoSpaceDE'
 	| 'autoSpaceDN'
 	| 'overflowPunct'

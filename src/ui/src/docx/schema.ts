@@ -188,6 +188,7 @@ export const schema = new Schema({
 				suppressLineNumbers: { default: null },
 				/** East Asian typography toggles (`w:kinsoku`...): true, false or null = no element; read-only. */
 				kinsoku: { default: null },
+				wordWrap: { default: null },
 				autoSpaceDE: { default: null },
 				autoSpaceDN: { default: null },
 				overflowPunct: { default: null },

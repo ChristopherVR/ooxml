@@ -58,6 +58,21 @@ describe('kinsoku settings', () => {
 		expect(at(blocks, 0).kinsokuSettings).toEqual(model.kinsoku);
 	});
 
+	it('reads w:wordWrap from the paragraph and its style, for the layout', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body><w:p><w:pPr><w:pStyle w:val="Broken"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Broken"/><w:wordWrap/></w:pPr><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		zip.file(
+			'word/styles.xml',
+			`<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:styleId="Broken"><w:name w:val="Broken"/><w:pPr><w:wordWrap w:val="off"/></w:pPr></w:style></w:styles>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const blocks = at(adaptDocumentModel(model).sections, 0).blocks as LayoutParagraph[];
+		expect(blocks.map((block) => block.wordWrap)).toEqual([false, undefined, undefined]);
+	});
+
 	it('saves settings.xml and the paragraph properties unchanged after an edit', async () => {
 		const bytes = await packageBytes();
 		const loaded = await loadDocx(bytes);

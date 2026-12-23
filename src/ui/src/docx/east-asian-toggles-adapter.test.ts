@@ -8,7 +8,7 @@ import { schema } from './schema';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const BODY =
-	'<w:p><w:pPr><w:kinsoku w:val="0"/><w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/><w:overflowPunct w:val="0"/></w:pPr><w:r><w:rPr><w:lang w:eastAsia="ja-JP"/></w:rPr><w:t>一。</w:t></w:r></w:p>' +
+	'<w:p><w:pPr><w:kinsoku w:val="0"/><w:wordWrap w:val="0"/><w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/><w:overflowPunct w:val="0"/></w:pPr><w:r><w:rPr><w:lang w:eastAsia="ja-JP"/></w:rPr><w:t>一。</w:t></w:r></w:p>' +
 	'<w:p><w:r><w:rPr><w:lang w:eastAsia="ja-JP"/></w:rPr><w:t>二。</w:t></w:r></w:p>';
 
 async function packageBytes(): Promise<Uint8Array> {
@@ -54,6 +54,8 @@ describe('East Asian typography toggles through the editor', () => {
 		const saved = await saveDocx(edited);
 		const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
 		expect(xml).toContain('<w:kinsoku w:val="0"/>');
+		expect(xml).toContain('<w:wordWrap w:val="0"/>');
+		expect(first.wordWrap).toBe(false);
 		// The paragraph without the elements saves without them.
 		expect(xml.match(/<w:kinsoku/g)).toHaveLength(1);
 		expect(xml.match(/<w:overflowPunct/g)).toHaveLength(1);
