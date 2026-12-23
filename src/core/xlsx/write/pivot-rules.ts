@@ -2,7 +2,7 @@
 // priority, and an edit can renumber every rule of the sheet, so a rule keeps the number the file's
 // report knows it by (`ConditionalRule.pivot`), and the report is given the new numbers with it.
 import { NS, children, elements, first, parseXml, type XmlElement } from '../../xml/index';
-import { keptRules } from '../conditional-extensions';
+import { keptMoved, keptRules } from '../conditional-extensions';
 import { isX14IconRule } from '../conditional-icons';
 import type { ConditionalFormat, ConditionalRule, Worksheet } from '../model';
 import { numAttr } from '../read/xml-util';
@@ -21,7 +21,7 @@ export function writtenRules(sheet: Worksheet): WrittenRules {
 	const { conditionalFormats: formats } = sheet;
 	if (
 		!sheet.carriedPivots?.length &&
-		!sheet.keptRules &&
+		!keptMoved(sheet) &&
 		!formats.some(({ rules }) => rules.some((rule) => rule.pivot !== undefined))
 	)
 		return { formats, kept: new Map(), links: new Map() };

@@ -1,6 +1,6 @@
 // Editing existing conditional formats: replace, remove and reorder rules by priority.
 import { normalizeRange } from '../address';
-import { keptRules, renumberKept } from '../conditional-extensions';
+import { keptPriorities, renumberKept } from '../conditional-extensions';
 import type { ConditionalFormat, ConditionalRule, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
 import { sameRange } from './range-math';
@@ -34,7 +34,7 @@ export function renumber(
 	rules: readonly ConditionalRule[],
 	moved: readonly ConditionalRule[] = [],
 ): void {
-	const kept = [...new Set(keptRules(sheet).map(({ at }) => at))].sort((a, b) => a - b);
+	const kept = [...new Set(keptPriorities(sheet).values())].sort((a, b) => a - b);
 	const next = new Map<number, number>();
 	let last = 0;
 	for (const rule of rules) {

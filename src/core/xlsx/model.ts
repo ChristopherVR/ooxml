@@ -1235,7 +1235,8 @@ export interface Worksheet {
 	carriedPivots?: { part: string; location: CellRange; pageRows: number }[];
 	/**
 	 * The priorities of the `x14` rules kept as read, by the ones in their XML: an edit that numbers
-	 * the rules of the sheet anew moves these with them. Unset until there was one.
+	 * the rules of the sheet anew moves these with them. A room shares them, so in one they can name
+	 * rules that only the package of someone else has.
 	 */
 	keptRules?: Readonly<Record<number, number>>;
 	/** What-if data tables (`{=TABLE()}`); their result cells hold plain values. */

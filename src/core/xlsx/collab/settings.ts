@@ -13,6 +13,8 @@
 //   page   page setup (orientation, paper, scaling, margins, print area, headers and footers)
 //   print  print options (gridlines, headings, centring)
 //   prot   sheet protection (flags, allowed actions, password hashes)
+//   kept   the priorities now of the conditional rules that stay in a peer's package as read, by
+//          the ones they were read with: an edit of the shared rules numbers these with them
 // They are read only from a room stamped `meta.settings = 1` (see write.ts), so a room written by
 // an older build leaves each peer's own settings alone. Entries are validated on read.
 import { freezeFrom } from '../freeze';
@@ -250,6 +252,40 @@ const field = <K extends 'sortState' | 'pageSetup' | 'printOptions' | 'protectio
 	},
 });
 
+type Numbers = Record<string, number>;
+const MAX_KEPT = 4096;
+const isPriority = (v: unknown): boolean => isInt(v, 2 ** 31) && v > 0;
+
+function isKept(raw: unknown): raw is Numbers {
+	if (!isRecord(raw)) return false;
+	const entries = Object.entries(raw);
+	return (
+		entries.length <= MAX_KEPT &&
+		entries.every(([read, at]) => /^[1-9]\d{0,9}$/.test(read) && isPriority(at))
+	);
+}
+
+const KEPT: Setting = {
+	key: 'kept',
+	read: ({ keptRules }) => (isKept(keptRules) ? { ...keptRules } : undefined),
+	decode: (raw) => (isKept(raw) ? { ...raw } : undefined),
+	put: (sheet, value) => {
+		const before: Numbers | undefined = sheet.keptRules;
+		if (!before && !value) return;
+		const shared = value as Numbers | undefined;
+		const next: Numbers = { ...shared };
+		// A file saved in between knows the same rule by a later number: it moves with that one.
+		const moved = new Map(
+			Object.entries(shared ?? {}).flatMap(([read, at]) =>
+				before?.[read] === undefined ? [] : [[before[read], at] as const],
+			),
+		);
+		for (const [read, at] of Object.entries(before ?? {}))
+			next[read] ??= shared ? (moved.get(at) ?? at) : Number(read);
+		sheet.keptRules = next;
+	},
+};
+
 const SETTINGS: readonly Setting[] = [
 	{
 		key: 'af',
@@ -265,6 +301,7 @@ const SETTINGS: readonly Setting[] = [
 	field('page', 'pageSetup', (raw) => isPage(raw) && small(raw, 65_536)),
 	field('print', 'printOptions', isPrint),
 	field('prot', 'protection', isProtection),
+	KEPT,
 ];
 
 /** The `props` keys that hold settings (a change to them is not a change to the sheet list). */

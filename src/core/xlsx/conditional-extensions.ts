@@ -35,12 +35,23 @@ const keptNow = <T extends ConditionalRule>(sheet: Worksheet, rule: T): T => ({
 	priority: keptPriority(sheet, rule.priority),
 });
 
+/** The priorities now of the rules kept as read, here or in the package of someone in the room. */
+export const keptPriorities = (sheet: Worksheet): Map<number, number> =>
+	new Map([
+		...keptRules(sheet).map(({ read, at }) => [read, at] as const),
+		...Object.entries(sheet.keptRules ?? {}).map(([read, at]) => [Number(read), at] as const),
+	]);
+
 /** Gives the rules kept as read new priorities, when an edit renumbers those of the model. */
 export function renumberKept(sheet: Worksheet, next: (at: number) => number): void {
-	const kept = keptRules(sheet);
-	if (kept.length)
-		sheet.keptRules = Object.fromEntries(kept.map(({ read, at }) => [read, next(at)]));
+	const kept = keptPriorities(sheet);
+	if (kept.size)
+		sheet.keptRules = Object.fromEntries([...kept].map(([read, at]) => [read, next(at)]));
 }
+
+/** Whether an edit gave one of the rules kept as read another priority. */
+export const keptMoved = ({ keptRules: kept = {} }: Worksheet): boolean =>
+	Object.entries(kept).some(([read, at]) => Number(read) !== at);
 
 /** Project preserved standalone formulas for print evaluation against the base rules. */
 export function extendedConditionalFormulas(sheet: Worksheet): ConditionalFormat[] {
@@ -246,6 +257,12 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 		for (const rule of format.rules)
 			if (rule.type === 'dataBar' && rule.extensionId) rules.set(rule.extensionId, rule);
 	const kept: string[] = [];
+	const numbers: Record<number, number> = {};
+	/** A room has to know of the rules that stay as read, to number them with the others. */
+	const stays = (node: XmlElement): void => {
+		const read = numAttr(node, 'priority') ?? 0;
+		if (read > 0) numbers[read] = read;
+	};
 	for (const xml of sheet.preserved.get('extLst') ?? []) {
 		const doc = parseXml(xml);
 		let changed = false;
@@ -260,10 +277,16 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 				const group = parent as XmlElement | null;
 				const sqref = group && first(group, 'sqref', NS.xm)?.textContent;
 				const ranges = parseSqref(sqref ?? undefined);
-				if (!ranges.length) continue;
+				if (!ranges.length) {
+					stays(node);
+					continue;
+				}
 				sheet.conditionalFormats.push({ ranges, rules: [icons] });
 			} else {
-				if (!rule || type !== 'dataBar') continue;
+				if (!rule || type !== 'dataBar') {
+					stays(node);
+					continue;
+				}
 				rule.extensionXml = selfContainedXml(node);
 				const bar = first(node, 'dataBar', NS.x14);
 				if (bar) {
@@ -288,6 +311,7 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 	}
 	if (kept.length) sheet.preserved.set('extLst', kept);
 	else sheet.preserved.delete('extLst');
+	if (Object.keys(numbers).length) sheet.keptRules = numbers;
 }
 
 /** Excel 2007 fallback percentages for the linked full-width Excel 2010 bar. */
