@@ -54,6 +54,28 @@ const hiddenLabels = (page: Page) =>
 		return { checked, hidden };
 	});
 
+/** The colour of the keyboard focus ring on the focused control, and of what it is drawn on. */
+const focusRing = (page: Page) =>
+	page.evaluate(() => {
+		let at = document.activeElement!;
+		while (at.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+		const style = getComputedStyle(at);
+		let behind: Element | null = at;
+		while (behind && /^transparent$|[,/]\s*0\)$/u.test(getComputedStyle(behind).backgroundColor))
+			behind = behind.parentElement;
+		return {
+			drawn: style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0,
+			ring: style.outlineColor,
+			fill: behind && getComputedStyle(behind).backgroundColor,
+		};
+	});
+
+const FILE_TAB = {
+	docx: 'docx-editor .dve-ribbon .file',
+	xlsx: 'xlsx-editor office-ui-ribbon .file',
+	vsdx: 'visio-viewer office-ui-ribbon .file',
+} as const;
+
 for (const colorScheme of ['light', 'dark'] as const) {
 	test.describe(`contrast theme, ${colorScheme}`, () => {
 		test.beforeEach(async ({ page }) => {
@@ -66,6 +88,32 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				const labels = await hiddenLabels(page);
 				expect(labels.checked).toBeGreaterThan(5);
 				expect(labels.hidden).toEqual([]);
+			});
+		}
+
+		for (const product of ['docx', 'xlsx', 'vsdx'] as const) {
+			test(`${product} shows the focus ring of the File tab and the File view`, async ({
+				page,
+			}) => {
+				await openSurface(page, product);
+				await page.keyboard.press('Tab');
+				await page.locator(FILE_TAB[product]).first().focus();
+				const tab = await focusRing(page);
+				expect(tab.drawn).toBe(true);
+				expect(tab.ring).not.toBe(tab.fill);
+				await page.keyboard.press('Enter');
+				const items = page.locator('office-ui-backstage[open] nav .item:enabled:visible');
+				await expect(items.first()).toBeVisible();
+				for (const item of [
+					items.first(),
+					page.locator('office-ui-backstage[open] nav .item[aria-current="page"]'),
+				]) {
+					await item.focus();
+					const ring = await focusRing(page);
+					expect(ring.drawn).toBe(true);
+					expect(ring.ring).not.toBe(ring.fill);
+				}
+				expect((await hiddenLabels(page)).hidden).toEqual([]);
 			});
 		}
 

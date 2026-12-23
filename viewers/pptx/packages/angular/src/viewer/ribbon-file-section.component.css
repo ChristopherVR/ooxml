@@ -259,6 +259,14 @@ h2 {
 	color: var(--pptx-primary-foreground, #fff);
 	font-size: 20px;
 }
+/* The icon on the accent has no text background of its own, so it needs the matching pair. */
+@media (forced-colors: active) {
+	.avatar {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
+}
 .card p,
 footer {
 	color: var(--pptx-muted-foreground, #666);

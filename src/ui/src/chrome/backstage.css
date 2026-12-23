@@ -108,8 +108,13 @@ nav button:focus-visible {
 @media (forced-colors: active) {
 	nav {
 		border-inline-end: var(--office-border-width) solid CanvasText;
+		background: Canvas;
+		color: CanvasText;
 	}
+	.item:hover:enabled,
 	.item[aria-current='page'] {
-		outline: var(--office-focus-width) solid Highlight;
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
 	}
 }

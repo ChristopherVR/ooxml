@@ -45,9 +45,15 @@ describe('selected states in forced colours', () => {
 		<div class="pptxv-slide-size-orientation"><button class="is-active" aria-pressed="true">Landscape</button></div>
 		<button class="pptxv-btn is-active" aria-pressed="true"></button>
 		<button class="pptxv-inspector-tab is-active" role="tab" aria-selected="true">Properties</button>
-		<button class="pptxv-inspector-tab" role="tab" aria-selected="false">Animations</button>`;
+		<button class="pptxv-inspector-tab" role="tab" aria-selected="false">Animations</button>
+		<button class="pptxv-ai-send"></button>
+		<button class="pptxv-ai-focus-btn is-active"></button>
+		<button class="pptxv-ai-focus-btn"></button>
+		<button class="pptxv-ai-proposal-btn is-accept">Accept</button>`;
 	document.body.append(root);
-	const [current, other, landscape, toggle, tab, idleTab] = [...root.querySelectorAll('button')];
+	const [current, other, landscape, toggle, tab, idleTab, send, pick, idlePick, accept] = [
+		...root.querySelectorAll('button'),
+	];
 
 	it('outlines the current slide in the system highlight, and no other slide', () => {
 		expect(forcedPaint(current!)).toContain('outline: 2px solid Highlight !important');
@@ -62,5 +68,15 @@ describe('selected states in forced colours', () => {
 			expect(paint).toContain('forced-color-adjust: none');
 		}
 		expect(forcedPaint(idleTab!).join()).not.toContain('Highlight !important');
+	});
+
+	it('gives the accent buttons of the AI panel, icons included, the matching system pair', () => {
+		for (const el of [send!, pick!, accept!]) {
+			const paint = forcedPaint(el);
+			expect(paint).toContain('background: Highlight !important');
+			expect(paint).toContain('color: HighlightText !important');
+			expect(paint).toContain('forced-color-adjust: none');
+		}
+		expect(forcedPaint(idlePick!).join()).not.toContain('Highlight !important');
 	});
 });

@@ -176,6 +176,41 @@ describe('accent fills in forced colours', () => {
 		expect(missing).toEqual([]);
 	});
 
+	it('draws marks on an accent fill in the text colour of the highlight', () => {
+		// Outlines get no backplate. A ring in the accent's foreground needs its own rule, and the
+		// File view's navigation, whose icons and rings follow its text, leaves the accent.
+		const missing: string[] = [];
+		let rings = 0;
+		for (const [file, css] of stylesheets(ROOT)) {
+			const all = rules(css);
+			for (const rule of all) {
+				if (rule.forced || !/outline(?:-color)?\s*:[^;]*--office-ring-on-accent/.test(rule.body))
+					continue;
+				for (const selector of rule.selectors) {
+					rings++;
+					if (
+						!all.some(
+							(other) =>
+								other.forced &&
+								other.selectors.includes(selector) &&
+								/outline-color\s*:\s*HighlightText/.test(other.body),
+						)
+					)
+						missing.push(`${file} ${selector}`);
+				}
+			}
+		}
+		expect(rings).toBeGreaterThan(0);
+		expect(missing).toEqual([]);
+		const backstage = rules(readFileSync(join(ROOT, 'chrome/backstage.css'), 'utf8'));
+		const forced = (selector: string) =>
+			backstage.find((rule) => rule.forced && rule.selectors.includes(selector))!.body;
+		expect(forced('nav')).toMatch(/background: Canvas;\s*color: CanvasText;/);
+		expect(forced(".item[aria-current='page']")).toMatch(
+			/background: Highlight;\s*color: HighlightText;/,
+		);
+	});
+
 	it('keeps the shared accent label readable on the text backplate of the browser', () => {
 		const forced = THEME_CSS.slice(THEME_CSS.indexOf('@media (forced-colors: active)'));
 		expect(/--office-accent-foreground:\s*(\w+)/.exec(forced)?.[1]).toBe('CanvasText');

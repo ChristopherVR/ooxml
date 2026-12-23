@@ -114,6 +114,12 @@
 		:global(.pptx-svelte-viewer :is([aria-pressed='true'], [aria-selected='true']) *) {
 			color: inherit !important;
 		}
+		/* An icon on the accent has no text background of its own, so it needs the matching pair. */
+		:global(.pptx-svelte-viewer :is(.pptx-svelte-ai-send.is-ready, .pptx-svelte-ai-focus-merge, .pptx-svelte-ai-focus-btn.is-active, .pptx-svelte-ai-focus-done, .pptx-svelte-ai-history-new, .pptx-svelte-ai-accept-all, .pptx-svelte-ai-proposal-btn.is-accept, .pptx-svelte-review-heading button, .pptx-svelte-comments-compose button, .pptx-svelte-comment-reply-submit, .bs .avatar)) {
+			forced-color-adjust: none;
+			background: Highlight !important;
+			color: HighlightText !important;
+		}
 		:global(.pptx-svelte-viewer [aria-current]:not([aria-current='false'])) {
 			outline: 2px solid Highlight !important;
 			outline-offset: -2px;

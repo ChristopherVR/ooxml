@@ -129,6 +129,7 @@ const CJK_FONT_CSS = Object.entries(CJK_UI_FONTS)
 // Forced colours: `--office-accent-foreground` is never HighlightText. The browser paints its own
 // text background (Canvas) behind a label, and most contrast themes give both the same colour. An
 // element that wants HighlightText sets it with `forced-color-adjust: none`, which removes it.
+// Only text gets that background: an icon, outline or border on a Highlight fill needs HighlightText.
 export const THEME_CSS = `
 :where(:root) {
 ${LIGHT}

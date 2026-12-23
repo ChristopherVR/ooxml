@@ -256,4 +256,7 @@ slot[name='actions'] {
 		background: Highlight;
 		color: HighlightText;
 	}
+	.file:focus-visible {
+		outline-color: HighlightText;
+	}
 }

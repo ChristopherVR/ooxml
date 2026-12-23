@@ -309,8 +309,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       browser paints on its own Canvas text background. The token is now CanvasText, and the shared,
       Word, Excel and PowerPoint accent fills use a system pair without that background (built
       2026-12-23, tests not run: `forced-colors.test.ts` in `ooxml-ui`, `e2e/a11y/forced-colors.spec.ts`).
-      Icons in PowerPoint binding buttons that only read the token sit on Highlight in CanvasText,
-      which some contrast themes may show weakly.
+      Marks that are not text (focus rings, icons, the File view's navigation) use HighlightText or
+      leave the accent, also in the AI and review panels of every PowerPoint binding.
 
 ### Screen capture and slide creation
 

@@ -96,6 +96,12 @@ const CHROME_CSS = `
 		color: HighlightText !important;
 	}
 	.pptxv :is([aria-pressed='true'], [aria-selected='true']) * { color: inherit !important; }
+	/* An icon on the accent has no text background of its own, so it needs the matching pair. */
+	.pptxv :is(.pptxv-ai-send, .pptxv-ai-focus-btn.is-active, .pptxv-ai-focus-merge, .pptxv-ai-focus-pick-done, .pptxv-ai-history-new, .pptxv-ai-proposal-btn.is-accept, .pptxv-ai-proposal-btn.is-accept-all, .pptxv-mobile-share, .pptxv-bs-card > b) {
+		forced-color-adjust: none;
+		background: Highlight !important;
+		color: HighlightText !important;
+	}
 	.pptxv [aria-current]:not([aria-current='false']) { outline: 2px solid Highlight !important; outline-offset: -2px; }
 }
 

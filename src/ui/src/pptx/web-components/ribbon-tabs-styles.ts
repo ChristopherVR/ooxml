@@ -26,6 +26,7 @@ export const RIBBON_TABS_CSS = `
 @media (forced-colors: active) {
 	[role='tab'][data-tab='file'][aria-selected='true'] {
 		forced-color-adjust: none; background: Highlight; color: HighlightText;
+		outline-color: HighlightText;
 	}
 }
 `;

@@ -68,6 +68,12 @@ office-ui-status-bar.status {
 	--office-surface: color-mix(in srgb, currentColor 18%, transparent);
 	--office-background: color-mix(in srgb, currentColor 18%, transparent);
 }
+@media (forced-colors: active) {
+	office-ui-status-bar.status {
+		background: Canvas;
+		color: CanvasText;
+	}
+}
 :host([status-bar='colorful']) .status-message[data-error] {
 	color: inherit;
 	font-weight: 600;
