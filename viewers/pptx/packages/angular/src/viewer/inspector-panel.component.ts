@@ -1181,7 +1181,8 @@ export class InspectorPanelComponent {
 					})
 				: // Paragraphs left for the pane are still the ones a paragraph field changes.
 					liveTextFormatPatch(cur, patch);
-		if (live) {
+		// Empty when the paragraphs it was for are gone.
+		if (live && Object.keys(live).length > 0) {
 			this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch: live }, ...others]);
 		}
 	}

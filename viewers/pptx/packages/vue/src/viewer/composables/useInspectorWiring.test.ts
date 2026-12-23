@@ -1,5 +1,10 @@
 import { mount } from '@vue/test-utils';
-import { createLiveParagraphs, formatEditPatch, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
+import {
+	createLiveParagraphs,
+	formatEditPatch,
+	heldParagraphs,
+	SHAPE_QUICK_STYLES,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
@@ -194,17 +199,23 @@ describe('useInspectorWiring with the panels that edit', () => {
 	});
 });
 
-it('formats the paragraph that was being edited before a click into the pane', () => {
-	createLiveParagraphs();
-	const box = shape('a', '#111111', {
-		text: 'One\nTwo',
+const withSecond = (text: string) =>
+	shape('a', '#111111', {
+		text: `One\n${text}`,
 		textStyle: {},
 		textSegments: [
 			{ text: 'One', style: {} },
 			{ text: '\n', style: {}, isParagraphBreak: true },
-			{ text: 'Two', style: {} },
+			{ text, style: {} },
 		],
 	});
+
+it.each([
+	['formats the paragraph that was being edited before a click into the pane', 'Two'],
+	['writes nothing when that paragraph is gone', 'Rewritten here'],
+])('%s', (_, second) => {
+	createLiveParagraphs();
+	const box = withSecond(second);
 	const surface = document.createElement('div');
 	surface.setAttribute('data-inline-editor', '');
 	surface.innerHTML = '<div>One</div><div>Two</div>';
@@ -214,6 +225,7 @@ it('formats the paragraph that was being edited before a click into the pane', (
 	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
 	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 	surface.remove();
+	expect(heldParagraphs(withSecond('Two'))).toBeDefined();
 	const { wiring, updateElement } = setup([box]);
 	try {
 		wiring.onInspectorUpdate(formatEditPatch(box, { textStyle: { align: 'center' } }));
@@ -224,6 +236,10 @@ it('formats the paragraph that was being edited before a click into the pane', (
 		slide.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 		slide.remove();
 		pane.remove();
+	}
+	if (second !== 'Two') {
+		expect(updateElement).not.toHaveBeenCalled();
+		return;
 	}
 	const [, patch] = updateElement.mock.calls[0] as [string, { textSegments: TextSegment[] }];
 	expect(patch.textSegments.map((run) => run.paragraphProperties?.align)).toEqual([

@@ -133,7 +133,8 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 				? formatLiveText(el, patch, options.inlineEdit)
 				: // Paragraphs left for the pane are still the ones a paragraph field changes.
 					liveTextFormatPatch(el, patch);
-		if (!live) {
+		// Empty when the paragraphs it was for are gone.
+		if (!live || Object.keys(live).length === 0) {
 			return;
 		}
 		options.updateElement(el.id, live);

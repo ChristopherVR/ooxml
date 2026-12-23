@@ -10,6 +10,7 @@ import {
 	buildQuickStylesGallery,
 	createLiveParagraphs,
 	formatEditPatch,
+	heldParagraphs,
 	SHAPE_QUICK_STYLES,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, TextSegment } from 'pptx-viewer-core';
@@ -174,18 +175,24 @@ describe('the Angular Format pane over a multi-selection', () => {
 	});
 });
 
-it('formats the paragraph that was being edited before a click into the pane', () => {
-	createLiveParagraphs();
-	const box = {
+const withSecond = (text: string) =>
+	({
 		...shape('a'),
-		text: 'One\nTwo',
+		text: `One\n${text}`,
 		textStyle: {},
 		textSegments: [
 			{ text: 'One', style: {} },
 			{ text: '\n', style: {}, isParagraphBreak: true },
-			{ text: 'Two', style: {} },
+			{ text, style: {} },
 		],
-	} as PptxElement;
+	}) as PptxElement;
+
+it.each([
+	['formats the paragraph that was being edited before a click into the pane', 'Two', 'center'],
+	['writes nothing when that paragraph is gone', 'Rewritten here', undefined],
+])('%s', (_, second, align) => {
+	createLiveParagraphs();
+	const box = withSecond(second);
 	const surface = document.createElement('div');
 	surface.setAttribute('data-inline-editor', '');
 	surface.innerHTML = '<div>One</div><div>Two</div>';
@@ -195,6 +202,7 @@ it('formats the paragraph that was being edited before a click into the pane', (
 	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
 	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 	surface.remove();
+	expect(heldParagraphs(withSecond('Two'))).toBeDefined();
 	const { editor, panel } = harness([box]);
 	try {
 		(panel as unknown as { onPatch(patch: Partial<PptxElement>): void }).onPatch(
@@ -212,6 +220,7 @@ it('formats the paragraph that was being edited before a click into the pane', (
 	expect(written!.textSegments.map((run) => run.paragraphProperties?.align)).toEqual([
 		undefined,
 		undefined,
-		'center',
+		align,
 	]);
+	expect(editor.canUndo()).toBe(align !== undefined);
 });

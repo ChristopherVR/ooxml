@@ -13,7 +13,7 @@ import type { PptxElement, PptxElementWithText, TextSegment, TextStyle } from 'o
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
-import { heldParagraphs } from './held-paragraphs';
+import { areHeldParagraphsLost, heldParagraphs } from './held-paragraphs';
 import { placeCaretAtTextOffset } from './inline-caret-offset';
 import { getInlineEditorSelectionResult } from './inline-editor-selection';
 import { readListActivationSelection } from './inline-list-activation';
@@ -31,6 +31,7 @@ import { drawLiveText, noteLiveTextDrawn } from './live-text-session';
 import { remapTextToSegments } from './remap-text';
 import { remapParagraphIndents } from './remap-text-indents';
 import { contentSegmentsInSelection } from './selection-format-state';
+import { splitParagraphUpdate } from './text-style-scope';
 import type { ParagraphRange } from './text-style-scope';
 import { applyTextStyleUpdate } from './text-style-update';
 
@@ -180,7 +181,9 @@ export function textChangeOf(
  * text in the model. `snapshot` is the rich draft of an open list editor; the caller shows the
  * returned runs in it. With no editor open, or a patch that brings its own text or no text
  * formatting, `patch` comes back as it is; but a paragraph format reaches only the paragraphs held
- * for the Format pane (`held-paragraphs.ts`).
+ * for the Format pane (`held-paragraphs.ts`). When their text is gone it reaches none: the patch
+ * comes back without it, and is empty when nothing else was in it. An empty patch is not to be
+ * written, nor are its counterparts for the rest of the selection.
  */
 export function liveTextFormatPatch(
 	element: PptxElement,
@@ -194,9 +197,23 @@ export function liveTextFormatPatch(
 	) {
 		return patch;
 	}
-	const changes = textChangeOf(element, patch);
+	let changes = textChangeOf(element, patch);
 	if (!changes) {
 		return patch;
+	}
+	const rest = { ...patch } as Record<string, unknown>;
+	delete rest.textStyle;
+	delete rest.textSegments;
+	delete rest.paragraphIndents;
+	const live = snapshot ? undefined : readLivePlainText(element);
+	const shown = live?.element ?? element;
+	const paragraphs = snapshot ? undefined : (live?.paragraphs ?? heldParagraphs(shown));
+	const isLost = !snapshot && !paragraphs && areHeldParagraphsLost(shown);
+	if (isLost) {
+		changes = splitParagraphUpdate(changes).rest;
+		if (Object.keys(changes).length === 0) {
+			return rest as Partial<PptxElement>;
+		}
 	}
 	let formatted: Partial<PptxElement> | undefined;
 	if (snapshot) {
@@ -208,35 +225,26 @@ export function liveTextFormatPatch(
 			selected.kind === 'supported' ? selected.selection : null,
 		);
 		formatted = runs && { text: snapshot.text, ...runs };
-	} else {
-		const live = readLivePlainText(element);
-		if (live) {
-			const update = applyTextStyleUpdate(
-				live.element,
-				changes,
-				live.selection,
-				undefined,
-				live.paragraphs ?? heldParagraphs(live.element),
-			);
-			formatted = { text: live.text, ...update.patch };
-			showFormattedText(
-				live,
-				{ ...live.element, ...update.patch } as PptxElement,
-				update.newSelection,
-			);
-		} else {
-			const paragraphs = heldParagraphs(element);
-			formatted =
-				paragraphs && applyTextStyleUpdate(element, changes, null, undefined, paragraphs).patch;
-		}
+	} else if (live) {
+		const update = applyTextStyleUpdate(
+			live.element,
+			changes,
+			live.selection,
+			undefined,
+			paragraphs,
+		);
+		formatted = { text: live.text, ...update.patch };
+		showFormattedText(
+			live,
+			{ ...live.element, ...update.patch } as PptxElement,
+			update.newSelection,
+		);
+	} else if (paragraphs || isLost) {
+		formatted = applyTextStyleUpdate(element, changes, null, undefined, paragraphs).patch;
 	}
 	if (!formatted) {
 		return patch;
 	}
-	const rest = { ...patch } as Record<string, unknown>;
-	delete rest.textStyle;
-	delete rest.textSegments;
-	delete rest.paragraphIndents;
 	return keepFormatChange(patch, { ...rest, ...formatted } as Partial<PptxElement>);
 }
 

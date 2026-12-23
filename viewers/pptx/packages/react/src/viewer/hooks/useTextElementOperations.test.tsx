@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createLiveParagraphs } from 'ooxml-ui/pptx';
+import { createLiveParagraphs, heldParagraphs } from 'ooxml-ui/pptx';
 import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -183,18 +183,24 @@ describe('useTextElementOperations while the text is typed', () => {
 	});
 });
 
-it('formats the paragraph that was being edited before a click into the Format pane', () => {
-	createLiveParagraphs();
-	const element = {
+const withSecond = (text: string) =>
+	({
 		...authoredElement(),
-		text: 'One\nTwo',
+		text: `One\n${text}`,
 		paragraphIndents: undefined,
 		textSegments: [
 			{ text: 'One', style: {} },
 			{ text: '\n', style: {}, isParagraphBreak: true },
-			{ text: 'Two', style: {} },
+			{ text, style: {} },
 		],
-	} as PptxElement;
+	}) as PptxElement;
+
+it.each([
+	['formats the paragraph that was being edited before a click into the Format pane', 'Two'],
+	['writes nothing when that paragraph is gone', 'Rewritten here'],
+])('%s', (_, second) => {
+	createLiveParagraphs();
+	const element = withSecond(second);
 	const surface = document.createElement('div');
 	surface.setAttribute('data-inline-editor', '');
 	surface.innerHTML = '<div>One</div><div>Two</div>';
@@ -204,6 +210,7 @@ it('formats the paragraph that was being edited before a click into the Format p
 	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
 	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 	surface.remove();
+	expect(heldParagraphs(withSecond('Two'))).toBeDefined();
 	const updateSelectedElement = vi.fn();
 	let ops: ReturnType<typeof useTextElementOperations> | undefined;
 	function Probe(): null {
@@ -230,6 +237,10 @@ it('formats the paragraph that was being edited before a click into the Format p
 		slide.remove();
 		pane.remove();
 		globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+	}
+	if (second !== 'Two') {
+		expect(updateSelectedElement).not.toHaveBeenCalled();
+		return;
 	}
 	const patch = updateSelectedElement.mock.calls[0]?.[0] as { textSegments: TextSegment[] };
 	expect(patch.textSegments.map((run) => run.paragraphProperties?.align)).toStrictEqual([

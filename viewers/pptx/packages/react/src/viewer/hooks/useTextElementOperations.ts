@@ -2,6 +2,7 @@ import {
 	applyListStyleUpdate,
 	applyTextStyleUpdate,
 	applyActiveInlineListFormatting,
+	areHeldParagraphsLost,
 	buildInlineListStylePatch,
 	deferWhileComposing,
 	draftIndents,
@@ -118,7 +119,9 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			currentSegments = selectionResult.snapshot?.textSegments ?? currentSegments;
 			const inlineSel = selectionResult.selection;
 			if (
-				(isLiveEditing || heldParagraphs(selectedElement)) &&
+				(isLiveEditing ||
+					heldParagraphs(selectedElement) ||
+					areHeldParagraphsLost(selectedElement)) &&
 				!selectionResult.snapshot &&
 				updates.listType === undefined
 			) {
@@ -128,7 +131,10 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				const whole = formatEditPatch(selectedElement, { textStyle: updates });
 				const live = liveTextFormatPatch(selectedElement, whole);
 				if (live !== whole) {
-					updateSelectedElement(live);
+					// Empty when the paragraphs it was for are gone.
+					if (Object.keys(live).length > 0) {
+						updateSelectedElement(live);
+					}
 					return;
 				}
 			}

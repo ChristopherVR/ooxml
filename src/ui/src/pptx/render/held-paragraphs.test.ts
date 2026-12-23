@@ -2,7 +2,7 @@
 import type { PptxElement, PptxElementWithText, TextSegment } from 'ooxml-core/pptx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { heldParagraphs } from './held-paragraphs';
+import { areHeldParagraphsLost, heldParagraphs } from './held-paragraphs';
 import { attachInlineListController } from './inline-list-controller';
 import { initializeInlineListDom } from './inline-list-dom';
 import { createInlineListSeed } from './inline-list-seed';
@@ -30,6 +30,16 @@ const box = (extra: Partial<Box> = {}, run: Partial<TextSegment> = {}) =>
 		]),
 		...extra,
 	}) as Box;
+
+/** `element` with this text, as somebody else changed it. */
+const withLines = (element: Box, lines: readonly string[]): Box => ({
+	...element,
+	text: lines.join('\n'),
+	textSegments: lines.flatMap((text, index) => [
+		...(index > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
+		{ text, style: {} },
+	]),
+});
 
 let field: HTMLInputElement;
 let viewport: HTMLElement;
@@ -142,16 +152,114 @@ describe('paragraphs held for the Format pane', () => {
 		stop();
 	});
 
-	it('belong to one element with the text it had', () => {
+	it('belong to one element', () => {
 		createLiveParagraphs();
 		const element = box();
 		leaveForPane(element);
 		expect(heldParagraphs(element)).toEqual({ first: 2, last: 3 });
 		expect(heldParagraphs({ ...element, id: 'other' })).toBeUndefined();
-		const segments = structuredClone(element.textSegments!);
-		segments[0]!.text = 'Changed by somebody else';
-		expect(heldParagraphs({ ...element, textSegments: segments })).toBeUndefined();
-		expect(heldParagraphs(element)).toBeDefined();
+		expect(areHeldParagraphsLost({ ...element, id: 'other' })).toBe(false);
+	});
+
+	it('stay the same ones when somebody else types, adds or deletes around them', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		heldParagraphs(element);
+		for (const [lines, expected] of [
+			[
+				['Changed by somebody else', 'Two', 'Three'],
+				[undefined, 8, undefined],
+			],
+			[
+				['New', 'Changed by somebody else', 'Two', 'Three'],
+				[undefined, undefined, 8, undefined],
+			],
+			[
+				['Two and more', 'Three'],
+				[8, undefined],
+			],
+		] as const) {
+			// The last step comes in two, as a deletion and typing by two people do.
+			if (lines[0] === 'Two and more') heldParagraphs(withLines(element, ['Two', 'Three']));
+			expect(spacings(spaceBefore(withLines(element, lines), 8))).toEqual(expected);
+		}
+	});
+
+	it('take a value with them when they are gone, and leave the rest of the box alone', () => {
+		const element = box();
+		const live = createLiveParagraphs();
+		leaveForPane(element);
+		live.style(element);
+		const without = withLines(element, ['One', 'Three']);
+		expect(heldParagraphs(without)).toBeUndefined();
+		expect(areHeldParagraphsLost(without)).toBe(true);
+		// A value can come key by key.
+		expect(spaceBefore(without, 1)).toEqual({});
+		expect(spaceBefore(without, 12)).toEqual({});
+		const both = formatEditPatch(without, {
+			textStyle: { bold: true, paragraphSpacingBefore: 8 },
+		});
+		const patch = liveTextFormatPatch(without, both) as Box;
+		expect(spacings(patch)).toEqual([undefined, undefined]);
+		expect(patch.textSegments![0]!.style.bold).toBe(true);
+		// An undo of the deletion brings them back.
+		expect(heldParagraphs(element)).toEqual({ first: 2, last: 3 });
+	});
+
+	it('are gone with all of the text', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		heldParagraphs(element);
+		expect(spaceBefore({ ...element, text: '', textSegments: [] } as Box, 8)).toEqual({});
+	});
+
+	it('that are lost are let go by the next field, not by the one with the value', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		field.focus();
+		const without = withLines(element, ['One', 'Three']);
+		heldParagraphs(element);
+		heldParagraphs(without);
+		press(field);
+		field.click();
+		expect(spaceBefore(without, 8)).toEqual({});
+		const next = field.parentElement!.appendChild(document.createElement('input'));
+		press(next);
+		next.focus();
+		expect(spaceBefore(without, 8).textStyle?.paragraphSpacingBefore).toBe(8);
+	});
+
+	it('that are lost are let go by a button that takes no focus, after the field wrote its value', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		field.focus();
+		const without = withLines(element, ['One', 'Three']);
+		heldParagraphs(element);
+		heldParagraphs(without);
+		let written: Box | undefined;
+		field.addEventListener('blur', () => (written = spaceBefore(without, 8)));
+		const button = document.body.appendChild(document.createElement('button'));
+		let clicked: Box | undefined;
+		button.addEventListener('click', () => (clicked = spaceBefore(without, 4)));
+		press(button);
+		button.click();
+		expect(written).toEqual({});
+		expect(clicked!.textStyle?.paragraphSpacingBefore).toBe(4);
+	});
+
+	it('are kept while the text that is closing is not in the model yet', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(withLines(element, ['One', 'New', 'Two', 'Three']));
+		const typed = withLines(element, ['One', 'New', 'Two', 'Three']);
+		expect(heldParagraphs(typed)).toEqual({ first: 4, last: 5 });
+		heldParagraphs({ ...element, text: 'Before', textSegments: [{ text: 'Before', style: {} }] });
+		field.focus();
+		expect(heldParagraphs(typed)).toEqual({ first: 4, last: 5 });
 	});
 
 	it('get the value a field still holds when the slide is pressed, before the press acts', () => {

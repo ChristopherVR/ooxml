@@ -73,6 +73,10 @@ export function createApplyToSelected(
 		}
 		// The text in the open editor, and only its selected part, not the text in the model.
 		const formatted = liveTextFormatPatch(el, patch, snapshot);
+		// Empty when the paragraphs it was for are gone.
+		if (Object.keys(formatted).length === 0) {
+			return;
+		}
 		const rebuilt = formatted !== patch;
 		patch = formatted;
 		if (

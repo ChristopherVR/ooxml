@@ -2040,7 +2040,7 @@ export {
 } from './live-paragraph-state';
 export type { LiveParagraphs } from './live-paragraph-state';
 export { newDrawnTable } from './drawn-table';
-export { heldParagraphs } from './held-paragraphs';
+export { areHeldParagraphsLost, heldParagraphs } from './held-paragraphs';
 export { createLiveFont, homeFontAtLiveSelection } from './live-font-state';
 export type { HomeFont, HomeFontSubject } from './live-font-state';
 export type { LiveReading } from './live-reading';

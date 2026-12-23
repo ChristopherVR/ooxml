@@ -181,11 +181,11 @@ export function patchTextStyle(
 		return;
 	}
 	// The text in the open editor, and only its selected part, not the text in the model.
-	editor.updateElement(
-		slideIndex,
-		el.id,
-		liveTextFormatPatch(el, wholeTextStylePatch(el, patch), draft),
-	);
+	const live = liveTextFormatPatch(el, wholeTextStylePatch(el, patch), draft);
+	// Empty when the paragraphs it was for are gone.
+	if (Object.keys(live).length > 0) {
+		editor.updateElement(slideIndex, el.id, live);
+	}
 }
 
 /**

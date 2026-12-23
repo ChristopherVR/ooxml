@@ -219,7 +219,11 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		if (listType === undefined) {
 			// The text in the open editor, and only its selected part, not the text in the model.
 			const draft = snapshot?.textSegments ? snapshot : undefined;
-			ops.updateElement(id, liveTextFormatPatch(el, wholeTextStylePatch(el, styleUpdates), draft));
+			const live = liveTextFormatPatch(el, wholeTextStylePatch(el, styleUpdates), draft);
+			// Empty when the paragraphs it was for are gone.
+			if (Object.keys(live).length > 0) {
+				ops.updateElement(id, live);
+			}
 			return;
 		}
 		const listed = { ...base, ...setElementBullets(base, listType) };

@@ -3,8 +3,10 @@
  *
  * A click into the pane ends the text edit, and with it the selection. The paragraphs it stood in
  * are held until the user goes back to the slide or to the text, so the paragraph fields of the
- * pane go on showing and changing those. They are held as a range of the text: a change of that
- * text, by a co-author or an undo, lets them go.
+ * pane go on showing and changing those. They are held as a range of the text, which follows a
+ * change of that text by a co-author or an undo. Where they cannot be found again they are lost: a
+ * value typed for them is dropped, never given to the whole box, and the next field one goes to is
+ * about the whole box again.
  *
  * @module render/held-paragraphs
  */
@@ -13,6 +15,7 @@ import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { deepActiveElement } from '../../composed';
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
+import { followTextRange } from './held-text-range';
 import { readListActivationSelection } from './inline-list-activation';
 import { inlineListBodyText } from './inline-list-body';
 import { getActiveInlineListSelection } from './inline-list-controller';
@@ -32,8 +35,14 @@ interface HeldText {
 	text: string;
 	start: number;
 	end: number;
+	/** The key or press by which the text was left. */
+	gesture: number;
+	/** Whether the text last read does not have them any more. */
+	isLost?: boolean;
 }
 
+/** Counts the keys and presses. */
+let gesture = 0;
 let held: HeldText | undefined;
 /** Whether the user moved last with a key, as opposed to the pointer. */
 let byKeyboard = false;
@@ -43,7 +52,7 @@ function readOpenEditor(): HeldText | undefined {
 	const list = getActiveInlineListSelection();
 	if (list) {
 		return list.kind === 'supported' && list.bodyRange
-			? { elementId: list.snapshot.elementId, text: list.snapshot.text, ...list.bodyRange }
+			? { elementId: list.snapshot.elementId, text: list.snapshot.text, ...list.bodyRange, gesture }
 			: undefined;
 	}
 	const surface = document.querySelector<HTMLElement>(INLINE_EDITOR_SELECTOR);
@@ -52,7 +61,7 @@ function readOpenEditor(): HeldText | undefined {
 	}
 	const text = readEditableText(surface);
 	const range = readListActivationSelection(surface, text);
-	return range && { elementId: undefined, text, start: range.start, end: range.end };
+	return range && { elementId: undefined, text, start: range.start, end: range.end, gesture };
 }
 
 function letGo(): void {
@@ -87,7 +96,23 @@ function returnToSlides(target: Element): void {
 	);
 }
 
+/** Lost paragraphs are let go by the next thing the user turns to, not while the text closes. */
+const isLostBefore = (): boolean => held?.isLost === true && held.gesture !== gesture;
+
+/** A button can act without taking the focus from a field, whose value is still for the lost ones. */
+function onClick(event: Event): void {
+	const focused = isIn(document.activeElement, PANE) ? deepActiveElement(document) : null;
+	if (!isLostBefore() || (focused && event.composedPath().includes(focused))) {
+		return;
+	}
+	if (focused instanceof HTMLElement) {
+		focused.blur();
+	}
+	letGo();
+}
+
 function onPointerDown(event: Event): void {
+	gesture++;
 	byKeyboard = false;
 	if (isIn(event.target, PANE)) {
 		// The selection is still in the editor: the pointer moves the focus afterwards.
@@ -98,6 +123,7 @@ function onPointerDown(event: Event): void {
 }
 
 function onKeyDown(event: Event): void {
+	gesture++;
 	byKeyboard = true;
 	// The text still had the focus, after a press on the pane that did not take it: what the keys
 	// do there (Escape above all) decides again what is selected.
@@ -112,8 +138,14 @@ function onBlur(event: FocusEvent): void {
 	}
 }
 
+let lastFocus: WeakRef<Element> | undefined;
+
 function onFocus(event: Event): void {
+	const isOther = event.target !== lastFocus?.deref();
+	lastFocus = event.target instanceof Element ? new WeakRef(event.target) : undefined;
 	if (
+		// The field left before this one has written its value. The window can also come back to it.
+		(isOther && isLostBefore()) ||
 		isIn(event.target, INLINE_EDITOR_SELECTOR) ||
 		(byKeyboard && isIn(event.target, SLIDES) && !isIn(event.target, PANE))
 	) {
@@ -134,19 +166,29 @@ export function followHeldParagraphs(): void {
 	document.addEventListener('keydown', onKeyDown, true);
 	document.addEventListener('blur', onBlur, true);
 	document.addEventListener('focus', onFocus, true);
+	document.addEventListener('click', onClick, true);
 }
 
 /** The held paragraphs of `element`, as segment indexes; undefined when none of it are held. */
 export function heldParagraphs(element: PptxElement): ParagraphRange | undefined {
-	if (!held || !hasTextProperties(element) || !element.textSegments?.length) {
+	if (!held || !hasTextProperties(element)) {
 		return undefined;
 	}
-	if (
-		(held.elementId ?? element.id) !== element.id ||
-		inlineListBodyText(element.textSegments) !== held.text
-	) {
+	const { textSegments = [] } = element;
+	const text = textSegments.length ? inlineListBodyText(textSegments) : (element.text ?? '');
+	if (held.elementId === undefined && text === held.text) {
+		held.elementId = element.id;
+	}
+	if (held.elementId !== element.id) {
 		return undefined;
 	}
-	held.elementId = element.id;
-	return paragraphsInTextRange(element.textSegments, held.start, held.end);
+	const range = followTextRange(held.text, text, held);
+	// The place that was certain last is kept: the text it was in can come back.
+	held = range ? { ...held, ...range, text, isLost: false } : { ...held, isLost: true };
+	return range && paragraphsInTextRange(textSegments, range.start, range.end);
+}
+
+/** Whether paragraphs of `element` are held that its text does not have any more. */
+export function areHeldParagraphsLost(element: PptxElement): boolean {
+	return !heldParagraphs(element) && held?.elementId === element.id && held.isLost === true;
 }

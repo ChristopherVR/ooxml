@@ -1,4 +1,4 @@
-import { formatEditPatch } from 'ooxml-ui/pptx';
+import { createLiveParagraphs, formatEditPatch, heldParagraphs } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide, TextSegment } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,14 +26,14 @@ const ELEMENT = {
 	],
 } as PptxElement;
 
-function make(): EditorState {
+function make(element: PptxElement = ELEMENT): EditorState {
 	const editor = new EditorState({
 		getCurrent: () => 0,
 		getHandler: () => ({ save: vi.fn() }) as unknown as PptxHandler,
 		onChange: vi.fn(),
 	});
 	editor.editable = true;
-	const slide = { id: 's', rId: 'r', slideNumber: 1, elements: [structuredClone(ELEMENT)] };
+	const slide = { id: 's', rId: 'r', slideNumber: 1, elements: [structuredClone(element)] };
 	editor.setSlides([slide as PptxSlide]);
 	editor.selection.set('box');
 	return editor;
@@ -57,6 +57,40 @@ function openEditor(text: string, start?: number, end?: number): HTMLElement {
 
 const boxOf = (editor: EditorState) =>
 	editor.slides[0]!.elements[0] as PptxElement & { text: string; textSegments: TextSegment[] };
+
+/** Leave the text for the Format pane with the caret in its second paragraph; ends it all again. */
+function leaveSecondParagraph(): () => void {
+	createLiveParagraphs();
+	const surface = document.createElement('div');
+	surface.setAttribute('data-inline-editor', '');
+	surface.innerHTML = '<div>One</div><div>Two</div>';
+	const pane = document.createElement('div');
+	pane.setAttribute('data-pptx-inspector', '');
+	document.body.append(surface, pane);
+	window.getSelection()!.collapse(surface.lastElementChild!.firstChild, 1);
+	pane.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	surface.remove();
+	return () => {
+		const slide = document.createElement('div');
+		slide.setAttribute('data-pptx-viewport', '');
+		document.body.append(slide);
+		slide.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		slide.remove();
+		pane.remove();
+	};
+}
+
+const withSecond = (text: string) =>
+	({
+		...ELEMENT,
+		text: `One\n${text}`,
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text, style: {} },
+		],
+	}) as PptxElement;
 
 afterEach(() => {
 	window.getSelection()?.removeAllRanges();
@@ -96,4 +130,19 @@ describe('formatting while the text is typed', () => {
 		expect(run?.style?.align).toBe('center');
 		expect(run?.paragraphProperties?.align).toBe('center');
 	});
+});
+
+it('writes nothing when the paragraph a Format pane value was typed for is gone', () => {
+	const done = leaveSecondParagraph();
+	try {
+		expect(heldParagraphs(withSecond('Two'))).toBeDefined();
+		const editor = make(withSecond('Rewritten here'));
+		const { canUndo } = editor;
+		editor.patchSelected((element) => formatEditPatch(element, { textStyle: { align: 'center' } }));
+		expect(boxOf(editor).textSegments.some((run) => run.paragraphProperties)).toBe(false);
+		expect((boxOf(editor) as { textStyle?: object }).textStyle).toEqual({});
+		expect(editor.canUndo).toBe(canUndo);
+	} finally {
+		done();
+	}
 });

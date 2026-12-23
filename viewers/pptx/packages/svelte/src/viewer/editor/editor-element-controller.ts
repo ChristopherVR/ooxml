@@ -174,6 +174,10 @@ export class EditorElementController {
 		}
 		// The text in the open editor, and only its selected part, not the text in the model.
 		const live = liveTextFormatPatch(element, patch, snapshot);
+		// Empty when the paragraphs it was for are gone.
+		if (!Object.keys(live).length) {
+			return;
+		}
 		const rebuilt = live !== patch;
 		patch = live;
 		if (
