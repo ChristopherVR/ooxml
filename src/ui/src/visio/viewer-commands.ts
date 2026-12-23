@@ -1,3 +1,4 @@
+import type { ProofingProviders } from 'ooxml-core/embedding';
 import type { VisioPageReorder } from 'ooxml-core/visio';
 import type { VisioGridSteps } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
@@ -58,6 +59,8 @@ interface CommandHost {
 	blocked?(action: VisioRibbonAction): boolean;
 	/** True when the host's customisation hides a command id (`customization.capabilities`). */
 	commandHidden?(id: string): boolean;
+	/** The host's proofing services (`customization.proofing`). */
+	proofing?(): ProofingProviders;
 	root: ShadowRoot;
 	viewport: HTMLElement;
 	rulers: Rulers;
@@ -236,6 +239,7 @@ export class ViewerCommands {
 			(run, message) => void this.#edit(run, message),
 			(panel, focus) => host.reveal(panel, focus),
 			() => host.inlineText?.(),
+			{ providers: () => host.proofing?.() ?? {}, locale: () => host.locale?.() ?? 'en' },
 		);
 		this.#themes = new ViewerThemes(host.root, host.controller, (run, message) => {
 			void this.#edit(run, message);
@@ -703,7 +707,8 @@ export class ViewerCommands {
 			return { type: 'tool', tool: 'connection-point' };
 		if (control && event.shiftKey && event.code === 'Digit4')
 			return { type: 'text-feature', feature: 'text-block' };
-		if (!control && key === 'F7') return { type: 'text-feature', feature: 'spelling' };
+		if (!control && key === 'F7')
+			return { type: 'text-feature', feature: event.shiftKey ? 'thesaurus' : 'spelling' };
 		if (control && key === '1') return { type: 'tool', tool: 'pointer' };
 		if (control && key === '2') return { type: 'tool', tool: 'text' };
 		if (control && key === '3') return { type: 'tool', tool: 'connector' };

@@ -150,4 +150,6 @@ export const esText: Readonly<Record<string, string>> = {
 		'El texto que escriba a continuación tendrá este formato.',
 	'The text was saved without the format chosen while typing.':
 		'El texto se guardó sin el formato elegido al escribir.',
+	'Select one shape.': 'Seleccione una forma.',
+	'The shape has no text.': 'La forma no tiene texto.',
 };

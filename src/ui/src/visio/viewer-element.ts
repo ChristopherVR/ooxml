@@ -184,6 +184,8 @@ export class VisioViewerElement extends BaseElement {
 			quickAccessShown(this.#behaviour, this.#custom.resolved),
 			this.#saveLabel,
 		);
+		// Commands that need a host service follow it.
+		this.#commands.render(this.controller.state);
 	}
 	readonly #custom = new ViewerCustomizationState();
 	/** The progress text of a save to host storage, shown in the title bar while it runs. */
@@ -567,6 +569,8 @@ export class VisioViewerElement extends BaseElement {
 			this.#commands.textSelectionChanged();
 		};
 		this.#edit.onCaret = () => this.#commands.textSelectionChanged();
+		this.#edit.onThesaurus = () =>
+			this.#commands.run({ type: 'text-feature', feature: 'thesaurus' });
 		this.#edit.onFormat = (property) => this.#commands.run({ type: 'text-toggle', property });
 		this.#notes = this.#root.querySelector('.backstage-notes ul')!;
 		this.#canvas = new ViewerCanvas(
@@ -604,6 +608,7 @@ export class VisioViewerElement extends BaseElement {
 			macros: () => void this.#vba.open('macros'),
 			blocked: (action) => visioActionBlocked(this.#custom.resolved, action),
 			commandHidden: (id) => this.#custom.resolved.commands.has(id),
+			proofing: () => this.#custom.resolved.proofing,
 			root: this.#root,
 			viewport: this.#viewport,
 			controller: this.controller,

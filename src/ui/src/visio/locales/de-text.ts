@@ -153,4 +153,6 @@ export const deText: Readonly<Record<string, string>> = {
 		'Der als Nächstes eingegebene Text erhält dieses Format.',
 	'The text was saved without the format chosen while typing.':
 		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
+	'Select one shape.': 'Wählen Sie ein Shape aus.',
+	'The shape has no text.': 'Das Shape enthält keinen Text.',
 };

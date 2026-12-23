@@ -142,7 +142,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       leaves out runs marked Do not check (`w:noProof`). The shared dialogs are covered by
       `src/ui/src/proofing/proofing.test.ts`. Open: a
       built-in grammar engine, dictionaries of our own (none ship, by choice), marking a provider's
-      findings in the text, and Visio's Thesaurus.
+      findings in the text, and Spelling and Translate with a provider in Visio (its Thesaurus uses
+      one, `viewer-thesaurus.test.ts`).
 
 - [ ] **P2** The Word, Excel, PowerPoint and e-mail PDF exports embed only fonts with TrueType
       outlines. The shared writer also embeds OpenType fonts with CFF outlines, CID-keyed ones

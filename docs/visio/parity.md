@@ -1364,7 +1364,7 @@ Still disabled, with one plain sentence each:
   text was not recorded, so there is no honest Alt Text edit to pair it with),
   the Text dialog's Tabs tab, Data Graphics Position, Configure and Auto Space,
   Data Graphic Fields, Advanced Data Graphics and Link Data.
-- No bundled data or codec: Review > Thesaurus and CAD Drawing.
+- No bundled data or codec: Review > Thesaurus (needs a service of the host) and CAD Drawing.
 - Not possible in a browser editor: SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Add-Ons and Ink.
 
@@ -2451,8 +2451,12 @@ Review > Spelling (F7) selects the selected or first text shape on the page and
 opens the shape text editor with the browser's native spell checking
 (`spellcheck`); no dictionary is bundled and other shapes are not walked
 automatically. Review > Language marks the selected shapes' text with a
-proofing language (Char.LangID). Thesaurus stays disabled: no thesaurus is
-bundled.
+proofing language (Char.LangID). Review > Thesaurus (Shift+F7) opens the shared
+dialog when the host passes `customization.proofing.thesaurus`: it looks up the
+selected text or the word at the insertion point while text is edited on a shape,
+otherwise the first word of the selected shape (text fields are passed over), and
+puts the chosen synonym in its place (`viewer-thesaurus.test.ts`). No thesaurus is
+bundled, so without a service the command is disabled with that reason.
 
 ## Rich-text replacement and fixed page-size core, 2026-10-09
 

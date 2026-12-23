@@ -54,8 +54,8 @@ destination above, even when no document content is sent.
 
 ## Proofing providers and Excel's host links
 
-Review > Spelling, Thesaurus and Translate in Word, Excel and PowerPoint make no request by
-default. They work through providers a host passes in `customization.proofing`
+Review > Spelling, Thesaurus and Translate in Word, Excel and PowerPoint, and Thesaurus in Visio,
+make no request by default. They work through providers a host passes in `customization.proofing`
 (`SpellingProvider`, `ThesaurusProvider`, `TranslationProvider`); without one Thesaurus and
 Translate are disabled, and Spelling is the browser's checker in Word and PowerPoint and disabled
 in Excel. Only after the user starts a command does the editor give the provider the words of the

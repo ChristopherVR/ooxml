@@ -155,4 +155,6 @@ export const frText: Readonly<Record<string, string>> = {
 		'Le texte que vous saisirez ensuite prendra cette mise en forme.',
 	'The text was saved without the format chosen while typing.':
 		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
+	'Select one shape.': 'Sélectionnez une forme.',
+	'The shape has no text.': 'La forme ne contient pas de texte.',
 };

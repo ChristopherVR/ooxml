@@ -140,4 +140,6 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'The text you type next takes this format.': '接下来键入的文本将采用此格式。',
 	'The text was saved without the format chosen while typing.':
 		'文本已保存，但未应用键入时选择的格式。',
+	'Select one shape.': '请选择一个形状。',
+	'The shape has no text.': '该形状没有文本。',
 };

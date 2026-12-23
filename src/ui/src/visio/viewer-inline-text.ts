@@ -95,6 +95,8 @@ export class ViewerInlineText {
 	onSelection: ((at: { x: number; y: number } | undefined) => void) | undefined;
 	/** Ctrl+B, Ctrl+I and Ctrl+U while typing. */
 	onFormat: ((property: 'bold' | 'italic' | 'underline') => void) | undefined;
+	/** Shift+F7 while typing. */
+	onThesaurus: (() => void) | undefined;
 	/** The format of the text typed next may have changed: the insertion point moved, or a command. */
 	onCaret: (() => void) | undefined;
 	get editing(): boolean {
@@ -254,6 +256,9 @@ export class ViewerInlineText {
 					if (!property || !this.onFormat) return;
 					event.preventDefault();
 					this.onFormat(property);
+				} else if (event.key === 'F7' && event.shiftKey && this.onThesaurus) {
+					event.preventDefault();
+					this.onThesaurus();
 				}
 			},
 			options,

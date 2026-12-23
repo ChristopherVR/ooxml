@@ -147,4 +147,6 @@ export const koText: Readonly<Record<string, string>> = {
 	'The text you type next takes this format.': '다음에 입력하는 텍스트에 이 서식이 적용됩니다.',
 	'The text was saved without the format chosen while typing.':
 		'입력 중에 선택한 서식 없이 텍스트를 저장했습니다.',
+	'Select one shape.': '도형을 하나 선택하세요.',
+	'The shape has no text.': '도형에 텍스트가 없습니다.',
 };

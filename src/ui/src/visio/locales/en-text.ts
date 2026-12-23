@@ -146,4 +146,6 @@ export const enText: Readonly<Record<string, string>> = {
 	'The text you type next takes this format.': 'The text you type next takes this format.',
 	'The text was saved without the format chosen while typing.':
 		'The text was saved without the format chosen while typing.',
+	'Select one shape.': 'Select one shape.',
+	'The shape has no text.': 'The shape has no text.',
 };

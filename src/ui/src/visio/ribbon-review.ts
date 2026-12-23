@@ -106,7 +106,8 @@ export function buildReviewPanel(doc: Document, panel: HTMLElement): void {
 					id: 'thesaurus',
 					label: 'Thesaurus',
 					icon: 'search',
-					unsupported: 'No thesaurus dictionary is bundled with this editor.',
+					action: { type: 'text-feature', feature: 'thesaurus' },
+					keys: ['Shift+F7', 'Shift+F7'],
 				}),
 			]),
 			group(doc, 'Accessibility', [
