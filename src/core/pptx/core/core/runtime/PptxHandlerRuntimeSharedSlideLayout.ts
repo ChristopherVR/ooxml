@@ -4,6 +4,7 @@ import { partRelsPath } from '../../utils/part-rels-path';
 import { isSharedSlide } from '../../utils/shared-model';
 import {
 	backgroundOnLayout,
+	key as colourKey,
 	rememberSlideBackgroundOrigin,
 	slideBackgroundOrigin,
 } from './authored-slide-background';
@@ -68,11 +69,31 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return origin;
 	}
 
+	/**
+	 * A picture that cannot be shown here (a linked one) has the colour of the layout in its place. The
+	 * theme and the layout can change that colour, and then nobody chose it for this slide.
+	 */
+	private async originUnderStandIn(
+		slide: PptxSlide,
+		origin: AuthoredSlideBackground | undefined,
+	): Promise<AuthoredSlideBackground | undefined> {
+		const { backgroundColor } = slide;
+		if (!origin?.rawBgPr?.['a:blipFill'] || origin.image) return origin;
+		if (colourKey(backgroundColor) === colourKey(origin.color)) return origin;
+		const layoutPath = this.findLayoutPathForSlide(slide.id);
+		if (!layoutPath) return origin;
+		const { color } = await this.inheritedSlideBackground(slide.id, layoutPath);
+		return colourKey(backgroundColor) === colourKey(color)
+			? { ...origin, color: backgroundColor }
+			: origin;
+	}
+
 	protected override async followedBackgroundOrigin(
 		slide: PptxSlide,
 		recorded: AuthoredSlideBackground | undefined,
 	): Promise<AuthoredSlideBackground | undefined> {
-		if (recorded) return this.originOnItsLayout(slide.id, recorded);
+		if (recorded)
+			return this.originUnderStandIn(slide, await this.originOnItsLayout(slide.id, recorded));
 		const { rawXml, sourceSlideId, backgroundImage } = slide;
 		const rawBgPr = rawXml && this.extractOwnBackgroundNode(rawXml);
 		const rawBgRef = rawXml && this.extractOwnBackgroundRefNode(rawXml);
@@ -91,7 +112,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const origin = { ...source, pictureTargets };
 			if (pictureTargets) origin.imagePath = slide.backgroundImagePath ?? source.imagePath;
 			rememberSlideBackgroundOrigin(this, slide.id, origin);
-			return this.originOnItsLayout(slide.id, origin);
+			return this.originUnderStandIn(slide, await this.originOnItsLayout(slide.id, origin));
 		}
 		if (!rawXml || !this.hasOwnBackground(rawXml)) {
 			// Without a record the values of a slide that was built here are what it is to have.

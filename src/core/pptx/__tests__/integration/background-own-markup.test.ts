@@ -1,5 +1,11 @@
 import JSZip from 'jszip';
-import { duplicateSlide, PptxHandler, PresentationBuilder, type PptxSlide } from 'ooxml-core/pptx';
+import {
+	applyThemeToData,
+	duplicateSlide,
+	PptxHandler,
+	PresentationBuilder,
+	type PptxSlide,
+} from 'ooxml-core/pptx';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { mergeSlidePatch, solidBackgroundPatch } from '../../editor/render/slide-background-patch';
@@ -70,8 +76,8 @@ async function deck(background?: string): Promise<ArrayBuffer> {
 async function open(file: ArrayBuffer) {
 	const handler = new PptxHandler();
 	handlers.push(handler);
-	const { slides } = await handler.load(file.slice(0), { preferDataUrls: true });
-	return { handler, slides };
+	const data = await handler.load(file.slice(0), { preferDataUrls: true });
+	return { handler, slides: data.slides, data };
 }
 
 /** The slides as another person in the room has them. */
@@ -152,6 +158,20 @@ describe('a linked picture under a chosen background', () => {
 			expect(background).not.toContain('a:blip');
 		}
 		expect(await saved(handler, share(slides))).toMatchObject({ background: LINKED, linked: true });
+	});
+
+	it('is still there when a new theme changed the colour shown in its place', async () => {
+		const zip = await JSZip.loadAsync(await deck(LINKED));
+		const layout = await zip.file(LAYOUT_7)!.async('string');
+		zip.file(LAYOUT_7, layout.replace('<a:srgbClr val="112233"/>', '<a:schemeClr val="bg1"/>'));
+		const { handler, data } = await open(await zip.generateAsync({ type: 'arraybuffer' }));
+		const scheme = { ...data.theme!.colorScheme!, lt1: '#1F1F1F', dk1: '#FFFFFF' };
+		await handler.applyTheme(scheme, {}, 'Dark');
+		const { slides } = applyThemeToData(data, scheme);
+		expect(slides[0]!.backgroundColor).toBe('#1F1F1F');
+		expect(await saved(handler, slides)).toMatchObject({ background: LINKED, linked: true });
+		const red = [mergeSlidePatch(slides[0]!, solidBackgroundPatch('#FF0000'))];
+		expect((await saved(handler, red)).background).toContain(RED);
 	});
 
 	it('is still there when only the text of the slide changed', async () => {
