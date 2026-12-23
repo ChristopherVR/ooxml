@@ -41,7 +41,7 @@ const IMAGE_OBJECTS = [
 	...['placement', 'inlineEffectExtentPx', 'transform', 'pictureFill', 'effects', 'frameFill'],
 	...['outline', 'geometry', 'picture3d', 'textBoxText', 'textBoxContent', 'diagram'],
 	...['chart', 'payload', 'shape', 'ink', 'legacyInk', 'watermark'],
-	...['pictureWatermark', 'signatureLine', 'webVideo'],
+	...['pictureWatermark', 'signatureLine', 'webVideo', 'linkedPicture'],
 ] as const;
 
 export function runToInlineNodes(
@@ -273,7 +273,8 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 				...parsed('outline', 'geometry', 'picture3d'),
 				...values('unsupported'),
 				...parsed('diagram', 'chart', 'payload', 'shape', 'ink', 'legacyInk', 'watermark'),
-				...parsed('pictureWatermark', 'signatureLine', 'webVideo', 'placement', 'textBoxText'),
+				...parsed('pictureWatermark', 'signatureLine', 'webVideo', 'linkedPicture', 'placement'),
+				...parsed('textBoxText'),
 				...(attrs.textBoxEditable ? { textBoxEditable: true } : {}),
 				...(attrs.textBoxEditable && attrs.textBoxBorder !== null
 					? { textBoxBorder: Boolean(attrs.textBoxBorder) }

@@ -114,6 +114,7 @@ export function imageWarnings(blocks: Block[]): string[] {
 	let hasOfficeObject = false;
 	const unsupportedKinds = new Set<string>();
 	let hasLegacyInk = false;
+	let hasLinkedPicture = false;
 	forEachParagraph(blocks, (paragraph) => {
 		for (const run of paragraph.runs) {
 			if (!run.image) continue;
@@ -122,6 +123,7 @@ export function imageWarnings(blocks: Block[]): string[] {
 			if (run.image.unsupported) {
 				// Charts, SmartArt, shapes, groups, canvases and ink are drawn; only what nothing draws is a placeholder.
 				if (run.image.legacyInk) hasLegacyInk = true;
+				if (run.image.linkedPicture) hasLinkedPicture = true;
 				const kind = placeholderDrawingKind(run.image);
 				if (kind) unsupportedKinds.add(kind);
 			} else if (!run.image.payload) hasPicture = true;
@@ -131,6 +133,10 @@ export function imageWarnings(blocks: Block[]): string[] {
 	if (hasLegacyInk)
 		warnings.push(
 			'Legacy ink (VML) is drawn from its outline and cannot be edited on the Draw tab; it is saved as it was read.',
+		);
+	if (hasLinkedPicture)
+		warnings.push(
+			'Pictures linked to a web address are not in the file and are shown only where the host allows external content; their links are kept.',
 		);
 	if (hasPicture)
 		warnings.push(

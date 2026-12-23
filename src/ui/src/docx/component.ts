@@ -414,7 +414,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		this.recovery.connect();
 		if (this.shadowRoot) this.stopAddIns = watchWordAddIns(this.shadowRoot, this.core);
 		// A chart that arrived before the chart painter (pasted, or from a collaborator) repaints.
-		this.stopChartPainter ??= onDocxChartPainter(() => this.core.repaintCharts());
+		this.stopChartPainter ??= onDocxChartPainter(() => this.core.repaintDrawings());
 		// SmartArt without a saved drawing is drawn on pages once its layout engine has loaded.
 		this.stopDiagramPreview ??= onDocxDiagramPreview(() => this.core.pages.relayout());
 		this.core.room.resume();

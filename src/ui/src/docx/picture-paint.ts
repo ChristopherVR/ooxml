@@ -6,18 +6,25 @@ import {
 	PICTURE_FRAME_ID,
 	pictureFrameSvg,
 	type InlineImage,
+	type LinkedPicture,
 	type ThemeCatalog,
 } from 'ooxml-core/docx';
 import { drawingField } from 'ooxml-core/docx/ui';
 import { pictureNeedsSvg, pictureSvg } from '../picture-view';
+import type { LinkedPictureFrame } from './linked-picture';
 import { pictureFrameElement } from './picture-frame';
 
-/** Resolves a package part to a displayable URL (the editor's `ImageMediaCache.urlFor`). */
-export type PictureSource = (partName: string, contentType: string) => string | undefined;
+/** What a view draws the document's pictures from (the editor's `ImageMediaCache.source`). */
+export interface PictureSource {
+	/** Resolves a package part to a displayable URL. */
+	(partName: string, contentType: string): string | undefined;
+	/** The element of a picture that the document only links to; undefined draws a placeholder. */
+	linked?(picture: Partial<LinkedPicture>, frame: LinkedPictureFrame): HTMLElement | undefined;
+}
 
 /** The editor's media cache as a picture view uses it: URLs, and a call when they are replaced. */
 export interface PictureMedia {
-	urlFor(partName: string, contentType: string): string | undefined;
+	readonly source: PictureSource;
 	/** Called after the cache revokes its URLs because bytes arrived; returns the unsubscribe. */
 	onChange(listener: () => void): () => void;
 }

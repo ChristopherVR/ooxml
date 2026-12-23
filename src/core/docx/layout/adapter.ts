@@ -668,6 +668,7 @@ export function adaptDocumentModel(
 							})(),
 							...pictureLookPaint(image, theme),
 							contentType: image.contentType,
+							...(image.linkedPicture ? { linkedPicture: image.linkedPicture } : {}),
 							widthPx: image.widthPx,
 							heightPx: image.heightPx,
 							...(image.inlineEffectExtentPx

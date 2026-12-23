@@ -169,11 +169,13 @@ const layer = part(
 	['partName', 'contentType'],
 );
 
+const crop = part(numbers('cropLeft', 'cropTop', 'cropRight', 'cropBottom'));
+
 /** How a picture is drawn, on its own or in a group. */
 const PICTURE = {
 	transform: part(numbers('rotation')),
 	pictureFill: part({
-		crop: part(numbers('cropLeft', 'cropTop', 'cropRight', 'cropBottom')),
+		crop,
 		effects: pictureEffects,
 		layer,
 		unsupportedPicture: items(string),
@@ -201,6 +203,7 @@ const PICTURE = {
 		}),
 	}),
 	inlineEffectExtentPx: all(number, 'left', 'top', 'right', 'bottom'),
+	linkedPicture: part({ url: string, crop }, ['url']),
 } satisfies { readonly [Name in keyof InlineImage]?: Reader };
 const picture = part({ ...each(['partName', 'altText'], string), ...PICTURE });
 /** What a chart is named by; painting it takes anything else (`docxChartPaint`). */

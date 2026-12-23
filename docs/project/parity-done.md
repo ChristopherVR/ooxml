@@ -2085,6 +2085,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and preservation
 
+- [x] **P2** Pictures a document links to (`a:blip r:link` to an `http:` or `https:` address) are
+      drawn where the host sets `customization.allowExternalContent: true`: in the text, headers,
+      footers, notes and text boxes, on the editing surface and in Print Layout, with their crop,
+      rotation, flips and place, and without a referrer. Otherwise their frame says that the
+      picture was not downloaded, and the PDF export says that it left one out. The link is kept
+      on save (`src/core/docx/linked-picture.test.ts`, `src/core/opc/picture-address.test.ts`,
+      `src/ui/src/docx/linked-picture.test.ts`). Not compared with a rendering by Word.
+
 - [x] **P2** `w:shadow` on table cell borders and page borders was not modeled, drawn or written
       back when those borders were rewritten (issue 377): table, cell and page border sides now
       read it, keep it when that side or another is rewritten, write it for a new side, and draw it

@@ -509,6 +509,7 @@ export {
 	signatureLinePlaceholderPng,
 	type SignatureLineSpec,
 } from './signature-line';
+export type { LinkedPicture } from './linked-picture';
 export {
 	WEB_VIDEO_SIZE_PX,
 	resolveWebVideo,

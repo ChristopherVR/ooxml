@@ -751,9 +751,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
-- [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Word downloads
-      them on open, the Word packages never do
-      ([powerpoint-external-content.md](../shared/external-content.md), observed 2026-11-19).
+- [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are drawn only when the host sets
+      `customization.allowExternalContent: true`, with their size, crop, rotation, flips and place.
+      Left out: their outline, frame shape and effects, pictures inside a group, linked pictures of
+      older markup (`v:imagedata r:href`), pictures in comments, and the PDF export (it never
+      requests one). Picture Format does not change them. Word downloads them on open, the Word packages do not by default
+      ([external-content.md](../shared/external-content.md), observed 2026-11-19).
 
 - [ ] **P1** Legacy `.doc` writes back only paragraph text edits: `save()` keeps the binary format
       (unchanged bytes, or text edits to plain paragraphs) and refuses anything else; the editor

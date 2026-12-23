@@ -1,8 +1,9 @@
 import { pictureNeedsSvg, pictureSvg } from '../picture-view';
 import type { DrawingFill, DrawingSvgShadow } from 'ooxml-core/drawingml';
-import type { DocumentModel, TextBoxContent } from 'ooxml-core/docx';
+import type { DocumentModel, LinkedPicture, TextBoxContent } from 'ooxml-core/docx';
 import type { TextBoxLayout } from 'ooxml-core/docx/layout';
 import { cssPictureUrl } from 'ooxml-core/opc';
+import type { PictureSource } from './picture-paint';
 import { paintWordArtEffects, textBoxContentElement, wordArtWarpElement } from './story-render';
 // Print Layout pictures: package media through `PictureUrl`, charts and shapes painted by the core
 // (`LayoutObject.chart`) with a shape's text box paragraphs over it (the lines the page engine laid
@@ -13,7 +14,7 @@ import { paintWordArtEffects, textBoxContentElement, wordArtWarpElement } from '
 export type TextBoxLayer = (layout: TextBoxLayout, color: string | undefined) => HTMLElement;
 
 /** Resolves a package picture part to a displayable URL; undefined draws a placeholder box. */
-export type PictureUrl = (partName: string, contentType: string) => string | undefined;
+export type PictureUrl = PictureSource;
 
 /**
  * Whether an SVG `href` / `xlink:href` may stay: an in-document fragment or an
@@ -103,6 +104,7 @@ export function pictureElement(
 		picture3d?: import('ooxml-core/docx').InlineImage['picture3d'];
 		partName: string;
 		contentType: string;
+		linkedPicture?: LinkedPicture;
 		widthPx: number;
 		heightPx: number;
 		chart?: {
@@ -219,6 +221,12 @@ export function pictureElement(
 			}
 		}
 		return element;
+	}
+	const linked = object.linkedPicture && pictureUrl?.linked?.(object.linkedPicture, object);
+	if (linked) {
+		linked.classList.add('dve-print-picture');
+		linked.style.position = 'absolute';
+		return linked;
 	}
 	const url = object.partName ? pictureUrl?.(object.partName, object.contentType) : undefined;
 	const framed =

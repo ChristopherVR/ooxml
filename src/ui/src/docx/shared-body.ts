@@ -92,7 +92,7 @@ const FORMS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
 		...forms(['effects', 'frameFill', 'outline', 'geometry', 'picture3d'], objectJson),
 		...forms(['textBoxContent', 'diagram', 'chart', 'payload', 'shape', 'ink'], objectJson),
 		...forms(['legacyInk', 'watermark', 'pictureWatermark'], objectJson),
-		...forms(['signatureLine', 'webVideo'], objectJson),
+		...forms(['signatureLine', 'webVideo', 'linkedPicture'], objectJson),
 		textBoxText: listJson,
 	},
 	ruby: { guide: isObject },

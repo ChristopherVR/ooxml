@@ -117,6 +117,8 @@ export const imageNodeSpec: NodeSpec = {
 		signatureLine: { default: null },
 		/** An online video (`WebVideoSpec`) as JSON, kept through edits. */
 		webVideo: { default: null },
+		/** A picture linked at a web address (`LinkedPicture`) as JSON, kept through edits. */
+		linkedPicture: { default: null },
 	},
 	parseDOM: [
 		{

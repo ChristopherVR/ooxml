@@ -36,6 +36,7 @@ network request must update this file in the same commit.
 | Any product: hyperlinks, help links                | The link target, in a new tab                                                                                                                                      | Only when clicked                                                                     | Not applicable                                                                                                                         |
 | Office Add-ins: Microsoft handoff                  | `marketplace.microsoft.com` or the host's configured HTTPS destination                                                                                             | No. Requires host opt-in and a click on the Marketplace link.                         | Set the storefront to `'off'`                                                                                                          |
 | Excel, PowerPoint: Forms                           | `forms.office.com`, `forms.cloud.microsoft`                                                                                                                        | Only when the user opens or loads a form                                              | Leave the form unopened or close the response dialog                                                                                   |
+| Word: linked pictures                              | The web addresses of the pictures a document links to                                                                                                              | No                                                                                    | Leave `customization.allowExternalContent` unset                                                                                       |
 | Excel: linked pictures                             | The web addresses of the pictures a workbook links to                                                                                                              | No                                                                                    | Leave `customization.allowExternalContent` unset                                                                                       |
 | Excel: Edit Links, Refresh and Refresh All         | Nothing by the editor. The host's `customization.dataSources.linkedWorkbooks` and `.connections` providers decide where linked files and connection data come from | No (host must provide them; without them the commands are off with a reason)          | Leave `dataSources` unset                                                                                                              |
 | Excel (core engine only): `WEBSERVICE`             | Any `http:`/`https:` URL in the formula                                                                                                                            | No: the Excel editor never evaluates it; a core host must pass `providers.webservice` | Omit `providers.webservice` or restrict `allowedOrigins`                                                                               |
@@ -76,6 +77,22 @@ redirects. It bounds response bytes and raster dimensions before display. Missin
 `#BLOCKED!` and network failures give `#CONNECT!`. The image cache lives in memory. Cached linked
 data cards and package-local pictures require no network access. `LinkedDataTypeProvider` is a
 reserved host interface. No refresh operation calls it or contacts a data service.
+
+## Word linked pictures
+
+A document can link a picture at a web address instead of embedding it.
+
+- **Trigger:** showing such a picture in the text, a header, a footer or a note, only when the host
+  sets `customization.allowExternalContent: true` on the Word editor.
+- **Sent:** a request to the linked `http:` or `https:` address, without a referrer, which tells that
+  server that the document was opened. Cookies follow the browser's own rules for images.
+- **Default:** off. The frame then says that the picture was not downloaded. There is no bar and no
+  user setting that turns it on. The PDF export and the server-side packages never request one.
+- **Any address:** with the option on, a document or a co-author chooses the address, so it can also
+  make the browser send requests to `localhost` and to servers on the reader's own network. Set the
+  option only for documents and co-authors you trust. Addresses with a user name or password are
+  never requested directly; where a server redirects a request cannot be checked.
+- **Shared rooms:** the address travels with the document; each participant's host decides.
 
 ## Excel linked pictures
 
@@ -388,7 +405,7 @@ list and citation style, including author names, titles and any other fields in 
 peers over the configured room connection. A hosted room may retain the list with its document
 state. Omit the collaboration configuration or leave the room to keep future edits local.
 
-- linked (external) pictures are not fetched, except in Excel when the host allows it (above; Word and Excel download them on open, so this is
+- linked (external) pictures are not fetched, except in Word and Excel when the host allows it (above; Word and Excel download them on open, so this is
   stricter than those applications; see
   [docs/shared/external-content.md](docs/shared/external-content.md));
 - mail bodies (`ooxml-core/email`) load nothing: `exportEmailPdf` prints only pictures the

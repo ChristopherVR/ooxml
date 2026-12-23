@@ -22,6 +22,7 @@ import { renderDomSpec } from './render-dom-spec';
 import { schema } from './schema';
 import { runToInlineNodes } from './run-adapter';
 import { stylePreviewRuns } from './preview-run-styles';
+import { linkedPictureOf } from './linked-picture';
 import { paintPicture, type PictureSource } from './picture-paint';
 import { placePicture, resolvePictureParts } from './picture-frame';
 import { inkNodeView } from './ink-view';
@@ -75,12 +76,14 @@ function storySerializer(
 		}
 		if (node.attrs.shape) return shapeElement(node, model, options.pictureUrl);
 		if (node.attrs.ink || node.attrs.legacyInk) return inkNodeView(node).dom as HTMLElement;
-		const content = renderDomSpec(node, image(node)).dom;
-		if (content.tagName !== 'IMG' || !options.pictureUrl) return content;
+		const link = linkedPictureOf(node);
+		const linked = link && options.pictureUrl?.linked?.(link.picture, link.frame);
+		const content = linked ?? renderDomSpec(node, image(node)).dom;
+		if (!linked && (content.tagName !== 'IMG' || !options.pictureUrl)) return content;
 		const frame = document.createElement('span');
 		placePicture(frame, node);
 		frame.append(content);
-		paintPicture(content, node, options.pictureUrl);
+		if (!linked) paintPicture(content, node, options.pictureUrl!);
 		return frame;
 	};
 	return new DOMSerializer({ ...base.nodes, image: drawing }, base.marks);

@@ -518,6 +518,7 @@ export function floatBox(
 		...(float.transform ? { transform: float.transform } : {}),
 		...(float.relativeHeight !== undefined ? { relativeHeight: float.relativeHeight } : {}),
 		...(float.pictureFill ? { pictureFill: float.pictureFill } : {}),
+		...(float.linkedPicture ? { linkedPicture: float.linkedPicture } : {}),
 		...(float.shadow ? { shadow: float.shadow } : {}),
 		contentType: float.contentType,
 		...(drawing.chart ? { chart: drawing.chart } : {}),

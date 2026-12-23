@@ -13,7 +13,7 @@ export interface Located {
 
 /**
  * A float as the layout counts them (`paragraphFloats`): anchored with media bytes, a shape, a
- * chart, SmartArt or ink.
+ * chart, SmartArt, ink or a link to a picture on the web.
  */
 export const countsAsFloat = (node: ProseMirrorNode): boolean =>
 	node.type.name === 'image' &&
@@ -24,7 +24,8 @@ export const countsAsFloat = (node: ProseMirrorNode): boolean =>
 			node.attrs.chart ||
 			node.attrs.diagram ||
 			node.attrs.ink ||
-			node.attrs.legacyInk),
+			node.attrs.legacyInk ||
+			node.attrs.linkedPicture),
 	);
 
 /**

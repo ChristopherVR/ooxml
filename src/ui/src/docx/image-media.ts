@@ -13,7 +13,13 @@ import { parseDiagram } from './smartart-selection';
 import { shapeNodeView } from './shape-node-view';
 import { inkNodeView } from './ink-view';
 import { pictureTransformCss } from './picture-transform';
-import { paintPicture, pictureRepainters, type PreviewedPicture } from './picture-paint';
+import {
+	paintPicture,
+	pictureRepainters,
+	type PictureSource,
+	type PreviewedPicture,
+} from './picture-paint';
+import { linkedPictureOf } from './linked-picture';
 import { placePicture } from './picture-frame';
 import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import type { EditorLocale } from './localization';
@@ -36,7 +42,16 @@ function pictureType(partName: string, contentType: string): string {
 export class ImageMediaCache {
 	private readonly urls = new Map<string, string>();
 	private readonly listeners = new Set<() => void>();
-	constructor(private readonly lookup: (partName: string) => Uint8Array | undefined) {}
+	/** The URLs of the document's parts and, through `linked`, the pictures it only links to. */
+	readonly source: PictureSource;
+	constructor(
+		private readonly lookup: (partName: string) => Uint8Array | undefined,
+		linked?: PictureSource['linked'],
+	) {
+		const source: PictureSource = (partName, contentType) => this.urlFor(partName, contentType);
+		if (linked) source.linked = linked;
+		this.source = source;
+	}
 
 	urlFor(partName: string, contentType: string): string | undefined {
 		const cached = this.urls.get(partName);
@@ -204,6 +219,19 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 				cache.urlFor(part, imageContentType(part)),
 			);
 		if (node.attrs.chart) return chartNodeView(node, view, getPos, options);
+		const link = linkedPictureOf(node);
+		const linked = link && cache.source.linked?.(link.picture, link.frame);
+		if (linked) {
+			const dom = document.createElement('span');
+			placePicture(dom, node);
+			dom.append(linked);
+			return {
+				dom,
+				selectNode: () => dom.classList.add('dve-picture-selected'),
+				deselectNode: () => dom.classList.remove('dve-picture-selected'),
+				ignoreMutation: () => true,
+			};
+		}
 		const content = renderSpec(node);
 		// A placeholder (unsupported drawing or text box) shows static child text that ProseMirror must leave alone.
 		if (content.tagName !== 'IMG') {

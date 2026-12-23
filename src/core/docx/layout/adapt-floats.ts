@@ -72,7 +72,8 @@ export function paragraphFloats(
 				!image.chart &&
 				!image.diagram &&
 				!image.ink &&
-				!image.legacyInk)
+				!image.legacyInk &&
+				!image.linkedPicture)
 		)
 			continue;
 		const placement = image.placement;
@@ -106,6 +107,7 @@ export function paragraphFloats(
 			...(image.transform ? { transform: image.transform } : {}),
 			...(image.pictureFill ? { pictureFill: image.pictureFill } : {}),
 			contentType: image.contentType,
+			...(image.linkedPicture ? { linkedPicture: image.linkedPicture } : {}),
 			widthPx: image.widthPx,
 			heightPx: image.heightPx,
 			...floatArtwork(image, theme, textBoxes, measurer, shortDateFormat),

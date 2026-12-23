@@ -13,6 +13,7 @@ import type { signature } from 'ooxml-core/opc';
 import type { DocxDecoration, DocxFieldShading, WordRoomContents } from 'ooxml-core/docx/ui';
 type PackageSigner = signature.PackageSigner;
 import { bodyImageNodeViews, signatureLineViews } from './body-image-node-views';
+import { linkedPictureElement } from './linked-picture';
 import { WORD_DESIGN_DEFAULT, type WordDesignPreferences } from './design-preferences';
 import { withStyleCatalogs } from './style-catalog-state';
 import type { ContextMenu } from './context-menu';
@@ -490,6 +491,11 @@ export class EditorCore {
 			(partName) =>
 				this.collab.yjs?.media.get(partName)?.bytes ??
 				this.inserts.media(partName, this.loaded?.media),
+			(picture, frame) =>
+				linkedPictureElement(picture, frame, {
+					allowed: this.viewOptions.customization.allowExternalContent,
+					locale: this.locale,
+				}),
 		);
 		this.host = {
 			element,
@@ -604,8 +610,8 @@ export class EditorCore {
 		this.refreshControls();
 	}
 
-	/** The chart painter loaded after a chart was drawn as its frame: draw the charts again. */
-	repaintCharts(): void {
+	/** Draws the pictures and charts again: the chart painter loaded, or linked pictures may be shown. */
+	repaintDrawings(): void {
 		this.view?.setProps({ nodeViews: bodyImageNodeViews(this) });
 		this.pages.relayout();
 	}

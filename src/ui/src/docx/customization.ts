@@ -125,6 +125,12 @@ export type WordCustomization = EditorCustomization<
 	 * Unset, only the exceptions for everyone open: `reviewAuthor` is a name anyone can type.
 	 */
 	readonly protectionUser?: EditingUser | null | undefined;
+	/**
+	 * `true` lets the browser load pictures a document links to on the web (`http:` or `https:`),
+	 * which tells those servers that the document was opened. Off by default: the frame then says
+	 * that the picture was not downloaded. The PDF export never requests them.
+	 */
+	readonly allowExternalContent?: boolean | undefined;
 };
 
 /** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
@@ -170,6 +176,8 @@ export interface ResolvedWordCustomization {
 	readonly forceTrackChanges: boolean;
 	/** `customization.protectionUser`. */
 	readonly protectionUser: EditingUser | undefined;
+	/** `customization.allowExternalContent`. */
+	readonly allowExternalContent: boolean;
 	/** `customization.forceTrackChanges.restoreOnSave`. */
 	readonly restoreTrackingOnSave: boolean;
 	/** The host's spelling, thesaurus and translation services (`customization.proofing`). */
@@ -209,6 +217,7 @@ export function resolveWordCustomization(
 		revisions: resolveRevisionPolicy(customization?.revisions),
 		forceTrackChanges: forced === true || (typeof forced === 'object' && forced !== null),
 		protectionUser: customization?.protectionUser ?? undefined,
+		allowExternalContent: customization?.allowExternalContent === true,
 		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
 		proofing: customization?.proofing ?? {},
 	};

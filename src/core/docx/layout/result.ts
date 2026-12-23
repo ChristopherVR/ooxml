@@ -479,6 +479,8 @@ export interface LayoutFloatBox {
 	shadow?: import('../../drawingml/drawing-shadow').DrawingSvgShadow;
 	partName: string;
 	contentType: string;
+	/** A picture that is only a link to a web address. */
+	linkedPicture?: import('../linked-picture').LinkedPicture;
 	/** A drawing shape painted as SVG (it has no media part); the print view draws it like a chart. */
 	chart?: NonNullable<import('./input').LayoutObject['chart']>;
 	/** The shape's text box content, drawn over its shape. */

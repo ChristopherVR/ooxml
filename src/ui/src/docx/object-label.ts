@@ -9,6 +9,7 @@ const KINDS: ReadonlySet<string> = new Set([
 	'Embedded PowerPoint presentation',
 	'Embedded Visio drawing',
 	'Embedded PDF document',
+	'Linked picture',
 	'ActiveX control',
 	'Text box',
 	'List box',

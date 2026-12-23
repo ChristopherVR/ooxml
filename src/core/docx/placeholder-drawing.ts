@@ -17,6 +17,8 @@ export function placeholderDrawingKind(image: InlineImage): string | undefined {
 	if (!image.unsupported) return undefined;
 	// Ink, shapes (VML artwork and text box frames included), horizontal lines and watermarks.
 	if (image.ink || image.legacyInk || image.shape) return undefined;
+	// Its frame, and a warning of its own, say that it is a link.
+	if (image.linkedPicture) return undefined;
 	if (image.horizontalRule || image.watermark || image.pictureWatermark) return undefined;
 	if (image.chart) return chartDrawn(image.chart) ? undefined : image.unsupported;
 	if (image.diagram)

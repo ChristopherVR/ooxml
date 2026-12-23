@@ -19,12 +19,17 @@ export function setWordCustomization(core: EditorCore, value: WordCustomization 
 	if (value === viewOptions.customizationInput) return;
 	// `capabilities.edit` is one of the read-only locks (`EditorCore.readOnly`); reporting through
 	// the core keeps `readonly-change` on the combined value and never touches the host's switch.
+	const { allowExternalContent } = viewOptions.customization;
 	core.reportReadOnly(() => {
 		viewOptions.customizationInput = value;
 		viewOptions.customization = resolveWordCustomization(value);
 	});
 	applyViewOptions(core);
 	core.shell.chrome?.applyCustomization();
+	if (viewOptions.customization.allowExternalContent !== allowExternalContent) {
+		core.repaintDrawings();
+		core.parts.refreshReviewDisplay();
+	}
 	if (viewOptions.customization.forceTrackChanges && core.view) {
 		// In a collaboration room the room's own setting is left to its peers: this editor records
 		// its edits anyway (`EditorCore.recordsChanges`).

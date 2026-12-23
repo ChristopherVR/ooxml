@@ -61,7 +61,7 @@ export function shapeNodeView(
 	dom.append(holder, handle, member.element, adjust);
 	dom.contentEditable = 'false';
 
-	const pictureUrl = media && ((part: string, type: string) => media.urlFor(part, type));
+	const pictureUrl = media?.source;
 	let decorations = initialDecorations;
 	/** After the transaction, when the view's state holds this selection. */
 	const showAdjust = () =>

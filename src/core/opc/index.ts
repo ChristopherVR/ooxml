@@ -11,6 +11,7 @@ export * from './part-ownership';
 export * from './safe-href';
 export * from './safe-resource-url';
 export * from './picture-url';
+export * from './picture-address';
 export * from './css-url';
 export * from './quoted-css-url';
 export * from './object-url';

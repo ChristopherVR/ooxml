@@ -249,7 +249,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 			core.pages.setViewMode('draft');
 			if (core.view) moveCursorToBlock(core.view, blockId, offset);
 		},
-		(partName, contentType) => core.imageMedia.urlFor(partName, contentType),
+		core.imageMedia.source,
 		() => core.refreshControls(),
 		() => core.reviewDisplayMode,
 		() => core.pages.viewMode === 'print',

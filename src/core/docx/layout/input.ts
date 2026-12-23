@@ -150,6 +150,8 @@ export interface LayoutObject {
 	picture3d?: import('../inline-model').InlineImage['picture3d'];
 	partName: string;
 	contentType: string;
+	/** A picture that is only a link to a web address: the views say so, or draw it if the host lets them. */
+	linkedPicture?: import('../linked-picture').LinkedPicture;
 	widthPx: number;
 	heightPx: number;
 	/** How far the object extends below the baseline (an equation's descent); 0 sits on it. */

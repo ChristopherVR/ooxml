@@ -66,6 +66,7 @@ export type DocxPdfPicture = Pick<
 	LayoutObject,
 	| 'partName'
 	| 'contentType'
+	| 'linkedPicture'
 	| 'widthPx'
 	| 'heightPx'
 	| 'pictureFill'
@@ -347,6 +348,10 @@ export class DocxPdfPictures {
 					picture.chart.equation ? 'equation' : picture.chart.shape ? 'shape' : 'chart',
 					'Charts and drawing shapes are not exported to PDF without a drawing painter.',
 				);
+			return;
+		}
+		if (picture.linkedPicture) {
+			this.report.omitted('picture', 'A picture linked to a web address is never downloaded.');
 			return;
 		}
 		const resource = samples ?? this.#resources.get(picture.partName);

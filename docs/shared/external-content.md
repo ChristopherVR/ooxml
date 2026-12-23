@@ -195,11 +195,13 @@ host's page and not against the deck. A host that fills in the model itself pass
 
 ### Word, Excel and Visio
 
-These products already fetch nothing a file links to, so no change was needed:
+These products fetch nothing a file links to unless the host allows it:
 
-- **Word**: linked pictures are not downloaded. Word downloads them on open (observed above), and
-  files from the Internet open in Protected View. OOXML is stricter; showing linked pictures is a
-  parity gap in [parity-checklist.md](../project/parity-checklist.md).
+- **Word**: linked pictures are not downloaded unless the host sets
+  `customization.allowExternalContent: true`; their frame says so. Word downloads them on open
+  (observed above), and files from the Internet open in Protected View. OOXML is stricter; what is
+  left out of a linked picture is listed in
+  [parity-checklist.md](../project/parity-checklist.md).
 - **Excel**: linked pictures are not downloaded unless the host sets
   `customization.allowExternalContent: true`; their frame says so. External workbook links and data connections are
   kept but never refreshed, and web functions are not evaluated. Excel downloads linked pictures on

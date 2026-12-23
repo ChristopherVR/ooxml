@@ -21,6 +21,7 @@ import {
 } from './package-parts';
 import { definedProps } from './defined-props';
 import { isDecorative } from './drawing-decorative';
+import { readLinkedPicture } from './linked-picture';
 import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
@@ -333,15 +334,35 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const picture = uri === PICTURE_GRAPHIC_URI && relId ? resolvePicture(relId, context) : undefined;
 	const svgRelId = svgPictureRelationship(blip);
 	const svg = picture && svgRelId ? resolvePicture(svgRelId, context) : undefined;
-	if (picture) {
+	const linkedPicture =
+		uri === PICTURE_GRAPHIC_URI && !picture ? readLinkedPicture(blip, context.rels) : undefined;
+	if (picture || linkedPicture) {
 		const pic = descendantNS(graphicData, PICTURE_GRAPHIC_URI, 'pic');
 		const picSpPr = firstNS(pic, PICTURE_GRAPHIC_URI, 'spPr');
-		const effects = parseDrawingEffects(firstNS(picSpPr, A_NS, 'effectLst'));
 		const transform = readDrawingTransform(firstNS(picSpPr, A_NS, 'xfrm'));
+		// Word reserves an inline picture's effect extent (its border, glow, shadow) in the line.
+		const extents = inline ? drawingEffectExtent(inline) : undefined;
+		const inlineExtent =
+			extents && (transform?.rotation || Object.values(extents).some(Boolean))
+				? extents
+				: undefined;
+		if (!picture)
+			return {
+				relId: '',
+				partName: '',
+				contentType: 'application/octet-stream',
+				widthPx,
+				heightPx,
+				...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),
+				...(transform ? { transform } : {}),
+				...(inlineExtent ? { inlineEffectExtentPx: inlineExtent } : {}),
+				unsupported: 'Linked picture',
+				linkedPicture: linkedPicture!,
+				...(placement ? { placement } : {}),
+			};
+		const effects = parseDrawingEffects(firstNS(picSpPr, A_NS, 'effectLst'));
 		const webVideo = parseWebVideo(docPr ?? undefined);
 		const look = readPictureLook(picSpPr);
-		// Word reserves an inline picture's effect extent (its border, glow, shadow) in the line.
-		const inlineExtent = inline ? drawingEffectExtent(inline) : undefined;
 		return {
 			...picture,
 			...(blip?.parentNode
@@ -355,9 +376,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			...(effects ? { effects } : {}),
 			...look,
 			...(transform ? { transform } : {}),
-			...(inlineExtent && (transform?.rotation || Object.values(inlineExtent).some(Boolean))
-				? { inlineEffectExtentPx: inlineExtent }
-				: {}),
+			...(inlineExtent ? { inlineEffectExtentPx: inlineExtent } : {}),
 			widthPx,
 			heightPx,
 			...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),

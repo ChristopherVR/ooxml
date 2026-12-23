@@ -139,6 +139,8 @@ export interface InlineImage {
 	signatureLine?: import('./signature-line').SignatureLineSpec;
 	/** An online video (`wp15:webVideoPr`): the embed it plays, drawn as its poster picture. */
 	webVideo?: import('./web-video').WebVideoSpec;
+	/** A picture whose image is a link to a web address (`unsupported: "Linked picture"`). */
+	linkedPicture?: import('./linked-picture').LinkedPicture;
 	/** A native 3D model or OLE package. The picture fields name its poster or icon. */
 	payload?: InlineDrawingPayload;
 	/** Ink (`unsupported: "Ink"`): its strokes and InkML part; drawn and edited on the Draw tab. */

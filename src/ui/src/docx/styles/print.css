@@ -113,6 +113,28 @@
 	border: 1px dashed #8a8886;
 	background: #f3f2f1;
 }
+/* A picture that the document only links to, on the editing surface and on a page. */
+.dve-linked-picture {
+	display: inline-block;
+	position: relative;
+	box-sizing: border-box;
+	overflow: hidden;
+	vertical-align: bottom;
+	line-height: normal;
+}
+.dve-linked-picture > img {
+	position: absolute;
+	max-width: none;
+}
+.dve-linked-picture-blocked {
+	display: inline-grid;
+	place-items: center;
+	border: 1px dashed #8a8886;
+	background: #f3f2f1;
+	color: #605e5c;
+	font-size: 11px;
+	text-align: center;
+}
 .dve-print-chart {
 	overflow: hidden;
 	background: #fff;

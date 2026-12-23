@@ -82,8 +82,11 @@ function drawingContainer(run: XmlElement | undefined): XmlElement | undefined {
 
 function sameUnderlyingImage(a: InlineImage, b: InlineImage): boolean {
 	return (
-		// Legacy VML ink has no part: it is the same drawing while both are that ink.
-		(Boolean(a.partName) || Boolean(a.legacyInk && b.legacyInk)) &&
+		// Legacy VML ink has no part: it is the same drawing while both are that ink. Nor has a
+		// picture that is a link: its address says which it is.
+		(Boolean(a.partName) ||
+			Boolean(a.legacyInk && b.legacyInk) ||
+			Boolean(a.linkedPicture && a.linkedPicture.url === b.linkedPicture?.url)) &&
 		a.relId === b.relId &&
 		a.partName === b.partName &&
 		a.payload?.kind === b.payload?.kind &&

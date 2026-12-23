@@ -2,7 +2,6 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { createEditSession, createWorkbook, loadXlsx, pictureAnchorAt, saveXlsx } from '../index';
-import { pictureAddress } from './linked-picture';
 
 async function linked(target: string, look = '') {
 	const book = createWorkbook();
@@ -53,14 +52,4 @@ it('reads the outline, shadow and shape of a linked picture and keeps them', asy
 it('offers only web addresses for drawing', async () => {
 	const book = await loadXlsx(await linked('file:///C:/logo.png'));
 	expect(book.sheets[0]!.drawings[0]).not.toHaveProperty('linkedPicture');
-	for (const bad of [
-		'https://user:secret@a.example/x.png',
-		'http://user@a.example/',
-		'javascript:alert(1)',
-		'data:image/png;base64,AA',
-		'logo.png',
-		'http://',
-	])
-		expect(pictureAddress(bad)).toBeUndefined();
-	expect(pictureAddress(`https://a.example/${'x'.repeat(3000)}`)).toBeUndefined();
 });

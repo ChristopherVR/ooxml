@@ -25,6 +25,7 @@ import {
 	type InlineEditorOptions,
 } from './header-footer-editor';
 import { imageNodeView, type ImageMediaCache, type ImageNodeViewOptions } from './image-media';
+import type { PictureSource } from './picture-paint';
 import { buildNotesElement } from './notes-view';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
@@ -97,8 +98,9 @@ export class PartsController {
 	constructor(private readonly host: PartsControllerHost) {}
 	private readonly reviewMode = (): ReviewDisplayMode => this.host.reviewDisplayMode?.() ?? 'all';
 	/** Story previews show pictures from the body's media cache, so they share its URLs. */
-	private readonly pictureUrl = (partName: string, contentType: string) =>
-		this.host.images().urlFor(partName, contentType);
+	private get pictureUrl(): PictureSource {
+		return this.host.images().source;
+	}
 
 	/** Styles a paste in the open story brought, until its text is stored in the same edit. */
 	private pastedStyles?: StyleCatalogs | undefined;
