@@ -67,6 +67,22 @@ screens heavier, which is why `chart` is not on the list yet. `bun run build` fa
 imports a name an entry does not export, or a default import from one
 (`scripts/checks/check-area-entry-imports.mjs`).
 
+An entry that is built without splitting (`docx/ui`, `docx/layout`, `chart` and most small ones)
+has no other file for a module behind an `import()`. esbuild then wraps that module, and all it
+imports, in functions that run on first use, also when only a barrel mentions the `import()` and the
+bundle drops it. `src/core/scripts/static-inner-imports.ts` keeps those imports static. Give the
+module a file of its own (an `external` in a build plugin, like Word's chart painter) when it should
+download later.
+
+### Two things to look for first
+
+Most growth on a screen came from one of two causes, and neither shows in the size of a change:
+
+- A constant or a small helper that stands in a module importing an engine. Excel's list of carried
+  parts named the content type of an extended chart, which brought the chart writer and JSZip to
+  every new workbook (59 KB). Give the helper a module of its own and let the heavy one re-export it.
+- A block of data that every document downloads, or that holds the same text more than once.
+
 ### The suite compiles the packages from source
 
 The suite does not load the published bundles. `scripts/suite/bundle-suite.mjs` resolves every
@@ -89,7 +105,8 @@ short, and the assistant's automation bundle is imported through a chunk of its 
 list (`scripts/suite/suite-chunks.mjs`), as are the PowerPoint and Excel functions its operations
 call (`viewers/office-suite/src/ai-engines.js`), so the chat screen does not download the names of
 the engines' files. The merges a OneDrive conflict needs load the same way
-(`viewers/office-suite/src/merge-engines.js`), which keeps their lists off the start screen.
+(`viewers/office-suite/src/merge-engines.js`), as does the conversion of an old or binary Excel file
+(`viewers/office-suite/src/xlsb-import.js`), which keeps their lists off the start screen.
 
 ### When CI runs them
 

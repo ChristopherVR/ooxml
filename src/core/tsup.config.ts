@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
 import { withLazyEntries } from './scripts/lazy-entries';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
+import { staticInnerImports } from './scripts/static-inner-imports';
 import {
 	vbaEntries,
 	vbaExcelEntry,
@@ -117,12 +118,11 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
  */
 const DOCX_LAZY_LOADERS =
 	/[\\/]docx[\\/](?:(?:accessibility|chart-engine|merge-snapshots-loader|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
-const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins']>[number] => ({
+const docxLazyEnginesInline: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'docx-lazy-engines-inline',
 	setup(build) {
 		if (build.initialOptions.splitting) return;
 		build.onLoad({ filter: DOCX_LAZY_LOADERS }, async ({ path }) => {
-			if (except?.test(path)) return undefined;
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
@@ -138,17 +138,16 @@ const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins
 			return { contents: imports.join('') + contents, loader: 'ts' };
 		});
 	},
-});
-const docxLazyEnginesInline = inlineDocxEngines();
+};
 
 /**
  * The ESM builds of the Word UI and layout entries leave the chart painter in a file of its own,
  * which `chart-engine.ts` loads for a document with a chart. Its state is shared by every copy of
  * that module, so one painter serves both entries, and it takes the chart renderer from
- * `ooxml-core/chart`. Their other engines stay static, as above.
+ * `ooxml-core/chart`. Everything else they import on demand is in their bundle and stays static.
  */
 const docxChartPainterApart: NonNullable<Options['esbuildPlugins']> = [
-	inlineDocxEngines(/[\\/]chart-engine\.ts$/),
+	staticInnerImports,
 	{
 		name: 'docx-chart-painter-apart',
 		setup(build) {
@@ -498,6 +497,7 @@ const configs: Options[] = [
 		},
 		format: ['esm'],
 		splitting: false,
+		esbuildPlugins: [staticInnerImports, ...shared.esbuildPlugins],
 	},
 	{
 		...shared,
@@ -549,6 +549,7 @@ const configs: Options[] = [
 		entry: { 'docx/merge-snapshots': 'docx/merge-snapshots.ts' },
 		format: ['esm'],
 		splitting: false,
+		esbuildPlugins: [staticInnerImports, ...shared.esbuildPlugins],
 	},
 	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks', [docxWriterInline]),
 	ownChunks('docx/load/index', docxLoad, 'docx/load/chunks'),
