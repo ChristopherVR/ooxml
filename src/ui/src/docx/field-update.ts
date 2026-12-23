@@ -391,6 +391,8 @@ export interface FieldUpdateOptions {
 	numberPicture?: (value: number, picture: string) => string;
 	/** FILENAME's result: the file's name as the host gave it. */
 	fileName?: string;
+	/** USERNAME's result: the review author, unless it is the placeholder name. */
+	userName?: string;
 	/** The table references of formulas (`loadFormulaTableReferences`). */
 	tableReferences?: (
 		blocks: readonly DocumentModel['blocks'][number][],
@@ -429,6 +431,7 @@ function refreshPass(
 					...(scope.numberPicture && { numberPicture: scope.numberPicture }),
 					...(scope.tableReferences && { tableReferences: scope.tableReferences }),
 					...(scope.fileName && { fileName: scope.fileName }),
+					...(scope.userName && { userName: scope.userName }),
 				})
 			: undefined;
 	const computes = (name: string) =>

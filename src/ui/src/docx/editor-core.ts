@@ -1,6 +1,6 @@
 import type { FileRecovery } from '../files/file-recovery';
 import { syncDesignControls } from './design-ribbon-controls';
-import { DEFAULT_FILE_NAME } from './editor-attributes';
+import { DEFAULT_FILE_NAME, modifiedStamp } from './editor-attributes';
 import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { reviewersOf, syncShowMarkupMenu, toggleReviewMarkup } from './review-markup-controls';
 import { alertDialog, confirmDialog } from '../dialog/message-dialogs';
@@ -372,6 +372,7 @@ export class EditorCore {
 				const name = this.shell.chrome?.fileName;
 				return name && name !== DEFAULT_FILE_NAME ? name : undefined;
 			},
+			userName: () => modifiedStamp(this.reviewAuthor).author,
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),

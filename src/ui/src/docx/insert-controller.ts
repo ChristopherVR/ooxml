@@ -117,6 +117,8 @@ export interface InsertControllerHost {
 	relayout?(): void;
 	/** The file's name as the host gave it, for FILENAME; undefined for an unnamed document. */
 	fileName?(): string | undefined;
+	/** The review author for USERNAME; undefined for the placeholder name. */
+	userName?(): string | undefined;
 	clockDefaults?(): ClockFieldDefaults | undefined;
 	/** Opens the files that INCLUDETEXT and INCLUDEPICTURE name, when the application can. */
 	fieldFileSource?(): WordFieldFileSource | undefined;

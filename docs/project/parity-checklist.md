@@ -806,9 +806,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       document protection, table-style definitions, hyperlink and field flags, `PICT` and
       Symbol-font character runs.
 
-- [ ] **P2** Fields an update leaves as saved: LINK, DATABASE, FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
-      FILENAME of an unnamed document, DOCVARIABLE with unsupported switches and other fields this
-      editor does not compute. An explicit update shows a formula naming a missing bookmark as
+- [ ] **P2** Fields an update leaves as saved: LINK, DATABASE, FILESIZE, USERADDRESS, INFO,
+      USERINITIALS without initials of its own (the editor has no such setting), FILENAME and
+      TEMPLATE `\p`, FILENAME of an unnamed document, USERNAME without a review author,
+      DOCVARIABLE with unsupported switches and other fields this editor does not compute. An explicit update shows a formula naming a missing bookmark as
       Word's bold `!Undefined Bookmark, NAME`, and a result without a `\#` picture takes the dollar
       sign and digit grouping of the cells it reads (`$1,010.00`; `docx/formula-table.test.ts`,
       Word 16.0.20625). INCLUDETEXT and INCLUDEPICTURE update when the host sets

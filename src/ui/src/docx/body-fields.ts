@@ -83,7 +83,7 @@ export async function updateBodyFields(
 	view: EditorView,
 	host: Pick<
 		InsertControllerHost,
-		'view' | 'model' | 'reportError' | 'fileName' | 'clockDefaults'
+		'view' | 'model' | 'reportError' | 'fileName' | 'userName' | 'clockDefaults'
 	> & {
 		/** The application's files for INCLUDETEXT and INCLUDEPICTURE; both keep their result without. */
 		files?: IncludedFilesHost & {
@@ -139,12 +139,14 @@ export async function updateBodyFields(
 		const clock = { now: new Date(), ...(clockDefaults && { clockDefaults }) };
 		const { pageOf, pages } = lazyPagination(() => model, clock);
 		const fileName = host.fileName?.();
+		const userName = host.userName?.();
 		refreshFieldResults(tr, pageOf, false, model, {
 			pages,
 			...clock,
 			...(pictures && { numberPicture: pictures }),
 			...(tables && { tableReferences: tables }),
 			...(fileName && { fileName }),
+			...(userName && { userName }),
 			...(fields && {
 				ranges: fields.map((field) => {
 					const { from, to } = field.result ?? field;

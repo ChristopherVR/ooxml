@@ -491,9 +491,9 @@ Numeric collection indexes start at one.
   In a plain Word table, format text and paragraphs across a row, an entire
   table or part of a cell range. Formatting a cell end marker by itself,
   automatic spacing and line-based spacing remain unsupported.
-- Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
 - Use `ActiveDocument.FormFields("Name").Result` for a legacy text or drop-down form field of the
   body, and `.CheckBox.Value` for a check box. They can be set in a form protected for filling in.
+- Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
   Row and column indexes start at one. A cell's text ends in a carriage return
   and character 7. Together these count as one position in the main story.
   Assigning text to the cell preserves this marker. `Selection.TypeText` can
