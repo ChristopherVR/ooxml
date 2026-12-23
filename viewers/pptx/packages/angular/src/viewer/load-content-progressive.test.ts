@@ -64,12 +64,13 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 		editor.applyReplacement(before.map((slide) => ({ ...slide, hidden: true })));
 		expect(editor.slides()).toBe(before);
 		editor.undo();
+		const undone = editor.slides();
 		editor.duplicateSlide(LONG_DECK - 1);
 		editor.updateSlide(LONG_DECK - 1, { hidden: true });
 		const shape = { type: 'shape', id: 'x', x: 0, y: 0, width: 9, height: 9 } as PptxElement;
 		expect(editor.addElement(LONG_DECK - 1, shape)).toBeUndefined();
 		expect(editor.selectedIds()).toEqual([]);
-		expect(editor.slides()).toBe(before);
+		expect(editor.slides()).toBe(undone);
 		expect(editor.canRedo()).toBe(true);
 		expect(editor.canUndo()).toBe(false);
 		editor.redo();

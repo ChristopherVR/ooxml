@@ -118,10 +118,9 @@ export function pendingSlidesIntact(slides: readonly PptxSlide[]): boolean {
 		if (index === undefined || marked !== index || seen.has(index)) return false;
 		if (slide.elements.length > 0) return false;
 		const { missing } = slide as Partial<PendingSlide>;
-		for (const [key, value] of Object.entries(slide)) {
-			if (value !== undefined && !PENDING_KEYS.has(key) && !(missing && key === 'hidden')) {
-				return false;
-			}
+		// Also a key without a value: clearing the background of a slide nobody has seen would vanish.
+		for (const key of Object.keys(slide)) {
+			if (!PENDING_KEYS.has(key) && !(missing && key === 'hidden')) return false;
 		}
 		seen.add(index);
 	}

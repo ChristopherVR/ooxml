@@ -139,6 +139,13 @@ describe('acceptSlides', () => {
 		expect(controller.acceptSlides(current, [parsed(0), copy])).toBe(current);
 	});
 
+	it('refuses to clear a field of a slide that has not arrived, which would vanish', () => {
+		const controller = createProgressiveDeckController(3);
+		const current = deck();
+		const cleared = current.map((slide) => ({ ...slide, backgroundColor: undefined }));
+		expect(controller.acceptSlides(current, cleared)).toBe(current);
+	});
+
 	it('takes a change of the sections, which moves onto the slide when it arrives', () => {
 		const controller = createProgressiveDeckController(2);
 		const outline = { rId: 'rId3', slideId: '257', sectionId: 'a', sectionName: 'A' };
