@@ -6,13 +6,9 @@
 import type { DrawingPath } from '../drawingml/types';
 import { parseCssDeclarations } from '../text/css-values';
 import { first } from '../xml/index';
-import type { ShapeTextPath } from './shape-model';
+import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES, type ShapeTextPath } from './shape-model';
 import { VML_NS } from './vml-placement';
 import type { XmlElement } from './xml';
-
-/** More text than any WordArt holds; a longer one stays a placeholder. */
-export const MAX_TEXT_PATH_CHARS = 4096;
-const MAX_TEXT_PATH_LINES = 64;
 
 const on = (value: string | undefined): boolean => /^(?:t|true|1)$/i.test(value ?? '');
 

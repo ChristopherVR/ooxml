@@ -21,6 +21,18 @@ describe('wordArtLayout', () => {
 		]);
 	});
 
+	it('fits more lines than one call takes arguments', () => {
+		const lines = Array.from({ length: 200_000 }, () => 'a');
+		const layout = wordArtLayout({
+			style: { fill: '0' },
+			lines,
+			width: 300,
+			height: 200,
+			fontPx: 40,
+		});
+		expect(layout?.lines).toHaveLength(200_000);
+	});
+
 	it('puts warped lines on the preset path inside the inset box, as the SVG preview does', () => {
 		const style = { fill: '112233', warp: { preset: 'textArchUp', guides: [] } };
 		const layout = wordArtLayout({ style, lines: ['Arc'], width: 300, height: 200, fontPx: 40 })!;

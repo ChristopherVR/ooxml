@@ -3,7 +3,8 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
-import type { DocumentModel, ShapeSpec, ThemeCatalog } from 'ooxml-core/docx';
+import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
+import { shapeOf } from 'ooxml-core/docx/ui';
 import { createGroupMemberOverlay } from './group-member-overlay';
 import { createResizeHandle } from './resize-handle';
 import { paintShape } from './story-render';
@@ -11,15 +12,6 @@ import { mountWordArtHandles } from './word-art-handles';
 import type { PictureMedia } from './picture-paint';
 
 const MIN_SIZE = 4;
-
-function parseSpec(value: unknown): ShapeSpec | undefined {
-	if (typeof value !== 'string') return undefined;
-	try {
-		return JSON.parse(value) as ShapeSpec;
-	} catch {
-		return undefined;
-	}
-}
 
 export function shapeNodeView(
 	initial: ProseMirrorNode,
@@ -38,7 +30,7 @@ export function shapeNodeView(
 	const handle = createResizeHandle('dve-shape-handle', {
 		// Only a size the file can take: a shape the model writes, or a simple text box.
 		editable: () =>
-			view.editable && Boolean(node.attrs.textBoxEditable || parseSpec(node.attrs.shape)?.editable),
+			view.editable && Boolean(node.attrs.textBoxEditable || shapeOf(node.attrs.shape)?.editable),
 		size: () => ({ width: Number(node.attrs.widthPx), height: Number(node.attrs.heightPx) }),
 		min: MIN_SIZE,
 		keepRatio: () => false,
@@ -76,7 +68,7 @@ export function shapeNodeView(
 		queueMicrotask(() => {
 			adjust.replaceChildren();
 			const { selection } = view.state;
-			if (!selected || view.isDestroyed || parseSpec(node.attrs.shape)?.rotation) return;
+			if (!selected || view.isDestroyed || shapeOf(node.attrs.shape)?.rotation) return;
 			if (selection instanceof NodeSelection && selection.node === node)
 				mountWordArtHandles(view, adjust);
 		});

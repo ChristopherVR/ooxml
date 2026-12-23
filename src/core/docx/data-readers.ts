@@ -9,6 +9,7 @@ const MAX_XML = 1024 * 1024;
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
+
 export const flag: Reader = (value) => (typeof value === 'boolean' ? value : undefined);
 export const on: Reader = (value) => (value === true ? true : undefined);
 export const within =

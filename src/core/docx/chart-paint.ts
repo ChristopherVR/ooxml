@@ -62,9 +62,11 @@ export function docxChartPaint(
 		return paintExtended(chart, extended, widthPx, heightPx, theme, altText, measurer);
 	if (chart && chart.layoutId) return { label: `Chart (${chart.layoutId})` };
 	if (!space) return { label: 'Chart' };
-	const kind = chartSpaceKind(space);
-	if (!kind.drawn) return { label: kind.type ? `Chart (${kind.type})` : 'Chart' };
+	let label = 'Chart';
 	try {
+		const kind = chartSpaceKind(space);
+		if (kind.type) label = `Chart (${kind.type})`;
+		if (!kind.drawn) return { label };
 		const fonts = {
 			...(theme?.fonts.major.latin ? { major: theme.fonts.major.latin } : {}),
 			...(theme?.fonts.minor.latin ? { minor: theme.fonts.minor.latin } : {}),
@@ -85,7 +87,7 @@ export function docxChartPaint(
 		});
 		return named(chart, altText, { svg, label: chart.title ? `Chart: ${chart.title}` : 'Chart' });
 	} catch {
-		return { label: kind.type ? `Chart (${kind.type})` : 'Chart' };
+		return { label };
 	}
 }
 

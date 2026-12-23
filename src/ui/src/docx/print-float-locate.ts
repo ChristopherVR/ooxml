@@ -1,4 +1,5 @@
 import type { PicturePlacement, ShapeSpec } from 'ooxml-core/docx';
+import { shapeOf } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { FloatBox, FloatHandle } from './print-float-geometry';
@@ -39,14 +40,8 @@ export const isShapeFloat = (node: ProseMirrorNode): boolean =>
 	isFloat(node) && Boolean(node.attrs.shape);
 
 /** The shape spec of a float, when it is a shape. */
-export function shapeSpecOf(node: ProseMirrorNode): ShapeSpec | undefined {
-	if (typeof node.attrs.shape !== 'string') return undefined;
-	try {
-		return JSON.parse(node.attrs.shape) as ShapeSpec;
-	} catch {
-		return undefined;
-	}
-}
+export const shapeSpecOf = (node: ProseMirrorNode): ShapeSpec | undefined =>
+	shapeOf(node.attrs.shape);
 
 /** The float `index` of a paragraph, in run order. */
 export function locateFloat(

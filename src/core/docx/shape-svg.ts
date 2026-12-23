@@ -233,12 +233,14 @@ function appendShapeContent(
 		spec.groupChildren.forEach((child, index) => {
 			const x = (child.xPx - extent.xPx) * sx;
 			const y = (child.yPx - extent.yPx) * sy;
+			const width = Math.max(0.01, child.widthPx * sx);
+			const height = Math.max(0.01, child.heightPx * sy);
+			// Groups in groups can scale a member past all numbers.
+			if (!Number.isFinite(round(Math.hypot(x, y, width, height)))) return;
 			const childGroup = appendSvg(group, 'g', {
 				transform: `translate(${round(x)} ${round(y)})`,
 				...(spec.groupExtent ? { 'data-word-translation': `translate(${x} ${y})` } : {}),
 			});
-			const width = Math.max(0.01, child.widthPx * sx);
-			const height = Math.max(0.01, child.heightPx * sy);
 			const childPrefix = `${idPrefix}-${index}`;
 			if (child.chart)
 				appendDocxGroupedChart(

@@ -4,6 +4,7 @@
 // so each edit is an edit of the document around it. `text-box-story-open.ts` opens the editor, and
 // is loaded with the first box.
 import type { TextBoxContent } from 'ooxml-core/docx';
+import { textBoxOf } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -24,13 +25,10 @@ export function editableTextBox(node: ProseMirrorNode): TextBoxContent | undefin
 		return undefined;
 	const shape = shapeSpecOf(node);
 	if (!shape || shape.legacyVml || shape.groupChildren || shape.textEditable) return undefined;
-	try {
-		const content = JSON.parse(textBoxContent) as TextBoxContent;
-		const own = !content.wordArt && !content.textWarp && !content.link;
-		return own && Array.isArray(content.blocks) && content.blocks.length ? content : undefined;
-	} catch {
-		return undefined;
-	}
+	const content = textBoxOf(textBoxContent);
+	return content?.blocks.length && !content.wordArt && !content.textWarp && !content.link
+		? content
+		: undefined;
 }
 
 export interface TextBoxStoryHost {

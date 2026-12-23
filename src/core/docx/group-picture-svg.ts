@@ -112,6 +112,7 @@ export function appendGroupPicture(
 			...(picture.altText && !index ? { 'aria-label': picture.altText } : {}),
 		});
 	});
-	const outline = picture.outline && resolvePictureLook(picture, theme)?.outline;
+	const outline =
+		picture.outline && resolvePictureLook({ outline: picture.outline }, theme)?.outline;
 	if (outline) appendPictureBorder(group, outline, picture.geometry, w, h);
 }

@@ -2,7 +2,7 @@ import { closeHistory } from 'prosemirror-history';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { simpleTextBoxDrawing } from 'ooxml-core/docx';
-import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
+import { shapeOf, textBoxOf, trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import type { WordArtStyle } from 'ooxml-core/drawingml';
 import { normalizeWordArtColor, normalizeWordArtGradient, wordArtRgb } from 'ooxml-core/drawingml';
@@ -34,7 +34,7 @@ export function selectedTextBox(
 		return null;
 	const attrs = selection.node.attrs;
 	if (!attrs.textBoxEditable) return null;
-	const style = parsed(attrs.textBoxContent)?.wordArt;
+	const style = textBoxOf(attrs.textBoxContent)?.wordArt;
 	const fill = wordArtRgb(style?.fill);
 	const outline = wordArtRgb(style?.outline);
 	const shadow = wordArtRgb(style?.shadow);
@@ -65,15 +65,6 @@ export function selectedTextBox(
 	};
 }
 
-const parsed = (value: unknown) => {
-	if (typeof value !== 'string') return undefined;
-	try {
-		return JSON.parse(value);
-	} catch {
-		return undefined;
-	}
-};
-
 /**
  * A simple text box's frame and paragraphs after its lines or outline change, as node attributes:
  * drawn like any shape, and what saving writes (`simpleTextBoxDrawing`).
@@ -84,8 +75,8 @@ export function textBoxDrawingAttrs(
 	attrs: Record<string, unknown> = {},
 	wordArt?: WordArtStyle,
 ): { shape: string; textBoxContent: string } {
-	const shape = parsed(attrs.shape);
-	const content = parsed(attrs.textBoxContent);
+	const shape = shapeOf(attrs.shape);
+	const content = textBoxOf(attrs.textBoxContent);
 	const drawing = simpleTextBoxDrawing(nextLines, border, {
 		...(shape ? { shape } : {}),
 		...(content || wordArt

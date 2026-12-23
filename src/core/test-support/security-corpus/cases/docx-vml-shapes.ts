@@ -1,7 +1,7 @@
 import { parseDrawing, type DrawingContext } from '../../../docx/drawing';
 import { drawingShapeSvg } from '../../../docx/shape-svg';
 import { MAX_TILED_PICTURES, readTiledPictureSizes } from '../../../docx/vml-tile';
-import { MAX_TEXT_PATH_CHARS } from '../../../docx/vml-text-path';
+import { MAX_TEXT_PATH_CHARS } from '../../../docx/shape-model';
 import { parseXml } from '../../../docx/xml';
 import type { SecurityCase } from '../case';
 

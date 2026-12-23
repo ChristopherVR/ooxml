@@ -14,6 +14,7 @@ import {
 	type PicturePlacement,
 	type ShapeSpec,
 } from 'ooxml-core/docx';
+import { shapeOf } from 'ooxml-core/docx/ui';
 import type { DrawingFill } from 'ooxml-core/drawingml';
 import { schema } from './schema';
 import {
@@ -48,7 +49,7 @@ export function selectedShape(state: EditorState): SelectedShape | undefined {
 	const { selection } = state;
 	if (!(selection instanceof NodeSelection) || selection.node.type !== schema.nodes.image)
 		return undefined;
-	const spec = parse<ShapeSpec>(selection.node.attrs.shape);
+	const spec = shapeOf(selection.node.attrs.shape);
 	if (!spec) return undefined;
 	const placement = parse<PicturePlacement>(selection.node.attrs.placement);
 	const member = selectedGroupMember(state);

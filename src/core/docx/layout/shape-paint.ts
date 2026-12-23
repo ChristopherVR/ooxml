@@ -56,6 +56,7 @@ function collectGroupTextBoxes(
 		const centre = rotateDelta(flipH ? -dx : dx, flipV ? -dy : dy, -turn);
 		const childX = originX + centre.x + (widthPx - childW) / 2;
 		const childY = originY + centre.y + (heightPx - childH) / 2;
+		if (!Number.isFinite(Math.hypot(childX, childY, childW, childH))) continue;
 		if (child.shape?.groupChildren?.length) {
 			collectGroupTextBoxes(
 				child.shape,

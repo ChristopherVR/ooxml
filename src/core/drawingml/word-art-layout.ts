@@ -126,7 +126,7 @@ export function wordArtLayout(options: WordArtLayoutOptions): WordArtLayout | un
 		const value = /^val\s+(-?\d+)$/u.exec(formula ?? '')?.[1];
 		return value === undefined ? undefined : Number(value);
 	};
-	const longest = Math.max(1, ...lines.map((text) => Array.from(text).length));
+	const longest = lines.reduce((most, text) => Math.max(most, Array.from(text).length), 1);
 	const size = Math.min(fontPx, (width - 4) / (longest * 0.61), height / (lines.length + 0.5));
 	if (size <= 0) return undefined;
 	const gap = size * 1.15;

@@ -14,11 +14,10 @@ import {
 	type Block,
 	type DocumentModel,
 	type ReviewDisplayMode,
-	type ShapeSpec,
 	type TextBoxContent,
 	type ThemeCatalog,
 } from 'ooxml-core/docx';
-import { paragraphAttrs } from 'ooxml-core/docx/ui';
+import { paragraphAttrs, shapeOf, textBoxOf } from 'ooxml-core/docx/ui';
 import { renderDomSpec } from './render-dom-spec';
 import { schema } from './schema';
 import { runToInlineNodes } from './run-adapter';
@@ -37,15 +36,6 @@ export interface StoryRenderOptions {
 	 * Word's Draft view leaves them out; inline drawings are shown.
 	 */
 	omitFloating?: boolean;
-}
-
-function parse<T>(value: unknown): T | undefined {
-	if (typeof value !== 'string') return undefined;
-	try {
-		return JSON.parse(value) as T;
-	} catch {
-		return undefined;
-	}
 }
 
 function blockNode(block: Block): ProseMirrorNode {
@@ -253,8 +243,8 @@ export function paintShape(
 	selected = false,
 	pictureUrl?: PictureSource,
 ): void {
-	const spec = parse<ShapeSpec>(node.attrs.shape);
-	const content = parse<TextBoxContent>(node.attrs.textBoxContent);
+	const spec = shapeOf(node.attrs.shape);
+	const content = textBoxOf(node.attrs.textBoxContent);
 	const width = Number(node.attrs.widthPx);
 	const height = Number(node.attrs.heightPx);
 	// A floating shape or text box sits where its anchor puts it, as a floating picture does.

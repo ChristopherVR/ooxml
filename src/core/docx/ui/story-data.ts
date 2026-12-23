@@ -18,8 +18,10 @@ import {
 import { validateParagraph, validateRun } from '../validate-paragraph';
 import { validateCell, validateRow, validateTable } from '../validate-structure';
 import { parseXml } from '../xml';
+import { isBlock } from './block-structure';
 import { controlFromValue } from './content-control-spans';
 import { RUN_FIELDS } from './run-properties-data';
+import { drawingFields, markup, part } from './shape-data';
 import { CELL_VALUES, ROW_VALUES, TABLE_VALUES, writtenProperties } from './table-data-readers';
 
 /** How often a value was left out, for an editor to say so after a co-author's change. */
@@ -58,7 +60,6 @@ const FIELDS: Readonly<Record<string, Reader>> = {
 	...RUN_FIELDS,
 	sourceRunPropertiesXml: propertiesXml,
 	restoredRunPropertiesXml: propertiesXml,
-	image: when(isPicture),
 	equation: when((value) => {
 		const omml = (value as { omml?: unknown } | null)?.omml;
 		return (math(omml) ?? displayMath(omml)) !== undefined;
@@ -91,13 +92,7 @@ const only =
 const structure = when(isObject);
 
 const paragraphXml = remembered(xml('pPr'));
-const parses = remembered((value) => {
-	try {
-		return parseXml(String(value)).documentElement ? value : undefined;
-	} catch {
-		return undefined;
-	}
-});
+const parses = remembered(markup);
 /** The date of a tracked change, and its snapshots, which rejecting it puts back. */
 const SNAPSHOTS: Readonly<Record<string, Reader>> = {
 	date: when(isXsdDateTime),
@@ -219,7 +214,28 @@ function savable<T extends object>(value: T, validate: (at: Checker, value: T) =
 	return kept;
 }
 
-function checkedRun(run: TextRun): TextRun {
+/** The readers of a drawing's shape and text box, whose text is made of blocks again. */
+export const DRAWING = drawingFields((value) =>
+	isBlock(value) ? checkedBlocks([value])[0] : undefined,
+);
+const drawing = part(DRAWING);
+
+/** A picture or drawing with only what can be drawn; none is left of one whose shape is no shape. */
+function checkedImage(image: TextRun['image']): TextRun['image'] {
+	if (!isPicture(image)) return undefined;
+	const read = drawing(image) as NonNullable<TextRun['image']>;
+	return image!.shape && !read.shape ? undefined : read;
+}
+
+function checkedRun(given: TextRun): TextRun {
+	let run = given;
+	const image = given.image && checkedImage(given.image);
+	if (image !== given.image) {
+		leftOut.count++;
+		run = { ...given };
+		if (image) run.image = image;
+		else delete run.image;
+	}
 	const read = checkedTextEffects(run, FIELDS);
 	const shorter = (key: string) => {
 		const [now, was] = [read, run].map((of) => (of as unknown as Record<string, unknown>)[key]);

@@ -78,6 +78,10 @@ export function pictureTile(value: PictureTile): PictureTile | undefined {
 	return sides && placed ? { xPx, yPx, widthPx, heightPx } : undefined;
 }
 
+/** More text than any legacy WordArt holds, which is measured line by line; a longer one is not drawn. */
+export const MAX_TEXT_PATH_CHARS = 4096;
+export const MAX_TEXT_PATH_LINES = 64;
+
 /** Legacy WordArt: the text a VML shape (`v:textpath`) stretches over its box. */
 export interface ShapeTextPath {
 	lines: string[];
