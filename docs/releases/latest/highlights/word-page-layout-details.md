@@ -1,7 +1,7 @@
 ---
 title: 'Word pages keep more of their layout'
 product: word
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Text now fills every gap between several square-wrapped pictures on one line, vertical text in the

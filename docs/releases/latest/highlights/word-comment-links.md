@@ -1,7 +1,7 @@
 ---
 title: Links and drawings in comments
 product: word
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Select text while you edit a comment and press **Link** to give it an address, or change and remove a

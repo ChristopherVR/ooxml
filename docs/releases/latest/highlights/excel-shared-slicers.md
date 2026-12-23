@@ -1,7 +1,7 @@
 ---
 title: Slicers and timelines are shared
 product: excel
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 In a shared workbook, a slicer or timeline that somebody inserts, moves, restyles or deletes now

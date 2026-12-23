@@ -1,7 +1,7 @@
 ---
 title: The Format pane keeps to the paragraph you were editing
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Put the caret in one paragraph, then set its indent, spacing or alignment in the Format pane: only

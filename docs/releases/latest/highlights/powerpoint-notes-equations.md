@@ -1,7 +1,7 @@
 ---
 title: Equations in the speaker notes are drawn as maths
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 An equation in a slide's speaker notes used to read `[Equation]`. The notes pane and the Notes Page

@@ -1,7 +1,7 @@
 ---
 title: Pictures and a background for tables
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Table Design > Shading > Picture fills the selected cells with a picture file, and Table Background

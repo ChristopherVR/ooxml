@@ -1,7 +1,7 @@
 ---
 title: Several windows on one workbook
 product: excel
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 View > New Window opens another window on the workbook you are working in. Each window has its own

@@ -1,7 +1,7 @@
 ---
 title: Paste between presentations with everything it needs
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Copy a chart, picture, diagram, video or embedded object in one presentation, open another one and

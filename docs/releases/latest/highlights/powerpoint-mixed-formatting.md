@@ -1,7 +1,7 @@
 ---
 title: Formatting that differs is shown as mixed
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Select several shapes and the Format pane now shows where they disagree on every control: a checkbox

@@ -1,7 +1,7 @@
 ---
 title: SmartArt galleries that show the layout
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 The tiles of SmartArt Design > Layouts, Convert to SmartArt and Picture Layout are now small

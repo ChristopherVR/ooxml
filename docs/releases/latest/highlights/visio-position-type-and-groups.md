@@ -1,7 +1,7 @@
 ---
 title: Change a position's type, and group free lines
 product: visio
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 **Change Position Type** on the Org Chart tab turns the selected position into an executive, manager,

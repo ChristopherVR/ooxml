@@ -1,7 +1,7 @@
 ---
 title: Bookmarks in every part of a document
 product: word
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Insert > Bookmark and Go To list the bookmarks of headers, footers, footnotes, endnotes and text boxes

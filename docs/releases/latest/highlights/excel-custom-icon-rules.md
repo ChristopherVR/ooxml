@@ -1,7 +1,7 @@
 ---
 title: Icon rules with your own choice of icons
 product: excel
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 A conditional format can mix icons of different sets, or show no icon for some values. Workbooks

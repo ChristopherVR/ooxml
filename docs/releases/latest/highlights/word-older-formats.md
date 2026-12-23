@@ -1,7 +1,7 @@
 ---
 title: More of an older Word file comes across
 product: word
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 RTF files keep replies to comments, tracked formatting changes, cell margins and row indents.

@@ -1,7 +1,7 @@
 ---
 title: Formatted equations stay editable
 product: word
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 An equation with double-struck, script or upright letters, or with a coloured fraction bar or
