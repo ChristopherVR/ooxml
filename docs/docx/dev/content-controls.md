@@ -238,6 +238,13 @@ their new order, and their nodes move with them; what Word does with the data th
 An item split by another (one of its paragraphs dragged into the other item) makes the save of a
 bound section fail with the reason, before any data is changed.
 
+While Track Changes is on, an edit of a control around a cell or a paragraph records its text as
+revisions. What the control stores beside the text (a check box's tick, a date, whether it shows its
+placeholder) has no revision in a file, so the control keeps what it was in `pendingEdit`
+(`content-control-pending.ts`), with the ids of those revisions. Once the last of them is resolved,
+rejecting gives that state back, and accepting a deletion shows the placeholder. It is not saved: in a
+document opened again, rejecting brings back the text alone.
+
 Insert > Content control > Repeating section puts one item around the selected paragraphs, or
 around the rows when the selection spans cells, as Word 16 does. Picture inserts a 200 pixel square
 placeholder with `w:showingPlcHdr`; a click on it, or Enter while it is selected, opens the file

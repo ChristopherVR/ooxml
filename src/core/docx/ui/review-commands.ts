@@ -10,6 +10,7 @@ import {
 	clearInlineTextRevisions,
 	restoreRunInsertions,
 } from './review-inline-revisions';
+import { settlePendingControls } from './pending-controls';
 import { trackChangesPluginKey } from './track-changes-mode';
 import { emptySimpleFieldResult } from './simple-field-input';
 import { hasNoteRevisions, resolveNoteRevisions } from './note-parts';
@@ -326,6 +327,7 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 export function acceptRevisionRange(view: EditorView, range: RevisionRange): void {
 	if (!view.editable) return;
 	const tr = resolveRanges(view, linkedRanges(view, range), 'accept');
+	settlePendingControls(view.state.doc, tr, 'accept');
 	dispatchIsolatedCommand(
 		view.state,
 		(transaction) => view.dispatch(transaction),
@@ -336,6 +338,7 @@ export function acceptRevisionRange(view: EditorView, range: RevisionRange): voi
 export function rejectRevisionRange(view: EditorView, range: RevisionRange): void {
 	if (!view.editable) return;
 	const tr = resolveRanges(view, linkedRanges(view, range), 'reject');
+	settlePendingControls(view.state.doc, tr, 'reject');
 	dispatchIsolatedCommand(
 		view.state,
 		(transaction) => view.dispatch(transaction),
@@ -451,6 +454,7 @@ function applyToAll(view: EditorView, mode: 'accept' | 'reject', filter: Revisio
 	);
 	const tr = resolveRanges(view, ranges, mode);
 	if (mode === 'reject') rejectRestoredInsertions(view.state.doc, tr, filter);
+	settlePendingControls(view.state.doc, tr, mode);
 	const notes = resolveNoteRevisions(view.state.doc, tr.doc, mode, filter);
 	const parts = resolveSectionPartRevisions(view.state.doc, mode, filter);
 	if (!ranges.length && !notes && !parts) return false;

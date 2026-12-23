@@ -10,10 +10,14 @@ import type { ContentControl, DocumentProtection } from 'ooxml-core/docx';
 import {
 	contentControlPlugin,
 	editRestrictionPlugin,
+	collectRevisionRanges,
 	formFieldGuardPlugin,
 	insertContentControl,
+	rejectRevisionRange,
+	toggleCheckboxControl,
 } from 'ooxml-core/docx/ui';
 import { afterEach, describe, expect, it } from 'vitest';
+import { acceptAllChanges, rejectAllChanges } from './review-commands';
 import { matchSelection } from './match-selection';
 import { schema } from './schema';
 import { fromRanges } from './table-cell-selection';
@@ -270,6 +274,107 @@ describe('one content control', () => {
 		};
 		expect(nested(false)).toMatchObject({ id: '8' });
 		expect(nested(true)).toBeNull();
+	});
+
+	const cellControl = (view: EditorView): ContentControl =>
+		view.state.doc.nodeAt(2)!.attrs.contentControl;
+	const resolveAll = { accept: acceptAllChanges, reject: rejectAllChanges };
+
+	it.each([
+		['accept', ['']],
+		['reject', ['abc']],
+	] as const)('shows its placeholder once its deleted text is gone: %s', (mode, [text]) => {
+		const view = open([filled], { tracked: true });
+		selectFirst(view);
+		actions.delete(view);
+		resolveAll[mode](view);
+		expect(cells(view)).toEqual([text || 'Enter']);
+		expect(cellControl(view)).toEqual({
+			...control(),
+			...(mode === 'accept' && { showingPlaceholder: true }),
+		});
+		view.destroy();
+	});
+
+	it.each([
+		['accept', 'x'],
+		['reject', 'Enter'],
+	] as const)('has its placeholder again when what was typed is rejected: %s', (mode, text) => {
+		const view = open([prompt], { tracked: true });
+		selectFirst(view);
+		actions.type(view);
+		resolveAll[mode](view);
+		expect(cells(view)).toEqual([text]);
+		expect(cellControl(view)).toEqual(control(mode === 'reject' ? true : undefined));
+		view.destroy();
+	});
+
+	const box: ContentControl = { id: '7', level: 'cell', kind: 'checkbox', checked: false };
+	const openBox = () => {
+		const view = open([{ text: '\u2610' }], { tracked: true });
+		view.updateState(
+			view.state.apply(
+				view.state.tr
+					.setNodeAttribute(2, 'contentControl', box)
+					.setMeta(REMOTE_TRANSACTION_META, true),
+			),
+		);
+		return view;
+	};
+	const toggle = (view: EditorView) => view.dispatch(toggleCheckboxControl(view.state, '7')!);
+
+	it.each([
+		['accept', true, '\u2612'],
+		['reject', false, '\u2610'],
+	] as const)('has the tick of the text that is left: %s', (mode, checked, text) => {
+		const view = openBox();
+		toggle(view);
+		expect(cellControl(view).checked).toBe(true);
+		resolveAll[mode](view);
+		expect(cells(view)).toEqual([text]);
+		expect(cellControl(view)).toEqual({ ...box, checked });
+		view.destroy();
+	});
+
+	it('keeps what it was before the first of several edits', () => {
+		const view = openBox();
+		for (let times = 0; times < 3; times++) toggle(view);
+		expect(cellControl(view).checked).toBe(true);
+		rejectAllChanges(view);
+		expect(cellControl(view)).toEqual(box);
+		view.destroy();
+	});
+
+	it('keeps its state until the last of its changes is resolved', () => {
+		const view = openBox();
+		toggle(view);
+		const [first] = collectRevisionRanges(view.state.doc);
+		rejectRevisionRange(view, first!);
+		expect(cellControl(view).checked).toBe(true);
+		rejectRevisionRange(view, collectRevisionRanges(view.state.doc)[0]!);
+		expect(cellControl(view)).toEqual(box);
+		view.destroy();
+	});
+
+	it('takes the control of a paragraph with its deleted text', () => {
+		for (const mode of ['accept', 'reject'] as const) {
+			const view = open([filled], { tracked: true });
+			const inner: ContentControl = { id: '8', level: 'block', kind: 'richText' };
+			view.updateState(
+				view.state.apply(
+					view.state.tr
+						.setNodeAttribute(3, 'contentControl', inner)
+						.setMeta(REMOTE_TRANSACTION_META, true),
+				),
+			);
+			selectFirst(view);
+			actions.delete(view);
+			resolveAll[mode](view);
+			expect(view.state.doc.nodeAt(3)?.attrs.contentControl).toEqual(
+				mode === 'reject' ? inner : null,
+			);
+			view.destroy();
+		}
 	});
 
 	it('cannot be added to the protected text of a form', () => {

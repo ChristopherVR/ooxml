@@ -1129,11 +1129,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `docs/docx/dev/content-controls.md`).
 
 - [ ] **P2** With Track Changes on, an edit of a content control around a cell or a paragraph records
-      its text (`src/ui/src/docx/content-control-ranges.test.ts`). Open: what the
-      control stores beside its text (a check box's state, a list's or date's value) has no
-      revision there, so rejecting the edit brings back the text and not that state; and a
-      placeholder waits until the deleted text is accepted and the cell is edited again. A control
-      around a paragraph of that cell stays with its deleted text, and empty once that is accepted.
+      its text and what the control stores beside it (a check box's tick, a date, its placeholder), so
+      rejecting gives back both, and accepting a deletion shows the placeholder and takes a control
+      around a paragraph of that cell (`docx/content-control-pending.test.ts`,
+      `src/ui/src/docx/content-control-ranges.test.ts`, built 2026-12-23, tests not run). Open: a file
+      has no place for that state, so after saving and opening again rejecting brings back only the
+      text; a temporary control goes at the edit and rejecting does not bring it back.
 
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end

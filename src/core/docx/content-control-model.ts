@@ -41,6 +41,16 @@ export interface ContentControlGlyph {
 	font?: string;
 }
 
+/** What a control was before an edit of it that is still a tracked change. */
+export interface PendingControlEdit {
+	/** The ids of the text revisions that edit made. */
+	revisions: string[];
+	/** Its state before the edit, which rejecting them gives back. */
+	before: Pick<ContentControl, 'checked' | 'fullDate' | 'showingPlaceholder'>;
+	/** What accepting them makes of it, where that is not what it holds now: a state, or no control. */
+	after?: PendingControlEdit['before'] | 'removed';
+}
+
 export interface ContentControl {
 	/** `w:sdtPr/w:id`, or a generated id when the file has none. Shared by every run in the control. */
 	id: string;
@@ -83,6 +93,8 @@ export interface ContentControl {
 	placeholder?: string;
 	/** The text of that glossary entry, which the control shows while it is empty (read only). */
 	placeholderText?: string;
+	/** A tracked edit of a cell's or paragraph's control; no file format holds it, so it is not saved. */
+	pendingEdit?: PendingControlEdit;
 	/** Verbatim `w:sdtPr`, used to recreate the control and to keep what is not modeled. */
 	sourceXml?: string;
 	/** Verbatim `w:sdtEndPr` (the formatting of the control's end), kept when it is recreated. */

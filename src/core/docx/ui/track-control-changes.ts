@@ -5,8 +5,10 @@ import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { AddMarkStep, AttrStep, RemoveMarkStep, type Step } from 'prosemirror-transform';
 import { removedByEdit } from '../content-control-edit';
-import type { ContentControl } from '../content-control-model';
+import type { ContentControl, PendingControlEdit } from '../content-control-model';
 import { controlsOf, setControls, withControls } from './content-control-spans';
+import { controlState, withoutPending } from '../content-control-pending';
+import { recordControlEdit } from './pending-controls';
 import { inlineTextRevision } from './review-inline-revisions';
 import type { ReplayMap } from './track-changes-selection';
 
@@ -70,7 +72,8 @@ function contentOf(doc: Node, pos: number, ids: ReadonlySet<string>) {
  * The state of a cell's or paragraph's control at `pos`. A placeholder is no content: one that is
  * typed over goes without a revision, and one that would come back waits while the deleted text is
  * still there, so that rejecting the deletion leaves the control as it was. So does the removal of a
- * control in a cell with its text.
+ * control in a cell with its text. What the control was, and what accepting the edit makes of it, is
+ * recorded in the control (`pending-controls.ts`).
  */
 function setControlState(
 	tr: Transaction,
@@ -80,11 +83,15 @@ function setControlState(
 	deleted: ReadonlySet<string>,
 ): void {
 	const before = tr.doc.nodeAt(pos)!.attrs[step.attr] as ContentControl | null;
-	const after = step.value as ContentControl | null;
+	const stored = step.value as ContentControl | null;
+	// It was made of the control as it was, whose pending edit is judged again below.
+	const after = stored && step.attr === 'contentControl' ? withoutPending(stored) : stored;
+	const recorded = new Set([...inserted, ...deleted]);
 	if (step.attr === 'contentControl' && after?.showingPlaceholder && !before?.showingPlaceholder) {
 		const { found, all } = contentOf(tr.doc, pos, inserted);
 		if (!all) {
 			for (const { from, to } of found) tr.delete(from, to);
+			if (before) wait(tr, pos, before, recorded, controlState(after));
 			return;
 		}
 		const { insertion } = tr.doc.type.schema.marks;
@@ -98,9 +105,30 @@ function setControlState(
 	else if (step.attr === 'contentControl' && before && !after && !removedByEdit(before)) {
 		// The cell's placeholder is no content of it: what is typed over that goes in no such control.
 		const cell = tr.doc.resolve(pos).parent.attrs.contentControl as ContentControl | null;
-		if (!cell?.showingPlaceholder && contentOf(tr.doc, pos, deleted).found.length) return;
+		if (!cell?.showingPlaceholder && contentOf(tr.doc, pos, deleted).found.length) {
+			wait(tr, pos, before, recorded, 'removed');
+			return;
+		}
 	}
-	tr.setNodeAttribute(pos, step.attr, after);
+	const node = tr.doc.nodeAt(pos)!;
+	const next =
+		step.attr === 'contentControl' && before && after
+			? recordControlEdit(node, before, after, recorded)
+			: after;
+	tr.setNodeAttribute(pos, step.attr, next);
+}
+
+/** Leaves the control as it is, with what accepting the deletion of its text makes of it. */
+function wait(
+	tr: Transaction,
+	pos: number,
+	control: ContentControl,
+	recorded: ReadonlySet<string>,
+	after: NonNullable<PendingControlEdit['after']>,
+): void {
+	const node = tr.doc.nodeAt(pos)!;
+	const next = recordControlEdit(node, control, control, recorded, after);
+	tr.setNodeAttribute(pos, 'contentControl', next);
 }
 
 /**

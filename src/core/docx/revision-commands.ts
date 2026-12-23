@@ -14,6 +14,7 @@ import {
 	resolveCellRevision,
 } from './table-cell-revisions';
 import { resolveProperties, sectionEntries } from './property-revision-entries';
+import { settleModelControls } from './content-control-pending';
 import { dropUnanchoredComments } from './revision-comments';
 
 export interface RevisionEntry {
@@ -251,13 +252,13 @@ const rejectLinked = (model: DocumentModel, id: string): DocumentModel =>
  * markers. A comment whose whole range the accepted deletion took goes, with its replies.
  */
 export const acceptRevision = (model: DocumentModel, id: string): DocumentModel =>
-	dropUnanchoredComments(model, acceptLinked(model, id));
+	settleModelControls(model, dropUnanchoredComments(model, acceptLinked(model, id)), 'accept');
 /**
  * Rejects one revision (both sides of a move): drops insertions, restores deletions. A comment
  * whose whole range the rejected insertion took goes, with its replies.
  */
 export const rejectRevision = (model: DocumentModel, id: string): DocumentModel =>
-	dropUnanchoredComments(model, rejectLinked(model, id));
+	settleModelControls(model, dropUnanchoredComments(model, rejectLinked(model, id)), 'reject');
 
 function clearRunRevision(paragraph: Paragraph, runIndex: number): void {
 	const run = paragraph.runs[runIndex];
@@ -476,9 +477,9 @@ function joinEqualRuns(paragraph: Paragraph): void {
 export const acceptAllRevisions = (
 	model: DocumentModel,
 	filter: RevisionFilter = {},
-): DocumentModel => applyAll(model, acceptLinked, filter);
+): DocumentModel => settleModelControls(model, applyAll(model, acceptLinked, filter), 'accept');
 /** Rejects every revision, or those `filter` selects. */
 export const rejectAllRevisions = (
 	model: DocumentModel,
 	filter: RevisionFilter = {},
-): DocumentModel => applyAll(model, rejectLinked, filter);
+): DocumentModel => settleModelControls(model, applyAll(model, rejectLinked, filter), 'reject');
