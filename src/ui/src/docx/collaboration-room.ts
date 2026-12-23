@@ -17,6 +17,7 @@ import {
 import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import type { WordYjsOptions } from 'ooxml-core/docx/ui';
+import type { Node } from 'prosemirror-model';
 import type { EditorCore } from './editor-core';
 import { renderDocument } from './editor-render';
 import { emit } from './events';
@@ -196,6 +197,11 @@ export class DocxRoom {
 				const mine = this.#mine as Opened | undefined;
 				this.#mine = undefined;
 				if (mine?.owned) mine.session.destroy();
+				// Still watched when the document could not be bound to it.
+				if (mine && this.#watching?.session === mine.session) {
+					this.#unwatch();
+					this.#changed();
+				}
 			}
 		}
 		if (pending) {
@@ -234,44 +240,72 @@ export class DocxRoom {
 	}
 }
 
-/** Binds the open document to a synchronized session (the body of `startYjsCollaboration`). */
+/**
+ * Binds the open document to a synchronized session (the body of `startYjsCollaboration`). When
+ * anything throws, the editor has the document it had before, with its undo history.
+ */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
 	const stack = docxCollaborationStack();
-	const { fileLists } = core;
-	let { doc } = core.view.state;
+	const { fileLists, model: before } = core;
+	const { state } = core.view;
 	// Also as the room will give it back: a model read from the editor can write a drawing otherwise.
-	const model = docToModel(doc, core.model);
-	const comments = options.initialComments ?? core.model.comments ?? [];
+	const model = docToModel(state.doc, before);
+	const comments = options.initialComments ?? before.comments ?? [];
 	// The lists made here so far get ids of the room, before anybody else sees them.
 	const seed = stack.withRoomNumbers({ ...model, comments: [...comments] }, fileLists);
 	const renumbered = seed.numberingCatalog !== model.numberingCatalog;
-	if (renumbered) doc = modelToDoc(seed);
-	const own = [core.loaded?.model, core.model, model, ...(renumbered ? [seed] : [])];
+	const own = [core.loaded?.model, before, model, ...(renumbered ? [seed] : [])];
 	const joining = {
 		...options,
 		initialMedia: new Map([...(options.initialMedia ?? []), ...core.inserts.pendingMedia]),
 		initialComments: seed.comments ?? [],
 	};
-	core.collab.startYjs(session, doc, own, joining, fileLists);
-	if (!core.collab.yjs!.created) core.model = stack.withFileLists(model, fileLists);
-	else if (renumbered) core.model = seed;
-	if (options.initialComments) core.collab.addOwnMarkup({ comments: seed.comments ?? [] });
-	core.loadGeneration++;
-	core.fileGeneration++;
-	core.detachedState = undefined;
-	renderDocument(core);
-	core.roleChanged();
+	const doc = renumbered ? modelToDoc(seed) : state.doc;
+	const takeBack = core.collab.startYjs(session, doc, own, joining, fileLists);
+	try {
+		if (!core.collab.yjs!.created) core.model = stack.withFileLists(model, fileLists);
+		else if (renumbered) core.model = seed;
+		if (options.initialComments) core.collab.addOwnMarkup({ comments: seed.comments ?? [] });
+		core.loadGeneration++;
+		core.fileGeneration++;
+		core.detachedState = undefined;
+		renderDocument(core);
+	} catch (error) {
+		takeBack();
+		core.model = before;
+		core.detachedState = state;
+		renderDocument(core);
+		throw error;
+	} finally {
+		core.roleChanged();
+	}
 }
 
-/** Detaches the Yjs binding, keeping its current content, comments and new picture parts. */
+/**
+ * Detaches the Yjs binding, keeping its current content, comments and new picture parts. Leaving
+ * always succeeds: when the room's last state cannot be read, the document shown is kept.
+ */
 export function leaveYjs(core: EditorCore): void {
-	const yjs = core.collab.yjs;
-	if (yjs) {
-		const model = core.collab.lists!.install(core.model);
-		core.model = docToModel(yjs.state(schema).doc, model, undefined, true);
-		if (yjs.sharedComments) core.model = { ...core.model, comments: yjs.comments.all() };
-		for (const [name, part] of yjs.media.all()) core.inserts.pendingMedia.set(name, part);
+	const { active, yjs, lists } = core.collab;
+	if (!active) return;
+	if (yjs && lists) {
+		const shown = (core.view?.state ?? core.detachedState)?.doc;
+		const keep = (doc: Node) => {
+			const model = docToModel(doc, lists.install(core.model), undefined, true);
+			core.model = yjs.sharedComments ? { ...model, comments: yjs.comments.all() } : model;
+			for (const [name, part] of yjs.media.all()) core.inserts.pendingMedia.set(name, part);
+		};
+		try {
+			keep(yjs.state(schema).doc);
+		} catch (error) {
+			dispatchDocumentError(core.element, asError(error));
+			try {
+				if (shown) keep(shown);
+			} catch {
+				// Reported above.
+			}
+		}
 	}
 	core.collab.stop();
 	core.detachedState = undefined;

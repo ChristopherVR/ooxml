@@ -81,6 +81,10 @@ export class CollaborationSession {
 		this.ids = createCollaborationIdGenerator(config.clientId);
 	}
 
+	/**
+	 * Starts a session in a room: all of it, or nothing when something throws. Returns what takes it
+	 * back, for a document that cannot be shown after this.
+	 */
 	startYjs(
 		session: CollabSession,
 		doc: Node,
@@ -88,19 +92,30 @@ export class CollaborationSession {
 		options: WordYjsOptions,
 		/** The lists of the file that everybody in the room loaded. */
 		file?: ListSource,
-	): void {
+	): () => void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
-		const stack = this.stack();
-		// Before the first content of a co-author is in the document.
-		this.noteOwn(own);
-		this.yjs = new stack.WordYjsCollaboration(session, doc, options);
-		this.lists = new stack.WordYjsLists(session, file);
-		session.awareness.setLocalStateField('user', {
-			name: session.identity.userName,
-			color: session.identity.userColor,
-		});
-		this.ids = createCollaborationIdGenerator(String(session.clientId));
-		this.onYjsChange?.(session);
+		const { shared, ownMarkup, drawings } = this;
+		const takeBack = () => {
+			this.stop();
+			Object.assign(this, { shared, ownMarkup, drawings });
+		};
+		try {
+			const stack = this.stack();
+			// Before the first content of a co-author is in the document.
+			this.noteOwn(own);
+			this.yjs = new stack.WordYjsCollaboration(session, doc, options);
+			this.lists = new stack.WordYjsLists(session, file);
+			session.awareness.setLocalStateField('user', {
+				name: session.identity.userName,
+				color: session.identity.userColor,
+			});
+			this.ids = createCollaborationIdGenerator(String(session.clientId));
+			this.onYjsChange?.(session);
+		} catch (error) {
+			takeBack();
+			throw error;
+		}
+		return takeBack;
 	}
 
 	stop(): void {

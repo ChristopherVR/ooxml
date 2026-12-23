@@ -75,6 +75,10 @@ Wait for actual initial provider synchronization, rather than the grace-period
 write gate, before joining. The creator seeds an empty room; other participants
 adopt the existing body and page/section attributes instead of overwriting them
 with a local snapshot. A mismatched document ID or room format rejects the join.
+When joining throws, for this or any other reason, the editor is in no room and has the
+document it had, with its undo history: it can join again or open another document.
+`stopCollaboration()` always leaves the room; if the content of the room cannot be read any
+more, a `document-error` says so and the document that is shown stays.
 An authority session and a Yjs session cannot control one editor simultaneously.
 
 The current shared Word schema initializes `word-yjs-v3` rooms. Each modeled
