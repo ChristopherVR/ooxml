@@ -27,7 +27,7 @@ it('names a report that was left out after every save, not for a recovery copy',
 	workbook.sheets[1]!.pivotTables![0]!.rowField = 'Nowhere';
 	const { core } = shellFixture(workbook);
 	const toast = vi.fn();
-	core.shell = { toast } as unknown as NonNullable<typeof core.shell>;
+	core.shell = { toast, render: () => undefined } as unknown as NonNullable<typeof core.shell>;
 	const copy = await loadXlsx(await excelPackage(core, workbook, undefined, true));
 	expect(copy.sheets[1]!.pivotTables ?? []).toEqual([]);
 	expect(toast).not.toHaveBeenCalled();
