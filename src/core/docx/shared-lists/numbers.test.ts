@@ -81,7 +81,7 @@ describe('the numbers of a saved model', () => {
 					} as NonNullable<Paragraph['formatRevision']>,
 				}),
 			),
-			footnotes: [{ id: '1', blocks: [item(EARLY)] }],
+			footnotes: [{ id: '1', blocks: [item(EARLY, { id: 'note' })] }],
 			paragraphStyles: {
 				docDefaults: {},
 				styles: {

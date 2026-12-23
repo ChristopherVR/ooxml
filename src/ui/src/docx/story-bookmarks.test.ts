@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Insert > Bookmark and Go To over the whole document: the body, a header, a note and text boxes.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	createDocument,
 	type Block,
@@ -19,6 +19,13 @@ import { openGoToPanel } from './go-to-panel';
 import { withBlankHeaderFooter } from './header-footer-commands';
 import { createBookmarkDialog } from './bookmark-dialog';
 import { bookmarkStories } from './story-bookmarks';
+
+// ProseMirror asks where the selection is with execCommand, which jsdom does not have, as it takes
+// jsdom for Safari.
+beforeAll(() => {
+	Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+});
+afterAll(() => void Reflect.deleteProperty(document, 'execCommand'));
 
 let editor: DocxEditorElement | undefined;
 afterEach(() => {

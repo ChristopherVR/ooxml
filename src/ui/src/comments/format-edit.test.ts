@@ -183,6 +183,8 @@ describe('links in an edit box', () => {
 		pane.checkLink = (typed) => typed;
 		await vi.waitFor(() => expect(root.querySelector('[data-format="link"]')).toBeTruthy());
 		box.setSelectionRange(1, 1);
+		box.dispatchEvent(new Event('select'));
+		await pane.updateComplete;
 		root.querySelector<HTMLButtonElement>('[data-format="link"]')!.click();
 		await pane.updateComplete;
 		expect(root.querySelector<HTMLInputElement>('.link input')!.value).toBe(link);
