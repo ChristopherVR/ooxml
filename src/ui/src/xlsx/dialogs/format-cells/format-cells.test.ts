@@ -4,19 +4,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
-	dialogEl,
 	inputByLabel,
 	pressKey,
 	setValue,
+	waitForDialog,
 } from '../../commands/test-support';
-import { registerFormatCellsDialogs } from './index';
+import { registerRuleDialogs } from '../register-rules';
 import { detectCategory, buildCode, DEFAULT_OPTIONS } from 'ooxml-core/xlsx/ui';
 
 afterEach(() => (document.body.innerHTML = ''));
 
 function setup() {
 	const ctx = createTestContext(createWorkbook());
-	registerFormatCellsDialogs(ctx);
+	registerRuleDialogs(ctx);
 	ctx.session()!.setCellValue(0, 0, 0, 1234.5);
 	return ctx;
 }
@@ -49,7 +49,7 @@ describe('Format Cells: Number tab', () => {
 	it('updates the sample live and applies the code on OK', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('format-cells');
-		const dialog = dialogEl(ctx, 'format-cells');
+		const dialog = await waitForDialog(ctx, 'format-cells');
 		expect(sample(dialog)).toBe('1234.5');
 		option(dialog, 'number').click();
 		expect(sample(dialog)).toBe('1234.50');
@@ -64,7 +64,7 @@ describe('Format Cells: Number tab', () => {
 	it('edits a custom code', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('format-cells');
-		const dialog = dialogEl(ctx, 'format-cells');
+		const dialog = await waitForDialog(ctx, 'format-cells');
 		option(dialog, 'custom').click();
 		setValue(inputByLabel(dialog, 'Type:'), '0.000');
 		expect(sample(dialog)).toBe('1234.500');
@@ -79,12 +79,11 @@ describe('Format Cells: Number tab', () => {
 			.session()!
 			.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }], { numFmt: '0.00%' });
 		void ctx.dialogs.open('format-cells');
-		expect(option(dialogEl(ctx, 'format-cells'), 'percentage').getAttribute('aria-selected')).toBe(
-			'true',
-		);
-		clickButton(dialogEl(ctx, 'format-cells'), 'Cancel');
+		const dialog = await waitForDialog(ctx, 'format-cells');
+		expect(option(dialog, 'percentage').getAttribute('aria-selected')).toBe('true');
+		clickButton(dialog, 'Cancel');
 		const result = ctx.dialogs.open('format-cells', { category: 'accounting' });
-		clickButton(dialogEl(ctx, 'format-cells'), 'OK');
+		clickButton(await waitForDialog(ctx, 'format-cells'), 'OK');
 		await result;
 		expect(styleOf(ctx).numFmt).toBe(BUILTIN_NUMBER_FORMATS[44]);
 	});
@@ -92,11 +91,13 @@ describe('Format Cells: Number tab', () => {
 	it('Cancel and Escape change nothing', async () => {
 		const ctx = setup();
 		const first = ctx.dialogs.open('format-cells');
-		option(dialogEl(ctx, 'format-cells'), 'percentage').click();
-		clickButton(dialogEl(ctx, 'format-cells'), 'Cancel');
+		const dialog = await waitForDialog(ctx, 'format-cells');
+		option(dialog, 'percentage').click();
+		clickButton(dialog, 'Cancel');
 		expect(await first).toBeUndefined();
 		const second = ctx.dialogs.open('format-cells');
-		pressKey(dialogEl(ctx, 'format-cells').querySelector('[role="tab"]')!, 'Escape');
+		const again = await waitForDialog(ctx, 'format-cells');
+		pressKey(again.querySelector('[role="tab"]')!, 'Escape');
 		expect(await second).toBeUndefined();
 		expect(styleOf(ctx).numFmt).toBe('General');
 		expect(ctx.session()!.undoLabel()).not.toBe('Format Cells');
@@ -106,7 +107,7 @@ describe('Format Cells: Number tab', () => {
 		const ctx = setup();
 		const before = ctx.workbook()!.styles.length;
 		const result = ctx.dialogs.open('format-cells');
-		clickButton(dialogEl(ctx, 'format-cells'), 'OK');
+		clickButton(await waitForDialog(ctx, 'format-cells'), 'OK');
 		await result;
 		expect(ctx.workbook()!.styles.length).toBe(before);
 	});
@@ -117,7 +118,7 @@ describe('Format Cells: Alignment and Protection tabs', () => {
 		const ctx = setup();
 		ctx.select('A1:B2');
 		const result = ctx.dialogs.open('format-cells', { tab: 'alignment' });
-		const dialog = dialogEl(ctx, 'format-cells');
+		const dialog = await waitForDialog(ctx, 'format-cells');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Horizontal:'), 'center');
 		setValue(inputByLabel(dialog, 'Degrees'), '-45');
 		inputByLabel(dialog, 'Wrap text').click();
@@ -138,7 +139,7 @@ describe('Format Cells: Alignment and Protection tabs', () => {
 	it('unlocks cells', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('format-cells', { tab: 'protection' });
-		const dialog = dialogEl(ctx, 'format-cells');
+		const dialog = await waitForDialog(ctx, 'format-cells');
 		expect(
 			dialog
 				.querySelector<HTMLElement>('[role="tab"][data-tab="protection"]')
@@ -150,10 +151,10 @@ describe('Format Cells: Alignment and Protection tabs', () => {
 		expect(styleOf(ctx).protection).toEqual({ locked: false });
 	});
 
-	it('moves between tabs with the arrow keys', () => {
+	it('moves between tabs with the arrow keys', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('format-cells');
-		const dialog = dialogEl(ctx, 'format-cells');
+		const dialog = await waitForDialog(ctx, 'format-cells');
 		const first = dialog.querySelector<HTMLElement>('[role="tab"]')!;
 		pressKey(first, 'ArrowRight');
 		expect(

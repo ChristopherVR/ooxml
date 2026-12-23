@@ -1,5 +1,5 @@
-// The Format Cells dialog (Number, Alignment, Font, Border, Fill, Protection) and Tab Color. In
-// dxf mode (`{ dxf }`) it edits a conditional-format style and resolves with it instead.
+// The Format Cells dialog (Number, Alignment, Font, Border, Fill, Protection). In dxf mode
+// (`{ dxf }`) it edits a conditional-format style and resolves with it instead.
 import type { CellStyle, DifferentialStyle } from 'ooxml-core/xlsx';
 import { getCell } from 'ooxml-core/xlsx';
 import { activeStyle, target } from 'ooxml-core/xlsx/ui';
@@ -12,7 +12,6 @@ import { fillTab } from './fill-tab';
 import { fontTab } from './font-tab';
 import { numberTab } from './number-tab';
 import { protectionTab } from './protection-tab';
-import { openTabColorDialog } from './tab-color';
 import type { FormatCellsProps, FormatTab, TabInit } from 'ooxml-core/xlsx/ui';
 
 export type { FormatCellsProps, FormatTabId } from 'ooxml-core/xlsx/ui';
@@ -81,11 +80,4 @@ export function openFormatCells(
 			return true;
 		},
 	});
-}
-
-export function registerFormatCellsDialogs(ctx: EditorContext): void {
-	ctx.dialogs.register('format-cells', (c, props) =>
-		openFormatCells(c, (props ?? {}) as FormatCellsProps),
-	);
-	ctx.dialogs.register('tab-color', (c) => openTabColorDialog(c));
 }

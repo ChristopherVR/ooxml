@@ -265,7 +265,7 @@ export async function buildPwa(out) {
 	const offlineGraph = new Set([
 		...graph,
 		...(await staticGraph(out, offlineActionChunks)),
-		// Excel's rule, sort and link dialogs were part of its editor too, and an editor that was
+		// Excel's format, rule, sort and link dialogs were part of its editor too, and an editor that was
 		// opened once has to work offline.
 		...(await dialogChunks(out, files, /^suite-assets\/rule-dialogs-[\w-]+\.js$/u)),
 	]);
