@@ -6,7 +6,7 @@
  *
  * @module render/inspector/format-change
  */
-import type { PptxThemeColorRef, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
+import type { PptxImageLayout, PptxThemeColorRef, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
 
 /** The intended change of a formatting edit. */
 export interface FormatChange {
@@ -20,6 +20,10 @@ export interface FormatChange {
 	readonly geometry?: Record<string, unknown>;
 	/** Picture fields: `cropLeft`/`Top`/`Right`/`Bottom` and `cropShape`. */
 	readonly crop?: Record<string, unknown>;
+	/** The placement fields that changed in a tiled or stretched picture; none is a switch to it. */
+	readonly pictureLayout?:
+		| { readonly mode: 'tile' | 'stretch'; readonly fields?: PptxImageLayout | undefined }
+		| undefined;
 	/** Picture effects to merge; `null` removes them all (Reset Picture). */
 	readonly imageEffects?: Record<string, unknown> | null;
 	readonly shapeAdjustments?: Record<string, number> | undefined;

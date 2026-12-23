@@ -2,7 +2,7 @@
 	/**
 	 * ImageSection: the picture card of an `isImageLikeElement` element. Its
 	 * adjustments and crop insets are the shared descriptors
-	 * (`PICTURE_ADJUSTMENT_SECTIONS`, `PICTURE_CROP_SECTIONS`) drawn by the
+	 * (`PICTURE_ADJUSTMENT_SECTIONS`, `PICTURE_CROP_SECTIONS`, `PICTURE_LAYOUT_SECTIONS`) drawn by the
 	 * generic `InspectorFields`; the compound picture controls stay native
 	 * markup here, and `AltTextSection` draws the alt text after it.
 	 */
@@ -19,6 +19,7 @@
 		PICTURE_EFFECT_SECTIONS,
 		pictureDuotonePresetPatch,
 		PICTURE_CROP_SECTIONS,
+		PICTURE_LAYOUT_SECTIONS,
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
@@ -75,6 +76,13 @@
 
 <button type="button" class="pptx-svelte-reset-crop" disabled={!croppable} onclick={resetCrop}>{t('pptx.image.resetCrop')}</button>
 
+<InspectorFields
+	sections={PICTURE_LAYOUT_SECTIONS}
+	read={(other) => other as typeof el}
+	target={el}
+	disabled={!editor.editable}
+	onpatch={(patch) => editor.patchSelectedFormat(patch)}
+/>
 <InspectorFields
 	sections={PICTURE_ARTISTIC_SECTIONS}
 	read={(other) => other as typeof el}

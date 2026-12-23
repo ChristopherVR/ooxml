@@ -5,6 +5,7 @@ import {
 	PICTURE_ARTISTIC_SECTIONS,
 	PICTURE_CROP_SECTIONS,
 	PICTURE_EFFECT_SECTIONS,
+	PICTURE_LAYOUT_SECTIONS,
 	pictureDuotonePresetPatch,
 	selectionTarget,
 } from 'ooxml-ui/pptx';
@@ -21,10 +22,10 @@ export interface ImageSection {
 }
 
 /**
- * The Image section. The adjustments, the crop insets and the alt text are
- * the shared picture descriptors (`PICTURE_ADJUSTMENT_SECTIONS`,
- * `PICTURE_CROP_SECTIONS`, `ELEMENT_ALT_TEXT_SECTIONS`) drawn by the generic
- * renderer; the artistic effect gallery and the colour effects are shared
+ * The Image section. The adjustments, the crop insets, the tile or stretch and
+ * the alt text are the shared picture descriptors (`PICTURE_ADJUSTMENT_SECTIONS`,
+ * `PICTURE_CROP_SECTIONS`, `PICTURE_LAYOUT_SECTIONS`,
+ * `ELEMENT_ALT_TEXT_SECTIONS`) drawn by the generic renderer; the artistic effect gallery and the colour effects are shared
  * descriptors too; the duotone presets, replace and reset stay native DOM here.
  */
 export function createImageSection(
@@ -55,6 +56,11 @@ export function createImageSection(
 	});
 	const crop = createInspectorFields(doc, t, {
 		sections: PICTURE_CROP_SECTIONS,
+		onPatch,
+		sectionClassName: 'pptxv-inspector-grid',
+	});
+	const layout = createInspectorFields(doc, t, {
+		sections: PICTURE_LAYOUT_SECTIONS,
 		onPatch,
 		sectionClassName: 'pptxv-inspector-grid',
 	});
@@ -90,7 +96,7 @@ export function createImageSection(
 	presets.append(...presetButtons);
 	el.append(artistic.el, colorEffects.el, presets);
 
-	el.append(crop.el, resetCrop, altText.el);
+	el.append(crop.el, resetCrop, layout.el, altText.el);
 
 	return {
 		el,
@@ -107,6 +113,7 @@ export function createImageSection(
 				// G7: `a:picLocks/@noCrop` forbids cropping this specific picture,
 				// even on an otherwise-editable image.
 				crop.update(target, !state.isImage || !state.croppable, element.id);
+				layout.update(target, !state.isImage, element.id);
 				altText.update(element, !state.isImage, element.id);
 				colorEffects.update(target, !state.isImage, element.id);
 				artistic.update(target, !state.isImage, element.id);

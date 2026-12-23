@@ -95,6 +95,23 @@ describe('image section shared picture fields', () => {
 		expect((patch as { imageEffects?: { duotone?: unknown } }).imageEffects?.duotone).toBeTruthy();
 	});
 
+	it('stretches a picture into an inset and shows the tile of a tiled one', () => {
+		const h = handlers();
+		const section = createImageSection(document, createTranslator(), sectionFactory(), h);
+		const field = (id: string) =>
+			section.el.querySelector<HTMLInputElement>(`[data-testid="picture-${id}"]`);
+		section.update(state({ selectedElement: picture() }));
+		const left = field('stretch-left')!;
+		left.value = '20';
+		left.dispatchEvent(new Event('change'));
+		expect(h.patchSelectedElement).toHaveBeenLastCalledWith(
+			expect.objectContaining({ fillRectLeft: 0.2 }),
+		);
+		section.update(state({ selectedElement: picture({ id: 'p2', tileScaleX: 0.5 }) }));
+		expect(field('tile-scale-x')!.value).toBe('50');
+		expect(field('stretch-left')).toBeNull();
+	});
+
 	it('commits the alt text as it is typed', () => {
 		const h = handlers();
 		const section = createImageSection(document, createTranslator(), sectionFactory(), h);

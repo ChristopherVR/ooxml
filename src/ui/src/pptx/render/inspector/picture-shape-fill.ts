@@ -16,7 +16,8 @@ import { hasShapeProperties, isImageLikeElement, replacePicturePatch } from 'oox
 
 import { isImageTiled } from '../image-tiling';
 
-const LAYOUT_KEYS = [
+/** The fields of a picture element that place its bitmap: the tile's and the stretch insets. */
+export const PICTURE_LAYOUT_KEYS = [
 	'tileOffsetX',
 	'tileOffsetY',
 	'tileScaleX',
@@ -47,21 +48,46 @@ export function shapeFillStyleOf(element: PptxElement): ShapeStyle | undefined {
 	if (!hasShapeProperties(element)) {
 		return undefined;
 	}
-	if (!isPictureFilledShape(element)) {
-		return element.shapeStyle;
-	}
+	return isPictureFilledShape(element)
+		? { ...element.shapeStyle, ...pictureLayoutStyle(element) }
+		: element.shapeStyle;
+}
+
+/** The tile or stretch of a picture element, as the style of a picture fill says it. */
+export function pictureLayoutStyle(
+	element: PptxElement,
+): Pick<ShapeStyle, 'fillImageMode' | 'fillImageLayout'> {
 	const source = element as unknown as Bag;
 	const layout: Bag = {};
-	for (const key of LAYOUT_KEYS) {
+	for (const key of PICTURE_LAYOUT_KEYS) {
 		if (source[key] !== undefined) {
 			layout[key] = source[key];
 		}
 	}
 	return {
-		...element.shapeStyle,
 		fillImageMode: isImageTiled(element) ? 'tile' : 'stretch',
 		fillImageLayout: layout as PptxImageLayout,
 	};
+}
+
+/** The other way round: the picture fields of a style's placement; one it lacks is cleared. */
+export function pictureLayoutFields({
+	fillImageMode,
+	fillImageLayout,
+}: Pick<ShapeStyle, 'fillImageMode' | 'fillImageLayout'>): Partial<PptxElement> {
+	const fields: Bag = {};
+	for (const key of PICTURE_LAYOUT_KEYS) {
+		fields[key] = fillImageLayout?.[key];
+	}
+	// A room drops cleared fields. The inset still tells a picture that was stretched from one
+	// whose tile an older version did not read, which is saved as the file has it.
+	if (
+		fillImageMode === 'stretch' &&
+		PICTURE_LAYOUT_KEYS.every((key) => fields[key] === undefined)
+	) {
+		fields.fillRectLeft = 0;
+	}
+	return fields as Partial<PptxElement>;
 }
 
 /** A chosen file. An address cannot be saved into the deck, so it never replaces a loaded picture. */
@@ -102,20 +128,11 @@ export function pictureShapeFillPatch(
 	if ((!changes.fillImageLayout && !replaces) || !isPictureFilledShape(element)) {
 		return undefined;
 	}
-	const { fillImageMode: _mode, fillImageLayout, ...rest } = changes;
+	const { fillImageMode, fillImageLayout, ...rest } = changes as Partial<ShapeStyle>;
 	const style: Bag = { ...rest };
-	const fields: Bag = {};
-	if (fillImageLayout) {
-		const layout = fillImageLayout as PptxImageLayout;
-		for (const key of LAYOUT_KEYS) {
-			fields[key] = layout[key];
-		}
-		// A room drops cleared fields. The inset still tells a picture that was stretched from one
-		// whose tile an older version did not read, which is saved as the file has it.
-		if (_mode === 'stretch' && LAYOUT_KEYS.every((key) => fields[key] === undefined)) {
-			fields.fillRectLeft = 0;
-		}
-	}
+	const fields: Bag = fillImageLayout
+		? { ...pictureLayoutFields({ fillImageMode, fillImageLayout }) }
+		: {};
 	if (replaces) {
 		Object.assign(fields, replacedPictureFields(element, changes.fillImageUrl as string));
 		// The picture is the element's own; a style naming one as well would disagree with it.

@@ -15,8 +15,8 @@
  *
  * What fans out: position, size, rotation, flips and opacity; shape style
  * (fill, outline, effects; the tile and stretch of a picture fill); text style
- * including the runs (in a table, of every cell); picture crop and
- * effects (pictures only); shape adjustments (same preset only); shape type
+ * including the runs (in a table, of every cell); picture crop, tile or stretch
+ * and effects (pictures only); shape adjustments (same preset only); shape type
  * (shapes only); arrowheads (lines only). Replacing a picture, a relationship
  * id or a media path never does; a picture chosen as a fill does, to shapes. A
  * locked element is skipped; the primary is edited whatever its lock.
@@ -36,6 +36,7 @@ import { shapeStylePatch, strokeColorChange, wholeTextStylePatch } from '../insp
 import { describeFormatPatch, formatChangeOf } from './format-change';
 import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
+import { pictureLayoutChange, pictureLayoutPatch } from './picture-layout-fields';
 import { pictureShapeFillPatch, shapeFillStyleOf } from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
 import { tableTextStylePatch } from './table-text-style';
@@ -150,6 +151,10 @@ export function formatChangeFromPatch(
 		}
 	}
 	if (isImageLikeElement(primary)) {
+		const pictureLayout = pictureLayoutChange(primary, patch);
+		if (pictureLayout) {
+			change.pictureLayout = pictureLayout;
+		}
 		const crop = pick(CROP_FIELDS);
 		if (!isEmpty(crop)) {
 			change.crop = crop;
@@ -226,6 +231,9 @@ function planFor(
 		Object.assign(next, tableTextStylePatch(element, change.textStyle));
 	}
 	if (isImageLikeElement(element)) {
+		if (change.pictureLayout) {
+			Object.assign(next, pictureLayoutPatch(element, change.pictureLayout));
+		}
 		if (change.crop && (isPrimary || canInteractWithElement(element, 'crop'))) {
 			Object.assign(next, change.crop);
 		}

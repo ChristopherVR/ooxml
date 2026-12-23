@@ -296,6 +296,42 @@ describe('picture tile and stretch', () => {
 		});
 	});
 
+	it('saves the placement edited on a loaded picture', async () => {
+		const { handler, createSlide } = await PresentationBuilder.create();
+		const slide = createSlide('Blank');
+		slide.addImage(PNG, box);
+		const edited = async (bytes: Uint8Array, layout: PptxImageLayout) => {
+			const next = new PptxHandler();
+			const { slides } = await next.load(bytes);
+			Object.assign(slides[0]!.elements[0]!, layout);
+			const saved = await next.save(slides);
+			const zip = await JSZip.loadAsync(saved);
+			const xml = (await zip.file('ppt/slides/slide1.xml')?.async('string')) ?? '';
+			const reloaded = (await new PptxHandler().load(saved)).slides[0]!.elements[0];
+			return { saved, fill: picBlipFill(xml), reloaded };
+		};
+		const tiled = await edited(await handler.save([slide.build()]), {
+			tileScaleX: 0.5,
+			tileScaleY: 0.5,
+			tileAlignment: 'ctr',
+		});
+		expect(tiled.fill).toContain('sx="50000"');
+		expect(tiled.fill).not.toContain('a:stretch');
+		expect(tiled.reloaded).toMatchObject({ type: 'picture', tileScaleX: 0.5 });
+		const stretched = await edited(tiled.saved, {
+			tileOffsetX: undefined,
+			tileOffsetY: undefined,
+			tileScaleX: undefined,
+			tileScaleY: undefined,
+			tileFlip: undefined,
+			tileAlignment: undefined,
+			fillRectLeft: 0.25,
+		});
+		expect(stretched.fill).not.toContain('a:tile');
+		expect(stretched.fill).toContain('l="25000"');
+		expect(stretched.reloaded).toMatchObject({ type: 'picture', fillRectLeft: 0.25 });
+	});
+
 	it('keeps a:srcRect before a:stretch with a crop', async () => {
 		const { xml } = await roundTrip((s) =>
 			s.addImage(PNG, { ...box, cropLeft: 0.1, fillRect: { l: 0.2, t: 0, r: 0, b: 0 } }),

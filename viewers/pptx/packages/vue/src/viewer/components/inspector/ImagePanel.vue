@@ -6,6 +6,7 @@ import {
 	PICTURE_ADJUSTMENT_SECTIONS,
 	PICTURE_ARTISTIC_SECTIONS,
 	PICTURE_EFFECT_SECTIONS,
+	PICTURE_LAYOUT_SECTIONS,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { isImageLikeElement } from 'pptx-viewer-core';
@@ -70,6 +71,14 @@ function onResetPicture(): void {
 			/>
 
 			<ImageCropSection :element="element" :can-edit="canEdit" @update="relay" />
+
+			<InspectorFields
+				:sections="PICTURE_LAYOUT_SECTIONS"
+				:read="(other: PptxElement) => other"
+				:target="element"
+				:disabled="!canEdit"
+				@patch="relay"
+			/>
 
 			<InspectorFields
 				:sections="PICTURE_ADJUSTMENT_SECTIONS"

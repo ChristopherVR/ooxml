@@ -5,6 +5,7 @@ import {
 	PICTURE_ADJUSTMENT_SECTIONS,
 	PICTURE_ARTISTIC_SECTIONS,
 	PICTURE_EFFECT_SECTIONS,
+	PICTURE_LAYOUT_SECTIONS,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxImageLikeElement } from 'pptx-viewer-core';
 import React from 'react';
@@ -62,6 +63,16 @@ export function ImagePropertiesPanel({
 					canEdit={canEdit}
 					onUpdateElement={onUpdateElement}
 				/>
+
+				<div className='grid grid-cols-2 gap-1.5 text-[11px]'>
+					<InspectorFields
+						sections={PICTURE_LAYOUT_SECTIONS}
+						read={(element) => element}
+						target={selectedElement as PptxElement}
+						disabled={!canEdit}
+						onPatch={onUpdateElement}
+					/>
+				</div>
 
 				{/* Colour wash, recolour and duotone: shared descriptors, one renderer. */}
 				<div className='grid grid-cols-2 gap-1.5 text-[11px]'>

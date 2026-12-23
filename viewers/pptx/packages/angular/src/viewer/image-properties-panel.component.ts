@@ -15,6 +15,7 @@ import {
 	PICTURE_ADJUSTMENT_SECTIONS,
 	PICTURE_ARTISTIC_SECTIONS,
 	PICTURE_EFFECT_SECTIONS,
+	PICTURE_LAYOUT_SECTIONS,
 	pictureDuotonePresetPatch,
 } from 'ooxml-ui/pptx';
 import type { DuotonePreset } from 'ooxml-ui/pptx';
@@ -88,6 +89,13 @@ export function mergeImageEffects(
 				[canEdit]="canEdit()"
 				(patch)="patch.emit($event)"
 			/>
+			<pptx-inspector-fields
+				[sections]="layoutSections"
+				[read]="sameElement"
+				[target]="element()"
+				[disabled]="!canEdit()"
+				(patch)="patch.emit($event)"
+			/>
 			<button type="button" class="reset" [disabled]="!resetEnabled()" (click)="reset()">
 				{{ 'pptx.image.resetImage' | translate }}
 			</button>
@@ -155,6 +163,7 @@ export class ImagePropertiesPanelComponent {
 	protected readonly altTextSections = ELEMENT_ALT_TEXT_SECTIONS;
 	protected readonly adjustmentSections = PICTURE_ADJUSTMENT_SECTIONS;
 	protected readonly effectSections = PICTURE_EFFECT_SECTIONS;
+	protected readonly layoutSections = PICTURE_LAYOUT_SECTIONS;
 	protected readonly duotonePresets = DUOTONE_PRESETS;
 
 	static supports(element: PptxElement): boolean {

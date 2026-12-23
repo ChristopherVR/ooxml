@@ -53,6 +53,17 @@ describe('imagePanel', () => {
 		expect(wrapper.find('input').exists()).toBeFalsy();
 	});
 
+	it('tiles a picture and edits its scale', async () => {
+		const wrapper = mount(ImagePanel, { props: { element: imageEl() } });
+		await setControlValue(wrapper.get('[data-testid="picture-image-mode"]'), 'tile');
+		const tiled = wrapper.emitted('update')!.at(-1)![0] as Partial<PptxElement>;
+		expect(tiled).toMatchObject({ tileScaleX: 1, tileAlignment: 'tl' });
+
+		await wrapper.setProps({ element: imageEl(tiled) });
+		await setControlValue(wrapper.get('[data-testid="picture-tile-scale-x"]'), '50');
+		expect(wrapper.emitted('update')!.at(-1)![0]).toMatchObject({ tileScaleX: 0.5 });
+	});
+
 	it('renders alt text and emits a shallow patch on input', async () => {
 		const wrapper = mount(ImagePanel, {
 			props: { element: imageEl({ altText: 'hello' } as Partial<PptxElement>) },

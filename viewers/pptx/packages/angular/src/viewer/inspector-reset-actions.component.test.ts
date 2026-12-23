@@ -10,6 +10,7 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 
 import { ChartDataEditorComponent } from './chart-data-editor.component';
+import { componentSource } from './component-source.test-support';
 import { EditorStateService } from './editor-state.service';
 import { ImageCropWashPanelComponent } from './image-crop-wash-panel.component';
 import { ImagePropertiesPanelComponent } from './image-properties-panel.component';
@@ -50,6 +51,17 @@ describe('angular inspector reset and clear actions', () => {
 		expect(patches).toStrictEqual([{ imageEffects: undefined, cropShape: 'none' }]);
 
 		expect(make(picture({ imageEffects: { brightness: 3 } }), false)['resetEnabled']()).toBeFalsy();
+	});
+
+	it('lists the shared tile and stretch fields of the picture', () => {
+		const panel = inject(() => new ImagePropertiesPanelComponent());
+		const [section] = panel['layoutSections'];
+		const mode = section!.fields[0]!;
+		expect(mode.testId).toBe('picture-image-mode');
+		expect(mode.read(picture({ tileScaleX: 0.5 }))).toBe('tile');
+		expect(mode.write(picture(), 'tile')).toMatchObject({ tileScaleX: 1 });
+		const source = componentSource(import.meta.dirname, 'image-properties-panel.component.ts');
+		expect(source).toContain('[sections]="layoutSections"');
 	});
 
 	it('reset Crop zeroes the insets and is disabled when not editable', () => {

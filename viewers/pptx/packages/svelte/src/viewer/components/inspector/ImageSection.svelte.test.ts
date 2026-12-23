@@ -125,6 +125,23 @@ describe('imageSection', () => {
 		).toBe('grayscale');
 	});
 
+	it('tiles the picture and edits its scale', () => {
+		const editor = makeEditor(imageEl());
+		const { target, setProps } = mountSection(editor, currentEl(editor));
+		const mode = target.querySelector<HTMLSelectElement>('[data-testid="picture-image-mode"]')!;
+		mode.value = 'tile';
+		mode.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(currentEl(editor)).toMatchObject({ tileScaleX: 1, tileAlignment: 'tl' });
+
+		setProps({ el: currentEl(editor) });
+		const scale = target.querySelector<HTMLInputElement>('[data-testid="picture-tile-scale-x"]')!;
+		scale.value = '50';
+		scale.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(currentEl(editor)).toMatchObject({ tileScaleX: 0.5, tileScaleY: 1 });
+	});
+
 	it('sets brightness, contrast, and saturation via the sliders', () => {
 		const editor = makeEditor(imageEl());
 		const { target, setProps } = mountSection(editor, currentEl(editor));

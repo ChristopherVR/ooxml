@@ -3902,6 +3902,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`__tests__/integration/deleted-picture-media.test.ts`, `save-picture-media.test.ts`). The
       size of the file was not compared with one PowerPoint saves.
 
+- [x] **P3** Existing picture tiles save edited placement through the model, and so do a loaded
+      picture's stretch insets and a switch between tile and stretch
+      (`applyExistingPictureLayout` in `save-picture-fill.ts`, `save-picture-fill.test.ts`). The
+      Fill section's tile and stretch controls (all five bindings) reach a loaded picture-filled
+      shape too, and a tile written without any attribute (`<a:tile/>`) is drawn and edited as
+      tiled and stays bare when unedited (`picture-tile-parse.test.ts`). A plain picture (`p:pic`)
+      has the same fields under its crop in the Picture section, because its Fill is the area
+      behind it (`render/inspector/picture-layout-fields.ts`, `picture-layout-fields.test.ts`, and
+      a test per binding's picture panel). A change reaches the other selected pictures: a switch to
+      tile or stretch all of them, an offset or a scale those of the same mode. The section does not
+      yet list a placement the selection disagrees on for Apply to all. Where PowerPoint's own pane
+      offers these fields for a plain picture is not measured.
+
 ### Editing and slide show
 
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a

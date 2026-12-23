@@ -1558,14 +1558,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or linked to
       an external clip.
 
-- [ ] **P3** Existing picture tiles save edited placement through the model, and so do a loaded
-      picture's stretch insets and a switch between tile and stretch
-      (`applyExistingPictureLayout` in `save-picture-fill.ts`, `save-picture-fill.test.ts`). The
-      Fill section's tile and stretch controls (all five bindings) reach a loaded picture-filled
-      shape too, and a tile written without any attribute (`<a:tile/>`) is drawn and edited as
-      tiled and stays bare when unedited (`picture-tile-parse.test.ts`). Open: a
-      plain picture (`p:pic`) has these fields in the SDK only.
-
 - [ ] **P2** PowerPoint chart edits still saved only by the object-tree writers
       (`chart-neutral-save-plan.ts` leaves them unclaimed): any part the neutral parser cannot
       preserve or the shared writer refuses. Cleared group subtype settings, a cleared series

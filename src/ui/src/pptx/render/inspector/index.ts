@@ -109,6 +109,7 @@ export {
 	PICTURE_CROP_SECTIONS,
 } from './picture-fields';
 export type { PictureSection } from './picture-fields';
+export { PICTURE_LAYOUT_SECTION, PICTURE_LAYOUT_SECTIONS } from './picture-layout-fields';
 export {
 	PICTURE_DEFAULT_COLOR_CHANGE,
 	PICTURE_DEFAULT_COLOR_WASH,
