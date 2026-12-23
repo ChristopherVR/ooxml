@@ -11,6 +11,7 @@ import type {
 import type { PptxHandler, PptxSlide } from 'ooxml-core/pptx';
 
 import { rememberSaveWarnings } from './compatibility-warning-toasts';
+import { withPendingNotes } from './notes/pending-notes';
 import { settleThemeWrites } from './theme-history';
 import { legacyPresentationAudio } from './legacy-audio';
 import {
@@ -38,6 +39,7 @@ export type {
  * `saveEncrypted`, never `save`), once every theme part write queued on `serializer` has landed.
  * Every binding's save, export, autosave and recovery snapshot comes through here, so none of them
  * can write a theme an undo or a Design gallery pick is still replacing (`render/theme-history`).
+ * Speaker notes that are still being typed go into the bytes (`render/notes/pending-notes`).
  */
 export async function saveDeckWithPassword(
 	serializer: DeckSaveSerializer &
@@ -56,6 +58,8 @@ export async function saveDeckWithPassword(
 	options: DeckSaveOptions | undefined,
 	intent: DeckSaveIntent | string | null | undefined,
 ): Promise<Uint8Array> {
+	// Read now: while the save waits, the field may report the edit and the editor replace the slide.
+	slides = withPendingNotes(slides);
 	const packageRevision = serializer.getPresentationRevision?.();
 	const project = presentationProjects.get(serializer);
 	const revision = project?.revision;

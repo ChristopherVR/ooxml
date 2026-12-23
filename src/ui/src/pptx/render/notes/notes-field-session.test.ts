@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
+import { markSlideOrigin } from 'ooxml-core/pptx';
 import type { PptxSlide, TextSegment } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import { NotesFieldSession, notesSlideIndex } from './notes-field-session';
+import { withPendingNotes } from './pending-notes';
 
 const slide = (notes: string, notesSegments?: TextSegment[], id = 's1') =>
 	({ id, rId: id, slideNumber: 1, elements: [], notes, notesSegments }) as unknown as PptxSlide;
@@ -293,5 +295,62 @@ describe('NotesFieldSession', () => {
 		expect(notesSlideIndex(slides, 'deleted', 0)).toBe(-1);
 		expect(notesSlideIndex(slides, undefined, 0)).toBe(0);
 		expect(notesSlideIndex(slides, 1, 0)).toBe(1);
+	});
+});
+
+describe('notes that are still being typed when the deck is saved', () => {
+	const typed = (from: PptxSlide, text: string, tag: 'div' | 'textarea' = 'div') => {
+		const opened = open(from, tag);
+		document.body.append(opened.field);
+		if (opened.field instanceof HTMLTextAreaElement) {
+			opened.field.value = text;
+		} else {
+			opened.field.innerHTML = `<div>${text}</div>`;
+		}
+		opened.session.read(opened.field);
+		return opened;
+	};
+
+	it.each(['div', 'textarea'] as const)('are saved from a %s and stay an edit', (tag) => {
+		const [first, other] = [slide('Old'), slide('Other', undefined, 's2')];
+		const { field, session } = typed(first, 'Newest', tag);
+		const deck = [first, other];
+		const saved = withPendingNotes(deck);
+		expect(saved[0]!.notes).toBe('Newest');
+		expect(saved[1]).toBe(other);
+		expect(first.notes).toBe('Old');
+		expect(session.take()?.text).toBe('Newest');
+		expect(withPendingNotes(deck)).toBe(deck);
+		field.remove();
+	});
+
+	it('are found from a copy of the slide made for the save', () => {
+		const first = slide('Old');
+		const { field } = typed(first, 'Newest');
+		const copy = markSlideOrigin({ ...first, elements: [] }, first);
+		expect(withPendingNotes([copy])[0]!.notes).toBe('Newest');
+		field.remove();
+	});
+
+	it('include a word that is being composed', () => {
+		const first = slide('Old');
+		const { field, session } = open(first, 'textarea');
+		document.body.append(field);
+		field.dispatchEvent(new Event('compositionstart'));
+		(field as HTMLTextAreaElement).value = 'Old に';
+		session.read(field);
+		expect(session.take()).toBeUndefined();
+		expect(withPendingNotes([first])[0]!.notes).toBe('Old に');
+		field.remove();
+	});
+
+	it('are left out of another deck with the same slide id, and once their field is gone', () => {
+		const first = slide('Old');
+		const { field } = typed(first, 'Newest');
+		const otherDeck = [slide('Old')];
+		expect(withPendingNotes(otherDeck)).toBe(otherDeck);
+		field.remove();
+		const deck = [first];
+		expect(withPendingNotes(deck)).toBe(deck);
 	});
 });

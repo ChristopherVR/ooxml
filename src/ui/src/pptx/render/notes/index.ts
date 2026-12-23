@@ -45,6 +45,7 @@ export {
 	insertHyperlinkAtSelection,
 	handleEditorAnchorClick,
 } from './notes-editor';
+export { withPendingNotes } from './pending-notes';
 export { NotesFieldSession, notesSlideIndex } from './notes-field-session';
 export type { NotesEdit } from './notes-field-session';
 export { buildNotesPrintHtml } from './notes-print';

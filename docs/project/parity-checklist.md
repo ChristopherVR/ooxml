@@ -1686,9 +1686,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       stays, the other person gets a notice. Undo leaves an edit to such a value that somebody
       changed again, or after which a released client or more than 64 further edits wrote it.
 
-- [ ] **P3** A file saved from the keyboard while the notes field has the focus lacks what was typed
-      in it in the last moment (rich text is reported after a short pause, plain text in most
-      bindings when the field is left) and a word an input method is still composing.
+- [ ] **P3** A file saved while the notes field has the focus takes along what was typed in it in the
+      last moment, and a word an input method is still composing (`render/notes/pending-notes.ts`,
+      read by every binding's saves and recovery snapshots in `render/deck-save-encryption.ts`; built
+      2026-12-23, tests not run). Open: the file an owner writes back in a shared session is made
+      from the room and has it only once the field reports it.
 
 - [ ] **P2** A person's change to a shared table or chart that is unshared, or made at the same
       moment as another's, is dropped, with a notice, when

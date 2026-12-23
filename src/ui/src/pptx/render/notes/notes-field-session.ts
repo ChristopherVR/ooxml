@@ -18,6 +18,7 @@ import { keepNotesCaret } from './notes-caret';
 import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
 import type { NotesEditState, NotesParagraphCommand } from './notes-editor';
 import { seedNotesEditor } from './notes-html';
+import { showsNotesOf } from './pending-notes';
 import { editPlainNotes, normalizeSegments, segmentsToPlainText } from './notes-utils';
 
 /** The notes as text that does not depend on the order of an object's keys. */
@@ -61,6 +62,10 @@ export class NotesFieldSession {
 	text = '';
 	/** The slide the notes belong to. */
 	#slideId: string | undefined;
+	/** That slide as the editor has it now. */
+	#slide: PptxSlide | undefined;
+	/** The field that was read last. */
+	#typedIn: HTMLElement | undefined;
 	/** The presentation load the slide comes from. */
 	#deck: unknown;
 	/** The notes the slide has, as far as this field knows. */
@@ -92,6 +97,8 @@ export class NotesFieldSession {
 		const key = notesKey(segments);
 		const same = this.#slideId === slide?.id;
 		this.#slideId = slide?.id;
+		this.#slide = slide;
+		if (slide) showsNotesOf(slide, this);
 		if (!same) this.#abandon();
 		if (same && (this.#edited || this.#isComposing() || this.#known === key)) {
 			this.#theirs = this.#known === key ? undefined : segments;
@@ -124,6 +131,7 @@ export class NotesFieldSession {
 			return false;
 		}
 		this.#held.set(field, now);
+		this.#typedIn = field;
 		this.edit(isPlain(field) ? now : readEditorSegments(field).segments);
 		return true;
 	}
@@ -173,15 +181,32 @@ export class NotesFieldSession {
 			return undefined;
 		}
 		if (!this.#edited) return undefined;
-		const segments = this.#theirs
-			? normalizeSegments(rebaseTextSegments(this.#base, this.segments, this.#theirs))
-			: this.segments;
+		const segments = this.#merged();
 		this.#edited = false;
 		this.#theirs = undefined;
 		// What the field holds: when the slide has more than that, `sync` fills it again.
 		this.#known = notesKey(this.segments);
 		this.#base = this.segments;
 		return { text: segmentsToPlainText(segments), segments, slideId: this.#slideId };
+	}
+
+	/**
+	 * The edit as it stands, for a save that cannot wait until it is reported: with a word that is
+	 * still composed, and without counting as reported. Nothing once the slide or the field is gone.
+	 */
+	pending(slide: PptxSlide): NotesEditState | undefined {
+		if (!this.#edited || this.#slide !== slide || this.#typedIn?.isConnected === false) {
+			return undefined;
+		}
+		const segments = this.#merged();
+		return { text: segmentsToPlainText(segments), segments };
+	}
+
+	/** The edit with what a collaborator did to the notes meanwhile. */
+	#merged(): TextSegment[] {
+		return this.#theirs
+			? normalizeSegments(rebaseTextSegments(this.#base, this.segments, this.#theirs))
+			: this.segments;
 	}
 
 	/** A field that is gone never tells the end of its composition. */
