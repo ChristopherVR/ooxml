@@ -63,7 +63,8 @@ const isHidden = (node: Node): boolean =>
 /**
  * The children of `parent` to read. A web page often holds a formula twice: as maths for a screen
  * reader, and beside it as the drawing one sees, which is hidden from it (KaTeX, MathJax). The
- * maths is read then, and not the drawing.
+ * maths is read then, and not the drawing. A space between the two is part of neither, but one
+ * between two formulas, or around the pair, stays.
  */
 export function withoutDrawnMath(parent: Element): Node[] {
 	const children = [...parent.childNodes];
@@ -72,9 +73,10 @@ export function withoutDrawnMath(parent: Element): Node[] {
 		child instanceof Element
 			? child.localName === 'math' || child.querySelector('math') !== null
 			: !child.textContent?.trim();
-	const isDrawn =
-		read.length < children.length &&
-		read.some((child) => child instanceof Element) &&
-		read.every(isMath);
-	return isDrawn ? read : children;
+	const formulas = read.filter((child) => child instanceof Element).length;
+	const isDrawn = read.length < children.length && formulas > 0 && read.every(isMath);
+	if (!isDrawn) return children;
+	const isBetween = (child: Node) =>
+		child instanceof Text && child.previousElementSibling && child.nextElementSibling;
+	return formulas === 1 ? read.filter((child) => !isBetween(child)) : read;
 }

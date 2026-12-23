@@ -389,6 +389,26 @@ describe('an equation in the notes', () => {
 		expect(readHtml(`<div>So ${formula} holds</div>`)).toBe('So E = m c 2 holds');
 	});
 
+	it('has no space of the page between a formula and its drawing', () => {
+		const maths = `<span>${squared}</span>`;
+		const drawing = `<span aria-hidden="true">${drawn}</span>`;
+		for (const [first, last] of [
+			[maths, drawing],
+			[drawing, maths],
+		]) {
+			expect(readHtml(`<div>So <span>${first}\n${last}</span> holds</div>`)).toBe(
+				'So E = m c 2 holds',
+			);
+			// These spaces are what parts the formula from the words, and one formula from the next.
+			expect(readHtml(`<div>So<span> ${first}${last} </span>holds</div>`)).toBe(
+				'So E = m c 2 holds',
+			);
+			expect(readHtml(`<div><span>${first}${last} ${first}${last}</span></div>`)).toBe(
+				'E = m c 2 E = m c 2',
+			);
+		}
+	});
+
 	it('leaves text that is hidden from a screen reader but draws no maths', () => {
 		const star = '<span aria-hidden="true">\u2605</span>';
 		expect(readHtml(`<div>${star}<math><mi>x</mi></math></div>`)).toBe('\u2605x');
