@@ -11,6 +11,7 @@
  */
 
 import type { XmlObject } from '../types';
+import { inlinePictureTarget } from './inline-picture-target';
 
 /** A resolved text picture fill: the image and whether it tiles or stretches. */
 export interface ResolvedTextFillBlip {
@@ -41,7 +42,8 @@ export function resolveTextFillBlip(
 		return allowExternal ? { url: target, mode } : undefined;
 	}
 	if (target.startsWith('data:')) {
-		return { url: target, mode };
+		const url = inlinePictureTarget(target);
+		return url === undefined ? undefined : { url, mode };
 	}
 	return { url: resolveArchivePath(target), mode };
 }

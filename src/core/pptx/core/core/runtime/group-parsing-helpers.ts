@@ -8,6 +8,7 @@ import { XmlObject, PptxElement, hasShapeProperties, hasTextProperties } from '.
 import type { GroupPptxElement } from '../../types';
 import { findGroupXmlOffset } from './group-child-order';
 import { parseEmuInt } from './group-shape-geometry';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 /** The resolved fill a group hands down to children whose fill is `a:grpFill`. */
 export type GroupFillStyle = NonNullable<GroupPptxElement['groupFill']>;
@@ -207,7 +208,8 @@ export async function resolveGroupFillImagePure(
 		return host.allowExternalImages === true ? { fillImageUrl: target, fillImageMode } : undefined;
 	}
 	if (target.startsWith('data:')) {
-		return { fillImageUrl: target, fillImageMode };
+		const fillImageUrl = inlinePictureTarget(target);
+		return fillImageUrl === undefined ? undefined : { fillImageUrl, fillImageMode };
 	}
 	const imagePath = host.resolveImagePath(slidePath, target);
 	if (!imagePath) {

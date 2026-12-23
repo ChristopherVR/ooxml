@@ -9,6 +9,7 @@
  */
 import type { PptxElement } from 'ooxml-core/pptx';
 import { hasShapeProperties } from 'ooxml-core/pptx';
+import { cssDeclarationValue } from 'ooxml-core/text';
 
 import { resolveComputedFill } from './fill-style';
 import { resolveBaseShapeGeometry } from './shape-geometry-base';
@@ -50,6 +51,7 @@ export function getSilhouetteFillLayer(element: PptxElement): SilhouetteFillLaye
 		}
 	}
 	const cssText = Object.entries(style)
+		.filter(([, v]) => cssDeclarationValue(String(v)) !== undefined)
 		.map(([k, v]) => `${k.replace(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)}:${v}`)
 		.join(';');
 	return { style, cssText };

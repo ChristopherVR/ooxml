@@ -198,7 +198,7 @@
 					<div id="pptx-svelte-share-users" class="pptx-svelte-share-users">
 						{#each sessionUsers as user (user.id)}
 							<div class="pptx-svelte-share-user">
-								<span class="pptx-svelte-share-user-avatar" style={`background-color: ${user.color}`}>
+								<span class="pptx-svelte-share-user-avatar" style:background-color={user.color}>
 									{#if user.avatarUrl}
 										<img src={user.avatarUrl} alt="" />
 									{:else}

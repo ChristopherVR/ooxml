@@ -16,6 +16,7 @@
  *
  * @module render/animation-after-effect
  */
+import { cssPaint } from 'ooxml-core/color';
 import type { PptxNativeAnimation } from 'ooxml-core/pptx';
 import { resolveThemeColorRef } from 'ooxml-core/pptx';
 
@@ -38,7 +39,7 @@ export { applyAfterAnimationFromEditorList } from 'ooxml-core/pptx';
  * needing to know that color up front.
  */
 export function buildAfterAnimationDimKeyframes(color: string, keyframeName: string): string {
-	return `@keyframes ${keyframeName} {\n\t100% { color: ${color}; }\n}`;
+	return `@keyframes ${keyframeName} {\n\t100% { color: ${cssPaint(color) ?? 'inherit'}; }\n}`;
 }
 
 /**

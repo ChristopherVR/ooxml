@@ -1,3 +1,4 @@
+import { cssPaint } from 'ooxml-core/color';
 import { sortGradientStops } from 'ooxml-core/drawingml';
 
 export interface GradientStopTrackOptions {
@@ -30,9 +31,10 @@ export function createGradientStopTrack(doc: Document) {
 		| { pointer: number; index: number; x: number; width: number; origin: number; value: number }
 		| undefined;
 	const paintStops = (stops: GradientStopTrackOptions['stops']) => {
-		paint.style.background = `linear-gradient(90deg,${sortGradientStops(stops)
+		const strip = `linear-gradient(90deg,${sortGradientStops(stops)
 			.map((stop) => `${stop.color} ${stop.position}%`)
 			.join(',')})`;
+		paint.style.background = cssPaint(strip) ?? '';
 	};
 	const cancel = () => {
 		if (!drag) return;
@@ -61,7 +63,7 @@ export function createGradientStopTrack(doc: Document) {
 				button.setAttribute('aria-label', options.stopLabel(index));
 				button.setAttribute('aria-pressed', String(index === options.selected));
 				button.style.left = `calc(${stop.position}% - 7px)`;
-				button.style.background = stop.color;
+				button.style.backgroundColor = stop.color;
 				button.addEventListener('click', () => {
 					if (!current.disabled) current.onSelect(index);
 				});
@@ -156,7 +158,7 @@ export function createGradientStopTrack(doc: Document) {
 				const button = buttons[index];
 				if (button) {
 					button.style.left = `calc(${stop.position}% - 7px)`;
-					button.style.background = stop.color;
+					button.style.backgroundColor = stop.color;
 				}
 			});
 		},

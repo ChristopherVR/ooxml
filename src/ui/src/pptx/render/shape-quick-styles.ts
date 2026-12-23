@@ -5,7 +5,7 @@
  * are `#RRGGBB` with any transparency in its own field, as the model stores
  * them: the writer copies a colour into `a:srgbClr/@val` as it is.
  */
-import { colorWithOpacity } from 'ooxml-core/color';
+import { colorWithOpacity, cssPaint } from 'ooxml-core/color';
 import type { PptxElement, ShapeStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties } from 'ooxml-core/pptx';
 import { translateOr, type Translate } from 'ooxml-core/i18n';
@@ -37,7 +37,7 @@ export interface QuickStyleSwatchCss {
 export function quickStyleSwatchCss(quickStyle: ShapeQuickStyle): QuickStyleSwatchCss {
 	const { style } = quickStyle;
 	return {
-		background: style.fillGradient || style.fillColor || 'transparent',
+		background: cssPaint(style.fillGradient) ?? cssPaint(style.fillColor) ?? 'transparent',
 		boxShadow: style.shadowColor
 			? `${style.shadowOffsetX ?? 2}px ${style.shadowOffsetY ?? 2}px ${style.shadowBlur ?? 4}px ${colorWithOpacity(style.shadowColor, style.shadowOpacity)}`
 			: undefined,

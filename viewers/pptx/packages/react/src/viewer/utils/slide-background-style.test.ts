@@ -21,7 +21,7 @@ describe('getReactSlideBackgroundStyle', () => {
 			backgroundRepeat: 'no-repeat',
 			// The resolved background, published for shapes that use the slide background fill.
 			'--pptx-slide-bg-color': '#123456',
-			'--pptx-slide-bg-image': 'url(data:image/png;base64,abc)',
+			'--pptx-slide-bg-image': 'url("data:image/png;base64,abc")',
 			'--pptx-slide-bg-repeat': 'no-repeat',
 			'--pptx-slide-bg-x': '0px',
 			'--pptx-slide-bg-y': '0px',
@@ -64,7 +64,7 @@ describe('getReactSlideBackgroundStyle', () => {
 			{ widthPx: 960, heightPx: 540 },
 		);
 		expect(style.backgroundImage).toContain('linear-gradient(to right, #ffffff 50%');
-		expect(style.backgroundImage).toContain('url(data:image/png;base64,abc)');
+		expect(style.backgroundImage).toContain('url("data:image/png;base64,abc")');
 		expect(style.backgroundPosition).toBe('0% 0%');
 	});
 

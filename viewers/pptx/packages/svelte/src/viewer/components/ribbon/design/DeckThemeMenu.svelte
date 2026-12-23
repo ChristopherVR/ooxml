@@ -35,7 +35,7 @@
 	>
 		<span class="pptx-svelte-decktheme-strip" aria-hidden="true">
 			{#each ACCENTS as accent (accent)}
-				<span style={`background:${preset.colorScheme[accent]}`}></span>
+				<span style:background-color={preset.colorScheme[accent]}></span>
 			{/each}
 		</span>
 		{preset.name}

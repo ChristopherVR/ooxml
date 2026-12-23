@@ -45,7 +45,7 @@
 				{#if swatch.backgroundImage}
 					<span
 						class="pptx-svelte-pattern-swatch-fill"
-						style={`background-image:${swatch.backgroundImage}`}
+						style:background-image={swatch.backgroundImage}
 					></span>
 				{/if}
 			</button>

@@ -88,6 +88,16 @@ describe('cellStyleToCss', () => {
 		expect(cellStyleToCss(style).background).toBe('linear-gradient(#000, #fff)');
 	});
 
+	it('paints a stored cell gradient only when it is one', () => {
+		const style = {
+			gradientFillCss: 'linear-gradient(#000, #fff), url(https://example.test/a.png)',
+			backgroundColor: '#abcabc',
+		} as PptxTableCellStyle;
+		const css = cellStyleToCss(style);
+		expect(JSON.stringify(css)).not.toContain('url(');
+		expect(JSON.stringify(css)).toContain('#abcabc');
+	});
+
 	it('centres the text block for anchorCtr when no explicit align is set', () => {
 		const css = cellStyleToCss({ anchorCtr: true } as PptxTableCellStyle);
 		expect(css.textAlign).toBe('center');

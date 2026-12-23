@@ -5,6 +5,7 @@
  *
  * @module render/embedded-font-bytes
  */
+import { isObjectUrl } from 'ooxml-core/opc';
 import type { PptxEmbeddedFont } from 'ooxml-core/pptx';
 import { deobfuscateFont } from 'ooxml-core/pptx';
 import { embeddingPermission, mayDisplayEmbeddedFont } from 'ooxml-core/text';
@@ -46,7 +47,7 @@ export function isInjectableUrl(url: string): boolean {
 	if (typeof url !== 'string' || url.length === 0) {
 		return false;
 	}
-	if (url.startsWith('blob:')) {
+	if (isObjectUrl(url)) {
 		return true;
 	}
 	return FONT_DATA_URL_PATTERN.test(url);

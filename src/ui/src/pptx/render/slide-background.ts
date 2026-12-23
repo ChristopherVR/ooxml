@@ -9,7 +9,8 @@
  *
  * Precedence (highest first): image fill -> gradient -> pattern -> solid colour.
  */
-import { colorWithOpacity } from 'ooxml-core/color';
+import { colorWithOpacity, cssPaint } from 'ooxml-core/color';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxImageProperties, PptxSlide } from 'ooxml-core/pptx';
 
 import { resolveShadeToTitleBackgroundImage } from './background-shade-to-title';
@@ -94,8 +95,10 @@ export function getSlideBackgroundStyle(
 	slideSize?: SlideBackgroundSize,
 ): CssStyleMap {
 	const style: CssStyleMap = {};
-	const crop = slide?.backgroundImage
-		? stretchedBackgroundCrop(slide.backgroundImageProperties, slideSize)
+	const address = cssPictureUrl(slide?.backgroundImage);
+	const gradient = cssPaint(slide?.backgroundGradient);
+	const crop = address
+		? stretchedBackgroundCrop(slide?.backgroundImageProperties, slideSize)
 		: undefined;
 
 	// Base solid colour. For pattern fills the parser leaves `backgroundColor`
@@ -106,29 +109,29 @@ export function getSlideBackgroundStyle(
 		slide?.backgroundColor && slide.backgroundColor !== 'transparent'
 			? slide.backgroundColor
 			: undefined;
-	const baseColor = pattern?.bgColor ?? solid ?? DEFAULT_SLIDE_BACKGROUND;
+	const baseColor = cssPaint(pattern?.bgColor ?? solid) ?? DEFAULT_SLIDE_BACKGROUND;
 	style['background-color'] = baseColor;
 
 	// Image fill takes precedence over a gradient; the gradient string from the
 	// parser is already a complete `linear-gradient(...)` / `radial-gradient(...)`.
 	const placed =
-		!crop && slide?.backgroundImage
-			? (stretchedBackgroundCombinedOutsets(slide.backgroundImageProperties) ??
-				stretchedBackgroundDestination(slide.backgroundImageProperties, slideSize))
+		!crop && address
+			? (stretchedBackgroundCombinedOutsets(slide?.backgroundImageProperties) ??
+				stretchedBackgroundDestination(slide?.backgroundImageProperties, slideSize))
 			: undefined;
 	const combined =
-		!crop && !placed && slide?.backgroundImage
-			? combinedBackgroundStretch(slide.backgroundImageProperties)
+		!crop && !placed && address
+			? combinedBackgroundStretch(slide?.backgroundImageProperties)
 			: undefined;
 	const usable = combined && !needsSlideSize(combined, slideSize) ? combined : undefined;
 	const destination = placed ?? usable;
 	const tile = slide?.backgroundImage
 		? slideBackgroundTile(slide.backgroundImageProperties, slide.backgroundImage, slideSize)
 		: undefined;
-	if (slide?.backgroundImage) {
+	if (address) {
 		const picture = picturePaint(
-			tile?.picture ?? `url(${slide.backgroundImage})`,
-			slide.backgroundImageProperties,
+			tile?.picture ?? address,
+			slide?.backgroundImageProperties,
 			baseColor,
 		);
 		style['background-image'] =
@@ -138,7 +141,7 @@ export function getSlideBackgroundStyle(
 		if (tile) Object.assign(style, tile.style);
 		else if (crop) Object.assign(style, stretchedBackgroundStyle(crop, slideSize));
 		else if (destination) Object.assign(style, stretchedDestinationStyle(destination, slideSize));
-	} else if (slide?.backgroundGradient) {
+	} else if (slide && gradient) {
 		// `slide.backgroundShadeToTitle` (legacy PowerPoint 97-2003
 		// `<p:bgPr shadeToTitle="1">`) anchors the gradient on the slide's title
 		// placeholder as a rectangular path gradient, COM-measured pixel-accurate
@@ -148,7 +151,7 @@ export function getSlideBackgroundStyle(
 		const anchored = slide.backgroundShadeToTitle
 			? resolveShadeToTitleBackgroundImage(slide, slideSize?.widthPx, slideSize?.heightPx)
 			: undefined;
-		style['background-image'] = anchored ?? slide.backgroundGradient;
+		style['background-image'] = anchored ?? gradient;
 		if (anchored) {
 			style['background-size'] = '100% 100%';
 			style['background-repeat'] = 'no-repeat';

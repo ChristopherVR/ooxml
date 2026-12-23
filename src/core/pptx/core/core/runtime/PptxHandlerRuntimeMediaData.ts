@@ -9,6 +9,7 @@ import { requiresBase64DataUrl } from './PptxHandlerRuntimeMediaParsingUtils';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeMediaTimingParsing';
 import { decodeTiffToPngBlob } from './tiff-to-png';
 import { pictureUrl } from '../../../../opc/picture-url';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 // Re-exported for backward compatibility: existing callers/tests import this
 // from here rather than from `tiff-to-png.ts` directly.
@@ -64,7 +65,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return imagePath;
 		}
 		if (imagePath.startsWith('data:')) {
-			return imagePath;
+			return inlinePictureTarget(imagePath);
 		}
 
 		if (this.imageDataCache.has(imagePath)) {

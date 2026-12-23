@@ -224,7 +224,7 @@
 			{#if hovered && !editing}
 				<div class="pptx-svelte-smartart-swatches" role="group" aria-label={t('pptx.smartArt.fillColor')} style={`left:${hovered.left}px;top:${hovered.top}px`} onmouseenter={cancelHide} onmouseleave={() => (hovered = null)}>
 					{#each smartArtNodeSwatches(palette) as color (color)}
-						<button type="button" aria-label={`${t('pptx.smartArt.fillColor')} ${color}`} style={`background:${color}`} data-pptx-compact onclick={() => { if (smartArt) onsmartartnodefill?.(smartArt.id, hovered!.nodeId, color); hovered = null; }}></button>
+						<button type="button" aria-label={`${t('pptx.smartArt.fillColor')} ${color}`} style:background-color={color} data-pptx-compact onclick={() => { if (smartArt) onsmartartnodefill?.(smartArt.id, hovered!.nodeId, color); hovered = null; }}></button>
 					{/each}
 				</div>
 			{/if}

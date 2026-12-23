@@ -7,6 +7,7 @@ import { bulletFieldsFromDrawing } from '../../utils/paragraph-properties-parser
 import { objectParagraphProperties } from '../../utils/paragraph-properties-neutral';
 import { xmlChild, xmlHasChild, xmlPath } from '../../utils/xml-access';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeTextDefaults';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 type LevelStyleMap = Record<number, PlaceholderTextLevelStyle>;
 
@@ -215,7 +216,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						// A linked picture bullet keeps its dot fallback unless remote content is allowed.
 						imageDataUrl = this.allowExternalImages === true ? target : undefined;
 					} else if (target.startsWith('data:')) {
-						imageDataUrl = target;
+						imageDataUrl = inlinePictureTarget(target);
 					} else {
 						const imagePath = this.resolveImagePath(slidePath, target);
 						if (imagePath) {

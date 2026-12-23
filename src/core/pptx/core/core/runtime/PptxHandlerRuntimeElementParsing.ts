@@ -13,6 +13,7 @@ import { MAX_INK_PART_CHARS } from '../../../../drawingml/inkml/inkml-limits';
 import { normalizePlaceholderIndex } from '../../utils/placeholder-index';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSavePipeline';
 import type { PlaceholderInfo } from './PptxHandlerRuntimeTypes';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 /**
  * `p:ph/@type` values (CT_Placeholder, lowercased) whose slot carries
@@ -106,7 +107,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return this.allowExternalImages === true ? target : undefined;
 		}
 		if (target.startsWith('data:')) {
-			return target;
+			return inlinePictureTarget(target);
 		}
 		return this.resolveImagePath(slidePath, target);
 	}
@@ -285,9 +286,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								imageData = posterTarget;
 							}
 						} else if (posterTarget.startsWith('data:')) {
-							posterImage = posterTarget;
-							imagePath = posterTarget;
-							imageData = posterTarget;
+							posterImage = inlinePictureTarget(posterTarget);
+							imagePath = posterImage;
+							imageData = posterImage;
 						} else {
 							const resolvedPoster = this.resolveImagePath(slidePath, posterTarget);
 							posterImage = resolvedPoster;

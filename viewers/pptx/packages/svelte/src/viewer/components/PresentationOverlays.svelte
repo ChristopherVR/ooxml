@@ -219,7 +219,7 @@
 	/>
 {/if}
 {#if presenterSession.snapshot.blackout !== 'none'}
-	<div class="presenter-blackout" data-pptx-blackout style={`background:${presenterSession.snapshot.blackout}`}></div>
+	<div class="presenter-blackout" data-pptx-blackout style:background-color={presenterSession.snapshot.blackout}></div>
 {/if}
 {#if presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
 	<div class="presenter-caption">{presenterSession.snapshot.caption}</div>

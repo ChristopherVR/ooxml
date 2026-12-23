@@ -62,7 +62,7 @@ describe('getImageTilingStyle', () => {
 		const style = getImageTilingStyle(picture({ tileScaleX: 1 }));
 		expect(style?.backgroundRepeat).toBe('repeat');
 		expect(style?.backgroundPosition).toBe('0% 0%');
-		expect(style?.backgroundImage).toBe(`url(${DATA_URI})`);
+		expect(style?.backgroundImage).toBe(`url("${DATA_URI}")`);
 	});
 
 	it('anchors the tile grid at `@algn`', () => {

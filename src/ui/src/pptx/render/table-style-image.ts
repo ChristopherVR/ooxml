@@ -19,7 +19,10 @@
  * already-external `http(s):`/`data:` target is usable immediately from
  * either field.
  */
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxTableCellStyle } from 'ooxml-core/pptx';
+
+import { isSafeImageSrc } from './resource-src';
 
 /** Resolved CSS for a table cell's image fill. */
 export interface CellImageFillCss {
@@ -29,19 +32,8 @@ export interface CellImageFillCss {
 	backgroundRepeat: string;
 }
 
-/**
- * A URL usable directly as a CSS `url(...)` value, with no further resolution
- * needed. Shared with `table-style-fill.ts`'s whole-table-STYLE image fill,
- * which resolves through the identical raw-path -> displayable-URL pattern.
- */
-export function isDisplayableImageUrl(url: string): boolean {
-	return (
-		url.startsWith('data:') ||
-		url.startsWith('blob:') ||
-		url.startsWith('http://') ||
-		url.startsWith('https://')
-	);
-}
+/** Whether a cell's picture address can be shown as it is, with no further resolution needed. */
+export const isDisplayableImageUrl = (url: string): boolean => isSafeImageSrc(url);
 
 /**
  * Resolve a cell's image fill to CSS background properties.
@@ -56,12 +48,14 @@ export function cellImageFillCss(style: PptxTableCellStyle): CellImageFillCss | 
 	if (style.fillMode !== 'image') {
 		return null;
 	}
-	const url = style.backgroundImageFillData ?? style.backgroundImageFillPath;
-	if (!url || !isDisplayableImageUrl(url)) {
+	const backgroundImage = cssPictureUrl(
+		style.backgroundImageFillData ?? style.backgroundImageFillPath,
+	);
+	if (!backgroundImage) {
 		return null;
 	}
 	return {
-		backgroundImage: `url("${url}")`,
+		backgroundImage,
 		backgroundSize: 'cover',
 		backgroundPosition: 'center',
 		backgroundRepeat: 'no-repeat',

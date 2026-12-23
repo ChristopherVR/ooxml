@@ -40,7 +40,7 @@
 			data-pptx-remote-selection={box.elementId}
 			style={boxStyle(box)}
 		>
-			<span class="pptx-svelte-remote-selection-label" style={`background-color: ${box.color}`}>
+			<span class="pptx-svelte-remote-selection-label" style:background-color={box.color}>
 				{formatCursorLabel(box.userName)}
 			</span>
 		</div>

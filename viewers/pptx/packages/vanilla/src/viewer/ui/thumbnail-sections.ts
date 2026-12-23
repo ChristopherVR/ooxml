@@ -137,7 +137,7 @@ export function renderThumbnailSections(options: SectionRendererOptions): HTMLEl
 		if (group.section?.color) {
 			const swatch = createEl(doc, 'span', 'pptxv-thumb-section-color');
 			swatch.dataset.pptxSectionColor = group.section.color;
-			swatch.style.background = group.section.color;
+			swatch.style.backgroundColor = group.section.color;
 			header.appendChild(swatch);
 		}
 		header.appendChild(toggle);

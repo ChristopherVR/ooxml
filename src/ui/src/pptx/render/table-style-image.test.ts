@@ -50,6 +50,17 @@ describe('cellImageFillCss', () => {
 		expect(result?.backgroundImage).toBe('url("https://example.test/image.png")');
 	});
 
+	it('paints one picture and nothing after it', () => {
+		const backgroundImage = cellImageFillCss({
+			fillMode: 'image',
+			backgroundImageFillData: 'data:image/png;base64,AA"), url("https://example.test/b.png',
+		})?.backgroundImage;
+		expect(backgroundImage).toMatch(/^url\("[^"]*"\)$/u);
+		expect(
+			cellImageFillCss({ fillMode: 'image', backgroundImageFillData: 'data:text/html,<p>' }),
+		).toBeNull();
+	});
+
 	it('prefers backgroundImageFillData over backgroundImageFillPath', () => {
 		const style: PptxTableCellStyle = {
 			fillMode: 'image',

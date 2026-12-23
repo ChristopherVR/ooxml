@@ -24,6 +24,7 @@ import { hasShapeProperties, ooxmlGradientAngleToCssDegrees } from 'ooxml-core/p
 import {
 	clampUnitInterval,
 	colorWithOpacity,
+	cssPaint,
 	normalizeHexColor,
 	officeGradientStops,
 } from 'ooxml-core/color';
@@ -520,7 +521,7 @@ export function buildGradientCss(
 
 	const sanitized = sanitizeGradientStops(gradient.fillGradientStops);
 	if (sanitized.length === 0) {
-		return gradient.fillGradient;
+		return cssPaint(gradient.fillGradient);
 	}
 	// CSS gradients interpolate premultiplied sRGB; Office blends colour and
 	// alpha straight and paints a two-stop 0/100 pair on its sigma curve in
@@ -860,8 +861,9 @@ export function getComputedFillStyle(
 export function resolveComputedFill(ss: ShapeStyle, element: PptxElement): ComputedFillStyle {
 	// Loaded snapshots are fallbacks when a shape is drawn outside its stage.
 	if (paintsLiveSlideBackground(ss)) {
-		if (ss.fillMode === 'gradient' && ss.fillGradient) {
-			return slideBackgroundShapeFill(element, { image: ss.fillGradient });
+		const loadedGradient = ss.fillMode === 'gradient' ? cssPaint(ss.fillGradient) : undefined;
+		if (loadedGradient) {
+			return slideBackgroundShapeFill(element, { image: loadedGradient });
 		}
 		if (ss.fillMode === 'solid' && ss.fillColor) {
 			return slideBackgroundShapeFill(element, {
@@ -899,7 +901,8 @@ export function resolveComputedFill(ss: ShapeStyle, element: PptxElement): Compu
 			: {}),
 	};
 	const gradient =
-		buildGradientCss(ss, geometry) ?? (ss.fillMode === 'gradient' ? ss.fillGradient : undefined);
+		buildGradientCss(ss, geometry) ??
+		(ss.fillMode === 'gradient' ? cssPaint(ss.fillGradient) : undefined);
 	if (gradient) {
 		// Tile-flip applies only to structured linear gradients: buildGradientCss
 		// reflects the stops, and the matching halved/repeating background-size +

@@ -4,7 +4,12 @@
  *
  * Used by PresenterView for current-slide and next-slide previews.
  */
-import { deviceStrokeStageStyle, isSafeImageSrc, visibleTemplateElements } from 'ooxml-ui/pptx';
+import {
+	cssPaint,
+	deviceStrokeStageStyle,
+	isSafeImageSrc,
+	visibleTemplateElements,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -89,7 +94,10 @@ function ScaledSlidePreviewImpl({
 				/>
 			)}
 			{slide.backgroundGradient && (
-				<div className='absolute inset-0' style={{ backgroundImage: slide.backgroundGradient }} />
+				<div
+					className='absolute inset-0'
+					style={{ backgroundImage: cssPaint(slide.backgroundGradient) }}
+				/>
 			)}
 			<div
 				className='absolute top-0 left-0 origin-top-left'

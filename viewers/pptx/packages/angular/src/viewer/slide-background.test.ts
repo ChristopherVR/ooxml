@@ -43,7 +43,7 @@ describe('getSlideBackgroundStyle', () => {
 
 	it('applies an image fill and stretches it to cover', () => {
 		const style = getSlideBackgroundStyle(slide({ backgroundImage: 'data:image/png;base64,AAA' }));
-		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-image']).toBe('url("data:image/png;base64,AAA")');
 		expect(style['background-size']).toBe('100% 100%');
 		expect(style['background-repeat']).toBe('no-repeat');
 	});
@@ -55,7 +55,7 @@ describe('getSlideBackgroundStyle', () => {
 				backgroundGradient: 'linear-gradient(90deg, #fff, #000)',
 			}),
 		);
-		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-image']).toBe('url("data:image/png;base64,AAA")');
 	});
 
 	it('uses the pattern background colour as the flat base', () => {

@@ -1,5 +1,6 @@
 import type { PptxElement } from '../../types';
 import { hasTextProperties } from '../../types';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 /** The handful of runtime capabilities `enrichBulletPictureImages` needs. */
 export interface BulletPictureImageResolver {
@@ -84,7 +85,7 @@ async function resolveBulletImage(
 		return resolver.allowExternalImages ? target : undefined;
 	}
 	if (target.startsWith('data:')) {
-		return target;
+		return inlinePictureTarget(target);
 	}
 	const imagePath = resolver.resolveImagePath(slidePath, target);
 	if (!imagePath) {

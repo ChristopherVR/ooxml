@@ -44,7 +44,7 @@
 					stroke-width="1"
 				/>
 			</svg>
-			<span class="pptx-svelte-collab-label" style={`background-color: ${cursor.color}`}>
+			<span class="pptx-svelte-collab-label" style:background-color={cursor.color}>
 				{formatCursorLabel(cursor.userName)}
 			</span>
 		</div>

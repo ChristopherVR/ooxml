@@ -95,7 +95,7 @@ describe('getShapeFillStrokeStyle', () => {
 		const style = getShapeFillStrokeStyle(
 			baseElement({ shapeStyle: { fillMode: 'image', fillImageUrl: 'data:image/png;base64,AAA' } }),
 		);
-		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-image']).toBe('url("data:image/png;base64,AAA")');
 		expect(style['background-repeat']).toBe('no-repeat');
 		expect(style['background-size']).toBe('100% 100%');
 		expect(style['background-color']).toBe('transparent');

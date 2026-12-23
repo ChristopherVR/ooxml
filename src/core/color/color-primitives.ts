@@ -8,6 +8,7 @@
  *
  * @module color-primitives
  */
+import { cssPaint } from './css-paint';
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -82,15 +83,13 @@ export function hexToRgbChannels(color: string): { r: number; g: number; b: numb
  *
  * @param color - A `#RRGGBB` hex colour string.
  * @param opacity - Opacity value in [0, 1], or `undefined` for full opacity.
- * @returns A CSS colour string (either the original hex or an `rgba(...)` string).
+ * @returns A CSS colour string (either the original colour or an `rgba(...)` string); text that is
+ * no colour is `transparent`, since callers place the result inside a gradient or a filter.
  */
 export function colorWithOpacity(color: string, opacity: number | undefined): string {
-	if (opacity === undefined) {
-		return color;
-	}
-	const rgb = hexToRgbChannels(color);
-	if (!rgb) {
-		return color;
+	const rgb = opacity === undefined ? null : hexToRgbChannels(color);
+	if (!rgb || opacity === undefined) {
+		return color ? (cssPaint(color) ?? 'transparent') : color;
 	}
 	return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${clampUnitInterval(opacity)})`;
 }

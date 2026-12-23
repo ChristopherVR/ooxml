@@ -23,6 +23,19 @@ describe('buildTextFillCss', () => {
 		});
 	});
 
+	it('paints a stored gradient or picture only when it is one', () => {
+		expect(
+			buildTextFillCss({
+				textFillGradient: 'url(https://example.test/a.png)',
+				textFillBlipUrl: 'data:text/html,<p>',
+			} as TextStyle),
+		).toBeUndefined();
+		const picture = buildTextFillCss({
+			textFillBlipUrl: 'data:image/png;base64,AA"), url("https://example.test/b.png',
+		} as TextStyle)?.background;
+		expect(picture).toMatch(/^url\("[^"]*"\)$/u);
+	});
+
 	it('returns undefined when no fill is configured', () => {
 		expect(buildTextFillCss({} as TextStyle)).toBeUndefined();
 	});

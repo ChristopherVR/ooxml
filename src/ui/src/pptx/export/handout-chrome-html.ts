@@ -8,6 +8,9 @@
  * All rects are page fractions (`0..1`); painted as percentages against a
  * `.handout-chrome-frame` wrapper the caller sizes to the printable page.
  */
+import { cssPaint } from 'ooxml-core/color';
+import { cssPictureUrl } from 'ooxml-core/opc';
+
 import type { MasterPageRect } from '../render/master-page-layout';
 import type { HandoutMasterChrome } from './handout-master-chrome';
 import { escapeHtml, safeDataImageSrc } from './html-escape';
@@ -19,12 +22,15 @@ export function handoutBackgroundStyle(chrome: HandoutMasterChrome): string {
 		return '';
 	}
 	const declarations: string[] = [];
-	if (bg.color) {
-		declarations.push(`background-color: ${escapeHtml(bg.color)};`);
+	const color = cssPaint(bg.color);
+	if (color) {
+		declarations.push(`background-color: ${escapeHtml(color)};`);
 	}
-	if (bg.imageDataUrl) {
+	// A print document loads nothing: only a picture that carries its own bytes is placed in it.
+	const picture = bg.imageDataUrl?.startsWith('data:') && cssPictureUrl(bg.imageDataUrl);
+	if (picture) {
 		declarations.push(
-			`background-image: url(${safeDataImageSrc(bg.imageDataUrl)}); background-size: cover; background-position: center;`,
+			`background-image: ${escapeHtml(picture)}; background-size: cover; background-position: center;`,
 		);
 	}
 	return declarations.join(' ');

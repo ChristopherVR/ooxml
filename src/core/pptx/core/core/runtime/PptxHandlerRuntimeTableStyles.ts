@@ -20,6 +20,7 @@ import {
 import type { ResolveTableStyleImagePath } from './table-style-fill-parse';
 import { parseTableStyleSectionFill, parseTableStyleSectionText } from './table-style-fill-parse';
 import { at } from '../../../../geometry/indexed';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 const TABLE_STYLES_PART_PATH = 'ppt/tableStyles.xml';
 const TABLE_STYLES_RELS_PATH = 'ppt/_rels/tableStyles.xml.rels';
@@ -304,7 +305,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// A `data:` target or an archive-relative path are both already what
 			// `ParsedTableStyleImage.path` expects: the former is displayable as-is,
 			// the latter is resolved to a displayable URL by a load pipeline.
-			return target;
+			return target.startsWith('data:') ? inlinePictureTarget(target) : target;
 		};
 	}
 }

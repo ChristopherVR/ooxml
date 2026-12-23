@@ -23,8 +23,8 @@ import type {
 
 import { buildGradientCss, colorWithOpacity, getPatternSvg, normalizeHexColor } from './fill-style';
 import { linearToSrgb255, srgb255ToLinear } from 'ooxml-core/color';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { TableCellCss } from './table-style';
-import { isDisplayableImageUrl } from './table-style-image';
 import { tableSchemeColor } from './table-style-scheme';
 
 // ---------------------------------------------------------------------------
@@ -156,10 +156,10 @@ export function applyStyleFill(
 	// archive path, not yet patched to a displayable URL by a load pipeline -
 	// see `collectTableStyleImagePaths`) falls through to the next fill layer,
 	// same as an unresolved picture element shows nothing until it resolves.
-	const imageUrl = fill?.image?.data ?? fill?.image?.path;
-	if (imageUrl && isDisplayableImageUrl(imageUrl)) {
+	const picture = cssPictureUrl(fill?.image?.data ?? fill?.image?.path);
+	if (picture) {
 		clearBackground(css);
-		css.backgroundImage = `url("${imageUrl}")`;
+		css.backgroundImage = picture;
 		css.backgroundSize = 'cover';
 		css.backgroundPosition = 'center';
 		css.backgroundRepeat = 'no-repeat';

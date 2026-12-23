@@ -21,6 +21,7 @@
  */
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { cssDeclarationValue } from 'ooxml-ui/pptx';
 import type { TextSegment, TextStyle } from 'pptx-viewer-core';
 
 // ---------------------------------------------------------------------------
@@ -47,7 +48,7 @@ export function buildOverlayContainerStyle(align: TextStyle['align'] | undefined
 		textAlign = 'center';
 	}
 
-	return [
+	return ownDeclarations([
 		'position:absolute',
 		'inset:0',
 		'display:flex',
@@ -56,7 +57,12 @@ export function buildOverlayContainerStyle(align: TextStyle['align'] | undefined
 		'overflow:hidden',
 		'pointer-events:none',
 		`text-align:${textAlign}`,
-	].join(';');
+	]);
+}
+
+/** The declarations whose value stays inside its own property, joined for a `style` attribute. */
+function ownDeclarations(parts: readonly string[]): string {
+	return parts.filter((part) => cssDeclarationValue(part) !== undefined).join(';');
 }
 
 /**
@@ -80,7 +86,7 @@ export function buildOverlayBlockStyle(textStyle: TextStyle | undefined): string
 		'line-height:1.2',
 		'max-width:100%',
 	];
-	return parts.join(';');
+	return ownDeclarations(parts);
 }
 
 /**
@@ -102,7 +108,7 @@ export function buildSegmentStyle(segment: TextSegment, textStyle: TextStyle | u
 	if (s?.fontSize !== undefined) {
 		parts.push(`font-size:${s.fontSize}px`);
 	}
-	return parts.join(';');
+	return ownDeclarations(parts);
 }
 
 // ---------------------------------------------------------------------------

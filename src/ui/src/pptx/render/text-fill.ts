@@ -7,6 +7,8 @@
  * `background-clip: text` technique to clip a gradient or repeating-pattern
  * fill to the glyph outlines.
  */
+import { cssPaint } from 'ooxml-core/color';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { TextStyle } from 'ooxml-core/pptx';
 
 import { getPatternSvg, normalizeHexColor } from './fill-style';
@@ -22,9 +24,10 @@ export type TextCssProperties = Record<string, string | number>;
  */
 export function buildTextFillCss(style: TextStyle): TextCssProperties | undefined {
 	// Gradient text fill
-	if (style.textFillGradient) {
+	const gradient = cssPaint(style.textFillGradient);
+	if (gradient) {
 		return {
-			background: style.textFillGradient,
+			background: gradient,
 			backgroundClip: 'text',
 			WebkitBackgroundClip: 'text',
 			WebkitTextFillColor: 'transparent',
@@ -57,10 +60,11 @@ export function buildTextFillCss(style: TextStyle): TextCssProperties | undefine
 	// common case, matching `<a:stretch><a:fillRect/></a:stretch>`) fills the
 	// run's own box exactly, same as a shape's non-tiled image fill; `'tile'`
 	// repeats the image at its natural size.
-	if (style.textFillBlipUrl) {
+	const picture = cssPictureUrl(style.textFillBlipUrl);
+	if (picture) {
 		const tile = style.textFillBlipMode === 'tile';
 		return {
-			background: `url("${style.textFillBlipUrl}")`,
+			background: picture,
 			backgroundSize: tile ? 'auto' : '100% 100%',
 			backgroundRepeat: tile ? 'repeat' : 'no-repeat',
 			backgroundClip: 'text',

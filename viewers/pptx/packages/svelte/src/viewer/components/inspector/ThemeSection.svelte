@@ -97,12 +97,10 @@
 				<label>
 					{alias}
 					<span
-						style={`background:${
-							current.colorScheme?.[
-								(activeSlide.clrMapOverride[alias] ??
-									DEFAULT_COLOR_MAP[alias]) as keyof PptxThemeColorScheme
-							] ?? 'transparent'
-						}`}
+						style:background-color={current.colorScheme?.[
+							(activeSlide.clrMapOverride[alias] ??
+								DEFAULT_COLOR_MAP[alias]) as keyof PptxThemeColorScheme
+						] ?? 'transparent'}
 					></span>
 					<pptx-ui-select
 						aria-label={alias}

@@ -27,6 +27,17 @@ describe('styleToString', () => {
 		expect(styleToString(undefined)).toBe('');
 	});
 
+	it('leaves out a value that would not stay in its own property', () => {
+		expect(
+			styleToString({
+				color: 'red;position:fixed',
+				backgroundImage: 'url("data:image/png;base64,AAAA")',
+				filter: 'drop-shadow(0 0 1px red',
+				fontFamily: '"A; B", serif',
+			}),
+		).toBe('background-image: url("data:image/png;base64,AAAA"); font-family: "A; B", serif');
+	});
+
 	it('merges styles with later maps winning', () => {
 		expect(mergeStyles({ color: 'red', left: '1px' }, { color: 'blue' })).toStrictEqual({
 			color: 'blue',

@@ -121,6 +121,19 @@ describe('linkedContentView', () => {
 		},
 	);
 
+	it.each([' https://example.test/a.png', 'ht\ntps://example.test/a.png', '//example.test/a.png'])(
+		'knows an address by the host a browser would ask: %j',
+		(url) => {
+			const cell = { style: { backgroundImageFillPath: url, backgroundColor: '#112233' } };
+			const model = { tableData: { rows: [{ cells: [cell] }] } };
+			expect(hasLinkedContent(model)).toBe(true);
+			expect(linkedContentView(model, false).tableData.rows[0]?.cells[0]?.style).toStrictEqual({
+				backgroundColor: '#112233',
+			});
+			expect(linkedContentUrl(url, false)).toBeUndefined();
+		},
+	);
+
 	it('skips SmartArt layout rules while still withholding an image on the cached drawing', () => {
 		let layoutRuleReads = 0;
 		const layoutDefinition = {

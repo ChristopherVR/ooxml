@@ -5,6 +5,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { isValidPictureCrop, pictureCropOf, uncroppedPictureSize } from 'ooxml-core/docx';
 import type { CropInsets } from 'ooxml-core/geometry';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import { focusView } from './focus-view';
 import { isPictureNode, pictureOf, setPictureCropAt } from './picture-format-commands';
 
@@ -105,9 +106,8 @@ export function startCropMode(view: EditorView, pos: number): boolean {
 	const shown = doc.createElement('div');
 	shown.className = 'dve-crop-shown';
 	cropWindow.append(shown);
-	const src = sourceOf(frame);
-	for (const layer of [ghost, shown])
-		if (src) layer.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+	const paint = cssPictureUrl(sourceOf(frame));
+	for (const layer of [ghost, shown]) if (paint) layer.style.backgroundImage = paint;
 	overlay.append(ghost, cropWindow);
 	const handles = HANDLES.map((sides) => {
 		const handle = doc.createElement('span');

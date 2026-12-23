@@ -77,7 +77,7 @@
 	<section class="card">
 		<h2>{t('pptx.account.profile.title')}</h2>
 		<div class="profile-row">
-			<span class="avatar" style={`background:${profile.avatarColor}`}>{resolveProfileInitial(profile)}</span>
+			<span class="avatar" style:background-color={profile.avatarColor}>{resolveProfileInitial(profile)}</span>
 			<label class="name-field">
 				<span>{t('pptx.account.profile.nameLabel')}</span>
 				<input
@@ -94,7 +94,7 @@
 				<button
 					type="button"
 					class:active={color === profile.avatarColor}
-					style={`background:${color}`}
+					style:background-color={color}
 					aria-label={color}
 					aria-pressed={color === profile.avatarColor}
 					onclick={() => onPickColor(color)}

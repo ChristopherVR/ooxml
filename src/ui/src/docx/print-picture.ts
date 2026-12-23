@@ -2,6 +2,7 @@ import { pictureNeedsSvg, pictureSvg } from '../picture-view';
 import type { DrawingFill, DrawingSvgShadow } from 'ooxml-core/drawingml';
 import type { DocumentModel, TextBoxContent } from 'ooxml-core/docx';
 import type { TextBoxLayout } from 'ooxml-core/docx/layout';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import { paintWordArtEffects, textBoxContentElement, wordArtWarpElement } from './story-render';
 // Print Layout pictures: package media through `PictureUrl`, charts and shapes painted by the core
 // (`LayoutObject.chart`) with a shape's text box paragraphs over it (the lines the page engine laid
@@ -275,7 +276,7 @@ export function pictureElement(
 			height: `${shadow.extent.heightPx}px`,
 			backgroundColor: shadow.color.startsWith('#') ? shadow.color : `#${shadow.color}`,
 			opacity: String(shadow.opacity),
-			maskImage: `url(${JSON.stringify(url)})`,
+			maskImage: cssPictureUrl(url) ?? 'none',
 			maskSize: '100% 100%',
 			pointerEvents: 'none',
 		});

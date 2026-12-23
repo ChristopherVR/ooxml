@@ -4,6 +4,8 @@ import {
 	isAllowedResourceUrl,
 	isBrowserOpenableDataUrl,
 	isBrowserOpenableType,
+	isObjectUrl,
+	isWebResourceUrl,
 	normalizeMimeType,
 	parseDataUrlHeader,
 } from './safe-resource-url';
@@ -96,6 +98,54 @@ describe('isAllowedResourceUrl', () => {
 			undefined,
 		]) {
 			expect(isAllowedResourceUrl(url, rule)).toBe(false);
+		}
+	});
+});
+
+describe('isWebResourceUrl', () => {
+	it('reads an address as a URL parser does', () => {
+		for (const url of [
+			'https://example.test/a',
+			'HTTP://example.test/a',
+			'//example.test/a',
+			'\\\\example.test\\a',
+			' https://example.test/a',
+			'\u0001https://example.test/a',
+			'ht\ntps://example.test/a',
+			'h\tttps://example.test/a',
+			'/\t/example.test/a',
+		]) {
+			expect(isWebResourceUrl(url), JSON.stringify(url)).toBe(true);
+		}
+		for (const url of [
+			'data:image/png;base64,AAAA',
+			'blob:https://example.test/1',
+			'ppt/media/image1.png',
+			'/a/b',
+			'https',
+			'',
+			undefined,
+			5,
+		]) {
+			expect(isWebResourceUrl(url), String(url)).toBe(false);
+		}
+	});
+});
+
+describe('isObjectUrl', () => {
+	it('takes only what the page itself makes', () => {
+		expect(isObjectUrl('blob:https://example.test/0a-1b')).toBe(true);
+		expect(isObjectUrl('blob:null/0a-1b')).toBe(true);
+		for (const url of [
+			'blob:',
+			'blob:a b',
+			'blob:a"b',
+			'blob:a\nb',
+			`blob:${'a'.repeat(3000)}`,
+			'data:image/png,x',
+			undefined,
+		]) {
+			expect(isObjectUrl(url), String(url).slice(0, 20)).toBe(false);
 		}
 	});
 });

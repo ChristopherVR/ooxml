@@ -22,6 +22,8 @@
  * @module render/animation-text-style-css
  */
 
+import { cssPaint } from 'ooxml-core/color';
+
 import type { TextStyleAnimationDescriptor } from './animation-text-style-resolve';
 import { elementIdSelector } from './css-escape';
 
@@ -87,9 +89,10 @@ export function buildTextStyleOverrideCss(
 		declarations.push(decl);
 		svgDeclarations.push(decl);
 	}
-	if (style.color) {
-		declarations.push(`color: ${style.color} !important;`);
-		svgDeclarations.push(`fill: ${style.color} !important;`);
+	const color = cssPaint(style.color);
+	if (color) {
+		declarations.push(`color: ${color} !important;`);
+		svgDeclarations.push(`fill: ${color} !important;`);
 	}
 	if (declarations.length === 0) {
 		return undefined;

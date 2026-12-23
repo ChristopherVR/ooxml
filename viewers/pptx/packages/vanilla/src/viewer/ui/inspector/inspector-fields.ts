@@ -1,5 +1,6 @@
 import {
 	createInspectorColorFields,
+	cssPictureUrl,
 	inspectorFieldPatch,
 	inspectorOptionLabel,
 	inspectorTogglePatch,
@@ -258,7 +259,7 @@ export function createInspectorFields<T, P>(
 				if (!src && background) {
 					continue;
 				}
-				preview.style.backgroundImage = src ? `url("${src.replace(/"/g, '%22')}")` : '';
+				preview.style.backgroundImage = cssPictureUrl(src) ?? '';
 			}
 		};
 		setPreview(field.previewImage);

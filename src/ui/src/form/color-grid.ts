@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit';
+import { styleMap } from 'lit/directives/style-map.js';
 import {
 	OFFICE_STANDARD_COLORS,
 	buildThemePalette,
@@ -237,7 +238,7 @@ export class OfficeUiColorGrid extends OfficeElement {
 				title=${item.label}
 				aria-label=${item.label}
 				aria-checked=${String(checked(item, source, column))}
-				style=${`--swatch:${item.hex}`}
+				style=${styleMap({ '--swatch': item.hex })}
 				?disabled=${disabled}
 				@click=${() =>
 					this.pick(

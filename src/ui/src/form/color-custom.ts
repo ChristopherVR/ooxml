@@ -1,4 +1,5 @@
 import { html } from 'lit';
+import { styleMap } from 'lit/directives/style-map.js';
 import { hexToRgbChannels, hslToRgb, normalizePaletteHex, rgbToHsl, toHex } from 'ooxml-core/color';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, emit, present } from '../registry';
@@ -283,7 +284,7 @@ export class OfficeUiColorCustom extends OfficeElement {
 					<span
 						class="swatch"
 						data-preview="current"
-						style=${`--_swatch:${current ?? 'transparent'}`}
+						style=${styleMap({ '--_swatch': current ?? 'transparent' })}
 					></span>
 					<span>Current</span>
 				</div>

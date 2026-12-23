@@ -11,6 +11,7 @@ import {
 } from 'ooxml-core/docx';
 import { cssFontStack, legacyTextStartPx, type TextMeasurer } from 'ooxml-core/docx/layout';
 import { paragraphMarkRun } from 'ooxml-core/docx/ui';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { Node } from 'prosemirror-model';
 import { themeFontOf } from './run-styles';
 import { resolvedTabStops } from './resolved-tab-stops';
@@ -53,8 +54,8 @@ export function listMarkerDisplay(
 		format.color;
 	const safeColor = color && /^#[0-9a-f]{6}$/i.test(color) ? color : 'inherit';
 	const picture = label.picture;
-	const url = picture && pictureUrl?.(picture.partName, picture.contentType);
-	const size = picture && url ? pictureBulletSizePt(picture, (font.sizePx * 3) / 4) : undefined;
+	const image = picture && cssPictureUrl(pictureUrl?.(picture.partName, picture.contentType));
+	const size = picture && image ? pictureBulletSizePt(picture, (font.sizePx * 3) / 4) : undefined;
 	const width = size ? (size.widthPt * 4) / 3 : measurer.widthOf(text, font);
 	const indent =
 		(paragraph.indentStartTwips ?? paragraph.indentLeftTwips ?? label.indentLeftTwips ?? 0) / 15;
@@ -96,7 +97,7 @@ export function listMarkerDisplay(
 			'data-list-marker': text,
 			...(size ? { 'data-list-marker-picture': '' } : {}),
 		},
-		css: `${markerDecorationCss(decoration, body - (anchor - width * factor - lead + width))}${!node.childCount && mark.fontSize !== undefined ? 'font-size:var(--dve-marker-size);' : ''}${size && url ? `--dve-marker-image:url("${url.replace(/"/g, '%22')}");--dve-marker-pic-w:${(size.widthPt * 4) / 3}px;--dve-marker-pic-h:${(size.heightPt * 4) / 3}px;` : ''}position:relative;text-indent:${body - indent}px;--dve-marker-left:${anchor - width * factor - lead - indent}px;--dve-marker-family:${cssFontStack(font.family)};--dve-marker-size:${font.sizePx}px;--dve-marker-weight:${font.bold ? 'bold' : 'normal'};--dve-marker-style:${font.italic ? 'italic' : 'normal'};--dve-marker-color:${safeColor}`,
+		css: `${markerDecorationCss(decoration, body - (anchor - width * factor - lead + width))}${!node.childCount && mark.fontSize !== undefined ? 'font-size:var(--dve-marker-size);' : ''}${size && image ? `--dve-marker-image:${image};--dve-marker-pic-w:${(size.widthPt * 4) / 3}px;--dve-marker-pic-h:${(size.heightPt * 4) / 3}px;` : ''}position:relative;text-indent:${body - indent}px;--dve-marker-left:${anchor - width * factor - lead - indent}px;--dve-marker-family:${cssFontStack(font.family)};--dve-marker-size:${font.sizePx}px;--dve-marker-weight:${font.bold ? 'bold' : 'normal'};--dve-marker-style:${font.italic ? 'italic' : 'normal'};--dve-marker-color:${safeColor}`,
 	};
 }
 

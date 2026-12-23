@@ -8,6 +8,7 @@
  * @module fonts/host-font-css
  */
 import { encodeBase64 } from 'ooxml-core/digest';
+import { quotedCssUrl } from 'ooxml-core/opc';
 import { isFontFace, isFontSourceUrl, isHostFontBytes, type HostFont } from './host-font-keys';
 
 /** Characters that would end the quoted family or the `<style>` the rules are placed in. */
@@ -43,14 +44,14 @@ export function hostFontFaceRule(font: HostFont): string {
 	if (isHostFontBytes(font)) {
 		if (!font.data.length) return '';
 		const { format, mime } = formatOf(font.data);
-		src = `url("data:${mime};base64,${base64Of(font.data)}") format("${format}")`;
+		src = `${quotedCssUrl(`data:${mime};base64,${base64Of(font.data)}`)} format("${format}")`;
 		weight = font.bold ? '700' : '400';
 		style = font.italic ? 'italic' : 'normal';
 	} else {
 		const url = font.src.trim();
 		if (!isFontSourceUrl(url)) return '';
 		const format = font.format && FORMATS.has(font.format) ? ` format("${font.format}")` : '';
-		src = `url("${url}")${format}`;
+		src = `${quotedCssUrl(url)}${format}`;
 		weight =
 			typeof font.weight === 'number' || typeof font.weight === 'string'
 				? String(font.weight)

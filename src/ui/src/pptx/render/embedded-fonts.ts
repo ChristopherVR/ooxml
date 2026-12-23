@@ -17,6 +17,7 @@
  * object URL by the binding.
  */
 
+import { quotedCssUrl } from 'ooxml-core/opc';
 import type { PptxEmbeddedFont } from 'ooxml-core/pptx';
 import { detectFontFormat, getSubstituteFontFamily } from 'ooxml-core/pptx';
 
@@ -145,7 +146,7 @@ export function buildFontFaceRule(variant: ResolvedFontVariant): string {
 	return [
 		'@font-face {',
 		`\tfont-family: "${variant.name}";`,
-		`\tsrc: url("${variant.url}") format("${variant.format}");`,
+		`\tsrc: ${quotedCssUrl(variant.url)} format("${variant.format}");`,
 		`\tfont-weight: ${variant.weight};`,
 		`\tfont-style: ${variant.style};`,
 		'\tfont-display: swap;',

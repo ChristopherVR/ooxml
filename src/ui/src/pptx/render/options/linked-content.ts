@@ -14,6 +14,7 @@
  *
  * @module render/options/linked-content
  */
+import { isWebResourceUrl } from 'ooxml-core/opc';
 
 /**
  * A model field names a resource the browser fetches when its name says so:
@@ -41,15 +42,9 @@ export function isWebAddress(value: unknown): value is string {
 }
 
 /**
- * Consent classification only: resource validation classifies by the HTTP(S) scheme.
- * Do not use this broader recognition to admit a URL for playback or rendering.
- */
-function hasWebResourceScheme(value: unknown): value is string {
-	return typeof value === 'string' && /^https?:/iu.test(value);
-}
-
-/**
- * Whether a web address under `key` is fetched when the deck is drawn. XML the
+ * Whether a web address under `key` is fetched when the deck is drawn. The address itself is
+ * classified as a browser reads it (`isWebResourceUrl`), for consent only: that never admits one
+ * for drawing or playback, which `resource-src` and `cssPictureUrl` decide. XML the
  * model keeps verbatim (`@_` attributes) holds namespace and schema
  * identifiers, never something a surface fetches.
  */
@@ -132,7 +127,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 			}
 			const item = value[key];
 			if (typeof item === 'string') {
-				if (isFetchedField(key) && hasWebResourceScheme(item)) {
+				if (isFetchedField(key) && isWebResourceUrl(item)) {
 					copy ??= { ...value };
 					delete copy[key];
 					removed = true;
@@ -224,7 +219,7 @@ function links(value: unknown, seen: Set<object>): boolean {
 			}
 			const item = value[key];
 			if (typeof item === 'string') {
-				if (isFetchedField(key) && hasWebResourceScheme(item)) {
+				if (isFetchedField(key) && isWebResourceUrl(item)) {
 					found = true;
 					break;
 				}
@@ -278,5 +273,5 @@ export function linkedContentView<T>(value: T, allowed: boolean): T {
  * rather than a whole slide or element.
  */
 export function linkedContentUrl(url: string | undefined, allowed: boolean): string | undefined {
-	return allowed || !hasWebResourceScheme(url) ? url : undefined;
+	return allowed || !isWebResourceUrl(url) ? url : undefined;
 }

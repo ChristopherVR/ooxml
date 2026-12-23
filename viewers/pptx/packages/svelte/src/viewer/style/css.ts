@@ -1,4 +1,4 @@
-import type { CssStyleMap } from 'ooxml-ui/pptx';
+import { cssDeclarationValue, type CssStyleMap } from 'ooxml-ui/pptx';
 
 /**
  * Convert the shared render helpers' camelCase style maps (`CssStyleMap`)
@@ -15,7 +15,10 @@ export function cssPropertyName(key: string): string {
 	return key.replace(/[A-Z]/gu, (match) => `-${match.toLowerCase()}`);
 }
 
-/** Serialise a style map into a `style` attribute string. */
+/**
+ * Serialise a style map into a `style` attribute string. A value that would not stay inside its
+ * own property is left out, as setting the property through the DOM would leave it out.
+ */
 export function styleToString(style: CssStyleMap | undefined): string {
 	if (!style) {
 		return '';
@@ -25,7 +28,10 @@ export function styleToString(style: CssStyleMap | undefined): string {
 		if (value === undefined || value === null || value === '') {
 			continue;
 		}
-		declarations.push(`${cssPropertyName(key)}: ${String(value)}`);
+		const text = cssDeclarationValue(String(value));
+		if (text !== undefined) {
+			declarations.push(`${cssPropertyName(key)}: ${text}`);
+		}
 	}
 	return declarations.join('; ');
 }

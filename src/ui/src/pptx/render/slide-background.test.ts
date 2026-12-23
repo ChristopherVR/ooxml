@@ -42,16 +42,32 @@ describe('getSlideBackgroundStyle', () => {
 			}),
 		);
 
-		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-image']).toBe('url("data:image/png;base64,AAA")');
+	});
+
+	it('paints one picture, and no gradient that is not one', () => {
+		const picture = getSlideBackgroundStyle(
+			slide({ backgroundImage: 'data:image/png;base64,AA) , url(https://example.test/b.png' }),
+		)['background-image'];
+		expect(picture).toMatch(/^url\("[^"]*"\)$/u);
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:text/html,<p>',
+				backgroundGradient: 'linear-gradient(#000, #fff), url(https://example.test/a.png)',
+				backgroundColor: '#123456',
+			}),
+		);
+		expect(style['background-image']).toBeUndefined();
+		expect(style['background-color']).toBe('#123456');
 	});
 
 	it.each([
 		[0, 'none'],
 		[
 			50,
-			'linear-gradient(rgba(18, 52, 86, 0.5), rgba(18, 52, 86, 0.5)), url(data:image/png;base64,AAA)',
+			'linear-gradient(rgba(18, 52, 86, 0.5), rgba(18, 52, 86, 0.5)), url("data:image/png;base64,AAA")',
 		],
-		[100, 'url(data:image/png;base64,AAA)'],
+		[100, 'url("data:image/png;base64,AAA")'],
 	] as const)(
 		'composites a fixed picture opacity (%i%%) over the stage color',
 		(amount, expected) => {
@@ -86,7 +102,7 @@ describe('getSlideBackgroundStyle', () => {
 				backgroundImageProperties: properties,
 			}),
 		);
-		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-image']).toBe('url("data:image/png;base64,AAA")');
 	});
 
 	it('maps the selected source rectangle into the full slide rather than showing uncropped image edges', () => {
@@ -245,7 +261,7 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['background-position']).toBe('240px 0%');
 		expect(style['background-image']).toBe(
 			'linear-gradient(to right, #112233 25%, transparent 25%, transparent 100%, #112233 100%), ' +
-				'url(data:image/png;base64,AAA)',
+				'url("data:image/png;base64,AAA")',
 		);
 		expect(style['--pptx-slide-bg-image']).toBe(style['background-image']);
 		expect(style['--pptx-slide-bg-x']).toBe('240px');
@@ -259,7 +275,7 @@ describe('getSlideBackgroundStyle', () => {
 			}),
 			{ widthPx: 960, heightPx: 540 },
 		);
-		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+		expect(style['background-image']).toBe('url("data:image/png;base64,AAA")');
 		expect(style['background-size']).toBe('66.666667% 50%');
 		expect(style['background-position']).toBe('50% 100%');
 	});
@@ -274,14 +290,14 @@ describe('getSlideBackgroundStyle', () => {
 				{ widthPx: 960, heightPx: 540 },
 			);
 		const plain = tiled({ tileScaleX: 1, tileScaleY: 1, tileOffsetX: 12, tileAlignment: 'tl' });
-		expect(plain['background-image']).toBe('url(data:image/png;base64,TILE)');
+		expect(plain['background-image']).toBe('url("data:image/png;base64,TILE")');
 		expect(plain['background-size']).toBe('auto');
 		expect(plain['background-position']).toBe('12px 0%');
 		expect(plain['background-repeat']).toBe('repeat');
 		expect(plain['--pptx-slide-bg-repeat']).toBe('repeat');
 		expect(plain['--pptx-slide-bg-x']).toBe('12px');
 		expect(tiled({ tileScaleX: 0.5, tileScaleY: 0.5 })['background-image']).toBe(
-			'image-set(url(data:image/png;base64,TILE) 2x)',
+			'image-set(url("data:image/png;base64,TILE") 2x)',
 		);
 		expect(
 			tiled({ tileScaleX: 1, tileScaleY: 1, imageEffects: { alphaModFix: 50 } })[

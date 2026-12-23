@@ -4,7 +4,7 @@
  * transition overlays. Split out of `PresentationTransitionOverlay.tsx` so
  * `FragmentedTransitionLayer.tsx` can reuse it without a circular import.
  */
-import { visibleTemplateElements } from 'ooxml-ui/pptx';
+import { cssPaint, cssPictureUrl, visibleTemplateElements } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import React from 'react';
 
@@ -31,6 +31,7 @@ export function SlideLayer({
 	const slide = useLinkedContentView(modelSlide);
 	const safeWidth = Math.max(canvasSize.width, 1);
 	const safeHeight = Math.max(canvasSize.height, 1);
+	const picture = cssPictureUrl(slide.backgroundImage);
 	const elements = [...visibleTemplateElements(slide, templateElements), ...slide.elements];
 
 	return (
@@ -42,13 +43,9 @@ export function SlideLayer({
 				backgroundColor: slide.backgroundColor
 					? normalizeHexColor(slide.backgroundColor, '#ffffff')
 					: '#ffffff',
-				backgroundImage: slide.backgroundImage
-					? `url(${slide.backgroundImage})`
-					: slide.backgroundGradient
-						? slide.backgroundGradient
-						: undefined,
-				backgroundSize: slide.backgroundImage ? 'cover' : undefined,
-				backgroundPosition: slide.backgroundImage ? 'center' : undefined,
+				backgroundImage: picture ?? cssPaint(slide.backgroundGradient),
+				backgroundSize: picture ? 'cover' : undefined,
+				backgroundPosition: picture ? 'center' : undefined,
 			}}
 		>
 			<SlideBackgroundImageLayer slide={slide} />

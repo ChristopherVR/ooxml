@@ -210,7 +210,8 @@ export function createThemeEditorView(root: ShadowRoot, actions: Actions) {
 					.flat()
 					.map((cell) => {
 						const swatch = doc.createElement('span');
-						swatch.style.cssText = `height:10px;background:${cell.hex}`;
+						swatch.style.height = '10px';
+						swatch.style.backgroundColor = cell.hex;
 						swatch.title = `${cell.colLabel}: ${cell.rowLabel}`;
 						return swatch;
 					}),

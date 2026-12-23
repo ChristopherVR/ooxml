@@ -149,6 +149,16 @@ describe('security lint rules', () => {
 			'export const draw = (node: Node) => DOMSerializer.renderSpec(document, toDOM(node), null, node.attrs).dom;',
 		],
 		[
+			'no-raw-css-url',
+			'export const f = (x: string) => `url("${x}")`;',
+			'export const f = (x: string, q: string) => `url(${q}#${x}${q}) url("data:image/svg+xml,${encodeURIComponent(x)}")`;',
+		],
+		[
+			'no-raw-css-url',
+			"export const f = (x: string) => 'no-repeat url(' + x + ')';",
+			"export const f = (x: string) => 'url(#a)' + x;",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',

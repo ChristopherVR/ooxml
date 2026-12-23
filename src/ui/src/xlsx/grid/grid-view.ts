@@ -47,6 +47,7 @@ import { HeaderLayer } from './headers';
 import { createTextMeasurer, type TextMeasurer } from './measure';
 import { SelectionLayer, type OverlayState } from './selection-layer';
 import { cellRange } from 'ooxml-core/xlsx/ui';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import { workbookImageUrl } from '../header-image';
 
 interface QuadrantNodes {
@@ -551,11 +552,12 @@ export class GridView {
 		const gridlines = sheet?.view.showGridLines !== false;
 		const workbook = this.workbook();
 		const image = sheet?.backgroundPicture;
-		const background = workbook && image ? workbookImageUrl(workbook, image) : undefined;
+		const background =
+			workbook && image ? cssPictureUrl(workbookImageUrl(workbook, image)) : undefined;
 		const backgroundChanged = prev?.background !== background;
 		if (backgroundChanged) {
 			this.view.toggleAttribute('data-sheet-background', background !== undefined);
-			if (background) this.view.style.setProperty('--xg-background', `url("${background}")`);
+			if (background) this.view.style.setProperty('--xg-background', background);
 			else this.view.style.removeProperty('--xg-background');
 		}
 		const maxRow =

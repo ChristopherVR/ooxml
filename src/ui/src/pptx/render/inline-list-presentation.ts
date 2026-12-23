@@ -1,3 +1,4 @@
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { TextSegment } from 'ooxml-core/pptx';
 
 import { resolveParagraphBullet } from './bullet-list';
@@ -75,13 +76,14 @@ export function inlineListPresentationCss(
 				: paragraph.bulletStyle),
 			content: marker === undefined ? 'none' : quoted(marker),
 		};
-		if (picture?.src) {
+		const backgroundImage = cssPictureUrl(picture?.src);
+		if (picture && backgroundImage) {
 			Object.assign(markerStyle, {
 				content: quoted(''),
 				display: 'inline-block',
 				width: px(picture.sizePx),
 				height: px(picture.sizePx),
-				backgroundImage: `url(${quoted(picture.src)})`,
+				backgroundImage,
 				backgroundSize: 'contain',
 				backgroundRepeat: 'no-repeat',
 				verticalAlign: 'middle',

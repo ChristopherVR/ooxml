@@ -7,6 +7,7 @@ import type {
 import { xmlAttr, xmlChild, xmlChildren } from '../../utils/xml-access';
 import { parseMediaExtensionData } from './PptxHandlerRuntimeMediaParsingUtils';
 import type { EnsureArrayFn } from './PptxHandlerRuntimeMediaParsingUtils';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 export function embeddedClipId(nvPr: XmlObject | undefined): string | undefined {
 	for (const ext of xmlChildren(xmlChild(nvPr, 'p:extLst'), 'p:ext')) {
@@ -146,7 +147,8 @@ export function resolveExternalOrPackagePath(
 		return allowExternal ? { path: target, data: target } : { path: undefined, data: undefined };
 	}
 	if (target.startsWith('data:')) {
-		return { path: target, data: target };
+		const inline = inlinePictureTarget(target);
+		return { path: inline, data: inline };
 	}
 	return { path: resolvePackagePath(target), data: undefined };
 }

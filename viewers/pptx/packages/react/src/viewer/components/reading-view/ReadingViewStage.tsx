@@ -1,4 +1,9 @@
-import { deviceStrokeStageStyle, READING_VIEW_STAGE_ATTR, isSafeImageSrc } from 'ooxml-ui/pptx';
+import {
+	cssPaint,
+	deviceStrokeStageStyle,
+	READING_VIEW_STAGE_ATTR,
+	isSafeImageSrc,
+} from 'ooxml-ui/pptx';
 /**
  * The slide surface inside Reading View.
  *
@@ -66,7 +71,10 @@ export function ReadingViewStage({
 				/>
 			)}
 			{slide.backgroundGradient && (
-				<div className='absolute inset-0' style={{ backgroundImage: slide.backgroundGradient }} />
+				<div
+					className='absolute inset-0'
+					style={{ backgroundImage: cssPaint(slide.backgroundGradient) }}
+				/>
 			)}
 			<div
 				className='absolute left-0 top-0 origin-top-left'

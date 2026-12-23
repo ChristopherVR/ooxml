@@ -5,7 +5,8 @@
  * anything the CRDT can carry. Before a slide read from the document reaches a binding (and
  * through it the DOM, a download or a new browser tab), every element id is put in the safe
  * token form the loader builds ids in, and every resource URL and MIME type is checked
- * against the rule of its field. A value that fails is left out and reported as a
+ * against the rule of its field, inside tables, fills and text too
+ * (`collaboration-remote-nested.ts`). A value that fails is left out and reported as a
  * `COLLABORATION_REMOTE_VALUE_REJECTED` warning on its slide, which the bindings show.
  *
  * Those warnings describe this client's view only, so they never travel back into the
@@ -28,6 +29,7 @@ import {
 	type ResourceRule,
 } from '../../../opc/safe-resource-url';
 import type { CollaborationMedia } from './collaboration-media';
+import { dropInvalidNested } from './collaboration-remote-nested';
 
 export { REMOTE_VALUE_REJECTED };
 
@@ -117,6 +119,16 @@ const SLIDE_RESOURCES: Readonly<Record<string, ResourceRule>> = {
 	backgroundImage: { kind: 'image', web: true },
 };
 
+/** The fields the nested check leaves to the rules above and to {@link sanitizeRemoteElements}. */
+const ELEMENT_OWN: ReadonlySet<string> = new Set([...Object.keys(ELEMENT_RESOURCES), 'children']);
+const SLIDE_OWN: ReadonlySet<string> = new Set([
+	...Object.keys(SLIDE_RESOURCES),
+	'elements',
+	'notesShapes',
+	'customerData',
+	'warnings',
+]);
+
 const CONTENT_TYPE_FIELDS = [
 	'mediaMimeType',
 	'modelMimeType',
@@ -172,6 +184,7 @@ export function sanitizeRemoteElement(
 		rejected.push({ elementId, field: 'originalPictureData' });
 	}
 	dropInvalidResources(element, ELEMENT_RESOURCES, rejected, elementId, media);
+	dropInvalidNested(element, ELEMENT_OWN, (field) => rejected.push({ elementId, field }), media);
 	for (const field of CONTENT_TYPE_FIELDS) {
 		if (element[field] !== undefined && !isWellFormedContentType(element[field])) {
 			delete element[field];
@@ -256,6 +269,7 @@ export function sanitizeRemoteSlide(
 	media?: CollaborationMedia,
 ): void {
 	dropInvalidResources(slide, SLIDE_RESOURCES, rejected, undefined, media);
+	dropInvalidNested(slide, SLIDE_OWN, (field) => rejected.push({ field }), media);
 	// Left out as a whole: a slide without the field keeps the customer data its file has.
 	if (slide.customerData !== undefined && !isCustomerData(slide.customerData)) {
 		delete slide.customerData;

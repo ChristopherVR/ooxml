@@ -13,7 +13,7 @@ describe('shape picture fill css', () => {
 	it('stretches over the whole box by default', () => {
 		expect(shapePictureFillCss({}, URL)).toStrictEqual({
 			backgroundColor: 'transparent',
-			backgroundImage: `url(${URL})`,
+			backgroundImage: `url("${URL}")`,
 			backgroundRepeat: 'no-repeat',
 			backgroundSize: '100% 100%',
 		});

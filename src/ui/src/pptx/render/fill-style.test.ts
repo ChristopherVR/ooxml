@@ -494,7 +494,7 @@ describe('getComputedFillStyle', () => {
 			}),
 		);
 		expect(result?.backgroundColor).toBe('transparent');
-		expect(result?.backgroundImage).toBe('url(data:image/png;base64,xxx)');
+		expect(result?.backgroundImage).toBe('url("data:image/png;base64,xxx")');
 		expect(result?.backgroundRepeat).toBe('repeat');
 		expect(result?.backgroundSize).toBe('auto');
 	});
@@ -528,6 +528,20 @@ describe('getComputedFillStyle', () => {
 			shape({ fillMode: 'gradient', fillGradient: 'linear-gradient(red, blue)' }),
 		);
 		expect(result?.backgroundImage).toBe('linear-gradient(red, blue)');
+	});
+
+	it('paints a stored picture and a stored gradient only when they are one', () => {
+		const picture = getComputedFillStyle(
+			shape({
+				fillMode: 'image',
+				fillImageUrl: 'data:image/png;base64,AA) , url(//example.test/b',
+			}),
+		)?.backgroundImage;
+		expect(picture).toMatch(/^url\("[^"]*"\)$/u);
+		const gradient = getComputedFillStyle(
+			shape({ fillMode: 'gradient', fillGradient: 'url(https://example.test/a.png)' }),
+		);
+		expect(gradient?.backgroundImage).toBeUndefined();
 	});
 
 	it('emits no tile props for a non-flip structured gradient', () => {

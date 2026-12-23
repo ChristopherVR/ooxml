@@ -15,6 +15,7 @@ import { readPictureTile } from './picture-tile-parse';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeShapeParsing';
 import { parseShapeLocksFromNode, SHAPE_LOCK_CONTAINERS } from './shape-lock-containers';
 import { isFiniteNumber } from '../../../../units/finite';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 /** EMU values are int32 per ECMA-376 §22.1.2.4. Clamp parsed values to this range. */
 const INT32_MIN = -2_147_483_648;
@@ -176,8 +177,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								posterFrameData = posterTarget;
 							}
 						} else if (posterTarget.startsWith('data:')) {
-							posterFramePath = posterTarget;
-							posterFrameData = posterTarget;
+							posterFramePath = inlinePictureTarget(posterTarget);
+							posterFrameData = posterFramePath;
 						} else {
 							posterFramePath = this.resolveImagePath(slidePath, posterTarget);
 							if (this.eagerDecodeImages && posterFramePath) {
@@ -387,8 +388,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 							imageData = target;
 						}
 					} else if (target.startsWith('data:')) {
-						imagePath = target;
-						imageData = target;
+						imagePath = inlinePictureTarget(target);
+						imageData = imagePath;
 					} else {
 						imagePath = this.resolveImagePath(slidePath, target);
 						if (this.eagerDecodeImages && imagePath) {

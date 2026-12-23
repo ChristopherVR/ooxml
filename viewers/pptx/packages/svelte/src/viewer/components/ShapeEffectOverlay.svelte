@@ -90,7 +90,13 @@
 	/** Absolutely-positioned tint-layer style, painted over the element box. */
 	const fillOverlayStyle = $derived(
 		fillOverlay
-			? `position:absolute;inset:0;background:${fillOverlay.color};mix-blend-mode:${fillOverlay.blendMode};pointer-events:none`
+			? styleToString({
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: fillOverlay.color,
+					mixBlendMode: fillOverlay.blendMode,
+					pointerEvents: 'none',
+				})
 			: undefined,
 	);
 

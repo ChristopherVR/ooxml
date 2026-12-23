@@ -23,7 +23,7 @@ describe('handoutBackgroundStyle', () => {
 		const style = handoutBackgroundStyle({
 			background: { imageDataUrl: 'data:image/png;base64,AAAA' },
 		});
-		expect(style).toContain('background-image: url(data:image/png;base64,AAAA)');
+		expect(style).toContain('background-image: url(&quot;data:image/png;base64,AAAA&quot;)');
 		expect(style).toContain('background-size: cover');
 	});
 });

@@ -1369,6 +1369,44 @@ const noUncheckedPartWrite = {
 	},
 };
 
+/** Text that ends inside a `url(`, with or without its opening quote. */
+const OPENS_CSS_URL = /\burl\(\s*["']?$/iu;
+
+/** The static text a `+` chain ends with, before the next operand. */
+function trailingText(node) {
+	if (node?.type === 'BinaryExpression' && node.operator === '+') return trailingText(node.right);
+	if (node?.type === 'TemplateLiteral') return node.quasis.at(-1)?.value.cooked ?? undefined;
+	return staticString(node);
+}
+
+const noRawCssUrl = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'A CSS url() is built by the function that checks its address.' },
+		messages: {
+			raw: 'An address written into url() as it is can end the url() and go on with CSS of its own. Build it with cssPictureUrl (a picture of the document) or quotedCssUrl (an address already checked), both from ooxml-core/opc.',
+		},
+		schema: [],
+	},
+	create(context) {
+		return {
+			TemplateLiteral(node) {
+				node.expressions.forEach((expression, index) => {
+					if (!OPENS_CSS_URL.test(node.quasis[index]?.value.cooked ?? '')) return;
+					// `url(${quote}#${id}${quote})` names an element of the same document.
+					if (node.quasis[index + 1]?.value.cooked?.startsWith('#')) return;
+					context.report({ node: expression, messageId: 'raw' });
+				});
+			},
+			BinaryExpression(node) {
+				if (node.operator !== '+' || !OPENS_CSS_URL.test(trailingText(node.left) ?? '')) return;
+				if (staticString(node.right) === undefined)
+					context.report({ node: node.right, messageId: 'raw' });
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1394,5 +1432,6 @@ export default {
 		'no-unchecked-pasted-json': noUncheckedPastedJson,
 		'no-unguarded-dom-spec': noUnguardedDomSpec,
 		'no-unchecked-part-write': noUncheckedPartWrite,
+		'no-raw-css-url': noRawCssUrl,
 	},
 };

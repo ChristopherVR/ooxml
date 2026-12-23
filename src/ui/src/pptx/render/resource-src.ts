@@ -18,14 +18,10 @@
  * Each check takes the one value it vouches for, so a caller guards the exact value it renders:
  * `if (isSafeImageSrc(src)) <img src={src}>`.
  */
-import { isAllowedResourceUrl, parseDataUrlHeader } from 'ooxml-core/opc';
+import { isAllowedResourceUrl, isObjectUrl, parseDataUrlHeader } from 'ooxml-core/opc';
 import type { MediaPptxElement, Model3DPptxElement } from 'ooxml-core/pptx';
 
-// Object URLs carry the page's own origin and a UUID; nothing in them needs a space or control.
-const OBJECT_URL = new RegExp('^blob:[^\\s\\u0000-\\u001f\\u007f]+$', 'u');
 const CAPTION_TYPES: ReadonlySet<string> = new Set(['text/vtt', 'text/plain']);
-
-const isObjectUrl = (value: string): boolean => OBJECT_URL.test(value);
 
 /** Whether `src` may be the source of a picture (`<img>`, an SVG `<image>`, a poster). */
 export function isSafeImageSrc(src: unknown): src is string {

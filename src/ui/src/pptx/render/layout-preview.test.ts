@@ -52,7 +52,7 @@ describe('buildLayoutPreviewGeometry', () => {
 		[
 			'picture',
 			{ backgroundImage: 'data:image/png;base64,AA==' },
-			'url(data:image/png;base64,AA==)',
+			'url("data:image/png;base64,AA==")',
 		],
 		[
 			'gradient',

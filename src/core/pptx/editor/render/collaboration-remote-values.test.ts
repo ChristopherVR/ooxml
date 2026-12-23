@@ -165,6 +165,86 @@ describe('remote values at the collaboration boundary', () => {
 	});
 });
 
+describe('remote values inside tables, fills and text', () => {
+	const ADDED = 'data:image/png;base64,AAAA"), url("https://example.test/b.png';
+	const PNG = 'data:image/png;base64,AAAA';
+	const cell = (style: Record<string, unknown>) => ({ text: 'x', style });
+	const table = (...styles: Record<string, unknown>[]) => ({
+		...ole({}),
+		id: 't',
+		type: 'table',
+		tableData: {
+			columnWidths: styles.map(() => 1),
+			rows: [{ height: 10, cells: styles.map(cell) }],
+		},
+	});
+	const cellStyles = (slide: PptxSlide | undefined) => {
+		const element = slide?.elements[0] as unknown as {
+			tableData: { rows: { cells: { style: Record<string, unknown> }[] }[] };
+		};
+		return element.tableData.rows[0]!.cells.map((each) => each.style);
+	};
+
+	it('drops a cell picture and a cell gradient that are not one, and keeps the others', () => {
+		const good = {
+			fillMode: 'image',
+			backgroundImageFillData: PNG,
+			backgroundImageFillPath: 'ppt/media/image1.png',
+			gradientFillCss: 'linear-gradient(90deg, #ff0000 0%, rgba(0,0,0,0.5) 100%)',
+			backgroundColor: '#112233',
+		};
+		const { slides } = receive([
+			slideWith(
+				table(good, {
+					fillMode: 'image',
+					backgroundImageFillData: ADDED,
+					gradientFillCss: 'linear-gradient(red, blue), url(https://example.test/a.png)',
+					backgroundColor: 'red;color:blue',
+				}),
+			),
+		]);
+		expect(cellStyles(slides[0])).toEqual([good, { fillMode: 'image' }]);
+		expect(rejections(slides[0]).map((warning) => warning.elementId)).toEqual(['t', 't', 't']);
+	});
+
+	it('leaves the value in the room as it is, for a client that knows more', () => {
+		const { doc, slides } = receive([slideWith(table({ backgroundImageFillData: ADDED }))]);
+		expect(cellStyles(slides[0])).toEqual([{}]);
+		expect(rejections(readSlidesFromYDoc(asDoc(doc))[0])).toHaveLength(1);
+	});
+
+	it('checks the picture and the gradient of a shape and of its text', () => {
+		const shape = {
+			...ole({}),
+			id: 's',
+			type: 'shape',
+			shapeStyle: { fillMode: 'image', fillImageUrl: ADDED, fillGradient: 'url(//example.test)' },
+			textSegments: [
+				{ text: 'a', style: { color: '#ff0000', textFillBlipUrl: ADDED } },
+				{ text: 'data:not a picture', style: { fontFamily: 'Arial' } },
+			],
+		};
+		const element = receive([slideWith(shape)]).slides[0]?.elements[0] as unknown as typeof shape;
+		expect(element.shapeStyle).toEqual({ fillMode: 'image' });
+		expect(element.textSegments).toEqual([
+			{ text: 'a', style: { color: '#ff0000' } },
+			{ text: 'data:not a picture', style: { fontFamily: 'Arial' } },
+		]);
+	});
+
+	it('checks the gradient of a slide background', () => {
+		const slide = {
+			...slideWith(),
+			backgroundGradient: 'url(https://example.test/a.png)',
+			backgroundColor: '#112233',
+		};
+		const [read] = receive([slide]).slides;
+		expect(read?.backgroundGradient).toBeUndefined();
+		expect(read?.backgroundColor).toBe('#112233');
+		expect(rejections(read)).toHaveLength(1);
+	});
+});
+
 describe('remote values from real decks', () => {
 	const fixtures = resolve(__dirname, '../../__tests__/fixtures');
 	const decks = [

@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from 'lit/directives/style-map.js';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, present } from '../registry';
 import css from './comments-pane.css?raw';
@@ -460,7 +461,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 				><span
 					class="avatar"
 					aria-hidden="true"
-					style=${ifDefined(comment.color ? `background:${comment.color}` : undefined)}
+					style=${comment.color ? styleMap({ 'background-color': comment.color }) : nothing}
 					>${comment.initials || commentInitials(comment.author)}</span
 				><span class="author">${comment.author}</span
 				>${time ? html`<time datetime=${ifDefined(comment.created)}>${time}</time>` : nothing}${comment.edited ? html`<span class="edited">${l.edited}</span>` : nothing}</div

@@ -74,7 +74,7 @@
 					>
 						<span
 							class="pptx-svelte-follow-avatar"
-							style={`background-color: ${peer.userColor}`}
+							style:background-color={peer.userColor}
 						>
 							{initials(peer.userName)}
 						</span>

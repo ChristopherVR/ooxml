@@ -886,6 +886,10 @@ export * from './shape-adjustment-solver';
 export * from './hyperlink-security';
 // The resource URLs a surface may hand to `<img>`, `<video>`, `<audio>` and `<track>`.
 export * from './resource-src';
+// The CSS a surface may write a picture address, a gradient and a style value into.
+export { cssPaint } from 'ooxml-core/color';
+export { cssPictureUrl } from 'ooxml-core/opc';
+export { cssDeclarationValue } from 'ooxml-core/text';
 // Real-time collaboration presence: pure validators + sanitisers for inbound
 // Yjs awareness data (room id, username/colour/avatar, cursor clamping, stale
 // drop), deterministic per-user colour, mixed-content (ws:// from https)

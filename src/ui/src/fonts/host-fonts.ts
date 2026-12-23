@@ -22,6 +22,7 @@
  *
  * @module fonts/host-fonts
  */
+import { quotedCssUrl } from 'ooxml-core/opc';
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import { announceFontSetChange, nameHostFonts } from './font-set-events';
 export {
@@ -125,7 +126,7 @@ function buildFace(font: PdfFontFile | FontUrlSource): FontFace | null {
 		}
 		const url = font as FontUrlSource;
 		const format = url.format && FORMATS.has(url.format) ? ` format("${url.format}")` : '';
-		return new FontFace(family, `url("${url.src.trim()}")${format}`, {
+		return new FontFace(family, `${quotedCssUrl(url.src.trim())}${format}`, {
 			weight: weightOf(url),
 			style: url.style === 'italic' ? 'italic' : 'normal',
 		});

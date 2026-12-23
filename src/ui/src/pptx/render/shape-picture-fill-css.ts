@@ -12,6 +12,7 @@
  *
  * @module render/shape-picture-fill-css
  */
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { ShapeStyle } from 'ooxml-core/pptx';
 
 import { getCachedNativeImageSize, probeNativeImageSize } from '../../image-native-size';
@@ -39,7 +40,7 @@ export function shapePictureFillCss(
 	box: { width?: number | undefined; height?: number | undefined } = {},
 ): ShapePictureFillCss {
 	const layout = style.fillImageLayout ?? {};
-	const image = `url(${url})`;
+	const image = cssPictureUrl(url) ?? 'none';
 	if (style.fillImageMode === 'tile') {
 		const scaled = layout.tileScaleX !== undefined || layout.tileScaleY !== undefined;
 		const nativeSize = getCachedNativeImageSize(url);

@@ -11,6 +11,7 @@ export * from './part-ownership';
 export * from './safe-href';
 export * from './safe-resource-url';
 export * from './picture-url';
+export * from './css-url';
 export * from './embedded-packages';
 export { officePackageKind } from './office-file-kind';
 export * from './properties/index';

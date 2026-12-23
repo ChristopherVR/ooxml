@@ -9,6 +9,7 @@
  * @module render/slide-background-tile
  */
 import { pictureTileAlignment } from 'ooxml-core/geometry';
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxImageProperties } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
@@ -35,6 +36,8 @@ export function slideBackgroundTile(
 	slideSize?: SlideBackgroundSize,
 ): SlideBackgroundTile | undefined {
 	if (!image || !hasTileMetadata(image)) return undefined;
+	const address = cssPictureUrl(url);
+	if (!address) return undefined;
 	const { tileScaleX = 1, tileScaleY = 1, tileOffsetX = 0, tileOffsetY = 0 } = image;
 	if (!usable(tileScaleX) || !usable(tileScaleY)) return undefined;
 	const native = getCachedNativeImageSize(url);
@@ -46,7 +49,7 @@ export function slideBackgroundTile(
 	const picture =
 		native || tileScaleX === 1
 			? String(css.backgroundImage)
-			: `image-set(url(${url}) ${roundDestinationLength(1 / tileScaleX)}x)`;
+			: `image-set(${address} ${roundDestinationLength(1 / tileScaleX)}x)`;
 	const anchor = pictureTileAlignment(image.tileAlignment);
 	const origin = (share: number, slide = 0, tile = 0) =>
 		tile > 0 && slide > 0 ? roundDestinationLength(share * (slide - tile)) : 0;

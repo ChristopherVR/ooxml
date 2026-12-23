@@ -11,6 +11,8 @@
  *
  * @module render/morph-text-tokens
  */
+import { cssPaint } from 'ooxml-core/color';
+
 import { parseHexColor, lerpColor } from './morph-color';
 import type { MorphAnimationStyle, MorphTextToken } from './morph-types';
 import { MORPH_EASING } from './morph-types';
@@ -101,7 +103,7 @@ export function diffTokens(
 /** Resolve a token colour to a CSS string, preferring a parsed rgba form. */
 function tokenColor(token: MorphTextToken): string {
 	const parsed = parseHexColor(token.color);
-	return parsed ? lerpColor(parsed, parsed, 0) : token.color;
+	return parsed ? lerpColor(parsed, parsed, 0) : (cssPaint(token.color) ?? 'inherit');
 }
 
 /** Build a shared-token move keyframe: slide + restyle between positions. */

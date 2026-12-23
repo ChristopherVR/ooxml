@@ -185,7 +185,7 @@
 						>
 							<span class="swatch-row">
 								{#each preset.colors.slice(0, 5) as c, i (i)}
-									<span style={`background-color:${c}`}></span>
+									<span style:background-color={c}></span>
 								{/each}
 							</span>
 						</button>

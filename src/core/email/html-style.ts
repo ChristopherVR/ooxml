@@ -3,6 +3,7 @@
 // `#id`) and inline `style`, in CSS cascade order. Selectors with combinators or pseudo-classes
 // other than `:link` / `:visited` are not matched, and `@media` blocks are skipped.
 
+import { quotedCssUrl } from '../opc/css-url';
 import { parseDeclarations, readStyleRules } from '../text/css-rules';
 import { fontElementSize } from './css-values';
 import type { HtmlElement } from './html-tree';
@@ -217,7 +218,7 @@ function presentational(element: HtmlElement): Declarations {
 	if (bgcolor) out.push(['background-color', bgcolor]);
 	const picture = attrs.get('background');
 	if (picture && /^(body|table|td|th)$/.test(name))
-		out.push(['background-image', `url("${picture.trim().replace(/"/g, '%22')}")`]);
+		out.push(['background-image', quotedCssUrl(picture.trim())]);
 	if (name === 'body' && attrs.get('text')) out.push(['color', attrs.get('text')!]);
 	const align = attrs.get('align')?.toLowerCase();
 	if (align && name === 'table') {

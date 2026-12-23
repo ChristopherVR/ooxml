@@ -417,6 +417,24 @@ export const cases: readonly SecurityCase[] = [
 		expected: { saved: ['s1'], mine: false },
 	},
 	{
+		name: 'a picture address and a gradient inside a table are checked like any other from a room',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const style = {
+				fillMode: 'image',
+				backgroundImageFillData: 'data:image/png;base64,AA=="), url("https://pictures.test/a.png',
+				gradientFillCss: 'url(https://pictures.test/a.png)',
+				backgroundColor: '#112233',
+			};
+			const rows = [{ height: 10, cells: [{ text: 'a', style }] }];
+			const [table] = received([
+				{ ...box, id: 't', type: 'table', tableData: { columnWidths: [1], rows } },
+			]);
+			return (table?.tableData as { rows: typeof rows } | undefined)?.rows[0]?.cells[0]?.style;
+		},
+		expected: { fillMode: 'image', backgroundColor: '#112233' },
+	},
+	{
 		name: 'a value a peer spoils and takes out again leaves the deck readable',
 		limits: { ms: 2_000, heapMb: 160 },
 		run() {

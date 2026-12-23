@@ -5,6 +5,7 @@ import { parseEmuInt } from './group-shape-geometry';
 import { readPictureTile } from './picture-tile-parse';
 import { pictureFingerprint } from './save-picture-fill';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeGeometryParsing';
+import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -141,8 +142,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 							imageData = target;
 						}
 					} else if (target.startsWith('data:')) {
-						imagePath = target;
-						imageData = target;
+						imagePath = inlinePictureTarget(target);
+						imageData = imagePath;
 					} else {
 						imagePath = this.resolveImagePath(slidePath, target);
 						if (this.eagerDecodeImages && imagePath) {

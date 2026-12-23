@@ -103,7 +103,7 @@
 						{/if}
 					{/each}
 				</svg>
-				<span class="pptx-svelte-ole-name" style={`color: ${view.typeColor}`}>{view.displayName}</span>
+				<span class="pptx-svelte-ole-name" style:color={view.typeColor}>{view.displayName}</span>
 				{#if view.sublabel}
 					<span class="pptx-svelte-ole-sublabel">{view.sublabel}</span>
 				{/if}

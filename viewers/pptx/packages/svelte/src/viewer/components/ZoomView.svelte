@@ -64,7 +64,9 @@
 	const slideNumber = $derived(targetInfo?.slideNumber ?? (view?.target ?? 0) + 1);
 	const sectionLabel = $derived(targetInfo?.sectionName ?? view?.sectionId);
 	const thumbnailStyle = $derived(
-		targetInfo?.backgroundColor ? `background-color: ${targetInfo.backgroundColor}` : undefined,
+		targetInfo?.backgroundColor
+			? styleToString({ backgroundColor: targetInfo.backgroundColor })
+			: undefined,
 	);
 	const ariaLabel = $derived(
 		view === undefined

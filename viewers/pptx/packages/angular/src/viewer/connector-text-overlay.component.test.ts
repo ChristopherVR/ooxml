@@ -161,6 +161,14 @@ describe('buildSegmentStyle', () => {
 		expect(style).toContain('font-size:20px');
 	});
 
+	it('leaves out a font or a colour that would not stay in its own property', () => {
+		const style = buildSegmentStyle(
+			seg('a', { fontFamily: 'Arial;position:fixed', color: 'red}', bold: true }),
+			undefined,
+		);
+		expect(style).toBe('font-weight:bold;font-style:normal;text-decoration:none');
+	});
+
 	it('omits font-size when neither run nor paragraph has one', () => {
 		const style = buildSegmentStyle(seg('text'), undefined);
 		expect(style).not.toContain('font-size');

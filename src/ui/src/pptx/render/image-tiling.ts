@@ -21,6 +21,7 @@ import { pictureTileAlignment } from 'ooxml-core/geometry';
  *
  * @module render/image-tiling
  */
+import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxElement, PptxImageLayout } from 'ooxml-core/pptx';
 import { isImageLikeElement } from 'ooxml-core/pptx';
 
@@ -236,7 +237,7 @@ export function getPictureTileCss(
 		backgroundSize: mirror ? mirror.backgroundSize : backgroundSize,
 		backgroundPosition,
 	};
-	const backgroundImage = mirror ? mirror.backgroundImage : src ? `url(${src})` : undefined;
+	const backgroundImage = mirror ? mirror.backgroundImage : cssPictureUrl(src);
 	if (backgroundImage) {
 		style.backgroundImage = backgroundImage;
 	}

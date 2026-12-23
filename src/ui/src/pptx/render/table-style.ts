@@ -19,6 +19,7 @@
  * Scheme-colour band resolution uses the optional {@link TableStyleContext}
  * passed to {@link getTableCellBandStyle}.
  */
+import { cssPaint } from 'ooxml-core/color';
 import type {
 	ParsedTableStyleEntry,
 	ParsedTableStyleFill,
@@ -504,7 +505,7 @@ export function cellStyleToCss(style?: PptxTableCellStyle): TableCellCss {
 	// to whatever the cell has as a plain background colour, same as an
 	// unresolved picture element shows no image until its path resolves.
 	const imageFill = cellImageFillCss(style);
-	const gradientCss = style.gradientFillCss ?? tableCellGradientCss(style);
+	const gradientCss = cssPaint(style.gradientFillCss) ?? tableCellGradientCss(style);
 	if (imageFill) {
 		Object.assign(css, imageFill);
 	} else if (gradientCss) {

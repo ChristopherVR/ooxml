@@ -290,7 +290,7 @@ describe('getImageTilingStyle flip integration', () => {
 		} as Partial<PptxElement>);
 		const style = getImageTilingStyle(el);
 		expect(style!.backgroundSize).toBe('100% 100%');
-		expect(style!.backgroundImage).toBe(`url(${FLIP_DATA_URI})`);
+		expect(style!.backgroundImage).toBe(`url("${FLIP_DATA_URI}")`);
 	});
 });
 
