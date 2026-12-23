@@ -45,7 +45,11 @@ export class RuleBudget {
 
 /** Functions `formula-evaluate.ts` computes from numbers alone. */
 const NUMERIC = new Set(
-	'ABS INT ROUND MIN MAX MODULUS SUM SQRT PI PAGECOUNT PAGENUMBER'.split(' '),
+	(
+		'ABS INT ROUND MIN MAX MODULUS SUM SQRT PI PAGECOUNT PAGENUMBER SIGN INTUP TRUNC CEILING ' +
+		'FLOOR POW EXP LN LOG10 SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH DEG RAD ANG360 ' +
+		'BITAND BITOR BITXOR BITNOT'
+	).split(' '),
 );
 /** Functions that read text, with the places of their text arguments; the others are numbers. */
 const TEXT: ReadonlyMap<string, readonly number[]> = new Map([
@@ -55,7 +59,7 @@ const TEXT: ReadonlyMap<string, readonly number[]> = new Map([
 	['UPPER', [0]],
 	['LOWER', [0]],
 	['TRIM', [0]],
-	['INDEX', [1]],
+	['INDEX', [1, 2, 3]],
 	['SUBSTITUTE', [0, 1, 2]],
 	['REPLACE', [0, 3]],
 	['CHAR', []],

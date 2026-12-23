@@ -148,6 +148,37 @@ describe('what is not checked', () => {
 		]);
 	});
 
+	it('computes the ordinary functions a cell may use', async () => {
+		const filters = [
+			'SIN(PI()/2)=1',
+			'ATAN2(0,2)=0',
+			'BITAND(6,3)=2',
+			'CEILING(1.2)=2',
+			'POW(2,10)=1024',
+			'STRSAME(LEFT("Done"),"D")',
+			'STRSAME(INDEX(1,"a|b","|"),"b")',
+			'FIND("N","Done",1,TRUE)=3',
+			'STRSAME(SUBSTITUTE("aa","a","b",2),"ab")',
+		];
+		const results = await run(filters, box('1'));
+		expect(results.map(({ status, issues }) => [status, issues.length])).toEqual(
+			filters.map(() => ['checked', 1]),
+		);
+		// What a logarithm of nothing is to a rule was not seen, and neither is a wrong count.
+		for (const filter of ['LN(0)=0', 'SIN()=0'])
+			expect((await run([filter], box('1')))[0]).toMatchObject({ status: 'not-checked' });
+	});
+
+	it('takes ONLAYER of a page as the error Visio gave', async () => {
+		const filters = ['ISERROR(ONLAYER("Notes"))', 'ONLAYER("Notes")', 'NOT(ONLAYER("Notes"))'];
+		const results = await run(filters, box('1'), { target: 1 });
+		expect(results.map(({ status, issues }) => [status, issues.length])).toEqual([
+			['checked', 1],
+			['checked', 0],
+			['checked', 0],
+		]);
+	});
+
 	it('finds no boundary on a page without containers, and claims none beside one', async () => {
 		const filter = 'AGGCOUNT(ONBOUNDARYOF())=0';
 		expect(await run([filter], box('1'))).toMatchObject([

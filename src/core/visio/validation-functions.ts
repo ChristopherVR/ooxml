@@ -25,6 +25,7 @@ import {
  * (its table of validation functions): Role, OnLayer, ConnectedShapes, GluedShapes,
  * ContainerMembers, ListMembers, Callouts, ParentContainers, ShapesOnPage, AggCount and FilterSet,
  * with the ones rules use to name shapes (HASCATEGORY, NAME, MASTERNAME, SHAPETEXT, IS1D).
+ * Its expressions may also call the ordinary ShapeSheet functions, computed as in a cell.
  * OnBoundaryOf is known only for a page without containers, where it is empty: Visio 16 gave no
  * result that says when a shape is on a boundary.
  * https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2010/ff847470(v=office.14)
@@ -73,18 +74,44 @@ export const RULE_FUNCTIONS: ReadonlyMap<string, readonly [number, number]> = ne
 		PI: [0, 0],
 		PAGECOUNT: [0, 0],
 		PAGENUMBER: [0, 0],
+		SIGN: [1, 1],
+		INTUP: [1, 1],
+		TRUNC: [2, 2],
+		CEILING: [1, 2],
+		FLOOR: [1, 2],
+		POW: [2, 2],
+		EXP: [1, 1],
+		LN: [1, 1],
+		LOG10: [1, 1],
+		SIN: [1, 1],
+		COS: [1, 1],
+		TAN: [1, 1],
+		ASIN: [1, 1],
+		ACOS: [1, 1],
+		ATAN: [1, 1],
+		ATAN2: [2, 2],
+		SINH: [1, 1],
+		COSH: [1, 1],
+		TANH: [1, 1],
+		DEG: [1, 1],
+		RAD: [1, 1],
+		ANG360: [1, 1],
+		BITAND: [2, 2],
+		BITOR: [2, 2],
+		BITXOR: [2, 2],
+		BITNOT: [1, 1],
 		LEN: [1, 1],
-		FIND: [2, 2],
+		FIND: [2, 4],
 		STRSAME: [2, 3],
 		LOOKUP: [2, 2],
-		LEFT: [2, 2],
-		RIGHT: [2, 2],
+		LEFT: [1, 2],
+		RIGHT: [1, 2],
 		MID: [3, 3],
 		UPPER: [1, 1],
 		LOWER: [1, 1],
 		TRIM: [1, 1],
-		INDEX: [2, 2],
-		SUBSTITUTE: [3, 3],
+		INDEX: [2, 4],
+		SUBSTITUTE: [3, 5],
 		REPLACE: [4, 4],
 		CHAR: [1, 1],
 	} as Record<string, [number, number]>),
@@ -236,6 +263,8 @@ export function evaluateRuleFunction(
 	}
 	if (name === 'ONLAYER') {
 		const layer = text(read(args[0]!));
+		// Microsoft documents a layer check for pages, but Visio 16 gave an error for each page.
+		if (target.kind === 'page') return errorValue();
 		return ruleBoolean(onLayer(evaluator, shape(), layer));
 	}
 	if (name === 'HASCATEGORY') {
