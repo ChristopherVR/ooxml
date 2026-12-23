@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { setListStartOverride } from './numbering-start-edit';
+import { createDocument, ensureListDefinition, saveDocx } from './index';
 import { loadDocx } from './parse';
 import { computeListLabels } from './numbering-format';
 import { numberingStartFixture } from './test-support/numbering-start-fixture';
@@ -222,4 +223,15 @@ it.each([
 	const before = buildXml(source);
 	expect(() => patchNumberingStarts(source, [{ numId: '1', level: 2, start: 4 }])).toThrow();
 	expect(buildXml(source)).toBe(before);
+});
+
+it('takes a model that says which list of a room each list was, for a file saved from it', async () => {
+	const { catalog, numId } = ensureListDefinition(undefined, 'decimal');
+	catalog.nums[numId]!.roomId = '1500000001';
+	const kept = { ...createDocument(), numberingCatalog: catalog };
+	const saved = await loadDocx(await saveDocx(kept));
+	expect(saved.model.numberingCatalog!.nums[numId]).not.toHaveProperty('roomId');
+	expect(numberingStartChanges(saved.model.numberingCatalog, catalog)).toEqual([]);
+	const again = await loadDocx(await saved.save({ ...saved.model, numberingCatalog: catalog }));
+	expect(again.model.numberingCatalog!.nums).toEqual(saved.model.numberingCatalog!.nums);
 });

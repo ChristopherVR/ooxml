@@ -9,8 +9,9 @@ interface StartChange {
 	start: number;
 }
 
+/** What a file has of `num` and cannot be edited: its starts can, and a room's id is in no file. */
 function withoutStarts(num: NumDefinition): object {
-	const { levelOverrides, ...properties } = num;
+	const { levelOverrides, roomId: _room, ...properties } = num;
 	const kept: Record<string, Omit<NumLevelOverride, 'startOverride'>> = {};
 	for (const [level, override] of Object.entries(levelOverrides ?? {})) {
 		const { startOverride: _start, ...rest } = override;

@@ -161,7 +161,10 @@ give these lists the next numbers after those of the opened file, in the order o
 everybody's file has the same ones. A number can be another one in the next file when somebody
 adds a list in between. A list in such a model also says its id, as `roomId` in
 `numberingCatalog.nums`. Leave it there when you change the model and give it back with
-`applyDocumentModel` after the session: the list then goes on as the one it was.
+`applyDocumentModel` after the session: the list then goes on as the one it was. A host that saves
+such a model itself uses the `LoadedDocument` that the session opened, not one of a file saved
+meanwhile: there the same list can have another number, and saving refuses a model that changes a
+definition of its file.
 
 Everybody in a room opens the same file, or is given the same `documentModel`. The lists it has
 then are not sent, and keep their numbers. A list the creator of the room made since goes to
