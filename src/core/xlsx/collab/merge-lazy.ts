@@ -1,4 +1,4 @@
-import type { SnapshotMergeResult } from '../../opc/merge-snapshots';
+import type { SnapshotMergeOptions, SnapshotMergeResult } from '../../opc/merge-snapshots';
 
 /**
  * Reconciles saved XLSX files by logical sheet/cell/style identity using a common Yjs baseline
@@ -9,6 +9,7 @@ export async function mergeWorkbookSnapshots(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
+	options?: SnapshotMergeOptions,
 ): Promise<SnapshotMergeResult> {
-	return (await import('./merge-snapshots')).mergeWorkbookSnapshots(base, local, remote);
+	return (await import('./merge-snapshots')).mergeWorkbookSnapshots(base, local, remote, options);
 }

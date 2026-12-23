@@ -1,19 +1,39 @@
 import * as Y from 'yjs';
 import { isSignaturePart } from '../../opc/signature/detection';
-import { unchangedBranch } from '../../opc/merge-snapshots';
+import {
+	unchangedBranch,
+	type SnapshotMergeOptions,
+	type SnapshotMergeResult,
+} from '../../opc/merge-snapshots';
+import { SnapshotOverlaps } from '../../collab/merge-overlaps';
+import { offerChoices, type MergeChoices, type MergeOverlapStep } from '../../text/merge-overlap';
 import { mergeSnapshotMaps, mergeSnapshotValue, snapshotEqual } from '../../collab/merge-values';
 import { composeDrawing } from './compose';
 import { DrawingKeys } from './keys';
-import { mergeShapeText } from './merge-text';
+import { chooseShapeText } from './merge-text';
 import { fromBase64, isLocalOnlyPart, toBase64 } from './package';
 import { readSharedDrawing } from './read';
-import { sharedDrawing } from './schema';
+import { attrOf } from './scan';
+import { pageEntry, shapeEntry, sharedDrawing } from './schema';
 import { type DrawingSnapshot, readZip, snapshotDrawing } from './snapshot';
 import { writeSharedDrawing } from './write';
 
-type MergeResult =
-	| { status: 'merged'; bytes: Uint8Array }
-	| { status: 'unresolved'; issues: readonly string[] };
+/** The page and the shape an entry belongs to, by the names or ids that Visio shows. */
+function placeOf(docs: readonly Y.Doc[], page: string, shape: string): MergeOverlapStep[] {
+	const drawings = docs.map(sharedDrawing);
+	const pages = drawings.map((drawing) => pageEntry(drawing.pages.get(page)));
+	const shapes = drawings.map((drawing) => shapeEntry(drawing.shapes.get(`${page}/${shape}`)));
+	const name = (open: string | undefined) =>
+		open && (attrOf(open, 'Name') || attrOf(open, 'NameU'));
+	const pageXml = pages.find((entry) => entry)?.xml;
+	const open = shapes.find((entry) => entry)?.open;
+	const pageName = name(pageXml?.slice(0, pageXml.indexOf('>') + 1));
+	return [
+		{ kind: 'page', ...(pageName ? { name: pageName } : {}) },
+		{ kind: 'shape', name: name(open) || `Sheet.${(open && attrOf(open, 'ID')) ?? ''}` },
+		{ kind: 'text' },
+	];
+}
 
 /** Detect deletion against changes under an otherwise unchanged parent in the flat Visio maps. */
 function deletionIssues(baseDoc: Y.Doc, localDoc: Y.Doc, remoteDoc: Y.Doc): string[] {
@@ -77,13 +97,25 @@ function deletionIssues(baseDoc: Y.Doc, localDoc: Y.Doc, remoteDoc: Y.Doc): stri
 
 /**
  * Combines independent saved VSDX edits through the existing page/shape/cell Yjs mapping.
- * Saved snapshots contain no operation history: overlapping XML leaves remain unresolved.
+ * Saved snapshots contain no operation history: overlapping XML leaves remain unresolved. When the
+ * labels of shapes are all that overlaps, the result lists them; pass `choices` for all of them to
+ * settle it.
  */
-export async function mergeDrawingSnapshots(
+export function mergeDrawingSnapshots(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
-): Promise<MergeResult> {
+	options: SnapshotMergeOptions = {},
+): Promise<SnapshotMergeResult> {
+	return offerChoices((choices) => mergeOnce(base, local, remote, choices), options.choices);
+}
+
+async function mergeOnce(
+	base: Uint8Array,
+	local: Uint8Array,
+	remote: Uint8Array,
+	choices: MergeChoices | undefined,
+): Promise<SnapshotMergeResult> {
 	const docs: Y.Doc[] = [];
 	try {
 		const existing = await unchangedBranch(base, local, remote);
@@ -121,12 +153,13 @@ export async function mergeDrawingSnapshots(
 			'Visio media parts',
 			issues,
 		);
+		const overlaps = new SnapshotOverlaps(choices);
 		const merged = mergeSnapshotMaps(
 			seed,
 			left.doc,
 			right.doc,
 			[...seed.share.keys()],
-			mergeShapeText,
+			chooseShapeText(overlaps, (page, shape) => placeOf([left.doc, right.doc, seed], page, shape)),
 		);
 		docs.push(merged.doc);
 		issues.push(...merged.issues);
@@ -149,7 +182,7 @@ export async function mergeDrawingSnapshots(
 			if (value === undefined) carrier.remove(path);
 			else carrier.file(path, fromBase64(value as string));
 		}
-		if (issues.length || !drawing) return { status: 'unresolved', issues };
+		if (issues.length || !drawing) return overlaps.unresolved(issues);
 		const bytes = await carrier.generateAsync({ type: 'uint8array' });
 		const result = await composeDrawing(drawing, bytes, new DrawingKeys('snapshot-result'));
 		const { macroMergeIssue } = await import('../../opc/vba-merge');

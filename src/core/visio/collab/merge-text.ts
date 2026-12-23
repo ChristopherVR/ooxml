@@ -1,4 +1,6 @@
+import type { SnapshotOverlaps } from '../../collab/merge-overlaps';
 import type { SnapshotResolver } from '../../collab/merge-values';
+import type { MergeOverlapStep } from '../../text/merge-overlap';
 import { mergeTextThreeWay } from '../../text/merge-three-way';
 import { decodeXmlEntities } from '../../xml/lite-doc';
 import { escapeText } from '../../xml/lite-node';
@@ -23,6 +25,42 @@ function runs(xml: string) {
 	if (text.some((part) => part.includes('<'))) return;
 	return { tags, text };
 }
+
+const TEXT = new RegExp(`^${CELLS}/(.+?)/(.+)/x/Text#0/xml$`, 'u');
+
+/**
+ * Asks which version of a shape's label to take when both changed it. Only labels that point to the
+ * same formatting rows can stand in for each other: a row of one version may not be in the result.
+ */
+export const chooseShapeText =
+	(
+		overlaps: SnapshotOverlaps,
+		place: (page: string, shape: string) => MergeOverlapStep[],
+	): SnapshotResolver =>
+	(base, local, remote, path, issues) => {
+		const merged = mergeShapeText(base, local, remote, path, issues);
+		const [, page, shape] = TEXT.exec(path) ?? [];
+		if (merged || page === undefined || shape === undefined) return merged;
+		const versions = [base, local, remote] as const;
+		const labels = versions.map((xml) => (typeof xml === 'string' ? runs(xml) : undefined));
+		const [before, mine, theirs] = labels;
+		if (!mine || !theirs || (base !== undefined && !before)) return undefined;
+		if (JSON.stringify(mine.tags) !== JSON.stringify(theirs.tags)) return undefined;
+		return overlaps.settle(
+			{
+				part: path,
+				place: place(page, shape),
+				versions,
+				show: (xml) => {
+					const label = runs(String(xml))!;
+					const text = label.text.map((part) => decodeXmlEntities(part) ?? part).join('');
+					return { text: text.trimEnd(), properties: label.tags.slice(1, -1) };
+				},
+			},
+			`Concurrent changes overlap at ${path}.`,
+			issues,
+		);
+	};
 
 /** Independent changes in the same shape's label can merge without flattening its formatting. */
 export const mergeShapeText: SnapshotResolver = (base, local, remote, path) => {

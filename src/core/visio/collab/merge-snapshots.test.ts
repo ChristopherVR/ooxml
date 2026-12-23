@@ -62,6 +62,55 @@ describe('saved drawing merge', () => {
 			'unresolved',
 		);
 	});
+	it('names both labels of a shape, takes the chosen one and keeps other changes', async () => {
+		const base = await baseline();
+		const local = (
+			await editVsdx(base, [
+				{ type: 'replace-plain-text', pageId: '0', shapeId: '1', text: 'Mine' },
+				{ type: 'move-shape', pageId: '0', shapeId: '2', x: 5, y: 2 },
+			])
+		).bytes;
+		const remote = (
+			await editVsdx(base, [
+				{ type: 'replace-plain-text', pageId: '0', shapeId: '1', text: 'Theirs' },
+			])
+		).bytes;
+		const asked = await mergeDrawingSnapshots(base, local, remote);
+		if (asked.status !== 'unresolved' || !asked.overlaps) throw new Error('Expected overlaps');
+		expect(asked.overlaps).toHaveLength(1);
+		const [overlap] = asked.overlaps;
+		expect(overlap).toMatchObject({ mine: { text: 'Mine' }, theirs: { text: 'Theirs' } });
+		expect(overlap!.place.map(({ kind }) => kind)).toEqual(['page', 'shape', 'text']);
+		for (const [side, text] of [
+			['mine', 'Mine'],
+			['theirs', 'Theirs'],
+		] as const) {
+			const result = await mergeDrawingSnapshots(base, local, remote, {
+				choices: { [overlap!.id]: side },
+			});
+			if (result.status !== 'merged') throw new Error(result.issues.join());
+			const { shapes } = (await parseVsdx(result.bytes)).pages[0]!;
+			expect(shapes.find(({ id }) => id === '1')!.text.plainText.trim()).toBe(text);
+			expect(shapes.find(({ id }) => id === '2')!.transform[4]).toBe(4.5);
+		}
+	});
+	it('offers whole files only when both moved a shape besides its label', async () => {
+		const base = await baseline();
+		const version = async (text: string, x: number) =>
+			(
+				await editVsdx(base, [
+					{ type: 'replace-plain-text', pageId: '0', shapeId: '1', text },
+					{ type: 'move-shape', pageId: '0', shapeId: '1', x, y: 2 },
+				])
+			).bytes;
+		const result = await mergeDrawingSnapshots(
+			base,
+			await version('Mine', 5),
+			await version('Theirs', 6),
+		);
+		expect(result.status).toBe('unresolved');
+		expect(result).not.toHaveProperty('overlaps');
+	});
 	it('preserves independent opaque package changes and local-only window settings', async () => {
 		const base = await baseline();
 		const patch = async (data: Uint8Array, path: string, value: string) => {

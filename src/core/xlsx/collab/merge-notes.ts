@@ -22,6 +22,9 @@ function note(entry: unknown) {
 	return { text, runs: richText, properties };
 }
 
+/** Whether a note is only text with its formatting and box, not a discussion. */
+export const isPlainNote = (entry: unknown): boolean => note(entry) !== undefined;
+
 /** Shared by the collaboration entries and the original model's note list.
  * Merging arbitrary text offsets would disconnect mentions or phonetic guides. */
 export const mergeNote: SnapshotResolver = (base, local, remote, path, issues) => {
@@ -50,33 +53,35 @@ export const mergeNote: SnapshotResolver = (base, local, remote, path, issues) =
 
 /** The package model keeps the ordered array as well as the shared entries.
  * Keep source-only properties and avoid matching unrelated notes by ordinal. */
-export const mergeNotes: SnapshotResolver = (base, local, remote, path, issues) => {
-	if (
-		!path.startsWith('workbook/sheets/') ||
-		!path.endsWith('/properties/comments') ||
-		!Array.isArray(base) ||
-		!Array.isArray(local) ||
-		!Array.isArray(remote)
-	)
-		return;
-	const index = (list: Comment[]) => {
-		const map = new Map(list.map((item) => [formatAddress(item.address), item]));
-		return list.length === map.size ? map : undefined;
+export const notesResolver =
+	(mergeOne: SnapshotResolver): SnapshotResolver =>
+	(base, local, remote, path, issues) => {
+		if (
+			!path.startsWith('workbook/sheets/') ||
+			!path.endsWith('/properties/comments') ||
+			!Array.isArray(base) ||
+			!Array.isArray(local) ||
+			!Array.isArray(remote)
+		)
+			return;
+		const index = (list: Comment[]) => {
+			const map = new Map(list.map((item) => [formatAddress(item.address), item]));
+			return list.length === map.size ? map : undefined;
+		};
+		const before = index(base);
+		const left = index(local);
+		const right = index(remote);
+		if (!before || !left || !right) return;
+		const comments: Comment[] = [];
+		for (const key of new Set([...before.keys(), ...left.keys(), ...right.keys()])) {
+			const original = before.get(key);
+			const a = left.get(key);
+			const b = right.get(key);
+			let value: unknown;
+			if (snapshotEqual(a, b) || snapshotEqual(original, b)) value = a;
+			else if (snapshotEqual(original, a)) value = b;
+			else value = mergeOne(original, a, b, `${path}/${key}`, issues)?.value;
+			if (value) comments.push(structuredClone(value) as Comment);
+		}
+		return { value: comments };
 	};
-	const before = index(base);
-	const left = index(local);
-	const right = index(remote);
-	if (!before || !left || !right) return;
-	const comments: Comment[] = [];
-	for (const key of new Set([...before.keys(), ...left.keys(), ...right.keys()])) {
-		const original = before.get(key);
-		const a = left.get(key);
-		const b = right.get(key);
-		let value: unknown;
-		if (snapshotEqual(a, b) || snapshotEqual(original, b)) value = a;
-		else if (snapshotEqual(original, a)) value = b;
-		else value = mergeNote(original, a, b, `${path}/${key}`, issues)?.value;
-		if (value) comments.push(structuredClone(value) as Comment);
-	}
-	return { value: comments };
-};

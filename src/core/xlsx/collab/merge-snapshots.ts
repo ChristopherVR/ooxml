@@ -7,17 +7,18 @@ import { mergeSnapshotMaps, mergeSnapshotValue, snapshotEqual } from '../../coll
 import {
 	mergeOpcSnapshots,
 	unchangedBranch,
+	type SnapshotMergeOptions,
 	type SnapshotMergeResult,
 } from '../../opc/merge-snapshots';
 import { readShownVba } from '../../opc/vba-sign';
+import { offerChoices, type MergeChoices } from '../../text/merge-overlap';
 import { copyProjectBindings, requiresMacroCopy } from '../document-modules';
 import { rememberProjectSource } from '../vba-source';
 import { loadXlsx } from '../read/load';
 import { readZipPackage, SourceIndex } from '../read/package';
 import { saveXlsx } from '../write/save';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
-import { mergeCell } from './merge-cell';
-import { mergeNotes } from './merge-notes';
+import { workbookOverlaps } from './merge-overlaps';
 import {
 	applyWorkbookResidual,
 	stripFormulaCaches,
@@ -69,12 +70,24 @@ function mergeWorkbookPart(part: PartMergeInput): PartMergeResult {
 /**
  * Reconciles saved XLSX files by logical sheet/cell/style identity using a common Yjs baseline.
  * This is a three-way merge of snapshots, not recovery of missing collaboration operations.
- * Arrays outside the stable mapping and changes to the same field remain unresolved.
+ * Arrays outside the stable mapping and changes to the same field remain unresolved. When cells,
+ * notes, rows and columns are all that overlaps, the result lists them; pass `choices` for all of
+ * them to settle it.
  */
-export async function mergeWorkbookSnapshots(
+export function mergeWorkbookSnapshots(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
+	options: SnapshotMergeOptions = {},
+): Promise<SnapshotMergeResult> {
+	return offerChoices((choices) => mergeOnce(base, local, remote, choices), options.choices);
+}
+
+async function mergeOnce(
+	base: Uint8Array,
+	local: Uint8Array,
+	remote: Uint8Array,
+	choices: MergeChoices | undefined,
 ): Promise<SnapshotMergeResult> {
 	const docs: Y.Doc[] = [];
 	try {
@@ -99,22 +112,29 @@ export async function mergeWorkbookSnapshots(
 		for (const doc of [localDoc, remoteDoc]) Y.applyUpdate(doc, Y.encodeStateAsUpdate(seed));
 		writeSharedWorkbook(localDoc, left);
 		writeSharedWorkbook(remoteDoc, right);
+		const versions = [
+			{ book: baseline, doc: seed, residual: workbookResidual(baseline, seed) },
+			{ book: left, doc: localDoc, residual: workbookResidual(left, localDoc) },
+			{ book: right, doc: remoteDoc, residual: workbookResidual(right, remoteDoc) },
+		] as const;
+		const { overlaps, cells, notes } = workbookOverlaps(versions, choices);
 		const residue = mergeSnapshotValue(
-			workbookResidual(baseline, seed),
-			workbookResidual(left, localDoc),
-			workbookResidual(right, remoteDoc),
+			versions[0].residual,
+			versions[1].residual,
+			versions[2].residual,
 			'workbook',
 			issues,
-			mergeNotes,
+			notes,
 		) as ReturnType<typeof workbookResidual>;
 		const formulas = [seed, localDoc, remoteDoc].map(stripFormulaCaches).some(Boolean);
 		// Workbook settings are reconciled with the residual, where save stamps are not edits.
 		const maps = [...seed.share.keys()].filter((key) => key !== BOOK);
-		const merged = mergeSnapshotMaps(seed, localDoc, remoteDoc, maps, mergeCell);
+		const merged = mergeSnapshotMaps(seed, localDoc, remoteDoc, maps, cells);
 		docs.push(merged.doc);
 		issues.push(...merged.issues);
-		if (issues.length) return { status: 'unresolved', issues };
+		if (issues.length) return overlaps.unresolved(issues);
 		const mainParts = new Set<string>();
+		const stringParts = new Set<string>();
 		const paths = new Set(
 			books.flatMap((book) => {
 				const source = book.source && new SourceIndex(book.source.parts);
@@ -122,6 +142,7 @@ export async function mergeWorkbookSnapshots(
 				if (main) mainParts.add(main);
 				return [...(source?.parts.keys() ?? [])].filter((path) => {
 					const type = source?.contentType(path) ?? '';
+					if (type.endsWith('.sharedStrings+xml')) stringParts.add(path);
 					return (
 						path === main ||
 						/spreadsheetml\.(?:worksheet|styles|sharedStrings|comments|table|drawing|chart)\+xml$/u.test(
@@ -138,6 +159,9 @@ export async function mergeWorkbookSnapshots(
 				if (mainParts.has(part.path)) return mergeWorkbookPart(part);
 				if (paths.has(part.path) && part.local && part.remote)
 					return { status: 'merged', bytes: part.remote };
+				// A version that cleared its last text has no string table. The save writes the texts of
+				// the chosen cells into a new one.
+				if (choices && stringParts.has(part.path)) return { status: 'merged', bytes: undefined };
 				return {
 					status: 'unresolved',
 					issues: [`Unmapped package part changed concurrently: ${part.path}.`],
