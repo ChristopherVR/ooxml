@@ -587,14 +587,15 @@ export const MESSAGE_STRINGS: Translations = {
 		'ブックのシート構成は保護されています。',
 		'통합 문서 구조가 보호되어 있습니다.',
 	],
-	'The dialog could not be loaded. Check your connection.': [
-		'La boîte de dialogue n’a pas pu être chargée. Vérifiez votre connexion.',
-		'Das Dialogfeld konnte nicht geladen werden. Überprüfen Sie Ihre Verbindung.',
-		'No se pudo cargar el cuadro de diálogo. Compruebe la conexión.',
-		'无法加载该对话框。请检查网络连接。',
-		'ダイアログを読み込めませんでした。接続を確認してください。',
-		'대화 상자를 로드할 수 없습니다. 연결을 확인하세요.',
-	],
+	'The dialog could not be loaded. Check your connection and try again, or save your work and reload the page.':
+		[
+			'La boîte de dialogue n’a pas pu être chargée. Vérifiez votre connexion et réessayez, ou enregistrez votre travail et rechargez la page.',
+			'Das Dialogfeld konnte nicht geladen werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut, oder speichern Sie Ihre Arbeit und laden Sie die Seite neu.',
+			'No se pudo cargar el cuadro de diálogo. Compruebe la conexión e inténtelo de nuevo, o guarde su trabajo y vuelva a cargar la página.',
+			'无法加载该对话框。请检查网络连接后重试，或保存您的工作并重新加载页面。',
+			'ダイアログを読み込めませんでした。接続を確認してもう一度お試しになるか、作業内容を保存してページを再読み込みしてください。',
+			'대화 상자를 로드할 수 없습니다. 연결을 확인하고 다시 시도하거나, 작업을 저장한 후 페이지를 다시 로드하세요.',
+		],
 	'A table cannot contain merged cells.': [
 		'Un tableau ne peut pas contenir de cellules fusionnées.',
 		'Eine Tabelle darf keine verbundenen Zellen enthalten.',

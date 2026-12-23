@@ -49,10 +49,62 @@ describe('loading a dialog when it is first opened', () => {
 		const clicks = [open(), open()];
 		arrive();
 		await Promise.all(clicks);
-		expect(load).toHaveBeenCalledTimes(1);
 		expect(opened).toHaveBeenCalledTimes(1);
 		await open();
 		expect(opened).toHaveBeenCalledTimes(2);
+	});
+
+	it('opens the last one asked for while another loads', async () => {
+		const { ctx, typed, press } = setup();
+		const [one, two] = [slow(), slow()];
+		const open = async ({ load }: typeof one) => (await loadDialog(ctx, load))?.open();
+		const both = [open(one), open(two)];
+		// The first arrives, but the keyboard stays with the one that is still to come.
+		one.arrive();
+		await both[0];
+		expect(one.opened).not.toHaveBeenCalled();
+		expect(press('a')).toBe(true);
+		two.arrive();
+		await both[1];
+		expect(two.opened).toHaveBeenCalledTimes(1);
+		expect(press('b')).toBe(false);
+		expect(typed).toEqual(['b']);
+	});
+
+	it('says nothing about one that failed after another was asked for', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { ctx } = setup();
+		const [one, two] = [slow(), slow()];
+		const both = [loadDialog(ctx, one.load), loadDialog(ctx, two.load)];
+		one.fail();
+		two.arrive();
+		expect(await both[0]).toBeUndefined();
+		expect(await both[1]).toBeDefined();
+		expect(ctx.toasts).toEqual([]);
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('tells a screen reader that it loads, only when that takes a while', async () => {
+		vi.useFakeTimers();
+		try {
+			const { ctx } = setup();
+			const { load, arrive } = slow();
+			const status = () => ctx.root.querySelector('[role="status"]')?.textContent;
+			const loaded = loadDialog(ctx, load);
+			// The region is there before its text, or a screen reader would not read it.
+			expect(status()).toBe('');
+			vi.advanceTimersByTime(500);
+			expect(status()).toBe('');
+			vi.advanceTimersByTime(500);
+			expect(status()).toBe('Loading');
+			arrive();
+			await loaded;
+			expect(status()).toBeUndefined();
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+		expect(STRINGS.en['Loading']).toBe('Loading');
 	});
 
 	it('opens one dialog through the registry too', async () => {
@@ -88,13 +140,15 @@ describe('loading a dialog when it is first opened', () => {
 		const { load, fail } = slow();
 		fail();
 		expect(await loadDialog(ctx, load)).toBeUndefined();
-		const message = 'The dialog could not be loaded. Check your connection.';
+		// Chromium keeps a failed load until the page is loaded again.
+		const message =
+			'The dialog could not be loaded. Check your connection and try again, or save your work and reload the page.';
 		expect(ctx.toasts).toEqual([{ message, kind: 'error' }]);
 		expect(warn).toHaveBeenCalledOnce();
 		expect(press('a')).toBe(false);
 		expect(await loadDialog(ctx, async () => 'here')).toBe('here');
 		expect(STRINGS.en[message]).toBe(message);
 		const german = await loadEditorStrings('de');
-		expect(german[message]).toMatch(/Verbindung/);
+		expect(german[message]).toMatch(/Verbindung.*laden Sie die Seite neu/);
 	});
 });
