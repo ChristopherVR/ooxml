@@ -64,6 +64,25 @@ describe('equations with runs formatted differently', () => {
 		expect(again).toMatchObject({ text: 'a/c', linear: true });
 	});
 
+	it('keep script, upright and italic math styles', () => {
+		const real = run('R', '', '<m:scr m:val="double-struck"/><m:sty m:val="p"/>');
+		const upright = run('d', '', '<m:sty m:val="p"/>');
+		const source = run('x∈') + real + run('+') + upright + run('x');
+		expect(edited(math(source))).toBe(body(source));
+		expect(edited(math(source), (text) => text + 'y')).toBe(
+			body(run('x∈') + real + run('+') + upright + run('xy')),
+		);
+	});
+
+	it('does not spread the upright name of a function to the text after it', () => {
+		const name = run('sin', '', '<m:sty m:val="p"/>');
+		const source = `<m:func><m:fName>${name}</m:fName><m:e>${run('x', '', BOLD)}</m:e></m:func>`;
+		const equation = editableEquation(math(source), 'unicode')!;
+		const looks = equation.frame.characters!.formats.map((format) => format.math?.style);
+		expect(looks).toEqual([undefined, undefined, undefined, 'b']);
+		expect(edited(math(source))).toBe(body(source));
+	});
+
 	it('leaves normal text with a bold math style read-only', () => {
 		const both = math(run('a', '', `<m:nor/>${BOLD}`));
 		expect(editableEquation(both, 'unicode')).toBeUndefined();

@@ -97,12 +97,6 @@ describe('editing equations Word wrote', () => {
 			'an alignment point',
 			para(`<m:oMath><m:r><m:rPr><m:aln/></m:rPr><m:t>=</m:t></m:r></m:oMath>`),
 		],
-		[
-			'a script style',
-			para(
-				`<m:oMath><m:r><m:rPr><m:scr m:val="double-struck"/></m:rPr><m:t>R</m:t></m:r></m:oMath>`,
-			),
-		],
 		['unreadable markup', '<m:oMath'],
 	])('keeps an equation with %s read-only', (_name, source) => {
 		expect(editableEquation(source, 'unicode')).toBeUndefined();

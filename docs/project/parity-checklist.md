@@ -1411,9 +1411,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Equation: an equation whose runs are formatted differently (a bold or coloured term,
       bold math styles) is edited as linear text: characters that stay keep their formats and new
       ones take that of the character before them (`math/equation-run-formats.ts`, up to 1,000
-      characters). One whose linear text cannot hold it (tracked changes inside it, formatted
-      control characters, properties its notation cannot spell) opens read-only and the editor
-      says which. A display paragraph with several equations is edited one equation at a
+      characters). Upright, script, fraktur and double-struck styles and formatted control
+      characters are kept too (built 2026-12-23, tests not run: `math/equation-control-formats.ts`,
+      up to 200 structures; an equation with formatted control characters is not shown in Linear).
+      Open: one with tracked changes inside it, a format on an argument's end mark, or properties its
+      notation cannot spell (alignment points, manual breaks) opens read-only and the editor says
+      which. A display paragraph with several equations is edited one equation at a
       time, the others kept byte for byte (`math/equation-parts.ts`). Ink Equation opens the Ink
       Equation dialog with the host's recognizer (`setInkMathRecognizer`, none built in; disabled
       with its reason without one; `docx/ink-equation.test.ts`).

@@ -1,5 +1,6 @@
 import { convertLatexToOmml, parseOmml } from '../../../math/index';
 import { buildUpEquation, unicodeMathToLatex } from '../../../math/equation-tools';
+import { editableEquation } from '../../../math/linear-format';
 import type { SecurityCase } from '../case';
 
 export const cases: readonly SecurityCase[] = [
@@ -43,5 +44,17 @@ export const cases: readonly SecurityCase[] = [
 			}
 		},
 		expected: 'true: Error',
+	},
+	{
+		// Each edited structure is compared with every source one, so their number is capped.
+		name: 'an equation with too many formatted structures stays read-only',
+		limits: { ms: 5000, heapMb: 256 },
+		run: () => {
+			const structure =
+				'<m:f><m:fPr><m:ctrlPr><w:rPr><w:b/></w:rPr></m:ctrlPr></m:fPr><m:num/><m:den/></m:f>';
+			const omml = `<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${structure.repeat(2_000)}</m:oMath>`;
+			return editableEquation(omml, 'unicode') !== undefined;
+		},
+		expected: false,
 	},
 ];

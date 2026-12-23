@@ -102,14 +102,14 @@ describe('runs and control characters', () => {
 		expect(JSON.stringify(merged)).toContain('"a"');
 	});
 
-	it('keeps control characters with more than the math font read-only', () => {
+	it('edits formatted control characters in Professional only, and tracked ones not at all', () => {
 		const red = M(
 			`<m:f><m:fPr><m:ctrlPr>${RED}</m:ctrlPr></m:fPr><m:num>${R('a')}</m:num><m:den>${R('b')}</m:den></m:f>`,
 		);
 		const tracked = M(
 			`<m:f><m:fPr><m:ctrlPr><w:ins w:id="1" w:author="x">${F}</w:ins></m:ctrlPr></m:fPr><m:num>${R('a')}</m:num><m:den>${R('b')}</m:den></m:f>`,
 		);
-		expect(editableEquation(red, 'unicode')).toBeUndefined();
+		expect(editableEquation(red, 'unicode')).toMatchObject({ text: 'a/b', canLinear: false });
 		expect(editableEquation(tracked, 'unicode')).toBeUndefined();
 	});
 

@@ -20,9 +20,15 @@ import {
 	withRunFormat,
 } from './equation-canonical';
 import {
+	controlFormats,
+	withControlFormats,
+	type ControlFormats,
+} from './equation-control-formats';
+import {
 	characterFormats,
 	withCharacterFormats,
-	withoutBoldStyles,
+	withoutBuiltStyles,
+	withoutMathStyles,
 	type CharacterFormats,
 } from './equation-run-formats';
 import {
@@ -55,6 +61,8 @@ export interface EquationFrame {
 	/** Instead of `runFormat`, each character's format when the runs differ. */
 	characters?: CharacterFormats;
 	controlFormat?: OmmlNode;
+	/** Instead of `controlFormat`, each structure's format when it holds more than the math font. */
+	controls?: ControlFormats;
 }
 
 /** An equation the linear editor can edit without losing anything. */
@@ -82,7 +90,9 @@ function wrap(math: OmmlNode, display: boolean, frame: EquationFrame = {}): stri
 
 /** As `wrap`, but undefined when the text grew too long to keep its characters' formats. */
 function wrapEdited(math: OmmlNode, display: boolean, frame?: EquationFrame): string | undefined {
-	const own = frame?.characters ? withCharacterFormats(math, frame.characters) : math;
+	let own: OmmlNode | undefined = math;
+	if (frame?.characters) own = withCharacterFormats(own, frame.characters);
+	if (own && frame?.controls) own = withControlFormats(own, frame.controls);
 	return own && wrap(own, display, frame);
 }
 
@@ -199,6 +209,9 @@ function linearMath(text: string): OmmlNode {
 const same = (a: OmmlNode | undefined, b: OmmlNode) =>
 	a !== undefined && canonicalMath(a) === canonicalMath(b);
 
+/** Whether what linear text builds is the equation it was written for. */
+type Holds = (built: OmmlNode | undefined) => boolean;
+
 /** Whether UnicodeMath `text` rebuilds `math` exactly. */
 const unicodeHolds = (text: string, math: OmmlNode) => same(buildUpMath(text, 'unicode'), math);
 
@@ -206,7 +219,10 @@ const unicodeHolds = (text: string, math: OmmlNode) => same(buildUpMath(text, 'u
  * Linear text of `math` when it is shown in Linear: plain runs with an operator run of its own,
  * whose text builds up into something else (text that rebuilds to the same runs is Professional).
  */
-function linearText(math: OmmlNode): string | undefined {
+function linearText(
+	math: OmmlNode,
+	holds: Holds = (built) => same(built, math),
+): string | undefined {
 	const entries = orderedEntries(math);
 	if (!entries.length || entries.some(([tag]) => tag !== 'm:r')) return undefined;
 	const runs = entries.map(([, run]) => run as OmmlNode);
@@ -216,7 +232,7 @@ function linearText(math: OmmlNode): string | undefined {
 	const texts = runs.map(readRunText);
 	if (!texts.some((text) => isOperator(text))) return undefined;
 	const text = texts.join('');
-	return unicodeHolds(text, math) ? undefined : text;
+	return holds(buildUpMath(text, 'unicode')) ? undefined : text;
 }
 
 /**
@@ -233,13 +249,14 @@ export function linearDisplayText(omml: string): string | undefined {
 	}
 }
 
-/** `math` as linear text that rebuilds it exactly, or undefined. */
+/** `math` as linear text that rebuilds it exactly (or as `holds` compares it), or undefined. */
 function editableMath(
 	math: OmmlNode,
 	format: EquationInputFormat,
 	frame: EquationFrame,
+	holds: Holds = (built) => same(built, math),
 ): EditableEquation | undefined {
-	const shown = linearText(math);
+	const shown = linearText(math, holds);
 	if (shown !== undefined) {
 		if (format === 'unicode') return { text: shown, linear: true, canLinear: true, frame };
 		// Linear text is kept as UnicodeMath; in LaTeX it is offered only when it reads back.
@@ -249,16 +266,19 @@ function editableMath(
 		return { text, linear: true, canLinear: true, frame };
 	}
 	const text = linearize(math, format);
-	if (!same(buildUpMath(text, format), math)) return undefined;
-	const canLinear = format === 'unicode' || unicodeHolds(linearize(math, 'unicode'), math);
+	if (!holds(buildUpMath(text, format))) return undefined;
+	// Linear has no structures, so none to keep a control character's format on.
+	const canLinear =
+		!frame.controls &&
+		(format === 'unicode' || holds(buildUpMath(linearize(math, 'unicode'), 'unicode')));
 	return { text, linear: false, canLinear, frame };
 }
 
 /**
  * The equation as linear text the editor can change, when that text rebuilds it exactly (its
  * canonical form, see `canonicalMath`); undefined for an equation linear text would change:
- * several equations in one paragraph (unless `part` picks one of them), other namespaces, control characters with more than the math font, or properties its notation cannot
- * spell. Tracked changes are Word elements its notation has no spelling for, so they fail too.
+ * several equations in one paragraph (unless `part` picks one of them), other namespaces, or
+ * properties its notation cannot spell and the frame does not keep. Tracked changes are Word elements its notation has no spelling for, so they fail too.
  */
 export function editableEquation(
 	omml: string,
@@ -271,11 +291,14 @@ export function editableEquation(
 		if (!sole || !onlyMathAndWord(part === undefined ? tree : sole.math)) return undefined;
 		if (hasTrackedChanges(sole.math)) return undefined;
 		const control = controlFormat(sole.math);
-		if (control === 'other') return undefined;
+		// Control characters with more than the math font keep their formats beside the text.
+		const controls = control === 'other' ? controlFormats(sole.math) : undefined;
+		if (control === 'other' && !controls) return undefined;
 		const runFormat = sharedRunFormat(sole.math);
 		const base: EquationFrame = {
 			...(sole.paraProps ? { paraProps: sole.paraProps } : {}),
-			...(control ? { controlFormat: control } : {}),
+			...(control && control !== 'other' ? { controlFormat: control } : {}),
+			...(controls ? { controls } : {}),
 		};
 		if (runFormat !== 'mixed') {
 			const frame = runFormat ? { ...base, runFormat } : base;
@@ -287,10 +310,17 @@ export function editableEquation(
 			const editable = characters && editableMath(sole.math, format, { ...base, characters });
 			if (editable) return editable;
 		}
-		// So do bold math characters, when the notation has no spelling for them.
-		const plain = withoutBoldStyles(sole.math);
+		// So do bold, upright, script and other math styles the notation has no spelling for.
+		const plain = withoutMathStyles(sole.math);
 		const characters = plain && characterFormats(sole.math, true);
-		return characters && editableMath(plain, format, { ...base, characters });
+		if (!characters) return undefined;
+		const styled = (built: OmmlNode | undefined) =>
+			same(built && withCharacterFormats(built, characters), sole.math);
+		const editable = editableMath(plain, format, { ...base, characters }, styled);
+		if (!editable || editable.linear) return editable;
+		const built = buildUpMath(editable.text, format) ?? {};
+		editable.frame.characters = withoutBuiltStyles(characters, built);
+		return editable;
 	} catch {
 		return undefined;
 	}
@@ -310,6 +340,7 @@ export function writeEditedEquation(edit: {
 }): string | undefined {
 	const { text, format, display, linear, frame } = edit;
 	if (!linear) return buildUpEquation(text, format, display, frame);
+	if (frame?.controls) return undefined;
 	let unicode: string | undefined = text;
 	if (format === 'latex') {
 		const math = buildUpMath(text, 'latex');

@@ -238,7 +238,7 @@ export function hasTrackedChanges(node: OmmlNode): boolean {
 }
 
 /** Elements whose properties Word gives a control-character format (`m:ctrlPr`). */
-const STRUCTURES = new Set([
+export const STRUCTURES: ReadonlySet<string> = new Set([
 	'm:acc',
 	'm:bar',
 	'm:borderBox',

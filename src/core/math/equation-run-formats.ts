@@ -8,10 +8,16 @@ import { orderedEntries, plainRun, rebuild } from './equation-canonical';
 import { readRunText } from './index';
 import type { OmmlNode } from './index';
 
-/** A run's `w:rPr` and, when its math style is kept here too, `m:sty` (`b` or `bi`). */
+/** A run's math alphabet (`m:scr`, such as `double-struck`) and style (`m:sty`, such as `b`). */
+interface MathStyle {
+	script?: string;
+	style?: string;
+}
+
+/** A run's `w:rPr` and, when they are kept here too, its math styles. */
 interface CharacterFormat {
 	word?: OmmlNode;
-	style?: string;
+	math?: MathStyle;
 }
 
 /** The format of every character of an equation, in document order. */
@@ -26,16 +32,20 @@ const MAX_CHARACTERS = 1000;
 const isNode = (value: unknown): value is OmmlNode =>
 	Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/** The bold math style of a run's `m:rPr`, which linear text cannot spell. */
-function boldStyle(props: unknown): string | undefined {
+/** The math styles of a run's `m:rPr` that linear text cannot spell. */
+function mathStyle(props: unknown): MathStyle | undefined {
 	// Normal text takes no math style: such a run is left for the notation to refuse.
 	if (!isNode(props) || props['m:nor'] !== undefined) return undefined;
-	const style = isNode(props['m:sty']) ? props['m:sty']['@_val'] : undefined;
-	return style === 'b' || style === 'bi' ? style : undefined;
+	const of = (key: string) => {
+		const value = isNode(props[key]) ? props[key]['@_val'] : undefined;
+		return typeof value === 'string' ? value : undefined;
+	};
+	const [script, style] = [of('m:scr'), of('m:sty')];
+	return script || style ? { ...(script && { script }), ...(style && { style }) } : undefined;
 }
 
-/** `math` with its runs' bold math styles left out; undefined when it has none. */
-export function withoutBoldStyles(math: OmmlNode): OmmlNode | undefined {
+/** `math` with its runs' math styles left out; undefined when it has none. */
+export function withoutMathStyles(math: OmmlNode): OmmlNode | undefined {
 	let found = false;
 	const visit = (node: OmmlNode): OmmlNode =>
 		rebuild(
@@ -43,9 +53,9 @@ export function withoutBoldStyles(math: OmmlNode): OmmlNode | undefined {
 				if (!isNode(value)) return [tag, value];
 				if (tag !== 'm:r') return [tag, visit(value)];
 				const { 'm:rPr': props, ...rest } = value;
-				if (!isNode(props) || !boldStyle(props)) return [tag, value];
+				if (!isNode(props) || !mathStyle(props)) return [tag, value];
 				found = true;
-				const { 'm:sty': _style, ...other } = props;
+				const { 'm:sty': _style, 'm:scr': _script, ...other } = props;
 				return [tag, Object.keys(other).length ? { 'm:rPr': other, ...rest } : rest];
 			}),
 		);
@@ -54,7 +64,26 @@ export function withoutBoldStyles(math: OmmlNode): OmmlNode | undefined {
 }
 
 /**
- * Each character's format, with its bold math style when `styles` is set; undefined when a run
+ * `source` without the styles the notation gives the same characters itself (the upright name of a
+ * function in `built`), so text typed after them does not take those.
+ */
+export function withoutBuiltStyles(source: CharacterFormats, built: OmmlNode): CharacterFormats {
+	const own = characterFormats(built, true);
+	if (!own) return source;
+	const plain = new Map<CharacterFormat, CharacterFormat>();
+	const formats = source.formats.map((format, index) => {
+		if (!format.math || !own.formats[index]?.math?.style) return format;
+		const known = plain.get(format);
+		if (known) return known;
+		const { math: _math, ...rest } = format;
+		plain.set(format, rest);
+		return rest;
+	});
+	return plain.size ? { ...source, formats } : source;
+}
+
+/**
+ * Each character's format, with its math styles when `styles` is set; undefined when a run
  * holds more than text or there are too many.
  */
 export function characterFormats(math: OmmlNode, styles = false): CharacterFormats | undefined {
@@ -66,8 +95,8 @@ export function characterFormats(math: OmmlNode, styles = false): CharacterForma
 			if (tag !== 'm:r') return /Pr$/.test(tag) || visit(value);
 			if (!plainRun(value)) return false;
 			const word = value['w:rPr'];
-			const style = styles ? boldStyle(value['m:rPr']) : undefined;
-			const format = { ...(isNode(word) && { word }), ...(style && { style }) };
+			const style = styles ? mathStyle(value['m:rPr']) : undefined;
+			const format = { ...(isNode(word) && { word }), ...(style && { math: style }) };
 			for (const char of readRunText(value)) {
 				text.push(char);
 				formats.push(format);
@@ -78,7 +107,7 @@ export function characterFormats(math: OmmlNode, styles = false): CharacterForma
 }
 
 /** For each character of `after`, the index of the character of `before` it still is, or -1. */
-function matched(before: readonly string[], after: readonly string[]): number[] {
+export function matched(before: readonly string[], after: readonly string[]): number[] {
 	const result = after.map(() => -1);
 	let start = 0;
 	while (start < before.length && start < after.length && before[start] === after[start])
@@ -136,15 +165,20 @@ export function withCharacterFormats(
 				}
 				const mathPr = value['m:rPr'];
 				const own = isNode(mathPr) ? mathPr : {};
-				return pieces.map(({ format: { word, style }, text }) => {
+				return pieces.map(({ format: { word, math: look }, text }) => {
 					// Normal text and a style the notation spells keep what they were built with.
-					const styled = style && own['m:sty'] === undefined && own['m:nor'] === undefined;
+					const styled =
+						look &&
+						own['m:sty'] === undefined &&
+						own['m:scr'] === undefined &&
+						own['m:nor'] === undefined;
 					const { 'm:brk': brk, 'm:aln': aln, ...lead } = own;
-					// `m:sty` comes before a break and an alignment point in the schema.
+					// `m:scr` and `m:sty` come before a break and an alignment point in the schema.
 					const props = styled
 						? {
 								...lead,
-								'm:sty': { '@_val': style },
+								...(look.script && { 'm:scr': { '@_val': look.script } }),
+								...(look.style && { 'm:sty': { '@_val': look.style } }),
 								...(brk !== undefined && { 'm:brk': brk }),
 								...(aln !== undefined && { 'm:aln': aln }),
 							}
