@@ -29,6 +29,13 @@ export function indexValue(value: unknown, count: number, what = 'index'): numbe
 	return value;
 }
 
+/** A number of things, from 1. */
+export function countValue(value: unknown, max: number): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > max)
+		throw invalid(`Expected a whole number from 1 to ${max}`);
+	return value;
+}
+
 /** A colour as `#RRGGBB`, from that form or an HTML colour name. */
 export function colorValue(value: unknown): string {
 	if (typeof value === 'string') {

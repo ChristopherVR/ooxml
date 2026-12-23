@@ -1,196 +1,31 @@
 /** Tables and their cells. */
-import type { CellBorderEdge, PptxTableCell, TextStyle } from '../../../index';
-import { CELL_LINE_KEYS } from '../../../index';
-import {
-	applyTableCellsTextStyle,
-	type TableCellTextStyleUpdate,
-} from '../../../editor/render/table-cells-text-style';
+import type { TablePptxElement } from '../../../index';
 import { setCellText } from '../../../editor/render/table-cell-edit';
-import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
 import {
-	CELL_MARGIN_KEYS,
-	setCellBorder,
-	setCellMargin,
-	tableCellAt,
-	type CellBorderInput,
-	type CellMarginSide,
-} from '../../tools/table-cell-format';
-import { invalid, unsupported } from '../errors';
+	MAX_SPLIT_PARTS,
+	MAX_TABLE_SIDE,
+	mergeTableCells,
+	resizeTableCell,
+	splitTableCell,
+	type TableEdit,
+} from '../../../editor/render/table-split';
+import { tableCellAt } from '../../tools/table-cell-format';
+import { invalid } from '../errors';
+import { applyFont, cellStyles, restyleCell } from '../model/cell-font';
 import type { FontTarget } from '../model/font';
-import { DASH_STYLES, cellFill, shownColor } from '../model/paint';
-import { findShape, shapeId, tableElement, type ShapeModel } from '../model/shapes';
+import { cellFill } from '../model/paint';
+import { findShape, shapeId } from '../model/shapes';
+import type { CellModel, TableModel } from '../model/tables';
 import { ClientObject } from '../runtime/client-object';
-import { queueItem } from '../runtime/calls';
-import type { NavigationMember, ObjectMembers, PropertyMember } from '../runtime/object-types';
-import { colorValue, indexValue, numberValue, textValue } from '../runtime/values';
+import { CountedCollection } from '../runtime/collection';
+import { queueCall, queueItem } from '../runtime/calls';
+import type { DeckTransaction } from '../runtime/deck-transaction';
+import type { ObjectMembers } from '../runtime/object-types';
+import { countValue, indexValue, textValue } from '../runtime/values';
 import { Shape } from './shapes';
+import { TableCellBorders, TableCellMargins } from './table-lines';
 import { ShapeFill, ShapeFont, alignmentProperty } from './text';
 import { anchorName, anchorValue } from './text-frame';
-
-export interface TableModel {
-	shape: ShapeModel;
-	element: ReturnType<typeof tableElement>;
-}
-
-interface CellModel extends TableModel {
-	row: number;
-	column: number;
-	cell: PptxTableCell;
-}
-
-interface BorderModel extends CellModel {
-	edge: CellBorderEdge;
-}
-
-const border = (model: BorderModel, line: CellBorderInput) =>
-	setCellBorder(model.element.tableData, model.row, model.column, model.edge, line);
-
-const lineOf = ({ cell, edge }: BorderModel) => {
-	const keys: { width: string; color: string; dash?: string } = CELL_LINE_KEYS[edge];
-	const style = (cell.style ?? {}) as Record<string, string | number | undefined>;
-	return {
-		width: style[keys.width] as number | undefined,
-		color: style[keys.color] as string | undefined,
-		dash: keys.dash === undefined ? undefined : (style[keys.dash] as string | undefined),
-	};
-};
-
-/** One line of a cell. A property is null while the table style, not the cell, decides it. */
-export class TableCellBorder extends ClientObject {
-	declare color: string | null;
-	/** A `ShapeLineDashStyle`. Diagonal lines are solid. */
-	declare dashStyle: string | null;
-	/** Points. */
-	declare weight: number | null;
-
-	static readonly members: ObjectMembers<BorderModel> = {
-		properties: {
-			color: {
-				get: (model) => {
-					const { color } = lineOf(model);
-					return color === undefined ? null : shownColor(color);
-				},
-				set: (model, value) => border(model, { color: colorValue(value) }),
-			},
-			dashStyle: {
-				get: (model) => {
-					const { dash, color } = lineOf(model);
-					return dash === undefined
-						? color === undefined
-							? null
-							: 'Solid'
-						: DASH_STYLES.name(dash);
-				},
-				set: (model, value) => border(model, { dash: DASH_STYLES.stored(value) }),
-			},
-			weight: {
-				get: (model) => {
-					const { width } = lineOf(model);
-					return width === undefined ? null : pixelsToPoints(width);
-				},
-				set: (model, value) => {
-					const weight = numberValue(value, 0, 1584);
-					border(model, weight === 0 ? { none: true } : { weight });
-				},
-			},
-		},
-	};
-}
-
-const edge = (name: CellBorderEdge): NavigationMember<CellModel> => ({
-	type: () => TableCellBorder,
-	get: (model): BorderModel => ({ ...model, edge: name }),
-});
-
-export class TableCellBorders extends ClientObject {
-	declare readonly bottom: TableCellBorder;
-	declare readonly diagonalDown: TableCellBorder;
-	declare readonly diagonalUp: TableCellBorder;
-	declare readonly left: TableCellBorder;
-	declare readonly right: TableCellBorder;
-	declare readonly top: TableCellBorder;
-
-	static readonly members: ObjectMembers<CellModel> = {
-		properties: {},
-		navigation: {
-			bottom: edge('bottom'),
-			diagonalDown: edge('diagonalDown'),
-			diagonalUp: edge('diagonalUp'),
-			left: edge('left'),
-			right: edge('right'),
-			top: edge('top'),
-		},
-	};
-}
-
-/** A cell margin in points. The defaults are those of `a:tcPr` (0.1 and 0.05 inch). */
-const margin = (side: CellMarginSide, fallback: number): PropertyMember<CellModel> => ({
-	get: ({ cell }) => {
-		const pixels = cell.style?.[CELL_MARGIN_KEYS[side]];
-		return pixels === undefined ? fallback : pixelsToPoints(pixels);
-	},
-	set: ({ element, row, column }, value) =>
-		setCellMargin(element.tableData, row, column, side, numberValue(value, 0, 4000)),
-});
-
-export class TableCellMargins extends ClientObject {
-	/** Points. */
-	declare bottom: number;
-	declare left: number;
-	declare right: number;
-	declare top: number;
-
-	static readonly members: ObjectMembers<CellModel> = {
-		properties: {
-			bottom: margin('bottom', 3.6),
-			left: margin('left', 7.2),
-			right: margin('right', 7.2),
-			top: margin('top', 3.6),
-		},
-	};
-}
-
-/** The run formatting of a cell in `TextStyle` units; cells keep their sizes in points. */
-function cellStyles({ cell }: CellModel): TextStyle[] {
-	const base = {
-		bold: cell.style?.bold,
-		italic: cell.style?.italic,
-		underline: cell.style?.underline,
-		color: cell.style?.color,
-		fontFamily: cell.style?.fontFamily,
-		fontSize: cell.style?.fontSize,
-	};
-	const runs = (cell.textRuns ?? []).filter((run) => !run.isParagraphBreak && !run.isLineBreak);
-	return (runs.length > 0 ? runs : [{}]).map((run) => {
-		const own = Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined));
-		const { fontSize, ...style } = { ...base, ...own } as TextStyle;
-		return {
-			...style,
-			...(fontSize !== undefined && { fontSize: pointsToPixels(fontSize) }),
-		};
-	});
-}
-
-function restyleCell({ element, row, column }: CellModel, update: TableCellTextStyleUpdate): void {
-	Object.assign(element, applyTableCellsTextStyle(element, [{ row, col: column }], update));
-}
-
-function applyFont(model: CellModel, updates: Partial<TextStyle>): void {
-	const { fontSize, underlineStyle, bold, italic, underline, strikethrough, color, fontFamily } =
-		updates;
-	if (underlineStyle !== undefined && underlineStyle !== 'sng')
-		throw unsupported('Table text has a single underline or none in this object model');
-	const update: TableCellTextStyleUpdate = {
-		...(bold !== undefined && { bold }),
-		...(italic !== undefined && { italic }),
-		...(underline !== undefined && { underline }),
-		...(strikethrough !== undefined && { strikethrough }),
-		...(color !== undefined && { color }),
-		...(fontFamily !== undefined && { fontFamily }),
-		...(fontSize !== undefined && { fontSize: pixelsToPoints(fontSize) }),
-	};
-	restyleCell(model, update);
-}
 
 export class TableCell extends ClientObject {
 	/** Paragraphs are separated by `\n`. */
@@ -249,6 +84,124 @@ export class TableCell extends ClientObject {
 			margins: { type: () => TableCellMargins, get: (cell) => cell },
 		},
 	};
+
+	/**
+	 * Makes the cell span that many rows and columns; 1 and 1 take a merged cell apart. The text of
+	 * cells it takes in is added to its own.
+	 */
+	resize(rowCount: number, columnCount: number): void {
+		queueCall<CellModel>(
+			this,
+			'resize',
+			[rowCount, columnCount],
+			({ element, row, column }, args) =>
+				changeTable(
+					element,
+					resizeTableCell(
+						element,
+						row,
+						column,
+						countValue(args[0], MAX_TABLE_SIDE),
+						countValue(args[1], MAX_TABLE_SIDE),
+					),
+				),
+		);
+	}
+
+	/** Splits the cell into rows and columns of the same size. The first new cell keeps the text. */
+	split(rowCount: number, columnCount: number): void {
+		queueCall<CellModel>(
+			this,
+			'split',
+			[rowCount, columnCount],
+			({ element, row, column }, args, transaction) =>
+				changeTable(
+					element,
+					splitTableCell(
+						element,
+						row,
+						column,
+						countValue(args[0], MAX_SPLIT_PARTS),
+						countValue(args[1], MAX_SPLIT_PARTS),
+					),
+					transaction,
+				),
+		);
+	}
+}
+
+const cellCount = ({ tableData }: TablePptxElement) =>
+	(tableData?.rows.length ?? 0) * (tableData?.columnWidths.length ?? 0);
+
+/** Takes over the outcome of a table edit, or fails with its reason. */
+function changeTable(
+	element: TablePptxElement,
+	edit: TableEdit,
+	transaction?: DeckTransaction,
+): void {
+	if (typeof edit === 'string') throw invalid(edit);
+	transaction?.countCreatedCells(cellCount(edit) - cellCount(element));
+	Object.assign(element, edit);
+}
+
+/** The cell that starts at a position, or null where a merged cell covers it. */
+function cellAt({ element }: TableModel, args: readonly unknown[]) {
+	const { rows, columnWidths } = element.tableData;
+	const row = indexValue(args[0], rows.length, 'row');
+	const column = indexValue(args[1], columnWidths.length, 'column');
+	const cell = rows[row]?.cells[column];
+	return !cell || cell.hMerge || cell.vMerge ? null : { row, column, cell };
+}
+
+interface CellKey {
+	row: number;
+	column: number;
+}
+
+const findCell = ({ shape, element }: TableModel, { row, column }: CellKey): CellModel => ({
+	shape,
+	element,
+	row,
+	column,
+	cell: tableCellAt(element.tableData, row, column),
+});
+
+const isMerged = ({ rowSpan, gridSpan }: CellModel['cell']) =>
+	(rowSpan ?? 1) > 1 || (gridSpan ?? 1) > 1;
+
+/** The merged cells of a table, row by row. */
+export class TableCellCollection extends CountedCollection<TableCell> {
+	static readonly members: ObjectMembers<TableModel> = {
+		properties: {},
+		collection: {
+			type: () => TableCell,
+			keys: ({ element }) =>
+				element.tableData.rows.flatMap(({ cells }, row) =>
+					cells.flatMap((cell, column) =>
+						!cell.hMerge && !cell.vMerge && isMerged(cell) ? [{ row, column }] : [],
+					),
+				),
+			find: (table, key) => findCell(table, key as CellKey),
+		},
+	};
+
+	/** The merged cell that starts at a position, or a null object. */
+	getItemAtOrNullObject(rowIndex: number, columnIndex: number): TableCell {
+		return queueItem<TableModel, CellKey, TableCell>(
+			this,
+			TableCell,
+			'getItemAtOrNullObject',
+			[rowIndex, columnIndex],
+			{
+				pick: (table, args) => {
+					const found = cellAt(table, args);
+					return found && isMerged(found.cell) ? { row: found.row, column: found.column } : null;
+				},
+				find: findCell,
+				orNull: true,
+			},
+		);
+	}
 }
 
 export class Table extends ClientObject {
@@ -273,27 +226,51 @@ export class Table extends ClientObject {
 
 	/** A cell, or a null object for a position a merged cell covers. */
 	getCellOrNullObject(rowIndex: number, columnIndex: number): TableCell {
-		return queueItem<TableModel, { row: number; column: number }, TableCell>(
+		return queueItem<TableModel, CellKey, TableCell>(
 			this,
 			TableCell,
 			'getCellOrNullObject',
 			[rowIndex, columnIndex],
 			{
-				pick: ({ element }, args) => {
-					const { rows, columnWidths } = element.tableData;
-					const row = indexValue(args[0], rows.length, 'row');
-					const column = indexValue(args[1], columnWidths.length, 'column');
-					const cell = rows[row]?.cells[column];
-					return !cell || cell.hMerge || cell.vMerge ? null : { row, column };
+				pick: (table, args) => {
+					const found = cellAt(table, args);
+					return found && { row: found.row, column: found.column };
 				},
-				find: ({ shape, element }, { row, column }): CellModel => ({
-					shape,
-					element,
-					row,
-					column,
-					cell: tableCellAt(element.tableData, row, column),
-				}),
+				find: findCell,
 				orNull: true,
+			},
+		);
+	}
+
+	/** The cells that span more than one row or column. */
+	getMergedAreas(): TableCellCollection {
+		return queueItem<TableModel, true, TableCellCollection>(
+			this,
+			TableCellCollection,
+			'getMergedAreas',
+			[],
+			{ pick: () => true, find: (table) => table },
+		);
+	}
+
+	/** Makes one cell of an area. It keeps the text of every cell, one paragraph after another. */
+	mergeCells(rowIndex: number, columnIndex: number, rowCount: number, columnCount: number): void {
+		queueCall<TableModel>(
+			this,
+			'mergeCells',
+			[rowIndex, columnIndex, rowCount, columnCount],
+			({ element }, args) => {
+				const { rows, columnWidths } = element.tableData;
+				changeTable(
+					element,
+					mergeTableCells(
+						element,
+						indexValue(args[0], rows.length, 'row'),
+						indexValue(args[1], columnWidths.length, 'column'),
+						countValue(args[2], MAX_TABLE_SIDE),
+						countValue(args[3], MAX_TABLE_SIDE),
+					),
+				);
 			},
 		);
 	}

@@ -7,6 +7,7 @@ import {
 } from '../../../core/builders/sdk/ElementFactory';
 import { resolveXfrmEmu, setXfrmLength } from '../../../core/utils/xfrm-emu-resolution';
 import type { PptxElement } from '../../../index';
+import { MAX_TABLE_CELLS, MAX_TABLE_SIDE } from '../../../editor/render/table-split';
 import { EMU_PER_PIXEL } from '../../../../units';
 import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
 import { applyElementAltText, applyElementTitle } from '../../tools/style-tools';
@@ -35,9 +36,17 @@ import { queueCall, queueItem, queueResult } from '../runtime/calls';
 import type { ObjectMembers, PropertyMember } from '../runtime/object-types';
 import type { ClientResult } from '../runtime/client-result';
 import { ClientCollection } from '../runtime/collection';
-import { EnumMap, booleanValue, indexValue, numberValue, textValue } from '../runtime/values';
+import {
+	EnumMap,
+	booleanValue,
+	countValue,
+	indexValue,
+	numberValue,
+	textValue,
+} from '../runtime/values';
 import { TagCollection } from './attached';
-import { Table, tableValues, type TableModel } from './tables';
+import type { TableModel } from '../model/tables';
+import { Table, tableValues } from './tables';
 import { ShapeFill, ShapeLineFormat } from './text';
 import { TextFrame, textFrameOf } from './text-frame';
 
@@ -245,9 +254,6 @@ function placeOf(options: Record<string, unknown>) {
 	};
 }
 
-const MAX_TABLE_SIDE = 1_000;
-const MAX_TABLE_CELLS = 10_000;
-
 export class ShapeCollection extends ClientCollection<Shape> {
 	static readonly members: ObjectMembers<ShapeOwner> = {
 		properties: {},
@@ -292,8 +298,8 @@ export class ShapeCollection extends ClientCollection<Shape> {
 
 	addTable(rowCount: number, columnCount: number, options?: TableAddOptions): Shape {
 		return addShape(this, 'addTable', [rowCount, columnCount, options], (args, transaction) => {
-			const [rows, columns] = [args[0], args[1]].map(
-				(count) => indexValue(typeof count === 'number' ? count - 1 : count, MAX_TABLE_SIDE) + 1,
+			const [rows, columns] = [args[0], args[1]].map((count) =>
+				countValue(count, MAX_TABLE_SIDE),
 			) as [number, number];
 			if (rows * columns > MAX_TABLE_CELLS)
 				throw invalid(`A table may have ${MAX_TABLE_CELLS} cells`);

@@ -8,16 +8,25 @@
  * Positions are fractions of the table's width and height in the direction of its logical columns,
  * so the caller owns the pixels, the zoom and right-to-left mirroring.
  */
-import type { PptxTableData, TablePptxElement, TextSegment } from '../../core/types';
-import { updateMergeAttrsInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
-import { CELL_LINE_KEYS, type CellSide } from '../../core/utils/table-cell-lines';
-import { NO_TABLE_EDGE, withTableEdge } from './table-cell-edges';
+import type { PptxTableData, TablePptxElement } from '../../core/types';
+import { CELL_LINE_KEYS } from '../../core/utils/table-cell-lines';
+import { NO_TABLE_EDGE } from './table-cell-edges';
 import type { TableEdgeLine } from './table-cell-edges';
-import { insertTableElementColumn, insertTableElementRow } from './table-data-grid-ops';
-import { tableCellSegments, withCellSegments } from './table-cell-rich-text';
-import { tableCellSourceXml } from './table-cell-source';
-import { mergeCells, splitCell } from './table-merge';
+import { splitCell } from './table-merge';
 import type { CellRect } from './table-merge';
+import {
+	SIDES,
+	addGridLine,
+	edgeRegion,
+	merged,
+	other,
+	part,
+	regionsOf,
+	span,
+	splitAt,
+	withData,
+	type Axis,
+} from './table-regions';
 
 /** Where the grid lines are, outer edges included, and how close counts as on a line. */
 export interface TableDrawGrid {
@@ -36,8 +45,6 @@ export interface TableStroke {
 	y1: number;
 }
 
-type Axis = 'column' | 'row';
-
 /** A straight stroke: across `axis` at `at`, running over the other axis' bands `from` to `to`. */
 interface Straight {
 	axis: Axis;
@@ -46,33 +53,7 @@ interface Straight {
 	to: number;
 }
 
-function regionsOf(data: PptxTableData): CellRect[] {
-	const regions: CellRect[] = [];
-	for (const [row, { cells }] of data.rows.entries()) {
-		for (const [column, cell] of cells.entries()) {
-			if (cell.hMerge || cell.vMerge) continue;
-			regions.push({
-				startRow: row,
-				startCol: column,
-				endRow: Math.min(data.rows.length, row + Math.max(1, cell.rowSpan ?? 1)) - 1,
-				endCol: Math.min(cells.length, column + Math.max(1, cell.gridSpan ?? 1)) - 1,
-			});
-		}
-	}
-	return regions;
-}
-
-/** A region's extent along the axis a line crosses, and along the axis the line runs. */
-const span = (region: CellRect, axis: Axis): [number, number] =>
-	axis === 'column' ? [region.startCol, region.endCol] : [region.startRow, region.endRow];
-const other = (axis: Axis): Axis => (axis === 'column' ? 'row' : 'column');
 const edges = (grid: TableDrawGrid, axis: Axis) => (axis === 'column' ? grid.columns : grid.rows);
-
-function part(region: CellRect, axis: Axis, from: number, to: number): CellRect {
-	return axis === 'column'
-		? { ...region, startCol: from, endCol: to }
-		: { ...region, startRow: from, endRow: to };
-}
 
 function straighten(stroke: TableStroke, grid: TableDrawGrid): Straight {
 	const across = Math.abs(stroke.x1 - stroke.x0) / grid.snapX;
@@ -125,169 +106,6 @@ function lineAt(at: number, grid: TableDrawGrid, axis: Axis): number {
 		}
 	}
 	return best;
-}
-
-function mapStyles(
-	data: PptxTableData,
-	region: CellRect,
-	restyle: (row: number, column: number) => Array<[CellSide, TableEdgeLine]>,
-): PptxTableData {
-	return {
-		...data,
-		rows: data.rows.map((row, r) =>
-			r < region.startRow || r > region.endRow
-				? row
-				: {
-						...row,
-						cells: row.cells.map((cell, c) => {
-							if (c < region.startCol || c > region.endCol) return cell;
-							const sides = restyle(r, c);
-							return sides.length === 0
-								? cell
-								: {
-										...cell,
-										style: sides.reduce(
-											(style, [side, line]) => withTableEdge(style, side, line),
-											cell.style ?? {},
-										),
-									};
-						}),
-					},
-		),
-	};
-}
-
-/** Give a region's edge on `side` one line. The anchor carries it too: it is what is drawn. */
-function edgeRegion(
-	data: PptxTableData,
-	region: CellRect,
-	side: CellSide,
-	line: TableEdgeLine,
-): PptxTableData {
-	const onEdge = (row: number, column: number) =>
-		side === 'top'
-			? row === region.startRow
-			: side === 'bottom'
-				? row === region.endRow
-				: side === 'left'
-					? column === region.startCol
-					: column === region.endCol;
-	return mapStyles(data, region, (row, column) =>
-		onEdge(row, column) || (row === region.startRow && column === region.startCol)
-			? [[side, line]]
-			: [],
-	);
-}
-
-/**
- * Merge a region into its first cell, which keeps the paragraphs and runs of every cell with text,
- * one after another. `source` is the element `data` came from, for the markup of those runs.
- */
-function merged(data: PptxTableData, region: CellRect, source?: TablePptxElement): PptxTableData {
-	const { startRow, startCol, endRow, endCol } = region;
-	if (startRow === endRow && startCol === endCol) return data;
-	const next = mergeCells(
-		[
-			{ row: startRow, col: startCol },
-			{ row: endRow, col: endCol },
-		],
-		data,
-	);
-	const own = data.rows[startRow]!.cells[startCol]!;
-	const segments: TextSegment[] = [];
-	let others = false;
-	for (let row = startRow; row <= endRow; row++) {
-		for (let column = startCol; column <= endCol; column++) {
-			const cell = data.rows[row]!.cells[column]!;
-			if (cell.hMerge || cell.vMerge || !cell.text?.trim()) continue;
-			others ||= cell !== own;
-			if (segments.length > 0) segments.push({ text: '\n', isParagraphBreak: true, style: {} });
-			segments.push(...tableCellSegments(cell, source && tableCellSourceXml(source, row, column)));
-		}
-	}
-	// With text in the first cell only, that cell stays exactly as it is.
-	const content = others
-		? withCellSegments({ ...own, paragraphs: own.paragraphs ?? [] }, segments)
-		: own;
-	return {
-		...next,
-		rows: next.rows.map((row, r) =>
-			r === startRow
-				? {
-						...row,
-						cells: row.cells.map((cell, c) => {
-							if (c !== startCol) return cell;
-							const { gridSpan, rowSpan, hMerge, vMerge } = cell;
-							return { ...content, gridSpan, rowSpan, hMerge, vMerge };
-						}),
-					}
-				: row,
-		),
-	};
-}
-
-function withData(
-	before: TablePptxElement,
-	element: TablePptxElement,
-	data: PptxTableData,
-): TablePptxElement {
-	if (data === before.tableData) return before;
-	const rawXml = updateMergeAttrsInRawXml(element, data);
-	return { ...element, tableData: data, ...(rawXml && { rawXml }) };
-}
-
-const SIDES = {
-	column: { before: 'right', after: 'left' },
-	row: { before: 'bottom', after: 'top' },
-} as const;
-
-/** Split every region the line crosses at grid line `index`, and draw the line there. */
-function splitAt(
-	data: PptxTableData,
-	regions: readonly CellRect[],
-	axis: Axis,
-	index: number,
-	line: TableEdgeLine,
-): PptxTableData {
-	let next = data;
-	for (const region of regions) {
-		const [first, last] = span(region, axis);
-		if (last < index - 1 || first > index) continue;
-		if (first < index && last >= index) {
-			const anchorStyle = next.rows[region.startRow]?.cells[region.startCol]?.style;
-			next = splitCell(region.startRow, region.startCol, next);
-			const parts = [part(region, axis, first, index - 1), part(region, axis, index, last)];
-			// The new cell looks like the one it was cut from.
-			next = copyStyle(next, parts[1]!, anchorStyle);
-			for (const piece of parts) next = merged(next, piece);
-			next = edgeRegion(next, parts[0]!, SIDES[axis].before, line);
-			next = edgeRegion(next, parts[1]!, SIDES[axis].after, line);
-		} else {
-			next = edgeRegion(next, region, last < index ? SIDES[axis].before : SIDES[axis].after, line);
-		}
-	}
-	return next;
-}
-
-function copyStyle(
-	data: PptxTableData,
-	region: CellRect,
-	style: PptxTableData['rows'][number]['cells'][number]['style'],
-): PptxTableData {
-	if (!style) return data;
-	return {
-		...data,
-		rows: data.rows.map((row, r) =>
-			r < region.startRow || r > region.endRow
-				? row
-				: {
-						...row,
-						cells: row.cells.map((cell, c) =>
-							c < region.startCol || c > region.endCol ? cell : { ...cell, style: { ...style } },
-						),
-					},
-		),
-	};
 }
 
 /** The cell a stroke is a diagonal of: it stays inside it and spans over half of both sides. */
@@ -375,40 +193,8 @@ export function drawTableStroke(
 
 	// A new grid line: the band becomes two, and the cells the line does not cross span both.
 	const share = (straight.at - bounds[band]!) / (bounds[band + 1]! - bounds[band]!);
-	const grown =
-		axis === 'column'
-			? insertTableElementColumn(element, band, 'right')
-			: insertTableElementRow(element, band, 'below');
-	let next = grown.tableData!;
-	if (axis === 'column') {
-		const widths = [...data.columnWidths];
-		const width = widths[band]!;
-		widths.splice(band, 1, width * share, width * (1 - share));
-		next = { ...next, columnWidths: widths };
-	} else {
-		const height =
-			data.rows[band]!.height ?? (element.height ?? 0) * (bounds[band + 1]! - bounds[band]!);
-		next = {
-			...next,
-			rows: next.rows.map((row, r) =>
-				r === band
-					? { ...row, height: height * share }
-					: r === band + 1
-						? { ...row, height: height * (1 - share) }
-						: row,
-			),
-		};
-	}
-	const spanning: CellRect[] = [];
-	for (const region of regions) {
-		const [first, last] = span(region, axis);
-		if (first > band || last < band) continue;
-		const wide = part(region, axis, first, last + 1);
-		next = splitCell(region.startRow, region.startCol, next);
-		next = copyStyle(next, wide, data.rows[region.startRow]!.cells[region.startCol]!.style);
-		next = merged(next, wide);
-		spanning.push(wide);
-	}
+	const height = (element.height ?? 0) * (bounds[band + 1]! - bounds[band]!);
+	const { grown, next, spanning } = addGridLine(element, data, { axis, band, share, height });
 	return withData(element, grown, splitAt(next, crossed(spanning), axis, band + 1, line));
 }
 

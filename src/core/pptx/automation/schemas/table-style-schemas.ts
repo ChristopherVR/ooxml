@@ -54,10 +54,40 @@ export const ManageTableStructureSchema = z.object({
 	filePath: z.string().describe('Path to the PPTX file'),
 	slideIndex: z.number().int().min(0),
 	elementId: z.string().describe('Table element ID'),
-	action: z.enum(['insertRow', 'deleteRow', 'insertColumn', 'deleteColumn']),
+	action: z.enum([
+		'insertRow',
+		'deleteRow',
+		'insertColumn',
+		'deleteColumn',
+		'mergeCells',
+		'splitCell',
+	]),
 	position: z.number().int().min(0).optional().describe('Insertion position index'),
 	referenceIndex: z.number().int().min(0).optional(),
 	cellTexts: z.array(z.string()).optional(),
+	row: z
+		.number()
+		.int()
+		.min(0)
+		.optional()
+		.describe(
+			'mergeCells, splitCell: zero-based row of the first cell to merge, or of the cell to split',
+		),
+	col: z.number().int().min(0).optional().describe('mergeCells, splitCell: its zero-based column'),
+	rowCount: z
+		.number()
+		.int()
+		.min(1)
+		.max(1000)
+		.optional()
+		.describe('Rows to merge, or to split the cell into (100 at most); 1 when left out'),
+	columnCount: z
+		.number()
+		.int()
+		.min(1)
+		.max(1000)
+		.optional()
+		.describe('Columns to merge, or to split the cell into (100 at most); 1 when left out'),
 });
 
 export const UpdateElementStyleSchema = z.object({

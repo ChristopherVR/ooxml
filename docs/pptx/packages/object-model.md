@@ -49,20 +49,21 @@ const saved = session.bytes;
 | `Shape`                      | name, position, size, rotation, visibility, alt text, `fill`, `lineFormat`, `adjustments`, `tags`, `textFrame`, `getTable`, `setZOrder`, `delete` |
 | `ShapeCollection`            | `addGeometricShape`, `addTextBox`, `addLine`, `addTable` (with `values`)                                                                          |
 | `TextFrame`, `TextRange`     | margins, auto size, anchor, wrap; `text`, `start`, `length`, `getSubstring`, `font`, `paragraphFormat` (alignment, bullets on or off)             |
-| `Table`, `TableCell`         | `values`, `getCellOrNullObject`; `text`, `font`, `fill`, `borders`, `margins`, alignment                                                          |
+| `Table`, `TableCell`         | `values`, `getCellOrNullObject`, `mergeCells`, `getMergedAreas`; `text`, `font`, `fill`, `borders`, `margins`, alignment, `split`, `resize`       |
 | `CustomXmlPart`              | `getXml`, `setXml`, `delete`, `getByNamespace`                                                                                                    |
 
 Details that are worth knowing:
 
 - **Adjustments:** `adjustments.get(index)` and `set(index, value)` use a fraction of the shape for a length and degrees for an angle. The MCP tool `set_shape_adjustments` takes the raw guide values instead.
 - **Cell borders:** a line between two cells is set on both. A border property is `null` while the table style decides it.
+- **Merged cells:** `mergeCells` keeps the text of every cell, one paragraph after another, and refuses an area that cuts through a merged cell. `split` makes parts of the same size: the other cells of the table span the new grid lines, and a merged cell split into as many rows and columns as it spans gets those cells back. `resize(1, 1)` takes a merged cell apart. A `TableCell` stands for a position, so get it again after rows or columns were added before it. How PowerPoint sizes and fills the new cells was not measured.
 - **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
 - **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works. Load its `id` again in the next sync: one loaded in the sync that makes the copy is still the old one.
 - **Inserting slides:** both decks need the same slide size, and a source deck with embedded fonts or its own table styles is refused.
 
 ## What is not covered
 
-Selection, events, images and exports, hyperlinks, groups, bindings, backgrounds, theme colours, page setup, custom XML of a shape, merging and splitting cells, border transparency, and double or wavy underlines in a table. The Office.js script from Microsoft's CDN is not used or needed.
+Selection, events, images and exports, hyperlinks, groups, bindings, backgrounds, theme colours, page setup, custom XML of a shape, border transparency, and double or wavy underlines in a table. The Office.js script from Microsoft's CDN is not used or needed.
 
 `PowerPoint.isSetSupported('PowerPointApi', '1.1')` is true when the host passes `createPresentation`, which is all that set holds. Every member of sets 1.2 to 1.4 exists, but the sets are not reported as supported because of the limits on inserting slides.
 

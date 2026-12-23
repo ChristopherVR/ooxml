@@ -147,7 +147,7 @@ export const slidesTools: readonly AutomationTool[] = [
 	deckTool(
 		'edit',
 		'manage_table_structure',
-		'Insert or delete table rows and columns',
+		'Insert or delete table rows and columns, merge an area of cells into one that keeps the text of all, or split a cell into rows and columns of the same size (a merged cell split into as many as it spans gets its cells back)',
 		schemas.ManageTableStructureSchema,
 		(ctx, params) => tableTools.manageTableStructure(ctx, params),
 	),

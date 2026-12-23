@@ -39,13 +39,8 @@ export type {
 	SlideMaster,
 	SlideMasterCollection,
 } from './api/slides';
-export type {
-	Table,
-	TableCell,
-	TableCellBorder,
-	TableCellBorders,
-	TableCellMargins,
-} from './api/tables';
+export type { Table, TableCell, TableCellCollection } from './api/tables';
+export type { TableCellBorder, TableCellBorders, TableCellMargins } from './api/table-lines';
 export type {
 	BulletFormat,
 	ParagraphFormat,

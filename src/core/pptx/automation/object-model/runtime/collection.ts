@@ -5,8 +5,8 @@ import { collectionOf, queueItem, queueResult } from './calls';
 import type { ClientObjectClass } from './object-types';
 import { indexValue, textValue } from './values';
 
-/** The methods every collection has: items by id and by position, and their count. */
-export abstract class ClientCollection<T extends ClientObject> extends ClientObject {
+/** Items that are loaded together, and their count. */
+export abstract class CountedCollection<T extends ClientObject> extends ClientObject {
 	/** The items the last load brought back. */
 	declare readonly items: readonly T[];
 
@@ -19,12 +19,10 @@ export abstract class ClientCollection<T extends ClientObject> extends ClientObj
 			async (model, _args, transaction) => (await collection.keys(model, transaction)).length,
 		);
 	}
+}
 
-	/** The item with an id. The batch fails when there is none. */
-	getItem(id: string): T {
-		return itemById<T>(this, 'getItem', id, false);
-	}
-
+/** Items that are found by position too. */
+export abstract class IndexedCollection<T extends ClientObject> extends CountedCollection<T> {
 	/** The item at a zero-based position. The batch fails when it is out of range. */
 	getItemAt(index: number): T {
 		const collection = collectionOf<unknown>(this);
@@ -35,6 +33,14 @@ export abstract class ClientCollection<T extends ClientObject> extends ClientObj
 			},
 			find: (model, key, transaction) => collection.find(model, key, transaction),
 		});
+	}
+}
+
+/** The methods most collections have: items by id and by position, and their count. */
+export abstract class ClientCollection<T extends ClientObject> extends IndexedCollection<T> {
+	/** The item with an id. The batch fails when there is none. */
+	getItem(id: string): T {
+		return itemById<T>(this, 'getItem', id, false);
 	}
 
 	/** The item with an id, or an object whose `isNullObject` is true. */

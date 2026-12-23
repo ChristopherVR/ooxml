@@ -186,6 +186,8 @@ kept out of `ooxml-core/automation` so that entry never pulls in the PowerPoint 
 PowerPoint assistant in `ooxml-ui` runs the same core tool functions and schemas on the open,
 in-memory deck rather than on bytes.
 
+`manage_table_structure` adds and removes rows and columns, merges an area of cells
+(`mergeCells`: `row`, `col`, `rowCount`, `columnCount`) and splits a cell (`splitCell`).
 `format_table_cells` sets borders and margins in points, `set_shape_adjustments` sets adjust handles
 by guide name in raw guide values, and `list_custom_xml_parts`, `set_custom_xml_part` and
 `remove_custom_xml_part` work on the presentation or one slide as the `docx_` tools do on a document

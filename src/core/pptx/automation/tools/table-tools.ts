@@ -9,6 +9,7 @@ import {
 
 import type { ToolContext, ToolResult } from '../types';
 import { validateSlideIndex } from './helpers';
+import { editCellGrid } from './table-cell-grid';
 import { at } from '../../../geometry/indexed';
 
 // ── updateTableCells ─────────────────────────────────────────────────────────
@@ -70,10 +71,14 @@ export function updateTableCells(
 export interface ManageTableStructureParams {
 	slideIndex: number;
 	elementId: string;
-	action: 'insertRow' | 'deleteRow' | 'insertColumn' | 'deleteColumn';
+	action: 'insertRow' | 'deleteRow' | 'insertColumn' | 'deleteColumn' | 'mergeCells' | 'splitCell';
 	position?: number | undefined;
 	referenceIndex?: number | undefined;
 	cellTexts?: string[] | undefined;
+	row?: number | undefined;
+	col?: number | undefined;
+	rowCount?: number | undefined;
+	columnCount?: number | undefined;
 }
 
 export function manageTableStructure(
@@ -103,10 +108,20 @@ export function manageTableStructure(
 	const { rows, columnWidths } = tableData;
 	const colCount = columnWidths.length;
 	const rowCount = rows.length;
+	const { action } = params;
+	if (action === 'mergeCells' || action === 'splitCell') {
+		const dirty = editCellGrid(tbl, { ...params, action });
+		const { rows, columnWidths } = tbl.tableData;
+		return {
+			pptxData: ctx.pptxData,
+			dirty,
+			result: { rowCount: rows.length, columnCount: columnWidths.length },
+		};
+	}
 	let edit: TableStructureEdit;
 	let next: PptxTableData;
 
-	switch (params.action) {
+	switch (action) {
 		case 'insertRow': {
 			const index = Math.min(Math.max(params.position ?? rowCount, 0), rowCount);
 			edit = { axis: 'row', action: 'insert', index };
@@ -151,7 +166,7 @@ export function manageTableStructure(
 			break;
 		}
 		default: {
-			throw new Error(`Unknown action: ${String(params.action)}`);
+			throw new Error(`Unknown action: ${String(action)}`);
 		}
 	}
 

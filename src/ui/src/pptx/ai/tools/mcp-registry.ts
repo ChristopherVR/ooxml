@@ -294,7 +294,7 @@ export const MCP_TOOL_ENTRIES: Record<string, McpToolEntry> = {
 		'Update table cells',
 	),
 	manage_table_structure: entry(
-		'Insert or delete table rows and columns.',
+		'Insert or delete table rows and columns, merge cells, or split a cell.',
 		mcpSchemas.ManageTableStructureSchema,
 		mcp.manageTableStructure,
 		'slides',

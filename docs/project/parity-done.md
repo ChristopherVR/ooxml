@@ -4268,6 +4268,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `ungroup_elements` tool (`editor/render/group-ops.test.ts`). The pictures before and after
       are the same here; the numbers were not compared with those PowerPoint writes.
 
+- [x] **P2** The headless PowerPoint object model merges and splits table cells: `Table.mergeCells`,
+      `Table.getMergedAreas`, `TableCell.split` and `TableCell.resize`, and `mergeCells` and
+      `splitCell` of the `manage_table_structure` tool. Merging keeps the text of every cell, and
+      splitting adds the grid lines the other cells of the table then span
+      (`editor/render/table-split.test.ts`, `automation/__tests__/object-model-tables.test.ts`,
+      `automation/__tests__/tools/table-tools.test.ts`). The size and the look of the new cells
+      were not compared with PowerPoint.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

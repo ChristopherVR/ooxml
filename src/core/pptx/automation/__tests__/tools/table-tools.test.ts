@@ -488,6 +488,35 @@ describe('manageTableStructure', () => {
 		});
 	});
 
+	it('merges cells, and splits the merged cell again', () => {
+		const c = ctx();
+		const target = {
+			slideIndex: 0,
+			elementId: 'tbl-0',
+			row: 0,
+			col: 0,
+			rowCount: 2,
+			columnCount: 2,
+		};
+		const [first, second] = getTable(c).tableData!.rows.map(({ cells }) => cells[0]!.text);
+		const merged = manageTableStructure(c, { ...target, action: 'mergeCells' });
+		expect(merged.dirty).toBe(true);
+		const [cell] = getTable(c).tableData!.rows[0]!.cells;
+		expect(cell).toMatchObject({ rowSpan: 2, gridSpan: 2 });
+		expect(cell!.text.split('\n')).toEqual(expect.arrayContaining([first, second]));
+		const size = merged.result;
+		expect(manageTableStructure(c, { ...target, action: 'splitCell' }).result).toEqual(size);
+		expect(getTable(c).tableData!.rows[1]!.cells[1]!.vMerge ?? false).toBe(false);
+	});
+
+	it('refuses a merge without a cell, or outside the table', () => {
+		const target = { slideIndex: 0, elementId: 'tbl-0', action: 'mergeCells' } as const;
+		expect(() => manageTableStructure(ctx(), target)).toThrow("needs 'row' and 'col'");
+		expect(() => manageTableStructure(ctx(), { ...target, row: 0, col: 0, rowCount: 99 })).toThrow(
+			'outside the table',
+		);
+	});
+
 	it('throws on non-table element', () => {
 		expect(() =>
 			manageTableStructure(ctx(), {
