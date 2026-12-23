@@ -83,4 +83,17 @@ describe('pptxSlideRelationshipRegistry', () => {
 		registry.upsertRelationship('rId4', `${base}/image`, '../media/a.png');
 		expect(registry.ownRelationshipId(undefined, `${base}/image`)).toBe('rId5');
 	});
+
+	it('finds the relationship to a part in a Strict file too, and never one of another type', () => {
+		const strict = 'http://purl.oclc.org/ooxml/officeDocument/relationships';
+		const base = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+		const relationships: XmlObject[] = [
+			{ '@_Id': 'rId1', '@_Type': `${strict}/audio`, '@_Target': '../media/a.png' },
+			{ '@_Id': 'rId2', '@_Type': `${strict}/image`, '@_Target': '../media/a.png' },
+		];
+		const registry = new PptxSlideRelationshipRegistry({ relationships });
+		expect(registry.relationshipIdFor(`${base}/image`, '../media/a.png')).toBe('rId2');
+		expect(registry.relationshipIdFor(`${base}/video`, '../media/a.png')).toBe('rId3');
+		expect(relationships).toHaveLength(3);
+	});
 });

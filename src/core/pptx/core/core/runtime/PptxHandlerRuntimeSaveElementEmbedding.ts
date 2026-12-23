@@ -31,6 +31,7 @@ import {
 import { ensureXmlChild } from '../../utils/xml-access';
 import { reorderObjectKeys } from '../../utils/xml-reorder';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
+import { isSameRelationshipType } from '../builders/PptxSlideRelationshipRegistry';
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
 import { childByLocalName } from './image-a14-xml';
 import { mergeMediaP14Extensions } from './media-p14-extension-write';
@@ -106,6 +107,12 @@ export interface SaveSlideContext {
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
+	/**
+	 * The relationship of each fill picture by its data URL. A part has a registry for each save, so
+	 * the many cells or shapes with one picture have it decoded and compared only once.
+	 */
+	private readonly embeddedFills = new WeakMap<object, Map<string, string>>();
+
 	/** Serialize table, chart, and SmartArt data when applicable. */
 	protected applyDataSerialization(
 		shape: XmlObject,
@@ -315,7 +322,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	private relationshipForCopiedImage(path: string, ctx: SaveSlideContext): string {
 		const related = ctx.slideRelationships.find(
 			(rel) =>
-				rel['@_Type'] === ctx.slideImageRelationshipType &&
+				isSameRelationshipType(rel['@_Type'], ctx.slideImageRelationshipType) &&
 				typeof rel['@_Target'] === 'string' &&
 				rel['@_TargetMode'] !== 'External' &&
 				resolvePartPath(ctx.slide.id, rel['@_Target']) === path,
@@ -423,8 +430,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
 			parse: (xml) => this.parser.parse(xml) as XmlObject,
 			embed: (dataUrl) => {
+				const embedded = this.embeddedFills.get(ctx.slideRelationshipRegistry)?.get(dataUrl);
+				if (embedded) return embedded;
 				const parsed = this.parseDataUrlToBytes(dataUrl);
-				if (parsed) return this.embedEditedPictureBytes(parsed, ctx);
+				if (parsed) {
+					const id = this.embedEditedPictureBytes(parsed, ctx);
+					const ids = this.embeddedFills.get(ctx.slideRelationshipRegistry) ?? new Map();
+					this.embeddedFills.set(ctx.slideRelationshipRegistry, ids.set(dataUrl, id));
+					return id;
+				}
 				// In browsers a loaded picture is shown through a blob: URL; its part is still here.
 				const loadedPath = this.backgroundImagePartPath(dataUrl);
 				return loadedPath && this.relationshipForCopiedImage(loadedPath, ctx);

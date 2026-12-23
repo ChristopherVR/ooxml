@@ -4,6 +4,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { resetIdCounter } from '../../core/builders/sdk/ElementFactory';
 import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder';
 import { PptxHandler } from '../../core/PptxHandler';
+import type { PptxElement } from '../../core/types';
+import { pixel } from '../helpers/package-collaboration';
 
 /**
  * Strict OOXML conformance, validated against the structure of a REAL
@@ -219,6 +221,28 @@ describe('strict conformance: load and re-save round-trip', () => {
 
 		expect(slideRIds(secondRels)).toStrictEqual(slideRIds(firstRels));
 		expect(numericSldIds(secondPres)).toStrictEqual(numericSldIds(firstPres));
+	});
+
+	it('adds one relationship for a new picture however often a Strict file is saved', async () => {
+		const { handler, createSlide } = await PresentationBuilder.create();
+		const strict = await handler.save([createSlide('Blank').build()], { conformance: 'strict' });
+		const reopened = new PptxHandler();
+		const { slides } = await reopened.load(Uint8Array.from(strict).buffer);
+		const image: PptxElement = {
+			id: 'new-picture',
+			type: 'picture',
+			x: 10,
+			y: 10,
+			width: 90,
+			height: 90,
+			imageData: pixel,
+		};
+		const edited = [{ ...slides[0]!, isDirty: true, elements: [image] }];
+		for (let save = 0; save < 3; save++) {
+			const zip = await JSZip.loadAsync(await reopened.save(edited));
+			const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+			expect(rels.match(/purl\.oclc\.org[^"]*\/image"/gu)).toHaveLength(1);
+		}
 	});
 
 	it('leaves a part with no Strict/Transitional URI to convert unmodified', async () => {

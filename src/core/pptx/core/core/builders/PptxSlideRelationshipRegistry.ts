@@ -46,11 +46,18 @@ export function isInternalSlideTarget(target: string): boolean {
 	return /^(?:\.\/|\.\.\/slides\/)?slide\d+\.xml$/iu.test(target.trim());
 }
 
-/** What a relationship is for. A sound or video can have any of three types, ink one of two. */
-function kindOf(type: unknown): string {
-	const name = String(type ?? '')
+const nameOf = (type: unknown): string =>
+	String(type ?? '')
 		.replace(/^.*\//u, '')
 		.toLowerCase();
+
+/** Whether two relationship types are the same one. A Strict file has them in another namespace. */
+export const isSameRelationshipType = (type: unknown, other: unknown): boolean =>
+	nameOf(type) === nameOf(other);
+
+/** What a relationship is for. A sound or video can have any of three types, ink one of two. */
+function kindOf(type: unknown): string {
+	const name = nameOf(type);
 	if (/^(?:audio|video|media)$/u.test(name)) return 'media';
 	return /^(?:customxml|ink(?:xml)?)$/u.test(name) ? 'ink' : name;
 }
@@ -133,7 +140,7 @@ export class PptxSlideRelationshipRegistry implements IPptxSlideRelationshipRegi
 	public relationshipIdFor(relationshipType: string, relationshipTarget: string): string {
 		const existing = this.relationships.find(
 			(entry) =>
-				entry?.['@_Type'] === relationshipType &&
+				isSameRelationshipType(entry?.['@_Type'], relationshipType) &&
 				entry['@_TargetMode'] !== 'External' &&
 				entry['@_Target'] === relationshipTarget,
 		)?.['@_Id'];

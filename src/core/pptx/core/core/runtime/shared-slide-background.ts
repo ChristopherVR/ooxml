@@ -1,6 +1,7 @@
 import type JSZip from 'jszip';
 import type { PptxSlide, XmlObject } from '../../types';
 import { isSharedSlide } from '../../utils/shared-model';
+import { isSameRelationshipType } from '../builders/PptxSlideRelationshipRegistry';
 import type { AuthoredSlideBackground } from './authored-slide-background';
 
 // Encoded once per part object. Writing new bytes to a path replaces the object, so a
@@ -79,6 +80,8 @@ export function ownsBlipPicture(
 		(id) => id !== undefined && id !== '',
 	);
 	return ids.every((id) =>
-		relationships.some((rel) => rel['@_Id'] === id && rel['@_Type'] === imageType),
+		relationships.some(
+			(rel) => rel['@_Id'] === id && isSameRelationshipType(rel['@_Type'], imageType),
+		),
 	);
 }

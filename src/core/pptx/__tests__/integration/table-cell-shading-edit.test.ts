@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { PptxTableCellStyle } from '../../index';
 import { PptxHandler } from '../../index';
+import { PptxSaveState } from '../../core/core/builders/PptxSaveSessionBuilder';
 import { cloneSlide } from '../../core/utils/clone-utils';
 import { shareModel } from '../../core/utils/shared-model';
 
@@ -179,6 +180,21 @@ describe('table cell picture fills on save', () => {
 		expect(tags[0]!.indexOf('<a:lnL')).toBeLessThan(tags[0]!.indexOf('<a:blipFill'));
 		const styles = await reload(shade(picture));
 		expect(styles.map((style) => style?.fillMode)).toStrictEqual(['image', 'image']);
+	});
+
+	it('reads the picture of many cells once in a save', async () => {
+		const read = vi.spyOn(PptxSaveState.prototype, 'mediaPathForContent');
+		try {
+			const { cells, save } = await open();
+			for (const tableCell of cells) tableCell.style = shade(picture)(tableCell.style);
+			const first = await save();
+			expect(read).toHaveBeenCalledTimes(1);
+			const second = await save();
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(second.tags.map(embeds)).toEqual(first.tags.map(embeds));
+		} finally {
+			read.mockRestore();
+		}
 	});
 
 	it('keeps the picture over a second save and drops it when it is undone', async () => {
