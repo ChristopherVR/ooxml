@@ -5,7 +5,7 @@ import {
 	collectSvgImages,
 	drawSvgSubtree,
 	optimizePdfPicture,
-	parseColor,
+	pathOperators,
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	PdfFallback,
@@ -19,10 +19,10 @@ import {
 import { bakePictureSamples, rawPictureSamples } from '../../pdf/picture-samples';
 import type { PixelBox } from '../layout/anchors';
 import { shapeResolvedColor } from '../layout/shape-color';
-import { shapeStroke } from '../layout/shape-paint';
 import type { DrawingObject, ImageObject, ThemePalette } from '../model';
 import { CALC_PRINT_UNIT } from './calc-print';
 import type { WorksheetDrawing } from './paint-drawing';
+import { worksheetPictureLook } from './picture-look';
 
 function calcPngSize(bytes: Uint8Array, image: PdfImageResource) {
 	if (bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47)
@@ -42,17 +42,10 @@ function calcPngSize(bytes: Uint8Array, image: PdfImageResource) {
 	return { width: Math.round(naturalWidth), height: Math.round(naturalHeight) };
 }
 
-/** The solid, single, rectangular outline of a picture; anything richer is reported instead. */
-function pictureOutline(
-	drawing: Extract<DrawingObject, { kind: 'image' }>,
-	theme: ThemePalette | undefined,
-) {
-	if (!drawing.line || (drawing.geometry && drawing.geometry !== 'rect')) return undefined;
-	if (drawing.line.fill?.kind === 'none') return undefined;
-	const { stroke, width, dash, compound } = shapeStroke(drawing, 1, theme);
-	const ink = parseColor(stroke);
-	if (!ink || ink.a < 1 || dash || (compound && compound !== 'sng')) return undefined;
-	return { ink, width };
+/** Whether what lies under the picture shows through it. */
+function seeThrough(image: PdfImageResource | undefined, opacity: number): boolean {
+	const alpha = image?.alpha;
+	return opacity < 1 || (!!alpha && (!!alpha.filter || alpha.data.some((value) => value < 255)));
 }
 
 /**
@@ -151,17 +144,14 @@ export async function prepareWorksheetPicture(
 	const bottom = quantize(crop?.cropBottom, naturalSize?.height);
 	const width = box.w / Math.max(0.01, 1 - left - right);
 	const height = box.h / Math.max(0.01, 1 - top - bottom);
-	// A plain outline of a rectangular picture prints inside its edges, as the grid paints it.
-	const outline = calcPrint ? undefined : pictureOutline(drawing, theme);
-	const shaped = !!drawing.geometry && drawing.geometry !== 'rect';
+	const look = calcPrint
+		? undefined
+		: worksheetPictureLook(drawing, box, theme, !!svg || seeThrough(image, opacity));
+	const incomplete =
+		adjusted.left ||
+		(look ? look.left : !!drawing.shadow || (!!drawing.line && drawing.line.fill?.kind !== 'none'));
 	return (page, x, y, warn) => {
-		if (
-			adjusted.left ||
-			drawing.shadow ||
-			(drawing.line && drawing.line.fill?.kind !== 'none' && !outline) ||
-			(!calcPrint && (drawing.frameEffects?.length || shaped))
-		)
-			warn('Some worksheet picture effects were left out.');
+		if (incomplete) warn('Some worksheet picture effects were left out.');
 		page.save();
 		if (drawing.rotation || drawing.flipH || drawing.flipV) {
 			const { x: cos, y: sin } = rotateDelta(1, 0, -(drawing.rotation ?? 0));
@@ -178,18 +168,25 @@ export async function prepareWorksheetPicture(
 			x = -box.w / 2;
 			y = -box.h / 2;
 		}
-		// Drawn after the picture, outside its clip and scale but inside its rotation.
-		const paintOutline = () => {
-			if (!outline) return;
-			const { ink, width: line } = outline;
-			page.strokeColor(ink.r, ink.g, ink.b);
-			page.lineStyle(line, 0, 0);
-			page.rect(x + line / 2, y + line / 2, Math.max(0, box.w - line), Math.max(0, box.h - line));
-			page.op('S');
+		// Outside the picture's clip and scale but inside its rotation.
+		const paintLook = (part: 'under' | 'over') => {
+			if (!look) return;
+			page.save();
+			page.concat([1, 0, 0, 1, x, y]);
+			look[part](page);
+			page.restore();
 		};
+		paintLook('under');
 		page.save();
-		page.rect(x, y, box.w, box.h);
-		page.op('W n');
+		if (look?.clip) {
+			page.concat([1, 0, 0, 1, x, y]);
+			for (const operator of pathOperators(look.clip)) page.op(operator);
+			page.op('W n');
+			page.concat([1, 0, 0, 1, -x, -y]);
+		} else {
+			page.rect(x, y, box.w, box.h);
+			page.op('W n');
+		}
 		if (svg) {
 			try {
 				page.paint(() => {
@@ -200,7 +197,7 @@ export async function prepareWorksheetPicture(
 					page.restore();
 				});
 				page.restore();
-				paintOutline();
+				paintLook('over');
 				page.restore();
 				return;
 			} catch (error) {
@@ -218,7 +215,7 @@ export async function prepareWorksheetPicture(
 			}
 		}
 		page.restore();
-		paintOutline();
+		paintLook('over');
 		page.restore();
 	};
 }

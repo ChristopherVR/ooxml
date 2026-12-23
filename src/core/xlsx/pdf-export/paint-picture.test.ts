@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import type { DrawingPictureEffect } from '../../drawingml/picture-effects';
 import { encodeJpeg } from '../../drawingml/raster-resample';
@@ -100,4 +101,92 @@ it('adjusts a picture inside a group too', async () => {
 	const { samples, reported } = await print(book);
 	expect(reported).toBe(false);
 	expect([...samples!.data]).toEqual([21, 21, 21, 255, 255, 255]);
+});
+
+const RED = { kind: 'solid', color: srgb('FF0000') } as const;
+const SHADOW = {
+	kind: 'outerShadow',
+	blurRadiusEmu: 4 * 9525,
+	distanceEmu: 5 * 9525,
+	directionAngle: 45 * 60000,
+	color: srgb('000000', '40000'),
+} as const;
+const GREEN = encodePng(1, 1, Uint8Array.of(0, 255, 0));
+
+/** The page's operators, for what the reader does not report. */
+async function drawnOperators(look: Partial<ImageObject>, bytes = GREEN) {
+	const result = await print(pictureBook(look, bytes).book);
+	const pdf = Buffer.from(result.bytes);
+	const streams: string[] = [];
+	for (let at = pdf.indexOf('stream\n'); at >= 0; at = pdf.indexOf('stream\n', at + 1)) {
+		try {
+			streams.push(inflateSync(pdf.subarray(at + 7)).toString('latin1'));
+		} catch {
+			// Not a compressed stream.
+		}
+	}
+	return { ...result, content: streams.find((part) => / re\nW n/.test(part)) ?? '' };
+}
+
+it('clips a picture to its shape and draws the border along it', async () => {
+	const { content, page, reported } = await drawnOperators({
+		geometry: 'ellipse',
+		line: { fill: RED, widthEmu: 19050, dash: 'dash' },
+	});
+	expect(reported).toBe(false);
+	expect(page.images).toHaveLength(1);
+	// Four curves for the clip and four for the border, which is dashed.
+	expect(content.match(/ c\b/g)?.length).toBeGreaterThanOrEqual(8);
+	expect(content).toMatch(/\[\d[\d. ]*\] 0 d/);
+});
+
+it('draws each band of a compound border outside the picture', async () => {
+	const { content, reported } = await drawnOperators({
+		line: {
+			fill: { kind: 'solid', color: srgb('FF0000', '50000') },
+			widthEmu: 57150,
+			compound: 'dbl',
+		},
+	});
+	expect(reported).toBe(false);
+	// A 6 px line is two bands of 2 px, at 1 and 5 px outside the picture.
+	expect(content.match(/\n2 w 0 J 0 j/g)).toHaveLength(2);
+	expect(content).toMatch(/-5 -5 m/);
+	expect(content).toMatch(/-1 -1 m/);
+});
+
+it('draws an outer shadow and a glow under the picture', async () => {
+	const shadow = await drawnOperators({ frameEffects: [SHADOW], shadow: SHADOW });
+	expect(shadow.reported).toBe(false);
+	expect(shadow.page.images).toHaveLength(2);
+	const [under, picture] = shadow.page.images;
+	expect(under!.x + under!.width).toBeGreaterThan(picture!.x + picture!.width);
+	const glow = await drawnOperators({
+		frameEffects: [{ kind: 'glow', radiusEmu: 8 * 9525, color: srgb('00FF00') }],
+	});
+	expect(glow.reported).toBe(false);
+	expect(glow.page.images).toHaveLength(2);
+	expect(glow.page.images[0]!.x).toBeLessThan(glow.page.images[1]!.x);
+});
+
+it('honours the effects of a theme style and an empty effect list over it', async () => {
+	const style = { effect: { idx: 3, color: srgb('000000') } } as NonNullable<ImageObject['style']>;
+	expect((await drawnOperators({ style })).page.images.length).toBeGreaterThan(1);
+	expect((await drawnOperators({ style, hasExplicitEffects: true })).page.images).toHaveLength(1);
+});
+
+it('reports soft edges, 3-D and the shadow of a picture that shows what is under it', async () => {
+	const looks: Partial<ImageObject>[] = [
+		{ frameEffects: [{ kind: 'softEdge', radiusEmu: 25400 }] },
+		{ shape3d: { bevelTopType: 'circle' } },
+		{ shadow: SHADOW, effects: [{ kind: 'alphaModFix', amount: 0.5 }] },
+	];
+	for (const look of looks) {
+		const { reported, page } = await drawnOperators(look);
+		expect(reported).toBe(true);
+		expect(page.images).toHaveLength(1);
+	}
+	expect((await drawnOperators({ scene3d: { cameraPreset: 'orthographicFront' } })).reported).toBe(
+		false,
+	);
 });

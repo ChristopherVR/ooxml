@@ -353,13 +353,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
       4 pt from Excel's baselines and leaves out some drawing effects. Icon sets, sparklines and
       in-cell pictures inside the printed range print where the grid shows them (a sparkline
-      beyond it is reported as left out), and plain outlines of rectangular
-      pictures print too (`src/core/xlsx/pdf-export/cell-decoration.test.ts`), none of them
-      measured against Excel's PDF. Brightness, contrast, grey scale, black and white, duotone, Set
-      Transparent Color and transparency of raster pictures print in the pixels, also inside
-      groups (`pdf-export/paint-picture.test.ts`), and are not measured either; adjustments of SVG
-      pictures, other picture frames and shadows, and charts inside a turned or flipped group, are
-      reported as left out.
+      beyond it is reported as left out). Picture outlines (dashed, compound, see-through),
+      preset shapes, outer shadows and glow print as the grid places them, and brightness,
+      contrast, grey scale, black and white, duotone, Set Transparent Color and transparency of
+      raster pictures print in the pixels, also inside groups
+      (`src/core/xlsx/pdf-export/cell-decoration.test.ts`, `paint-picture.test.ts`), none of them
+      measured against Excel's PDF. Still reported as left out: soft edges, reflections, inner
+      shadows, scaled or skewed shadows and 3-D of pictures, the shadow or glow of a picture that
+      can be seen through or is an SVG, adjustments of SVG pictures, and charts inside a turned or
+      flipped group.
       The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.

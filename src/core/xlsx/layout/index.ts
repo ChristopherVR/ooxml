@@ -213,5 +213,5 @@ export {
 	type ControlCell,
 } from './form-control-link';
 
-export { pictureFramePath } from './picture-frame';
+export { pictureFramePath, pictureNeedsStyleSvg } from './picture-frame';
 export { inkObjectSvg } from './ink';
