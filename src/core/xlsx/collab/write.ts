@@ -135,8 +135,27 @@ export function deleteSharedCells(
 	}
 }
 
-/** Adds what this peer has of its own to the lists and settings a room only now shares. */
-export function writeOwnItems(
+/**
+ * Says what the room shares from now on, and adds what this peer has of its own to the lists and
+ * settings that it did not share so far, or not before others said so (`began`). An older room
+ * becomes a newer one by this and by nothing else: it is no part of an edit, since undoing that would
+ * take away what everybody shares by then.
+ */
+export function beginSharing(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+	began: ReadonlySet<Stamp> = new Set(),
+): void {
+	const { meta, sheets } = shared;
+	setIfChanged(meta, 'v', SCHEMA_VERSION);
+	const stamps = new Set(STAMPS.filter((stamp) => began.has(stamp) || !shares(shared, stamp)));
+	for (const stamp of stamps) if (!shares(shared, stamp)) meta.set(stamp, 1);
+	if (stamps.size && sheets.size) writeOwnItems(shared, keys, workbook, stamps);
+}
+
+/** Adds what this peer has of what `stamps` stand for; nothing of the room is replaced or deleted. */
+function writeOwnItems(
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	workbook: Workbook,
@@ -166,9 +185,9 @@ const DRAWN: ReadonlySet<ListPart> = new Set(['charts', 'ink', 'pivots', 'pictur
 const PROBE_LIMIT = 4096;
 
 /**
- * Without `results`, a formula's result alone is not written, and a new formula goes without one:
- * a sheet view changes what SUBTOTAL and formulas on sorted rows show, and that is its user's own.
- * Peers calculate results themselves.
+ * Writes what an edit changed; `beginSharing` goes before it. Without `results`, a formula's result
+ * alone is not written, and a new formula goes without one: a sheet view changes what SUBTOTAL and
+ * formulas on sorted rows show, and that is its user's own. Peers calculate results themselves.
  */
 export function writeWorkbook(
 	shared: SharedWorkbook,
@@ -178,11 +197,6 @@ export function writeWorkbook(
 	results = true,
 ): void {
 	const { meta, sheets } = shared;
-	setIfChanged(meta, 'v', SCHEMA_VERSION);
-	// The write that says what the room shares from now on carries all of it, whatever it covers.
-	const began = new Set(STAMPS.filter((stamp) => !shares(shared, stamp)));
-	for (const stamp of began) meta.set(stamp, 1);
-	if (began.size && sheets.size) writeOwnItems(shared, keys, workbook, began);
 	writeBook(shared.book, workbook);
 	let defaultKey = meta.get('defaultStyle');
 	if (typeof defaultKey !== 'string') {

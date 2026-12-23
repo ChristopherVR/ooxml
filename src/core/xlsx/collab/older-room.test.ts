@@ -32,9 +32,16 @@ async function file(change?: (edit: EditSession) => void): Promise<Workbook> {
 	return loadXlsx(await saveXlsx(workbook));
 }
 
-/** A room of `workbook` as a build that did not know `stamps` left it. */
-function olderRoom(workbook: Workbook, stamps: readonly Stamp[]): Peer {
-	const { doc } = peer(workbook, undefined, 9);
+/** A room of `workbook`, after `change`, as a build that did not know `stamps` left it. */
+function olderRoom(
+	workbook: Workbook,
+	stamps: readonly Stamp[],
+	change?: (edit: EditSession) => void,
+): Peer {
+	const { doc, edit, room } = peer(workbook, undefined, 9);
+	change?.(edit);
+	// Someone of this build would bring the stamps back.
+	room.dispose();
 	const shared = sharedWorkbook(doc);
 	doc.transact(() => {
 		for (const stamp of stamps) shared.meta.delete(stamp);
@@ -121,9 +128,8 @@ describe('a room of an older build', () => {
 
 	it('holds the slicers of a peer that may not write yet', async () => {
 		const old = olderRoom(await file(), ['slicers']);
-		const a = peer(await file((edit) => insertSlicer(edit)), old, 1);
+		const a = peer(await file((edit) => insertSlicer(edit)), old, 1, false);
 		const c = peer(await file(), old, 3);
-		a.gate(false);
 		type(c);
 		sync(a, c);
 		c.edit.renameSheet(1, 'Report');
@@ -138,14 +144,14 @@ describe('a room of an older build', () => {
 		expect(slicers(a)).toEqual([]);
 	});
 
-	it('sends the lists of every sheet with the edit of one cell that begins to share them', async () => {
+	it('sends the lists of every sheet when someone who may write joins', async () => {
 		const old = olderRoom(await file(), STAMPS);
 		const mine = await file((edit) => {
 			insertSlicer(edit);
 			edit.setComment(1, { row: 20, col: 0 }, 'on the other sheet', 'Ann');
 		});
 		const a = peer(mine, old, 1);
-		type(a);
+		expect(a.room.canUndo()).toBe(false);
 		const c = peer(createWorkbook(), a, 3);
 		expect(slicers(c)).toEqual(['Category']);
 		expect(c.edit.workbook.sheets[1]!.comments.map(({ text }) => text)).toContain(
@@ -205,6 +211,147 @@ describe('a room of an older build', () => {
 			expect(read(p.edit.workbook)).toEqual(expected);
 			expect(p.errors).toEqual([]);
 		}
+	});
+
+	it.each([
+		[1, 2],
+		[2, 1],
+	])('is one of this build for good, whatever clients %i and %i undo', async (first, second) => {
+		const old = olderRoom(await file(), STAMPS);
+		const own = (name: string) =>
+			file((edit) => {
+				insertSlicer(edit, name === 'Ann' ? 'Category' : 'Amount');
+				edit.setComment(1, { row: name === 'Ann' ? 20 : 21, col: 0 }, `of ${name}`, name);
+				edit.setHyperlink(1, range(name === 'Ann' ? 'F1:F1' : 'G1:G1'), {
+					target: `https://example.com/${name}`,
+				});
+				edit.setFreeze(1, { rows: 2, cols: 0 });
+			});
+		// Neither hears of the other before both have opened the room and typed something.
+		const a = peer(await own('Ann'), old, first);
+		const b = peer(await own('Bob'), old, second);
+		type(a);
+		b.edit.setCellInput(0, 9, 0, 'too');
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(p.room.undo()).toBe(true);
+			expect(p.room.canUndo()).toBe(false);
+			sync(a, b);
+		}
+		const c = peer(createWorkbook(), b, 3);
+		for (const p of [a, b, c]) {
+			const summary = p.edit.workbook.sheets[1]!;
+			expect(summary.comments.map(({ text }) => text)).toEqual(['of Ann', 'of Bob']);
+			expect(summary.hyperlinks.map(({ target }) => target).sort()).toEqual([
+				'https://example.com/Ann',
+				'https://example.com/Bob',
+			]);
+			expect(summary.view.freeze).toEqual({ rows: 2, cols: 0 });
+			expect(slicers(p)).toEqual(['Amount', 'Category']);
+			expect(STAMPS.every((stamp) => sharedWorkbook(p.doc).meta.get(stamp) === 1)).toBe(true);
+			expect(p.edit.workbook.sheets[0]!.rows.get(8)?.get(0)).toBeUndefined();
+			expect(p.errors).toEqual([]);
+		}
+	});
+
+	it('does not bring back what a colleague deleted when the first edit is undone', async () => {
+		const old = olderRoom(await file(), ['slicers']);
+		const a = peer(await file((edit) => insertSlicer(edit)), old, 1);
+		type(a);
+		const b = peer(await file(), a, 2);
+		b.edit.deleteSlicer('Category');
+		sync(a, b);
+		a.room.undo();
+		sync(a, b);
+		for (const p of [a, b]) expect(slicers(p)).toEqual([]);
+	});
+
+	it.each<[string, (edit: EditSession) => void]>([
+		[
+			'filtered',
+			(edit) =>
+				edit.setFilterCriteria(
+					0,
+					0,
+					{ values: ['Fruit'] },
+					edit.workbook.sheets[0]!.tables[0]!.name,
+				),
+		],
+		[
+			'given a row',
+			(edit) => {
+				edit.setCellInput(0, 3, 0, 'Nut');
+				edit.setCellInput(0, 3, 1, '7');
+				edit.resizeTable(0, 0, range('A1:B4'));
+			},
+		],
+		['renamed', (edit) => edit.updateTable(0, 0, { name: 'Stock', displayName: 'Stock' })],
+		['given another heading', (edit) => edit.setCellInput(0, 0, 1, 'Sum')],
+		[
+			'renamed while another table took its name',
+			(edit) => {
+				const { displayName: name } = edit.workbook.sheets[0]!.tables[0]!;
+				edit.updateTable(0, 0, { name: 'Stock', displayName: 'Stock' });
+				edit.setCellInput(0, 0, 4, 'Category');
+				edit.setCellInput(0, 1, 4, 'Other');
+				edit.createTable(0, range('E1:E2'), true);
+				edit.updateTable(0, 1, { name, displayName: name });
+			},
+		],
+	])('connects the slicer of a file to its table that was %s since', async (_name, change) => {
+		const old = olderRoom(await file(), ['slicers'], change);
+		const a = peer(await file((edit) => insertSlicer(edit)), old, 1);
+		const b = peer(await file(), a, 2);
+		for (const p of [a, b]) {
+			const { workbook } = p.edit;
+			const table = workbook.sheets[0]!.tables.find((t) => t.range.start.col === 0)!;
+			expect(slicers(p)).toEqual(['Category']);
+			expect(workbook.slicers!.caches[0]!.source).toMatchObject({
+				kind: 'table',
+				tableId: table.id,
+			});
+			expect([...p.errors, ...p.leftOut]).toEqual([]);
+		}
+		const saved = await loadXlsx(await saveXlsx(a.edit.workbook));
+		expect(saved.slicers!.slicers).toHaveLength(1);
+		expect(saved.slicers!.caches[0]!.source).toEqual(a.edit.workbook.slicers!.caches[0]!.source);
+	});
+
+	it('keeps the slicer of a table the room does not have yet beside one of its name', async () => {
+		const old = olderRoom(await file(), ['parts', 'slicers']);
+		const mine = await file((edit) => {
+			edit.setCellInput(0, 0, 4, 'Category');
+			edit.setCellInput(0, 1, 4, 'Mine');
+			edit.createTable(0, range('E1:E2'), true);
+			edit.insertSlicer(0, {
+				kind: 'table',
+				table: edit.workbook.sheets[0]!.tables[1]!.name,
+				column: 'Category',
+			});
+		});
+		const a = peer(mine, old, 1, false);
+		const b = peer(await file((edit) => insertSlicer(edit)), old, 2);
+		sync(a, b);
+		/** The first column of the table each slicer filters. */
+		const filters = ({ edit: { workbook } }: Peer) =>
+			workbook.slicers!.caches.map(({ source }) =>
+				source.kind === 'table'
+					? workbook.sheets[0]!.tables.find(({ id }) => id === source.tableId)?.range.start.col
+					: undefined,
+			);
+		expect(slicers(a)).toHaveLength(2);
+		expect(filters(a).sort()).toEqual([0, 4]);
+		expect(drawn(a, 'slicer')).toBe(2);
+		a.gate(true);
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(slicers(p)).toEqual(slicers(a));
+			expect(filters(p).sort()).toEqual([0, 4]);
+			expect(p.errors).toEqual([]);
+		}
+		const names = (await loadXlsx(await saveXlsx(b.edit.workbook))).slicers!;
+		expect(new Set(names.slicers.map(({ name }) => name.toLowerCase())).size).toBe(2);
+		expect(new Set(names.caches.map(({ name }) => name.toLowerCase())).size).toBe(2);
 	});
 
 	it('keeps ink the room cannot carry when a colleague draws', async () => {

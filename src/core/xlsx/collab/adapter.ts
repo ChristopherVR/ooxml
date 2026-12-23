@@ -14,7 +14,7 @@ import { emptyDirty } from './dirty';
 import { sharedTypes, sharedWorkbook } from './schema';
 import { SheetKeys } from './sheets';
 import { isCellStyle } from './styles';
-import { writeWorkbook } from './write';
+import { beginSharing, writeWorkbook } from './write';
 
 export interface XlsxAdapterOptions {
 	/**
@@ -73,14 +73,11 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 /** Writes the whole workbook into the shared document (differences only). */
 export function writeSharedWorkbook(doc: Y.Doc, workbook: Workbook, origin?: unknown): void {
 	const sharedView = defaultViewWorkbook(workbook);
+	const shared = sharedWorkbook(doc);
+	const keys = new SheetKeys(doc.clientID);
 	doc.transact(() => {
-		writeWorkbook(
-			sharedWorkbook(doc),
-			new SheetKeys(doc.clientID),
-			sharedView,
-			{ kind: 'all' },
-			sharedView === workbook,
-		);
+		beginSharing(shared, keys, sharedView);
+		writeWorkbook(shared, keys, sharedView, { kind: 'all' }, sharedView === workbook);
 	}, origin);
 }
 

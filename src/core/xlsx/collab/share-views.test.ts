@@ -375,6 +375,7 @@ describe('sheet views in a shared workbook', () => {
 		const [old] = pair();
 		const file = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
 		file.saveNamedSheetView(0, 'FromFile');
+		old.room.dispose();
 		sharedWorkbook(old.doc).meta.delete('views');
 		const a = peer(file.workbook, old);
 		const c = peer(createWorkbook(), old);

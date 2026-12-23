@@ -32,11 +32,11 @@ import {
 } from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
 import {
+	beginSharing,
 	deleteSharedCells,
 	isEmptyCell,
 	type WriteScope,
 	writeDeferredCalculation,
-	writeOwnItems,
 	writeWorkbook,
 } from './write';
 
@@ -141,25 +141,35 @@ export function bindWorkbookSession(
 	/** What an older room began to share, and what this peer has of it, until that is published. */
 	const began = new Set<Stamp>();
 	const ownItems = new Set<unknown>();
-	const publishOwnItems = (): void => {
-		if (began.size) writeOwnItems(shared, keys, workbook, began);
+	/**
+	 * Says what the room shares from now on, with what this peer has of it. Never in the transaction
+	 * of an edit, which an undo takes back.
+	 */
+	const begin = (): void => {
+		withDefaultViews(workbook, () =>
+			doc.transact(() => beginSharing(shared, keys, workbook, began), XLSX_SYNC_ORIGIN),
+		);
 		began.clear();
 		ownItems.clear();
+		stamps = new Set(STAMPS);
 	};
+	const sharesAll = (): boolean => STAMPS.every((stamp) => shares(shared, stamp));
 	const write = (scope: WriteScope, origin: symbol, results = !inView()): void => {
 		// A sorted view moves cells, so its ranges do not name the rows of the shared worksheet.
 		const moved =
 			scope.kind === 'sheet' && workbook.sheets[scope.sheet]?.activeNamedView?.orders
 				? { kind: scope.kind, sheet: scope.sheet }
 				: scope;
-		withDefaultViews(workbook, () =>
-			doc.transact(() => {
-				publishOwnItems();
-				writeWorkbook(shared, keys, workbook, moved, results);
-			}, origin),
-		);
+		const send = (): void => {
+			if (began.size || !sharesAll()) begin();
+			withDefaultViews(workbook, () =>
+				doc.transact(() => writeWorkbook(shared, keys, workbook, moved, results), origin),
+			);
+		};
+		// Whoever waits for the workbook of a new room reads it after the first transaction.
+		if (origin === XLSX_SYNC_ORIGIN) doc.transact(send, origin);
+		else send();
 		undoManager.stopCapturing();
-		stamps = new Set(STAMPS);
 	};
 	const panesOf = (step: UndoneStep | undefined) => (step && panes.get(step)) ?? [];
 	const publishCalculation = (): void => {
@@ -248,10 +258,10 @@ export function bindWorkbookSession(
 		}
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
-		if (!began.size) return;
-		if (host.canWrite())
-			withDefaultViews(workbook, () => doc.transact(publishOwnItems, XLSX_SYNC_ORIGIN));
-		else unsent = true;
+		// A room of an older release becomes one of this when somebody who may write opens it.
+		if (host.canWrite()) {
+			if (began.size || !sharesAll()) begin();
+		} else if (began.size) unsent = true;
 	};
 
 	/** Only removals are sent (see `edit/pivot-redraw.ts`); a peer that may not write sends none. */
@@ -274,8 +284,9 @@ export function bindWorkbookSession(
 			waiting = !settled && earlierWriter();
 			if (waiting) return;
 			write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
-		} else if (settled && unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
-		else if (!settled) apply(true);
+		} else if (!settled) apply(true);
+		else if (unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
+		else if (host.canWrite() && !sharesAll()) begin();
 		settled = true;
 		waiting = false;
 		unsent = false;
