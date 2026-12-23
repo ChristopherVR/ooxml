@@ -8,8 +8,8 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-/** The list galleries, a 28px button and a caret with its borders, and the Line Spacing drop-down. */
-const LIST_WIDTH = 28 + 17;
+/** The button of a list gallery and the Line Spacing drop-down. */
+const LIST_BUTTON_WIDTH = 28;
 const LINE_SPACING_WIDTH = 28;
 
 it('keeps the first Paragraph row within the width of the group', () => {
@@ -25,9 +25,11 @@ it('keeps the first Paragraph row within the width of the group', () => {
 		)
 		.map((rule) => rule.cssText);
 	style.textContent = css.join('\n');
+	const lists = ['bullets', 'numbering'];
 	const ids = ['decreaseIndent', 'increaseIndent', 'convertToSmartArt'];
 	document.body.innerHTML = `<div data-pptx-editor-chrome><div data-pptx-chrome="ribbon-content">
 		<div data-ribbon-group="home.paragraph"><div data-pptx-chrome="paragraph-controls">
+			${lists.map((id) => `<div data-ribbon-control="home.paragraph.${id}"><pptx-ui-ribbon-gallery><button class="trigger"></button></pptx-ui-ribbon-gallery></div>`).join('')}
 			${ids.map((id) => `<button data-ribbon-control="home.paragraph.${id}"></button>`).join('')}
 		</div></div></div></div>`;
 	const row = document.querySelector('[data-pptx-chrome="paragraph-controls"]')!;
@@ -36,6 +38,10 @@ it('keeps the first Paragraph row within the width of the group', () => {
 		expect(minWidth).toBe(width);
 		return Number.parseFloat(width);
 	});
-	const used = buttons.reduce((sum, width) => sum + width, 2 * LIST_WIDTH + LINE_SPACING_WIDTH);
+	expect(buttons).toHaveLength(lists.length + ids.length);
+	const used = buttons.reduce(
+		(sum, width) => sum + width,
+		2 * LIST_BUTTON_WIDTH + LINE_SPACING_WIDTH,
+	);
 	expect(used).toBeLessThanOrEqual(Number.parseFloat(getComputedStyle(row).width));
 });

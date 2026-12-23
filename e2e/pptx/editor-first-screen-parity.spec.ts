@@ -30,6 +30,30 @@ test('the editor keeps its desktop chrome proportions across bindings', async ({
 	expect(paint.inspector.width).toBe(288);
 });
 
+test('a wide arrow character does not wrap the Paragraph buttons', async ({ page }) => {
+	await loadDeck(page);
+	const ribbon = page.locator('[data-pptx-chrome="ribbon"]');
+	const before = (await ribbon.boundingBox())!.height;
+	// Some fonts draw the arrow after Bullets and Numbering wider than others.
+	const arrows = page.locator(
+		'[data-ribbon-group="home.paragraph"] pptx-ui-ribbon-gallery .trigger > span[aria-hidden="true"]',
+	);
+	const widened = await arrows.evaluateAll((spans) => {
+		for (const span of spans) (span as HTMLElement).style.fontSize = '40px';
+		return spans.length;
+	});
+	expect(widened).toBeGreaterThanOrEqual(2);
+	const row = await page
+		.locator(
+			['bullets', 'numbering', 'convertToSmartArt']
+				.map((id) => `[data-ribbon-control="home.paragraph.${id}"]`)
+				.join(', '),
+		)
+		.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+	expect(Math.max(...row) - Math.min(...row)).toBeLessThan(10);
+	expect((await ribbon.boundingBox())!.height).toBe(before);
+});
+
 test('the new-slide halves stack and large labelled commands keep Office spacing', async ({
 	page,
 }) => {

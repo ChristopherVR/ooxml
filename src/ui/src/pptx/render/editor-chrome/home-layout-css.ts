@@ -112,6 +112,10 @@ export const EDITOR_HOME_LAYOUT_CSS = `
   }
   ${R} ${LISTS} [data-pptx-chrome="gallery-caret"] svg { width: 10px; height: 10px; }
   ${R} ${LISTS} > div { border: 0; }
+  /* The arrow is a character, wider in some fonts: a fixed box keeps the row above at its 196px. */
+  ${R} ${LISTS} > pptx-ui-ribbon-gallery .trigger {
+    box-sizing: border-box; width: 17px; min-width: 17px; padding: 0; justify-content: center; overflow: hidden;
+  }
   [data-pptx-editor-chrome] pptx-ui-select[variant="ribbon-icon"] { flex: none; width: 28px; min-width: 28px; max-width: 28px; }
 
   /* Editing: Find, Replace and Select stack as three labelled rows. */
