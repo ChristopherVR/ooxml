@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	createRailFollow,
 	focusCurrentRow,
@@ -45,6 +45,28 @@ describe('rail focus', () => {
 		rows[0]!.remove();
 		document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
 		expect(railHasFocus(list)).toBe(false);
+	});
+
+	it('tracks a document again after the page removed its listeners', () => {
+		const frame = document.createElement('iframe');
+		document.body.append(frame);
+		const doc = frame.contentDocument!;
+		const list = doc.createElement('div');
+		list.dataset.pptxChrome = 'slide-list';
+		const row = doc.createElement('button');
+		list.append(row);
+		doc.body.append(list);
+		const added = vi.spyOn(doc, 'addEventListener');
+		railHasFocus(list);
+		for (const [type, listener, options] of added.mock.calls) {
+			doc.removeEventListener(type, listener, options);
+		}
+		added.mockRestore();
+
+		railHasFocus(list);
+		row.focus();
+		row.remove();
+		expect(railHasFocus(list)).toBe(true);
 	});
 });
 

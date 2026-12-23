@@ -28,7 +28,6 @@ export function isSlideRailInsertKey(
 const RAIL = '[data-pptx-chrome="slide-list"]';
 /** The rail of each document that keyboard focus last entered. */
 const lastRail = new WeakMap<Document, Element>();
-const tracked = new WeakSet<Document>();
 
 /**
  * Notes which rail focus enters. A render that removes the focused row (an
@@ -36,22 +35,24 @@ const tracked = new WeakSet<Document>();
  * landing anywhere else, so the rail keeps it until focus or a press goes
  * elsewhere.
  */
-function track(doc: Document): void {
-	if (tracked.has(doc)) {
-		return;
+function noteRail(event: Event): void {
+	const doc = event.currentTarget as Document;
+	const target = event.composedPath()[0] as Element | undefined;
+	const rail = target?.closest?.(RAIL);
+	if (rail) {
+		lastRail.set(doc, rail);
+	} else {
+		lastRail.delete(doc);
 	}
-	tracked.add(doc);
-	const note = (event: Event): void => {
-		const target = event.composedPath()[0] as Element | undefined;
-		const rail = target?.closest?.(RAIL);
-		if (rail) {
-			lastRail.set(doc, rail);
-		} else {
-			lastRail.delete(doc);
-		}
-	};
-	doc.addEventListener('focusin', note, true);
-	doc.addEventListener('pointerdown', note, true);
+}
+
+/**
+ * Listens on the document. Adding the same listener again does nothing, so this asks each time
+ * instead of remembering the document: a page that removed its listeners is tracked again.
+ */
+function track(doc: Document): void {
+	doc.addEventListener('focusin', noteRail, true);
+	doc.addEventListener('pointerdown', noteRail, true);
 }
 
 /**
