@@ -1,6 +1,12 @@
+import { setChartTargetPicture } from '../../../chart/edit/picture';
+import { columnChart } from '../../../chart/edit/test-support/column-chart';
+import { readChartFormatting } from '../../../chart/read-formatting';
+import { renderChartSpaceSvg } from '../../../chart/render/render-space';
+import { writeChartSpace } from '../../../chart/write-space';
 import { inkSvg } from '../../../drawingml/inkml/svg';
 import { renderSvgPreview } from '../../../drawingml/svg-preview';
 import { renderWordArtSvg } from '../../../drawingml/word-art-svg';
+import { parseXml } from '../../../xml/index';
 import type { SecurityCase } from '../case';
 
 export const cases: readonly SecurityCase[] = [
@@ -46,5 +52,22 @@ export const cases: readonly SecurityCase[] = [
 			return { markup: svg.includes('<p>'), attribute: svg.includes('data-x') };
 		},
 		expected: { markup: false, attribute: false },
+	},
+	{
+		name: 'a chart paints the pictures of its model and asks no other host for one',
+		limits: { ms: 2_000, heapMb: 128 },
+		run() {
+			const own = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+			const space = setChartTargetPicture(columnChart(), { kind: 'chartArea' }, { src: own });
+			const [id = ''] = Object.keys(space.pictureSources ?? {});
+			const formatting = readChartFormatting(parseXml(writeChartSpace(space)).documentElement!)!;
+			const paints = (url: string) =>
+				renderChartSpaceSvg(
+					{ ...space, pictureSources: { [id]: url } },
+					{ width: 200, height: 100, formatting },
+				).includes('<image');
+			return { own: paints(own), linked: paints('https://pictures.test/a.png') };
+		},
+		expected: { own: true, linked: false },
 	},
 ];

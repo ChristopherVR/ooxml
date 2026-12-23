@@ -57,6 +57,19 @@ interface Insets {
 /** Resolves a picture fill's relationship id to a URL (a `data:` URL for a package part). */
 export type ChartPictureSource = (relId: string) => string | undefined;
 
+/**
+ * The picture that a chart model files under `relId` in its `pictureSources`. Those are pictures of
+ * its package and new ones just picked. An address of any other kind came in with the model, from a
+ * shared document say, and painting it would ask another host for it.
+ */
+export function chartModelPicture(
+	sources: Readonly<Record<string, string>> | undefined,
+	relId: string,
+): string | undefined {
+	const url = sources && Object.hasOwn(sources, relId) ? sources[relId] : undefined;
+	return typeof url === 'string' && /^(?:data:image\/|blob:)/iu.test(url) ? url : undefined;
+}
+
 const DEFAULT_SIZE = 96;
 
 /** Whether `c:pictureOptions` (as written) stacks the picture along the bar. */

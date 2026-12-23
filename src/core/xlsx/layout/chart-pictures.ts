@@ -3,7 +3,7 @@
 // workbook was opened with is a media part its chart part's relationships name, read from the
 // source package and cached per package.
 import { chartPictureDataUrl } from '../../chart/picture-parts';
-import type { ChartPictureSource } from '../../chart/render/chart-picture-paint';
+import { chartModelPicture, type ChartPictureSource } from '../../chart/render/chart-picture-paint';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../../opc/relationships';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { ChartObject, Workbook } from '../model';
@@ -38,6 +38,6 @@ export function xlsxChartPictureSource(workbook: Workbook, chart: ChartObject): 
 	const pending = chart.chartSpace?.pictureSources;
 	const parts = workbook.source?.parts;
 	return (relId) =>
-		pending?.[relId] ??
+		chartModelPicture(pending, relId) ??
 		(parts && chart.partName ? packagePicture(parts, chart.partName, relId) : undefined);
 }

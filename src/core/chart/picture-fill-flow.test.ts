@@ -61,6 +61,15 @@ describe('chart picture fills', () => {
 		expect(Object.keys(both.pictureSources ?? {})).toEqual([id]);
 	});
 
+	it('paints only pictures that the model holds, not an address it names', () => {
+		const space = setChartTargetPicture(columnChart(), { kind: 'chartArea' }, { src: PNG });
+		const [id] = Object.keys(space.pictureSources!);
+		const named = (url: string) => svgOf({ ...space, pictureSources: { [id!]: url } });
+		expect(named('blob:https://app.test/1-2')).toContain('href="blob:https://app.test/1-2"');
+		for (const url of ['https://pictures.test/a.png', '//pictures.test/a.png', 'a.png'])
+			expect(named(url), url).not.toContain('<image');
+	});
+
 	it('tiles, stacks and fades pictures on series, points, the plot area and the chart area', () => {
 		let space = columnChart();
 		space = applyChartEditIntent(space, {

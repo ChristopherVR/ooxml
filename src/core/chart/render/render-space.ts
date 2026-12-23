@@ -5,7 +5,7 @@ import { themeSlotHex } from '../../drawingml/theme-color';
 import type { ThemeColorScheme } from '../../drawingml/theme-model';
 import type { ChartSpace } from '../model';
 import { renderChartSvg, type ChartSvgOptions } from './chart-svg';
-import type { ChartPictureSource } from './chart-picture-paint';
+import { chartModelPicture, type ChartPictureSource } from './chart-picture-paint';
 import { chartSummaryView } from './chart-view';
 import { chartSummaryFromSpace, type ChartSummaryExtras } from './summary-from-space';
 import type { ChartSummary, ChartSummaryType, ChartThemePalette } from './summary';
@@ -109,7 +109,7 @@ export function renderChartSpaceSvg(space: ChartSpace, options: RenderChartSpace
 	});
 	const sources = space.pictureSources;
 	const view = chartSummaryView(summary, chartThemePalette(theme, fonts), {
-		pictureSource: pictureSource ?? ((relId) => sources?.[relId]),
+		pictureSource: pictureSource ?? ((relId) => chartModelPicture(sources, relId)),
 		...(wordAreaAxis ? { wordAreaAxis } : {}),
 		...(wordAxes ? { wordAxes } : {}),
 		...(svg.wordPieLayout ? { wordPieLayout: svg.wordPieLayout } : {}),
