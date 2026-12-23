@@ -267,6 +267,12 @@ shared chart painter. The PDF retains supported rich title runs and selectable c
 legend labels. Supported automatic layouts use PowerPoint-specific print spacing for the plot and
 legend. Labels for authored trendline equations and R-squared values are selectable where supported.
 
+Equations are drawn as text and lines, and the text stays selectable and searchable. Characters come
+from the supplied fonts, then from the standard Times and Symbol fonts, which every PDF reader has.
+An equation with a character that none of them has is written as `[Equation]`, and the report notes
+it. PDF/A takes characters from the supplied fonts only, so supply a font with mathematical
+characters there. Text highlights are painted behind their text.
+
 Use `loadImage` for images, media posters and OLE previews when the loaded model contains archive
 paths. The exporter reads raster parts only for slides it exports and reuses repeated parts. It reads
 embedded PNG or JPEG data URLs directly from model elements and combines fixed picture opacity with

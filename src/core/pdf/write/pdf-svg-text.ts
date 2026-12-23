@@ -1,7 +1,7 @@
 import { deviceGlyphAdjustments } from './pdf-static-text';
 import type { PdfVectorPage } from './pdf-vector';
 import type { PdfFontSet } from './pdf-embedded-font';
-import { pdfTextWidth } from './pdf-fonts';
+import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import { paintPdfText } from './pdf-drawing';
 import { childElements } from './pdf-svg-dom';
@@ -22,6 +22,23 @@ interface Run {
 	width: number;
 	glyphScale: number;
 	link: string | null;
+	/** A run in the Symbol font: its own text, and the lean of an italic, which that font lacks. */
+	symbol?: { replacementText: { index: number; text: string }[]; skew?: number };
+}
+
+/** The slope that stands in for an italic. */
+const OBLIQUE = 0.2;
+
+/** The run of a span whose characters are named by their codes in the standard Symbol font. */
+function symbolFont(span: Element): PdfTextFont | undefined {
+	const codes = span.getAttribute('data-pdf-symbol')?.match(/[\da-f]{2}/giu);
+	return codes
+		? {
+				kind: 'standard',
+				baseFont: PDF_SYMBOL_FONT,
+				encoded: codes.map((code) => String.fromCharCode(Number.parseInt(code, 16))).join(''),
+			}
+		: undefined;
 }
 
 const MAX_RUNS = 100_000;
@@ -209,7 +226,8 @@ function drawRow(
 		const family = familyOf(inherited(span, 'font-family') ?? '');
 		const bold = weight === 'bold' || number(weight) >= 600;
 		const italic = (inherited(span, 'font-style') ?? '') === 'italic';
-		const font = resolvePdfTextFont(raw, family, bold, italic, fonts);
+		const symbols = symbolFont(span);
+		const font = symbols ?? resolvePdfTextFont(raw, family, bold, italic, fonts);
 		if (!font) throw new PdfFallback('text outside the WinAnsi character set');
 		const letterSpacing = number(span.getAttribute('letter-spacing'));
 		const decoration = inherited(span, 'text-decoration') ?? '';
@@ -234,7 +252,9 @@ function drawRow(
 			span.getAttribute('lengthAdjust') === 'spacingAndGlyphs'
 				? number(span.getAttribute('textLength'), 0)
 				: 0;
-		const requestedScale = requestedWidth / glyphWidth;
+		const requestedScale = symbols
+			? number(span.getAttribute('data-pdf-symbol-scale'), 1)
+			: requestedWidth / glyphWidth;
 		const glyphScale = requestedScale >= 0.01 && requestedScale <= 100 ? requestedScale : 1;
 		const width = glyphWidth * glyphScale + letterSpacing * characters.length;
 		total += width;
@@ -255,6 +275,12 @@ function drawRow(
 			width,
 			glyphScale,
 			link: span.getAttribute('data-pdf-text-link'),
+			...(symbols && {
+				symbol: {
+					replacementText: [...raw].map((text, index) => ({ index, text })),
+					...(italic && { skew: OBLIQUE }),
+				},
+			}),
 		});
 	}
 	if (!runs.length) return;
@@ -348,6 +374,7 @@ function drawRow(
 				...(run.glyphScale * deviceScale !== 1 && { scale: run.glyphScale * deviceScale * 100 }),
 				...(run.kerning && { kerning: run.kerning }),
 				...(adjustments && { adjustments }),
+				...run.symbol,
 			},
 		});
 		page.restore();

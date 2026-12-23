@@ -18,6 +18,7 @@ import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
+import { drawPlacedLine } from '../converter/svg-placed-line';
 import type { SvgTextMeasurer } from '../converter/svg-text-lines';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { pptxPdfPictureKind } from './picture-mime';
@@ -85,48 +86,62 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				(element) => !element.hidden && matches(element),
 			),
 		);
-	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter, printFields, pictures] =
-		await Promise.all([
-			import('../converter'),
-			hasElement(usesStaticChart) ? import('../converter/static-chart') : undefined,
-			hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
-				? import('../converter/static-table-style')
-				: undefined,
-			layout === 'notes' ? import('./notes-pages') : undefined,
-			layout === 'notes' || (layout !== 'slides' && data.handoutMaster)
-				? import('./print-fields')
-				: undefined,
-			options.loadImage ||
-			selected.some((index) => {
-				const slide = data.slides[index]!;
-				return (
-					slide.backgroundImage?.startsWith('blob:') ||
-					(slide.backgroundImage?.startsWith('data:') &&
-						slide.backgroundImageProperties?.imageEffects !== undefined) ||
-					slide.backgroundImageProperties?.tileScaleX !== undefined ||
-					slide.backgroundImageProperties?.tileScaleY !== undefined
-				);
-			}) ||
-			hasElement(
-				(element) =>
-					(element.type === 'image' || element.type === 'picture') &&
-					Boolean(
-						pptxPdfPictureKind(element.imageData) === 'legacy' ||
-						(element.imageEffects &&
-							(Number.isFinite(element.imageEffects.biLevel) ||
-								element.imageEffects.grayscale ||
-								element.imageEffects.lum ||
-								element.imageEffects.brightness ||
-								element.imageEffects.contrast ||
-								element.imageEffects.saturation ||
-								element.imageEffects.duotone ||
-								element.imageEffects.clrChange ||
-								element.imageEffects.colorWash)),
-					),
-			)
-				? import('./pictures')
-				: undefined,
-		]);
+	const [
+		{ SvgExporter },
+		chartPainter,
+		tableStyler,
+		notesPainter,
+		printFields,
+		pictures,
+		equations,
+	] = await Promise.all([
+		import('../converter'),
+		hasElement(usesStaticChart) ? import('../converter/static-chart') : undefined,
+		hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
+			? import('../converter/static-table-style')
+			: undefined,
+		layout === 'notes' ? import('./notes-pages') : undefined,
+		layout === 'notes' || (layout !== 'slides' && data.handoutMaster)
+			? import('./print-fields')
+			: undefined,
+		options.loadImage ||
+		selected.some((index) => {
+			const slide = data.slides[index]!;
+			return (
+				slide.backgroundImage?.startsWith('blob:') ||
+				(slide.backgroundImage?.startsWith('data:') &&
+					slide.backgroundImageProperties?.imageEffects !== undefined) ||
+				slide.backgroundImageProperties?.tileScaleX !== undefined ||
+				slide.backgroundImageProperties?.tileScaleY !== undefined
+			);
+		}) ||
+		hasElement(
+			(element) =>
+				(element.type === 'image' || element.type === 'picture') &&
+				Boolean(
+					pptxPdfPictureKind(element.imageData) === 'legacy' ||
+					(element.imageEffects &&
+						(Number.isFinite(element.imageEffects.biLevel) ||
+							element.imageEffects.grayscale ||
+							element.imageEffects.lum ||
+							element.imageEffects.brightness ||
+							element.imageEffects.contrast ||
+							element.imageEffects.saturation ||
+							element.imageEffects.duotone ||
+							element.imageEffects.clrChange ||
+							element.imageEffects.colorWash)),
+				),
+		)
+			? import('./pictures')
+			: undefined,
+		hasElement(
+			(element) =>
+				'textSegments' in element &&
+				Boolean(element.textSegments?.some(({ equationXml }) => equationXml !== undefined)),
+		)
+			? import('./equations')
+			: undefined,
+	]);
 	const fonts = staticPdfFonts(options);
 	const substituteTextWidth = (text: string, style: Parameters<SvgTextMeasurer>[1]) => {
 		if (fonts.prefers(style.family) || style.italic) return undefined;
@@ -151,6 +166,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			...(options.fonts?.length && { fontFiles: options.fonts.map(({ data }) => data) }),
 			drawings: metafileDrawings,
 		},
+	);
+	const equation = equations?.pdfEquationPainter(fonts, () =>
+		notes.add('An equation is written as text: no font has all of its characters.'),
 	);
 	const now = options.now ?? new Date();
 	const reportOmitted = (kind: string, reason: string, index: number) => {
@@ -209,6 +227,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					},
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
+					placedLine: drawPlacedLine,
+					...(equation && { equation }),
 					textPaths: false,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
 					fieldText: (segment) =>

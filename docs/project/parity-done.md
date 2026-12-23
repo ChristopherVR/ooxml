@@ -4257,6 +4257,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       shared DOM helpers leave any other paint out (`render/svg-paint.test.ts`,
       `color/css-paint.test.ts`).
 
+- [x] **P1** Equations are drawn in the headless PDF as text and lines that can be searched and
+      copied, in the supplied fonts or the standard Times and Symbol fonts
+      (`pdf-export/equations.ts`); before, it wrote `[Equation]`. Text highlights are painted there
+      too (`pdf-export/equations.test.ts`). The look was not compared with a PDF from PowerPoint.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

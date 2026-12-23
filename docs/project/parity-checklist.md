@@ -1840,8 +1840,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drawn inside the click, without table styles, field values and chart axes;
       `openPendingPrint` lifts that. The older per-slide file
       functions (`exportSlideToSvg` and the like) still know only the slide, and a file from them
-      names the `blob:` addresses of its pictures. None of this was compared with PowerPoint. Equations are drawn in SVG only: the headless
-      PDF writes their stand-in text. The editor keeps its own copies of the table style borders and
+      names the `blob:` addresses of its pictures. None of this was compared with PowerPoint. In the
+      headless PDF, an equation with a character that neither a supplied font nor the standard
+      Times and Symbol fonts have (script and double-struck letters, for example) is still written
+      as its stand-in text. The editor keeps its own copies of the table style borders and
       line end sizes. In a right-to-left table all three (editor, SVG and PDF) put `a:lnL` on the
       physical left of a cell and mirror the `left` and `right` lines of the table style, which was
       not compared with PowerPoint. Stretched slide picture backgrounds honour `a:srcRect` and
