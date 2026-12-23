@@ -56,6 +56,7 @@ import {
 	type MediaValueIssue,
 	parseInbound,
 } from './collaboration-media-values';
+import { isPlainValue } from './collaboration-plain-value';
 import {
 	droppedEditWarning,
 	type RemoteValueRejection,
@@ -505,8 +506,10 @@ export function readElementFromYMap(
 			} catch {
 				/* skip */
 			}
-		} else {
+		} else if (key !== '__proto__' && isPlainValue(value)) {
 			element[key] = value;
+		} else if (SCALAR_ELEMENT_KEYS.has(key)) {
+			issues.push({ field: key, reason: 'invalid' });
 		}
 	});
 	// A table whose replacement has yet to arrive: `edits` still knows the one before.
@@ -686,7 +689,9 @@ export function readSlideFromYMap(
 	const lostOn: [elementId: string | undefined, note: string][] = [];
 	for (const key of SCALAR_SLIDE_KEYS) {
 		const v = ymap.get(key);
-		if (v !== undefined) {
+		if (!isPlainValue(v)) {
+			slideIssues.push({ field: key, reason: 'invalid' });
+		} else if (v !== undefined) {
 			slide[key] = v;
 		}
 	}

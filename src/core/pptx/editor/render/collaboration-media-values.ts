@@ -102,7 +102,7 @@ export function mapInboundText(
 	const result: Record<string, unknown> = {};
 	for (const [field, item] of Object.entries(value)) {
 		const mapped = mapInboundText(media, item, issues, field);
-		if (mapped !== undefined) {
+		if (mapped !== undefined && field !== '__proto__') {
 			result[field] = mapped;
 			if (
 				typeof item === 'string' &&

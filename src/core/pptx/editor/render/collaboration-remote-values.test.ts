@@ -40,6 +40,17 @@ const ole = (fields: Record<string, unknown>): Record<string, unknown> => ({
 	...fields,
 });
 
+const cell = (style: Record<string, unknown>) => ({ text: 'x', style });
+const table = (...styles: Record<string, unknown>[]) => ({
+	...ole({}),
+	id: 't',
+	type: 'table',
+	tableData: {
+		columnWidths: styles.map(() => 1),
+		rows: [{ height: 10, cells: styles.map(cell) }],
+	},
+});
+
 const rejections = (slide: PptxSlide | undefined) =>
 	(slide?.warnings ?? []).filter((warning) => warning.code === REMOTE_VALUE_REJECTED);
 
@@ -168,16 +179,6 @@ describe('remote values at the collaboration boundary', () => {
 describe('remote values inside tables, fills and text', () => {
 	const ADDED = 'data:image/png;base64,AAAA"), url("https://example.test/b.png';
 	const PNG = 'data:image/png;base64,AAAA';
-	const cell = (style: Record<string, unknown>) => ({ text: 'x', style });
-	const table = (...styles: Record<string, unknown>[]) => ({
-		...ole({}),
-		id: 't',
-		type: 'table',
-		tableData: {
-			columnWidths: styles.map(() => 1),
-			rows: [{ height: 10, cells: styles.map(cell) }],
-		},
-	});
 	const cellStyles = (slide: PptxSlide | undefined) => {
 		const element = slide?.elements[0] as unknown as {
 			tableData: { rows: { cells: { style: Record<string, unknown> }[] }[] };
@@ -242,6 +243,69 @@ describe('remote values inside tables, fills and text', () => {
 		expect(read?.backgroundGradient).toBeUndefined();
 		expect(read?.backgroundColor).toBe('#112233');
 		expect(rejections(read)).toHaveLength(1);
+	});
+});
+
+describe('remote values that are not plain data', () => {
+	const shape = {
+		...ole({}),
+		id: 's',
+		type: 'shape',
+		name: 'Logo',
+		textSegments: [{ text: 'kept', style: {} }],
+	};
+	/** What is read after a peer changed the shared map of the slide or of its first element. */
+	const readAfter = (
+		element: Record<string, unknown>,
+		change: (map: Y.Map<unknown>, slide: Y.Map<unknown>) => void,
+	) => {
+		const { doc } = receive([slideWith(element)]);
+		const slide = doc.getArray<Y.Map<unknown>>('pptx:slides').get(0);
+		change((slide.get('elements') as Y.Array<Y.Map<unknown>>).get(0), slide);
+		const [read] = readSlidesFromYDoc(asDoc(doc));
+		return { slide: read, element: read?.elements[0] as unknown as Record<string, unknown> };
+	};
+
+	it('leaves out a shared type and bytes, and keeps the shape and its text', () => {
+		const { slide, element } = readAfter(shape, (map, slideMap) => {
+			const inner = new Y.Map<unknown>();
+			inner.set('list', new Y.Array());
+			map.set('altText', inner);
+			map.set('pathData', new Uint8Array(8));
+			map.set('fromLater', new Y.Text('x'));
+			slideMap.set('backgroundColor', new Y.Map());
+		});
+		expect(element.name).toBe('Logo');
+		expect(element.textSegments).toEqual([{ text: 'kept', style: {} }]);
+		for (const field of ['altText', 'pathData', 'fromLater']) {
+			expect(element).not.toHaveProperty(field);
+		}
+		expect(slide?.backgroundColor).toBeUndefined();
+		// A field this version does not know is not reported: a later version may read it.
+		expect(rejections(slide).map((warning) => warning.elementId)).toEqual([undefined, 's', 's']);
+	});
+
+	it('keeps lists and records that are plain data', () => {
+		const inkPaths = ['M0 0', 'M1 1'];
+		const { slide, element } = readAfter({ ...shape, inkPaths }, (map) =>
+			map.set('fromLater', { name: 'a.xlsx', list: [1, null, true] }),
+		);
+		expect(element.inkPaths).toEqual(inkPaths);
+		expect(element.fromLater).toEqual({ name: 'a.xlsx', list: [1, null, true] });
+		expect(rejections(slide)).toEqual([]);
+	});
+
+	it('never lets a key change what a value inherits', () => {
+		const { element } = readAfter(table({}), (map) => {
+			map.set('__proto__', { opacity: 0.5 });
+			map.set('_td', '{"rows":[],"__proto__":{"columnWidths":[1]}}');
+		});
+		expect(element.opacity).toBeUndefined();
+		expect(Object.getPrototypeOf(element)).toBe(Object.prototype);
+		const data = element.tableData as Record<string, unknown>;
+		expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
+		expect(Object.keys(data)).toEqual(['rows']);
+		expect(data.columnWidths).toBeUndefined();
 	});
 });
 

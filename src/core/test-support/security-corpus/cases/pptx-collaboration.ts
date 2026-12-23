@@ -435,6 +435,31 @@ export const cases: readonly SecurityCase[] = [
 		expected: { fillMode: 'image', backgroundColor: '#112233' },
 	},
 	{
+		name: 'a shared type in place of a plain value is left out without being followed',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const doc = new Y.Doc();
+			const room = doc as unknown as YDocLike;
+			const elements = [{ ...box, id: 's1', type: 'shape', name: 'Logo' }];
+			const slide = { id: 's', rId: 'rId2', slideNumber: 1, elements } as unknown as PptxSlide;
+			writeSlidesToYDoc([slide], room, factories);
+			const shared = doc.getArray<Y.Map<unknown>>(YDOC_SLIDES_KEY).get(0);
+			const [shape] = (shared.get('elements') as Y.Array<Y.Map<unknown>>).toArray();
+			const inner = new Y.Map<unknown>();
+			shape!.set('altText', inner);
+			for (let index = 0; index < 200; index++) inner.set(`k${index}`, new Y.Map());
+			const [read] = readSlidesFromYDoc(room);
+			const element = read?.elements[0] as unknown as Record<string, unknown>;
+			return {
+				name: element.name,
+				altText: element.altText ?? null,
+				// The model has to be one that can be written as text, for undo and autosave.
+				isPlain: JSON.stringify(read).length < 2_000,
+			};
+		},
+		expected: { name: 'Logo', altText: null, isPlain: true },
+	},
+	{
 		name: 'a value a peer spoils and takes out again leaves the deck readable',
 		limits: { ms: 2_000, heapMb: 160 },
 		run() {
