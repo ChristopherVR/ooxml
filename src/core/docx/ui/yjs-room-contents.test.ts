@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+import { wordRoomContents, wordRoomHasAll, wordRoomStarted } from './yjs-room-contents';
+
+const roomWith = (update?: Uint8Array) => {
+	const doc = new Y.Doc();
+	if (update) Y.applyUpdate(doc, update);
+	return { doc };
+};
+const write = ({ doc }: { doc: Y.Doc }, text: string) => doc.getText('text').insert(0, text);
+
+describe('whether a room has what a document had', () => {
+	it('is so once everything reached it, whatever others do to it then', () => {
+		const mine = roomWith();
+		write(mine, 'one');
+		const later = roomWith(Y.encodeStateAsUpdate(mine.doc));
+		write(mine, 'two');
+		const contents = wordRoomContents(mine);
+		expect(wordRoomHasAll(later, contents)).toBe(false);
+		Y.applyUpdate(later.doc, Y.encodeStateAsUpdate(mine.doc));
+		later.doc.getText('text').delete(0, 6);
+		write(later, 'three');
+		expect(wordRoomHasAll(later, contents)).toBe(true);
+	});
+
+	it('is not so in another room, also one of the same name with the same text', () => {
+		const [mine, other] = [roomWith(), roomWith()];
+		for (const room of [mine, other]) write(room, 'one');
+		expect(wordRoomHasAll(other, wordRoomContents(mine))).toBe(false);
+		expect(wordRoomHasAll(other, wordRoomContents(roomWith()))).toBe(true);
+	});
+});
+
+it('says whether somebody put a document in a room', () => {
+	const room = roomWith();
+	expect(wordRoomStarted(room)).toBe(false);
+	room.doc.getMap('docx:identity').set('documentId', 'x');
+	expect(wordRoomStarted(room)).toBe(true);
+});

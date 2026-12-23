@@ -11,6 +11,8 @@ import {
 	ownMarkup,
 	refreshWordYjsPresence,
 	withOwnMarkup,
+	wordRoomContents,
+	wordRoomStarted,
 	WordYjsCollaboration,
 } from 'ooxml-core/docx/ui';
 import {
@@ -22,6 +24,7 @@ import {
 } from 'ooxml-core/docx/shared-lists';
 import { EditorPresence } from './editor-presence';
 import { clearLeftOut, reportLeftOut } from './left-out-notice';
+import { reportReplacedChanges } from './replaced-changes';
 import * as sharedBody from './shared-body';
 import { installRoomLists, sharedListsPlugin } from './shared-list-definitions';
 import { SharedDrawings } from './shared-save';
@@ -39,6 +42,7 @@ export const docxCollaborationStack = {
 	ownMarkup,
 	refreshWordYjsPresence,
 	reportLeftOut,
+	reportReplacedChanges,
 	sharedBody,
 	sharedListsPlugin,
 	SharedDrawings,
@@ -47,6 +51,8 @@ export const docxCollaborationStack = {
 	withOwnMarkup,
 	withRoomNumbers,
 	withSavedNumbers,
+	wordRoomContents,
+	wordRoomStarted,
 	yjsPresence,
 };
 

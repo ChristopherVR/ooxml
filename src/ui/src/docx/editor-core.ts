@@ -10,7 +10,7 @@ import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
 import type { WordFieldFileSource } from './included-files';
 import type { signature } from 'ooxml-core/opc';
-import type { DocxDecoration, DocxFieldShading } from 'ooxml-core/docx/ui';
+import type { DocxDecoration, DocxFieldShading, WordRoomContents } from 'ooxml-core/docx/ui';
 type PackageSigner = signature.PackageSigner;
 import { bodyImageNodeViews } from './body-image-node-views';
 import { WORD_DESIGN_DEFAULT, type WordDesignPreferences } from './design-preferences';
@@ -169,6 +169,14 @@ export class EditorCore {
 	openedFile = 0;
 	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
 	revision = 0;
+	/**
+	 * The document as it last was somewhere else too: as it was opened, or in the `room` that was
+	 * left. Undefined for one that is only here, such as a recovered copy.
+	 */
+	kept: { revision: number; model: DocumentModel; room?: WordRoomContents } | undefined = {
+		revision: 0,
+		model: this.model,
+	};
 	loading = false;
 	mailings?: MailingsController;
 	mailMergeDataSource?: MailMergeDataSource | undefined;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	CHANGES_REPLACED_MESSAGE,
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
 	LIST_NOT_RECEIVED_MESSAGE,
@@ -16,6 +17,7 @@ const english = [
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
 	LIST_NOT_RECEIVED_MESSAGE,
+	CHANGES_REPLACED_MESSAGE,
 ];
 
 describe('collabStrings', () => {

@@ -18,6 +18,7 @@ import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import type { WordYjsOptions } from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
+import type { EditorState } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
 import { renderDocument } from './editor-render';
 import { emit } from './events';
@@ -243,26 +244,43 @@ export class DocxRoom {
 /**
  * Binds the open document to a synchronized session (the body of `startYjsCollaboration`). When
  * anything throws, the editor has the document it had before, with its undo history. The room is
- * still empty then, or has all of the document: who tries again starts it or joins it.
+ * still empty then, or has all of the document: who tries again starts it or joins it. Who joins a
+ * room with changes that are not in it is told at once.
  */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
-	const { loadGeneration, fileGeneration } = core;
+	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
+	const { loadGeneration, fileGeneration, revision } = core;
+	const { state } = core.view;
+	const before = { doc: state.doc, comments: core.model.comments, revision };
 	const presence = session.awareness.getLocalState();
+	const stack = docxCollaborationStack();
+	const started = stack.wordRoomStarted(session);
 	try {
-		bindRoom(core, session, options);
+		bindRoom(core, state, session, options);
 	} catch (error) {
 		// Whatever was open or on its way for the document goes on with it, and nobody sees a guest.
 		Object.assign(core, { loadGeneration, fileGeneration });
 		session.awareness.setLocalState(presence);
+		if (!started && stack.wordRoomStarted(session)) keepInRoom(core, session);
 		throw error;
 	}
+	if (!core.collab.yjs!.created) stack.reportReplacedChanges(core, before);
 }
 
-function bindRoom(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
-	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
+/** Notes that the room has the document as it is here, for when somebody joins one with it. */
+function keepInRoom(core: EditorCore, session: CollabSession): void {
+	const room = docxCollaborationStack().wordRoomContents(session);
+	core.kept = { revision: core.revision, model: { ...core.model }, room };
+}
+
+function bindRoom(
+	core: EditorCore,
+	state: EditorState,
+	session: CollabSession,
+	options: WordYjsOptions,
+): void {
 	const stack = docxCollaborationStack();
 	const { fileLists, model: before } = core;
-	const { state } = core.view;
 	// Also as the room will give it back: a model read from the editor can write a drawing otherwise.
 	const model = docToModel(state.doc, before);
 	const comments = options.initialComments ?? before.comments ?? [];
@@ -320,6 +338,7 @@ export function leaveYjs(core: EditorCore): void {
 				// Reported above.
 			}
 		}
+		keepInRoom(core, yjs.session);
 	}
 	core.collab.stop();
 	core.detachedState = undefined;

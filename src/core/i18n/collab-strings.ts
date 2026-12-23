@@ -6,6 +6,7 @@
  * dictionary and translates the message it was given.
  */
 import {
+	CHANGES_REPLACED_MESSAGE,
 	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
 	LIST_NOT_RECEIVED_MESSAGE,
@@ -29,6 +30,7 @@ const en: CollabStrings = Object.fromEntries(
 		DRAWINGS_AS_TEXT_MESSAGE,
 		LIST_NOT_SHARED_MESSAGE,
 		LIST_NOT_RECEIVED_MESSAGE,
+		CHANGES_REPLACED_MESSAGE,
 	].map((text) => [text, text]),
 );
 
@@ -49,6 +51,8 @@ const fr: CollabStrings = {
 		'Une liste que vous avez créée ne peut pas être partagée, car ce document contient trop de listes ou la liste est trop volumineuse. Les autres personnes voient ses éléments sans puces ni numéros.',
 	[LIST_NOT_RECEIVED_MESSAGE]:
 		"Certains paragraphes sont dans une liste qui n'a pas pu être partagée. Ils n'ont ni puces ni numéros ici, ni dans un fichier que vous enregistrez.",
+	[CHANGES_REPLACED_MESSAGE]:
+		"Le document partagé a remplacé celui que vous aviez ouvert. Les modifications faites avant de le rejoindre n'y sont pas.",
 };
 
 const de: CollabStrings = {
@@ -68,6 +72,8 @@ const de: CollabStrings = {
 		'Eine von Ihnen erstellte Liste kann nicht freigegeben werden, weil dieses Dokument zu viele Listen enthält oder die Liste zu groß ist. Andere sehen ihre Einträge ohne Aufzählungszeichen und Nummern.',
 	[LIST_NOT_RECEIVED_MESSAGE]:
 		'Einige Absätze gehören zu einer Liste, die nicht freigegeben werden konnte. Sie haben hier und in einer von Ihnen gespeicherten Datei keine Aufzählungszeichen oder Nummern.',
+	[CHANGES_REPLACED_MESSAGE]:
+		'Das freigegebene Dokument hat das Dokument ersetzt, das Sie geöffnet hatten. Änderungen, die Sie vor dem Beitritt vorgenommen haben, sind nicht darin enthalten.',
 };
 
 const es: CollabStrings = {
@@ -87,6 +93,8 @@ const es: CollabStrings = {
 		'No se puede compartir una lista que ha creado, porque este documento tiene demasiadas listas o la lista es demasiado grande. Las demás personas ven sus elementos sin viñetas ni números.',
 	[LIST_NOT_RECEIVED_MESSAGE]:
 		'Algunos párrafos están en una lista que no se pudo compartir. No tienen viñetas ni números aquí, ni en un archivo que guarde.',
+	[CHANGES_REPLACED_MESSAGE]:
+		'El documento compartido ha reemplazado al que tenía abierto. Los cambios que hizo antes de unirse no están en él.',
 };
 
 const zh: CollabStrings = {
@@ -100,6 +108,7 @@ const zh: CollabStrings = {
 		'你创建的一个列表无法共享，因为此文档的列表过多或该列表过大。其他人看到的列表项没有项目符号或编号。',
 	[LIST_NOT_RECEIVED_MESSAGE]:
 		'某些段落所在的列表无法共享。它们在此处以及你保存的文件中都没有项目符号或编号。',
+	[CHANGES_REPLACED_MESSAGE]: '共享文档已替换你打开的文档。你在加入之前所做的更改不在其中。',
 };
 
 const ja: CollabStrings = {
@@ -119,6 +128,8 @@ const ja: CollabStrings = {
 		'作成したリストを共有できません。このドキュメントのリストが多すぎるか、リストが大きすぎます。他のユーザーには、行頭文字や番号のない項目として表示されます。',
 	[LIST_NOT_RECEIVED_MESSAGE]:
 		'一部の段落は、共有できなかったリストに含まれています。ここでも、保存するファイルでも、行頭文字や番号は付きません。',
+	[CHANGES_REPLACED_MESSAGE]:
+		'開いていたドキュメントは、共有ドキュメントに置き換えられました。参加する前に行った変更は含まれていません。',
 };
 
 const ko: CollabStrings = {
@@ -138,6 +149,8 @@ const ko: CollabStrings = {
 		'만든 목록을 공유할 수 없습니다. 이 문서에 목록이 너무 많거나 목록이 너무 큽니다. 다른 사용자에게는 글머리 기호나 번호 없이 항목이 표시됩니다.',
 	[LIST_NOT_RECEIVED_MESSAGE]:
 		'일부 단락이 공유할 수 없는 목록에 있습니다. 여기와 저장하는 파일에서 글머리 기호나 번호가 없습니다.',
+	[CHANGES_REPLACED_MESSAGE]:
+		'열려 있던 문서가 공유 문서로 바뀌었습니다. 참가하기 전에 변경한 내용은 들어 있지 않습니다.',
 };
 
 /** The shared collaboration strings of each display locale. */

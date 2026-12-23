@@ -618,6 +618,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (restoring) {
 			core.shell.chrome?.setSaveState('dirty');
 			core.notifyChange();
+			core.kept = undefined;
 		}
 	}
 
@@ -719,6 +720,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.loaded = session;
 		// The editor puts new parts in the model, not in the parts it has: a copy stays as it was opened.
 		core.fileLists = { ...model };
+		core.kept = { revision: core.revision, model: { ...model } };
 		core.model = model;
 		if (core.collab.ownMarkup) docxCollaborationStack().clearLeftOut(this);
 		core.collab.ownMarkup = undefined;

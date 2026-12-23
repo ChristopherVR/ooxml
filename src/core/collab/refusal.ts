@@ -69,6 +69,13 @@ export const LIST_NOT_RECEIVED_MESSAGE =
 	'Some paragraphs are in a list that could not be shared. They have no bullets or numbers here, or in a file you save.';
 
 /**
+ * The English message shown when the document of a room took the place of one with changes that are
+ * not in it; its translation key.
+ */
+export const CHANGES_REPLACED_MESSAGE =
+	'The shared document has replaced the one you had open. Changes you made before joining are not in it.';
+
+/**
  * Whether `error` is an {@link UpdateRefusedError}, also one made by another copy of this package
  * (a host's own session), which `instanceof` would miss.
  */
