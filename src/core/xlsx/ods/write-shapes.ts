@@ -3,7 +3,7 @@
 // not. Every other shape is reported as lost.
 import { resolveThemeFillStyle, resolveThemeLineStyle } from '../../drawingml/format-scheme';
 import type { DrawingColor, DrawingFill } from '../../drawingml/types';
-import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
+import { EMU_PER_PIXEL } from '../../units/constants';
 import { MIN_TWO_CELL_PIXELS } from '../layout/anchors';
 import { shapeResolvedColor } from '../layout/shape-color';
 import { turnedBox } from '../layout/turned-box';
@@ -13,7 +13,7 @@ import type { ShapeNode } from '../model-shapes';
 import { officeFormatScheme } from '../office-format-scheme';
 import { elbowPath, elbowSegments } from './connectors';
 import { esc } from './odf';
-import { normalTurn, turnPoint, type OdsBox } from './transform';
+import { emuPoints as pt, normalTurn, placeXml, turnPoint, type OdsBox } from './transform';
 import { inline } from './write-text';
 
 const LINES = new Set(['line', 'straightConnector1']);
@@ -67,8 +67,6 @@ export function shapeBox({ geometry, rotation, frame }: ShapeNode, anchor: OdsBo
 	return { x, y, w, h };
 }
 
-const pt = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
-
 /** An elbow connector's path in hundredths of a millimetre, in a view box where they are places. */
 function pathXml(corners: readonly { x: number; y: number }[]): string {
 	const unit = (emu: number) => Math.round(emu / 360);
@@ -114,13 +112,7 @@ export class ShapeWriter {
 			const path = elbow ? pathXml(corners) : '';
 			return `<draw:connector${head} draw:type="${elbow ? 'standard' : 'line'}"${ends}${path}>${desc}</draw:connector>`;
 		}
-		const size = ` svg:width="${pt(w)}" svg:height="${pt(h)}"`;
-		// Turned about the box's corner at the origin (counterclockwise), then moved to its place.
-		const corner = turnPoint(box, turn, { x, y });
-		const radians = Number(((-turn * Math.PI) / 180).toFixed(9));
-		const at = turn
-			? `${head}${size} draw:transform="rotate(${radians}) translate(${pt(corner.x)} ${pt(corner.y)})"`
-			: `${head} svg:x="${pt(x)}" svg:y="${pt(y)}"${size}`;
+		const at = head + placeXml(box, turn);
 		const text = shape.text?.text ?? '';
 		const body = text ? this.text(shape, theme, loss) : '';
 		if (text && sourceXml && KEPT_TEXT.test(sourceXml)) loss.add(TEXT_FORMATTING);
@@ -242,6 +234,11 @@ export class ShapeWriter {
 				? ` draw:stroke="solid" svg:stroke-color="${stroke.hex}" svg:stroke-width="${pt(line.widthEmu ?? 12_700)}"${stroke.alpha < 1 ? ` svg:stroke-opacity="${percent(stroke.alpha)}"` : ''}`
 				: ' draw:stroke="none"') +
 			(anchor && !isLine(shape.geometry) ? ` draw:textarea-vertical-align="${anchor}"` : '');
+		return this.graphic(props);
+	}
+
+	/** The graphic style that holds `props`. */
+	graphic(props: string): string {
 		let name = this.styles.get(props);
 		if (!name) this.styles.set(props, (name = `gr${this.styles.size + 1}`));
 		return name;

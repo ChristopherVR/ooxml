@@ -22,11 +22,14 @@ import { isWorkbookTooLargeError, parseReadOnlyDataXml } from '../read/limits';
 import { readChart } from './read-chart';
 import { cellPictureInfo } from '../rich-values';
 import { NS, attr, child, is, kids, lengthToPoints } from './odf';
+import { readPictureLook } from './picture-look';
 import { readTableRange } from './ranges';
 import { type OdsShape, readShape } from './shapes';
 import type { OdsStyleBook } from './styles-read';
+import { readTransform, transformBox, type OdsBox } from './transform';
 
 const maxBytes = RASTER_IMAGE_LIMITS.maxImageBytes;
+const APPROXIMATE = 'Some drawing effects or transforms may differ.';
 const missing = 'Some drawings, charts or pictures could not be imported.';
 interface Frame {
 	sheet: Worksheet;
@@ -153,10 +156,35 @@ export class PictureReader {
 		}
 		this.anchor(
 			item,
-			{ kind: 'image', contentType: info.mimeType, partName },
+			{
+				kind: 'image',
+				contentType: info.mimeType,
+				partName,
+				...readPictureLook(
+					this.styles.graphic(attr(item.frame, NS.draw, 'style-name')),
+					info,
+					bytes,
+					() => this.warn(APPROXIMATE),
+				),
+			},
 			info.pixelWidth,
 			info.pixelHeight,
 		);
+	}
+
+	/** A box in pixels after a `draw:transform`, or undefined when a picture cannot follow it. */
+	private turn(raw: string, { x, y, w, h }: OdsBox) {
+		const transform = readTransform(raw);
+		const scale = EMU_PER_PIXEL / EMU_PER_POINT;
+		const placed =
+			transform &&
+			transformBox(transform, { x: x * scale, y: y * scale, w: w * scale, h: h * scale });
+		if (!placed) return undefined;
+		const { box } = placed;
+		return {
+			...placed,
+			box: { x: box.x / scale, y: box.y / scale, w: box.w / scale, h: box.h / scale },
+		};
 	}
 
 	private anchor(
@@ -175,23 +203,43 @@ export class PictureReader {
 				: fallback;
 		};
 		const pixels = (pt: number) => (pt * EMU_PER_POINT) / EMU_PER_PIXEL;
-		const x = shape ? pixels(shape.box.x) : length(NS.svg, 'x');
-		const y = shape ? pixels(shape.box.y) : length(NS.svg, 'y');
 		// A straight line may have no width or height.
-		const w = shape ? pixels(shape.box.w) : Math.max(1, length(NS.svg, 'width', width));
-		const h = shape ? pixels(shape.box.h) : Math.max(1, length(NS.svg, 'height', height));
+		let box = shape
+			? {
+					x: pixels(shape.box.x),
+					y: pixels(shape.box.y),
+					w: pixels(shape.box.w),
+					h: pixels(shape.box.h),
+				}
+			: {
+					x: length(NS.svg, 'x'),
+					y: length(NS.svg, 'y'),
+					w: Math.max(1, length(NS.svg, 'width', width)),
+					h: Math.max(1, length(NS.svg, 'height', height)),
+				};
+		const raw = shape ? undefined : attr(frame, NS.draw, 'transform');
+		const placed = raw && content.kind === 'image' ? this.turn(raw, box) : undefined;
+		if (placed && content.kind === 'image') {
+			box = placed.box;
+			if (placed.rotation) content.rotation = placed.rotation;
+			if (placed.flipV) {
+				if (content.flipV) delete content.flipV;
+				else content.flipV = true;
+			}
+		}
+		const { x, y, w, h } = box;
 		let anchor: DrawingAnchor;
 		const grid = () => {
 			let found = this.metrics.get(sheet);
 			if (!found) this.metrics.set(sheet, (found = createGridMetrics(sheet, { zoom: 100 })));
 			return found;
 		};
-		if (at && shape?.turned) {
-			// The box of a turned shape can start before the cell that holds the shape.
+		if (at && (shape?.turned || placed)) {
+			// The box of a turned drawing can start before the cell that holds it.
 			const cell = { ...at, colOffset: 0, rowOffset: 0 };
 			const origin = anchorToPixelBox(sheet, { from: cell }, grid());
-			const box = { x: origin.x + x, y: origin.y + y, w, h };
-			anchor = turnedBoxToAnchor(sheet, box, shape.node.rotation, grid());
+			const on = { x: origin.x + x, y: origin.y + y, w, h };
+			anchor = turnedBoxToAnchor(sheet, on, shape?.node.rotation, grid());
 		} else if (at) {
 			const from = {
 				...at,
@@ -222,8 +270,9 @@ export class PictureReader {
 		const description = child(frame, NS.svg, 'desc')?.textContent;
 		if (name) drawing.name = name;
 		if (description) drawing.description = description;
-		if (attr(frame, NS.draw, 'transform') || attr(frame, NS.draw, 'style-name'))
-			this.warn('Some drawing effects or transforms may differ.');
+		// The style of a picture has been read (`readPictureLook`).
+		if ((raw && !placed) || (drawing.kind === 'chart' && attr(frame, NS.draw, 'style-name')))
+			this.warn(APPROXIMATE);
 		sheet.drawings.push(drawing);
 	}
 }

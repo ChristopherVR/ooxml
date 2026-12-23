@@ -2,6 +2,7 @@
 // order they are written. ODF 1.4 gives the angle of `rotate` in radians, as applications write it
 // (1.2 and 1.3 said degrees). The standard does not say which way it turns; applications turn
 // counterclockwise, and so does this.
+import { EMU_PER_POINT } from '../../units/constants';
 import { lengthToPoints } from './odf';
 
 /** x' = a x + c y + e, y' = b x + d y + f, in points with y running down. */
@@ -115,4 +116,18 @@ export function turnPoint(
 	const [cx, cy] = [x + w / 2, y + h / 2];
 	const [dx, dy] = [point.x - cx, point.y - cy];
 	return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+}
+
+/** A length in EMU as written: in points. */
+export const emuPoints = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
+
+/** The attributes that place a box, in EMU, turned `degrees` clockwise about its centre. */
+export function placeXml(box: OdsBox, degrees = 0): string {
+	const turn = normalTurn(degrees);
+	const size = ` svg:width="${emuPoints(box.w)}" svg:height="${emuPoints(box.h)}"`;
+	if (!turn) return ` svg:x="${emuPoints(box.x)}" svg:y="${emuPoints(box.y)}"${size}`;
+	// Turned about the box's corner at the origin (counterclockwise), then moved to its place.
+	const corner = turnPoint(box, turn, box);
+	const radians = Number(((-turn * Math.PI) / 180).toFixed(9));
+	return `${size} draw:transform="rotate(${radians}) translate(${emuPoints(corner.x)} ${emuPoints(corner.y)})"`;
 }
