@@ -1812,8 +1812,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ...) are baked
       into the picture when the deck loads, for a picture the slide, layout or master sets itself
       (`p:bgPr`) and a theme picture reached through `p:bgRef` alike, so every binding and the PDF
-      draw it recoloured and a save writes the original picture and effects. Still drawn
-      recoloured only by React: a picture the part sets itself that is not a PNG or JPEG, or whose
+      draw it recoloured and a save writes the original picture and effects. PNG, JPEG, GIF, BMP
+      and TIFF pictures are; a recoloured animated GIF stands still on its first frame. Still drawn
+      recoloured only by React: a picture the part sets itself in another format, or whose
       effects include one that cannot be baked (an artistic effect, for one); such a theme
       picture paints the flat `bgRef` colour everywhere.
 
