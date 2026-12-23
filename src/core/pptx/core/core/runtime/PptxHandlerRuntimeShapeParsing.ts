@@ -384,6 +384,33 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// "Mark as decorative" (`adec:decorative` on `p:cNvPr/a:extLst`).
 			const isDecorative = isCNvPrMarkedDecorative(cNvPrForActions);
 
+			// text: A shape with no `p:txBody` at all (own or inherited) - a bare
+			// decorative rectangle, say - has no textual capability, and
+			// `text` must stay `undefined` to say so. `text` was unconditionally
+			// initialized to `''` above and only ever reassigned when a txBody
+			// WAS found, so a bare shape's `''` was indistinguishable from an
+			// authored-but-empty text box; the save writer's
+			// `typeof el.text === 'string'` check then created a brand-new empty
+			// `<p:txBody/>` on that shape's `rawXml` the moment it was rewritten
+			// (any edit on a slide master/layout element rewrites its whole
+			// shape node), which real PowerPoint never authors on a shape with
+			// no text.
+			//
+			// textStyle: A text-less shape (only an empty `a:endParaRPr`, or no `a:p` at
+			// all) still has its own `a:bodyPr`: PowerPoint applies the
+			// vertical anchor, insets and autofit of an EMPTY text box just
+			// as it would a filled one (COM-verified: dropping `anchor="ctr"`
+			// here re-opens the file with the box top-anchored instead of
+			// middle-anchored). Keep `textStyle` whenever the cascade
+			// resolved any such property, even with no text, so the save
+			// path's edit-diff (see element-body-properties.ts) has
+			// something to compare against instead of writing nothing.
+			//
+			// textSegments: A body whose only paragraph is EMPTY still produces a segment:
+			// the zero-length carrier of its `a:endParaRPr` / `a:pPr`, which
+			// is what PowerPoint sizes and styles that blank line from.
+			// Gating on `hasText` alone threw it away and the writer rebuilt
+			// the paragraph as a bare `<a:endParaRPr lang="en-US"/>` stub.
 			const commonProps = {
 				id,
 				name: elementName || undefined,
@@ -402,34 +429,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				yEmu,
 				widthEmu,
 				heightEmu,
-				// A shape with no `p:txBody` at all (own or inherited) - a bare
-				// decorative rectangle, say - has no textual capability, and
-				// `text` must stay `undefined` to say so. `text` was unconditionally
-				// initialized to `''` above and only ever reassigned when a txBody
-				// WAS found, so a bare shape's `''` was indistinguishable from an
-				// authored-but-empty text box; the save writer's
-				// `typeof el.text === 'string'` check then created a brand-new empty
-				// `<p:txBody/>` on that shape's `rawXml` the moment it was rewritten
-				// (any edit on a slide master/layout element rewrites its whole
-				// shape node), which real PowerPoint never authors on a shape with
-				// no text.
 				text: txBody !== undefined ? text : undefined,
-				// A text-less shape (only an empty `a:endParaRPr`, or no `a:p` at
-				// all) still has its own `a:bodyPr`: PowerPoint applies the
-				// vertical anchor, insets and autofit of an EMPTY text box just
-				// as it would a filled one (COM-verified: dropping `anchor="ctr"`
-				// here re-opens the file with the box top-anchored instead of
-				// middle-anchored). Keep `textStyle` whenever the cascade
-				// resolved any such property, even with no text, so the save
-				// path's edit-diff (see element-body-properties.ts) has
-				// something to compare against instead of writing nothing.
 				textStyle:
 					hasText || promptText || hasElementBodyProperties(textStyle) ? textStyle : undefined,
-				// A body whose only paragraph is EMPTY still produces a segment:
-				// the zero-length carrier of its `a:endParaRPr` / `a:pPr`, which
-				// is what PowerPoint sizes and styles that blank line from.
-				// Gating on `hasText` alone threw it away and the writer rebuilt
-				// the paragraph as a bare `<a:endParaRPr lang="en-US"/>` stub.
 				textSegments: hasText || textSegments.length > 0 ? textSegments : undefined,
 				paragraphIndents: hasText && paragraphIndents.length > 0 ? paragraphIndents : undefined,
 				promptText,

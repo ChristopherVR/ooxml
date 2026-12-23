@@ -202,28 +202,43 @@ export function resolveHierarchyOrientation<R>(
 	// composite shrink to compensate for). `std` mode (plain "Hierarchy"
 	// itself) keeps the existing, still-correct constants.
 	const tailedMargin = mode === 'tailed';
+	// generationGapRatio: Deliberately UNCORRECTED (no `compositeChild`/`compositeAspect` args):
+	// `fitItemBox`'s own SIZING solve, the only consumer of this field, was
+	// already matching cached geometry closely with the raw declared value
+	// (`hierarchy--{flat3,hier5,hier8}.pptx` all <=2.44% before this field
+	// existed) - measured directly THIS session that passing the
+	// composite-correction here instead REGRESSES all three (7.32%/9.38%/
+	// 8.26%). The correction belongs on `compositeGenerationGapRatio` below
+	// (POSITIONING's own consumer), not here.
+	//
+	// compositeGenerationGapRatio:
+	// The composite-cell-relative gap `computeHierarchyAxisPitches` uses to
+	// POSITION rows (see this field's own doc comment on
+	// `HierarchyOrientation`) - WITH the `compositeChild`/`compositeAspect`
+	// correction, since positioning centres composite CELLS, not the
+	// smaller rendered item (mirrors `compositeWidthFactor`'s own
+	// cell-vs-item distinction on the fan axis). Identical to the
+	// uncorrected `generationGapRatio` above whenever `compositeChild` is
+	// `undefined` (every `tailed` org-chart-family layout: none declares a
+	// `composite` wrapper with a smaller rendered child).
+	//
+	// compositeChainHeightRatio:
+	// SESSION 32: see `HierarchyOrientation.compositeChainHeightRatio`'s own
+	// doc comment - only defined for the "parent-relative" composite-child
+	// shape (`compositeChild.heightFactor` set), `undefined` for the
+	// self-referential shape (plain "Hierarchy") and every layout with no
+	// `composite` wrapper at all.
+	//
+	// hangHeightRatio: SESSION 32: see `HierarchyOrientation.hangHeightRatio`'s own doc
+	// comment - `undefined` (callers fall back to the fixed
+	// `HANG_HEIGHT_RATIO`) only for the compound, multi-role text box
+	// shape; `generationGapRatio` otherwise, matching COM-verified ground
+	// truth for the plain "Organization Chart" family.
 	return {
 		transposed: false,
 		sibSpRatio,
 		aspectRatio,
-		// Deliberately UNCORRECTED (no `compositeChild`/`compositeAspect` args):
-		// `fitItemBox`'s own SIZING solve, the only consumer of this field, was
-		// already matching cached geometry closely with the raw declared value
-		// (`hierarchy--{flat3,hier5,hier8}.pptx` all <=2.44% before this field
-		// existed) - measured directly THIS session that passing the
-		// composite-correction here instead REGRESSES all three (7.32%/9.38%/
-		// 8.26%). The correction belongs on `compositeGenerationGapRatio` below
-		// (POSITIONING's own consumer), not here.
 		generationGapRatio: resolveGenerationGapRatio(constraints, 'h', compositeAspect),
-		// The composite-cell-relative gap `computeHierarchyAxisPitches` uses to
-		// POSITION rows (see this field's own doc comment on
-		// `HierarchyOrientation`) - WITH the `compositeChild`/`compositeAspect`
-		// correction, since positioning centres composite CELLS, not the
-		// smaller rendered item (mirrors `compositeWidthFactor`'s own
-		// cell-vs-item distinction on the fan axis). Identical to the
-		// uncorrected `generationGapRatio` above whenever `compositeChild` is
-		// `undefined` (every `tailed` org-chart-family layout: none declares a
-		// `composite` wrapper with a smaller rendered child).
 		compositeGenerationGapRatio: resolveGenerationGapRatio(
 			constraints,
 			'h',
@@ -237,20 +252,10 @@ export function resolveHierarchyOrientation<R>(
 		marginYRatio: tailedMargin ? 0 : OUTER_MARGIN_Y_RATIO,
 		compositeWidthFactor: compositeChild?.widthFactor,
 		compositeHeightFactor: compositeChild?.heightFactor,
-		// SESSION 32: see `HierarchyOrientation.compositeChainHeightRatio`'s own
-		// doc comment - only defined for the "parent-relative" composite-child
-		// shape (`compositeChild.heightFactor` set), `undefined` for the
-		// self-referential shape (plain "Hierarchy") and every layout with no
-		// `composite` wrapper at all.
 		compositeChainHeightRatio:
 			compositeChild?.heightFactor !== undefined
 				? compositeAspect * compositeChild.heightFactor
 				: undefined,
-		// SESSION 32: see `HierarchyOrientation.hangHeightRatio`'s own doc
-		// comment - `undefined` (callers fall back to the fixed
-		// `HANG_HEIGHT_RATIO`) only for the compound, multi-role text box
-		// shape; `generationGapRatio` otherwise, matching COM-verified ground
-		// truth for the plain "Organization Chart" family.
 		hangHeightRatio: compositeDeclaresCompoundTextRole(algorithmNode)
 			? undefined
 			: resolveGenerationGapRatio(constraints, 'h', compositeAspect),

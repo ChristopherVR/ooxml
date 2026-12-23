@@ -199,7 +199,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					| undefined;
 				const placeholders = this.extractPlaceholderList(spTree);
 
-				// `@preserve` (CT_SlideMaster, ECMA-376 §19.3.1.38): mirrors the
+				// `preserve` (CT_SlideMaster, ECMA-376 §19.3.1.38): mirrors the
 				// layout-level flag that stops PowerPoint auto-deleting an
 				// otherwise-unused master.
 				let preserve: boolean | undefined;

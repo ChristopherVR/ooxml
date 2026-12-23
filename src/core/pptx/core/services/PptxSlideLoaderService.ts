@@ -188,18 +188,21 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			const slideElements = await params.parseSlide(slideXmlObj, path);
 
 			const mediaTimingMap = params.extractMediaTimingMap(slideXmlObj, path);
+			// enrichOleElementsWithEmbeddedData:
+			// Recover embedded OLE binaries so callers can download / open the
+			// real inner file. Media, OLE, and bullet-picture elements are
+			// disjoint, so all three enrichments can safely overlap their
+			// archive reads.
+			//
+			// enrichBulletPictureElementsWithEmbeddedData:
+			// Resolve `a:buBlip` picture-bullet images bullet parsing could only
+			// leave as an `imageRelId` (it runs synchronously, outside this async
+			// image-loading pass).
 			await Promise.all([
 				mediaTimingMap.size > 0
 					? params.enrichMediaElementsWithTiming(slideElements, mediaTimingMap)
 					: Promise.resolve(),
-				// Recover embedded OLE binaries so callers can download / open the
-				// real inner file. Media, OLE, and bullet-picture elements are
-				// disjoint, so all three enrichments can safely overlap their
-				// archive reads.
 				params.enrichOleElementsWithEmbeddedData(slideElements, path),
-				// Resolve `a:buBlip` picture-bullet images bullet parsing could only
-				// leave as an `imageRelId` (it runs synchronously, outside this async
-				// image-loading pass).
 				params.enrichBulletPictureElementsWithEmbeddedData(slideElements, path),
 			]);
 
@@ -386,24 +389,29 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				slideRelsPath,
 			);
 
+			// slideId: `p:sldIdLst/p:sldId/@id`, the numeric key sections and section
+			// zooms name slides by. It is NOT derivable from the slide part
+			// (`p:sld` carries no id), so anything that has to write a
+			// section's membership needs it carried on the model.
+			//
+			// layoutPath: The slide -> slideLayout relationship, kept on the loaded model so
+			// the editor can mark the active entry in the layout gallery and
+			// scope the offered layouts to this slide's master. Resolved above
+			// for the theme override; the field stayed unset until now, so
+			// nothing downstream could tell which layout a slide was using.
+			//
+			// name: `p:cSld/@name`, the author-facing slide name PowerPoint shows in
+			// the Selection Pane and Outline view and that section zooms and
+			// VBA address slides by. Layouts already round-trip theirs.
+			//
+			// backgroundImagePath:
+			// Recorded for blob and data URL loads alike, so either can share the part by path.
 			return {
 				id: path,
 				rId,
-				// `p:sldIdLst/p:sldId/@id`, the numeric key sections and section
-				// zooms name slides by. It is NOT derivable from the slide part
-				// (`p:sld` carries no id), so anything that has to write a
-				// section's membership needs it carried on the model.
 				slideId: slideId || undefined,
 				slideNumber: slideIndex + 1,
-				// The slide -> slideLayout relationship, kept on the loaded model so
-				// the editor can mark the active entry in the layout gallery and
-				// scope the offered layouts to this slide's master. Resolved above
-				// for the theme override; the field stayed unset until now, so
-				// nothing downstream could tell which layout a slide was using.
 				layoutPath: layoutPathForOverride,
-				// `p:cSld/@name`, the author-facing slide name PowerPoint shows in
-				// the Selection Pane and Outline view and that section zooms and
-				// VBA address slides by. Layouts already round-trip theirs.
 				name: readCommonSlideDataName(slideXmlObj),
 				hidden,
 				sectionId: sectionMeta?.sectionId,
@@ -412,7 +420,6 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				backgroundColor,
 				backgroundGradient: backgroundGradient || undefined,
 				backgroundImage,
-				// Recorded for blob and data URL loads alike, so either can share the part by path.
 				...(backgroundImagePath && { backgroundImagePath }),
 				backgroundImageProperties,
 				backgroundStyleRef: slideBackgroundStyleRefFromNode(

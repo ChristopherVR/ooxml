@@ -9,7 +9,7 @@
  *
  * Slide-layout XML schema (ECMA-376 §19.3.1.40, CT_SlideLayout):
  *
- *   `<p:sldLayout>` attrs: `@matchingName`, `@type`, `@preserve`,
+ *   `<p:sldLayout>` attrs: `@matchingName`, `@type`, `preserve`,
  *                          `@userDrawn`, `@showMasterPhAnim`
  *     `<p:cSld>` (`@name`, optional `<p:bg>`, `<p:spTree>`, …)
  *     `<p:clrMapOvr>` (optional)

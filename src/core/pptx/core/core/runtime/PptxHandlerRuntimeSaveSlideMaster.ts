@@ -17,7 +17,7 @@
  *
  * Slide-master XML schema (ECMA-376 §19.3.1.42, CT_SlideMaster):
  *
- *   `<p:sldMaster>` attrs: `@preserve`
+ *   `<p:sldMaster>` attrs: `preserve`
  *     `<p:cSld>` (optional `@name`, optional `<p:bg>`, `<p:spTree>`, …)
  *     `<p:clrMap>` (12 alias attributes, REQUIRED)
  *     `<p:sldLayoutIdLst>` (optional)
@@ -100,7 +100,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// node (or absent) verbatim.
 		applyHeaderFooterFlagsToNode(root, master.headerFooter);
 
-		// `@preserve` (CT_SlideMaster, ECMA-376 §19.3.1.38) - mirrors the
+		// `preserve` (CT_SlideMaster, ECMA-376 §19.3.1.38) - mirrors the
 		// layout-level writer in PptxHandlerRuntimeSaveSlideLayout.
 		if (master.preserve !== undefined) {
 			root['@_preserve'] = master.preserve ? '1' : '0';

@@ -229,6 +229,43 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			SHAPE_LOCK_CONTAINERS['p:grpSp'],
 		);
 
+		// xEmu: Exact EMU for `resolveXfrmEmu` (xfrm-emu-resolution.ts) to re-emit
+		// byte-identical on save for an unmoved/unresized TOP-LEVEL group.
+		// `width`/`height` fall back to a computed bounding box when the
+		// group carries no usable `a:ext` (`parentW`/`parentH` are 0), in
+		// which case there is no exact source EMU either.
+		//
+		// A NESTED group (depth > 0) is also a "child" of its ancestor: its
+		// x/y/width/height get rebased by `transformGroupChild` just like a
+		// leaf shape's, so this value legitimately fails `resolveXfrmEmu`'s
+		// equality check whenever the ancestor uses PowerPoint's common
+		// `a:chOff == a:off` ("children keep slide-absolute coordinates")
+		// authoring convention -- see `applyRawChildGeometry`'s comment and
+		// `xfrm-emu-precision-roundtrip.test.ts`'s module doc.
+		//
+		// chOffXEmu: Exact EMU for the group's own `a:chOff`/`a:chExt` (the CHILDREN's
+		// coordinate space), for `group-xfrm-preservation.ts` to decide
+		// whether an unmodified group can re-emit its original child space
+		// byte-identical instead of the normalized `chOff 0,0` / `chExt ==
+		// ext` space `save-group-shape-xml.ts` falls back to. `chExtWidthEmu`/
+		// `chExtHeightEmu` are gated on `chW`/`chH` (mirroring the
+		// `widthEmu`/`heightEmu` gate above) since a zero `chExt` has no real
+		// source ext to re-emit either.
+		//
+		// rotation: Group-level rotation/flip live on `p:grpSpPr/a:xfrm` and must be
+		// carried onto the GroupPptxElement so the renderer can wrap the
+		// whole group in a single rotate/flip transform (issue #70).
+		//
+		// groupEffectStyle: The SAME `extractShapeStyle` result as `groupFill`, but kept whenever
+		// `p:grpSpPr` exists at all, regardless of whether it resolved to a
+		// paintable fill. `groupFill` is gated on `hasGroupFill` because
+		// `getGroupChildParentFill`/`groupChildInheritedFill` (the `a:grpFill`
+		// inheritance chain) must keep chaining through an ancestor's fill
+		// when THIS group has none of its own - a group whose `p:grpSpPr`
+		// authors only `a:effectLst/a:reflection` (no fill) still needs that
+		// reflection to reach the renderer (`getComputedEffectStyle` reads
+		// this field, never `groupFill`, for exactly that reason), but must
+		// not be mistaken for "this group has a fill to hand down".
 		const groupElement: GroupPptxElement = {
 			type: 'group',
 			id: baseId,
@@ -239,38 +276,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			y: parentY,
 			width: parentW || Math.max(...children.map((c) => c.x + c.width)),
 			height: parentH || Math.max(...children.map((c) => c.y + c.height)),
-			// Exact EMU for `resolveXfrmEmu` (xfrm-emu-resolution.ts) to re-emit
-			// byte-identical on save for an unmoved/unresized TOP-LEVEL group.
-			// `width`/`height` fall back to a computed bounding box when the
-			// group carries no usable `a:ext` (`parentW`/`parentH` are 0), in
-			// which case there is no exact source EMU either.
-			//
-			// A NESTED group (depth > 0) is also a "child" of its ancestor: its
-			// x/y/width/height get rebased by `transformGroupChild` just like a
-			// leaf shape's, so this value legitimately fails `resolveXfrmEmu`'s
-			// equality check whenever the ancestor uses PowerPoint's common
-			// `a:chOff == a:off` ("children keep slide-absolute coordinates")
-			// authoring convention -- see `applyRawChildGeometry`'s comment and
-			// `xfrm-emu-precision-roundtrip.test.ts`'s module doc.
 			xEmu: raw.parentXEmu,
 			yEmu: raw.parentYEmu,
 			widthEmu: parentW ? raw.parentWEmu : undefined,
 			heightEmu: parentH ? raw.parentHEmu : undefined,
-			// Exact EMU for the group's own `a:chOff`/`a:chExt` (the CHILDREN's
-			// coordinate space), for `group-xfrm-preservation.ts` to decide
-			// whether an unmodified group can re-emit its original child space
-			// byte-identical instead of the normalized `chOff 0,0` / `chExt ==
-			// ext` space `save-group-shape-xml.ts` falls back to. `chExtWidthEmu`/
-			// `chExtHeightEmu` are gated on `chW`/`chH` (mirroring the
-			// `widthEmu`/`heightEmu` gate above) since a zero `chExt` has no real
-			// source ext to re-emit either.
 			chOffXEmu: raw.chOffXEmu,
 			chOffYEmu: raw.chOffYEmu,
 			chExtWidthEmu: raw.chW > 0 ? raw.chExtWEmu : undefined,
 			chExtHeightEmu: raw.chH > 0 ? raw.chExtHEmu : undefined,
-			// Group-level rotation/flip live on `p:grpSpPr/a:xfrm` and must be
-			// carried onto the GroupPptxElement so the renderer can wrap the
-			// whole group in a single rotate/flip transform (issue #70).
 			rotation: raw.rotation,
 			flipHorizontal: raw.flipHorizontal || undefined,
 			flipVertical: raw.flipVertical || undefined,
@@ -279,16 +292,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			actionClick: grpActionClick,
 			actionHover: grpActionHover,
 			groupFill: hasGroupFill ? grpFillStyle : undefined,
-			// The SAME `extractShapeStyle` result as `groupFill`, but kept whenever
-			// `p:grpSpPr` exists at all, regardless of whether it resolved to a
-			// paintable fill. `groupFill` is gated on `hasGroupFill` because
-			// `getGroupChildParentFill`/`groupChildInheritedFill` (the `a:grpFill`
-			// inheritance chain) must keep chaining through an ancestor's fill
-			// when THIS group has none of its own - a group whose `p:grpSpPr`
-			// authors only `a:effectLst/a:reflection` (no fill) still needs that
-			// reflection to reach the renderer (`getComputedEffectStyle` reads
-			// this field, never `groupFill`, for exactly that reason), but must
-			// not be mistaken for "this group has a fill to hand down".
 			groupEffectStyle: grpFillStyle,
 			locks: grpLocks,
 		};
