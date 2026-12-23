@@ -80,3 +80,7 @@
 .dve-crop-r {
 	right: -3px;
 }
+/* On a Print Layout page the crop handles take the place of those that resize. */
+.dve-print-cropping :is(.dve-print-float-frame, .dve-word-art-adjust) {
+	visibility: hidden;
+}

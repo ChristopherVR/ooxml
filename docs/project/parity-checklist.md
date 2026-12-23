@@ -1103,8 +1103,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
       drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo
       step), Crop to Shape, Aspect Ratio, crop by percent and by length in Format Picture, and all
-      seven Wrap Text choices (Picture Format tab and right-click menu, inline and floating
-      converted both ways), plus dropping or pasting picture files at the pointer
+      seven Wrap Text choices (Picture Format tab and right-click menu, in Print Layout
+      too, inline and floating converted both ways), plus dropping or pasting picture files at the pointer
       (`docx/picture-crop-edit.ts`, `docx/drawing-wrap.ts`, `src/ui/src/docx/picture-crop-mode.ts`,
       `e2e/docx/picture-drop-wrap.spec.ts`). Pictures draw their crop (negative crop as padding),
       `a:fillRect`, rotation, flips, border (outside the picture as Word strokes it, with the
@@ -1119,12 +1119,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       bevel profiles (`drawingml/bevel-shading.ts`) and warps a turned picture through PowerPoint's
       measured camera homography (`drawingml/camera-homography.ts`), its box within 1.5 pt of Word
       16's (`docx/pdf-export/pdf-picture-3d.ts`). Open: the bevel's lighting is approximate and a
-      turned picture is not lit, crop handles on Print Layout pages (Crop opens the crop
-      fields there), wrap polygon editing (Tight and Through follow the authored polygon), wrap
-      and crop for header, footer, note and VML pictures (absolute VML pictures float and save
+      turned picture is not lit, crop handles for a rotated or flipped picture on Print Layout pages
+      (Crop opens the crop fields for it), wrap polygon editing (Tight and Through follow the
+      authored polygon), wrap and crop for header, footer, note and VML pictures (absolute VML pictures float and save
       size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips
-      and alt text are disabled for them with a reason), and the right-click menu on Print Layout
-      pages.
+      and alt text are disabled for them with a reason).
 
 - [ ] **P2** Note conversion leftovers: a note of the opened file moves as written, with its
       charts, shapes, text boxes, embedded objects, floating pictures and `altChunk` content

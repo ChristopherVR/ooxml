@@ -377,7 +377,8 @@ export class InsertController {
 			if (action.key === 'crop') {
 				// Crop toggles Word's crop handles; with no frame on screen it opens the crop fields.
 				if (isCropping(pos)) endCropMode();
-				else if (!startCropMode(view, pos)) this.pictureDialog.open(pos, 'crop');
+				else if (!startCropMode(view, pos, this.pagesOf(view)))
+					this.pictureDialog.open(pos, 'crop');
 			} else if (action.key === 'cropToShape') {
 				endCropMode();
 				const anchor = this.host
@@ -524,6 +525,11 @@ export class InsertController {
 	/** Media bytes for rendering: pictures inserted in this session first, then the loaded package. */
 	media(partName: string, loaded?: ReadonlyMap<string, Uint8Array>): Uint8Array | undefined {
 		return this.pendingMedia.get(partName)?.bytes ?? loaded?.get(partName);
+	}
+
+	/** The Print Layout pages that show what `view` edits: a header or note is edited over them. */
+	private pagesOf(view: EditorView): HTMLElement | undefined {
+		return view === this.host.bodyView?.() ? this.host.printedPages?.()?.element : undefined;
 	}
 
 	reset(): void {

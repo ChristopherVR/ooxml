@@ -169,6 +169,52 @@ test.describe('Picture Format on a wide window', () => {
 		await expect(editor.locator('.dve-crop-overlay')).toHaveCount(0);
 		expect(await savedXml(editor)).toMatch(/<a:srcRect l="25000" b="\d+"\/>/);
 	});
+
+	test('on a Print Layout page a right click opens the picture menu and Crop shows its handles', async ({
+		page,
+	}) => {
+		const { editor } = await documentWithPicture(page);
+		await editor.getByRole('tab', { name: 'View', exact: true }).click();
+		await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+		await editor.getByRole('combobox', { name: 'Zoom', exact: true }).selectOption('150');
+		const picture = editor.locator('.dve-print-page .dve-print-picture');
+		const menu = editor.locator('office-ui-context-menu');
+		const wrapTo = async (name: string) => {
+			await picture.click({ button: 'right' });
+			await menu.getByRole('menuitemcheckbox', { name, exact: true }).click();
+		};
+		await wrapTo('Square');
+		await expect(editor.locator('.dve-print-page .dve-print-float')).toHaveCount(1);
+		expect(await savedXml(editor)).toContain('<wp:wrapSquare wrapText="bothSides"/>');
+		// The floating picture: the caret goes away from it first.
+		await page.keyboard.press('Escape');
+		await picture.click({ button: 'right' });
+		await expect(
+			menu.getByRole('menuitemcheckbox', { name: 'Square', exact: true }),
+		).toHaveAttribute('aria-checked', 'true');
+		await page.keyboard.press('Escape');
+
+		await editor.getByRole('tab', { name: 'Picture Format', exact: true }).click();
+		const panel = editor.locator('[data-ribbon-tab="picture-format"]');
+		await panel.getByRole('button', { name: 'Crop', exact: true }).click();
+		const overlay = editor.locator('.dve-crop-overlay');
+		const [frame, drawn] = [(await overlay.boundingBox())!, (await picture.boundingBox())!];
+		expect(drawn.width).toBeCloseTo(60, 0);
+		for (const side of ['x', 'y', 'width', 'height'] as const)
+			expect(Math.abs(frame[side] - drawn[side])).toBeLessThan(1);
+		await expect(editor.locator('.dve-print-float-frame')).toBeHidden();
+		const handle = (await overlay.locator('.dve-crop-r').boundingBox())!;
+		const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x - 15, y, { steps: 4 });
+		await page.mouse.up();
+		await page.keyboard.press('Enter');
+		await expect(overlay).toHaveCount(0);
+		// 15 of the 60 pixels that the picture has at this zoom.
+		expect(await savedXml(editor)).toMatch(/<a:srcRect r="25000"\/>/);
+		await expect(editor.locator('.dve-print-float-frame')).toBeVisible();
+	});
 });
 
 for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])

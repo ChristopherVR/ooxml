@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // A picture's preview on the Print Layout pages: over the picture drawn there, and gone again.
+import { undo } from 'prosemirror-history';
+import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
 	imageRel,
@@ -11,6 +13,7 @@ import {
 	setUpEditors,
 } from './__fixtures__/picture-stories';
 import { pictureAttrs, pictureOf } from './picture-format-commands';
+import { endCropMode, startCropMode } from './picture-crop-mode';
 import { paintOnPages } from './print-picture-preview';
 
 setUpEditors();
@@ -88,5 +91,69 @@ describe('a picture preview on the pages', () => {
 		paintOnPages({ view, pos }, preview, pages, undo);
 		paintOnPages({ view, pos }, preview, undefined, undo);
 		expect(undo).toEqual([]);
+	});
+});
+
+describe('Crop on the pages', () => {
+	const crop = async () => {
+		const pages = await onPages();
+		const { drawn, line, view, pos } = pages;
+		const element = line.parentElement!;
+		// 240 x 120 pixels at a zoom of 150%.
+		const rect = new DOMRect(30, 40, 360, 180);
+		const onScreen = (picture: HTMLElement) => {
+			Object.defineProperty(picture, 'offsetWidth', { value: 240 });
+			picture.getBoundingClientRect = () => rect;
+		};
+		onScreen(drawn);
+		const size = view.state.doc.nodeAt(pos)!.attrs;
+		expect(startCropMode(view, pos, element)).toBe(true);
+		const overlay = () => document.querySelector<HTMLElement>('.dve-crop-overlay');
+		return { ...pages, element, onScreen, overlay, size };
+	};
+	const drag = (dx: number) => {
+		const point = (clientX: number) => ({ bubbles: true, button: 0, clientX, clientY: 0 });
+		document
+			.querySelector('.dve-crop-r')!
+			.dispatchEvent(new PointerEvent('pointerdown', point(200)));
+		document.dispatchEvent(new PointerEvent('pointermove', point(200 + dx)));
+		document.dispatchEvent(new PointerEvent('pointerup', point(200 + dx)));
+	};
+	const cropOf = (view: EditorView, pos: number) =>
+		pictureOf(view.state.doc.nodeAt(pos)!).pictureFill?.crop?.cropRight;
+
+	it('has its handles over the picture there, and is one step to undo', async () => {
+		const { view, pos, element, overlay, size } = await crop();
+		expect(overlay()!.style.left).toBe('30px');
+		expect(overlay()!.style.width).toBe(`${Number(size.widthPx) * 1.5}px`);
+		expect(element.classList.contains('dve-print-cropping')).toBe(true);
+		drag(-Number(size.widthPx) * 1.5 * 0.25);
+		endCropMode();
+		expect(cropOf(view, pos)).toBeCloseTo(0.25, 5);
+		expect(overlay()).toBeNull();
+		expect(element.classList.contains('dve-print-cropping')).toBe(false);
+		undo(view.state, view.dispatch);
+		expect(cropOf(view, pos)).toBeUndefined();
+	});
+
+	it('goes on over the picture drawn again, and ends when it is no longer drawn', async () => {
+		const { view, pos, drawn, onScreen, overlay, size } = await crop();
+		drag(-Number(size.widthPx) * 1.5 * 0.25);
+		const again = drawn.cloneNode() as HTMLElement;
+		onScreen(again);
+		drawn.replaceWith(again);
+		await Promise.resolve();
+		expect(overlay()).not.toBeNull();
+		again.remove();
+		await Promise.resolve();
+		expect(overlay()).toBeNull();
+		expect(cropOf(view, pos)).toBeCloseTo(0.25, 5);
+	});
+
+	it('leaves a turned picture to the crop fields', async () => {
+		const { view, pos, line } = await onPages();
+		const turned = view.state.tr.setNodeAttribute(pos, 'transform', '{"rotation":30}');
+		view.dispatch(turned);
+		expect(startCropMode(view, pos, line.parentElement!)).toBe(false);
 	});
 });
