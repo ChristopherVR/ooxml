@@ -19,7 +19,7 @@ import { type SharedWorkbook, changedKeys, childMap, isRecord } from './schema';
 import { type SheetKeys, sheetEntries } from './sheets';
 
 /** The part of an undo step that says what it had replaced. */
-export type UndoneStep = Pick<Y.UndoManager['undoStack'][number], 'deletions'>;
+export type UndoneStep = Pick<Y.UndoManager['undoStack'][number], 'deletions' | 'insertions'>;
 
 /** Definitions looked at per report and transaction; one for each person who lost. */
 const MAX_FORMER = 8;
@@ -198,21 +198,24 @@ export function mergedPivots(input: MergeInput): MergedReport[] {
 }
 
 /**
- * Puts back the PivotTables an undo removed instead of restoring. When a collaborator wrote the same
- * report at the same moment and lost, Yjs sees a conflict and undoes the step to nothing at all.
+ * Puts back the entries an undo removed instead of restoring. When a collaborator wrote the same entry
+ * at the same moment and lost, Yjs sees a conflict and undoes the step to nothing at all. An edit can
+ * write many entries that are not its own: a new rule gives every other rule of the sheet a number.
  */
-export function restoreUndonePivots(
-	map: Y.Map<unknown>,
-	transaction: Y.Transaction,
-	step: UndoneStep,
-): void {
-	for (const key of changedKeys(transaction, map)) {
-		if (key === null || map.has(key)) continue;
-		const last = map._map.get(key);
-		if (!last || !inSet(transaction.deleteSet, last.id)) continue;
-		let former = last.left;
-		while (former && !Y.isDeleted(step.deletions, former.id)) former = former.left;
-		const raw = former && rawOf(former);
-		if (isRecord(raw)) map.set(key, raw);
+export function restoreUndone(transaction: Y.Transaction, step: UndoneStep): void {
+	for (const [type, keys] of [...transaction.changed]) {
+		if (!(type instanceof Y.Map)) continue;
+		const map = type as Y.Map<unknown>;
+		for (const key of [...keys]) {
+			const last = key === null || map.has(key) ? undefined : map._map.get(key);
+			if (!last || !inSet(transaction.deleteSet, last.id)) continue;
+			const replaced = ({ id }: Y.Item): boolean =>
+				Y.isDeleted(step.deletions, id) && !Y.isDeleted(step.insertions, id);
+			let former = last.left;
+			while (former && !replaced(former)) former = former.left;
+			const raw = former && rawOf(former);
+			// A nested map is not a value that can be written again.
+			if (former?.content instanceof Y.ContentAny) map.set(key!, raw);
+		}
 	}
 }

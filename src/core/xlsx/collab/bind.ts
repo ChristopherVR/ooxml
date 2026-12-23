@@ -16,7 +16,7 @@ import { bindSharedView, REDRAW_PIVOTS, requireDefaultView } from '../shared-vie
 import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
 import { collectDirty, emptyDirty, isDirty, mayRename } from './dirty';
-import { mergedPivots, restoreUndonePivots, type UndoneStep } from './pivot-merges';
+import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
@@ -106,10 +106,11 @@ export function bindWorkbookSession(
 	const keys = new SheetKeys(doc.clientID);
 	const workbook = edit.workbook;
 	requireDefaultView(workbook);
-	const undoManager = new Y.UndoManager(types, {
-		trackedOrigins: new Set([XLSX_EDIT_ORIGIN]),
-		captureTimeout: 0,
-	});
+	// Undo leaves the formats: whoever used one first is not the only one whose cells name it now.
+	const undoManager = new Y.UndoManager(
+		types.filter((type) => type !== shared.styles),
+		{ trackedOrigins: new Set([XLSX_EDIT_ORIGIN]), captureTimeout: 0 },
+	);
 	let disposed = false;
 	let settled = false;
 	/** Local edits made while writes were blocked; published in full once they are allowed. */
@@ -405,7 +406,8 @@ export function bindWorkbookSession(
 	}
 
 	const replay = (kind: 'undo' | 'redo'): boolean => {
-		const stack = kind === 'undo' ? undoManager.undoStack : undoManager.redoStack;
+		const from = kind === 'undo' ? 'undoStack' : 'redoStack';
+		const stack = undoManager[from];
 		if (disposed || !stack.length) return false;
 		const other = kind === 'undo' ? undoManager.redoStack : undoManager.undoStack;
 		const last = other.at(-1);
@@ -414,17 +416,20 @@ export function bindWorkbookSession(
 			undone = stackItem;
 		};
 		undoManager.on('stack-item-popped', popped);
+		// Yjs goes on to the edit before when nothing is left of one to take back.
+		undoManager[from] = stack.splice(-1);
 		try {
 			// One transaction with the undo, which the undo manager then records as its reverse step.
 			doc.transact((transaction) => {
 				if (kind === 'undo') undoManager.undo();
 				else undoManager.redo();
-				if (undone) restoreUndonePivots(shared.parts.pivots, transaction, undone);
+				if (undone) restoreUndone(transaction, undone);
 				undoManager[kind === 'undo' ? 'undoing' : 'redoing'] = true;
 			}, undoManager);
 			const reverse = other.at(-1);
 			if (reverse && reverse !== last) panes.set(reverse, panesOf(undone));
 		} finally {
+			undoManager[from] = [...stack, ...undoManager[from]];
 			undoManager.undoing = false;
 			undoManager.redoing = false;
 			undoManager.off('stack-item-popped', popped);
