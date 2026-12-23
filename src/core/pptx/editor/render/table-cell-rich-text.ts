@@ -22,6 +22,8 @@ import type {
 	TextStyle,
 	XmlObject,
 } from 'ooxml-core/pptx';
+import { extractTableCellParagraphs } from '../../core/core/builders/table-cell-paragraphs';
+import { ensureArray } from '../../core/core/runtime/table-structural-helpers';
 import { updateCellTextInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
 
 import { tableCellSegmentsText } from '../../core/core/runtime/table-cell-segments-xml';
@@ -116,13 +118,25 @@ export function tableCellSegments(cell: PptxTableCell, cellXml?: XmlObject): Tex
 	if (cell.textSegments?.length && tableCellSegmentsText(cell.textSegments) === cell.text) {
 		return cell.textSegments.map((segment) => ({ ...segment, style: { ...segment.style } }));
 	}
-	const source = cell.textRuns?.length ? pairTableCellSource(cell.textRuns, cellXml) : undefined;
+	// An empty cell is read without its paragraph, which what is typed there still goes on with.
+	const isEmpty = !cell.textRuns?.length && !cell.text;
+	const source =
+		cell.textRuns?.length || isEmpty
+			? pairTableCellSource(cell.textRuns ?? [], cellXml)
+			: undefined;
+	const paragraphs =
+		cell.paragraphs ??
+		(source && isEmpty
+			? extractTableCellParagraphs(cellXml, {
+					ensureArray: (value) => ensureArray(value as XmlObject | XmlObject[] | undefined),
+				})
+			: undefined);
 	const segments: TextSegment[] = [];
 	let paragraphIndex = 0;
 	let paragraphStart = true;
 	const push = (segment: TextSegment): void => {
 		if (paragraphStart) {
-			const layout = paragraphProperties(cell.paragraphs?.[paragraphIndex]);
+			const layout = paragraphProperties(paragraphs?.[paragraphIndex]);
 			if (layout) {
 				segment.paragraphProperties = layout;
 			}

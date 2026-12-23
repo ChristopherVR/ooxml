@@ -1,5 +1,5 @@
 /**
- * The spacing and indents of a table cell's paragraphs, written into their `a:pPr`.
+ * The spacing, indents and direction of a table cell's paragraphs, written into their `a:pPr`.
  *
  * An edit writes them at once ({@link updateCellParagraphsInRawXml}); the save
  * ({@link writeCellParagraphLayout}) adds what the markup does not say yet, for a table made in
@@ -21,7 +21,7 @@ import { extractTableCellParagraphs } from '../builders/table-cell-paragraphs';
 import { PARAGRAPH_CHILD_ORDER } from './notes-paragraph-edits';
 import { ensureArray, getTblFromRawXml } from './table-structural-helpers';
 
-/** The spacing and indents of a cell's paragraph. */
+/** The spacing, indents and direction of a cell's paragraph. */
 export const TABLE_CELL_LAYOUT_KEYS = [
 	'paragraphMarginLeft',
 	'paragraphIndent',
@@ -29,9 +29,12 @@ export const TABLE_CELL_LAYOUT_KEYS = [
 	'lineSpacingExactPt',
 	'paragraphSpacingBefore',
 	'paragraphSpacingAfter',
+	'rtl',
 ] as const satisfies readonly (keyof PptxTableCellParagraph)[];
 
 type LayoutKey = (typeof TABLE_CELL_LAYOUT_KEYS)[number];
+/** All but the direction are numbers. */
+type LengthKey = Exclude<LayoutKey, 'rtl'>;
 
 /** The ones an edit sets; a key that is there without a value takes the paragraph's own off. */
 export type TableCellParagraphLayout = Pick<PptxTableCellParagraph, LayoutKey>;
@@ -49,7 +52,7 @@ const pointsXml = (points: number) =>
 /** The new `a:lnSpc`, `null` to take it off, `undefined` to leave what the paragraph has. */
 function lineSpacingXml(
 	current: XmlObject | undefined,
-	edits: ReadonlyMap<LayoutKey, number | undefined>,
+	edits: ReadonlyMap<LengthKey, number | undefined>,
 ): XmlObject | null | undefined {
 	const exact = edits.get('lineSpacingExactPt');
 	if (exact !== undefined) {
@@ -69,8 +72,9 @@ function lineSpacingXml(
 /** The paragraph properties `pPr` with `layout` written over them; everything else is kept. */
 export function withParagraphLayoutXml(pPr: unknown, layout: TableCellParagraphLayout): XmlObject {
 	const source = pPr && typeof pPr === 'object' ? (pPr as XmlObject) : undefined;
-	const edits = new Map<LayoutKey, number | undefined>();
+	const edits = new Map<LengthKey, number | undefined>();
 	for (const key of TABLE_CELL_LAYOUT_KEYS) {
+		if (key === 'rtl') continue;
 		const value = layout[key];
 		// A shared room can send anything; what is no number is no edit.
 		if (key in layout && (value === undefined || Number.isFinite(value))) {
@@ -78,7 +82,7 @@ export function withParagraphLayoutXml(pPr: unknown, layout: TableCellParagraphL
 		}
 	}
 	const attributes: Record<string, string | null> = {};
-	const attribute = (key: LayoutKey, name: string, min: number) => {
+	const attribute = (key: LengthKey, name: string, min: number) => {
 		if (edits.has(key)) {
 			const px = edits.get(key);
 			attributes[name] =
@@ -89,13 +93,17 @@ export function withParagraphLayoutXml(pPr: unknown, layout: TableCellParagraphL
 	};
 	attribute('paragraphMarginLeft', 'marL', 0);
 	attribute('paragraphIndent', 'indent', -MAX_INDENT_EMU);
+	const { rtl } = layout;
+	if ('rtl' in layout && (rtl === undefined || typeof rtl === 'boolean')) {
+		attributes.rtl = rtl === undefined ? null : rtl ? '1' : '0';
+	}
 
 	const children = new Map<string, XmlObject | null>();
 	const lineSpacing = lineSpacingXml(xmlChild(source, 'a:lnSpc'), edits);
 	if (lineSpacing !== undefined) {
 		children.set('a:lnSpc', lineSpacing);
 	}
-	const spacing = (key: LayoutKey, name: string) => {
+	const spacing = (key: LengthKey, name: string) => {
 		if (edits.has(key)) {
 			const px = edits.get(key);
 			children.set(name, px === undefined ? null : pointsXml(px * PT_PER_PX));
@@ -138,7 +146,7 @@ export function updateCellParagraphsInRawXml(
 }
 
 /**
- * Write the spacing and indents of a cell's paragraphs that its markup does not say. Spacing the
+ * Write the layout of a cell's paragraphs that its markup does not say. Spacing the
  * file gives as a share of the line is left: the model holds what it came to, not the share.
  */
 export function writeCellParagraphLayout(
@@ -153,7 +161,7 @@ export function writeCellParagraphLayout(
 	for (const [index, paragraph] of ensureXmlChildren(body, 'a:p').entries()) {
 		const pPr = xmlChild(paragraph, 'a:pPr');
 		const isShare = (name: string) => xmlChild(xmlChild(pPr, name), 'a:spcPct') !== undefined;
-		const layout: Partial<Record<LayoutKey, number>> = {};
+		const layout: Partial<Record<LayoutKey, number | boolean>> = {};
 		for (const key of TABLE_CELL_LAYOUT_KEYS) {
 			const value = paragraphs[index]?.[key];
 			if (value !== undefined && value !== written?.[index]?.[key]) {
@@ -167,7 +175,7 @@ export function writeCellParagraphLayout(
 			delete layout.paragraphSpacingAfter;
 		}
 		if (Object.keys(layout).length > 0) {
-			layOutParagraph(paragraph, layout);
+			layOutParagraph(paragraph, layout as TableCellParagraphLayout);
 		}
 	}
 }

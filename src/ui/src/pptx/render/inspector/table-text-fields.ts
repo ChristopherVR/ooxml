@@ -7,7 +7,7 @@
  * The descriptors read the element and write a described patch, so a
  * multi-selection of tables (or of tables and shapes) follows it.
  *
- * Spacing and indents are a text box's own fields ({@link tableParagraphSections}). They read and
+ * Spacing, indents and direction are a text box's own fields ({@link tableParagraphSections}). They read and
  * change the selected cells, or every cell while none is selected.
  *
  * @module render/inspector/table-text-fields
@@ -124,12 +124,13 @@ export const TABLE_TEXT_SECTIONS: Readonly<
 	Record<'font' | 'paragraph', readonly TableTextSection[]>
 > = { font: [FONT], paragraph: [PARAGRAPH] };
 
-/** A text box's spacing and indents. A cell has no direction switch yet. */
+/** A text box's spacing, indents and direction. */
 const EVERY_CELL_SPACING: ParagraphFieldsSection = {
 	id: 'tableParagraphSpacing',
-	fields: PARAGRAPH_SPACING_SECTION.fields
-		.filter((field) => field.id !== 'rtl')
-		.map((field) => ({ ...field, testId: `table-${field.testId}` })),
+	fields: PARAGRAPH_SPACING_SECTION.fields.map((field) => ({
+		...field,
+		testId: `table-${field.testId}`,
+	})),
 };
 /** Under the title of the alignment above it, which is about every cell. */
 const EVERY_CELL: readonly ParagraphFieldsSection[] = [EVERY_CELL_SPACING];
@@ -139,7 +140,7 @@ const SELECTED_CELLS: readonly ParagraphFieldsSection[] = [
 
 type Cells = readonly TableCellRef[] | undefined;
 
-/** The spacing and indent fields of a table, titled when they are about the selected cells only. */
+/** The spacing, indent and direction fields of a table, titled when they are about the selected cells only. */
 export const tableParagraphSections = (cells: Cells): readonly ParagraphFieldsSection[] =>
 	cells?.length ? SELECTED_CELLS : EVERY_CELL;
 

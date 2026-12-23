@@ -109,6 +109,35 @@ describe('spacing and indents of table cells', () => {
 		expect(cleared.cells.slice(0, 2)).toEqual([undefined, [{ lineSpacingExactPt: 20 }]]);
 	});
 
+	it('saves the direction of the cells, also of an empty one, and takes it off', async () => {
+		const start = await newDeck((table) =>
+			applyTableCellsParagraphLayout(table, [...FIRST, { row: 1, col: 1 }], { rtl: true }),
+		);
+		const loaded = await saved(start, same);
+		expect(loaded.xml.match(/<a:pPr rtl="1"\/>/gu)).toHaveLength(3);
+		// The model of an empty cell holds no paragraph when it is read; its markup does.
+		expect(loaded.cells[0]).toEqual([{ rtl: true }, { rtl: true }]);
+		const typed = await saved(start, (table) =>
+			setTableElementCellSegments(
+				table,
+				1,
+				1,
+				tableCellSegments(table.tableData!.rows[1]!.cells[1]!, tableCellSourceXml(table, 1, 1)).map(
+					(segment) => ({ ...segment, text: 'typed' }),
+				),
+			),
+		);
+		expect(typed.cells[3]).toEqual([{ rtl: true }]);
+		const left = await saved(start, (table) =>
+			applyTableCellsParagraphLayout(table, FIRST, { rtl: false }),
+		);
+		expect(left.cells[0]).toEqual([{ rtl: false }, { rtl: false }]);
+		const cleared = await saved(start, (table) =>
+			applyTableCellsParagraphLayout(table, undefined, { rtl: undefined }),
+		);
+		expect(cleared.xml).not.toContain('rtl=');
+	});
+
 	it('keeps them on a cell whose text was edited in place', async () => {
 		const { cells, xml } = await saved(await newDeck(same), (table) => {
 			const segments = tableCellSegments(
@@ -173,6 +202,7 @@ describe('the paragraph properties of a cell', () => {
 			paragraphSpacingBefore: 1e9,
 			paragraphSpacingAfter: Number.NaN,
 			lineSpacingExactPt: '12' as unknown as number,
+			rtl: 'yes' as unknown as boolean,
 		});
 		expect(next).toEqual({
 			'@_marL': '0',

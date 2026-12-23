@@ -57,6 +57,14 @@ afterEach(() => {
 });
 
 describe('openTableCellTextEditor', () => {
+	it('types in the direction of the paragraph, also in an empty cell', () => {
+		const { root } = open([{ text: '', style: {}, paragraphProperties: { rtl: true } }]);
+		const paragraph = root.querySelector<HTMLElement>('[data-cell-paragraph]')!;
+		expect(paragraph.dir).toBe('rtl');
+		expect(paragraph.style.textAlign).toBe('right');
+		expect(open().root.querySelector('[data-cell-paragraph]')!.hasAttribute('dir')).toBe(false);
+	});
+
 	it('draws small caps in parts and re-splits them as they are typed into', () => {
 		const { root } = open([{ text: 'Ab', style: { textCaps: 'small', fontSize: 20 } }]);
 		const run = root.querySelector<HTMLElement>('[data-seg-idx="0"]')!;

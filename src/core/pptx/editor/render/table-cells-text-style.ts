@@ -228,7 +228,7 @@ function withCellParagraphLayout(
 }
 
 /**
- * Set the spacing and indents of every paragraph of the given cells (every cell of the table when
+ * Set the spacing, indents and direction of every paragraph of the given cells (every cell of the table when
  * `cells` is empty or omitted), keeping `rawXml` in step.
  * Returns the element itself when it has no table data.
  */
