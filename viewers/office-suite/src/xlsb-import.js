@@ -1,9 +1,14 @@
 // Store the converted copy under the package type the Excel writer produces.
-import { saveXlsx, xlsxSaveExtension } from 'ooxml-core/xlsx';
-import { loadWorkbook } from 'ooxml-core/xlsx/load';
 
-/** Only the reader can establish the source type, add-in marker and project bindings. */
+/**
+ * Only the reader can establish the source type, add-in marker and project bindings. The reader and
+ * the writer load here, not at the top, so the start screen does not download the names of the
+ * files they are made of (see merge-engines.js), and both before anything is asked or written. Each
+ * import is destructured on its own, which lets the bundle leave the rest of the entry out.
+ */
 export async function convertXlsb(name, bytes, confirmCopy) {
+	const { loadWorkbook } = await import('ooxml-core/xlsx/load');
+	const { saveXlsx, xlsxSaveExtension } = await import('ooxml-core/xlsx');
 	const workbook = await loadWorkbook(bytes, { fileName: name });
 	const addin = workbook.format === 'xls' && workbook.legacyAddin;
 	if (workbook.format !== (/\.xlsb$/i.test(name) ? 'xlsb' : 'xls'))
