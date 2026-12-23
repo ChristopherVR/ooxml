@@ -194,3 +194,49 @@ Range("A1").Characters(7, 2).Font.Color = 255`,
 		expect(runs?.[4]?.font?.size).toBe(20);
 	});
 });
+
+describe('Range.Font over rich text', () => {
+	const rich = (session: ReturnType<typeof createEditSession>) => {
+		seed(session);
+		session.setCellRichText(0, 0, 0, [
+			{ text: 'hello', font: { name: 'Arial', size: 14, bold: true, color: { rgb: 'FFFF0000' } } },
+			{ text: ' world', font: { name: 'Arial', size: 14 } },
+		]);
+	};
+
+	it('reads a property that differs between the runs as Null, and a common one of the runs', async () => {
+		const { result, lines } = await run(
+			`With Range("A1").Font
+Debug.Print IsNull(.Bold); IsNull(.Color); .Size; .Name; .Italic
+End With
+Range("A2").Font.Size = 14
+With Range("A1:A2").Font
+Debug.Print .Size; IsNull(.Name); IsNull(.Bold); .Underline
+End With
+Debug.Print IsNull(Range("A2,A1").Font.Bold); Range("A2").Font.Bold; Range("A1").WrapText; Range("A1").Interior.Color`,
+			rich,
+		);
+		expect(result).toMatchObject({ ok: true });
+		expect(lines).toEqual([
+			'TrueTrue 14 ArialFalse',
+			'14 TrueTrue-4142',
+			'TrueFalseFalse 16777215',
+		]);
+	});
+
+	it('sets one property on every run, keeps the others and undoes in one step', async () => {
+		const { result, lines, ws, session } = await run(
+			`Range("A1:A3").Font.Bold = True
+Debug.Print Range("A1").Font.Bold; Range("A1:A3").Font.Bold; IsNull(Range("A1").Font.Color)`,
+			rich,
+		);
+		expect(result).toMatchObject({ ok: true });
+		expect(lines).toEqual(['TrueTrueTrue']);
+		expect(getCell(ws, 0, 0)?.richText).toMatchObject([
+			{ text: 'hello', font: { name: 'Arial', bold: true, color: { rgb: 'FFFF0000' } } },
+			{ text: ' world', font: { name: 'Arial', size: 14, bold: true } },
+		]);
+		session.undo();
+		expect(bold(getCell(ws, 0, 0)?.richText)).toEqual(['hello:b', ' world:-']);
+	});
+});

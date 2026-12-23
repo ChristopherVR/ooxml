@@ -1,15 +1,15 @@
 import { parseArgbHex } from '../../color/hex-rgb';
 import type { CellRange } from '../../xlsx/address';
 import { resolveColor } from '../../xlsx/layout/colors';
-import type { Color } from '../../xlsx/model';
+import type { Color, Font } from '../../xlsx/model';
 import type { StylePatch } from '../../xlsx/styles';
-import { editAreas } from './excel-areas';
+import { boundedAreas, editAreas } from './excel-areas';
 import { commonProperty } from './excel-values';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeLong } from './office';
 import { color, colorKey } from './excel-format-values';
 import { fontMembers, fontPatch, flag, readFont, underlineConstants } from './excel-font-values';
-import type { ExcelInteriorExtras } from './excel-extras';
+import type { ExcelCharactersExtras, ExcelInteriorExtras } from './excel-extras';
 import type { VbaWorksheetPort } from './office-excel';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
@@ -39,13 +39,7 @@ function patch(field: string, value: VbaWireValue): StylePatch | undefined {
 
 type Style = ReturnType<NonNullable<VbaWorksheetPort['cellStyle']>>;
 
-function readStyle({ style, defaultFont, theme }: Style, field: string): number | boolean | string {
-	if (field === 'WrapText') return !!style.alignment?.wrapText;
-	return readFont(style.font, defaultFont, theme, field);
-}
-
-function colorSource(style: Style['style'], interior: boolean): Color | undefined {
-	if (!interior) return style.font.color;
+function colorSource(style: Style['style']): Color | undefined {
 	const { fill } = style;
 	if (fill.type !== 'pattern') throw new VbaHostError(1004);
 	if (fill.pattern === 'none') return undefined;
@@ -57,41 +51,84 @@ export function rangeFormat(
 	sheet: VbaWorksheetPort,
 	areas: readonly CellRange[],
 	common: (read: (piece: CellRange) => VbaWireValue) => VbaWireValue,
-	input: { readOnly(): boolean; extras?: { interior?: ExcelInteriorExtras } },
+	input: {
+		readOnly(): boolean;
+		extras?: { interior?: ExcelInteriorExtras; characters?: ExcelCharactersExtras };
+	},
 	application: () => VbaWireObject,
 	parent: () => VbaWireObject,
 ) {
 	const read = (field: string): VbaWireValue => {
 		if (!sheet.cellStyle) throw new VbaHostError(438);
+		const characters = input.extras?.characters;
+		// Text whose runs differ has no value of its own, whatever the other cells hold.
+		let mixed = false;
+		const ofFonts = <T>(r: number, c: number, cell: Font, value: (font: Font) => T): T => {
+			const [first = cell, ...others] = characters?.runFonts(sheet, r, c) ?? [];
+			const result = value(first);
+			if (others.some((font) => value(font) !== result)) mixed = true;
+			return result;
+		};
 		if (field === 'Color' || field === 'Fill') {
 			const interior = field === 'Fill';
 			let color: number | undefined;
 			const result = common((area) =>
 				commonProperty(area, (r, c) => {
 					const { style, theme } = sheet.cellStyle!(r, c);
-					const source = colorSource(style, interior);
-					if (color === undefined) {
-						const rgb = parseArgbHex(
-							resolveColor(source, theme) ?? (interior ? 'FFFFFF' : '000000'),
-						)!;
-						color = rgb[0] | (rgb[1] << 8) | (rgb[2] << 16);
-					}
-					return colorKey(source);
+					const key = (source: Color | undefined) => {
+						if (color === undefined) {
+							const rgb = parseArgbHex(
+								resolveColor(source, theme) ?? (interior ? 'FFFFFF' : '000000'),
+							)!;
+							color = rgb[0] | (rgb[1] << 8) | (rgb[2] << 16);
+						}
+						return colorKey(source);
+					};
+					return interior
+						? key(colorSource(style))
+						: ofFonts(r, c, style.font, (font) => key(font.color));
 				}),
 			);
+			if (mixed) return { t: 'null' };
 			if (result.t === 'null') return interior ? { t: 'double', v: 0 } : result;
 			return { t: 'double', v: color! };
 		}
 		const value = common((area) =>
-			commonProperty(area, (r, c) => readStyle(sheet.cellStyle!(r, c), field)),
+			commonProperty(area, (r, c) => {
+				const style = sheet.cellStyle!(r, c);
+				if (field === 'WrapText') return !!style.style.alignment?.wrapText;
+				return ofFonts(r, c, style.style.font, (font) =>
+					readFont(font, style.defaultFont, style.theme, field),
+				);
+			}),
 		);
+		if (mixed) return { t: 'null' };
 		return field === 'Underline' && value.t === 'double' ? officeLong(value.v) : value;
+	};
+	const hasRuns = (characters: ExcelCharactersExtras) => {
+		boundedAreas(areas);
+		return areas.some(({ start, end }) => {
+			for (let row = start.row; row <= end.row; row++)
+				for (let col = start.col; col <= end.col; col++)
+					if (characters.runFonts(sheet, row, col)) return true;
+			return false;
+		});
 	};
 	const write = (field: string, value: VbaWireValue) => {
 		if (input.readOnly()) throw new VbaHostError(1004);
 		if (!sheet.applyStyle) throw new VbaHostError(438);
 		const update = patch(field, value);
-		if (update) editAreas(sheet, areas, (area) => sheet.applyStyle!(area, update));
+		if (!update) return;
+		const apply = () => editAreas(sheet, areas, (area) => sheet.applyStyle!(area, update));
+		const { font } = update;
+		const characters = input.extras?.characters;
+		if (!font || !characters || !hasRuns(characters)) return apply();
+		// As in Excel, the runs of a text take the change and keep their other properties.
+		if (!sheet.batch) throw new VbaHostError(438);
+		sheet.batch(() => {
+			apply();
+			characters.setRunFonts(sheet, areas, font);
+		});
 	};
 	const object = (name: 'Font' | 'Interior') => {
 		const field = (key: string) => (name === 'Interior' ? 'Fill' : key);

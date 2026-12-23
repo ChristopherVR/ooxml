@@ -460,8 +460,9 @@ Numeric collection indexes start at one.
   runs (the limit of the collaboration codec, which drops the runs of a cell above it) and 32,767
   characters. A span never splits a surrogate pair: it widens to the whole pair, because the shared
   text of a collaboration session turns a lone half into U+FFFD and the runs no longer fit it. The write is one undo step; the runs save and reload with the
-  other runs of the cell kept. `Range.Font` over a rich-text cell still reads the cell's own font
-  where Excel reports `Null` for a mixed one.
+  other runs of the cell kept. `Range.Font` reads the fonts of the runs of
+  a rich-text cell, `Null` where they differ, and a change to it reaches every run, which keeps its
+  other properties.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its
   ending mark. Ranges track edits made through the host. Use `Selection.TypeText` and
   `Selection.TypeParagraph` to type at the insertion point. `Options.ReplaceSelection` applies

@@ -1,5 +1,5 @@
 import type { CellRange } from '../../xlsx/address';
-import type { CellValue } from '../../xlsx/model';
+import type { CellValue, Font } from '../../xlsx/model';
 import type { RangeReferences } from './excel-range';
 import type { VbaHostClass, VbaHostMember } from './protocol';
 import type { VbaHostObjects } from './host-objects';
@@ -56,6 +56,10 @@ export interface ExcelCharactersExtras {
 		application(): VbaWireObject;
 		parent(): VbaWireObject;
 	}): VbaWireObject;
+	/** The fonts of a text cell's runs, or undefined for a cell with one font. */
+	runFonts(sheet: VbaWorksheetPort, row: number, col: number): readonly Font[] | undefined;
+	/** Sets `change` on the runs in `areas`, which keep their other font properties. */
+	setRunFonts(sheet: VbaWorksheetPort, areas: readonly CellRange[], change: Partial<Font>): void;
 }
 
 export interface ExcelHostExtras {
