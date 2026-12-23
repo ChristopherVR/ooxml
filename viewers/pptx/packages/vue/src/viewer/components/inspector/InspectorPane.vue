@@ -113,24 +113,25 @@ const tableCells = computed(() => {
 	>
 		<!-- Each section holds the existing panels FORMAT_PANEL_SECTIONS assigns to it. -->
 		<FormatSections v-slot="{ view }" :elements="formatElements" @update="relay">
-			<InspectorFields
-				v-if="element.type === 'table' && (view.id === 'font' || view.id === 'paragraph')"
-				:sections="TABLE_TEXT_SECTIONS[view.id]"
-				:read="(other: PptxElement) => (other.type === 'table' ? other : undefined)"
-				:target="element"
-				:target-key="element.id"
-				:disabled="!props.canEdit"
-				@patch="relay"
-			/>
-			<InspectorFields
-				v-if="element.type === 'table' && view.id === 'paragraph'"
-				:sections="tableParagraphSections(tableCells)"
-				:read="(other: PptxElement) => tableParagraphTarget(other)"
-				:target="tableParagraphTarget(element, tableCells)"
-				:target-key="element.id"
-				:disabled="!props.canEdit"
-				@patch="(change) => relay(tableParagraphPatch(element, tableCells, change))"
-			/>
+			<template v-if="element.type === 'table' && (view.id === 'font' || view.id === 'paragraph')">
+				<InspectorFields
+					:sections="TABLE_TEXT_SECTIONS[view.id]"
+					:read="(other: PptxElement) => (other.type === 'table' ? other : undefined)"
+					:target="element"
+					:target-key="element.id"
+					:disabled="!props.canEdit"
+					@patch="relay"
+				/>
+				<InspectorFields
+					v-if="view.id === 'paragraph'"
+					:sections="tableParagraphSections(tableCells)"
+					:read="(other: PptxElement) => tableParagraphTarget(other)"
+					:target="tableParagraphTarget(element, tableCells)"
+					:target-key="element.id"
+					:disabled="!props.canEdit"
+					@patch="(change) => relay(tableParagraphPatch(element, tableCells, change))"
+				/>
+			</template>
 			<TextPanel
 				v-else-if="view.id === 'font' || view.id === 'paragraph'"
 				:element="element"

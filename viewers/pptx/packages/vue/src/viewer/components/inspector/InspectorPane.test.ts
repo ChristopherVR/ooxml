@@ -11,6 +11,7 @@ import AnimationPanel from './AnimationPanel.vue';
 import ConnectorArrowsPanel from './ConnectorArrowsPanel.vue';
 import InspectorPane from './InspectorPane.vue';
 import { setControlValue } from './test-control-value';
+import TextPanel from './TextPanel.vue';
 
 function shape(overrides: Partial<PptxElement> = {}): PptxElement {
 	return {
@@ -170,6 +171,13 @@ describe('inspectorPane table paragraph', () => {
 		tableData: { columnWidths: [0.5, 0.5], rows: [{ cells: [{ text: 'a' }, { text: 'b' }] }] },
 	} as never);
 	const spaced = [{ paragraphSpacingBefore: 8 }];
+
+	it('shows its own font and paragraph fields, not those of a text box', () => {
+		const wrapper = mount(InspectorPane, { props: { element: table, canEdit: true } });
+		expect(wrapper.find('[data-testid="table-paragraph-spaceBefore"]').exists()).toBeTruthy();
+		expect(wrapper.findComponent(TextPanel).exists()).toBeFalsy();
+		wrapper.unmount();
+	});
 
 	it.each([
 		['the selected cells', 't', [undefined, spaced]],
