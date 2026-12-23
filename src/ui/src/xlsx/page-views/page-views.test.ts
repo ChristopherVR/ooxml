@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import {
+	createEditSession,
 	createGridMetrics,
 	createWorkbook,
-	createWorksheet,
+	type EditSession,
 	getCell,
 	pageBreakPreview,
 	pageViewCellRect,
@@ -10,8 +11,10 @@ import {
 	putCell,
 	type Workbook,
 } from 'ooxml-core/xlsx';
+import { bindWorkbookSession, type WorkbookCollabHost } from 'ooxml-core/xlsx/collab';
 import { columnHeaderHeight } from 'ooxml-core/xlsx/ui';
 import { afterEach, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
 import { mountGrid } from '../grid/index';
 import { createTestContext } from '../grid/test-context';
 import { setViewMode } from '../commands/view';
@@ -39,6 +42,35 @@ function setup(wb: Workbook) {
 	const views = mountPageViews(ctx, host, () => 'Book1.xlsx');
 	dispose.push(() => views.destroy());
 	return { ctx, host };
+}
+
+/** Shares the workbook of `session` in a room, and returns the session of a colleague in it. */
+function share(session: EditSession): EditSession {
+	const join = (doc: Y.Doc, edit: EditSession) => {
+		const host = {
+			doc,
+			synced: true,
+			canWrite: () => true,
+			on: () => () => undefined,
+			updatePresence: () => undefined,
+			peers: () => [],
+		} as unknown as WorkbookCollabHost;
+		const room = bindWorkbookSession(host, edit);
+		dispose.push(() => room.dispose());
+	};
+	const [mine, theirs] = [new Y.Doc(), new Y.Doc()];
+	join(mine, session);
+	Y.applyUpdate(theirs, Y.encodeStateAsUpdate(mine));
+	const colleague = createEditSession(createWorkbook());
+	join(theirs, colleague);
+	for (const [from, to] of [
+		[mine, theirs],
+		[theirs, mine],
+	] as const)
+		from.on('update', (update: Uint8Array, origin: unknown) => {
+			if (origin !== 'network') Y.applyUpdate(to, update, 'network');
+		});
+	return colleague;
 }
 
 const pointer = (target: Element, type: string, x: number, y: number, init: object = {}) =>
@@ -152,9 +184,9 @@ describe('Page Layout view', () => {
 	it('saves a header to its sheet when a colleague inserts or deletes one meanwhile', async () => {
 		const wb = filled();
 		const { ctx } = setup(wb);
+		const colleague = share(ctx.session()!);
 		const [own] = wb.sheets;
 		const edit = async (text: string, meanwhile: () => void) => {
-			setViewMode(ctx, 'pageLayout');
 			await frame();
 			const root = ctx.root.querySelector('.xpl-root')!;
 			const { header } = pageViewLayout(wb, ctx.activeSheet()).pages[0]!;
@@ -164,14 +196,21 @@ describe('Page Layout view', () => {
 			meanwhile();
 			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		};
-		await edit('Title', () => wb.sheets.unshift(createWorksheet('New', 2)));
+		setViewMode(ctx, 'pageLayout');
+		await edit('Title', () => {
+			colleague.addSheet('New', 0);
+			expect(wb.sheets.indexOf(own!)).toBe(1);
+			expect(ctx.activeSheet()).toBe(1);
+			expect(ctx.root.querySelectorAll('.xpl-band-input')).toHaveLength(3);
+		});
 		expect(own!.pageSetup?.header).toBe('&CTitle');
 		expect(wb.sheets[0]!.pageSetup).toBeUndefined();
 
-		wb.sheets.reverse();
-		await edit('Gone', () => wb.sheets.shift());
+		await edit('Gone', () => colleague.deleteSheet(1));
+		expect(wb.sheets.map(({ name }) => name)).toEqual(['New']);
 		expect(own!.pageSetup?.header).toBe('&CTitle');
 		expect(wb.sheets[0]!.pageSetup).toBeUndefined();
+		expect(ctx.root.querySelector('.xpl-band-input')).toBeNull();
 	});
 });
 
