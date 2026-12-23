@@ -153,7 +153,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				if (renamed) data.chartRelationshipId = renamed;
 			});
 		for (const [source, destination] of copies) {
-			this.chartPartRevisions.copy(source, destination);
+			if (source !== destination) this.chartPartRevisions.copy(source, destination);
 			// The copy of a slide still has to find the objects of its notes page.
 			const notes = this.readNotesParts.get(source);
 			if (notes) this.readNotesParts.set(destination, notes);

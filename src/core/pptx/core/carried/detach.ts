@@ -216,6 +216,29 @@ export function detach(
 	return { element: plain, reasons };
 }
 
+/**
+ * Let go of every shape a connector in `elements` is glued to that is not in `elements` as well: its
+ * id is that of another shape in the file the connector is pasted into.
+ */
+export function detachConnectors(elements: readonly PptxElement[]): void {
+	const all: PptxElement[] = [];
+	const collect = (element: PptxElement): void => {
+		all.push(element);
+		if (element.type === 'group') element.children.forEach(collect);
+	};
+	elements.forEach(collect);
+	const ids = new Set(
+		all.flatMap(({ id, shapeId }) => (shapeId === undefined ? [id] : [id, shapeId])),
+	);
+	for (const element of all) {
+		if (element.type !== 'connector' || !element.shapeStyle) continue;
+		const style = { ...element.shapeStyle };
+		for (const key of ['connectorStartConnection', 'connectorEndConnection'] as const)
+			if (style[key]?.shapeId && !ids.has(style[key].shapeId)) style[key] = null;
+		element.shapeStyle = style;
+	}
+}
+
 /** `p:contentPart` holds its id itself, so its name is that of the shape. */
 const rootName = (shape: XmlObject | Fields): string => ('@_r:id' in shape ? 'contentPart' : '');
 

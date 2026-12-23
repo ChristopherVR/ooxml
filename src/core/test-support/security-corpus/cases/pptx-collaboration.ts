@@ -28,6 +28,7 @@ import {
 	YDOC_MEDIA_KEY,
 	YDOC_SLIDES_KEY,
 } from '../../../pptx/editor/render/collaboration-sync';
+import { acceptTransferredElements } from '../../../pptx/editor/render/transferred-elements';
 import type { SecurityCase } from '../case';
 
 const SAFE_ID = /^[A-Za-z0-9\-._~/%]+$/u;
@@ -593,5 +594,95 @@ export const cases: readonly SecurityCase[] = [
 			return { all: idsRead(false), late: idsRead(true) };
 		},
 		expected: { all: ['t', 'g'], late: ['t', 'g'] },
+	},
+	{
+		name: 'the parts a pasted element brings replace no part and are only of known kinds',
+		limits: { ms: 12_000, heapMb: 256 },
+		async run() {
+			const { handler, data, createSlide } = await PresentationBuilder.create();
+			data.slides.push(createSlide('Blank').build());
+			const types = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+			const space = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+			const master = 'ppt/slideMasters/slideMaster1.xml';
+			const bring = (part: string, kind: string, xml: string) =>
+				[
+					{ v: 1, relations: [{ id: 'rId1', type: types + kind, part }], links: [] },
+					{ part, type: types + kind, data: btoa(xml) },
+				]
+					.map((line) => JSON.stringify(line))
+					.join('\n');
+			const texts = [
+				bring('ppt/presentation.xml', 'chart', `<c:chartSpace ${space}><c:chart/></c:chartSpace>`),
+				bring(master, 'slideMaster', '<other/>'),
+				bring('a.xml', 'chart', `<!DOCTYPE a [<!ENTITY b "c">]><c:chartSpace ${space}/>`),
+				bring('b.xml', 'chart', '<other/>'),
+				'{"v":1,"relations":[',
+			];
+			const elements = texts.map((carriedParts, index) => ({
+				...box,
+				id: `chart-${index}`,
+				type: 'chart',
+				carriedParts,
+				relationshipSourcePath: 'carried/0123456789abcdef/source.xml',
+				rawXml: { 'a:graphic': { 'a:graphicData': { 'c:chart': { '@_r:id': 'rId1' } } } },
+				chartData: {
+					chartType: 'bar',
+					categories: ['A'],
+					series: [{ name: 'S', values: [1] }],
+					chartRelationshipId: 'rId1',
+				},
+			}));
+			data.slides[0]!.elements.push(...(elements as unknown as PptxSlide['elements']));
+			const zip = await JSZip.loadAsync(await handler.save(data.slides));
+			const read = async (part: string) => (await zip.file(part)?.async('string')) ?? '';
+			const parts = await Promise.all(
+				Object.keys(zip.files)
+					.filter((name) => name.endsWith('.xml'))
+					.map(read),
+			);
+			const slide = await read('ppt/slides/slide1.xml');
+			const rels = await read('ppt/slides/_rels/slide1.xml.rels');
+			const ids = [...slide.matchAll(/\sr:id="([^"]+)"/gu)].map(([, id]) => id);
+			return {
+				presentation: (await read('ppt/presentation.xml')).includes('<p:presentation'),
+				master: (await read(master)).includes('<p:sldMaster'),
+				typed: parts.some((xml) => xml.includes('<!DOCTYPE')),
+				other: parts.some((xml) => xml.includes('<other')),
+				named: ids.every((id) => rels.includes(`Id="${id}"`)),
+			};
+		},
+		expected: { presentation: true, master: true, typed: false, other: false, named: true },
+	},
+	{
+		name: 'elements from the clipboard name no part of the deck, no file and no program',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const part = 'ppt/media/image1.png';
+			const accepted = acceptTransferredElements([
+				{
+					...box,
+					id: 'a',
+					type: 'picture',
+					imagePath: part,
+					imageData: 'https://pictures.test/a.png',
+					relationshipSourcePath: 'ppt/slides/slide1.xml',
+					rawXml: { 'p:blipFill': { 'a:blip': { '@_r:embed': 'rId1' } } },
+				},
+				{
+					...box,
+					id: 'b',
+					type: 'shape',
+					actionClick: { action: 'ppaction://program', url: 'tool.exe' },
+				},
+			]);
+			const text = JSON.stringify(accepted?.elements);
+			return {
+				count: accepted?.elements.length,
+				dropped: accepted?.dropped,
+				source: accepted?.elements[0]?.relationshipSourcePath,
+				found: [part, 'pictures.test', 'program', 'tool.exe'].filter((name) => text.includes(name)),
+			};
+		},
+		expected: { count: 2, dropped: true, source: 'carried/none/source.xml', found: [] },
 	},
 ];

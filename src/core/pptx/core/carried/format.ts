@@ -47,6 +47,8 @@ export interface CarriedHeader {
 	readonly links: readonly CarriedLink[];
 	/** Digest of the data of an unedited chart, see `chartDigest`. */
 	readonly chart?: string | undefined;
+	/** The parts came from outside this page: only actions of the show itself stay in them. */
+	readonly foreign?: true | undefined;
 }
 
 /** Element fields that can hold the bytes of a carried part, so that they are not kept twice. */
@@ -142,7 +144,13 @@ export function readCarriedHeader(text: unknown): CarriedHeader | undefined {
 	const links = header && readList(header.links, MAX_RELATIONSHIPS, readLink);
 	if (!relations || !links) return undefined;
 	const chart = isText(header.chart) ? header.chart : undefined;
-	return { v: 1, relations, links, ...(chart !== undefined && { chart }) };
+	return {
+		v: 1,
+		relations,
+		links,
+		...(chart !== undefined && { chart }),
+		...(header.foreign === true && { foreign: true }),
+	};
 }
 
 /** Read the whole text, or nothing of it when a part of it is not valid. */
@@ -179,12 +187,24 @@ export function readCarried(
 export const writeCarried = (header: CarriedHeader, parts: Iterable<CarriedPart>): string =>
 	[header, ...parts].map((line) => JSON.stringify(line)).join('\n');
 
+const withHeader = (text: string, header: CarriedHeader): string =>
+	JSON.stringify(header) + splitHeader(text)[1];
+
 /** The text without the links that `keep` refuses; the text itself when it keeps them all. */
 export function filterCarriedLinks(text: string, keep: (link: CarriedLink) => boolean): string {
 	const header = readCarriedHeader(text);
 	if (!header) return text;
 	const links = header.links.filter(keep);
-	return links.length === header.links.length
-		? text
-		: JSON.stringify({ ...header, links }) + splitHeader(text)[1];
+	return links.length === header.links.length ? text : withHeader(text, { ...header, links });
+}
+
+/**
+ * The text of an element that came from outside this page: of its addresses only those of
+ * hyperlinks stay, so nothing is read from elsewhere. `undefined` when it is no such text.
+ */
+export function asForeignParts(text: unknown): string | undefined {
+	const header = readCarriedHeader(text);
+	if (!header) return undefined;
+	const links = header.links.filter(({ type }) => type.endsWith('/hyperlink'));
+	return withHeader(text as string, { ...header, links, foreign: true });
 }

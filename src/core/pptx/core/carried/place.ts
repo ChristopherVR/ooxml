@@ -166,7 +166,7 @@ class Placer {
 		const removed = removeNodes(
 			read.document,
 			(id) => !relationships.has(id),
-			(action) => shared && !isShowAction(action),
+			(action) => (shared || this.header.foreign === true) && !isShowAction(action),
 		);
 		if (!removed) {
 			zip.remove(name);

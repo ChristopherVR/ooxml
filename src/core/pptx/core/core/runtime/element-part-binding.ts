@@ -86,7 +86,8 @@ export interface ElementPartBindingInput {
 	shouldClone: (relationship: Relationship) => boolean;
 	/**
 	 * Moves session state keyed by part path (chart baselines, revisions) onto the copies, whose
-	 * element now names them by the renamed relationship ids.
+	 * element now names them by the renamed relationship ids. A chart part that only has another id
+	 * is listed as its own copy.
 	 */
 	onPartsCopied: (
 		copies: ReadonlyMap<string, string>,
@@ -408,7 +409,14 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 			}
 			if (retarget) {
 				await retargetElement(zip, element, slide.id, source, binding, slideRels, envelopes);
-				if (binding.copies.size > 0) input.onPartsCopied(binding.copies, binding.renames);
+				const { copies, renames } = binding;
+				// A chart that moved here on another id still has exactly the data of its part.
+				const moved =
+					copies.size === 0 && renames.size > 0 && element.type === 'chart'
+						? element.chartData?.chartPartPath
+						: undefined;
+				if (moved !== undefined) input.onPartsCopied(new Map([[moved, moved]]), renames);
+				else if (copies.size > 0) input.onPartsCopied(copies, renames);
 			}
 			if (element.relationshipSourcePath !== slide.id) {
 				element.relationshipSourcePath = slide.id;

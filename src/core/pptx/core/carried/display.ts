@@ -38,6 +38,8 @@ const SHOWN_PATHS: ReadonlySet<string> = new Set([
 
 export interface ShownParts {
 	bytes(part: string): Promise<Uint8Array | undefined>;
+	/** The largest file to take along, when that is less than usual. */
+	readonly maxBytes?: number | undefined;
 	/** The part behind a URL of the page. */
 	partOf(url: string): string | undefined;
 }
@@ -49,7 +51,6 @@ const buffer = (bytes: Uint8Array): ArrayBuffer => new Uint8Array(bytes).buffer;
 
 /** A picture or clip as a `data:` URL that a page can show; undefined when it cannot. */
 async function inlinePart(part: string, field: string, bytes: Uint8Array) {
-	if (bytes.length > MAX_INLINE_BYTES) return undefined;
 	const extension = extensionOf(part);
 	const kind = Object.hasOwn(FIELD_KINDS, field) ? FIELD_KINDS[field]! : IMAGE;
 	const type = partKind(kind, part)?.types[extension];
@@ -88,7 +89,8 @@ export async function inlineShown(element: PptxElement, parts: ShownParts): Prom
 	const seen = new WeakSet<object>();
 	const fill = async (owner: Fields, field: string, part: string): Promise<void> => {
 		const bytes = await parts.bytes(part);
-		const url = bytes && (await inlinePart(part, field, bytes));
+		const fits = bytes && bytes.length <= (parts.maxBytes ?? MAX_INLINE_BYTES);
+		const url = fits ? await inlinePart(part, field, bytes) : undefined;
 		if (url) owner[field] = url;
 		else if (String(owner[field] ?? '').startsWith('blob:')) delete owner[field];
 	};

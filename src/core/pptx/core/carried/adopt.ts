@@ -24,7 +24,7 @@ import type { PptxElement } from '../types';
 import { deepCloneData } from '../utils/clone-utils';
 import { chartDigest, hex } from './chart-digest';
 import type { ElementCopySource } from './copy-source';
-import { detach, type LeftOutReason } from './detach';
+import { detach, detachConnectors, type LeftOutReason } from './detach';
 import { sharedOrder, jumpsFit, type DeckOrder } from './deck-order';
 import { heldParts, inlineShown, inlineUrl } from './display';
 import {
@@ -52,6 +52,9 @@ export interface AdoptingDeck {
 	/** URL of a picture part, as the loader gives it. */
 	pictureUrl(part: string): Promise<string | undefined>;
 }
+
+/** The largest clip that goes over the clipboard of the system. */
+const MAX_TRANSFERRED_BYTES = 16 * 1024 * 1024;
 
 /** Reads the snapshot of the file the elements come from; each part is unpacked once. */
 class SourceFile implements PartReader {
@@ -174,6 +177,7 @@ async function adoptOne(
 	source: ElementCopySource,
 	file: SourceFile,
 	report: Set<LeftOutReason>,
+	maxBytes?: number,
 ): Promise<PptxElement | undefined> {
 	const from = element.relationshipSourcePath ?? '';
 	const chart = element.type === 'chart' ? element.chartData : undefined;
@@ -186,6 +190,7 @@ async function adoptOne(
 	await inlineShown(element, {
 		bytes: (part) => file.bytes(part),
 		partOf: (url) => source.shown.get(url),
+		maxBytes,
 	});
 	const olePart =
 		element.type === 'ole' && element.oleTarget && !element.isLinked
@@ -298,12 +303,13 @@ export async function adoptElements(
 	const file = new SourceFile(source);
 	const home = deck && new Home(file, deck.zip);
 	const report = new Set<LeftOutReason>();
+	const maxBytes = deck ? undefined : MAX_TRANSFERRED_BYTES;
 	const adopt = async (original: PptxElement): Promise<PptxElement | undefined> => {
 		const element = deepCloneData(original);
 		const from = element.relationshipSourcePath;
 		const atHome = deck && from !== undefined && (await home?.has(element, from));
 		if (atHome) await refreshUrls(element, source, deck);
-		const adopted = atHome ? element : await adoptOne(element, source, file, report);
+		const adopted = atHome ? element : await adoptOne(element, source, file, report, maxBytes);
 		if (adopted && !atHome) forgetPackage(adopted);
 		if (adopted?.type !== 'group') return adopted;
 		const children: PptxElement[] = [];
@@ -319,5 +325,6 @@ export async function adoptElements(
 		const adopted = await adopt(element);
 		if (adopted) result.push(adopted);
 	}
+	detachConnectors(result);
 	return { elements: result, leftOut: [...report] };
 }

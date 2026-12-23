@@ -142,7 +142,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					if (!baseline) return this.rememberChartDataBaseline(data);
 					// A room hands out the same chart again: it still is what an earlier save wrote.
 					const { savedRevision } = chartDataFromBaseline(baseline);
-					if (matchesChartDataBaseline(baseline, { ...data, savedRevision }))
+					const { savedRevision: _own, ...rest } = data;
+					const saved = savedRevision ? { ...rest, savedRevision } : rest;
+					if (savedRevision && matchesChartDataBaseline(baseline, saved))
 						data.savedRevision = savedRevision;
 				},
 				onLeftOut: ({ id }) =>
