@@ -93,6 +93,35 @@ describe('rules manager', () => {
 		expect(formats.map((f) => f.rules[0]!.priority)).toEqual([1, 2, 3, 4]);
 	});
 
+	it('keeps the rules of a PivotTable with their report, but not a copy or another area', async () => {
+		const ctx = setup();
+		const formats = ctx.workbook()!.sheets[0]!.conditionalFormats;
+		formats.forEach(({ rules }, i) => (rules[0]!.pivot = i + 7));
+		const result = ctx.dialogs.open('cf-manager');
+		await waitForDialog(ctx, 'cf-manager');
+		rowOf(dialogEl(ctx, 'cf-manager'), '=first').click();
+		clickButton(dialogEl(ctx, 'cf-manager'), 'Move Up');
+		rowOf(dialogEl(ctx, 'cf-manager'), '=third').click();
+		clickButton(dialogEl(ctx, 'cf-manager'), 'Duplicate Rule');
+		const row = rowOf(dialogEl(ctx, 'cf-manager'), '=second');
+		setValue(row.querySelector<HTMLInputElement>('input.xve-input')!, '$C$1:$C$4');
+		clickButton(dialogEl(ctx, 'cf-manager'), 'OK');
+		await result;
+		const marks = ctx
+			.workbook()!
+			.sheets[0]!.conditionalFormats.flatMap((f) => f.rules)
+			.map((r) => [r.type === 'expression' && r.formula, r.pivot]);
+		expect(marks).toHaveLength(4);
+		expect(marks).toEqual(
+			expect.arrayContaining([
+				['first', 7],
+				['second', undefined],
+				['third', 9],
+				['third', undefined],
+			]),
+		);
+	});
+
 	it('rejects an invalid Applies to; Cancel and Escape change nothing', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('cf-manager');

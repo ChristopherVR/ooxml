@@ -169,7 +169,9 @@ export function conditionalFormatsXml(
 			const anchor = first ? formatAddress(first) : 'A1';
 			const rules = format.rules.map((rule) => ruleXml(rule, styles, anchor)).join('');
 			if (!rules) return '';
-			return `<conditionalFormatting sqref="${format.ranges.map((r) => formatRange(r)).join(' ')}">${rules}</conditionalFormatting>`;
+			// `writtenRules` puts the rules of reports in blocks of their own.
+			const pivot = format.rules[0]?.pivot === undefined ? '' : ' pivot="1"';
+			return `<conditionalFormatting${pivot} sqref="${format.ranges.map((r) => formatRange(r)).join(' ')}">${rules}</conditionalFormatting>`;
 		})
 		.join('');
 }

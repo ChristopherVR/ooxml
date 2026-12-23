@@ -2,6 +2,12 @@
 import { normalizeRange } from '../address';
 import type { ConditionalFormat, ConditionalRule, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
+import { sameRange } from './range-math';
+
+/** Makes the rules of a PivotTable ordinary rules of the sheet. */
+export function detachFromPivot({ rules }: ConditionalFormat): void {
+	for (const rule of rules) delete rule.pivot;
+}
 
 function formatAt(sheet: Worksheet, index: number): ConditionalFormat {
 	const format = sheet.conditionalFormats[index];
@@ -36,7 +42,7 @@ export function replaceConditionalFormat(
 	format: ConditionalFormat,
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
-	formatAt(sheet, index);
+	const { ranges } = formatAt(sheet, index);
 	if (!format.ranges.length || !format.rules.length)
 		throw new Error('A conditional format needs at least one range and one rule.');
 	ctx.run(
@@ -46,6 +52,12 @@ export function replaceConditionalFormat(
 		() => {
 			const next = structuredClone(format);
 			next.ranges = next.ranges.map(normalizeRange);
+			// The report knows the area of its rule, not one chosen here.
+			if (
+				next.ranges.length !== ranges.length ||
+				!next.ranges.every((r, i) => sameRange(r, ranges[i]!))
+			)
+				detachFromPivot(next);
 			sheet.conditionalFormats[index] = next;
 			renumber(rulesByPriority(sheet));
 		},

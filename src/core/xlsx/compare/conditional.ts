@@ -38,14 +38,15 @@ const isEmptyObject = (value: unknown) =>
 	!!value && typeof value === 'object' && Object.keys(value).length === 0;
 
 /**
- * A rule without its priority, x14 extension ids (which differ between producers), spelled-out
- * defaults and empty parts of its differential style. That style keeps its `false` flags, which
- * switch a setting off.
+ * A rule without its priority, the number its PivotTable knows it by, x14 extension ids (which
+ * differ between producers), spelled-out defaults and empty parts of its differential style. That
+ * style keeps its `false` flags, which switch a setting off.
  */
 function ruleKey(rule: ConditionalRule): string {
 	const out: Record<string, unknown> = {
 		...rule,
 		priority: undefined,
+		pivot: undefined,
 		extensionId: undefined,
 		extensionXml: undefined,
 	};

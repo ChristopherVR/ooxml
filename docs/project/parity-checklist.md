@@ -494,13 +494,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       dialog, the formula is kept but has no field there (`conditional-extensions.ts`,
       `write/conditional.test.ts`). The `x14` icon rules of a PivotTable (`@pivot`) are drawn,
       filtered and sorted by, but stay as read: the report names each by its priority, so they are
-      not listed or edited, and other people in a room do not see them. Open: that No Cell Icon
+      not listed or edited, and other people in a room do not see them. A rule of a PivotTable
+      outside the extension keeps its `pivot` mark, and the report is given its new priority when
+      rules are added, removed or reordered (`write/pivot-rules.ts`); a copy, or a rule given
+      another area, is a rule of the sheet. Open: that No Cell Icon
       holds back an icon rule below it is not measured; a rule of the older sets that is in the
-      extension for another reason (a threshold on another sheet) is kept but not drawn; a rule of
-      a PivotTable outside the extension is saved without its `pivot` mark; an earlier release in a
-      room shows the icons of the plain set and would save those. None of what is written has been
-      opened in Excel. In a room that an older release started, the list of rules has none of the
-      `x14` rules, and it replaces the one of a newcomer.
+      extension for another reason (a threshold on another sheet) is kept but not drawn; an `x14`
+      icon rule of a PivotTable does not move in the order when the rules around it do; an `.xlsb`
+      file's rules of a PivotTable are not read; an earlier release in a room shows the icons of the
+      plain set and would save those. None of what is written has been opened in Excel. In a room
+      that an older release started, the list of rules has none of the `x14` rules, and it replaces
+      the one of a newcomer.
 
 - [ ] **P2** Insert cells and delete cells (a band). Hyperlink ranges are done: one that the shift
       only partly crosses stays as it is, and one the band covers moves, resizes or goes (measured

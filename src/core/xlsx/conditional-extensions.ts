@@ -292,16 +292,27 @@ export function rewriteConditionalExtension(
 	if (changed) rule.extensionXml = buildXml(doc);
 }
 
-/** Regenerate linked extension ranges from their rule, retaining unknown bar settings. */
-export function conditionalExtensionsXml(sheet: Worksheet): string {
+/**
+ * Regenerate linked extension ranges from their rule, retaining unknown bar settings. `formats` are
+ * the formats as written, and `kept` has the new priorities of the rules that stay as read.
+ */
+export function conditionalExtensionsXml(
+	sheet: Worksheet,
+	formats: readonly ConditionalFormat[],
+	kept: ReadonlyMap<number, number>,
+): string {
 	const preserved = sheet.preserved.get('extLst') ?? [];
 	const doc = parseXml(preserved[0] || `<extLst xmlns="${NS.x}"/>`);
 	for (const xml of preserved.slice(1))
 		for (const node of elements(parseXml(xml).documentElement))
 			doc.documentElement.appendChild(doc.importNode(node, true));
+	for (const rule of kept.size ? descendants(doc.documentElement, 'cfRule', NS.x14) : []) {
+		const priority = kept.get(numAttr(rule, 'priority') ?? 0);
+		if (priority !== undefined) rule.setAttribute('priority', String(priority));
+	}
 	let ext = elements(doc.documentElement).find((e) => e.getAttribute('uri') === URI);
 	let collection = first(ext, 'conditionalFormattings', NS.x14);
-	for (const format of sheet.conditionalFormats)
+	for (const format of formats)
 		for (const rule of format.rules) {
 			const icons = rule.type === 'iconSet' && isX14IconRule(rule) && iconRuleXml(rule);
 			const bar =
@@ -318,6 +329,7 @@ export function conditionalExtensionsXml(sheet: Worksheet): string {
 				ext.appendChild(collection);
 			}
 			const group = doc.createElementNS(NS.x14, 'x14:conditionalFormatting');
+			if (rule.pivot !== undefined) group.setAttribute('pivot', '1');
 			const node = doc.importNode(parseXml(xml).documentElement, true);
 			if (bar) {
 				writeSettings(node, bar);

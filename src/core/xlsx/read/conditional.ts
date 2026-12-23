@@ -167,8 +167,10 @@ export function readConditionalFormats(
 		const rules: ConditionalRule[] = [];
 		for (const node of xChildren(block, 'cfRule')) {
 			const rule = readRule(node, dxfs, palette);
-			if (rule) rules.push(rule);
-			else
+			if (rule) {
+				if (boolAttr(block, 'pivot')) rule.pivot = rule.priority;
+				rules.push(rule);
+			} else
 				warn(
 					`Conditional formatting rule type "${att(node, 'type') ?? ''}" is not supported and was dropped.`,
 				);

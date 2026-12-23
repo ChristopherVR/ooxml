@@ -2,7 +2,7 @@ import { boundingStart, rangesIntersect, type CellRange, type CellAddress } from
 import type { ConditionalFormat, Worksheet } from '../model';
 import type { ClipboardCells } from './types';
 import { rewriteConditionalRule } from './conditional-formulas';
-import { rulesByPriority, renumber } from './conditional-formats';
+import { detachFromPivot, renumber, rulesByPriority } from './conditional-formats';
 import { moveValidationFormula } from './validation-ranges';
 import { subtractRange } from './range-math';
 import { createOfficeGuid } from '../../crypto/uuid';
@@ -26,7 +26,11 @@ export function rebaseConditionalFormat(
 export function removeConditionalArea(sheet: Worksheet, area: CellRange): void {
 	sheet.conditionalFormats = sheet.conditionalFormats.flatMap((format) => {
 		const ranges = format.ranges.flatMap((r) => subtractRange(r, area));
-		return ranges.length ? [rebaseConditionalFormat(format, ranges)] : [];
+		if (!ranges.length) return [];
+		const next = rebaseConditionalFormat(format, ranges);
+		// A report formats the whole of its area, so a rule on part of it is the sheet's own.
+		if (format.ranges.some((r) => rangesIntersect(r, area))) detachFromPivot(next);
+		return [next];
 	});
 }
 
@@ -46,9 +50,11 @@ export function copyConditionalFormats(sheet: Worksheet, area: CellRange): Condi
 				end: { row: Math.min(r.end.row, area.end.row), col: Math.min(r.end.col, area.end.col) },
 			}));
 		if (!ranges.length) return [];
+		const next = rebaseConditionalFormat(format, ranges);
+		detachFromPivot(next);
 		return [
 			{
-				...rebaseConditionalFormat(format, ranges),
+				...next,
 				ranges: ranges.map((r) => ({ start: point(r.start), end: point(r.end) })),
 			},
 		];

@@ -114,10 +114,11 @@ export function editRuleDialog(
 	});
 }
 
-/** Keeps what the editor does not show (data bar extension id, stop-if-true, priority). */
+/** Keeps what the editor does not show (data bar extension id, stop-if-true, priority, PivotTable). */
 function keepExtras(rule: ConditionalRule, original: ConditionalRule | undefined): ConditionalRule {
 	if (!original) return rule;
 	rule.priority = original.priority;
+	if (original.pivot !== undefined) rule.pivot = original.pivot;
 	if (rule.type === 'dataBar' && original.type === 'dataBar') {
 		if (original.extensionId) rule.extensionId = original.extensionId;
 		if (original.showValue !== undefined) rule.showValue = original.showValue;

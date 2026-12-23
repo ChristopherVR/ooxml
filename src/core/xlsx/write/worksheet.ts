@@ -17,6 +17,7 @@ import type { Worksheet } from '../model';
 import { CONTENT_TYPES } from '../read/package';
 import { printOptionsXml } from '../read/print-options';
 import { conditionalFormatsXml } from './conditional';
+import { writtenRules } from './pivot-rules';
 import { dataValidationsXml } from './data-validations';
 import { validationExtensionsXml } from '../validation-extensions';
 import { conditionalExtensionsXml } from '../conditional-extensions';
@@ -144,7 +145,8 @@ export function writeWorksheet(
 	blocks.set('sortState', sheetSortStateXml(sheet, ctx.styles));
 	blocks.set('mergeCells', mergeCellsXml(sheet));
 	blocks.set('ignoredErrors', ignoredErrorsXml(sheet.ignoredErrors));
-	blocks.set('conditionalFormatting', conditionalFormatsXml(sheet.conditionalFormats, ctx.styles));
+	const rules = writtenRules(sheet);
+	blocks.set('conditionalFormatting', conditionalFormatsXml(rules.formats, ctx.styles));
 	blocks.set('dataValidations', dataValidationsXml(sheet.dataValidations));
 	const links = sheet.hyperlinks.map((link) => {
 		const id = link.target ? rels.add(RELATIONSHIP_TYPES.hyperlink, link.target, true) : undefined;
@@ -184,10 +186,10 @@ export function writeWorksheet(
 		writeComments(ctx, drawingSheet, index, partName, rels, copied?.base),
 	);
 	blocks.set('tableParts', tableParts);
-	ctx.pivots?.writeSheet(writer, sheet, partName, rels);
+	ctx.pivots?.writeSheet(writer, sheet, partName, rels, rules.links);
 	const extensions = validationExtensionsXml(
 		sheet,
-		conditionalExtensionsXml(sheet),
+		conditionalExtensionsXml(sheet, rules.formats, rules.kept),
 		(ctx.validationIds ??= new Set()),
 	);
 	blocks.set(

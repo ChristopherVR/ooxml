@@ -203,15 +203,16 @@ export function replySpec(
 	};
 }
 
-/** The icons of a peer's choice name icons that exist; a rule without its own passes. */
-const hasOwnIcons = (rule: unknown): boolean =>
+/** A PivotTable names a rule by a number, and the icons of a peer's choice exist. */
+const isRule = (rule: unknown): boolean =>
 	!isRecord(rule) ||
-	rule.type !== 'iconSet' ||
-	(optional(rule.formula, (v) => isText(v, 8192)) &&
-		optional(
-			rule.icons,
-			(v) => Array.isArray(rule.thresholds) && areIconChoices(v, rule.thresholds.length),
-		));
+	(optional(rule.pivot, (v) => isInt(v, 2 ** 31 - 1)) &&
+		(rule.type !== 'iconSet' ||
+			(optional(rule.formula, (v) => isText(v, 8192)) &&
+				optional(
+					rule.icons,
+					(v) => Array.isArray(rule.thresholds) && areIconChoices(v, rule.thresholds.length),
+				))));
 
 export const conditionalSpec: PartSpec<ConditionalFormat> = {
 	encode: (cf) => clone(cf),
@@ -220,7 +221,7 @@ export const conditionalSpec: PartSpec<ConditionalFormat> = {
 		rangeList(raw.ranges) &&
 		Array.isArray(raw.rules) &&
 		raw.rules.length <= 1024 &&
-		raw.rules.every(hasOwnIcons)
+		raw.rules.every(isRule)
 			? (clone(raw) as unknown as ConditionalFormat)
 			: undefined,
 };

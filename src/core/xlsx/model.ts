@@ -407,7 +407,15 @@ export interface IconChoice {
 	index: number;
 }
 
-export type ConditionalRule =
+export type ConditionalRule = ConditionalRuleKind & {
+	/**
+	 * A rule of a PivotTable (`conditionalFormatting/@pivot`): the priority it had in the file, by
+	 * which the report of that file names it. `priority` can change; the save tells the report.
+	 */
+	pivot?: number;
+};
+
+type ConditionalRuleKind =
 	| {
 			type: 'cellIs';
 			operator: ConditionalOperator;

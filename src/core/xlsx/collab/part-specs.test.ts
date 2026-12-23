@@ -33,6 +33,12 @@ describe('conditionalSpec.decode', () => {
 		])
 			expect(conditionalSpec.decode(format(bad))).toBeUndefined();
 	});
+
+	it('takes the number a PivotTable knows a rule by, and nothing else there', () => {
+		expect(conditionalSpec.decode(format({ pivot: 4 }))?.rules[0]).toMatchObject({ pivot: 4 });
+		for (const pivot of ['4', -1, 1.5, 2 ** 31, null, {}, true])
+			expect(conditionalSpec.decode(format({ pivot }))).toBeUndefined();
+	});
 });
 
 describe('linkSpec.decode', () => {

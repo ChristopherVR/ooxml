@@ -27,6 +27,12 @@ export function unstageRules(entries: RuleEdit[]): ConditionalFormat[] {
 	}));
 }
 
+/** A rule of a PivotTable that gets an area of the user's choice is the sheet's own from then on. */
+function applyTo(entry: RuleEdit, ranges: RuleEdit['ranges']): void {
+	if (formatRefs(ranges) !== formatRefs(entry.ranges)) delete entry.rule.pivot;
+	entry.ranges = ranges;
+}
+
 export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[] | undefined> {
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
@@ -89,7 +95,7 @@ export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[]
 			input.dataset.index = String(i);
 			input.addEventListener('change', () => {
 				const ranges = parseRefs(referenceListTyped(ctx, input.value, ' '));
-				if (ranges) entry.ranges = ranges;
+				if (ranges) applyTo(entry, ranges);
 			});
 			appliesInputs.push(input);
 			applies.append(input);
@@ -119,7 +125,7 @@ export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[]
 				invalid(ctx, input, 'The reference is not valid.');
 				return false;
 			}
-			if (entry) entry.ranges = ranges;
+			if (entry) applyTo(entry, ranges);
 		}
 		return true;
 	};
@@ -164,7 +170,10 @@ export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[]
 		if (!commitRanges()) return;
 		const entry = entries[selected];
 		if (!entry) return;
-		entries.splice(selected, 0, structuredClone(entry));
+		const copy = structuredClone(entry);
+		// The report keeps the rule it has.
+		delete copy.rule.pivot;
+		entries.splice(selected, 0, copy);
 		render();
 	});
 	up.addEventListener('click', () => move(-1));

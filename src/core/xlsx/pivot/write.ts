@@ -6,6 +6,7 @@ import type { SourceIndex } from '../read/package';
 import { selfContainedXml } from '../read/xml-util';
 import { PackageWriter, RelationshipSet } from '../write/package-writer';
 import { relativeTarget } from '../write/drawing';
+import { relinkPivotRules, type WrittenRules } from '../write/pivot-rules';
 import { pivotCacheData, pivotCacheDefinitionXml, pivotCacheRecordsXml } from './cache-xml';
 import { pivotTableXml } from './table-xml';
 import { pivotChartTable, pivotComboIndices, pivotUsesPlotMapping } from './chart-binding';
@@ -215,20 +216,23 @@ export class PivotWritePlan {
 		sheet: Workbook['sheets'][number],
 		part: string,
 		rels: RelationshipSet,
+		rules: WrittenRules['links'],
 	): void {
 		for (const entry of sheet.carriedPivots ?? []) {
 			if (!writer.has(entry.part)) continue;
 			const xml = writer.source?.text(entry.part);
 			if (!xml) continue;
 			const document = parseXml(xml);
+			let changed = relinkPivotRules(document.documentElement, rules);
 			const node = first(document.documentElement, 'location', NS.x);
 			const before = parseRange(node?.getAttribute('ref') ?? '');
-			if (!node || !before) continue;
 			const { start, end } = entry.location;
 			const ref = formatRange({ start: { ...start, row: start.row + entry.pageRows }, end });
-			if (ref === formatRange(before)) continue;
-			node.setAttribute('ref', ref);
-			writer.replace(entry.part, buildXml(document));
+			if (node && before && ref !== formatRange(before)) {
+				node.setAttribute('ref', ref);
+				changed = true;
+			}
+			if (changed) writer.replace(entry.part, buildXml(document));
 		}
 		for (const pivot of sheet.pivotTables ?? []) {
 			const table = this.tableParts.get(pivot)!;
