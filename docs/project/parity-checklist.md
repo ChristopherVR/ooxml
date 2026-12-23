@@ -479,11 +479,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       view, selections shown to and from collaborators are mapped to the sorted rows
       (`collab/view-rows.test.ts`; at most 1,000 rows and 32 pieces of a selection). An editor
       released before colour and icon sorts leaves such a shared view alone. Still preserved
-      without being applied: sorts by stroke and sorts of rich values. Two sort levels on one column
+      without being applied: sorts by stroke (the order Excel uses for it is not published and was not
+      measured) and sorts of rich values. Two sort levels on one column
       and filters by the Excel 2010 icon sets (3 stars, 3 triangles, 5 boxes, as
       `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; what is written has not been
       opened in Excel, and it holds no fallback for Excel 2007. A view that filters by such a set
-      stays unapplied when no icon rule of the model shows it.
+      stays unapplied when no icon rule the editor draws shows it; icons of the user's own choice
+      and those of a PivotTable count since 2026-12-23 (tests not run).
       ActiveX controls never run and their properties and events are not read.
 
 - [ ] **P2** Icon rules (built 2026-12-23, tests not run): icons of the user's own choice
@@ -500,29 +502,28 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       opened in Excel. In a room that an older release started, the list of rules has none of the
       `x14` rules, and it replaces the one of a newcomer.
 
-- [ ] **P2** Insert cells and delete cells (a band) preserve a single hyperlink range when the shift
-      crosses it, and move, resize or remove a link fully covered by the band (measured in Excel 16,
-      `xlsx/edit/shift-hyperlinks.test.ts`). Allow Edit Ranges can split when crossed (measured in
-      Excel 16); its saved ordering still needs native verification. Ignored errors move with
-      their existing cells, leaving inserted cells unflagged, including whole-row and whole-column
-      edits (measured in Excel 16, `xlsx/edit/shift-ignored-errors.test.ts`). The
-      auto-filter, whose live range and saved range disagree after a band shift in Excel 16,
-      keeps the saved-markup rule; Excel 16's worksheet AutoFilter restrictions are covered for
-      vertical shifts that would split the filter header and for partial-cell inserts anywhere
-      on a sheet with active criteria. Delete Cells shifted left preserves active criteria and hidden
-      rows, removes the filter if its full header is deleted, and moves an arrows-only filter only
-      when all its cells move together (measured). A right shift starting at or before the first
-      arrows-only filter column is refused if it moves only some filter rows, and moves the filter when
-      all filter rows move together (measured). Some table filter shifts still differ.
-      Excel 16 allows horizontal cell shifts entirely left of a table when the selection
-      includes all table rows, including with active filters. A column inserted
-      into a table by Insert cells continues the header to its left as Excel does (the recorded
-      `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of a
-      table keeps a one-row table, as in Excel (the recorded `delete-rows-2-to-9` table case
-      passes);
-      a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the deleted
-      cell with `#REF!` and wraps the other formula to `B1048575`) is not reproduced; a multi-range rule is
-      not extended into cells inserted inside its bounding box, and Excel's
+- [ ] **P2** Insert cells and delete cells (a band). Hyperlink ranges are done: one that the shift
+      only partly crosses stays as it is, and one the band covers moves, resizes or goes (measured
+      in Excel 16, `xlsx/edit/shift-hyperlinks.test.ts`). What is open is below. Allow Edit Ranges
+      can split when crossed (measured in Excel 16); its saved ordering still needs native
+      verification. Ignored errors move with their existing cells, leaving inserted cells unflagged,
+      including whole-row and whole-column edits (measured in Excel 16,
+      `xlsx/edit/shift-ignored-errors.test.ts`). The auto-filter, whose live range and saved range
+      disagree after a band shift in Excel 16, keeps the saved-markup rule; Excel 16's worksheet
+      AutoFilter restrictions are covered for vertical shifts that would split the filter header and
+      for partial-cell inserts anywhere on a sheet with active criteria. Delete Cells shifted left
+      preserves active criteria and hidden rows, removes the filter if its full header is deleted,
+      and moves an arrows-only filter only when all its cells move together (measured). A right
+      shift starting at or before the first arrows-only filter column is refused if it moves only
+      some filter rows, and moves the filter when all filter rows move together (measured). Some
+      table filter shifts still differ. Excel 16 allows horizontal cell shifts entirely left of a
+      table when the selection includes all table rows, including with active filters. A column
+      inserted into a table by Insert cells continues the header to its left as Excel does (the
+      recorded `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of
+      a table keeps a one-row table, as in Excel (the recorded `delete-rows-2-to-9` table case
+      passes); a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the
+      deleted cell with `#REF!` and wraps the other formula to `B1048575`) is not reproduced; a
+      multi-range rule is not extended into cells inserted inside its bounding box, and Excel's
       piece order for the other multi-range bands is not replicated.
 
 ### Calculation
@@ -582,8 +583,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Shared PivotTables after two people changed one at the same moment: text that somebody
       typed over a cell of the report and that equals what the report shows there is not marked, and
-      a later clash can remove it; and with an earlier release in the room, a mixed report that an
-      inserted row moves can stay without its mark (`xlsx/collab/pivot-merges.ts`).
+      a later clash can remove it (the room does not say whether a cell was typed or put back by an
+      undo of the report, so a mark would also appear after every such undo; telling them apart
+      needs a field in each cell, which an earlier release in the room would drop on its next
+      write); and with an earlier release in the room, a mixed report that an inserted row moves can
+      stay without its mark (`xlsx/collab/pivot-merges.ts`).
 
 - [ ] **P1** Insert still needs stock models, other model formats, interactive 3D controls,
       desktop OLE activation, Create New and link-to-file.
