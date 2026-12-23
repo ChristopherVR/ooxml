@@ -1,6 +1,6 @@
 // The basic drawing shapes of ODF 1.3 Part 3, 10.3.2 (rect), 10.3.3 (line), 10.3.8 (circle),
-// 10.3.9 (ellipse) and 10.4.3 (text box) as worksheet shapes. Custom shapes, paths, connectors and
-// groups are not read: `draw:type` "shall not influence the geometry" of a custom shape, so its
+// 10.3.9 (ellipse), 10.3.10 (connector) and 10.4.3 (text box) as worksheet shapes, turned or moved
+// by their `draw:transform`. Custom shapes, paths and groups are not read: `draw:type` "shall not influence the geometry" of a custom shape, so its
 // name cannot stand in for the path.
 import { EMU_PER_POINT } from '../../units/constants';
 import type {
@@ -11,19 +11,31 @@ import type {
 	DrawingTextRun,
 } from '../../drawingml/types';
 import type { ShapeNode } from '../model-shapes';
+import { readElbow } from './connectors';
 import { NS, attr, child, is, kids, lengthToPoints } from './odf';
 import type { Font } from '../model';
 import { cellText, MAX_CELL_TEXT } from './read-cell';
 import type { OdsStyleBook } from './styles-read';
+import {
+	isMove,
+	readTransform,
+	transformBox,
+	transformPoint,
+	type Affine,
+	type OdsBox,
+} from './transform';
 
 const APPROXIMATE = 'Some shape formatting could not be imported.';
+const DETACHED = 'Connectors were imported without their link to the shapes they join.';
 /** Largest coordinate read from a drawing, as for pictures. */
 const MAX_POINTS = 1e7;
 
 export interface OdsShape {
 	node: ShapeNode;
 	/** The box in points, relative to the anchor cell or the sheet. */
-	box: { x: number; y: number; w: number; h: number };
+	box: OdsBox;
+	/** Placed by a transform or turned: the end cell of the element is not the end of `box`. */
+	turned?: true;
 }
 
 const points = (raw: string | undefined): number | undefined => {
@@ -56,31 +68,29 @@ export function readShape(
 	styles: OdsStyleBook,
 	warn: (message: string) => void,
 ): OdsShape | undefined {
-	if (el.namespaceURI !== NS.draw || attr(el, NS.draw, 'transform')) return undefined;
+	if (el.namespaceURI !== NS.draw) return undefined;
+	const raw = attr(el, NS.draw, 'transform');
+	const transform = raw ? readTransform(raw) : undefined;
+	if (raw && !transform) return undefined;
 	const textBox = is(el, NS.draw, 'frame') ? child(el, NS.draw, 'text-box') : undefined;
-	const line = is(el, NS.draw, 'line');
+	const connector = is(el, NS.draw, 'connector');
+	const line = connector || is(el, NS.draw, 'line');
 	const round = is(el, NS.draw, 'ellipse') || is(el, NS.draw, 'circle');
 	if (!textBox && !line && !round && !is(el, NS.draw, 'rect')) return undefined;
 	if (round && (attr(el, NS.draw, 'kind') ?? 'full') !== 'full') return undefined;
 
 	const node: ShapeNode = {
-		kind: 'shape',
+		kind: connector ? 'connector' : 'shape',
 		geometry: line ? 'line' : round ? 'ellipse' : 'rect',
 		frame: { x: 0, y: 0, width: 0, height: 0 },
 	};
-	const box = { x: 0, y: 0, w: 0, h: 0 };
+	let box: OdsBox = { x: 0, y: 0, w: 0, h: 0 };
 	if (line) {
-		const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((key) => points(attr(el, NS.svg, key)));
-		if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined)
-			return undefined;
-		Object.assign(box, {
-			x: Math.min(x1, x2),
-			y: Math.min(y1, y2),
-			w: Math.abs(x2 - x1),
-			h: Math.abs(y2 - y1),
-		});
-		if (x2 < x1) node.flipH = true;
-		if (y2 < y1) node.flipV = true;
+		const placed = readLineShape(el, transform);
+		if (!placed) return undefined;
+		Object.assign(node, placed.shape);
+		box = placed.box;
+		if (attr(el, NS.draw, 'start-shape') || attr(el, NS.draw, 'end-shape')) warn(DETACHED);
 	} else {
 		// Circles may give a centre and radii instead of a box (`svg:cx`, `svg:r`, `svg:rx`).
 		const r = round ? points(attr(el, NS.svg, 'r')) : undefined;
@@ -105,6 +115,13 @@ export function readShape(
 				adj: Math.min(50_000, Math.round((radius / Math.min(w, h)) * 100_000)),
 			};
 		}
+		if (transform) {
+			const placed = transformBox(transform, box);
+			if (!placed) return undefined;
+			box = placed.box;
+			if (placed.rotation) node.rotation = placed.rotation;
+			if (placed.flipV) node.flipV = true;
+		}
 	}
 	node.frame.width = Math.round(box.w * EMU_PER_POINT);
 	node.frame.height = Math.round(box.h * EMU_PER_POINT);
@@ -126,7 +143,36 @@ export function readShape(
 	const description = child(el, NS.svg, 'desc')?.textContent;
 	if (name) node.name = name;
 	if (description) node.description = description;
-	return { node, box };
+	return { node, box, ...((transform || node.rotation) && { turned: true as const }) };
+}
+
+/** A line or connector: its box, and the shape that runs through it from start to end. */
+function readLineShape(
+	el: Element,
+	transform: Affine | undefined,
+): { shape: Partial<ShapeNode>; box: OdsBox } | undefined {
+	const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((key) => points(attr(el, NS.svg, key)));
+	if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined)
+		return undefined;
+	const move = (x: number, y: number) => (transform ? transformPoint(transform, x, y) : { x, y });
+	const [start, end] = [move(x1, y1), move(x2, y2)];
+	const connector = is(el, NS.draw, 'connector');
+	const type = connector ? (attr(el, NS.draw, 'type') ?? 'standard') : 'line';
+	if (type === 'standard' && (!transform || isMove(transform))) return readElbow(el, start, end);
+	if (type !== 'line') return undefined;
+	return {
+		shape: {
+			geometry: connector ? 'straightConnector1' : 'line',
+			...(end.x < start.x && { flipH: true }),
+			...(end.y < start.y && { flipV: true }),
+		},
+		box: {
+			x: Math.min(start.x, end.x),
+			y: Math.min(start.y, end.y),
+			w: Math.abs(end.x - start.x),
+			h: Math.abs(end.y - start.y),
+		},
+	};
 }
 
 const ALIGN: Readonly<Record<string, string>> = {

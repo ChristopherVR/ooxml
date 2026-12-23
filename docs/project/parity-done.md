@@ -807,6 +807,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       OpenDocument name. Save As asks before creating a macro-free `.ods` copy and keeps the
       original open with unsaved changes (`src/ui/src/xlsx/ods-files.test.ts`).
 
+- [x] **P2** Turned shapes, straight connectors and elbow connectors transfer to and from `.ods`
+      and `.fods`. A shape's `draw:transform` (rotate, scale, translate and matrix; a skew is
+      reported) becomes its place, size and rotation (`xlsx/ods/transform.ts`), with angles in
+      radians as ODF 1.4 has them and turning counterclockwise, which the standard leaves open and
+      applications do. An elbow connector is read from its `svg:d` path and written with one, its
+      bends kept (`xlsx/ods/connectors.ts`); without a path its course is up to the application, so
+      it is reported instead. Links to the joined shapes are reported as lost both ways. Not opened
+      in Excel or another application. Evidence (not native): `src/core/xlsx/ods/connectors.test.ts`,
+      `src/core/xlsx/ods/shapes.test.ts`.
+
 - [x] **P2** Existing Excel templates retain their package kind on save. In standalone Excel,
       File > Save As also converts between a workbook and a template. It uses .xlsx/.xltx
       without retained macros and .xlsm/.xltm when macros are retained. A file name alone never

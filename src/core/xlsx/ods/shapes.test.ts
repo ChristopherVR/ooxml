@@ -136,7 +136,11 @@ describe('OpenDocument drawing shapes', () => {
 		for (const xml of [
 			`<draw:custom-shape ${box}><draw:enhanced-geometry draw:type="ellipse"/></draw:custom-shape>`,
 			`<draw:ellipse ${box} draw:kind="arc"/>`,
-			`<draw:rect ${box} draw:transform="rotate (0.5)"/>`,
+			`<draw:rect ${box} draw:transform="skewX (0.5)"/>`,
+			`<draw:rect ${box} draw:transform="rotate (0.5) rotate"/>`,
+			`<draw:rect ${box} draw:transform="matrix (1 0 0 1 5 6)"/>`,
+			`<draw:rect ${box} draw:transform="scale (0)"/>`,
+			`<draw:rect ${box} draw:transform="${'scale(1) '.repeat(40)}"/>`,
 			`<draw:polygon ${box} svg:viewBox="0 0 1 1" draw:points="0,0 1,1"/>`,
 			'<draw:rect svg:x="1pt"/>',
 			'<draw:line svg:x1="1pt" svg:y1="1e30pt" svg:x2="2pt" svg:y2="3pt"/>',

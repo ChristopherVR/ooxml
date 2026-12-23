@@ -7,7 +7,7 @@ import { declaredEntrySize } from '../../opc/zip-limits';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import type { CellAddress } from '../address';
 import { IMAGE_EXTENSIONS } from '../media-part';
-import { pixelBoxToAnchor } from '../layout/anchors';
+import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
 import type {
 	ChartObject,
@@ -180,7 +180,18 @@ export class PictureReader {
 		const w = shape ? pixels(shape.box.w) : Math.max(1, length(NS.svg, 'width', width));
 		const h = shape ? pixels(shape.box.h) : Math.max(1, length(NS.svg, 'height', height));
 		let anchor: DrawingAnchor;
-		if (at) {
+		const grid = () => {
+			let found = this.metrics.get(sheet);
+			if (!found) this.metrics.set(sheet, (found = createGridMetrics(sheet, { zoom: 100 })));
+			return found;
+		};
+		if (at && shape?.turned) {
+			// The box of a turned shape can start before the cell that holds the shape.
+			const cell = { ...at, colOffset: 0, rowOffset: 0 };
+			const origin = anchorToPixelBox(sheet, { from: cell }, grid());
+			const box = { x: Math.max(0, origin.x + x), y: Math.max(0, origin.y + y), w, h };
+			anchor = pixelBoxToAnchor(sheet, box, grid());
+		} else if (at) {
 			const from = {
 				...at,
 				colOffset: Math.round(x * EMU_PER_PIXEL),
@@ -199,9 +210,7 @@ export class PictureReader {
 						}
 					: { from, ext: { cx: Math.round(w * EMU_PER_PIXEL), cy: Math.round(h * EMU_PER_PIXEL) } };
 		} else {
-			let grid = this.metrics.get(sheet);
-			if (!grid) this.metrics.set(sheet, (grid = createGridMetrics(sheet, { zoom: 100 })));
-			anchor = pixelBoxToAnchor(sheet, { x, y, w, h }, grid);
+			anchor = pixelBoxToAnchor(sheet, { x, y, w, h }, grid());
 		}
 		const drawing = { ...content, anchor };
 		if (drawing.kind === 'unsupported') {

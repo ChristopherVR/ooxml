@@ -395,7 +395,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       In a shared workbook, an editor released before this password was read does not know it and
       unprotects such a sheet without asking. One that unfreezes panes and freezes as many rows
       and columns from A1 leaves the start of the earlier pane, which then applies again.
-      Custom shapes, paths, connectors, groups, rotated shapes, spacing, lists and effects of text in shapes, custom
+      Custom shapes, paths, curved connectors, the link between a connector and the shapes it
+      joins, arrowheads, groups, turned pictures, spacing, lists and effects of text in shapes, custom
       ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
       sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so
       those are reported as lost, as are sparklines, comment replies, note formatting, scenarios,

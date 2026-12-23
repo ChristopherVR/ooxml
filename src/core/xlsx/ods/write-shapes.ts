@@ -1,5 +1,6 @@
 // Worksheet shapes that ODF 1.3 has an element for (see `shapes.ts`): rectangles, rounded
-// rectangles, ellipses, straight lines and text boxes. Every other shape is reported as lost.
+// rectangles, ellipses, straight lines, text boxes, and straight and elbow connectors, turned or
+// not. Every other shape is reported as lost.
 import { resolveThemeFillStyle, resolveThemeLineStyle } from '../../drawingml/format-scheme';
 import type { DrawingColor, DrawingFill } from '../../drawingml/types';
 import { EMU_PER_POINT } from '../../units/constants';
@@ -8,12 +9,17 @@ import { fontFamilyName } from '../layout/style-view';
 import type { DrawingObject, ThemePalette, UnsupportedDrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { officeFormatScheme } from '../office-format-scheme';
+import { elbowPath, elbowSegments } from './connectors';
 import { esc } from './odf';
+import { normalTurn, turnPoint, type OdsBox } from './transform';
 import { inline } from './write-text';
 
 const LINES = new Set(['line', 'straightConnector1']);
 const CLOSED = new Set(['rect', 'roundRect', 'ellipse']);
+/** Whether the shape is a line, straight or with elbows: it has no inside. */
+const isLine = (geometry: string) => LINES.has(geometry) || elbowSegments(geometry) !== undefined;
 const FORMATTING = 'Some shape formatting is not saved in .ods.';
+const DETACHED = 'Connectors are saved in .ods without their link to the shapes they join.';
 const TEXT_FORMATTING = 'Some text formatting in shapes is not saved in .ods.';
 /** Saved run and paragraph properties the shape model does not hold. */
 const KEPT_TEXT =
@@ -32,12 +38,14 @@ export type WritableShape = UnsupportedDrawingObject & { shape: ShapeNode };
 export function isWritableShape(drawing: DrawingObject): drawing is WritableShape {
 	if (drawing.kind !== 'unsupported' || !drawing.shape) return false;
 	const { shape } = drawing;
-	const line = LINES.has(shape.geometry);
+	const line = isLine(shape.geometry);
+	// The path of an elbow connector has only horizontal and vertical lines.
+	const slanted = elbowSegments(shape.geometry) && (shape.rotation ?? 0) % 90;
 	return (
 		(shape.kind === 'shape' || shape.kind === 'connector') &&
 		(line || CLOSED.has(shape.geometry)) &&
 		!(line && shape.text?.text) &&
-		!shape.rotation &&
+		!slanted &&
 		!shape.paths &&
 		!shape.wordArt &&
 		!shape.equationParagraphs
@@ -45,6 +53,16 @@ export function isWritableShape(drawing: DrawingObject): drawing is WritableShap
 }
 
 const pt = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
+
+/** An elbow connector's path in hundredths of a millimetre, in a view box where they are places. */
+function pathXml(corners: readonly { x: number; y: number }[]): string {
+	const unit = (emu: number) => Math.round(emu / 360);
+	const all = corners.map(({ x, y }) => [unit(x), unit(y)] as const);
+	const [xs, ys] = [all.map(([x]) => x), all.map(([, y]) => y)];
+	const [left, top] = [Math.min(...xs), Math.min(...ys)];
+	const size = (values: number[], from: number) => Math.max(1, Math.max(...values) - from);
+	return ` svg:d="M${all.map((point) => point.join(' ')).join('L')}" svg:viewBox="${left} ${top} ${size(xs, left)} ${size(ys, top)}"`;
+}
 
 /** Writes shapes and collects the graphic styles they use. */
 export class ShapeWriter {
@@ -55,33 +73,51 @@ export class ShapeWriter {
 	/** `placement` holds the end cell attributes; the box is in EMU, relative to the anchor cell. */
 	xml(
 		{ shape, sourceXml }: WritableShape,
-		box: { x: number; y: number; w: number; h: number },
+		box: OdsBox,
 		placement: string,
 		theme: ThemePalette | undefined,
 		loss: Set<string>,
 	): string {
 		const name = shape.name ? ` draw:name="${esc(shape.name)}"` : '';
-		const head = `${name} draw:style-name="${this.style(shape, theme, loss)}"${placement}`;
+		const turn = normalTurn(shape.rotation ?? 0);
+		// The end cell is that of the box as drawn, which a turn moves: it is left out.
+		const head = `${name} draw:style-name="${this.style(shape, theme, loss)}"${turn ? '' : placement}`;
 		const desc = shape.description ? `<svg:desc>${esc(shape.description)}</svg:desc>` : '';
 		const { x, y, w, h } = box;
-		if (LINES.has(shape.geometry)) {
+		if (isLine(shape.geometry)) {
+			const elbow = elbowSegments(shape.geometry) !== undefined;
 			const [x1, x2] = shape.flipH ? [x + w, x] : [x, x + w];
 			const [y1, y2] = shape.flipV ? [y + h, y] : [y, y + h];
-			return `<draw:line${head} svg:x1="${pt(x1)}" svg:y1="${pt(y1)}" svg:x2="${pt(x2)}" svg:y2="${pt(y2)}">${desc}</draw:line>`;
+			const corners = elbow
+				? elbowPath(shape, box)
+				: [turnPoint(box, turn, { x: x1, y: y1 }), turnPoint(box, turn, { x: x2, y: y2 })];
+			const [start, end] = [corners[0]!, corners.at(-1)!];
+			const ends = ` svg:x1="${pt(start.x)}" svg:y1="${pt(start.y)}" svg:x2="${pt(end.x)}" svg:y2="${pt(end.y)}"`;
+			if (shape.kind !== 'connector' && !elbow)
+				return `<draw:line${head}${ends}>${desc}</draw:line>`;
+			if (sourceXml && /<a:(?:st|end)Cxn\b/.test(sourceXml)) loss.add(DETACHED);
+			const path = elbow ? pathXml(corners) : '';
+			return `<draw:connector${head} draw:type="${elbow ? 'standard' : 'line'}"${ends}${path}>${desc}</draw:connector>`;
 		}
-		const at = `${head} svg:x="${pt(x)}" svg:y="${pt(y)}" svg:width="${pt(w)}" svg:height="${pt(h)}"`;
+		const size = ` svg:width="${pt(w)}" svg:height="${pt(h)}"`;
+		// Turned about the box's corner at the origin (counterclockwise), then moved to its place.
+		const corner = turnPoint(box, turn, { x, y });
+		const radians = Number(((-turn * Math.PI) / 180).toFixed(9));
+		const at = turn
+			? `${head}${size} draw:transform="rotate(${radians}) translate(${pt(corner.x)} ${pt(corner.y)})"`
+			: `${head} svg:x="${pt(x)}" svg:y="${pt(y)}"${size}`;
 		const text = shape.text?.text ?? '';
 		const body = text ? this.text(shape, theme, loss) : '';
 		if (text && sourceXml && KEPT_TEXT.test(sourceXml)) loss.add(TEXT_FORMATTING);
 		if (shape.geometry === 'ellipse') return `<draw:ellipse${at}>${desc}${body}</draw:ellipse>`;
 		const adj = Math.min(50_000, Math.max(0, shape.adjustments?.['adj'] ?? 16_667));
-		const corner =
+		const radius =
 			shape.geometry === 'roundRect'
 				? ` draw:corner-radius="${pt((Math.min(w, h) * adj) / 100_000)}"`
 				: '';
 		return shape.textBox
-			? `<draw:frame${at}><draw:text-box${corner}>${body}</draw:text-box>${desc}</draw:frame>`
-			: `<draw:rect${at}${corner}>${desc}${body}</draw:rect>`;
+			? `<draw:frame${at}><draw:text-box${radius}>${body}</draw:text-box>${desc}</draw:frame>`
+			: `<draw:rect${at}${radius}>${desc}${body}</draw:rect>`;
 	}
 
 	/** Paragraphs with alignment and runs; only what the shape itself sets is written. */
@@ -184,13 +220,13 @@ export class ShapeWriter {
 		const anchor = Object.hasOwn(ANCHOR, at) ? ANCHOR[at] : undefined;
 		const percent = (alpha: number) => `${Number((alpha * 100).toFixed(3))}%`;
 		const props =
-			(inside && !LINES.has(shape.geometry)
+			(inside && !isLine(shape.geometry)
 				? ` draw:fill="solid" draw:fill-color="${inside.hex}"${inside.alpha < 1 ? ` draw:opacity="${percent(inside.alpha)}"` : ''}`
 				: ' draw:fill="none"') +
 			(stroke
 				? ` draw:stroke="solid" svg:stroke-color="${stroke.hex}" svg:stroke-width="${pt(line.widthEmu ?? 12_700)}"${stroke.alpha < 1 ? ` svg:stroke-opacity="${percent(stroke.alpha)}"` : ''}`
 				: ' draw:stroke="none"') +
-			(anchor && !LINES.has(shape.geometry) ? ` draw:textarea-vertical-align="${anchor}"` : '');
+			(anchor && !isLine(shape.geometry) ? ` draw:textarea-vertical-align="${anchor}"` : '');
 		let name = this.styles.get(props);
 		if (!name) this.styles.set(props, (name = `gr${this.styles.size + 1}`));
 		return name;
