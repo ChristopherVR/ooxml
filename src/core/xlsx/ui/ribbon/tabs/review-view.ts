@@ -123,7 +123,6 @@ export function viewTab(): RibbonTab {
 				controls: [
 					{ kind: 'button', command: 'view.new-window', size: 'large' },
 					{ kind: 'button', command: 'view.arrange-all', size: 'large' },
-					{ kind: 'button', command: 'view.split', size: 'large' },
 					{
 						kind: 'menu',
 						label: 'Freeze Panes',
@@ -139,9 +138,17 @@ export function viewTab(): RibbonTab {
 					{
 						kind: 'stack',
 						controls: [
+							{ kind: 'button', command: 'view.split', showLabel: true },
 							{ kind: 'button', command: 'view.hide-window', showLabel: true },
 							{ kind: 'button', command: 'view.unhide-window', showLabel: true },
+						],
+					},
+					{
+						kind: 'stack',
+						controls: [
 							{ kind: 'toggle', command: 'view.side-by-side', showLabel: true },
+							{ kind: 'toggle', command: 'view.synchronous-scrolling', showLabel: true },
+							{ kind: 'button', command: 'view.reset-window-position', showLabel: true },
 						],
 					},
 					{ kind: 'button', command: 'view.switch-windows', size: 'large' },

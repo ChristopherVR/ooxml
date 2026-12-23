@@ -1407,6 +1407,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       measured. Evidence: `src/core/xlsx/ui/window-views.test.ts`,
       `src/ui/src/xlsx/windows/windows.test.ts`, `e2e/xlsx/windows.spec.ts`.
 
+- [x] **P2** View > Window has Synchronous Scrolling (on with View Side by Side; the two windows
+      keep the distance they have when it is turned on again) and Reset Window Position. A bar
+      between the compared windows gives one of them more of the screen, with the mouse or the arrow
+      keys, and the reset puts them one above the other at equal size. Arrange Windows shows
+      "Windows of active workbook", ticked and fixed with the reason, as the editor shows one
+      workbook. Not compared with Excel's sizes. Evidence:
+      `src/ui/src/xlsx/windows/windows.test.ts`, `e2e/xlsx/windows.spec.ts`.
+
 ## Word
 
 - [x] **P2** Escape closes the Navigation pane from its search box, a result, a heading or

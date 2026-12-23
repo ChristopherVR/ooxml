@@ -11,6 +11,7 @@ import {
 	type WindowPlace,
 } from 'ooxml-core/xlsx/ui';
 import { ensureStyle } from '../grid/dom';
+import { dividerBetween, mountDivider } from './divider';
 import type { WindowHost } from './host';
 import { mountPreview, type WindowPreview } from './preview';
 import { linkScrolling } from './scroll-link';
@@ -30,8 +31,15 @@ interface Layout {
 	arrangement: WindowArrangement;
 	/** The windows in the order they are placed. */
 	order: OpenWindow[];
-	/** View Side by Side: only these two are shown, and they scroll together. */
-	pair?: boolean;
+	/** View Side by Side: only these two are shown. */
+	pair?: Comparison;
+}
+
+interface Comparison {
+	/** Synchronous Scrolling: the two scroll together. */
+	sync: boolean;
+	/** How much of the screen the first of them has, in percent. */
+	share: number;
 }
 
 export class WorkbookWindows {
@@ -43,6 +51,7 @@ export class WorkbookWindows {
 	#titles = new Map<OpenWindow, { box: HTMLElement; title: HTMLElement; close?: HTMLElement }>();
 	#previews: WindowPreview[] = [];
 	#unlink: (() => void) | undefined;
+	#divider: HTMLElement | undefined;
 
 	constructor(host: WindowHost) {
 		this.#host = host;
@@ -67,7 +76,17 @@ export class WorkbookWindows {
 		return this.#windows.filter((window) => window.hidden);
 	}
 	get sideBySide(): boolean {
-		return this.#layout?.pair === true;
+		return this.#layout?.pair !== undefined;
+	}
+	/** Synchronous Scrolling, which View Side by Side turns on. */
+	get scrollTogether(): boolean {
+		return this.#layout?.pair?.sync === true;
+	}
+	set scrollTogether(sync: boolean) {
+		const pair = this.#layout?.pair;
+		if (!pair) return;
+		pair.sync = sync;
+		this.#link();
 	}
 
 	/** `Book1.xlsx:2`, as Excel numbers the windows of one workbook. */
@@ -133,18 +152,31 @@ export class WorkbookWindows {
 		return true;
 	}
 
-	/** Arrange All: every visible window at once, the one in use first. */
+	/** Arrange All: every visible window at once, the one in use first. Two compared ones stay so. */
 	arrange(arrangement: WindowArrangement): void {
-		this.#show({ arrangement, order: this.#fromActive() });
+		const order = this.#fromActive();
+		const pair = order.length === 2 ? this.#layout?.pair : undefined;
+		this.#show({ arrangement, order, ...(pair ? { pair: { ...pair, share: 50 } } : {}) });
 	}
 
 	/** View Side by Side with `other`, or back to one window when there is none. */
 	compare(other: OpenWindow | undefined): void {
 		this.#show(
 			other && other !== this.#active
-				? { arrangement: 'horizontal', order: [this.#active, other], pair: true }
+				? {
+						arrangement: 'horizontal',
+						order: [this.#active, other],
+						pair: { sync: true, share: 50 },
+					}
 				: undefined,
 		);
+	}
+
+	/** Reset Window Position: the compared windows share the screen equally, one above the other. */
+	resetPositions(): void {
+		const layout = this.#layout;
+		if (layout?.pair)
+			this.#show({ ...layout, arrangement: 'horizontal', pair: { ...layout.pair, share: 50 } });
 	}
 
 	/**
@@ -226,7 +258,7 @@ export class WorkbookWindows {
 		this.#active = window;
 		this.#render();
 		core.enterWindow(window.views, window.place);
-		if (this.#layout?.pair) this.#link();
+		this.#link();
 		core.ctx.grid()?.focus();
 	}
 
@@ -235,6 +267,7 @@ export class WorkbookWindows {
 		this.#unlink = undefined;
 		for (const preview of this.#previews) preview.destroy();
 		this.#previews = [];
+		this.#divider = undefined;
 		this.#titles.clear();
 	}
 
@@ -260,7 +293,14 @@ export class WorkbookWindows {
 			box.style.zIndex = window === this.#active ? '1' : '0';
 			return { window, box, body };
 		});
-		this.#area.replaceChildren(...bodies.map(({ box }) => box));
+		const frames = bodies.map(({ box }) => box);
+		this.#area.replaceChildren(...frames);
+		const pair = this.#layout?.pair;
+		const bar = pair && dividerBetween(boxes);
+		if (bar)
+			this.#divider = mountDivider(this.#area, frames, bar, pair.share, (share) => {
+				pair.share = share;
+			});
 		for (const { window, body } of bodies)
 			if (window === this.#active) body.append(gridHost);
 			else this.#previews.push(mountPreview(this.#host.core.ctx, body, window.views, window.place));
@@ -321,16 +361,19 @@ export class WorkbookWindows {
 		return { box, body };
 	}
 
-	/** Synchronous scrolling of the two compared windows, from where each stands. */
+	/** Synchronous Scrolling of the two compared windows while it is on, from where each stands. */
 	#link(): void {
+		this.#unlink?.();
+		this.#unlink = undefined;
 		const live = this.#scroller();
 		const other = this.#previews[0]?.scroller;
-		if (live && other) this.#unlink = linkScrolling(live, other);
+		if (this.scrollTogether && live && other) this.#unlink = linkScrolling(live, other);
 	}
 
 	/** Names the frames; the file name and the language can change while they are open. */
 	#label = (): void => {
 		const { ctx } = this.#host.core;
+		this.#divider?.setAttribute('aria-label', ctx.t('Resize the windows'));
 		for (const [window, { box, title, close }] of this.#titles) {
 			const text = this.title(window);
 			if (title.textContent !== text) title.textContent = text;

@@ -50,6 +50,29 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.xve-window-divider {
+	position: absolute;
+	z-index: 2;
+	touch-action: none;
+}
+.xve-window-divider[aria-orientation='horizontal'] {
+	inset-inline: 0;
+	height: 6px;
+	margin-top: -3px;
+	cursor: row-resize;
+}
+.xve-window-divider[aria-orientation='vertical'] {
+	top: 0;
+	bottom: 0;
+	width: 6px;
+	margin-left: -3px;
+	cursor: col-resize;
+}
+.xve-window-divider:hover,
+.xve-window-divider:focus-visible {
+	outline: none;
+	background: var(--accent, currentColor);
+}
 .xve-window-body {
 	position: relative;
 	display: flex;

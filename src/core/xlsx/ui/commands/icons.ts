@@ -155,6 +155,8 @@ export const SHEET_ICONS: Readonly<Record<string, string>> = {
 	unhideWindow: 'M3 5h14v10H3zM3 8h14M10 14v-4M8 11.5 10 9.5l2 2',
 	switchWindows: 'M3 6h9v8H3zM8 3h9v8h-3M14 14l3 2-3 2',
 	sideBySide: 'M3 4h6v12H3zM11 4h6v12h-6z',
+	syncScrolling: 'M3 4h5v12H3zM12 4h5v12h-5zM10 7v6M8.8 8.2 10 7l1.2 1.2M8.8 11.8 10 13l1.2-1.2',
+	resetWindows: 'M3 3h14v6H3zM3 11h14v6H3zM8 6h4M8 14h4',
 	macros: 'M5 3h10v14H5zM8 7l2 2-2 2M11 12h2',
 	helpCircle: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM8 8a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.5M10 14h.1',
 	training: 'M2 8l8-4 8 4-8 4zM5 10v4c1.5 1.5 8.5 1.5 10 0v-4M18 8v5',

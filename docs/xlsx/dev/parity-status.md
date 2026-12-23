@@ -389,8 +389,8 @@ Excel options, interactions or visual details in that area are implemented.
     COM, so its output was not compared. File > Close prompts before discarding changes, File >
     Account shows a host profile (`customization.account`) and the Help tab shows Help, Training
     and Feedback only when the host gives links (`customization.help`). View > Window (New Window,
-    Arrange All, Hide, Unhide, View Side by Side, Switch Windows) works for the windows of one
-    workbook; only the first window is saved and shared. View > Macros lists procedures and offers to run them
+    Arrange All, Split, Hide, Unhide, View Side by Side, Synchronous Scrolling, Reset Window
+    Position, Switch Windows) works for the windows of one workbook; only the first window is saved and shared. View > Macros lists procedures and offers to run them
     after Enable Content. See [VBA in the editors](../../shared/vba.md#vba-in-the-editors).
 
 The Excel 16.0 fixture `excel-equation-native.xlsx` was saved using the documented

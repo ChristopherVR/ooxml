@@ -1,7 +1,7 @@
 // The dialogs and the menu of View > Window: Arrange Windows, Unhide, the window to compare with,
 // and the list of Switch Windows.
 import type { EditorContext, WindowArrangement } from 'ooxml-core/xlsx/ui';
-import { radios } from '../dialogs/fields';
+import { checkbox, nextId, radios, text } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
 import { pickDialog } from '../dialogs/prompts';
 import { openMenu } from '../ribbon/popover';
@@ -16,10 +16,16 @@ const ARRANGEMENTS: readonly (readonly [WindowArrangement, string])[] = [
 
 export function arrangeDialog(ctx: EditorContext, windows: WorkbookWindows): Promise<unknown> {
 	const choice = radios(ctx, 'Arrange', ARRANGEMENTS, 'tiled');
+	// The editor has no windows of another workbook to leave out, so the choice is made.
+	const own = checkbox(ctx, 'Windows of active workbook', true);
+	const why = text(ctx, 'The editor shows one workbook, so only its windows are arranged.');
+	why.id = nextId('own-windows');
+	own.input.disabled = true;
+	own.input.setAttribute('aria-describedby', why.id);
 	return showDialog<true>(ctx, {
 		name: 'arrange-windows',
 		heading: 'Arrange Windows',
-		body: choice.element,
+		body: [choice.element, own.wrapper, why],
 		opened: () => choice.inputs.find((input) => input.checked)?.focus(),
 		submit: () => {
 			windows.arrange(choice.get() as WindowArrangement);

@@ -54,3 +54,53 @@ for (const framework of FRAMEWORKS)
 		await expect(frames).toHaveCount(0);
 		expect(errors).toEqual([]);
 	});
+
+// The windows are the element's own, so one binding covers what the ribbon does with them.
+test('View Side by Side: Synchronous Scrolling and Reset Window Position', async ({ page }) => {
+	const errors = pageErrors(page);
+	await openFixture(page, FRAMEWORKS[0]!, 'excel-custom-views.xlsx');
+	await ribbon(page).getByRole('tab', { name: 'View', exact: true }).click();
+	const command = (id: string) => ribbon(page).locator(`[data-command="view.${id}"]`);
+	const frames = editor(page).locator('.xve-window');
+	await clickRibbonControl(page, command('new-window'));
+	await expect(command('synchronous-scrolling')).toBeDisabled();
+	await clickRibbonControl(page, command('side-by-side'));
+	await expect(frames).toHaveCount(2);
+	const top = (index: number) =>
+		frames
+			.nth(index)
+			.locator('.xg-scroller')
+			.evaluate((scroller) => scroller.scrollTop);
+	const scroll = (index: number, by: number) =>
+		frames
+			.nth(index)
+			.locator('.xg-scroller')
+			.evaluate((scroller, y) => {
+				scroller.scrollTop += y;
+			}, by);
+
+	await scroll(0, 200);
+	await expect.poll(() => top(1)).toBe(200);
+	await clickRibbonControl(page, command('synchronous-scrolling'));
+	await scroll(0, 100);
+	await expect.poll(() => top(0)).toBe(300);
+	expect(await top(1)).toBe(200);
+	// Back on, they keep the distance they have now.
+	await clickRibbonControl(page, command('synchronous-scrolling'));
+	await scroll(1, 60);
+	await expect.poll(() => top(0)).toBe(360);
+
+	const height = async (index: number) => (await frames.nth(index).boundingBox())!.height;
+	const bar = editor(page).getByRole('separator', { name: 'Resize the windows' });
+	const at = (await bar.boundingBox())!;
+	await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 - 60, { steps: 4 });
+	await page.mouse.up();
+	await expect.poll(async () => (await height(1)) - (await height(0))).toBeGreaterThan(80);
+	await clickRibbonControl(page, command('reset-window-position'));
+	await expect
+		.poll(async () => Math.abs((await height(1)) - (await height(0))))
+		.toBeLessThanOrEqual(2);
+	expect(errors).toEqual([]);
+});

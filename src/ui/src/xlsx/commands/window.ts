@@ -15,6 +15,7 @@ import { hasWindowHost, openWindows, windowsOf } from '../windows/host';
 import { loadDialog } from '../dialogs/on-demand';
 
 const ONE_WINDOW = 'The workbook has one window. Use New Window to open another one.';
+const NOT_COMPARED = 'Turn on View Side by Side first.';
 const NONE_HIDDEN = 'No window of this workbook is hidden.';
 /** The workbook must keep a window on screen, and a sixteenth window is the last (`MAX_WINDOWS`). */
 const LAST_SHOWN = 'The last visible window of the workbook cannot be hidden.';
@@ -22,6 +23,7 @@ const MOST_WINDOWS = 16;
 
 const visibleWindows = (ctx: EditorContext): number => windowsOf(ctx)?.visible.length ?? 1;
 const several = (ctx: EditorContext): boolean => visibleWindows(ctx) > 1;
+const compared = (ctx: EditorContext): boolean => windowsOf(ctx)?.sideBySide === true;
 
 function selectedButton(ctx: EditorContext) {
 	const t = target(ctx);
@@ -84,12 +86,26 @@ export function windowCommands(): Command[] {
 		window('view.side-by-side', 'View Side by Side', 'sideBySide', {
 			enabled: several,
 			unavailable: ONE_WINDOW,
-			checked: (ctx) => windowsOf(ctx)?.sideBySide === true,
+			checked: compared,
 			run: async (ctx) => {
 				const loaded = await dialogs(ctx);
 				const windows = windowsOf(ctx);
 				if (windows) await loaded?.toggleSideBySide(ctx, windows);
 			},
+		}),
+		window('view.synchronous-scrolling', 'Synchronous Scrolling', 'syncScrolling', {
+			enabled: compared,
+			unavailable: NOT_COMPARED,
+			checked: (ctx) => windowsOf(ctx)?.scrollTogether === true,
+			run: (ctx) => {
+				const windows = windowsOf(ctx);
+				if (windows) windows.scrollTogether = !windows.scrollTogether;
+			},
+		}),
+		window('view.reset-window-position', 'Reset Window Position', 'resetWindows', {
+			enabled: compared,
+			unavailable: NOT_COMPARED,
+			run: (ctx) => windowsOf(ctx)?.resetPositions(),
 		}),
 		window('view.switch-windows', 'Switch Windows', 'switchWindows', {
 			enabled: several,

@@ -593,10 +593,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       further window, as nothing in the room says so; the further windows a file has are kept
       (`Worksheet.windowViews`) but not opened; a window without the focus shows a sheet in Page
       Layout as the normal grid; the ribbon, formula bar and sheet tabs are there once, for the
-      window in use; Custom Views save and show the first window; Arrange All has no "Windows of
-      active workbook", and the sizes Excel gives tiled and cascaded windows are unmeasured.
-      Synchronous Scrolling is always on in Side by Side and, with Reset Window Position, not in the
-      ribbon. Freeze Panes, Freeze Top Row and Freeze First Column freeze the visible cells of a
+      window in use; Custom Views save and show the first window; the windows of another open
+      workbook cannot be arranged or compared ("Windows of active workbook" is fixed), and the
+      sizes Excel gives tiled and cascaded windows are unmeasured. What Excel does with Arrange All
+      while two windows are compared (here they stay compared) is unmeasured.
+      Freeze Panes, Freeze Top Row and Freeze First Column freeze the visible cells of a
       scrolled window, and files frozen that way keep their first frozen cell (`FreezePane.start`,
       `sheetView/@topLeftCell`; `xlsx/freeze.test.ts`); what Excel freezes when the active cell is
       outside the window or is its first cell, and how it moves such a pane when rows above it are

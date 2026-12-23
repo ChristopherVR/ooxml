@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorkbook, getCell, putCell } from 'ooxml-core/xlsx';
 import { setViewMode } from '../commands/view';
 import { defineXlsxEditor, type XlsxEditorElement } from '../component';
@@ -80,6 +80,82 @@ describe('View > Window', () => {
 		expect(windows.list).toHaveLength(1);
 		expect(element.shadowRoot!.querySelector('.xve-windows')).toBeNull();
 		expect(element.shadowRoot!.querySelector('.xve-workspace > .xve-grid-host')).not.toBeNull();
+	});
+
+	it('turns Synchronous Scrolling off and on while two windows are compared', async () => {
+		const { core, run } = mount();
+		const checked = (id: string) => core.commands.get(`view.${id}`)?.checked?.(core.ctx);
+		await run('view.new-window');
+		expect(core.commands.isEnabled('view.synchronous-scrolling')).toBe(false);
+		expect(core.commands.isEnabled('view.reset-window-position')).toBe(false);
+		await run('view.side-by-side');
+		const windows = core.windows!;
+		expect(checked('synchronous-scrolling')).toBe(true);
+		await run('view.synchronous-scrolling');
+		expect(checked('synchronous-scrolling')).toBe(false);
+		// It stays off when the other window takes the focus, and comes back with the next comparison.
+		windows.activate(windows.list[0]!);
+		expect(windows.sideBySide).toBe(true);
+		expect(windows.scrollTogether).toBe(false);
+		await run('view.synchronous-scrolling');
+		expect(windows.scrollTogether).toBe(true);
+		await run('view.synchronous-scrolling');
+		await run('view.side-by-side');
+		expect(windows.scrollTogether).toBe(false);
+		expect(core.commands.isEnabled('view.synchronous-scrolling')).toBe(false);
+		await run('view.side-by-side');
+		expect(windows.scrollTogether).toBe(true);
+	});
+
+	it('sizes the compared windows and resets their position', async () => {
+		const { core, run, element } = mount();
+		await run('view.new-window');
+		await run('view.side-by-side');
+		const windows = core.windows!;
+		const root = element.shadowRoot!;
+		const area = root.querySelector<HTMLElement>('.xve-windows')!;
+		for (const side of ['clientWidth', 'clientHeight'])
+			Object.defineProperty(area, side, { value: 400, configurable: true });
+		const bar = () => root.querySelector<HTMLElement>('.xve-window-divider')!;
+		const heights = () =>
+			[...root.querySelectorAll<HTMLElement>('.xve-window')].map((frame) => frame.style.height);
+		const press = (key: string) =>
+			bar().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		expect(bar().getAttribute('aria-orientation')).toBe('horizontal');
+		expect(bar().getAttribute('aria-label')).toBe('Resize the windows');
+		press('ArrowDown');
+		expect(heights()).toEqual(['54%', '46%']);
+		press('End');
+		expect(heights()).toEqual(['80%', '20%']);
+		// The sizes stay when the other window takes the focus.
+		windows.activate(windows.list[0]!);
+		expect(heights()).toEqual(['80%', '20%']);
+		expect(bar().getAttribute('aria-valuenow')).toBe('80');
+		await run('view.reset-window-position');
+		expect(heights()).toEqual(['50%', '50%']);
+		// Arrange All places the compared windows another way; they are still compared.
+		windows.arrange('vertical');
+		expect(windows.sideBySide).toBe(true);
+		expect(bar().getAttribute('aria-orientation')).toBe('vertical');
+		windows.arrange('cascade');
+		expect(bar()).toBeNull();
+		await run('view.reset-window-position');
+		expect(bar().getAttribute('aria-orientation')).toBe('horizontal');
+	});
+
+	it('says that Arrange All arranges the windows of the active workbook', async () => {
+		const { run, element } = mount();
+		await run('view.new-window');
+		void run('view.arrange-all');
+		const dialog = () => element.shadowRoot!.querySelector('[data-dialog="arrange-windows"]');
+		await vi.waitFor(() => expect(dialog()).not.toBeNull());
+		const own = dialog()!.querySelector<HTMLInputElement>(
+			'[aria-label="Windows of active workbook"]',
+		)!;
+		expect([own.checked, own.disabled]).toEqual([true, true]);
+		expect(dialog()!.querySelector(`#${own.getAttribute('aria-describedby')}`)?.textContent).toBe(
+			'The editor shows one workbook, so only its windows are arranged.',
+		);
 	});
 
 	it('saves what is typed in Page Layout in the sheet it was typed in', async () => {
