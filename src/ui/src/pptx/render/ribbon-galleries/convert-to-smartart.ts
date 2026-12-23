@@ -65,10 +65,11 @@ function formattedParagraphs(element: PptxElement) {
 	}));
 }
 
-/** Replace `element` with its paragraphs in the built-in layout `layoutId`. */
+/** Replace `element` with its paragraphs in the built-in layout `layoutId`, in the deck's `theme`. */
 export function convertTextToSmartArt(
 	element: PptxElement,
 	layoutId: string,
+	theme?: Readonly<Record<string, string>>,
 ): RibbonGalleryApplyResult | null {
 	const id = generateElementId();
 	const data = smartArtBuiltinLayouts()?.textSmartArtData(
@@ -78,6 +79,7 @@ export function convertTextToSmartArt(
 	);
 	if (!data) return null;
 	const { width, height } = element;
+	const patch = theme?.lt1 ? { themeLightColor: theme.lt1 } : {};
 	return {
 		kind: 'replaceElement',
 		elementId: element.id,
@@ -85,7 +87,7 @@ export function convertTextToSmartArt(
 			{
 				...identityOf(element),
 				type: 'smartArt',
-				smartArtData: applySmartArtDataPatch(data, {}, { width, height }, id),
+				smartArtData: applySmartArtDataPatch(data, patch, { width, height }, id),
 			},
 		],
 	};

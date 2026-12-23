@@ -64,20 +64,25 @@ export function relayoutSmartArt(
  * The drawing shapes the save pipeline caches for a SmartArt whose cached
  * drawing was dropped (a structural edit) or never existed (SDK-created):
  * the decompose/layout output, plus the quick style's per-label 3D the way
- * PowerPoint bakes it onto each shape when it re-lays out a diagram.
+ * PowerPoint bakes it onto each shape when it re-lays out a diagram. `lightColor` is the light
+ * colour of the theme it is saved with, for a diagram that was never read from a file.
  */
 export function regenerateSmartArtDrawingShapes(
 	smartArtData: PptxSmartArtData,
 	containerWidth: number,
 	containerHeight: number,
+	lightColor?: string,
 ): PptxSmartArtDrawingShape[] {
 	const pictures = reflowSmartArtPictures(smartArtData, containerWidth, containerHeight);
 	if (pictures) return applySmartArtQuickStyle3d(pictures, smartArtData);
-	const elements = decomposeSmartArt(smartArtData, {
-		x: 0,
-		y: 0,
-		width: Math.max(containerWidth, 1),
-		height: Math.max(containerHeight, 1),
-	});
+	const elements = decomposeSmartArt(
+		lightColor ? { ...smartArtData, themeLightColor: lightColor } : smartArtData,
+		{
+			x: 0,
+			y: 0,
+			width: Math.max(containerWidth, 1),
+			height: Math.max(containerHeight, 1),
+		},
+	);
 	return applySmartArtQuickStyle3d(smartArtElementsToDrawingShapes(elements), smartArtData);
 }

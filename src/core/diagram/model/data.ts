@@ -149,4 +149,9 @@ export interface DiagramData {
 	 * consumer). Undefined when the theme carries no font scheme at all.
 	 */
 	themeMinorFont?: string | undefined;
+	/**
+	 * The document theme's light colour (`a:clrScheme/a:lt1`, `#RRGGBB`), which the colour
+	 * definitions fill panels with. Consulted for a label the diagram's own definition leaves out.
+	 */
+	themeLightColor?: string | undefined;
 }

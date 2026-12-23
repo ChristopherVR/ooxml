@@ -229,8 +229,9 @@ export function computeSmartArtElementsWithoutCache(
 	// cached drawing matches what the viewer actually renders, including
 	// `composite`/`conn`/`sp`/`tx` and decided `dgm:choose`/`dgm:forEach` -
 	// see `smartart-decompose-diagram.ts` for the two-engine fallback chain.
+	const light = themeColorMap?.lt1;
 	const diagramMlResult = computeDiagramMlElements(
-		smartArtData,
+		light ? { ...smartArtData, themeLightColor: light } : smartArtData,
 		nodes,
 		containerBounds,
 		resolveInterpreterPalette(themeColorMap, smartArtData.colorTransform?.fillColors),

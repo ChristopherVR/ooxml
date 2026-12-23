@@ -146,7 +146,7 @@ export const SMARTART_LAYOUTS_GALLERY: RibbonGalleryModule = {
 		if (!type) {
 			// A named built-in layout: its own definition replaces the current one.
 			const named = smartArtBuiltinLayoutPatch(element.smartArtData, itemId);
-			const patch = named ? smartArtElementPatch(element, named) : null;
+			const patch = named ? smartArtElementPatch(element, named, ctx.themeColorMap) : null;
 			return patch ? { kind: 'element', ...patch } : null;
 		}
 		if ((element.smartArtData.resolvedLayoutType ?? 'list') === type) {
@@ -156,6 +156,7 @@ export const SMARTART_LAYOUTS_GALLERY: RibbonGalleryModule = {
 		const patch = smartArtElementPatch(
 			element,
 			smartArtLayoutSwitchPatch(element.smartArtData, type),
+			ctx.themeColorMap,
 		);
 		return patch ? { kind: 'element', ...patch } : null;
 	},

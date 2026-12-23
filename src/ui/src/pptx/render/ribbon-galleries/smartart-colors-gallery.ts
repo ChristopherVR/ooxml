@@ -7,7 +7,12 @@
  *
  * @module render/ribbon-galleries/smartart-colors-gallery
  */
-import { DIAGRAM_NATIVE_COLOR_ENTRIES, DIAGRAM_NATIVE_COLOR_SECTIONS } from 'ooxml-core/diagram';
+import {
+	DIAGRAM_NATIVE_COLOR_ENTRIES,
+	DIAGRAM_NATIVE_COLOR_SECTIONS,
+	diagramRoleColors,
+	parseDiagramColors,
+} from 'ooxml-core/diagram';
 
 import {
 	smartArtColorDefinitionTileSvg,
@@ -82,15 +87,19 @@ export const SMARTART_COLORS_GALLERY: RibbonGalleryModule = {
 		const entry = nativeColorOf(itemId);
 		const data = ctx.element?.type === 'smartArt' ? ctx.element.smartArtData : undefined;
 		if (!entry || !data) return null;
+		const scheme = { ...galleryColorScheme(ctx) };
 		const fills = smartArtDefinitionFills(
 			entry,
-			{ ...galleryColorScheme(ctx) },
+			scheme,
 			Math.max(1, flattenNodes(data.nodes).length),
 		);
 		const xml = builtinDefinitionXml('colors', entry.uniqueId);
+		const roles = xml
+			? diagramRoleColors(parseDiagramColors(xml).labels, { ...ctx.themeColorMap, ...scheme })
+			: undefined;
 		const patch = smartArtElementPatch(ctx.element, {
 			colorScheme: modelColorScheme(entry),
-			...smartArtColorPatch(data, fills, entry.uniqueId),
+			...smartArtColorPatch(data, fills, entry.uniqueId, roles),
 			// Until the SmartArt library has loaded, save merges the fills into the existing part.
 			builtinColorsXml: xml,
 		});

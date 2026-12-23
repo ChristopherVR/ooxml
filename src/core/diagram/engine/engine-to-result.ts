@@ -48,7 +48,7 @@ import type { RenderedEngineNode } from './engine-fonts';
 import type { EngineNode } from './engine-node';
 import { inDrawingOrder, type DrawnNode } from './drawing-order';
 import { computeMoveWithMerge, sourceIdsOf } from './move-with-merge';
-import { labelPaint } from './label-paint';
+import { labelPainter, type LabelPainter } from './label-paint';
 import { nodeTextFor } from './node-text';
 import { isRenderable, transitionLabelOf } from './render-filter';
 import { presetAdjustments } from './shape-adjust';
@@ -56,8 +56,6 @@ import { shapeTransform } from './shape-transform';
 import { engineStyleLabel } from './style-label';
 import { foldTextCarriers } from './text-carrier';
 import { textMetricsFor } from './text-measure';
-
-type RoleColors = NonNullable<DiagramData['colorTransform']>['roleColors'];
 
 /** `dgm:alg/@type` values this engine executes (`registry.ts`). */
 const SUPPORTED_ALGS = new Set([
@@ -96,6 +94,7 @@ function buildRenderedNode(
 	nodeById: Map<string, DiagramNode>,
 	palette: string[],
 	style: DiagramStyleIntensity,
+	paintLabel: LabelPainter,
 	mergedSourceIds?: string[],
 ): RenderedRectNode | undefined {
 	const transform = shapeTransform(node);
@@ -122,7 +121,7 @@ function buildRenderedNode(
 	const styleLabel = engineStyleLabel(node);
 	// A colour given to the item itself wins over its style label's.
 	const paint =
-		hidden || primary?.style?.fillColor ? {} : labelPaint(styleLabel, colour(index, palette));
+		hidden || primary?.style?.fillColor ? {} : paintLabel(styleLabel, colour(index, palette));
 	const { fontColor: labelColor, ...body } = paint;
 	const foldedNodeIds = [
 		...sourceIds.slice(1),
@@ -189,9 +188,11 @@ function collectRenderedNodes(
 	nodeById: Map<string, DiagramNode>,
 	palette: string[],
 	style: DiagramStyleIntensity,
-	roleColors: RoleColors,
+	{ colorTransform, themeLightColor }: DiagramData,
 ): { collected: RenderedEngineNode[]; order: DrawnNode[] } {
 	const out: RenderedEngineNode[] = [];
+	const roleColors = colorTransform?.roleColors;
+	const paintLabel = labelPainter({ roles: roleColors, light: themeLightColor });
 	let connectors = 0;
 	const order: DrawnNode[] = [];
 	// `moveWith` only ever pairs SIBLINGS (same parent), so the merge is
@@ -209,7 +210,15 @@ function collectRenderedNodes(
 				}
 			} else if (!suppressed.has(node)) {
 				const mergedIds = extraIdsByTarget.get(node.name);
-				const rendered = buildRenderedNode(node, out.length, nodeById, palette, style, mergedIds);
+				const rendered = buildRenderedNode(
+					node,
+					out.length,
+					nodeById,
+					palette,
+					style,
+					paintLabel,
+					mergedIds,
+				);
 				if (rendered) {
 					// The folded carrier sizes the text only when it is the text
 					// algorithm itself ("Basic Pie"'s `wedgeTx`), not a decorative
@@ -280,7 +289,7 @@ export function runEngineLayout(
 		nodeById,
 		palette,
 		style,
-		smartArtData.colorTransform?.roleColors,
+		smartArtData,
 	);
 	const collected = foldTextCarriers(drawn);
 	applyEngineFonts(collected, nodeById, smartArtData.themeMinorFont);

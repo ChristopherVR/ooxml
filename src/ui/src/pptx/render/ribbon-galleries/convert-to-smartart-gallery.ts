@@ -77,7 +77,7 @@ export const CONVERT_TO_SMARTART_GALLERY: RibbonGalleryModule = {
 		const element = ctx.element;
 		// The picker that offers the layouts brings the conversion with it.
 		return element && canConvertToSmartArt(element, ctx.activeSlide)
-			? (onDemand()?.convertTextToSmartArt(element, itemId) ?? null)
+			? (onDemand()?.convertTextToSmartArt(element, itemId, ctx.themeColorMap) ?? null)
 			: null;
 	},
 };

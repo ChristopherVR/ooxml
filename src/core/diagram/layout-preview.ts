@@ -19,6 +19,7 @@ import type { DiagramDrawing, DiagramIssue } from './types';
 import type { DiagramPictureSource } from './picture-layout';
 import { applyDiagramPictureSources } from './picture-layout';
 import { applyDiagramRoleColors } from './layout-role-style';
+import { diagramRoleColors, schemeValue } from './role-colors';
 import { diagramQuickStyle3d } from './scene-3d';
 
 /** Original part text, JSON-safe so hosts can retain it through undo and collaboration. */
@@ -49,14 +50,6 @@ export interface DiagramPreview {
 	drawing?: DiagramDrawing;
 	mode: 'interpreted' | 'approximate' | 'placeholder';
 	issues: DiagramIssue[];
-}
-
-/** A scheme colour name read from the file is only an own key (not `constructor`). */
-function schemeValue(
-	scheme: Readonly<Record<string, string>> | undefined,
-	name: string,
-): string | undefined {
-	return scheme && Object.hasOwn(scheme, name) ? scheme[name] : undefined;
 }
 
 /** Adapt current host nodes, keeping source metadata but never restoring stale text or order. */
@@ -112,6 +105,8 @@ export function diagramLayoutData(input: DiagramPreviewInput): DiagramData {
 	});
 	const data: DiagramData = { nodes, connections };
 	if (input.minorFont) data.themeMinorFont = input.minorFont;
+	const light = schemeValue(input.scheme, 'lt1');
+	if (light) data.themeLightColor = light;
 	if (input.family) data.resolvedLayoutType = input.family;
 	if (input.source?.layoutXml)
 		data.layoutDefinition = { rootNode: {}, rawXmlText: input.source.layoutXml };
@@ -156,17 +151,7 @@ export function diagramLayoutData(input: DiagramPreviewInput): DiagramData {
 	}
 	if (input.source?.colorsXml) {
 		const colors = parseDiagramColors(input.source.colorsXml);
-		const roleColors: NonNullable<NonNullable<DiagramData['colorTransform']>['roleColors']> =
-			Object.create(null);
-		for (const label of colors.labels) {
-			const fill = label.fill.colors.flatMap((color) => {
-				const resolved = resolveDrawingColor(color, {
-					scheme: (name) => schemeValue(input.scheme, name),
-				});
-				return resolved ? [resolved.hex] : [];
-			});
-			if (fill.length) roleColors[label.name] = { fill, line: [] };
-		}
+		const roleColors = diagramRoleColors(colors.labels, input.scheme);
 		data.colorTransform = { roleColors, fillColors: [], lineColors: [] };
 	}
 	return data;

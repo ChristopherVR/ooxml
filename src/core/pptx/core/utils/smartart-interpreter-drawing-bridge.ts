@@ -179,6 +179,12 @@ export function interpretedLayoutToElements(
 			...(rendered.shapeAdjustments ? { shapeAdjustments: rendered.shapeAdjustments } : {}),
 		};
 		const push = (element: PptxElement) => {
+			// Words on no fill take the colour that reads on what is behind them, not the filled
+			// shape's white, unless the diagram's colours name one.
+			if (rendered.fill === 'none' && !rendered.fontColor && element.type === 'shape') {
+				element.textStyle = { ...element.textStyle, color: undefined };
+				if (!textSegments) element.textSegments = [{ text, style: element.textStyle }];
+			}
 			if (frame && element.type === 'shape') {
 				element.textStyle = {
 					...element.textStyle,

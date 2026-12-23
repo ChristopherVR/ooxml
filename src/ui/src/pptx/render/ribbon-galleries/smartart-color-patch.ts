@@ -3,14 +3,22 @@ import type { PptxSmartArtData } from 'ooxml-core/pptx';
 import { resolveDrawingShapeNodeId } from '../smartart-inline-edit';
 import { flattenNodes } from '../smartart-layout-helpers';
 
-/** Update the editable node colors without changing authored geometry or connector styles. */
+type RoleColors = NonNullable<NonNullable<PptxSmartArtData['colorTransform']>['roleColors']>;
+
+/**
+ * Update the editable node colors without changing authored geometry or connector styles.
+ * `definition` holds the colours of the picked definition's other labels, when it replaces the
+ * diagram's own: panels and arrows drawn after the pick are in those, as they are once saved.
+ */
 export function smartArtColorPatch(
 	data: PptxSmartArtData,
 	fillColors: string[],
 	uniqueId?: string,
+	definition?: RoleColors,
 ): Partial<PptxSmartArtData> {
 	const original = data.colorTransform;
 	const roles =
+		definition ??
 		original?.roleColors ??
 		Object.fromEntries(
 			(original?.labels ?? [{ name: 'node0' }, { name: 'node1' }]).map((label) => [

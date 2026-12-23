@@ -2164,9 +2164,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's, are drawn by
       their style label (`src/core/diagram/engine/label-paint.ts`, built 2026-12-23, tests not run).
+      Their colours are those of the diagram's own colour definition, or else of the deck's theme.
       Left: the older family interpreter, which draws the layouts outside
-      `engine-first-allowlist.ts`, still fills them, and the tints are the default colour
-      definition's, not those of a file with its own.
+      `engine-first-allowlist.ts`, still fills them; how far one sees through a panel is the default
+      definition's; a diagram inserted in this session gets white panels when its layout is changed
+      in the format pane rather than the ribbon; and a deck that swaps its light and dark colours
+      in the slide master's colour map is not compared with Office.
 
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
       superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not

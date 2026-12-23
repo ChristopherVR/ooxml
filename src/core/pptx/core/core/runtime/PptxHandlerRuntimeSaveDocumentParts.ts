@@ -284,7 +284,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					const drawingTarget = relationships?.get(smartArtData.drawingRelId);
 					const drawingShapes = smartArtData.drawingShapes?.length
 						? smartArtData.drawingShapes
-						: regenerateSmartArtDrawingShapes(smartArtData, element.width, element.height);
+						: regenerateSmartArtDrawingShapes(
+								smartArtData,
+								element.width,
+								element.height,
+								this.themeColorMap.lt1,
+							);
 					const mergedPoints =
 						ptKey && ptList ? (this.ensureArray(ptList[ptKey]) as XmlObject[]) : [];
 					const presentationIds = presentationIdsFromPoints(mergedPoints, (key) =>

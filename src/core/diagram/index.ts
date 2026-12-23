@@ -36,6 +36,7 @@ export * from './label-turn';
 export * from './drawing-from-views';
 export * from './approximate';
 export * from './layout-preview';
+export { diagramRoleColors } from './role-colors';
 export * from './picture-layout';
 export * from './cache-metadata';
 export * from './drawing-resolve';

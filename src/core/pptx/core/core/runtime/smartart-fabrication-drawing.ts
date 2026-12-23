@@ -364,7 +364,7 @@ export function smartArtElementsToDrawingShapes(
 
 /**
  * A shape that is only words: it is saved without a fill (a missing one means the style's accent)
- * and its words take the colour that reads on whatever is behind them, not a filled shape's white.
+ * and its words, without a colour from the diagram, take the one that reads on whatever is behind.
  */
 function unfilledLabel(
 	shape: PptxSmartArtDrawingShape,
@@ -375,7 +375,7 @@ function unfilledLabel(
 		entry.fillColor === 'none' ? { ...entry, fillNone: true } : entry,
 	);
 	const label = { ...painted[index]!, fillColor: undefined };
-	const fontColor = drawingShapeLabelColor(label, painted, index, 'none');
+	const fontColor = shape.fontColor ?? drawingShapeLabelColor(label, painted, index, 'none');
 	return {
 		...label,
 		fontColor,

@@ -128,7 +128,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const drawingShapes =
 			data.drawingShapes && data.drawingShapes.length > 0
 				? data.drawingShapes
-				: regenerateSmartArtDrawingShapes(data, el.width, el.height);
+				: regenerateSmartArtDrawingShapes(data, el.width, el.height, this.themeColorMap.lt1);
 		// Shapes of no node (the arrows of a process or cycle) get presentation points of their own.
 		const transitionPresentationGuids: string[] = [];
 		const drawingXml = buildFabricatedDrawingXml(

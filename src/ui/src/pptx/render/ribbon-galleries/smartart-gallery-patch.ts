@@ -110,17 +110,22 @@ export function switchSmartArtLayoutData(
 	return { ...data, ...smartArtLayoutSwitchPatch(data, layout) };
 }
 
-/** The element patch for a SmartArt style / colour change, or null for a non-SmartArt. */
+/**
+ * The element patch for a SmartArt style / colour change, or null for a non-SmartArt. A diagram
+ * made here has no theme of its own yet, so its light colour comes from the deck's `theme`.
+ */
 export function smartArtElementPatch(
 	element: PptxElement | null,
 	patch: Partial<PptxSmartArtData>,
+	theme?: Readonly<Record<string, string>>,
 ): { elementId: string; patch: Partial<PptxElement> } | null {
 	if (element?.type !== 'smartArt' || !element.smartArtData) {
 		return null;
 	}
+	const light = element.smartArtData.themeLightColor ?? theme?.lt1;
 	const smartArtData = applySmartArtDataPatch(
 		element.smartArtData,
-		patch,
+		{ ...patch, ...(light && { themeLightColor: light }) },
 		{ width: element.width, height: element.height },
 		element.id,
 	);
