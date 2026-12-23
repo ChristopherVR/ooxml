@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type JSZip from 'jszip';
+import { deepEqual } from './deep-equal';
 import type { DocumentModel, PendingMediaPart } from './model';
 import { addedPictureBullets, writePictureBullets } from './numbering-picture-save';
 import type {
@@ -204,7 +205,8 @@ export async function applyNumberingCatalog(
 ): Promise<void> {
 	const next = model.numberingCatalog;
 	const prior = binding?.base.numberingCatalog;
-	if (JSON.stringify(next ?? null) === JSON.stringify(prior ?? null)) return;
+	// A file is read with the properties of a level in another order than they were made in.
+	if (deepEqual(next, prior)) return;
 	if (!next)
 		throw new Error(
 			'Removing the numbering catalog is not supported; the source numbering.xml is preserved unchanged.',
@@ -218,7 +220,7 @@ export async function applyNumberingCatalog(
 				`Level ${level.level} references picture bullet "${level.pictureBulletId}", which the numbering part does not define.`,
 			);
 	for (const id of Object.keys(prior?.abstractNums ?? {}))
-		if (JSON.stringify(next.abstractNums[id]) !== JSON.stringify(prior?.abstractNums[id]))
+		if (!deepEqual(next.abstractNums[id], prior?.abstractNums[id]))
 			throw new Error(
 				`Cannot edit numbering definition abstractNum "${id}"; the original numbering.xml is preserved unchanged.`,
 			);

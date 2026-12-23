@@ -1,3 +1,4 @@
+import { deepEqual } from './deep-equal';
 import type { NumberingCatalog, NumDefinition, NumLevelOverride } from './numbering-model';
 import { assertListStartValue } from './numbering-start-edit';
 import { resolveNumberingLevel } from './numbering-parse';
@@ -28,10 +29,7 @@ export function numberingStartChanges(
 	const changes: StartChange[] = [];
 	for (const [id, previous] of Object.entries(prior?.nums ?? {})) {
 		const current = next.nums[id];
-		if (
-			!current ||
-			JSON.stringify(withoutStarts(current)) !== JSON.stringify(withoutStarts(previous))
-		)
+		if (!current || !deepEqual(withoutStarts(current), withoutStarts(previous)))
 			throw new Error(
 				`Cannot edit numbering definition num "${id}" except its supported start overrides.`,
 			);

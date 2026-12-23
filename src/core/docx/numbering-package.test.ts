@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './parse';
-import { ensureListDefinition } from './numbering-editing';
-import type { Paragraph } from './model';
+import { createListDefinition, ensureListDefinition } from './numbering-editing';
+import { headingListLevels } from './heading-list-kinds';
+import { createDocument, type Paragraph } from './model';
+import { saveDocx } from './save';
+import { signedTwips, twips } from './units';
 import { at, must } from './test-support/access';
 
 const WORD_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -99,6 +102,29 @@ describe('numbering package surgery', () => {
 		expect(numberingXml.indexOf('<w:num ')).toBeGreaterThan(
 			numberingXml.lastIndexOf('<w:abstractNum '),
 		);
+	});
+
+	it('takes a definition whose properties are in another order for the same', async () => {
+		const made = createListDefinition(undefined, [
+			{
+				level: 0,
+				start: 1,
+				numFmt: 'bullet',
+				lvlText: '\u00b7',
+				markerFormat: { fontFamily: 'Symbol' },
+				suffix: 'tab',
+				indentLeftTwips: signedTwips(720),
+				hangingTwips: twips(360),
+			},
+		]);
+		const heading = createListDefinition(made.catalog, headingListLevels('article'));
+		const model = { ...createDocument(), numberingCatalog: heading.catalog };
+		const loaded = await loadDocx(await saveDocx(model));
+		// As a host has it that kept the model: made here, or through JSON.
+		for (const catalog of [heading.catalog, JSON.parse(JSON.stringify(heading.catalog))])
+			await expect(
+				loaded.save({ ...loaded.model, numberingCatalog: catalog }),
+			).resolves.toBeInstanceOf(Uint8Array);
 	});
 
 	it('rejects edits to an existing numbering definition instead of silently rewriting it', async () => {
