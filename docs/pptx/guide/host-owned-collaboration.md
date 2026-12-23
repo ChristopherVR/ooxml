@@ -48,6 +48,16 @@ host also installs its chosen provider and awareness implementation. Deduplicate
 Yjs if your dependency tree contains multiple versions: types from separate runtime
 copies cannot safely be mixed.
 
+## Checking unpublished edits before saving
+
+Import `tryRebaseSlides` from `ooxml-core/pptx/editor/render/collaboration-reconcile` to check edits to existing slides and shapes. Pass the slides you read, your edited copy, and the current room slides, in that order. Unlike `rebaseSlides`, this check does not return a deck when it cannot verify both edits.
+
+- `status: 'merged'` gives `slides`, including for a no-op. Separate fields can change independently. Within one text run with unchanged formatting, independent word edits can also merge.
+- `status: 'conflict'` names the first `slideId`, optional `elementId` and `field` to review. Nested fields and changes to multiple rich text runs are checked as whole fields, so even compatible changes can require review.
+- `status: 'unsupported'` means the slide or top-level element IDs or order do not match, an element changed type, or the inputs could not be read.
+
+This checks slide data, not package parts or Yjs history. Use snapshots of the same deck. Before writing, check that the room has not changed since the read; if it has, rerun the check with the newer room. The function neither locks nor writes the room.
+
 ## Keeping original pictures in the PPTX
 
 If every participant has a copy of the backing package, import `createPackageCollaboration` from `ooxml-core/pptx/editor/render/collaboration-sync`. Create one instance per load with `createPackageCollaboration(fileBytes, path => handler.getImageData(path))`, using the handler that loaded those bytes. This is an opt-in alternative to uploading original raster pictures to the room. It does not require an immutable-base overlay.
