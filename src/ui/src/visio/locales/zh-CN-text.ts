@@ -137,4 +137,7 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'Edit rejected': '编辑被拒绝',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'无法加载应用的一部分。请检查网络连接，然后重试，或保存您的工作并重新加载页面。',
+	'The text you type next takes this format.': '接下来键入的文本将采用此格式。',
+	'The text was saved without the format chosen while typing.':
+		'文本已保存，但未应用键入时选择的格式。',
 };

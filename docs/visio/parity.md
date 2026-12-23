@@ -2411,7 +2411,11 @@ or a custom character) tabs. Only changed fields are written, as one undoable
 `format-text` edit over every selected shape's whole text; while text is
 edited on a shape they apply to the selected characters, and the paragraph
 fields and tab stops to the paragraphs the selection or the insertion point is
-in (`viewer-text-dialog-range.test.ts`). The Tabs tab writes the stops (see the
+in (`viewer-text-dialog-range.test.ts`). With no text selected, Bold, Italic,
+Underline, Strikethrough, font, size and colour on the ribbon (and Ctrl+B, Ctrl+I
+and Ctrl+U) wait for the text typed next: the buttons show them at the insertion
+point, moving it drops them, and they are saved with the text as one undo step
+(`viewer-inline-text.test.ts`). The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough and the bullet font are not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (Visio's default 2/3 size

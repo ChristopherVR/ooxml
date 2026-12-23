@@ -151,4 +151,8 @@ export const frText: Readonly<Record<string, string>> = {
 	'Edit rejected': 'Modification refusée',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		"Une partie de l'application n'a pas pu être chargée. Vérifiez la connexion et réessayez, ou enregistrez votre travail et rechargez la page.",
+	'The text you type next takes this format.':
+		'Le texte que vous saisirez ensuite prendra cette mise en forme.',
+	'The text was saved without the format chosen while typing.':
+		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
 };

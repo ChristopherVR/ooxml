@@ -146,4 +146,8 @@ export const esText: Readonly<Record<string, string>> = {
 	'Edit rejected': 'Edición rechazada',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'No se pudo cargar una parte de la aplicación. Compruebe la conexión e inténtelo de nuevo, o guarde su trabajo y vuelva a cargar la página.',
+	'The text you type next takes this format.':
+		'El texto que escriba a continuación tendrá este formato.',
+	'The text was saved without the format chosen while typing.':
+		'El texto se guardó sin el formato elegido al escribir.',
 };

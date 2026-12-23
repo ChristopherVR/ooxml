@@ -7,6 +7,7 @@ import type {
 } from 'ooxml-core/visio';
 import type { ViewerInlineText } from './viewer-inline-text';
 import {
+	visioCaretShape,
 	visioChangeCaseCommand,
 	visioChangeCaseShape,
 	visioFormattingShape,
@@ -27,7 +28,7 @@ import {
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioFormattingAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
-import { editedTextPart } from './edited-text-part';
+import { editedTextPart, editedTextSelection } from './edited-text-part';
 import { visioFontChoices } from './font-choices';
 import { renderPaintMenus } from './viewer-paint-menu';
 import { pageAccentColor, renderShapeStyleControls } from './viewer-shape-styles';
@@ -225,17 +226,38 @@ export class ViewerFormatting {
 		}
 		return patch;
 	}
-	/** The selected text of the shape being edited, as a shape of its own. */
-	#selectedText(shape: VisioShape | undefined): VisioShape | undefined {
-		const at = this.text()?.selection;
-		return shape && at?.saved && at.shapeId === shape.id && at.end > at.start
+	/**
+	 * The selected text of the shape being edited, as a shape of its own; at an insertion point, the
+	 * text typed next.
+	 */
+	#selectedText(shapes: readonly VisioShape[]): VisioShape | undefined {
+		const text = this.text();
+		const at = editedTextSelection(text, shapes);
+		if (!text || !at) return undefined;
+		const shape = text.draftShape(shapes[0]!);
+		return at.end > at.start
 			? visioTextRangeShape(shape, at.start, at.end)
-			: undefined;
+			: visioCaretShape(shape, at.start, text.caretFormat);
+	}
+	/** Give the text typed next at the insertion point the format of a character command. */
+	#formatTypedText(action: VisioFormattingAction, shapeId: string): void {
+		// There is nothing to preview, and choosing a format is not an edit of the drawing.
+		if (this.controller.isPreviewing) return;
+		const { document, pageIndex } = this.controller.state;
+		const page = document?.pages[pageIndex];
+		const stored = page && visioFormattingShape(page, shapeId);
+		const next = stored && this.#selectedText([stored]);
+		if (!next) return;
+		if (action.type !== 'font-step')
+			return this.text()?.formatCaret(this.#textPatch(action, visioTextFormattingState([next])));
+		const fontSize = visioTextFontStep(next, action.direction === 1 ? 'increase' : 'decrease');
+		if (fontSize !== undefined) this.text()?.formatCaret({ fontSize });
 	}
 	/**
-	 * While text is edited on the shape, a character command formats the selected characters and a
-	 * paragraph command the paragraphs they or the insertion point are in. What was typed is stored
-	 * first and the editor stays open. False when the command is for the shape.
+	 * While text is edited on the shape, a character command formats the selected characters, or the
+	 * ones typed next at an insertion point, and a paragraph command the paragraphs they or the
+	 * insertion point are in. What was typed is stored first and the editor stays open. False when
+	 * the command is for the shape.
 	 */
 	#formatSelectedText(action: VisioFormattingAction): boolean {
 		const text = this.text();
@@ -246,7 +268,11 @@ export class ViewerFormatting {
 			action.type === 'text-indent' ||
 			(action.type === 'text-align' && action.axis === 'horizontal');
 		const character = ['text-toggle', 'font-color', 'font-family', 'font-size', 'font-step'];
-		if (!paragraph && !(character.includes(action.type) && at.end > at.start)) return false;
+		if (!paragraph && !character.includes(action.type)) return false;
+		if (!paragraph && at.end === at.start) {
+			this.#formatTypedText(action, at.shapeId);
+			return true;
+		}
 		this.edit(async () => {
 			// A preview shows the drawing as it is stored, so typing in progress is not in it.
 			if (this.controller.isPreviewing && !at.saved) return;
@@ -270,7 +296,7 @@ export class ViewerFormatting {
 				patch = { fontSize };
 			} else patch = this.#textPatch(action, visioTextFormattingState([part]));
 			await this.controller.applyEdits([
-				...(typed ? [typed] : []),
+				...(typed ?? []),
 				{
 					type: 'format-text',
 					pageId: page.id,
@@ -294,7 +320,7 @@ export class ViewerFormatting {
 		const shape = shapes.length === selections.length ? shapes.at(-1) : undefined;
 		const styleShapes = shapes;
 		const styleShape = shape;
-		const selected = this.#selectedText(shape);
+		const selected = this.#selectedText(shapes);
 		const aggregate = visioTextFormattingState(selected ? [selected] : shapes);
 		const baseReason = state.loading
 			? 'Opening diagram.'

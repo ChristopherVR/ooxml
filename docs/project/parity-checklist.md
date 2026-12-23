@@ -2464,11 +2464,13 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and Ctrl+U
       format the selected characters, and alignment, indents and bullets the paragraphs they are in
-      (`edit-formatting-range.test.ts`). The editor itself is still a
-      plain text area, so different formatting inside one text shows once the edit ends. A character
-      command with no selected characters formats the whole shape instead of the text typed next, and
-      text that a numbered row of a style formats, or a stencil part whose formatting comes from
-      another part, is refused.
+      (`edit-formatting-range.test.ts`); with no selected characters a character command formats the
+      text typed next (`viewer-inline-text.test.ts`). The editor itself is still a
+      plain text area, so different formatting inside one text shows once the edit ends. Text that a
+      numbered row of a style formats, or a stencil part whose formatting comes from
+      another part, is refused (typed text is then saved without its format, and says so). Editing
+      the text of a stencil shape again replaces all of it in the format of its first characters.
+      The Text dialog at an insertion point still gives character properties to the whole text.
 
 ### Ribbon
 

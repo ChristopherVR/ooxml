@@ -149,4 +149,7 @@ export const jaText: Readonly<Record<string, string>> = {
 	'Edit rejected': '編集は拒否されました',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'アプリの一部を読み込めませんでした。接続を確認してもう一度試すか、作業内容を保存してページを再読み込みしてください。',
+	'The text you type next takes this format.': '次に入力する文字にこの書式が適用されます。',
+	'The text was saved without the format chosen while typing.':
+		'入力中に選んだ書式を除いてテキストを保存しました。',
 };

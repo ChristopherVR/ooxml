@@ -143,4 +143,7 @@ export const enText: Readonly<Record<string, string>> = {
 	'Edit rejected': 'Edit rejected',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.',
+	'The text you type next takes this format.': 'The text you type next takes this format.',
+	'The text was saved without the format chosen while typing.':
+		'The text was saved without the format chosen while typing.',
 };

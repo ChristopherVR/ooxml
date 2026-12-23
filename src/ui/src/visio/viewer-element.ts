@@ -108,7 +108,11 @@ import { attachVisioShare, type VisioShareUi } from './viewer-share-ui';
 import type { VisioCollaborationOptions, VisioCollaborationState } from './collaboration-types';
 import { wireStencil } from './viewer-stencil';
 import { createRulers, type Rulers } from './viewer-ruler';
-import type { ViewerInlineText } from './viewer-inline-text';
+import {
+	TYPED_FORMAT_MESSAGE,
+	TYPED_FORMAT_REFUSED,
+	type ViewerInlineText,
+} from './viewer-inline-text';
 import { createCanvasEditing } from './canvas-editing';
 import { ViewerChrome, viewerChromeTemplate } from './viewer-chrome';
 import { ViewerCanvas } from './viewer-canvas';
@@ -132,6 +136,12 @@ import {
 	type PrintSnapshot,
 } from './print-snapshot';
 
+/** Announcements the dictionaries translate as they are; the others are in English. */
+const TRANSLATED_MESSAGES: ReadonlySet<string> = new Set([
+	MODULE_LOAD_MESSAGE,
+	TYPED_FORMAT_MESSAGE,
+	TYPED_FORMAT_REFUSED,
+]);
 const BaseElement = (
 	typeof HTMLElement === 'undefined' ? class {} : HTMLElement
 ) as typeof HTMLElement;
@@ -556,6 +566,7 @@ export class VisioViewerElement extends BaseElement {
 			selected = next;
 			this.#commands.textSelectionChanged();
 		};
+		this.#edit.onCaret = () => this.#commands.textSelectionChanged();
 		this.#edit.onFormat = (property) => this.#commands.run({ type: 'text-toggle', property });
 		this.#notes = this.#root.querySelector('.backstage-notes ul')!;
 		this.#canvas = new ViewerCanvas(
@@ -1393,10 +1404,9 @@ export class VisioViewerElement extends BaseElement {
 	}
 	/** Commands word their messages in English; this one comes from any of them. */
 	#announce(message: string): void {
-		this.#announcement =
-			message === MODULE_LOAD_MESSAGE
-				? translateRibbonText(normalizeVisioLocale(this.#locale()), message)
-				: message;
+		this.#announcement = TRANSLATED_MESSAGES.has(message)
+			? translateRibbonText(normalizeVisioLocale(this.#locale()), message)
+			: message;
 		this.#status.textContent = this.#announcement;
 	}
 	/**

@@ -144,4 +144,7 @@ export const koText: Readonly<Record<string, string>> = {
 	'Edit rejected': '편집이 거부됨',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'앱의 일부를 로드할 수 없습니다. 연결을 확인하고 다시 시도하거나 작업을 저장한 다음 페이지를 다시 로드하세요.',
+	'The text you type next takes this format.': '다음에 입력하는 텍스트에 이 서식이 적용됩니다.',
+	'The text was saved without the format chosen while typing.':
+		'입력 중에 선택한 서식 없이 텍스트를 저장했습니다.',
 };
