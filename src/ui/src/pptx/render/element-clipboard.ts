@@ -118,14 +118,15 @@ export function buildElementClipboardPayload(
 /**
  * Make `clones`, elements that were just cloned together, ready to insert: ids of their own (members
  * of groups too, all for the store of the original the clone is of) and the cascade offset. A
- * connector joins the clones of the shapes it was copied with. Changes the clones in place.
+ * connector joins the clones of the shapes it was copied with. Changes the clones in place. `mintId`
+ * gets the id of the original.
  */
 export function placeClonedElements(
 	clones: PptxElement[],
 	options: PasteCloneOptions = {},
+	mintId = (originalId: string): string => makeCloneId(options.intoTemplate ?? false, originalId),
 ): PptxElement[] {
-	const intoTemplate = options.intoTemplate ?? false;
-	renewCopiedElementIds(clones, (_element, originalId) => makeCloneId(intoTemplate, originalId));
+	renewCopiedElementIds(clones, (_element, originalId) => mintId(originalId));
 	for (const clone of clones) {
 		clone.x += options.offsetX ?? PASTE_OFFSET_PX;
 		clone.y += options.offsetY ?? PASTE_OFFSET_PX;

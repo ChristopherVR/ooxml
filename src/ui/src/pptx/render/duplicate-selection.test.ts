@@ -104,6 +104,16 @@ describe('duplicateSelection', () => {
 		expect(duplicateSelection(elements, [])).toStrictEqual({ copies: [], ids: [] });
 	});
 
+	it('keeps a copy of a member of a master group, and all inside it, on the master', () => {
+		const inner = { ...box('inner', 0), type: 'group', children: [box('leaf', 0)] };
+		const outer = { ...box('master-group', 10), type: 'group', children: [inner] };
+		const { copies } = duplicateSelection([outer as unknown as PptxElement], ['inner']);
+		const copy = copies[0] as unknown as typeof inner;
+		expect([copy.id, copy.children[0].id]).toEqual(
+			Array(2).fill(expect.stringMatching(/^master-/u)),
+		);
+	});
+
 	it('is saved with the copied connector on the copied shapes', async () => {
 		const { handler, data, createSlide } = await PptxHandler.createBlank();
 		const slide = createSlide('Blank').build();
