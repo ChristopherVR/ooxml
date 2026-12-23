@@ -114,8 +114,9 @@ interface Entry {
 const isEntry = (raw: unknown): raw is Entry =>
 	isRecord(raw) && typeof raw.i === 'number' && Number.isFinite(raw.i) && 'd' in raw;
 
+/** The natural key of an item. A peer can have written anything as one: only an object has a key. */
 const naturalOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string | undefined =>
-	spec.natural ? spec.natural(encoded) : spec.fixedKey?.(encoded);
+	isRecord(encoded) ? (spec.natural ?? spec.fixedKey)?.(encoded) : undefined;
 
 function push<K, V>(index: Map<K, V[]>, key: K, value: V): void {
 	const list = index.get(key);

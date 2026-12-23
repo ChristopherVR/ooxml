@@ -41,6 +41,24 @@ describe('conditionalSpec.decode', () => {
 	});
 });
 
+describe('entries of a room', () => {
+	it('leaves out an item that is no object and reads the others', () => {
+		const doc = new Y.Doc();
+		writeSharedWorkbook(doc, createWorkbook());
+		const { sheets, parts } = sharedWorkbook(doc);
+		const [sheet] = [...sheets.keys()];
+		for (const [n, d] of [null, 1, 'x', [], true].entries())
+			for (const part of ['comments', 'links', 'tables', 'charts', 'pictures'] as const)
+				parts[part].set(`${sheet}/bad${n}`, { i: n, d });
+		parts.links.set(`${sheet}/B2`, { i: 9, d: { r: 'B2', location: 'A1' } });
+		const workbook = readSharedWorkbook(doc);
+		expect(workbook.sheets[0]?.hyperlinks).toHaveLength(1);
+		expect(workbook.warnings).toContain(LEFT_OUT_MESSAGE);
+		// The next write takes the unreadable entries out.
+		expect(() => writeSharedWorkbook(doc, workbook)).not.toThrow();
+	});
+});
+
 describe('linkSpec.decode', () => {
 	it('keeps the link fields a document holds', () => {
 		expect(

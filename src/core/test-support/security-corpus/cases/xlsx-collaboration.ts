@@ -58,6 +58,37 @@ export const cases: readonly SecurityCase[] = [
 		},
 	},
 	{
+		name: 'an item of a room that is no object is left out, and the others are read',
+		limits: { ms: 5_000, heapMb: 256 },
+		run() {
+			const doc = new Y.Doc();
+			const edit = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
+			const errors: unknown[] = [];
+			const leftOut: string[] = [];
+			bindWorkbookSession(hostOf(doc), edit, {
+				onError: (error) => errors.push(error),
+				onLeftOut: (values) => leftOut.push(...values.map(({ part }) => part)),
+			});
+			const { sheets, parts } = sharedWorkbook(doc);
+			const [sheet] = [...sheets.keys()];
+			const lists = ['comments', 'cf', 'dv', 'links', 'tables', 'charts', 'pictures'] as const;
+			doc.transact(() => {
+				for (const list of lists) parts[list].set(`${sheet}/x`, { i: 0, d: null });
+				parts.links.set(`${sheet}/B2`, { i: 1, d: { r: 'B2', location: 'A1' } });
+			});
+			return {
+				errors: errors.length,
+				leftOut: [...new Set(leftOut)].sort(),
+				links: edit.workbook.sheets[0]?.hyperlinks.length,
+			};
+		},
+		expected: {
+			errors: 0,
+			leftOut: ['cf', 'charts', 'comments', 'dv', 'links', 'pictures', 'tables'],
+			links: 1,
+		},
+	},
+	{
 		name: 'a report location as large as the sheet is never walked after a merge',
 		// The walk this replaced took 17 billion steps.
 		limits: { ms: 2_000, heapMb: 96 },
