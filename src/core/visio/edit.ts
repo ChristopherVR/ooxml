@@ -28,7 +28,6 @@ import {
 } from './edit-instance-geometry';
 import { admitInstanceDeletes } from './edit-instance-delete';
 import { groupInstances } from './edit-instance-group';
-import { replaceInstanceMaster } from './edit-instance-replace';
 import { instanceOrderViews, orderTargetsAreStructural } from './edit-instance-order';
 import { assertInstanceLayerUnlocked, pageShapes } from './edit-instance-shape';
 import {
@@ -98,7 +97,7 @@ import { isVisioDataEdit } from './edit-data-commands';
 import { editVsdxData } from './edit-data';
 import { editVsdxLayers } from './edit-layers';
 import { editVsdxLayerProperties } from './edit-layer-properties';
-import { isVisioMasterDrop } from './edit-master-drop-commands';
+import { bringsMaster, isVisioMasterDrop } from './edit-master-drop-commands';
 import { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 import { isVisioGuideEdit } from './edit-guide-commands';
 import { applyGuideEdit } from './edit-guides';
@@ -545,7 +544,7 @@ async function runTransaction(
 				),
 		);
 	}
-	if (allCommands.some(isVisioMasterDrop)) {
+	if (allCommands.some(bringsMaster)) {
 		// Dropping masters is code of its own, loaded with the first drop.
 		const { editVsdxMasterDrops, editVsdxMasterInstance } = await loadOnDemand();
 		return editVsdxMasterDrops(
@@ -1046,17 +1045,19 @@ async function runTransaction(
 		} else if (command.type === 'change-shape') {
 			if (
 				'masterId' in command
-					? await replaceInstanceMaster(
+					? await (
+							await loadOnDemand()
+						).replaceInstanceMaster(
 							pkg,
 							parts,
 							path,
-							root,
+							roots,
 							command,
 							masterTemplate(pkg),
 							limits,
 							check,
 						)
-					: changeVisioShape(roots, document!, command, check)
+					: 'shape' in command && changeVisioShape(roots, document!, command, check)
 			) {
 				dirty.set(path, root);
 				outlineChanged = true;

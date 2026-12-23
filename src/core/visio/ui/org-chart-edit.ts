@@ -2,7 +2,6 @@ import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
 import { visioShapePageBounds } from './diagram-parts';
 import { layoutOrgPage } from './org-chart-layout';
-import { visioOrgSwapMaster } from './org-chart-belt';
 import { ORG_STENCIL_MASTER_IDS, orgStencilBytes } from './org-chart-stencil-data';
 import {
 	visioIsOrgAssistant,
@@ -134,6 +133,18 @@ export function visioOrgReportingLine(
 	};
 }
 
+/**
+ * A position becomes another type in its place. The Belt masters are made of the same parts, so
+ * the shape stays the one it is, with its text, data, formatting, links and glued lines.
+ */
+const becomes = (pageId: string, shapeId: string, master: VisioOrgMaster): VisioEdit => ({
+	type: 'change-shape',
+	pageId,
+	shapeId,
+	master: ORG_STENCIL_MASTER_IDS[master],
+	stencil: orgStencilBytes(),
+});
+
 const masterOf = (shape: VisioShape): VisioOrgMaster => {
 	if (visioIsOrgAssistant(shape)) return 'Assistant Belt';
 	if (/^Executive Belt/i.test(shape.name)) return 'Executive Belt';
@@ -162,9 +173,9 @@ export function visioOrgAddPosition(
 	const promote =
 		!!manager &&
 		kind !== 'assistant' &&
-		masterOf(manager) === 'Position Belt' &&
+		/^Position Belt/i.test(manager.name) &&
 		!hierarchy.childrenOf(manager.id).length;
-	const ids = visioOrgFreeIds(page, promote ? 2 : 1, 1);
+	const ids = visioOrgFreeIds(page, 1, 1);
 	if (!manager || !ids) return undefined;
 	const newId = ids.positions[0]!;
 	const master: VisioOrgMaster =
@@ -179,17 +190,10 @@ export function visioOrgAddPosition(
 	if (!planned || !centre) return undefined;
 	const data: VisioOrgPositionData = { Name: 'Name', Title: assistant ? 'Assistant' : 'Position' };
 	const managerBox = drawingBox(page, manager);
-	const promotedId = ids.positions[1];
-	const swap =
-		promote && promotedId
-			? visioOrgSwapMaster(page, manager, promotedId, (at) =>
-					visioOrgDropPosition(page.id, promotedId, 'Manager Belt', at),
-				)
-			: undefined;
 	const line = visioOrgReportingLine(
 		page.id,
 		ids.lines[0]!,
-		swap ? promotedId! : manager.id,
+		manager.id,
 		newId,
 		{
 			x: (managerBox.minX + managerBox.maxX + centre.x * 2) / 4,
@@ -198,64 +202,95 @@ export function visioOrgAddPosition(
 		assistant,
 	);
 	const pageId = page.id;
-	// The promoted manager is a new shape: the moves planned for the old one go to it.
-	const moves = planned.moves.map((move) =>
-		swap && 'shapeId' in move && move.shapeId === manager.id
-			? { ...move, shapeId: promotedId! }
-			: move,
-	);
 	return {
 		newId,
 		edits: [
-			...(swap ? [swap.drop] : []),
 			visioOrgDropPosition(pageId, newId, master, centre),
 			line.drop,
+			...(promote ? [becomes(pageId, manager.id, 'Manager Belt')] : []),
 			{ type: 'replace-plain-text', pageId, shapeId: newId, text: visioOrgText(data) },
 			...visioOrgDataEdits(pageId, newId, data),
-			...moves,
-			...(swap ? swap.rest : []),
+			...planned.moves,
 			...line.glue,
-			...(swap ? [swap.removal] : []),
 		],
 	};
 }
 
+/** The Belt connection point a ToCell names: `Connections.X4` or `Connections.Bottom.X`. */
+function beltPoint(toCell: string): number | undefined {
+	const numbered = /^Connections\.X(\d+)$/.exec(toCell);
+	if (numbered) return Number(numbered[1]) - 1;
+	const named = /^Connections\.(Top|Left|Right|Bottom)\.X$/.exec(toCell);
+	return named ? ['Top', 'Left', 'Right', 'Bottom'].indexOf(named[1]!) : undefined;
+}
+
+type LineEnd = 'begin' | 'end';
 /**
- * Org Chart > Change Position Type: the selected position becomes another kind of position in its
- * place, with its text, Shape Data and reporting lines, as one undo step. Nothing else moves. The
- * line above an assistant joins whole shapes, and that above any other position its connection
- * points (`visioOrgReportingLine`), so a change to or from an assistant glues it again.
+ * The reporting lines from a position up to its manager, with the end that is on the position:
+ * the End of a line drawn here, the Begin of one a person drew from the subordinate up. The
+ * points such a line is glued to tell which it is, else which of the two shapes is higher.
+ */
+function linesAbove(
+	page: VisioPage,
+	old: VisioShape,
+	positions: readonly VisioShape[],
+): { line: string; end: LineEnd; above: string }[] {
+	const endOf = (fromCell: string): LineEnd | undefined =>
+		/^Begin/i.test(fromCell) ? 'begin' : /^End/i.test(fromCell) ? 'end' : undefined;
+	const middle = (shape: VisioShape) => {
+		const box = drawingBox(page, shape);
+		return (box.minY + box.maxY) / 2;
+	};
+	return page.connectors.flatMap((row) => {
+		const end = row.toShapeId === old.id ? endOf(row.fromCell) : undefined;
+		if (!end) return [];
+		const other = page.connectors.find(
+			(item) =>
+				item.fromShapeId === row.fromShapeId &&
+				endOf(item.fromCell) === (end === 'end' ? 'begin' : 'end'),
+		);
+		const joined = other && positions.find((shape) => shape.id === other.toShapeId);
+		if (!joined || joined.id === old.id) return [];
+		const [own, its] = [beltPoint(row.toCell), beltPoint(other.toCell)];
+		const up = own === ORG_POINT.top || its === ORG_POINT.bottom;
+		const down = own === ORG_POINT.bottom || its === ORG_POINT.top;
+		const isAbove = up !== down ? up : end === 'end' || middle(joined) > middle(old);
+		return isAbove ? [{ line: row.fromShapeId, end, above: joined.id }] : [];
+	});
+}
+
+/**
+ * Org Chart > Change Position Type: the selected position becomes another kind of position, as one
+ * undo step. It stays the shape it is and nothing moves. The line above an assistant joins whole
+ * shapes, and that above any other position its connection points (`visioOrgReportingLine`), so a
+ * change to or from an assistant glues it again.
  * https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio
  */
 export function visioOrgChangeType(
 	page: VisioPage,
 	shapeId: string,
 	master: VisioOrgMaster,
-): { edits: VisioEdit[]; newId: string } | undefined {
+): VisioEdit[] | undefined {
 	const { positions } = visioOrgHierarchy(page);
 	const old = positions.find((shape) => shape.id === shapeId);
-	const newId = visioOrgFreeIds(page, 1, 0)?.positions[0];
-	if (!old || !newId || masterOf(old) === master) return undefined;
-	const swap = visioOrgSwapMaster(page, old, newId, (at) =>
-		visioOrgDropPosition(page.id, newId, master, at),
-	);
+	if (!old || masterOf(old) === master) return undefined;
 	const assistant = master === 'Assistant Belt';
-	const lines: VisioEdit[] = [];
-	if (assistant !== visioIsOrgAssistant(old)) {
-		const ids = new Set(positions.map((shape) => shape.id));
-		for (const row of page.connectors) {
-			if (row.toShapeId !== shapeId || !/^End/i.test(row.fromCell)) continue;
-			const above = page.connectors.find(
-				(other) => other.fromShapeId === row.fromShapeId && /^Begin/i.test(other.fromCell),
-			)?.toShapeId;
-			if (!above || above === shapeId || !ids.has(above)) continue;
-			lines.push(
-				...visioOrgReportingLine(page.id, row.fromShapeId, above, newId, { x: 0, y: 0 }, assistant)
-					.glue,
-			);
-		}
-	}
-	return { newId, edits: [swap.drop, ...swap.rest, ...lines, swap.removal] };
+	const lines = assistant === visioIsOrgAssistant(old) ? [] : linesAbove(page, old, positions);
+	const glue = (line: string, endpoint: LineEnd, target: string, point: number): VisioEdit => ({
+		type: 'glue-connector',
+		pageId: page.id,
+		shapeId: line,
+		endpoint,
+		target,
+		...(assistant ? {} : { point }),
+	});
+	return [
+		becomes(page.id, shapeId, master),
+		...lines.flatMap(({ line, end, above }) => [
+			glue(line, end === 'end' ? 'begin' : 'end', above, ORG_POINT.bottom),
+			glue(line, end, shapeId, ORG_POINT.top),
+		]),
+	];
 }
 
 /**

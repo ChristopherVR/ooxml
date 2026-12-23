@@ -1,5 +1,5 @@
 import type { VisioEdit } from './edit-commands';
-import { isVisioMasterDrop } from './edit-master-drop-commands';
+import { bringsMaster } from './edit-master-drop-commands';
 import { pageShapes } from './edit-instance-shape';
 import type { EditVsdxResult } from './edit';
 import { operationStep } from './memory-budget';
@@ -36,7 +36,7 @@ async function groupDeletionRuns(
 	edits: readonly VisioEdit[],
 ): Promise<VisioEdit[][] | undefined> {
 	const deletions = edits.filter((edit) => edit.type === 'delete-shape');
-	if (!deletions.length || deletions.length === edits.length || edits.some(isVisioMasterDrop))
+	if (!deletions.length || deletions.length === edits.length || edits.some(bringsMaster))
 		return undefined;
 	const groups = await drawnGroups(pkg, new Set(deletions.map((edit) => edit.pageId)));
 	for (const edit of edits)

@@ -121,12 +121,9 @@ export class ViewerOrgChart {
 			if (!edits) return;
 			this.edit(() => this.controller.applyEdits(edits), 'Laid out the org chart.');
 		} else if (action.command === 'type') {
-			const plan = action.master && visioOrgChangeType(page, id, action.master);
-			if (!plan) return;
-			this.edit(async () => {
-				await this.controller.applyEdits(plan.edits);
-				this.controller.selectShapes([{ id: plan.newId, name: '', pageId: page.id }]);
-			}, 'Changed the position type.');
+			const edits = action.master && visioOrgChangeType(page, id, action.master);
+			if (!edits) return;
+			this.edit(() => this.controller.applyEdits(edits), 'Changed the position type.');
 		} else {
 			const kind = { subordinate: 'subordinate', coworker: 'peer', assistant: 'assistant' }[
 				action.command

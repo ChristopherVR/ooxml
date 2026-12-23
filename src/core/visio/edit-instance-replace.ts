@@ -12,6 +12,8 @@ import {
 	type InstanceCell,
 } from './edit-instance-sheet';
 import { assertInstanceUnlocked, stencilInstance } from './edit-instance-shape';
+import { isGroupInstance } from './edit-instance-scope';
+import { switchGroupMaster } from './edit-instance-replace-group';
 import { nameMasterInstance } from './edit-master-instance-extras';
 import { registerStencilShape } from './edit-stencil-connector';
 import type { MasterTemplate } from './edit-text-instance';
@@ -92,28 +94,60 @@ async function linkPage(
 	parts.set(relsPart, serializeEditedXml(rels, limits, check).bytes);
 }
 
+/** The master's entry in the drawing's masters part, and its own part. */
+async function masterEntry(
+	pkg: VisioPackage,
+	masterId: string,
+): Promise<{ entry: Element; part: string }> {
+	const documentPart = (await related(pkg, '', 'document'))!;
+	const mastersPart = await related(pkg, documentPart, 'masters', false);
+	const master = mastersPart
+		? children(await visioXml(pkg, mastersPart, 'Masters'), 'Master').filter(
+				(node) => attribute(node, 'ID') === masterId,
+			)
+		: [];
+	if (!mastersPart || master.length !== 1)
+		return fail('EDIT_TARGET_NOT_FOUND', 'The master does not belong to this drawing.');
+	return {
+		entry: master[0]!,
+		part: await indexedPart(pkg, mastersPart, master[0]!, 'master'),
+	};
+}
+
 /**
  * Home > Change Shape on a stencil shape: it becomes an instance of another master of the
  * drawing. As in Visio, the shape keeps its position, its size when it has one of its own, its
  * text, formatting, data and layers; everything it inherited now comes from the new master.
  * Visio also gives the shape a new sheet ID; this editor keeps the ID, so glue and references to
- * it stay valid as they are.
+ * it stay valid as they are. A stencil group changes to a master of its own kind made of the same
+ * parts (`edit-instance-replace-group.ts`), which is how an org chart position changes type.
  */
 export async function replaceInstanceMaster(
 	pkg: VisioPackage,
 	parts: Map<string, Uint8Array>,
 	pagePath: string,
-	root: Element,
+	roots: ReadonlyMap<string, Element>,
 	edit: VisioReplaceMasterEdit,
 	template: MasterTemplate,
 	limits: VisioPackageLimits,
 	check: () => void,
 ): Promise<boolean> {
+	const root = roots.get(edit.pageId)!;
 	const target = await stencilInstance(root, edit.shapeId, template, 'UNSUPPORTED_CHANGE_SHAPE');
 	if (!target) return refuse('Only a stencil shape can take another master.');
 	const { instance } = target;
 	if (attribute(instance, 'Master') === edit.masterId) return false;
 	await assertInstanceUnlocked(pkg, edit.pageId, target, ['LockReplace'], 'replacement');
+	if (isGroupInstance(instance)) {
+		const to = await masterEntry(pkg, edit.masterId);
+		const replacement = await template(edit.masterId);
+		switchGroupMaster(roots, edit.pageId, instance, target.template, replacement, check);
+		instance.setAttribute('Master', edit.masterId);
+		nameMasterInstance(root, instance, to.entry);
+		registerStencilShape(instance, replacement);
+		await linkPage(pkg, parts, pagePath, to.part, limits, check);
+		return true;
+	}
 	let before, replacement: Element;
 	try {
 		before = instanceSheet(instance, target.template);
@@ -153,16 +187,7 @@ export async function replaceInstanceMaster(
 			return number(cell && effectiveNode(cell));
 		});
 	const oldSize = size(before);
-	const documentPart = (await related(pkg, '', 'document'))!;
-	const mastersPart = await related(pkg, documentPart, 'masters', false);
-	const master = mastersPart
-		? children(await visioXml(pkg, mastersPart, 'Masters'), 'Master').filter(
-				(node) => attribute(node, 'ID') === edit.masterId,
-			)
-		: [];
-	if (!mastersPart || master.length !== 1)
-		fail('EDIT_TARGET_NOT_FOUND', 'The master does not belong to this drawing.');
-	const masterPart = await indexedPart(pkg, mastersPart!, master[0]!, 'master');
+	const { entry, part: masterPart } = await masterEntry(pkg, edit.masterId);
 
 	stripInheritedCaches(instance);
 	instance.setAttribute('Master', edit.masterId);
@@ -171,7 +196,7 @@ export async function replaceInstanceMaster(
 	instance.removeAttribute('Name');
 	instance.removeAttribute('NameU');
 	instance.removeAttribute('UniqueID');
-	nameMasterInstance(root, instance, master[0]!);
+	nameMasterInstance(root, instance, entry);
 	let sheet;
 	try {
 		sheet = instanceSheet(instance, replacement);

@@ -1,3 +1,4 @@
+import { isStencilMasterChange } from './edit-change-shape-commands';
 import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
 import { fail } from './package-common';
 import { visioBuiltInMaster } from './stencil-masters';
@@ -29,6 +30,10 @@ export interface VisioStencilMasterDropEdit {
 type Drop = VisioMasterInstanceEdit | VisioStencilMasterDropEdit;
 export const isVisioMasterDrop = (edit: { type: string }): edit is Drop =>
 	edit.type === 'insert-master-instance' || edit.type === 'drop-stencil-master';
+
+/** An edit that first adds a master to the drawing or places an instance of one. */
+export const bringsMaster = (edit: { type: string }): boolean =>
+	isVisioMasterDrop(edit) || isStencilMasterChange(edit);
 
 const ID = /^[1-9]\d{0,9}$/;
 const MASTER_ID = /^\d{1,10}$/;

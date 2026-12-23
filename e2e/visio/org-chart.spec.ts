@@ -189,14 +189,12 @@ test('a Position Belt that gains a subordinate becomes a Manager Belt glued at T
 	await viewer.locator(`${TAB} [command="org-subordinate"]`).click();
 	await expect.poll(async () => (await chart(viewer)).positions.length).toBe(7);
 	const state = await chart(viewer);
-	// The leaf was replaced by a Manager Belt (same text, new id) and keeps its place and line.
-	expect(state.positions.some((item) => item.id === LEAF)).toBe(false);
+	// The leaf is an instance of the Manager Belt now: the same shape in its place, with its line.
 	const kinds = state.positions.map((item) => item.name.replace(/\.\d+$/, ''));
 	expect(kinds.filter((name) => name === 'Manager Belt')).toHaveLength(4);
 	expect(kinds.filter((name) => name === 'Position Belt')).toHaveLength(2);
-	const promoted = state.positions.find(
-		(item) => item.name.startsWith('Manager Belt') && !['17', '33', '49'].includes(item.id),
-	)!;
+	const promoted = state.positions.find((item) => item.id === LEAF)!;
+	expect(promoted.name).toMatch(/^Manager Belt/);
 	expect(promoted.text).toBe('Name\nPosition');
 	const carried = await viewer.evaluate(
 		(node, id) =>
@@ -223,7 +221,9 @@ test('a Position Belt that gains a subordinate becomes a Manager Belt glued at T
 	await undo(viewer);
 	await undo(viewer);
 	await expect.poll(async () => (await chart(viewer)).positions.length).toBe(6);
-	expect((await chart(viewer)).positions.some((item) => item.id === LEAF)).toBe(true);
+	expect((await chart(viewer)).positions.find((item) => item.id === LEAF)?.name).toMatch(
+		/^Position Belt/,
+	);
 	expect(errors).toEqual([]);
 });
 
@@ -299,7 +299,9 @@ test('Import Org Chart builds a chart from a sheet with Name, Title and Reports 
 	expect(errors).toEqual([]);
 });
 
-test('Change Position Type replaces the position in one undo step', async ({ page }) => {
+test('Change Position Type changes the position in its place in one undo step', async ({
+	page,
+}) => {
 	const viewer = await openTemplate(page);
 	await pick(viewer, LEAF);
 	await viewer.locator('office-ui-ribbon #tab-org-chart').click();
@@ -311,6 +313,7 @@ test('Change Position Type replaces the position in one undo step', async ({ pag
 	await expect.poll(managers).toBe(4);
 	const after = await chart(viewer);
 	expect(after.positions).toHaveLength(6);
+	expect(after.positions.find((item) => item.id === LEAF)?.name).toMatch(/^Manager Belt/);
 	expect(after.connectors).toBe(5);
 	await undo(viewer);
 	await expect.poll(managers).toBe(3);

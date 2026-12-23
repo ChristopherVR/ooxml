@@ -3,6 +3,7 @@ import { parseVsdx } from './parser';
 import { growAutoSizePages } from './edit-page-auto-size';
 import { ensureStencilMaster } from './edit-stencil-master';
 import { importStencilMaster } from './edit-stencil-import';
+import { isStencilMasterChange } from './edit-change-shape-commands';
 import { isVisioMasterDrop } from './edit-master-drop-commands';
 import { isVisioPageEdit } from './edit-commands';
 import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
@@ -48,24 +49,38 @@ export async function editVsdxMasterDrops(
 	// first: a page with glued connectors cannot be resized.
 	const pageEdits = commands.filter(isVisioPageEdit);
 	if (pageEdits.length) keep(await apply(bytes, pageEdits));
+	const fromStencil = async (stencil: Uint8Array, master: string): Promise<string> => {
+		const ensured = await importStencilMaster(
+			bytes,
+			stencil,
+			master,
+			limits,
+			maxOutput,
+			deadline,
+			check,
+		);
+		bytes = ensured.bytes;
+		for (const part of ensured.changedParts) changed.add(part);
+		return ensured.masterId;
+	};
 	for (const drop of commands.filter(isVisioMasterDrop)) {
 		check();
 		let masterId: string;
 		if (drop.type === 'drop-stencil-master') {
-			const ensured = drop.stencil
-				? await importStencilMaster(
-						bytes,
-						drop.stencil,
-						drop.master,
-						limits,
-						maxOutput,
-						deadline,
-						check,
-					)
-				: await ensureStencilMaster(bytes, drop.master, limits, maxOutput, deadline, check);
-			bytes = ensured.bytes;
-			for (const part of ensured.changedParts) changed.add(part);
-			masterId = ensured.masterId;
+			if (drop.stencil) masterId = await fromStencil(drop.stencil, drop.master);
+			else {
+				const ensured = await ensureStencilMaster(
+					bytes,
+					drop.master,
+					limits,
+					maxOutput,
+					deadline,
+					check,
+				);
+				bytes = ensured.bytes;
+				for (const part of ensured.changedParts) changed.add(part);
+				masterId = ensured.masterId;
+			}
 		} else masterId = drop.masterId;
 		const info = { layers: [] as string[], group: false };
 		keep(
@@ -112,9 +127,18 @@ export async function editVsdxMasterDrops(
 			}
 		}
 	}
-	const rest = commands.filter(
-		(command) => !isVisioMasterDrop(command) && !isVisioPageEdit(command),
-	);
+	const rest: VisioEdit[] = [];
+	for (const command of commands) {
+		if (isVisioMasterDrop(command) || isVisioPageEdit(command)) continue;
+		if (!isStencilMasterChange(command)) {
+			rest.push(command);
+			continue;
+		}
+		// The master is in the drawing now, so the shape takes it by its ID there.
+		check();
+		const { type, pageId, shapeId, stencil, master } = command;
+		rest.push({ type, pageId, shapeId, masterId: await fromStencil(stencil, master) });
+	}
 	// Deleting a stencil instance changes the page that glue edits are worked out on, so a batch
 	// that glues connectors and deletes shapes (Delete Position in an org chart) runs the
 	// deletions last, in a transaction of their own. The call is still one edit for the caller.

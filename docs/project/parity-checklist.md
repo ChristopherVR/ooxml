@@ -2311,8 +2311,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       automated Visio.
 
 - [ ] **P2** Change Position Type on the Org Chart tab turns a position into another of the four Belt
-      types in its place (built 2026-12-23, tests not run: `ui/org-chart-belt.test.ts`,
-      `ribbon-org-chart.test.ts`). Org chart remainders: a Manager Belt that loses its last subordinate does not turn
+      types in its place, keeping all it holds (built 2026-12-23, tests not run:
+      `ui/org-chart-belt.test.ts`, `ribbon-org-chart.test.ts`). Org chart remainders: a Manager Belt that loses its last subordinate does not turn
       back into a Position Belt, and a shape glued under a Position Belt does not promote it
       (neither could be observed through COM, where Visio's org chart add-in does not run; the
       Belt masters only show `User.ShapeType` and `msvReplaceClass`), no import from a
@@ -2325,8 +2325,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a member
       (by its master too) or its layer is locked. Comments, with their replies, and data links go
       with any shape, group member, lane or page that is deleted and come back with the same undo
-      (`edit-validation-prune.ts`). They go over to the shape that replaces one (a promoted org
-      chart position, a redrawn Data Visualizer step, Create Subprocess from Selection). Ungrouping
+      (`edit-validation-prune.ts`). They go over to the shape that replaces one (a redrawn
+      Data Visualizer step, Create Subprocess from Selection). Ungrouping
       removes the comments on the group itself, whose number goes. A stencil shape is kept while
       other metadata or a page formula names it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
       connectors.

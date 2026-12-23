@@ -78,8 +78,9 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const after = await apply(bytes, plan.edits);
 		const page = await pageOf(after);
 		const hierarchy = visioOrgHierarchy(page);
-		expect(page.shapes.some((shape) => shape.id === T(4))).toBe(false);
+		// It stays the shape it was, now an instance of the other master.
 		const promoted = hierarchy.parentOf(plan.newId)!;
+		expect(promoted).toBe(T(4));
 		const shape = page.shapes.find((item) => item.id === promoted)!;
 		expect(shape.name).toMatch(/^Manager Belt/);
 		expect(shape.text.plainText).toBe('Name\nPosition');
@@ -170,7 +171,7 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		expect(row('Email')?.rawValue).toBe('a@b.test');
 	});
 
-	it('keeps the glued point of a line recorded with Visio named Connection rows', async () => {
+	it('leaves a line recorded with Visio named Connection rows as it is', async () => {
 		const bytes = await template();
 		const zip = await JSZip.loadAsync(bytes);
 		const path = 'visio/pages/page1.xml';
@@ -180,16 +181,11 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		zip.file(path, named);
 		const edited = await zip.generateAsync({ type: 'uint8array' });
 		const before = await pageOf(edited);
-		const plan = visioOrgAddPosition(before, T(4), 'subordinate')!;
-		const drop = plan.edits.find((edit) => edit.type === 'drop-stencil-master')!;
-		const onManager = plan.edits.filter(
-			(edit) => edit.type === 'glue-connector' && edit.target === drop.shapeId,
+		const after = await pageOf(
+			await apply(edited, visioOrgChangeType(before, T(4), 'Manager Belt')!),
 		);
-		// The line that entered the leaf's Top point enters the Manager Belt's Top point (row 0),
-		// and the new line leaves its Bottom point (row 3).
-		expect(
-			onManager.map((edit) => (edit.type === 'glue-connector' ? edit.point : -1)).sort(),
-		).toEqual([0, 3]);
+		expect(after.connectors.map((row) => row.toCell)).toContain('Connections.Top.X');
+		expect(after.connectors).toEqual(before.connectors);
 	});
 
 	it('leaves a Manager Belt a Manager Belt and an added coworker a Position Belt', async () => {
@@ -216,39 +212,185 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const bytes = await template();
 		const before = await pageOf(bytes);
 		expect(visioOrgChangeType(before, T(1), 'Manager Belt')).toBeUndefined();
-		const plan = visioOrgChangeType(before, T(1), 'Position Belt')!;
-		const page = await pageOf(await apply(bytes, plan.edits));
-		const hierarchy = visioOrgHierarchy(page);
-		const changed = page.shapes.find((shape) => shape.id === plan.newId)!;
-		expect(changed.name).toMatch(/^Position Belt/);
-		expect(changed.text.plainText).toBe(
-			before.shapes.find((shape) => shape.id === T(1))!.text.plainText,
+		const page = await pageOf(
+			await apply(bytes, visioOrgChangeType(before, T(1), 'Position Belt')!),
 		);
-		expect(centre(page, plan.newId).x).toBeCloseTo(centre(before, T(1)).x, 6);
-		expect(centre(page, plan.newId).y).toBeCloseTo(centre(before, T(1)).y, 6);
-		expect(hierarchy.parentOf(plan.newId)).toBe(T(0));
-		expect(hierarchy.childrenOf(plan.newId).sort()).toEqual([T(4), T(5)].sort());
+		const hierarchy = visioOrgHierarchy(page);
+		const old = before.shapes.find((shape) => shape.id === T(1))!;
+		const changed = page.shapes.find((shape) => shape.id === T(1))!;
+		expect(changed.name).toMatch(/^Position Belt/);
+		expect(changed.masterId).not.toBe(old.masterId);
+		expect(changed.text.plainText).toBe(old.text.plainText);
+		expect(centre(page, T(1))).toEqual(centre(before, T(1)));
+		expect(page.connectors).toEqual(before.connectors);
+		expect(hierarchy.parentOf(T(1))).toBe(T(0));
+		expect(hierarchy.childrenOf(T(1))).toEqual([T(4), T(5)]);
 		expect(hierarchy.positions).toHaveLength(6);
 	});
 
+	/** A position with everything a person can give it, among it what no edit command writes. */
+	async function furnished(): Promise<Uint8Array> {
+		const on = { pageId: '0', shapeId: T(4) };
+		const edited = await apply(await template(), [
+			{ type: 'resize-shape', ...on, width: 2, height: 1.2 },
+			{ type: 'format-shape', ...on, fillColor: '#ff0000' },
+			{ type: 'format-text', ...on, italic: true, fontColor: '#0000ff' },
+			{
+				type: 'set-shape-data',
+				...on,
+				row: 'Budget',
+				data: { label: 'Budget', prompt: '', type: 'number', format: '', value: '1200' },
+			},
+		]);
+		const commented = await apply(edited, [
+			{ type: 'add-comment', ...on, author: 'Ada', text: 'Hiring', date: '2026-12-22T00:00:00Z' },
+		]);
+		const zip = await JSZip.loadAsync(commented);
+		const path = 'visio/pages/page1.xml';
+		const xml = await zip.file(path)!.async('string');
+		const start = xml.indexOf(`<Shape ID="${T(4)}"`);
+		const link =
+			'<Section N="Hyperlink"><Row N="Row_1"><Cell N="Description" V="Team page"/>' +
+			'<Cell N="Address" V="https://example.test/team"/></Row></Section><Section N="Property">';
+		// A Currency row (Type 7) and a link on a stencil shape, which only Visio writes.
+		const own = xml
+			.slice(start)
+			.replace('<Section N="Property">', link)
+			.replace(/(<Row N="Budget">[\s\S]*?<Cell N="Type" V=")2"/, '$17"');
+		zip.file(path, xml.slice(0, start) + own);
+		return zip.generateAsync({ type: 'uint8array' });
+	}
+	const kept = (shape: VisioPage['shapes'][number]) => ({
+		size: [shape.width, shape.height],
+		fill: shape.style.fill,
+		text: shape.text.plainText,
+		runs: shape.text.runs.map(({ text, italic, color }) => ({ text, italic, color })),
+		data: shape.shapeData,
+		links: shape.hyperlinks,
+	});
+
+	it('loses nothing of a position when its type changes, by command or by a subordinate', async () => {
+		const bytes = await furnished();
+		const before = await parseVsdx(bytes);
+		const old = before.pages[0]!.shapes.find((shape) => shape.id === T(4))!;
+		expect(old.shapeData?.find((row) => row.name === 'Budget')?.valueKind).toBe('currency');
+		expect(old.hyperlinks?.map((link) => link.address)).toEqual(['https://example.test/team']);
+		for (const edits of [
+			visioOrgChangeType(before.pages[0]!, T(4), 'Executive Belt')!,
+			visioOrgAddPosition(before.pages[0]!, T(4), 'subordinate')!.edits,
+		]) {
+			const after = await parseVsdx(await apply(bytes, edits));
+			const shape = after.pages[0]!.shapes.find((item) => item.id === T(4))!;
+			expect(shape.name).toMatch(/^(?:Executive|Manager) Belt/);
+			expect(kept(shape)).toEqual(kept(old));
+			expect(after.comments).toMatchObject([{ text: 'Hiring', shapeId: T(4) }]);
+		}
+	});
+
+	it('lets a type set by the menu of the shape itself give way to the chosen one', async () => {
+		const bytes = await template();
+		const zip = await JSZip.loadAsync(bytes);
+		const path = 'visio/pages/page1.xml';
+		const xml = await zip.file(path)!.async('string');
+		const start = xml.indexOf(`<Shape ID="${T(4)}"`);
+		const at = xml.indexOf('<Section', start);
+		zip.file(
+			path,
+			`${xml.slice(0, at)}<Section N="User"><Row N="ShapeType"><Cell N="Value" V="0"/></Row></Section>${xml.slice(at)}`,
+		);
+		const typed = await zip.generateAsync({ type: 'uint8array' });
+		const saved = await pageXml(
+			await apply(typed, visioOrgChangeType(await pageOf(typed), T(4), 'Manager Belt')!),
+		);
+		const own = saved.slice(saved.indexOf(`<Shape ID="${T(4)}"`));
+		expect(own.slice(0, own.indexOf('<Shapes>'))).not.toContain('ShapeType');
+	});
+
+	it('refuses, naming the reason, before it changes anything', async () => {
+		const bytes = await template();
+		const zip = await JSZip.loadAsync(bytes);
+		const path = 'visio/pages/page1.xml';
+		const xml = await zip.file(path)!.async('string');
+		const start = xml.indexOf(`<Shape ID="${T(4)}"`);
+		const at = xml.indexOf('<Cell', start);
+		zip.file(path, `${xml.slice(0, at)}<Cell N="LockReplace" V="1"/>${xml.slice(at)}`);
+		const locked = await zip.generateAsync({ type: 'uint8array' });
+		await expect(
+			apply(locked, visioOrgChangeType(await pageOf(locked), T(4), 'Manager Belt')!),
+		).rejects.toThrow(/protected against replacement/);
+	});
+
+	const glue = (
+		shapeId: string,
+		endpoint: 'begin' | 'end',
+		target: string,
+		point: number,
+	): VisioEdit => ({ type: 'glue-connector', pageId: '0', shapeId, endpoint, target, point });
+	const cellsOf = (page: VisioPage, line: string) =>
+		Object.fromEntries(
+			page.connectors
+				.filter((row) => row.fromShapeId === line)
+				.map((row) => [row.fromCell, `${row.toShapeId} ${row.toCell}`]),
+		);
+	const lineOf = (page: VisioPage, id: string) =>
+		page.connectors.find((row) => row.toShapeId === id)!.fromShapeId;
+
 	it('glues the line to the side of an assistant, and to the points of one no longer', async () => {
 		const bytes = await template();
-		const cellsOf = (page: VisioPage, id: string) => {
-			const line = page.connectors.find(
-				(row) => row.toShapeId === id && /^End/.test(row.fromCell),
-			)!;
-			return page.connectors
-				.filter((row) => row.fromShapeId === line.fromShapeId)
-				.map((row) => row.toCell);
-		};
-		const first = visioOrgChangeType(await pageOf(bytes), T(4), 'Assistant Belt')!;
-		const assistant = await apply(bytes, first.edits);
+		const before = await pageOf(bytes);
+		const line = lineOf(before, T(4));
+		const assistant = await apply(bytes, visioOrgChangeType(before, T(4), 'Assistant Belt')!);
 		const page = await pageOf(assistant);
-		expect(visioOrgHierarchy(page).parentOf(first.newId)).toBe(T(1));
-		for (const cell of cellsOf(page, first.newId)) expect(cell).toMatch(/^Pin[XY]$/);
-		const second = visioOrgChangeType(page, first.newId, 'Position Belt')!;
-		const after = await pageOf(await apply(assistant, second.edits));
-		expect(cellsOf(after, second.newId).sort()).toEqual(['Connections.X1', 'Connections.X4']);
+		expect(visioOrgHierarchy(page).parentOf(T(4))).toBe(T(1));
+		for (const cell of Object.values(cellsOf(page, line))) expect(cell).toMatch(/ Pin[XY]$/);
+		const after = await pageOf(
+			await apply(assistant, visioOrgChangeType(page, T(4), 'Position Belt')!),
+		);
+		expect(cellsOf(after, line)).toEqual({
+			BeginX: `${T(1)} Connections.X4`,
+			EndX: `${T(4)} Connections.X1`,
+		});
+	});
+
+	it('glues a line drawn from the subordinate up to its manager again too', async () => {
+		const before = await pageOf(await template());
+		const line = lineOf(before, T(4));
+		const drawn = await apply(await template(), [
+			// By way of another position: the two ends are never on one shape.
+			glue(line, 'begin', T(5), 0),
+			glue(line, 'end', T(1), 3),
+			glue(line, 'begin', T(4), 0),
+		]);
+		const assistant = await apply(
+			drawn,
+			visioOrgChangeType(await pageOf(drawn), T(4), 'Assistant Belt')!,
+		);
+		const page = await pageOf(assistant);
+		expect(cellsOf(page, line)).toMatchObject({
+			BeginX: expect.stringMatching(new RegExp(`^${T(4)} Pin`)),
+			EndX: expect.stringMatching(new RegExp(`^${T(1)} Pin`)),
+		});
+		const after = await pageOf(
+			await apply(assistant, visioOrgChangeType(page, T(4), 'Position Belt')!),
+		);
+		expect(cellsOf(after, line)).toEqual({
+			BeginX: `${T(4)} Connections.X1`,
+			EndX: `${T(1)} Connections.X4`,
+		});
+	});
+
+	it('leaves the lines to the subordinates of a position that becomes an assistant', async () => {
+		const page = await pageOf(await template());
+		const glued = visioOrgChangeType(page, T(1), 'Assistant Belt')!.flatMap((edit) =>
+			edit.type === 'glue-connector' ? [edit.shapeId] : [],
+		);
+		expect(new Set(glued)).toEqual(
+			new Set(
+				page.connectors
+					.filter((row) => row.toShapeId === T(1) && /^End/.test(row.fromCell))
+					.map((row) => row.fromShapeId),
+			),
+		);
 	});
 
 	it('resizes a Belt master instance, keeping the saved text extent for the text pass', async () => {

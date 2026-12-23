@@ -453,12 +453,11 @@ horizontal position preserved.
   `ToPart` 103 / 100 as `Connections.Bottom.X` / `Connections.Top.X` (its own names for the
   Belt masters' Connection rows Top, Left, Right, Bottom, Float), every connector keeps both
   ends on those points, and moving a position through COM (PinX + 1.5) keeps the line on the
-  Top point with EndX/EndY following. So the numbered form is written unchanged. The Belt
-  swap now also reads the named form (`Connections.Bottom.X`) when a chart records it that way.
-- **Promotion carries all Shape Data.** `visioOrgSwapMaster` copies every Prop row of the
-  position (label, prompt, type, format, value, hidden) to the Manager Belt, not just the five
-  org rows. Only duration and currency rows (types 6 and 7), which the editor cannot write,
-  are left to the master's own.
+  Top point with EndX/EndY following. So the numbered form is written unchanged. Change
+  Position Type also reads the named form (`Connections.Bottom.X`) when a chart records it that way.
+- **Promotion keeps the position.** It becomes an instance of the Manager Belt in its place (see
+  Type change below), so every Shape Data row stays, those of the types the editor cannot write
+  (duration and currency) included.
 - **Photo frame PinY.** The 0.0035 in difference noted on 2026-10-31 did not reproduce: a
   Position Belt resized to 2 x 1.2, 1.8 x 1.0, 2.4 x 1.5 and 1.625 x 1.1 in has the same
   PinX, PinY, Width and Height on its two direct sub-shapes as Visio 16 gives after the same
@@ -951,17 +950,21 @@ test saves and reopens the settings.
 ## Org chart types, connection point glue and Belt resize, 2026-10-31
 
 - **Type change.** Org Chart > Subordinate on a Position Belt that has no subordinates now
-  replaces it with an instance of the Manager Belt master (`ui/org-chart-belt.ts`): the new
-  instance is dropped on the old one's spot, takes its text and the five org Shape Data rows,
-  every connector glued to the old shape is glued to the new one (keeping its connection
-  point), the tree is laid out with the new id, and the old shape is deleted last, all in the
-  one undo step. The shape id of the position changes. A coworker is always a Position Belt (an
+  makes it an instance of the Manager Belt master, in the one undo step. Until 2026-12-23 another
+  shape was dropped in its place, which lost what the editor could not write again. Now the shape
+  stays and only its master changes (`edit-instance-replace-group.ts`, tests not run): the four
+  Belt masters are made of the same ten shapes with the same formulas and differ in
+  `User.ShapeType`, the help topic and the caches that follow the type, and the masters' own
+  Change Position Type menu (Actions rows) only sets `User.ShapeType`. Size, formatting, pictures,
+  Shape Data, links, comments and glue stay, and so does the shape id. A coworker is always a Position Belt (an
   assistant's coworker an Assistant Belt) and an assistant never promotes its manager.
 - **Change Position Type (2026-12-23, tests not run).** The Org Chart tab turns the selected position
-  into one of the four Belt types in its place, by the same replacement, as Microsoft documents
+  into one of the four Belt types in its place, in the same way, as Microsoft documents
   [the command](https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio).
   A change to or from an assistant glues its line again: to the whole shape for an assistant, to the
-  Bottom and Top points otherwise. A resized position takes the new master's size.
+  Bottom and Top points otherwise. A line drawn from the subordinate up to its manager is glued
+  again as well. A position whose master is made of other parts, or that is protected against
+  replacement, is refused with that reason and nothing changes.
 - **Not verified.** Whether Visio also turns a Manager Belt back into a Position Belt when its
   last subordinate goes: its org chart add-in (ORGCHART.DLL) does not run under COM, so the
   rule cannot be observed from a file check. Nothing reverts here. Read through COM instead:
