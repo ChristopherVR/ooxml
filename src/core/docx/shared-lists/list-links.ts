@@ -37,17 +37,18 @@ export class ListLinks {
 
 	/**
 	 * Has the list `id` number the styles that it numbers in `source`. A heading follows the list
-	 * chosen last; a list style keeps the one it has, as it is the same style for everybody.
+	 * chosen last; a list style keeps the one it has, as it is the same style for everybody. False
+	 * when one kept another list.
 	 */
-	add({ paragraphStyles }: ListSource, id: string, levels: Levels): void {
+	add({ paragraphStyles }: ListSource, id: string, levels: Levels): boolean {
+		let all = true;
 		const named = new Set(levels.map(({ paragraphStyleId }) => paragraphStyleId));
-		for (const style of Object.values(paragraphStyles?.styles ?? {}))
-			if (
-				named.has(style.id) &&
-				String(style.numbering?.numId) === id &&
-				(isHeading(style) || !this.numberingOf(style.id))
-			)
-				this.map.set(style.id, id);
+		for (const style of Object.values(paragraphStyles?.styles ?? {})) {
+			if (!named.has(style.id) || String(style.numbering?.numId) !== id) continue;
+			if (isHeading(style) || !this.numberingOf(style.id)) this.map.set(style.id, id);
+			else all = false;
+		}
+		return all;
 	}
 
 	/**

@@ -79,6 +79,7 @@ export class WordYjsLists {
 		const { numberingCatalog: catalog } = model;
 		const added: (() => void)[] = [];
 		let all = true;
+		let linked = true;
 		for (const id of Object.keys(catalog?.nums ?? {})) {
 			if (isInFile(this.file, id) || this.placed.has(id)) continue;
 			// What is no list takes no room from one.
@@ -99,10 +100,12 @@ export class WordYjsLists {
 			if (this.entries.has(key)) continue;
 			added.push(() => {
 				this.entries.set(key, true);
-				this.links.add(model, id, levels);
+				if (!this.links.add(model, id, levels)) linked = false;
 			});
 		}
 		if (added.length) this.session.doc.transact(() => added.forEach((add) => add()), this);
+		// A style of `model` has another list in the room, which it gets here too.
+		if (!linked) this.relinked();
 		return all;
 	}
 
