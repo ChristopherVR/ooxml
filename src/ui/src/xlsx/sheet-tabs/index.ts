@@ -202,7 +202,10 @@ export function mountSheetTabs(ctx: EditorContext, container: HTMLElement): () =
 			}
 		},
 	});
-	const disposeModel = ctx.onModelChange(() => render());
+	const disposeModel = ctx.onModelChange((change) => {
+		// Results that settle change no tab, and rendering scrolls the shown sheet's tab into view.
+		if ((change as { kind?: unknown } | undefined)?.kind !== 'calculation') render();
+	});
 	render();
 
 	return () => {

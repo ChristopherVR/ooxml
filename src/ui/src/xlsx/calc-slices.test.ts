@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 // A recalculation that outlasts the edit that started it: the page gets control back, the status
 // bar shows how far it is, and everything ends as if it had run at once.
-import { createWorkbook, getCell, putCell, type Workbook } from 'ooxml-core/xlsx';
+import { createWorkbook, getCell, parseRange, putCell, type Workbook } from 'ooxml-core/xlsx';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { allCommands } from './commands/index';
+import { runFileCommand } from './editor-files';
+import { openFilterMenu } from './grid/filter-menu';
+import { GridView } from './grid/grid-view';
+import { mountSheetTabs } from './sheet-tabs/index';
 import { createStatusBar } from './status-bar';
 import { flush, shellFixture } from './test-support/shell';
 
@@ -97,6 +101,57 @@ it('runs commands that need no results at once, and finishes for the others', as
 	await core.commands.run('data.sort-asc');
 	expect(calculation!.progress()).toBeUndefined();
 	expect(last()).toBe(ROWS + 4);
+});
+
+it('prints final values from File > Print, which runs no command', async () => {
+	const { core, type } = open();
+	step = 20;
+	type('5');
+	expect(core.session!.calculation!.progress()).toBeDefined();
+	await runFileCommand(core, 'print', undefined);
+	const printed = document.querySelector('iframe')!.contentDocument!.querySelectorAll('td');
+	expect([...printed].map((cell) => cell.textContent)).toContain(String(ROWS + 4));
+});
+
+it('lists final values in a filter menu', () => {
+	const { core, type } = open();
+	core.session!.setAutoFilter(0, parseRange('B57:B60')!);
+	const container = document.createElement('div');
+	document.body.append(container);
+	const view = new GridView(core.ctx, container);
+	step = 20;
+	type('50');
+	const at = { x: 0, y: 0, w: 80, h: 20 };
+	openFilterMenu(
+		view,
+		1,
+		at,
+		() => undefined,
+		() => undefined,
+	);
+	const listed = view.view.querySelectorAll('.xg-fm-list label');
+	expect([...listed].map((label) => label.textContent)).toEqual(['107', '108', '109']);
+});
+
+it('renames a sheet without waiting for the results, and leaves the tabs alone meanwhile', () => {
+	const { core, type } = open();
+	const strip = document.createElement('div');
+	document.body.append(strip);
+	const unmount = mountSheetTabs(core.ctx, strip);
+	step = 20;
+	type('5');
+	const tab = strip.querySelector<HTMLElement>('.xst-tab')!;
+	tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+	const input = strip.querySelector<HTMLInputElement>('.xst-rename')!;
+	input.value = 'Renamed';
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+	expect(core.workbook!.sheets[0]!.name).toBe('Renamed');
+	expect(core.session!.calculation!.progress()).toBeDefined();
+	// Nothing on a tab depends on a result; rendering would scroll the strip back.
+	tab.title = 'kept';
+	core.notifyModel({ kind: 'calculation' });
+	expect(tab.title).toBe('kept');
+	unmount();
 });
 
 it('stops with the workbook', async () => {

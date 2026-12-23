@@ -72,6 +72,8 @@ export function openFilterMenu(
 	const filter = target?.filter ?? sheet?.autoFilter;
 	const tableName = target?.tableName;
 	if (!workbook || !sheet || !session || !filter) return undefined;
+	// The list offers the values to keep, so it needs the final ones.
+	session.calculation?.finish();
 	const sheetIndex = view.sheetIndex();
 	const offset = col - filter.range.start.col;
 	const model = filterMenuModel(workbook, sheet, filter, offset);
