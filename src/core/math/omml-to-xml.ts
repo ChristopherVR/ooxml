@@ -1,5 +1,4 @@
 /** Serializes the OMML object trees this package builds back to Office Math markup. */
-import { convertLatexToOmml } from './latex-to-omml';
 import { escapeXml } from './omml-mathml-helpers';
 import type { OmmlNode } from './omml-node';
 import { stripXmlOrderSuffix } from './omml-node';
@@ -64,16 +63,4 @@ export function ommlToXml(tree: OmmlNode): string {
 		.join('');
 	const w = markup.includes('<w:') ? ` xmlns:w="${WORD_NAMESPACE}"` : '';
 	return markup.replace(/^<([\w:]+)/, `<$1 xmlns:m="${OMML_NAMESPACE}"${w}`);
-}
-
-/**
- * Office Math markup for LaTeX: an `m:oMathPara` for a display equation, an `m:oMath` for an inline
- * one. Returns undefined for empty input and throws the converter's error for LaTeX it cannot read.
- */
-export function latexToOmmlXml(latex: string, display: boolean): string | undefined {
-	const tree = convertLatexToOmml(latex);
-	const para = tree['m:oMathPara'] as OmmlNode | undefined;
-	const math = para?.['m:oMath'];
-	if (!math) return undefined;
-	return ommlToXml(display ? tree : { 'm:oMath': math });
 }

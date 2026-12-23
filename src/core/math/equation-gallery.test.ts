@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { convertOmmlToLatex, parseOmml } from './index';
 import { EQUATION_GALLERY } from './equation-gallery';
-import { latexToOmmlXml } from './omml-to-xml';
+import { latexToOmmlXml } from './latex-to-omml-xml';
 import { drawEquation } from './omml-svg';
 
 describe('equation gallery', () => {

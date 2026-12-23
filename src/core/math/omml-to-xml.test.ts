@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { latexToOmmlXml } from './omml-to-xml';
+import { latexToOmmlXml } from './latex-to-omml-xml';
 
 describe('latexToOmmlXml schema order', () => {
 	it('writes run properties before the text and a hidden degree for a square root', () => {

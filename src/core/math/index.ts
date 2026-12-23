@@ -1,7 +1,8 @@
 export type { OmmlNode } from './omml-node';
 export { stripXmlOrderSuffix } from './omml-node';
 export { convertLatexToOmml } from './latex-to-omml';
-export { OMML_NAMESPACE, latexToOmmlXml, ommlToXml } from './omml-to-xml';
+export { latexToOmmlXml } from './latex-to-omml-xml';
+export { OMML_NAMESPACE, ommlToXml } from './omml-to-xml';
 export { drawEquation, drawOmmlTree, type EquationDrawing } from './omml-svg';
 export { convertOmmlToLatex } from './omml-to-latex';
 export { convertOmmlToMathMl, ommlToMathml } from './omml-to-mathml';

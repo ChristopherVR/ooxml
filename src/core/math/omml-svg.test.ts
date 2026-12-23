@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertOmmlToLatex, convertOmmlToMathMl, parseOmml } from './index';
-import { latexToOmmlXml } from './omml-to-xml';
+import { latexToOmmlXml } from './latex-to-omml-xml';
 import { drawEquation } from './omml-svg';
 
 const draw = (latex: string, size = 16, display = false) => {
