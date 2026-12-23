@@ -46,9 +46,35 @@ const plainMarkup = (markup: TextSegment['equationXml']) =>
 
 /** What a `<math>` element shows, as text: its numbers, names and operators with spaces between. */
 export function mathText(math: Element): string {
-	return [...math.querySelectorAll('*')]
-		.filter((leaf) => !leaf.childElementCount && !leaf.closest('annotation, annotation-xml'))
-		.map((leaf) => leaf.textContent!.replace(/[\u2061-\u2064]/gu, '').trim())
-		.filter(Boolean)
-		.join(' ');
+	const pieces: string[] = [];
+	const texts = math.ownerDocument.createTreeWalker(math, NodeFilter.SHOW_TEXT);
+	while (texts.nextNode()) {
+		const { parentElement, textContent } = texts.currentNode;
+		if (parentElement?.closest('annotation, annotation-xml')) continue;
+		const piece = textContent!.replace(/[\u2061-\u2064]/gu, '').trim();
+		if (piece) pieces.push(piece);
+	}
+	return pieces.join(' ');
+}
+
+const isHidden = (node: Node): boolean =>
+	node instanceof Element && node.getAttribute('aria-hidden') === 'true';
+
+/**
+ * The children of `parent` to read. A web page often holds a formula twice: as maths for a screen
+ * reader, and beside it as the drawing one sees, which is hidden from it (KaTeX, MathJax). The
+ * maths is read then, and not the drawing.
+ */
+export function withoutDrawnMath(parent: Element): Node[] {
+	const children = [...parent.childNodes];
+	const read = children.filter((child) => !isHidden(child));
+	const isMath = (child: Node) =>
+		child instanceof Element
+			? child.localName === 'math' || child.querySelector('math') !== null
+			: !child.textContent?.trim();
+	const isDrawn =
+		read.length < children.length &&
+		read.some((child) => child instanceof Element) &&
+		read.every(isMath);
+	return isDrawn ? read : children;
 }

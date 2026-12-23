@@ -359,6 +359,48 @@ describe('an equation in the notes', () => {
 		expect(read.some(({ equationXml }) => equationXml)).toBe(false);
 	});
 
+	const squared =
+		'<math><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow>' +
+		'<annotation encoding="application/x-tex">E=mc^2</annotation></semantics></math>';
+	const drawn = '<span>E</span><span>=</span><span>mc<span>2</span></span>';
+	const readHtml = (html: string) => {
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, []);
+		editor.innerHTML = html;
+		return parseSegmentsFromRichEditor(editor)
+			.map(({ text }) => text)
+			.join('');
+	};
+
+	it.each([
+		[
+			'KaTeX',
+			`<span class="katex"><span class="katex-mathml">${squared}</span><span class="katex-html" aria-hidden="true">${drawn}</span></span>`,
+		],
+		[
+			'MathJax 2',
+			`<span class="MathJax" role="presentation"><nobr aria-hidden="true">${drawn}</nobr><span class="MJX_Assistive_MathML" role="presentation">${squared}</span></span>`,
+		],
+		[
+			'MathJax 3',
+			`<mjx-container class="MathJax"><mjx-math aria-hidden="true">${drawn}</mjx-math> <mjx-assistive-mml>${squared}</mjx-assistive-mml></mjx-container>`,
+		],
+	])('is pasted once from a page that also draws it: %s', (_, formula) => {
+		expect(readHtml(`<div>So ${formula} holds</div>`)).toBe('So E = m c 2 holds');
+	});
+
+	it('leaves text that is hidden from a screen reader but draws no maths', () => {
+		const star = '<span aria-hidden="true">\u2605</span>';
+		expect(readHtml(`<div>${star}<math><mi>x</mi></math></div>`)).toBe('\u2605x');
+		expect(readHtml(`<div><b>${star} so <math><mi>x</mi></math></b></div>`)).toBe('\u2605 so x');
+		expect(readHtml(`<div><b>${star}</b></div>`)).toBe('\u2605');
+	});
+
+	it('keeps text that stands directly in the maths, or beside a space in it', () => {
+		expect(readHtml('<div><math>x+1</math></div>')).toBe('x+1');
+		expect(readHtml('<div><math><mtext>a<mspace></mspace>b</mtext></math></div>')).toBe('a b');
+	});
+
 	it('is forgotten after many others were shown, and then pasted as text', () => {
 		const from = document.createElement('div');
 		seedNotesEditor(from, [fraction()]);

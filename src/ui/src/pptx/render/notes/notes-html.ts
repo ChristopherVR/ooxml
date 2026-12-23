@@ -30,7 +30,12 @@ import {
 	withoutEquation,
 	withoutParagraphFields,
 } from './notes-utils';
-import { mathText, rememberEquations, rememberedEquation } from './pasted-equations';
+import {
+	mathText,
+	rememberEquations,
+	rememberedEquation,
+	withoutDrawnMath,
+} from './pasted-equations';
 
 /** What an editor was filled with, by the index its runs and paragraphs carry. */
 interface NotesSeed {
@@ -346,7 +351,7 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 			current = blockParagraph(node);
 		}
 		const format = readFormat(node, run === undefined ? inherited : { ...inherited, run });
-		for (const child of node.childNodes) {
+		for (const child of isBlock ? node.childNodes : withoutDrawnMath(node)) {
 			walk(child, format, isBlock ? node : block);
 		}
 		if (isBlock) {
