@@ -262,8 +262,8 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   pictures on the web are not printed; their colour is.
 - Arabic marks (harakat) keep the place their glyph gives them (the font's mark positioning is not
   read), and other scripts that need shaping, such as Devanagari, are printed letter by letter.
-- In an `<svg>`: filters, masks, patterns, the view box of a `<symbol>`
-  drawn by `<use>` (a `<use>` of an element in the same drawing is drawn, within limits),
+- In an `<svg>`: filters, masks, patterns, a `<use>` of another file (one of an element or `<symbol>`
+  in the same drawing is drawn, within limits and scaled to the symbol's view box),
   `<foreignObject>`, animation and right-to-left
   text. An `<svg>` used as an `<img>` or background picture is not printed.
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG, the first frame

@@ -73,6 +73,36 @@ describe('svg drawings in mail bodies', () => {
 		expect(result.report.omitted).toEqual([]);
 	});
 
+	it('scales a symbol to the size of its <use> by its view box', async () => {
+		const { page, result } =
+			await print(`<style>svg{fill:#00aa00}</style><svg width="200" height="100">
+<symbol id="i" viewBox="0 0 24 24" fill="#2b6cb0" style="display:none"><rect width="100%" height="24"/></symbol>
+<symbol id="v" viewBox="-5 -5 10 10" width="20" height="20"><rect x="-5" y="-5" width="10" height="10" fill="#aa0000"/></symbol>
+<symbol id="w" viewBox="0 0 10 10" preserveAspectRatio="none"><rect width="10" height="10" fill="#770077"/></symbol>
+<use href="#i" x="10%" width="48" height="24px"/><use href="#v" x="100"/><use href="#w" height="10%"/>
+</svg>`);
+		const place = (color: string) => {
+			const boxes = fills(page, color);
+			expect(boxes).toHaveLength(1);
+			const { x0, x1, y0, y1 } = boxes[0]!;
+			// A page margin of 54 points, and 0.75 points for a pixel.
+			return [(x0 - 54) / 0.75, (x1 - x0) / 0.75, (y1 - y0) / 0.75].map(Math.round);
+		};
+		// The ratio is kept and the 24 units stand in the middle of the 48 the use asks for.
+		expect(place('#2b6cb0')).toEqual([32, 24, 24]);
+		expect(place('#aa0000')).toEqual([100, 20, 20]);
+		expect(place('#770077')).toEqual([0, 200, 10]);
+		expect(result.report.omitted).toEqual([]);
+	});
+
+	it('reports a size of a <use> that it cannot read', async () => {
+		const { page, result } = await print(`<svg width="100" height="100">
+<symbol id="i" viewBox="0 0 10 10"><rect width="10" height="10" fill="#2b6cb0"/></symbol>
+<use href="#i" width="calc(1px + 2px)"/></svg>`);
+		expect(fills(page, '#2b6cb0')).toHaveLength(1);
+		expect(result.report.omitted.map(({ kind }) => kind)).toEqual(['drawing']);
+	});
+
 	it('leaves out a <use> that refers to itself, to nothing or to another file', async () => {
 		const { page, result } = await print(`<svg width="100" height="100">
 <g id="a"><rect width="10" height="10" fill="#2b6cb0"/><use href="#a"/></g>

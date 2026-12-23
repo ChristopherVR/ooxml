@@ -158,7 +158,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rows and simple `<style>` rules (#702; 2026-12-17 evidence:
       `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`), with right-to-left text and
       joined Arabic letters (#1141), inline `<svg>` drawings (#1143; `<use>` of an element of the
-      same drawing, with bounded depth and copies, a symbol's view box not applied) and `<noscript>`
+      same drawing, with bounded depth and copies, a symbol scaled to its view box) and `<noscript>`
       content (#1142; 2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`).
       Still open: Arabic mark positioning, SVG filters, masks and patterns, grid (printed
       as blocks), text wrapping inside a
