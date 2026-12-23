@@ -7,7 +7,10 @@ import type {
 } from './smartart-picker';
 
 beforeAll(() => registerOfficeUi());
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+	document.body.replaceChildren();
+	vi.unstubAllGlobals();
+});
 
 type Picker = HTMLElement & {
 	categories: { id: string; label: string; description?: string }[];
@@ -125,6 +128,18 @@ describe('office-ui-smartart-picker', () => {
 	});
 
 	it('shows a late preview once it is drawn, and draws each layout once', async () => {
+		// The observer of happy-dom never reports, so no tile would come into view.
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				constructor(private readonly report: (entries: object[]) => void) {}
+				observe(target: Element) {
+					queueMicrotask(() => this.report([{ isIntersecting: true, target }]));
+				}
+				unobserve() {}
+				disconnect() {}
+			},
+		);
 		const picker = mount();
 		const drawn: string[] = [];
 		picker.drawLatePreview = (layout, { width, height }) => {
