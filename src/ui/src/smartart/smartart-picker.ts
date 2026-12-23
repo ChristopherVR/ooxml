@@ -2,6 +2,7 @@ import { html, nothing } from 'lit';
 import { OfficeElement, controlStyles } from '../base';
 import { definer } from '../registry';
 import { parseSvgPreview } from '../ribbon/safe-svg';
+import { LiveTiles, type LiveTile, type LiveTileDraw } from '../ribbon/live-tiles';
 import css from './smartart-picker.css?raw';
 import { smartArtLayoutTileSvg } from './tiles';
 
@@ -39,6 +40,12 @@ export type OfficeSmartArtPreview = (
 	tile: boolean,
 ) => string | Element | null | undefined;
 
+/** SVG markup of a layout's preview, or nothing to keep its family's drawing. */
+export type OfficeSmartArtLatePreview = (
+	layout: OfficeSmartArtLayout,
+	size: { width: number; height: number },
+) => string | undefined;
+
 export interface OfficeSmartArtPickerLabels {
 	categories: string;
 	layouts: string;
@@ -64,7 +71,7 @@ const sameItems = (a: readonly string[], b: readonly string[]) =>
  * preview, name and its category's description. The product owns the dialog around it, the OK and
  * Cancel buttons and the diagram model. The host sets `categories`, `layouts` and `labels`
  * (translated), and optionally `drawPreview` (a live render; without it each tile draws its
- * layout family in `accent`). `items-editor` adds a text box of node texts, one per line, seeded
+ * layout family in `accent`), or `drawLatePreview` for one drawn in idle time. `items-editor` adds a text box of node texts, one per line, seeded
  * from the chosen layout's `defaultItems`. Read and write the choice with `value` and the shown
  * category with `category`; choosing a category selects its first layout.
  *
@@ -90,6 +97,10 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 	private shown = '';
 	private choice: OfficeSmartArtValue = { layout: '', items: [] };
 	private readonly previews = new Map<string, Element | null>();
+	private late: OfficeSmartArtLatePreview | undefined;
+	/** One draw function per layout and size, which its finished drawing is kept by. */
+	private readonly lateDraws = new Map<string, LiveTileDraw>();
+	private readonly live = new LiveTiles(() => this.requestUpdate());
 
 	constructor() {
 		super();
@@ -111,6 +122,7 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 	set layouts(value: readonly OfficeSmartArtLayout[]) {
 		this.layoutList = value;
 		this.previews.clear();
+		this.lateDraws.clear();
 		if (!value.some((layout) => layout.id === this.choice.layout)) this.showCategory(this.shown);
 		this.requestUpdate('layouts');
 	}
@@ -128,6 +140,19 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 		this.draw = value;
 		this.previews.clear();
 		this.requestUpdate('drawPreview');
+	}
+	/**
+	 * Draws a layout as SVG markup when that is too slow for every tile at once: each tile shows its
+	 * family until it is in view and the page is idle.
+	 */
+	get drawLatePreview(): OfficeSmartArtLatePreview | undefined {
+		return this.late;
+	}
+	set drawLatePreview(value: OfficeSmartArtLatePreview | undefined) {
+		this.late = value;
+		this.lateDraws.clear();
+		this.previews.clear();
+		this.requestUpdate('drawLatePreview');
 	}
 	/** The category whose layouts the gallery shows. */
 	get category(): string {
@@ -208,13 +233,48 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 			?.focus();
 	}
 
-	private preview(layout: OfficeSmartArtLayout, tile: boolean): Element | null {
+	private lateDraw(layout: OfficeSmartArtLayout, tile: boolean): LiveTileDraw | undefined {
+		const draw = this.late;
+		if (!draw) return undefined;
 		const key = `${tile ? 't' : 'p'}:${layout.id}`;
+		const known = this.lateDraws.get(key);
+		if (known) return known;
+		const made = () => draw(layout, tile ? TILE : PREVIEW);
+		this.lateDraws.set(key, made);
+		return made;
+	}
+
+	protected override updated(): void {
+		const tiles: LiveTile[] = [];
+		const add = (element: Element | null, layout: OfficeSmartArtLayout, tile: boolean) => {
+			const draw = this.lateDraw(layout, tile);
+			if (element && draw) tiles.push({ element, draw });
+		};
+		const chosen = this.layoutList.find((layout) => layout.id === this.choice.layout);
+		if (chosen) add(this.renderRoot.querySelector('.preview'), chosen, false);
+		const shown = this.renderRoot.querySelectorAll('[data-layout]');
+		this.visible().forEach((layout, index) => add(shown[index] ?? null, layout, true));
+		if (this.isConnected) this.live.show(tiles);
+	}
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		this.requestUpdate();
+	}
+
+	override disconnectedCallback(): void {
+		super.disconnectedCallback();
+		this.live.stop();
+	}
+
+	private preview(layout: OfficeSmartArtLayout, tile: boolean): Element | null {
+		const late = this.live.svg(this.lateDraw(layout, tile));
+		const key = `${late ? 'late-' : ''}${tile ? 't' : 'p'}:${layout.id}`;
 		if (this.previews.has(key)) return this.previews.get(key) ?? null;
 		const size = tile ? TILE : PREVIEW;
 		let drawn: string | Element | null | undefined;
 		try {
-			drawn = this.draw?.(layout, size, tile);
+			drawn = late ?? this.draw?.(layout, size, tile);
 		} catch {
 			drawn = undefined;
 		}

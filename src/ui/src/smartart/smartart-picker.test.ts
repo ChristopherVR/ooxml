@@ -1,5 +1,6 @@
 import { registerOfficeUi } from '../index';
 import type {
+	OfficeSmartArtLatePreview,
 	OfficeSmartArtLayout,
 	OfficeSmartArtPreview,
 	OfficeSmartArtValue,
@@ -13,6 +14,7 @@ type Picker = HTMLElement & {
 	layouts: OfficeSmartArtLayout[];
 	labels: Record<string, string>;
 	drawPreview: OfficeSmartArtPreview | undefined;
+	drawLatePreview: OfficeSmartArtLatePreview | undefined;
 	value: OfficeSmartArtValue;
 	category: string;
 	itemsEditor: boolean;
@@ -120,5 +122,30 @@ describe('office-ui-smartart-picker', () => {
 		picker.value = { layout: 'ring', items: ['Q'] };
 		expect(picker.category).toBe('cycle');
 		expect(options(picker).map((option) => option.dataset.layout)).toEqual(['ring']);
+	});
+
+	it('shows a late preview once it is drawn, and draws each layout once', async () => {
+		const picker = mount();
+		const drawn: string[] = [];
+		picker.drawLatePreview = (layout, { width, height }) => {
+			drawn.push(`${layout.id}:${width}`);
+			return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" data-late="${layout.id}"/>`;
+		};
+		const late = () => root(picker).querySelectorAll('.tile svg[data-late]');
+		expect(late()).toHaveLength(0);
+		expect(root(picker).querySelectorAll('.tile svg')).toHaveLength(2);
+		await vi.waitFor(() => expect(late()).toHaveLength(2));
+		expect(root(picker).querySelector('.preview svg')!.getAttribute('data-late')).toBe('blocks');
+		picker.category = 'cycle';
+		await vi.waitFor(() => expect(late()).toHaveLength(1));
+		picker.category = 'list';
+		await vi.waitFor(() => expect(late()).toHaveLength(2));
+		expect([...drawn].sort()).toEqual([
+			'blocks:200',
+			'blocks:64',
+			'ring:200',
+			'ring:64',
+			'stacked:64',
+		]);
 	});
 });

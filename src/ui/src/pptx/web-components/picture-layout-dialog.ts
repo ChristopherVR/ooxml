@@ -15,6 +15,7 @@ import { defineSmartArtPicker, type OfficeUiSmartArtPicker } from '../../smartar
 import { canInteractWithElement } from '../render/element-locks';
 import { generateElementId } from '../render/element-clipboard';
 import { smartArtLayoutNameKey } from '../render/ribbon-galleries/smartart-layouts-gallery';
+import { drawSmartArtTile } from '../render/ribbon-galleries/smartart-live-tiles';
 import { preloadSmartArtBuiltinLayouts } from '../render/smartart-builtin-layouts';
 import { pictureDialog } from './picture-dialog-frame';
 import type { PictureDialogContext } from './picture-ribbon';
@@ -77,6 +78,7 @@ export async function choosePictureLayout(context: PictureDialogContext): Promis
 	}
 	dialog.status.textContent = '';
 	picker.categories = [{ id: 'picture', label: title }];
+	picker.drawLatePreview = (layout, size) => drawSmartArtTile(library, layout.id, undefined, size);
 	picker.layouts = library.listPictureLayouts().map((entry) => ({
 		id: entry.id,
 		category: 'picture',

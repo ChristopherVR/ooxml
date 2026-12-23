@@ -20,6 +20,7 @@ import {
 	smartArtLayoutSwitchPatch,
 } from './smartart-gallery-patch';
 import { smartArtLayoutTileSvg } from './smartart-layout-tiles';
+import { drawnSmartArtTile, drawSmartArtTile } from './smartart-live-tiles';
 
 const TILE = { width: 56, height: 36 };
 
@@ -38,9 +39,25 @@ export function smartArtLayoutNameKey(title: string): string {
 /** PowerPoint's gallery order for the built-in layouts' categories, with English headings. */
 const NAMED_CATEGORIES = DIAGRAM_NAMED_LAYOUT_CATEGORIES;
 
+/** The layout's own drawing when it is made already, else the category's and how to draw it. */
+function tilePreview(
+	library: NonNullable<ReturnType<typeof smartArtBuiltinLayouts>>,
+	id: string,
+	category: string,
+	accent1: string | undefined,
+): Pick<RibbonGallerySection['items'][number], 'previewSvg' | 'livePreview'> {
+	const drawn = drawnSmartArtTile(id, accent1, TILE);
+	return drawn
+		? { previewSvg: drawn }
+		: {
+				previewSvg: smartArtLayoutTileSvg(category, accent1, TILE),
+				livePreview: () => drawSmartArtTile(library, id, accent1, TILE),
+			};
+}
+
 /**
  * One section per category with PowerPoint's own built-in layouts, once the library has loaded.
- * A tile previews its category's diagram (the real layout is only drawn when applied).
+ * A tile shows its category's diagram until the layout itself has been drawn for it.
  */
 function namedLayoutSections(
 	accent1: string | undefined,
@@ -62,7 +79,7 @@ function namedLayoutSections(
 					name: { key: smartArtLayoutNameKey(entry.title), fallback: entry.title },
 				},
 				label: entry.title,
-				previewSvg: smartArtLayoutTileSvg(category, accent1, TILE),
+				...tilePreview(library, entry.id, category, accent1),
 				applied: currentId === entry.id,
 			}));
 		return items.length === 0

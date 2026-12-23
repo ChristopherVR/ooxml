@@ -12,6 +12,7 @@ import { DIAGRAM_NAMED_LAYOUT_CATEGORIES } from 'ooxml-core/diagram';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { defineSmartArtPicker, type OfficeUiSmartArtPicker } from '../../smartart/smartart-picker';
 import { smartArtLayoutNameKey } from '../render/ribbon-galleries/smartart-layouts-gallery';
+import { drawSmartArtTile } from '../render/ribbon-galleries/smartart-live-tiles';
 import { SMARTART_LAYOUT_LABEL_KEYS } from '../render/schema-label-keys';
 import type { requireSmartArtBuiltinLayouts } from '../render/smartart-builtin-layouts';
 
@@ -65,6 +66,8 @@ export function pickSmartArtLayout(
 			id,
 			label: text(SMARTART_LAYOUT_LABEL_KEYS[id] ?? `pptx.smartart.category.${id}`, label),
 		}));
+		picker.drawLatePreview = (layout, size) =>
+			drawSmartArtTile(library, layout.id, picker.accent ?? undefined, size);
 		picker.layouts = entries.map((entry) => ({
 			id: entry.id,
 			category: entry.category,

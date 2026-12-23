@@ -70,6 +70,7 @@ export function officeGalleryState(
 		...(entry.titleKey && { title: galleryItemTitle(entry, t) }),
 		applied: entry.applied,
 		preview: entry.previewSvg,
+		...(entry.livePreview && { livePreview: entry.livePreview }),
 		...(entry.actions && {
 			actions: entry.actions.map((action) => ({
 				id: action.id,

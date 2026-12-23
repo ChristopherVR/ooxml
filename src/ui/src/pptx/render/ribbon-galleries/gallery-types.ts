@@ -129,6 +129,12 @@ export interface RibbonGalleryItem {
 	 */
 	previewSvg: string;
 	/**
+	 * Draws the tile's real preview when that costs too much to do for every tile at once (a
+	 * SmartArt layout). The gallery calls it for tiles in view while the page is idle, and shows
+	 * `previewSvg` until then.
+	 */
+	livePreview?: () => string | undefined;
+	/**
 	 * CSS `filter` the tile's preview carries (the Picture Adjust galleries),
 	 * for a host that draws the thumbnail over a real image instead of
 	 * `previewSvg`. Omitted when the preset has no CSS-expressible preview.
