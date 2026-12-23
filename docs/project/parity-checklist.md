@@ -2293,7 +2293,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       documentation, so each needs a recording:
       OnBoundaryOf beside a container (Visio 16 named no container for a shape on its edge), text
       that may be a date, a unit or a truth value, RGB and theme colours, names in another
-      language, other glue between two lines, cells the file leaves out, and rules an add-in
+      language, powers of zero and of two negative numbers (the two references disagree), other glue
+      between two lines, cells the file leaves out, and rules an add-in
       checks by code (BPMN). Check Diagram runs them and saves their issues, ignored issues and
       ignored rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in
       `ooxml-ui`), and Import Rules From copies the rule sets of another drawing. Visio's built-in
