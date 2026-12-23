@@ -4,10 +4,11 @@ import { setDrawingWrap } from 'ooxml-core/docx';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import type { InlineImage, PendingMediaPart } from 'ooxml-core/docx';
+import { rasterizeSvg } from '../picture-svg';
 import { schema } from './schema';
 import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
 
-/** Raster formats Word stores directly; SVG would need a PNG fallback part, which is not produced. */
+/** Raster formats Word stores directly; an SVG picture is stored beside a PNG of it. */
 export const PICTURE_TYPES: Record<string, string> = {
 	'image/png': 'png',
 	'image/jpeg': 'jpeg',
@@ -65,32 +66,6 @@ export async function pictureSize(file: Blob): Promise<{ width: number; height: 
 		return size;
 	}
 	return { width: 0, height: 0 };
-}
-
-/** Prepares an inline picture and the media bytes that must be written with it on save. */
-/** Draws an SVG to a PNG (Word keeps a raster fallback beside every SVG picture). */
-export async function rasterizeSvg(
-	svg: Uint8Array,
-): Promise<{ png: Uint8Array; width: number; height: number }> {
-	const url = URL.createObjectURL(new Blob([svg.slice()], { type: 'image/svg+xml' }));
-	try {
-		const image = new Image();
-		image.src = url;
-		await image.decode().catch(() => {
-			throw new Error('The SVG picture could not be read; the file may be damaged.');
-		});
-		const width = image.naturalWidth || 300;
-		const height = image.naturalHeight || 150;
-		const canvas = document.createElement('canvas');
-		canvas.width = width;
-		canvas.height = height;
-		canvas.getContext('2d')!.drawImage(image, 0, 0, width, height);
-		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-		if (!blob) throw new Error('The SVG picture could not be converted to PNG.');
-		return { png: await readBytes(blob), width, height };
-	} finally {
-		URL.revokeObjectURL(url);
-	}
 }
 
 export interface StagedPicture {

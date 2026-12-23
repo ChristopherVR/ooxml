@@ -24,11 +24,11 @@ describe('localPictureBlob', () => {
 	});
 
 	it.each([
-		['png', ONE_PIXEL_PNG_B64, true],
-		['gif', 'R0lGODlhAQABAAAAACwAAAAAAQABAAA=', false],
+		['png', ONE_PIXEL_PNG_B64],
+		['gif', 'R0lGODlhAQABAAAAACwAAAAAAQABAAA='],
 	] as const)(
 		'reads parameterized %s as a local raster with the same edit permissions',
-		async (ext, data, editable) => {
+		async (ext, data) => {
 			const fetchSpy = vi.spyOn(globalThis, 'fetch');
 			const imageData = `DATA:IMAGE/${ext.toUpperCase()};name=pixel.${ext};BASE64,${data}`;
 			const picture: ImagePptxElement = {
@@ -41,12 +41,12 @@ describe('localPictureBlob', () => {
 				imageData,
 			};
 			expect(canProcessPictureRaster(picture, true)).toBe(true);
-			expect(canProcessPictureRaster(picture)).toBe(editable);
+			expect(canProcessPictureRaster(picture)).toBe(true);
 			const blob = await localPictureBlob(imageData, new AbortController().signal);
 			expect(blob.type).toBe(`image/${ext}`);
 			const bytes = await blob.arrayBuffer();
 			const editHeader = readPictureRasterHeader(bytes);
-			if (editable) expect(editHeader).toEqual({ width: 1, height: 1, type: `image/${ext}` });
+			if (ext === 'png') expect(editHeader).toEqual({ width: 1, height: 1, type: `image/${ext}` });
 			else expect(editHeader).toBeUndefined();
 			expect(new Uint8Array(bytes)).toEqual(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
 			expect(fetchSpy).not.toHaveBeenCalled();

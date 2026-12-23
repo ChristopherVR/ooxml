@@ -15,11 +15,13 @@ export const translations = {
 	'pptx.pictureFormat.unavailable': '편집할 수 있는 그림을 선택하세요.',
 	'pptx.pictureFormat.processing': '그림 처리 중…',
 	'pptx.pictureFormat.rasterOnly':
-		'로컬 PNG 또는 JPEG 파일과 그림 처리를 지원하는 브라우저가 필요합니다.',
+		'로컬 PNG, JPEG, GIF, WebP 또는 BMP 그림과 그림 처리를 지원하는 브라우저가 필요합니다.',
 	'pptx.pictureFormat.originalUnavailable': '원본 그림을 사용할 수 없습니다.',
 	'pptx.pictureFormat.failed': '이 그림을 처리할 수 없습니다.',
 	'pptx.pictureFormat.chooseRaster': 'PNG 또는 JPEG 선택',
-	'pptx.pictureFormat.choosePicture': 'PNG, JPEG, GIF, WebP 또는 BMP 그림 선택',
+	'pptx.pictureFormat.choosePicture': 'PNG, JPEG, GIF, WebP, BMP 또는 SVG 그림 선택',
+	'pptx.pictureFormat.animatedPicture':
+		'배경을 제거하면 이 애니메이션 그림이 더 이상 움직이지 않습니다.',
 	'pptx.pictureFormat.borderColor': '색',
 	'pptx.pictureFormat.borderWeight': '두께 (pt)',
 	'pptx.pictureFormat.resolution': '해상도 (인치당 픽셀)',

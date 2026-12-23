@@ -1,9 +1,9 @@
 import { MAX_PICTURE_EDIT_BYTES, readPictureRasterHeader } from 'ooxml-core/pptx';
-import { pictureRasterDataMime } from './picture-raster-data-url';
+import { pictureRasterDataMime, pictureSvgDataMime } from './picture-raster-data-url';
 import type { PictureWorkerRequest, PictureWorkerResult } from './picture-worker-protocol';
 
-function decodeRasterDataUrl(url: string): Blob | undefined {
-	const mime = pictureRasterDataMime(url);
+function decodePictureDataUrl(url: string, svg: boolean): Blob | undefined {
+	const mime = svg ? pictureSvgDataMime(url) : pictureRasterDataMime(url);
 	if (!mime) return undefined;
 	const payloadStart = url.indexOf(',') + 1;
 	if (url.length - payloadStart > Math.ceil(MAX_PICTURE_EDIT_BYTES / 3) * 4) {
@@ -18,10 +18,14 @@ function decodeRasterDataUrl(url: string): Blob | undefined {
 	return new Blob([bytes], { type: mime });
 }
 
-/** Only local URLs minted for file content are accepted. */
-export async function localPictureBlob(url: string, signal: AbortSignal): Promise<Blob> {
+/** Only local URLs minted for file content are accepted; an SVG only when `svg` asks for one. */
+export async function localPictureBlob(
+	url: string,
+	signal: AbortSignal,
+	svg = false,
+): Promise<Blob> {
 	signal.throwIfAborted();
-	const fromData = decodeRasterDataUrl(url);
+	const fromData = decodePictureDataUrl(url, svg);
 	if (fromData) return fromData;
 	if (!/^blob:[^\s]+$/u.test(url)) throw new Error('Picture source is not a local raster');
 	let parsed: URL;

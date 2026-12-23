@@ -74,7 +74,7 @@ describe('picture ribbon', () => {
 		);
 		const remove = command('adjust.removeBackground');
 		expect(remove.disabled).toBe(true);
-		expect(remove.title).toMatch(/Requires a local PNG or JPEG/u);
+		expect(remove.title).toMatch(/Requires a local PNG, JPEG, GIF, WebP or BMP/u);
 	});
 
 	it('offers Alt Text for a read-only selection and reports why Picture Layout is disabled', () => {

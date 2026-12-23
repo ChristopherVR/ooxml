@@ -4,6 +4,7 @@ import { defineCheckbox, type OfficeUiCheckbox } from '../../form/checkbox';
 import { defineSelect, type OfficeUiSelect } from '../../form/select';
 import { canInteractWithElement } from '../render/element-locks';
 import { commitPicture, pictureDialog, pictureField, pictureSource } from './picture-dialog-frame';
+import { stillPicture } from './picture-plain-raster';
 import type { PictureDialogContext } from './picture-ribbon';
 import { canEditPicture, canProcessPictureRaster } from './picture-ribbon-state';
 import { createPictureWorker, pictureDataUrl } from './picture-worker-client';
@@ -126,7 +127,7 @@ export function compressPictures(context: PictureDialogContext): void {
 				}
 				try {
 					const source = await pictureSource(context, entry);
-					await worker.open(source);
+					await worker.open(await stillPicture(source, signal));
 					const result = await worker.send({
 						kind: 'compress',
 						options: {

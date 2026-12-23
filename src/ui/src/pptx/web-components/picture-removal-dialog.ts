@@ -1,6 +1,7 @@
 import { removePictureBackgroundPatch } from 'ooxml-core/pptx';
 import { createPictureRemoval } from '../../picture-removal';
 import { commitPicture, pictureDialog, pictureSource } from './picture-dialog-frame';
+import { AnimatedPictureError, stillPicture } from './picture-plain-raster';
 import type { PictureDialogContext } from './picture-ribbon';
 import { createPictureWorker, pictureDataUrl } from './picture-worker-client';
 
@@ -54,11 +55,19 @@ export function removePictureBackground(context: PictureDialogContext): void {
 			picture,
 			Boolean(picture.imageEffects?.backgroundRemoval),
 		);
+		const still = await stillPicture(blob, signal);
 		signal.throwIfAborted();
 		worker = createPictureWorker(signal);
-		original = (await worker.open(blob)).source;
+		original = (await worker.open(still)).source;
 		await surface.preview();
-	})().catch(dialog.fail);
+	})().catch((error: unknown) => {
+		dialog.fail();
+		if (error instanceof AnimatedPictureError)
+			dialog.status.textContent = text(
+				'pptx.pictureFormat.animatedPicture',
+				'Removing the background would stop this animated picture.',
+			);
+	});
 
 	async function apply(): Promise<void> {
 		const { image, removal } = await surface.finish();

@@ -2155,11 +2155,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       layouts in the shared SmartArt picker, saved with the built-in layout definition and the
       pictures in its placeholders (`picture-layout.ts`, `picture-layout-dialog.ts`, lazy with the
       layout library, 2026-11-27). Change Picture also takes GIF (kept, so
-      it still moves), WebP and BMP (saved as PNG; an animated WebP becomes its first frame), and
-      Reset Picture & Size measures them (`drawingml/plain-raster-header.ts`,
-      `picture-plain-raster.ts`). Open: SVG, EMF, WMF and TIFF for Change Picture and Reset Picture
-      & Size, formats other than PNG and JPEG for Compress and Remove Background; Picture Layout has no live hover preview on the slide and picks the
-      layout in a dialog rather than a ribbon dropdown.
+      it still moves), WebP and BMP (saved as PNG; an animated WebP becomes its first frame) and
+      SVG (saved beside a PNG of it), and Reset Picture & Size measures them
+      (`drawingml/plain-raster-header.ts`, `picture-plain-raster.ts`). Compress and Remove
+      Background take still GIF, WebP and BMP pictures too. Open: EMF, WMF and TIFF for all of
+      them, SVG for Compress and Remove Background, and an animated GIF or WebP, which both leave
+      alone so that it keeps moving; Picture Layout has no live hover preview on the slide and
+      picks the layout in a dialog rather than a ribbon dropdown.
 
 - [ ] **P3** Table drawing and effects still missing: inner and perspective shadows in Table Design > Effects (one that a file has is kept but not drawn), and a table's reflection in Firefox,
       which has no `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle

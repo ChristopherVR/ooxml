@@ -46,6 +46,35 @@ describe('readPlainRasterHeader', () => {
 		}
 	});
 
+	it('tells an animated GIF or WebP from a still one', () => {
+		const gif = (frames: number, end = 64) =>
+			file(
+				'GIF89a',
+				(view) => {
+					view.setUint16(6, 4, true);
+					view.setUint16(8, 4, true);
+					view.setUint8(10, 0x80);
+					// A color table of two colors, a comment, and frames of one data block each.
+					let at = 19;
+					const put = (...bytes: number[]) => {
+						for (const byte of bytes) view.setUint8(at++, byte);
+					};
+					put(0x21, 0xfe, 2, 0x2c, 0x2c, 0);
+					for (let frame = 0; frame < frames; frame++)
+						put(0x2c, 0, 0, 0, 0, 4, 0, 4, 0, 0, 2, 1, 0x2c, 0);
+					put(0x3b);
+				},
+				end,
+			);
+		expect(readPlainRasterHeader(gif(1))).toEqual({ type: 'image/gif', width: 4, height: 4 });
+		expect(readPlainRasterHeader(gif(2))?.animated).toBe(true);
+		expect(readPlainRasterHeader(gif(2).slice(0, 38))?.animated).toBeUndefined();
+		const extended = (flags: number) =>
+			readPlainRasterHeader(webp('VP8X', (view) => view.setUint8(20, flags)));
+		expect(extended(2)?.animated).toBe(true);
+		expect(extended(0x10)?.animated).toBeUndefined();
+	});
+
 	it('refuses other formats, empty and huge pictures, and a file cut short', () => {
 		const gif = (width: number, length?: number) =>
 			file(

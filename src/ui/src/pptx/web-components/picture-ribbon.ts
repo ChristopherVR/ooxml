@@ -189,7 +189,7 @@ export function definePptxPictureRibbon(registry: CustomElementRegistry): void {
 			) {
 				return this.label(
 					'pptx.pictureFormat.rasterOnly',
-					'Requires a local PNG or JPEG and browser support for picture processing.',
+					'Requires a local PNG, JPEG, GIF, WebP or BMP picture and browser support for picture processing.',
 				);
 			}
 			if (

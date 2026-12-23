@@ -7,7 +7,7 @@ import {
 	childrenByLocalName,
 	localName,
 } from './image-a14-xml';
-import { SVG_BLIP_EXT_URI } from './picture-svg-blip';
+import { SVG_BLIP_EXT_URI, SVG_BLIP_NS } from './picture-svg-blip';
 
 export function pictureBlipFill(shape: XmlObject | undefined): XmlObject | undefined {
 	return (
@@ -52,4 +52,23 @@ export function embeddedSvgBlip(blip: XmlObject): XmlObject | undefined {
 		}
 	}
 	return undefined;
+}
+
+/** Add the `asvg:svgBlip` extension pointing at `relationshipId` to a picture's blip. */
+export function addSvgBlipExtension(picture: XmlObject, relationshipId: string): void {
+	const blip = childByLocalName(pictureBlipFill(picture), 'blip');
+	if (!blip) {
+		return;
+	}
+	const ext: XmlObject = {
+		'@_uri': SVG_BLIP_EXT_URI,
+		'asvg:svgBlip': { '@_xmlns:asvg': SVG_BLIP_NS, '@_r:embed': relationshipId },
+	};
+	const authored = blip['a:extLst'];
+	const extLst: XmlObject = authored && typeof authored === 'object' ? (authored as XmlObject) : {};
+	const existing = extLst['a:ext'] as XmlObject | XmlObject[] | undefined;
+	const list: XmlObject[] =
+		existing === undefined ? [] : Array.isArray(existing) ? existing : [existing];
+	extLst['a:ext'] = list.length === 0 ? ext : [...list, ext];
+	blip['a:extLst'] = extLst;
 }

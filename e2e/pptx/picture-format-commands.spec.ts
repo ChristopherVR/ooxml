@@ -19,6 +19,40 @@ async function pictureFormat(page: Page) {
 	return picture;
 }
 
+async function changePicture(page: Page, name: string, mimeType: string, buffer: Buffer) {
+	await control(page, 'adjust.changePicture').click();
+	await dialog(page).locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+	await dialog(page).getByRole('button', { name: 'Apply' }).click();
+	await expect(dialog(page)).toHaveCount(0);
+}
+
+test('Change Picture takes an SVG, and Compress a still GIF', async ({ page }) => {
+	const picture = await pictureFormat(page);
+	const svg =
+		'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">' +
+		'<rect width="240" height="120" fill="teal"/></svg>';
+	await changePicture(page, 'shape.svg', 'image/svg+xml', Buffer.from(svg));
+	await expect(picture.locator('img').first()).toHaveAttribute('src', /^data:image\/svg\+xml/);
+	await expect(control(page, 'adjust.compress')).toBeDisabled();
+	await control(page, 'adjust.resetSize').click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect
+		.poll(async () => {
+			const box = await picture.boundingBox();
+			return box ? box.width / box.height : 0;
+		})
+		.toBeCloseTo(2, 1);
+
+	const still = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+	await changePicture(page, 'still.gif', 'image/gif', Buffer.from(still, 'base64'));
+	await expect(picture.locator('img').first()).toHaveAttribute('src', /^data:image\/gif/);
+	await expect(control(page, 'adjust.removeBackground')).toBeEnabled();
+	await control(page, 'adjust.compress').click();
+	await dialog(page).getByRole('button', { name: 'Apply' }).click();
+	await expect(dialog(page).getByRole('status')).toContainText(/Pictures skipped 0/);
+	await dialog(page).getByRole('button', { name: 'OK' }).click();
+});
+
 test('picture commands replace the source, compress it and edit the outline', async ({ page }) => {
 	const picture = await pictureFormat(page);
 	await expect(control(page, 'pictureStyles.layout')).toBeEnabled();

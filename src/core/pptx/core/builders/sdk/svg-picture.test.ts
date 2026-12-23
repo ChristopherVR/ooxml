@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PptxHandler } from '../../PptxHandler';
 import type { ImagePptxElement } from '../../types';
+import { replacePicturePatch } from '../../utils/picture-edits';
 import { createImageElement } from './ElementFactory';
 import type { ImageOptions } from './types';
 
@@ -39,6 +40,44 @@ const blips = (xml: string) => xml.match(/<a:blip\b[\s\S]*?<\/a:blip>/gu) ?? [];
 const svgEmbed = (blip: string) => /<asvg:svgBlip [^>]*r:embed="([^"]+)"/u.exec(blip)?.[1] ?? '';
 
 describe('SVG pictures', () => {
+	const change = async (from: string, svg: string | undefined) => {
+		const { handler, createSlide } = await PptxHandler.create();
+		const bytes = await handler.save([createSlide('Blank').addImage(from).build()]);
+		const opened = new PptxHandler();
+		const { slides } = await opened.load(bytes);
+		const slide = slides[0]!;
+		slide.elements = slide.elements.map((picture) =>
+			Object.assign({ ...picture }, replacePicturePatch(PNG), svg && { svgData: svg }),
+		);
+		slide.isDirty = true;
+		await opened.save(slides);
+		// A second save of the same edit changes nothing more.
+		const zip = await JSZip.loadAsync(await opened.save(slides));
+		const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+		const loaded = await new PptxHandler().load(await zip.generateAsync({ type: 'arraybuffer' }));
+		const picture = loaded.slides[0]!.elements[0] as ImagePptxElement;
+		return { zip, xml, picture };
+	};
+	const OTHER_TEXT = SVG_TEXT.replace('red', 'blue');
+	const OTHER = `data:image/svg+xml;base64,${Buffer.from(OTHER_TEXT).toString('base64')}`;
+
+	it.each([
+		['a raster', PNG],
+		['another SVG', SVG],
+	])('gives a picture of the file that showed %s one SVG', async (_from, source) => {
+		const { zip, xml, picture } = await change(source, OTHER);
+		expect(blips(xml)).toHaveLength(1);
+		expect(xml.match(/svgBlip /gu)).toHaveLength(1);
+		expect(picture.imagePath).toMatch(/\.png$/u);
+		expect(await zip.file(picture.svgPath!)!.async('string')).toBe(OTHER_TEXT);
+	});
+
+	it('drops the SVG of a picture that is changed to a raster', async () => {
+		const { xml, picture } = await change(SVG, undefined);
+		expect(xml).not.toContain('svgBlip');
+		expect(picture.svgPath).toBeUndefined();
+	});
+
 	it('embeds a PNG in the blip and the SVG in asvg:svgBlip', async () => {
 		const { zip, xml, target, pictures } = await save([[SVG]]);
 		const [blip = ''] = blips(xml);
