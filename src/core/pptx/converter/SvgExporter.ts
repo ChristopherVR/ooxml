@@ -31,6 +31,7 @@ import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgLineEndMarker } from './svg-line-ends';
 import { svgPictureFill } from './svg-picture-fill';
+import { svgTextPicture, type SvgTextPictures } from './svg-text-picture';
 import {
 	hasSvgCellBorders,
 	svgCellDiagonals,
@@ -225,6 +226,7 @@ interface RenderContext {
 	defs: string[];
 	/** color → markerId, so duplicate-colored arrows reuse one <marker> def. */
 	markerCache: Map<string, string>;
+	textPictures: SvgTextPictures;
 	markerIdCounter: number;
 	/** Tells the ids of two slides apart. */
 	slideIndex: number | string;
@@ -254,6 +256,7 @@ function createRenderContext(slideIndex: number | string, limits?: SvgMarkupLimi
 		groupDepth: 0,
 		defs: [],
 		markerCache: new Map(),
+		textPictures: { stretch: new Map(), tile: new Map() },
 		markerIdCounter: 0,
 		slideIndex,
 		filterCounter: 0,
@@ -900,6 +903,13 @@ function renderText(
 						angle: segStyle.textFillGradientAngle,
 						stops,
 					}) ?? segAttrs.fill;
+			else if (ctx && segStyle.textFillBlipUrl)
+				segAttrs.fill =
+					svgTextPicture(
+						segStyle,
+						ctx.textPictures,
+						effectHost(ctx, defaults.onUnpainted).define,
+					) ?? segAttrs.fill;
 			if (segStyle.textOutlineColor || segStyle.textOutlineWidth) {
 				segAttrs.stroke = segStyle.textOutlineColor ?? '#000000';
 				segAttrs['stroke-width'] = segStyle.textOutlineWidth ?? 1;
@@ -1957,6 +1967,8 @@ function renderElement(
 		ctx.defs.length = firstDef;
 		// Its arrow heads are gone with the definitions.
 		ctx.markerCache.clear();
+		ctx.textPictures.stretch.clear();
+		ctx.textPictures.tile.clear();
 		ctx.wasted.elements += limit?.drawn.elements ?? 0;
 		ctx.wasted.characters += limit?.drawn.characters ?? 0;
 		onUnpainted?.(

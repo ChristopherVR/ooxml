@@ -1851,11 +1851,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
       transformed text slices) and shaping across glyphs in them, 3-D, effect overlays, stacked and
-      East Asian vertical text, phonetic guides, picture text fills, scaled and skewed shadows,
+      East Asian vertical text, phonetic guides, scaled and skewed shadows,
       turned, stretched or skewed reflections, the effects of objects other than shapes, text,
       pictures and lines, table rows that grow for sideways text or by one line in a font without
       measured widths, and JPEG XR pictures; EMF and WMF pictures are drawn as pixels, not as
-      vectors. Glow, soft edges, blur, inner shadows,
+      vectors. Pictures that fill text are drawn, stretched over the line of text (not compared with
+      PowerPoint) or tiled; the text of a table cell in a file has only its plain colours there, as
+      in the editors, because the loader reads no gradient, pattern or picture fill of a cell's
+      runs (`table-cell-runs.ts`; a save keeps them). Glow, soft edges, blur, inner shadows,
       upright reflections, shadows of lines and text, compound lines, text columns, picture bullets
       and pattern text fills are drawn (`svg-effects.ts`), and an export stops at a time limit
       (`timeLimitMs`, five minutes by default) that is looked at between objects and inside long

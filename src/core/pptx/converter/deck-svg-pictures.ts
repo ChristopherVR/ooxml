@@ -46,8 +46,9 @@ async function drawablePicture(url: string): Promise<string | undefined> {
 }
 
 /**
- * Keeps the pictures the file carries itself, those a browser cannot draw as PNG. A `blob:` address only resolves in this process, so
- * it is rewritten as data; any other address (a linked picture) is dropped, never written out.
+ * Keeps the pictures the file carries itself, those a browser cannot draw as PNG. A `blob:` address
+ * only resolves in this process, so it is rewritten as data; any other address (a linked picture)
+ * is dropped, never written out.
  */
 export function deckPictureInliner(onDropped: (reason: string) => void): PictureInliner {
 	const seen = new Map<string, Promise<string>>();
@@ -79,9 +80,11 @@ export function deckPictureInliner(onDropped: (reason: string) => void): Picture
 	};
 }
 
+const segmentHasPicture = ({ bulletInfo, style }: TextSegment): boolean =>
+	!!(bulletInfo?.imageDataUrl || style?.textFillBlipUrl);
+
 const hasPicture = ({ style, textSegments }: PptxTableCell): boolean =>
-	!!style?.backgroundImageFillData ||
-	!!textSegments?.some(({ bulletInfo }) => bulletInfo?.imageDataUrl);
+	!!style?.backgroundImageFillData || !!textSegments?.some(segmentHasPicture);
 
 /** A copy of the slide whose picture addresses all went through `inline`. The deck is unchanged. */
 export async function inlineSlidePictures(
@@ -94,18 +97,25 @@ export async function inlineSlidePictures(
 		const data = await inline(url, quiet);
 		return data === url ? owner : { ...owner, [key]: data };
 	};
-	const bullets = async <T extends { textSegments?: TextSegment[] | undefined }>(
+	/** The picture bullets and picture fills of the runs. A fill left out has a warning of its own. */
+	const runs = async <T extends { textSegments?: TextSegment[] | undefined }>(
 		owner: T,
 	): Promise<T> =>
-		owner.textSegments?.some(({ bulletInfo }) => bulletInfo?.imageDataUrl)
+		owner.textSegments?.some(segmentHasPicture)
 			? {
 					...owner,
 					textSegments: await Promise.all(
-						owner.textSegments.map(async (segment) =>
-							segment.bulletInfo?.imageDataUrl
-								? { ...segment, bulletInfo: await field(segment.bulletInfo, 'imageDataUrl') }
-								: segment,
-						),
+						owner.textSegments.map(async (segment) => {
+							if (!segmentHasPicture(segment)) return segment;
+							const { bulletInfo, style } = segment;
+							return {
+								...segment,
+								...(bulletInfo && { bulletInfo: await field(bulletInfo, 'imageDataUrl') }),
+								...(style && {
+									style: await field(style, 'textFillBlipUrl', !!style.textFillBlipXml),
+								}),
+							};
+						}),
 					),
 				}
 			: owner;
@@ -128,7 +138,18 @@ export async function inlineSlidePictures(
 			element = { ...element, imageData: element.svgData };
 		if ('shapeStyle' in element && element.shapeStyle?.fillImageUrl)
 			element = { ...element, shapeStyle: await field(element.shapeStyle, 'fillImageUrl') };
-		if (element.type === 'shape' || element.type === 'text') element = await bullets(element);
+		if (element.type === 'shape' || element.type === 'text') {
+			element = await runs(element);
+			if (element.textStyle?.textFillBlipUrl && !element.textSegments?.length)
+				element = {
+					...element,
+					textStyle: await field(
+						element.textStyle,
+						'textFillBlipUrl',
+						!!element.textStyle.textFillBlipXml,
+					),
+				};
+		}
 		if (element.type === 'group')
 			return { ...element, children: await Promise.all(element.children.map(visit)) };
 		if (element.type === 'smartArt' && element.smartArtData?.drawingShapes) {
@@ -145,7 +166,7 @@ export async function inlineSlidePictures(
 						? Promise.all(
 								row.cells.map(async (source) => {
 									if (!hasPicture(source)) return source;
-									const cell = await bullets(source);
+									const cell = await runs(source);
 									return cell.style?.backgroundImageFillData
 										? { ...cell, style: await field(cell.style, 'backgroundImageFillData') }
 										: cell;
