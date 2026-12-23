@@ -1,7 +1,9 @@
-import type { PptxElement } from 'ooxml-core/pptx';
+import type { PptxElement, PptxSmartArtData } from 'ooxml-core/pptx';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { preloadSmartArtBuiltinLayouts } from '../smartart-builtin-layouts';
+import { resolvePalette } from '../smartart-drawing';
+import { computeSmartArtElementLayout } from '../smartart-layout';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
 
 /** A SmartArt whose cached drawing is present, so a layout change has shapes to rebuild. */
@@ -63,6 +65,27 @@ describe('named SmartArt layouts in the Layouts gallery', () => {
 		expect(data.resolvedLayoutType).toBe('timeline');
 		expect(data.layoutDefinition).toBeDefined();
 	});
+
+	// The live interpreter places nothing for these three, so a new diagram went blank.
+	it.each(['Vertical Box List', 'Vertical Bending Process', 'Text Cycle'])(
+		'draws %s on a diagram that has no drawing yet',
+		(label) => {
+			const { drawingShapes: _, ...fresh } = (smartArt as unknown as Patch).smartArtData;
+			const element = { ...smartArt, smartArtData: fresh } as unknown as PptxElement;
+			const sections = buildRibbonGallery('smartArtLayouts', { element }).sections;
+			const item = sections.flatMap(({ items }) => items).find((i) => i.label === label);
+			const result = applyRibbonGalleryItem('smartArtLayouts', item!.id, { element });
+			const data = (result as { patch: Patch }).patch.smartArtData;
+			expect(data.drawingShapes?.length).toBeGreaterThan(0);
+			// Without the cached shapes there is still something to see.
+			const live = data as unknown as PptxSmartArtData;
+			const box = { width: 867, height: 533 };
+			expect(
+				computeSmartArtElementLayout(live, live.nodes, box, resolvePalette(live), 'flat', 'sa1')
+					.nodes,
+			).not.toHaveLength(0);
+		},
+	);
 
 	it('an unknown layout id applies nothing', () => {
 		expect(applyRibbonGalleryItem('smartArtLayouts', 'urn:nope', ctx)).toBeNull();

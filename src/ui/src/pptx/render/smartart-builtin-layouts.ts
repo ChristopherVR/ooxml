@@ -59,6 +59,8 @@ export function builtinLayoutPatch(
 		presLayoutVars: next.presLayoutVars,
 		layoutDirty: next.layoutDirty,
 		drawingDirty: next.drawingDirty,
-		drawingShapes: next.drawingShapes,
+		// Also for a new diagram, which has no shapes yet: left without any it would be drawn by the
+		// approximation of the live renderer, not by the engine that writes the file.
+		drawingShapes: [],
 	};
 }

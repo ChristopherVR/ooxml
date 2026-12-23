@@ -153,7 +153,8 @@ export function computeSmartArtLayout(
 		elementId,
 		presLayoutVars,
 	});
-	if (interpreted) {
+	// No nodes means that the interpreter could not place them; the saved drawing reads it so too.
+	if (interpreted && interpreted.nodes.length > 0) {
 		return interpreted;
 	}
 
