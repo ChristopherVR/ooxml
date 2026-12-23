@@ -8,7 +8,7 @@
  *
  * @module smartart-to-shapes
  */
-import { normalTurn, turnedAbout } from '../../../diagram/label-turn';
+import { normalTurn, turnedAbout } from '../../../geometry/turned-rect';
 import type {
 	PptxElement,
 	PptxSmartArtData,

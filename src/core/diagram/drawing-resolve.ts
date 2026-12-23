@@ -16,7 +16,7 @@ import type { DrawingRichTextBody } from '../drawingml/text-model';
 import type { XmlDocument } from '../xml/index';
 import { parseDiagramDrawing } from './drawing';
 import type { DiagramShapeView } from './drawing-view';
-import { labelTurn } from './label-turn';
+import { labelTurn } from '../geometry/turned-rect';
 import type { DiagramColor, DiagramDrawingShape, DiagramFill, DiagramIssue } from './types';
 
 /** Resolves a DrawingML colour to hex and alpha; `undefined` when it cannot be determined. */

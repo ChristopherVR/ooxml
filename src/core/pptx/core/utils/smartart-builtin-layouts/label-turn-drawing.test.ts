@@ -1,7 +1,7 @@
 /** Turned and unfilled labels of the built-in layouts, in the drawing and after a save. */
 import { describe, expect, it } from 'vitest';
 
-import { turnedBounds } from '../../../../diagram/label-turn';
+import { turnedBounds } from '../../../../geometry/turned-rect';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxSmartArtDrawingShape, SmartArtPptxElement } from '../../types';
 import { relayoutSmartArt } from '../smartart-relayout';

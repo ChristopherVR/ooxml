@@ -10,7 +10,7 @@ import { runEngineLayout } from './engine';
 import { applyCustomLayoutOverrides } from './layout/smartart-layout-interpreter-custom';
 import { diagramConnectorShapes } from './connector-shapes';
 import { diagramDrawingFromViews } from './drawing-from-views';
-import { labelTurn } from './label-turn';
+import { labelTurn } from '../geometry/turned-rect';
 import { diagramPreviewText } from './layout-text';
 import { approximateDiagramDrawingFromNodes, type ApproximateDiagramInput } from './approximate';
 import type { DiagramData, DiagramNode, DiagramPresLayoutVars } from './model';

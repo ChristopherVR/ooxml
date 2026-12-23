@@ -5,7 +5,7 @@
 // page engine. Print Layout and the PDF export draw SmartArt through this, as they draw drawing
 // groups, so the diagram's labels are real text. The diagram parts are never changed by it.
 import { resolveDiagramDrawingStyles } from '../diagram/drawing-theme';
-import { labelTurn } from '../diagram/label-turn';
+import { labelTurn } from '../geometry/turned-rect';
 import type { DiagramDrawing, DiagramDrawingShape } from '../diagram/types';
 import type { DrawingFill, DrawingLine } from '../drawingml/types';
 import { diagramTextBoxContent, richTextBodyOf } from './diagram-text';

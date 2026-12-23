@@ -1,7 +1,10 @@
 /**
- * The turn of a SmartArt label (`dsp:txXfrm`). Its rectangle is given on the canvas, unturned about
- * its own centre, and its `rot` is relative to the shape's: the label of a shape turned by 270
- * degrees with a `rot` of 90 is upright.
+ * Rectangles turned about a point, and the turn of a label in a turned shape. Free of the SmartArt
+ * engine, so Word and Excel can use it without loading that with every document.
+ *
+ * A SmartArt label (`dsp:txXfrm`) gives its rectangle on the canvas, unturned about its own centre,
+ * and a `rot` relative to the shape's: the label of a shape turned by 270 degrees with a `rot` of
+ * 90 is upright.
  */
 interface Rect {
 	x: number;

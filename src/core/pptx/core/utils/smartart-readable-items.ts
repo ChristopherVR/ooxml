@@ -4,7 +4,7 @@
  *
  * @module smartart-readable-items
  */
-import { turnedBounds } from '../../../diagram/label-turn';
+import { turnedBounds } from '../../../geometry/turned-rect';
 import type { PptxElement, PptxSmartArtNode } from '../types';
 import type { DrawingBounds } from './smartart-decompose-dispatch';
 import { smartArtElementTextFrame } from './smartart-element-style-label';

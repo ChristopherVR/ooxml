@@ -1,4 +1,4 @@
-import { labelTurn, normalTurn, turnedBounds } from './label-turn';
+import { labelTurn, normalTurn, turnedBounds } from '../geometry/turned-rect';
 import type { DiagramDrawingShape } from './types';
 
 /** Axis-aligned drawing bounds, in the same units as the supplied frames. */

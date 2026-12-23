@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { labelTurn, normalTurn, turnedAbout, turnedBounds } from './label-turn';
+import { labelTurn, normalTurn, turnedAbout, turnedBounds } from './turned-rect';
 
 describe('label turn', () => {
 	it('adds the turn of the shape and of its text frame', () => {

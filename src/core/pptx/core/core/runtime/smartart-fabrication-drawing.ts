@@ -5,7 +5,7 @@ import {
 } from '../../../../diagram/write/drawing';
 import { normalizeStShapeType } from '../../../../geometry/preset-geometry-names';
 import { drawingShapeLabelColor } from '../../../../diagram/drawing-label-color';
-import { labelTurn } from '../../../../diagram/label-turn';
+import { labelTurn } from '../../../../geometry/turned-rect';
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 
 /**

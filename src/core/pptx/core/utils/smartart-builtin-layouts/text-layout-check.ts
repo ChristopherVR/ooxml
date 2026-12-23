@@ -2,7 +2,7 @@
  * Test support: what is wrong with a laid-out diagram, as a reader would see it. Every item must be
  * drawn once, inside the frame, large enough to read and not under another shape.
  */
-import { turnedBounds } from '../../../../diagram/label-turn';
+import { turnedBounds } from '../../../../geometry/turned-rect';
 import type { PptxSmartArtDrawingShape } from '../../types';
 
 type Box = Parameters<typeof turnedBounds>[0];

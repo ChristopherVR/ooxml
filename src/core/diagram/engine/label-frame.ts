@@ -10,7 +10,7 @@
  * - `none`: the words turn with the shape.
  */
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
-import { labelTurn, normalTurn, turnedAbout } from '../label-turn';
+import { labelTurn, normalTurn, turnedAbout } from '../../geometry/turned-rect';
 import type { RenderedRectNode } from '../layout/smartart-layout-types';
 import type { EngineNode } from './engine-node';
 import { presetAdjustments } from './shape-adjust';

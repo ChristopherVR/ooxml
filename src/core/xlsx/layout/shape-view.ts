@@ -1,7 +1,7 @@
 // Draws a worksheet shape, connector or group as SVG from the shared preset geometry tables
 // (`geometry/preset-shape-evaluator`), the shared custom-geometry path data and the DrawingML
 // fill, outline and text body. The Excel UI only paints this string (docs/xlsx/dev/parity-status.md).
-import { turnedAbout } from '../../diagram/label-turn';
+import { turnedAbout } from '../../geometry/turned-rect';
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { resolveWordArtTheme } from '../../drawingml/word-art-theme';

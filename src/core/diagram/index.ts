@@ -32,7 +32,7 @@ export * from './drawing-bounds';
 export * from './drawing-view';
 export * from './drawing-label-color';
 export * from './drawing-text-frame';
-export * from './label-turn';
+export * from '../geometry/turned-rect';
 export * from './drawing-from-views';
 export * from './approximate';
 export * from './layout-preview';
