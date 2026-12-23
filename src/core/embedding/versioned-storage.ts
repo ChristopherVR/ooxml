@@ -1,4 +1,13 @@
+import type { MergeChoices, MergeOverlap } from '../text/merge-overlap';
 import type { DocumentSaveMeta, DocumentSaveProgress, DocumentStorage } from './storage';
+
+export type {
+	MergeChoices,
+	MergeOverlap,
+	MergeOverlapStep,
+	MergePreview,
+	MergeSide,
+} from '../text/merge-overlap';
 
 /** Minimal metadata shared by editors. Provider identity and revision fields remain host-owned. */
 export interface VersionedFile {
@@ -9,6 +18,14 @@ export interface StorageRequestOptions {
 	signal?: AbortSignal;
 	/** Save progress for the host's status (see `DocumentSaveMeta.onProgress`). */
 	onSaveProgress?: (progress: DocumentSaveProgress) => void;
+}
+export interface StorageSaveOptions extends StorageRequestOptions {
+	/**
+	 * The version to take at each overlap of the last conflict, by its id. The merge starts again
+	 * from the opened file and the newest stored one, so a choice for an overlap that has changed
+	 * meanwhile is not used, and the save asks again.
+	 */
+	choices?: MergeChoices;
 }
 export interface StoredDocument<F extends VersionedFile = VersionedFile> {
 	file: F;
@@ -38,16 +55,27 @@ export interface StorageConflict<F extends VersionedFile = VersionedFile> {
 	local: Uint8Array;
 	remote: StoredDocument<F>;
 	issues?: readonly string[];
+	/**
+	 * Every place that needs a decision, when a version can be chosen for each of them: save again
+	 * with `choices`. Absent when only a whole file can be chosen.
+	 */
+	overlaps?: readonly MergeOverlap[];
 }
 export interface StorageMergeInput<
 	F extends VersionedFile = VersionedFile,
 > extends StorageConflict<F> {
 	kind: F['kind'];
+	/** Pass these on to the format's merger. */
+	choices?: MergeChoices;
 	signal?: AbortSignal;
 }
 export type StorageMergeResult =
 	| { status: 'merged'; bytes: Uint8Array }
-	| { status: 'unresolved'; issues: readonly string[] };
+	| {
+			status: 'unresolved';
+			issues: readonly string[];
+			overlaps?: readonly MergeOverlap[];
+	  };
 export type StorageMerger<F extends VersionedFile = VersionedFile> = (
 	input: StorageMergeInput<F>,
 ) => StorageMergeResult | Promise<StorageMergeResult>;
@@ -77,7 +105,7 @@ export interface StorageSessionSnapshot<F extends VersionedFile> {
 }
 export interface StorageSession<F extends VersionedFile> {
 	getSnapshot(): StorageSessionSnapshot<F>;
-	save(bytes: Uint8Array, options?: StorageRequestOptions): Promise<F>;
+	save(bytes: Uint8Array, options?: StorageSaveOptions): Promise<F>;
 	reload(options?: StorageRequestOptions): Promise<StoredDocument<F>>;
 	/** Rejects if the provider does not implement saveCopy. */
 	saveCopy(

@@ -25,3 +25,4 @@ export type {
 	OneDriveMergeResult,
 	OneDriveSessionOptions,
 } from './types';
+export type { MergeChoices, MergeOverlap, MergeSide } from '../versioned-storage';

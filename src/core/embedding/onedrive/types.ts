@@ -1,5 +1,6 @@
 import type { CloudListing } from '../cloud-files';
 import type { DocumentStorage } from '../storage';
+import type { MergeChoices, MergeOverlap, StorageSaveOptions } from '../versioned-storage';
 
 export type OneDriveKind = 'docx' | 'xlsx' | 'pptx' | 'vsdx';
 /** Safe persisted identity. Never contains access tokens or temporary transfer URLs. */
@@ -109,6 +110,11 @@ export interface OneDriveConflict {
 	remote: OneDriveOpened;
 	/** Unresolved merge diagnostics. These never contain a caught provider exception. */
 	issues?: readonly string[];
+	/**
+	 * Every place that needs a decision, when a version can be chosen for each of them: save again
+	 * with `choices`. Absent when only a whole file can be chosen.
+	 */
+	overlaps?: readonly MergeOverlap[];
 }
 export class OneDriveConflictError extends OneDriveError {
 	constructor(public readonly conflict: OneDriveConflict) {
@@ -121,11 +127,17 @@ export class OneDriveConflictError extends OneDriveError {
 }
 export interface OneDriveMergeInput extends OneDriveConflict {
 	kind: OneDriveKind;
+	/** The versions chosen for overlaps: pass them on to the format's merger. */
+	choices?: MergeChoices;
 	signal?: AbortSignal;
 }
 export type OneDriveMergeResult =
 	| { status: 'merged'; bytes: Uint8Array }
-	| { status: 'unresolved'; issues: readonly string[] };
+	| {
+			status: 'unresolved';
+			issues: readonly string[];
+			overlaps?: readonly MergeOverlap[];
+	  };
 export interface OneDriveSessionOptions {
 	/** A format-aware three-way merger. No generic ZIP or last-writer fallback is provided. */
 	merge?: (input: OneDriveMergeInput) => OneDriveMergeResult | Promise<OneDriveMergeResult>;
@@ -139,7 +151,7 @@ export interface OneDriveSessionSnapshot {
 }
 export interface OneDriveSession {
 	getSnapshot(): OneDriveSessionSnapshot;
-	save(bytes: Uint8Array, options?: OneDriveRequestOptions): Promise<OneDriveFile>;
+	save(bytes: Uint8Array, options?: StorageSaveOptions): Promise<OneDriveFile>;
 	reload(options?: OneDriveRequestOptions): Promise<OneDriveOpened>;
 	saveCopy(
 		bytes?: Uint8Array,

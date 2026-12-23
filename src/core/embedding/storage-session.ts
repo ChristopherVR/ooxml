@@ -6,6 +6,7 @@ import type {
 	StoredDocument,
 	StorageConflict,
 	StorageRequestOptions,
+	StorageSaveOptions,
 	VersionedStorageProvider,
 	StorageSession,
 	StorageSessionOptions,
@@ -31,6 +32,7 @@ export function createStorageSession<F extends VersionedFile>(
 		local: value.local.slice(),
 		remote: clone(value.remote),
 		...(value.issues ? { issues: [...value.issues] } : {}),
+		...(value.overlaps ? { overlaps: structuredClone(value.overlaps) } : {}),
 	});
 
 	const merge = settings.merge;
@@ -53,7 +55,7 @@ export function createStorageSession<F extends VersionedFile>(
 		local = next.bytes.slice();
 		conflict = null;
 	}
-	async function save(snapshot: Uint8Array, options?: StorageRequestOptions): Promise<F> {
+	async function save(snapshot: Uint8Array, options?: StorageSaveOptions): Promise<F> {
 		local = snapshot.slice();
 		conflict = null;
 		let ancestor = clone(base);
@@ -70,6 +72,8 @@ export function createStorageSession<F extends VersionedFile>(
 			candidate = await mergeConflict(conflict, options);
 			local = candidate.slice();
 		}
+		// Choices are for the edits of this snapshot, not for a merge of them with an older remote.
+		const origin = options?.choices && { base: clone(base), local: candidate.slice() };
 		while (true) {
 			options?.signal?.throwIfAborted();
 			try {
@@ -123,7 +127,10 @@ export function createStorageSession<F extends VersionedFile>(
 				adopt(remote, snapshot);
 				return cloneFile(remote.file);
 			}
-			conflict = { base: clone(ancestor), local: candidate.slice(), remote: clone(remote) };
+			conflict = {
+				...(origin ?? { base: clone(ancestor), local: candidate.slice() }),
+				remote: clone(remote),
+			};
 			if (rebases >= maxRebases) {
 				conflict.issues = ['remote-keeps-changing'];
 				throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
@@ -143,12 +150,13 @@ export function createStorageSession<F extends VersionedFile>(
 			ancestor = clone(remote);
 		}
 	}
-	async function mergeConflict(value: StorageConflict<F>, options?: StorageRequestOptions) {
+	async function mergeConflict(value: StorageConflict<F>, options?: StorageSaveOptions) {
 		let result;
 		try {
 			result = await runStorageMerge(merge!, {
 				...cloneConflict(value),
 				kind: value.base.file.kind,
+				...(options?.choices ? { choices: { ...options.choices } } : {}),
 				...(options?.signal ? { signal: options.signal } : {}),
 			});
 		} catch {
@@ -169,6 +177,8 @@ export function createStorageSession<F extends VersionedFile>(
 				result?.status === 'unresolved' && Array.isArray(result.issues)
 					? result.issues.filter((issue): issue is string => typeof issue === 'string')
 					: ['invalid-merge-result'];
+			if (result?.status === 'unresolved' && result.overlaps?.length)
+				value.overlaps = result.overlaps;
 			throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
 				cloneConflict(value),
 			);

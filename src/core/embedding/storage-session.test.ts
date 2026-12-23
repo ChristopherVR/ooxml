@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createStorageSession } from './storage-session';
 import { createStorageMerger } from './storage-merge';
 import { StorageConflictError } from './versioned-storage';
-import type { StorageMerger, VersionedStorageProvider } from './versioned-storage';
+import type { MergeOverlap, StorageMerger, VersionedStorageProvider } from './versioned-storage';
 
 const bytes = (value: string) => new TextEncoder().encode(value);
 const text = (value: Uint8Array) => new TextDecoder().decode(value);
@@ -180,5 +180,66 @@ describe('custom merge routing', () => {
 		const pending = router({ ...input(), signal: controller.signal });
 		controller.abort(new Error('canceled'));
 		await expect(pending).rejects.toThrow('canceled');
+	});
+
+	describe('with choices for overlaps', () => {
+		const overlap = (id: string): MergeOverlap => ({
+			id,
+			part: 'word/document.xml',
+			kind: 'edited',
+			where: 'Paragraph 1',
+			place: [{ kind: 'paragraph', number: 1 }],
+			base: { text: 'base' },
+			mine: { text: 'mine' },
+			theirs: { text: id },
+		});
+		/** One overlap for each remote version, named after it. */
+		const asking = (seen: [string, string, string][] = []): StorageMerger<File> => {
+			return ({ base, local, remote, choices }) => {
+				const theirs = text(remote.bytes);
+				seen.push([text(base.bytes), text(local), theirs]);
+				const side = choices?.[theirs];
+				return side
+					? { status: 'merged', bytes: bytes(`${side} of ${text(local)} and ${theirs}`) }
+					: { status: 'unresolved', issues: ['overlap'], overlaps: [overlap(theirs)] };
+			};
+		};
+
+		it('reports overlaps, writes nothing, and saves the chosen result against the revision', async () => {
+			const state = setup();
+			const session = createStorageSession(state.provider, state.opened, { merge: asking() });
+			state.remote('one');
+			await expect(session.save(bytes('mine'))).rejects.toMatchObject({
+				conflict: { overlaps: [{ id: 'one' }] },
+			});
+			expect(text(state.current().bytes)).toBe('one');
+			expect(session.getSnapshot().conflict?.overlaps).toHaveLength(1);
+			await session.save(bytes('mine'), { choices: { one: 'theirs' } });
+			expect(text(state.current().bytes)).toBe('theirs of mine and one');
+			expect(session.getSnapshot().conflict).toBeNull();
+		});
+
+		it('starts again from the opened file when the remote changes meanwhile', async () => {
+			const state = setup();
+			const seen: [string, string, string][] = [];
+			const session = createStorageSession(state.provider, state.opened, { merge: asking(seen) });
+			state.remote('one');
+			await expect(session.save(bytes('mine'))).rejects.toBeInstanceOf(StorageConflictError);
+			const { save } = state.provider;
+			let writes = 0;
+			state.provider.save = vi.fn(async (...args: Parameters<typeof save>) => {
+				// Someone saves between the merge with the choices and its upload.
+				if (++writes === 2) state.remote('two');
+				return save(...args);
+			});
+			await expect(session.save(bytes('mine'), { choices: { one: 'mine' } })).rejects.toMatchObject(
+				{ conflict: { overlaps: [{ id: 'two' }] } },
+			);
+			expect(seen.at(-1)).toEqual(['base', 'mine', 'two']);
+			expect(text(state.current().bytes)).toBe('two');
+			expect(text(session.getSnapshot().conflict!.local)).toBe('mine');
+			await session.save(bytes('mine'), { choices: { one: 'mine', two: 'mine' } });
+			expect(text(state.current().bytes)).toBe('mine of mine and two');
+		});
 	});
 });
