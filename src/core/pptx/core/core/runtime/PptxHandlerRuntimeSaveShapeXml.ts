@@ -266,10 +266,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 			// A nested group never reaches `processSlideElement` (this branch
 			// recurses instead, so the save context survives), so it never got the
-			// lock pass a top-level group gets there. `buildGroupNonVisualXml`
-			// carries the ORIGINAL `a:grpSpLocks` over verbatim, which looks
-			// correct until the model is edited: locking a group inside a group
-			// was silently dropped on save.
+			// link and lock pass a top-level group gets there.
+			// `buildGroupNonVisualXml` carries the ORIGINAL links and
+			// `a:grpSpLocks` over verbatim, which looks correct until the model is
+			// edited: linking or locking a group inside a group was silently
+			// dropped on save.
+			this.serializeElementActions(xml, child, ctx);
 			this.serializeShapeLocks(xml, child);
 			return { tag: 'p:grpSp', xml };
 		}

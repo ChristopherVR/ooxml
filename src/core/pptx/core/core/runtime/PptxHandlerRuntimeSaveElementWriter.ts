@@ -636,9 +636,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!grpXml) {
 				return;
 			}
-			// Locks are the one part of a group's non-visual properties the model
-			// owns; everything else on `p:nvGrpSpPr` is carried over verbatim by
-			// `buildGroupNonVisualXml`.
+			// The model owns the links and the locks of a group; everything else on
+			// `p:nvGrpSpPr` is carried over verbatim by `buildGroupNonVisualXml`.
+			this.serializeElementActions(grpXml, el, ctx);
 			this.serializeShapeLocks(grpXml, el);
 			// A `p:grpSp` inherited from this slide's layout or master belongs to
 			// that part, which the save pipeline flushes verbatim from

@@ -4286,6 +4286,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       whose member was deleted is fitted again only when another member changes; it was not
       compared with PowerPoint.
 
+- [x] **P1** A link or action given to a shape of a deck PowerPoint made is written before the
+      extensions of the shape, where the schema wants it; before, it came after them and the file
+      was not valid. A link given to a group, or changed or removed there, is saved, also for a
+      group in a group; before, it was dropped without a word
+      (`__tests__/integration/shape-link-roundtrip.test.ts`). The files were not opened in
+      PowerPoint.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

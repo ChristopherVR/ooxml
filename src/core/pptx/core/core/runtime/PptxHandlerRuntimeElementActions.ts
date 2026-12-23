@@ -21,6 +21,19 @@ export interface ActionRelationshipContext {
 	readonly slideTargetAt?: ((index: number) => string | undefined) | undefined;
 }
 
+/**
+ * `CT_NonVisualDrawingProps` is a sequence. PowerPoint gives every shape an `a:extLst`, so a link
+ * added to a loaded one would otherwise come after it, which the schema does not allow.
+ */
+function orderNonVisualChildren(cNvPr: XmlObject): void {
+	for (const name of ['a:hlinkClick', 'a:hlinkHover', 'a:extLst']) {
+		const child = cNvPr[name];
+		if (child === undefined) continue;
+		delete cNvPr[name];
+		cNvPr[name] = child;
+	}
+}
+
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * Report a slide jump whose index names no slide of the deck being saved.
@@ -212,6 +225,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const isDecorative =
 			'isDecorative' in el ? (el.isDecorative as boolean | undefined) : undefined;
 		serializeDecorativeExtension(cNvPr, isDecorative);
+		orderNonVisualChildren(cNvPr);
 	}
 
 	/**
