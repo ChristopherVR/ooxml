@@ -33,6 +33,14 @@ describe('a list sent to another editor', () => {
 			);
 	});
 
+	it.each([40_000, 2_147_483_647, -5])('keeps a level that starts at %i', (start) => {
+		const { model, numId } = withList('multilevel');
+		const [num] = Object.values(model.numberingCatalog!.abstractNums);
+		num!.levels[0] = { ...num!.levels[0]!, start };
+		const other = withSharedList(createDocument(), numId, sharedListText(model, numId));
+		expect(resolveNumberingLevel(other.numberingCatalog!, numId, 0)!.start).toBe(start);
+	});
+
 	it('leaves a list the document has under that number alone', () => {
 		const own = withList('bullet');
 		const { model, numId } = withList('multilevel');

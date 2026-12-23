@@ -23,8 +23,8 @@ const integer = (value: string | undefined, fallback: number): number =>
  * Signed 32-bit range Word accepts for a list start (`w:start`, `w:startOverride`); the repo's
  * boundary tests pin 2147483647 as valid. Labels stay bounded at format time, see `letterLabel`.
  */
-const MIN_LIST_START = -2147483648;
-const MAX_LIST_START = 2147483647;
+export const MIN_LIST_START = -2147483648;
+export const MAX_LIST_START = 2147483647;
 const clampStart = (value: number): number =>
 	Math.min(Math.max(value, MIN_LIST_START), MAX_LIST_START);
 /** Null-prototype map so ids such as `constructor` or `__proto__` are plain keys. */

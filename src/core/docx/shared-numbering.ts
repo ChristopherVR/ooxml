@@ -7,7 +7,7 @@ import { isStNumberFormat } from './generated/wml-simple-types';
 import type { DocumentModel } from './model';
 import { createListDefinition, linkStylesToList } from './numbering-editing';
 import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
-import { resolveNumberingLevel } from './numbering-parse';
+import { MAX_LIST_START, MIN_LIST_START, resolveNumberingLevel } from './numbering-parse';
 import { isNumberForm, isNumberSpacing } from './number-typography';
 
 /** The largest text of one definition, in characters. */
@@ -56,7 +56,7 @@ const readDefinition = object(
 			object(
 				{
 					level: whole(0, 8),
-					start: whole(0, 32_767),
+					start: whole(MIN_LIST_START, MAX_LIST_START),
 					startWasOmitted: on,
 					numFmt: when(isStNumberFormat),
 					numFmtFormat: plain(255),
