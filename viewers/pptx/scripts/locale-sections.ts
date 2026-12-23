@@ -196,6 +196,7 @@ const SECTION_DEFINITIONS = [
 			'slideMenu',
 			'contextMenu',
 			'canvasContextMenu',
+			'paste',
 			'pasteSpecial',
 			'pasteOptions',
 			'editorToolbar',
