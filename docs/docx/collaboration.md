@@ -76,7 +76,8 @@ write gate, before joining. The creator seeds an empty room; other participants
 adopt the existing body and page/section attributes instead of overwriting them
 with a local snapshot. A mismatched document ID or room format rejects the join.
 When joining throws, for this or any other reason, the editor is in no room and has the
-document it had, with its undo history: it can join again or open another document.
+document it had, with its undo history: it can join again or open another document. The room is
+then as it was, or it has the whole document of its creator, whose next try joins that.
 `stopCollaboration()` always leaves the room; if the content of the room cannot be read any
 more, a `document-error` says so and the document that is shown stays.
 An authority session and a Yjs session cannot control one editor simultaneously.
@@ -151,15 +152,18 @@ Undoing an added row removes the text others typed in it.
 
 In a Yjs room a list made by a paste, the list buttons, typing `1. ` or a building block is
 shared with its definition: everybody sees its numbers or bullets and can save it. Each such
-list has an id drawn at random from 2^52 numbers, so two people who start lists at the same
-time get two lists. The list keeps that id for as long as the document is open: in the text,
-notes, headers, footers and text boxes, in tracked formatting, through undo, and in what is
-copied and pasted within the room.
+list has an id drawn at random between 2^30 and 2^31 - 1, again while the room or the opened file
+has that one, so two people who start lists at the same time get two lists. The list keeps that id
+for as long as the document is open: in the text, notes, headers, footers and text boxes, in
+tracked formatting, through undo, and in what is copied and pasted within the room.
 
 A file has small numbers instead. Saving, PDF export, `documentModel` and `document-change`
-give these lists the next numbers after those of the opened file, in the order of their ids, so
-everybody's file has the same ones. A number can be another one in the next file when somebody
-adds a list in between. A list in such a model also says its id, as `roomId` in
+give these lists the next numbers after those of the opened file, in the order of their ids. So the
+files of all who have the same lists have the same numbers. A list that could not be shared is
+only in its maker's file, and moves the numbers there; and where a room holds more than 4,000 of
+them, which editors do not put in one unless they were apart, who has which depends on what
+reached them first. A number can be another one in the next file when somebody adds a list in
+between. A list in such a model also says its id, as `roomId` in
 `numberingCatalog.nums`. Leave it there when you change the model and give it back with
 `applyDocumentModel` after the session: the list then goes on as the one it was. A host that saves
 such a model itself uses the `LoadedDocument` that the session opened, not one of a file saved
@@ -169,15 +173,32 @@ definition of its file.
 Everybody in a room opens the same file, or is given the same `documentModel`. The lists it has
 then are not sent, and keep their numbers. A list the creator of the room made since goes to
 the others. Whoever joins a room takes its lists: a list made before joining that is not in the
-opened document is left out, as is the text it was made for. The person who makes a list that
-cannot be shared, because the room has its most lists or the list is too large, is told so.
+opened document is left out, as is the text it was made for. A building block made from such text
+leaves its list out when it is inserted, and the editor says that something is missing. The person
+who makes a list that cannot be shared, because the room has its most lists or the list is too
+large, is told so. The others are not: they see those paragraphs without numbers or bullets, and
+their files have them in no list.
+
+The same goes for any paragraph whose list nobody defined. It is saved with the number 0, which is
+no list, as another list could get its number in the file. Only what the opened file itself names
+without a definition is saved as it was, and no list of the room gets that number. Pasting or
+dragging text leaves out a list that is not defined here.
 
 A definition does not change once it is in the room: an entry of the shared data (`docx:lists`)
 has the whole definition in its key. Deleting an entry, which no editor does, changes nothing for
 those who have the list. Whoever joins after that sees no numbers or bullets in those paragraphs,
 and saves them as paragraphs that are in no list. An editor that is broken or means harm can give
-a second definition for an id. All editors then use the one whose key sorts first, also those that
-join later, and no paragraph is changed.
+a second definition for an id, and so can two people who were apart and drew the same one, a chance of
+one in a thousand million. All editors then use the one whose key sorts first, also those that
+join later, and no paragraph is changed. If that entry is deleted again, those who were there keep
+it, and those who join later get the other one.
+
+Versions of `ooxml-core` up to 3.0.0 do not know shared lists, but can be in the same room. A person with such
+a version sees the lists of others as paragraphs without numbers or bullets. A file they save names
+those lists by their long ids, without a definition; the ids fit a signed 32-bit integer. A list
+they make has a small number and a definition in their editor only: the others see no numbers or
+bullets there, and save the paragraphs as in no list. For lists in a room, everybody needs the
+current version.
 
 Every heading follows the list that was chosen for it last, for everybody. Headings that a new
 list does not number keep the one they have, so two headings can have two lists. When two people
@@ -188,7 +209,8 @@ A picture bullet reaches the others as the character beside it. Undoing the list
 definition in the room. A definition from a co-author's editor is checked (known fields,
 within bounds, at most 2,000 lists) and left out when it is none. In authority-step mode
 definitions are not shared: a list made there shows its marker only in the editor that made
-it.
+it. The others save its paragraphs as in no list, or as in a list of their own that has the same
+number.
 
 ### Moved paragraphs
 
