@@ -2,6 +2,8 @@
 import type { Worksheet } from '../model';
 
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+export const isText = (v: unknown, max = 32_767): v is string =>
+	typeof v === 'string' && v.length <= max;
 export const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 export const isNum = (v: unknown, min = 0, max = 1e9): v is number =>
 	typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -12,6 +14,22 @@ export const optional = (v: unknown, check: (v: unknown) => boolean): boolean =>
 /** An array of at most `max` items that all pass. */
 export const every = (raw: unknown, max: number, check: (item: unknown) => boolean): boolean =>
 	Array.isArray(raw) && raw.length <= max && raw.every((item) => check(item));
+export const oneOf =
+	(...values: readonly string[]) =>
+	(v: unknown): boolean =>
+		typeof v === 'string' && values.includes(v);
+
+export type Checks = Record<string, (value: unknown) => boolean>;
+/** Whether every field of `raw` passes its check. Those without one pass if `others` names them. */
+export const pass = (
+	raw: Record<string, unknown>,
+	checks: Checks,
+	others: readonly string[] | 'any' = [],
+): boolean =>
+	Object.entries(raw).every(([key, value]) =>
+		Object.hasOwn(checks, key) ? checks[key]!(value) : others === 'any' || others.includes(key),
+	);
+
 /** Plain JSON no larger than `max` characters. */
 export const small = (v: unknown, max: number): boolean => JSON.stringify(v).length <= max;
 

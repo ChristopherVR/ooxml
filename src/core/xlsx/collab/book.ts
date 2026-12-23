@@ -6,9 +6,8 @@
 // Read only from a room stamped `meta.settings = 1`, like the sheet settings (settings.ts).
 import type * as Y from 'yjs';
 import type { CustomProperty, ModernPasswordHash, Workbook, WorkbookProperties } from '../model';
-import { isText } from './part-specs';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
-import { clone, every, isBool } from './setting-checks';
+import { clone, every, isBool, isText } from './setting-checks';
 import { isModernHash } from './settings';
 
 const isCount = (v: unknown): boolean =>

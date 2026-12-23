@@ -89,6 +89,46 @@ export const cases: readonly SecurityCase[] = [
 		},
 	},
 	{
+		name: 'a conditional rule a room peer wrote never stops a save',
+		// Each of these threw while the workbook was written, for everybody and every save after.
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const doc = new Y.Doc();
+			const edit = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
+			edit.setCellInput(0, 0, 0, '1');
+			const leftOut: string[] = [];
+			bindWorkbookSession(hostOf(doc), edit, {
+				onLeftOut: (values) => leftOut.push(...values.map(({ part }) => part)),
+			});
+			const { sheets, parts } = sharedWorkbook(doc);
+			const [sheet] = [...sheets.keys()];
+			const cell = { row: 0, col: 0 };
+			const rules = [
+				{ type: 'iconSet', formula: '1' },
+				{ type: 'iconSet', iconSet: '3Arrows', thresholds: null },
+				{ type: 'colorScale', colors: [] },
+				{ type: 'dataBar', color: { rgb: 'FF000000' } },
+				{ type: 'dataBar', min: {}, max: {}, color: {}, extensionId: 'x', extensionXml: '<' },
+				{ type: 'expression', formula: '1', style: { numFmt: null } },
+				{ type: 'expression', formula: '1', style: {} },
+			];
+			doc.transact(() => {
+				for (const [i, rule] of rules.entries())
+					parts.cf.set(`${sheet}/x${i}`, {
+						i,
+						d: { ranges: [{ start: cell, end: cell }], rules: [{ priority: 1, ...rule }] },
+					});
+			});
+			const bytes = await saveXlsx(edit.workbook);
+			return {
+				leftOut: leftOut.length,
+				rules: edit.workbook.sheets[0]?.conditionalFormats.length,
+				saved: bytes.byteLength > 0,
+			};
+		},
+		expected: { leftOut: 6, rules: 1, saved: true },
+	},
+	{
 		name: 'a report location as large as the sheet is never walked after a merge',
 		// The walk this replaced took 17 billion steps.
 		limits: { ms: 2_000, heapMb: 96 },

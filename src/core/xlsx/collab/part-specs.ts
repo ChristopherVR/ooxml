@@ -23,18 +23,15 @@ import type {
 	InkObject,
 	Table,
 } from '../model';
-import { areIconChoices } from '../conditional-icons';
 import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/mention-check';
 import { validNoteAnchor } from '../read/note-box';
 import { decodePhonetic, decodeRuns } from './codec';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';
-import { clone, every, isBool, isInt, optional } from './setting-checks';
+import { isConditionalRule } from './rule-checks';
+import { clone, every, isBool, isInt, isText, optional } from './setting-checks';
 
 type Reply = NonNullable<Comment['replies']>[number];
-
-export const isText = (v: unknown, max = 32_767): v is string =>
-	typeof v === 'string' && v.length <= max;
 
 export function isRange(raw: unknown): raw is CellRange {
 	if (!isRecord(raw) || !isRecord(raw.start) || !isRecord(raw.end)) return false;
@@ -203,27 +200,17 @@ export function replySpec(
 	};
 }
 
-/** A PivotTable names a rule by a number, and the icons of a peer's choice exist. */
-const isRule = (rule: unknown): boolean =>
-	!isRecord(rule) ||
-	(optional(rule.pivot, (v) => isInt(v, 2 ** 31 - 1)) &&
-		(rule.type !== 'iconSet' ||
-			(optional(rule.formula, (v) => isText(v, 8192)) &&
-				optional(
-					rule.icons,
-					(v) => Array.isArray(rule.thresholds) && areIconChoices(v, rule.thresholds.length),
-				))));
+const isConditionalFormat = (raw: unknown): boolean =>
+	isRecord(raw) && rangeList(raw.ranges) && every(raw.rules, 1024, isConditionalRule);
 
 export const conditionalSpec: PartSpec<ConditionalFormat> = {
-	encode: (cf) => clone(cf),
+	// One that peers would refuse stays with the peer whose file it is from.
+	encode: (cf) => {
+		const shared = clone(cf);
+		return isConditionalFormat(shared) ? shared : undefined;
+	},
 	decode: (raw) =>
-		isRecord(raw) &&
-		rangeList(raw.ranges) &&
-		Array.isArray(raw.rules) &&
-		raw.rules.length <= 1024 &&
-		raw.rules.every(isRule)
-			? (clone(raw) as unknown as ConditionalFormat)
-			: undefined,
+		isConditionalFormat(raw) ? (clone(raw) as unknown as ConditionalFormat) : undefined,
 };
 
 export const validationSpec: PartSpec<DataValidation> = {

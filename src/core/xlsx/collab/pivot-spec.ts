@@ -12,9 +12,9 @@ import { keepsCache } from '../pivot/cache-data';
 import { pivotOutputMixed } from '../pivot/output-marks';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
 import { nameOf, type PartSpec } from './keyed';
-import { isRange, isText } from './part-specs';
+import { isRange } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
-import { clone, every, isInt, isNum, optional } from './setting-checks';
+import { clone, every, isInt, isNum, isText, optional } from './setting-checks';
 
 const MAX_FIELDS = 16_384;
 const MAX_RECORDS = 1_048_576;

@@ -26,9 +26,18 @@ import type {
 	Worksheet,
 } from '../model';
 import { isColumns, isSort } from './filter-checks';
-import { isRange, isText } from './part-specs';
+import { isRange } from './part-specs';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
-import { clone, isBool, isInt, isNum, optional, small, type Setting } from './setting-checks';
+import {
+	clone,
+	isBool,
+	isInt,
+	isNum,
+	isText,
+	optional,
+	small,
+	type Setting,
+} from './setting-checks';
 
 /** A copy of the sheet's view with `name` set (absent when undefined); views are replaced. */
 function setView<K extends keyof SheetView>(sheet: Worksheet, name: K, value: unknown): void {

@@ -1,8 +1,8 @@
 // Checks of the filter criteria, sorts and differential formats a peer wrote. Everything the
 // writer reads from them is checked here, so a value of a room can never stop a save.
-import { isRange, isText } from './part-specs';
+import { isRange } from './part-specs';
 import { isRecord } from './schema';
-import { every, isBool, isInt, isNum, optional, small } from './setting-checks';
+import { every, isBool, isInt, isNum, isText, optional, small } from './setting-checks';
 
 /** An enumeration's token. A file can name one this build does not know, which stays as it is. */
 const isToken = (raw: unknown): boolean => typeof raw === 'string' && /^\w{1,32}$/.test(raw);

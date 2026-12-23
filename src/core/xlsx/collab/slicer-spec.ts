@@ -23,9 +23,19 @@ import { isDay } from '../slicer/follow';
 import { slicerPivotTargets } from '../slicer/targets';
 import { boundsOfSpan, timelineSpan } from '../slicer/timeline-bounds';
 import { type PartIds, type PrefixStore, type WriteOptions, writeKeyed } from './keyed';
-import { isText } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
-import { clone, every, isBool, isInt, isNum, optional } from './setting-checks';
+import {
+	type Checks,
+	clone,
+	every,
+	isBool,
+	isInt,
+	isNum,
+	isText,
+	oneOf,
+	optional,
+	pass,
+} from './setting-checks';
 
 /** More frames than this on one sheet are left out of the room and refused from it. */
 const MAX_FRAMES = 4096;
@@ -62,14 +72,10 @@ interface SharedFrame {
 	cache: SharedCache;
 }
 
-type Checks = Record<string, (value: unknown) => boolean>;
 /** Text an XML attribute can hold. */
 const isLabel = (v: unknown, max = 255): v is string =>
 	isText(v, max) && !/\p{Cc}/u.test(v.replace(/[\t\n\r]/g, ''));
 const isName = (v: unknown): v is string => isLabel(v) && v.trim() !== '';
-const oneOf = (...values: string[]) => {
-	return (v: unknown): boolean => typeof v === 'string' && values.includes(v);
-};
 
 const SLICER_VIEW: Checks = {
 	caption: isLabel,
@@ -108,11 +114,6 @@ function settings(source: object, checks: Checks): Record<string, unknown> {
 	for (const key of Object.keys(checks)) if (from[key] !== undefined) out[key] = from[key];
 	return out;
 }
-
-const pass = (raw: Record<string, unknown>, checks: Checks, known: readonly string[] = []) =>
-	Object.entries(raw).every(
-		([key, value]) => known.includes(key) || (Object.hasOwn(checks, key) && checks[key]?.(value)),
-	);
 
 const MAX_OFFSET = 1e9;
 const isMarker = (raw: unknown): boolean =>

@@ -15,9 +15,9 @@ import type {
 import { liveViewFilters } from '../view-regions';
 import { isViewColumns, isViewLevel } from './filter-checks';
 import { PartIds, type PrefixStore, type WriteOptions, writeKeyed } from './keyed';
-import { isRange, isText } from './part-specs';
+import { isRange } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
-import { clone, isBool, isInt, isNum, optional, small } from './setting-checks';
+import { clone, isBool, isInt, isNum, isText, optional, small } from './setting-checks';
 
 const MAX_VIEWS = 256;
 

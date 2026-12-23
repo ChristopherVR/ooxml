@@ -7,8 +7,7 @@
 // The part names and the anchor XML as read belong to the package of the peer that holds them.
 import type { ImageObject } from '../model';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
-import { isText } from './part-specs';
-import { clone } from './setting-checks';
+import { clone, isText } from './setting-checks';
 
 /** What the picture entries need from the workbook's media (a `PictureBridge`). */
 export interface PictureMedia {

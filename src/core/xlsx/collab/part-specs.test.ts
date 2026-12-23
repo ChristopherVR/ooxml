@@ -3,19 +3,21 @@ import * as Y from 'yjs';
 
 import { LEFT_OUT_MESSAGE, scanUpdate, MIN_BYTES_PER_STRUCT } from '../../collab/index';
 import { putCell } from '../cells';
+import type { ConditionalFormat } from '../model';
 import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { createWorkbook } from '../workbook';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
 import { conditionalSpec, linkSpec } from './part-specs';
 import { sharedWorkbook } from './schema';
+import { peer, sync } from './test-support/peers';
 
 describe('conditionalSpec.decode', () => {
+	const percent = { type: 'percent', value: '0' };
+	const thresholds = [percent, percent, percent];
 	const format = (rule: Record<string, unknown>) => ({
 		ranges: [{ start: { row: 0, col: 0 }, end: { row: 2, col: 0 } }],
-		rules: [
-			{ type: 'iconSet', iconSet: '3Arrows', thresholds: [{}, {}, {}], priority: 1, ...rule },
-		],
+		rules: [{ type: 'iconSet', iconSet: '3Arrows', thresholds, priority: 1, ...rule }],
 	});
 	const icon = { set: '3Flags', index: 2 };
 
@@ -30,8 +32,69 @@ describe('conditionalSpec.decode', () => {
 			{ icons: [icon, { set: '<svg>', index: 0 }, icon] },
 			{ formula: 'A'.repeat(8193) },
 			{ formula: 1 },
+			{ thresholds: undefined, formula: '1' },
+			{ thresholds: [] },
+			{ thresholds: [percent, percent] },
+			{ thresholds: [percent, percent, {}] },
+			{ thresholds: [...thresholds, percent] },
+			{ iconSet: '3Unknown' },
+			{ iconSet: '4Arrows' },
+			{ iconSet: '4Arrows', thresholds: [...thresholds, percent], icons: [icon, icon, icon] },
 		])
 			expect(conditionalSpec.decode(format(bad))).toBeUndefined();
+	});
+
+	it('refuses a rule of any type without what saving it reads', () => {
+		const style = { fill: { pattern: 'solid', bgColor: { rgb: 'FFFF0000' } } };
+		const bar = (extensionXml: string) => ({
+			type: 'dataBar',
+			min: { type: 'min' },
+			max: { type: 'max' },
+			color: { rgb: 'FF638EC6' },
+			extensionId: '{11111111-2222-3333-4444-555555555555}',
+			extensionXml,
+		});
+		const x14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
+		const only = (rule: Record<string, unknown>) =>
+			conditionalSpec.decode({ ...format({}), rules: [{ priority: 1, ...rule }] });
+		for (const good of [
+			{ type: 'expression', formula: 'A1>1', style },
+			{ type: 'cellIs', operator: 'between', formulas: ['1', '2'], style, laterField: null },
+			{ type: 'colorScale', thresholds: [{ type: 'min' }], colors: [{ theme: 4, tint: -0.5 }] },
+			{ type: 'timePeriod', timePeriod: 'today', style: { font: { bold: true } } },
+			{ type: 'containsBlanks', style: {} },
+			bar(`<x14:cfRule xmlns:x14="${x14}" type="dataBar"/>`),
+		])
+			expect(only(good)).toBeDefined();
+		for (const bad of [
+			null,
+			{ type: 'expression', formula: 'A1>1' },
+			{ type: 'expression', formula: 'A1>1', style, priority: null },
+			{ type: 'expression', formula: 'A1>1', style: { fill: { type: 'gradient' } } },
+			{ type: 'expression', formula: 'A1>1', style: { numFmt: null } },
+			{ type: 'expression', formula: 'A1>1', style: { font: { color: { rgb: 5 } } } },
+			{ type: 'cellIs', operator: 'between', style },
+			{ type: 'colorScale', thresholds: [{ type: 'min' }] },
+			{ type: 'colorScale', thresholds: [{ type: 'min' }], colors: [null] },
+			{ type: 'timePeriod', timePeriod: 'someday', style },
+			{ type: 'laterType', style },
+			bar('<x14:cfRule'),
+			bar('<other/>'),
+		])
+			expect(only(bad as Record<string, unknown>)).toBeUndefined();
+	});
+
+	it('keeps a rule peers would refuse with the peer it is from', () => {
+		const odd = format({ iconSet: '3Unknown' }) as unknown as ConditionalFormat;
+		expect(conditionalSpec.encode(odd)).toBeUndefined();
+		const workbook = createWorkbook();
+		workbook.sheets[0]!.conditionalFormats.push(odd);
+		const a = peer(workbook, undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		b.edit.addConditionalFormat(0, format({}) as unknown as ConditionalFormat);
+		sync(a, b);
+		expect(a.edit.workbook.sheets[0]!.conditionalFormats).toHaveLength(2);
+		expect(b.edit.workbook.sheets[0]!.conditionalFormats).toHaveLength(1);
 	});
 
 	it('takes the number a PivotTable knows a rule by, and nothing else there', () => {
