@@ -12,12 +12,14 @@ import {
 export { ensureContentTypeOverride } from '../opc/index';
 
 /** Returns the relationship id for `target`, creating the relationship (and rels part) if needed. */
-export const ensureDocumentRelationship = (zip: JSZip, type: string, target: string) =>
-	ensureRelationship(
+export const ensureDocumentRelationship = (zip: JSZip, type: string, target: string) => {
+	const main = mainDocumentPart(zip);
+	return ensureRelationship(
 		zip,
 		documentRelationshipsPart(zip),
 		type,
-		mainDocumentPart(zip).replace(/[^/]*$/, '') === 'word/'
+		main.slice(0, main.lastIndexOf('/') + 1) === 'word/'
 			? target
 			: `/${resolveInternalTarget(target)}`,
 	);
+};

@@ -98,7 +98,7 @@ function setTitleText(title: XmlObject, text: string, getLocalName: GetLocalName
 	const paragraph = paragraphs.find((p) => firstTextRun(p, getLocalName)) ?? paragraphs[0] ?? {};
 	const carrier = firstTextRun(paragraph, getLocalName);
 	const original = carrier?.[1] ?? {};
-	const runKey = carrier ? carrier[0].replace(/[^:]+$/u, 'r') : 'a:r';
+	const runKey = carrier ? `${carrier[0].slice(0, carrier[0].lastIndexOf(':') + 1)}r` : 'a:r';
 	const rPrKey = findKey(original, 'rPr', getLocalName);
 	const run =
 		carrier && getLocalName(carrier[0]) === 'r'

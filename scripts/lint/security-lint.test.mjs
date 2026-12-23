@@ -99,6 +99,11 @@ describe('security lint rules', () => {
 			"export const f = (x: string) => x.replace(/(?<!\\s)\\s*[:：]\\s*$/u, '');",
 		],
 		[
+			'no-unanchored-trailing-match',
+			"export const f = (part: string) => part.replace(/[^/]*$/, 'numbering.xml');",
+			"export const f = (part: string) => `${part.slice(0, part.lastIndexOf('/') + 1)}numbering.xml`;",
+		],
+		[
 			'no-wildcard-post-message',
 			"export const f = (w: Window, deck: Uint8Array) => w.postMessage({ deck }, '*');",
 			'export const f = (w: Window, deck: Uint8Array) => w.postMessage({ deck }, location.origin);',

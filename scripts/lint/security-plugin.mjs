@@ -761,6 +761,9 @@ const noRegexMarkupRemoval = {
 // A pattern that opens with an unbounded whitespace run: `\s*`, `\s+`, `[ \t]*`, `[\s:]+`.
 const LEADING_SPACE_RUN = /^(?:\\s|\[[^\]]*\\s[^\]]*\]|\[[ \\t]+\]| )(?:[*+]|\{\d+,\})/;
 
+// "Everything after the last slash": `[^/]*$`, `[^:]+$`.
+const TRAILING_SEGMENT = /^\[\^(?:\\.|[^\]\\])\][*+]\$$/;
+
 const noUnanchoredTrailingMatch = {
 	meta: {
 		type: 'problem',
@@ -771,6 +774,8 @@ const noUnanchoredTrailingMatch = {
 		messages: {
 			quadratic:
 				'Unanchored, this pattern is retried from every whitespace character of a long run that does not end in a match, which is quadratic (js/polynomial-redos). Start the pattern with (?<!\\s) so a match can only begin where the run does, trim the text with trimEnd() and test what is left, or anchor the pattern with ^.',
+			segment:
+				'This pattern is retried from every character before the last separator, which is quadratic (js/polynomial-redos). Slice the text at lastIndexOf() instead.',
 		},
 		schema: [],
 	},
@@ -781,6 +786,7 @@ const noUnanchoredTrailingMatch = {
 			if (pattern.startsWith('^') || pattern.includes('|')) return;
 			if (!pattern.endsWith('$') || pattern.endsWith('\\$')) return;
 			if (LEADING_SPACE_RUN.test(pattern)) context.report({ node, messageId: 'quadratic' });
+			else if (TRAILING_SEGMENT.test(pattern)) context.report({ node, messageId: 'segment' });
 		};
 		return {
 			Literal(node) {

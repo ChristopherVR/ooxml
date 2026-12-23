@@ -49,7 +49,7 @@ export async function withGlossaryLists(
 	);
 	const part = related
 		? resolveInternalTarget(related.target)
-		: glossaryPart.replace(/[^/]*$/, 'numbering.xml');
+		: `${glossaryPart.slice(0, glossaryPart.lastIndexOf('/') + 1)}numbering.xml`;
 	const xml = (await zip.file(part)?.async('string')) ?? `<w:numbering xmlns:w="${WORD_NS}"/>`;
 	const prior = parseNumberingCatalog(xml);
 	let next = prior;
