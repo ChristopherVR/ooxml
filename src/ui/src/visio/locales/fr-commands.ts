@@ -18,6 +18,8 @@ export const frCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Shape': 'ShapeSheet de la forme',
 	'ShapeSheet of Page': 'ShapeSheet de la page',
 	'ShapeSheet of Document': 'ShapeSheet du document',
+	'Shape Name': 'Nom de la forme',
+	Protection: 'Protection',
 	Ribbon: 'Ruban',
 	Clipboard: 'Presse-papiers',
 	Paste: 'Coller',

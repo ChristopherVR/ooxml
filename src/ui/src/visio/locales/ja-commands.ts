@@ -18,6 +18,8 @@ export const jaCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Shape': '図形の ShapeSheet',
 	'ShapeSheet of Page': 'ページの ShapeSheet',
 	'ShapeSheet of Document': '文書の ShapeSheet',
+	'Shape Name': '図形の名前',
+	Protection: '保護',
 	Ribbon: 'リボン',
 	Clipboard: 'クリップボード',
 	Paste: '貼り付け',

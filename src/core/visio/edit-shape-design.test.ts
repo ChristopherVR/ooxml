@@ -1,0 +1,138 @@
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import { editVsdx, type VisioEdit } from './edit';
+import { snapshotShapeDesignEdit } from './edit-shape-design';
+import { parseVsdx } from './parser';
+import { fixture, shape } from './test-fixtures';
+
+const c = (name: string, value: string | number, formula = '') =>
+	`<Cell N="${name}" V="${value}"${formula ? ` F="${formula}"` : ''}/>`;
+const box =
+	c('PinX', 2) +
+	c('PinY', 2) +
+	c('Width', 2) +
+	c('Height', 1) +
+	c('LocPinX', 1, 'Width*0.5') +
+	c('LocPinY', 0.5, 'Height*0.5');
+/** A plain shape, a stencil shape whose menu shows a lock, and a group with a formula lock. */
+const source = () =>
+	fixture({
+		masters: [
+			{
+				id: '2',
+				shapes: shape(
+					'6',
+					`${box}${c('LockHeight', 1, 'GUARD(1)')}${c('LockRotate', 1)}<Section N="Actions"><Row N="Row_1">${c('Menu', 'Lock')}${c('Checked', 0, 'LockTextEdit')}</Row></Section>`,
+					'Type="Shape"',
+				),
+			},
+		],
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', box, 'Name="Pump" NameU="Pump"')}<Shape ID="3" Type="Shape" Master="2" NameU="Valve" Name="Valve">${c('PinX', 5)}</Shape><Shape ID="4" Type="Group">${box}<Shapes>${shape('5', box + c('LockFormat', 1, 'Sheet.4!LockFormat'))}</Shapes></Shape></Shapes>`,
+			},
+		],
+	});
+const protect = (shapeId: string, locks: Record<string, boolean>): VisioEdit => ({
+	type: 'set-shape-protection',
+	pageId: '0',
+	shapeId,
+	locks,
+});
+const rename = (shapeId: string, name: string): VisioEdit => ({
+	type: 'set-shape-name',
+	pageId: '0',
+	shapeId,
+	name,
+});
+const shapes = async (bytes: Uint8Array) => (await parseVsdx(bytes)).pages[0]!.shapes;
+const page = async (bytes: Uint8Array) =>
+	(await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string');
+const refusal = async (edit: VisioEdit, bytes?: Uint8Array) =>
+	editVsdx(bytes ?? (await source()), [edit]).then(
+		() => undefined,
+		(error: { code?: string }) => error.code,
+	);
+
+describe('set-shape-protection', () => {
+	it('sets and clears locks of several shapes in one edit, over the master', async () => {
+		const saved = await editVsdx(await source(), [
+			protect('1', { width: true, moveX: true, text: true }),
+			protect('3', { rotate: false }),
+		]);
+		const [pump, valve] = await shapes(saved.bytes);
+		expect(pump!.locks).toEqual({ width: true, moveX: true, text: true });
+		expect(valve!.locks).toEqual({ height: true });
+		const cleared = await editVsdx(saved.bytes, [
+			protect('1', { width: false, moveX: false, text: false }),
+		]);
+		expect((await shapes(cleared.bytes))[0]!.locks).toBeUndefined();
+	});
+
+	it('recalculates what reads the lock and reaches a shape in a group', async () => {
+		const saved = await editVsdx(await source(), [
+			protect('3', { text: true }),
+			protect('5', { select: true }),
+		]);
+		expect(await page(saved.bytes)).toContain('<Cell N="Checked" V="1" F="Inh"/>');
+		expect((await shapes(saved.bytes))[2]!.children[0]!.locks).toEqual({
+			format: true,
+			select: true,
+		});
+	});
+
+	it('writes nothing for a lock that is already so, guarded or not', async () => {
+		const saved = await editVsdx(await source(), [
+			protect('3', { height: true }),
+			protect('1', { width: false }),
+		]);
+		expect(saved.changedParts).toEqual([]);
+	});
+
+	it('refuses guarded locks, formula locks and unknown names', async () => {
+		expect(await refusal(protect('3', { height: false }))).toBe('EDIT_PROTECTED_CELL');
+		expect(await refusal(protect('5', { format: false }))).toBe('EDIT_PROTECTED_CELL');
+		expect(await refusal(protect('1', { constructor: true }))).toBe('INVALID_EDIT');
+		expect(await refusal(protect('99', { text: true }))).toBe('EDIT_TARGET_NOT_FOUND');
+	});
+});
+
+describe('set-shape-name', () => {
+	it('renames as Visio saves it: the universal name follows until it is custom', async () => {
+		const once = await editVsdx(await source(), [rename('1', ' Main pump ')]);
+		expect((await shapes(once.bytes))[0]).toMatchObject({ name: 'Main pump', nameU: 'Main pump' });
+		const twice = await editVsdx(once.bytes, [rename('1', 'Other')]);
+		expect((await shapes(twice.bytes))[0]).toMatchObject({ name: 'Other', nameU: 'Main pump' });
+		expect(await page(twice.bytes)).toContain('IsCustomNameU="1"');
+	});
+
+	it('names a shape nobody named, also inside a group', async () => {
+		const saved = await editVsdx(await source(), [rename('4', 'Skid'), rename('5', 'Motor')]);
+		const group = (await shapes(saved.bytes))[2]!;
+		expect([group.name, group.children[0]!.name]).toEqual(['Skid', 'Motor']);
+		expect((await editVsdx(await source(), [rename('4', 'Sheet.4')])).changedParts).toEqual([]);
+	});
+
+	it('refuses the names Visio does not take and one that is taken', async () => {
+		expect(await refusal(rename('1', 'valve'))).toBe('EDIT_DUPLICATE_SHAPE_NAME');
+		for (const name of ['', '{a}', 'x'.repeat(32), 'a\nb', 'Sheet.3'])
+			expect(await refusal(rename('1', name)), name).toMatch(/^INVALID_EDIT/);
+		expect(() =>
+			snapshotShapeDesignEdit({ type: 'set-shape-name', pageId: '0', shapeId: '5:x', name: 'a' }),
+		).toThrow();
+	});
+
+	it('refuses while a link names the shape', async () => {
+		const linked = await editVsdx(await source(), [
+			{
+				type: 'set-shape-hyperlink',
+				pageId: '0',
+				shapeId: '4',
+				hyperlink: { address: '', subAddress: 'Page-1/Pump', description: '' },
+			},
+		]);
+		expect(await refusal(rename('1', 'New'), linked.bytes)).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
+		expect(await refusal(rename('4', 'New'), linked.bytes)).toBeUndefined();
+	});
+});

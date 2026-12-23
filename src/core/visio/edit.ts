@@ -92,6 +92,7 @@ import { reconcileVisioContainers } from './edit-container-fit';
 import { applyShapeDataEdit } from './edit-shape-data';
 import { applyControlEdit, isVisioControlEdit } from './edit-control';
 import { isVisioSheetCellEdit } from './edit-sheet-cell';
+import { isVisioShapeDesignEdit } from './edit-shape-design';
 import { applyActionEdit, isVisioActionEdit } from './edit-action';
 import { isVisioDataEdit } from './edit-data-commands';
 import { editVsdxData } from './edit-data';
@@ -740,6 +741,7 @@ async function runTransaction(
 			command.type !== 'set-shape-data' &&
 			!isVisioControlEdit(command) &&
 			!isVisioSheetCellEdit(command) &&
+			!isVisioShapeDesignEdit(command) &&
 			!isVisioActionEdit(command) &&
 			!isVisioGroupEdit(command) &&
 			!isVisioDiagramPartEdit(command) &&
@@ -769,6 +771,7 @@ async function runTransaction(
 				command.type === 'set-shape-data' ||
 				isVisioControlEdit(command) ||
 				isVisioSheetCellEdit(command) ||
+				isVisioShapeDesignEdit(command) ||
 				isVisioActionEdit(command) ||
 				command.type === 'reorder-shape' ||
 				command.type === 'duplicate-shapes' ||
@@ -1029,6 +1032,20 @@ async function runTransaction(
 			const { applySheetCellEdit } = await loadOnDemand();
 			for (const pageId of await applySheetCellEdit(roots, command, masterTemplate(pkg), check))
 				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
+		} else if (isVisioShapeDesignEdit(command)) {
+			await assertInstanceLayerUnlocked(pkg, root, command.pageId, command.shapeId);
+			const { applyShapeName, applyShapeProtection } = await loadOnDemand();
+			if (command.type === 'set-shape-name') {
+				if (applyShapeName(roots, command, check)) dirty.set(path, root);
+			} else
+				for (const pageId of await applyShapeProtection(
+					roots,
+					document!,
+					command,
+					masterTemplate(pkg),
+					check,
+				))
+					dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (command.type === 'reorder-shape') {
 			const views = await instanceOrderViews(
 				pkg,

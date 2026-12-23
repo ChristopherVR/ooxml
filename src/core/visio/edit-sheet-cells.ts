@@ -13,6 +13,7 @@ import {
 	instanceSheet,
 	writeInstanceCell,
 	type InstanceCell,
+	type InstanceSheet,
 } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
 import { visioFormulaCachedValue, type VisioFormulaValue } from './formula';
@@ -107,12 +108,14 @@ export function commitSheetCells(
 	roots: ReadonlyMap<string, Element>,
 	pageId: string,
 	shapeId: string,
-	scope: InstanceScope,
+	/** `top`: the group on the page that holds the shape, when it is a member. */
+	scope: InstanceScope & { top?: InstanceSheet },
 	writes: readonly SheetCellWrite[],
 	check: () => void,
 ): readonly string[] {
 	const root = roots.get(pageId)!;
-	const sheet = scope.root;
+	const sheet = scope.top ?? scope.root;
+	const topId = scope.top ? (attribute(sheet.instance, 'ID') ?? shapeId) : shapeId;
 	for (const write of writes)
 		assertOverridable(write.cell, write.cell.names[0] ?? 'The cell', write.formula);
 	const overrides = new Map(writes.map((write) => [write.cell, write.value] as const));
@@ -149,7 +152,7 @@ export function commitSheetCells(
 	}
 	// Lines glued inside a group stay with it unless its size, or a cell of theirs, has changed.
 	const internal = internalConnectors(root, scope).ids;
-	const sized = ['width', 'height'].some((name) => changed.get(shapeId)?.has(name));
+	const sized = ['width', 'height'].some((name) => changed.get(topId)?.has(name));
 	const kept = sized || [...internal].some((id) => changed.has(id)) ? undefined : internal;
-	return [...new Set([pageId, ...followConnectors(roots, pageId, shapeId, check, kept)])];
+	return [...new Set([pageId, ...followConnectors(roots, pageId, topId, check, kept)])];
 }

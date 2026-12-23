@@ -4836,6 +4836,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `ui/src/visio/shape-sheet-window.ts`; `shape-sheet.test.ts`, `shape-sheet-native.test.ts`,
       `viewer-shape-sheet.test.ts`, `e2e/visio/shape-sheet.spec.ts`).
 
+- [x] **P2** Developer > Shape Name renames the selected shape under the name rules Microsoft
+      documents, and Developer > Protection sets and clears the 18 locks of Visio's Protection dialog
+      for one or several shapes in one undo step, also inside a group and over a master. What reads a
+      lock is recalculated; a guarded or formula lock is refused with the reason. That the universal
+      name follows the first rename is read from drawings Visio saved; refusing a name in use, or a
+      rename while a link names the shape, was not measured against Visio
+      (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
+
 - [x] **P2** Stencil drops take picture masters (the instance inherits the picture, and moves,
       resizes, turns, restacks and deletes) and masters with several top-level shapes of which some
       are turned, flipped, lines or connectors. A turned part is sized by both sides of the group,

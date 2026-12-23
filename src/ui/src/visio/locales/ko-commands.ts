@@ -18,6 +18,8 @@ export const koCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Shape': '셰이프의 ShapeSheet',
 	'ShapeSheet of Page': '페이지의 ShapeSheet',
 	'ShapeSheet of Document': '문서의 ShapeSheet',
+	'Shape Name': '셰이프 이름',
+	Protection: '보호',
 	Ribbon: '리본 메뉴',
 	Clipboard: '클립보드',
 	Paste: '붙여넣기',

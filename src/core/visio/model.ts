@@ -413,13 +413,29 @@ export interface VisioShape {
 	 * placeable when a dynamic connector is glued to it; right-angle connectors avoid these only.
 	 */
 	placeable?: boolean;
-	/** Effective resize protection flags (LockWidth, LockHeight, LockAspect); absent when unlocked. */
+	/** The locks of Visio's Protection dialog that are set, inherited ones included; absent when none. */
 	locks?: VisioShapeLocks;
 }
+/** Each lock is one Lock cell of the Protection section (`shape-locks.ts`). */
 export interface VisioShapeLocks {
 	width?: boolean;
 	height?: boolean;
 	aspect?: boolean;
+	moveX?: boolean;
+	moveY?: boolean;
+	rotate?: boolean;
+	begin?: boolean;
+	end?: boolean;
+	text?: boolean;
+	format?: boolean;
+	select?: boolean;
+	delete?: boolean;
+	groupFormat?: boolean;
+	themeColors?: boolean;
+	themeEffects?: boolean;
+	themeConnectors?: boolean;
+	themeFonts?: boolean;
+	themeIndex?: boolean;
 }
 export interface VisioLocalPoint {
 	x: number;

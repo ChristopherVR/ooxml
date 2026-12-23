@@ -58,6 +58,18 @@ do not stop a typed change, because in Visio locking
 a guarded cell is refused.
 Adding sections or rows, formula tracing and style or master sheets remain open.
 
+## Shape Name and Protection
+
+**Developer > Shape Name** changes the name of the selected shape. Formulas
+name shapes by their id, so none changes; a name another shape on the page has is refused, and so is a rename while
+a link names the shape. **Developer > Protection** shows the check boxes of
+[Visio's Protection dialog](https://support.microsoft.com/en-us/visio/protection-dialog-box) and
+writes the `Lock` cells of every selected shape in one undo step. A box the shapes do not agree on
+stays undecided and is left alone. A lock its own formula guards or works out is refused with the
+reason. The editing commands here follow the locks on size, position, rotation, text, format and
+deletion. **From selection** is only stored: Visio applies it once Protect Document covers shapes,
+which this editor cannot set (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
+
 ## Edit Master in grouped shapes
 
 Edit Master can target a group or an individual shape in a drawing's Document

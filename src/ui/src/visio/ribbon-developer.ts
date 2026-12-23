@@ -1,9 +1,9 @@
 import type { VisioShapeSheetKind } from './ribbon-action';
-import { commandRow, group, menu } from './ribbon-parts';
+import { command, commandRow, group, menu, stack } from './ribbon-parts';
 
 const sheet = (target: VisioShapeSheetKind) => ({ type: 'shape-sheet' as const, target });
 
-/** Visio's Developer tab, off until Options > Customize Ribbon shows it: the ShapeSheet window. */
+/** Visio's Developer tab, off until Options > Customize Ribbon shows it: the ShapeSheet window and the shape dialogs. */
 export function buildDeveloperPanel(doc: Document, panel: HTMLElement): void {
 	panel.append(
 		commandRow(doc, 'Developer commands', [
@@ -24,6 +24,22 @@ export function buildDeveloperPanel(doc: Document, panel: HTMLElement): void {
 						},
 					],
 				}),
+				stack(doc, [
+					command(doc, {
+						id: 'shape-name',
+						label: 'Shape Name',
+						icon: 'pencil',
+						size: 'small',
+						action: { type: 'shape-design', dialog: 'name' },
+					}),
+					command(doc, {
+						id: 'shape-protection',
+						label: 'Protection',
+						icon: 'lock',
+						size: 'small',
+						action: { type: 'shape-design', dialog: 'protection' },
+					}),
+				]),
 			]),
 		]),
 	);

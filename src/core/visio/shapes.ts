@@ -4,6 +4,7 @@ import { metadata } from './metadata';
 import { shapeMetadata, type VisioMetadataBudget } from './shape-metadata';
 import { visioShapeStructure } from './shape-structure';
 import { shapeLayers, type LayerBudget } from './layers';
+import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 import { layerPaintSheet } from './layer-paint';
 import type { VisioLayer, VisioShape } from './model';
 import { shapeTransformDetails, geometryPaths } from './geometry';
@@ -368,7 +369,7 @@ export function normalizeShapes(
 					...(Number.isNaN(nonPrinting) ? {} : { nonPrinting: nonPrinting !== 0 }),
 				},
 				layerIds: membership.layerIds,
-				...resizeLocks(sheet),
+				...shapeLocks(sheet),
 				children: normalizeShapes(shape.children, context, depth + 1, stack, toPage),
 				...(masterId === undefined ? {} : { masterId }),
 				...(shape.foreignVector
@@ -439,17 +440,7 @@ function structureOf(sheet: Parameters<typeof visioShapeStructure>[0]) {
 	return structure ? { structure } : {};
 }
 
-function resizeLocks(sheet: Parameters<typeof visioShapeStructure>[0]) {
-	const width = number(sheet.cells, 'LockWidth', 0) !== 0;
-	const height = number(sheet.cells, 'LockHeight', 0) !== 0;
-	const aspect = number(sheet.cells, 'LockAspect', 0) !== 0;
-	return width || height || aspect
-		? {
-				locks: {
-					...(width ? { width: true } : {}),
-					...(height ? { height: true } : {}),
-					...(aspect ? { aspect: true } : {}),
-				},
-			}
-		: {};
+function shapeLocks(sheet: Parameters<typeof visioShapeStructure>[0]) {
+	const set = VISIO_LOCKS.filter((name) => number(sheet.cells, VISIO_LOCK_CELLS[name], 0) !== 0);
+	return set.length ? { locks: Object.fromEntries(set.map((name) => [name, true])) } : {};
 }

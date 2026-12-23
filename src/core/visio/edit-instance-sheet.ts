@@ -189,7 +189,7 @@ const AFTER_SECTIONS = ['Text', 'Data1', 'Data2', 'Data3', 'ForeignData', 'Shape
  * `formula` is `Inh` for a refreshed cache of an inherited formula and absent for a local value.
  */
 export function writeInstanceCell(
-	sheet: InstanceSheet,
+	sheet: Pick<InstanceSheet, 'instance'>,
 	cell: InstanceCell,
 	value: string,
 	options: { unit?: string; formula?: 'Inh' } = {},

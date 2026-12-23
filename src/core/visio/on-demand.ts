@@ -6,6 +6,7 @@ export { editVsdxMasterDrops } from './edit-master-drop';
 export { editVsdxMasterInstance } from './edit-master-instance';
 export { visioFormulaWriter } from './edit-formula-writer';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
+export { applyShapeName, applyShapeProtection } from './edit-shape-design-write';
 export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';
 export { editInRuns } from './edit-delete-runs';

@@ -40,6 +40,7 @@ import { ViewerThemes } from './viewer-themes';
 import { ViewerColorMenus } from './viewer-color-menus';
 import { ViewerFormatPane } from './viewer-format-pane';
 import { ViewerReview } from './viewer-review';
+import { ViewerShapeDesign } from './viewer-shape-design';
 import { ViewerShapeSheet } from './viewer-shape-sheet';
 import { ViewerDiagramParts } from './viewer-diagram-parts';
 import { ViewerOrgChart } from './viewer-org-chart';
@@ -118,6 +119,7 @@ export class ViewerCommands {
 	#formatPane: ViewerFormatPane;
 	#review: ViewerReview;
 	#shapeSheet: ViewerShapeSheet;
+	#shapeDesign: ViewerShapeDesign;
 	#parts: ViewerDiagramParts;
 	#picture: ViewerPictureFormat;
 	#swimlanes: ViewerSwimlanes;
@@ -189,6 +191,7 @@ export class ViewerCommands {
 			host.announce,
 			(run, message) => void this.#edit(run, message),
 		);
+		this.#shapeDesign = new ViewerShapeDesign(host.root, host.controller, host.announce);
 		this.#parts = new ViewerDiagramParts(
 			host.root,
 			host.controller,
@@ -359,6 +362,7 @@ export class ViewerCommands {
 			pageSetup: (command) => this.#pageSetup.run(command),
 			review: (action) => this.#review.run(action),
 			shapeSheet: (target) => void this.#shapeSheet.show(target),
+			shapeDesign: (dialog) => void this.#shapeDesign.show(dialog),
 		};
 	}
 	/** Page grid spacing; Snap & Glue controls snapping independently of View > Grid. */
@@ -499,6 +503,7 @@ export class ViewerCommands {
 			disposeFormatPane();
 			disposeReview();
 			this.#shapeSheet.dispose();
+			this.#shapeDesign.dispose();
 			disposeData();
 			disposeLayout();
 			this.layoutCommands.close();
@@ -755,6 +760,7 @@ export class ViewerCommands {
 		this.#formatPane.render(state);
 		this.#review.render(state);
 		this.#shapeSheet.render(state);
+		this.#shapeDesign.render(state);
 		this.#data.render(state);
 		this.#textFeatures.render(state, this.#tool === 'pointer');
 		this.#pageOrder.render(state);

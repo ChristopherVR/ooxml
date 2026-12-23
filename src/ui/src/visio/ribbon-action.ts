@@ -93,6 +93,8 @@ export type VisioReviewCommand =
 	| 'subprocess-selection';
 /** Developer > Show ShapeSheet: whose sheet the window opens on. */
 export type VisioShapeSheetKind = 'shape' | 'page' | 'document';
+/** Developer > Shape Name and Protection. */
+export type VisioShapeDesignKind = 'name' | 'protection';
 /** Insert > Diagram Parts: a container or callout in one of its styles. */
 export type VisioDiagramPartAction =
 	| { type: 'diagram-part'; part: 'container'; style: VisioContainerStyle }
@@ -184,6 +186,7 @@ export type VisioLayoutAction =
 export type VisioRibbonAction =
 	| { type: 'macros' }
 	| { type: 'shape-sheet'; target: VisioShapeSheetKind }
+	| { type: 'shape-design'; dialog: VisioShapeDesignKind }
 	| VisioFormattingAction
 	| VisioSwimlaneAction
 	| VisioOrgChartAction

@@ -1,0 +1,231 @@
+import {
+	VISIO_SHAPE_NAME_LIMIT,
+	type VisioShape,
+	type VisioShapeDesignEdit,
+	type VisioShapeLock,
+} from 'ooxml-core/visio';
+import { editErrorMessage, isEditCancellation } from 'ooxml-core/visio/ui';
+import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
+import {
+	shapeDesignText,
+	VISIO_LOCK_LABELS,
+	type ShapeDesignTranslate,
+} from './locales/shape-design';
+import type { VisioShapeDesignKind } from './ribbon-action';
+import { translateRibbonText, type VisioLocale } from './ribbon-locale';
+import { ribbonLocale } from './ribbon-localize';
+import { choice, ViewerDialog } from './viewer-dialog';
+import { shapeDesignTargets } from './viewer-shape-design';
+
+const LOCKS = Object.keys(VISIO_LOCK_LABELS) as VisioShapeLock[];
+interface Target {
+	generation: number;
+	pageId: string;
+	shapes: readonly VisioShape[];
+}
+
+/**
+ * Visio's Shape Name and Protection dialogs. Protection covers every selected shape in one undo
+ * step: a box the shapes do not agree on is shown undecided and is left alone until it is clicked.
+ */
+export class ShapeDesignDialogs {
+	readonly name: ViewerDialog;
+	readonly protection: ViewerDialog;
+	readonly #facts: HTMLElement;
+	readonly #nameLabel: HTMLSpanElement;
+	readonly #nameInput: HTMLInputElement;
+	readonly #boxes = new Map<VisioShapeLock, { caption: HTMLElement; input: HTMLInputElement }>();
+	readonly #sets: HTMLButtonElement[];
+	readonly #note: HTMLElement;
+	#target: Target | undefined;
+	#locale: VisioLocale = 'en';
+
+	constructor(
+		private readonly root: ShadowRoot,
+		private readonly controller: ViewerController,
+		private readonly announce: (message: string) => void,
+	) {
+		const doc = root.ownerDocument;
+		const dialog = (className: string, heading: string) =>
+			new ViewerDialog(root, className, heading, ['OK', 'Cancel'], (button) => {
+				if (button === 'OK') void this.#apply();
+				else this.close();
+			});
+		this.name = dialog('shape-name-dialog', 'Shape Name');
+		this.#facts = doc.createElement('p');
+		const label = doc.createElement('label');
+		this.#nameLabel = doc.createElement('span');
+		this.#nameInput = doc.createElement('input');
+		this.#nameInput.type = 'text';
+		this.#nameInput.name = 'shape-name';
+		this.#nameInput.maxLength = VISIO_SHAPE_NAME_LIMIT;
+		this.#nameInput.autocomplete = 'off';
+		this.#nameInput.addEventListener('keydown', (event) => {
+			if (event.key !== 'Enter') return;
+			event.preventDefault();
+			void this.#apply();
+		});
+		label.append(this.#nameLabel, this.#nameInput);
+		this.name.body.append(this.#facts, label);
+
+		this.protection = dialog('shape-protection-dialog', 'Protection');
+		const list = doc.createElement('div');
+		list.className = 'shape-protection-locks';
+		list.setAttribute('role', 'group');
+		for (const lock of LOCKS) {
+			const { row, input } = choice(doc, 'checkbox', `lock-${lock}`, lock, '');
+			const caption = doc.createElement('span');
+			row.append(caption);
+			this.#boxes.set(lock, { caption, input });
+			list.append(row);
+		}
+		this.#sets = [true, false].map((checked) => {
+			const button = doc.createElement('button');
+			button.type = 'button';
+			button.addEventListener('click', () => {
+				for (const { input } of this.#boxes.values()) {
+					input.indeterminate = false;
+					input.checked = checked;
+				}
+			});
+			return button;
+		});
+		const sets = doc.createElement('div');
+		sets.className = 'shape-protection-sets';
+		sets.append(...this.#sets);
+		this.#note = doc.createElement('p');
+		this.protection.body.append(list, sets, this.#note);
+	}
+	get #t(): ShapeDesignTranslate {
+		return shapeDesignText(this.#locale);
+	}
+	open(kind: VisioShapeDesignKind): void {
+		const { state } = this.controller;
+		const shapes = shapeDesignTargets(state);
+		const page = state.document?.pages[state.pageIndex];
+		if (!page || !shapes.length) return;
+		this.#target = { generation: this.controller.documentGeneration, pageId: page.id, shapes };
+		const ribbon = this.root.querySelector('office-ui-ribbon');
+		this.#locale = ribbon ? ribbonLocale(ribbon) : 'en';
+		if (kind === 'name') this.#openName(shapes[0]!, state);
+		else this.#openProtection(shapes);
+	}
+	#label(dialog: ViewerDialog, heading: string): void {
+		dialog.dialog.setAttribute('heading', heading);
+		for (const [name, button] of dialog.buttons) button.setAttribute('label', this.#t(name));
+		dialog.busy(false);
+	}
+	#openName(shape: VisioShape, state: ViewerState): void {
+		const t = this.#t;
+		const master = state.document?.masters?.find((item) => item.id === shape.masterId);
+		this.#label(this.name, t('Shape Name'));
+		this.#facts.textContent = [
+			`${t('ID')}: ${shape.id}`,
+			...(master ? [`${t('Master')}: ${master.name.slice(0, 120)}`] : []),
+			`${t('Type')}: ${t(shape.kind)}`,
+		].join(' · ');
+		this.#nameLabel.textContent = t('Name');
+		this.#nameInput.value = currentName(shape);
+		this.name.show();
+		this.#nameInput.focus();
+		this.#nameInput.select();
+	}
+	#openProtection(shapes: readonly VisioShape[]): void {
+		const t = this.#t;
+		this.#label(this.protection, t('Protection'));
+		this.#boxes
+			.get('width')!
+			.input.closest('[role="group"]')!
+			.setAttribute('aria-label', t('Protect'));
+		for (const [lock, { caption, input }] of this.#boxes) {
+			caption.textContent = t(VISIO_LOCK_LABELS[lock]);
+			const set = shapes.filter((shape) => shape.locks?.[lock]).length;
+			input.checked = set === shapes.length;
+			input.indeterminate = set > 0 && set < shapes.length;
+		}
+		this.#sets[0]!.textContent = t('All');
+		this.#sets[1]!.textContent = t('None');
+		this.#note.textContent = t(
+			'From selection takes effect in Visio once Protect Document also covers shapes.',
+		);
+		this.protection.show();
+		this.#boxes.get('width')!.input.focus();
+	}
+	#edits({ pageId, shapes }: Target): VisioShapeDesignEdit[] {
+		if (this.name.open) {
+			const shape = shapes[0]!;
+			const name = this.#nameInput.value.trim();
+			return name === currentName(shape)
+				? []
+				: [{ type: 'set-shape-name', pageId, shapeId: shape.id, name }];
+		}
+		return shapes.flatMap((shape) => {
+			const changed = LOCKS.filter((lock) => {
+				const { input } = this.#boxes.get(lock)!;
+				return !input.indeterminate && input.checked !== !!shape.locks?.[lock];
+			}).map((lock) => [lock, this.#boxes.get(lock)!.input.checked] as const);
+			return changed.length
+				? [
+						{
+							type: 'set-shape-protection' as const,
+							pageId,
+							shapeId: shape.id,
+							locks: Object.fromEntries(changed),
+						},
+					]
+				: [];
+		});
+	}
+	async #apply(): Promise<void> {
+		const target = this.#target;
+		const dialog = this.name.open ? this.name : this.protection;
+		if (!target || !dialog.open || target.generation !== this.controller.documentGeneration) return;
+		if (this.controller.state.edit.busy) return;
+		const edits = this.#edits(target);
+		if (!edits.length) return this.close();
+		dialog.error.textContent = '';
+		try {
+			await this.controller.applyEdits(edits);
+			if (this.#target === target) this.close();
+			this.announce(
+				this.#t(edits[0]!.type === 'set-shape-name' ? 'Renamed the shape.' : 'Protection changed.'),
+			);
+		} catch (error) {
+			if (dialog.open && this.#target === target && !isEditCancellation(error))
+				dialog.error.textContent = this.#reason(editErrorMessage(error));
+		}
+	}
+	/** The writer's refusal, which names the ShapeSheet cell it is about. */
+	#reason(message: string): string {
+		const cell = /^Lock\w+(?= is )/.exec(message)?.[0];
+		return cell
+			? this.#t(`{cell}${message.slice(cell.length)}`, { cell })
+			: this.#t(translateRibbonText(this.#locale, message));
+	}
+	close(): void {
+		this.#target = undefined;
+		this.name.close();
+		this.protection.close();
+	}
+	/** Another drawing, or an edit made elsewhere, closes a dialog that no longer shows the shapes. */
+	render(state: ViewerState): void {
+		const dialog = [this.name, this.protection].find((item) => item.open);
+		if (!dialog) return;
+		if (
+			!canEditDiagram(state) ||
+			state.loading ||
+			this.#target?.generation !== this.controller.documentGeneration
+		)
+			this.close();
+		else dialog.busy(state.edit.busy);
+	}
+	dispose(): void {
+		this.close();
+		this.name.dialog.remove();
+		this.protection.dialog.remove();
+	}
+}
+
+/** What Visio calls a shape nobody named. */
+const currentName = (shape: VisioShape): string =>
+	shape.name === `Shape ${shape.id}` ? `Sheet.${shape.id}` : shape.name;

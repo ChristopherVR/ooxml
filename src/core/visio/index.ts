@@ -494,6 +494,13 @@ export type {
 } from './shape-sections-types';
 export type { VisioControlEdit } from './edit-control';
 export type { VisioSheetCellEdit } from './edit-sheet-cell';
+export {
+	VISIO_SHAPE_NAME_LIMIT,
+	type VisioShapeDesignEdit,
+	type VisioShapeNameEdit,
+	type VisioShapeProtectionEdit,
+} from './edit-shape-design';
+export type { VisioShapeLock } from './shape-locks';
 export type {
 	VisioShapeSheet,
 	VisioShapeSheetCell,

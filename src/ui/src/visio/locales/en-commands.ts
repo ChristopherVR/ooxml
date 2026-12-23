@@ -18,6 +18,8 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Shape': 'ShapeSheet of Shape',
 	'ShapeSheet of Page': 'ShapeSheet of Page',
 	'ShapeSheet of Document': 'ShapeSheet of Document',
+	'Shape Name': 'Shape Name',
+	Protection: 'Protection',
 	Ribbon: 'Ribbon',
 	Clipboard: 'Clipboard',
 	Paste: 'Paste',
