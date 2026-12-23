@@ -105,6 +105,7 @@ export function buildTextPlane(
 		mesh.textBlock.y - mesh.position.y,
 		mesh.textBlock.z - mesh.position.z,
 	);
+	plane.rotation.z = mesh.textBlock.rotation ?? 0;
 	group.add(plane);
 }
 

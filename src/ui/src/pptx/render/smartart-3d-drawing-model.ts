@@ -128,7 +128,8 @@ function buildTextBlock(
 	}
 	const placed = { x: rendered.textX, y: rendered.textY };
 	// A text frame of its own is on the canvas already, outside the shape's turn.
-	const center = drawingShapeTextFrame(shape).authored
+	const { authored } = drawingShapeTextFrame(shape);
+	const center = authored
 		? placed
 		: applyShapeTransform(
 				placed,
@@ -143,6 +144,9 @@ function buildTextBlock(
 		x: worldX(center.x),
 		y: worldY(center.y),
 		z,
+		// Clockwise degrees on the canvas are counter-clockwise radians in the y-up world.
+		...(authored &&
+			shape.textFrameRotation && { rotation: (-shape.textFrameRotation * Math.PI) / 180 }),
 		maxWidth: rendered.textWidth,
 		maxHeight: rendered.textHeight,
 		color: rendered.fontColor,

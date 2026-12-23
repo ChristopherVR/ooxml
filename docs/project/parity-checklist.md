@@ -2160,7 +2160,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Vertical Chevron List's literal spacer shrinks with its items in Office while Basic Chevron
       Process's does not; the engine tells them apart by the rule on the items' length, a reading
       of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer
-      list, can still give very small words. A turned label in a 3D SmartArt style is drawn upright.
+      list, can still give very small words.
 
 - [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's, are drawn by
       their style label (`src/core/diagram/engine/label-paint.ts`, built 2026-12-23, tests not run).

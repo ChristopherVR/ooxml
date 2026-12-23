@@ -123,6 +123,11 @@ export interface SmartArt3DTextBlock {
 	x: number;
 	y: number;
 	z: number;
+	/**
+	 * The label's own turn about the z axis in radians, counter-clockwise (y-up); absent: upright.
+	 * It is the label's turn on the canvas (`dsp:txXfrm`), not relative to its shape's.
+	 */
+	rotation?: number;
 	/** Available width/height for the block, in layout pixels. */
 	maxWidth: number;
 	maxHeight: number;

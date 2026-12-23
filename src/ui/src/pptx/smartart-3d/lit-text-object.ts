@@ -46,6 +46,7 @@ function textPlanes(
 		const plane = new three.Mesh(geometry, material);
 		// Text blocks carry world positions; the group sits at the mesh position.
 		plane.position.set(block.x - mesh.position.x, block.y - mesh.position.y, z - mesh.position.z);
+		plane.rotation.z = block.rotation ?? 0;
 		return plane;
 	});
 }

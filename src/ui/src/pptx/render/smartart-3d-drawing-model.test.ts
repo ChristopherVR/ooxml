@@ -117,6 +117,18 @@ describe('buildSmartArt3DDrawingModel', () => {
 		expect(model!.meshes[0].textBlock?.extrusion).toBeCloseTo(28000 / 9525, 6);
 	});
 
+	it("keeps a label's own turn, counter-clockwise in the y-up world", () => {
+		const block = (over: Partial<PptxSmartArtDrawingShape>) =>
+			buildSmartArt3DDrawingModel(dataWith([shape({ text: 'Side', rotation: 90, ...over })]))!
+				.meshes[0].textBlock!;
+		const frame = { textFrameX: 0, textFrameY: 0, textFrameWidth: 100, textFrameHeight: 50 };
+		expect(block({ ...frame, textFrameRotation: 270 }).rotation).toBeCloseTo(-1.5 * Math.PI, 6);
+		expect(block({ ...frame, textFrameRotation: 90 }).rotation).toBeCloseTo(-Math.PI / 2, 6);
+		// Upright words, and words without a frame of their own, as the 2D drawing has them.
+		expect(block(frame).rotation).toBeUndefined();
+		expect(block({ textFrameRotation: 90 }).rotation).toBeUndefined();
+	});
+
 	it('omits the text block when the shape has no text', () => {
 		const model = buildSmartArt3DDrawingModel(dataWith([shape()]));
 		expect(model!.meshes[0].textBlock).toBeUndefined();
