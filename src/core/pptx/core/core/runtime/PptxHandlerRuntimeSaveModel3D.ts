@@ -164,9 +164,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		relationshipId: string,
 		previewId?: string,
 	): XmlObject {
-		const scene = this.parser.parse(`<scene>${defaultModel3DSceneXml(previewId)}</scene>`) as {
-			scene: XmlObject;
-		};
+		const sceneXml = defaultModel3DSceneXml(previewId, el.scene?.transform?.meterPerModelUnit);
+		const scene = this.parser.parse(`<scene>${sceneXml}</scene>`) as { scene: XmlObject };
 		const model: XmlObject = {
 			'@_r:embed': relationshipId,
 			'am3d:spPr': this.buildModel3DShapeProperties(el),

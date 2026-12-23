@@ -29,7 +29,7 @@ it('saves native GLB and Office payloads with preview images, then keeps both af
 				...preview,
 				partName: 'word/media/model.png',
 				title: 'Model.glb',
-				payload: { kind: 'model3d', partName: modelPart },
+				payload: { kind: 'model3d', partName: modelPart, metersPerModelUnit: 20 },
 			},
 		},
 		{
@@ -51,6 +51,9 @@ it('saves native GLB and Office payloads with preview images, then keeps both af
 	]);
 	const inserted = await saveDocx(document, pending);
 	const reopened = await loadDocx(inserted);
+	expect(
+		await (await JSZip.loadAsync(inserted)).file('word/document.xml')?.async('string'),
+	).toContain('<am3d:meterPerModelUnit n="20000000" d="1000000"/>');
 	const runs = expectParagraph(reopened.model.blocks[0]).runs;
 	const model = must(runs[1]?.image);
 	const object = must(runs[2]?.image);

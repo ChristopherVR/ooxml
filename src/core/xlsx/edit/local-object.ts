@@ -13,7 +13,10 @@ interface LocalObjectInputs {
 }
 
 export type LocalObjectInsertion = LocalObjectInputs &
-	({ kind: 'model3d' } | { kind: 'object'; format: EmbeddableOfficePackage });
+	(
+		| { kind: 'model3d'; metersPerModelUnit?: number }
+		| { kind: 'object'; format: EmbeddableOfficePackage }
+	);
 
 /** Inserts a fully local GLB or an embedded Office document as one undoable drawing edit. */
 export function insertLocalObject(
@@ -50,7 +53,13 @@ export function insertLocalObject(
 	};
 	const object: Model3DObject | EmbeddedDocumentObject = format
 		? { ...common, kind: 'embeddedObject', progId: format.progId, contentType: format.mime }
-		: { ...common, kind: 'model3d' };
+		: {
+				...common,
+				kind: 'model3d',
+				...(input.kind === 'model3d' && input.metersPerModelUnit !== undefined
+					? { metersPerModelUnit: input.metersPerModelUnit }
+					: {}),
+			};
 	return ctx.run(
 		kind === 'model3d' ? 'Insert 3D model' : 'Insert Object',
 		'annotations',

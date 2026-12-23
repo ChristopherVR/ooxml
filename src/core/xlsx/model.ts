@@ -787,6 +787,8 @@ interface LocalAssetDrawing {
 
 export interface Model3DObject extends LocalAssetDrawing {
 	kind: 'model3d';
+	/** Fits a new model to the default camera; an opened one keeps the scene in `sourceXml`. */
+	metersPerModelUnit?: number;
 }
 
 export interface EmbeddedDocumentObject extends LocalAssetDrawing {

@@ -24,6 +24,7 @@ async function saveSdkModel(): Promise<Uint8Array> {
 		modelMimeType: 'model/gltf-binary',
 		posterImage: PNG_DATA,
 		altText: '3D product model',
+		scene: { transform: { meterPerModelUnit: 20 }, lights: [] },
 	} satisfies Model3DPptxElement);
 	data.slides.push(slide);
 	return handler.save(data.slides);
@@ -41,6 +42,7 @@ describe('3D model package integration', () => {
 		expect(slideXml).toContain('<p:graphicFrame>');
 		expect(slideXml).toContain('<am3d:model3d r:embed="');
 		expect(slideXml).toContain('<am3d:spPr>');
+		expect(slideXml).toMatch(/<am3d:meterPerModelUnit n="20000000" d="1000000"/u);
 		expect(slideXml).toContain('<am3d:blip r:embed="');
 		expect(slideXml).toContain('<mc:Fallback><p:pic>');
 		expect(rels).toContain(
@@ -72,6 +74,7 @@ describe('3D model package integration', () => {
 			modelMimeType: 'model/gltf-binary',
 		});
 		expect(model?.modelData).toMatch(/^data:model\/gltf-binary;base64,/u);
+		expect(model?.scene?.transform?.meterPerModelUnit).toBe(20);
 		expect(model?.imagePath).toMatch(/\.png$/u);
 		expect(model?.imageData).toBeTruthy();
 	});

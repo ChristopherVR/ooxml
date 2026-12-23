@@ -62,7 +62,7 @@ export function buildModel3dMetroInput(
 		`<p:xfrm><a:off x="${Math.round(rect.x)}" y="${Math.round(rect.y)}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm>` +
 		`<a:graphic><a:graphicData uri="${MODEL3D_URI}"><am3d:model3d r:embed="rId1">` +
 		`<am3d:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
-		`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></am3d:spPr>${defaultModel3DSceneXml(posterExt ? 'rId2' : undefined)}</am3d:model3d></a:graphicData></a:graphic></p:E2oFrame>`;
+		`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></am3d:spPr>${defaultModel3DSceneXml(posterExt ? 'rId2' : undefined, element.scene?.transform?.meterPerModelUnit)}</am3d:model3d></a:graphicData></a:graphic></p:E2oFrame>`;
 	const parts = new Map<string, Uint8Array>([['drs/media/model3d1.glb', glb]]);
 	const contentTypes = new Map<string, string>([['drs/media/model3d1.glb', 'model/gltf-binary']]);
 	const rootRels = [

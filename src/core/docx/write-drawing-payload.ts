@@ -24,6 +24,7 @@ export function model3dAlternateContent(
 	modelId: string,
 	previewId: string,
 	image: InlineImage,
+	metersPerModelUnit?: number,
 ): XmlElement {
 	const nativeDrawing = importElement(doc, fallbackDrawing);
 	const graphicData = nativeDrawing.getElementsByTagNameNS(NS.a, 'graphicData')[0];
@@ -34,7 +35,7 @@ export function model3dAlternateContent(
 		`<am3d:model3d xmlns:am3d="${MODEL3D_URI}" xmlns:a="${NS.a}" xmlns:r="${REL_NS}" r:embed="${modelId}">` +
 			`<am3d:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
 			'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></am3d:spPr>' +
-			defaultModel3DSceneXml(previewId) +
+			defaultModel3DSceneXml(previewId, metersPerModelUnit) +
 			'</am3d:model3d>',
 	).documentElement;
 	if (!model) throw new Error('Expected a 3D model element');

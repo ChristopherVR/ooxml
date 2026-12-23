@@ -107,7 +107,7 @@ export function model3DFrame(
 		'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
 		`<a:graphic><a:graphicData uri="${MODEL3D_URI}"><am3d:model3d r:embed="${modelId}">` +
 		`<am3d:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${Math.round(extent.cx)}" cy="${Math.round(extent.cy)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></am3d:spPr>` +
-		defaultModel3DSceneXml(previewId) +
+		defaultModel3DSceneXml(previewId, model.metersPerModelUnit) +
 		`</am3d:model3d></a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice><mc:Fallback>${picture}</mc:Fallback></mc:AlternateContent>`
 	);
 }

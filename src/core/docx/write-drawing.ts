@@ -340,6 +340,7 @@ function writeImageRun(
 						payloadId,
 						previewId,
 						image,
+						payload.metersPerModelUnit,
 					)
 				: officePackageDrawing(doc, image, payload.progId, payloadId, previewId, id),
 		);

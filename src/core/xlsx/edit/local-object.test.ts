@@ -39,6 +39,7 @@ describe('local worksheet objects', () => {
 		session.insertLocalObject(0, {
 			kind: 'model3d',
 			name: 'Model.glb',
+			metersPerModelUnit: 20,
 			bytes: model,
 			preview,
 			anchor: modelAnchor,
@@ -58,7 +59,9 @@ describe('local worksheet objects', () => {
 		const zip = await openZip(saved, { label: 'Workbook' });
 		const contentTypes = await zip.file('[Content_Types].xml')?.async('string');
 		expect(contentTypes).toContain('model/gltf.binary');
-		expect(await zip.file('xl/drawings/drawing1.xml')?.async('string')).toContain('<am3d:model3d');
+		const drawing = await zip.file('xl/drawings/drawing1.xml')?.async('string');
+		expect(drawing).toContain('<am3d:model3d');
+		expect(drawing).toContain('<am3d:meterPerModelUnit n="20000000" d="1000000"/>');
 		expect(await zip.file('xl/worksheets/sheet1.xml')?.async('string')).toContain(
 			'progId="Excel.Sheet.12"',
 		);

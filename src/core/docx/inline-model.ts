@@ -10,7 +10,12 @@ import type { Block } from './model';
 
 /** Native payload kept alongside the preview without exposing model or application bytes as a picture. */
 export type InlineDrawingPayload =
-	| { kind: 'model3d'; partName: string }
+	| {
+			kind: 'model3d';
+			partName: string;
+			/** Fits a new model to the default camera; an opened one keeps the scene of its source. */
+			metersPerModelUnit?: number;
+	  }
 	| { kind: 'officePackage'; partName: string; progId: string };
 
 /**

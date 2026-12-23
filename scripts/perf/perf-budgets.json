@@ -29,6 +29,7 @@
 		"package/ooxml-core/docx/shared-lists": 10240,
 		"package/ooxml-core/docx/ui": 398336,
 		"package/ooxml-core/drawingml": 98304,
+		"package/ooxml-core/drawingml/model-import": 27648,
 		"package/ooxml-core/drawingml/picture-look": 13312,
 		"package/ooxml-core/drawingml/text-warp": 10240,
 		"package/ooxml-core/drawingml/word-art-edit": 9216,
