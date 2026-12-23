@@ -2537,8 +2537,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Number pictures of legacy form fields read `x`, `+` and `-` (ECMA-376 Part 1,
       17.16.4.2), in the editor and in `fillFormFields`: `x` drops the digits to its left or rounds
       to its place, `+` and `-` say where the sign goes. As before, a place without a digit takes no
-      space, and a 0 right of an `x` in the number stays (`x##` gives `005` for 1005); neither is
-      measured in Word. Evidence: `src/core/docx/form-fill-values.test.ts`.
+      space, a 0 right of an `x` in the number stays (`x##` gives `005` for 1005), and an `x` in a
+      word (`Tax 0.00`) is text; none of this is measured in Word. Evidence: `src/core/docx/form-fill-values.test.ts`.
 
 - [x] **P2** Calculations that `fillFormFields` brings up to date read a bookmark inside one
       paragraph of the body, a header or a footer, also beside text that the same call fills in, a

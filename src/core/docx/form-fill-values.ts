@@ -64,12 +64,13 @@ export function formNumber(text: string, picture = '', locale?: string): number 
 }
 
 const QUOTED = /'([^']*)'|"([^"]*)"/gu;
+/** An `x` in a word (`Tax 0.00`) and not beside a place of the number. */
+const WORD_X = /(?<=[a-wyz])x(?![#0.,x])|(?<![#0.,x])x(?=[a-wyz])/giu;
 const HIDDEN = 0xe000;
-/** Moves the `x`, `+` and `-` of quoted text out of the way of those that mean something. */
-const hideQuoted = (section: string) =>
-	section.replace(QUOTED, (text) =>
-		text.replace(/[xX+-]/gu, (mark) => String.fromCharCode(mark.charCodeAt(0) + HIDDEN)),
-	);
+const hide = (text: string) =>
+	text.replace(/[xX+-]/gu, (mark) => String.fromCharCode(mark.charCodeAt(0) + HIDDEN));
+/** Moves the `x`, `+` and `-` of text out of the way of those that mean something. */
+const hideText = (section: string) => section.replace(QUOTED, hide).replace(WORD_X, hide);
 
 /** The text around a picture's number, with its sign where the picture has `+` or `-`. */
 const literalText = (text: string, value: number) =>
@@ -96,7 +97,7 @@ export function formatNumber(value: number, picture: string, locale?: string): s
 		return section.slice(1, -1);
 	const comma = commaDecimal(section, locale);
 	const match = /^([^#0,.%xX]*)([#0,.xX]+)(%?)([^#0,.%xX]*)$/u.exec(
-		hideQuoted(comma ? swapSeparators(section) : section),
+		hideText(comma ? swapSeparators(section) : section),
 	);
 	if (!match) return undefined;
 	const [, prefix = '', places = '', percent = '', suffix = ''] = match;
@@ -117,6 +118,8 @@ export function formatNumber(value: number, picture: string, locale?: string): s
 	integer = integer.padStart(whole.match(/0/gu)?.length ?? 0, '0');
 	if (whole.includes(',')) integer = integer.replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
 	const amount = decimals ? `${integer}.${decimals}` : integer;
+	// `.#` has no place for a zero: nothing would be left of the number.
+	if (!amount) return undefined;
 	const sign = value < 0 && !own && !/[+-]/u.test(prefix + suffix) ? '-' : '';
 	return (
 		literalText(prefix, value) +

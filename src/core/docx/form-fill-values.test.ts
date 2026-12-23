@@ -53,6 +53,9 @@ describe('number pictures (ECMA-376 Part 1, 17.16.4.2)', () => {
 		['$#,##0.00;-$#,##0.00', -1234.5, '-$1,234.50'],
 		["'x-ray + '0", 3, 'x-ray + 3'],
 		['#,##0.00', 1.5, '1.50'],
+		// An x in a word is text, as it was before x had a meaning.
+		['Tax 0.00', 5, 'Tax 5.00'],
+		['0.0xEUR', 5, '5.00EUR'],
 	])('writes %s for %d', (picture, value, shown) => {
 		expect(formatNumber(value, picture, 'en-US')).toBe(shown);
 	});
@@ -64,6 +67,8 @@ describe('number pictures (ECMA-376 Part 1, 17.16.4.2)', () => {
 	it('leaves a picture whose meaning is not known', () => {
 		for (const picture of ['0-0', '0.x0', '0.#x', '+', '0.0.0'])
 			expect(formatNumber(5, picture), picture).toBeUndefined();
+		// Nothing would be left of the zero.
+		expect(formatNumber(0, '.##')).toBeUndefined();
 	});
 
 	it('reads its own signs again', () => {
