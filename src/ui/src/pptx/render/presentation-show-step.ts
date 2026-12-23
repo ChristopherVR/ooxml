@@ -8,6 +8,7 @@ import {
 	nextShowSlideIndex,
 	previousShowSlideIndex,
 } from './presentation-show-order';
+import type { ShowSlideArrival } from './show-auto-advance';
 import type { ZoomExcursion } from './zoom-return-navigation';
 import {
 	buildZoomTransitionOverride,
@@ -68,6 +69,8 @@ export type ShowForwardStep =
 	| { kind: 'exit' }
 	/** Nothing to do (a build was revealed, a click was gated, or there is no slide). */
 	| { kind: 'stay' }
+	/** Stay: slide `index` has not parsed yet. A timed advance goes on once it has (`showSlideArrival`). */
+	| { kind: 'wait'; index: number }
 	/** Raise the black end-of-show screen. */
 	| { kind: 'end-screen' }
 	/** A returning sub-show ran off its end and `returnFromSubShow` resumed its origin. */
@@ -114,18 +117,26 @@ export function resolveShowForward(input: ShowForwardInput): ShowForwardStep {
 			return { kind: 'resumed' };
 		}
 		if (input.loop) {
-			const first = firstShowSlideIndex(order);
-			return first === undefined || first === current
-				? { kind: 'stay' }
-				: { kind: 'go', index: first };
+			return goOrWait(firstShowSlideIndex(order), input);
 		}
 		return input.endWithBlackSlide ? { kind: 'end-screen' } : { kind: 'exit' };
 	}
-	const next = nextShowSlideIndex(current, order);
-	if (next !== undefined && isPendingSlide(input.slides?.[next])) {
+	return goOrWait(nextShowSlideIndex(current, order), input);
+}
+
+function goOrWait(index: number | undefined, input: ShowForwardInput): ShowForwardStep {
+	if (index === undefined || index === input.currentIndex) {
 		return { kind: 'stay' };
 	}
-	return next === undefined || next === current ? { kind: 'stay' } : { kind: 'go', index: next };
+	return isPendingSlide(input.slides?.[index]) ? { kind: 'wait', index } : { kind: 'go', index };
+}
+
+/** For a `wait` step: whether its slide can be shown by now. `slides` reads the deck of the moment. */
+export function showSlideArrival(
+	slides: () => readonly PptxSlide[],
+	index: number,
+): ShowSlideArrival {
+	return () => !isPendingSlide(slides()[index]);
 }
 
 /** What a backward input needs to know about the running show. */

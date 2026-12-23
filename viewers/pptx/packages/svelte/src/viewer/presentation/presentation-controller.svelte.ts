@@ -13,9 +13,10 @@ import {
 	resolveShowForward,
 	resolveShowSlideIndexes,
 	showAutoAdvanceState,
-	toggleShowAutoAdvance,
+	showSlideArrival,
 	stopAllPersistentAudio,
 	stopDeckSound,
+	toggleShowAutoAdvance,
 } from 'ooxml-ui/pptx';
 import type {
 	AuthoredSlideRange,
@@ -23,6 +24,7 @@ import type {
 	RunProgramNotice,
 	ShowAutoAdvanceContext,
 	ShowAutoAdvanceState,
+	ShowSlideArrival,
 	ZoomExcursion,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
@@ -405,8 +407,10 @@ export class PresentationController {
 	 * but once they are exhausted it advances the slide only when the current
 	 * slide's transition allows it (advanceOnClick !== false). Keyboard and the
 	 * on-screen next button pass `fromClick = false` and are never gated.
+	 *
+	 * Answers with the arrival of the next slide when it has not parsed yet, for the timed advance.
 	 */
-	advance(fromClick = false): void {
+	advance(fromClick = false): ShowSlideArrival | undefined {
 		// The shared show step decides (end screen, builds, click gate, Zoom
 		// return, end of show, show order); this performs its answer.
 		const step = resolveShowForward({
@@ -426,19 +430,21 @@ export class PresentationController {
 			case 'exit':
 				this.#endOfShow = false;
 				this.#deps.exit?.();
-				return;
+				return undefined;
 			case 'end-screen':
 				this.#endOfShow = true;
-				return;
+				return undefined;
 			case 'go':
 				if (step.zoomReturn) {
 					this.#zoomExcursion = step.zoomReturn.excursion;
 					this.#pendingTransitionOverride = step.zoomReturn.transitionOverride;
 				}
 				this.#deps.navigate(step.index);
-				break;
+				return undefined;
+			case 'wait':
+				return showSlideArrival(() => this.#deps.getSlides(), step.index);
 			default:
-				break;
+				return undefined;
 		}
 	}
 

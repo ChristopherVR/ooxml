@@ -24,6 +24,7 @@ import type {
 import { applyThemeToData, reResolveElementColors, reResolveElementFonts } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import type { EditorOps } from './editor-operations';
 import { applyThemePartInPlace } from './editor-theme-by-path';
 import { storeHistoryTheme } from './editor-theme-history';
@@ -206,9 +207,7 @@ export function createDeckActions(deps: DeckActionsDeps): DeckActions {
 			if (!state.editable || !state.slides[state.currentSlide]) {
 				return;
 			}
-			ops.pushHistory();
-			store.set({ slides: updateSlide(state.slides, state.currentSlide, patch) });
-			ops.commitChange();
+			commitSlidePatch(deps, { slides: updateSlide(state.slides, state.currentSlide, patch) });
 		},
 
 		setTemplateBackground(path, backgroundColor) {

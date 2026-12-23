@@ -1012,10 +1012,13 @@ export class EditorStateService {
 		const sourceClones = cloneElementsForPaste(elements, { intoTemplate });
 		// A picture is rasterized from the mounted clone by the caller.
 		const additions = sourceClones.map((clone) => applyPasteSpecialFormat(clone, format));
-		this.commit(this.t('pptx.undoAction.paste'), slideIndex, (elements) => [
+		const landed = this.commit(this.t('pptx.undoAction.paste'), slideIndex, (elements) => [
 			...elements,
 			...additions,
 		]);
+		if (!landed) {
+			return [];
+		}
 		const entries = sourceClones.map((sourceClone, i) => ({ id: additions[i].id, sourceClone }));
 		if (isShown) {
 			this.selectedIds.set(additions.map((el) => el.id));
@@ -1066,12 +1069,14 @@ export class EditorStateService {
 			return;
 		}
 		const withId: PptxElement = { ...element, id: element.id || this.newId() };
-		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.insert'));
-		this.slides.set(
-			slides.map((slide, i) =>
-				i === slideIndex ? { ...slide, elements: [...slide.elements, withId] } : slide,
-			),
+		const next = slides.map((slide, i) =>
+			i === slideIndex ? { ...slide, elements: [...slide.elements, withId] } : slide,
 		);
+		if (this.refused(next)) {
+			return;
+		}
+		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.insert'));
+		this.slides.set(next);
 		this.selectedIds.set([withId.id]);
 		this.dirty.set(true);
 		return withId.id;
@@ -1153,8 +1158,12 @@ export class EditorStateService {
 		if (currentSlides[index]?.id !== target.id) {
 			return;
 		}
+		const next = currentSlides.map((slide, i) => (i === index ? updated : slide));
+		if (this.refused(next)) {
+			return;
+		}
 		this.history.record(this.captureSnapshot(), this.t('pptx.master.layout'));
-		this.slides.set(currentSlides.map((slide, i) => (i === index ? updated : slide)));
+		this.slides.set(next);
 		this.templateElementsBySlideId.set({
 			...this.templateElementsBySlideId(),
 			[updated.id]: templateElements,
@@ -1282,31 +1291,36 @@ export class EditorStateService {
 		);
 	}
 
+	/** Answers false when nothing was written: no such slide, or one that has not parsed yet. */
 	private commit(
 		label: string,
 		slideIndex: number,
 		mutate: (elements: readonly PptxElement[]) => PptxElement[],
-	): void {
+	): boolean {
 		const slides = this.slides();
 		const target = slides[slideIndex];
 		if (!target) {
-			return;
+			return false;
 		}
-		// Record the pre-mutation snapshot, then apply. The mutation runs over the
-		// COMBINED list (template elements ahead of the slide's own), then the
+		// The mutation runs over the COMBINED list (template elements ahead of the slide's own), then the
 		// result is re-partitioned by id prefix back into the two stores. This
 		// routes every element-update operation (move/resize/edit/delete/duplicate/
 		// z-order) to the correct store, even for a mixed selection, without each
 		// caller having to branch on template vs. normal ids.
-		this.history.record(this.captureSnapshot(), label);
 		const combined = mutate([...this.templatesForSlide(target.id), ...target.elements]);
 		const nextTemplates = combined.filter((el) => isTemplateElement(el));
 		const nextNormal = combined.filter((el) => !isTemplateElement(el));
-		this.slides.set(
-			slides.map((slide, i) => (i === slideIndex ? { ...slide, elements: nextNormal } : slide)),
+		const next = slides.map((slide, i) =>
+			i === slideIndex ? { ...slide, elements: nextNormal } : slide,
 		);
+		if (this.refused(next)) {
+			return false;
+		}
+		this.history.record(this.captureSnapshot(), label);
+		this.slides.set(next);
 		this.writeTemplatesForSlide(target.id, nextTemplates);
 		this.dirty.set(true);
+		return true;
 	}
 
 	private newId(): string {

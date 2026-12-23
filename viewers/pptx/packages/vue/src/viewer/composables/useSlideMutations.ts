@@ -1,9 +1,4 @@
-import {
-	applyMotionPathPreset,
-	mergeSlidePatch,
-	notesSlideIndex,
-	pendingSlidesIntact,
-} from 'ooxml-ui/pptx';
+import { applyMotionPathPreset, mergeSlidePatch, notesSlideIndex } from 'ooxml-ui/pptx';
 import type { AnimationApplyGroup } from 'ooxml-ui/pptx';
 import type {
 	PptxAnimationPreset,
@@ -15,6 +10,7 @@ import type {
 } from 'pptx-viewer-core';
 import type { ComputedRef, Ref } from 'vue';
 
+import { commitSlides } from './commit-slides';
 import { applyAnimationPreset, removeElementAnimation } from './element-animation';
 
 export interface UseSlideMutationsInput {
@@ -36,15 +32,7 @@ export interface UseSlideMutationsInput {
 export function useSlideMutations(input: UseSlideMutationsInput) {
 	const { slides, activeSlideIndex, activeSlide, pushHistory, selectedElements } = input;
 
-	/** One undo step, unless `next` reached a slide that has not parsed yet: that write is refused. */
-	function commit(next: PptxSlide[]): boolean {
-		const lands = pendingSlidesIntact(next);
-		if (lands) {
-			pushHistory();
-		}
-		slides.value = next;
-		return lands;
-	}
+	const commit = (next: PptxSlide[]): boolean => commitSlides(slides, next, pushHistory);
 
 	function onNotesUpdate(notes: string, segments?: TextSegment[], target?: number | string): void {
 		const index = notesSlideIndex(slides.value, target, activeSlideIndex.value);
@@ -72,10 +60,9 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 		if (!slide) {
 			return;
 		}
-		pushHistory();
 		const nextSlides = slides.value.slice();
 		nextSlides[index] = { ...slide, notesShapes };
-		slides.value = nextSlides;
+		commit(nextSlides);
 	}
 
 	/** Toggle the hidden flag on the slide at `index` (from the rail context menu). */

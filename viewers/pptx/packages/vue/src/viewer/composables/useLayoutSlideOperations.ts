@@ -3,6 +3,7 @@ import { createEditorId } from 'pptx-viewer-core';
 import type { PptxHandler, PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
 import type { Ref, ShallowRef } from 'vue';
 
+import { commitSlides } from './commit-slides';
 import type { TemplateElementMap } from './template-editing';
 
 interface Input {
@@ -41,10 +42,11 @@ export function useLayoutSlideOperations(input: Input) {
 		if (slides.value[index]?.id !== target.id) {
 			return;
 		}
-		pushHistory();
 		const next = slides.value.slice();
 		next[index] = updated;
-		slides.value = next;
+		if (!commitSlides(slides, next, pushHistory)) {
+			return;
+		}
 		if (templateElementsBySlideId) {
 			templateElementsBySlideId.value = {
 				...templateElementsBySlideId.value,

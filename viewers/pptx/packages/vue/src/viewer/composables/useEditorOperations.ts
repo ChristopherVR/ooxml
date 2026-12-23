@@ -13,6 +13,7 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { computed, ref } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
+import { commitSlides } from './commit-slides';
 import type { TemplateElementMap } from './template-editing';
 import { setTemplateElements } from './template-editing';
 
@@ -144,18 +145,16 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 	const commitElements = (
 		mapElements: (elements: PptxElement[]) => PptxElement[],
 		record = true,
-	): void => {
+	): boolean => {
 		const index = activeSlideIndex.value;
 		const slide = slides.value[index];
 		if (!slide) {
-			return;
+			return false;
 		}
-		if (record) {
-			pushHistory();
-		}
-		slides.value = slides.value.map((s, i) =>
+		const next = slides.value.map((s, i) =>
 			i === index ? { ...cloneSlide(s), elements: mapElements(s.elements) } : s,
 		);
+		return commitSlides(slides, next, record ? pushHistory : () => undefined);
 	};
 
 	const templateMap = input.templateElementsBySlideId;
@@ -231,8 +230,9 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	const addElement = (element: PptxElement): void => {
 		const cloned = cloneElement(element);
-		commitElements((elements) => [...elements, cloned]);
-		selectedElementIds.value = [cloned.id];
+		if (commitElements((elements) => [...elements, cloned])) {
+			selectedElementIds.value = [cloned.id];
+		}
 	};
 
 	const mergeInto =

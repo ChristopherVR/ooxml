@@ -2,7 +2,11 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import { pendingSlide } from './controller/progressive-deck-controller';
-import { resolveShowBackward, resolveShowForward } from './presentation-show-step';
+import {
+	resolveShowBackward,
+	resolveShowForward,
+	showSlideArrival,
+} from './presentation-show-step';
 import type { ShowForwardInput } from './presentation-show-step';
 
 const slide = (advanceOnClick?: boolean): PptxSlide =>
@@ -34,10 +38,29 @@ describe('resolveShowForward', () => {
 	});
 
 	it('waits in front of a slide that has not parsed yet', () => {
-		const slides = [slide(), slide(), slide(), pendingSlide(3), slide()];
-		expect(forward({ slides })).toStrictEqual({ kind: 'stay' });
-		slides[3] = slide();
+		let slides = [slide(), slide(), slide(), pendingSlide(3), slide()];
+		expect(forward({ slides })).toStrictEqual({ kind: 'wait', index: 3 });
+		const arrived = showSlideArrival(() => slides, 3);
+		expect(arrived()).toBeFalsy();
+		slides = [slide(), slide(), slide(), slide(), slide()];
+		expect(arrived()).toBeTruthy();
 		expect(forward({ slides })).toStrictEqual({ kind: 'go', index: 3 });
+	});
+
+	it('waits in front of the first slide of a looping show too', () => {
+		const slides = [pendingSlide(0), slide(), slide(), slide(), slide()];
+		const last = { currentIndex: 4, loop: true };
+		expect(forward({ ...last, slides })).toStrictEqual({ kind: 'wait', index: 0 });
+		slides[0] = slide();
+		expect(forward({ ...last, slides })).toStrictEqual({
+			kind: 'go',
+			index: 0,
+		});
+	});
+
+	it('reveals the builds of the slide on screen while the next one parses', () => {
+		const slides = [slide(), slide(), slide(), pendingSlide(3), slide()];
+		expect(forward({ slides, advanceBuild: () => true })).toStrictEqual({ kind: 'stay' });
 	});
 
 	it('reveals a remaining build before changing slide', () => {

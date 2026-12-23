@@ -97,6 +97,61 @@ describe('the clock of a timed show', () => {
 		expect(advance).not.toHaveBeenCalled();
 	});
 
+	/** A timed show whose next slide arrives when `arrive` is called. */
+	const startWaiting = () => {
+		let there = false;
+		const steps: string[] = [];
+		const timer = new ShowAutoAdvanceTimer(() => {
+			steps.push(there ? 'go' : 'wait');
+			return there ? undefined : () => there;
+		});
+		timer.schedule(1000);
+		const arrive = () => {
+			there = true;
+		};
+		return { timer, steps, arrive };
+	};
+
+	it('goes on by itself when the slide it waits for has arrived, after its delay only once', () => {
+		const { steps, arrive } = startWaiting();
+		vi.advanceTimersByTime(60_000);
+		expect(steps).toStrictEqual(['wait']);
+		arrive();
+		vi.advanceTimersByTime(250);
+		expect(steps).toStrictEqual(['wait', 'go']);
+		vi.advanceTimersByTime(60_000);
+		expect(steps).toHaveLength(2);
+	});
+
+	it('does not go on while paused, hidden, or after the presenter left the slide', () => {
+		const paused = startWaiting();
+		vi.advanceTimersByTime(1000);
+		paused.timer.setPaused(true);
+		paused.arrive();
+		vi.advanceTimersByTime(60_000);
+		expect(paused.steps).toStrictEqual(['wait']);
+		paused.timer.setPaused(false);
+		vi.advanceTimersByTime(250);
+		expect(paused.steps).toStrictEqual(['wait', 'go']);
+
+		const hidden = startWaiting();
+		vi.advanceTimersByTime(1000);
+		hidden.timer.cancel();
+		hidden.arrive();
+		vi.advanceTimersByTime(60_000);
+		expect(hidden.steps).toStrictEqual(['wait']);
+		hidden.timer.rearm(1000);
+		vi.advanceTimersByTime(1000);
+		expect(hidden.steps).toStrictEqual(['wait', 'go']);
+
+		const left = startWaiting();
+		vi.advanceTimersByTime(1000);
+		left.timer.schedule(undefined);
+		left.arrive();
+		vi.advanceTimersByTime(60_000);
+		expect(left.steps).toStrictEqual(['wait']);
+	});
+
 	it('restarts the delay when a hidden tab returns, but leaves a paused show paused', () => {
 		const { advance, timer } = start(1000);
 		vi.advanceTimersByTime(900);

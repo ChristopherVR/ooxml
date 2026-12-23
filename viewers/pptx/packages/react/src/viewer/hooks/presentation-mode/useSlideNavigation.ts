@@ -1,7 +1,12 @@
-import { resolveAutoAdvanceDelayMs, resolveShowBackward, resolveShowForward } from 'ooxml-ui/pptx';
-import type { ShowAutoAdvanceTimer, ZoomExcursion } from 'ooxml-ui/pptx';
+import {
+	resolveAutoAdvanceDelayMs,
+	resolveShowBackward,
+	resolveShowForward,
+	showSlideArrival,
+} from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceTimer, ShowSlideArrival, ZoomExcursion } from 'ooxml-ui/pptx';
 import type { PptxAction, PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 
 import type { ViewerMode } from '../../types';
 import { handlePresentationActionImpl } from './presentation-actions';
@@ -71,7 +76,11 @@ export interface UseSlideNavigationInput {
 }
 
 export interface UseSlideNavigationResult {
-	movePresentationSlide: (direction: 1 | -1, trigger?: SlideAdvanceTrigger) => void;
+	/** Answers with the arrival of the next slide when it has not parsed yet, for the timed advance. */
+	movePresentationSlide: (
+		direction: 1 | -1,
+		trigger?: SlideAdvanceTrigger,
+	) => ShowSlideArrival | undefined;
 	navigateToSlide: (slideIndex: number, transitionOverride?: PptxSlideTransition) => void;
 	/** `elementId` is the clicked element, for the verbs that act on it (`playMedia`, `oleVerb`). */
 	handlePresentationAction: (action: PptxAction, elementId?: string) => void;
@@ -114,6 +123,8 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 		onRunProgram,
 		zoomExcursionRef,
 	} = input;
+	const slidesRef = useRef(slides);
+	slidesRef.current = slides;
 
 	// -----------------------------------------------------------------------
 	// Auto-advance scheduling (the caller binds what a tick does)
@@ -135,7 +146,10 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 	// -----------------------------------------------------------------------
 
 	const movePresentationSlide = useCallback(
-		(direction: 1 | -1, trigger: SlideAdvanceTrigger = 'explicit') => {
+		(
+			direction: 1 | -1,
+			trigger: SlideAdvanceTrigger = 'explicit',
+		): ShowSlideArrival | undefined => {
 			// The show order (custom-show membership minus hidden slides) is resolved
 			// upstream. The end screen and the replay of a slide entered backward
 			// are handled by `usePresentationMode` before this runs.
@@ -177,7 +191,7 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 					// Stepping back onto a slide shows it with its builds already played.
 					transitionTo(step.index, { reverse: true, seedCompleted: true });
 				}
-				return;
+				return undefined;
 			}
 
 			// The shared show step: builds first, then the click-advance gate
@@ -201,13 +215,16 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 						scheduleAutoAdvanceForSlide,
 						transitionOverride: step.zoomReturn.transitionOverride,
 					});
-					return;
+					return undefined;
 				}
 				transitionTo(step.index);
-				return;
+				return undefined;
+			}
+			if (step.kind === 'wait') {
+				return showSlideArrival(() => slidesRef.current, step.index);
 			}
 			if (step.kind !== 'end-screen' && step.kind !== 'exit') {
-				return;
+				return undefined;
 			}
 			// Past the last slide. Rehearsal ends with its summary.
 			if (rehearsing) {
@@ -222,11 +239,12 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 					/* ignore */
 				}
 				onSetMode('edit');
-				return;
+				return undefined;
 			}
 			// The presentation hook decides: a returning custom show, the black
 			// end-of-show slide, or exit. Without it, the show stays on its last slide.
 			onAdvancePastLastSlide?.();
+			return undefined;
 		},
 		[
 			clearPresentationTimers,

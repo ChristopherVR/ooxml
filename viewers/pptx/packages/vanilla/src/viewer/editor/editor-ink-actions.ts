@@ -7,6 +7,7 @@ import {
 } from 'ooxml-ui/pptx';
 
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import type { EditorOps } from './editor-operations';
 
 /**
@@ -56,12 +57,10 @@ export function createInkActions(deps: InkActionsDeps): InkActions {
 			if (!ink) {
 				return;
 			}
-			ops.pushHistory();
-			store.set({
+			commitSlidePatch(deps, {
 				slides: appendElementOnSlide(state.slides, state.currentSlide, ink),
 				selectedElementId: ink.id,
 			});
-			ops.commitChange();
 		},
 
 		eraseInkElement(id) {

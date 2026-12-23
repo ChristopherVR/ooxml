@@ -4,8 +4,9 @@ import {
 	buildZoomTransitionOverride,
 	resolveShowBackward,
 	resolveShowForward,
+	showSlideArrival,
 } from 'ooxml-ui/pptx';
-import type { ZoomExcursion, ZoomNavigationTarget } from 'ooxml-ui/pptx';
+import type { ShowSlideArrival, ZoomExcursion, ZoomNavigationTarget } from 'ooxml-ui/pptx';
 /**
  * usePresentationNavigation: where a slideshow advance actually lands.
  *
@@ -75,7 +76,7 @@ export interface UsePresentationNavigationResult {
 	 * and slide-zoom tiles link to whatever slide they name.
 	 */
 	goTo: (index: number) => void;
-	next: () => void;
+	next: () => ShowSlideArrival | undefined;
 	prev: () => void;
 	/**
 	 * Click/tap/swipe advance. Like `next()` it first steps the current slide's
@@ -148,9 +149,10 @@ export function usePresentationNavigation(
 	 * show, a remaining build is revealed, a click past the last build is gated
 	 * by the slide's transition, a Zoom excursion returns to its zoom slide, and
 	 * past the show's end a returning sub-show resumes, a looping show wraps,
-	 * the black end screen rises or the show ends.
+	 * the black end screen rises or the show ends. In front of a slide that has not
+	 * parsed yet it answers with that slide's arrival, for the timed advance.
 	 */
-	function forward(fromClick: boolean): void {
+	function forward(fromClick: boolean): ShowSlideArrival | undefined {
 		const step = resolveShowForward({
 			currentIndex: currentIndex.value,
 			currentSlide: activeSlide.value,
@@ -168,25 +170,27 @@ export function usePresentationNavigation(
 			case 'exit':
 				// A second advance on the end screen exits the show, like PowerPoint.
 				options.requestClose();
-				return;
+				return undefined;
 			case 'end-screen':
 				showEndScreen.value = true;
-				return;
+				return undefined;
 			case 'go':
 				if (step.zoomReturn) {
 					zoomExcursion.value = step.zoomReturn.excursion;
 					goTo(step.index, step.zoomReturn.transitionOverride);
-					return;
+					return undefined;
 				}
 				goTo(step.index);
-				break;
+				return undefined;
+			case 'wait':
+				return showSlideArrival(options.slides, step.index);
 			default:
-				break;
+				return undefined;
 		}
 	}
 
-	function next(): void {
-		forward(false);
+	function next(): ShowSlideArrival | undefined {
+		return forward(false);
 	}
 
 	function prev(): void {

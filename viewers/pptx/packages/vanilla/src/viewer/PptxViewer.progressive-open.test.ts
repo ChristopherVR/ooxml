@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { PptxHandler } from 'pptx-viewer-core';
+import type { PptxElement } from 'pptx-viewer-core';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
@@ -149,6 +150,44 @@ it('refuses a command on a slide that has not parsed', async () => {
 		viewer.duplicateSlides([LONG_DECK - 1]);
 		expect(viewer.canRedo()).toBe(true);
 		expect(() => viewer.exportJson()).toThrow(/not finished loading/u);
+	} finally {
+		held.release();
+		viewer.destroy();
+	}
+});
+
+it('leaves no undo step for an insert or a slide setting on a slide that has not parsed', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const onNotesUpdate = vi.fn();
+	const viewer = open(source, { onNotesUpdate });
+	try {
+		await held.entered;
+		viewer.moveSlide(0, 2);
+		viewer.undo();
+		viewer.goToSlide(LONG_DECK - 1);
+		const before = viewer.store.get().slides;
+		const actions = viewer.editor.getEditActions();
+		actions.insertElement({
+			type: 'shape',
+			id: 'refused',
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		} as PptxElement);
+		actions.setSlideBackgroundColor('#ff0000');
+		actions.clearSlideBackground();
+		actions.setHideBackgroundGraphics(true);
+		actions.applyTransition('fade', 500, false);
+		actions.applyTransitionChange({ advanceAfterMs: 1000 });
+		viewer.editor.commitNotes('Nobody has seen this slide');
+		viewer.editor.commitNotesShapes(LONG_DECK - 1, []);
+		expect(viewer.store.get().slides).toBe(before);
+		expect(viewer.store.get().selectedElementIds).not.toContain('refused');
+		expect(onNotesUpdate).not.toHaveBeenCalled();
+		expect(viewer.canUndo()).toBe(false);
+		expect(viewer.canRedo()).toBe(true);
 	} finally {
 		held.release();
 		viewer.destroy();

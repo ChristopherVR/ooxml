@@ -17,6 +17,7 @@ import {
 import type { PptxComment, PptxCommentMention, PptxSlide } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import type { EditorOps } from './editor-operations';
 
 /**
@@ -86,10 +87,8 @@ export function createCommentActions(deps: {
 		if (!next) {
 			return null;
 		}
-		deps.ops.pushHistory();
-		deps.store.set({ slides: updateSlideComments(state.slides, state.currentSlide, () => next) });
-		deps.ops.commitChange();
-		return next;
+		const slides = updateSlideComments(state.slides, state.currentSlide, () => next);
+		return commitSlidePatch(deps, { slides }) ? next : null;
 	};
 
 	const controller = createCommentsPanelController({
@@ -98,9 +97,7 @@ export function createCommentActions(deps: {
 		authorName,
 		selectedElementId: () => deps.store.get().selectedElementId,
 		commit: (slides) => {
-			deps.ops.pushHistory();
-			deps.store.set({ slides });
-			deps.ops.commitChange();
+			commitSlidePatch(deps, { slides });
 		},
 	});
 	// Drafts for slides that no longer exist go with them.
@@ -171,9 +168,7 @@ export function createCommentActions(deps: {
 			if (!deps.store.get().editable) {
 				return;
 			}
-			deps.ops.pushHistory();
-			deps.store.set({ slides: [...slides] });
-			deps.ops.commitChange();
+			commitSlidePatch(deps, { slides: [...slides] });
 		},
 	};
 }

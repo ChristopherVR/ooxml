@@ -26,6 +26,7 @@ import { isImageLikeElement, MIN_ELEMENT_SIZE, replacePicturePatch } from 'pptx-
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import { getActiveElements } from './editor-active-elements';
 import type { AnimationActions } from './editor-animation-actions';
 import { createAnimationActions } from './editor-animation-actions';
@@ -220,14 +221,12 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		if (!state.editable || !state.slides[state.currentSlide]) {
 			return;
 		}
-		ops.pushHistory();
-		store.set({
+		const landed = commitSlidePatch(deps, {
 			slides: appendElementOnSlide(state.slides, state.currentSlide, element),
 			selectedElementId: element.id,
 			selectedElementIds: [element.id],
 		});
-		ops.commitChange();
-		return element.id;
+		return landed ? element.id : undefined;
 	};
 
 	return {

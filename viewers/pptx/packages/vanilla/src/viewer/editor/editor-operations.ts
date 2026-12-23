@@ -48,6 +48,7 @@ import type {
 
 import { clampSlideIndex } from '../state';
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import {
 	findActiveElement,
 	getActiveElements,
@@ -536,12 +537,10 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			if (!state.editable || !slide || (slide.notes === notes && notesSegments === undefined)) {
 				return;
 			}
-			pushHistory();
-			store.set({
-				slides: updateSlideNotes(state.slides, index, notes, notesSegments),
-			});
-			commitChange();
-			deps.onNotesUpdate?.(notes);
+			const slides = updateSlideNotes(state.slides, index, notes, notesSegments);
+			if (commitSlidePatch({ store, ops: { pushHistory, commitChange } }, { slides })) {
+				deps.onNotesUpdate?.(notes);
+			}
 		},
 
 		commitNotesShapes(index, notesShapes) {
@@ -549,9 +548,8 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			if (!state.editable || !state.slides[index]) {
 				return;
 			}
-			pushHistory();
-			store.set({ slides: updateSlide(state.slides, index, { notesShapes }) });
-			commitChange();
+			const slides = updateSlide(state.slides, index, { notesShapes });
+			commitSlidePatch({ store, ops: { pushHistory, commitChange } }, { slides });
 		},
 
 		setHandoutSlidesPerPage(count) {

@@ -1,7 +1,6 @@
 import {
 	createBlankSlide,
 	makeSlideId,
-	pendingSlidesIntact,
 	remapZoomTargets,
 	insertSlidePaste,
 	applySlidePasteTemplates,
@@ -10,6 +9,8 @@ import type { SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { duplicateSlide as duplicateCoreSlide } from 'pptx-viewer-core';
 import type { Ref } from 'vue';
+
+import { commitSlides } from './commit-slides';
 
 /**
  * `useSlideOperations`: slide-level CRUD for the Vue editor.
@@ -52,15 +53,6 @@ export interface UseSlideOperationsResult {
 export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOperationsResult {
 	const { slides, activeSlideIndex, pushHistory } = input;
 
-	/** `next` reached a slide that has not parsed yet: the write is refused, so it is no step. */
-	const refused = (next: PptxSlide[]): boolean => {
-		if (pendingSlidesIntact(next)) {
-			return false;
-		}
-		slides.value = next;
-		return true;
-	};
-
 	const addSlide = (afterIndex = activeSlideIndex.value): void => {
 		pushHistory();
 		const next = [...slides.value];
@@ -92,12 +84,9 @@ export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOper
 		};
 		const next = [...slides.value];
 		next.splice(index + 1, 0, copy);
-		if (refused(next)) {
-			return;
+		if (commitSlides(slides, next, pushHistory)) {
+			activeSlideIndex.value = index + 1;
 		}
-		pushHistory();
-		slides.value = next;
-		activeSlideIndex.value = index + 1;
 	};
 
 	const moveSlide = (from: number, to: number): void => {
@@ -118,11 +107,9 @@ export function useSlideOperations(input: UseSlideOperationsInput): UseSlideOper
 			return;
 		}
 		const next = insertSlidePaste(slides.value, request);
-		if (refused(next)) {
+		if (!commitSlides(slides, next, pushHistory)) {
 			return;
 		}
-		pushHistory();
-		slides.value = next;
 		if (input.templateElementsBySlideId) {
 			input.templateElementsBySlideId.value = applySlidePasteTemplates(
 				input.templateElementsBySlideId.value,

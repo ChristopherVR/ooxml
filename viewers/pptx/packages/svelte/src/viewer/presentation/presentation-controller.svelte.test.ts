@@ -1,4 +1,4 @@
-import { hasPersistentAudio, registerPersistentAudio } from 'ooxml-ui/pptx';
+import { hasPersistentAudio, pendingSlide, registerPersistentAudio } from 'ooxml-ui/pptx';
 import { BUILT_IN_SOUNDS, playDeckSound } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxNativeAnimation, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -51,6 +51,28 @@ describe('presentationController (native-timing)', () => {
 		expect(controller.keyframesCss).toBe('');
 		controller.start();
 		expect(controller.elementStates.get('e1')?.visible).toBe(false);
+		controller.stop();
+	});
+
+	it('answers with the arrival of a slide that has not parsed yet, and goes to it afterwards', () => {
+		const deck = new Deck();
+		deck.slides = [slide('s1'), pendingSlide(1)];
+		const navigate = vi.fn((i: number) => {
+			deck.index = i;
+		});
+		const controller = new PresentationController({
+			getSlides: () => deck.slides,
+			getCurrentIndex: () => deck.index,
+			navigate,
+		});
+		controller.start();
+		const arrived = controller.advance();
+		expect(navigate).not.toHaveBeenCalled();
+		expect(arrived?.()).toBe(false);
+		deck.slides = [deck.slides[0]!, slide('s2')];
+		expect(arrived?.()).toBe(true);
+		expect(controller.advance()).toBeUndefined();
+		expect(navigate).toHaveBeenCalledWith(1);
 		controller.stop();
 	});
 

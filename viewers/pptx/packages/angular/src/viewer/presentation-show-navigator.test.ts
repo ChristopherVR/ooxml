@@ -1,3 +1,4 @@
+import { pendingSlide } from 'ooxml-ui/pptx';
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -350,6 +351,42 @@ describe('presentationShowNavigator timed advance', () => {
 			navigator.toggleAutoAdvance();
 			navigator.navigate('prev');
 			expect(navigator.autoAdvanceState()).toBe('running');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
+
+describe('presentationShowNavigator while the deck still parses', () => {
+	it('goes on by itself once the slide it waits for has arrived', () => {
+		vi.useFakeTimers();
+		try {
+			const deck = slides(false, false);
+			const parsed = deck[1]!;
+			deck[1] = pendingSlide(1);
+			const { navigator } = makeNavigator(deck);
+			navigator.armAutoAdvance(1000);
+			vi.advanceTimersByTime(5000);
+			expect(navigator.currentIndex()).toBe(0);
+			deck[1] = parsed;
+			vi.advanceTimersByTime(250);
+			expect(navigator.currentIndex()).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('does not go on after a press on Next that had to wait', () => {
+		vi.useFakeTimers();
+		try {
+			const deck = slides(false, false);
+			const parsed = deck[1]!;
+			deck[1] = pendingSlide(1);
+			const { navigator } = makeNavigator(deck);
+			navigator.navigate('next');
+			deck[1] = parsed;
+			vi.advanceTimersByTime(5000);
+			expect(navigator.currentIndex()).toBe(0);
 		} finally {
 			vi.useRealTimers();
 		}

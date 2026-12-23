@@ -5,7 +5,7 @@ import {
 	ShowAutoAdvanceTimer,
 	toggleShowAutoAdvance,
 } from 'ooxml-ui/pptx';
-import type { ShowAutoAdvanceContext, ShowAutoAdvanceState } from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceContext, ShowAutoAdvanceState, ShowSlideArrival } from 'ooxml-ui/pptx';
 /**
  * useSlideAutoAdvance - PowerPoint's "Advance slide: After <n>" timing.
  *
@@ -38,8 +38,11 @@ export interface SlideAutoAdvanceInput {
 	suspended: MaybeRefOrGetter<boolean>;
 	/** Where the show currently is, used to detect a tick the slide absorbed. */
 	position: MaybeRefOrGetter<number>;
-	/** Step the show on, exactly as the toolbar's next button does. */
-	advance: () => void;
+	/**
+	 * Step the show on, exactly as the toolbar's next button does. Answers with the arrival of the
+	 * next slide when it has not parsed yet: the show then goes on once it has.
+	 */
+	advance: () => ShowSlideArrival | undefined | void;
 }
 
 export interface SlideAutoAdvanceResult {
@@ -69,13 +72,14 @@ export function useSlideAutoAdvance(input: SlideAutoAdvanceInput): SlideAutoAdva
 
 	const timer = new ShowAutoAdvanceTimer(() => {
 		const before = toValue(input.position);
-		input.advance();
-		if (toValue(input.position) === before) {
+		const arrival = input.advance();
+		if (!arrival && toValue(input.position) === before) {
 			// The tick revealed an animation build instead of changing slides.
 			// Keep the clock running, or a slide whose only exit is its timing
 			// would stall here for ever.
 			arm();
 		}
+		return arrival;
 	});
 
 	function authoredDelayMs(): number | undefined {

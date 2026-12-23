@@ -132,11 +132,11 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 	// the end screen cancel the timer rather than tick past it. The timer itself
 	// lives in `ShowAutoAdvanceTimer` so the visibility handler below can cancel
 	// and re-arm it from outside this effect.
-	const autoAdvance = new ShowAutoAdvanceTimer(() => {
+	const autoAdvance = new ShowAutoAdvanceTimer(() =>
 		// Same contract as a Next press: reveal the slide's remaining animation
 		// builds first, and only then step to the next slide.
-		deps.controller.advance();
-	});
+		deps.controller.advance(),
+	);
 	let slideDelayMs: number | undefined;
 	$effect(() => {
 		const slide = deps.getActiveSlide();

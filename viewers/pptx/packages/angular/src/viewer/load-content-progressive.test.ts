@@ -1,5 +1,6 @@
 import { Injector } from '@angular/core';
 import { PptxHandler } from 'pptx-viewer-core';
+import type { PptxElement } from 'pptx-viewer-core';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
@@ -65,6 +66,10 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 		editor.undo();
 		editor.duplicateSlide(LONG_DECK - 1);
 		editor.updateSlide(LONG_DECK - 1, { hidden: true });
+		const shape = { type: 'shape', id: 'x', x: 0, y: 0, width: 9, height: 9 } as PptxElement;
+		expect(editor.addElement(LONG_DECK - 1, shape)).toBeUndefined();
+		expect(editor.selectedIds()).toEqual([]);
+		expect(editor.slides()).toBe(before);
 		expect(editor.canRedo()).toBe(true);
 		expect(editor.canUndo()).toBe(false);
 		editor.redo();

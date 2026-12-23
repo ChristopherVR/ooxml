@@ -2,7 +2,6 @@ import {
 	buildSlideTemplateSlide,
 	createBlankSlide,
 	makeSlideId,
-	pendingSlidesIntact,
 	placeInsertedLayout,
 	resetSlideLayoutPath,
 	templateSchemeFromTheme,
@@ -15,6 +14,7 @@ import { cloneElement, duplicateSlide } from 'pptx-viewer-core';
 import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import type { EditorOps } from './editor-operations';
 
 /**
@@ -162,13 +162,7 @@ export function createSlideActions(deps: SlideActionsDeps): SlideActions {
 				copy,
 				...state.slides.slice(insertAt),
 			]);
-			// The slide has not parsed yet: the store refuses the copy, so it is no step.
-			if (!pendingSlidesIntact(slides)) {
-				store.set({ slides });
-				return;
-			}
-			ops.pushHistory();
-			store.set({
+			commitSlidePatch(deps, {
 				slides,
 				templateElementsBySlideId: {
 					...state.templateElementsBySlideId,
@@ -178,7 +172,6 @@ export function createSlideActions(deps: SlideActionsDeps): SlideActions {
 				selectedElementId: null,
 				selectedElementIds: [],
 			});
-			ops.commitChange();
 		},
 
 		deleteSlide() {

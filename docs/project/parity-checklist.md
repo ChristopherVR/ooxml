@@ -1815,11 +1815,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       tests are `*progressive*.test.ts` and `e2e/pptx/progressive-editing.spec.ts`. Still open: a page
       that is refreshed while a deck still loads comes back with the one before it; deck-wide commands and Replace cannot run
       before the end, and Find covers only the
-      slides parsed so far; an incomplete deck keeps no crash-recovery snapshot, and has no copy when
-      the package itself cannot be read back; a slide show
-      waits at an unparsed slide but an automatic advance does not resume by itself; and a refused
-      insert on an unparsed slide (Vue, Angular, vanilla), or a refused change of its background,
-      transition or notes (vanilla), still leaves an undo step that changes nothing and clears Redo.
+      slides parsed so far; and an incomplete deck keeps no crash-recovery snapshot, and has no copy when
+      the package itself cannot be read back.
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
       transformed text slices) and shaping across glyphs in them, 3-D, effect overlays, stacked and

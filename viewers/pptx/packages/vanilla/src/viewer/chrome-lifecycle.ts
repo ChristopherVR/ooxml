@@ -25,8 +25,9 @@ import type {
 	PresentationSnapshot,
 	ResolvedCustomization,
 	RunProgramNotice,
-	ViewerQuickAccessOptions,
+	ShowSlideArrival,
 	ViewerOptionsStore,
+	ViewerQuickAccessOptions,
 	ViewerTheme,
 } from 'ooxml-ui/pptx';
 import type {
@@ -89,6 +90,8 @@ export interface ChromeLifecycle {
 }
 
 export interface MountChromeDeps extends ChromeCallbackDeps {
+	/** See {@link ChromeHost.advanceShow}. */
+	advanceShow(): ShowSlideArrival | undefined;
 	importSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
 	commitSlides?: ((slides: PptxSlide[]) => void) | undefined;
 	doc: Document;
@@ -710,7 +713,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 	const autoAdvance = attachAutoAdvance({
 		getState: () => store.get(),
 		subscribe: (listener) => store.subscribe(listener),
-		next: () => deps.next(),
+		next: () => deps.advanceShow(),
 		onStateChange: (state) => chrome.presentationToolbar.update({ autoAdvance: state }),
 	});
 	autoAdvanceRef.current = autoAdvance;
@@ -898,6 +901,8 @@ export interface ChromeHost {
 	};
 	prev(): void;
 	next(): void;
+	/** `next()` for the timed advance: answers with the arrival of a slide that has not parsed yet. */
+	advanceShow(): ShowSlideArrival | undefined;
 	/** Set an ABSOLUTE stage scale (the pinch gesture's units). */
 	setZoom(zoom: number): void;
 	zoomIn(): void;
@@ -1069,6 +1074,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		initialTheme: host.currentTheme,
 		prev: () => host.prev(),
 		next: () => host.next(),
+		advanceShow: () => host.advanceShow(),
 		setZoom: (zoom: number) => host.setZoom(zoom),
 		zoomIn: () => host.zoomIn(),
 		zoomOut: () => host.zoomOut(),

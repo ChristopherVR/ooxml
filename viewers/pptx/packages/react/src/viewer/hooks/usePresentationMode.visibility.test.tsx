@@ -4,6 +4,7 @@
  * is cancelled while `document.hidden` (a deck must not run on unseen) and is
  * re-armed for the CURRENT slide when the tab becomes visible again.
  */
+import { pendingSlide } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
 import React, { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -60,13 +61,15 @@ let latest: UsePresentationModeResult | undefined;
 
 function Harness({
 	onSetActiveSlideIndex,
+	slides = autoAdvancingDeck(),
 }: {
 	onSetActiveSlideIndex: (index: number) => void;
+	slides?: PptxSlide[];
 }): React.ReactElement {
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	latest = usePresentationMode({
 		mode: 'present',
-		slides: autoAdvancingDeck(),
+		slides,
 		visibleSlideIndexes: [0, 1],
 		activeSlideIndex: 0,
 		containerRef,
@@ -157,5 +160,27 @@ describe('usePresentationMode pause', () => {
 		expect(onSetActiveSlideIndex).toHaveBeenCalledWith(1);
 		// The next slide has no timing, so there is nothing left to pause.
 		expect(latest?.autoAdvanceState).toBeUndefined();
+	});
+});
+
+describe('usePresentationMode while the deck still parses', () => {
+	it('goes on by itself once the slide it waits for has arrived', () => {
+		const onSetActiveSlideIndex = vi.fn();
+		const [first, second] = autoAdvancingDeck();
+		const show = (slides: PptxSlide[]): void => {
+			act(() => {
+				root.render(<Harness onSetActiveSlideIndex={onSetActiveSlideIndex} slides={slides} />);
+			});
+		};
+		show([first!, pendingSlide(1)]);
+		act(() => {
+			vi.advanceTimersByTime(5000);
+		});
+		expect(onSetActiveSlideIndex).not.toHaveBeenCalled();
+		show([first!, second!]);
+		act(() => {
+			vi.advanceTimersByTime(250);
+		});
+		expect(onSetActiveSlideIndex).toHaveBeenCalledWith(1);
 	});
 });

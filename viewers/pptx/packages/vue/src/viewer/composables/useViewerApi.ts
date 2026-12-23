@@ -21,6 +21,7 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
 
 import type { PowerPointViewerExpose } from '../types';
+import { commitSlides } from './commit-slides';
 
 export interface UseViewerApiOptions {
 	/** Revision tracker behind `getSaveRevision`, `getSaveSnapshot` and `acknowledgeSave`. */
@@ -211,9 +212,9 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 					hasActivePointerInteraction: () => options.hasActivePointerInteraction(),
 					commitPendingText: options.commitPendingText,
 					commitSlides: (next, label) => {
-						history.pushHistory(label);
-						slides.value = next;
-						options.isDirty.value = true;
+						if (commitSlides(slides, next, () => history.pushHistory(label))) {
+							options.isDirty.value = true;
+						}
 					},
 				});
 			},

@@ -1,4 +1,5 @@
 import {
+	createViewerZoomStore,
 	firstShowSlideIndex,
 	lastShowSlideIndex,
 	presentationEntrySlideIndex,
@@ -6,9 +7,9 @@ import {
 	resolveShowBackward,
 	resolveShowForward,
 	resolveShowSlideIndexes,
-	createViewerZoomStore,
+	showSlideArrival,
 } from 'ooxml-ui/pptx';
-import type { ZoomNavigationTarget } from 'ooxml-ui/pptx';
+import type { ShowSlideArrival, ZoomNavigationTarget } from 'ooxml-ui/pptx';
 
 import type { RenderController } from './render-controller';
 import { clampSlideIndex } from './state';
@@ -20,7 +21,8 @@ import type { Store, ViewerState, ZoomLevel } from './state';
  * Pure store/renderer plumbing: slide clamping and zoom-scale math only.
  */
 export interface ViewerControls {
-	next(): void;
+	/** Answers with the arrival of the show's next slide when it has not parsed yet. */
+	next(): ShowSlideArrival | undefined;
 	prev(): void;
 	/** Jump to the show's first slide (Home). */
 	firstSlide(): void;
@@ -160,10 +162,10 @@ export function createViewerControls(
 				if (state.endOfShow) {
 					store.set({ endOfShow: false });
 					onEndShow?.();
-					return;
+					return undefined;
 				}
 				goToSlide(state.currentSlide + 1);
-				return;
+				return undefined;
 			}
 			const playback = renderer.presentationPlayback;
 			const step = resolveShowForward({
@@ -183,19 +185,21 @@ export function createViewerControls(
 				case 'exit':
 					store.set({ endOfShow: false });
 					onEndShow?.();
-					return;
+					return undefined;
 				case 'end-screen':
 					store.set({ endOfShow: true });
-					return;
+					return undefined;
 				case 'go':
 					if (step.zoomReturn) {
 						// Clears the excursion and arms the zoom's own transition.
 						playback.consumeZoomReturnOnAdvance(state.currentSlide);
 					}
 					goToSlide(step.index);
-					break;
+					return undefined;
+				case 'wait':
+					return showSlideArrival(() => store.get().slides, step.index);
 				default:
-					break;
+					return undefined;
 			}
 		},
 		prev: () => {

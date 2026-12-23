@@ -1,6 +1,7 @@
 import { updateSlide } from 'ooxml-ui/pptx';
 
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import type { EditorOps } from './editor-operations';
 
 /**
@@ -50,8 +51,7 @@ export function createSlideBackgroundActions(
 			if (!state.slides[state.currentSlide]) {
 				return;
 			}
-			ops.pushHistory();
-			store.set({
+			commitSlidePatch(deps, {
 				slides: updateSlide(state.slides, state.currentSlide, {
 					backgroundColor: color,
 					backgroundImage: undefined,
@@ -61,7 +61,6 @@ export function createSlideBackgroundActions(
 					backgroundStyleRef: undefined,
 				}),
 			});
-			ops.commitChange();
 		},
 
 		clearSlideBackground() {
@@ -101,8 +100,7 @@ export function createSlideBackgroundActions(
 			if (!state.slides[state.currentSlide]) {
 				return;
 			}
-			ops.pushHistory();
-			store.set({
+			commitSlidePatch(deps, {
 				slides: updateSlide(state.slides, state.currentSlide, {
 					backgroundColor: undefined,
 					backgroundImage: undefined,
@@ -110,7 +108,6 @@ export function createSlideBackgroundActions(
 					backgroundPattern: undefined,
 				}),
 			});
-			ops.commitChange();
 		},
 
 		setHideBackgroundGraphics(hide) {
@@ -118,11 +115,9 @@ export function createSlideBackgroundActions(
 			if (!state.editable || state.masterViewTarget || !state.slides[state.currentSlide]) {
 				return;
 			}
-			ops.pushHistory();
-			store.set({
+			commitSlidePatch(deps, {
 				slides: updateSlide(state.slides, state.currentSlide, { showMasterShapes: !hide }),
 			});
-			ops.commitChange();
 		},
 	};
 }

@@ -41,6 +41,8 @@ import type {
 } from 'pptx-viewer-core';
 import type { Ref } from 'vue';
 
+import { commitSlides } from '../commit-slides';
+
 /** Live reactive inputs the bridge closes over. */
 export interface UseAiBridgeInput {
 	slides: Ref<PptxSlide[]>;
@@ -128,9 +130,9 @@ export function useAiBridge(input: UseAiBridgeInput): PptxAiBridge {
 		// Push the current state, then install the updated slides: the explicit
 		// push-before-mutate entry makes the AI edit a single Ctrl+Z.
 		updateSlides(update) {
-			input.pushHistory();
-			input.slides.value = update(input.slides.value);
-			input.markDirty();
+			if (commitSlides(input.slides, update(input.slides.value), input.pushHistory)) {
+				input.markDirty();
+			}
 		},
 		applyTheme: (updates) => input.applyThemeUpdates(updates),
 		setCanvasSize(size) {

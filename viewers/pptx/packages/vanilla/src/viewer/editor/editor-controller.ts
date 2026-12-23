@@ -1,5 +1,4 @@
 import {
-	pendingSlidesIntact,
 	armEditorKeyboard,
 	createSaveRevisionController,
 	announceSlideObject,
@@ -52,6 +51,7 @@ import { syncAlignmentGuides } from './alignment-guide-view';
 import { createChartFormatPaneHost } from './chart-format-pane-host';
 import { createChartQuickActionsOverlay } from './chart-quick-actions-overlay';
 import type { ChartQuickActionsOverlay } from './chart-quick-actions-overlay';
+import { commitSlidePatch } from './commit-slide-patch';
 import { createConnectorEndpointOverlay } from './connector-endpoint-overlay';
 import type { ConnectorEndpointOverlay } from './connector-endpoint-overlay';
 import { createCropModeController } from './crop-mode-controller';
@@ -442,9 +442,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			if (!store.get().editable) {
 				return;
 			}
-			ops.pushHistory();
-			store.set({ slides: update(store.get().slides) });
-			ops.commitChange();
+			commitSlidePatch({ store, ops }, { slides: update(store.get().slides) });
 		},
 		getHeldDeckStyle: () => editActions.heldDeckStyleState(),
 	});
@@ -957,27 +955,21 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		selectElements: (ids) => ops.select(ids.at(-1) ?? null, ids),
 		applyElementPatch,
 		commitElementUpdates(slides, label) {
-			ops.pushHistory(label);
-			store.set({ slides });
-			ops.commitChange();
+			commitSlidePatch({ store, ops }, { slides }, label);
 		},
 		commitSlides(slides, currentSlide = store.get().currentSlide) {
 			if (!store.get().editable) {
 				return;
 			}
-			// It reached a slide that has not parsed yet: the store refuses it, so it is no step.
-			if (!pendingSlidesIntact(slides)) {
-				store.set({ slides });
-				return;
-			}
-			ops.pushHistory();
-			store.set({
-				slides,
-				currentSlide: Math.max(0, Math.min(currentSlide, slides.length - 1)),
-				selectedElementId: null,
-				selectedElementIds: [],
-			});
-			ops.commitChange();
+			commitSlidePatch(
+				{ store, ops },
+				{
+					slides,
+					currentSlide: Math.max(0, Math.min(currentSlide, slides.length - 1)),
+					selectedElementId: null,
+					selectedElementIds: [],
+				},
+			);
 		},
 		setDrawTool: (tool) => drawMode.setTool(tool),
 		setDrawColor: (color, committed = true) => {

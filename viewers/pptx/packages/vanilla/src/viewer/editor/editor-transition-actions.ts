@@ -9,6 +9,7 @@ import {
 import type { PptxSlideTransition, PptxTransitionType } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
+import { commitSlidePatch } from './commit-slide-patch';
 import type { EditorOps } from './editor-operations';
 
 /**
@@ -68,7 +69,7 @@ export interface TransitionActionsDeps {
 }
 
 export function createTransitionActions(deps: TransitionActionsDeps): TransitionActions {
-	const { store, ops } = deps;
+	const { store } = deps;
 
 	return {
 		applyTransition(type, durationMs, applyToAll, advance) {
@@ -79,7 +80,6 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 			}
 			const clampedDuration = Math.max(0, Math.round(durationMs));
 
-			ops.pushHistory();
 			const advanceFields: Partial<PptxSlideTransition> = advance
 				? { advanceOnClick: advance.onClick, advanceAfterMs: advance.afterMs }
 				: {};
@@ -89,7 +89,7 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 					durationMs: clampedDuration,
 					...advanceFields,
 				};
-				store.set({ slides: updateAllSlides(state.slides, { transition }) });
+				commitSlidePatch(deps, { slides: updateAllSlides(state.slides, { transition }) });
 			} else {
 				const transition: PptxSlideTransition = {
 					...slide.transition,
@@ -97,9 +97,10 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 					durationMs: clampedDuration,
 					...advanceFields,
 				};
-				store.set({ slides: updateSlide(state.slides, state.currentSlide, { transition }) });
+				commitSlidePatch(deps, {
+					slides: updateSlide(state.slides, state.currentSlide, { transition }),
+				});
 			}
-			ops.commitChange();
 		},
 
 		applyTransitionDraft(draft, applyToAll) {
@@ -112,15 +113,13 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 			const targets = new Set(
 				ribbonTransitionTargets(state.slides.length, state.currentSlide, applyToAll),
 			);
-			ops.pushHistory();
-			store.set({
+			commitSlidePatch(deps, {
 				// A fresh object per slide: one shared reference would let a later
 				// per-slide edit (the inspector's direction grid) leak across the deck.
 				slides: state.slides.map((slide, index) =>
 					targets.has(index) ? { ...slide, transition: { ...transition } } : slide,
 				),
 			});
-			ops.commitChange();
 		},
 
 		applyTransitionChange(changes) {
@@ -129,10 +128,10 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 			if (!state.editable || !active) {
 				return;
 			}
-			ops.pushHistory();
 			const transition = mergeSlideTransition(active.transition, changes);
-			store.set({ slides: updateSlide(state.slides, state.currentSlide, { transition }) });
-			ops.commitChange();
+			commitSlidePatch(deps, {
+				slides: updateSlide(state.slides, state.currentSlide, { transition }),
+			});
 		},
 	};
 }

@@ -5,7 +5,7 @@ import {
 	ShowAutoAdvanceTimer,
 	toggleShowAutoAdvance,
 } from 'ooxml-ui/pptx';
-import type { ShowAutoAdvanceContext, ShowAutoAdvanceState } from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceContext, ShowAutoAdvanceState, ShowSlideArrival } from 'ooxml-ui/pptx';
 /**
  * PowerPoint's "Advance slide: After <n>" timing (`p:transition/@advTm`) for a
  * running slide show.
@@ -36,8 +36,11 @@ export interface AutoAdvanceDeps {
 	getState: () => AutoAdvanceState;
 	/** Subscribe to viewer-state changes; returns an unsubscribe function. */
 	subscribe: (listener: () => void) => () => void;
-	/** Step the show on, exactly as the on-screen next button does. */
-	next: () => void;
+	/**
+	 * Step the show on, exactly as the on-screen next button does. Answers with the arrival of the
+	 * next slide when it has not parsed yet: the show then goes on once it has.
+	 */
+	next: () => ShowSlideArrival | undefined | void;
 	/** The Pause / Resume command's state changed (`undefined`: not offered on this slide). */
 	onStateChange?: (state: ShowAutoAdvanceState | undefined) => void;
 	/** Injectable timers so tests do not need real time. */
@@ -88,13 +91,14 @@ export function attachAutoAdvance(deps: AutoAdvanceDeps): AutoAdvanceHandle {
 	const timer = new ShowAutoAdvanceTimer(
 		() => {
 			const before = deps.getState().currentSlide;
-			deps.next();
-			if (deps.getState().currentSlide === before) {
+			const arrival = deps.next();
+			if (!arrival && deps.getState().currentSlide === before) {
 				// The tick revealed an animation build instead of changing slides.
 				// Keep the clock running, or a slide whose only way forward is its
 				// own timing would stall here for ever.
 				arm();
 			}
+			return arrival;
 		},
 		{ setTimer: deps.setTimer, clearTimer: deps.clearTimer },
 	);

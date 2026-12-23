@@ -153,6 +153,7 @@ import { useAiBridge } from './composables/ai/useAiBridge';
 import { useAiPanelController } from './composables/ai/useAiPanelController';
 import { useChartFormatPane } from './composables/chart-format-pane';
 import { useChartCanvasEditContext } from './composables/chart-part-selection';
+import { commitSlides } from './composables/commit-slides';
 import { useCustomizedRibbonProps } from './composables/customization-ribbon-gates';
 import { readDeckData } from './composables/deck-data';
 import { provideElementRenderErrorReporter } from './composables/element-render-errors';
@@ -810,6 +811,7 @@ const history = useEditorHistory(slides, templateElementsBySlideId, {
 	// Undo and Redo of a theme pick put the theme back in the viewer and in the theme part.
 	theme: { theme: pptxTheme, themeColorMap, handler, loadedThemeName: deckThemeName, slideMasters },
 });
+const commitDeck = (next: PptxSlide[]): boolean => commitSlides(slides, next, history.pushHistory);
 // File > Options > Advanced > "Maximum number of undos", re-applied whenever
 // it changes mid-session (not just at construction).
 watch(
@@ -1044,8 +1046,7 @@ const clipboard = useElementClipboard({
 		return slide && canEditEffective.value ? { slideId: slide.id } : undefined;
 	},
 	addElementElsewhere: (slideId, element) => {
-		history.pushHistory();
-		slides.value = withElementsOnSlide(slides.value, slideId, [element]);
+		commitDeck(withElementsOnSlide(slides.value, slideId, [element]));
 	},
 });
 
@@ -1804,8 +1805,7 @@ const drawCanvasPort = createDrawCanvasPort(
 		editingTemplate: editTemplateMode.value,
 	}),
 	() => (next, selectedId) => {
-		history.pushHistory();
-		slides.value = next;
+		if (!commitDeck(next)) return;
 		selectedElementIds.value = selectedId ? [selectedId] : [];
 		autosave.isDirty.value = true;
 	},
@@ -2333,10 +2333,7 @@ const baseRibbonProps = useViewerRibbonProps({
 		themeColors: themeColorMap.value,
 		insert: ops.addElement,
 		insertTextBox: insertion.addText,
-		commitSlides: (next) => {
-			history.pushHistory();
-			slides.value = next;
-		},
+		commitSlides: commitDeck,
 		sections: sections.value,
 		importSlides: (source, indexes) =>
 			slidePackageClipboard.importSlides(activeSlideIndex.value + 1, source, indexes),
@@ -2423,9 +2420,7 @@ const ribbonProps = computed(() => ({
 		loadImage: (path: string) => handler.value?.getImageData(path) ?? Promise.resolve(undefined),
 		patch: ops.updateElement,
 		updateSlides: (update: (current: PptxSlide[]) => PptxSlide[]) => {
-			history.pushHistory();
-			slides.value = update(slides.value);
-			autosave.isDirty.value = true;
+			if (commitDeck(update(slides.value))) autosave.isDirty.value = true;
 		},
 		altText: (section) => formatPane.requestFormatPane(section, { focus: true }),
 	} satisfies Omit<PictureRibbonState, 'translate'>,

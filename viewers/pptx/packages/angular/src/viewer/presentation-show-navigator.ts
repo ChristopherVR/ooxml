@@ -19,11 +19,13 @@ import {
 	resolveShowSlideIndexes,
 	showAutoAdvanceState,
 	ShowAutoAdvanceTimer,
+	showSlideArrival,
 	toggleShowAutoAdvance,
 } from 'ooxml-ui/pptx';
 import type {
 	ShowAutoAdvanceContext,
 	ShowForwardStep,
+	ShowSlideArrival,
 	ZoomExcursion,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
@@ -220,11 +222,12 @@ export class PresentationShowNavigator {
 		};
 	}
 
-	navigate(direction: ShowDirection): void {
+	/** Answers with the arrival of the next slide when it has not parsed yet (see the timer). */
+	navigate(direction: ShowDirection): ShowSlideArrival | undefined {
 		const slides = this.deps.slides();
 		const count = slides.length;
 		if (count === 0) {
-			return;
+			return undefined;
 		}
 		const current = this.currentIndex();
 		const activeShow = this.deps.activeCustomShow?.();
@@ -232,7 +235,7 @@ export class PresentationShowNavigator {
 		// Forward and backward are the shared show-step decisions every binding
 		// makes (end screen, builds, Zoom return, end of show, show order).
 		if (direction === 'next') {
-			this.applyForward(
+			return this.applyForward(
 				resolveShowForward({
 					currentIndex: current,
 					currentSlide: slides[current],
@@ -245,11 +248,10 @@ export class PresentationShowNavigator {
 					advanceBuild: () => this.deps.playback.advance(),
 				}),
 			);
-			return;
 		}
 		if (direction === 'prev') {
 			this.applyBackward(current);
-			return;
+			return undefined;
 		}
 		// Home goes to the START OF THE SHOW, which is not slide 1 when the author
 		// hid it. Clamped anyway so an empty order cannot produce -1.
@@ -260,7 +262,7 @@ export class PresentationShowNavigator {
 			count,
 		);
 		if (next === current) {
-			return;
+			return undefined;
 		}
 		const incoming = slides[next];
 		const outgoing = slides[current];
@@ -270,29 +272,32 @@ export class PresentationShowNavigator {
 				? { outgoing, transition: incoming.transition }
 				: null,
 		);
+		return undefined;
 	}
 
-	private applyForward(step: ShowForwardStep): void {
+	private applyForward(step: ShowForwardStep): ShowSlideArrival | undefined {
 		switch (step.kind) {
 			case 'exit':
 				// A forward input on the end screen ends the show (PowerPoint's "click
 				// to exit"), as does running off the end without a black slide.
 				this.endOfShow.set(false);
 				this.deps.requestClose();
-				return;
+				return undefined;
 			case 'end-screen':
 				this.endOfShow.set(true);
-				return;
+				return undefined;
 			case 'go':
 				if (step.zoomReturn) {
 					this.zoomExcursion = step.zoomReturn.excursion;
 					this.goToSlide(step.index, step.zoomReturn.transitionOverride);
-					return;
+					return undefined;
 				}
 				this.goToSlide(step.index);
-				break;
+				return undefined;
+			case 'wait':
+				return showSlideArrival(() => this.deps.slides(), step.index);
 			default:
-				break;
+				return undefined;
 		}
 	}
 

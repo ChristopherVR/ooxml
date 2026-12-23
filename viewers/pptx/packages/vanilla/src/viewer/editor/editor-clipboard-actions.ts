@@ -12,6 +12,7 @@ import type { PptxElement, PptxHandler } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
 import { rasterizeElementNode } from '../ui/context-menu-format-actions';
+import { commitSlidePatch } from './commit-slide-patch';
 import {
 	findActiveElementsByIds,
 	getActiveElements,
@@ -112,20 +113,22 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 				// rasterize before it is mounted); every other format applies immediately.
 				const inserted =
 					format === 'picture' ? sourceClone : applyPasteSpecialFormat(sourceClone, format);
-				ops.pushHistory();
 				if (!isShown) {
-					store.set({ slides: withElementsOnSlide(state.slides, elsewhere, [inserted]) });
-					ops.commitChange();
+					commitSlidePatch(deps, {
+						slides: withElementsOnSlide(state.slides, elsewhere, [inserted]),
+					});
 					return;
 				}
 				const pasted = { id: inserted.id, sourceClone };
-				store.set({
+				const landed = commitSlidePatch(deps, {
 					...replaceActiveElements(state, [...getActiveElements(state), inserted]),
 					selectedElementId: inserted.id,
 					selectedElementIds: [inserted.id],
 					pasteOptionsToolbar: [pasted],
 				});
-				ops.commitChange();
+				if (!landed) {
+					return;
+				}
 				newId = inserted.id;
 				done?.(pasted);
 			},

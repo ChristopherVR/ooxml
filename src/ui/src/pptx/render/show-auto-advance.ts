@@ -59,6 +59,18 @@ export function showAutoAdvanceLabelKey(state: ShowAutoAdvanceState): string {
 	return state === 'paused' ? 'pptx.rehearse.resume' : 'pptx.rehearse.pause';
 }
 
+/** Whether the slide a show waits for has parsed by now (`showSlideArrival`). */
+export type ShowSlideArrival = () => boolean;
+
+/**
+ * Steps the show on. It answers with the slide's arrival when the next slide has not parsed yet:
+ * the clock then goes on by itself as soon as the slide is there.
+ */
+export type ShowAutoAdvanceTick = () => ShowSlideArrival | undefined | void;
+
+/** How often a timed show looks whether the slide it waits for is there. */
+const ARRIVAL_CHECK_MS = 250;
+
 /** Injectable timers, so tests need no real time. */
 export interface ShowAutoAdvanceTimers {
 	setTimer?: ((handler: () => void, delayMs: number) => number) | undefined;
@@ -82,9 +94,9 @@ export class ShowAutoAdvanceTimer {
 	private readonly setTimer: (handler: () => void, delayMs: number) => number;
 	private readonly clearTimer: (handle: number) => void;
 	private readonly now: () => number;
-	private readonly advance: () => void;
+	private readonly advance: ShowAutoAdvanceTick;
 
-	constructor(advance: () => void, timers: ShowAutoAdvanceTimers = {}) {
+	constructor(advance: ShowAutoAdvanceTick, timers: ShowAutoAdvanceTimers = {}) {
 		this.advance = advance;
 		this.setTimer =
 			timers.setTimer ?? ((handler, delayMs) => setTimeout(handler, delayMs) as unknown as number);
@@ -107,11 +119,7 @@ export class ShowAutoAdvanceTimer {
 			this.remaining = delayMs;
 			return;
 		}
-		this.deadline = this.now() + delayMs;
-		this.handle = this.setTimer(() => {
-			this.handle = undefined;
-			this.advance();
-		}, delayMs);
+		this.start(delayMs, () => this.tick());
 	}
 
 	/** Stop the pending tick (the tab was hidden). A paused show keeps its place. */
@@ -140,6 +148,27 @@ export class ShowAutoAdvanceTimer {
 			return;
 		}
 		this.schedule(this.remaining);
+	}
+
+	private start(delayMs: number, run: () => void): void {
+		this.deadline = this.now() + delayMs;
+		this.handle = this.setTimer(() => {
+			this.handle = undefined;
+			run();
+		}, delayMs);
+	}
+
+	private tick(): void {
+		const arrived = this.advance();
+		// A step that changed the slide has scheduled the next tick already.
+		if (arrived && this.handle === undefined) {
+			this.awaitSlide(arrived);
+		}
+	}
+
+	/** Look again until the slide is there; pausing or leaving the slide ends this like any tick. */
+	private awaitSlide(arrived: ShowSlideArrival): void {
+		this.start(ARRIVAL_CHECK_MS, () => (arrived() ? this.tick() : this.awaitSlide(arrived)));
 	}
 
 	private stop(): void {

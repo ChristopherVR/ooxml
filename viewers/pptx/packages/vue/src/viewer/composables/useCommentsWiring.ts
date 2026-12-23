@@ -6,6 +6,7 @@ import type { ComputedRef, Ref } from 'vue';
 
 import { COMMENTS_PANEL_CONTEXT } from './comments-panel-context';
 import type { CommentsPanelContext } from './comments-panel-context';
+import { commitSlides } from './commit-slides';
 
 export interface UseCommentsWiringInput {
 	activeSlide: ComputedRef<PptxSlide | undefined>;
@@ -42,8 +43,7 @@ export function useCommentsWiring(input: UseCommentsWiringInput): UseCommentsWir
 	const showComments = ref(false);
 	const activeComments = computed(() => activeSlide.value?.comments ?? []);
 	const commit = (next: PptxSlide[]): void => {
-		pushHistory();
-		slides.value = next;
+		commitSlides(slides, next, pushHistory);
 	};
 	const controller = createCommentsPanelController({
 		slides: () => slides.value,

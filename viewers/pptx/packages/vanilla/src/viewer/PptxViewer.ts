@@ -97,6 +97,7 @@ import type {
 	ViewerMode,
 	ViewerQuickAccessOptions,
 	ViewerTheme,
+	ShowSlideArrival,
 } from 'ooxml-ui/pptx';
 import { mountPowerPointVba } from 'ooxml-ui/pptx';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
@@ -1430,7 +1431,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		await this.loadHostFile(url);
 	}
 
-	next = (): void => this.controls.next();
+	next = (): void => {
+		this.controls.next();
+	};
+	/** The timed advance of a running show (see `presentation-auto-advance.ts`). */
+	advanceShow = (): ShowSlideArrival | undefined => this.controls.next();
 	prev = (): void => this.controls.prev();
 	goToSlide = (index: number): void => this.controls.goToSlide(index);
 	/** PowerPoint's Hide Slide: toggle the active slide's skip-in-show flag. */

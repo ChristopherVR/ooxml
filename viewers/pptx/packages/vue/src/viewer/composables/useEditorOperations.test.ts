@@ -1,6 +1,7 @@
 // These are Vue composables (Composition API), not React hooks; the react-hooks
 // rule misfires on the `useX` naming when invoked inside a test `setup` fn.
 // oxlint-disable react-hooks/rules-of-hooks
+import { pendingSlide } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, SmartArtPptxElement } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 import { ref, shallowRef } from 'vue';
@@ -276,5 +277,19 @@ describe('useEditorOperations - history integration', () => {
 		ops.addElement(shapeEl('b'));
 		expect(selection.value).toStrictEqual(['b']);
 		expect(ops.selectedElementIds).toBe(selection);
+	});
+});
+
+describe('useEditorOperations - a slide that has not parsed yet', () => {
+	it('leaves no undo step and selects nothing when an insert is refused', () => {
+		const { slides, activeSlideIndex, history, ops } = setup([shapeEl('a')]);
+		slides.value = [slides.value[0], pendingSlide(1)];
+		ops.updateElement('a', { x: 5 });
+		history.undo();
+		activeSlideIndex.value = 1;
+		ops.addElement(shapeEl('b'));
+		expect(ops.selectedElementIds.value).toStrictEqual([]);
+		expect(history.canUndo.value).toBeFalsy();
+		expect(history.canRedo.value).toBeTruthy();
 	});
 });

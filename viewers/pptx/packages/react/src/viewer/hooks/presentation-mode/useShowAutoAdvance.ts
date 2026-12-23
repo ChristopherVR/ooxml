@@ -1,5 +1,5 @@
 import { showAutoAdvanceState, ShowAutoAdvanceTimer, toggleShowAutoAdvance } from 'ooxml-ui/pptx';
-import type { ShowAutoAdvanceState } from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceState, ShowAutoAdvanceTick } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -19,7 +19,7 @@ export interface UseShowAutoAdvanceResult {
 	/** The one pending tick of the show. `useSlideNavigation` schedules it. */
 	timer: ShowAutoAdvanceTimer;
 	/** Bind what a tick does: the navigation is built after this hook. */
-	bindAdvance: (advance: () => void) => void;
+	bindAdvance: (advance: ShowAutoAdvanceTick) => void;
 	/** The Pause / Resume command's state, `undefined` when there is nothing to pause. */
 	state: ShowAutoAdvanceState | undefined;
 	/** Pause a timed slide, or resume a paused show (PowerPoint's `S`). */
@@ -30,7 +30,7 @@ export interface UseShowAutoAdvanceResult {
 export function useShowAutoAdvance(input: UseShowAutoAdvanceInput): UseShowAutoAdvanceResult {
 	const { presenting, slide, useTimings, endOfShow, rehearsing } = input;
 	const [paused, setPaused] = useState(false);
-	const advanceRef = useRef<() => void>(() => undefined);
+	const advanceRef = useRef<ShowAutoAdvanceTick>(() => undefined);
 	const [timer] = useState(() => new ShowAutoAdvanceTimer(() => advanceRef.current()));
 
 	const context = { slide, useTimings, endOfShow: endOfShow || rehearsing, paused };
@@ -54,7 +54,7 @@ export function useShowAutoAdvance(input: UseShowAutoAdvanceInput): UseShowAutoA
 		timer.setPaused(next);
 		setPaused(next);
 	}, [timer]);
-	const bindAdvance = useCallback((advance: () => void) => {
+	const bindAdvance = useCallback((advance: ShowAutoAdvanceTick) => {
 		advanceRef.current = advance;
 	}, []);
 

@@ -85,8 +85,9 @@ describe('attachAutoAdvance', () => {
 					listeners.add(listener);
 					return () => listeners.delete(listener);
 				},
-				next: vi.fn(() => {
+				next: vi.fn((): (() => boolean) | undefined => {
 					set({ currentSlide: Math.min(state.slides.length - 1, state.currentSlide + 1) });
+					return undefined;
 				}),
 				setTimer: (handler: () => void, delayMs: number) => {
 					const handle = nextHandle++;
@@ -130,9 +131,7 @@ describe('attachAutoAdvance', () => {
 	it('keeps the clock running when a tick only revealed an animation build', () => {
 		const h = harness();
 		// `next()` steps builds first: the slide index does not change.
-		h.deps.next.mockImplementation(() => {
-			/* build step only */
-		});
+		h.deps.next.mockImplementation(() => undefined /* build step only */);
 		const { detach } = attachAutoAdvance(h.deps);
 
 		h.runTimers();
@@ -223,5 +222,23 @@ describe('attachAutoAdvance', () => {
 		h.runTimers();
 		expect(h.deps.next).toHaveBeenCalledOnce();
 		handle.detach();
+	});
+
+	it('goes on by itself once a slide that was still parsing has arrived', () => {
+		const h = harness();
+		const arrived = vi.fn(() => false);
+		h.deps.next.mockImplementationOnce(() => arrived);
+		const { detach } = attachAutoAdvance(h.deps);
+		h.runTimers();
+		expect(h.state.currentSlide).toBe(0);
+		// It looks for the slide; the slide's own delay does not start over.
+		h.runTimers();
+		expect(h.deps.next).toHaveBeenCalledOnce();
+		arrived.mockReturnValue(true);
+		h.runTimers();
+		expect(h.deps.next).toHaveBeenCalledTimes(2);
+		expect(h.state.currentSlide).toBe(1);
+		expect(h.pending()).toBe(0);
+		detach();
 	});
 });
