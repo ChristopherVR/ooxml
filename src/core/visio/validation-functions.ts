@@ -34,7 +34,9 @@ import {
 /**
  * Every function a rule may call, with its fewest and most arguments. Visio refuses a formula that
  * calls an unknown function, or a known one wrongly, even where it is never reached, so a formula
- * with a name or a count that is not here is unproven as a whole.
+ * with a name or a count that is not here is unproven as a whole. The ordinary functions and their
+ * counts are those of [MS-VSDX] ("Function Token Definitions") and the ShapeSheet reference; EXP is
+ * in neither.
  */
 export const RULE_FUNCTIONS: ReadonlyMap<string, readonly [number, number]> = new Map([
 	...Object.entries({
@@ -74,13 +76,12 @@ export const RULE_FUNCTIONS: ReadonlyMap<string, readonly [number, number]> = ne
 		PI: [0, 0],
 		PAGECOUNT: [0, 0],
 		PAGENUMBER: [0, 0],
-		SIGN: [1, 1],
+		SIGN: [1, 2],
 		INTUP: [1, 1],
 		TRUNC: [2, 2],
 		CEILING: [1, 2],
 		FLOOR: [1, 2],
 		POW: [2, 2],
-		EXP: [1, 1],
 		LN: [1, 1],
 		LOG10: [1, 1],
 		SIN: [1, 1],

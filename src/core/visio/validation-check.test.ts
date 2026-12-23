@@ -164,9 +164,106 @@ describe('what is not checked', () => {
 		expect(results.map(({ status, issues }) => [status, issues.length])).toEqual(
 			filters.map(() => ['checked', 1]),
 		);
-		// What a logarithm of nothing is to a rule was not seen, and neither is a wrong count.
-		for (const filter of ['LN(0)=0', 'SIN()=0'])
-			expect((await run([filter], box('1')))[0]).toMatchObject({ status: 'not-checked' });
+	});
+
+	it('follows the examples and edges of the ShapeSheet reference and [MS-VSDX]', async () => {
+		const filters = [
+			// Signs, halves and rounding of negative numbers.
+			'SIGN(-5)=-1',
+			'SIGN(0.00000000001)=0',
+			'SIGN(0.00000000001,0)=1',
+			'SIGN(-0.3,-0.5)=0',
+			'INTUP(3.2)=4',
+			'INTUP(-3.2)=-3',
+			'TRUNC(123.654,-1)=120',
+			'TRUNC(-2.5,0)=-2',
+			'CEILING(-3.7)=-4',
+			'CEILING(3.7,0.25)=3.75',
+			'CEILING(2.5)=3',
+			'CEILING(5,0)=0',
+			'FLOOR(-3.7)=-3',
+			'FLOOR(3.7,0.5)=3.5',
+			'FLOOR(0,-1)=0',
+			'POW(5,2)=25',
+			'POW(-2,3)=-8',
+			'POW(4,0)=1',
+			// Angles: y comes before x, plain numbers are radians, and RAD reads them as degrees.
+			'ABS(ATAN2(1,SQRT(3))-30 deg)<0.0001',
+			'ATAN2(0,0)=0',
+			'ABS(SIN(45 deg)-0.7071)<0.0001',
+			'ABS(COSH(45 deg)-1.3246)<0.0001',
+			'ABS(TANH(1)-0.7616)<0.0001',
+			'ABS(RAD(45)-45 deg)<0.0001',
+			'RAD(45 deg)=45 deg',
+			'DEG(PI())=180 deg',
+			'ABS(ANG360(395 deg)-35 deg)<0.0001',
+			'ABS(ANG360(-9.8 rad)-2.7664 rad)<0.0001',
+			'ABS(LN(42)-3.7377)<0.0001',
+			'ABS(LOG10(42)-1.6232)<0.0001',
+			// Bits are 16 wide.
+			'BITNOT(6)=65529',
+			'BITOR(12,6)=14',
+			'BITXOR(12,6)=10',
+			// A negative count is the whole text; a missing item is the text for it.
+			'STRSAME(LEFT("Done",-1),"Done")',
+			'STRSAME(RIGHT("Done",9),"Done")',
+			'STRSAME(LEFT("Done",0),"")',
+			'STRSAME(INDEX(3,"cat;rat;;goat"),"goat")',
+			'STRSAME(INDEX(54,";1;2;3;",,"none"),"none")',
+			'STRSAME(INDEX(-1,"a;b"),"")',
+			'FIND("2003","January 1, 2003")=12',
+			'FIND("N","Done",,TRUE)=3',
+			'STRSAME(SUBSTITUTE("aAa","A","b",,TRUE),"bbb")',
+			'STRSAME(SUBSTITUTE("aa","a","b",3),"aa")',
+		];
+		const results = await run(filters, box('1'));
+		expect(
+			results.flatMap(({ status, issues }, index) =>
+				status === 'checked' && issues.length === 1 ? [] : [filters[index]],
+			),
+		).toEqual([]);
+	});
+
+	it('takes the errors Microsoft documents as errors, and claims nothing it leaves open', async () => {
+		const errors = [
+			'LN(0)',
+			'LOG10(-1)',
+			'ASIN(1.5)',
+			'ACOS(-2)',
+			'CEILING(2,-1)',
+			'FLOOR(-2,1)',
+			'FIND("x","Done")',
+			'FIND("D","Done",0)',
+			'FIND("D","Done",5)',
+			'SUBSTITUTE("aa","a","b",0)',
+		];
+		const caught = await run(
+			errors.map((source) => `ISERROR(${source})`),
+			box('1'),
+		);
+		expect(caught.map(({ status, issues }) => [status, issues.length])).toEqual(
+			errors.map(() => ['checked', 1]),
+		);
+		// A rule that ends in one does not hold.
+		expect(await run(['LN(0)=0'], box('1'))).toMatchObject([{ status: 'checked', issues: [] }]);
+		for (const filter of [
+			'SIN()=0',
+			// Not a function of Visio.
+			'EXP(0)=1',
+			// The two references disagree.
+			'POW(0,0)=1',
+			'0^0=1',
+			'POW(0,-1)=0',
+			'POW(-8,0.5)=0',
+			'POW(-2,-2)=0.25',
+			// An error for a missing item that is not missing.
+			'STRSAME(INDEX(0,"a;b",";",1/0),"a")',
+			'LN(1 in)=0',
+		])
+			expect((await run([filter], box('1')))[0], filter).toMatchObject({
+				status: 'not-checked',
+				reason: 'unsupported',
+			});
 	});
 
 	it('takes ONLAYER of a page as the error Visio gave', async () => {

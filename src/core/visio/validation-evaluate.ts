@@ -47,7 +47,7 @@ export class RuleBudget {
 const NUMERIC = new Set(
 	(
 		'ABS INT ROUND MIN MAX MODULUS SUM SQRT PI PAGECOUNT PAGENUMBER SIGN INTUP TRUNC CEILING ' +
-		'FLOOR POW EXP LN LOG10 SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH DEG RAD ANG360 ' +
+		'FLOOR POW LN LOG10 SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH DEG RAD ANG360 ' +
 		'BITAND BITOR BITXOR BITNOT'
 	).split(' '),
 );
@@ -69,6 +69,23 @@ const TEXT: ReadonlyMap<string, readonly number[]> = new Map([
 	['LOOKUP', [0, 1]],
 ]);
 const TEXT_NUMBER = new Set(['LEN', 'FIND', 'STRSAME', 'LOOKUP']);
+/** Functions whose last arguments may be left empty (`INDEX(1,"a;b",,"none")`), from which place. */
+const EMPTY_FROM: ReadonlyMap<string, number> = new Map([
+	['FIND', 2],
+	['INDEX', 2],
+	['SUBSTITUTE', 3],
+]);
+/**
+ * Functions [MS-VSDX] gives an error value for an argument out of their range: the logarithm of
+ * zero, the arcsine of 2, a multiple of the other sign, text that is not found, occurrence zero.
+ */
+const RANGE_ERRORS = new Set('LN LOG10 ASIN ACOS CEILING FLOOR FIND SUBSTITUTE'.split(' '));
+/**
+ * Powers Microsoft's references disagree on: for zero to the power zero or less the ShapeSheet
+ * reference has 0 and [MS-VSDX] an error, and only the first excludes two negative numbers.
+ */
+const unclearPower = (base: number, exponent: number) =>
+	base === 0 ? exponent <= 0 : base < 0 && exponent < 0;
 /** Their result depends on how letters change case outside ASCII. */
 const CASE = new Set(['UPPER', 'LOWER', 'LOOKUP']);
 /**
@@ -166,6 +183,7 @@ export class RuleEvaluator {
 			if (!'+-*/^'.includes(node.operator)) return ruleBoolean(compare(node.operator, left, right));
 			const [a, b] = [operand(left), operand(right)];
 			if (node.operator === '/' && b.value === 0) return errorValue();
+			if (node.operator === '^' && unclearPower(a.value, b.value)) return unproven('a power');
 			return {
 				kind: 'number',
 				...this.#formula(() => binaryOperator(node.operator, a, b)),
@@ -212,7 +230,22 @@ export class RuleEvaluator {
 		if (own) return own;
 		const textPlaces = TEXT.get(name);
 		if (!NUMERIC.has(name) && !textPlaces) return unproven(name);
-		const values = args.map(read);
+		const emptyFrom = EMPTY_FROM.get(name) ?? args.length;
+		const empty = args.map(
+			(argument, index) =>
+				index >= emptyFrom && argument.kind === 'string' && argument.omitted === true,
+		);
+		const values = args.map((argument, index) => {
+			if (empty[index]) return ruleText('');
+			try {
+				return read(argument);
+			} catch (error) {
+				// What INDEX gives for an item that is not there: an error in it counts only then.
+				if (name === 'INDEX' && index === 3 && error instanceof RuleErrorValue)
+					return unproven('INDEX with an error');
+				throw error;
+			}
+		});
 		if (name === 'STRSAME') {
 			const known = this.#sameText(values);
 			if (known !== undefined) return ruleBoolean(known);
@@ -224,6 +257,7 @@ export class RuleEvaluator {
 			kind: 'call',
 			name,
 			args: values.map((value, index): VisioFormulaAst => {
+				if (empty[index]) return args[index]!;
 				if (textPlaces?.includes(index))
 					return { kind: 'string', value: textOperand(value) ?? unproven('text') };
 				return value.kind === 'number'
@@ -244,24 +278,39 @@ export class RuleEvaluator {
 			texts.some((text) => /\P{ASCII}/u.test(text))
 		)
 			return unproven(`${name} of letters outside ASCII`);
+		if (name === 'POW') {
+			const [base, exponent] = call.args;
+			if (
+				base?.kind === 'number' &&
+				exponent?.kind === 'number' &&
+				unclearPower(base.value, exponent.value)
+			)
+				return unproven('a power');
+		}
+		const rangeError =
+			RANGE_ERRORS.has(name) &&
+			values.every((value) => value.kind !== 'number' || value.unit === 'scalar');
 		const limits = {
 			pageCount: this.scope.pages.length,
 			...(target.kind === 'document' ? {} : { pageNumber: target.page.number }),
 		};
 		if (!TEXT_NUMBER.has(name) && textPlaces)
 			return this.#text(
-				this.#formula(() =>
-					evaluateFormulaText(call, {
-						number: (child) => evaluateVisioFormula(child, noReference),
-						tick: () => this.tick(),
-						reserveRepeatedText: () => unproven(name),
-					}),
+				this.#formula(
+					() =>
+						evaluateFormulaText(call, {
+							number: (child) => evaluateVisioFormula(child, noReference),
+							tick: () => this.tick(),
+							reserveRepeatedText: () => unproven(name),
+						}),
+					rangeError,
 				),
 			);
 		return {
 			kind: 'number',
-			...this.#formula(() =>
-				evaluateVisioFormula(call, noReference, { ...limits, onStep: () => this.tick() }),
+			...this.#formula(
+				() => evaluateVisioFormula(call, noReference, { ...limits, onStep: () => this.tick() }),
+				rangeError,
 			),
 			plain: true,
 		};
@@ -282,11 +331,16 @@ export class RuleEvaluator {
 		return ruleText(text);
 	}
 
-	/** A result of the shared formula evaluator. Whatever it refuses is unproven, never an error. */
-	#formula<T>(run: () => T): T {
+	/**
+	 * A result of the shared formula evaluator. Whatever it refuses is unproven, and an error value
+	 * only for a value that `rangeError` says is documented to give one.
+	 */
+	#formula<T>(run: () => T, rangeError = false): T {
 		try {
 			return run();
 		} catch (error) {
+			if (rangeError && error instanceof VisioFormulaError && error.code === 'value')
+				return errorValue();
 			if (error instanceof VisioFormulaError) return unproven(error.message);
 			throw error;
 		}

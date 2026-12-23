@@ -2072,6 +2072,15 @@ and [FilterExpression](https://learn.microsoft.com/en-us/office/vba/api/visio.va
 They also call the ordinary ShapeSheet functions for rounding, powers, logarithms,
 trigonometry, bits and text, computed as in a cell; OnLayer of a page is an error, as Visio 16
 gave it, although Microsoft documents a result (added 2026-12-23, tests not run).
+Their arguments and errors follow the
+[ShapeSheet reference](https://learn.microsoft.com/en-us/office/client-developer/visio/functions-visio-shapesheet-reference)
+and the function token definitions of
+[MS-VSDX](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/2154a1cc-15d3-4523-a3a9-c4bb07e34d93):
+the logarithm of zero, the arcsine of 2, a multiple of the other sign, text that is not found and
+occurrence zero are error values. Where the two disagree (zero to the power zero or less, a
+negative number to a negative or broken power) a rule is not checked, and where Visio 16 was
+recorded to differ (`FLOOR(0.3,0.1)`, `TANH(-45)` in radians, `TRUNC` to more than 8 places left of
+the point) the recording counts.
 Compared with the issues Visio 16 saved for 561 recorded rules on two drawings,
 every rule it checks gives Visio's issues (`visio/validation-check.test.ts`).
 A rule it cannot work out is listed as not checked, with the reason, and never
