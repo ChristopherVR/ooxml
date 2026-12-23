@@ -481,7 +481,7 @@
 	},
 	"dependencies": {
 		"@xmldom/xmldom": "^0.9.12",
-		"emf-converter": "^5.0.18",
+		"emf-converter": "^5.0.20",
 		"fast-xml-parser": "^5.12.1",
 		"fflate": "^0.8.4",
 		"jpeg-js": "0.4.4",

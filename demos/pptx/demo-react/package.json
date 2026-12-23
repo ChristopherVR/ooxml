@@ -7,7 +7,7 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"emf-converter": "5.0.18",
+		"emf-converter": "5.0.20",
 		"fast-xml-parser": "^5.12.1",
 		"framer-motion": "^15.0.3",
 		"html2canvas-pro": "^2.6.7",
