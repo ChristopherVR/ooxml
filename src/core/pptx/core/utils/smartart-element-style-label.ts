@@ -11,7 +11,10 @@
 import type { RenderedNodeIdentity } from '../../../diagram/layout/smartart-layout-types';
 import type { PptxElement } from '../types';
 
-type LabelFrame = NonNullable<RenderedNodeIdentity['textFrame']>;
+/** Where a label is laid out on the slide, with the insets its text body has inside that box. */
+export type LabelFrame = NonNullable<RenderedNodeIdentity['textFrame']> & {
+	insets?: { left: number; top: number; right: number; bottom: number };
+};
 
 const styleLabels = new WeakMap<PptxElement, string>();
 const textFrames = new WeakMap<PptxElement, LabelFrame>();

@@ -6,7 +6,7 @@ import {
 	reorderSmartArtNode,
 	promoteSmartArtNode,
 	demoteSmartArtNode,
-	decomposeSmartArt,
+	convertSmartArtToShapes,
 } from '../../index';
 
 import type { ToolContext, ToolResult } from '../types';
@@ -198,7 +198,7 @@ export function manageSmartArt(
 				width: smartArt.width,
 				height: smartArt.height,
 			};
-			const decomposed = decomposeSmartArt(smartArt.smartArtData, bounds);
+			const decomposed = convertSmartArtToShapes(smartArt.smartArtData, bounds);
 			if (!decomposed || decomposed.length === 0) {
 				throw new Error('Failed to decompose SmartArt into shapes.');
 			}

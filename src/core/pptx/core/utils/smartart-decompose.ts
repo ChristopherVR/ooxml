@@ -21,7 +21,9 @@ import type {
 	PptxSmartArtData,
 	PptxSmartArtDrawingShape,
 	PptxSmartArtQuickStyle,
+	ShapePptxElement,
 } from '../types';
+import { drawingShapeTextFrame } from '../../../diagram/drawing-text-frame';
 import { computeDiagramMlElements } from './smartart-decompose-diagram';
 import type { DrawingBounds } from './smartart-decompose-dispatch';
 import {
@@ -30,6 +32,7 @@ import {
 	resolveEffectiveLayoutType,
 } from './smartart-decompose-dispatch';
 import { DEFAULT_ACCENT_COLORS, nextId, makeShapeElement } from './smartart-helpers';
+import { tagSmartArtElementTextFrame } from './smartart-element-style-label';
 import { applyNodeStylesToElements } from './smartart-node-style-apply';
 import { parseSmartArtPresLayoutVars } from './smartart-pres-layout-vars';
 import { at } from '../../../geometry/indexed';
@@ -90,7 +93,7 @@ function convertDrawingShapes(
 					? at(colorTransformFills, index % colorTransformFills.length)
 					: at(DEFAULT_ACCENT_COLORS, index % DEFAULT_ACCENT_COLORS.length)));
 
-		return makeShapeElement(
+		const element = makeShapeElement(
 			nextId('sa-draw'),
 			containerBounds.x + ds.x,
 			containerBounds.y + ds.y,
@@ -121,7 +124,44 @@ function convertDrawingShapes(
 				...(ds.textSegments !== undefined && { textSegments: ds.textSegments }),
 			},
 		);
+		keepLabelFrame(element, ds, containerBounds);
+		return element;
 	});
+}
+
+/** Records where a cached shape's words are: their own rectangle and turn, anchor and insets. */
+function keepLabelFrame(
+	element: ShapePptxElement,
+	ds: PptxSmartArtDrawingShape,
+	container: DrawingBounds,
+): void {
+	const insets = {
+		left: ds.textInsetLeft ?? 0,
+		top: ds.textInsetTop ?? 0,
+		right: ds.textInsetRight ?? 0,
+		bottom: ds.textInsetBottom ?? 0,
+	};
+	const anchor = ds.textVerticalAnchor;
+	if (anchor === 't' || anchor === 'b')
+		element.textStyle = { ...element.textStyle, vAlign: anchor === 't' ? 'top' : 'bottom' };
+	if (drawingShapeTextFrame(ds).authored) {
+		tagSmartArtElementTextFrame(element, {
+			x: container.x + ds.textFrameX!,
+			y: container.y + ds.textFrameY!,
+			width: ds.textFrameWidth!,
+			height: ds.textFrameHeight!,
+			...(ds.textFrameRotation && { rotation: ds.textFrameRotation }),
+			insets,
+		});
+	} else if (ds.textInsetTop !== undefined) {
+		element.textStyle = {
+			...element.textStyle,
+			bodyInsetLeft: insets.left,
+			bodyInsetTop: insets.top,
+			bodyInsetRight: insets.right,
+			bodyInsetBottom: insets.bottom,
+		};
+	}
 }
 
 // ── Main decomposition entry point ──────────────────────────────────────

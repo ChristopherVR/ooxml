@@ -250,6 +250,38 @@ describe('smartArt Design commands', () => {
 		expect(replaced.elements[0]!.y).toBeGreaterThanOrEqual(20);
 	});
 
+	it('convert puts words that lie beside their shape in a text box of their own', () => {
+		const drawingShapes = [
+			{
+				id: 'd1',
+				shapeType: 'ellipse',
+				x: 0,
+				y: 0,
+				width: 40,
+				height: 40,
+				fillColor: '#4472C4',
+				text: 'One',
+				textFrameX: 50,
+				textFrameY: 5,
+				textFrameWidth: 30,
+				textFrameHeight: 120,
+				textFrameRotation: 270,
+			},
+		];
+		const withDrawing = {
+			...smartArt,
+			smartArtData: {
+				...(smartArt as { smartArtData?: PptxSmartArtData }).smartArtData,
+				drawingShapes,
+			},
+		} as unknown as PptxElement;
+		const result = applyRibbonGalleryItem('smartArtConvert', 'run', { element: withDrawing });
+		const { elements } = result as { elements: PptxElement[] };
+		expect(elements.map((element) => element.type)).toEqual(['shape', 'text']);
+		expect(elements[0]).toMatchObject({ x: 10, y: 20, text: '' });
+		expect(elements[1]).toMatchObject({ x: 60, y: 25, width: 30, rotation: 270, text: 'One' });
+	});
+
 	it('replaceElementInList splices replacements in place and preserves paint order', () => {
 		const a = { id: 'a' } as PptxElement;
 		const b = { id: 'b' } as PptxElement;

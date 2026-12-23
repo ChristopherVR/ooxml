@@ -144,6 +144,7 @@ export {
 
 export { projectSmartArtNodeText } from './smartart-node-text-projection';
 export { decomposeSmartArt, computeSmartArtElementsWithoutCache } from './smartart-decompose';
+export { convertSmartArtToShapes } from './smartart-to-shapes';
 
 export {
 	parseDiagramRelationshipIds,

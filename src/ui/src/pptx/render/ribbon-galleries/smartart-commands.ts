@@ -18,7 +18,7 @@
  *   rebuilds drawing shapes so the layout flips direction.
  * - Reset Graphic clears direct node formatting while retaining diagram choices.
  * - Convert decomposes the SmartArt into standard `PptxElement[]` shapes via
- *   `decomposeSmartArt` and returns a `replaceElement` result.
+ *   `convertSmartArtToShapes` and returns a `replaceElement` result.
  *
  * @module render/ribbon-galleries/smartart-commands
  */
@@ -28,7 +28,7 @@ import {
 	addSmartArtNodeAbove,
 	addSmartArtNodeAsChild,
 	addSmartArtNodeBefore,
-	decomposeSmartArt,
+	convertSmartArtToShapes,
 	demoteSmartArtNode,
 	promoteSmartArtNode,
 	reorderSmartArtNode,
@@ -288,7 +288,7 @@ const SPECS: readonly CommandSpec[] = [
 			if (element?.type !== 'smartArt') {
 				return null;
 			}
-			const elements = decomposeSmartArt(
+			const elements = convertSmartArtToShapes(
 				data,
 				{ x: element.x, y: element.y, width: element.width, height: element.height },
 				ctx.themeColorMap ? { ...ctx.themeColorMap } : undefined,

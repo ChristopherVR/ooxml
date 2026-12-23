@@ -331,6 +331,12 @@ export function smartArtElementsToDrawingShapes(
 				textFrameWidth: textFrame.width,
 				textFrameHeight: textFrame.height,
 				...(textFrame.rotation && { textFrameRotation: textFrame.rotation }),
+				...(textFrame.insets && {
+					textInsetTop: textFrame.insets.top,
+					textInsetBottom: textFrame.insets.bottom,
+					textInsetLeft: textFrame.insets.left,
+					textInsetRight: textFrame.insets.right,
+				}),
 			}),
 			...(shape.textStyle?.bodyInsetTop !== undefined &&
 				!textFrame && {
