@@ -51,7 +51,8 @@ function mount(pane: FormatPaneController) {
 	const inspector = createInspector(document, (key) => key, handlers);
 	document.body.appendChild(inspector.el);
 	const select = (primary: PptxElement, selection: PptxElement[] = [primary]): void => {
-		inspector.update(buildInspectorState(primary));
+		// The whole selection beside the primary's state, as the viewer's chrome sync passes them.
+		inspector.update({ selection, ...buildInspectorState(primary) });
 		inspector.updateDeck({
 			slideCount: 1,
 			currentSlide: 0,

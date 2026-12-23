@@ -20,6 +20,8 @@ it('reads the pictures of a layout that somebody gave a slide', async () => {
 	const slides = shallowRef<PptxSlide[]>([]);
 	const kept = shallowRef<Record<string, PptxElement[]>>({});
 	const followSlideLayout = vi.fn().mockResolvedValue(artwork);
+	// One object for one open file, as in the viewer: another one stands for another file.
+	const handler = { slideLayoutPath: () => undefined, followSlideLayout };
 	const scope = effectScope();
 	scope.run(() =>
 		useCollaborationWiring({
@@ -28,7 +30,7 @@ it('reads the pictures of a layout that somebody gave a slide', async () => {
 			setTemplateElements: (map: Record<string, PptxElement[]>) => {
 				kept.value = map;
 			},
-			getHandler: () => ({ slideLayoutPath: () => undefined, followSlideLayout }),
+			getHandler: () => handler,
 			getSourceBytes: () => null,
 			selectedElementIds: ref([]),
 			activeSlideIndex: ref(0),

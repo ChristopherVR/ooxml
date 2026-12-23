@@ -52,22 +52,22 @@ function service(): EditorStateService {
 	return svc;
 }
 
+/** The loader signals every undo snapshot reads (the theme and each master's theme part). */
+function themeSignals() {
+	return {
+		theme: signal(undefined),
+		themeColorMap: signal(undefined),
+		slideMasters: signal([]),
+		themeOptions: signal([]),
+		notesMaster: signal(undefined),
+		handoutMaster: signal(undefined),
+	};
+}
+
 describe('undo of Home > Layout and of New Slide from a layout', () => {
 	const L1 = 'ppt/slideLayouts/slideLayout1.xml';
 	const L2 = 'ppt/slideLayouts/slideLayout2.xml';
 	const L3 = 'ppt/slideLayouts/slideLayout3.xml';
-
-	/** The loader signals every undo snapshot reads (the theme and each master's theme part). */
-	function themeSignals() {
-		return {
-			theme: signal(undefined),
-			themeColorMap: signal(undefined),
-			slideMasters: signal([]),
-			themeOptions: signal([]),
-			notesMaster: signal(undefined),
-			handoutMaster: signal(undefined),
-		};
-	}
 
 	/** The core contract: the slide at `index` is replaced in the array it is given, and returned. */
 	function inPlaceService() {
@@ -917,7 +917,12 @@ describe('editorStateService', () => {
 		const [first, second] = [file('first'), file('second')];
 		let open = first;
 		const injector = Injector.create({
-			providers: [{ provide: LoadContentService, useValue: { getHandler: () => open } }],
+			providers: [
+				{
+					provide: LoadContentService,
+					useValue: { getHandler: () => open, headerFooter: signal({}), ...themeSignals() },
+				},
+			],
 		});
 		const svc = runInInjectionContext(injector, () => new EditorStateService());
 		const notify = vi.fn();

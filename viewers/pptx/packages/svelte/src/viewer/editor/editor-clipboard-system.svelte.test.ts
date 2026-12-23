@@ -47,6 +47,7 @@ it('Svelte pastes a copy from another file as part of the open one, with a notic
 	const onNotice = vi.fn();
 	let current = 0;
 	const editor = new EditorState({ getCurrent: () => current, getHandler: () => open, onNotice });
+	editor.editable = true;
 	editor.setSlides([
 		{ id: 's1', elements: [box('a', 'Alpha')] } as unknown as PptxSlide,
 		{ id: 's2', elements: [] } as unknown as PptxSlide,

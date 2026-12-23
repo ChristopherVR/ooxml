@@ -1,9 +1,19 @@
-import { applyRibbonGalleryItem, buildRibbonGallery } from 'ooxml-ui/pptx';
+import { applyRibbonGalleryItem, buildRibbonGallery, CONTEXTUAL_TAB_GROUPS } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../../../editor/editor-state.svelte';
-import { createRibbonGalleryHost } from './ribbon-gallery-host';
+import { createRibbonGalleryHost, ribbonGalleryHostContext } from './ribbon-gallery-host';
+import RibbonGallery from './RibbonGallery.svelte';
+
+let button: Record<string, unknown> | undefined;
+
+afterEach(async () => {
+	if (button) await unmount(button);
+	button = undefined;
+	document.body.replaceChildren();
+});
 
 const table = {
 	id: 't1',
@@ -35,16 +45,42 @@ describe('ribbon gallery host: colour and pen context', () => {
 		expect(host.context().tablePen).toBe(context.tablePen);
 	});
 
-	it('adds a table drawn beside the others to the slide, selected', async () => {
+	it('adds a table drawn beside the others with the tool of the ribbon, selected', async () => {
 		const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
 		editor.editable = true;
 		editor.setSlides([{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [table] }]);
 		editor.select('t1');
-		const drawn = JSON.stringify({ rect: [10, 60, 80, 30], tables: { t1: 100 } });
-		await createRibbonGalleryHost(editor).apply('tableDrawTable', 'stroke', drawn);
+		// The slide is on the screen at 100, 100, with its table drawn as large as it is.
+		document.body.innerHTML = `<div data-pptx-editor-chrome><div id="ribbon"></div>
+			<div data-pptx-viewport><div aria-roledescription="slide"><div data-element-id="t1">
+			<table><tbody><tr><td>a</td></tr></tbody></table></div></div></div></div>`;
+		const stage = document.querySelector<HTMLElement>('[aria-roledescription="slide"]')!;
+		stage.getBoundingClientRect = () => new DOMRect(100, 100, 960, 540);
+		document.querySelector('table')!.getBoundingClientRect = () => new DOMRect(100, 100, 100, 40);
+		const placement = Object.values(CONTEXTUAL_TAB_GROUPS)
+			.flatMap((groups) => groups.flatMap(({ galleries }) => galleries))
+			.find(({ gallery }) => gallery === 'tableDrawTable')!;
+		button = mount(RibbonGallery, {
+			target: document.querySelector('#ribbon')!,
+			props: { placement },
+			context: ribbonGalleryHostContext(createRibbonGalleryHost(editor)),
+		});
+		flushSync();
+		document.querySelector<HTMLButtonElement>('[data-ribbon-gallery="tableDrawTable"]')!.click();
+		// The code of the tool loads when it is first used.
+		await vi.waitFor(() => expect(document.querySelector('[data-pptx-table-tool]')).toBeTruthy(), {
+			timeout: 100_000,
+		});
+		const pointer = (type: string, clientX: number, clientY: number) =>
+			stage.dispatchEvent(
+				new PointerEvent(type, { clientX, clientY, button: 0, pointerId: 7, bubbles: true }),
+			);
+		pointer('pointerdown', 110, 160);
+		pointer('pointermove', 190, 190);
+		pointer('pointerup', 190, 190);
+		await vi.waitFor(() => expect(editor.slides[0]!.elements).toHaveLength(2));
 		const added = editor.slides[0]!.elements[1]!;
-		expect(editor.slides[0]!.elements).toHaveLength(2);
 		expect(added).toMatchObject({ type: 'table', x: 10, y: 60, width: 80, height: 30 });
 		expect(editor.selectedElement?.id).toBe(added.id);
-	});
+	}, 120_000);
 });

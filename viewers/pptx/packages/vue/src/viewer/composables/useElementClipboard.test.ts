@@ -87,7 +87,7 @@ describe('useElementClipboard', () => {
 			selectedElementIds: ref<string[]>([]),
 			getHandler: () => open,
 			notify,
-			getSlides: () => ['s1', 's2'].map((id) => ({ id }) as PptxSlide),
+			getSlides: () => ['s1', 's2'].map((id) => ({ id, elements: [] }) as unknown as PptxSlide),
 			getPasteTarget: () => (shown === undefined ? undefined : { slideId: shown }),
 			addElementElsewhere: elsewhere,
 		});
