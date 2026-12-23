@@ -187,6 +187,10 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		regionContext: (region) => wordRegionContext(core, region),
 		reportError: (error) => dispatchDocumentError(element, error),
 		inspectDocument: () => core.formatDialogs.open('inspectDocument'),
+		personalInformation: {
+			canAllow: () => core.canEditAlone(),
+			allow: async () => (await core.inspector()).allowPersonalInformation(),
+		},
 	});
 }
 

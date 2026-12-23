@@ -110,6 +110,24 @@ describe('Document Inspector removal', () => {
 		expect(state.model.properties?.title).toBe('Renamed');
 	});
 
+	it('lets personal information be saved again as one undoable step', async () => {
+		const { view, state, actions } = await editor(true);
+		actions.remove('properties');
+		expect(state.model.packageInformation).toMatchObject({ removePersonalInformation: true });
+		// A title typed on File > Info is only in the model until the next step.
+		state.model.properties = { ...state.model.properties, title: 'Renamed' };
+		expect(actions.allowPersonalInformation()).toBe(true);
+		expect(state.model.packageInformation).not.toHaveProperty('removePersonalInformation');
+		expect(state.model.packageInformation).not.toHaveProperty('removeDateAndTime');
+		expect(state.model.properties?.title).toBe('Renamed');
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(state.model.packageInformation).toMatchObject({
+			removePersonalInformation: true,
+			removeDateAndTime: true,
+		});
+		expect(state.model.properties?.title).toBe('Renamed');
+	});
+
 	it('refuses removal under tracked-changes protection', async () => {
 		const { state, actions } = await editor();
 		state.model = { ...state.model, protection: { edit: 'trackedChanges', enforced: true } };

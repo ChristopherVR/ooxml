@@ -106,6 +106,7 @@ export interface ChromeHost {
 	regionContext(region: string): WordRegionContext;
 	/** File > Info > Check for Issues: opens the Document Inspector. */
 	inspectDocument?(): void;
+	personalInformation?: BackstageHandlers['personalInformation'];
 }
 
 export const DEFAULT_FILE_NAME = 'Document1.docx';
@@ -196,6 +197,7 @@ export class EditorChrome {
 			fileProviders: () => host.fileProviders?.() ?? [],
 			openCloudFile: (file) => this.openCloudFile(file),
 			locale: () => host.locale(),
+			...(host.personalInformation ? { personalInformation: host.personalInformation } : {}),
 			inspectDocument: () => {
 				this.closeBackstage();
 				host.inspectDocument?.();

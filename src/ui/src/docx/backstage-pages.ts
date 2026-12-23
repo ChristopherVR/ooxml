@@ -56,6 +56,13 @@ export interface BackstageHandlers {
 	locale(): EditorLocale;
 	/** Check for Issues > Inspect Document: closes the File view and opens the Document Inspector. */
 	inspectDocument?(): void;
+	/** The document's setting to remove personal information on every save, for turning it off. */
+	personalInformation?: {
+		/** False where the document cannot be changed as a whole (read-only, shared, protected). */
+		canAllow(): boolean;
+		/** Turns the setting off as one undoable step; false when it stayed on. */
+		allow(): Promise<boolean>;
+	};
 }
 
 export interface PageContext {
@@ -141,7 +148,30 @@ function propertyFields(
 	return list;
 }
 
-export function renderInfo({ handlers, t, content }: PageContext): void {
+/** Word's note under Inspect Document while each save removes personal information. */
+function personalInformationCard(context: PageContext, model: DocumentModel): HTMLElement[] {
+	const { handlers, t, content } = context;
+	const setting = handlers.personalInformation;
+	if (!setting || !model.packageInformation?.removePersonalInformation) return [];
+	const allow = primary(t('Allow this information to be saved in your file'), () => {
+		void setting.allow().then((allowed) => {
+			if (!allowed) return;
+			renderInfo(context);
+			content.querySelector<HTMLElement>('.dve-backstage-card button')?.focus();
+		});
+	});
+	allow.disabled = !setting.canAllow();
+	return [
+		card(
+			t('Personal information'),
+			t('Properties and personal information are removed from this file each time it is saved.'),
+			allow,
+		),
+	];
+}
+
+export function renderInfo(context: PageContext): void {
+	const { handlers, t, content } = context;
 	const { fileName, model, stats, words, saveState } = handlers.summary();
 	const section = sectionsOf(model)[0];
 	const size = section ? pageSizeOf(section) : null;
@@ -178,6 +208,7 @@ export function renderInfo({ handlers, t, content }: PageContext): void {
 			t('Before publishing this file, check it for hidden properties and personal information.'),
 			primary(t('Check for Issues'), () => handlers.inspectDocument?.()),
 		),
+		...personalInformationCard(context, model),
 		paragraph(t('Compatibility notes'), 'dve-backstage-muted'),
 		notes,
 		heading(t('Manage document'), 'h3'),

@@ -55,8 +55,22 @@ test('File > Info > Check for Issues removes hidden text and personal informatio
 	expect(zip.file('word/people.xml')).toBeNull();
 	expect(await zip.file('word/document.xml')?.async('string')).not.toContain('hidden words');
 
-	// Undo brings back the properties, then the hidden text.
-	await undo(2);
+	// File > Info turns the setting off again, as one step.
+	await host.locator('.dve-ribbon .file').click();
+	await host.locator('.dve-backstage .item', { hasText: /^Info$/ }).click();
+	const allow = host.getByRole('button', {
+		name: 'Allow this information to be saved in your file',
+	});
+	await allow.click();
+	await expect(allow).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	zip = await saved();
+	expect(await zip.file('word/settings.xml')?.async('string')).not.toContain(
+		'removePersonalInformation',
+	);
+
+	// Undo brings back the setting, the properties, then the hidden text.
+	await undo(3);
 	await expect(host.locator('.ProseMirror').first()).toContainText('hidden words');
 	zip = await saved();
 	expect(await zip.file('word/settings.xml')?.async('string')).not.toContain(
@@ -78,7 +92,7 @@ test('Remove All clears comments and revisions, headers and footers, and custom 
 	const document = (await zip.file('word/document.xml')?.async('string')) ?? '';
 	expect(document).not.toMatch(/commentReference|<w:ins /);
 	expect(document).toContain('Tracked insertion.');
-	expect(await zip.file('word/comments.xml')?.async('string')).not.toContain('<w:comment ');
+	expect(zip.file('word/comments.xml')).toBeNull();
 	expect(await zip.file('word/header1.xml')?.async('string')).not.toContain('Header text');
 	expect(await zip.file('word/footer1.xml')?.async('string')).not.toContain('Footer text');
 	expect(zip.file('customXml/item1.xml')).toBeNull();

@@ -166,6 +166,7 @@
 	"alignDrawingBox",
 	"alignDrawingToPage",
 	"alignFromJustification",
+	"allowPersonalInformation",
 	"allowedCharacterStyles",
 	"allowedParagraphStyles",
 	"applyDocxChartDataSheetEdits",

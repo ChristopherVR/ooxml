@@ -57,6 +57,7 @@ import type { ReviewDisplayMode } from './review-display';
 import type { ReviewController } from './review-controller';
 import { ImageMediaCache } from './image-media';
 import type { EditorChrome } from './editor-chrome';
+import type { InspectorActions } from './document-inspector-apply';
 import { dispatchDocumentError, type EditorHost } from './editor-host';
 import { PartsController } from './parts-controller';
 import { writeHeaderFooter, writeNotes } from './parts-story-writes';
@@ -465,13 +466,7 @@ export class EditorCore {
 				apply: (columns, footnoteColumns) => this.pages.applyColumns(columns, footnoteColumns),
 			},
 			bookmarks: async () => (await import('./story-bookmarks')).bookmarkStories(this),
-			inspector: async () =>
-				(await import('./document-inspector-apply')).inspectorActions({
-					view: () => this.view,
-					model: () => this.model,
-					canEdit: () => this.canEditAlone(),
-					reportError: (cause) => dispatchDocumentError(this.element, cause),
-				}),
+			inspector: () => this.inspector(),
 			formattingRestrictions: {
 				canEdit: () => this.host.canEditOutsideBody() && !this.model.protection?.enforced,
 				store: (changes) => {
@@ -655,6 +650,16 @@ export class EditorCore {
 	/** For commands that rebuild parts of the document at once, which co-authors would lose text by. */
 	canEditAlone(): boolean {
 		return !this.collab.active && this.host.canEditOutsideBody();
+	}
+
+	/** What File > Info > Inspect Document removes and allows. */
+	async inspector(): Promise<InspectorActions> {
+		return (await import('./document-inspector-apply')).inspectorActions({
+			view: () => this.view,
+			model: () => this.model,
+			canEdit: () => this.canEditAlone(),
+			reportError: (cause) => dispatchDocumentError(this.element, cause),
+		});
 	}
 
 	/** Opens a proofing dialog over the host's services; the text goes nowhere else. */

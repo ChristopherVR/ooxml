@@ -34,6 +34,7 @@ import { patchCommentFormat } from './write-comment-format';
 import { CommentLinks } from './write-comment-links';
 import { patchCommentText } from './write-comment-text';
 import { storyRelationships } from './package-parts';
+import { removeCommentParts } from './remove-comment-parts';
 import { declareIgnorableExtension } from './ligatures';
 
 function setAttribute(element: XmlElement, local: string, value: string): void {
@@ -71,6 +72,7 @@ function copyCommentContent(
 
 /**
  * Edit comment bodies and metadata in their source parts, retaining unchanged formatting and IDs.
+ * Without comments the parts go, with everything only they used.
  * Returns the id of the style that new links have, which the document (`styles`) can lack.
  */
 export async function applyComments(
@@ -80,6 +82,11 @@ export async function applyComments(
 	styles: StyleCatalogs = {},
 ): Promise<string | undefined> {
 	const parts = await readCommentParts(zip);
+	if (!comments.length) {
+		await removeCommentParts(zip, parts);
+		await patchCommentAnchors(zip, new Map(), comments);
+		return undefined;
+	}
 	const previous = parts.comments.xml
 		? parseComments(parts.comments.xml, parts.extended.xml, parts.ids.xml, parts.extensible.xml)
 		: [];

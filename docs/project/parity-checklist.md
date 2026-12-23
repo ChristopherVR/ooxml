@@ -1096,9 +1096,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (what Word does there is not measured). Collapsed Headings (`w15:collapsed`, any paragraph) is
       a category of the dialog and its removal is one undoable step. Open: objects hidden inside a
       group or by VML are not found, and hidden objects are still drawn in the editor; hidden
-      paragraph marks stay when their text goes (Word's result is not measured). Emptied comment
-      parts are kept where Word deletes them, the glossary is not scrubbed, and the privacy flag
-      cannot be turned off.
+      paragraph marks stay when their text goes (Word's result is not measured). The glossary is not
+      scrubbed.
 
 - [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the
       document's and the host's shared building blocks, not those of the user's Word templates or

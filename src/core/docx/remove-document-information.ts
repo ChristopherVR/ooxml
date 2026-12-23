@@ -59,6 +59,22 @@ function withoutProperties(model: DocumentModel): DocumentModel {
 }
 
 /**
+ * The model without the setting that removes personal information on every save (Word's "Allow
+ * this information to be saved in your file"). What earlier saves removed does not come back.
+ */
+export function allowPersonalInformation(model: DocumentModel): DocumentModel {
+	const { packageInformation, ...rest } = model;
+	if (!packageInformation?.removePersonalInformation && !packageInformation?.removeDateAndTime)
+		return model;
+	const {
+		removePersonalInformation: _names,
+		removeDateAndTime: _dates,
+		...info
+	} = packageInformation;
+	return Object.keys(info).length ? { ...rest, packageInformation: info } : rest;
+}
+
+/**
  * What DOCPROPERTY fields read after the properties are removed: Word keeps the creation and
  * modified dates and the revision number, and clears the rest (company, manager, custom...).
  */

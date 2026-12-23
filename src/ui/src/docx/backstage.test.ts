@@ -112,6 +112,32 @@ describe('File backstage', () => {
 		expect(calls).toEqual([['open', undefined]]);
 	});
 
+	it('offers to save personal information again while each save removes it', async () => {
+		const label = 'Allow this information to be saved in your file';
+		const allow = vi.fn(async () => {
+			delete model.packageInformation;
+			return true;
+		});
+		let canAllow = false;
+		const { backstage, model } = setup({
+			personalInformation: { canAllow: () => canAllow, allow },
+		});
+		const button = () =>
+			[...backstage.element.querySelectorAll<HTMLButtonElement>('.dve-backstage-card button')].find(
+				(item) => item.textContent === label,
+			);
+		backstage.open('info');
+		expect(button()).toBeUndefined();
+		model.packageInformation = { removePersonalInformation: true };
+		backstage.open('info');
+		expect(button()?.disabled).toBe(true);
+		canAllow = true;
+		backstage.open('info');
+		button()!.click();
+		await vi.waitFor(() => expect(button()).toBeUndefined());
+		expect(allow).toHaveBeenCalledOnce();
+	});
+
 	it('makes the editor inert while open and restores focus and prior inert state', () => {
 		const opener = document.createElement('button');
 		const disabledRegion = document.createElement('div');

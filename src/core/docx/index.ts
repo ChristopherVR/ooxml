@@ -387,7 +387,7 @@ export {
 	type InspectionFinding,
 	type InspectionFindingKind,
 } from './inspect-document';
-export { removeDocumentInformation } from './remove-document-information';
+export { allowPersonalInformation, removeDocumentInformation } from './remove-document-information';
 export type { PackageInformation } from './package-information';
 export * from './column-settings';
 export {

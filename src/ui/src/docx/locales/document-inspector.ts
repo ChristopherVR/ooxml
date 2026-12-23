@@ -44,6 +44,9 @@ export const frDocumentInspector = fromValues([
 	'Responsable',
 	'Titres réduits',
 	'Recherche le texte réduit sous un titre dans le document.',
+	'Informations personnelles',
+	'Les propriétés et les informations personnelles sont supprimées de ce fichier à chaque enregistrement.',
+	'Autoriser l’enregistrement de ces informations dans votre fichier',
 ]);
 export const deDocumentInspector = fromValues([
 	'Dokumentprüfung',
@@ -84,6 +87,9 @@ export const deDocumentInspector = fromValues([
 	'Manager',
 	'Reduzierte Überschriften',
 	'Prüft das Dokument auf Text, der unter einer Überschrift reduziert wurde.',
+	'Persönliche Informationen',
+	'Eigenschaften und persönliche Informationen werden bei jedem Speichern aus dieser Datei entfernt.',
+	'Speichern dieser Informationen in der Datei zulassen',
 ]);
 export const esDocumentInspector = fromValues([
 	'Inspector de documento',
@@ -124,6 +130,9 @@ export const esDocumentInspector = fromValues([
 	'Administrador',
 	'Títulos contraídos',
 	'Inspecciona el documento en busca de texto contraído bajo un título.',
+	'Información personal',
+	'Las propiedades y la información personal se quitan de este archivo cada vez que se guarda.',
+	'Permitir que esta información se guarde en el archivo',
 ]);
 export const zhDocumentInspector = fromValues([
 	'文档检查器',
@@ -164,6 +173,9 @@ export const zhDocumentInspector = fromValues([
 	'经理',
 	'折叠的标题',
 	'检查文档中折叠在标题下的文字。',
+	'个人信息',
+	'每次保存时都会从此文件中删除属性和个人信息。',
+	'允许将此信息保存在文件中',
 ]);
 
 export const jaDocumentInspector = fromValues([
@@ -205,6 +217,9 @@ export const jaDocumentInspector = fromValues([
 	'管理者',
 	'折りたたまれた見出し',
 	'見出しの下に折りたたまれた文字列を検査します。',
+	'個人情報',
+	'保存するたびに、プロパティと個人情報がこのファイルから削除されます。',
+	'この情報をファイルに保存できるようにする',
 ]);
 
 export const koDocumentInspector = fromValues([
@@ -246,4 +261,7 @@ export const koDocumentInspector = fromValues([
 	'관리자',
 	'축소된 제목',
 	'문서에서 제목 아래에 축소된 텍스트를 검사합니다.',
+	'개인 정보',
+	'저장할 때마다 이 파일에서 속성과 개인 정보가 제거됩니다.',
+	'이 정보를 파일에 저장하도록 허용',
 ]);

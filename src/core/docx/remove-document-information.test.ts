@@ -9,7 +9,7 @@ import {
 } from './inspect-document';
 import { scrubPersonalXml } from './personal-information';
 import { collapsedHeadingIds, expandCollapsedHeadings } from './collapsed-headings';
-import { removeDocumentInformation } from './remove-document-information';
+import { allowPersonalInformation, removeDocumentInformation } from './remove-document-information';
 import { readFile } from 'node:fs/promises';
 import { createDocument, type Paragraph } from './model';
 import { AUTHOR, inspectFixture, REVIEWER, xmlParts } from './test-support/inspect-fixture';
@@ -35,8 +35,62 @@ describe('removeDocumentInformation', () => {
 		const document = parts.get('word/document.xml')!;
 		expect(document).not.toMatch(/commentRange|commentReference|<w:ins\b/);
 		expect(document).toContain('Tracked insertion.');
-		// Word deletes the emptied comment parts; they are kept here, holding no comments.
-		expect(parts.get('word/comments.xml')).not.toContain('<w:comment ');
+		// Word deletes the emptied comment parts too, with their relationships and content types.
+		expect([...parts.keys()].filter((name) => /comments/i.test(name))).toEqual([]);
+		expect(parts.get('word/_rels/document.xml.rels')).not.toMatch(/comments/i);
+		expect(parts.get('[Content_Types].xml')).not.toMatch(/comments/i);
+		// Who took part in the review is another category.
+		expect(parts.has('word/people.xml')).toBe(true);
+	});
+
+	it('deletes the pictures only the removed comments used', async () => {
+		const zip = await JSZip.loadAsync(await inspectFixture());
+		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+		zip.file('word/media/only.png', png);
+		zip.file('word/media/shared.png', png);
+		const image = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+		zip.file(
+			'word/_rels/comments.xml.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${image}" Target="media/only.png"/><Relationship Id="rId2" Type="${image}" Target="media/shared.png"/></Relationships>`,
+		);
+		zip.file(
+			'word/_rels/header1.xml.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${image}" Target="media/shared.png"/></Relationships>`,
+		);
+		zip.file(
+			'word/header1.xml',
+			(await zip.file('word/header1.xml')!.async('string')).replace(
+				'</w:p>',
+				'<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:imagedata xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></v:shape></w:pict></w:r></w:p>',
+			),
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const saved = await JSZip.loadAsync(
+			await loaded.save(removeDocumentInformation(loaded.model, ['comments'])),
+		);
+		expect(saved.file('word/_rels/comments.xml.rels')).toBeNull();
+		expect(saved.file('word/media/only.png')).toBeNull();
+		expect(saved.file('word/media/shared.png')).not.toBeNull();
+	});
+
+	it('writes the comment parts again for a comment added after the removal', async () => {
+		const loaded = await loadDocx(await inspectFixture());
+		const bytes = await loaded.save(removeDocumentInformation(loaded.model, ['comments']));
+		const again = await loadDocx(bytes);
+		const [first, ...blocks] = again.model.blocks;
+		const paragraph = first as Paragraph;
+		const saved = await again.save({
+			...again.model,
+			blocks: [
+				{ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, commentIds: ['7'] })) },
+				...blocks,
+			],
+			comments: [{ id: '7', author: REVIEWER, text: 'New' }],
+		});
+		expect((await loadDocx(saved)).model.comments).toMatchObject([{ id: '7', text: 'New' }]);
+		const parts = await xmlParts(saved);
+		expect(parts.get('[Content_Types].xml')).toContain('/word/comments.xml');
+		expect(parts.get('word/_rels/document.xml.rels')).toMatch(/relationships\/comments"/);
 	});
 
 	it('removes properties and personal information as Word does, with no names left', async () => {
@@ -94,6 +148,30 @@ describe('removeDocumentInformation', () => {
 			expect(xml, name).not.toContain(REVIEWER);
 			expect(xml, name).not.toMatch(/\sw:date=|dateUtc=/);
 		}
+	});
+
+	it('lets personal information be saved again', async () => {
+		const loaded = await loadDocx(await inspectFixture());
+		expect(allowPersonalInformation(loaded.model)).toBe(loaded.model);
+		const again = await loadDocx(
+			await loaded.save(removeDocumentInformation(loaded.model, ['properties'])),
+		);
+		const allowed = allowPersonalInformation(again.model);
+		expect(allowed.packageInformation).toEqual({
+			customXmlParts: ['customXml/item1.xml'],
+			template: 'Normal.dotm',
+		});
+		const bytes = await again.save(
+			{ ...allowed, comments: allowed.comments!.map((c) => ({ ...c, author: REVIEWER })) },
+			undefined,
+			{ modified: { author: REVIEWER } },
+		);
+		const parts = await xmlParts(bytes);
+		expect(parts.get('word/settings.xml')).not.toMatch(/removePersonal|removeDate/);
+		expect(parts.get('word/comments.xml')).toContain(`w:author="${REVIEWER}"`);
+		expect(parts.get('docProps/core.xml')).toContain(REVIEWER);
+		// What the removal took does not come back.
+		expect(parts.get('word/document.xml')).toContain('w:author="Author"');
 	});
 
 	it('keeps the name a Word in another language gave a removed author', () => {

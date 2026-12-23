@@ -2716,6 +2716,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/docx/inspect-document.test.ts`, `src/core/docx/remove-document-information.test.ts`,
       `src/ui/src/docx/document-inspector.test.ts`.
 
+- [x] **P2** Removing the last comment, with Inspect Document or by hand, deletes the comment parts
+      with their relationships, content types and the pictures only they used. After Inspect Document
+      removed personal information, File > Info says that each save removes it and offers "Allow this
+      information to be saved in your file" (`w:removePersonalInformation` and `w:removeDateAndTime`
+      off), as one undoable step. That Word deletes the parts after a hand-made deletion and clears
+      both settings at once is not measured. Evidence:
+      `src/core/docx/remove-document-information.test.ts`,
+      `src/core/docx/comment-preservation.test.ts`, `src/ui/src/docx/document-inspector.test.ts`,
+      `src/ui/src/docx/backstage.test.ts`, `e2e/docx/document-inspector.spec.ts`.
+
 - [x] **P2** With Track Changes on, rejecting an edit of a content control around a cell or a
       paragraph gives back its text and what the control stores beside it (tick, date, placeholder),
       and accepting a deletion shows the placeholder. The state is not saved in the file. Evidence:

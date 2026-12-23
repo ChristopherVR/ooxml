@@ -141,8 +141,9 @@ describe('native Word comment preservation', () => {
 		expect((await loadDocx(saved)).model.comments?.[0]?.parentId).toBeUndefined();
 		const emptied = await loaded.save({ ...loaded.model, comments: [] });
 		const emptyParts = await readCommentParts(await JSZip.loadAsync(emptied));
-		for (const part of Object.values(emptyParts)) expect(part.xml).toBeDefined();
-		expect((await loadDocx(emptied)).model.comments).toEqual([]);
+		for (const part of Object.values(emptyParts))
+			expect(part).toMatchObject({ xml: undefined, related: false });
+		expect((await loadDocx(emptied)).model.comments).toBeUndefined();
 	});
 
 	it('serializes opaque editor IDs as decimal IDs and remaps their document anchors', async () => {

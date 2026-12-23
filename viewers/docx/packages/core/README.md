@@ -57,7 +57,7 @@ await writeFile('blank.docx', await saveDocx(createDocument()));
 | Mail merge          | `listMergeFields`, `mergeFields` (MERGEFIELD values, TableStart/TableEnd regions and HTML values, loaded on first use)                                   |
 | Content controls    | `fillContentControls`, `readContentControls`, `flattenContentControls` (tagged control templates: HTML, repeats, optional blocks; loaded on first use)   |
 | Protection          | `enforceProtection`, `verifyProtectionPassword`                                                                                                          |
-| Contents and checks | `plainText`, `documentStats`, `inspectDocument`, `removeDocumentInformation`, `validateDocumentModel`                                                    |
+| Contents and checks | `plainText`, `documentStats`, `inspectDocument`, `removeDocumentInformation`, `allowPersonalInformation`, `validateDocumentModel`                        |
 | Embedded documents  | `docx-core/embedded`: `readOleDocumentParagraphs`, `writeOleDocumentParagraphEdit`                                                                       |
 
 A signed document carries `model.signatures` with each signature's state (`verified`, `verified-untrusted`, `invalid` or `unsupported`); only one that verifies counts as signed.

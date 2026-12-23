@@ -47,4 +47,9 @@ export const enDocumentInspector = {
 	'Collapsed Headings': 'Collapsed Headings',
 	'Inspects the document for text that has been collapsed under a heading.':
 		'Inspects the document for text that has been collapsed under a heading.',
+	'Personal information': 'Personal information',
+	'Properties and personal information are removed from this file each time it is saved.':
+		'Properties and personal information are removed from this file each time it is saved.',
+	'Allow this information to be saved in your file':
+		'Allow this information to be saved in your file',
 } as const;

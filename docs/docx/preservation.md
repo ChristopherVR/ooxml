@@ -55,7 +55,8 @@ Comment edits patch the original bodies and metadata at their relationship targe
 comment keeps its paragraphs, run formatting and unknown markup. Text edits retain surviving
 styled runs. The last paragraph ID and durable ID keep replies, resolution and UTC date metadata
 aligned across `commentsExtended.xml`, `commentsIds.xml` and `commentsExtensible.xml`. Deleted
-comments lose their anchors and metadata; new replies receive references at their parent's scope.
+comments lose their anchors and metadata, and with the last comment the comment parts go, together
+with the pictures only they used; new replies receive references at their parent's scope.
 Opaque editor IDs are mapped to decimal package IDs consistently with their document anchors.
 The people part remains verbatim. This does not provide rich-text comment authoring controls.
 
