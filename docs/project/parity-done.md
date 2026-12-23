@@ -2545,6 +2545,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       value in several formats and a locked value, as the editor does. Evidence:
       `src/core/docx/form-fill-calculate.test.ts`.
 
+- [x] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
+      which Word does not write) covers the text up to its other end, stays where it was on save,
+      and moves to the neighbouring row or cell, or the text beside the table, when its own is
+      deleted (`docx/comment-anchors.test.ts`). A comment anchored only to a picture, an equation, a
+      note reference or a field is copied by a paste with that object, and an equation that is cut or
+      copied can be pasted at all, without the bookmarks inside it (not compared with Word). Markup
+      that is more than a formula is not taken from the clipboard. Evidence:
+      `src/ui/src/docx/commented-object-paste.test.ts`, `src/core/docx/equation-content.test.ts`.
+
 ### Editing and behaviour
 
 - [x] **P2** Word's Page Setup could silently save a cleared margin as zero. The

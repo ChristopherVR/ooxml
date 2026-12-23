@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { includedFormula, onlyFormula } from './equation-content';
+import { includedFormula, onlyFormula, pastedEquation } from './equation-content';
 
 const M = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -143,4 +143,25 @@ describe('includedFormula', () => {
 	it('gives nothing for markup that cannot be read', () => {
 		expect(includedFormula('<m:oMath>')).toBeUndefined();
 	});
+});
+
+describe('pastedEquation', () => {
+	const run = '<m:r><m:t>x</m:t></m:r>';
+
+	it('gives an inline and a display equation, without bookmarks', () => {
+		expect(pastedEquation(math(run))).toEqual({ omml: math(run), display: false });
+		const display = `<m:oMathPara xmlns:m="${M}">${math(run)}</m:oMathPara>`;
+		expect(pastedEquation(display)).toEqual({ omml: display, display: true });
+		const marked = pastedEquation(math(`<w:bookmarkStart w:id="1" w:name="x"/>${run}`))!;
+		expect(marked.omml).toContain(run);
+		expect(marked.omml).not.toContain('bookmark');
+	});
+
+	it.each([
+		['a part of an equation', `<m:r xmlns:m="${M}"><m:t>x</m:t></m:r>`],
+		['a field instruction', math('<m:r><w:instrText>DDE x</w:instrText></m:r>')],
+		['broken markup', '<m:oMath>'],
+		['no markup', ''],
+		['more than any formula has', math(`<m:r><m:t>${'x'.repeat(1024 * 1024)}</m:t></m:r>`)],
+	])('gives nothing for %s', (_what, omml) => expect(pastedEquation(omml)).toBeUndefined());
 });

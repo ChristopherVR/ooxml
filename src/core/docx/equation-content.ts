@@ -1,3 +1,5 @@
+import { isEquationElement } from './equation';
+import type { TextRun } from './model';
 import { buildXml, parseXml, REL_NS, WORD_NS, type XmlElement } from './xml';
 
 const REL_NAMESPACES = new Set([REL_NS, 'http://purl.oclc.org/ooxml/officeDocument/relationships']);
@@ -151,4 +153,18 @@ export function includedFormula(omml: string): string | undefined {
 	for (const mark of marks) mark.parentNode?.removeChild(mark);
 	if (!isFormula(root, false)) return undefined;
 	return marks.length ? buildXml(root) : omml;
+}
+
+/** More than any formula has; the markup of a longer one is not read. */
+const MAX_PASTED = 1024 * 1024;
+
+/**
+ * The equation a paste brings, or undefined when its markup is not a whole equation or more than a
+ * formula: any page can write the clipboard. Its bookmarks stay with the equation it was copied from.
+ */
+export function pastedEquation(omml: string): TextRun['equation'] {
+	const formula = omml.length <= MAX_PASTED ? includedFormula(omml) : undefined;
+	const root = formula === undefined ? undefined : parsed(formula);
+	if (formula === undefined || !root || !isEquationElement(root)) return undefined;
+	return { omml: formula, display: root.localName === 'oMathPara' };
 }

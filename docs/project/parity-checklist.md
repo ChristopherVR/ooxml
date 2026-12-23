@@ -912,12 +912,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       within 3 seconds takes an existing room for a new one: both documents are in the room then, one
       after the other, and the page setup of one of them wins.
 
-- [ ] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
-      which Word does not write) covers the text up to its other end, stays where it was on save,
-      and moves to the neighbouring row or cell, or the text beside the table, when its own is deleted
-      (`docx/comment-anchors.test.ts`). Open: a comment anchored only to a picture or
-      other object is not copied by a paste.
-
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
       pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
@@ -1053,6 +1047,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       stay text there, as Word has no notes in those stories. Paste Special adds a copied PNG or
       SVG picture. Open: local picture references without clipboard bytes cannot be recovered, and
       the formats a browser does not expose (OLE objects, metafiles, Paste Link).
+
+- [ ] **P2** A shape, text box, SmartArt graphic or chart that is copied or cut in the Word editor is
+      not pasted as itself: a shape or text box comes back as an empty picture, a chart as the words
+      and numbers of its drawing and without its comment (seen with a script over the editor's
+      clipboard code, SmartArt read from that code only, none in a browser). An equation that holds
+      a tracked change, a field or a link is left out of the paste.
 
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
       drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo

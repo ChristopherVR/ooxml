@@ -1,11 +1,13 @@
 // Pictures through the clipboard: only the part name and relationship id of a picture are copied,
 // and both mean something else in another document. A copied picture also names what its image is,
 // so a paste knows whether this document has that very image; if not, it brings the image along.
+// A copied equation carries its source (`equation-schema.ts`).
 import { crc32 } from 'ooxml-core/digest';
 import { withoutPictureImageLayer, type PendingMediaPart } from 'ooxml-core/docx';
 import { isImportedName } from 'ooxml-core/docx/layout';
 import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
+import { equationClipboardSpec } from './equation-schema';
 import { translate, type EditorLocale } from './localization';
 import { PICTURE_TYPES } from './picture-commands';
 import { schema } from './schema';
@@ -84,7 +86,10 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	};
 	return new Plugin({
 		props: {
-			clipboardSerializer: new DOMSerializer({ ...base.nodes, image }, base.marks),
+			clipboardSerializer: new DOMSerializer(
+				{ ...base.nodes, image, equation: equationClipboardSpec },
+				base.marks,
+			),
 			transformCopied: (slice) => {
 				copied.clear();
 				return slice;

@@ -1,4 +1,6 @@
-import type { NodeSpec } from 'prosemirror-model';
+import { inlineRunPropertiesDomAttrs, pastedEquation, runFormatFromData } from 'ooxml-core/docx/ui';
+import type { DOMOutputSpec, Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+
 /**
  * Native MathML display, empty arguments shown as placeholders. The OMML stays in the atom for
  * saving; selecting the equation opens the equation editor (`equation-editing.ts`).
@@ -30,5 +32,22 @@ export const equationNodeSpec: NodeSpec = {
 	atom: true,
 	selectable: true,
 	attrs: { omml: { default: '' }, display: { default: false }, format: { default: null } },
+	parseDOM: [
+		{
+			tag: 'span[data-docx-omml]',
+			getAttrs: (span) => {
+				const equation = pastedEquation(span.dataset.docxOmml ?? '');
+				return equation
+					? { ...equation, format: runFormatFromData(span.dataset.runProperties) }
+					: false;
+			},
+		},
+	],
 	toDOM: (node) => equationDom(String(node.attrs.omml), Boolean(node.attrs.display)),
 };
+
+/** A copied equation: its source instead of the preview, which is drawn later, and its comments. */
+export const equationClipboardSpec = (node: ProseMirrorNode): DOMOutputSpec => [
+	'span',
+	{ 'data-docx-omml': String(node.attrs.omml), ...inlineRunPropertiesDomAttrs(node) },
+];
