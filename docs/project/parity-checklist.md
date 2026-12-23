@@ -965,8 +965,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Regions inside regions, picture values, PNG and JPEG `data:` pictures in HTML and
       `lockResults`, which keeps results through Word's F9, are covered by
       `docx/mail-merge/headless-nested.test.ts`. IF branches containing complete tables merge as
-      document blocks (#675). Open: legacy VML-only text boxes, fields whose markers begin outside a table
-      and end inside it, recipient lists beyond the in-memory caps, and locale-specific number and
+      document blocks (#675). Legacy VML-only text boxes merge, and so does a field that begins before
+      a table and ends in its first cell (built 2026-12-23, tests not run:
+      `docx/mail-merge/vml-text-box.test.ts`). Open: fields that end in a later cell or whose
+      instruction runs into the table (what Word leaves of the table needs measuring), recipient lists beyond the in-memory caps, and locale-specific number and
       date results checked against Word.
 
 - [ ] **P2** Bookmarks in headers, footers, footnotes and endnotes move with their text as body

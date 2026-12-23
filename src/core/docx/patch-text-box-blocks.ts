@@ -34,8 +34,8 @@ export function textBoxBlocksChanged(image: InlineImage, base: InlineImage): boo
 
 function textBoxContainer(drawing: XmlElement): XmlElement | undefined {
 	if (drawing.namespaceURI === W_NS && drawing.localName === 'pict') {
-		const shapes = elements(drawing).filter(isVmlShape);
-		const shape = shapes.length === 1 ? shapes[0] : undefined;
+		// The model holds the story of the first shape (`parseVmlTextBox`).
+		const shape = elements(drawing).find(isVmlShape);
 		const box = shape && first(shape, 'textbox', VML_NS);
 		return box && first(box, 'txbxContent', W_NS);
 	}
@@ -46,10 +46,10 @@ function textBoxContainer(drawing: XmlElement): XmlElement | undefined {
 const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 
 function fallbackStory(fallback: XmlElement): XmlElement | undefined {
-	const vml = elements(fallback);
-	return vml.length === 1 && vml[0]?.localName === 'pict' && vml[0]?.namespaceURI === W_NS
-		? textBoxContainer(vml[0])
-		: undefined;
+	const [pict, ...others] = elements(fallback);
+	if (others.length || pict?.localName !== 'pict' || pict.namespaceURI !== W_NS) return undefined;
+	// Shapes beside the text box are no copy of the one drawing.
+	return elements(pict).filter(isVmlShape).length === 1 ? textBoxContainer(pict) : undefined;
 }
 
 /** Word gives the fallback copy its own bookmark, paragraph and relationship ids, so compare

@@ -3,6 +3,7 @@
 // blocks. Each split paragraph takes its formatting from the paragraph mark that ends it.
 import { cellSourceBlocks, documentParagraphs } from '../cell-blocks';
 import type { Block, Paragraph, Table, TableCell, TextRun } from '../model';
+import { closeInFirstCell } from './closing-cell';
 
 const MARK = 0xe100;
 /** At most this many blocks are joined; a longer field keeps its source result. */
@@ -204,9 +205,16 @@ export function mapMergeStory(
 				end++;
 			}
 		}
-		const group: BlockGroup = [block, ...blocks.slice(index + 1, end + 1)];
+		let group: BlockGroup = [block, ...blocks.slice(index + 1, end + 1)];
+		// The field can still end at the start of the table that stopped the join.
+		const following = depth > 0 ? blocks[end + 1] : undefined;
+		const closed = following?.type === 'table' ? closeInFirstCell(group, following) : undefined;
+		if (closed) {
+			group = closed.group;
+			depth = 0;
+		}
 		if (
-			end > index &&
+			(end > index || closed) &&
 			depth === 0 &&
 			!group.some((item) => item.type === 'paragraph' && usesMarks(item))
 		) {
@@ -215,12 +223,19 @@ export function mapMergeStory(
 			// Inventory must see both branches, even tables the enclosing field hides.
 			if (inspect && tableMarks)
 				for (const item of group) if (item.type === 'table') mapTable(item, paragraph, true);
-			if (projected === joined) output.push(...group);
-			else {
+			if (projected === joined) {
+				// The table is read next as it is, its first cell still holding the end of the field.
+				output.push(...blocks.slice(index, end + 1));
+				if (closed) open = 1;
+			} else {
 				output.push(
 					...splitBlocks(projected, group, used, (value) => mapTable(codeAsText(value), paragraph)),
 				);
 				changed = true;
+				if (closed) {
+					output.push(mapTable(closed.table, paragraph, inspect));
+					end++;
+				}
 			}
 			index = end;
 			continue;

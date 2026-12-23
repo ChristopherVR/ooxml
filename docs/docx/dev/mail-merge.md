@@ -371,7 +371,7 @@ and targets are metadata for the host. `options.fieldMappings` can override the 
 for a merge. [Open XML mail merge settings](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.mailmerge)
 
 The engine covers body paragraphs, table cells, headers, footers, footnotes, endnotes and the
-DrawingML text boxes (`wps:txbx`) in any of them. Record rules run at the top level of the body;
+text boxes (DrawingML and VML) in any of them. Record rules run at the top level of the body;
 fields in text boxes merge but do not advance the record. A complex field whose code or result
 spans paragraphs (an `IF` whose branch text holds paragraph marks, or a merge field whose saved
 result does) merges as one field: the paragraphs it covers are evaluated together and split
@@ -382,8 +382,12 @@ more than 256 blocks keeps its source result, as do locked fields. A merged text
 text into its `w:txbxContent`. Its VML fallback copy follows when it holds the same story
 (Word gives that copy its own bookmark, paragraph and hyperlink relationship ids, which are kept),
 a fallback without a story is dropped rather than left stale, and a fallback with different
-content stops the save;
-legacy VML-only text boxes (`w:pict` without DrawingML) are kept unmerged. Desktop Word
+content stops the save.
+Legacy text boxes that only VML holds (`w:pict` without DrawingML), alone or in a VML group, merge
+the same way. A field that begins before a table and ends in the first paragraph of its first cell,
+with its whole instruction before the table, is replaced above the table, and the cell keeps the
+text after the field; one that ends in a later cell keeps its saved result. How desktop Word updates
+such a field has not been compared. Desktop Word
 compatibility remains open for the full set of regional address and greeting formats,
 printer-specific envelope settings, barcodes, caption picture tokens and the full range of
 template objects.
