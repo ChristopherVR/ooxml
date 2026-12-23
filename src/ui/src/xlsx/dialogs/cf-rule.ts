@@ -124,7 +124,6 @@ function keepExtras(rule: ConditionalRule, original: ConditionalRule | undefined
 		if (original.showValue !== undefined) rule.showValue = original.showValue;
 	}
 	if (rule.type === 'iconSet' && original.type === 'iconSet') {
-		if (original.formula !== undefined) rule.formula = original.formula;
 		if (rule.thresholds.length === original.thresholds.length)
 			original.thresholds.forEach(({ gte }, i) => {
 				if (gte === false) rule.thresholds[i]!.gte = false;

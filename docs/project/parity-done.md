@@ -982,6 +982,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/xlsx/write/pivot-rules.test.ts`, `src/core/xlsx/edit/pivot-icon-rules.test.ts`,
       `src/core/xlsx/collab/share-rules.test.ts`, `src/ui/src/xlsx/dialogs/cf-rule.test.ts`.
 
+- [x] **P2** The rule dialog of an icon set has a field for the formula that turns the icons on
+      (`x14:cfRule/xm:f`): it is shown, changed and cleared there, read in R1C1 when the workbook
+      uses it, and an equals sign alone is refused as in the other formula fields. A rule made here
+      has not been opened in Excel. Evidence: `src/ui/src/xlsx/dialogs/cf-rule.test.ts`.
+
 - [x] **P2** Insert cells and delete cells (a band) keep a hyperlink range that the shift only
       partly crosses, and move, resize or remove one that the band covers, as measured in Excel 16
       (`src/core/xlsx/edit/shift-hyperlinks.test.ts`).

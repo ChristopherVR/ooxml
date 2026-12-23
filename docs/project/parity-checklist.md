@@ -477,8 +477,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       choice and a PivotTable's icon rules count). ActiveX controls never run and their properties
       and events are not read.
 
-- [ ] **P2** Icon rules: a formula that turns the icons on is kept but has no field in the rule
-      dialog (`conditional-extensions.ts`, `write/conditional.test.ts`). The `x14` icon rules of a
+- [ ] **P2** Icon rules (`conditional-extensions.ts`): the `x14` icon rules of a
       PivotTable (`@pivot`) stay as read: the report names each by its priority, so they are not
       listed or edited, and other people in a room do not see them. A copy of a PivotTable rule, or
       one given another area, is a rule of the sheet. An earlier release in the room does not move

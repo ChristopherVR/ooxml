@@ -135,7 +135,7 @@ function iconPicks(ctx: EditorContext) {
 	return { element, show, read };
 }
 
-/** The value scales; a formula threshold's relative references are measured from `base`. */
+/** The value scales; the relative references of their formulas are measured from `base`. */
 export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, col: 0 }): RulePanel {
 	const loadAt = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): void =>
 		loadPoint(
@@ -191,6 +191,7 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 	const iconSet = select(ctx, ICON_SETS, '3Arrows');
 	const reverse = checkbox(ctx, 'Reverse Icon Order');
 	const iconOnly = checkbox(ctx, 'Show Icon Only');
+	const iconFormula = textInput(ctx);
 	const iconRows = el(ctx, 'div', 'xve-cf-icons');
 	const picks = iconPicks(ctx);
 	let icons: Point[] = [];
@@ -220,6 +221,7 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 		iconOnly.wrapper,
 		picks.element,
 		iconRows,
+		field(ctx, 'Show icons only where this formula is true (optional):', iconFormula),
 	);
 	const sync = (): void => {
 		const v = style.value as Style;
@@ -270,6 +272,7 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 					if (p) loadAt(p, cfvo);
 				});
 				iconOnly.input.checked = rule.showValue === false;
+				iconFormula.value = rule.formula === undefined ? '' : formulaShown(ctx, rule.formula, base);
 			}
 			sync();
 		},
@@ -294,6 +297,11 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 				if (same(setIcons(iconSet.value, true))) rule.reverse = true;
 				else if (!same(setIcons(iconSet.value, false))) rule.icons = chosen;
 				if (iconOnly.input.checked) rule.showValue = false;
+				if (iconFormula.value.trim()) {
+					const formula = formulaTyped(ctx, iconFormula.value, base);
+					if (!formula) return { error: 'Enter a formula.', control: iconFormula };
+					rule.formula = formula;
+				}
 				return rule;
 			}
 			const points = v === '3color' ? [min, mid, max] : [min, max];

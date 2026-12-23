@@ -832,6 +832,14 @@ export const RULES_STRINGS: Translations = {
 		'アイコンのみ表示',
 		'아이콘만 표시',
 	],
+	'Show icons only where this formula is true (optional):': [
+		'Afficher les icônes uniquement là où cette formule est vraie (facultatif) :',
+		'Symbole nur anzeigen, wo diese Formel wahr ist (optional):',
+		'Mostrar los iconos solo donde esta fórmula sea verdadera (opcional):',
+		'仅在符合此公式时显示图标(可选):',
+		'次の数式を満たす場合のみアイコンを表示 (省略可能):',
+		'다음 수식이 참인 경우에만 아이콘 표시(선택 사항):',
+	],
 	'Bar color': [
 		'Couleur de la barre',
 		'Balkenfarbe',

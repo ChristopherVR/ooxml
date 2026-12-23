@@ -91,6 +91,47 @@ describe('new formatting rule dialog', () => {
 		});
 	});
 
+	it('shows, changes and clears the formula that turns the icons on', async () => {
+		const label = 'Show icons only where this formula is true (optional):';
+		const ctx = setup();
+		let result = ctx.dialogs.open('cf-rule');
+		let dialog = await waitForDialog(ctx, 'cf-rule');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Format Style'), 'iconSet');
+		// An equals sign alone is no formula, as in the other formula fields.
+		setValue(inputByLabel(dialog, label), '=');
+		clickButton(dialog, 'OK');
+		await tick();
+		expect(ctx.toasts.at(-1)?.message).toBe('Enter a formula.');
+		expect(formats(ctx)).toHaveLength(0);
+		setValue(inputByLabel(dialog, label), '=$C2>0');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(formats(ctx)[0]!.rules[0]).toMatchObject({ type: 'iconSet', formula: '$C2>0' });
+
+		result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
+		dialog = await waitForDialog(ctx, 'cf-rule');
+		expect(inputByLabel(dialog, label).value).toBe('=$C2>0');
+		setValue(inputByLabel(dialog, label), ' ');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(formats(ctx)[0]!.rules[0]).not.toHaveProperty('formula');
+	});
+
+	it("reads the formula of an icon rule in R1C1 from the rule's first cell", async () => {
+		const ctx = setup();
+		ctx.workbook()!.refMode = 'R1C1';
+		const result = ctx.dialogs.open('cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Format Style'), 'iconSet');
+		setValue(
+			inputByLabel(dialog, 'Show icons only where this formula is true (optional):'),
+			'=RC[1]>0',
+		);
+		clickButton(dialog, 'OK');
+		await result;
+		expect(formats(ctx)[0]!.rules[0]).toMatchObject({ formula: 'C2>0' });
+	});
+
 	it('builds data bars and icon sets', async () => {
 		const ctx = setup();
 		let result = ctx.dialogs.open('cf-rule');
