@@ -89,6 +89,25 @@ export function fieldEnd(runs: readonly TextRun[], begin: number): number | unde
 	return undefined;
 }
 
+/** Run properties that make a run something other than formatted text. */
+export const RUN_STRUCTURE = [
+	'fieldChar',
+	'fieldCode',
+	'formField',
+	'fieldInstanceId',
+	'image',
+	'equation',
+	'noteReference',
+	'noteMark',
+	'noteSeparator',
+	'ruby',
+	'break',
+	'symbol',
+	'positionalTab',
+	'revision',
+	'contentControl',
+] as const;
+
 /** Whether a run is more than text: a field marker or code, a picture, an equation, a note. */
 const isObject = (run: TextRun) =>
 	Boolean(run.fieldChar || run.fieldCode !== undefined || run.image || run.equation || run.ruby) ||
@@ -206,22 +225,23 @@ function storySites(blocks: Block[], story: FormFieldStory, shown: ShownText): F
 	return sites;
 }
 
-/** Every fill-in field of the document: the body, then each header and footer part once. */
-export function formFieldSites(model: DocumentModel): FieldSite[] {
-	const shown = shownTextIn(model);
-	const sites = storySites(model.blocks, 'body', shown);
-	const seen = new Set<Block[]>();
+/** The stories a form's fields are in: the body, then each header and footer part once. */
+export function formStories(model: DocumentModel): Map<Block[], FormFieldStory> {
+	const stories = new Map<Block[], FormFieldStory>([[model.blocks, 'body']]);
 	for (const section of model.sections ?? [])
 		for (const [story, slots] of [
 			['header', section.headers],
 			['footer', section.footers],
 		] as const)
-			for (const content of [slots?.default, slots?.first, slots?.even]) {
-				if (!content || seen.has(content.blocks)) continue;
-				seen.add(content.blocks);
-				sites.push(...storySites(content.blocks, story, shown));
-			}
-	return sites;
+			for (const content of [slots?.default, slots?.first, slots?.even])
+				if (content && !stories.has(content.blocks)) stories.set(content.blocks, story);
+	return stories;
+}
+
+/** Every fill-in field of the document, story by story. */
+export function formFieldSites(model: DocumentModel): FieldSite[] {
+	const shown = shownTextIn(model);
+	return [...formStories(model)].flatMap(([blocks, story]) => storySites(blocks, story, shown));
 }
 
 /** The runs between a legacy field's `separate` and `end` markers: its result. */

@@ -2540,6 +2540,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       space, and a 0 right of an `x` in the number stays (`x##` gives `005` for 1005); neither is
       measured in Word. Evidence: `src/core/docx/form-fill-values.test.ts`.
 
+- [x] **P2** Calculations that `fillFormFields` brings up to date read a bookmark inside one
+      paragraph of the body, a header or a footer, also beside text that the same call fills in, a
+      value in several formats and a locked value, as the editor does. Evidence:
+      `src/core/docx/form-fill-calculate.test.ts`.
+
 ### Editing and behaviour
 
 - [x] **P2** Word's Page Setup could silently save a cleared margin as zero. The

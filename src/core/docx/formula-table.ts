@@ -2,7 +2,8 @@
 // The table references of a Word `=` formula field (ECMA-376 Part 1, 17.16.3, "= (Formula)"):
 // ABOVE, BELOW, LEFT and RIGHT, which take the numbers next to the field's cell up to the first
 // cell without one, and A1-style cell references and ranges (columns by letter, rows from 1).
-// It imports nothing at run time: Update Field loads it (`loadFormulaTableReferences`).
+// Update Field loads it (`loadFormulaTableReferences`); a static import would load it at once.
+import { firstNumber } from './first-number';
 import type { Block, Paragraph, Table, TableCell } from './model';
 
 /**
@@ -213,14 +214,6 @@ export function formulaTableReferences(
 }
 
 const RESERVED = /^(?:ABOVE|BELOW|LEFT|RIGHT)$|^[A-Z]{1,2}\d{1,4}(?::[A-Z]{1,2}\d{1,4})?$/i;
-
-/** The first number in `text`, as a formula reads a bookmark's text (`Total 5300 here` is 5300). */
-const FIRST_NUMBER = /-?(?:\d[\d,]*(?:\.\d*)?|\.\d+)/u;
-
-export function firstNumber(text: string): number | undefined {
-	const match = FIRST_NUMBER.exec(text);
-	return match ? Number(match[0].replace(/,/g, '')) : undefined;
-}
 
 /**
  * A formula's bookmark references: the first number in the text of the paragraph a bookmark

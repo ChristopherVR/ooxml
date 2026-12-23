@@ -1,8 +1,13 @@
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Selection, Transaction } from 'prosemirror-state';
-import { calculateFormText, type FormOperand } from '../form-calculation';
+import {
+	bookmarkNumbers,
+	calculateFormText,
+	type BookmarkedText,
+	type FormOperand,
+} from '../form-calculation';
 import { formatTypedFormText } from '../form-fill-values';
-import { firstNumber } from '../formula-table';
+import { storedAnchors } from '../text-anchors';
 import {
 	formFieldLocked,
 	formFieldOfNode,
@@ -92,37 +97,24 @@ function operandText(state: EditorState, { from, to }: FormTextResult) {
 	return plain ? { text: value(state.doc, { from, to }), locale: language } : undefined;
 }
 
-/** The first number in the text of each bookmark inside one paragraph, as Word's formulas read a
- * bookmark. One around a field, or a name used twice, is left unread. */
-function bookmarkNumbers(doc: Node): (name: string) => number | undefined {
-	let numbers: Map<string, number | undefined> | undefined;
-	return (name) => {
-		if (!numbers) {
-			const found = new Map<string, number | undefined>();
-			numbers = found;
-			doc.descendants((node) => {
-				if (!node.isTextblock) return true;
-				const anchors: unknown = node.attrs.bookmarkAnchors;
-				if (!Array.isArray(anchors)) return false;
-				for (const { name: bookmark, edge, offset } of anchors) {
-					if (edge !== 'start') continue;
-					const end = anchors.find((anchor) => anchor.edge === 'end' && anchor.name === bookmark);
-					const key = String(bookmark).toUpperCase();
-					let number: number | undefined;
-					if (end && offset < end.offset && end.offset <= node.content.size) {
-						let plain = true;
-						node.nodesBetween(offset, end.offset, (child) => {
-							if (!child.isText || inlineNodeRun(child)?.revision) plain = false;
-						});
-						if (plain) number = firstNumber(node.textBetween(offset, end.offset));
-					}
-					found.set(key, found.has(key) ? undefined : number);
-				}
-				return false;
+/** The paragraphs of `doc` that hold edges of bookmarks. */
+function bookmarkedParagraphs(doc: Node): BookmarkedText[] {
+	const paragraphs: BookmarkedText[] = [];
+	doc.descendants((node) => {
+		if (!node.isTextblock) return true;
+		const anchors = storedAnchors(node.attrs.bookmarkAnchors);
+		const text = (from: number, to: number) => {
+			if (to > node.content.size) return undefined;
+			let plain = true;
+			node.nodesBetween(from, to, (child) => {
+				if (!child.isText || inlineNodeRun(child)?.revision) plain = false;
 			});
-		}
-		return numbers.get(name);
-	};
+			return plain ? node.textBetween(from, to) : undefined;
+		};
+		if (anchors.length) paragraphs.push({ anchors, text });
+		return false;
+	});
+	return paragraphs;
 }
 
 interface Operand extends FormOperand {
@@ -160,7 +152,8 @@ export function finishFormEdit(
 			const field = formFieldOfNode(node);
 			if (field && field.kind !== 'text') fields.push({ field });
 		});
-		for (const [{ result }, text] of calculateFormText(fields, bookmarkNumbers(state.doc)))
+		const bookmark = bookmarkNumbers(() => bookmarkedParagraphs(state.doc));
+		for (const [{ result }, text] of calculateFormText(fields, bookmark))
 			if (result) changes.set(result, text);
 	}
 	if (!changes.size) return null;

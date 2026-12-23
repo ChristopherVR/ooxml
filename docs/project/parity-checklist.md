@@ -785,16 +785,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
       picked. Qualified local entry and exit names follow standard module renames on save. Leaving
       an edited plain text result applies supported number and date pictures and text case.
-      Calculate on exit updates plain numeric calculations with unambiguous form references in the
-      editor and `fillFormFields`. Times and dates with times follow their pictures. In the editor,
-      calculations also read a bookmark inside one paragraph and a value in several formats. Entry
-      and exit macros run as the user moves between the fields of a form protected for filling in,
-      in the document's macro session: only after macros are enabled, and only procedures of the
-      document's project (`ui/src/docx/form-field-macros.ts`). They do not run in a shared session,
-      where a co-author can still write a macro name that runs later, outside the room, once macros
-      are enabled. Bookmark references in `fillFormFields`, nested fields, rewriting a result in
-      several formats, `ActiveDocument.FormFields` for macros and native checks (whether Word runs
-      these macros outside a protected form) remain open (`docx/parse-warnings.ts`).
+      Calculate on exit updates plain numeric calculations with unambiguous form references,
+      bookmarks inside one paragraph and values in several formats, in the editor and
+      `fillFormFields`. Times and dates with times follow their pictures. Entry and exit macros run
+      as the user moves between the fields of a form protected for filling in, in the document's
+      macro session: only after macros are enabled, and only procedures of the document's project
+      (`ui/src/docx/form-field-macros.ts`). They do not run in a shared session, where a co-author
+      can still write a macro name that runs later, outside the room, once macros are enabled.
+      Nested fields, rewriting a result in several formats, `ActiveDocument.FormFields` for macros
+      and native checks (whether Word runs these macros outside a protected form) remain open
+      (`docx/parse-warnings.ts`).
 
 - [ ] **P2** Check the default DATE padding on a single-digit day and month in Word.
       Current pictures infer it from SAVEDATE. The long date shown by TIME for zh-HK

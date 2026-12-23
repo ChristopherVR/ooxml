@@ -27,8 +27,10 @@ enabled on an input, the editor and `fillFormFields` refresh supported calculate
 fields after a change. For example, `=Price*Quantity` reads the two named inputs and
 uses the calculated field's own number format. A calculation can refer to another
 calculation. Ambiguous names, circular references, nonnumeric inputs and unsupported
-expressions leave the saved result in place. The editor resolves names in its current
-story. General bookmark references and nested results still need Word.
+expressions leave the saved result in place. A name that no field has reads the first number in the
+text of the bookmark with that name, when the bookmark is inside one paragraph and holds only text.
+The editor resolves names in its current story, `fillFormFields` in the body, headers and footers.
+Bookmarks over several paragraphs and nested results still need Word.
 
 `ooxml-core/docx/content-controls` exports the three functions synchronously. `ooxml-core/docx`
 (and `docx-core`) exports the same functions loaded on first use, so there they return

@@ -1,7 +1,47 @@
+import { firstNumber } from './first-number';
 import type { FormField } from './form-field-model';
 import { formDropDownIndex } from './form-fields';
 import { formNumber, formatNumber } from './form-fill-values';
 import { formulaFieldResult } from './formula-field';
+import type { TextAnchor } from './text-anchors';
+
+/** A paragraph that holds edges of bookmarks. */
+export interface BookmarkedText {
+	anchors: readonly TextAnchor[];
+	/** Its text between two of them, or undefined when that is not text alone. */
+	text(from: number, to: number): string | undefined;
+}
+
+/**
+ * The first number in the text of a bookmark inside one paragraph, by its name in capitals, as
+ * Word's formulas read a bookmark. One around a field, or a name used twice, is left unread.
+ */
+export function bookmarkNumbers(
+	paragraphs: () => Iterable<BookmarkedText>,
+): (name: string) => number | undefined {
+	type Range = { from: number; to: number; text: BookmarkedText['text'] };
+	let ranges: Map<string, Range | undefined> | undefined;
+	const read = () => {
+		const found = new Map<string, Range | undefined>();
+		for (const { anchors, text } of paragraphs()) {
+			const ends = new Map<string, number>();
+			for (const { name, edge, offset } of anchors)
+				if (edge === 'end' && !ends.has(name)) ends.set(name, offset);
+			for (const { name, edge, offset: from } of anchors) {
+				if (edge !== 'start') continue;
+				const to = ends.get(name) ?? 0;
+				const key = name.toUpperCase();
+				found.set(key, from < to && !found.has(key) ? { from, to, text } : undefined);
+			}
+		}
+		return found;
+	};
+	return (name) => {
+		const range = (ranges ??= read()).get(name);
+		const text = range?.text(range.from, range.to);
+		return text === undefined ? undefined : firstNumber(text);
+	};
+}
 
 export interface FormOperand {
 	field: FormField;
