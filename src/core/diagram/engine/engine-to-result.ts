@@ -48,6 +48,7 @@ import type { RenderedEngineNode } from './engine-fonts';
 import type { EngineNode } from './engine-node';
 import { inDrawingOrder, type DrawnNode } from './drawing-order';
 import { computeMoveWithMerge, sourceIdsOf } from './move-with-merge';
+import { labelPaint } from './label-paint';
 import { nodeTextFor } from './node-text';
 import { isRenderable, transitionLabelOf } from './render-filter';
 import { presetAdjustments } from './shape-adjust';
@@ -118,6 +119,11 @@ function buildRenderedNode(
 	const y = transform.y * PX_PER_PT;
 	const width = transform.w * PX_PER_PT;
 	const height = transform.h * PX_PER_PT;
+	const styleLabel = engineStyleLabel(node);
+	// A colour given to the item itself wins over its style label's.
+	const paint =
+		hidden || primary?.style?.fillColor ? {} : labelPaint(styleLabel, colour(index, palette));
+	const { fontColor: labelColor, ...body } = paint;
 	const foldedNodeIds = [
 		...sourceIds.slice(1),
 		...(mergedSourceIds ?? []).filter((id) => !sourceIds.includes(id)),
@@ -134,6 +140,8 @@ function buildRenderedNode(
 		stroke: hidden ? 'none' : strokeFor(sw),
 		strokeWidth: sw,
 		opacity: hidden ? 1 : nodeOpacity(index, index + 1, style),
+		...body,
+		...(labelColor && !primary?.style?.fontColor ? { fontColor: labelColor } : {}),
 		text,
 		// Placeholder: `applyEngineFonts` resolves every node's size jointly
 		// (equality groups span nodes) once the whole list is collected.
@@ -158,7 +166,7 @@ function buildRenderedNode(
 			: undefined,
 		foldedNodeIds: foldedNodeIds.length > 0 ? foldedNodeIds : undefined,
 		literalText,
-		styleLabel: engineStyleLabel(node),
+		styleLabel,
 	};
 }
 

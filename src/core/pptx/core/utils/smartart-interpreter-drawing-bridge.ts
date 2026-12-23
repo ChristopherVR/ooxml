@@ -219,7 +219,7 @@ export function interpretedLayoutToElements(
 					rendered.presetOverride ?? 'roundRect',
 					rendered.fill,
 					text,
-					common,
+					{ ...common, fillOpacity: rendered.fillOpacity },
 				),
 			);
 		} else if (rendered.kind === 'circle') {
