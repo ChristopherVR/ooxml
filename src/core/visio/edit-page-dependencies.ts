@@ -24,9 +24,10 @@ const NAMES_WHAT_IT_READS = new Set(
 	_XFTRIGGER`.split(/\s+/),
 );
 
-/** Only numeric page dependencies in the recalculation index can be refreshed.
+/** The changed cells that page formulas read, in lower case.
+ * Only numeric page dependencies in the recalculation index can be refreshed.
  * Inherited and unplaced formulas still require the original page settings. */
-function needsRecalculation(
+function readPageCells(
 	roots: ReadonlyMap<string, Element>,
 	pagesPart: string,
 	context: ReturnType<typeof createVisioRecalculationContext>,
@@ -34,8 +35,8 @@ function needsRecalculation(
 	pageId: string,
 	changed: readonly string[],
 	check: () => void,
-): boolean {
-	let needed = false;
+): ReadonlySet<string> {
+	const read = new Set<string>();
 	const keys = new Set(changed.map((name) => name.toLowerCase()));
 	const paths = new Map([...pagePaths].map(([id, path]) => [path, id]));
 	const jumpDecorationOnly = changed.every((name) =>
@@ -158,14 +159,15 @@ function needsRecalculation(
 						'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
 						'The page setting is used outside a resolvable page formula.',
 					);
-				needed = true;
+				read.add(ref.cell.toLowerCase());
 			}
 		}
-	return needed;
+	return read;
 }
 
 /** Inspect before the edit. The returned step reads the new values from the
- * transaction's pages part and only commits pages with changed formula caches. */
+ * transaction's pages part and only commits pages with changed formula caches.
+ * `fixed` names cells whose readers cannot be refreshed: a formula that reads one is refused. */
 export async function preparePageCellChange(
 	pkg: VisioPackage,
 	pagesPart: string,
@@ -175,8 +177,9 @@ export async function preparePageCellChange(
 	pageId: string,
 	changed: readonly string[],
 	check: () => void,
+	fixed: readonly string[] = [],
 ): Promise<() => void> {
-	if (!changed.length) return () => {};
+	if (!changed.length && !fixed.length) return () => {};
 	const roots = await editableVisioPageRoots(pkg, pagesPart, pages, pagePaths, dirty, check);
 	// Include unknown Visio XML metadata, not just canonical sheets and inherited definitions.
 	for (const path of pkg.paths())
@@ -190,9 +193,15 @@ export async function preparePageCellChange(
 		documentPath,
 		maxCells: editMaxCells(pkg.maxXmlHeapBytes),
 	});
-	const needed = needsRecalculation(roots, pagesPart, context, pagePaths, pageId, changed, check);
+	const names = [...changed, ...fixed];
+	const read = readPageCells(roots, pagesPart, context, pagePaths, pageId, names, check);
+	if (fixed.some((name) => read.has(name.toLowerCase())))
+		fail(
+			'EDIT_UNSUPPORTED_DEPENDENCY',
+			'A formula reads this cell of the page; it cannot be recalculated here.',
+		);
 	return () => {
-		if (!needed) return;
+		if (!read.size) return;
 		const contents = new Map([...pagePaths].map(([id, path]) => [id, roots.get(path)!]));
 		const cells = changed.map((cell) => ({ pageId, shapeId: '', cell }));
 		const affected = recalculateVisioCells(contents, cells, {

@@ -137,6 +137,27 @@ export async function assertInstanceLayerUnlocked(
 		);
 }
 
+/** The same for a shape at any depth: its own layers, and those of the groups that hold it. */
+export async function assertMemberLayersUnlocked(
+	pkg: VisioPackage,
+	root: Element | undefined,
+	pageId: string,
+	shapeId: string,
+): Promise<void> {
+	let node: Element | null | undefined =
+		root &&
+		Array.from(root.getElementsByTagName('Shape')).find(
+			(item) => attribute(item, 'ID') === shapeId,
+		);
+	for (; node && node !== root; node = node.parentNode as Element | null)
+		if (node.localName === 'Shape')
+			await assertInstanceLayersUnlocked(
+				pkg,
+				pageId,
+				attribute(cellNamed(node, 'LayerMember'), 'V'),
+			);
+}
+
 /**
  * Whether a shape is a container or a list, by its own rows or its master's. A master that
  * cannot be read counts as one: the caller then keeps its strictest checks.

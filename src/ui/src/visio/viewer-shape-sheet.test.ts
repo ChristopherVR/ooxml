@@ -12,10 +12,14 @@ afterEach(() => {
 
 const cells = `${cell('PinX', 2)}${cell('PinY', 2)}${cell('Width', 2)}${cell('Height', 1)}<Cell N="LocPinX" V="1" F="Width*0.5"/><Cell N="LocPinY" V="0.5" F="Height*0.5"/>${rectangle}`;
 
-async function setup() {
+async function setup(contents = shape('1', cells)) {
 	const view = await setupFormattingViewer();
 	await view.controller.load(
-		await fixture({ pages: [{ id: '0', contents: `<Shapes>${shape('1', cells)}</Shapes>` }] }),
+		await fixture({
+			pages: [
+				{ id: '0', pageCells: cell('XGridSpacing', 0), contents: `<Shapes>${contents}</Shapes>` },
+			],
+		}),
 	);
 	const pane = () => view.root.querySelector<HTMLElement>('.shape-sheet-pane');
 	const input = (name: string) =>
@@ -101,11 +105,42 @@ it('says why a formula is refused and puts the cell back', async () => {
 	view.dispose();
 });
 
-it('shows the page and document sheets read only, and closes for a drawing that is gone', async () => {
+it('types over a cell of the page as one undo step', async () => {
+	const view = await setup();
+	await view.show('page');
+	expect(view.input('XGridSpacing')!.readOnly).toBe(false);
+	view.type('XGridSpacing', '0.5 in');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Changed XGridSpacing.'));
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('XGridSpacing')!.value).toBe('0.5 in'));
+	view.type('PageWidth', '9 in');
+	await vi.waitFor(() => expect(view.message()).toMatch(/^PageWidth: .*Page Setup/));
+	await view.controller.undo();
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('XGridSpacing')!.value).toMatch(/^0(?!\.5)/));
+	view.dispose();
+});
+
+it('types over a cell of a shape in a group', async () => {
+	const member = `<Shape ID="2" Type="Shape">${cell('LinePattern', 1)}${cells}</Shape>`;
+	const view = await setup(`<Shape ID="1" Type="Group">${cells}<Shapes>${member}</Shapes></Shape>`);
+	view.controller.selectShape({ id: '2', name: 'Sheet.2' });
+	await view.show('shape');
+	expect(view.input('LinePattern')!.readOnly).toBe(false);
+	view.type('LinePattern', '3');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Changed LinePattern.'));
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('LinePattern')!.value).toBe('3'));
+	view.type('PinX', '1 in');
+	await vi.waitFor(() => expect(view.message()).toMatch(/^PinX: .*on the drawing/));
+	view.dispose();
+});
+
+it('shows the document sheet read only, and closes for a drawing that is gone', async () => {
 	const view = await setup();
 	view.commands.run({ type: 'shape-sheet', target: 'shape' });
 	expect(view.feedback.at(-1)).toMatch(/Select a shape/);
-	await view.show('page').catch(() => undefined);
+	await view.show('document').catch(() => undefined);
 	await vi.waitFor(() => expect(view.message()).toMatch(/Read only|cannot be shown/));
 	expect([...view.pane()!.querySelectorAll('input')].every((item) => item.readOnly)).toBe(true);
 	view.dispose();

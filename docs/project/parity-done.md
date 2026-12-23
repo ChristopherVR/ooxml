@@ -4851,6 +4851,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       drawing with such rows saved by Visio was at hand to compare with
       (`edit-formatting-range.test.ts`, `viewer-text-dialog-range.test.ts`).
 
+- [x] **P2** The ShapeSheet window also changes plain cells of shapes inside a group, hyperlinks, and
+      values of the page (`set-page-cell`): grid, layout and print cells, user-defined cells, Shape
+      Data, actions and links. A group is worked out as a whole, and shapes on the page that read a
+      number of the page are recalculated; a cell whose reader would keep its old result is refused
+      with the reason. The placement of a shape in a group, and the size, scale and layers of the page,
+      stay with their own commands. The refusals follow this editor's own rule, not a measurement of
+      Visio (`edit-page-cell.test.ts`, `edit-sheet-member.test.ts`, `viewer-shape-sheet.test.ts`).
+
 - [x] **P2** Stencil drops take picture masters (the instance inherits the picture, and moves,
       resizes, turns, restacks and deletes) and masters with several top-level shapes of which some
       are turned, flipped, lines or connectors. A turned part is sized by both sides of the group,

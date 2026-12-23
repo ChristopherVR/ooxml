@@ -12,6 +12,7 @@ import {
 	effectiveNode,
 	writeInstanceCell,
 	type InstanceCell,
+	type InstanceSheet,
 } from './edit-instance-sheet';
 import { canonicalShapeDataValue, shapeDataText } from './edit-shape-data-commands';
 import { parseVisioFormula, type VisioFormulaAst } from './formula';
@@ -27,6 +28,8 @@ const TEXT: Record<string, RegExp> = {
 	ActionTag: /^Description$/,
 	Control: /^Prompt$/,
 	Connection: /^Prompt$/,
+	// An address is only text here: what a click may open is decided when the drawing is read.
+	Hyperlink: /^(Description|Address|SubAddress|ExtraInfo|Frame|SortKey)$/,
 };
 const COLOR = /^(FillForegnd|FillBkgnd|LineColor|ShdwForegnd)$/;
 
@@ -145,7 +148,8 @@ const mentioned = (source: string) => [
 export function commitPlainSheetCell(
 	roots: ReadonlyMap<string, Element>,
 	pageId: string,
-	scope: InstanceScope,
+	/** `top`: the group on the page that holds the shape, when it is a member. */
+	scope: InstanceScope & { top?: InstanceSheet },
 	cell: InstanceCell,
 	plain: PlainSheetCell,
 	check: () => void,
@@ -166,11 +170,26 @@ export function commitPlainSheetCell(
 			);
 	}
 	const changed = new Map([[attribute(instance, 'ID') ?? '', new Set(cell.names)]]);
-	assertNoPageDependents(root, instance, changed, check, storedSheetsOf(roots, pageId));
+	assertNoPageDependents(
+		root,
+		(scope.top ?? scope.root).instance,
+		changed,
+		check,
+		storedSheetsOf(roots, pageId),
+	);
 	assertNoCrossPageReaders(roots, pageId, changed, check);
-	const node = writeInstanceCell(scope.root, cell, plain.value);
+	writePlainSheetCell(scope.root, cell, plain);
+	return [pageId];
+}
+
+/** Store the value on the sheet itself, over what it inherits. */
+export function writePlainSheetCell(
+	sheet: InstanceSheet,
+	cell: InstanceCell,
+	plain: PlainSheetCell,
+): void {
+	const node = writeInstanceCell(sheet, cell, plain.value);
 	if (plain.unit) node.setAttribute('U', plain.unit);
 	else node.removeAttribute('U');
 	if (plain.formula) node.setAttribute('F', plain.formula);
-	return [pageId];
 }

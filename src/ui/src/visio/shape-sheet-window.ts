@@ -1,4 +1,5 @@
 import {
+	type VisioShape,
 	type VisioShapeSheet,
 	type VisioShapeSheetCell,
 	type VisioShapeSheetSection,
@@ -23,8 +24,8 @@ const cellCount = (section: VisioShapeSheetSection) =>
 
 /**
  * The ShapeSheet window: every section of a shape's, the page's or the document's sheet with its
- * formulas or values. The cells of a shape on the page itself can be typed over; the core writer
- * refuses what it cannot store and the reason shows here.
+ * formulas or values. The cells of a shape, also one in a group, and of the page can be typed over;
+ * the core writer refuses what it cannot store and the reason shows here.
  */
 export class ShapeSheetWindow {
 	readonly host: HTMLElement;
@@ -150,9 +151,23 @@ export class ShapeSheetWindow {
 	}
 	#canEdit(state: ViewerState): boolean {
 		const target = this.#target;
-		if (!target || !('shapeId' in target) || !canEditDiagram(state)) return false;
-		const page = state.document?.pages.find((item) => item.id === target.pageId);
-		return !!page?.shapes.some((shape) => shape.id === target.shapeId);
+		if (!target || !('pageId' in target) || !canEditDiagram(state)) return false;
+		// A part of a stencil shape that the page does not mention has no number of its own.
+		if ('shapeId' in target) return /^[1-9]\d*$/.test(target.shapeId) && !!this.#shape(state);
+		return !!state.document?.pages.some((page) => page.id === target.pageId);
+	}
+	/** The shape shown, on the page or in a group. */
+	#shape(state: ViewerState): VisioShape | undefined {
+		const target = this.#target;
+		if (!target || !('shapeId' in target)) return undefined;
+		const pending = [
+			...(state.document?.pages.find((page) => page.id === target.pageId)?.shapes ?? []),
+		];
+		for (const shape of pending) {
+			if (shape.id === target.shapeId) return shape;
+			pending.push(...shape.children);
+		}
+		return undefined;
 	}
 	async #load(): Promise<void> {
 		const target = this.#target;
@@ -180,16 +195,12 @@ export class ShapeSheetWindow {
 	}
 	#name(): string {
 		const target = this.#target;
-		const pages = this.controller.state.document?.pages ?? [];
 		if (!target || 'document' in target) return this.#t('Document');
-		const page = pages.find((item) => item.id === target.pageId);
-		if (!('shapeId' in target)) return page?.name ?? target.pageId;
-		const pending = [...(page?.shapes ?? [])];
-		for (const shape of pending) {
-			if (shape.id === target.shapeId) return `${shape.name || 'Sheet'} (${shape.id})`;
-			pending.push(...shape.children);
-		}
-		return `Sheet.${target.shapeId}`;
+		const { state } = this.controller;
+		if (!('shapeId' in target))
+			return state.document?.pages.find((page) => page.id === target.pageId)?.name ?? target.pageId;
+		const shape = this.#shape(state);
+		return shape ? `${shape.name || 'Sheet'} (${shape.id})` : `Sheet.${target.shapeId}`;
 	}
 	#draw(): void {
 		const t = this.#t;
@@ -217,7 +228,7 @@ export class ShapeSheetWindow {
 			: this.#editable
 				? t('Type a formula, a value with its unit or text in quotes, then press Enter.')
 				: this.#target && 'shapeId' in this.#target && this.controller.state.canEdit
-					? t('Read only: shapes inside a group cannot be changed here.')
+					? t('Read only: this part of a stencil shape has no cells of its own on the page.')
 					: t('Read only.');
 		let budget = OPEN_CELLS;
 		this.#drawing = true;
@@ -327,7 +338,7 @@ export class ShapeSheetWindow {
 	}
 	#commit(reference: string, input: HTMLInputElement, shown: string): void {
 		const target = this.#target;
-		if (!target || !('shapeId' in target)) return;
+		if (!target || !('pageId' in target)) return;
 		if (this.#replaced()) return this.close();
 		const formula = input.value;
 		if (!formula.trim()) {
@@ -342,13 +353,9 @@ export class ShapeSheetWindow {
 			async () => {
 				try {
 					await this.controller.applyEdits([
-						{
-							type: 'set-sheet-cell',
-							pageId: target.pageId,
-							shapeId: target.shapeId,
-							cell: reference,
-							formula,
-						},
+						'shapeId' in target
+							? { type: 'set-sheet-cell', ...target, cell: reference, formula }
+							: { type: 'set-page-cell', ...target, cell: reference, formula },
 					]);
 					input.defaultValue = formula;
 				} catch (error) {

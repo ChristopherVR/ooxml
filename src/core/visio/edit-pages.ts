@@ -14,6 +14,7 @@ import { setVisioPageProperties, setVisioPageSetup } from './edit-page-setup';
 import { setVisioPageLayout } from './edit-page-layout';
 import { setVisioPageAltText } from './edit-page-alt-text';
 import { setVisioSnapGlue } from './edit-snap-glue';
+import { loadOnDemand } from './load-on-demand';
 import { setVisioPageDecoration } from './edit-page-decoration';
 import { createVisioPagePart, type VisioPageParts } from './edit-page-create';
 import { relationshipsPartFor } from '../opc/relationships';
@@ -95,6 +96,11 @@ export async function editVsdxPages(
 		}
 		if (command.type === 'set-page-layout') {
 			await setVisioPageLayout(pkg, pagesPart, pages, pagePaths, dirty, command, check);
+			continue;
+		}
+		if (command.type === 'set-page-cell') {
+			const { setVisioPageCell } = await loadOnDemand();
+			await setVisioPageCell(pkg, pagesPart, pages, pagePaths, dirty, command, check);
 			continue;
 		}
 		if (command.type === 'set-page-properties') {
@@ -195,6 +201,7 @@ export async function editVsdxPages(
 				command.type !== 'set-page-size' &&
 				command.type !== 'set-page-setup' &&
 				command.type !== 'set-page-layout' &&
+				command.type !== 'set-page-cell' &&
 				command.type !== 'set-page-alt-text' &&
 				command.type !== 'set-snap-glue',
 		)

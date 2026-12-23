@@ -2400,10 +2400,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** The ShapeSheet window changes quoted text, `RGB` colours, Shape Data values and labels,
       `EventDblClick` and actions made of `SETF` steps when nothing else reads the cell
       (`edit-sheet-cell-text.ts`, `shape-sheet.test.ts`). It does not change formulas
-      that build text or colours, other events, hyperlinks, cells of shapes inside a group, of the page or of the document, the size of a group whose shapes
-      keep their own, guarded cells, placement and
-      geometry of connectors and containers, or a formula that reads another sheet; it adds no sections
-      or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
+      that build text or colours, other events, cells of the document, formulas of the page, the size,
+      scale and layers of the page (Page Setup and Layer Properties do), the size of a group whose
+      shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,
+      placement and geometry of connectors and containers, or a formula that reads another sheet; it
+      adds no sections or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
       has no Code, Controls, Behavior or Operations commands. Shape Name does not edit the Help,
       Language, Copyright and Data fields, and there is no Protect Document, so a lock against
       selection is only kept for Visio.

@@ -26,8 +26,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Type a formula, a value with its unit or text in quotes, then press Enter.':
 			'Geben Sie eine Formel, einen Wert mit Einheit oder Text in Anführungszeichen ein, und drücken Sie die Eingabetaste.',
 		'Type a value or a formula.': 'Geben Sie einen Wert oder eine Formel ein.',
-		'Read only: shapes inside a group cannot be changed here.':
-			'Schreibgeschützt: Shapes in einer Gruppe können hier nicht geändert werden.',
+		'Read only: this part of a stencil shape has no cells of its own on the page.':
+			'Schreibgeschützt: Dieser Teil eines Schablonen-Shapes hat auf dem Zeichenblatt keine eigenen Zellen.',
 		'Read only.': 'Schreibgeschützt.',
 		'Changed {cell}.': '{cell} geändert.',
 		local: 'lokal',
@@ -90,8 +90,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Type a formula, a value with its unit or text in quotes, then press Enter.':
 			'Escriba una fórmula, un valor con su unidad o texto entre comillas y presione Entrar.',
 		'Type a value or a formula.': 'Escriba un valor o una fórmula.',
-		'Read only: shapes inside a group cannot be changed here.':
-			'Solo lectura: las formas de un grupo no se pueden cambiar aquí.',
+		'Read only: this part of a stencil shape has no cells of its own on the page.':
+			'Solo lectura: esta parte de una forma de la galería de símbolos no tiene celdas propias en la página.',
 		'Read only.': 'Solo lectura.',
 		'Changed {cell}.': '{cell} cambiada.',
 		local: 'local',
@@ -154,8 +154,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Type a formula, a value with its unit or text in quotes, then press Enter.':
 			'Tapez une formule, une valeur avec son unité ou un texte entre guillemets, puis appuyez sur Entrée.',
 		'Type a value or a formula.': 'Tapez une valeur ou une formule.',
-		'Read only: shapes inside a group cannot be changed here.':
-			'Lecture seule : les formes d’un groupe ne peuvent pas être modifiées ici.',
+		'Read only: this part of a stencil shape has no cells of its own on the page.':
+			'Lecture seule : cette partie d’une forme de gabarit n’a pas de cellules propres sur la page.',
 		'Read only.': 'Lecture seule.',
 		'Changed {cell}.': '{cell} modifiée.',
 		local: 'locale',
@@ -218,7 +218,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Type a formula, a value with its unit or text in quotes, then press Enter.':
 			'键入公式、带单位的值或加引号的文本，然后按 Enter。',
 		'Type a value or a formula.': '键入值或公式。',
-		'Read only: shapes inside a group cannot be changed here.': '只读：无法在此处更改组内的形状。',
+		'Read only: this part of a stencil shape has no cells of its own on the page.':
+			'只读：模具形状的这一部分在页面上没有自己的单元格。',
 		'Read only.': '只读。',
 		'Changed {cell}.': '已更改 {cell}。',
 		local: '本地',
@@ -281,8 +282,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Type a formula, a value with its unit or text in quotes, then press Enter.':
 			'数式、単位付きの値、または引用符で囲んだテキストを入力して、Enter キーを押します。',
 		'Type a value or a formula.': '値または数式を入力してください。',
-		'Read only: shapes inside a group cannot be changed here.':
-			'読み取り専用: グループ内の図形はここでは変更できません。',
+		'Read only: this part of a stencil shape has no cells of its own on the page.':
+			'読み取り専用: ステンシル図形のこの部分には、ページ上に独自のセルがありません。',
 		'Read only.': '読み取り専用です。',
 		'Changed {cell}.': '{cell} を変更しました。',
 		local: 'ローカル',
@@ -345,8 +346,8 @@ export const SHAPE_SHEET_STRINGS: Readonly<
 		'Type a formula, a value with its unit or text in quotes, then press Enter.':
 			'수식, 단위가 있는 값 또는 따옴표로 묶은 텍스트를 입력한 다음 Enter 키를 누르세요.',
 		'Type a value or a formula.': '값 또는 수식을 입력하세요.',
-		'Read only: shapes inside a group cannot be changed here.':
-			'읽기 전용: 그룹 안의 셰이프는 여기에서 변경할 수 없습니다.',
+		'Read only: this part of a stencil shape has no cells of its own on the page.':
+			'읽기 전용: 스텐실 셰이프의 이 부분은 페이지에 자체 셀이 없습니다.',
 		'Read only.': '읽기 전용입니다.',
 		'Changed {cell}.': '{cell}을(를) 변경했습니다.',
 		local: '로컬',

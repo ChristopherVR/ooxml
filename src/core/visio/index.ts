@@ -493,7 +493,7 @@ export type {
 	VisioUserCell,
 } from './shape-sections-types';
 export type { VisioControlEdit } from './edit-control';
-export type { VisioSheetCellEdit } from './edit-sheet-cell';
+export type { VisioPageCellEdit, VisioSheetCellEdit } from './edit-sheet-cell';
 export {
 	VISIO_SHAPE_NAME_LIMIT,
 	type VisioShapeDesignEdit,

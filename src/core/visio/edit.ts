@@ -29,7 +29,11 @@ import {
 import { admitInstanceDeletes } from './edit-instance-delete';
 import { groupInstances } from './edit-instance-group';
 import { instanceOrderViews, orderTargetsAreStructural } from './edit-instance-order';
-import { assertInstanceLayerUnlocked, pageShapes } from './edit-instance-shape';
+import {
+	assertInstanceLayerUnlocked,
+	assertMemberLayersUnlocked,
+	pageShapes,
+} from './edit-instance-shape';
 import {
 	assertGroupMemberLayersUnlocked,
 	prepareGroupResizeInstances,
@@ -502,8 +506,10 @@ async function runTransaction(
 	const allCommands = snapshotVisioEdits(edits, maxEdits, maxText);
 	for (const command of allCommands)
 		if (
-			(command.type === 'set-page-layout' || command.type === 'format-shape') &&
-			Object.keys(command).some((key) => /^lineJump|^lineToLine/.test(key))
+			(command.type === 'set-page-cell' &&
+				/^(LineJump|PageLineJump|LineToLine)/i.test(command.cell)) ||
+			((command.type === 'set-page-layout' || command.type === 'format-shape') &&
+				Object.keys(command).some((key) => /^lineJump|^lineToLine/.test(key)))
 		)
 			clock.jumpPages.add(command.pageId);
 	const commands = allCommands.filter((command) => !isVisioPageEdit(command));
@@ -1028,12 +1034,12 @@ async function runTransaction(
 				: applyActionEdit(roots, command, masterTemplate(pkg), check));
 			for (const pageId of changedPages) dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (isVisioSheetCellEdit(command)) {
-			await assertInstanceLayerUnlocked(pkg, root, command.pageId, command.shapeId);
+			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
 			const { applySheetCellEdit } = await loadOnDemand();
 			for (const pageId of await applySheetCellEdit(roots, command, masterTemplate(pkg), check))
 				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (isVisioShapeDesignEdit(command)) {
-			await assertInstanceLayerUnlocked(pkg, root, command.pageId, command.shapeId);
+			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
 			const { applyShapeName, applyShapeProtection } = await loadOnDemand();
 			if (command.type === 'set-shape-name') {
 				if (applyShapeName(roots, command, check)) dirty.set(path, root);

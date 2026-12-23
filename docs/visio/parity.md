@@ -41,16 +41,23 @@ legacy text fields or unresolved control characters.
 **Developer > Show ShapeSheet** lists the sections of a shape's, the page's or
 the document's sheet, inherited cells included, as formulas or values. The
 Developer tab is off until **File > Options > Customize Ribbon** shows it. Cells
-of a shape, group or picture directly on the page can be typed over with a value and its unit, or
-with a formula over the same shape's cells. Text is typed in quotes, as in Visio: user-defined
+of a shape, group or picture, also of a shape inside a group, can be typed over with a value and
+its unit, or with a formula over the same shape's cells. Text is typed in quotes, as in Visio: user-defined
 values and prompts, Shape Data labels, prompts, formats and text values, action menus and
 control tips. A fill, line, shadow or character colour takes `RGB(r,g,b)` or an index of the colour
 table. `EventDblClick` takes `OPENTEXTWIN()` or `DEFAULTEVENT()`, and an action takes
 `SETF(GetRef(cell),value)` steps on cells of the shape. A text or colour cell that another cell or
 a text field reads is refused, because that reader would keep its old result
 (`shape-sheet.test.ts`). Formulas that build text or colours, other events and commands, the type of a
-Shape Data row, date values, hyperlinks, guarded cells and the placement and geometry of connectors
-and containers are read only, as are shapes in a group, the page and the document.
+Shape Data row, date values, guarded cells and the placement and geometry of connectors
+and containers are read only, as is the document. The text and flags of a hyperlink can be typed; an
+address this editor does not open stays text.
+A shape in a group keeps its placement, size and geometry, which are changed on the drawing.
+Cells of the page take a value, not a formula: the grid, layout, print and shadow cells, user-defined
+cells, Shape Data, actions, scratch cells and hyperlinks. Shapes that read a number of the page are
+recalculated; a cell that a formula of the page, a master or a text field reads is refused. The size and scale of the
+page are changed in Page Setup and its layers in Layer Properties
+(`edit-page-cell.test.ts`, `edit-sheet-member.test.ts`).
 The width and height of a group are refused when its shapes keep a size of their
 own: resize the group on the drawing. The `Lock` cells of the Protection section
 do not stop a typed change, because in Visio locking
