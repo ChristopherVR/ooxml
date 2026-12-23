@@ -173,7 +173,7 @@ Las demás propiedades se reenvían con su propio nombre, igual en todos los ada
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
-`file-command` es cancelable, así que su gestor recibe el propio evento y no su detalle. Llame a `event.preventDefault()` para asumir un comando de archivo (Guardar, Abrir, Nuevo y similares); `event.detail.command` indica cuál es. Los gestores de Vue, Angular y Svelte reciben el mismo objeto `CustomEvent`. `document-warning` pasa `(message, event)`: el propio editor muestra el aviso de que se omitió contenido de un colaborador, y `event.preventDefault()` lo evita cuando lo muestra usted (en Angular, escuche el evento DOM, `(document-warning)="..."`). Los demás eventos pasan su detalle directamente.
+`file-command` es cancelable, así que su gestor recibe el propio evento y no su detalle. Llame a `event.preventDefault()` para asumir un comando de archivo (Guardar, Abrir, Nuevo y similares); `event.detail.command` indica cuál es. Los gestores de Vue, Angular y Svelte reciben el mismo objeto `CustomEvent`. `document-warning` pasa `(message, event)`: el propio editor muestra los [avisos de un documento compartido](/collaboration#notices), y `event.preventDefault()` lo evita cuando los muestra usted (en Angular, escuche el evento DOM, `(document-warning)="..."`). Los demás eventos pasan su detalle directamente.
 
 ## El manejador imperativo {#el-manejador-imperativo}
 

@@ -78,6 +78,9 @@ with a local snapshot. A mismatched document ID or room format rejects the join.
 When joining throws, for this or any other reason, the editor is in no room and has the
 document it had, with its undo history: it can join again or open another document. The room is
 then as it was, or it has the whole document of its creator, whose next try joins that.
+Joining replaces the document that was open. A person who had changed it is [told](#notices)
+at that moment, unless the room has the changes too, but the editor does not keep them: a host that
+wants to offer a copy looks at `dirty` and calls `save()` before it joins.
 `stopCollaboration()` always leaves the room; if the content of the room cannot be read any
 more, a `document-error` says so and the document that is shown stays.
 An authority session and a Yjs session cannot control one editor simultaneously.
@@ -176,13 +179,16 @@ the others. Whoever joins a room takes its lists: a list made before joining tha
 opened document is left out, as is the text it was made for. A building block made from such text
 leaves its list out when it is inserted, and the editor says that something is missing. The person
 who makes a list that cannot be shared, because the room has its most lists or the list is too
-large, is told so. The others are not: they see those paragraphs without numbers or bullets, and
-their files have them in no list.
+large, is [told](#notices) so. So are the others, who see those paragraphs without numbers or
+bullets, and whose files have them in no list.
 
 The same goes for any paragraph whose list nobody defined. It is saved with the number 0, which is
 no list, as another list could get its number in the file. Only what the opened file itself names
-without a definition is saved as it was, and no list of the room gets that number. Pasting or
-dragging text leaves out a list that is not defined here.
+without a definition is saved as it was, and no list of the room gets that number. The one
+exception is a file that version 3.0.0 saved from this room: what it names is a list the room
+defines, and is shown and saved as that. Pasting text leaves out a list that is not defined
+here, also when it was cut from the same document. A paragraph that is dragged within the body, or
+within one header, footer or note, stays in its list.
 
 A definition does not change once it is in the room: an entry of the shared data (`docx:lists`)
 has the whole definition in its key. Deleting an entry, which no editor does, changes nothing for
@@ -225,13 +231,41 @@ leaves its source as it is, wherever the copy is put.
 In a table cell a dragged paragraph is still written as a change of the text in its place,
 so two people who do that at once can mix letters of two paragraphs.
 
+### Notices
+
+When something in a shared document is not what a person would expect, the editor says so in a bar
+under the ribbon and fires `document-warning`. The event is cancelable:
+`event.preventDefault()` keeps the bar away, for a host that shows the text itself. These are the
+notices, by the constants that `ooxml-core/collab` exports for their English text:
+
+| Constant                    | Said to                                                                                         | When                                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `LEFT_OUT_MESSAGE`          | Everybody whose editor left out content of a co-author                                          | Once in a session, and once more when the file is saved without it                                     |
+| `DRAWINGS_AS_TEXT_MESSAGE`  | A person who saves a file that cannot hold a drawing of a co-author                             | Once for a file                                                                                        |
+| `LIST_NOT_SHARED_MESSAGE`   | The person who made a list that cannot be shared                                                | Once in a session                                                                                      |
+| `LIST_NOT_RECEIVED_MESSAGE` | The others, who have paragraphs in a list without its definition                                | Once in a session, after 10 to 20 seconds in a room that is in reach. One that comes late is no notice |
+| `CHANGES_REPLACED_MESSAGE`  | A person who joins with changes, also of the looks, that the document of the room does not have | At once on joining, also when a creator tries again and joins the room of the first try                |
+
+The detail of the event is the text in the language of the editor; a save can say the first two in
+one event. To act on one of them:
+
+```ts
+import { CHANGES_REPLACED_MESSAGE } from 'ooxml-core/collab';
+import { translateCollabText } from 'ooxml-core/i18n';
+
+editor.addEventListener('document-warning', (event) => {
+	if (event.detail !== translateCollabText(CHANGES_REPLACED_MESSAGE, editor.locale)) return;
+	event.preventDefault();
+	offerEarlierVersion(event.detail); // Yours.
+});
+```
+
 ### Values that are checked
 
 What a co-author's editor sends is checked, in the body as in a note, header, footer or
 page setup. A value the document cannot hold is left out of the model, and with it of
-what you save or print, and the editor says so once in a session with a
-`document-warning` event. The value itself stays in the shared document. Mail merge,
-themes, styles and document properties are not checked this way yet.
+what you save or print, and the editor [says so](#notices). The value itself stays in the
+shared document. Mail merge, themes, styles and document properties are not checked this way yet.
 
 The shape, the text box and the look of a drawing are also checked before the page draws them.
 A drawing is drawn without a fill, line, effect, path or group member that cannot be read, a

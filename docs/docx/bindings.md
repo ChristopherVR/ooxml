@@ -210,7 +210,7 @@ The other props are forwarded under their own names, the same in every binding: 
 `file-command` is cancelable, so its handler receives the event itself rather than
 its detail. Call `event.preventDefault()` to take a File command over (Save, Open, New and so on);
 `event.detail.command` says which one. The Vue, Angular and Svelte handlers receive the same
-`CustomEvent` object. `document-warning` passes `(message, event)`: the editor itself shows the notice that content of a co-author was left out, and `event.preventDefault()` keeps it from doing so when you show it (in Angular, listen to the DOM event, `(document-warning)="..."`). The other events pass their detail directly.
+`CustomEvent` object. `document-warning` passes `(message, event)`: the editor itself shows the [notices of a shared document](/collaboration#notices), and `event.preventDefault()` keeps it from doing so when you show them (in Angular, listen to the DOM event, `(document-warning)="..."`). The other events pass their detail directly.
 
 ## The imperative handle
 

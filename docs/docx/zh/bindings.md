@@ -171,7 +171,7 @@ const tabs = [
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
-`file-command` 可以取消，因此其处理函数接收的是事件对象本身，而不是 detail。调用 `event.preventDefault()` 即可接管文件命令（保存、打开、新建等）；`event.detail.command` 表示具体是哪一个命令。Vue、Angular 和 Svelte 的处理函数接收的是同一个 `CustomEvent` 对象。`document-warning` 传递 `(message, event)`：协作者的内容被省略时，编辑器会自行显示该提示；如果由你来显示，请调用 `event.preventDefault()`（在 Angular 中监听 DOM 事件 `(document-warning)="..."`）。其他事件则直接传递其 detail。
+`file-command` 可以取消，因此其处理函数接收的是事件对象本身，而不是 detail。调用 `event.preventDefault()` 即可接管文件命令（保存、打开、新建等）；`event.detail.command` 表示具体是哪一个命令。Vue、Angular 和 Svelte 的处理函数接收的是同一个 `CustomEvent` 对象。`document-warning` 传递 `(message, event)`：编辑器会自行显示[共享文档的提示](/collaboration#notices)；如果由你来显示，请调用 `event.preventDefault()`（在 Angular 中监听 DOM 事件 `(document-warning)="..."`）。其他事件则直接传递其 detail。
 
 ## 命令式句柄 {#the-imperative-handle}
 

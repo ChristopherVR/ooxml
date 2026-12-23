@@ -171,7 +171,7 @@ Les autres propriétés sont transmises sous leur propre nom, de la même façon
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
-`file-command` est annulable : son gestionnaire reçoit donc l'événement lui-même et non son détail. Appelez `event.preventDefault()` pour prendre en charge une commande Fichier (Enregistrer, Ouvrir, Nouveau, etc.) ; `event.detail.command` indique laquelle. Les gestionnaires Vue, Angular et Svelte reçoivent le même objet `CustomEvent`. `document-warning` transmet `(message, event)` : l'éditeur affiche lui-même l'avis signalant que du contenu d'un collaborateur a été ignoré, et `event.preventDefault()` l'en empêche lorsque vous l'affichez (dans Angular, écoutez l'événement DOM, `(document-warning)="..."`). Les autres événements transmettent directement leur détail.
+`file-command` est annulable : son gestionnaire reçoit donc l'événement lui-même et non son détail. Appelez `event.preventDefault()` pour prendre en charge une commande Fichier (Enregistrer, Ouvrir, Nouveau, etc.) ; `event.detail.command` indique laquelle. Les gestionnaires Vue, Angular et Svelte reçoivent le même objet `CustomEvent`. `document-warning` transmet `(message, event)` : l'éditeur affiche lui-même les [avis d'un document partagé](/collaboration#notices), et `event.preventDefault()` l'en empêche lorsque vous les affichez (dans Angular, écoutez l'événement DOM, `(document-warning)="..."`). Les autres événements transmettent directement leur détail.
 
 ## Le handle impératif {#the-imperative-handle}
 

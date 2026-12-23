@@ -932,16 +932,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       building block is sent with its definition, checked and bounded on arrival, under an id drawn at
       random that 32 bits hold; a saved file has small numbers, the same for all who have the same
       lists, and a number that nobody defined is saved as no list; the room's lists win on joining,
-      each heading follows the list chosen for it last, a new room gets text and lists at once, and
-      the maker of a list that cannot be shared is told (`docx/shared-lists/*.test.ts`,
-      `src/ui/src/docx/shared-list-definitions.test.ts`, `src/ui/src/docx/known-lists.test.ts`,
-      `src/ui/src/docx/collaboration-failed-join.test.ts`, built 2026-12-23, tests not run). Open: in an
+      each heading follows the list chosen for it last, a new room gets text and lists at once or
+      nothing at all, the maker of a list that cannot be shared and the others are told, and so is who
+      joins with changes that the room does not have (`docx/shared-lists/*.test.ts`,
+      `docx/ui/yjs-collaboration.test.ts`, `src/ui/src/docx/shared-list-definitions.test.ts`,
+      `src/ui/src/docx/known-lists.test.ts`, `src/ui/src/docx/collaboration-failed-join.test.ts`,
+      `src/ui/src/docx/replaced-changes.test.ts`, built 2026-12-23, tests not run). Open: in an
       authority-step session definitions are not shared; a picture bullet arrives as its character;
-      joining a room replaces what was typed before without a notice, also for a creator whose first
-      try failed after the room had the document; the others are not told of a list that could not be
-      shared, whose numbers in its maker's file differ from theirs; a definition that replaced
-      another and was deleted stays for those who were there, not for those who join later; and
-      Define New Multilevel List stays off while collaborating.
+      the changes that joining replaces are not kept, so the notice cannot offer to save a copy of
+      them; the numbers of a list that could not be shared differ in its maker's file from those of
+      the others; a paragraph of a list that this editor does not know loses the list for its maker too
+      when it is cut and pasted, or dragged between the body and a header, footer or note; a
+      definition that replaced another and was deleted stays for those who were there, not for those
+      who join later; and Define New Multilevel List stays off while collaborating.
+
+- [ ] **P2** A person who starts a shared document while its server is connected but does not answer
+      within 3 seconds takes an existing room for a new one: both documents are in the room then, one
+      after the other, and the page setup of one of them wins.
 
 - [ ] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
       which Word does not write) covers the text up to its other end, stays where it was on save,

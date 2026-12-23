@@ -171,7 +171,7 @@ Die übrigen Eigenschaften werden in jedem Binding unter ihrem eigenen Namen gle
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
-`file-command` ist abbrechbar. Deshalb erhält sein Handler das Ereignis selbst und nicht dessen Detail. Rufen Sie `event.preventDefault()` auf, um einen Dateibefehl zu übernehmen (Speichern, Öffnen, Neu und so weiter). `event.detail.command` gibt an, welcher Befehl es ist. Die Handler von Vue, Angular und Svelte erhalten dasselbe `CustomEvent`-Objekt. `document-warning` übergibt `(message, event)`: Den Hinweis, dass Inhalte eines Mitbearbeiters ausgelassen wurden, zeigt der Editor selbst; `event.preventDefault()` verhindert das, wenn Sie ihn anzeigen (in Angular über das DOM-Ereignis, `(document-warning)="..."`). Die anderen Ereignisse übergeben ihr Detail direkt.
+`file-command` ist abbrechbar. Deshalb erhält sein Handler das Ereignis selbst und nicht dessen Detail. Rufen Sie `event.preventDefault()` auf, um einen Dateibefehl zu übernehmen (Speichern, Öffnen, Neu und so weiter). `event.detail.command` gibt an, welcher Befehl es ist. Die Handler von Vue, Angular und Svelte erhalten dasselbe `CustomEvent`-Objekt. `document-warning` übergibt `(message, event)`: Die [Hinweise eines freigegebenen Dokuments](/collaboration#notices) zeigt der Editor selbst; `event.preventDefault()` verhindert das, wenn Sie sie anzeigen (in Angular über das DOM-Ereignis, `(document-warning)="..."`). Die anderen Ereignisse übergeben ihr Detail direkt.
 
 ## Das imperative Handle {#the-imperative-handle}
 
