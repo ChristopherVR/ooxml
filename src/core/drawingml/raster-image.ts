@@ -224,6 +224,22 @@ export function inspectRasterImage(
 	return inspectRasterImageStructure(bytes, checkedImageLimits(bytes, options));
 }
 
+const inspected = new WeakMap<Uint8Array, RasterImageInfo | undefined>();
+/**
+ * What `inspectRasterImage` finds in bytes nobody changes any more, or undefined for a picture it
+ * refuses. Inspects each array once.
+ */
+export function rasterImageInfo(bytes: Uint8Array): RasterImageInfo | undefined {
+	if (!inspected.has(bytes)) {
+		try {
+			inspected.set(bytes, inspectRasterImage(bytes));
+		} catch {
+			inspected.set(bytes, undefined);
+		}
+	}
+	return inspected.get(bytes);
+}
+
 export function checkedImageLimits(bytes: Uint8Array, options: RasterImageOptions): ImageLimits {
 	if (!options || typeof options !== 'object' || Array.isArray(options))
 		throw new RasterImageError('invalid-limit', 'Image limits must be an options object.');

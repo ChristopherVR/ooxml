@@ -1,6 +1,5 @@
-import type { CellAddress } from '../address';
+import { type CellAddress, looksLikeReference } from '../address';
 import type { DefinedName, FreezePane, IgnoredError, SheetView, SplitPane } from '../model';
-import { looksLikeReference } from '../name-text';
 import type { ViewStatePatch } from '../view-zoom';
 import { type EditContext, sheetAt } from './context';
 import {

@@ -12,7 +12,7 @@ import {
 } from './history-refs';
 import { cloneCell } from './clone-cell';
 import { type RowInfoEntries, captureRowInfo, restoreRowInfo } from './history-rows';
-import { movePanes, type PaneMove } from './window-panes';
+import { movePanes, type PaneMove } from '../freeze';
 
 /** Worksheet properties a `parts` scope can record (everything but the cells). */
 export type SheetPart = Exclude<keyof Worksheet, 'rows'>;

@@ -1,5 +1,5 @@
 // Numbers for names that two people gave at the same moment.
-import { looksLikeReference } from '../name-text';
+import { looksLikeReference } from '../address';
 
 /** What stands between a name and its number, so that the two do not read as a cell. */
 export const numberName = (stem: string): string => (looksLikeReference(`${stem}1`) ? '_' : '');

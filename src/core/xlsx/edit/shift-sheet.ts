@@ -23,7 +23,7 @@ import {
 import { shiftSortStates } from './shift-sort-states';
 import { moveViewFilter } from './shift-named-views';
 import { shiftViewFreeze } from './view-state';
-import { windowViewsOf } from './window-panes';
+import { windowViewsOf } from '../freeze';
 import { deletesFilterHeaderUp, insertsRightWithinFilterColumns, tornByBand } from './band-guards';
 import {
 	type PristineRules,

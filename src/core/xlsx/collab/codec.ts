@@ -1,10 +1,12 @@
 // JSON entries of the shared workbook and their conversion to and from the model. Everything a
 // peer sends is validated on decode: a malformed entry decodes to undefined and is ignored.
 import { formatRange, parseRange } from '../address';
-import { isSpilledCell } from '../formula/spilled-cell';
+import { type EmbeddedCellPicture, isSpilledCell } from '../cells';
 import {
 	type Cell,
 	type ColumnInfo,
+	PHONETIC_ALIGNMENTS,
+	PHONETIC_TYPES,
 	type PhoneticText,
 	type RichTextRun,
 	type RowInfo,
@@ -12,8 +14,6 @@ import {
 	isCellError,
 	isErrorCode,
 } from '../model';
-import type { EmbeddedCellPicture } from '../embedded-picture';
-import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
 import type { PictureRef } from './cell-pictures';
 import { isRecord } from './schema';
 

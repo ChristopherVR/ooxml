@@ -1,13 +1,12 @@
 // Dynamic-array spilling: results written into neighbouring cells, marked so they are not
 // mistaken for user data (and not persisted as constants on save).
 import { type CellAddress, type CellRange, MAX_COL, MAX_ROW, rangesIntersect } from '../address';
-import { deleteCell, getCell, putCell } from '../cells';
+import { deleteCell, getCell, isSpilledCell, putCell, type SpilledCell } from '../cells';
 import type { Cell, CellValue, Worksheet } from '../model';
 import { pick } from './operators';
-import { isSpilledCell, type SpilledCell } from './spilled-cell';
 import type { Matrix } from './values';
 
-export { isSpilledCell, spillAnchorOf, type SpilledCell } from './spilled-cell';
+export { isSpilledCell, spillAnchorOf, type SpilledCell } from '../cells';
 
 /** Removes the spill marker and value from a cell (deleting it when nothing else remains). */
 export function releaseSpilledCell(sheet: Worksheet, row: number, col: number): void {

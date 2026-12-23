@@ -11,7 +11,7 @@
 // Everything the model carries for an item (preserved extension XML inside a rule or chart, the
 // chart's neutral `chartSpace`) travels in the entry verbatim; entries are validated on decode.
 import { isStorableHyperlinkHref } from '../../opc/safe-href';
-import { formatAddress, formatRange, parseAddress, parseRange } from '../address';
+import { formatAddress, formatRange, parseAddress, parseRange, validNoteAnchor } from '../address';
 import type { CellRange } from '../address';
 import type {
 	ChartObject,
@@ -24,7 +24,6 @@ import type {
 	Table,
 } from '../model';
 import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/mention-check';
-import { validNoteAnchor } from '../note-anchor';
 import { decodePhonetic, decodeRuns } from './codec';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';

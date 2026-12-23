@@ -1,6 +1,6 @@
 import { rangeSize, rangesIntersect } from '../address';
 import type { AutoFilter, TableColumn, Workbook, Worksheet } from '../model';
-import { safeTableName } from '../table-name';
+import { safeTableName } from '../workbook';
 import { MAX_ODS_CELLS, NS, attr, is, kids } from './odf';
 
 /** Named, local database ranges with ordinary headers can become Excel tables.

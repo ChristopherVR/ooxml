@@ -10,7 +10,7 @@ export type {
 	RichValueRecord,
 	RichValueStore,
 } from './rich-values';
-export { MAX_SHARED_CELL_PICTURE_BYTES } from './rich-values';
+export { MAX_SHARED_CELL_PICTURE_BYTES } from './media-part';
 export { drawingSchemeColors } from './drawing-theme';
 export { shapeEquationTargets } from './shape-equations';
 export * from './address';

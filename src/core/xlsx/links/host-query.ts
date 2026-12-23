@@ -1,6 +1,6 @@
 // Get Data from a host that names a connection: the new table remembers it, so the host can refresh
 // the table later. Nothing is requested here; the connection only describes what the host said.
-import { EDIT_CONTEXT } from '../edit/context-key';
+import { EDIT_CONTEXT } from '../shared-view';
 import type { EditContext } from '../edit/context';
 import type { EditSession } from '../edit/types';
 import type { GetDataTable } from '../../embedding/data-sources';

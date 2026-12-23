@@ -1,13 +1,11 @@
-import type { RasterImageInfo } from '../drawingml/raster-image';
-import { cellPictureInfo, embeddedPicture, type EmbeddedCellPicture } from './embedded-picture';
+import {
+	rasterImageInfo as cellPictureInfo,
+	type RasterImageInfo,
+} from '../drawingml/raster-image';
+import { embeddedPicture, type EmbeddedCellPicture } from './cells';
 import { type Cell, type CellError, type ErrorCode, isCellError, type Workbook } from './model';
 
-export {
-	cellPictureInfo,
-	embeddedPicture,
-	type EmbeddedCellPicture,
-	MAX_SHARED_CELL_PICTURE_BYTES,
-} from './embedded-picture';
+export { cellPictureInfo, embeddedPicture, type EmbeddedCellPicture };
 
 export const RICH_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2017/richdata';
 export const RICH_REL_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2022/richvaluerel';

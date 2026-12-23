@@ -1,5 +1,5 @@
 import type { CellAddress, CellRange } from './address';
-import type { Cell, CellValue, Worksheet } from './model';
+import { type Cell, type CellValue, isCellError, type Workbook, type Worksheet } from './model';
 
 /** The cell at a position, or `undefined` for an empty one. */
 export const getCell = (sheet: Worksheet, row: number, col: number): Cell | undefined =>
@@ -145,4 +145,37 @@ export function mergeAt(sheet: Worksheet, row: number, col: number): CellRange |
 	return sheet.merges.find(
 		(m) => row >= m.start.row && row <= m.end.row && col >= m.start.col && col <= m.end.col,
 	);
+}
+
+/** A cell whose value was written by a spilling formula anchored at `spillAnchor`. */
+export interface SpilledCell extends Cell {
+	/** The formula cell that owns this value (same sheet). */
+	spillAnchor: CellAddress;
+}
+
+/**
+ * Whether a cell's value is a dynamic-array spill result rather than user data. Writers should
+ * not persist such values as constants (the anchor's formula recreates them); a spilled cell may
+ * still carry its own style.
+ */
+export const isSpilledCell = (cell: Cell | undefined): cell is SpilledCell =>
+	cell !== undefined && 'spillAnchor' in cell;
+
+/** The anchor of a spilled cell, if it is one. */
+export const spillAnchorOf = (cell: Cell | undefined): CellAddress | undefined =>
+	isSpilledCell(cell) ? { ...cell.spillAnchor } : undefined;
+
+/** A picture a cell holds (Place in Cell). */
+export interface EmbeddedCellPicture {
+	readonly partName: string;
+	readonly altText: string;
+}
+
+export function embeddedPicture(workbook: Workbook, cell: Cell): EmbeddedCellPicture | undefined {
+	if (cell.inCellPicture) return cell.inCellPicture;
+	if (!isCellError(cell.value)) return undefined;
+	const store = workbook.richValues;
+	const index =
+		cell.valueMetadata === undefined ? undefined : store?.byMetadata.get(cell.valueMetadata);
+	return index === undefined ? undefined : store?.records[index]?.picture;
 }

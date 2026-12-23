@@ -1,8 +1,7 @@
 import { deepEqual } from '../../opc/model-equality';
 import type { BinaryChange } from '../binary-changes';
 import { editedFormatting } from '../edit/formatted-text';
-import type { Font } from '../model';
-import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
+import { type Font, PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../model';
 import { RT } from './ids';
 import { Cursor } from './records';
 import { readRichStr } from './strings';

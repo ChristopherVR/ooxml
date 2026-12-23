@@ -1,8 +1,8 @@
 // Defined names in a shared workbook: keyed by scope (the sheet key, empty for workbook scope)
 // and the lower-case name, so the same name added twice converges to one entry.
 import type * as Y from 'yjs';
-import type { DefinedName, Workbook, Worksheet } from '../model';
-import { isNameText, NAME_EXTRA_ATTRIBUTES } from '../name-text';
+import { type DefinedName, NAME_EXTRA_ATTRIBUTES, type Workbook, type Worksheet } from '../model';
+import { isNameText } from '../name-text';
 import { isRecord, setIfChanged } from './schema';
 import { isText, optional } from './setting-checks';
 

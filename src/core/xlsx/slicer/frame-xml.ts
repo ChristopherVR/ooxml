@@ -1,8 +1,10 @@
-// The drawing frame of a new slicer or timeline. It needs no parser, so a room can write one without.
-import { NS } from '../../xml/namespaces';
+// The drawing frame of a new slicer or timeline. It needs no parser, and spells its namespaces out,
+// so a room can write one without the list of every Office namespace.
 import type { DrawingAnchor, DrawingObject } from '../model';
 import { escapeAttr } from '../write/xml-out';
 
+const DRAWING = 'http://schemas.openxmlformats.org/drawingml/2006';
+const COMPATIBILITY = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 export const SLICER_FRAME_URI = 'http://schemas.microsoft.com/office/drawing/2010/slicer';
 export const TIMELINE_FRAME_URI = 'http://schemas.microsoft.com/office/drawing/2012/timeslicer';
 
@@ -45,8 +47,8 @@ export function slicerFrameXml(
 		`<xdr:${tag2}><xdr:col>${m.col}</xdr:col><xdr:colOff>${Math.round(m.colOffset)}</xdr:colOff><xdr:row>${m.row}</xdr:row><xdr:rowOff>${Math.round(m.rowOffset)}</xdr:rowOff></xdr:${tag2}>`;
 	const to = anchor.to ?? anchor.from;
 	return (
-		`<xdr:twoCellAnchor editAs="absolute" xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}">${marker('from', anchor.from)}${marker('to', to)}` +
-		`<mc:AlternateContent xmlns:mc="${NS.mc}"><mc:Choice ${ns} Requires="${requires}">` +
+		`<xdr:twoCellAnchor editAs="absolute" xmlns:xdr="${DRAWING}/spreadsheetDrawing" xmlns:a="${DRAWING}/main">${marker('from', anchor.from)}${marker('to', to)}` +
+		`<mc:AlternateContent xmlns:mc="${COMPATIBILITY}"><mc:Choice ${ns} Requires="${requires}">` +
 		`<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" ${called}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
 		`<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${uri}">${tag}</a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice>` +
 		`<mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${id}" ${called}/><xdr:cNvSpPr><a:spLocks noTextEdit="1"/></xdr:cNvSpPr></xdr:nvSpPr>` +

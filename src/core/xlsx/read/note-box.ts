@@ -1,7 +1,6 @@
 import { NS, first } from '../../xml/index';
-import { MAX_COL, MAX_ROW } from '../address';
+import { MAX_COL, MAX_ROW, validNoteAnchor } from '../address';
 import type { Comment } from '../model';
-import { validNoteAnchor } from '../note-anchor';
 
 type NoteBox = NonNullable<Comment['noteBox']>;
 

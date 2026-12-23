@@ -1,7 +1,7 @@
 // The windows of one workbook (View > New Window): what each shows, without a DOM. The first window
 // keeps its views in the workbook (`Worksheet.view`), so files, undo steps and rooms see what they
 // always saw. A further window owns a view of each sheet, which no room or file receives; its view
-// edits are not undo steps. Its frozen panes move with their cells (`edit/window-panes.ts`).
+// edits are not undo steps. Its frozen panes move with their cells (`freeze.ts`).
 import type { EditSession, SheetView, Worksheet } from '../index';
 import {
 	normalFreeze,
@@ -11,7 +11,7 @@ import {
 	putSplit,
 	viewWithState,
 } from '../edit/view-state';
-import { addWindowView, type WindowView } from '../edit/window-panes';
+import { addWindowView, type WindowView } from '../freeze';
 import type { Selection, WindowViews } from './context';
 
 /** Where a window stood when another one took the focus. */

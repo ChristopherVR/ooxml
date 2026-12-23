@@ -5,7 +5,7 @@
 import type * as Y from 'yjs';
 import { putCell } from '../cells';
 import type { Color, SheetState, Workbook, Worksheet } from '../model';
-import { moveAddedSheetBinding } from '../sheet-bindings';
+import { moveAddedSheetBinding } from '../vba-source-state';
 import { PartIds } from './keyed';
 import { childMap, isRecord } from './schema';
 

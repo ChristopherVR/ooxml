@@ -1,8 +1,14 @@
 import { LiteDeclinedError, NS, named, type XmlElement } from '../../xml/index';
 import { decodeXmlEntities } from '../../xml/lite-doc';
 import { normalizeXmlLineEndings } from '../../xml/line-endings';
-import type { PhoneticProperties, PhoneticRun, PhoneticText, RichTextRun } from '../model';
-import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
+import {
+	PHONETIC_ALIGNMENTS,
+	PHONETIC_TYPES,
+	type PhoneticProperties,
+	type PhoneticRun,
+	type PhoneticText,
+	type RichTextRun,
+} from '../model';
 import { checkDataXml, DEFAULT_XLSX_LOAD_LIMITS, parseDataXml } from './limits';
 import { rootChildren } from './sheet-data-source';
 import { parseFont } from './style-parts';

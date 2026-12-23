@@ -1,8 +1,7 @@
-import { EDIT_CONTEXT, REDRAW_PIVOTS } from './context-key';
 import { changeDefaultViews } from './default-views';
 import { ArrayAreas } from './array-areas';
 import { guardViewOrder } from './view-sort';
-import { sharingWorkbook } from '../shared-view';
+import { EDIT_CONTEXT, REDRAW_PIVOTS, sharingWorkbook } from '../shared-view';
 import { UNSUPPORTED_VIEW } from '../named-views';
 import { prepareButtonMacroRename } from './button-macros';
 import { bindNewProject, rememberProjectSheets } from '../document-modules';
@@ -99,7 +98,7 @@ import type {
 import { validateCellInput } from './validation';
 import { setSlicerConnections } from './slicer-connections';
 import * as view from './view';
-import { movedPanes, movePanes, paneMoves, windowPanes } from './window-panes';
+import { movedPanes, movePanes, paneMoves, windowPanes } from '../freeze';
 
 interface OpenStep {
 	step: HistoryStep;

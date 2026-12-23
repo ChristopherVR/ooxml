@@ -7,7 +7,7 @@ export {
 	nextGroupName,
 } from '../edit/group-drawings';
 export { drawingHasChart, drawingHasSharedMember } from '../edit/group-tree';
-export { sharedPictureAccepted } from '../shared-picture';
+export { sharedPictureAccepted } from '../media-part';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {
 	canHideDrawing,

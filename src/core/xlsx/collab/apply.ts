@@ -2,10 +2,9 @@
 // objects the views hold stay the same, and everything the shared schema does not carry (shapes,
 // form controls, zoom and scroll position, theme, calculation settings) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
-import { deleteCell, forEachCell, getCell, putCell } from '../cells';
-import { moveAddedSheetBinding } from '../sheet-bindings';
+import { deleteCell, forEachCell, getCell, isSpilledCell, putCell } from '../cells';
+import { moveAddedSheetBinding } from '../vba-source-state';
 import type { ExternalChange } from '../edit/external';
-import { isSpilledCell } from '../formula/spilled-cell';
 import type { DefinedName, Workbook, Worksheet } from '../model';
 import { followSharedReports } from '../slicer/follow';
 import { createWorksheet } from '../workbook';

@@ -11,13 +11,13 @@ import {
 	projectSheets,
 	rememberProjectSheets,
 	type SheetChanges,
-} from './sheet-bindings';
+} from './vba-source-state';
 
 export {
 	copyProjectBindings,
 	moveAddedSheetBinding,
 	rememberProjectSheets,
-} from './sheet-bindings';
+} from './vba-source-state';
 
 /** Compare the identities used by workbook.xml and the VBA project across async saves. */
 export function worksheetBindingKey(book: Workbook): string {

@@ -1,8 +1,9 @@
+// What the entries that load apart (the grid, collaboration, the headless editor, the links pane) agree
+// on about one workbook.
 import { sharedWeakMap } from '../opc/shared-state';
 import type { Workbook } from './model';
 
-// The grid, collaboration and headless editor can be loaded through different
-// entry points. A per-workbook lease covers the lifetime of each live binding.
+// A per-workbook lease covers the lifetime of each live binding.
 const bindings = sharedWeakMap<Workbook, number>('xlsx.sharedViews.v1');
 
 export function sharingWorkbook(book: Workbook): boolean {
@@ -26,3 +27,13 @@ export function bindSharedView(book: Workbook): () => void {
 		else bindings.set(book, count - 1);
 	};
 }
+
+// The key under which a session exposes its edit context to entries built apart from the main
+// one (for example `ooxml-core/xlsx/links`). A registered symbol, so every bundle agrees on it.
+export const EDIT_CONTEXT = Symbol.for('ooxml-core.xlsx.editContext');
+
+/**
+ * The key of the session's `redrawPivots` (`pivot-redraw.ts`). A collaboration binding calls it, so
+ * its own entry does not have to load the code that lays a report out.
+ */
+export const REDRAW_PIVOTS = Symbol.for('ooxml-core.xlsx.redrawPivots.v1');

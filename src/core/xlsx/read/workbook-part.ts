@@ -4,14 +4,14 @@ import {
 	parseCustomProperties,
 } from '../../opc/properties/index';
 import { parseReadOnlyXml, relAttr } from '../../xml/index';
-import type {
-	CustomWorkbookView,
-	DefinedName,
-	ModernPasswordHash,
-	SheetState,
-	WorkbookProperties,
+import {
+	type CustomWorkbookView,
+	type DefinedName,
+	type ModernPasswordHash,
+	NAME_EXTRA_ATTRIBUTES,
+	type SheetState,
+	type WorkbookProperties,
 } from '../model';
-import { NAME_EXTRA_ATTRIBUTES } from '../name-text';
 import { readCustomWorkbookViews } from './custom-views';
 import { readFormulaText } from './formula-text';
 import { readModernHash } from './password-hash';

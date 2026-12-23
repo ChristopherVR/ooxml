@@ -10,15 +10,10 @@
 // refuses to place one while shared) reaches peers as the cell's `#VALUE!` fallback only.
 import type * as Y from 'yjs';
 import { sha256 } from '../../digest/sha256';
-import { newMediaPart } from '../media-part';
+import { rasterImageInfo } from '../../drawingml/raster-image';
+import { embeddedPicture, type EmbeddedCellPicture } from '../cells';
+import { MAX_SHARED_CELL_PICTURE_BYTES, newMediaPart, sharedPictureAccepted } from '../media-part';
 import type { Cell, Workbook } from '../model';
-import {
-	MAX_SHARED_CELL_PICTURE_BYTES,
-	cellPictureInfo,
-	embeddedPicture,
-	type EmbeddedCellPicture,
-} from '../embedded-picture';
-import { sharedPictureAccepted } from '../shared-picture';
 import { isRecord } from './schema';
 
 export { MAX_SHARED_CELL_PICTURE_BYTES };
@@ -45,7 +40,7 @@ const localParts = new WeakMap<Workbook, Map<string, string>>();
 
 /** Whether `bytes` is a picture a room may carry. */
 export const shareableCellPicture = (bytes: Uint8Array): boolean =>
-	bytes.length <= MAX_SHARED_CELL_PICTURE_BYTES && cellPictureInfo(bytes) !== undefined;
+	bytes.length <= MAX_SHARED_CELL_PICTURE_BYTES && rasterImageInfo(bytes) !== undefined;
 
 /**
  * Translates between a workbook's picture cells and their shared references. Writers publish the
@@ -72,7 +67,7 @@ export class PictureBridge {
 		const h = hashOf(bytes);
 		this.parts.set(h, picture.partName);
 		if (this.writable && !this.media.has(h)) {
-			const info = cellPictureInfo(bytes);
+			const info = rasterImageInfo(bytes);
 			if (info) this.media.set(h, { t: info.mimeType, b: bytes.slice() });
 		}
 		return picture.altText ? { h, a: picture.altText } : { h };
@@ -85,7 +80,7 @@ export class PictureBridge {
 	hashOfPart = (partName: string, contentType: string): string | undefined => {
 		const bytes = this.workbook.source?.parts.get(partName);
 		if (!bytes || !sharedPictureAccepted(bytes, contentType)) return undefined;
-		const info = cellPictureInfo(bytes);
+		const info = rasterImageInfo(bytes);
 		if (!info) return undefined;
 		const h = hashOf(bytes);
 		this.parts.set(h, partName);
@@ -103,14 +98,14 @@ export class PictureBridge {
 		if (typeof h !== 'string' || !/^[0-9a-f]{64}$/.test(h)) return undefined;
 		const known = this.parts.get(h);
 		const local = known && this.workbook.source?.parts.get(known);
-		const localInfo = local && hashOf(local) === h ? cellPictureInfo(local) : undefined;
+		const localInfo = local && hashOf(local) === h ? rasterImageInfo(local) : undefined;
 		if (known && localInfo) return { partName: known, contentType: localInfo.mimeType };
 		const entry = this.media.get(h);
 		if (!isRecord(entry) || !(entry.b instanceof Uint8Array) || typeof entry.t !== 'string')
 			return undefined;
 		const bytes = entry.b;
 		if (!shareableCellPicture(bytes) || hashOf(bytes) !== h) return undefined;
-		const info = cellPictureInfo(bytes);
+		const info = rasterImageInfo(bytes);
 		if (!info || info.mimeType !== entry.t) return undefined;
 		const partName = newMediaPart(this.workbook, info.mimeType);
 		this.workbook.source ??= { parts: new Map() };

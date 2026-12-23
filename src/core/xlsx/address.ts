@@ -190,3 +190,18 @@ export function quoteSheetName(name: string): string {
 		? name
 		: `'${name.replace(/'/g, "''")}'`;
 }
+
+/** The offsets of a note's box from its cell, as `Comment.noteBox` keeps them. */
+export function validNoteAnchor(value: unknown): value is number[] {
+	return (
+		Array.isArray(value) &&
+		value.length === 8 &&
+		value.every(
+			(n, index) => Number.isInteger(n) && Math.abs(n) <= (index % 4 === 0 ? MAX_COL : MAX_ROW),
+		)
+	);
+}
+
+/** Whether a name reads as a cell, a row or a column, in the A1 or the R1C1 style. */
+export const looksLikeReference = (name: string): boolean =>
+	!!parseAddress(name) || /^(?:[RC]|R\d*C\d*)$/i.test(name);

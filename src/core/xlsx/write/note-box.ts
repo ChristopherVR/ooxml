@@ -3,9 +3,8 @@
 // pixels; the box here keeps that place and width and grows down to hold the note's text, so a
 // long note is not clipped to its first lines.
 import type { GridMetrics } from '../layout/metrics';
-import { MAX_COL, MAX_ROW } from '../address';
+import { MAX_COL, MAX_ROW, validNoteAnchor } from '../address';
 import type { Comment } from '../model';
-import { validNoteAnchor } from '../note-anchor';
 
 /** Excel's new-note box, in pixels at 100% zoom: 108 by 59.25 points. */
 export const NOTE_WIDTH_PX = 144;

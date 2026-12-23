@@ -1,6 +1,11 @@
 // [MS-XLSB] RichStr (2.5.122) and PhRun (2.5.103) occur in shared and inline strings.
-import type { Font, PhoneticText, RichTextRun } from '../model';
-import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
+import {
+	type Font,
+	PHONETIC_ALIGNMENTS,
+	PHONETIC_TYPES,
+	type PhoneticText,
+	type RichTextRun,
+} from '../model';
 import { RT } from './ids';
 import { Cursor, readRecords, XlsbError } from './records';
 

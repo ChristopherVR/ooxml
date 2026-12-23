@@ -1,7 +1,7 @@
 // Edit Links and Queries & Connections edits as functions of a session, so the main entry does not
 // carry them: `ooxml-core/xlsx/links` loads on demand and reaches the session's edit context
 // through the registered symbol `createEditSession` stores it under.
-import { EDIT_CONTEXT } from '../edit/context-key';
+import { EDIT_CONTEXT } from '../shared-view';
 import type { EditContext } from '../edit/context';
 import type { EditSession } from '../edit/types';
 import type { ConnectionRefreshResult } from '../../embedding/data-sources';

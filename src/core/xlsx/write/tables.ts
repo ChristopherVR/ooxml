@@ -1,4 +1,4 @@
-import { safeTableName } from '../table-name';
+import { safeTableName } from '../workbook';
 import { NS } from '../../xml/index';
 import { formatRange } from '../address';
 import { subtotalFormula } from '../table-totals';

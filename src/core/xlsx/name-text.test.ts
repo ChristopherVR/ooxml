@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isNameText, looksLikeReference } from './name-text';
+import { looksLikeReference } from './address';
+import { isNameText } from './name-text';
 
 describe('the text of a defined name', () => {
 	it.each([

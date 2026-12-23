@@ -233,6 +233,15 @@ export interface PhoneticProperties {
 	alignment?: 'noControl' | 'left' | 'center' | 'distributed';
 }
 
+/** SpreadsheetML values in BIFF12 PhRun flag order. */
+export const PHONETIC_TYPES = [
+	'halfwidthKatakana',
+	'fullwidthKatakana',
+	'Hiragana',
+	'noConversion',
+] as const;
+export const PHONETIC_ALIGNMENTS = ['noControl', 'left', 'center', 'distributed'] as const;
+
 /** The phonetic guide of a string (East Asian reading runs), kept with the cell it is shown in. */
 export interface PhoneticText {
 	runs: PhoneticRun[];
@@ -275,7 +284,7 @@ export interface Cell {
 	 */
 	valueMetadata?: number;
 	/** A newly inserted or edited in-cell picture. Parsed pictures use valueMetadata. */
-	inCellPicture?: import('./rich-values').EmbeddedCellPicture;
+	inCellPicture?: import('./cells').EmbeddedCellPicture;
 	/** One-based `cm` index of source cell metadata other than the dynamic-array marker. */
 	cellMetadata?: number;
 }
@@ -1269,13 +1278,24 @@ export interface DefinedName {
 	localSheet?: number;
 	hidden?: boolean;
 	comment?: string;
-	/**
-	 * Attributes of the name the model does not interpret (`function`, `vbProcedure`, `xlm`,
-	 * `customMenu`, `description`, `help`, `statusBar`, `shortcutKey`, `functionGroupId`,
-	 * `publishToServer`, `workbookParameter`), kept so a macro or function name saves unchanged.
-	 */
+	/** The attributes in `NAME_EXTRA_ATTRIBUTES`, kept so a macro or function name saves unchanged. */
 	extra?: Record<string, string>;
 }
+
+/** Defined name attributes the model keeps without interpreting them. */
+export const NAME_EXTRA_ATTRIBUTES = [
+	'function',
+	'vbProcedure',
+	'xlm',
+	'customMenu',
+	'description',
+	'help',
+	'statusBar',
+	'shortcutKey',
+	'functionGroupId',
+	'publishToServer',
+	'workbookParameter',
+] as const;
 
 /** The workbook theme's colour palette and fonts, resolved for rendering. */
 export interface ThemePalette extends ChartThemePalette {
