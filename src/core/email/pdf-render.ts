@@ -3,6 +3,7 @@
 // its tables, boxes and backgrounds, scaled to the page width when it is wider.
 
 import type { AppendBudget } from './append-files';
+import { prepareEmailMetafiles } from './email-metafiles';
 import {
 	DEFAULT_LABELS,
 	describeNotices,
@@ -86,6 +87,11 @@ export async function renderEmailPdf(
 		body = 'text';
 	}
 	const pictures = new PictureResolver(writer, message.attachments, omitted);
+	await prepareEmailMetafiles(
+		blocks,
+		pictures,
+		(options.fonts ?? []).map(({ data }) => data),
+	);
 	const drawings = sheet && (await readEmailDrawings(blocks, { writer, pictures, sheet }));
 	const required = requiredWidth(blocks);
 	const scale =

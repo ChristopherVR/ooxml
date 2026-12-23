@@ -266,11 +266,15 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   drawn by `<use>` (a `<use>` of an element in the same drawing is drawn, within limits),
   `<foreignObject>`, animation and right-to-left
   text. An `<svg>` used as an `<img>` or background picture is not printed.
-- Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG and the first frame
-  of a GIF. Pictures on the web are never downloaded; their descriptions are printed instead
+- Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG, the first frame
+  of a GIF, and EMF and WMF. A metafile is drawn as pixels, up to twice the size it is printed at,
+  and up to 64 of them (24 million pixels) in a message; one within an `<svg>` is not drawn. The
+  HTML export shows the description of a metafile. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
 - Of an ordinary RTF body (not encapsulated HTML), a table within a cell (its text is kept, not its columns), lists' numbering beyond their text and
-  drawings are not kept. Metafile and bitmap pictures are replaced by a note in the text. An
+  drawings are not kept. Device-independent bitmaps and Macintosh pictures are replaced by a note in the text. EMF and WMF
+  pictures are `data:image/x-emf` and `data:image/x-wmf` addresses in `body.html`, which browsers do
+  not show. An
   object is shown only by the picture stored for it.
 - `.msg` OLE object attachments are named on the page but not extracted. S/MIME signatures are not
   checked, and encrypted or compressed S/MIME content is not shown.

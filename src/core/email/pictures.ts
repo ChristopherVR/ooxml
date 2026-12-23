@@ -1,5 +1,5 @@
-// The pictures of a mail body: `cid:` attachments and `data:` URLs, PNG, JPEG and the first frame
-// of a GIF. Nothing is fetched: a picture on the web is reported and its description printed.
+// The pictures of a mail body: `cid:` attachments and `data:` URLs, PNG, JPEG, the first frame of a
+// GIF, and EMF and WMF as pixels that `email-metafiles` made beforehand. Nothing is fetched: a picture on the web is reported and its description printed.
 
 import { decodeBase64 } from '../digest/base64';
 import { decodeGifFirstFrame } from '../drawingml/gif-decode';
@@ -10,9 +10,11 @@ import type { EmailAttachment } from './model';
 import { AttachedPictures, isVisible } from './shown-pictures';
 import type { PdfWriter } from './pdf-flow';
 
+const MAX_DATA_URL = 12 * 1024 * 1024;
 /** A drawing has no pixels of its own. */
 const LARGE = { width: Infinity, height: Infinity };
-const MISSING = 'A picture that is missing or not PNG, JPEG or GIF is shown by its description.';
+const MISSING =
+	'A picture that is missing, damaged or not PNG, JPEG, GIF, EMF or WMF is shown by its description.';
 
 /** A GIF's first frame as an image resource with its transparency, or `undefined`. */
 export function gifResource(bytes: Uint8Array): PdfImageResource | undefined {
@@ -77,6 +79,18 @@ export class PictureResolver {
 		if (this.#cache.size < 1000) this.#cache.set(src, resource);
 		return resource;
 	}
+	/** The bytes behind a picture that may be a metafile, or `undefined` for any other address. */
+	metafileBytes(src: string): Uint8Array | undefined {
+		if (/^cid:/i.test(src)) return this.#attached.byId(src)?.bytes;
+		const data = /^data:image\/(?:x-)?[ew]mf;base64,/i.exec(src);
+		if (!data || src.length > MAX_DATA_URL) return undefined;
+		return decodeBase64(src.slice(data[0].length).replace(/\s+/g, '')) ?? undefined;
+	}
+	/** Takes `resource` as the picture at `src`. */
+	seed(src: string, resource: PdfImageResource): void {
+		this.#files.set(resource, this.#attached.files(src));
+		this.#cache.set(src, resource);
+	}
 	/** The attached files that the laid-out body draws large enough to be seen. */
 	shown(slices: readonly Slice[], scale: number): Set<EmailAttachment> {
 		const shown = new Set<EmailAttachment>();
@@ -96,7 +110,7 @@ export class PictureResolver {
 	#dataPicture(src: string): PdfImageResource | undefined {
 		const gif = /^data:image\/gif;base64,/i.exec(src);
 		if (!gif) return this.writer.pdfDataPictureResource(src);
-		if (src.length > 12 * 1024 * 1024) return undefined;
+		if (src.length > MAX_DATA_URL) return undefined;
 		const bytes = decodeBase64(src.slice(gif[0].length).replace(/\s+/g, ''));
 		return bytes && gifResource(bytes);
 	}

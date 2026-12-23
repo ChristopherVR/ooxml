@@ -162,11 +162,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       content (#1142; 2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`).
       Still open: Arabic mark positioning, SVG filters, masks and patterns, grid (printed
       as blocks), text wrapping inside a
-      decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
-      and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
-      character formatting, PNG and JPEG pictures and its tables with cell borders and merged cells
-      (2026-12-22 evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`);
-      nested tables' columns and metafile pictures stay open. Invitations and
+      decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG,
+      GIF, EMF and WMF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
+      character formatting, PNG, JPEG, EMF and WMF pictures and its tables with cell borders and
+      merged cells (evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`,
+      `email/email-metafiles.test.ts`); nested tables' columns and bitmap (`\dibitmap`) pictures
+      stay open. Invitations and
       Outlook items print When, Where, Repeats (common rules in words, any other as written and
       marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
       `email/msg-calendar.test.ts`); a series' changed, added and

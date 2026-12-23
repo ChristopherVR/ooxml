@@ -450,6 +450,10 @@ state. Omit the collaboration configuration or leave the room to keep future edi
   formatting rule. These requests send the asset URL and standard browser metadata. Drawings and
   workbooks without those features skip the requests. If the assets are unavailable offline, the
   drawing reports an unsupported preview or the formula returns an error. File contents stay local.
+- Saving an e-mail as PDF loads the bundled metafile decoder from the app's own origin when the
+  message holds an EMF or WMF picture. The request sends the asset URL and standard browser
+  metadata; the message stays local. A message without such pictures skips it. If the decoder is
+  unavailable offline, the PDF shows the description of the picture.
 - The first Visio edit in a worker loads its editing module from the application's own origin.
   Rendering an admitted metafile after the edit can load the bundled decoder described above.
   Both requests carry only application asset URLs and standard browser metadata. A read-only

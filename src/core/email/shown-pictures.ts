@@ -59,21 +59,27 @@ export class AttachedPictures {
 
 /** The addresses of the pictures in `blocks` that take up room on the page. */
 export function* pictureSources(blocks: readonly EmailBlock[]): Generator<string> {
+	for (const { src } of shownPictures(blocks)) yield src;
+}
+
+/** Those pictures with the size in pixels that the message gives them. */
+export function* shownPictures(
+	blocks: readonly EmailBlock[],
+): Generator<{ src: string; width?: number; height?: number }> {
 	const drawn = (length: number | undefined) => length === undefined || length * 0.75 >= MIN_SHOWN;
 	for (const block of blocks) {
 		if (block.kind === 'paragraph') {
 			for (const inline of block.inlines)
-				if (inline.kind === 'image' && drawn(inline.width) && drawn(inline.height))
-					yield inline.src;
+				if (inline.kind === 'image' && drawn(inline.width) && drawn(inline.height)) yield inline;
 		} else if (block.kind === 'box') {
-			if (block.style.backgroundImage) yield block.style.backgroundImage.src;
-			yield* pictureSources(block.blocks);
+			if (block.style.backgroundImage) yield { src: block.style.backgroundImage.src };
+			yield* shownPictures(block.blocks);
 		} else if (block.kind === 'table') {
-			if (block.style.backgroundImage) yield block.style.backgroundImage.src;
+			if (block.style.backgroundImage) yield { src: block.style.backgroundImage.src };
 			for (const row of block.rows)
 				for (const cell of row.cells) {
-					if (cell.style.backgroundImage) yield cell.style.backgroundImage.src;
-					yield* pictureSources(cell.blocks);
+					if (cell.style.backgroundImage) yield { src: cell.style.backgroundImage.src };
+					yield* shownPictures(cell.blocks);
 				}
 		}
 	}

@@ -1,5 +1,6 @@
-// A picture stored in an RTF body (`\pict`) as an `<img>` with a `data:` URL. PNG and JPEG are kept;
-// a metafile or bitmap is replaced by a note in the text, never dropped without one.
+// A picture stored in an RTF body (`\pict`) as an `<img>` with a `data:` URL. PNG, JPEG, EMF and WMF
+// are kept, and a metafile that is not drawn later is described by the note that stands for any
+// other picture; none is dropped without one.
 
 import { encodeBase64 } from '../digest/base64';
 import { control, rtfBinaryData, type RtfGroup } from '../docx/load/rtf-syntax';
@@ -8,11 +9,18 @@ import { control, rtfBinaryData, type RtfGroup } from '../docx/load/rtf-syntax';
 const MAX_PICTURE = 8 * 1024 * 1024;
 const MAX_PICTURES = 24 * 1024 * 1024;
 
-const SIGNATURES: readonly [type: string, bytes: readonly number[]][] = [
+/** `at` is where the bytes stand, the start by default. */
+const SIGNATURES: readonly [type: string, bytes: readonly number[], at?: number][] = [
 	['png', [0x89, 0x50, 0x4e, 0x47]],
 	['jpeg', [0xff, 0xd8, 0xff]],
 	['gif', [0x47, 0x49, 0x46, 0x38]],
+	['x-emf', [0x20, 0x45, 0x4d, 0x46], 40],
+	['x-wmf', [0xd7, 0xcd, 0xc6, 0x9a]],
+	['x-wmf', [1, 0, 9, 0]],
+	['x-wmf', [2, 0, 9, 0]],
 ];
+
+const NOTE = 'A picture that cannot be shown';
 
 /** Base64 in pieces: one string grown by characters keeps many times its size in memory. */
 export function encodeBase64Pieces(bytes: Uint8Array): string {
@@ -26,12 +34,16 @@ export class RtfPictures {
 	#total = 0;
 	/** How many pictures only a note stands for. */
 	omitted = 0;
-	/** A PNG, JPEG or GIF file as an `<img>` described by `alt` (as markup), or `undefined` for any other or one too large. */
-	image(bytes: Uint8Array, alt: string, css = ''): string | undefined {
-		const type = SIGNATURES.find(([, start]) => start.every((byte, at) => bytes[at] === byte))?.[0];
+	/** A PNG, JPEG, GIF, EMF or WMF file as an `<img>` described by `name` (as markup), or `undefined` for any other or one too large. */
+	image(bytes: Uint8Array, name?: string, css = ''): string | undefined {
+		const type = SIGNATURES.find(([, start, from = 0]) =>
+			start.every((byte, at) => bytes[from + at] === byte),
+		)?.[0];
 		if (!type || bytes.length > MAX_PICTURE || this.#total + bytes.length > MAX_PICTURES)
 			return undefined;
 		this.#total += bytes.length;
+		// Only the PDF export draws a metafile. Where it is not drawn, this text stands for it.
+		const alt = name ?? (type.startsWith('x-') ? NOTE : 'Picture');
 		return `<img src="data:image/${type};base64,${encodeBase64Pieces(bytes)}" alt="${alt}"${css && ` style="${css}"`}>`;
 	}
 	/** The picture of a `\pict` group at its size on the page. */
@@ -48,12 +60,12 @@ export class RtfPictures {
 		try {
 			const bytes = rtfBinaryData(group, MAX_PICTURE);
 			html =
-				bytes && this.image(bytes, 'Picture', [size('w'), size('h')].filter(Boolean).join(';'));
+				bytes && this.image(bytes, undefined, [size('w'), size('h')].filter(Boolean).join(';'));
 		} catch {
 			// Too large.
 		}
 		if (html) return html;
 		this.omitted++;
-		return '<i>[A picture that cannot be shown]</i>';
+		return `<i>[${NOTE}]</i>`;
 	}
 }
