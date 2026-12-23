@@ -430,17 +430,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       does, but what Excel does with it once that table or sheet is deleted too is unmeasured, so it
       stays; table-based (Power Query) refresh is untested against Excel.
 
-- [ ] **P2** Slicers and timelines themselves are not shared in a room: one that is inserted,
-      moved, restyled or deleted while sharing changes for that user only. What they select does
-      reach everyone, as the filter of the table or PivotTable, and each user's own slicers and
-      timelines follow it, also when the report of the room replaces an unshared one of the same
-      name (`slicer/follow.ts`, `collab/pivot-share.test.ts`). A timeline stays as it is, and a save
-      may leave it out, when its reports filter different ranges, one of them is gone, or it has
-      no field of that name. Reports are matched by name: one that a co-author renames loses its
-      connection to the slicers and timelines of everyone else, and one that gets another source
-      is disconnected from those that also filter other reports. While a co-author's refresh has
-      reached only one of two reports, a save writes them as two caches, and a slicer or timeline
-      on both is saved with the first one only.
+- [ ] **P2** Slicers and timelines in a shared room (built 2026-12-23, tests not run): inserting,
+      moving, restyling, reconnecting and deleting one reaches everyone
+      (`collab/slicer-spec.ts`, `collab/share-slicers.test.ts`), and what they select travels as
+      the filter of the table or PivotTable (`slicer/follow.ts`). Open: the last change wins per
+      slicer, so a move and a new style at the same moment keep one of them; the scroll position
+      stays with each user; one on a PivotTable the room cannot carry stays on its own device, and
+      in a room with an earlier release that release's users do not see these changes. A timeline
+      stays as it is, and a save may leave it out, when its reports filter different ranges. A
+      report that gets another source is disconnected from those that also filter other reports.
+      While a co-author's refresh has reached only one of two reports, a save writes them as two
+      caches, and a slicer or timeline on both is saved with the first one only. The frame written
+      for a slicer of a co-author has not been opened in Excel.
 
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data

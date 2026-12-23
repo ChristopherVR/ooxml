@@ -1,6 +1,6 @@
-// Slicers and timelines are not shared in a room, but what they select is: it is the filter of the
-// PivotTables they are connected to. After such a report changed, each peer's own ones follow it, so
-// nothing about them is sent and nothing a peer says about them has to be trusted.
+// What slicers and timelines select is not shared as part of them (`collab/slicer-spec.ts`): it is
+// the filter of the PivotTables they are connected to. After such a report changed, each peer's own
+// ones follow it, so nothing a peer says about a selection has to be trusted.
 import type { PivotTable, SlicerBook, SlicerCache, TimelineCache, Workbook } from '../model';
 import { cacheData } from '../pivot/cache-data';
 import { pivotDateFilters } from '../pivot/date-filters';
@@ -13,7 +13,7 @@ import { boundsOfSpan, setTimelineBounds, timelineSpan } from './timeline-bounds
  * Whether a timeline can hold the day of a serial: a real date up to 31 December 9999. The 1900
  * system counts a day before 1 January 1900 (0) and a 29 February 1900 (60) that never were.
  */
-const isDay = (serial: number, date1904: boolean): boolean =>
+export const isDay = (serial: number, date1904: boolean): boolean =>
 	Number.isInteger(serial) &&
 	(date1904
 		? serial >= 0 && serial <= 2_957_003

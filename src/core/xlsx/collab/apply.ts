@@ -6,7 +6,7 @@ import { deleteCell, forEachCell, getCell, putCell } from '../cells';
 import { moveAddedSheetBinding } from '../document-modules';
 import type { ExternalChange } from '../edit/external';
 import { isSpilledCell } from '../formula/spill';
-import type { Workbook, Worksheet } from '../model';
+import type { DefinedName, Workbook, Worksheet } from '../model';
 import { followSharedReports } from '../slicer/follow';
 import { createWorksheet } from '../workbook';
 import { PictureBridge } from './cell-pictures';
@@ -20,8 +20,9 @@ import { LIST_PARTS, type SharedWorkbook, childMap, isRecord, jsonEqual } from '
 import { applySheetParts } from './sheet-parts';
 import { applySettings } from './settings';
 import { applyBook } from './book';
+import { applySlicers } from './slicer-spec';
 import { applyViews } from './view-spec';
-import { partHost } from './write';
+import { partHost, slicerHost } from './write';
 import type { LeftOutValue } from '../../collab/refusal';
 
 /** Whether the room's writers share the object-list parts (see write.ts). */
@@ -199,10 +200,24 @@ export function applyShared(
 			for (const address of [...cells.keys(), ...stale]) put(address);
 		} else for (const address of part.cells) put(address);
 	}
-	if (reports) followSharedReports(workbook);
+	const slicers =
+		shared.meta.get('slicers') === 1 &&
+		(dirty.all ||
+			dirty.list ||
+			[...dirty.sheets.values()].some(
+				({ full, parts }) =>
+					full || parts.has('slicers') || parts.has('tables') || parts.has('pivots'),
+			));
+	if (slicers) {
+		const sheetKeys = workbook.sheets.map((sheet) => keys.find(sheet, entries));
+		for (const index of applySlicers(workbook, slicerHost(shared, keys, sheetKeys, refuse)))
+			sheetsTouched.add(index);
+	}
+	if (reports || slicers) followSharedReports(workbook);
 	let namesChanged = false;
-	if (completeList && (dirty.all || dirty.list || dirty.names)) {
+	if (completeList && (dirty.all || dirty.list || dirty.names || slicers)) {
 		const names = readNames(shared.names, (key) => indexOf.get(key));
+		if (slicers) nameSlicerCaches(workbook, names);
 		namesChanged = !jsonEqual(names, workbook.definedNames);
 		if (namesChanged) workbook.definedNames = names;
 	}
@@ -221,6 +236,18 @@ export function applyShared(
 	if (sheetsTouched.size === 1 && only !== undefined) change.sheet = only;
 	if (!structural && ranges.length && ranges.length <= 1024) change.ranges = ranges;
 	return change;
+}
+
+/** Excel finds a slicer cache by a defined name; one renamed here is not in the room's names yet. */
+function nameSlicerCaches(workbook: Workbook, names: DefinedName[]): void {
+	const known = new Set(
+		names.flatMap(({ name, localSheet }) => (localSheet === undefined ? [name.toLowerCase()] : [])),
+	);
+	for (const { name } of [
+		...(workbook.slicers?.caches ?? []),
+		...(workbook.slicers?.timelineCaches ?? []),
+	])
+		if (!known.has(name.toLowerCase())) names.push({ name, formula: '#N/A' });
 }
 
 /** Rebuilds the sheet list from the shared entries, keeping known sheet objects. */

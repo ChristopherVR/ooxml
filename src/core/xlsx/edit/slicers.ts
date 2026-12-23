@@ -2,7 +2,7 @@ import { createGridMetrics } from '../layout/metrics';
 import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import type { PivotTable, Slicer, SlicerCache, Table, Workbook, Worksheet } from '../model';
 import { pivotItems, pivotValueKey } from '../pivot/data';
-import { slicerFrameXml } from '../slicer/frame';
+import { nextFrameId, slicerFrameXml } from '../slicer/frame';
 import { slicerItems, slicerTarget } from '../slicer/items';
 import {
 	itemFiltersHiding,
@@ -247,18 +247,7 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 	const x = Math.max(metrics.colLeft(anchorCell.col), frameBounds(sheet) + 10);
 	const box = { x, y: metrics.rowTop(anchorCell.row), ...SLICER_BOX };
 	const anchor = pixelBoxToAnchor(sheet, box, metrics, 'twoCell');
-	const id =
-		Math.max(
-			1,
-			...sheet.drawings.flatMap((d) =>
-				'sourceXml' in d && d.sourceXml
-					? [...d.sourceXml.matchAll(/<[\w:]*cNvPr\b[^>]*>/g)].flatMap((m) => {
-							const id = /\sid="(\d+)"/.exec(m[0])?.[1];
-							return id ? [Number(id)] : [];
-						})
-					: [],
-			),
-		) + 1;
+	const id = nextFrameId(sheet.drawings);
 	// The pivot cache identity goes on every report sharing the cache.
 	const sheets = pivot ? pivotCacheSheets(workbook, s, pivot.name) : [s];
 	ctx.run(

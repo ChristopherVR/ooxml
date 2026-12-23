@@ -7,7 +7,7 @@ import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
 import { supportsTimelineField } from '../pivot/condition';
 import { pivotByRef } from '../slicer/connections';
 import { timelineCacheKept } from '../slicer/kept';
-import { slicerFrameXml } from '../slicer/frame';
+import { nextFrameId, slicerFrameXml } from '../slicer/frame';
 import { toIsoDate, type TimelineSelection } from '../slicer/timeline-periods';
 import { type EditContext, sheetAt } from './context';
 import { ensureSlicerCacheId, pivotCacheSheets, timelineBounds } from './pivot-cache-group';
@@ -194,18 +194,7 @@ export function insertTimeline(
 		...TIMELINE_BOX,
 	};
 	const anchor = pixelBoxToAnchor(sheet, box, metrics, 'twoCell');
-	const id =
-		Math.max(
-			1,
-			...sheet.drawings.flatMap((d) =>
-				'sourceXml' in d && d.sourceXml
-					? [...d.sourceXml.matchAll(/<[\w:]*cNvPr\b[^>]*>/g)].flatMap((m) => {
-							const id = /\sid="(\d+)"/.exec(m[0])?.[1];
-							return id ? [Number(id)] : [];
-						})
-					: [],
-			),
-		) + 1;
+	const id = nextFrameId(sheet.drawings);
 	// The pivot cache identity goes on every report sharing the cache.
 	const sheets = pivotCacheSheets(workbook, s, pivot.name);
 	ctx.run(

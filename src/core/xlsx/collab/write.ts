@@ -35,6 +35,7 @@ import { isRange } from './part-specs';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { writeSettings } from './settings';
+import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { writeViews } from './view-spec';
 import { writeBook } from './book';
 import { StyleBridge, sharedStyleKey } from './styles';
@@ -52,6 +53,20 @@ export const partHost = (
 	mint: () => keys.mint(),
 	media,
 	...(refuse && { refuse: (part, field) => refuse({ part, field }) }),
+});
+
+/** What reading and writing the slicers needs; `sheetKeys` follows the sheets of the workbook. */
+export const slicerHost = (
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	sheetKeys: readonly (string | undefined)[],
+	refuse?: (value: LeftOutValue) => void,
+): SlicerHost => ({
+	sheetKeys,
+	store: (sheetKey) => new PrefixStore(shared.parts.slicers, sheetKey),
+	ids: (sheetKey, part) => keys.ids(sheetKey, part),
+	mint: () => keys.mint(),
+	...(refuse && { refuse: (field) => refuse({ part: 'slicers', field }) }),
 });
 
 /** What a write covers: the whole workbook, or one sheet (optionally only some cell ranges). */
@@ -157,6 +172,8 @@ export function writeWorkbook(
 	setIfChanged(meta, 'settings', 1);
 	// And named sheet views, so a room without them leaves each peer's own list alone.
 	setIfChanged(meta, 'views', 1);
+	// And slicers and timelines. The write that says so carries them, whatever else it covers.
+	const beganSlicers = setIfChanged(meta, 'slicers', 1);
 	writeBook(shared.book, workbook);
 	let defaultKey = meta.get('defaultStyle');
 	if (typeof defaultKey !== 'string') {
@@ -224,6 +241,9 @@ export function writeWorkbook(
 			{ charts: ranges === undefined },
 		);
 	});
+	// A slicer can filter a PivotTable of a later sheet, so all of those have their keys by now.
+	const cellsOnly = !full && scope.kind === 'sheet' && scope.ranges !== undefined;
+	if (!cellsOnly || beganSlicers) writeSlicers(workbook, slicerHost(shared, keys, keyList));
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 }

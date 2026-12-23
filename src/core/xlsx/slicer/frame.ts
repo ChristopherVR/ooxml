@@ -1,5 +1,5 @@
 import { NS, children, elements, first, type XmlElement } from '../../xml/index';
-import type { DrawingAnchor, SlicerFrameObject } from '../model';
+import type { DrawingAnchor, DrawingObject, SlicerFrameObject } from '../model';
 
 export const SLICER_FRAME_URI = 'http://schemas.microsoft.com/office/drawing/2010/slicer';
 export const TIMELINE_FRAME_URI = 'http://schemas.microsoft.com/office/drawing/2012/timeslicer';
@@ -22,6 +22,16 @@ export function readSlicerFrame(
 			: { kind: 'timeline', anchor, name, sourceXml };
 	}
 	return undefined;
+}
+
+/** An object id no drawing of the sheet uses, for a new frame. */
+export function nextFrameId(drawings: readonly DrawingObject[]): number {
+	let last = 1;
+	for (const drawing of drawings)
+		if ('sourceXml' in drawing && drawing.sourceXml)
+			for (const [tag] of drawing.sourceXml.matchAll(/<[\w:]*cNvPr\b[^>]*>/g))
+				last = Math.max(last, Number(/\sid="(\d+)"/.exec(tag)?.[1] ?? 1));
+	return last + 1;
 }
 
 const escape = (text: string) =>
