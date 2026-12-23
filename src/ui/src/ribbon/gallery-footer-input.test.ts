@@ -5,6 +5,7 @@ import { registerOfficeUi } from '../index';
 beforeAll(() => registerOfficeUi());
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	document.body.replaceChildren();
 });
 
@@ -66,10 +67,29 @@ describe('office-ui-gallery footer commands that ask for a colour', () => {
 		expect(out).toEqual([{ gallery: 'shading', itemId: 'more', action: '#abcdef' }]);
 	});
 
-	it('leaves Eyedropper out where the browser has no EyeDropper', () => {
+	it('samples the page with the next press where the browser has no EyeDropper', async () => {
 		const gallery = mount();
-		expect(footer(gallery, 'dropper')).toBeNull();
-		expect(footer(gallery, 'noFill')).not.toBeNull();
+		const out = picks(gallery);
+		const shape = document.createElement('div');
+		shape.style.backgroundColor = 'rgb(68, 114, 196)';
+		document.body.append(shape);
+		vi.spyOn(document, 'elementFromPoint').mockReturnValue(shape);
+		const reached = vi.fn();
+		for (const type of ['pointerdown', 'click']) shape.addEventListener(type, reached);
+		footer(gallery, 'dropper')!.click();
+		expect(gallery.open).toBe(false);
+		await vi.waitFor(() => expect(document.documentElement.style.cursor).toBe('crosshair'));
+		const press = (type: string) =>
+			shape.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+		press('pointerdown');
+		press('click');
+		await vi.waitFor(() => expect(out).toHaveLength(1));
+		expect(out).toEqual([{ gallery: 'shading', itemId: 'dropper', action: '#4472c4' }]);
+		// The press only sampled: the page, and the selection in it, never saw it.
+		expect(reached).not.toHaveBeenCalled();
+		expect(document.documentElement.style.cursor).toBe('');
+		press('click');
+		expect(reached).toHaveBeenCalledOnce();
 	});
 
 	it('samples a colour with the EyeDropper and picks it', async () => {

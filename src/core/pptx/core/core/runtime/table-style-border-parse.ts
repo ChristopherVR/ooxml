@@ -44,6 +44,16 @@ export function parseAlphaVal(value: unknown): number | undefined {
 	return fraction === undefined ? undefined : Math.round(fraction * 100_000);
 }
 
+/** `a:lumMod` / `a:lumOff` of a colour. Zero counts: `lumMod` 0 is black. */
+export function parseLuminance(
+	color: XmlObject | undefined,
+): Pick<ParsedTableStyleFill, 'lumMod' | 'lumOff'> {
+	const read = (key: string) => parseAlphaVal((color?.[key] as XmlObject | undefined)?.['@_val']);
+	const lumMod = read('a:lumMod');
+	const lumOff = read('a:lumOff');
+	return { ...(lumMod !== undefined && { lumMod }), ...(lumOff !== undefined && { lumOff }) };
+}
+
 /**
  * The eight `a:tcBdr` child sides, in OOXML order (`CT_TableCellBorderStyle`:
  * left, right, top, bottom, insideH, insideV, tl2br, tr2bl). The anti-diagonal
@@ -65,7 +75,7 @@ const BORDER_SIDES = [
 
 /**
  * Parse an `a:solidFill` node into a scheme-colour style fill (scheme key
- * plus optional tint/shade). Returns `undefined` when the node is absent or
+ * plus optional tint/shade/lumMod/lumOff/alpha). Returns `undefined` when the node is absent or
  * carries no `a:schemeClr`. Shared by both the section-fill and border paths.
  */
 export function parseSolidFillStyle(
@@ -96,6 +106,7 @@ export function parseSolidFillStyle(
 		schemeColor,
 		...(tint !== undefined ? { tint } : {}),
 		...(shade !== undefined ? { shade } : {}),
+		...parseLuminance(schemeClr),
 		...(alpha !== undefined ? { alpha } : {}),
 	};
 }

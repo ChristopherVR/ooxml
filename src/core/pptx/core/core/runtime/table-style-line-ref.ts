@@ -116,11 +116,11 @@ function refBorderColor(
  * (`fill` for a scheme colour, `color` for sRGB), for an edit that turns the
  * reference into a concrete line while leaving its colour alone. A theme line
  * with a colour of its own keeps that colour; a `phClr` line takes the
- * reference's colour with the line's tint, shade and alpha folded in. Other
- * transforms (`satMod`, `lumMod`, ...) have no place in the table-style fill
- * model and are dropped, as when any table-style colour is parsed. Without
- * the scheme, or a solid colour on the theme line, it is the reference's
- * colour as is.
+ * reference's colour with the line's tint, shade, luminance and alpha folded in.
+ * Other transforms (`satMod`, ...) have no place in the table-style fill model
+ * and are dropped, as when any table-style colour is parsed. Without the
+ * scheme, or a solid colour on the theme line, it is the reference's colour as
+ * is.
  */
 export function resolveTableStyleLineRefColor(
 	lnRef: ParsedTableFillRef,
@@ -145,6 +145,12 @@ export function resolveTableStyleLineRefColor(
 	const fill: ParsedTableStyleFill = { schemeColor: ref.schemeColor };
 	const tint = foldPercent(ref.tint, own.tint);
 	const shade = foldPercent(ref.shade, own.shade);
+	const lumMod = foldPercent(ref.lumMod, own.lumMod);
+	const refLumOff = foldPercent(ref.lumOff, ref.lumOff === undefined ? undefined : own.lumMod);
+	const lumOff =
+		refLumOff === undefined && own.lumOff === undefined
+			? undefined
+			: (refLumOff ?? 0) + (own.lumOff ?? 0);
 	const alpha = own.alpha ?? ref.alpha;
 	if (tint !== undefined) {
 		fill.tint = tint;
@@ -152,13 +158,19 @@ export function resolveTableStyleLineRefColor(
 	if (shade !== undefined) {
 		fill.shade = shade;
 	}
+	if (lumMod !== undefined) {
+		fill.lumMod = lumMod;
+	}
+	if (lumOff !== undefined) {
+		fill.lumOff = lumOff;
+	}
 	if (alpha !== undefined) {
 		fill.alpha = alpha;
 	}
 	return { fill };
 }
 
-/** The reference's own colour (`a:schemeClr` with its tint/shade/alpha) as hex. */
+/** The reference's own colour (`a:schemeClr` with its transforms) as hex. */
 function refColor(
 	lnRef: ParsedTableFillRef,
 	colorMap: Readonly<Record<string, string>> | undefined,
@@ -174,7 +186,7 @@ function refColor(
 		return base;
 	}
 	const transforms: XmlObject = {};
-	for (const key of ['tint', 'shade', 'alpha'] as const) {
+	for (const key of ['tint', 'shade', 'lumMod', 'lumOff', 'alpha'] as const) {
 		if (color[key] !== undefined) {
 			transforms[`a:${key}`] = { '@_val': String(color[key]) };
 		}

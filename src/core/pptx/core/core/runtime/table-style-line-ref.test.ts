@@ -138,6 +138,29 @@ describe('resolveTableStyleLineRefColor', () => {
 		).toStrictEqual({ fill: { schemeColor: 'accent1', shade: 40000, alpha: 60000 } });
 	});
 
+	it('keeps the lighter step of the reference colour, with the theme line darkening all of it', () => {
+		const lighter = { schemeColor: 'accent1', lumMod: 40_000, lumOff: 60_000 };
+		expect(resolveTableStyleLineRefColor({ idx: 1, color: lighter }, FORMAT_SCHEME)).toStrictEqual({
+			fill: lighter,
+		});
+		const half: PptxThemeFormatScheme = {
+			...FORMAT_SCHEME,
+			lineStyles: [
+				{
+					width: 1,
+					rawNode: {
+						'a:solidFill': {
+							'a:schemeClr': { '@_val': 'phClr', 'a:lumMod': { '@_val': '50000' } },
+						},
+					},
+				},
+			],
+		};
+		expect(resolveTableStyleLineRefColor({ idx: 1, color: lighter }, half)).toStrictEqual({
+			fill: { schemeColor: 'accent1', lumMod: 20_000, lumOff: 30_000 },
+		});
+	});
+
 	it('falls back to the reference colour without a scheme or a solid theme line', () => {
 		expect(resolveTableStyleLineRefColor({ idx: 1, color: ACCENT1 }, undefined)).toStrictEqual({
 			fill: ACCENT1,

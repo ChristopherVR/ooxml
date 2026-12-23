@@ -9,6 +9,7 @@ import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import { describe, it, expect } from 'vitest';
 
 import type { TableCellCss } from './table-style';
+import { buildThemeColorSwatchGrid } from './theme-color-swatches';
 import {
 	applyStyleFill,
 	applyStyleText,
@@ -38,6 +39,18 @@ describe('resolveStyleFillColor - tint/shade (ECMA-376 20.1.2.3.32)', () => {
 	it('shade mixes toward black in linear light', () => {
 		const fill: ParsedTableStyleFill = { schemeColor: '', color: '#FFFFFF', shade: 50_000 };
 		expect(resolveStyleFillColor(fill, undefined)).toBe('#BCBCBC');
+	});
+
+	it('draws the lighter and darker steps of a theme colour as the colour picker shows them', () => {
+		const scheme = { accent1: '#4472C4' } as PptxThemeColorScheme;
+		const step = (lumMod: number, lumOff?: number) =>
+			resolveStyleFillColor({ schemeColor: 'accent1', lumMod, lumOff }, scheme);
+		const swatches = buildThemeColorSwatchGrid({ accent1: '#4472C4' }).find(
+			(column) => column.scheme === 'accent1',
+		)!.variants;
+		expect(step(20_000, 80_000)?.toLowerCase()).toBe(swatches[0]!.hex);
+		expect(step(75_000)?.toLowerCase()).toBe(swatches[3]!.hex);
+		expect(step(20_000, 80_000)).not.toBe(step(75_000));
 	});
 
 	it('shade=100000 (100%) leaves an explicit colour unchanged', () => {

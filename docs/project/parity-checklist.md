@@ -2112,16 +2112,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pictures, so it needs a set of our own, and a tiled cell fill in the model (`a:tile` in a cell
       is kept in the file and drawn stretched). Picture takes PNG, JPEG, GIF and BMP files; every
       filled cell holds the picture's data, so all cells together take 24 MB of it and a larger file
-      is refused with a notice. Table Background has the base theme colours, the Standard Colors and
-      a colour of one's own, without the lighter and darker theme steps, and no picture (`a:tblPr`
-      pictures are read, not written). What PowerPoint shows of it under a table style that fills
-      its cells is not measured: here the style's fill covers it. Gradient has light and dark
-      variations of the cell's colour in PowerPoint's directions, saved with their theme colours
+      is refused with a notice. Table Background has no picture (`a:tblPr` pictures are read, not
+      written). What PowerPoint shows of it under a table style that fills its cells is not
+      measured: here the style's fill covers it. Gradient has light and dark variations of the
+      cell's colour in PowerPoint's directions, saved with their theme colours
       (`ribbon-galleries/table-shading-gradients.ts`, `table-cell-gradient.ts`); how light and dark
-      they are is not measured, and More Gradients is the Inspector's gradient fill. Its Eyedropper
-      needs the browser's EyeDropper API (Chromium) and is left out elsewhere; the pointer-sampling
-      fallback of View > Eyedropper is not offered there, and PowerPoint's More Colors dialog
-      (Standard and Custom tabs, transparency) is the browser's colour dialog.
+      they are is not measured, and More Gradients is the Inspector's gradient fill. PowerPoint's
+      More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog.
 
 - [ ] **P3** Table Layout > Cell Margins: compare the viewer's Wide preset (0.1 inch on every
       side) with a table PowerPoint saves with Wide selected. Custom Margins stays in the Inspector.

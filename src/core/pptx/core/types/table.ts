@@ -536,6 +536,13 @@ export interface ParsedTableStyleFill {
 	/** Shade value (0-100 000). */
 	shade?: number | undefined;
 	/**
+	 * `a:lumMod` and `a:lumOff` (100 000 is 100%), the lighter and darker steps of a theme colour.
+	 * Applied after the tint and the shade.
+	 */
+	lumMod?: number | undefined;
+	/** See {@link lumMod}. */
+	lumOff?: number | undefined;
+	/**
 	 * Alpha (opacity) value (0-100 000, where 100 000 is fully opaque) from an
 	 * `a:alpha` child of `a:schemeClr`/`a:srgbClr`. Several built-in table
 	 * styles (e.g. "Light Style 1/3", "Themed Style 1/2") band their rows with

@@ -156,7 +156,7 @@ export interface RibbonGalleryAction {
 	label: string;
 	/**
 	 * Footer only: ask for a colour before picking (`color` is More Colors, `eyedropper` samples the
-	 * screen where the browser can). The pick's `action` is then the chosen `#rrggbb`. `picture`
+	 * screen, or the page where the browser cannot). The pick's `action` is then the chosen `#rrggbb`. `picture`
 	 * asks for a picture file; the `action` is its data URL.
 	 */
 	input?: 'color' | 'eyedropper' | 'picture';

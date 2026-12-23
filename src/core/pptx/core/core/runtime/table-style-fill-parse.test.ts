@@ -45,6 +45,20 @@ describe('parseTableStyleSectionFill', () => {
 		expect(fill?.alpha).toBe(40_000);
 	});
 
+	it('parses the lighter and darker steps of a theme colour', () => {
+		const parse = (transforms: XmlObject) =>
+			parseTableStyleSectionFill(
+				section({ 'a:solidFill': { 'a:schemeClr': { '@_val': 'accent2', ...transforms } } }),
+			);
+		expect(
+			parse({ 'a:lumMod': { '@_val': '20000' }, 'a:lumOff': { '@_val': '80%' } }),
+		).toStrictEqual({ schemeColor: 'accent2', lumMod: 20_000, lumOff: 80_000 });
+		expect(parse({ 'a:lumMod': { '@_val': '75000' } })).toStrictEqual({
+			schemeColor: 'accent2',
+			lumMod: 75_000,
+		});
+	});
+
 	it('omits alpha entirely when a:alpha is absent (no behaviour change)', () => {
 		const fill = parseTableStyleSectionFill(
 			section({ 'a:solidFill': { 'a:schemeClr': { '@_val': 'accent1' } } }),

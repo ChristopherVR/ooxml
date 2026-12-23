@@ -36,10 +36,10 @@ export interface OfficeGalleryAction {
 	/**
 	 * Footer only: the command asks for a colour first. `color` opens the browser's colour dialog
 	 * (Office's More Colors), starting at `value`; `eyedropper` samples one from the screen with the
-	 * EyeDropper API and is left out where the browser has none. The pick then carries the chosen
-	 * `#rrggbb` as its `action`. `picture` opens the file dialog, and the pick carries the picture
-	 * as a data URL; a file that cannot be used fires `office-gallery-picture-refused` instead, with
-	 * `{ gallery, itemId, maxBytes }`.
+	 * EyeDropper API, or from the page with the next press where the browser has none. The pick then
+	 * carries the chosen `#rrggbb` as its `action`. `picture` opens the file dialog, and the pick
+	 * carries the picture as a data URL; a file that cannot be used fires
+	 * `office-gallery-picture-refused` instead, with `{ gallery, itemId, maxBytes }`.
 	 */
 	input?: 'color' | 'eyedropper' | 'picture' | undefined;
 	/** The colour a `color` input starts at (`#rrggbb`). */
@@ -683,9 +683,7 @@ export class OfficeUiGallery extends OfficeElement {
 
 	/** Footer commands; one that asks for a colour first (see {@link OfficeGalleryAction.input}) does that. */
 	private footer(disabled: boolean) {
-		const entries = (this.model?.footer ?? []).filter(
-			(entry) => entry.input !== 'eyedropper' || eyeDropperCtor(this.ownerDocument) !== undefined,
-		);
+		const entries = this.model?.footer ?? [];
 		if (entries.length === 0) return '';
 		return html`<div class="footer" role="group">
 			${entries.map(
@@ -730,11 +728,15 @@ export class OfficeUiGallery extends OfficeElement {
 		}
 		if (entry.input === 'eyedropper') {
 			const Dropper = eyeDropperCtor(this.ownerDocument);
-			if (!Dropper) return;
 			this.dismiss();
-			void new Dropper()
-				.open()
-				.then((result) => this.pickColor(entry.id, result.sRGBHex))
+			const sampled = Dropper
+				? new Dropper().open().then((result) => result.sRGBHex)
+				: import('./pointer-eyedropper').then((module) => module.pickColorByClickFallback());
+			void sampled
+				.then((color) => {
+					// The gallery is gone once the selection it colours is.
+					if (color && this.isConnected) this.pickColor(entry.id, color);
+				})
 				// Escape or a press elsewhere cancels the sampling: nothing is picked.
 				.catch(() => undefined);
 			return;

@@ -21,6 +21,7 @@ import type {
 	ShapeStyle,
 } from 'ooxml-core/pptx';
 
+import { applyDrawingColorTransforms } from './drawing-color';
 import { buildGradientCss, colorWithOpacity, getPatternSvg, normalizeHexColor } from './fill-style';
 import { cssPaint, linearToSrgb255, srgb255ToLinear } from 'ooxml-core/color';
 import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
@@ -67,14 +68,20 @@ function shadeColor(hex: string, shadeFactor: number): string {
 	return rgbToHex(mix(r), mix(g), mix(b));
 }
 
-/** Apply a fill's tint/shade to a resolved base hex colour. */
-function applyTintShade(base: string, fill: ParsedTableStyleFill): string {
+/** Apply a fill's tint, shade and luminance to a resolved base hex colour. */
+function applyTransforms(base: string, fill: ParsedTableStyleFill): string {
 	let color = base;
 	if (fill.tint !== undefined && fill.tint > 0) {
 		color = tintColor(color, fill.tint / 100_000);
 	}
 	if (fill.shade !== undefined && fill.shade > 0) {
 		color = shadeColor(color, 1 - fill.shade / 100_000);
+	}
+	if (fill.lumMod !== undefined || fill.lumOff !== undefined) {
+		color = applyDrawingColorTransforms(color, {
+			...(fill.lumMod !== undefined && { 'a:lumMod': { '@_val': String(fill.lumMod) } }),
+			...(fill.lumOff !== undefined && { 'a:lumOff': { '@_val': String(fill.lumOff) } }),
+		});
 	}
 	return color;
 }
@@ -102,7 +109,7 @@ export function resolveStyleFillColor(
 	if (!base) {
 		return undefined;
 	}
-	return applyTintShade(base, fill);
+	return applyTransforms(base, fill);
 }
 
 /** Clear every background-related key so a higher layer replaces cleanly. */

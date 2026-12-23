@@ -375,10 +375,24 @@ describe('Table Design > Shading > Table Background', () => {
 		expect(rememberColor).toHaveBeenCalledExactlyOnceWith('#3a7bd5');
 		expect(pick()).toBeNull();
 		expect(pick('url(x)')).toBeNull();
-		// A lighter step has no place in the table's fill.
-		expect(
-			applyRibbonGalleryItem('tableShading', 'background-theme-accent2-lighter-80', ctx()),
-		).toBeNull();
+	});
+
+	it('offers the lighter and darker steps and keeps a pick as the theme colour', () => {
+		expect(apply('background-theme-accent2-lighter-80', ctx()).tableFill).toStrictEqual({
+			schemeColor: 'accent2',
+			lumMod: 20_000,
+			lumOff: 80_000,
+		});
+		expect(apply('background-theme-accent2-darker-25', ctx()).tableFill).toStrictEqual({
+			schemeColor: 'accent2',
+			lumMod: 75_000,
+		});
+		const section = buildRibbonGallery('tableShading', ctx()).sections.find(
+			({ id }) => id === 'background-colours',
+		);
+		// Ten theme colours over five steps, and the ten Standard Colors.
+		expect(section?.items).toHaveLength(70);
+		expect(section?.columns).toBe(10);
 	});
 
 	it('marks the colour the table has', () => {
@@ -390,6 +404,9 @@ describe('Table Design > Shading > Table Background', () => {
 				.map((entry) => entry.id);
 		};
 		expect(applied('background-theme-accent2')).toStrictEqual(['background-theme-accent2']);
+		expect(applied('background-theme-accent2-lighter-80')).toStrictEqual([
+			'background-theme-accent2-lighter-80',
+		]);
 		expect(applied('background-standard-red')).toStrictEqual(['background-standard-red']);
 		expect(applied('background-none')).toStrictEqual([]);
 	});

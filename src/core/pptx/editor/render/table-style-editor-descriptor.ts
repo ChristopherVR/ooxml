@@ -101,6 +101,8 @@ function fillToColor(
 			scheme: fill.schemeColor as PptxThemeColorSchemeName,
 			tint: fill.tint,
 			shade: fill.shade,
+			...(fill.lumMod !== undefined && { lumMod: fill.lumMod / 100_000 }),
+			...(fill.lumOff !== undefined && { lumOff: fill.lumOff / 100_000 }),
 		};
 		return { hex: resolveThemeColorRef(ref, themeColorMap) ?? fallbackHex, ref };
 	}
@@ -113,7 +115,13 @@ function fillToColor(
 /** Bidirectional inverse of {@link fillToColor}: build the `ParsedTableStyleFill` a commit writes. */
 export function colorToFill(hex: string, ref: PptxThemeColorRef | undefined): ParsedTableStyleFill {
 	if (ref) {
-		return { schemeColor: ref.scheme, tint: ref.tint, shade: ref.shade };
+		return {
+			schemeColor: ref.scheme,
+			tint: ref.tint,
+			shade: ref.shade,
+			...(ref.lumMod !== undefined && { lumMod: Math.round(ref.lumMod * 100_000) }),
+			...(ref.lumOff !== undefined && { lumOff: Math.round(ref.lumOff * 100_000) }),
+		};
 	}
 	return { schemeColor: '', color: hex };
 }

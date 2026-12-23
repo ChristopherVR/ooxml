@@ -26,7 +26,12 @@ import type {
 	ParsedTableStyleText,
 	XmlObject,
 } from '../../types';
-import { parseAlphaVal, parseSolidFillStyle, parseTintShadeVal } from './table-style-border-parse';
+import {
+	parseAlphaVal,
+	parseLuminance,
+	parseSolidFillStyle,
+	parseTintShadeVal,
+} from './table-style-border-parse';
 
 /**
  * Resolves a table style section's `a:blipFill` relationship id (`r:embed` /
@@ -67,7 +72,7 @@ function parseColorChoiceFill(node: XmlObject | undefined): ParsedTableStyleFill
 	if (!color) {
 		return undefined;
 	}
-	const fill: ParsedTableStyleFill = { schemeColor: '', color };
+	const fill: ParsedTableStyleFill = { schemeColor: '', color, ...parseLuminance(srgb) };
 	const tintRaw = srgb?.['a:tint'] as XmlObject | undefined;
 	const tint = tintRaw ? parseTintShadeVal(tintRaw['@_val']) : undefined;
 	if (tint !== undefined) {

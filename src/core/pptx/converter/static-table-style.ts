@@ -22,6 +22,7 @@ type ResolveColor = (
 	scheme: string | undefined,
 	tint: number | undefined,
 	shade: number | undefined,
+	luminance?: Pick<ParsedTableStyleFill, 'lumMod' | 'lumOff'>,
 ) => string | undefined;
 
 /** A colour with an `a:alpha`, laid over an opaque colour when the cell has one below it. */
@@ -40,7 +41,7 @@ function translucent(color: string, alpha: number | undefined, below: string | u
 
 /** The fill with every theme colour it names replaced by the colour itself. */
 function explicitFill(fill: ParsedTableStyleFill, resolve: ResolveColor): ParsedTableStyleFill {
-	const color = resolve(fill.color, fill.schemeColor, fill.tint, fill.shade);
+	const color = resolve(fill.color, fill.schemeColor, fill.tint, fill.shade, fill);
 	return {
 		schemeColor: '',
 		...(color && {
@@ -79,12 +80,7 @@ export function withStaticTableStyles(
 	const colorMap =
 		context.themeColorMap ??
 		(context.theme?.colorScheme && buildThemeColorMap(context.theme.colorScheme));
-	const resolveColor = (
-		explicit: string | undefined,
-		scheme: string | undefined,
-		tint: number | undefined,
-		shade: number | undefined,
-	) => {
+	const resolveColor: ResolveColor = (explicit, scheme, tint, shade, { lumMod, lumOff } = {}) => {
 		const resolved = isThemeColorSchemeName(scheme)
 			? (resolveThemeColorRef({ scheme }, colorMap) ?? explicit)
 			: explicit;
@@ -92,6 +88,8 @@ export function withStaticTableStyles(
 		return applyColorTransformListTo(resolved, [
 			...(tint !== undefined ? [{ name: 'tint', value: String(tint) }] : []),
 			...(shade !== undefined ? [{ name: 'shade', value: String(shade) }] : []),
+			...(lumMod !== undefined ? [{ name: 'lumMod', value: String(lumMod) }] : []),
+			...(lumOff !== undefined ? [{ name: 'lumOff', value: String(lumOff) }] : []),
 		]);
 	};
 	const unsupported = () =>
@@ -129,7 +127,7 @@ export function withStaticTableStyles(
 		) => {
 			const background =
 				fill && !fill.noFill
-					? resolveColor(fill.color, fill.schemeColor, fill.tint, fill.shade)
+					? resolveColor(fill.color, fill.schemeColor, fill.tint, fill.shade, fill)
 					: undefined;
 			// A fill the cells cannot carry is left out; the part keeps its text and its lines.
 			const plain =
@@ -207,7 +205,7 @@ export function withStaticTableStyles(
 						rows: table.rows.length,
 						columns: row.cells.length,
 					},
-					({ color, schemeColor, tint, shade }) => resolveColor(color, schemeColor, tint, shade),
+					(line) => resolveColor(line.color, line.schemeColor, line.tint, line.shade, line),
 				);
 				const tableStyleEdges = { ...borders.tableStyleEdges };
 				for (const edge of CELL_EDGES) {

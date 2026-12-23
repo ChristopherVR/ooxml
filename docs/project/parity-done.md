@@ -4555,6 +4555,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `duplicate-selection.test.ts` with a save and reopen, and a test per binding). A paste of
       several objects in Angular, whose clipboard holds them, keeps its connectors in the same way.
 
+- [x] **P3** Table Design > Shading > Table Background offers the lighter and darker steps of the
+      theme colours, and a pick is saved in `a:tblPr` as the theme colour with its step
+      (`a:lumMod`, `a:lumOff`), so it follows a theme change
+      (`ribbon-galleries/table-background.ts`, `table-shading-gallery.test.ts`,
+      `table-tblpr-save.test.ts`). The fills and borders of a table style with such a step are now
+      read, drawn, exported and saved with it as well; they were read as the base colour
+      (`table-style-fill-parse.test.ts`, `table-style-line-ref.test.ts`, `table-style-fill.test.ts`).
+      Eyedropper, in Shading and in Pen Color, is there in every browser: without the EyeDropper
+      API the next press samples the slide and does nothing else, and Escape cancels
+      (`src/ui/src/ribbon/pointer-eyedropper.ts`, `pointer-eyedropper.test.ts`,
+      `gallery-footer-input.test.ts`). That way it reads the page, not the screen: the pixel of a
+      picture whose data the page may read, else the plain colour of an object, so not one point
+      of its gradient.
+
 ## Visio
 
 ### File format and model

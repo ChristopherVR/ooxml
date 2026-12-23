@@ -113,7 +113,7 @@ function sameRef(a: PptxThemeColorRef | undefined, b: PptxThemeColorRef): boolea
 }
 
 /**
- * The base theme colours over the Standard Colors in one block, with `prefix` on every id, for a
+ * The theme colours with their steps over the Standard Colors in one block, with `prefix` on every id, for a
  * second target in a gallery that already has the full picker. Drop the prefix to resolve a pick
  * with {@link resolveColourGalleryPick}.
  */
@@ -121,15 +121,12 @@ export function compactColourSection(
 	ctx: RibbonGalleryContext,
 	prefix: string,
 	title: Pick<RibbonGallerySection, 'titleKey' | 'title'>,
-	current: { hex?: string | undefined; scheme?: string | undefined } | undefined,
+	current: ColourGalleryCurrent | undefined,
 ): RibbonGallerySection {
-	const base = themeColumns(ctx).map((column) =>
-		themeItem(
-			{ id: `theme-${column.scheme}`, swatch: column.base },
-			current?.scheme === column.scheme,
-		),
+	const theme = themeEntries(themeColumns(ctx)).map((entry) =>
+		themeItem(entry, sameRef(current?.ref, entry.swatch.ref)),
 	);
-	const items = [...base, ...standardItems(current?.hex?.toLowerCase())];
+	const items = [...theme, ...standardItems(current?.hex?.toLowerCase())];
 	return {
 		id: `${prefix}colours`,
 		...title,

@@ -1,18 +1,22 @@
 /**
  * Table Design > Shading > Table Background: the fill of the table itself (`a:tblPr`), under every
  * cell. It shows where neither the cell nor the table style has a fill of its own. The gallery
- * offers the base theme colours, kept as theme colours, the Standard Colors and a colour of the
- * user's own; the lighter and darker theme steps are left out because the table fill's model has
- * no room for them.
+ * offers the theme colours with their lighter and darker steps, kept as theme colours, the Standard
+ * Colors and a colour of the user's own.
  *
  * @module render/ribbon-galleries/table-background
  */
-import type { ParsedTableStyleFill, TablePptxElement } from 'ooxml-core/pptx';
+import type {
+	ParsedTableStyleFill,
+	PptxThemeColorSchemeName,
+	TablePptxElement,
+} from 'ooxml-core/pptx';
 
 import {
 	compactColourSection,
 	MORE_COLORS_ID,
 	resolveColourGalleryPick,
+	type ColourGalleryCurrent,
 } from './gallery-colour-sections';
 import type {
 	RibbonGalleryAction,
@@ -23,13 +27,23 @@ import type {
 
 const PREFIX = 'background-';
 const NONE = `${PREFIX}none`;
+/** The table fill counts in thousandths of a percent, a theme colour reference in fractions. */
+const PERCENT = 100_000;
 
 /** The table's own fill when it is one plain colour. */
-function current(fill: ParsedTableStyleFill | undefined) {
+function current(fill: ParsedTableStyleFill | undefined): ColourGalleryCurrent | undefined {
 	if (!fill || fill.noFill || fill.gradient || fill.pattern || fill.image) return undefined;
 	const adjusted = [fill.tint, fill.shade, fill.alpha].some((value) => value !== undefined);
 	if (adjusted) return undefined;
-	return fill.schemeColor ? { scheme: fill.schemeColor } : { hex: fill.color };
+	if (!fill.schemeColor) return { hex: fill.color };
+	const { lumMod, lumOff } = fill;
+	return {
+		ref: {
+			scheme: fill.schemeColor as PptxThemeColorSchemeName,
+			...(lumMod !== undefined && { lumMod: lumMod / PERCENT }),
+			...(lumOff !== undefined && { lumOff: lumOff / PERCENT }),
+		},
+	};
 }
 
 export function tableBackgroundSection(ctx: RibbonGalleryContext): RibbonGallerySection {
@@ -69,8 +83,14 @@ export function tableBackgroundFill(
 	if (itemId === NONE) return { schemeColor: '', noFill: true };
 	if (!itemId.startsWith(PREFIX)) return undefined;
 	const pick = resolveColourGalleryPick(itemId.slice(PREFIX.length), ctx, action);
-	if (!pick || pick.ref?.lumMod !== undefined || pick.ref?.lumOff !== undefined) return undefined;
-	return pick.ref ? { schemeColor: pick.ref.scheme } : { schemeColor: '', color: pick.hex };
+	if (!pick) return undefined;
+	if (!pick.ref) return { schemeColor: '', color: pick.hex };
+	const { scheme, lumMod, lumOff } = pick.ref;
+	return {
+		schemeColor: scheme,
+		...(lumMod !== undefined && { lumMod: Math.round(lumMod * PERCENT) }),
+		...(lumOff !== undefined && { lumOff: Math.round(lumOff * PERCENT) }),
+	};
 }
 
 /** `element` with its table fill replaced. */

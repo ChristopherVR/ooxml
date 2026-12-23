@@ -67,33 +67,20 @@ export const COLOR_CHOICE_KEYS: readonly string[] = [
 	'a:prstClr',
 ];
 
+/** The transforms a table fill's colour keeps, in the order they are written and applied. */
+const FILL_TRANSFORMS = ['tint', 'shade', 'lumMod', 'lumOff', 'alpha'] as const;
+
 /** Build an `a:schemeClr`/`a:srgbClr` colour-choice XML node for a resolved fill. */
 export function colorChoiceXml(fill: ParsedTableStyleFill): XmlObject {
-	if (fill.schemeColor) {
-		const node: XmlObject = { '@_val': fill.schemeColor };
-		if (fill.tint !== undefined) {
-			node['a:tint'] = { '@_val': String(fill.tint) };
-		}
-		if (fill.shade !== undefined) {
-			node['a:shade'] = { '@_val': String(fill.shade) };
-		}
-		if (fill.alpha !== undefined) {
-			node['a:alpha'] = { '@_val': String(fill.alpha) };
-		}
-		return { 'a:schemeClr': node };
+	const value = fill.schemeColor || fill.color?.replace('#', '');
+	if (!value) {
+		return {};
 	}
-	if (fill.color) {
-		const node: XmlObject = { '@_val': fill.color.replace('#', '') };
-		if (fill.tint !== undefined) {
-			node['a:tint'] = { '@_val': String(fill.tint) };
+	const node: XmlObject = { '@_val': value };
+	for (const transform of FILL_TRANSFORMS) {
+		if (fill[transform] !== undefined) {
+			node[`a:${transform}`] = { '@_val': String(fill[transform]) };
 		}
-		if (fill.shade !== undefined) {
-			node['a:shade'] = { '@_val': String(fill.shade) };
-		}
-		if (fill.alpha !== undefined) {
-			node['a:alpha'] = { '@_val': String(fill.alpha) };
-		}
-		return { 'a:srgbClr': node };
 	}
-	return {};
+	return fill.schemeColor ? { 'a:schemeClr': node } : { 'a:srgbClr': node };
 }

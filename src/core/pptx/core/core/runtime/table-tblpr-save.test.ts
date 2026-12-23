@@ -5,6 +5,7 @@
  * file, and that a subsequent save (with those fields re-populated purely
  * by parsing the file just written) keeps reproducing the same XML.
  */
+import JSZip from 'jszip';
 import { describe, it, expect, beforeAll } from 'vitest';
 
 import { PresentationBuilder } from '../../builders/sdk/PresentationBuilder';
@@ -94,6 +95,23 @@ describe('a:tblPr own fill/effectLst: load -> edit -> save -> re-parse', () => {
 		const table = findTable(data);
 		expect(table.tableData?.tableFill).toStrictEqual({ schemeColor: '', color: '#ff8800' });
 		expect(table.tableData?.tableEffects?.[0]?.kind).toBe('outerShdw');
+	});
+
+	it('keeps a lighter step of a theme colour through a save and a reopen', async () => {
+		const handler = new PptxHandler();
+		const data = await handler.load(await buildSeed());
+		const fill = { schemeColor: 'accent2', lumMod: 20_000, lumOff: 80_000 };
+		findTable(data).tableData!.tableFill = fill;
+		const saved = await handler.save(data.slides);
+		const zip = await JSZip.loadAsync(saved);
+		const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+		expect(xml).toMatch(
+			/<a:schemeClr val="accent2"><a:lumMod val="20000"[^<]*(?:<\/a:lumMod>)?<a:lumOff val="80000"/u,
+		);
+		const reopened = await new PptxHandler().load(
+			saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer,
+		);
+		expect(findTable(reopened).tableData?.tableFill).toStrictEqual(fill);
 	});
 
 	it('leaves an untouched table with no own fill/effects', async () => {
