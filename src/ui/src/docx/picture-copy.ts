@@ -20,7 +20,13 @@ import {
 } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { copyDrawing, DRAWING, forgetCopiedDrawings, pastedDrawing } from './drawing-copy';
+import {
+	copyDrawing,
+	DRAWING,
+	drawingPaste,
+	forgetCopiedDrawings,
+	loadDrawingPaste,
+} from './drawing-copy';
 import { equationClipboardSpec } from './equation-schema';
 import { translate, type EditorLocale } from './localization';
 import { PICTURE_TYPES } from './picture-commands';
@@ -140,12 +146,12 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		fragment.forEach((node) => {
 			const id = node.type === schema.nodes.image ? String(node.attrs.relId) : '';
 			const next = id.startsWith(`${DRAWING}#`)
-				? pastedDrawing(node, {
+				? (drawingPaste()?.pastedDrawing(node, {
 						view,
 						model: host.model(),
 						source: host.source(),
 						picture: adoptInside,
-					})
+					}) ?? 'unknown')
 				: id.includes('#')
 					? (adopt(node) ?? 'unknown')
 					: node.isLeaf
@@ -168,6 +174,14 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				dragstart: () => {
 					dragged = true;
 					return false;
+				},
+				// Pasted at once after the first copy: when the code for it is there.
+				paste: (view, event) => {
+					const html = event.clipboardData?.getData('text/html') ?? '';
+					if (drawingPaste() || !html.includes(`data-rel-id="${DRAWING}#`)) return false;
+					event.preventDefault();
+					void loadDrawingPaste().then(() => view.isDestroyed || view.pasteHTML(html, event));
+					return true;
 				},
 			},
 			transformCopied: (slice) => {

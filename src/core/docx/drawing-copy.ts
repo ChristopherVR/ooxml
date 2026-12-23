@@ -8,6 +8,7 @@ import { chartSpacePictureIds } from '../chart/picture-parts';
 import { GlossaryCopy, withLink, type GlossaryCopyOptions } from './glossary-copy';
 import type { DocxChart } from './chart-model';
 import type { InlineImage, TextBoxContent } from './inline-model';
+import { isModelledDrawing } from './placeholder-drawing';
 import { createDocument, type Block, type TextRun } from './model';
 import { acceptAllRevisions, listRevisions } from './revision-commands';
 import type { ShapeSpec } from './shape-model';
@@ -117,15 +118,6 @@ function own(image: InlineImage): InlineImage | undefined {
 		...(content && { textBoxContent: content }),
 	};
 }
-
-/** Whether `image` is drawn from its model and not from a part: a shape, a chart, a linked picture. */
-export const isModelledDrawing = (image: InlineImage): boolean =>
-	Boolean(image.unsupported) &&
-	!image.partName &&
-	!image.ink &&
-	!image.watermark &&
-	!image.pictureWatermark &&
-	!image.signatureLine;
 
 /**
  * A copy of the shape, text box, chart or linked picture `image`, for a document it may not come from; undefined

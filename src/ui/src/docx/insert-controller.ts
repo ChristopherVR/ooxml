@@ -1,6 +1,5 @@
 import { groupMemberPlugin } from './group-member-plugin';
 import { pageAnchorPlugin } from './page-anchor-plugin';
-import { endCropMode, isCropping, startCropMode } from './picture-crop-mode';
 import { openShapePicker } from './shape-picker';
 import { closeRibbonPopover, openListPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
@@ -21,7 +20,7 @@ import type {
 } from 'ooxml-core/docx';
 import { applyCharacterStyle } from './character-style-picker';
 import { createLinkDialog, type LinkDialog } from './link-dialog';
-import { createPictureDialog, type PictureDialog } from './picture-dialog';
+import type { PictureDialog } from './picture-dialog';
 import { NodeSelection } from 'prosemirror-state';
 import { followLinkAt } from './link-commands';
 import { insertContentControl, type EditorField } from 'ooxml-core/docx/ui';
@@ -134,6 +133,10 @@ export interface InsertControllerHost {
 	stories?: NonNullable<PictureCompressHost['document']>;
 }
 
+/** Crop's handles, loaded with the first Crop. */
+let cropMode: typeof import('./picture-crop-mode') | undefined;
+const endCropMode = () => cropMode?.endCropMode();
+
 /** Picture, link, character style and hidden-text commands shared by every editor instance. */
 export class InsertController {
 	readonly linkDialog: LinkDialog;
@@ -175,7 +178,13 @@ export class InsertController {
 			getView: () => host.view(),
 			onError: (error) => host.reportError(error),
 		});
-		this.pictureDialog = createPictureDialog(() => host.view());
+		this.pictureDialog = lazyDialog(
+			() =>
+				import('./picture-dialog').then(({ createPictureDialog }) =>
+					createPictureDialog(() => host.view()),
+				),
+			(error) => host.reportError(error),
+		);
 		this.pictureInput = document.createElement('input');
 		this.pictureInput.type = 'file';
 		this.pictureInput.accept = [...Object.keys(PICTURE_TYPES), 'image/svg+xml'].join(',');
@@ -376,9 +385,11 @@ export class InsertController {
 			if (!view || !editable || pos === undefined) return true;
 			if (action.key === 'crop') {
 				// Crop toggles Word's crop handles; with no frame on screen it opens the crop fields.
-				if (isCropping(pos)) endCropMode();
-				else if (!startCropMode(view, pos, this.pagesOf(view)))
-					this.pictureDialog.open(pos, 'crop');
+				if (cropMode?.isCropping(pos)) endCropMode();
+				else
+					void this.startCropping(view, pos).catch((error) =>
+						this.host.reportError(error instanceof Error ? error : new Error(String(error))),
+					);
 			} else if (action.key === 'cropToShape') {
 				endCropMode();
 				const anchor = this.host
@@ -525,6 +536,14 @@ export class InsertController {
 	/** Media bytes for rendering: pictures inserted in this session first, then the loaded package. */
 	media(partName: string, loaded?: ReadonlyMap<string, Uint8Array>): Uint8Array | undefined {
 		return this.pendingMedia.get(partName)?.bytes ?? loaded?.get(partName);
+	}
+
+	private async startCropping(view: EditorView, pos: number): Promise<void> {
+		const node = view.state.doc.nodeAt(pos);
+		cropMode ??= await import('./picture-crop-mode');
+		if (view.isDestroyed || view.state.doc.nodeAt(pos) !== node) return;
+		if (!cropMode.startCropMode(view, pos, this.pagesOf(view)))
+			this.pictureDialog.open(pos, 'crop');
 	}
 
 	/** The Print Layout pages that show what `view` edits: a header or note is edited over them. */

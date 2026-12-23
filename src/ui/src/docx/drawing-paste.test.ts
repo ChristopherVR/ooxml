@@ -9,7 +9,7 @@ import {
 } from 'ooxml-core/docx';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
 	externalRel,
 	imageRel,
@@ -21,8 +21,10 @@ import {
 	setUpEditors,
 	textRun,
 } from './__fixtures__/picture-stories';
+import { loadDrawingPaste } from './drawing-copy';
 
 setUpEditors();
+beforeAll(async () => void (await loadDrawingPaste()));
 
 const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';

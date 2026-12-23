@@ -5,15 +5,18 @@
 import type { FormatDialog } from './font-dialog';
 import type { EditorLocale } from './localization';
 
-export function lazyDialog(
-	load: () => Promise<FormatDialog>,
+/** A dialog whose `open` takes `Args`: the control that opened it, or what it is about. */
+type DialogOf<Args extends unknown[]> = Omit<FormatDialog, 'open'> & { open(...args: Args): void };
+
+export function lazyDialog<Args extends unknown[]>(
+	load: () => Promise<DialogOf<Args>>,
 	failed?: (error: Error) => void,
-): FormatDialog {
+): DialogOf<Args> {
 	// Its place among the dialogs; the real dialog's element goes inside once it is built.
 	const element = document.createElement('div');
 	element.style.display = 'contents';
-	let real: FormatDialog | undefined;
-	let loading: Promise<FormatDialog> | undefined;
+	let real: DialogOf<Args> | undefined;
+	let loading: Promise<DialogOf<Args>> | undefined;
 	let locale: EditorLocale | undefined;
 	/** The open waiting for the module; cleared by close. */
 	let pending: object | undefined;
@@ -33,9 +36,9 @@ export function lazyDialog(
 		));
 	return {
 		element,
-		open(opener) {
+		open(...args) {
 			if (real) {
-				real.open(opener);
+				real.open(...args);
 				return;
 			}
 			if (pending) return;
@@ -46,7 +49,7 @@ export function lazyDialog(
 					pending = undefined;
 					// The editor was removed from the page while the module loaded.
 					if (!element.isConnected) return;
-					dialog.open(opener);
+					dialog.open(...args);
 				},
 				(cause: unknown) => {
 					if (pending !== token) return;

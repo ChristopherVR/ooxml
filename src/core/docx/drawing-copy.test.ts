@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { drawingCopy, isModelledDrawing } from './drawing-copy';
+import { drawingCopy } from './drawing-copy';
+import { isModelledDrawing } from './placeholder-drawing';
 import { createDocument, loadDocx, saveDocx, type InlineImage, type Paragraph } from './index';
 import type { ShapeSpec } from './shape-model';
 

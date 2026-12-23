@@ -101,6 +101,7 @@ describe('picture Wrap Text and Crop', () => {
 				'[data-ribbon-tab="picture-format"] [aria-label="Format picture"]',
 			)!
 			.click();
+		await vi.waitFor(() => expect(root.querySelector('.dve-picture-dialog')).not.toBeNull());
 		const dialog = root.querySelector<HTMLElement>('.dve-picture-dialog')!;
 		const field = (label: string, set = '.dve-picture-crop') =>
 			dialog.querySelector<HTMLInputElement>(`${set} [aria-label="${label}"]`)!;
@@ -135,8 +136,12 @@ describe('picture Wrap Text and Crop', () => {
 			'[data-ribbon-tab="picture-format"] [aria-label="Crop"]',
 		)!;
 		crop.click();
-		const overlay = root.querySelector<HTMLElement>('.dve-crop-overlay')!;
-		expect(overlay).not.toBeNull();
+		// The handles load with the first Crop.
+		const overlay = await vi.waitFor(() => {
+			const found = root.querySelector<HTMLElement>('.dve-crop-overlay');
+			expect(found).not.toBeNull();
+			return found!;
+		});
 		expect(overlay.querySelectorAll('.dve-crop-handle')).toHaveLength(8);
 		const pointer = (type: string, target: EventTarget, x: number, y: number) =>
 			target.dispatchEvent(
@@ -162,6 +167,7 @@ describe('picture Wrap Text and Crop', () => {
 		// Crop again ends the mode without a change.
 		select();
 		crop.click();
+		await vi.waitFor(() => expect(root.querySelector('.dve-crop-overlay')).not.toBeNull());
 		crop.click();
 		expect(root.querySelector('.dve-crop-overlay')).toBeNull();
 	});
@@ -224,8 +230,11 @@ describe('picture Wrap Text and Crop', () => {
 		const { root, select } = await openEditor();
 		select();
 		root
-			.querySelector<HTMLButtonElement>('[data-ribbon-tab="picture-format"] [aria-label="Crop"]')!
+			.querySelector<HTMLButtonElement>(
+				'[data-ribbon-tab="picture-format"] [aria-label="Format picture"]',
+			)!
 			.click();
+		await vi.waitFor(() => expect(root.querySelector('.dve-picture-dialog')).not.toBeNull());
 		const dialog = root.querySelector<HTMLElement>('.dve-picture-dialog')!;
 		const left = dialog.querySelector<HTMLInputElement>('.dve-picture-crop [aria-label="Left"]')!;
 		const right = dialog.querySelector<HTMLInputElement>('.dve-picture-crop [aria-label="Right"]')!;
