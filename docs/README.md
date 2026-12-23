@@ -65,6 +65,7 @@ notes kept out of the build (`srcExclude`).
   - [`releasing.md`](project/releasing.md): the automated release flow and native Office acceptance.
   - [`stability.md`](project/stability.md): the stability policy and product labels.
   - [`parity-checklist.md`](project/parity-checklist.md): the one list of open Office parity gaps.
+  - [`parity-done.md`](project/parity-done.md): the parity items that are finished, with their evidence.
   - [`public-corpus.md`](project/public-corpus.md): the Word, Excel and PowerPoint public corpora for PDF and round-trip parity.
   - [`roadmap.md`](project/roadmap.md): what comes next.
   - [`performance-budgets.md`](project/performance-budgets.md): byte and work budgets.

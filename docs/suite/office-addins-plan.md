@@ -29,7 +29,7 @@ and a package that can run in this host are three distinct deliverables.
   PowerPoint defines its tools in [`src/core/pptx/automation/catalogue/`](../../src/core/pptx/automation/catalogue/).
   Office.js proxy objects, selection lifetime, and batch contexts are open work.
 
-The checked catalog item in the [parity checklist](../project/parity-checklist.md) covers trusted host tabs
+The checked catalog item in the [finished parity list](../project/parity-done.md) covers trusted host tabs
 and host-enabled Marketplace browsing. The checked Forms item covers response links in Excel and
 PowerPoint and on-demand loading during a slide show. [`microsoft-forms.ts`](../../src/ui/src/form/microsoft-forms.ts)
 validates those links. Native embedding, signed-in management, and live workbook response sync
