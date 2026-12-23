@@ -202,7 +202,6 @@ describe('sharing slicers and timelines', () => {
 	it.each<[string, (entry: Entry) => unknown]>([
 		['a name with a control character', (e) => (e.name = 'a\u0001')],
 		['a name with a character XML cannot carry', (e) => (e.name = 'a\ufffe')],
-		['a name with half of a character', (e) => (e.name = 'a\ud83d')],
 		['a name that is too long', (e) => (e.name = 'a'.repeat(256))],
 		['an anchor outside the sheet', (e) => (e.anchor.from.row = 2 ** 40)],
 		['an anchor offset that is no number', (e) => (e.anchor.from.colOffset = '1')],
@@ -225,6 +224,27 @@ describe('sharing slicers and timelines', () => {
 		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Category' });
 		sync(a, b);
 		tamper(a, b, change);
+		expect(b.edit.workbook.slicers!.slicers).toHaveLength(1);
+		expect(b.leftOut).toContain('slicers.entry');
+		expect(b.errors).toEqual([]);
+	});
+
+	it('refuses an entry with a name with half of a character', async () => {
+		const [a, b] = await pair();
+		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Category' });
+		sync(a, b);
+		const map = a.doc.getMap<{ d: Entry }>('xlsx:slicers');
+		const [key, entry] = [...map.entries()][0]!;
+		const next = structuredClone(entry);
+		next.d.name = 'a\ud83d';
+		a.doc.transact(() => {
+			map.set(`${key}x`, next);
+			// Text travels as UTF-8, which has no half characters. The older form of a value is JSON,
+			// whose escapes do: a program can send one that way.
+			map._map.get(`${key}x`)!.content = new Y.ContentJSON([next]);
+		}, 'other program');
+		sync(a, b);
+		expect(b.doc.getMap<{ d: Entry }>('xlsx:slicers').get(`${key}x`)?.d.name).toBe('a\ud83d');
 		expect(b.edit.workbook.slicers!.slicers).toHaveLength(1);
 		expect(b.leftOut).toContain('slicers.entry');
 		expect(b.errors).toEqual([]);
