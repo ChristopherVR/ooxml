@@ -1,6 +1,6 @@
 /**
  * The frames over the notes page in View > Notes Page: select an object, move and size it with the
- * pointer or the arrow keys, delete it, and type in a text box added here. Every finished step
+ * pointer or the arrow keys, delete it, and type in a text box. Every finished step
  * reports the slide's `notesShapes` once.
  */
 import type { PageFrame, PptxElement, PptxSlide } from 'ooxml-core/pptx';
@@ -20,6 +20,7 @@ import {
 import type { NotesPageObject } from '../render/notes/notes-page-objects';
 
 const STEP = 8;
+const FIXED_TEXT = 'pptx.notes.fixedTextBox';
 const EDGES = ['top', 'right', 'bottom', 'left'] as const;
 const NO_SNAP = {
 	snapToGrid: false,
@@ -45,6 +46,8 @@ export interface NotesPageObjectsDeps {
 	/** Screen pixels per page pixel. */
 	scale(): number;
 	change(slide: PptxSlide, notesShapes: PptxElement[]): void;
+	/** Tell the reader something; an empty text takes it away. */
+	notify(message: string): void;
 	/** Where the focus goes when the object that had it is gone. */
 	focusNotes(): void;
 }
@@ -84,6 +87,7 @@ export class NotesPageObjects {
 			this.#gesture = undefined;
 			// What is typed belongs to the slide before.
 			this.commit();
+			this.deps.notify('');
 		}
 		this.#slide = slide;
 		this.#layout = layout;
@@ -105,6 +109,9 @@ export class NotesPageObjects {
 			}
 			after = node;
 			node.setAttribute('aria-label', this.#label(object));
+			// Next to a name, a title is what a screen reader reads as the description.
+			if (object.isFixedText) node.title = this.deps.text(FIXED_TEXT);
+			else node.removeAttribute('title');
 			if (this.#gesture?.object.id !== object.id) place(node, object.frame);
 		}
 		for (const id of gone) {
@@ -239,7 +246,7 @@ export class NotesPageObjects {
 		const node = event.target as HTMLElement;
 		const object = this.#objectAt(event);
 		if (!object || node.tagName === 'TEXTAREA') return;
-		if (event.key === 'Enter' && object.text !== undefined) {
+		if (event.key === 'Enter' && (object.text !== undefined || object.isFixedText)) {
 			event.preventDefault();
 			this.#edit(object);
 			return;
@@ -272,19 +279,24 @@ export class NotesPageObjects {
 		});
 	};
 
-	/** Type in a text box that was added here; one left empty goes away. */
+	/** Type in a text box; one left empty goes away. */
 	#edit(object: NotesPageObject | undefined): void {
 		const node = object && this.#nodes.get(object.id);
+		this.deps.notify(object?.isFixedText ? this.deps.text(FIXED_TEXT) : '');
 		if (!node || object.text === undefined || node.querySelector('textarea')) return;
-		const { id, text } = object;
+		const { id, text, fontSize } = object;
+		const isAdded = !this.#slide?.notesShapes?.find((shape) => shape.id === id)?.rawXml;
 		const field = node.ownerDocument.createElement('textarea');
 		field.value = text;
+		if (fontSize) field.style.fontSize = `${fontSize}px`;
 		field.setAttribute('aria-label', this.deps.text('pptx.ribbon.textBox'));
 		field.addEventListener(
 			'blur',
 			() => {
 				field.remove();
 				if (!this.#slide) return;
+				// An empty box of the file that nobody typed in stays.
+				if (field.value === text && !isAdded) return;
 				if (!field.value.trim())
 					this.deps.change(this.#slide, removeNotesPageObject(this.#slide, id));
 				else if (field.value !== text) {

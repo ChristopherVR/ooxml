@@ -2,10 +2,12 @@
  * Writes the objects of a notes page (`PptxSlide.notesShapes`) into its part.
  *
  * Only what the Notes Page view changes is written: where an object sits, objects that were
- * removed and text boxes that were added. Everything else of the part stays as it is, including
- * the objects the model does not hold (tables, groups, charts).
+ * removed, text boxes that were added and the text of the part's own plain ones. Everything else
+ * of the part stays as it is, including the objects the model does not hold (tables, groups,
+ * charts).
  */
 import type { PptxElement, XmlObject } from '../../types';
+import { notesTextBoxBody, notesTextBoxText } from '../../utils/notes-text-box';
 import { notesShapeRole } from '../runtime/notes-body-shapes';
 import {
 	asObject,
@@ -32,12 +34,23 @@ interface KnownShape {
 /** By element id. An entry stays when its object is removed, so an undo can find its place. */
 export type KnownNotesShapes = Map<string, KnownShape>;
 
-/** Objects made in the view are written whole, others only where they sit. */
+/** The text of an object that the view can type in. */
+const typedText = (element: PptxElement): string | undefined =>
+	isAddedNotesShape(element) && 'text' in element
+		? (element.text ?? '')
+		: notesTextBoxText(element);
+
+/** Objects made in the view are written whole, others where they sit and what was typed in them. */
 function shapeKey(element: PptxElement): string {
 	const { x, y, width, height } = element;
 	const frame = width > 0 && height > 0 ? [x, y, width, height].map(emu).join() : '';
-	return isAddedNotesShape(element) && 'text' in element ? `${frame}|${element.text ?? ''}` : frame;
+	const text = typedText(element);
+	return text === undefined ? frame : `${frame}|${text}`;
 }
+
+/** The text in a {@link shapeKey}; undefined where the text is not the view's to write. */
+const textOfKey = (key: string): string | undefined =>
+	key.includes('|') ? key.slice(key.indexOf('|') + 1) : undefined;
 
 const placeholderType = (node: XmlObject): string =>
 	String(
@@ -192,9 +205,12 @@ export function recoverNotesShapes(
 		// The model holds pixels; less than one is not a move. A place inherited from the master
 		// cannot be told from a new one here.
 		const same = !frame || frame.every((value, index) => Math.abs(value - wanted[index]!) < 9525);
+		const own = shapeKey(element);
+		const place = same ? own.split('|', 1)[0]! : frame.join();
+		const isTyped = typedText(element) !== undefined;
 		known.set(element.id, {
 			nodeId: nodeIdOf(node),
-			key: same ? shapeKey(element) : added ? `${frame.join()}|${text}` : frame.join(),
+			key: isTyped ? `${place}|${added ? text : plainText(node)}` : place,
 			present: true,
 		});
 	}
@@ -272,6 +288,12 @@ export function writeNotesPageShapes(
 			lists[node['p:nvPicPr'] ? 'p:pic' : 'p:sp'].push(node);
 		} else if (added && !element.placeholderType && nodeId) {
 			node['p:txBody'] = textBoxNode(nodeId, element)['p:txBody'];
+		}
+		// An object that comes back is made from the markup it was read with.
+		const written = entry?.present ? textOfKey(entry.key) : undefined;
+		if (!added && textOfKey(key) !== written) {
+			const body = notesTextBoxBody(element);
+			if (body) node['p:txBody'] = body;
 		}
 		if (!nodeId) continue;
 		placeNotesShape(node, element);

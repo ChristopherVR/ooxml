@@ -15,6 +15,7 @@ import {
 import type { KnownNotesShapes } from './notes-page-shapes';
 import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 import { startsWithMarkup } from '../runtime/load-part-reader';
+import { withAuthoredParagraphOrder } from '../runtime/paragraph-sibling-order';
 import { refusedPartWarning } from '../runtime/refused-parts';
 import type { IPptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 
@@ -172,7 +173,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			}
 		}
 
-		const written = String(init.xmlBuilder.build(notesXmlObject));
+		const written = String(init.xmlBuilder.build(withAuthoredParagraphOrder(notesXmlObject)));
 		init.zip.file(notesPath, written);
 		init.readNotesParts.set(notesPath, { xml: written, content, shapes: placed });
 		if (relationships.length > known) {

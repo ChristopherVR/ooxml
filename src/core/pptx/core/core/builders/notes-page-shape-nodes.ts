@@ -2,6 +2,7 @@
  * The markup of objects on a notes page: what `notes-page-shapes` writes into a notes part.
  */
 import type { PptxElement, XmlObject } from '../../types';
+import { withAuthoredParagraphOrder } from '../runtime/paragraph-sibling-order';
 
 const EMU_PER_PIXEL = 9525;
 /** The ids of objects the Notes Page view made (`render/notes/notes-page-objects.ts`). */
@@ -101,7 +102,7 @@ export function missingNode(element: PptxElement, id: string): XmlObject | undef
 	}
 	// Removed by an earlier save and brought back by an undo.
 	if (!element.rawXml) return undefined;
-	const node = structuredClone(element.rawXml);
+	const node = structuredClone(withAuthoredParagraphOrder(element.rawXml)) as XmlObject;
 	const properties = nonVisual(node);
 	if (!properties) return undefined;
 	properties['@_id'] = id;

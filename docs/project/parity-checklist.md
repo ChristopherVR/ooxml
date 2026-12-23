@@ -1950,10 +1950,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are not snapped.
 
 - [ ] **P3** Notes Page view moves, sizes and deletes the pictures and shapes of one slide's notes
-      page, places the slide picture and the notes, and adds text boxes; each is one undo step and is
-      saved. The text of a box that came with the file, or that was saved and opened again, cannot be
-      changed there, and tables, groups and charts are neither shown nor selectable. Pictures cannot
-      be added, and the view has no zoom of its own. In a shared session the objects merge one by
+      page, places the slide picture and the notes, adds text boxes and changes the text of a text
+      box that holds plain text (`notes-text-box.ts`; each paragraph and run keeps its format), and
+      has a zoom of its own; each edit is one undo step and is saved. The text of a box with a link,
+      field, equation, bullet or line break stays as it is (the view says so), as does text in
+      other shapes, and text typed there takes the format it stands in (the view has no formatting
+      of its own). Tables, groups and charts are neither shown nor selectable. Pictures cannot
+      be added. In a shared session the objects merge one by
       one, like those of a slide. When the notes part is not as this session last read it (another
       step of a save changed it), an object that was removed can stay in the file; a save warning
       says so (`SAVE_NOTES_OBJECTS_INCOMPLETE`). Of two objects with one id in a file, only the first

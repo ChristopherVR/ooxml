@@ -3108,6 +3108,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.view.normal': 'Normal',
 	'pptx.view.presentationViews': 'Presentation Views',
 	'pptx.view.notesPage': 'Notes Page',
+	'pptx.notes.fixedTextBox':
+		'This text box has more than plain text (such as a link, field, bullet or equation), so its text cannot be changed here.',
 	'pptx.view.notesPageTooltip': 'Notes Page view: each slide above its notes',
 	'pptx.view.outlineView': 'Outline View',
 	'pptx.view.outlineViewTooltip': 'Outline view: edit the deck as indented text',

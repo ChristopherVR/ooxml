@@ -29,8 +29,16 @@ const FALLBACK: Record<string, string> = {
 	'pptx.insert.addTextBox': 'Add text box',
 	'pptx.ribbon.textBox': 'Text Box',
 	'pptx.master.notesMasterSlideImage': 'Slide Image',
+	'pptx.notes.fixedTextBox':
+		'This text box has more than plain text (such as a link, field, bullet or equation), so its text cannot be changed here.',
+	'pptx.statusBar.zoomIn': 'Zoom in',
+	'pptx.statusBar.zoomOut': 'Zoom out',
+	'pptx.statusBar.zoomToFit': 'Zoom to fit',
 };
 const VIEWPORT_PADDING = 32;
+const MIN_SCALE = 0.1;
+const MAX_SCALE = 4;
+const ZOOM_STEP = 1.25;
 
 export class NotesPageBody {
 	#artwork: NotesPageArtwork | undefined;
@@ -44,6 +52,8 @@ export class NotesPageBody {
 	#painted: unknown[] = [];
 	#objects: NotesPageObjects | undefined;
 	#scale = 1;
+	/** How much larger than fitted to the window the reader wants the page. */
+	#zoom = 1;
 
 	constructor(private readonly host: NotesPageHost) {
 		attachControlStyles(host.renderRoot as ShadowRoot, withTokens(css));
@@ -61,6 +71,10 @@ export class NotesPageBody {
 			layer: this.#part('.objects'),
 			text: (key) => this.#text(key),
 			scale: () => this.#scale,
+			notify: (message) => {
+				const status = this.#part('.status');
+				if (status.textContent !== message) status.textContent = message;
+			},
 			change: (slide, notesShapes) => {
 				// Two steps on the undo list: the notes typed so far come first.
 				this.commit();
@@ -91,9 +105,28 @@ export class NotesPageBody {
 		const count = state?.slides.length ?? 0;
 		const icon = (path: string) =>
 			html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${path}></path></svg>`;
+		const zoomButton = (action: string, key: string, path: string, zoom: () => void) =>
+			html`<button
+				type="button"
+				data-action=${action}
+				aria-label=${this.#text(key)}
+				title=${this.#text(key)}
+				@click=${zoom}
+			>
+				${icon(path)}
+			</button>`;
 		return html`
 			<header>
 				<h2>${this.#text('pptx.view.notesPage')}</h2>
+				<span class="status" role="status"></span>
+				${zoomButton('zoom-out', 'pptx.statusBar.zoomOut', 'M3 8h10', () =>
+					this.#zoomTo(this.#zoom / ZOOM_STEP),
+				)}
+				<span class="zoom" aria-live="polite"></span>
+				${zoomButton('zoom-in', 'pptx.statusBar.zoomIn', 'M3 8h10M8 3v10', () =>
+					this.#zoomTo(this.#zoom * ZOOM_STEP),
+				)}
+				${zoomButton('zoom-fit', 'pptx.statusBar.zoomToFit', 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4', () => this.#zoomTo(1))}
 				${
 					state?.canEdit
 						? html`<button
@@ -136,7 +169,7 @@ export class NotesPageBody {
 					${icon('m3 3 10 10M13 3 3 13')}
 				</button>
 			</header>
-			<div class="viewport">
+			<div class="viewport" @wheel=${this.#wheel}>
 				<div class="sheet">
 					<div class="scaled">
 						<div class="page" aria-hidden="true" inert></div>
@@ -230,14 +263,18 @@ export class NotesPageBody {
 		const layout = this.#layout;
 		if (!layout) return;
 		const view = this.#part('.viewport');
-		const scale = Math.max(
-			0.1,
+		// Its own size, not the part inside the scroll bars: they come and go with the zoom.
+		const fitted = Math.max(
+			MIN_SCALE,
 			Math.min(
-				(view.clientWidth - VIEWPORT_PADDING) / layout.size.width,
-				(view.clientHeight - VIEWPORT_PADDING) / layout.size.height,
+				(view.offsetWidth - VIEWPORT_PADDING) / layout.size.width,
+				(view.offsetHeight - VIEWPORT_PADDING) / layout.size.height,
 				2,
 			),
 		);
+		const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, fitted * this.#zoom));
+		// A press past the limit is not one to press back.
+		this.#zoom = scale / fitted;
 		const sheet = this.#part('.sheet');
 		sheet.style.width = `${layout.size.width * scale}px`;
 		sheet.style.height = `${layout.size.height * scale}px`;
@@ -246,7 +283,39 @@ export class NotesPageBody {
 		scaled.style.transform = `scale(${scale})`;
 		// The grips stay as large on a small page.
 		scaled.style.setProperty('--scale', String(scale));
+		const percent = `${Math.round(scale * 100)}%`;
+		const label = this.#part('.zoom');
+		if (label.textContent !== percent) label.textContent = percent;
 	}
+
+	/** Zoom and keep the point at `x`, `y` where it is: the pointer, or the middle of the view. */
+	#zoomTo(zoom: number, x?: number, y?: number): void {
+		const view = this.#part('.viewport');
+		const sheet = this.#part('.sheet');
+		const box = view.getBoundingClientRect();
+		const atX = x ?? box.left + box.width / 2;
+		const atY = y ?? box.top + box.height / 2;
+		const before = sheet.getBoundingClientRect();
+		const old = this.#scale;
+		this.#zoom = zoom;
+		this.#fit();
+		const grown = this.#scale / old;
+		const after = sheet.getBoundingClientRect();
+		view.scrollLeft += after.left + (atX - before.left) * grown - atX;
+		view.scrollTop += after.top + (atY - before.top) * grown - atY;
+	}
+
+	#wheel = {
+		handleEvent: (event: WheelEvent): void => {
+			if (!event.ctrlKey && !event.metaKey) return;
+			// Neither the browser's zoom nor that of the slide behind.
+			event.preventDefault();
+			event.stopPropagation();
+			const amount = Math.max(-1, Math.min(1, -event.deltaY / 100));
+			this.#zoomTo(this.#zoom * ZOOM_STEP ** amount, event.clientX, event.clientY);
+		},
+		passive: false,
+	};
 
 	async #paint(state: NotesPageViewState, layout: NotesPageLayout): Promise<void> {
 		// Typing changes the slide's notes only; everything the pictures show stays as it is.

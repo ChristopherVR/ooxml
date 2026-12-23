@@ -171,6 +171,8 @@ export const translations = {
 	'pptx.view.normal': '普通',
 	'pptx.view.presentationViews': '演示文稿视图',
 	'pptx.view.notesPage': '备注页',
+	'pptx.notes.fixedTextBox':
+		'此文本框包含纯文本以外的内容（例如链接、域、项目符号或公式），因此无法在此处更改其文本。',
 	'pptx.view.notesPageTooltip': '备注页视图：每张幻灯片及其下方的备注',
 	'pptx.view.outlineView': '大纲视图',
 	'pptx.view.outlineViewTooltip': '大纲视图：将演示文稿编辑为缩进文本',

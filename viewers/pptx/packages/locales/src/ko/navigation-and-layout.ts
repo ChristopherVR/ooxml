@@ -171,6 +171,8 @@ export const translations = {
 	'pptx.view.normal': '기본',
 	'pptx.view.presentationViews': '프레젠테이션 보기',
 	'pptx.view.notesPage': '슬라이드 노트',
+	'pptx.notes.fixedTextBox':
+		'이 텍스트 상자에는 링크, 필드, 글머리 기호, 수식 등 일반 텍스트가 아닌 항목이 있어 여기에서 텍스트를 변경할 수 없습니다.',
 	'pptx.view.notesPageTooltip': '슬라이드 노트 보기: 각 슬라이드 아래에 노트를 표시합니다',
 	'pptx.view.outlineView': '개요 보기',
 	'pptx.view.outlineViewTooltip': '개요 보기: 프레젠테이션을 들여쓴 텍스트로 편집합니다',

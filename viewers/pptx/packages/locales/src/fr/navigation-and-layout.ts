@@ -169,6 +169,8 @@ export const translations = {
 	'pptx.view.normal': 'Normale',
 	'pptx.view.presentationViews': 'Vues de présentation',
 	'pptx.view.notesPage': 'Page de commentaires',
+	'pptx.notes.fixedTextBox':
+		'Cette zone de texte contient autre chose que du texte simple (un lien, un champ, une puce ou une équation, par exemple). Son texte ne peut donc pas être modifié ici.',
 	'pptx.view.notesPageTooltip':
 		'Mode Page de commentaires : chaque diapositive au-dessus de ses commentaires',
 	'pptx.view.outlineView': 'Mode Plan',

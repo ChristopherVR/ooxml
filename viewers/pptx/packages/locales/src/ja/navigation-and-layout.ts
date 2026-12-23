@@ -171,6 +171,8 @@ export const translations = {
 	'pptx.view.normal': '標準',
 	'pptx.view.presentationViews': 'プレゼンテーションの表示',
 	'pptx.view.notesPage': 'ノート',
+	'pptx.notes.fixedTextBox':
+		'このテキスト ボックスには、リンク、フィールド、行頭文字、数式など、文字以外の要素が含まれているため、ここでは編集できません。',
 	'pptx.view.notesPageTooltip': 'ノート表示: 各スライドとそのノートを表示します',
 	'pptx.view.outlineView': 'アウトライン表示',
 	'pptx.view.outlineViewTooltip':

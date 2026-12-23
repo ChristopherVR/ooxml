@@ -38,6 +38,7 @@
 
 import type { XmlObject } from '../../types';
 import { xmlHasChild } from '../../utils/xml-access';
+import { assignOrderedXmlChildren, setOwnXmlProperty } from './ordered-xml-children';
 import {
 	ensureItems,
 	extractElementInnerXml,
@@ -252,4 +253,49 @@ export function paragraphContentEntries(
 		}
 	}
 	return { entries, authored: true };
+}
+
+/** `paragraph` keyed so that the XML builder writes its children in the order they were authored. */
+function orderedParagraph(paragraph: XmlObject, order: readonly string[]): XmlObject {
+	const copy: XmlObject = {};
+	for (const [key, value] of Object.entries(paragraph)) {
+		if (key.startsWith('@_') || key === '#text') setOwnXmlProperty(copy, key, value);
+	}
+	const consumed = new Map<string, number>();
+	assignOrderedXmlChildren(
+		copy,
+		order.map((tag) => {
+			const index = consumed.get(tag) ?? 0;
+			consumed.set(tag, index + 1);
+			return { tag, node: ensureItems(paragraph[tag])[index] };
+		}),
+	);
+	return copy;
+}
+
+/**
+ * A parsed part, or a piece of one, to serialize: every paragraph that still is the one the parser
+ * made keeps its line breaks and fields between its runs. Only for one build: the marked keys hide
+ * runs from everything that reads `a:r`. What has nothing to order is returned as it is.
+ */
+export function withAuthoredParagraphOrder<T>(value: T): T {
+	if (Array.isArray(value)) {
+		const items = value.map((item) => withAuthoredParagraphOrder(item) as unknown);
+		return items.some((item, index) => item !== value[index]) ? (items as T) : value;
+	}
+	if (!isXmlObject(value)) return value;
+	const order = childOrder.get(value);
+	if (order) {
+		// One that was changed since has another content than the order tells of.
+		const isUnchanged = tagSequenceSignature(order) === parsedParagraphSignature(value);
+		return isUnchanged ? (orderedParagraph(value, order) as T) : value;
+	}
+	let copy: XmlObject | undefined;
+	for (const [key, child] of Object.entries(value)) {
+		const next = withAuthoredParagraphOrder(child);
+		if (next === child) continue;
+		copy ??= { ...value };
+		setOwnXmlProperty(copy, key, next);
+	}
+	return (copy as T | undefined) ?? value;
 }
