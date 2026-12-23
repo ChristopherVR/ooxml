@@ -1,5 +1,6 @@
 // Editing existing conditional formats: replace, remove and reorder rules by priority.
 import { normalizeRange } from '../address';
+import { keptRules, renumberKept } from '../conditional-extensions';
 import type { ConditionalFormat, ConditionalRule, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
 import { sameRange } from './range-math';
@@ -24,11 +25,25 @@ export function rulesByPriority(sheet: Worksheet): ConditionalRule[] {
 		.map((e) => e.rule);
 }
 
-/** Renumbers the rules 1..n in the given order. */
-export function renumber(rules: readonly ConditionalRule[]): void {
-	rules.forEach((rule, i) => {
-		rule.priority = i + 1;
-	});
+/**
+ * Renumbers the rules 1..n in the given order. The rules kept as read are not in it: each stays
+ * where it was among those that are not `moved`, and takes a number too.
+ */
+export function renumber(
+	sheet: Worksheet,
+	rules: readonly ConditionalRule[],
+	moved: readonly ConditionalRule[] = [],
+): void {
+	const kept = [...new Set(keptRules(sheet).map(({ at }) => at))].sort((a, b) => a - b);
+	const next = new Map<number, number>();
+	let last = 0;
+	for (const rule of rules) {
+		if (!moved.includes(rule))
+			while (kept.length && kept[0]! < rule.priority) next.set(kept.shift()!, ++last);
+		rule.priority = ++last;
+	}
+	for (const at of kept) next.set(at, ++last);
+	if (next.size) renumberKept(sheet, (at) => next.get(at)!);
 }
 
 /**
@@ -59,7 +74,7 @@ export function replaceConditionalFormat(
 			)
 				detachFromPivot(next);
 			sheet.conditionalFormats[index] = next;
-			renumber(rulesByPriority(sheet));
+			renumber(sheet, rulesByPriority(sheet));
 		},
 		{ sheet: s, ranges: format.ranges },
 	);
@@ -75,7 +90,7 @@ export function removeConditionalFormat(ctx: EditContext, s: number, index: numb
 		[{ kind: 'parts', sheet: s, parts: ['conditionalFormats'] }],
 		() => {
 			sheet.conditionalFormats.splice(index, 1);
-			renumber(rulesByPriority(sheet));
+			renumber(sheet, rulesByPriority(sheet));
 		},
 		{ sheet: s, ranges: format.ranges },
 	);
@@ -110,7 +125,7 @@ export function setConditionalRulePriority(
 			if (!target) return;
 			live.splice(live.indexOf(target), 1);
 			live.splice(to, 0, target);
-			renumber(live);
+			renumber(sheet, live, [target]);
 		},
 		{ sheet: s, ranges: format.ranges },
 	);

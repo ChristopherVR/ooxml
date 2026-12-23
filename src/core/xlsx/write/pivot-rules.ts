@@ -2,9 +2,10 @@
 // priority, and an edit can renumber every rule of the sheet, so a rule keeps the number the file's
 // report knows it by (`ConditionalRule.pivot`), and the report is given the new numbers with it.
 import { NS, children, elements, first, parseXml, type XmlElement } from '../../xml/index';
+import { keptRules } from '../conditional-extensions';
 import { isX14IconRule } from '../conditional-icons';
 import type { ConditionalFormat, ConditionalRule, Worksheet } from '../model';
-import { descendants, numAttr } from '../read/xml-util';
+import { numAttr } from '../read/xml-util';
 
 export interface WrittenRules {
 	/** The formats to write: each holds rules of reports only (`pivot` set) or none. */
@@ -15,19 +16,12 @@ export interface WrittenRules {
 	links: ReadonlyMap<number | string, number>;
 }
 
-/** The `x14` rules that stay in the extension as read. */
-const keptRules = (sheet: Worksheet): { at: number; id: string }[] =>
-	(sheet.preserved.get('extLst') ?? [])
-		.filter((xml) => xml.includes('conditionalFormattings'))
-		.flatMap((xml) => descendants(parseXml(xml).documentElement, 'cfRule', NS.x14))
-		.map((rule) => ({ at: numAttr(rule, 'priority') ?? 0, id: rule.getAttribute('id') ?? '' }))
-		.filter(({ at }) => at > 0);
-
 /** The rules of `sheet` as they are saved. The rules of the model are never changed here. */
 export function writtenRules(sheet: Worksheet): WrittenRules {
 	const { conditionalFormats: formats } = sheet;
 	if (
 		!sheet.carriedPivots?.length &&
+		!sheet.keptRules &&
 		!formats.some(({ rules }) => rules.some((rule) => rule.pivot !== undefined))
 	)
 		return { formats, kept: new Map(), links: new Map() };
@@ -40,15 +34,16 @@ export function writtenRules(sheet: Worksheet): WrittenRules {
 	// either, so every rule gets its own number and the order stays.
 	const clash = new Set(order.map(({ at }) => at)).size < order.length;
 	const numbers = new Map<ConditionalRule, number>();
-	const kept = new Map<number, number>();
+	const moved = new Map<number, number>();
 	let last = 0;
 	for (const { at, rule } of order) {
 		last = clash ? Math.max(last + 1, at) : at;
 		if (rule) numbers.set(rule, last);
-		else kept.set(at, last);
+		else moved.set(at, last);
 	}
+	const kept = new Map(extension.map(({ read, at }) => [read, moved.get(at)!]));
 	const links = new Map<number | string, number>(kept);
-	for (const { at, id } of extension) if (id) links.set(id, kept.get(at)!);
+	for (const { read, id } of extension) if (id) links.set(id, kept.get(read)!);
 	// A room can bring the rules to a workbook that does not have the report.
 	const reports = sheet.partName !== undefined || !!sheet.pivotTables?.length;
 	const written = formats.flatMap(({ ranges, rules }) => {

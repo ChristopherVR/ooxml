@@ -10,6 +10,38 @@ import { el, escapeText, inlineFragment } from './write/xml-out';
 
 const URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
 
+/** A rule of the extension that stays there as read: `read` is its priority there, `at` now. */
+interface KeptRule {
+	read: number;
+	at: number;
+	id: string;
+}
+
+const keptPriority = (sheet: Worksheet, read: number): number => sheet.keptRules?.[read] ?? read;
+
+/** The `x14` rules that stay in the extension as read. */
+export const keptRules = (sheet: Worksheet): KeptRule[] =>
+	(sheet.preserved.get('extLst') ?? [])
+		.filter((xml) => xml.includes('conditionalFormattings'))
+		.flatMap((xml) => descendants(parseXml(xml).documentElement, 'cfRule', NS.x14))
+		.map((rule) => {
+			const read = numAttr(rule, 'priority') ?? 0;
+			return { read, at: keptPriority(sheet, read), id: rule.getAttribute('id') ?? '' };
+		})
+		.filter(({ read }) => read > 0);
+
+const keptNow = <T extends ConditionalRule>(sheet: Worksheet, rule: T): T => ({
+	...rule,
+	priority: keptPriority(sheet, rule.priority),
+});
+
+/** Gives the rules kept as read new priorities, when an edit renumbers those of the model. */
+export function renumberKept(sheet: Worksheet, next: (at: number) => number): void {
+	const kept = keptRules(sheet);
+	if (kept.length)
+		sheet.keptRules = Object.fromEntries(kept.map(({ read, at }) => [read, next(at)]));
+}
+
 /** Project preserved standalone formulas for print evaluation against the base rules. */
 export function extendedConditionalFormulas(sheet: Worksheet): ConditionalFormat[] {
 	const formats: ConditionalFormat[] = [];
@@ -21,7 +53,8 @@ export function extendedConditionalFormulas(sheet: Worksheet): ConditionalFormat
 			if (!ranges.length) continue;
 			const rules = children(group, 'cfRule', NS.x14)
 				.map(readExtendedConditionalFormula)
-				.filter((rule) => rule !== undefined);
+				.filter((rule) => rule !== undefined)
+				.map((rule) => keptNow(sheet, rule));
 			if (rules.length) formats.push({ ranges, rules });
 		}
 	}
@@ -118,7 +151,11 @@ function readIconRule(node: XmlElement): IconRule | undefined {
 const NO_FORMATS: readonly ConditionalFormat[] = [];
 const pivotFormats = new WeakMap<
 	Worksheet,
-	{ xml: readonly string[]; formats: readonly ConditionalFormat[] }
+	{
+		xml: readonly string[];
+		numbers: Worksheet['keptRules'];
+		formats: readonly ConditionalFormat[];
+	}
 >();
 
 /**
@@ -131,7 +168,11 @@ function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 	);
 	if (!xml.length) return NO_FORMATS;
 	const known = pivotFormats.get(sheet);
-	if (known?.xml.length === xml.length && xml.every((text, i) => text === known.xml[i]))
+	if (
+		known?.xml.length === xml.length &&
+		known.numbers === sheet.keptRules &&
+		xml.every((text, i) => text === known.xml[i])
+	)
 		return known.formats;
 	const formats: ConditionalFormat[] = [];
 	for (const text of xml)
@@ -142,12 +183,14 @@ function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 		)) {
 			if (!boolAttr(group, 'pivot')) continue;
 			const ranges = parseSqref(first(group, 'sqref', NS.xm)?.textContent ?? undefined);
-			const rules = children(group, 'cfRule', NS.x14).flatMap((node) =>
-				node.getAttribute('type') === 'iconSet' ? (readIconRule(node) ?? []) : [],
-			);
+			const rules = children(group, 'cfRule', NS.x14)
+				.flatMap((node) =>
+					node.getAttribute('type') === 'iconSet' ? (readIconRule(node) ?? []) : [],
+				)
+				.map((rule) => keptNow(sheet, rule));
 			if (ranges.length && rules.length) formats.push({ ranges, rules });
 		}
-	pivotFormats.set(sheet, { xml, formats });
+	pivotFormats.set(sheet, { xml, numbers: sheet.keptRules, formats });
 	return formats;
 }
 

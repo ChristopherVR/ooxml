@@ -228,11 +228,14 @@ export function captureScope(workbook: Workbook, scope: EditScope, before?: Snap
 		return { kind: 'rowInfo', sheet: scope.sheet, rows: captureRowInfo(sheet, scope.rows) };
 	if (scope.kind === 'parts') {
 		const data: Record<string, unknown> = {};
-		for (const part of scope.parts) if (sheet[part] !== undefined) data[part] = sheet[part];
+		const parts = [...scope.parts];
+		// An edit of the rules can renumber those kept as read with them.
+		if (parts.includes('conditionalFormats')) parts.push('keptRules');
+		for (const part of parts) if (sheet[part] !== undefined) data[part] = sheet[part];
 		return {
 			kind: 'parts',
 			sheet: scope.sheet,
-			parts: [...scope.parts],
+			parts,
 			data: structuredClone(data) as Partial<Worksheet>,
 		};
 	}

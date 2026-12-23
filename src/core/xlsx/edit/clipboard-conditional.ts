@@ -139,5 +139,5 @@ export function pasteConditionalFormats(
 	const original = rulesByPriority(sheet);
 	const added = rulesByPriority({ ...sheet, conditionalFormats: copied });
 	sheet.conditionalFormats.push(...copied);
-	renumber([...added, ...original]);
+	renumber(sheet, [...added, ...original], added);
 }

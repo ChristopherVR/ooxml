@@ -1,5 +1,6 @@
 import type { CellRange } from '../address';
 import { putCell } from '../cells';
+import { renumberKept } from '../conditional-extensions';
 import { hasFilterCriteria } from '../filter-menu';
 import { clearFilteredRows } from '../filter-rows';
 import type { ConditionalFormat, DrawingAnchor, Table, Worksheet } from '../model';
@@ -86,6 +87,8 @@ export function shiftSheetContent(
 	// A rule with several ranges, or one cut by the band's edge, is rebased per range: it splits
 	// into rules when its ranges no longer share a formula (`band-rule-anchors`).
 	const bumps: { above: number; by: number }[] = [];
+	const bumped = (at: number) =>
+		bumps.reduce((now, { above, by }) => (now > above ? now + by : now), at);
 	const splitCopies = new Set<ConditionalFormat>();
 	sheet.conditionalFormats = sheet.conditionalFormats
 		.flatMap((cf) => {
@@ -101,9 +104,8 @@ export function shiftSheetContent(
 		})
 		.filter((cf) => cf.ranges.length > 0);
 	for (const cf of sheet.conditionalFormats)
-		if (!splitCopies.has(cf))
-			for (const rule of cf.rules)
-				for (const { above, by } of bumps) if (rule.priority > above) rule.priority += by;
+		if (!splitCopies.has(cf)) for (const rule of cf.rules) rule.priority = bumped(rule.priority);
+	if (bumps.length) renumberKept(sheet, bumped);
 	sheet.dataValidations = sheet.dataValidations
 		.flatMap((dv) =>
 			band && needsPerRange(dv.ranges, shift, band)

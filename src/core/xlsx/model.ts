@@ -1224,6 +1224,11 @@ export interface Worksheet {
 	odsReports?: import('./model-pivots').OpenDocumentReport[];
 	/** Source PivotTables whose cached outputs are visible but not editable. */
 	carriedPivots?: { part: string; location: CellRange; pageRows: number }[];
+	/**
+	 * The priorities of the `x14` rules kept as read, by the ones in their XML: an edit that numbers
+	 * the rules of the sheet anew moves these with them. Unset until there was one.
+	 */
+	keptRules?: Readonly<Record<number, number>>;
 	/** What-if data tables (`{=TABLE()}`); their result cells hold plain values. */
 	dataTables?: import('./model-whatif').DataTable[];
 	/** Error Checking rules the user turned off for ranges (ignoredErrors). */

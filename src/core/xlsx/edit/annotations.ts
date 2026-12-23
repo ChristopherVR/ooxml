@@ -1,5 +1,6 @@
 import { type CellAddress, type CellRange, normalizeRange, rangesIntersect } from '../address';
 import { getCell } from '../cells';
+import { renumberKept } from '../conditional-extensions';
 import type {
 	Comment,
 	CommentMention,
@@ -185,6 +186,7 @@ export function addConditionalFormat(ctx: EditContext, s: number, format: Condit
 			const count = format.rules.length;
 			for (const cf of sheet.conditionalFormats)
 				for (const rule of cf.rules) rule.priority += count;
+			renumberKept(sheet, (at) => at + count);
 			const added = structuredClone(format);
 			added.ranges = added.ranges.map(normalizeRange);
 			added.rules.forEach((rule, i) => {
@@ -208,7 +210,7 @@ export function clearConditionalFormats(ctx: EditContext, s: number, range?: Cel
 		() => {
 			if (r) removeConditionalArea(sheet, r);
 			else sheet.conditionalFormats = [];
-			renumber(rulesByPriority(sheet));
+			renumber(sheet, rulesByPriority(sheet));
 		},
 		{ sheet: s, ...(r ? { ranges: [r] } : {}) },
 	);

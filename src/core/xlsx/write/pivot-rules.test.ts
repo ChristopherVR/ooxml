@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseRange } from '../address';
+import { shownConditionalFormats } from '../conditional-extensions';
 import { createEditSession } from '../edit/session';
 import type { ConditionalFormat, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
@@ -245,6 +246,55 @@ describe('the conditional formatting rules of a PivotTable on save', () => {
 			x14Links: `<x14:conditionalFormat id="${BAR}"/>`,
 		});
 		expect((await saved(byId)).report).toMatch(/<x14:conditionalFormat [^>]*id="\{1111/);
+	});
+
+	it('keeps the order around a rule of the extension through edits and undo', async () => {
+		const icons = `<x14:conditionalFormatting pivot="1"><x14:cfRule type="iconSet" priority="2" id="${BAR}"><x14:iconSet iconSet="3Stars"><x14:cfvo type="percent"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>67</xm:f></x14:cfvo></x14:iconSet></x14:cfRule><xm:sqref>D3:D4</xm:sqref></x14:conditionalFormatting>`;
+		const workbook = await workbookWith({
+			rules: `<conditionalFormatting pivot="1" sqref="B3:C4">${above(1, 10)}</conditionalFormatting><conditionalFormatting sqref="B8:C9">${above(3, 30)}</conditionalFormatting>`,
+			extension: icons,
+			links: link(1),
+			x14Links: `<x14:conditionalFormat priority="2" id="${BAR}"/>`,
+		});
+		const sheet = workbook.sheets[0]!;
+		const session = createEditSession(workbook, { recalc: false });
+		// The rules in the order they are evaluated, the icons of the report among them.
+		const order = () =>
+			shownConditionalFormats(sheet)
+				.flatMap(({ rules }) => rules)
+				.sort((a, b) => a.priority - b.priority)
+				.map((rule) => ('formulas' in rule ? rule.formulas[0] : rule.type));
+		expect(order()).toEqual(['10', 'iconSet', '30']);
+		session.addConditionalFormat(0, plain('5'));
+		session.addConditionalFormat(0, plain('6'));
+		expect(order()).toEqual(['6', '5', '10', 'iconSet', '30']);
+		const file = await saved(workbook);
+		expect(file.links).toEqual([3]);
+		expect(file.x14Links).toEqual([4]);
+		expect(file.sheet).toMatch(/<x14:cfRule [^>]*priority="4"/);
+
+		// The rule moved to the top does not take the icons with it.
+		session.setConditionalRulePriority(0, 1, 0, 1);
+		expect(order()).toEqual(['30', '6', '5', '10', 'iconSet']);
+		session.removeConditionalFormat(0, 2);
+		expect(order()).toEqual(['30', '6', '10', 'iconSet']);
+		for (let i = 0; i < 4; i++) session.undo();
+		expect(order()).toEqual(['10', 'iconSet', '30']);
+		expect(sheet.keptRules).toBeUndefined();
+		expect((await saved(workbook)).x14Links).toEqual([2]);
+	});
+
+	it('numbers a rule kept as read on a sheet without a report', async () => {
+		const workbook = createWorkbook({ sheets: ['Sheet1', 'Other'] });
+		const sheet = workbook.sheets[0]!;
+		sheet.preserved.set('extLst', [
+			`<extLst><ext xmlns:x14="${X14}" uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}"><x14:conditionalFormattings xmlns:xm="${XM}"><x14:conditionalFormatting><x14:cfRule type="expression" priority="1" id="${BAR}"><xm:f>Other!A1&gt;0</xm:f></x14:cfRule><xm:sqref>A1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>`,
+		]);
+		createEditSession(workbook, { recalc: false }).addConditionalFormat(0, plain('5'));
+		const zip = await JSZip.loadAsync(await saveXlsx(workbook));
+		const xml = await zip.file(SHEET)!.async('string');
+		expect(xml).toMatch(/<cfRule type="cellIs"[^>]* priority="1"/);
+		expect(xml).toMatch(/<x14:cfRule [^>]*priority="2"/);
 	});
 
 	it('writes ordinary rules on a sheet that has no report', async () => {
