@@ -26,6 +26,7 @@
 		"package/ooxml-core/docx/pdf-export": 1084416,
 		"package/ooxml-core/docx/pdf-import": 430080,
 		"package/ooxml-core/docx/picture-look-edit": 20480,
+		"package/ooxml-core/docx/shared-lists": 11264,
 		"package/ooxml-core/docx/ui": 398336,
 		"package/ooxml-core/drawingml": 98304,
 		"package/ooxml-core/drawingml/picture-look": 13312,
