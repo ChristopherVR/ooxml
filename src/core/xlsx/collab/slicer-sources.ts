@@ -12,7 +12,7 @@ import type {
 	Workbook,
 	Worksheet,
 } from '../model';
-import { slicerPivotTargets } from '../slicer/targets';
+import { numberColumns, slicerPivotTargets } from '../slicer/targets';
 import type { PartIds } from './keyed';
 import {
 	isSharedFrame,
@@ -144,8 +144,7 @@ export class SlicerSources {
 				// Another edit of the table won over the one that numbered its columns for this slicer.
 				const column = table.columns.find((entry) => entry.name === cache.field);
 				if (!column || column.sourceId !== undefined) return undefined;
-				let next = Math.max(0, ...table.columns.map((entry) => entry.sourceId ?? 0)) + 1;
-				for (const entry of table.columns) entry.sourceId ??= next++;
+				numberColumns(table);
 				return { table, column: column.sourceId! };
 			}
 			return { table, column: cache.column! };

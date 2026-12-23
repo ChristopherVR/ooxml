@@ -14,6 +14,7 @@ import { applyTableFilter } from '../slicer/table-filter';
 import { updateActiveView } from './named-views';
 import { type EditContext, sheetAt } from './context';
 import { cloneBook, markDirty, removeSlicers } from '../slicer/book';
+import { numberColumns } from '../slicer/targets';
 import { writePivot } from './pivots';
 import { ensureSlicerCacheId, pivotCacheSheets } from './pivot-cache-group';
 
@@ -260,10 +261,7 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 			if (table) {
 				// A column without an id (one inserted into the table) takes the
 				// next number above the ids in use, not its position, which another column may hold.
-				if (table.columns.some((column) => column.sourceId === undefined)) {
-					let next = Math.max(0, ...table.columns.map((column) => column.sourceId ?? 0)) + 1;
-					for (const column of table.columns) column.sourceId ??= next++;
-				}
+				numberColumns(table);
 				source = {
 					kind: 'table',
 					tableId: table.id,

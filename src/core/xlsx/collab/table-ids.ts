@@ -9,8 +9,9 @@
 //   `tables:<entry key>`, `pivots:<entry key>` -> { <field>: [in the entry, shown] }
 // A note counts while the entry has the value it is about.
 import { formatAddress } from '../address';
-import type { PivotTable, Table, Workbook, Worksheet } from '../model';
+import type { PivotTable, Table, TableColumn, Workbook, Worksheet } from '../model';
 import { markDirty } from '../slicer/book';
+import { numberColumns } from '../slicer/targets';
 import { type PartIds, push } from './keyed';
 import { numbering, numberName } from './numbering';
 import { isRecord, setIfChanged, type SharedWorkbook } from './schema';
@@ -242,11 +243,31 @@ export const tablesInFormulas = ({ sheets }: Workbook): string =>
 	);
 
 /**
+ * The column of `next` that the column `id` of `table` is: the one with its name, or the one in its
+ * place when another column still is where it was.
+ */
+function columnIn(table: Table, next: Table, id: number): TableColumn | undefined {
+	const at = table.columns.findIndex(({ sourceId }) => sourceId === id);
+	const { name } = table.columns[at] ?? {};
+	return (
+		next.columns.find((column) => column.name === name) ??
+		(next.columns.some((column, i) => column.name === table.columns[i]?.name)
+			? next.columns[at]
+			: undefined)
+	);
+}
+
+/**
  * The table of the room that each of `gone` became: one entry replaces a table of the file that was
  * changed since. A table that was renamed keeps its id, one that got another id keeps its name, and
- * another table can have taken either by now, so the table with the most in common is the one.
+ * another table can have taken either by now, so the table with the most in common is the one, of
+ * those that `fits` allows.
  */
-function successorsOf(gone: readonly Table[], fresh: readonly Table[]): Map<Table, Table> {
+function successorsOf(
+	gone: readonly Table[],
+	fresh: readonly Table[],
+	fits: (table: Table, next: Table) => boolean,
+): Map<Table, Table> {
 	const traits = (table: Table): string[] => {
 		const { id, displayName } = asShared(table, pick(table, IDENTITY));
 		return [
@@ -264,7 +285,7 @@ function successorsOf(gone: readonly Table[], fresh: readonly Table[]): Map<Tabl
 		const near = new Set(index.flatMap((map, n) => map.get(own[n]!) ?? []));
 		return [...near].flatMap((next) => {
 			const [name, id, start, header] = known.get(next)!.map((trait, n) => trait === own[n]);
-			if (!name && !id && !(start && header)) return [];
+			if ((!name && !id && !(start && header)) || !fits(table, next)) return [];
 			const likeness = [name, id, start, header].filter(Boolean).length;
 			return [{ table, next, rank: likeness * 4 + Number(name) * 2 + Number(id) }];
 		});
@@ -288,7 +309,7 @@ export function holdTables(
 	workbook: Workbook,
 	idsOf: (sheet: Worksheet) => PartIds | undefined,
 ): () => void {
-	type Filtering = { tableId?: number };
+	type Filtering = { tableId?: number; column?: number };
 	const { slicers: book, sheets } = workbook;
 	const held: { ref: Filtering; sheet: Worksheet; table: Table; key: string | undefined }[] = [];
 	const hold = (ref: Filtering, sheet: Worksheet | undefined, table: Table | undefined): void => {
@@ -313,6 +334,11 @@ export function holdTables(
 				);
 	if (!held.length) return () => undefined;
 	const before = new Map(held.map(({ sheet }) => [sheet, [...sheet.tables]]));
+	/** A table without the column of a slicer is not the one it filtered. */
+	const fits = (table: Table, next: Table): boolean => {
+		const columns = held.flatMap(({ ref, table: of }) => (of === table ? (ref.column ?? []) : []));
+		return !columns.length || columns.some((id) => columnIn(table, next, id));
+	};
 	return () => {
 		const tables = workbook.sheets.flatMap((sheet) => sheet.tables);
 		const now = new Set<object | undefined>(tables);
@@ -322,27 +348,36 @@ export function holdTables(
 				...successorsOf(
 					old.filter((table) => !now.has(table) && !idsOf(sheet)?.byItem.has(table)),
 					sheet.tables.filter((table) => !old.includes(table)),
+					fits,
 				),
 			]),
 		);
-		const moved = new Map<Filtering, number>();
+		const moved = new Map<Filtering, Required<Filtering>>();
 		for (const { ref, sheet, table, key } of held) {
 			const next = (key === undefined ? table : idsOf(sheet)?.byKey.get(key)) as Table | undefined;
-			const found = now.has(next) ? next : key === undefined ? became.get(table) : undefined;
+			let found = now.has(next) ? next : undefined;
+			let { column = 0 } = ref;
+			if (!found && key === undefined && (found = became.get(table)) && column) {
+				const at = columnIn(table, found, column);
+				if (at) numberColumns(found);
+				else found = undefined;
+				column = at?.sourceId ?? column;
+			}
 			// No table has id 0, so what filtered a table that is gone never filters another one.
-			const id = found?.id ?? (taken.has(ref.tableId!) ? 0 : ref.tableId!);
-			if (id !== ref.tableId) moved.set(ref, id);
+			const tableId = found?.id ?? (taken.has(ref.tableId!) ? 0 : ref.tableId!);
+			if (tableId !== ref.tableId || column !== (ref.column ?? 0))
+				moved.set(ref, { tableId, column });
 		}
 		for (const { ref, sheet } of held) {
-			const id = moved.get(ref);
-			if (id === undefined || 'kind' in ref) continue;
-			ref.tableId = id;
+			const to = moved.get(ref);
+			if (!to || 'kind' in ref) continue;
+			ref.tableId = to.tableId;
 			if (sheet.namedSheetViews) sheet.namedViewsChanged = true;
 		}
 		const next = book?.caches.map(({ source }) => moved.get(source as Filtering));
-		if (workbook.slicers !== book || !next?.some((id) => id !== undefined)) return;
+		if (workbook.slicers !== book || !next?.some(Boolean)) return;
 		markDirty(workbook);
 		for (const [i, { source }] of workbook.slicers!.caches.entries())
-			if (source.kind === 'table') source.tableId = next[i] ?? source.tableId;
+			if (source.kind === 'table') Object.assign(source, next[i]);
 	};
 }

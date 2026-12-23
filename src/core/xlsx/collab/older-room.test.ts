@@ -388,6 +388,32 @@ describe('a room of an older build', () => {
 		expect(saved.slicers!.caches[0]!.source).toEqual(a.edit.workbook.slicers!.caches[0]!.source);
 	});
 
+	it.each<[string, readonly string[], number | undefined]>([
+		['moved', ['Amount', 'Category'], 2],
+		['renamed in its place', ['Kind', 'Amount'], 1],
+		['gone', ['Town', 'People'], undefined],
+	])('looks for the column of a slicer in a table whose column was %s', async (_name, to, id) => {
+		const old = olderRoom(await file(), ['slicers']);
+		const { parts, sheets } = sharedWorkbook(old.doc);
+		const [key, entry] = [...parts.tables].find(([at]) => sheets.has(at.split('/')[0]!))!;
+		const { i, d } = entry as { i: number; d: { columns: object[] } };
+		old.doc.transact(() => {
+			parts.tables.delete(key);
+			parts.tables.set(`${key.split('/')[0]}/other`, {
+				i,
+				d: { ...d, columns: to.map((name, n) => ({ name, sourceId: n + 1 })) },
+			});
+			const cells = (sheets.get(key.split('/')[0]!) as Y.Map<Y.Map<unknown>>).get('cells')!;
+			to.forEach((name, n) => cells.set('AB'[n] + '1', { v: name, t: 's' }));
+		});
+		const a = peer(await file((edit) => insertSlicer(edit)), old, 1);
+		const { sheets: [data] = [], slicers: book } = a.edit.workbook;
+		const source = book?.caches[0]?.source as { tableId: number; column: number } | undefined;
+		const table = data!.tables.find((item) => item.id === source?.tableId);
+		expect(table && source!.column).toBe(id);
+		expect(a.errors).toEqual([]);
+	});
+
 	it('keeps the slicer of a table the room does not have yet beside one of its name', async () => {
 		const old = olderRoom(await file(), ['parts', 'slicers']);
 		const mine = await file((edit) => {

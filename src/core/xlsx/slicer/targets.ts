@@ -1,11 +1,17 @@
 // Kept free of the pivot engine: the collaboration entry loads this module.
-import type { PivotTable, SlicerCache, TimelineCache, Workbook, Worksheet } from '../model';
+import type { PivotTable, SlicerCache, Table, TimelineCache, Workbook, Worksheet } from '../model';
 
 /** One PivotTable a slicer filters, resolved from its `tabId` and name. */
 export interface SlicerPivotTarget {
 	sheet: Worksheet;
 	sheetIndex: number;
 	pivot: PivotTable;
+}
+
+/** Gives each column without an id (one inserted into the table, say) the next number not in use. */
+export function numberColumns({ columns }: Table): void {
+	let next = Math.max(0, ...columns.map(({ sourceId }) => sourceId ?? 0)) + 1;
+	for (const column of columns) column.sourceId ??= next++;
 }
 
 /** Finds the PivotTable a slicer or timeline cache names by sheet id (`tabId`) and name. */
