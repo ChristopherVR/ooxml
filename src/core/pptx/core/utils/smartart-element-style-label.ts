@@ -8,11 +8,13 @@
  * @module smartart-element-style-label
  */
 
-import type { LayoutRect } from '../../../diagram/layout/smartart-layout-types';
+import type { RenderedNodeIdentity } from '../../../diagram/layout/smartart-layout-types';
 import type { PptxElement } from '../types';
 
+type LabelFrame = NonNullable<RenderedNodeIdentity['textFrame']>;
+
 const styleLabels = new WeakMap<PptxElement, string>();
-const textFrames = new WeakMap<PptxElement, LayoutRect>();
+const textFrames = new WeakMap<PptxElement, LabelFrame>();
 
 /** Record `label` as the style label `element` was laid out with. */
 export function tagSmartArtElementStyleLabel(
@@ -31,11 +33,11 @@ export function smartArtElementStyleLabel(element: PptxElement): string | undefi
 }
 
 /** Record the box `element`'s label was laid out in, on the slide, when it is not the shape's. */
-export function tagSmartArtElementTextFrame(element: PptxElement, frame: LayoutRect): void {
+export function tagSmartArtElementTextFrame(element: PptxElement, frame: LabelFrame): void {
 	textFrames.set(element, frame);
 }
 
 /** The label's own box recorded for `element`, if any. */
-export function smartArtElementTextFrame(element: PptxElement): LayoutRect | undefined {
+export function smartArtElementTextFrame(element: PptxElement): LabelFrame | undefined {
 	return textFrames.get(element);
 }

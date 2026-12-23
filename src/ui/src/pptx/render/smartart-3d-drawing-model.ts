@@ -22,6 +22,7 @@
  *
  * @module render/smartart-3d-drawing-model
  */
+import { drawingShapeTextFrame } from 'ooxml-core/diagram';
 import type { PptxSmartArtData, PptxSmartArtDrawingShape } from 'ooxml-core/pptx';
 
 import { decorateSmartArt3DMesh, resolveSmartArt3DSceneSetup } from './smartart-3d-drawing-solid';
@@ -125,14 +126,18 @@ function buildTextBlock(
 	) {
 		return undefined;
 	}
-	const center = applyShapeTransform(
-		{ x: rendered.textX, y: rendered.textY },
-		rendered.cx,
-		rendered.cy,
-		shape.rotation,
-		shape.flipHorizontal,
-		shape.flipVertical,
-	);
+	const placed = { x: rendered.textX, y: rendered.textY };
+	// A text frame of its own is on the canvas already, outside the shape's turn.
+	const center = drawingShapeTextFrame(shape).authored
+		? placed
+		: applyShapeTransform(
+				placed,
+				rendered.cx,
+				rendered.cy,
+				shape.rotation,
+				shape.flipHorizontal,
+				shape.flipVertical,
+			);
 	return {
 		lines: rendered.textLines.map((line) => ({ text: line.text, dy: -(line.y - rendered.textY) })),
 		x: worldX(center.x),

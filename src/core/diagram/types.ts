@@ -272,6 +272,8 @@ export interface DiagramDrawingShape {
 	body?: DrawingRichTextBody;
 	/** `dsp:txXfrm`: the independent text rectangle. */
 	textFrame?: DiagramFrame;
+	/** `dsp:txXfrm/@rot` in degrees: the label's turn relative to the shape's `rotation`. */
+	textRotation?: number;
 	/** The shape carries `a:scene3d` or `a:sp3d`; not modelled, kept only in the source part. */
 	has3d: boolean;
 	/**

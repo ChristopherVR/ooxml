@@ -62,8 +62,11 @@ export interface RenderedNodeIdentity {
 	contextNodeId?: string | undefined;
 	textAlign?: 'l' | 'ctr' | 'r' | undefined;
 	textVerticalAnchor?: 't' | 'ctr' | 'b' | undefined;
-	/** Where the label is laid out when that is not the shape itself (`dsp:txXfrm`), upright. */
-	textFrame?: LayoutRect | undefined;
+	/**
+	 * Where the label is laid out when that is not the shape itself (`dsp:txXfrm`), and its turn on
+	 * the canvas about its own centre (absent: upright).
+	 */
+	textFrame?: (LayoutRect & { rotation?: number | undefined }) | undefined;
 	/** Resolved insets and paragraph spacing for a label that includes folded children. */
 	foldedTextLayout?:
 		| {
@@ -156,6 +159,8 @@ export interface RenderedRectNode extends RenderedNodeTextStyle, RenderedNodeIde
 	height: number;
 	rx: number;
 	fill: string;
+	/** Opacity of the fill alone (0..1), from the style label's `a:alpha`; absent when opaque. */
+	fillOpacity?: number | undefined;
 	stroke: string;
 	strokeWidth: number;
 	opacity: number;

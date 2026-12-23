@@ -83,11 +83,12 @@ function convertDrawingShapes(
 	const strokeScale = quickStyleStrokeScale(quickStyle);
 
 	return drawingShapes.map((ds, index) => {
-		const fill =
-			ds.fillColor ??
-			(colorTransformFills && colorTransformFills.length > 0
-				? at(colorTransformFills, index % colorTransformFills.length)
-				: at(DEFAULT_ACCENT_COLORS, index % DEFAULT_ACCENT_COLORS.length));
+		const fill = ds.fillNone
+			? 'none'
+			: (ds.fillColor ??
+				(colorTransformFills && colorTransformFills.length > 0
+					? at(colorTransformFills, index % colorTransformFills.length)
+					: at(DEFAULT_ACCENT_COLORS, index % DEFAULT_ACCENT_COLORS.length)));
 
 		return makeShapeElement(
 			nextId('sa-draw'),

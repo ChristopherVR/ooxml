@@ -6,37 +6,14 @@
  * `move-with-merge.ts` does it for the nodes that name their shape through `moveWith`; this covers
  * the nodes that do not, and gives both the text box.
  */
-import type { RenderedRectNode } from '../layout/smartart-layout-types';
 import type { RenderedEngineNode } from './engine-fonts';
-import type { EngineNode } from './engine-node';
+import { labelFrame } from './label-frame';
 import { sourceIdsOf } from './move-with-merge';
-
-const PX_PER_PT = 96 / 72;
 
 /** Every point `entry` shows text for, folded ones included. */
 const idsOf = (entry: RenderedEngineNode): string[] => [
 	...new Set([...sourceIdsOf(entry.node), ...(entry.mergedIds ?? [])]),
 ];
-
-/** The box `node`'s words keep upright in: not its shape's when that is stood on its side. */
-function uprightFrame(node: EngineNode): RenderedRectNode['textFrame'] {
-	const { box } = node;
-	const quarter = (node.shape?.rot ?? 0) / 90;
-	if (!box || (node.alg.params.autoTxRot ?? 'upr') !== 'upr') return undefined;
-	if (!Number.isInteger(quarter) || Math.abs(quarter) % 2 !== 1) return undefined;
-	return frameOf(node);
-}
-
-function frameOf({ box }: EngineNode): RenderedRectNode['textFrame'] {
-	return (
-		box && {
-			x: box.x * PX_PER_PT,
-			y: box.y * PX_PER_PT,
-			width: box.w * PX_PER_PT,
-			height: box.h * PX_PER_PT,
-		}
-	);
-}
 
 /** Fold every undrawn text node into the drawn shape of the same item, and set the text boxes. */
 export function foldTextCarriers(collected: readonly RenderedEngineNode[]): RenderedEngineNode[] {
@@ -67,8 +44,7 @@ export function foldTextCarriers(collected: readonly RenderedEngineNode[]): Rend
 	}
 	const kept = collected.filter((entry) => !folded.has(entry));
 	for (const { node, rendered, textNode } of kept) {
-		if (rendered.rotation && textNode) continue;
-		const frame = textNode ? frameOf(textNode) : uprightFrame(node);
+		const frame = labelFrame(textNode ?? node, textNode !== undefined);
 		if (frame) rendered.textFrame = frame;
 		if (textNode) {
 			const { txAnchorVert } = textNode.alg.params;

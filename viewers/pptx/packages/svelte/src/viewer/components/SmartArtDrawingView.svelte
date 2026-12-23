@@ -111,6 +111,7 @@
 			{/if}
 			{#if shape.textLines.length > 0}
 				<text
+					transform={shape.textTransform}
 					x={shape.textX}
 					text-anchor="middle"
 					dominant-baseline="central"

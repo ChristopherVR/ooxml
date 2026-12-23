@@ -480,3 +480,24 @@ describe('styleShadowFilter', () => {
 		}
 	});
 });
+
+describe('a label with a turn of its own', () => {
+	const own = { textFrameX: 10, textFrameY: 20, textFrameWidth: 40, textFrameHeight: 20 };
+	const project = (over: Partial<PptxSmartArtDrawingShape>) =>
+		projectDrawingShapes(
+			ID,
+			[shape({ text: 'Side', rotation: 90, ...over })],
+			{ minX: 0, minY: 0, width: 100, height: 50 },
+			DEFAULT_PALETTE,
+			'flat',
+		)[0]!;
+
+	it('is turned about the centre of its text frame', () => {
+		expect(project({ ...own, textFrameRotation: 270 }).textTransform).toBe('rotate(270 30 30)');
+	});
+
+	it('stays upright without one', () => {
+		expect(project(own).textTransform).toBeUndefined();
+		expect(project({ textFrameRotation: 270 }).textTransform).toBeUndefined();
+	});
+});

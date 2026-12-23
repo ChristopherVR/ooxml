@@ -109,6 +109,8 @@ export interface DiagramShapeView {
 	textFrameY?: number | undefined;
 	textFrameWidth?: number | undefined;
 	textFrameHeight?: number | undefined;
+	/** The text frame's clockwise turn on the canvas in degrees, about its own centre; absent: upright. */
+	textFrameRotation?: number | undefined;
 	/**
 	 * The presentation style label (`presStyleLbl`: `node1`, `revTx`, `sibTrans2D1`, ...) of the
 	 * layout node a regenerated shape was laid out from, when the layout engine reports it;

@@ -17,6 +17,7 @@
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { FONT_TYPES } from './constraint-eval';
 import type { EngineNode } from './engine-node';
+import { labelCounterTurn } from './label-frame';
 import { layoutFontOf, sizingVariable } from './layout-font';
 import { presetAdjustments } from './shape-adjust';
 import type { NodeText, TextMetrics } from './text-measure';
@@ -116,7 +117,7 @@ export function nodeFontBounds(node: EngineNode): FontBoundsPt {
  */
 const textBoxCache = new WeakMap<
 	EngineNode,
-	{ w: number; h: number; box: { w: number; h: number } }
+	{ w: number; h: number; turn: number; box: { w: number; h: number } }
 >();
 
 export function nodeTextBox(node: EngineNode): { w: number; h: number } | undefined {
@@ -125,11 +126,11 @@ export function nodeTextBox(node: EngineNode): { w: number; h: number } | undefi
 		return undefined;
 	}
 	const cached = textBoxCache.get(node);
-	if (cached && cached.w === box.w && cached.h === box.h) {
+	if (cached && cached.w === box.w && cached.h === box.h && cached.turn === node.rotation) {
 		return cached.box;
 	}
 	const computed = textBoxAt(node, box.w, box.h);
-	textBoxCache.set(node, { w: box.w, h: box.h, box: computed });
+	textBoxCache.set(node, { w: box.w, h: box.h, turn: node.rotation, box: computed });
 	return computed;
 }
 
@@ -146,8 +147,8 @@ export function textBoxAt(node: EngineNode, boxW: number, boxH: number): { w: nu
 		: undefined;
 	const tw = rect ? Math.max(0, rect.r - rect.l) : w;
 	const th = rect ? Math.max(0, rect.b - rect.t) : h;
-	const upright = (node.alg.params.autoTxRot ?? 'upr') === 'upr';
-	return sideways && upright ? { w: th, h: tw } : { w: tw, h: th };
+	const counter = labelCounterTurn(rot + node.rotation, node.alg.params.autoTxRot);
+	return Math.abs(counter / 90) % 2 === 1 ? { w: th, h: tw } : { w: tw, h: th };
 }
 
 type MarginSide = 'lMarg' | 'rMarg' | 'tMarg' | 'bMarg';

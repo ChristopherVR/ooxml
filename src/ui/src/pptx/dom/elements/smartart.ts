@@ -316,6 +316,7 @@ function buildDrawingShapesSvg(
 				fontFamily: shape.fontFamily,
 				fontWeight: shape.fontWeight,
 				fontStyle: shape.fontStyle,
+				transform: shape.textTransform,
 			});
 		}
 		svg.appendChild(g);

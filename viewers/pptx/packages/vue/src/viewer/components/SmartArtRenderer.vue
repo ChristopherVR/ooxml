@@ -545,6 +545,7 @@ function onEditorKeydown(event: KeyboardEvent): void {
 					/>
 					<text
 						v-if="shape.textLines.length > 0"
+						:transform="shape.textTransform"
 						:x="shape.textX"
 						text-anchor="middle"
 						dominant-baseline="central"

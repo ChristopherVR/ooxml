@@ -1,4 +1,4 @@
-import type { DiagramDrawingShape } from 'ooxml-core/diagram';
+import { turnedAbout, type DiagramDrawingShape } from 'ooxml-core/diagram';
 import type { DrawingTextRun } from 'ooxml-core/drawingml';
 import { designTextWidthEm, wrapStyledRuns, getSubstituteFontFamily } from 'ooxml-core/text';
 import {
@@ -39,8 +39,12 @@ export function diagramTextElement(
 	report: SmartArtRenderReport,
 ): SVGElement {
 	const frame = shape.textFrame ?? shape.frame;
-	const ox = (frame.x - shape.frame.x) / 9525;
-	const oy = (frame.y - shape.frame.y) / 9525;
+	// The frame is on the canvas; this element is inside the shape's own turn.
+	const placed = shape.textFrame
+		? turnedAbout(frame, shape.frame, -(shape.rotation ?? 0))
+		: shape.frame;
+	const ox = (placed.x - shape.frame.x) / 9525;
+	const oy = (placed.y - shape.frame.y) / 9525;
 	const w = frame.width / 9525;
 	const h = frame.height / 9525;
 	const sourceParagraphs = shape.text?.paragraphs ?? [];
@@ -89,6 +93,8 @@ export function diagramTextElement(
 	const text = doc.createElementNS(NS, 'text');
 	text.setAttribute('x', String(ox + w / 2));
 	text.setAttribute('y', String(oy + h / 2));
+	if (shape.textFrame && shape.textRotation)
+		text.setAttribute('transform', `rotate(${shape.textRotation} ${ox + w / 2} ${oy + h / 2})`);
 	text.setAttribute('text-anchor', 'middle');
 	text.setAttribute('dominant-baseline', 'central');
 	text.setAttribute('font-size', String(size));

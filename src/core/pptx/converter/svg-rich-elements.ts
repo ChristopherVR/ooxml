@@ -239,7 +239,15 @@ function renderSmartArtShape(
 	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
 	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill, '#000000');
 	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color, metrics);
-	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${gradient ? `<defs>${gradient}</defs>` : ''}${body}${text}</g>`;
+	const defs = gradient ? `<defs>${gradient}</defs>` : '';
+	const frame = drawingShapeTextFrame(shape);
+	if (!transform || !frame.authored)
+		return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${defs}${body}${text}</g>`;
+	// A text frame of its own is on the canvas, outside the shape's turn, with its own.
+	const turn = shape.textFrameRotation
+		? ` transform="rotate(${shape.textFrameRotation} ${frame.x + frame.width / 2} ${frame.y + frame.height / 2})"`
+		: '';
+	return `<g data-smartart-shape="${esc(shape.id)}">${defs}<g${transform}>${body}</g>${turn ? `<g${turn}>${text}</g>` : text}</g>`;
 }
 
 function renderSmartArtLabel(

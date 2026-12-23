@@ -1,4 +1,4 @@
-import { connectionLabel } from '../../../../diagram/index';
+import { connectionLabel, labelTurn } from '../../../../diagram/index';
 import { XmlObject } from '../../types';
 import type {
 	PptxSmartArtConnection,
@@ -289,6 +289,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const textFrameY = drawingTextEmuAttribute(txOff, 'y', emuPerPx);
 		const textFrameWidth = drawingTextEmuAttribute(txExt, 'cx', emuPerPx);
 		const textFrameHeight = drawingTextEmuAttribute(txExt, 'cy', emuPerPx);
+		const labelRotation = Number.parseInt(String(txXfrm?.['@_rot'] ?? ''), 10) / 60000;
+		const textFrameRotation =
+			textFrameWidth === undefined
+				? undefined
+				: labelTurn(rotation, Number.isFinite(labelRotation) ? labelRotation : 0);
 		const paragraphs = txBody
 			? resolveSmartArtTextStyles(parseSmartArtTextParagraphs({ 'dgm:t': txBody }), (rPr) =>
 					this.extractTextRunStyle(rPr, undefined, undefined, false),
@@ -341,6 +346,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			textFrameY,
 			textFrameWidth,
 			textFrameHeight,
+			...(textFrameRotation !== undefined && { textFrameRotation }),
 			...customGeometry,
 			...shape3d,
 		};

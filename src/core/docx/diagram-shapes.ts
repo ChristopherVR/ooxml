@@ -5,6 +5,7 @@
 // page engine. Print Layout and the PDF export draw SmartArt through this, as they draw drawing
 // groups, so the diagram's labels are real text. The diagram parts are never changed by it.
 import { resolveDiagramDrawingStyles } from '../diagram/drawing-theme';
+import { labelTurn } from '../diagram/label-turn';
 import type { DiagramDrawing, DiagramDrawingShape } from '../diagram/types';
 import type { DrawingFill, DrawingLine } from '../drawingml/types';
 import { diagramTextBoxContent, richTextBodyOf } from './diagram-text';
@@ -71,6 +72,7 @@ function textChild(
 	if (!content) return undefined;
 	const frame = shape.textFrame ?? shape.frame;
 	const fontColor = shape.style?.font?.color;
+	const rotation = labelTurn(shape.rotation, shape.textRotation);
 	return {
 		xPx: px(frame.x),
 		yPx: px(frame.y),
@@ -80,6 +82,7 @@ function textChild(
 			preset: 'rect',
 			fill: { kind: 'none' },
 			line: NO_LINE,
+			...(rotation ? { rotation } : {}),
 			...(fontColor ? { fontColor } : {}),
 			editable: false,
 			textEditable: false,

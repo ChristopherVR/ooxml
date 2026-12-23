@@ -148,6 +148,8 @@ export interface RenderedShape {
 	 * `<tspan>` at `textX` / its own `y`.
 	 */
 	textLines: SvgTextLine[];
+	/** SVG transform of the label when it is turned on the canvas (`dsp:txXfrm`). */
+	textTransform?: string;
 	textX: number;
 	textY: number;
 	textWidth: number;
@@ -299,6 +301,9 @@ export function projectDrawingShapes(
 						lineHeightRatio,
 					})
 				: [],
+			...(frame.authored && shape.textFrameRotation
+				? { textTransform: `rotate(${shape.textFrameRotation} ${textCenterX} ${textCenterY})` }
+				: {}),
 			textX: textCenterX,
 			textY: textCenterY,
 			textWidth: frame.width,

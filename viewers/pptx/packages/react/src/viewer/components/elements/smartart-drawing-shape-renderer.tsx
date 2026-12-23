@@ -162,6 +162,7 @@ export function DrawingShapeRenderer({
 								x={shape.textX}
 								y={shape.textY}
 								lines={shape.textLines}
+								transform={shape.textTransform}
 								fill={shape.fontColor}
 								fontSize={shape.fontSize}
 								fontFamily={shape.fontFamily}

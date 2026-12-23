@@ -16,6 +16,7 @@ import type { DrawingRichTextBody } from '../drawingml/text-model';
 import type { XmlDocument } from '../xml/index';
 import { parseDiagramDrawing } from './drawing';
 import type { DiagramShapeView } from './drawing-view';
+import { labelTurn } from './label-turn';
 import type { DiagramColor, DiagramDrawingShape, DiagramFill, DiagramIssue } from './types';
 
 /** Resolves a DrawingML colour to hex and alpha; `undefined` when it cannot be determined. */
@@ -231,6 +232,8 @@ export function resolveDiagramDrawingShape(
 		view.textFrameY = shape.textFrame.y / emuPerPx;
 		view.textFrameWidth = shape.textFrame.width / emuPerPx;
 		view.textFrameHeight = shape.textFrame.height / emuPerPx;
+		const turn = labelTurn(shape.rotation, shape.textRotation);
+		if (turn) view.textFrameRotation = turn;
 	}
 	return view;
 }

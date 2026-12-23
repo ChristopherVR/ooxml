@@ -38,6 +38,7 @@ function shapeNode(shape: DiagramDrawingShape): ShapeNode {
 			: {}),
 		...(shape.text ? { text: shape.text } : {}),
 		...(shape.textFrame ? { textFrame: shape.textFrame } : {}),
+		...(shape.textRotation ? { textRotation: shape.textRotation } : {}),
 	};
 }
 

@@ -56,6 +56,8 @@ export interface ShapeNode {
 	wrapText?: false;
 	/** Independent label frame in the same coordinate space as `frame`. */
 	textFrame?: DrawingFrame;
+	/** The label's turn relative to the shape's, in degrees (`dsp:txXfrm/@rot`). */
+	textRotation?: number;
 	equationParagraphs?: import('./shape-equations').EquationParagraphs;
 	/** The authored text body in the alternate branch for consumers that do not paint Office Math. */
 	equationFallbackText?: { body: DrawingTextBody; autoFit?: true; noWrap?: true };

@@ -29,6 +29,8 @@ export interface SvgTextLinesOptions {
 	fontWeight?: number;
 	/** SVG `font-style`. Omitted when unset. */
 	fontStyle?: string;
+	/** SVG `transform` of the whole label. Omitted when unset. */
+	transform?: string;
 }
 
 /**
@@ -49,6 +51,7 @@ export function appendSvgTextLines(
 		fill: options.fill,
 		'font-size': options.fontSize,
 		'font-family': options.fontFamily,
+		transform: options.transform,
 		'font-weight': options.fontWeight,
 		'font-style': options.fontStyle,
 	});

@@ -2,6 +2,7 @@ import { XMLBuilder } from 'fast-xml-parser';
 import { diagramShapePropertiesXml } from '../../../../diagram/write/drawing';
 import { normalizeStShapeType } from '../../../../geometry/preset-geometry-names';
 import { drawingShapeLabelColor } from '../../../../diagram/drawing-label-color';
+import { labelTurn } from '../../../../diagram/label-turn';
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 
 /**
@@ -115,8 +116,9 @@ function textTransformXml(shape: PptxSmartArtDrawingShape): string {
 		shape.textFrameY !== undefined &&
 		shape.textFrameWidth !== undefined &&
 		shape.textFrameHeight !== undefined;
-	// The words of a turned shape with a box of their own stay upright: the turn is undone for them.
-	const rot = own && shape.rotation ? ` rot="${Math.round(-shape.rotation * 60000)}"` : '';
+	// The label's turn is written relative to the shape's, so upright words undo the shape's turn.
+	const turn = own ? labelTurn(shape.textFrameRotation, -(shape.rotation ?? 0)) : undefined;
+	const rot = turn ? ` rot="${Math.round(turn * 60000)}"` : '';
 	return (
 		`<dsp:txXfrm${rot}>` +
 		`<a:off x="${toEmu(own ? shape.textFrameX! : shape.x)}" y="${toEmu(own ? shape.textFrameY! : shape.y)}"/>` +
@@ -323,6 +325,7 @@ export function smartArtElementsToDrawingShapes(
 				textFrameY: textFrame.y,
 				textFrameWidth: textFrame.width,
 				textFrameHeight: textFrame.height,
+				...(textFrame.rotation && { textFrameRotation: textFrame.rotation }),
 			}),
 			...(shape.textStyle?.bodyInsetTop !== undefined &&
 				!textFrame && {

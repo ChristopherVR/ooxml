@@ -157,6 +157,8 @@ export interface SmartArtNodeTextProps {
 	 * split it.
 	 */
 	maxWidth?: number;
+	/** SVG transform of a label turned with its shape; only with {@link lines}. */
+	transform?: string;
 }
 
 /**
@@ -185,11 +187,13 @@ export function SmartArtNodeText({
 	textAnchor = 'middle',
 	anchor = 'middle',
 	maxWidth,
+	transform,
 }: SmartArtNodeTextProps): React.ReactElement {
 	if (positionedLines) {
 		return (
 			<text
 				x={x}
+				transform={transform}
 				textAnchor={textAnchor}
 				dominantBaseline='central'
 				fill={fill}

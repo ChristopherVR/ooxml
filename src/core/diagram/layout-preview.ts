@@ -10,6 +10,7 @@ import { runEngineLayout } from './engine';
 import { applyCustomLayoutOverrides } from './layout/smartart-layout-interpreter-custom';
 import { diagramConnectorShapes } from './connector-shapes';
 import { diagramDrawingFromViews } from './drawing-from-views';
+import { labelTurn } from './label-turn';
 import { diagramPreviewText } from './layout-text';
 import { approximateDiagramDrawingFromNodes, type ApproximateDiagramInput } from './approximate';
 import type { DiagramData, DiagramNode, DiagramPresLayoutVars } from './model';
@@ -250,7 +251,7 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 								.filter(Boolean)
 								.join('\n'),
 						fontSize: node.fontSize,
-						fillOpacity: node.opacity,
+						fillOpacity: node.fillOpacity ?? node.opacity,
 						...(node.rotation ? { rotation: node.rotation } : {}),
 						...(node.shapeAdjustments ? { shapeAdjustments: node.shapeAdjustments } : {}),
 					},
@@ -292,6 +293,8 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 					const { x, y, width, height } = node.textFrame;
 					const emu = (value: number): number => Math.round(value * 9525);
 					shape.textFrame = { x: emu(x), y: emu(y), width: emu(width), height: emu(height) };
+					const turn = labelTurn(node.textFrame.rotation, -(shape.rotation ?? 0));
+					if (turn) shape.textRotation = turn;
 				}
 				if (node.styleLabel) shape.sourceStyleLabel = node.styleLabel;
 				if (node.foldedNodeIds?.length) shape.foldedNodeIds = node.foldedNodeIds;

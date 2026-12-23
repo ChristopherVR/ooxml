@@ -113,6 +113,7 @@
 					}
 					@if (shape.textLines.length > 0) {
 						<text
+							[attr.transform]="shape.textTransform ?? null"
 							[attr.x]="shape.textX"
 							text-anchor="middle"
 							dominant-baseline="central"

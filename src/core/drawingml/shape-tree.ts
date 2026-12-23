@@ -7,7 +7,7 @@ import { NS, first, stringAttribute, type XmlElement } from './dom';
 import { parseDrawingColorIn } from './drawing-color';
 import { parseDrawingEffects } from './drawing-effects';
 import { parseDrawingFill, parseDrawingLine } from './drawing-fill';
-import { parseDrawingGeometry, parseFrame, parseTransform } from './drawing-geometry';
+import { parseDrawingGeometry, parseTransform } from './drawing-geometry';
 import { parseDrawingTextBody } from './drawing-text';
 import { parseDrawingPictureFill } from './picture-fill';
 import { parseDrawingRichTextBody } from './read-text-body';
@@ -124,8 +124,9 @@ function parseShape(
 	if (text) shape.text = text;
 	const body = parseDrawingRichTextBody(txBody);
 	if (body) shape.body = body;
-	const textFrame = parseFrame(first(sp, 'txXfrm', ns));
-	if (textFrame) shape.textFrame = applyGroup(textFrame, group);
+	const label = parseTransform(first(sp, 'txXfrm', ns));
+	if (label) shape.textFrame = applyGroup(label.frame, group);
+	if (label?.rotation) shape.textRotation = label.rotation;
 	return shape;
 }
 

@@ -1,6 +1,7 @@
 // Draws a worksheet shape, connector or group as SVG from the shared preset geometry tables
 // (`geometry/preset-shape-evaluator`), the shared custom-geometry path data and the DrawingML
 // fill, outline and text body. The Excel UI only paints this string (docs/xlsx/dev/parity-status.md).
+import { turnedAbout } from '../../diagram/label-turn';
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { resolveWordArtTheme } from '../../drawingml/word-art-theme';
@@ -498,7 +499,26 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		if (solid.defs) ctx.defs.push(solid.defs);
 		body = `${solid.sides}${solid.filter ? `<g filter="${escapeSvg(solid.filter)}">${body}</g>` : body}`;
 	}
-	const drawn = body + textSvg(node, rect, ctx, rotationOrigin);
+	// The label's rectangle is on the canvas, outside the shape's turn, with a turn of its own.
+	const turned = labelFrame && !ctx.calcPrint && (node.rotation || node.textRotation);
+	const words = turned
+		? turnedAbout(
+				{ x: rect.x, y: rect.y, width: rect.w, height: rect.h },
+				{ x: box.x, y: box.y, width: box.w, height: box.h },
+				-(node.rotation ?? 0),
+			)
+		: undefined;
+	const label = textSvg(
+		node,
+		words ? { ...rect, x: words.x, y: words.y } : rect,
+		ctx,
+		rotationOrigin,
+	);
+	const drawn =
+		body +
+		(words && label && node.textRotation
+			? `<g transform="rotate(${round(node.textRotation)} ${round(words.x + words.width / 2)} ${round(words.y + words.height / 2)})">${label}</g>`
+			: label);
 	const content = kit
 		? kit.paintShapeEffects(
 				drawn,
