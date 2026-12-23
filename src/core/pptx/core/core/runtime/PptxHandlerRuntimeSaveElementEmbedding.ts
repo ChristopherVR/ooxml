@@ -447,10 +447,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			: this.addSlideImageRelationship(media.path, ctx);
 	}
 
-	/** The picture each relationship of a shape's picture fill was embedded for, by package. */
+	/**
+	 * The relationship each fill picture has, by package, slide and data URL. The markup of a shape
+	 * cannot tell: an undo gives it back as it was before the save that embedded the picture.
+	 */
 	private readonly shapeFillPictures = new WeakMap<
 		object,
-		Map<string, { dataUrl: string; target: string }>
+		Map<string, Map<string, { id: string; target: string }>>
 	>();
 
 	/** What the picture-fill writers need, bound to `el` on the slide being saved. */
@@ -458,18 +461,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return {
 			emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
 			parse: (xml) => this.parser.parse(xml) as XmlObject,
-			embed: (dataUrl, current) => {
-				const pictures = this.shapeFillPictures.get(this.zip) ?? new Map();
-				this.shapeFillPictures.set(this.zip, pictures);
-				const known = current && pictures.get(`${ctx.slide.id}|${current}`);
+			embed: (dataUrl) => {
+				const slides = this.shapeFillPictures.get(this.zip) ?? new Map();
+				this.shapeFillPictures.set(this.zip, slides);
+				const pictures = slides.get(ctx.slide.id) ?? new Map();
+				slides.set(ctx.slide.id, pictures);
+				const known = pictures.get(dataUrl);
 				if (
 					known &&
-					known.dataUrl === dataUrl &&
 					ctx.slideRelationships.some(
-						(rel) => rel['@_Id'] === current && rel['@_Target'] === known.target,
+						(rel) => rel['@_Id'] === known.id && rel['@_Target'] === known.target,
 					)
 				) {
-					return current;
+					return known.id;
 				}
 				// In browsers a loaded picture is shown through a blob: URL; its part is still here.
 				const parsed = this.parseDataUrlToBytes(dataUrl);
@@ -480,8 +484,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const mediaPath = loadedPath ?? ctx.saveSession.nextMediaPath(parsed!.extension);
 				if (parsed) this.zip.file(mediaPath, parsed.bytes);
 				const relationshipId = this.addSlideImageRelationship(mediaPath, ctx);
-				pictures.set(`${ctx.slide.id}|${relationshipId}`, {
-					dataUrl,
+				pictures.set(dataUrl, {
+					id: relationshipId,
 					target: relativePartTarget(ctx.slide.id, mediaPath),
 				});
 				return relationshipId;

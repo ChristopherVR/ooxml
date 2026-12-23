@@ -122,6 +122,36 @@ describe('pptxShapeIdValidator', () => {
 		expect(ids).not.toContain('0');
 	});
 
+	it('takes a shape and its fallback with one id for one shape', () => {
+		const shape = (id: string): XmlObject => ({
+			'p:sp': { 'p:nvSpPr': { 'p:cNvPr': { '@_id': id, '@_name': 'Shape' } } },
+		});
+		const idOf = (branch: unknown): string =>
+			String(
+				(((branch as XmlObject)['p:sp'] as XmlObject)['p:nvSpPr'] as Record<string, XmlObject>)[
+					'p:cNvPr'
+				]!['@_id'],
+			);
+		const envelope = (id: string): XmlObject => ({
+			'mc:Choice': shape(id),
+			'mc:Fallback': shape(id),
+		});
+		const envelopes = [envelope('4'), envelope('4')];
+		const spTree: XmlObject = { 'mc:AlternateContent': envelopes };
+		const timing: XmlObject = { 'p:spTgt': { '@_spid': '4' } };
+		const { ids } = validator.repairShapeIds(spTree, ensureArray, { spTree, timing });
+		const [first, second] = envelopes.map((each) => [
+			idOf(each['mc:Choice']),
+			idOf(each['mc:Fallback']),
+		]);
+		expect(first).toStrictEqual(['4', '4']);
+		expect(second).toStrictEqual(['5', '5']);
+		expect([...ids]).toStrictEqual([['4', '5']]);
+
+		const single: XmlObject = { 'mc:AlternateContent': envelope('4') };
+		expect(validator.repairShapeIds(single, ensureArray).reassigned).toBe(0);
+	});
+
 	it('deduplicates a p14-qualified content-part id against an ordinary shape', () => {
 		// A real (and this project's own authored) `p:contentPart`'s non-visual
 		// id lives at `p14:nvContentPartPr/p14:cNvPr`, not the `p:`-qualified

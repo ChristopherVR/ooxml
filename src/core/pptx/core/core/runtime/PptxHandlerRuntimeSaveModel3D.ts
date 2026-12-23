@@ -9,13 +9,12 @@ import {
 	readModel3DGraphic,
 } from '../../utils/model3d-writing';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
+import { newShapeFallbacks } from './package-save-copy';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveSummaryZoom';
 
 const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	private readonly newModel3DFallbackByXml = new Map<XmlObject, XmlObject>();
-
 	/** Create or update an embedded GLB model, its poster, and package relationships. */
 	protected createOrUpdateModel3DXml(
 		el: Model3DPptxElement,
@@ -60,10 +59,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const poster = this.ensureModel3DPoster(el, shape, native, ctx);
 		if (!shape) {
 			shape = this.buildModel3DGraphicFrame(el, modelRelationshipId, poster.relationshipId);
-			this.newModel3DFallbackByXml.set(
-				shape,
-				this.buildModel3DFallbackPicture(el, poster.relationshipId),
-			);
+			newShapeFallbacks.set(shape, this.buildModel3DFallbackPicture(el, poster.relationshipId));
 			el.rawXml = shape;
 			return shape;
 		}
@@ -95,7 +91,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	protected wrapNewModel3DEnvelopes(spTree: XmlObject, models: readonly XmlObject[]): void {
 		const envelopes: XmlObject[] = [];
 		for (const model of models) {
-			const fallback = this.newModel3DFallbackByXml.get(model);
+			const fallback = newShapeFallbacks.get(model);
 			if (!fallback || this.alternateContentBlockByRawXml.has(model)) {
 				continue;
 			}
@@ -112,7 +108,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (envelopes.length === 0) {
 			return;
 		}
-		spTree['p:graphicFrame'] = models.filter((model) => !this.newModel3DFallbackByXml.has(model));
+		spTree['p:graphicFrame'] = models.filter((model) => !newShapeFallbacks.has(model));
 		const existing = this.ensureArray(spTree['mc:AlternateContent']) as XmlObject[];
 		spTree['mc:AlternateContent'] = [...existing, ...envelopes];
 	}
@@ -273,8 +269,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): void {
 		const block = this.alternateContentBlockByRawXml.get(shape);
 		const fallback = block?.rawAc['mc:Fallback'] as XmlObject | undefined;
-		const picture =
-			(fallback?.['p:pic'] as XmlObject | undefined) ?? this.newModel3DFallbackByXml.get(shape);
+		const picture = (fallback?.['p:pic'] as XmlObject | undefined) ?? newShapeFallbacks.get(shape);
 		if (!picture) {
 			return;
 		}

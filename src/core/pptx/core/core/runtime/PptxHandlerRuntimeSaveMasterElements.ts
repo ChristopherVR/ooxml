@@ -12,6 +12,7 @@ import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders
 import type { IPptxSlideRelationshipRegistry, PptxSaveState } from '../builders';
 import type { PptxSaveConstants } from '../factories';
 import { getAuxiliaryMasterUnparsedNodes } from './auxiliary-master-node-cache';
+import { giveElementsOwnMarkup } from './element-save-source';
 import {
 	forgetMasterPartElementSignature,
 	masterPartElementsChanged,
@@ -126,6 +127,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!spTree) {
 			return;
 		}
+		giveElementsOwnMarkup(elements, true);
 
 		const relsPath = this.getAuxiliaryMasterRelsPath(partPath);
 		const relsData = await this.loadAuxiliaryMasterRels(relsPath, constants);

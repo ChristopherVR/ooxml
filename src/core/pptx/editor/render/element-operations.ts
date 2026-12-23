@@ -10,6 +10,7 @@
  * these functions deterministic and side-effect-free.
  */
 
+import { duplicateElement } from 'ooxml-core/pptx';
 import type { PptxElement } from 'ooxml-core/pptx';
 import { canInteractWithElement } from './element-locks';
 
@@ -209,8 +210,8 @@ export function deleteElementsByIds(
  * `newId` as the copy's identity.  The copy is nudged by `offset` on both
  * axes so it does not exactly overlap the original.
  *
- * The caller is responsible for supplying a unique `newId`, keeping this
- * function pure and deterministic.
+ * The caller supplies a unique `newId` for the element itself; the members of a
+ * copied group get generated ones.
  *
  * @example
  *   duplicateElementById(elements, 'el1', crypto.randomUUID(), 20)
@@ -225,11 +226,12 @@ export function duplicateElementById(
 	if (source === undefined) {
 		return elements as PptxElement[];
 	}
-	const copy: PptxElement = mergeElement(source, {
-		id: newId,
-		x: source.x + offset,
-		y: source.y + offset,
-	});
+	// A copy of its own all the way down: the members of a group get ids too, and connectors in it
+	// follow them.
+	const copy = duplicateElement(source);
+	copy.id = newId;
+	copy.x += offset;
+	copy.y += offset;
 	return [...elements, copy];
 }
 

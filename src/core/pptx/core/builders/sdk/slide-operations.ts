@@ -14,6 +14,7 @@ import {
 	cloneSlide as cloneSlideDeep,
 	cloneElement as cloneElementDeep,
 } from '../../utils/clone-utils';
+import { renewCopiedElementIds, renewCopiedSlideIds } from '../../utils/copied-element-ids';
 
 // ---------------------------------------------------------------------------
 // ID re-assignment helpers
@@ -31,41 +32,20 @@ export function resetCloneIdCounter(): void {
 	cloneIdCounter = 0;
 }
 
-/**
- * Re-assign unique IDs to an element. For group elements, recursively
- * re-assigns IDs to all children.
- */
-function reassignElementId(element: PptxElement): PptxElement {
-	const prefix =
-		element.type === 'text'
-			? 'txt'
-			: element.type === 'shape'
-				? 'shp'
-				: element.type === 'connector'
-					? 'cxn'
-					: element.type === 'image' || element.type === 'picture'
-						? 'img'
-						: element.type === 'table'
-							? 'tbl'
-							: element.type === 'chart'
-								? 'cht'
-								: element.type === 'media'
-									? 'med'
-									: element.type === 'group'
-										? 'grp'
-										: element.type;
+const CLONE_ID_PREFIXES: Partial<Record<PptxElement['type'], string>> = {
+	text: 'txt',
+	shape: 'shp',
+	connector: 'cxn',
+	image: 'img',
+	picture: 'img',
+	table: 'tbl',
+	chart: 'cht',
+	media: 'med',
+	group: 'grp',
+};
 
-	const newElement = { ...element, id: generateCloneId(prefix) };
-
-	// Recursively handle group children
-	if (newElement.type === 'group' && 'children' in newElement) {
-		(newElement as PptxElement & { children: PptxElement[] }).children = (
-			newElement as PptxElement & { children: PptxElement[] }
-		).children.map((child) => reassignElementId(child));
-	}
-
-	return newElement;
-}
+const cloneIdFor = (element: PptxElement): string =>
+	generateCloneId(CLONE_ID_PREFIXES[element.type] ?? element.type);
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -103,28 +83,8 @@ export function duplicateSlide(slide: PptxSlide, newSlideNumber: number): PptxSl
 	cloned.rId = `rId${newSlideNumber + 1}`;
 	cloned.slideNumber = newSlideNumber;
 
-	// Re-assign IDs to all elements so they don't collide
-	cloned.elements = cloned.elements.map(reassignElementId);
-
-	// Update animation element references to use the new IDs
-	if (cloned.animations && cloned.animations.length > 0) {
-		const idMap = new Map<string, string>();
-		const mapElements = (originals: PptxElement[], copies: PptxElement[]): void => {
-			originals.forEach((original, index) => {
-				const copy = copies[index];
-				if (!copy) return;
-				idMap.set(original.id, copy.id);
-				if (original.type === 'group' && copy.type === 'group')
-					mapElements(original.children, copy.children);
-			});
-		};
-		mapElements(slide.elements, cloned.elements);
-
-		cloned.animations = cloned.animations.map((anim) => ({
-			...anim,
-			elementId: idMap.get(anim.elementId) ?? anim.elementId,
-		}));
-	}
+	// Re-assign IDs to all elements so they don't collide; effects and connectors follow.
+	renewCopiedSlideIds(cloned, cloneIdFor);
 
 	return cloned;
 }
@@ -140,5 +100,6 @@ export function duplicateSlide(slide: PptxSlide, newSlideNumber: number): PptxSl
  */
 export function duplicateElement(element: PptxElement): PptxElement {
 	const cloned = cloneElementDeep(element);
-	return reassignElementId(cloned);
+	renewCopiedElementIds(cloned, cloneIdFor);
+	return cloned;
 }

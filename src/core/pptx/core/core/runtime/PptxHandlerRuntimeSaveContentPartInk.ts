@@ -4,6 +4,7 @@ import { canWriteXmlPart, isOwnPartPlace, relatedParts } from '../../utils/own-p
 import { resolveXfrmEmu } from '../../utils/xfrm-emu-resolution';
 import { ensureXmlChildOrCreate } from '../../utils/xml-access';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
+import { newShapeFallbacks } from './package-save-copy';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveModel3D';
 import { inkStrokesEqual } from '../../../../drawingml/inkml/equal';
 
@@ -23,8 +24,6 @@ const P14_NAMESPACE = 'http://schemas.microsoft.com/office/powerpoint/2010/main'
 const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	private readonly newContentPartFallbackByXml = new Map<XmlObject, XmlObject>();
-
 	/**
 	 * Convert a Draw-tab pen/highlighter element (no `rawXml`) into the
 	 * standard PresentationML content-part representation PowerPoint's own
@@ -106,7 +105,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		if (!shape) {
 			shape = this.buildContentPartXml(el, relationshipId);
-			this.newContentPartFallbackByXml.set(shape, this.buildContentPartFallback(el));
+			newShapeFallbacks.set(shape, this.buildContentPartFallback(el));
 			el.rawXml = shape;
 			return shape;
 		}
@@ -132,7 +131,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): void {
 		const envelopes: XmlObject[] = [];
 		for (const part of contentParts) {
-			const fallback = this.newContentPartFallbackByXml.get(part);
+			const fallback = newShapeFallbacks.get(part);
 			if (!fallback || this.alternateContentBlockByRawXml.has(part)) {
 				continue;
 			}

@@ -97,6 +97,28 @@ describe('createEditorOps commitNotes', () => {
 	});
 });
 
+describe('createEditorOps duplicate', () => {
+	it('makes a new shape in the file, and leaves the original its id there', () => {
+		const shape = { type: 'shape', id: 'a', shapeId: '2', x: 0, y: 0, width: 10, height: 10 };
+		const store = createStore({
+			...createInitialViewerState(),
+			slides: [{ ...buildSlide('s'), elements: [shape] } as PptxSlide],
+			currentSlide: 0,
+			editable: true,
+			selectedElementId: 'a',
+			selectedElementIds: ['a'],
+		});
+		const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
+
+		const copyId = ops.duplicateSelected();
+
+		const [original, copy] = store.get().slides[0].elements;
+		expect(original?.shapeId).toBe('2');
+		expect(copy).toMatchObject({ id: copyId, x: 20, y: 20 });
+		expect(copy).not.toHaveProperty('shapeId');
+	});
+});
+
 describe('createEditorOps Format Painter', () => {
 	it('copies source formatting to the target as one undoable change', () => {
 		const store = createStore({

@@ -26,11 +26,8 @@ export interface PictureFillSaveContext {
 	readonly emuPerPx: number;
 	/** Parse an XML string into this area's XML object form. */
 	parse(xml: string): XmlObject;
-	/**
-	 * Add `dataUrl` as a media part of the slide; its relationship id, or `undefined`. `current` is
-	 * the relationship the fill has now, returned when it already holds this picture.
-	 */
-	embed(dataUrl: string, current?: string): string | undefined;
+	/** Add `dataUrl` as a media part of the slide, once; its relationship id, or `undefined`. */
+	embed(dataUrl: string): string | undefined;
 	/** Report a compatibility warning for the element being saved. */
 	warn(code: string, message: string): void;
 }
@@ -126,7 +123,7 @@ function checkedBlipFill(
 
 /**
  * Write the `a:blipFill` of a shape filled with a picture in the editor, embedding
- * the picture as a media part of the slide unless the fill an earlier save wrote holds it. A picture that cannot be
+ * the picture as a media part of the slide unless an earlier save did. A picture that cannot be
  * embedded (not a data URL) leaves the shape unfilled with a warning.
  * `rotWithShape` defaults to `1`, as PowerPoint writes picture fills.
  */
@@ -135,10 +132,7 @@ export function writeNewShapePictureFill(
 	style: ShapeStyle,
 	ctx: PictureFillSaveContext,
 ): void {
-	const current = xmlChild(xmlChild(spPr, 'a:blipFill'), 'a:blip')?.['@_r:embed'];
-	const relId = style.fillImageUrl
-		? ctx.embed(style.fillImageUrl, typeof current === 'string' ? current : undefined)
-		: undefined;
+	const relId = style.fillImageUrl ? ctx.embed(style.fillImageUrl) : undefined;
 	if (!relId) {
 		ctx.warn(
 			'SAVE_SHAPE_PICTURE_FILL_UNSUPPORTED',

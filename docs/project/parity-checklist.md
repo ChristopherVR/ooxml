@@ -1483,6 +1483,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       that a host gives to the box alone (`textStyle`, without its runs). Read in the code, not
       reproduced (`authored-run-style.ts`).
 
+- [ ] **P3** A connector inside a group stays attached to the original's shapes when an application copies
+      the group itself and keeps the ids of its members; `duplicateElement` gives the copy ids of its own.
+
 - [ ] **P2** Blocked linked content differs from PowerPoint
       ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame

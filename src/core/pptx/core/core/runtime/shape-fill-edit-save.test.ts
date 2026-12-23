@@ -431,6 +431,29 @@ describe('a theme-styled shape given a picture and saved again', () => {
 		expect(other.picture).toBe(OTHER_PNG.slice(OTHER_PNG.indexOf(',') + 1));
 		expect(other.spPr.match(/<a:blipFill/gu)).toHaveLength(1);
 	});
+
+	it('stores a picture once for two shapes, and not again when an undo is redone', async () => {
+		const { handler, slide } = await themedDeck();
+		const [element] = slide.elements as Loaded[];
+		const filled: ShapeStyle = {
+			...element!.shapeStyle!,
+			fillMode: 'image',
+			fillImageUrl: PNG,
+		};
+		const media = async (elements: Loaded[]) => {
+			const saved = await handler.save([{ ...slide, elements } as PptxSlide]);
+			const zip = await JSZip.loadAsync(saved);
+			return zip.file(/^ppt\/media\//u).length;
+		};
+		const plain = await media([element!]);
+		const pair = [
+			{ ...element!, shapeStyle: filled },
+			{ ...element!, id: 'second', shapeStyle: filled },
+		];
+		expect(await media(pair)).toBe(plain + 1);
+		await media([element!]);
+		expect(await media(pair)).toBe(plain + 1);
+	});
 });
 
 describe('restoreInheritedFill', () => {

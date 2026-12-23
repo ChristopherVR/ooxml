@@ -275,6 +275,17 @@ describe('duplicateElementById', () => {
 		expect(result[1].id).toBe('new-id');
 	});
 
+	it('is a new shape in the file, with members of its own when it is a group', () => {
+		const child = makeElement({ id: 'child', shapeId: '4' });
+		const group = makeElement({ id: 'a', type: 'group', shapeId: '3', children: [child] } as never);
+		const [original, copy] = duplicateElementById([group], 'a', 'a-copy');
+		if (original?.type !== 'group' || copy?.type !== 'group') throw new Error('Expected groups');
+		expect(copy.children[0]?.id).not.toBe('child');
+		expect(copy).not.toHaveProperty('shapeId');
+		expect(copy.children[0]).not.toHaveProperty('shapeId');
+		expect(original.children[0]).toBe(child);
+	});
+
 	it('is a no-op when id is not found', () => {
 		const els = makeList(['a', 'b']);
 		const result = duplicateElementById(els, 'missing', 'copy');

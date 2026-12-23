@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { XmlObject } from '../../types';
 import { PptxRuntimeDependencyFactory } from '../factories/PptxRuntimeDependencyFactory';
+import { packageSaveCopy } from './package-save-copy';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 
 /**
@@ -42,6 +43,19 @@ const FLD = (type: string, cached: string): string =>
 	`<a:fld id="{1}" type="${type}"><a:rPr lang="en-US"/><a:t>${cached}</a:t></a:fld>`;
 
 describe('paragraph sibling order', () => {
+	it('goes with the copy of a paragraph that a save writes', () => {
+		const txBody = parseParagraph(
+			`<a:p>${RUN('Page ')}${FLD('slidenum', '3')}${RUN(' of 9')}</a:p>`,
+		);
+		const copy = packageSaveCopy(txBody);
+		expect(copy['a:p']).not.toBe(txBody['a:p']);
+		expect(contentSequence(copy)).toStrictEqual([
+			['a:r', 'Page '],
+			['a:fld', '3'],
+			['a:r', ' of 9'],
+		]);
+	});
+
 	it('replays an inline field in the position it was authored in', () => {
 		// The shape every deck with a "Slide N - Title" footer has: literal,
 		// field, literal, field. Grouped by tag this reads "Slide  - #Title".

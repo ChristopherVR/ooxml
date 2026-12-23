@@ -197,16 +197,18 @@ describe('shape picture fill', () => {
 		expect(elements[0]?.tileOffsetX).toBeCloseTo(0.5, 3);
 	});
 
-	it('gives each filled shape its own relationship and media part', async () => {
+	it('finds the picture of each filled shape, stored once for all of them', async () => {
 		const { xml, rels } = await roundTrip((s) => {
 			s.addShape('rect', { ...box, fill: { type: 'image', url: PNG } });
 			s.addImage(PNG, box);
 			s.addShape('rect', { ...box, fill: { type: 'image', url: PNG, mode: 'tile' } });
 		});
 		const ids = [...xml.matchAll(/r:embed="(rId\d+)"/gu)].map((m) => m[1] ?? '');
-		expect(new Set(ids).size).toBe(3);
+		expect(ids).toHaveLength(3);
+		// The fills share one part. The picture between them has a part of its own.
 		const targets = ids.map((id) => target(rels, id));
-		expect(new Set(targets).size).toBe(3);
+		expect(targets[2]).toBe(targets[0]);
+		expect(targets[1]).not.toBe(targets[0]);
 		expect(targets.every((t) => t?.startsWith('../media/'))).toBe(true);
 	});
 

@@ -121,6 +121,14 @@ describe('useEditorOperations - duplicate', () => {
 		expect(ops.selectedElementIds.value).toStrictEqual([copy.id]);
 	});
 
+	it('duplicateElement makes a new shape in the file, and leaves the original its id there', () => {
+		const { ops, slides } = setup([{ ...shapeEl('a'), shapeId: '2' }]);
+		ops.duplicateElement('a');
+		const [original, copy] = slides.value[0].elements;
+		expect(original.shapeId).toBe('2');
+		expect(copy).not.toHaveProperty('shapeId');
+	});
+
 	it('duplicateElement returns undefined for an unknown id', () => {
 		const { ops } = setup([shapeEl('a')]);
 		expect(ops.duplicateElement('nope')).toBeUndefined();

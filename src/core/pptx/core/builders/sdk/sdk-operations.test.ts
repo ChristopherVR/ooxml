@@ -61,6 +61,29 @@ function makeGroupElement(id: string, children: PptxElement[]): PptxElement {
 	} as PptxElement;
 }
 
+function makeConnectorElement(id: string, from: string, to: string): PptxElement {
+	return {
+		type: 'connector',
+		id,
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 0,
+		shapeStyle: {
+			connectorStartConnection: { shapeId: from, connectionSiteIndex: 0 },
+			connectorEndConnection: { shapeId: to, connectionSiteIndex: 1 },
+		},
+	} as PptxElement;
+}
+
+const endsOf = (element: PptxElement | undefined) =>
+	element?.type === 'connector'
+		? [
+				element.shapeStyle?.connectorStartConnection?.shapeId,
+				element.shapeStyle?.connectorEndConnection?.shapeId,
+			]
+		: undefined;
+
 function makeSlide(
 	slideNumber: number,
 	elements: PptxElement[],
@@ -218,6 +241,49 @@ describe('duplicateSlide', () => {
 		expect(at(cloned.animations!, 0).elementId).not.toBe('txt_1');
 	});
 
+	it('points everything that names an element at the copy of it', () => {
+		const original = makeSlide(
+			1,
+			[
+				{ ...makeShapeElement('a'), shapeId: '2' },
+				makeGroupElement('g', [{ ...makeShapeElement('b'), shapeId: '4' }]),
+				makeConnectorElement('link', 'a', 'b'),
+				makeShapeElement('layout-shape'),
+			],
+			{
+				animations: [{ elementId: 'b', trigger: 'onShapeClick', triggerShapeId: 'a' }],
+				nativeAnimations: [
+					{
+						targetId: 'b',
+						triggerShapeId: 'a',
+						startConditions: [{ bookmarkTarget: { shapeId: 'a', bookmarkName: 'mark' } }],
+					},
+				],
+				animationTimelineAnchors: [{ targetIds: ['b', 'gone'] }],
+			} as unknown as Partial<PptxSlide>,
+		);
+		const before = structuredClone(original);
+		const cloned = duplicateSlide(original, 2);
+		const [a, group, link, inherited] = cloned.elements;
+		const b = at((group as PptxElement & { children: PptxElement[] }).children, 0);
+
+		expect(cloned.animations).toMatchObject([{ elementId: b.id, triggerShapeId: a?.id }]);
+		expect(cloned.nativeAnimations).toMatchObject([
+			{
+				targetId: b.id,
+				triggerShapeId: a?.id,
+				startConditions: [{ bookmarkTarget: { shapeId: a?.id } }],
+			},
+		]);
+		expect(cloned.animationTimelineAnchors).toMatchObject([{ targetIds: [b.id, 'gone'] }]);
+		expect(endsOf(link)).toStrictEqual([a?.id, b.id]);
+		// The timing of the file names the shapes by these.
+		expect([a?.shapeId, b.shapeId]).toStrictEqual(['2', '4']);
+		// Under another id it would become a shape of the slide's own.
+		expect(inherited?.id).toBe('layout-shape');
+		expect(original).toStrictEqual(before);
+	});
+
 	it('preserves hidden flag', () => {
 		const original = makeSlide(1, [], { hidden: true });
 		const cloned = duplicateSlide(original, 2);
@@ -275,6 +341,34 @@ describe('duplicateElement', () => {
 		expect(cloned.id).not.toBe('grp_1');
 		expect(at(cloned.children, 0).id).not.toBe('txt_child');
 		expect(at(cloned.children, 0).type).toBe('text');
+	});
+
+	it('is a new shape in the file too, and so are the members of a group', () => {
+		const child = { ...makeShapeElement('b'), shapeId: '4' };
+		const group = { ...makeGroupElement('g', [child]), shapeId: '3' } as PptxElement;
+		const cloned = duplicateElement(group) as PptxElement & { children: PptxElement[] };
+
+		expect(cloned).not.toHaveProperty('shapeId');
+		expect(at(cloned.children, 0)).not.toHaveProperty('shapeId');
+		expect([group.shapeId, child.shapeId]).toStrictEqual(['3', '4']);
+	});
+
+	it('joins the connectors of a group to the copies, and leaves other ends where they are', () => {
+		const children = [
+			{ ...makeShapeElement('a'), shapeId: '4' },
+			makeShapeElement('b'),
+			// One end by the id in the file, one by the id in the editor.
+			makeConnectorElement('inside', '4', 'b'),
+			makeConnectorElement('outside', '9', 'elsewhere'),
+		];
+		const cloned = duplicateElement(makeGroupElement('g', children)) as PptxElement & {
+			children: PptxElement[];
+		};
+		const [a, b, inside, outside] = cloned.children;
+
+		expect(endsOf(inside)).toStrictEqual([a?.id, b?.id]);
+		expect(endsOf(outside)).toStrictEqual(['9', 'elsewhere']);
+		expect(endsOf(children[2])).toStrictEqual(['4', 'b']);
 	});
 });
 

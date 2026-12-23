@@ -196,6 +196,13 @@ export function annotateParagraphSiblingOrder(xml: string, parsed: unknown): voi
 	}
 }
 
+/** Give a copy of a paragraph the order recorded for the paragraph it was copied from. */
+export function copyParagraphOrder(original: XmlObject, copy: XmlObject): void {
+	const order = childOrder.get(original);
+	if (order) childOrder.set(copy, order);
+	else if (groupedParagraphs.has(original)) groupedParagraphs.add(copy);
+}
+
 /** `[tag, item]` pairs for a paragraph's content children. */
 export interface ParagraphContentEntries {
 	/** The paragraph's content children, in the order they should be consumed. */

@@ -39,6 +39,7 @@ import {
 	restoreInheritedFill,
 	writeNewShapePictureFill,
 } from './save-picture-fill';
+import { giveElementsOwnMarkup, writeShapeId } from './element-save-source';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
 import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
@@ -459,17 +460,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * shape XML has no cNvPr container.
 	 */
 	protected applyShapeIdToCnvPr(shape: XmlObject, el: PptxElement): void {
-		if (el.shapeId === undefined) {
-			return;
-		}
-		for (const nvKey of PptxHandlerRuntime.NV_CONTAINERS) {
-			const nv = shape[nvKey] as XmlObject | undefined;
-			const cNvPr = nv?.['p:cNvPr'] as XmlObject | undefined;
-			if (cNvPr) {
-				cNvPr['@_id'] = el.shapeId;
-				return;
-			}
-		}
+		if (el.shapeId !== undefined) writeShapeId(shape, el.shapeId);
 	}
 
 	/**
@@ -619,6 +610,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		let shape = el.rawXml as XmlObject | undefined;
+		if (ownTemplate && el.type === 'group') giveElementsOwnMarkup(el.children);
 
 		// Image embedding
 		if (el.type === 'picture' || el.type === 'image') {
@@ -676,6 +668,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (el.type === 'contentPart') {
 			shape = this.createOrUpdateContentPartInkXml(el, shape, ctx);
 			if (shape) {
+				if (!ownTemplate) this.applyShapeIdToCnvPr(shape, el);
 				collectors.contentParts.push(shape);
 			} else {
 				this.compatibilityService.reportWarning({
@@ -747,6 +740,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (el.type === 'zoom') {
 			shape = this.createOrUpdateZoomXml(el as ZoomPptxElement, shape, ctx);
 			if (shape) {
+				if (!ownTemplate) this.applyShapeIdToCnvPr(shape, el);
 				if (shape['p:nvGraphicFramePr']) collectors.graphicFrames.push(shape);
 				else collectors.zooms.push(shape);
 			} else {
@@ -763,6 +757,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (el.type === 'model3d') {
 			shape = this.createOrUpdateModel3DXml(el as Model3DPptxElement, shape, ctx);
 			if (shape) {
+				if (!ownTemplate) this.applyShapeIdToCnvPr(shape, el);
 				if (shape['p:nvGraphicFramePr']) collectors.graphicFrames.push(shape);
 				else collectors.model3ds.push(shape);
 			} else {

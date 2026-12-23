@@ -26,6 +26,7 @@ import {
 	slideWithPackageBackground,
 } from './shared-slide-background';
 import { visitMarkupRelationships } from './element-relationship-ids';
+import { giveElementsOwnMarkup } from './element-save-source';
 import { relativePartTarget } from './chart-part-registration';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElementWriter';
 import { hasPendingOleEdits } from './PptxHandlerRuntimeSaveOleContent';
@@ -210,6 +211,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!xmlObj) {
 			return;
 		}
+		giveElementsOwnMarkup(slide.elements.filter(({ id }) => !this.isTemplateElementId(id)));
 
 		const slideNode = (xmlObj['p:sld'] || {}) as XmlObject;
 		if (slide.hidden) {

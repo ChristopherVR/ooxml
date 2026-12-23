@@ -10,10 +10,13 @@ import { MAX_SHAPE_ID, parseShapeId, remapShapeIdReferences } from '../../utils/
  * tree and reassigns every duplicate, unassigned (`0`) or invalid ID.
  */
 
-/** Recursively collect all cNvPr nodes from a shape tree. */
-function collectCnvPrNodes(
+/** The declarations of one shape: one, or one in each branch of an `mc:AlternateContent`. */
+type ShapeDeclarations = XmlObject[];
+
+/** Recursively collect the cNvPr nodes of every shape in a shape tree. */
+function collectShapes(
 	node: XmlObject,
-	results: XmlObject[],
+	results: ShapeDeclarations[],
 	ensureArray: (value: unknown) => unknown[],
 ): void {
 	// Check direct cNvPr references in nvSpPr, nvPicPr, nvCxnSpPr, nvGrpSpPr, nvGraphicFramePr
@@ -28,7 +31,7 @@ function collectCnvPrNodes(
 	for (const nvKey of nvContainers) {
 		const nvNode = node[nvKey] as XmlObject | undefined;
 		if (nvNode?.['p:cNvPr']) {
-			results.push(nvNode['p:cNvPr'] as XmlObject);
+			results.push([nvNode['p:cNvPr'] as XmlObject]);
 		}
 	}
 	// A real `p:contentPart`'s non-visual properties are `p14:`-qualified, not
@@ -41,7 +44,7 @@ function collectCnvPrNodes(
 	// package PowerPoint's own reader rejects as corrupted.
 	const p14ContentPartNv = node['p14:nvContentPartPr'] as XmlObject | undefined;
 	if (p14ContentPartNv?.['p14:cNvPr']) {
-		results.push(p14ContentPartNv['p14:cNvPr'] as XmlObject);
+		results.push([p14ContentPartNv['p14:cNvPr'] as XmlObject]);
 	}
 
 	// Recurse into shape lists
@@ -49,7 +52,7 @@ function collectCnvPrNodes(
 	for (const listKey of shapeLists) {
 		const children = ensureArray(node[listKey]) as XmlObject[];
 		for (const child of children) {
-			collectCnvPrNodes(child, results, ensureArray);
+			collectShapes(child, results, ensureArray);
 		}
 	}
 
@@ -57,13 +60,31 @@ function collectCnvPrNodes(
 	// shape inside mc:AlternateContent branches. Those nodes still occupy the
 	// slide's non-visual ID space and must participate in duplicate
 	// detection, or a Draw operation can introduce a repeated id that makes
-	// desktop PowerPoint repair or reject the deck.
+	// desktop PowerPoint repair or reject the deck. Only one branch is ever
+	// read, so PowerPoint gives a shape and its fallback the same id: that is
+	// one shape, not a duplicate.
 	for (const alternate of ensureArray(node['mc:AlternateContent']) as XmlObject[]) {
+		const shapes: ShapeDeclarations[] = [];
 		for (const branchKey of ['mc:Choice', 'mc:Fallback']) {
 			for (const branch of ensureArray(alternate[branchKey]) as XmlObject[]) {
-				collectCnvPrNodes(branch, results, ensureArray);
+				const twins = new Map<string, ShapeDeclarations[]>();
+				for (const shape of shapes) {
+					const id = String(shape[0]?.['@_id'] ?? '');
+					if (!parseShapeId(id)) continue;
+					const same = twins.get(id);
+					if (same) same.push(shape);
+					else twins.set(id, [shape]);
+				}
+				const found: ShapeDeclarations[] = [];
+				collectShapes(branch, found, ensureArray);
+				for (const shape of found) {
+					const twin = twins.get(String(shape[0]?.['@_id'] ?? ''))?.shift();
+					if (twin) twin.push(...shape);
+					else shapes.push(shape);
+				}
 			}
 		}
+		for (const shape of shapes) results.push(shape);
 	}
 }
 
@@ -149,10 +170,10 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 		reservedMaxId = 0,
 	): ShapeIdRepairResult {
 		const ids = new Map<string, string>();
-		const cNvPrNodes: XmlObject[] = [];
-		collectCnvPrNodes(spTree, cNvPrNodes, ensureArray);
+		const shapes: ShapeDeclarations[] = [];
+		collectShapes(spTree, shapes, ensureArray);
 
-		if (cNvPrNodes.length === 0) {
+		if (shapes.length === 0) {
 			return { reassigned: 0, ids };
 		}
 
@@ -162,13 +183,13 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 		// far": a timestamp-sized id would otherwise be incremented into more
 		// invalid ids.
 		const usedIds = new Set<number>();
-		const invalid: XmlObject[] = [];
+		const invalid: ShapeDeclarations[] = [];
 		let maxId = reservedMaxId;
 
-		for (const cNvPr of cNvPrNodes) {
-			const id = parseShapeId(cNvPr['@_id'], true);
+		for (const shape of shapes) {
+			const id = parseShapeId(shape[0]?.['@_id'], true);
 			if (id === undefined || id === 0 || usedIds.has(id)) {
-				invalid.push(cNvPr);
+				invalid.push(shape);
 				continue;
 			}
 			usedIds.add(id);
@@ -184,10 +205,12 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 		// detaches the connector's endpoint or drops the effect (or worse,
 		// re-targets it at whatever shape now holds the old id).
 		const allocator = new ShapeIdAllocator(usedIds, maxId);
-		for (const cNvPr of invalid) {
-			const oldId = String(cNvPr['@_id'] ?? '').trim();
+		let reassigned = 0;
+		for (const shape of invalid) {
+			const oldId = String(shape[0]?.['@_id'] ?? '').trim();
 			const fresh = String(allocator.next());
-			cNvPr['@_id'] = fresh;
+			for (const cNvPr of shape) cNvPr['@_id'] = fresh;
+			reassigned += shape.length;
 			if (oldId.length > 0) {
 				ids.set(oldId, fresh);
 			}
@@ -195,6 +218,6 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 
 		remapShapeIdReferences(referenceRoot, ids);
 
-		return { reassigned: invalid.length, ids };
+		return { reassigned, ids };
 	}
 }
