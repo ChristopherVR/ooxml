@@ -158,7 +158,7 @@ export function layoutStructure(
 			const total =
 				lines.reduce((sum, line) => sum + line.ascent + line.descent, 0) +
 				gap * Math.max(0, lines.length - 1);
-			let y = -(total / 2) + style.size * AXIS;
+			let y = -(total / 2) - style.size * AXIS;
 			for (const line of lines) {
 				y += line.ascent;
 				result.prims.push(...shifted(line.prims, 0, y));

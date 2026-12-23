@@ -72,6 +72,21 @@ describe('equation drawing', () => {
 		expect(matrix.heightPx).toBeGreaterThan(draw('a')!.heightPx * 1.8);
 	});
 
+	it.each([
+		['a matrix', '\\begin{matrix}a\\\\b\\\\c\\end{matrix}'],
+		['an equation array', '\\begin{aligned}a\\\\b\\\\c\\end{aligned}'],
+	])('centres the lines of %s on the axis of the line, inside the drawing', (_name, latex) => {
+		const { svg, heightPx } = draw(latex, 20)!;
+		const baseline = Number(/translate\(0 ([\d.]+)\)/u.exec(svg)![1]);
+		const [first, middle, last] = [...svg.matchAll(/<text x="[^"]+" y="([^"]+)"/gu)].map((match) =>
+			Number(match[1]),
+		);
+		// The middle line stands on the baseline of the text beside it, give or take its own extents.
+		expect(Math.abs(middle!)).toBeLessThan(2);
+		expect(baseline + first!).toBeGreaterThan(10);
+		expect(baseline + last!).toBeLessThan(heightPx);
+	});
+
 	it('returns undefined for markup without content or that cannot be read', () => {
 		expect(drawEquation('<m:oMath xmlns:m="x"/>', 16)).toBeUndefined();
 		expect(drawEquation('not xml', 16)).toBeUndefined();

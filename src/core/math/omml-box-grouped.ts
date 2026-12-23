@@ -130,7 +130,7 @@ export function matrix(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Bo
 	}));
 	const total =
 		heights.reduce((sum, h) => sum + h.a + h.d, 0) + gapY * Math.max(0, rows.length - 1);
-	y = -(total / 2) + style.size * AXIS;
+	y = -(total / 2) - style.size * AXIS;
 	rows.forEach((cells, r) => {
 		const h = heights[r]!;
 		y += h.a;
