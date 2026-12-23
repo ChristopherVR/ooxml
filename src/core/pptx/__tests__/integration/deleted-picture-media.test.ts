@@ -142,3 +142,121 @@ describe('pictures that a saved file no longer shows', () => {
 		expect(await media()).toEqual([]);
 	});
 });
+
+describe('sounds and videos that a saved file no longer plays', () => {
+	const CLIP = 'data:video/mp4;base64,AAAAGGZ0eXBtcDQyAAAAAGlzb21tcDQy';
+	const clips = (zip: JSZip) =>
+		Object.keys(zip.files).filter((name) => /^ppt\/media\/.*\.mp4$/u.test(name));
+
+	/** Slides that each play one video; the clips of the first two share a part. */
+	async function openClips() {
+		const { handler, data, createSlide } = await PptxHandler.createBlank();
+		data.slides = [
+			createSlide('Blank').addMedia('video', CLIP, { name: 'A' }).build(),
+			createSlide('Blank').addText('Text').build(),
+		];
+		const bytes = await handler.save(data.slides);
+		handler.dispose();
+		const open = new PptxHandler();
+		const { slides } = await open.load(bytes.slice().buffer);
+		return {
+			handler: open,
+			slides,
+			save: async (options?: { sharedSession: boolean }) =>
+				JSZip.loadAsync(await open.save(slides, options)),
+		};
+	}
+
+	it('leaves out the clip of a deleted object and has it again after an undo', async () => {
+		const { handler, slides, save } = await openClips();
+		const [slide] = slides;
+		const { elements } = slide!;
+		const [path] = clips(await save());
+		expect(path).toBeDefined();
+		const bytes = await (await save()).file(path!)!.async('uint8array');
+
+		slide!.elements = elements.filter(({ type }) => type !== 'media');
+		expect(clips(await save())).toEqual([]);
+		expect(clips(await save())).toEqual([]);
+
+		slide!.elements = elements;
+		const undone = await save();
+		expect(clips(undone)).toHaveLength(1);
+		expect(await undone.file(clips(undone)[0]!)!.async('uint8array')).toEqual(bytes);
+		const { slides: reopened } = await new PptxHandler().load(
+			await undone.generateAsync({ type: 'arraybuffer' }),
+		);
+		expect(reopened[0]!.elements.map(({ type }) => type)).toEqual(['media']);
+		handler.dispose();
+	});
+
+	it('keeps a clip while another object still plays the part', async () => {
+		const { handler, slides, save } = await openClips();
+		const [slide, other] = slides;
+		other!.elements = [...other!.elements, { ...slide!.elements[0]!, id: 'copy' }];
+		await save();
+		const { elements } = slide!;
+		slide!.elements = [];
+		const kept = clips(await save());
+		expect(kept.length).toBeGreaterThan(0);
+		other!.elements = other!.elements.filter(({ type }) => type !== 'media');
+		expect(clips(await save())).toEqual([]);
+		slide!.elements = elements;
+		expect(clips(await save()).length).toBeGreaterThan(0);
+		handler.dispose();
+	});
+
+	it('leaves out the clip of a deleted slide', async () => {
+		const { handler, slides, save } = await openClips();
+		slides.shift();
+		expect(clips(await save())).toEqual([]);
+		handler.dispose();
+	});
+
+	it('leaves out the sound of a removed transition and has it again after an undo', async () => {
+		const { handler: maker, data, createSlide } = await PptxHandler.createBlank();
+		data.slides = [createSlide('Blank').addText('Text').build()];
+		const zip = await JSZip.loadAsync(await maker.save(data.slides));
+		maker.dispose();
+		const edit = async (path: string, from: string, to: string) => {
+			const xml = await zip.file(path)!.async('string');
+			expect(xml).toContain(from);
+			zip.file(path, xml.replace(from, to + from));
+		};
+		await edit(
+			'ppt/slides/slide1.xml',
+			'</p:sld>',
+			'<p:transition><p:fade/><p:sndAc><p:stSnd><p:snd r:embed="rIdS" name="ding.wav"/></p:stSnd></p:sndAc></p:transition>',
+		);
+		await edit(
+			'ppt/slides/_rels/slide1.xml.rels',
+			'</Relationships>',
+			'<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio" Target="../media/ding.wav"/>',
+		);
+		await edit(
+			'[Content_Types].xml',
+			'</Types>',
+			'<Default Extension="wav" ContentType="audio/wav"/>',
+		);
+		zip.file('ppt/media/ding.wav', 'RIFF');
+		const handler = new PptxHandler();
+		const { slides } = await handler.load(await zip.generateAsync({ type: 'arraybuffer' }));
+		const sound = async () =>
+			(await JSZip.loadAsync(await handler.save(slides))).file('ppt/media/ding.wav');
+		const { transition } = slides[0]!;
+		expect(await sound()).not.toBeNull();
+		slides[0]!.transition = { type: 'none' };
+		expect(await sound()).toBeNull();
+		slides[0]!.transition = transition;
+		expect(await sound()).not.toBeNull();
+		handler.dispose();
+	});
+
+	it('keeps the clip in a file saved from a shared session', async () => {
+		const { handler, slides, save } = await openClips();
+		slides[0]!.elements = [];
+		expect(clips(await save({ sharedSession: true }))).toHaveLength(1);
+		expect(clips(await save())).toEqual([]);
+		handler.dispose();
+	});
+});

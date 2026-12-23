@@ -87,7 +87,41 @@ it('leaves out the pictures of a deleted slide that no other part names', async 
 	expect(media(output)).toEqual(['ppt/media/a.png', 'ppt/media/b.png', 'ppt/media/c.png']);
 });
 
-it('notes only the pictures the markup names', () => {
+it('leaves out a clip with both of its relationships, unless one is still named', async () => {
+	const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	const slide = 'ppt/slides/slide1.xml';
+	const build = (markup: string) => {
+		const zip = new JSZip();
+		zip.file(slide, `<p:sld xmlns:p="p" xmlns:r="r">${markup}</p:sld>`);
+		zip.file(
+			'ppt/slides/_rels/slide1.xml.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${office}/video" Target="../media/clip.xyz"/><Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2007/relationships/media" Target="../media/clip.xyz"/><Relationship Id="rId3" Type="${office}/video" TargetMode="External" Target="https://example.com/a.mp4"/></Relationships>`,
+		);
+		zip.file(
+			'[Content_Types].xml',
+			'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/ppt/media/clip.xyz" ContentType="video/mp4"/></Types>',
+		);
+		zip.file('ppt/media/clip.xyz', 'x');
+		return zip;
+	};
+	const shown = new Map([[slide, new Set(['rId1', 'rId2', 'rId3'])]]);
+	const gone = await archiveWithEditedPictures(build('<p:pic/>'), [], {
+		shown,
+		removed: new Map(),
+	});
+	expect(media(gone)).toEqual([]);
+	expect(await gone.file('[Content_Types].xml')!.async('string')).not.toContain('clip.xyz');
+	const left = await gone.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+	expect([...left.matchAll(/Id="(\w+)"/gu)].map(([, id]) => id)).toEqual(['rId3']);
+	// Animation timing can play the clip by its id alone.
+	const timed = await archiveWithEditedPictures(build('<p:sndTgt r:embed="rId2"/>'), [], {
+		shown,
+		removed: new Map(),
+	});
+	expect(media(timed)).toEqual(['ppt/media/clip.xyz']);
+});
+
+it('notes only the pictures and clips the markup names', () => {
 	const shown = new Map<string, Set<string>>();
 	const relationship = (id: string, type = TYPE) => ({ '@_Id': id, '@_Type': type });
 	noteShownPictures(shown, 'a.xml', '<p:pic r:embed="rId1"/><p:x id="7"/><p:v r:embed="rId3"/>', [
@@ -100,5 +134,5 @@ it('notes only the pictures the markup names', () => {
 		),
 	]);
 	noteShownPictures(shown, 'b.xml', undefined, [relationship('rId1')]);
-	expect([...shown]).toEqual([['a.xml', new Set(['rId1'])]]);
+	expect([...shown]).toEqual([['a.xml', new Set(['rId1', 'rId3'])]]);
 });
