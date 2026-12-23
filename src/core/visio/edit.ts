@@ -1065,24 +1065,9 @@ async function runTransaction(
 		} else if (isVisioGroupEdit(command)) {
 			if (command.type === 'group-shapes')
 				groupVisioShapes(root, document!, command, check, groupMembers);
-			else {
-				const { pageId } = command;
-				for (const turn of ungroupVisioShape(root, document!, command, check, groupMembers)) {
-					const on = { pageId, shapeId: turn.shapeId };
-					// A flip mirrors the angle, so the angle is set last.
-					for (const edit of [
-						...turn.flips.map((axis) => ({ type: 'flip-shape' as const, ...on, axis })),
-						{ type: 'rotate-shape' as const, ...on, angle: turn.angle },
-					])
-						for (const changed of await applyInstanceGeometryEdit(
-							roots,
-							edit,
-							masterTemplate(pkg),
-							check,
-						))
-							dirty.set(pages.get(changed)!, roots.get(changed)!);
-				}
-			}
+			else
+				for (const pose of ungroupVisioShape(root, document!, command, check, groupMembers))
+					await applyInstanceGeometryEdit(roots, pose, masterTemplate(pkg), check);
 			dirty.set(path, root);
 			groupChanged = true;
 		} else if (isVisioDiagramPartEdit(command)) {

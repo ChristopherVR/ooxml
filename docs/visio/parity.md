@@ -806,7 +806,9 @@ test saves and reopens the settings.
   and Connect records stay. Ungrouping the recorded drawing and grouping it again gives back the
   cells Visio wrote. A connector outside keeps its glue to a member.
   (Update 2026-12-23: a line or connector with a free end is grouped as well, and turns with its
-  group; the tests of this update have not been run.)
+  group. A stencil shape that leaves a turned or flipped group takes its angle and flips in one
+  write, so the connectors outside the group, for which nothing moved, stay byte for byte. Tests
+  of this update have not been run.)
 - **Remaining limits.** Groups that hold other lines of a stencil or external glue sources can still
   block edits, a group that holds a line with a free end cannot be resized, as can stencil members with pose formulas other than the group's size and, on
   resize, a part of a stencil member with a fixed size. A connector in a

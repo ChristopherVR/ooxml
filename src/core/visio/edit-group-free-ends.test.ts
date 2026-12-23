@@ -183,3 +183,76 @@ it('lets stencil shapes out of a turned group where they are drawn', async () =>
 	expect(placed(loose.shapes, '1').masterId).toBe(placed(group.children, '1').masterId);
 	expect(placed(loose.shapes, '1').rotation!.angle).toBeCloseTo(Math.PI / 6);
 });
+
+/** The own cells and rows of a shape on the page, as text. */
+async function shapeXml(bytes: Uint8Array, id: string): Promise<string> {
+	const xml = await (await JSZip.loadAsync(bytes)).file(PART)!.async('string');
+	const start = xml.indexOf(`<Shape ID="${id}"`);
+	return xml.slice(start, xml.indexOf('</Shape>', start));
+}
+
+it.each([
+	['turned', { Angle: 0.5 }],
+	['flipped and turned', { FlipX: 1, Angle: 0.5 }],
+	['flipped both ways and turned', { FlipX: 1, FlipY: 1, Angle: -1 }],
+])('leaves the connectors outside a group that is %s as they are', async (_, pose) => {
+	const drawn = await run(await createVsdx(), [
+		{ type: 'drop-stencil-master', ...PAGE, shapeId: '1', master: 'flowchart-process', x: 2, y: 2 },
+		{ type: 'create-rectangle', ...PAGE, shapeId: '2', x: 6, y: 5, width: 1, height: 2 },
+		{ type: 'create-rectangle', ...PAGE, shapeId: '3', x: 9, y: 2, width: 1, height: 1 },
+	]);
+	// Both shapes of the group are joined to one outside it.
+	const joined = await run(drawn, [
+		...(['1', '2'] as const).map((id): VisioEdit => ({
+			type: 'create-line',
+			...PAGE,
+			shapeId: `1${id}`,
+			beginX: 2,
+			beginY: 2,
+			endX: 9,
+			endY: 2,
+			route: 'right-angle',
+			connect: { begin: id, end: '3' },
+		})),
+		{ type: 'rotate-shape', ...PAGE, shapeId: '1', angle: Math.PI / 9 },
+	]);
+	const command = visioGroupCommand(await model(joined), ['1', '2'])!;
+	const zip = await JSZip.loadAsync(await run(joined, [command]));
+	let xml = await zip.file(PART)!.async('string');
+	// The pose is written in the file: this editor does not flip a group that holds stencil shapes.
+	const start = xml.indexOf(`<Shape ID="${command.shapeId}"`);
+	let own = xml.slice(start);
+	for (const [name, value] of Object.entries(pose)) {
+		const changed = own.replace(`<Cell N="${name}" V="0"`, `<Cell N="${name}" V="${value}"`);
+		expect(changed).not.toBe(own);
+		own = changed;
+	}
+	xml = xml.slice(0, start) + own;
+	// A stencil shape locked against turning leaves the group all the same: nothing turns.
+	const at = xml.indexOf('<Cell', xml.indexOf('<Shape ID="1"'));
+	zip.file(PART, `${xml.slice(0, at)}<Cell N="LockRotate" V="1"/>${xml.slice(at)}`);
+	const posed = await zip.generateAsync({ type: 'uint8array' });
+	const pin = placed((await model(posed)).shapes, command.shapeId).rotation!;
+	// A move lays the connectors out for that pose.
+	const moved = await run(posed, [
+		{ type: 'move-shape', ...PAGE, shapeId: command.shapeId, x: pin.pinX + 0.5, y: pin.pinY },
+	]);
+	const page = await model(moved);
+	const group = placed(page.shapes, command.shapeId);
+	const saved = await run(moved, [visioUngroupCommand(page, [group.id])!]);
+	for (const id of ['11', '12']) expect(await shapeXml(saved, id)).toBe(await shapeXml(moved, id));
+	const loose = await model(saved);
+	expect(loose.connectors).toEqual(page.connectors);
+	const [a, b, c, d, e, f] = group.transform;
+	for (const id of ['1', '2']) {
+		const inside = placed(group.children, id).transform;
+		near(placed(loose.shapes, id).transform, [
+			a * inside[0] + c * inside[1],
+			b * inside[0] + d * inside[1],
+			a * inside[2] + c * inside[3],
+			b * inside[2] + d * inside[3],
+			a * inside[4] + c * inside[5] + e,
+			b * inside[4] + d * inside[5] + f,
+		]);
+	}
+});

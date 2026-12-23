@@ -35,6 +35,20 @@ export type InstanceGeometryEdit = Extract<
 	{ type: 'move-shape' | 'resize-shape' | 'rotate-shape' | 'flip-shape' }
 >;
 
+/**
+ * The angle and flips of a stencil shape that leaves a turned or flipped group, in one write. The
+ * shape stays where it is drawn, so no connector follows it and LockRotate, which plain members
+ * are not asked for either, does not speak.
+ */
+export interface InstancePoseEdit {
+	type: 'pose-shape';
+	pageId: string;
+	shapeId: string;
+	angle: number;
+	flipX: boolean;
+	flipY: boolean;
+}
+
 /** A move, resize, rotation or flip whose target is a top-level stencil (master) instance. */
 export function isInstanceGeometryEdit(
 	roots: ReadonlyMap<string, Element>,
@@ -176,7 +190,7 @@ export function writeInstanceResult(
  */
 export async function applyInstanceGeometryEdit(
 	roots: ReadonlyMap<string, Element>,
-	edit: InstanceGeometryEdit,
+	edit: InstanceGeometryEdit | InstancePoseEdit,
 	template: MasterTemplate,
 	check: () => void,
 ): Promise<readonly string[]> {
@@ -268,11 +282,19 @@ export async function applyInstanceGeometryEdit(
 			unlocked('LockMoveY', 'moving up or down');
 			set('PinY', edit.y, 'The position');
 		}
+	} else if (edit.type === 'pose-shape') {
+		for (const [name, value, what] of [
+			['FlipX', Number(edit.flipX), 'The flip state'],
+			['FlipY', Number(edit.flipY), 'The flip state'],
+			['Angle', edit.angle, 'The angle'],
+		] as const)
+			if (!close(number(name, 0), value)) set(name, value, what);
+		if (!local.size) return [];
 	} else {
-		unlocked('LockRotate', 'rotation');
 		const angle = number('Angle', 0);
+		if (edit.type === 'rotate-shape' && close(angle, edit.angle)) return [];
+		unlocked('LockRotate', 'rotation');
 		if (edit.type === 'rotate-shape') {
-			if (close(angle, edit.angle)) return [];
 			set('Angle', edit.angle, 'The angle');
 		} else {
 			const name = edit.axis === 'horizontal' ? 'FlipX' : 'FlipY';
@@ -331,6 +353,7 @@ export async function applyInstanceGeometryEdit(
 	writeInstanceResult(sheet, cell, local, writes, check);
 	for (const [item, value] of ends)
 		writeInstanceCell(scope.owner(item), item, format(value), { formula: 'Inh' });
+	if (edit.type === 'pose-shape') return [edit.pageId];
 	return [
 		...new Set([
 			edit.pageId,

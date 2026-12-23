@@ -23,14 +23,9 @@ import { pagePoint } from './edit-connector-world';
 import { transform } from './geometry';
 import { placeInstance } from './edit-instance-shape';
 import type { GroupInstance } from './edit-instance-group';
+import type { InstancePoseEdit } from './edit-instance-geometry';
 
 const clean = (value: number) => (Math.abs(value) < 1e-12 ? 0 : value);
-/** What a stencil shape takes on when it leaves a rotated or flipped group; its pin is in place. */
-export interface InstanceTurn {
-	shapeId: string;
-	angle: number;
-	flips: readonly ('horizontal' | 'vertical')[];
-}
 type Instances = ReadonlyMap<Element, GroupInstance>;
 const NONE: Instances = new Map();
 
@@ -232,8 +227,8 @@ export function groupVisioShapes(
 /** Native Ungroup: direct members return to page coordinates through the group's pin,
  * rotation and flips; the group sheet (with its own data) is removed. A stencil member
  * (`instances`) takes its page pin as a local value. Out of a rotated or flipped group its angle
- * and flips change as those of a plain member do; they are returned for the caller to write with
- * the ordinary rotate and flip of a stencil shape, which refreshes what its master computes.
+ * and flips change as those of a plain member do; they are returned, with its pin in place, for
+ * the caller to write, which refreshes what its master computes.
  * A straight connector is drawn again between its ends. What Visio makes of the bends of another
  * route, which would no longer run along the page, was not recorded.
  */
@@ -243,7 +238,7 @@ export function ungroupVisioShape(
 	edit: VisioUngroupShapeEdit,
 	check: () => void,
 	instances: Instances = NONE,
-): readonly InstanceTurn[] {
+): readonly InstancePoseEdit[] {
 	check();
 	const candidates = topLevel(root).filter((shape) => attribute(shape, 'ID') === edit.shapeId);
 	if (candidates.length !== 1 || attribute(candidates[0], 'Type') !== 'Group')
@@ -354,7 +349,7 @@ export function ungroupVisioShape(
 			: [],
 	);
 	check();
-	const turns: InstanceTurn[] = [];
+	const poses: InstancePoseEdit[] = [];
 	for (const node of scaling) node.removeAttribute('F');
 	const container = group.parentNode!;
 	for (const plan of plans) {
@@ -368,13 +363,13 @@ export function ungroupVisioShape(
 			placeInstance(instance, plan.pinX, plan.pinY, check);
 			container.insertBefore(plan.member, group);
 			if (turned)
-				turns.push({
+				poses.push({
+					type: 'pose-shape',
+					pageId: edit.pageId,
 					shapeId: attribute(plan.member, 'ID')!,
 					angle: plan.angle,
-					flips: [
-						...((plan.flipX !== 0) !== plan.box.flipX ? (['horizontal'] as const) : []),
-						...((plan.flipY !== 0) !== plan.box.flipY ? (['vertical'] as const) : []),
-					],
+					flipX: plan.flipX !== 0,
+					flipY: plan.flipY !== 0,
 				});
 			continue;
 		}
@@ -399,5 +394,5 @@ export function ungroupVisioShape(
 					free: pageEnds.get(member)!,
 				});
 		}
-	return turns;
+	return poses;
 }
