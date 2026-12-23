@@ -58,7 +58,7 @@ describe('dialogs in R1C1 reference style', () => {
 			rules: [{ type: 'expression', formula: 'B2>$A$1', style: {}, priority: 1 }],
 		});
 		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		const input = inputByLabel(dialog, 'Format values where this formula is true:');
 		expect(input.value).toBe('=RC>R1C1');
 		setValue(input, '=RC[1]>R1C1');
@@ -72,7 +72,7 @@ describe('dialogs in R1C1 reference style', () => {
 	it('shows and reads a validation formula from the rule top left cell', async () => {
 		const ctx = setup('B2:B5');
 		const result = ctx.dialogs.open('data-validation');
-		const dialog = dialogEl(ctx, 'data-validation');
+		const dialog = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Allow:'), 'custom');
 		setValue(inputByLabel(dialog, 'Formula:'), '=RC[1]>0');
 		clickButton(dialog, 'OK');
@@ -80,7 +80,9 @@ describe('dialogs in R1C1 reference style', () => {
 		const [dv] = ctx.workbook()!.sheets[0]!.dataValidations;
 		expect(dv).toMatchObject({ type: 'custom', formula1: 'C2>0' });
 		void ctx.dialogs.open('data-validation');
-		expect(inputByLabel(dialogEl(ctx, 'data-validation'), 'Formula:').value).toBe('=RC[1]>0');
+		expect(inputByLabel(await waitForDialog(ctx, 'data-validation'), 'Formula:').value).toBe(
+			'=RC[1]>0',
+		);
 	});
 });
 
@@ -94,7 +96,7 @@ describe('cell value rules in R1C1', () => {
 			],
 		});
 		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		expect(inputByLabel(dialog, 'Value').value).toBe('=R1C1');
 		expect(inputByLabel(dialog, 'and').value).toBe('5');
 		setValue(inputByLabel(dialog, 'Value'), '=RC[-1]');
@@ -121,7 +123,7 @@ describe('value scale thresholds in R1C1', () => {
 			],
 		});
 		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		const minimum = inputByLabel(dialog, 'Minimum value');
 		expect(minimum.value).toBe('R1C1');
 		setValue(minimum, '=R2C1');
@@ -217,7 +219,7 @@ describe('more range fields in R1C1', () => {
 			rules: [{ type: 'expression', formula: 'C1>0', style: {}, priority: 1 }],
 		});
 		const done = ctx.dialogs.open('cf-manager');
-		const dialog = dialogEl(ctx, 'cf-manager');
+		const dialog = await waitForDialog(ctx, 'cf-manager');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Show formatting rules for:'), 'sheet');
 		const input = dialogEl(ctx, 'cf-manager').querySelector<HTMLInputElement>('input.xve-input')!;
 		expect(input.value).toBe('R1C3:R4C3');

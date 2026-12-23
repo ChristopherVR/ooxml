@@ -9,6 +9,7 @@ import {
 	pressKey,
 	setValue,
 	tick,
+	waitForDialog,
 } from '../commands/test-support';
 import { safeAddress } from './hyperlink';
 import { registerRuleDialogs } from './register-rules';
@@ -63,7 +64,7 @@ describe('hyperlink dialog', () => {
 	it('inserts a web link and writes the display text', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('hyperlink');
-		const d = dialogEl(ctx, 'hyperlink');
+		const d = await waitForDialog(ctx, 'hyperlink');
 		setValue(inputByLabel(d, 'Address:'), 'www.example.com');
 		setValue(inputByLabel(d, 'ScreenTip:'), 'Go');
 		clickButton(d, 'OK');
@@ -79,7 +80,7 @@ describe('hyperlink dialog', () => {
 	it('rejects javascript: and keeps the dialog open', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('hyperlink');
-		const d = dialogEl(ctx, 'hyperlink');
+		const d = await waitForDialog(ctx, 'hyperlink');
 		setValue(inputByLabel(d, 'Address:'), 'javascript:alert(1)');
 		clickButton(d, 'OK');
 		await tick();
@@ -91,7 +92,7 @@ describe('hyperlink dialog', () => {
 	it('links to a place in the workbook and to an e-mail address', async () => {
 		const ctx = setup();
 		let result = ctx.dialogs.open('hyperlink');
-		let d = dialogEl(ctx, 'hyperlink');
+		let d = await waitForDialog(ctx, 'hyperlink');
 		linkTo(d, 'Place in This Document');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Or select a place in this document:'), 'My Data');
 		setValue(inputByLabel(d, 'Type the cell reference:'), 'c3');
@@ -101,7 +102,7 @@ describe('hyperlink dialog', () => {
 		expect(links(ctx)[0]).toMatchObject({ location: "'My Data'!C3", display: 'Jump' });
 		ctx.select('D4');
 		result = ctx.dialogs.open('hyperlink');
-		d = dialogEl(ctx, 'hyperlink');
+		d = await waitForDialog(ctx, 'hyperlink');
 		linkTo(d, 'E-mail Address');
 		setValue(inputByLabel(d, 'E-mail address:'), 'a@b.co');
 		setValue(inputByLabel(d, 'Subject:'), 'Hi there');
@@ -120,12 +121,12 @@ describe('hyperlink dialog', () => {
 				{ target: 'https://a.b' },
 			);
 		const cancel = ctx.dialogs.open('hyperlink');
-		let d = dialogEl(ctx, 'hyperlink');
+		let d = await waitForDialog(ctx, 'hyperlink');
 		expect(inputByLabel(d, 'Address:').value).toBe('https://a.b');
 		pressKey(inputByLabel(d, 'Address:'), 'Escape');
 		expect(await cancel).toBeUndefined();
 		void ctx.dialogs.open('hyperlink');
-		d = dialogEl(ctx, 'hyperlink');
+		d = await waitForDialog(ctx, 'hyperlink');
 		clickButton(d, 'Remove Link');
 		await tick();
 		expect(links(ctx)).toEqual([]);

@@ -9,6 +9,7 @@ import {
 	pressKey,
 	setValue,
 	tick,
+	waitForDialog,
 } from '../commands/test-support';
 import { quickRule } from './cf-quick';
 import { registerRuleDialogs } from './register-rules';
@@ -27,7 +28,7 @@ describe('quick rule dialog', () => {
 	it('adds an A Date Occurring rule for the chosen period', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-quick', { kind: 'timePeriod' });
-		const dialog = dialogEl(ctx, 'cf-quick');
+		const dialog = await waitForDialog(ctx, 'cf-quick');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Date'), 'last7Days');
 		clickButton(dialog, 'OK');
 		await result;
@@ -40,7 +41,7 @@ describe('quick rule dialog', () => {
 	it('adds a greater-than rule with the chosen format', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-quick', { kind: 'greaterThan' });
-		const dialog = dialogEl(ctx, 'cf-quick');
+		const dialog = await waitForDialog(ctx, 'cf-quick');
 		setValue(inputByLabel(dialog, 'Value'), '5');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'with'), 'green');
 		clickButton(dialog, 'OK');
@@ -77,7 +78,7 @@ describe('quick rule dialog', () => {
 		const ctx = setup();
 		ctx.dialogs.register('format-cells', async () => ({ font: { bold: true } }));
 		const result = ctx.dialogs.open('cf-quick', { kind: 'top10' });
-		const dialog = dialogEl(ctx, 'cf-quick');
+		const dialog = await waitForDialog(ctx, 'cf-quick');
 		setValue(inputByLabel(dialog, 'Top'), '3');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'with'), 'custom');
 		await tick();
@@ -93,12 +94,12 @@ describe('quick rule dialog', () => {
 	it('requires a value; Cancel and Escape add nothing', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('cf-quick', { kind: 'lessThan' });
-		clickButton(dialogEl(ctx, 'cf-quick'), 'OK');
+		clickButton(await waitForDialog(ctx, 'cf-quick'), 'OK');
 		await tick();
 		expect(ctx.toasts).toHaveLength(1);
 		clickButton(dialogEl(ctx, 'cf-quick'), 'Cancel');
 		const again = ctx.dialogs.open('cf-quick', { kind: 'equal' });
-		pressKey(inputByLabel(dialogEl(ctx, 'cf-quick'), 'Value'), 'Escape');
+		pressKey(inputByLabel(await waitForDialog(ctx, 'cf-quick'), 'Value'), 'Escape');
 		expect(await again).toBeUndefined();
 		expect(sheet(ctx).conditionalFormats).toEqual([]);
 	});

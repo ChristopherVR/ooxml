@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
-	dialogEl,
 	pressKey,
 	setValue,
+	waitForDialog,
 } from '../commands/test-support';
 import { clearUserSortLists, userSortLists } from './custom-lists';
 import { registerRuleDialogs } from './register-rules';
@@ -32,10 +32,10 @@ const selects = (d: HTMLElement, label: string) => [
 ];
 
 describe('sort dialog', () => {
-	it('detects headers and lists header names', () => {
+	it('detects headers and lists header names', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('sort');
-		const d = dialogEl(ctx, 'sort');
+		const d = await waitForDialog(ctx, 'sort');
 		expect(
 			d.querySelector<HTMLInputElement>('input[aria-label="My data has headers"]')!.checked,
 		).toBe(true);
@@ -48,7 +48,7 @@ describe('sort dialog', () => {
 	it('sorts by several levels', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('sort');
-		const d = dialogEl(ctx, 'sort');
+		const d = await waitForDialog(ctx, 'sort');
 		setValue(selects(d, 'Column')[0]!, '1');
 		setValue(selects(d, 'Order')[0]!, 'desc');
 		clickButton(d, 'Add Level');
@@ -64,7 +64,7 @@ describe('sort dialog', () => {
 	it('moves and deletes levels; Cancel and Escape do not sort', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('sort');
-		const d = dialogEl(ctx, 'sort');
+		const d = await waitForDialog(ctx, 'sort');
 		clickButton(d, 'Copy Level');
 		expect(selects(d, 'Column')).toHaveLength(2);
 		clickButton(d, 'Move Up');
@@ -73,7 +73,7 @@ describe('sort dialog', () => {
 		clickButton(d, 'Cancel');
 		expect(await result).toBeUndefined();
 		const again = ctx.dialogs.open('sort');
-		pressKey(selects(dialogEl(ctx, 'sort'), 'Column')[0]!, 'Escape');
+		pressKey(selects(await waitForDialog(ctx, 'sort'), 'Column')[0]!, 'Escape');
 		expect(await again).toBeUndefined();
 		expect(column(ctx, 0)).toEqual(['Name', 'b', 'a', 'c']);
 	});
@@ -84,7 +84,7 @@ describe('sort dialog', () => {
 		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [['Day'], ['Wed'], ['Mon'], ['Sun']]);
 		ctx.select('A1');
 		const result = ctx.dialogs.open('sort');
-		const d = dialogEl(ctx, 'sort');
+		const d = await waitForDialog(ctx, 'sort');
 		setValue(selects(d, 'Order')[0]!, 'custom');
 		const pick = selects(d, 'Custom List...')[0]!;
 		expect(pick.hidden).toBe(false);
@@ -98,7 +98,7 @@ describe('sort dialog', () => {
 	it('offers colours and orders by them, and switches to rows left to right', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('sort');
-		const d = dialogEl(ctx, 'sort');
+		const d = await waitForDialog(ctx, 'sort');
 		setValue(selects(d, 'Sort On')[0]!, 'cellColor');
 		expect([...selects(d, 'Order')[0]!.options].map((o) => o.value)).toEqual(['top', 'bottom']);
 		clickButton(d, 'Options...');
@@ -119,7 +119,7 @@ describe('sort dialog', () => {
 		clearUserSortLists();
 		const ctx = setup();
 		const result = ctx.dialogs.open('sort');
-		const d = dialogEl(ctx, 'sort');
+		const d = await waitForDialog(ctx, 'sort');
 		setValue(selects(d, 'Order')[0]!, 'custom');
 		setValue(selects(d, 'Custom List...')[0]!, 'new');
 		setValue(d.querySelector<HTMLInputElement>('input[aria-label="List entries"]')!, 'b, a, c');
@@ -130,7 +130,7 @@ describe('sort dialog', () => {
 		).toEqual(['b', 'a', 'c']);
 		expect(userSortLists()).toEqual([['b', 'a', 'c']]);
 		void ctx.dialogs.open('sort');
-		const again = [...selects(dialogEl(ctx, 'sort'), 'Custom List...')[0]!.options];
+		const again = [...selects(await waitForDialog(ctx, 'sort'), 'Custom List...')[0]!.options];
 		expect(again.map((o) => o.textContent)).toContain('b, a, c');
 		clearUserSortLists();
 	});

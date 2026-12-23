@@ -9,6 +9,7 @@ import {
 	pressKey,
 	setValue,
 	tick,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerRuleDialogs } from './register-rules';
 
@@ -44,17 +45,17 @@ const rowOf = (dialog: HTMLElement, text: string) =>
 	)!;
 
 describe('rules manager', () => {
-	it('lists rules in priority order', () => {
+	it('lists rules in priority order', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('cf-manager');
-		const rows = dialogEl(ctx, 'cf-manager').querySelectorAll('tr[data-index]');
+		const rows = (await waitForDialog(ctx, 'cf-manager')).querySelectorAll('tr[data-index]');
 		expect([...rows].map((r) => r.textContent?.includes('=third'))).toEqual([true, false, false]);
 	});
 
 	it('reorders and deletes as one undo step on OK', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-manager');
-		const dialog = dialogEl(ctx, 'cf-manager');
+		const dialog = await waitForDialog(ctx, 'cf-manager');
 		rowOf(dialog, '=first').click();
 		clickButton(dialogEl(ctx, 'cf-manager'), 'Move Up');
 		rowOf(dialogEl(ctx, 'cf-manager'), '=third').click();
@@ -69,7 +70,7 @@ describe('rules manager', () => {
 	it('edits Applies to and Stop If True, and duplicates', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-manager');
-		const dialog = dialogEl(ctx, 'cf-manager');
+		const dialog = await waitForDialog(ctx, 'cf-manager');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Show formatting rules for:'), 'sheet');
 		const row = rowOf(dialogEl(ctx, 'cf-manager'), '=second');
 		setValue(row.querySelector<HTMLInputElement>('input.xve-input')!, '$C$1:$C$4 E5');
@@ -95,14 +96,14 @@ describe('rules manager', () => {
 	it('rejects an invalid Applies to; Cancel and Escape change nothing', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('cf-manager');
-		const row = rowOf(dialogEl(ctx, 'cf-manager'), '=first');
+		const row = rowOf(await waitForDialog(ctx, 'cf-manager'), '=first');
 		setValue(row.querySelector<HTMLInputElement>('input.xve-input')!, 'nope!!');
 		clickButton(dialogEl(ctx, 'cf-manager'), 'OK');
 		await tick();
 		expect(ctx.toasts).toHaveLength(1);
 		clickButton(dialogEl(ctx, 'cf-manager'), 'Cancel');
 		const again = ctx.dialogs.open('cf-manager');
-		rowOf(dialogEl(ctx, 'cf-manager'), '=first').click();
+		rowOf(await waitForDialog(ctx, 'cf-manager'), '=first').click();
 		clickButton(dialogEl(ctx, 'cf-manager'), 'Delete Rule');
 		pressKey(dialogEl(ctx, 'cf-manager').querySelector('select')!, 'Escape');
 		expect(await again).toBeUndefined();
@@ -113,7 +114,7 @@ describe('rules manager', () => {
 	it('adds a new rule through the rule editor without applying it early', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-manager');
-		clickButton(dialogEl(ctx, 'cf-manager'), 'New Rule...');
+		clickButton(await waitForDialog(ctx, 'cf-manager'), 'New Rule...');
 		const editor = dialogEl(ctx, 'cf-rule');
 		editor.querySelector<HTMLElement>('[role="option"][data-value="formula"]')!.click();
 		setValue(inputByLabel(editor, 'Format values where this formula is true:'), '=TRUE');

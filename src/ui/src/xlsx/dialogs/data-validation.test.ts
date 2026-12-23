@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
-	dialogEl,
 	inputByLabel,
 	pressKey,
 	setValue,
 	tick,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerRuleDialogs } from './register-rules';
 
@@ -26,7 +26,7 @@ describe('data validation dialog', () => {
 	it('sets a whole number between rule with messages', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('data-validation');
-		const d = dialogEl(ctx, 'data-validation');
+		const d = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Allow:'), 'whole');
 		setValue(inputByLabel(d, 'Minimum:'), '1');
 		setValue(inputByLabel(d, 'Maximum:'), '=C1');
@@ -49,14 +49,14 @@ describe('data validation dialog', () => {
 	it('quotes a typed list, keeps a reference, and reloads it', async () => {
 		const ctx = setup();
 		let result = ctx.dialogs.open('data-validation');
-		let d = dialogEl(ctx, 'data-validation');
+		let d = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Allow:'), 'list');
 		setValue(inputByLabel(d, 'Source:'), 'Yes,No');
 		clickButton(d, 'OK');
 		await result;
 		expect(dvs(ctx)[0]).toMatchObject({ type: 'list', formula1: '"Yes,No"', showDropDown: true });
 		result = ctx.dialogs.open('data-validation');
-		d = dialogEl(ctx, 'data-validation');
+		d = await waitForDialog(ctx, 'data-validation');
 		expect(inputByLabel(d, 'Source:').value).toBe('Yes,No');
 		setValue(inputByLabel(d, 'Source:'), '=$D$1:$D$3');
 		clickButton(d, 'OK');
@@ -67,7 +67,7 @@ describe('data validation dialog', () => {
 	it('stores dates as serials', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('data-validation');
-		const d = dialogEl(ctx, 'data-validation');
+		const d = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Allow:'), 'date');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Data:'), 'greaterThan');
 		setValue(inputByLabel(d, 'Minimum:'), '2024-01-01');
@@ -83,7 +83,7 @@ describe('data validation dialog', () => {
 	] as const)('returns to Settings for the missing %s operand', async (type, label, tab, tabId) => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('data-validation');
-		const d = dialogEl(ctx, 'data-validation');
+		const d = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Allow:'), type);
 		clickButton(d, tab);
 		expect(d.querySelector(`[data-tab="${tabId}"]`)?.getAttribute('aria-selected')).toBe('true');
@@ -114,7 +114,7 @@ describe('data validation dialog', () => {
 				{ start: { row: 1, col: 1 }, end: { row: 4, col: 1 } },
 			);
 		void ctx.dialogs.open('data-validation');
-		let d = dialogEl(ctx, 'data-validation');
+		let d = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel(d, 'Minimum:'), '');
 		clickButton(d, 'OK');
 		await tick();
@@ -124,14 +124,12 @@ describe('data validation dialog', () => {
 		await tick();
 		expect(dvs(ctx)).toEqual([]);
 		void ctx.dialogs.open('data-validation');
-		d = dialogEl(ctx, 'data-validation');
+		d = await waitForDialog(ctx, 'data-validation');
 		setValue(inputByLabel<HTMLSelectElement>(d, 'Allow:'), 'custom');
 		pressKey(inputByLabel(d, 'Formula:'), 'Escape');
 		await tick();
-		clickButton(
-			(void ctx.dialogs.open('data-validation'), dialogEl(ctx, 'data-validation')),
-			'Cancel',
-		);
+		void ctx.dialogs.open('data-validation');
+		clickButton(await waitForDialog(ctx, 'data-validation'), 'Cancel');
 		expect(dvs(ctx)).toEqual([]);
 	});
 });

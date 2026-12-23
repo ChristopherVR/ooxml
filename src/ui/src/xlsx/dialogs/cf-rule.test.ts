@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
-	dialogEl,
 	inputByLabel,
 	pressKey,
 	setValue,
 	tick,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerRuleDialogs } from './register-rules';
 
@@ -31,7 +31,7 @@ describe('new formatting rule dialog', () => {
 	it('defaults to a 2-color scale', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-rule');
-		clickButton(dialogEl(ctx, 'cf-rule'), 'OK');
+		clickButton(await waitForDialog(ctx, 'cf-rule'), 'OK');
 		await result;
 		expect(formats(ctx)[0]!.rules[0]).toMatchObject({
 			type: 'colorScale',
@@ -42,7 +42,7 @@ describe('new formatting rule dialog', () => {
 	it('builds a 3-color scale with a percentile midpoint', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-rule');
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Format Style'), '3color');
 		clickButton(dialog, 'OK');
 		await result;
@@ -74,7 +74,7 @@ describe('new formatting rule dialog', () => {
 			],
 		});
 		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		expect(inputByLabel<HTMLSelectElement>(dialog, 'Icon 1').value).toBe('3Flags:0');
 		expect(inputByLabel<HTMLSelectElement>(dialog, 'Icon 2').value).toBe('');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Icon 2'), '5Boxes:4');
@@ -94,12 +94,12 @@ describe('new formatting rule dialog', () => {
 	it('builds data bars and icon sets', async () => {
 		const ctx = setup();
 		let result = ctx.dialogs.open('cf-rule');
-		let dialog = dialogEl(ctx, 'cf-rule');
+		let dialog = await waitForDialog(ctx, 'cf-rule');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Format Style'), 'dataBar');
 		clickButton(dialog, 'OK');
 		await result;
 		result = ctx.dialogs.open('cf-rule');
-		dialog = dialogEl(ctx, 'cf-rule');
+		dialog = await waitForDialog(ctx, 'cf-rule');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Format Style'), 'iconSet');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Icon Style'), '4Arrows');
 		clickButton(dialog, 'OK');
@@ -113,7 +113,7 @@ describe('new formatting rule dialog', () => {
 	it('builds a cell value rule with the Format... style', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-rule');
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		chooseType(dialog, 'contains');
 		setValue(inputByLabel(dialog, 'Value'), '1');
 		setValue(inputByLabel(dialog, 'and'), '=C1');
@@ -133,7 +133,7 @@ describe('new formatting rule dialog', () => {
 		const ctx = setup();
 		const add = async (fill: (d: HTMLElement) => void) => {
 			const result = ctx.dialogs.open('cf-rule');
-			const dialog = dialogEl(ctx, 'cf-rule');
+			const dialog = await waitForDialog(ctx, 'cf-rule');
 			fill(dialog);
 			clickButton(dialog, 'OK');
 			await result;
@@ -187,7 +187,7 @@ describe('new formatting rule dialog', () => {
 			rules: [{ type: 'expression', formula: 'A1>1', style: {}, priority: 1 }],
 		});
 		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		const input = inputByLabel(dialog, 'Format values where this formula is true:');
 		expect(input.value).toBe('=A1>1');
 		setValue(input, '=A1>2');
@@ -200,10 +200,10 @@ describe('new formatting rule dialog', () => {
 	it('Escape and Cancel add nothing; an empty formula keeps the dialog open', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('cf-rule');
-		pressKey(dialogEl(ctx, 'cf-rule').querySelector('[role="listbox"]')!, 'Escape');
+		pressKey((await waitForDialog(ctx, 'cf-rule')).querySelector('[role="listbox"]')!, 'Escape');
 		expect(await result).toBeUndefined();
 		void ctx.dialogs.open('cf-rule');
-		const dialog = dialogEl(ctx, 'cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
 		chooseType(dialog, 'formula');
 		clickButton(dialog, 'OK');
 		await tick();
