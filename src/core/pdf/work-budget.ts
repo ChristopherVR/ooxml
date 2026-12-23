@@ -38,6 +38,8 @@ export class PdfWork {
 	 */
 	keptBytesLeft: number;
 	readonly expansion: ExpansionBudget;
+	/** Work on cutting shapes by clipping paths (`geometry/polygon-region.ts`), about one unit an edge. */
+	readonly clip: { left: number };
 	/** Pictures already decoded, by their stream, so pages sharing an image decode it once. */
 	readonly images = new Map<object, PdfPageImage>();
 	#imageBytes = 0;
@@ -48,6 +50,7 @@ export class PdfWork {
 		this.imageLeft = 500_000_000 + 1_000 * fileBytes;
 		this.keptBytesLeft = 1024 * 1024 * 1024 + 64 * fileBytes;
 		this.jpegBytesLeft = 256 * 1024 * 1024 + 8 * fileBytes;
+		this.clip = { left: 40_000_000 + 200 * fileBytes };
 		this.expansion = { left: 2_000_000 + 200 * fileBytes };
 	}
 

@@ -1,7 +1,7 @@
 /**
  * The clipping region of the graphics state (ISO 32000-1 section 8.5.4): its box, and as far as it
  * is known its outline, so what a clip that is not a rectangle leaves of a painted shape can be
- * given as a shape of its own.
+ * given as a shape of its own (`content-cut.ts`, loaded by the first page that needs it).
  */
 import type { PdfPathSegment } from './page-content';
 
@@ -20,7 +20,12 @@ export interface ClipBox {
 	evenOdd?: boolean;
 	/** The region's corners, when it is a convex polygon other than a rectangle. */
 	convex?: Point[];
+	/** The region is what these two share; it is worked out when something is cut (`content-cut.ts`). */
+	both?: readonly [ClipBox, ClipBox];
 }
+
+/** Nested clips each painted shape is measured against. */
+const MAX_CHAIN = 16;
 
 /** Corners a convex region may have: every shape painted in it is measured against each. */
 const MAX_CORNERS = 32;
@@ -61,40 +66,10 @@ export function convexCorners(points: readonly Point[]): Point[] | undefined {
 	return sign > 0 ? corners : corners.reverse();
 }
 
-/** What of the polygon `points` lies in the convex polygon `corners` (Sutherland-Hodgman). */
-export function clipPolygon(points: readonly Point[], corners: readonly Point[]): Point[] {
-	let polygon = [...points];
-	for (const [index, a] of corners.entries()) {
-		const b = corners[(index + 1) % corners.length]!;
-		const next: Point[] = [];
-		let previous = polygon.at(-1);
-		if (!previous) break;
-		let before = side(a, b, previous);
-		for (const point of polygon) {
-			const here = side(a, b, point);
-			if (before >= 0 !== here >= 0) {
-				const at = before / (before - here);
-				next.push([
-					previous[0] + at * (point[0] - previous[0]),
-					previous[1] + at * (point[1] - previous[1]),
-				]);
-			}
-			if (here >= 0) next.push(point);
-			previous = point;
-			before = here;
-		}
-		polygon = next;
-	}
-	return polygon;
-}
-
-export const polygonSegments = (points: readonly Point[]): PdfPathSegment[] => [
-	...points.map(([x, y], index): PdfPathSegment => ({ op: index ? 'L' : 'M', x, y })),
-	{ op: 'Z' },
-];
+type Box = Pick<ClipBox, 'x0' | 'y0' | 'x1' | 'y1'>;
 
 /** The box of `points`; a loop, as a path can have more points than a call takes arguments. */
-export function pointBounds(points: readonly Point[]): Omit<ClipBox, 'rect'> {
+export function pointBounds(points: readonly (readonly [number, number])[]): Box {
 	const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
 	for (const [x, y] of points) {
 		box.x0 = Math.min(box.x0, x);
@@ -105,8 +80,7 @@ export function pointBounds(points: readonly Point[]): Omit<ClipBox, 'rect'> {
 	return box;
 }
 
-type Box = Pick<ClipBox, 'x0' | 'y0' | 'x1' | 'y1'>;
-export const boxCovers = (outer: Box, inner: Box, tolerance: number): boolean =>
+const boxCovers = (outer: Box, inner: Box, tolerance: number): boolean =>
 	outer.x0 <= inner.x0 + tolerance &&
 	outer.y0 <= inner.y0 + tolerance &&
 	outer.x1 >= inner.x1 - tolerance &&
@@ -119,26 +93,30 @@ export function insideClip(
 	reach: number,
 	tolerance: number,
 ): boolean {
-	const { convex } = clip;
-	return (
-		!!convex &&
-		convex.every((a, index) => {
-			const b = convex[(index + 1) % convex.length]!;
-			const least = (reach - tolerance) * Math.hypot(b[0] - a[0], b[1] - a[1]);
-			return points.every((point) => side(a, b, point) >= least);
-		})
-	);
+	const inside = ({ x0, y0, x1, y1, rect, convex }: ClipBox) =>
+		rect
+			? points.every(
+					([x, y]) =>
+						x - reach >= x0 - tolerance &&
+						y - reach >= y0 - tolerance &&
+						x + reach <= x1 + tolerance &&
+						y + reach <= y1 + tolerance,
+				)
+			: !!convex &&
+				convex.every((a, index) => {
+					const b = convex[(index + 1) % convex.length]!;
+					const least = (reach - tolerance) * Math.hypot(b[0] - a[0], b[1] - a[1]);
+					return points.every((point) => side(a, b, point) >= least);
+				});
+	let rest: ClipBox | undefined = clip;
+	for (let depth = 0; rest; depth++) {
+		if (!rest.both) return inside(rest);
+		// A long chain of clips is left to the cut itself, which works it out once.
+		if (depth > MAX_CHAIN || !inside(rest.both[1])) return false;
+		rest = rest.both[0];
+	}
+	return false;
 }
-
-const cornersOf = (clip: ClipBox): Point[] | undefined =>
-	clip.rect
-		? convexCorners([
-				[clip.x0, clip.y0],
-				[clip.x1, clip.y0],
-				[clip.x1, clip.y1],
-				[clip.x0, clip.y1],
-			])
-		: clip.convex;
 
 /** The clip after intersecting `clip` with a new clipping path. */
 export function intersectClips(
@@ -158,12 +136,5 @@ export function intersectClips(
 	// A rectangle around the other region takes nothing from it.
 	if (clip.rect && boxCovers(clip, next, 0.01)) return next;
 	if (next.rect && boxCovers(next, clip, 0.01)) return clip;
-	const [first, second] = [cornersOf(clip), cornersOf(next)];
-	if (!first || !second) return { ...box, rect: false };
-	const region = clipPolygon(first, second);
-	if (region.length < 3) return EMPTY;
-	const convex = convexCorners(region);
-	return convex
-		? { ...pointBounds(convex), rect: false, convex, outline: polygonSegments(convex) }
-		: { ...box, rect: false };
+	return { ...box, rect: false, both: [clip, next] };
 }

@@ -1387,12 +1387,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       that its styles and the document defaults give (`fontHAnsiInherited`, measured against
       Word 16). Open: the viewer leaves such characters to the browser's font fallback.
 
-- [ ] **P2** PDF conversion cuts filled polygons by a clip that is a convex polygon, and gives a
-      rectangle or shading that fills a whole clip as the clip's own outline
-      (`pdf/content-clip.ts`). It still reports (without silently dropping) other shapes that a
-      non-rectangular clip cuts (curves, outlines, clips with dents or holes), and does not cut
-      pictures by such a clip; also reported are mesh shadings (Type 4-7), JBIG2 colour extensions,
-      High Throughput JPEG 2000 and JPX Part 2 extensions; scanned pages stay pictures unless the host supplies OCR (#319).
+- [ ] **P2** PDF conversion reports (without silently dropping) mesh shadings (Type 4-7), JBIG2 colour
+      extensions, High Throughput JPEG 2000 and JPX Part 2 extensions; scanned pages stay pictures
+      unless the host supplies OCR (#319). Shapes and pictures are cut by any clip; still left whole
+      and reported are a CMYK JPEG, or a picture over 16 million pixels, under a clip that is not a
+      rectangle, and text is not cut at all. A dash pattern's phase is dropped where the clip leaves
+      the line whole. How Word's own PDF conversion treats clipped artwork is unmeasured.
 
 - [ ] **P1** Pagination is approximate (no Word-rendered page corpus yet); caret placement at line
       and page boundaries is heuristic; no kerning or complex-script shaping. Single line heights

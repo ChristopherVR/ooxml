@@ -39,7 +39,7 @@ export interface ImageOptions {
 }
 
 /** Work charged for each pixel: the colour conversion plus the PNG encode of the result. */
-const PIXEL_WORK = 6;
+export const PIXEL_WORK = 6;
 
 /** The picture work one page may ask for in all (about 100 million pixels). */
 export const PAGE_IMAGE_WORK = 300_000_000;

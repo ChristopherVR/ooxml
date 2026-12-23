@@ -54,16 +54,16 @@ describe('painted paths', () => {
 		expect(result.paths).toEqual([]);
 	});
 
-	it('clips rectangular clips and reports unsupported shadings, patterns and non-rectangular clips', async () => {
+	it('reports shadings and patterns it cannot read, and paints nothing beside a clip', async () => {
 		const result = await page(
 			'q 0 0 612 792 re W n 1 0 0 rg 100 100 m 150 150 l 200 100 l f Q ' +
-				'q 100 100 m 150 100 125 150 100 150 c h W n 0 0 1 rg 90 90 m 300 300 l 90 300 l f Q ' +
+				'q 100 100 m 150 100 125 150 100 150 c h W n 0 0 1 rg 90 160 m 300 300 l 90 300 l f Q ' +
 				'/Pattern cs /P1 scn 100 400 m 150 450 l 200 400 l f ' +
 				'/Sh1 sh',
 		);
 		expect(result.paths).toHaveLength(1);
 		expect(result.notes).toEqual([
-			'Vector drawings (3 shapes) were left out: a clipping path cuts them, pattern fills are not supported, shadings (gradients) are not supported.',
+			'Vector drawings (2 shapes) were left out: pattern fills are not supported, shadings (gradients) are not supported.',
 		]);
 	});
 
@@ -92,21 +92,24 @@ describe('painted paths', () => {
 		expect(region!.segments.map((segment) => segment.op)).toEqual(['M', 'C', 'Z']);
 	});
 
-	it('cuts a rectangle by nested polygons, and reports what a dented clip cuts', async () => {
+	it('cuts a rectangle by nested polygons, and by a dented one', async () => {
 		const result = await page(
 			'q 100 100 m 200 100 l 150 200 l h W n 0 0 150 792 re W n 1 0 0 rg 0 0 300 300 re f Q ' +
 				'q 100 100 m 200 100 l 200 200 l 150 120 l 100 200 l h W n 90 150 200 200 re f Q ' +
 				'q 10 10 m 20 10 l 15 20 l h W n 40 40 m 50 40 l 45 50 l h W n 0 0 90 90 re f Q',
 		);
-		expect(result.paths).toHaveLength(1);
+		expect(result.paths).toHaveLength(2);
 		expect(result.paths![0]).toMatchObject({
 			x0: expect.closeTo(100, 6),
 			y0: expect.closeTo(592, 6),
 			x1: expect.closeTo(150, 6),
 			y1: expect.closeTo(692, 6),
 		});
-		// The dented clip's rectangle stays a rule that says it is cut.
-		expect(result.rules).toEqual([expect.objectContaining({ clipped: true })]);
+		// The dent leaves two parts, and the last two clips do not meet.
+		const dented = result.paths![1]!;
+		expect(dented.segments.filter((segment) => segment.op === 'M')).toHaveLength(2);
+		expect(dented).toMatchObject({ x0: 100, y0: 592, x1: 200, y1: 642 });
+		expect(result.rules).toEqual([]);
 	});
 
 	it('paints nothing through clips that do not meet', async () => {

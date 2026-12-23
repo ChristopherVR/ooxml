@@ -15,6 +15,14 @@ export const apply = (m: Matrix, x: number, y: number): [number, number] => [
 	m[1] * x + m[3] * y + m[5],
 ];
 
+/** The matrix that undoes `m`; undefined when it flattens the plane. */
+export function invert(m: Matrix): Matrix | undefined {
+	const [a, b, c, d, e, f] = m;
+	const det = a * d - b * c;
+	if (!Number.isFinite(1 / det)) return undefined;
+	return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+}
+
 /** The matrix from user space to reading space: crop box origin, rotation, y down. */
 export function pageMatrix(node: { cropBox: number[]; rotate: number }): {
 	matrix: Matrix;

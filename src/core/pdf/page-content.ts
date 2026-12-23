@@ -55,6 +55,13 @@ export interface PdfPageImage {
 	/** JPEG bytes as they are, or a PNG the reader encoded from the samples. */
 	format: 'jpeg' | 'png' | 'unsupported';
 	data?: Uint8Array;
+	/**
+	 * What a clipping path hides at each side, as fractions of the picture; the box above is what
+	 * shows. The bytes hold the whole picture.
+	 */
+	crop?: { left: number; top: number; right: number; bottom: number };
+	/** Drawn from a shading (a mesh of colours) by the reader: artwork, not a picture of the file. */
+	shading?: true;
 	/** Why the picture could not be read (an unsupported codec or colour space). */
 	reason?: string;
 	/** Alternate text, from the figure's structure element or its marked content. */
@@ -99,7 +106,9 @@ export interface PdfPageRule {
 	gradient?: PdfGradientFill;
 	/** Tiling pattern fill from a PDF PatternType 1 resource. */
 	patternFill?: PdfPatternFill;
-	/** A clipping path cuts it (or a clip that is not a rectangle is active). */
+	/** Its place among the page's rules and paths in painting order, when the engine says. */
+	order?: number;
+	/** A clipping path cuts it, and what is left of it could not be worked out. */
 	clipped?: true;
 }
 
@@ -131,6 +140,8 @@ export interface PdfPagePath {
 	dash?: number[];
 	/** Filled with the even-odd rule. */
 	evenOdd?: true;
+	/** Its place among the page's rules and paths in painting order, when the engine says. */
+	order?: number;
 }
 
 /** A link annotation: the area and its target. */

@@ -1,13 +1,13 @@
 /**
  * The content stream interpreter (ISO 32000-1 sections 8 and 9): runs a page's operators with
  * the graphics and text state and collects what the page shows as text spans, pictures and
- * rules and paths, in reading coordinates. Shadings and pattern fills are not drawn; clipping only
- * marks what it cuts.
+ * rules and paths, in reading coordinates. What a clip cuts and what a mesh shading paints is worked
+ * out by modules the first page that needs them loads.
  */
 import { inlineImage, unitBox, xobjectImage } from './content-images';
 import { PAGE_IMAGE_WORK } from './images';
-import { intersectClips, type ClipBox } from './content-clip';
-import { clipPath, PathBuilder } from './content-paths';
+import { insideClip, intersectClips, type ClipBox } from './content-clip';
+import { PathBuilder } from './content-paths';
 import type { PdfDocument } from './document';
 import { PdfFont } from './fonts';
 import { EOF, PdfKeyword, PdfLexer } from './lexer';
@@ -52,7 +52,11 @@ interface State {
 	rise: number;
 	fillAlpha: number;
 	strokeAlpha: number;
+	lineCap: number;
+	lineJoin: number;
+	miterLimit: number;
 	dash: number[];
+	dashPhase: number;
 	fillPattern: boolean;
 	strokePattern: boolean;
 	fillGradient: PdfGradientFill | undefined;
@@ -113,6 +117,8 @@ export class ContentReader {
 	readonly #fonts = new Map<PdfValue, PdfFont>();
 	readonly #marked: MarkedEntry[] = [];
 	#formRuns = 0;
+	/** Rules and paths listed so far, so a drawing can stack them as they were painted. */
+	#painted = 0;
 	/** Decoded form content, so a form drawn many times is inflated once. */
 	readonly #formData = new Map<PdfStream, Uint8Array>();
 	#formDataBytes = 0;
@@ -214,7 +220,11 @@ export class ContentReader {
 					rise: 0,
 					fillAlpha: 1,
 					strokeAlpha: 1,
+					lineCap: 0,
+					lineJoin: 0,
+					miterLimit: 10,
 					dash: [],
+					dashPhase: 0,
 					fillPattern: false,
 					strokePattern: false,
 					fillGradient: undefined,
@@ -284,7 +294,7 @@ export class ContentReader {
 			}
 			flush();
 		};
-		const paint = (stroked: boolean, filled: boolean, evenOdd = false) => {
+		const paint = async (stroked: boolean, filled: boolean, evenOdd = false) => {
 			// A clip set by `W` applies after the path that sets it is painted.
 			const clip = clipping ? path.bounds(this.page, state.ctm, clipping === 'W*') : undefined;
 			const painted =
@@ -295,12 +305,16 @@ export class ContentReader {
 				state.clip = intersectClips(state.clip, clip);
 			}
 			if (!painted) return;
-			if ('rules' in painted) {
-				const room = MAX_RULES - this.result.rules.length;
-				this.result.rules.push(...painted.rules.slice(0, Math.max(0, room)));
-			} else if ('unsupported' in painted) this.#leftOut(painted.unsupported);
-			else if (this.result.paths.length < MAX_PATHS) this.result.paths.push(painted.path);
-			else this.#leftOut('count');
+			if ('rules' in painted) this.#addRules(painted.rules);
+			else if ('path' in painted) this.#addPath(painted.path);
+			else if ('unsupported' in painted) this.#leftOut(painted.unsupported);
+			else {
+				const { cutPainted } = await import('./content-cut');
+				const cut = cutPainted(painted.cut, this.document.work.clip);
+				this.#addRules(cut.rules);
+				cut.paths.forEach((left) => this.#addPath(left));
+				cut.leftOut.forEach((reason) => this.#leftOut(reason));
+			}
 		};
 		for (;;) {
 			if (++this.#tokens > MAX_PAGE_TOKENS || --this.document.work.tokensLeft < 0) {
@@ -331,12 +345,22 @@ export class ContentReader {
 				case 'w':
 					state.lineWidth = num(0);
 					break;
+				case 'J':
+					state.lineCap = num(0);
+					break;
+				case 'j':
+					state.lineJoin = num(0);
+					break;
+				case 'M':
+					state.miterLimit = num(0);
+					break;
 				case 'd': {
 					const array = operands[0];
 					state.dash = Array.isArray(array)
 						? array.filter(isNumber).filter((value) => value >= 0)
 						: [];
 					if (state.dash.every((value) => value === 0)) state.dash = [];
+					state.dashPhase = num(1);
 					break;
 				}
 				case 'gs': {
@@ -489,28 +513,28 @@ export class ContentReader {
 					path.close();
 					break;
 				case 'S':
-					paint(true, false);
+					await paint(true, false);
 					break;
 				case 's':
 					path.close();
-					paint(true, false);
+					await paint(true, false);
 					break;
 				case 'f':
 				case 'F':
 				case 'f*':
-					paint(false, true, op === 'f*');
+					await paint(false, true, op === 'f*');
 					break;
 				case 'B':
 				case 'B*':
-					paint(true, true, op === 'B*');
+					await paint(true, true, op === 'B*');
 					break;
 				case 'b':
 				case 'b*':
 					path.close();
-					paint(true, true, op === 'b*');
+					await paint(true, true, op === 'b*');
 					break;
 				case 'n':
-					paint(false, false);
+					await paint(false, false);
 					break;
 				case 'W':
 				case 'W*':
@@ -532,30 +556,38 @@ export class ContentReader {
 						state.clip.x1 > state.clip.x0 &&
 						state.clip.y1 > state.clip.y0
 					) {
-						const region = clipPath(state.clip, {
-							...state,
-							fill: gradient.stops[0]!.color,
-							fillGradient: gradient,
-							fillPatternFill: undefined,
-						});
-						if (region) {
-							if (this.result.paths.length < MAX_PATHS) this.result.paths.push(region);
-							else this.#leftOut('count');
-						} else if (!state.clip.rect) this.#leftOut('clip');
-						else if (this.result.rules.length < MAX_RULES)
-							this.result.rules.push({
-								x0: state.clip.x0,
-								y0: state.clip.y0,
-								x1: state.clip.x1,
-								y1: state.clip.y1,
-								kind: 'rect',
-								stroked: false,
-								filled: true,
-								color: gradient.stops[0]!.color,
-								lineWidth: 0,
-								...(state.fillAlpha < 1 ? { alpha: state.fillAlpha } : {}),
-								gradient,
-							});
+						if (state.clip.rect) {
+							const { x0, y0, x1, y1 } = state.clip;
+							this.#addRules([
+								{
+									x0,
+									y0,
+									x1,
+									y1,
+									kind: 'rect',
+									stroked: false,
+									filled: true,
+									color: gradient.stops[0]!.color,
+									lineWidth: 0,
+									...(state.fillAlpha < 1 ? { alpha: state.fillAlpha } : {}),
+									gradient,
+								},
+							]);
+							break;
+						}
+						const { clipPath } = await import('./content-cut');
+						const region = clipPath(
+							state.clip,
+							{
+								...state,
+								fill: gradient.stops[0]!.color,
+								fillGradient: gradient,
+								fillPatternFill: undefined,
+							},
+							this.document.work.clip,
+						);
+						if (region) this.#addPath(region);
+						else this.#leftOut('clip');
 					} else this.#leftOut('shading');
 					break;
 				}
@@ -580,7 +612,7 @@ export class ContentReader {
 						fill: state.fill,
 						budget: this.#imageBudget,
 					});
-					if (image) this.#addImage(image);
+					if (image) await this.#showImage(image, state);
 					break;
 				}
 			}
@@ -600,6 +632,49 @@ export class ContentReader {
 		if (isNumber(fill)) state.fillAlpha = Math.min(1, Math.max(0, fill));
 		if (isNumber(stroke)) state.strokeAlpha = Math.min(1, Math.max(0, stroke));
 		if (isNumber(width)) state.lineWidth = width;
+		const cap = await this.document.resolve(dict.get('LC'));
+		const join = await this.document.resolve(dict.get('LJ'));
+		const miter = await this.document.resolve(dict.get('ML'));
+		if (isNumber(cap)) state.lineCap = cap;
+		if (isNumber(join)) state.lineJoin = join;
+		if (isNumber(miter)) state.miterLimit = miter;
+	}
+
+	#addRules(rules: readonly PdfPageRule[]): void {
+		for (const rule of rules)
+			if (this.result.rules.length < MAX_RULES)
+				this.result.rules.push({ ...rule, order: this.#painted++ });
+	}
+
+	#addPath(path: PdfPagePath): void {
+		if (this.result.paths.length < MAX_PATHS)
+			this.result.paths.push({ ...path, order: this.#painted++ });
+		else this.#leftOut('count');
+	}
+
+	/** Adds a picture as the clip leaves it. */
+	async #showImage(image: PdfPageImage, state: State): Promise<void> {
+		const { clip } = state;
+		if (!clip) return this.#addImage(image);
+		const { x, y, width, height } = image;
+		if (x >= clip.x1 || y >= clip.y1 || x + width <= clip.x0 || y + height <= clip.y0) return;
+		const toPage = multiply(state.ctm, this.page);
+		const corners = [
+			apply(toPage, 0, 0),
+			apply(toPage, 1, 0),
+			apply(toPage, 1, 1),
+			apply(toPage, 0, 1),
+		];
+		// A picture that was not read keeps its place, for the notice that says so.
+		if (image.format === 'unsupported' || insideClip(clip, corners, 0, 1))
+			return this.#addImage(image);
+		const { clipPicture } = await import('./picture-clip');
+		const shown = await clipPicture(this.document, image, toPage, clip, this.#imageBudget);
+		if (!shown)
+			this.result.notes.add(
+				'A clipping path could not be applied to a picture: the whole picture is shown.',
+			);
+		if (shown !== 'none') this.#addImage(shown ?? image);
 	}
 
 	#addImage(image: PdfPageImage): void {
@@ -703,7 +778,7 @@ export class ContentReader {
 			: (this.#images.get(stream) ?? this.document.work.images.get(stream));
 		// A picture drawn again shares the bytes of its first draw (the Word import writes one media
 		// part for it), so only that first draw is charged, in the work below.
-		if (kept) return this.#addImage({ ...kept, ...box });
+		if (kept) return this.#showImage({ ...kept, ...box }, state);
 		const image = await xobjectImage(this.document, stream, box, {
 			fill: state.fill,
 			budget: this.#imageBudget,
@@ -722,6 +797,6 @@ export class ContentReader {
 			this.#images.set(stream, { ...image });
 			this.document.work.keepImage(stream, { ...image });
 		}
-		this.#addImage(image);
+		await this.#showImage(image, state);
 	}
 }

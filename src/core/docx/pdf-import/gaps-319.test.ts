@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocx, shapeSvg } from '../index';
 import { applyIccProfile } from '../../pdf/icc-profile';
 import { decodeJbig2Pages } from '../../pdf/jbig2';
+import { cutPainted } from '../../pdf/content-cut';
 import { PathBuilder } from '../../pdf/content-paths';
 import { convertPdf, importPdf } from './index';
 import { extractEndnotes, type EndnotePage } from './endnotes';
@@ -162,12 +163,14 @@ describe('PDF import Issue #319 remaining gaps', () => {
 			true,
 			false,
 		);
-		expect(res && 'path' in res).toBe(true);
-		if (res && 'path' in res) {
-			expect(res.path.x0).toBeGreaterThanOrEqual(10);
-			expect(res.path.y0).toBeGreaterThanOrEqual(10);
-			expect(res.path.x1).toBeLessThanOrEqual(80);
-			expect(res.path.y1).toBeLessThanOrEqual(80);
+		expect(res && 'cut' in res).toBe(true);
+		if (res && 'cut' in res) {
+			const { paths, rules, leftOut } = cutPainted(res.cut, { left: 1e6 });
+			expect([paths.length, rules.length, leftOut.length]).toEqual([1, 0, 0]);
+			expect(paths[0]!.x0).toBeGreaterThanOrEqual(10);
+			expect(paths[0]!.y0).toBeGreaterThanOrEqual(10);
+			expect(paths[0]!.x1).toBeLessThanOrEqual(80);
+			expect(paths[0]!.y1).toBeLessThanOrEqual(80);
 		}
 	});
 

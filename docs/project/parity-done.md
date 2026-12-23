@@ -2822,6 +2822,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P2** PDF conversion cuts curves, outlines and pictures by any clipping path, clips with
+      dents, holes, several parts and even-odd fills included. Curves become lines within 0.05 pt
+      and the shared region is worked out as polygons (`geometry/polygon-region.ts`,
+      `stroke-outline.ts`, `pdf/content-cut.ts`); a cut outline is a filled shape in the pen's
+      colour, and a cut rule or rectangle stays a rule where it is one, so tables are still found.
+      A picture is cropped by a rectangle with its bytes kept (`a:srcRect`), and any other clip
+      becomes its transparency (`pdf/picture-clip.ts`). Rules and paths stack in the order the page
+      painted them. Work is bounded for each document (`PdfWork.clip`), and what is over it is
+      reported. Evidence: `polygon-region.test.ts` (random tangled polygons against point tests),
+      `content-cut.test.ts`, `clipped-artwork.test.ts`; 13 generated pages rendered with `pdftoppm`
+      next to what the reader returns differ only by edge smoothing, the pixel a coarse
+      picture is sampled at, and a dash phase the page model does not hold. Not compared with Word.
+
 - [x] **P2** ASCII and high-ANSI font slots can select another script's theme face. Word uses
       the supplemental face for the document's `w:themeFontLang`. The source tokens survive
       editing and saving.

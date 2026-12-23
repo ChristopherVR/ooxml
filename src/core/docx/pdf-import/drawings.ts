@@ -267,7 +267,13 @@ export function pageDrawings(
 	page: number,
 	source: DrawingSource,
 ): { drawings: VectorDrawing[]; pieces: number; overLimit: number } {
-	const all = [...source.rules.map(rulePiece), ...source.paths.map(pathPiece)];
+	// A shape painted later covers one painted before it, whichever list it came in.
+	const all = [
+		...source.rules.map((rule) => ({ piece: rulePiece(rule), order: rule.order ?? 0 })),
+		...source.paths.map((path) => ({ piece: pathPiece(path), order: path.order ?? 0 })),
+	]
+		.sort((a, b) => a.order - b.order)
+		.map(({ piece }) => piece);
 	const pieces: DrawingPiece[] = [];
 	let segments = 0;
 	let overLimit = 0;

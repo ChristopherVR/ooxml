@@ -2,6 +2,7 @@ import {
 	openPdf,
 	type PdfLimits,
 	type PdfPageContent,
+	type PdfPageImage,
 	type PdfPageRule,
 	type PdfTextSpan,
 } from '../../pdf/index';
@@ -70,6 +71,14 @@ function weightedMode<T>(entries: [T, number][], fallback: T): T {
 	return best;
 }
 
+/** Where a picture would lie without its crop, which its bytes still hold. */
+function wholeBox({ x, y, width, height, crop }: PdfPageImage) {
+	if (!crop) return { x, y, width, height };
+	const wide = width / (1 - crop.left - crop.right);
+	const high = height / (1 - crop.top - crop.bottom);
+	return { x: x - crop.left * wide, y: y - crop.top * high, width: wide, height: high };
+}
+
 function ocrSpans(
 	words: { text: string; x: number; y: number; width: number; height: number }[],
 ): PdfTextSpan[] {
@@ -136,20 +145,23 @@ async function readPage(
 				'The page is a scan with a text layer: its text was converted and the scan left out.',
 			);
 		else if (ocr) {
+			const words = await ocr({
+				index: content.index,
+				width: content.width,
+				height: content.height,
+				image: { data: fullPage.data, format: fullPage.format, ...wholeBox(fullPage) },
+			});
+			// Words in the part of the scan that a clip hides are not on the page.
+			const shown = (at: number, size: number, from: number, length: number) =>
+				at + size / 2 >= from && at + size / 2 <= from + length;
 			spans = ocrSpans(
-				await ocr({
-					index: content.index,
-					width: content.width,
-					height: content.height,
-					image: {
-						data: fullPage.data,
-						format: fullPage.format,
-						x: fullPage.x,
-						y: fullPage.y,
-						width: fullPage.width,
-						height: fullPage.height,
-					},
-				}),
+				fullPage.crop
+					? words.filter(
+							(word) =>
+								shown(word.x, word.width, fullPage.x, fullPage.width) &&
+								shown(word.y, word.height, fullPage.y, fullPage.height),
+						)
+					: words,
 			);
 			notes.push('The page is a scan: its text comes from OCR and the scan was left out.');
 		} else notes.push('The page is a scan without text: it was kept as a picture.');
@@ -186,6 +198,7 @@ async function readPage(
 			align: 'left',
 			x: image.x,
 			...(image.alt ? { alt: image.alt } : {}),
+			...(image.crop ? { crop: image.crop } : {}),
 		})),
 		tables,
 		notes,
