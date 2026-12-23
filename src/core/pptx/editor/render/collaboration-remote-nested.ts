@@ -10,6 +10,7 @@
  * (`number-fields.ts`). Linked addresses pass: each viewer decides about them where it draws.
  */
 import { cssPaint } from '../../../color/css-paint';
+import { withoutPaletteIndex } from '../../../color/vml-color';
 import { isAllowedResourceUrl, parseDataUrlHeader } from '../../../opc/safe-resource-url';
 import { checkedValues } from '../../core/utils/checked-values';
 import { numberFieldText } from '../../core/utils/number-fields';
@@ -33,7 +34,10 @@ function checkedText(
 	value: string,
 	media: CollaborationMedia | undefined,
 ): string | undefined {
-	if (PAINT_FIELD.test(field)) return value === '' ? value : cssPaint(value);
+	if (PAINT_FIELD.test(field)) {
+		// Versions before this one kept the palette index that VML writes behind a colour.
+		return value === '' ? value : (cssPaint(value) ?? cssPaint(withoutPaletteIndex(value)));
+	}
 	if (RESOURCE_FIELD.test(field)) {
 		return !/^\s*(?:data|blob):/iu.test(value) || isInlineResource(value, media)
 			? value

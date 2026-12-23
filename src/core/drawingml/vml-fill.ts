@@ -1,11 +1,11 @@
-import { parseVmlColor, parseVmlOpacity } from '../color/vml-color';
+import { parseVmlColor, parseVmlOpacity, withoutPaletteIndex } from '../color/vml-color';
 import { parseCssColorHex } from '../text/css-values';
 import type { ChartGradientFill } from './gradient-definition';
 import type { AttributeReader, DrawingColor, DrawingFill } from './types';
 
 /** A VML colour (`#fc0`, `red`, `#RRGGBB [index]`) as `#RRGGBB`, if it names one. */
 export function vmlRgb(raw?: string): string | undefined {
-	const value = raw?.replace(/\[\d+\]\s*$/, '').trim();
+	const value = raw && withoutPaletteIndex(raw);
 	if (!value) return;
 	const css = parseCssColorHex(value);
 	if (css) return `#${css}`;

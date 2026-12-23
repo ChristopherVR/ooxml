@@ -41,6 +41,14 @@ const NAMED_COLORS: Record<string, string> = {
 
 // ── Color parsing ────────────────────────────────────────────────────
 
+/** `color` without the palette index Office writes behind it (`#4472c4 [3204]`, `black [3213]`). */
+export function withoutPaletteIndex(color: string): string {
+	const trimmed = color.trim();
+	if (!trimmed.endsWith(']')) return trimmed;
+	const open = trimmed.lastIndexOf('[');
+	return /^\[\d+\]$/u.test(trimmed.slice(open)) ? trimmed.slice(0, open).trimEnd() : trimmed;
+}
+
 /**
  * Parse a VML color value to a CSS hex color string.
  *
@@ -48,6 +56,7 @@ const NAMED_COLORS: Record<string, string> = {
  * - `#RRGGBB` and `#RGB` hex notation
  * - `rgb(r,g,b)` functional notation
  * - Named colors (e.g. "black", "white", "windowtext")
+ * - Each of them with a palette index behind it (`#4472c4 [3204]`)
  *
  * @param color - Raw VML color string.
  * @returns CSS hex color string (e.g. `"#ff0000"`), or `undefined` if
@@ -57,7 +66,7 @@ export function parseVmlColor(color: string | undefined): string | undefined {
 	if (!color) {
 		return undefined;
 	}
-	const trimmed = color.trim().toLowerCase();
+	const trimmed = withoutPaletteIndex(color).toLowerCase();
 	if (trimmed.length === 0 || trimmed === 'none') {
 		return undefined;
 	}

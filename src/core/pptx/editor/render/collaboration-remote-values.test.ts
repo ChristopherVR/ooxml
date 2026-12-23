@@ -233,6 +233,19 @@ describe('remote values inside tables, fills and text', () => {
 		]);
 	});
 
+	it('takes a colour as versions before this one read it from VML', () => {
+		const shape = {
+			...ole({}),
+			id: 's',
+			type: 'shape',
+			shapeStyle: { fillColor: '#4472c4 [3204]', strokeColor: 'black [3213]' },
+		};
+		const { slides } = receive([slideWith(shape)]);
+		const element = slides[0]?.elements[0] as unknown as typeof shape;
+		expect(element.shapeStyle).toEqual({ fillColor: '#4472c4', strokeColor: 'black' });
+		expect(rejections(slides[0])).toEqual([]);
+	});
+
 	it('checks the gradient of a slide background', () => {
 		const slide = {
 			...slideWith(),

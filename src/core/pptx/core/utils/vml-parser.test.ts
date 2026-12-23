@@ -81,6 +81,20 @@ describe('parseVmlElement - v:rect', () => {
 		expect((el as { shapeStyle: Record<string, unknown> }).shapeStyle.fillMode).toBe('solid');
 	});
 
+	it('reads the colours that have a palette index behind them', () => {
+		const node: XmlObject = {
+			'@_style': 'left:0;top:0;width:100pt;height:50pt',
+			'@_fillcolor': '#4472c4 [3204]',
+			'@_strokecolor': 'black [3213]',
+		};
+		const el = parseVmlElement('v:rect', node, 'test-', 0);
+		expect((el as { shapeStyle: Record<string, unknown> }).shapeStyle).toMatchObject({
+			fillMode: 'solid',
+			fillColor: '#4472c4',
+			strokeColor: '#000000',
+		});
+	});
+
 	it('sets fillMode to none when filled is false', () => {
 		const node: XmlObject = {
 			'@_style': 'left:0;top:0;width:100pt;height:50pt',
