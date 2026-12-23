@@ -195,6 +195,11 @@ Microphone access requires selecting Include microphone. Recording happens local
 clip becomes embedded video in the presentation if the user selects Stop and insert. Closing
 the dialog stops capture and discards the unsaved clip. Once inserted, the video follows the
 same save, share and collaboration behavior as other embedded media.
+
+Insert > Audio > Record Audio requests microphone access when the user selects Record. The recording
+is made and converted locally and becomes embedded audio in the presentation when the user selects
+Stop and insert, or after ten minutes; closing the dialog discards it.
+
 Reset to Cameo removes editor-recorded clips from the slide. The package writer can retain
 the unused media parts when saving an existing file.
 

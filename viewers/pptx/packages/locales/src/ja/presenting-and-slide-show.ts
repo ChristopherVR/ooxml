@@ -82,6 +82,11 @@ export const translations = {
 	'pptx.record.includeMic': 'マイクを含める',
 	'pptx.record.stopAndInsert': '停止して挿入',
 	'pptx.record.cameraClipFailed': 'カメラクリップを録画できませんでした。',
+	'pptx.record.audioLimit': '録音できるのは {{minutes}} 分までです。その後は自動的に挿入されます。',
+	'pptx.record.microphoneFailed':
+		'マイクを使用できませんでした。マイクが接続され、ブラウザーで許可されていることを確認してください。',
+	'pptx.record.audioFailed': 'オーディオを録音できませんでした。',
+	'pptx.record.recordedSound': '録音したサウンド',
 	'pptx.record.learnMore': '詳細情報',
 	'pptx.record.resetToCameo': 'カメオにリセット',
 	'pptx.transition.label': '画面切り替え',

@@ -89,6 +89,7 @@ export type RibbonInsertWorkflow =
 	| 'screenshot'
 	| 'screenClipping'
 	| 'screenRecording'
+	| 'recordAudio'
 	| 'photoAlbum'
 	| 'reuseSlides'
 	| 'model3d'
@@ -348,6 +349,12 @@ export function canRequestInsert(state: RibbonInsertState, intent: RibbonInsertA
 					return canCaptureDisplay();
 				case 'screenRecording':
 					return canCaptureDisplay() && typeof globalThis.MediaRecorder === 'function';
+				case 'recordAudio':
+					return (
+						typeof globalThis.navigator?.mediaDevices?.getUserMedia === 'function' &&
+						typeof globalThis.MediaRecorder === 'function' &&
+						typeof globalThis.OfflineAudioContext === 'function'
+					);
 			}
 		}
 		case 'zoom': {

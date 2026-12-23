@@ -282,6 +282,12 @@ export const translations = {
 	'pptx.record.includeMic': 'Inclure le microphone',
 	'pptx.record.stopAndInsert': 'Arrêter et insérer',
 	'pptx.record.cameraClipFailed': 'Impossible d’enregistrer le clip vidéo.',
+	'pptx.record.audioLimit':
+		'Un enregistrement peut durer {{minutes}} minutes. Il est ensuite inséré automatiquement.',
+	'pptx.record.microphoneFailed':
+		'Impossible d’utiliser le microphone. Vérifiez qu’il est connecté et que le navigateur l’autorise ici.',
+	'pptx.record.audioFailed': 'Impossible d’enregistrer l’audio.',
+	'pptx.record.recordedSound': 'Son enregistré',
 	'pptx.record.learnMore': 'En savoir plus',
 	'pptx.record.resetToCameo': 'Réinitialiser sur Cameo',
 	'pptx.slideShow.hideSlide': 'Masquer la diapositive',

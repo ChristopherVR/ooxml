@@ -1919,8 +1919,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       relationship to a PNG original), so the removal is not editable there; HD Photo originals
       are not re-edited.
 
-- [ ] **P1** Slide-show narration, recording directly into a styled Cameo, native PowerPoint
-      recording interoperability and Insert > Record Audio remain open.
+- [ ] **P1** Slide-show narration, recording directly into a styled Cameo and native PowerPoint
+      recording interoperability remain open. A sound recorded with Insert > Audio > Record Audio is
+      an ordinary embedded WAV file, up to ten minutes long; it was not played in desktop PowerPoint.
 
 - [ ] **P2** Start changes stay refused, with the reason in the Start field, for On Click and
       for the first effect of a triggered (interactive) sequence, for interactive sequences with

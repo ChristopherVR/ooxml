@@ -879,6 +879,12 @@ export const translationsEn: Record<string, string> = {
 	'pptx.record.includeMic': 'Include microphone',
 	'pptx.record.stopAndInsert': 'Stop and insert',
 	'pptx.record.cameraClipFailed': 'Could not record the camera clip.',
+	'pptx.record.audioLimit':
+		'A recording can last {{minutes}} minutes. It is then inserted by itself.',
+	'pptx.record.microphoneFailed':
+		'The microphone could not be used. Check that one is connected and that the browser allows it here.',
+	'pptx.record.audioFailed': 'Could not record the audio.',
+	'pptx.record.recordedSound': 'Recorded sound',
 	'pptx.record.learnMore': 'Learn More',
 	'pptx.record.resetToCameo': 'Reset to Cameo',
 

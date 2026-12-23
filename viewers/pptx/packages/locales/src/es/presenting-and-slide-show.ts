@@ -283,6 +283,12 @@ export const translations = {
 	'pptx.record.includeMic': 'Incluir micrófono',
 	'pptx.record.stopAndInsert': 'Detener e insertar',
 	'pptx.record.cameraClipFailed': 'No se pudo grabar el clip de cámara.',
+	'pptx.record.audioLimit':
+		'Una grabación puede durar {{minutes}} minutos. Después se inserta automáticamente.',
+	'pptx.record.microphoneFailed':
+		'No se pudo usar el micrófono. Compruebe que haya uno conectado y que el navegador lo permita aquí.',
+	'pptx.record.audioFailed': 'No se pudo grabar el audio.',
+	'pptx.record.recordedSound': 'Sonido grabado',
 	'pptx.record.learnMore': 'Más información',
 	'pptx.record.resetToCameo': 'Restablecer a Cameo',
 	'pptx.slideShow.hideSlide': 'Ocultar diapositiva',
