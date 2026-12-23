@@ -2,7 +2,7 @@ import { html, nothing } from 'lit';
 import { OfficeElement, controlStyles } from '../base';
 import { definer } from '../registry';
 import { parseSvgPreview } from '../ribbon/safe-svg';
-import { LiveTiles, type LiveTile, type LiveTileDraw } from '../ribbon/live-tiles';
+import type { LiveTile, LiveTileDraw, LiveTiles } from '../ribbon/live-tiles';
 import css from './smartart-picker.css?raw';
 import { smartArtLayoutTileSvg } from './tiles';
 
@@ -100,7 +100,7 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 	private late: OfficeSmartArtLatePreview | undefined;
 	/** One draw function per layout and size, which its finished drawing is kept by. */
 	private readonly lateDraws = new Map<string, LiveTileDraw>();
-	private readonly live = new LiveTiles(() => this.requestUpdate());
+	private live: LiveTiles | undefined;
 
 	constructor() {
 		super();
@@ -150,6 +150,15 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 	}
 	set drawLatePreview(value: OfficeSmartArtLatePreview | undefined) {
 		this.late = value;
+		// Only hosts with costly previews need the code that schedules them.
+		if (value && !this.live)
+			void import('../ribbon/live-tiles').then(
+				(code) => {
+					this.live ??= new code.LiveTiles(() => this.requestUpdate());
+					this.requestUpdate();
+				},
+				() => undefined,
+			);
 		this.lateDraws.clear();
 		this.previews.clear();
 		this.requestUpdate('drawLatePreview');
@@ -245,6 +254,7 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 	}
 
 	protected override updated(): void {
+		if (!this.live) return;
 		const tiles: LiveTile[] = [];
 		const add = (element: Element | null, layout: OfficeSmartArtLayout, tile: boolean) => {
 			const draw = this.lateDraw(layout, tile);
@@ -254,7 +264,7 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 		if (chosen) add(this.renderRoot.querySelector('.preview'), chosen, false);
 		const shown = this.renderRoot.querySelectorAll('[data-layout]');
 		this.visible().forEach((layout, index) => add(shown[index] ?? null, layout, true));
-		if (this.isConnected) this.live.show(tiles);
+		if (this.isConnected) this.live?.show(tiles);
 	}
 
 	override connectedCallback(): void {
@@ -264,11 +274,11 @@ export class OfficeUiSmartArtPicker extends OfficeElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		this.live.stop();
+		this.live?.stop();
 	}
 
 	private preview(layout: OfficeSmartArtLayout, tile: boolean): Element | null {
-		const late = this.live.svg(this.lateDraw(layout, tile));
+		const late = this.live?.svg(this.lateDraw(layout, tile));
 		const key = `${late ? 'late-' : ''}${tile ? 't' : 'p'}:${layout.id}`;
 		if (this.previews.has(key)) return this.previews.get(key) ?? null;
 		const size = tile ? TILE : PREVIEW;

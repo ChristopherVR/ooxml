@@ -8,7 +8,6 @@ import { definer, present } from '../registry';
 import hostCss from './gallery-host.css?raw';
 import { attachGalleryStyles } from './gallery-styles';
 import { StripFit } from './gallery-strip-fit';
-import { LiveTiles, type LiveTile, type LiveTileDraw } from './live-tiles';
 import { placePopupAt } from './popup-placement';
 import { parseSvgPreview } from './safe-svg';
 
@@ -53,8 +52,6 @@ export interface OfficeGalleryItem {
 	title?: string | undefined;
 	applied?: boolean | undefined;
 	preview?: string | undefined;
-	/** A drawing too costly for every tile at once; it replaces `preview` once the tile is in view. */
-	livePreview?: LiveTileDraw | undefined;
 	/** Context menu entries; a plain click still picks the tile itself. */
 	actions?: readonly OfficeGalleryAction[] | undefined;
 }
@@ -176,7 +173,7 @@ export class OfficeUiGallery extends OfficeElement {
 	/** The parsed preview of each tile, kept while its markup is unchanged so Lit leaves it alone. */
 	private parsed = new Map<string, { markup: string; node: Element | null }>();
 	private parsedPreview(slot: string, item: OfficeGalleryItem): Element | null {
-		const markup = this.live.svg(item.livePreview) ?? item.preview;
+		const markup = this.liveMarkup(item) ?? item.preview;
 		if (!markup) return null;
 		const key = `${slot}::${item.id}`;
 		const cached = this.parsed.get(key);
@@ -185,24 +182,12 @@ export class OfficeUiGallery extends OfficeElement {
 		this.parsed.set(key, { markup, node });
 		return node;
 	}
-	private readonly live = new LiveTiles(() => this.requestUpdate());
-	/** Draw the live previews of the tiles on screen while the panel or popup shows them. */
-	private showLiveTiles(): void {
-		const panel = this.querySelector(this.opened ? '.popup' : ':scope > .gallery-panel');
-		const items = this.model?.sections.flatMap((section) => section.items) ?? [];
-		if (!panel || !this.isConnected || !items.some((item) => item.livePreview)) {
-			this.live.stop();
-			return;
-		}
-		const { itemAttribute } = this.constructor as unknown as Statics;
-		const draws = new Map(items.map((item) => [item.id, item.livePreview]));
-		const tiles: LiveTile[] = [];
-		for (const element of panel.querySelectorAll(`[${itemAttribute}]`)) {
-			const draw = draws.get(element.getAttribute(itemAttribute) ?? '');
-			if (draw) tiles.push({ element, draw });
-		}
-		this.live.show(tiles);
+	/** A finished costlier drawing of `item`, for a product gallery that makes them. */
+	protected liveMarkup(_item: OfficeGalleryItem): string | undefined {
+		return undefined;
 	}
+	/** Runs after each render, for a product gallery to follow the tiles on screen. */
+	protected tilesRendered(): void {}
 	/** Forget previews of tiles the new state no longer has. */
 	private pruneParsed(state: OfficeGalleryState | undefined): void {
 		const keep = new Set<string>();
@@ -435,7 +420,6 @@ export class OfficeUiGallery extends OfficeElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		this.live.stop();
 		this.stripFit.disconnect();
 		this.close();
 		this.cleanup();
@@ -792,7 +776,7 @@ export class OfficeUiGallery extends OfficeElement {
 				: null,
 		);
 		if (this.opened) this.position();
-		this.showLiveTiles();
+		this.tilesRendered();
 		const menu = this.querySelector<HTMLElement>('.tile-menu');
 		if (menu && !menu.contains(this.ownerDocument.activeElement))
 			menu.querySelector<HTMLElement>('button')?.focus();

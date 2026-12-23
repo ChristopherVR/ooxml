@@ -1,6 +1,7 @@
 import { defineElement } from '../../registry';
 import { defineGallery } from '../../ribbon/gallery';
 import type { OfficeGalleryItem, OfficeGalleryState } from '../../ribbon/gallery';
+import { LiveTiles, type LiveTile } from '../../ribbon/live-tiles';
 import { getIcon, paintIcon, registerIcon } from '../../icons';
 
 import {
@@ -70,7 +71,6 @@ export function officeGalleryState(
 		...(entry.titleKey && { title: galleryItemTitle(entry, t) }),
 		applied: entry.applied,
 		preview: entry.previewSvg,
-		...(entry.livePreview && { livePreview: entry.livePreview }),
 		...(entry.actions && {
 			actions: entry.actions.map((action) => ({
 				id: action.id,
@@ -130,6 +130,7 @@ interface SharedGallery extends HTMLElement {
 	attributeChangedCallback(): void;
 	connectedCallback(): void;
 	disconnectedCallback(): void;
+	requestUpdate(): void;
 }
 
 /**
@@ -199,11 +200,41 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 		}
 		override disconnectedCallback(): void {
 			super.disconnectedCallback();
+			this.#live.stop();
 			this.#unwatch?.();
 			this.#unwatch = undefined;
 			this.#loading?.abort();
 			this.#descriptor?.command?.canvasTool?.end();
 			this.#stopTool();
+		}
+		readonly #live = new LiveTiles(() => this.requestUpdate());
+		#livePreview(id: string) {
+			for (const { items } of this.#descriptor?.sections ?? []) {
+				const item = items.find((entry) => entry.id === id);
+				if (item) return item.livePreview;
+			}
+			return undefined;
+		}
+		/** Overrides the shared gallery's hook: a tile's own drawing, once it is made. */
+		liveMarkup(item: OfficeGalleryItem): string | undefined {
+			return this.#live.svg(this.#livePreview(item.id));
+		}
+		/** Overrides the shared gallery's hook: draw the tiles on screen while the panel shows them. */
+		tilesRendered(): void {
+			const panel = this.querySelector(this.open ? '.popup' : ':scope > .gallery-panel');
+			const live = this.#descriptor?.sections.some(({ items }) =>
+				items.some((item) => item.livePreview),
+			);
+			if (!panel || !live || !this.isConnected) {
+				this.#live.stop();
+				return;
+			}
+			const tiles: LiveTile[] = [];
+			for (const element of panel.querySelectorAll('[data-gallery-item]')) {
+				const draw = this.#livePreview(element.getAttribute('data-gallery-item') ?? '');
+				if (draw) tiles.push({ element, draw });
+			}
+			this.#live.show(tiles);
 		}
 		#loading: AbortController | undefined;
 		/** Load the commands that are not in the page yet, offering Retry when that fails. */

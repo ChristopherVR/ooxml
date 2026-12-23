@@ -115,7 +115,7 @@ export function drawSmartArtTile(
 		size.width,
 		size.height,
 		'',
-		`<rect x="0" y="0" width="${size.width}" height="${size.height}" fill="#FFFFFF"/>` +
+		`<rect x="0" y="0" width="${num(size.width)}" height="${num(size.height)}" fill="#FFFFFF"/>` +
 			`<g transform="translate(${INSET} ${INSET}) scale(${scale.toFixed(4)})">${body}</g>`,
 	);
 	if (cache.size >= MAX_CACHED) cache.clear();
