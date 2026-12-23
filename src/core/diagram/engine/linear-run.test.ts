@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { arrangeComposite } from './alg-composite';
 import { arrangeLinear } from './alg-linear';
 import type { EngineNode } from './engine-node';
+import { evaluateWithReference } from './layout-driver';
 import type { LdConstraint, LdRule } from './layout-def-types';
 import { runSpan } from './linear-run';
 
@@ -203,6 +204,8 @@ describe('arrangeComposite', () => {
 			children: [title, body],
 		});
 		node('list', { children: [card] });
+		// The driver reads a node's constraints against its box before it arranges the children.
+		evaluateWithReference(card, 210, 380);
 		arrangeComposite(card);
 		expect(title.box!.h).toBeCloseTo(63);
 		expect(body.box!.y).toBeCloseTo(63);

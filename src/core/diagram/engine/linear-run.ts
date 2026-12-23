@@ -42,7 +42,7 @@ export function runSpan(lengths: readonly number[], spacing: number): RunSpan {
 	}
 	const sum = lengths.length > 0 ? cursor - spacing : 0;
 	return lengths.some((length) => length < 0)
-		? { total: Math.max(sum, last - first), lead: -first }
+		? { total: Math.max(sum, last - first), lead: 0 - first }
 		: { total: sum, lead: 0 };
 }
 

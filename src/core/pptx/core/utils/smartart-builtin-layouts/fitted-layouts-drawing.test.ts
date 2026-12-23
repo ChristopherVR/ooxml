@@ -38,4 +38,10 @@ describe('built-in layouts inside their frame', () => {
 			}
 		},
 	);
+
+	it('keeps the titles of Horizontal Action List at their bound, 0.3 of their width', () => {
+		const titles = labels('Horizontal Action List');
+		expect(titles).toHaveLength(WORDS.length);
+		for (const { width, height } of titles) expect(height / width).toBeCloseTo(0.3, 2);
+	});
 });

@@ -49,6 +49,8 @@ describe('readDiagramDrawingShapes', () => {
 				textFrameY: 20,
 				textFrameWidth: 100,
 				textFrameHeight: 50,
+				// The frame has no turn of its own, so its words turn with the shape.
+				textFrameRotation: 90,
 			},
 		]);
 	});
