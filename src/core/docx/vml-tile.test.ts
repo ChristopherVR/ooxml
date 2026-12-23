@@ -13,7 +13,7 @@ const context = (sized = true): DrawingContext => ({
 			{
 				id: 'rId1',
 				type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
-				target: 'word/media/a.png',
+				target: 'media/a.png',
 				mode: 'Internal' as const,
 			},
 		],

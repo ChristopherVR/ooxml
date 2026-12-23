@@ -11,9 +11,9 @@ const contextOf = (count: number): DrawingContext => {
 	const parts = Array.from({ length: count }, (_, i) => `word/media/${i}.png`);
 	return {
 		rels: new Map(
-			parts.map((target, i) => [
+			parts.map((_part, i) => [
 				`r${i}`,
-				{ id: `r${i}`, type: 'image', target, mode: 'Internal' as const },
+				{ id: `r${i}`, type: 'image', target: `media/${i}.png`, mode: 'Internal' as const },
 			]),
 		),
 		contentTypes: { defaults: new Map([['png', 'image/png']]), overrides: new Map() },

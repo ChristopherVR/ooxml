@@ -275,9 +275,9 @@ describe('the drawings of the blocks of a shared document', () => {
 		const names =
 			'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml"';
 		const shape = (inner: string) =>
-			`<v:shape style="width:90pt;height:90pt" coordsize="100,100" ${inner}</v:shape>`;
+			`<v:shape style="position:absolute;width:90pt;height:90pt" coordsize="100,100" ${inner}</v:shape>`;
 		for (const vml of [
-			'<v:roundrect style="width:90pt;height:90pt" arcsize="10%" fillcolor="red"/>',
+			'<v:roundrect style="position:absolute;width:90pt;height:90pt" arcsize="10%" fillcolor="red"/>',
 			shape('path="m0,0l100,0,100,100xe" strokecolor="blue"><v:stroke dashstyle="dash"/>'),
 			shape(
 				'path="m0,0l100,0m0,100l100,100e"><v:textpath on="t" fitshape="t" string="One&#10;Two" style="font-family:Impact"/>',
