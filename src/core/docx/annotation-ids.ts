@@ -14,6 +14,29 @@ interface PartIds {
 
 const parts = new WeakMap<XmlDocument, PartIds>();
 
+function idsOf(doc: XmlDocument): PartIds {
+	let part = parts.get(doc);
+	if (!part) parts.set(doc, (part = { next: 0, pending: [] }));
+	return part;
+}
+
+/** The largest id in `doc`. */
+function writtenMax(doc: XmlDocument): number {
+	let max = -1;
+	for (const element of Array.from(doc.getElementsByTagNameNS(WORD_NS, '*')))
+		max = Math.max(max, asId(getW(element, 'id')));
+	return max;
+}
+
+/**
+ * Keeps the ids now in `doc` from being handed out, for a writer that is about to take some of its
+ * markup out: a text box is written while the paragraph around it is in pieces.
+ */
+export function reserveAnnotationIds(doc: XmlDocument): void {
+	const part = idsOf(doc);
+	part.next = Math.max(part.next, writtenMax(doc) + 1);
+}
+
 export function forEachParagraph(blocks: Block[], visit: (paragraph: Paragraph) => void): void {
 	for (const block of blocks)
 		if (block.type === 'paragraph') visit(block);
@@ -47,17 +70,14 @@ export function annotationIdAllocator(
 	/** The largest id in parts of the document `doc` does not hold. */
 	outsideMax = -1,
 ): () => string {
-	let part = parts.get(doc);
-	if (!part) parts.set(doc, (part = { next: 0, pending: [] }));
-	const state = part;
+	const state = idsOf(doc);
 	state.pending.push(() => Math.max(outsideMax, revisionMax(blocks)));
 	let scanned = false;
 	return () => {
 		let max = -1;
 		if (!scanned) {
 			// The part may have gained ids no allocator handed out (copied or rewritten markup).
-			for (const element of Array.from(doc.getElementsByTagNameNS(WORD_NS, '*')))
-				max = Math.max(max, asId(getW(element, 'id')));
+			max = writtenMax(doc);
 			scanned = true;
 		}
 		for (const reserve of state.pending.splice(0)) max = Math.max(max, reserve());

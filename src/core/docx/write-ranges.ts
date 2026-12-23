@@ -26,6 +26,8 @@ export interface CommentSpans {
 	rangeIds: Map<string, string>;
 	/** Allocates `w:id`s for new annotations such as bookmarks. */
 	nextId: () => string;
+	/** Keeps the ids of the part, before a paragraph is taken apart to write a text box in it. */
+	reserveIds?: () => void;
 	/** Comment range edges the part holds between blocks, which no paragraph writes again. */
 	outside?: OutsideCommentAnchors;
 	/** Bookmark ids by name, for markers written at their anchors (write-bookmark-anchors.ts). */

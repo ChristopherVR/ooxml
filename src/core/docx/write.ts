@@ -14,7 +14,7 @@ import { replaceSlots } from './write-slots';
 import { children, first, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { commentContinuations } from './comment-spans';
 import { outsideCommentAnchors, type OutsideCommentAnchors } from './comment-anchors-write';
-import { annotationIdAllocator } from './annotation-ids';
+import { annotationIdAllocator, reserveAnnotationIds } from './annotation-ids';
 import { newMoveRangeIds, type CommentSpans } from './write-ranges';
 import { writeTable as writeTableContent } from './write-table';
 import { createTable } from './write-new-table';
@@ -63,6 +63,9 @@ export interface WriteScope {
 	bookmarkIds?: BookmarkIds;
 }
 
+/** The bookmark ids of each part that is being written. */
+const writing = new WeakMap<XmlDocument, BookmarkIds>();
+
 /**
  * Applies `blocks` to the paragraphs and tables directly inside `container` (the document body, or
  * a header, footer or note root), rewriting only blocks that changed relative to `original`.
@@ -83,13 +86,22 @@ export function applyBlocks(
 ): void {
 	const nextId = annotationIdAllocator(doc, scope?.blocks ?? blocks, scope?.documentMaxId);
 	if (allocator && copies) allocator.blockCopies = copies;
+	// The paragraph around a text box is in pieces while the box is written: the part does not say
+	// all its bookmarks and ids then.
+	const around = writing.get(doc);
+	const partBookmarks = scope?.bookmarkIds ?? around ?? bookmarkIds(doc, nextId, scope?.bookmarks);
+	let reserved = around !== undefined;
 	const spans: CommentSpans = {
 		next: commentContinuations(scope?.blocks ?? blocks),
 		original: commentContinuations(scope?.original ?? original),
 		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
+		reserveIds: () => {
+			if (!reserved) reserveAnnotationIds(doc);
+			reserved = true;
+		},
 		outside: scope?.outside ?? outsideCommentAnchors(container),
-		bookmarks: scope?.bookmarkIds ?? bookmarkIds(doc, nextId, scope?.bookmarks),
+		bookmarks: partBookmarks,
 	};
 	const boundWriteParagraph = (
 		writeDoc: XmlDocument,
@@ -130,35 +142,46 @@ export function applyBlocks(
 			),
 	};
 	const output: XmlElement[] = [];
-	for (const block of blocks) {
-		const copy = copied.get(block.id);
-		const old = oldById.get(block.id) ?? copy?.node;
-		const base = bases.get(block.id) ?? copy?.base;
-		if (block.type === 'paragraph')
-			output.push(
-				boundWriteParagraph(
-					doc,
-					block,
-					old ?? makeW(doc, 'p'),
-					old && base?.type === 'paragraph' ? base : undefined,
-				),
-			);
-		else
-			output.push(
-				old
-					? writeTrackedTable(doc, block, old, base?.type === 'table' ? base : undefined, (table) =>
-							writeTableContent(
+	writing.set(doc, partBookmarks);
+	try {
+		for (const block of blocks) {
+			const copy = copied.get(block.id);
+			const old = oldById.get(block.id) ?? copy?.node;
+			const base = bases.get(block.id) ?? copy?.base;
+			if (block.type === 'paragraph')
+				output.push(
+					boundWriteParagraph(
+						doc,
+						block,
+						old ?? makeW(doc, 'p'),
+						old && base?.type === 'paragraph' ? base : undefined,
+					),
+				);
+			else
+				output.push(
+					old
+						? writeTrackedTable(
 								doc,
-								table,
+								block,
 								old,
 								base?.type === 'table' ? base : undefined,
-								boundWriteParagraph,
-								false,
-								rowCopies,
-							),
-						)
-					: newTable(doc, block, createTable(doc, block, contentWidthTwips, boundWriteParagraph)),
-			);
+								(table) =>
+									writeTableContent(
+										doc,
+										table,
+										old,
+										base?.type === 'table' ? base : undefined,
+										boundWriteParagraph,
+										false,
+										rowCopies,
+									),
+							)
+						: newTable(doc, block, createTable(doc, block, contentWidthTwips, boundWriteParagraph)),
+				);
+		}
+	} finally {
+		if (around) writing.set(doc, around);
+		else writing.delete(doc);
 	}
 	const nested = flat.some((entry) => entry.sdt) || blocks.some((block) => block.contentControl);
 	if (nested) placeControlledById(doc, container, flat, blocks, output, anchor);

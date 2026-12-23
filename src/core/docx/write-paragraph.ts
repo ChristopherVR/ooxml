@@ -38,6 +38,7 @@ export function writeParagraphImpl(
 	const sameRanges =
 		continuationKey(continuation) === continuationKey(spans?.original.get(full.id));
 	if (fullBase && sameRanges && equivalentBlocks(full, fullBase)) return node;
+	if (full.runs.some(({ image }) => image?.textBoxContent || image?.shape)) spans?.reserveIds?.();
 	// Comment points are no source runs: their anchors are carried like markers.
 	const paragraph = withoutCommentPoints(full);
 	const base = fullBase && withoutCommentPoints(fullBase);

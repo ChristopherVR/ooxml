@@ -299,6 +299,38 @@ describe('bookmarks in a text box', () => {
 		expect(xml.match(/w:name="around"/g)).toHaveLength(1);
 	});
 
+	it('share the ids of the paragraph around them, whose own markers are out of the file then', async () => {
+		const loaded = await load(body);
+		const outer = expectParagraph(loaded.model.blocks[0]!);
+		const [first, second] = inBox(outer);
+		const story = [
+			edited(first!, 'One twoo', [
+				{ name: 'fresh', edge: 'start', offset: 0 },
+				{ name: 'fresh', edge: 'end', offset: 3 },
+				{ name: 'span', edge: 'start', offset: 7 },
+			]),
+			edited(second!, 'three four', [{ name: 'span', edge: 'end', offset: 2 }]),
+		];
+		const runs = outer.runs.map((item) =>
+			item.image
+				? {
+						...item,
+						image: {
+							...item.image,
+							textBoxContent: { ...item.image.textBoxContent!, blocks: story },
+						},
+					}
+				: item,
+		);
+		const bookmarkAnchors = paragraphAnchors(runs, outer.bookmarkAnchors!.anchors);
+		const xml = await savedBody(loaded, {
+			...loaded.model,
+			blocks: [{ ...outer, runs, bookmarkAnchors }],
+		});
+		expectPairs(xml);
+		expect(xml).toContain('<w:bookmarkStart w:id="4" w:name="fresh"/>');
+	});
+
 	it('go from the file when they are removed and the text of the box is edited too', async () => {
 		const loaded = await load(body);
 		const outer = expectParagraph(loaded.model.blocks[0]!);
