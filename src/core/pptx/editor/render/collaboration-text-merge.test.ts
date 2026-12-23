@@ -1689,6 +1689,24 @@ describe('mergeDeltaIntoYText', () => {
 		expect(decodeDelta(ytext.toDelta())).toStrictEqual(decodeDelta(desired));
 	});
 
+	it('keeps a peer deletion between two changes in one paragraph', () => {
+		const a = new Y.Doc();
+		const before = 'Draft: use the old template for now.';
+		const first = makeYText(a, 't', segs({ text: before, style: {} }));
+		const b = new Y.Doc();
+		Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+		const second = b.getMap('m').get('t') as Y.Text;
+		const desired = segs({ text: 'Final: use the old template today.', style: {} });
+		a.transact(() => {
+			expect(mergeDeltaIntoYText(asEditable(first), desired)).toBeTruthy();
+		});
+		second.delete(before.indexOf('old '), 'old '.length);
+		Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+		Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+		expect(first.toString()).toBe('Final: use the template today.');
+		expect(second.toDelta()).toStrictEqual(first.toDelta());
+	});
+
 	it('merges concurrent edits to the same text at character level', () => {
 		const docA = new Y.Doc();
 		const ytextA = makeYText(docA, 't', segs({ text: 'Beta', style: {} }));
