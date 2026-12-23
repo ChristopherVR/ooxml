@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-mcp@2.2.2) - 2026-12-23
+
+### Documentation
+
+- **pptx:** Describe the object model and the new tools ([a2dae81](https://github.com/ChristopherVR/ooxml/commit/a2dae8117845332e7a98c4d8a5c52e15fb74dc05))
+
 ## [2.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-mcp@2.2.1) - 2026-12-21
 
 ### Documentation

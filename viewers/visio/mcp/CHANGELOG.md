@@ -6,6 +6,8 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.2](https://github.com/ChristopherVR/ooxml/releases/tag/visio-viewer-mcp@2.2.2) - 2026-12-23
+
 ## [2.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-viewer-mcp@2.2.1) - 2026-12-21
 
 ### Dependencies

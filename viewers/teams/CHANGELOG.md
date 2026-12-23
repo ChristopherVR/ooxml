@@ -7,6 +7,27 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-23
+
+_Releases: openteams-react-viewer@3.1.0, openteams-vue-viewer@3.1.0, openteams-angular-viewer@3.1.0, openteams-svelte-viewer@3.1.0, openteams-solid-viewer@3.1.0, openteams-vanilla-viewer@2.3.0_
+
+### Features
+
+- **teams:** Add japanese and korean ([89a0396](https://github.com/ChristopherVR/ooxml/commit/89a03964bd76b2c817385e0750985941dc9d0492))
+
+### Testing
+
+- Load the document tools before the binding tests ([219d243](https://github.com/ChristopherVR/ooxml/commit/219d2433d9f1a6ec1b5ef944b52b30e7c4754882))
+
+### Dependencies
+
+- **deps:** Bump the angular group with 7 updates ([7a647e5](https://github.com/ChristopherVR/ooxml/commit/7a647e530b773ddab8e0805c275f19b9d1e79ac7))
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
+### Chores
+
+- **deps-dev:** Bump @types/react ([eb855e3](https://github.com/ChristopherVR/ooxml/commit/eb855e30bbdede7e9c66c4b2be2a1c9b8ba3a3e8))
+
 ## 2026-12-21
 
 _Releases: openteams-server@2.1.4_

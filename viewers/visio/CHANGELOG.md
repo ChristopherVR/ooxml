@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-23
+
+_Releases: visio-viewer-mcp@2.2.2, visio-core@2.2.1, visio-react-viewer@2.5.0, visio-vue-viewer@2.5.0, visio-angular-viewer@2.5.0, visio-svelte-viewer@2.5.0, visio-solid-viewer@2.5.0, visio-vanilla-viewer@2.5.0_
+
+### Features
+
+- **visio:** Add japanese and korean ([eef7265](https://github.com/ChristopherVR/ooxml/commit/eef7265bfa80435dda17e4183283730de297530c))
+
 ## 2026-12-21
 
 _Releases: visio-viewer-mcp@2.2.1, visio-react-viewer@2.4.1, visio-vue-viewer@2.4.1, visio-angular-viewer@2.4.1, visio-svelte-viewer@2.4.1, visio-solid-viewer@2.4.1, visio-vanilla-viewer@2.4.1_

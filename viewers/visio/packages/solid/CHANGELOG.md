@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-solid-viewer@2.5.0) - 2026-12-23
+
+### Features
+
+- **visio:** Add japanese and korean ([eef7265](https://github.com/ChristopherVR/ooxml/commit/eef7265bfa80435dda17e4183283730de297530c))
+
 ## [2.4.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-solid-viewer@2.4.1) - 2026-12-21
 
 ### Dependencies

@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-vue-viewer@3.1.0) - 2026-12-23
+
+### Features
+
+- **teams:** Add japanese and korean ([89a0396](https://github.com/ChristopherVR/ooxml/commit/89a03964bd76b2c817385e0750985941dc9d0492))
+
+### Testing
+
+- Load the document tools before the binding tests ([219d243](https://github.com/ChristopherVR/ooxml/commit/219d2433d9f1a6ec1b5ef944b52b30e7c4754882))
+
 ## [3.0.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-vue-viewer@3.0.0) - 2026-12-19
 
 <!-- release-notes: openteams-3.0 -->

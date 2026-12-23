@@ -6,6 +6,20 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-mcp@3.2.0) - 2026-12-23
+
+### Features
+
+- **pptx:** Add table line, margin, adjustment and custom xml tools ([99c5365](https://github.com/ChristopherVR/ooxml/commit/99c5365c71e2b2f13f317ba4a00f0e9fa0a5b3e3))
+
+### Documentation
+
+- **pptx:** Describe the object model and the new tools ([a2dae81](https://github.com/ChristopherVR/ooxml/commit/a2dae8117845332e7a98c4d8a5c52e15fb74dc05))
+
+### Testing
+
+- **pptx:** Find the inspector modules and a new slide's part ([1ef75cc](https://github.com/ChristopherVR/ooxml/commit/1ef75cce7498ff1f3f431a3e0a6fdf582aa17b01))
+
 ## [3.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-mcp@3.1.1) - 2026-12-21
 
 ### Documentation

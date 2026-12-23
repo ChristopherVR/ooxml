@@ -6,6 +6,8 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.3.1) - 2026-12-23
+
 ## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.3.0) - 2026-12-19
 
 ### Features

@@ -6,6 +6,20 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/xlsx-react-viewer@2.5.0) - 2026-12-23
+
+### Features
+
+- **xlsx:** Add japanese and korean ([d1d2f89](https://github.com/ChristopherVR/ooxml/commit/d1d2f89299bccc8fb3b88b9645ab133ec205b8e4))
+
+### Testing
+
+- Load the document tools before the binding tests ([219d243](https://github.com/ChristopherVR/ooxml/commit/219d2433d9f1a6ec1b5ef944b52b30e7c4754882))
+
+### Chores
+
+- **deps-dev:** Bump @types/react ([eb855e3](https://github.com/ChristopherVR/ooxml/commit/eb855e30bbdede7e9c66c4b2be2a1c9b8ba3a3e8))
+
 ## [2.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/xlsx-react-viewer@2.4.0) - 2026-12-19
 
 ### Features

@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-core@5.1.1) - 2026-12-23
+
+### Bug Fixes
+
+- **drawingml:** Take emf-converter 5.0.9 for blank EMF+ text lines ([b0a3b25](https://github.com/ChristopherVR/ooxml/commit/b0a3b255907c8793fec35ac8064b07afcca924b3))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([5b47e1f](https://github.com/ChristopherVR/ooxml/commit/5b47e1f68b5574b63774d7ca11467335429996b4))
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
+### Chores
+
+- **deps-dev:** Bump @types/node ([ff60ade](https://github.com/ChristopherVR/ooxml/commit/ff60adeedf93e81347beed867b40b3a00ba1bd24))
+- **deps-dev:** Bump the development-minor-and-patch group with 10 updates ([87e7ee2](https://github.com/ChristopherVR/ooxml/commit/87e7ee217f58ada3a68bafe8341b79c73275902d))
+
 ## [5.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-core@5.1.0) - 2026-12-05
 
 ### Documentation

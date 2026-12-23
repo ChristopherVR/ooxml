@@ -6,6 +6,31 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-react-viewer@2.11.0) - 2026-12-23
+
+### Features
+
+- **docx:** Update included text and pictures from host files ([da736c9](https://github.com/ChristopherVR/ooxml/commit/da736c9fa0694536af2c4a9b820ad5f1d1ee6fe4))
+- **docx:** Add japanese and korean ([a5e2876](https://github.com/ChristopherVR/ooxml/commit/a5e2876266610a8a20f654ba4c4d6214e62bc327))
+
+### Bug Fixes
+
+- **docx:** Ask before opening over unsaved changes ([8f0370e](https://github.com/ChristopherVR/ooxml/commit/8f0370ec16b7fac1f5ea999e2e37abf93a2c5f9b))
+- **docx:** Show that a co-author's content was left out ([e2951ea](https://github.com/ChristopherVR/ooxml/commit/e2951ea03b37d7708e39d74c629f61b6e9d8ff3b))
+- **docx:** Look for unsavable shared drawings within a time limit ([5aa7f8f](https://github.com/ChristopherVR/ooxml/commit/5aa7f8f410d52705d35c9ace09fd5fcad5f3e26d))
+
+### Documentation
+
+- **docx:** Name protectionUser in the Word package readmes ([0ddb2a2](https://github.com/ChristopherVR/ooxml/commit/0ddb2a2d20f7927637995e6672e4d140c1621c69))
+
+### Testing
+
+- Load the document tools before the binding tests ([219d243](https://github.com/ChristopherVR/ooxml/commit/219d2433d9f1a6ec1b5ef944b52b30e7c4754882))
+
+### Chores
+
+- Merge main into the parity work ([109abe2](https://github.com/ChristopherVR/ooxml/commit/109abe29a3f445c98c101d6e0a85dcde9cf63b87))
+
 ## [2.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-react-viewer@2.10.1) - 2026-12-22
 
 ### Bug Fixes
