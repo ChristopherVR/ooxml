@@ -12,6 +12,7 @@ import {
 	stripXmlOrderMarkers,
 	stripXmlOrderSuffix,
 } from '../../geometry/custom-geometry-command-order';
+import { filterCarriedLinks, readCarriedHeader, type CarriedLink } from '../../carried/format';
 import type { PptxElement, PptxSlide } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
 import { isExternalTarget, isInternalSlideTarget } from '../builders/PptxSlideRelationshipRegistry';
@@ -61,7 +62,7 @@ const text = (value: unknown): string =>
 	typeof value === 'string' ? stripXmlOrderMarkers(value).trim() : '';
 const localName = (key: string): string => stripXmlOrderSuffix(key.slice(key.indexOf(':') + 1));
 
-const isShowAction = (action: string): boolean => action === '' || SHOW_ACTION.test(action);
+export const isShowAction = (action: string): boolean => action === '' || SHOW_ACTION.test(action);
 
 /** Addresses anyone may link to: the web, mail, telephone and slides of this deck. */
 function isPlainLink(target: string): boolean {
@@ -79,6 +80,12 @@ function isPlainLink(target: string): boolean {
 const isWeb = (target: string): boolean => /^https?:\/\//iu.test(target);
 const isElsewhere = (target: string): boolean =>
 	isExternalTarget(target) || /^(?:[\\/]{2}|[a-z]:[\\/])/iu.test(target);
+
+/** Whether anyone may bring this address among the parts of a pasted element. */
+const isPlainCarriedLink = ({ type, target }: CarriedLink): boolean =>
+	type.endsWith('/hyperlink')
+		? isPlainLink(text(target))
+		: /\/(?:image|media|audio|video)$/u.test(type) && isWeb(text(target));
 
 export const actionFact = (action: string): string => `action ${action}`;
 export const targetFact = (target: string): string => `target ${target}`;
@@ -134,6 +141,18 @@ export function findActing(slide: PptxSlide): Finding[] {
 						const kept = plainEquation(child, (name, part) => mayStay(equationFact(name, part)));
 						if (kept === undefined) delete value[key];
 						else value[key] = kept;
+					});
+				}
+			}
+			if (key === 'carriedParts' && !raw && typeof child === 'string') {
+				const links = readCarriedHeader(child)?.links.filter((link) => !isPlainCarriedLink(link));
+				if (links?.length) {
+					const factOf = (link: CarriedLink): string => targetFact(text(link.target));
+					found(key, links.map(factOf), (mayStay) => {
+						value[key] = filterCarriedLinks(
+							child,
+							(link) => isPlainCarriedLink(link) || mayStay(factOf(link)),
+						);
 					});
 				}
 			}

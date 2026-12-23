@@ -34,6 +34,7 @@ export const ASSET_ELEMENT_FIELDS: ReadonlySet<string> = new Set([
 	'oleEmbeddedData',
 	'previewImageData',
 	'modelData',
+	'carriedParts',
 ]);
 
 const ASSET_REF_KEYS: Readonly<Record<string, string>> = {
@@ -43,6 +44,7 @@ const ASSET_REF_KEYS: Readonly<Record<string, string>> = {
 	oleEmbeddedData: '_oedRef',
 	previewImageData: '_pidRef',
 	modelData: '_moRef',
+	carriedParts: '_cpRef',
 };
 const REV_ASSET_REF_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
 	Object.entries(ASSET_REF_KEYS).map(([field, ref]) => [ref, field]),

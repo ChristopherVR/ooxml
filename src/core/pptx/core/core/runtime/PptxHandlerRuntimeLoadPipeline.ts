@@ -1,6 +1,13 @@
 import type JSZip from 'jszip';
 
 import { PptxXmlBuilder } from '../../builders/fluent';
+import type { AdoptedElements } from '../../carried/adopt';
+import {
+	continueDeck,
+	createCopySource,
+	deckRecord,
+	type ElementCopySource,
+} from '../../carried/copy-source';
 import {
 	PptxData,
 	PptxEmbeddedFont,
@@ -515,6 +522,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		);
 		SharedPresentationSave.continueFrom(previous.zip, this.zip);
 		continueNewPictureParts(previous.zip, this.zip);
+		continueDeck(previous.zip, this.zip);
 		continueMasterPartBackgrounds(previous, this);
 		this.compatibilityService.continueFrom(previous.compatibilityService);
 		// The editor's notes objects have the names and the history of the previous handler.
@@ -525,6 +533,31 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		for (const [part, lost] of previous.reportedLostTriggers)
 			this.reportedLostTriggers.set(part, lost);
 		for (const [part, lost] of previous.unreadLostTriggers) this.unreadLostTriggers.set(part, lost);
+	}
+
+	copySource(): ElementCopySource | undefined {
+		// Cleared by `dispose`.
+		if (!(this.zip as unknown)) return undefined;
+		return createCopySource({
+			zip: this.zip,
+			removed: this.slideParts.removedRelationships(),
+			pictures: this.imageDataCache,
+			charts: this.chartDataBaselines,
+		});
+	}
+
+	ownsCopySource(source: ElementCopySource): boolean {
+		return Boolean(this.zip as unknown) && source.deck === deckRecord(this.zip);
+	}
+
+	async adoptElements(
+		elements: readonly PptxElement[],
+		source: ElementCopySource,
+		forAnyDeck = false,
+	): Promise<AdoptedElements> {
+		const { adoptElements } = await import('../../carried/adopt');
+		const deck = { zip: this.zip, pictureUrl: (part: string) => this.getImageData(part) };
+		return adoptElements(elements, source, forAnyDeck ? undefined : deck);
 	}
 
 	markCompatibilityWarningsRead(told: readonly PptxCompatibilityWarning[]): void {

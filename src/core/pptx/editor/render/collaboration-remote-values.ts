@@ -16,6 +16,7 @@
 
 import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
+import { mayBeCarried } from '../../core/carried/format';
 import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
 import { isCustomerDataType, isOwnPartPlace } from '../../core/utils/own-part';
 import { withFiniteGeometry } from '../../core/utils/number-fields';
@@ -158,6 +159,11 @@ export function sanitizeRemoteElement(
 		rejected.push({ elementId, field: 'originalPictureData' });
 	}
 	const refuse = (field: string): void => void rejected.push({ elementId, field });
+	// What is in it is checked where it is used: by the guard of a shared save, and part by part.
+	if (element.carriedParts !== undefined && !mayBeCarried(element.carriedParts)) {
+		delete element.carriedParts;
+		rejected.push({ elementId, field: 'carriedParts' });
+	}
 	dropInvalidResources(element, ELEMENT_RESOURCES, rejected, elementId, media);
 	takeFields(element, withFiniteGeometry(element, refuse));
 	dropInvalidNested(element, ELEMENT_OWN, refuse, media);

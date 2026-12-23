@@ -64,6 +64,7 @@ export const ELEMENT_FIELD_KIND: Record<AnyElementKey, CollabFieldKind> = {
 	rawXml: 'complex',
 	relationshipSourcePath: 'scalar',
 	packageFingerprint: 'scalar',
+	carriedParts: 'asset',
 	inheritedTransform: 'complex',
 	actionClick: 'complex',
 	actionHover: 'complex',

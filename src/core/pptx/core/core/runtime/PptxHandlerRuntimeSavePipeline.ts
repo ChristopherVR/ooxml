@@ -13,7 +13,7 @@ import {
 	seededIdSource,
 	type ReproducibleSaveOptions,
 } from '../../../../opc/reproducible';
-import { XmlObject, PptxSlide } from '../../types';
+import { XmlObject, PptxElement, PptxSlide } from '../../types';
 import type { PptxHeaderFooter, PptxSlideSize } from '../../types';
 import type { OoxmlConformanceClass } from '../../utils';
 import { persistModernCommentPackage } from '../../utils/modern-comment-package';
@@ -42,6 +42,8 @@ import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
 import type { SlidePartPlan } from './slide-part-registry';
 import { REMOTE_VALUE_REJECTED } from '../../utils/remote-value-code';
+import { chartDataFromBaseline, matchesChartDataBaseline } from './chart-data-baseline';
+import { anyNeedsPlacing, CARRIED_PART_LEFT_OUT, deckRecord } from '../../carried/copy-source';
 import { SharedPresentationSave } from './shared-presentation-save';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -98,10 +100,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			let plan: SlidePartPlan | undefined;
 			try {
 				await shared?.guard((xml) => this.parser.parse(xml) as XmlObject);
+				// Before the names of an earlier save are given back, which are found by these parts.
+				if (shared) await this.placeCarriedParts(shared.slides, true);
 				shared?.prepare(this.slideMap);
 				const valid = withValidCustomShowIds(shared?.slides ?? slides, options);
 				// Every slide gets its part as its id, on a view: the editor's slides keep their ids.
 				plan = await this.slideParts.plan(this.slidePartStore, valid.slides, shared?.submittedIds);
+				if (!shared) await this.placeCarriedParts(plan.slides, false);
 				const bytes = await this.saveNow(plan.slides, valid.options, shared, wrap);
 				this.finishOleChanges(true);
 				shared?.commit(plan.slides);
@@ -115,6 +120,36 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		});
 		this.saveQueue = run.catch(() => undefined);
 		return run;
+	}
+
+	/** Pasted elements of which something could not be placed; {@link saveNow} tells about them. */
+	private unplaced: { slideId: string; elementId: string }[] = [];
+
+	/** Give the parts that elements bring from other files a place in this package. */
+	private async placeCarriedParts(
+		holders: readonly { id?: string; path?: string; elements?: PptxElement[] | undefined }[],
+		shared: boolean,
+	): Promise<void> {
+		for (const holder of holders) {
+			const { elements } = holder;
+			if (!elements || !anyNeedsPlacing(elements, this.zip)) continue;
+			const { placeCarriedParts } = await import('../../carried/place');
+			const placed = await placeCarriedParts(elements, {
+				zip: this.zip,
+				shared,
+				onChart: (data) => {
+					const baseline = this.chartDataBaselines.get(data.chartPartPath ?? '');
+					if (!baseline) return this.rememberChartDataBaseline(data);
+					// A room hands out the same chart again: it still is what an earlier save wrote.
+					const { savedRevision } = chartDataFromBaseline(baseline);
+					if (matchesChartDataBaseline(baseline, { ...data, savedRevision }))
+						data.savedRevision = savedRevision;
+				},
+				onLeftOut: ({ id }) =>
+					this.unplaced.push({ slideId: holder.id ?? holder.path ?? '', elementId: id }),
+			});
+			if (placed !== elements) holder.elements = placed;
+		}
 	}
 
 	/** One save, with the package to itself; callers go through {@link save}. */
@@ -142,6 +177,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			...(options?.notesMaster ? [options.notesMaster] : []),
 			...(options?.handoutMaster ? [options.handoutMaster] : []),
 		];
+		await this.placeCarriedParts(templates, false);
 		for (const template of templates) {
 			for (const element of template.elements ?? []) {
 				validateElementGeometry(element, `Template (${template.path})`);
@@ -203,6 +239,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				elementId,
 			});
 		}
+		for (const place of this.unplaced.splice(0)) {
+			this.compatibilityService.reportWarning({
+				code: CARRIED_PART_LEFT_OUT,
+				message: `Element '${place.elementId}' came from another file, and a part of it could not be saved.`,
+				scope: 'save',
+				...place,
+			});
+		}
 		const saveSession = new PptxSaveStateBuilder()
 			.withZip(this.zip)
 			.withCommentAuthorMap(this.commentAuthorMap)
@@ -248,6 +292,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			parts,
 			// A slide can be deleted before the session starts, and come back in it.
 			new Map([...this.slideParts.removedRelationships(), ...(shared?.sourceRelationships ?? [])]),
+			deckRecord(this.zip).carriers,
 		);
 		const slideReferenceRemap = await this.reconcilePresentationSlidesForSave({
 			slides,

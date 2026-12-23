@@ -1,4 +1,6 @@
 import { PptxXmlBuilder } from './builders/fluent';
+import type { AdoptedElements } from './carried/adopt';
+import type { ElementCopySource } from './carried/copy-source';
 import { createDefaultPptxHandlerRuntime } from './core';
 import type {
 	BackgroundStyleApplication,
@@ -190,6 +192,37 @@ export class PptxHandlerCore {
 	 */
 	public continueFrom(previous: PptxHandlerCore): void {
 		this.runtime.continueFrom?.(previous.runtime);
+	}
+
+	/**
+	 * Which deck elements copied now belong to. Keep it next to the copied elements: they name parts
+	 * of this package, which another file does not have.
+	 */
+	public copySource(): ElementCopySource | undefined {
+		return this.runtime.copySource?.();
+	}
+
+	/**
+	 * Whether elements copied with `source` can be pasted into this deck as they are. Otherwise pass
+	 * them through {@link adoptElements} first. A deck that was saved and opened again with
+	 * {@link continueFrom} is the same one.
+	 */
+	public ownsCopySource(source: ElementCopySource): boolean {
+		return this.runtime.ownsCopySource?.(source) ?? true;
+	}
+
+	/**
+	 * Elements copied from another deck, with their pictures, charts, diagrams, objects and clips, as
+	 * elements of this one. What cannot come along is taken off and listed in `leftOut`. With
+	 * `forAnyDeck` they fit every deck, also one in another window.
+	 */
+	public async adoptElements(
+		elements: readonly PptxElement[],
+		source: ElementCopySource,
+		forAnyDeck = false,
+	): Promise<AdoptedElements> {
+		const adopted = await this.runtime.adoptElements?.(elements, source, forAnyDeck);
+		return adopted ?? { elements: [...elements], leftOut: [] };
 	}
 
 	/** A conversion or an unsigned export must leave the original intact. */

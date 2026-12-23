@@ -1,5 +1,7 @@
 import type { ReproducibleSaveOptions } from '../../../opc/reproducible';
 import type { PptxXmlBuilder } from '../builders/fluent';
+import type { AdoptedElements } from '../carried/adopt';
+import type { ElementCopySource } from '../carried/copy-source';
 import type { PptxSvgRasterizer } from './svg-rasterizer';
 import type {
 	PptxAppProperties,
@@ -427,6 +429,16 @@ export interface IPptxHandlerRuntime {
 	 * has which slide of the editor, and save warnings that nobody was told yet.
 	 */
 	continueFrom?(previous: IPptxHandlerRuntime): void;
+	/** See `PptxHandlerCore.copySource`. */
+	copySource?(): ElementCopySource | undefined;
+	/** See `PptxHandlerCore.ownsCopySource`. */
+	ownsCopySource?(source: ElementCopySource): boolean;
+	/** See `PptxHandlerCore.adoptElements`. */
+	adoptElements?(
+		elements: readonly PptxElement[],
+		source: ElementCopySource,
+		forAnyDeck?: boolean,
+	): Promise<AdoptedElements>;
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;
 	getVbaDescriptor?(): import('../../../opc/vba-part').VbaDescriptor | undefined;

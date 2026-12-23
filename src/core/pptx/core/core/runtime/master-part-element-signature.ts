@@ -29,6 +29,8 @@ const SIGNATURE_SKIP_KEYS: ReadonlySet<string> = new Set([
 	'thumbnailSrc',
 	// Names the package a path came from. A load writes it after recording these signatures.
 	'packageFingerprint',
+	// Parts of a pasted shape that the save moves into the package.
+	'carriedParts',
 ]);
 
 /**

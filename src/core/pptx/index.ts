@@ -17,6 +17,9 @@
 // ── Core PPTX engine (parse, save, types, geometry, services) ──
 export * from './core';
 export { mergePptxSnapshots } from './merge-snapshots';
+export { CARRIED_PART_LEFT_OUT, type ElementCopySource } from './core/carried/copy-source';
+export type { AdoptedElements } from './core/carried/adopt';
+export type { LeftOutReason } from './core/carried/detach';
 export * from './core/utils/picture-edits';
 export * from './core/utils/picture-raster-header';
 export * from '../drawingml/plain-raster-header';

@@ -18,7 +18,7 @@ import { GROUP_CHILD_TAGS } from './save-group-shape-xml';
 
 /** Each of these fields can re-emit a relationship independently of rawXml.
  * Chart, diagram and ink part contents have separate relationship scopes. */
-const OWN_MARKUP_KEYS = [
+export const OWN_MARKUP_KEYS = [
 	'rawXml',
 	'rawMediaReferenceXml',
 	'extLstXml',
@@ -33,7 +33,10 @@ const OWN_MARKUP_KEYS = [
 ] as const;
 
 /** A group's children are elements of their own; its markup also holds them. */
-const GROUP_CHILD_KEYS: ReadonlySet<string> = new Set([...GROUP_CHILD_TAGS, 'mc:AlternateContent']);
+export const GROUP_CHILD_KEYS: ReadonlySet<string> = new Set([
+	...GROUP_CHILD_TAGS,
+	'mc:AlternateContent',
+]);
 
 const SMART_ART_ID_KEYS = [
 	'dataRelId',
@@ -43,7 +46,7 @@ const SMART_ART_ID_KEYS = [
 	'drawingRelId',
 ] as const;
 
-const isRelationshipAttribute = (key: string): boolean =>
+export const isRelationshipAttribute = (key: string): boolean =>
 	key.startsWith('@_r:') ||
 	key === '@_o:relid' ||
 	key === 'soundRId' ||

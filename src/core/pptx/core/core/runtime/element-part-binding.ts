@@ -133,6 +133,8 @@ export async function readElementSourceRelationships(
 	zip: JSZip,
 	slides: readonly ElementPart[],
 	baseRelationships?: ReadonlyMap<string, JSZip.JSZipObject>,
+	/** Tables of sources that are no parts: those of elements that came from another file. */
+	carriers?: ReadonlyMap<string, PartRelationships>,
 ): Promise<ElementSourceRelationships> {
 	const needed = new Set<string>();
 	const scratch: PptxElement[] = [];
@@ -151,6 +153,8 @@ export async function readElementSourceRelationships(
 	const sources = Array.from(needed);
 	const loaded = await Promise.all(
 		sources.map(async (source) => {
+			const carried = carriers?.get(source);
+			if (carried) return [source, { entry: null, relationships: carried }] as const;
 			// Never substitute a deleted slide's table for a live part's relationships.
 			const entry =
 				zip.file(relationshipsPartFor(source)) ??

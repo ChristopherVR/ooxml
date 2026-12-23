@@ -146,6 +146,11 @@ export interface PptxElementBase {
 	 * computes it.
 	 */
 	packageFingerprint?: string | undefined;
+	/**
+	 * The parts of an element pasted from another file, with their relationships, as text
+	 * (`core/carried/format`). The next save puts them into the package and takes this off.
+	 */
+	carriedParts?: string | undefined;
 	/** Shape-level click action (from `a:hlinkClick` on `p:cNvPr`). */
 	actionClick?: PptxAction | undefined;
 	/** Shape-level hover action (from `a:hlinkHover` on `p:cNvPr`). */
