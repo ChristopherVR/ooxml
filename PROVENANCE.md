@@ -3069,7 +3069,9 @@ UniqueID and BaseID), the photo placeholder image they own and the style sheets 
 Org Normal, Connector and the default styles). Accepted on the built-in content basis (see the
 built-in SmartArt definitions decision). Changed: only the stencil package is new (pages, thumbnail,
 windows, the other ten masters and the theme are left out), and the root group of the four Belt
-masters carries `DisplayMode` 2, the value Visio's Normal style gives it. The code that adds,
+masters carries `DisplayMode` 2, the value Visio's Normal style gives it. The Belt masters are one
+sheet with some 70 other characters in each, so the file holds the first (Executive) and those
+characters, and rebuilds the other three byte for byte when it is loaded. The code that adds,
 instances and edits them is new: `edit-master-media.ts`, `edit-connector-org.ts`,
 `ui/org-chart*.ts`.
 

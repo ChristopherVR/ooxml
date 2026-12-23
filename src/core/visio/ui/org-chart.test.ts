@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
 	createVsdx,
@@ -61,6 +62,28 @@ describe('org chart', () => {
 		expect(Object.fromEntries(masters.map((master) => [master.name, master.id]))).toEqual(
 			ORG_STENCIL_MASTER_IDS,
 		);
+	});
+	it('makes every Belt master of the shipped stencil from the one it holds', () => {
+		const parts = unzipSync(orgStencilBytes());
+		const belts = [1, 2, 3, 4].map((n) => strFromU8(parts[`visio/masters/master${n}.xml`]!));
+		// Executive, Manager, Position and Assistant, as `User.ShapeType` numbers them in Visio.
+		expect(
+			belts.map((xml) => /<Row N='ShapeType'><Cell N='Value' V='(\d)'/.exec(xml)?.[1]),
+		).toEqual(['0', '1', '2', '5']);
+		expect(belts.map((xml) => /'QuickStyleFillColor' V='(\d+)'/.exec(xml)?.[1])).toEqual([
+			'101',
+			'102',
+			'100',
+			'103',
+		]);
+		for (const [i, xml] of belts.entries()) {
+			expect(xml.endsWith('</MasterContents>')).toBe(true);
+			expect(parts[`visio/masters/_rels/master${i + 1}.xml.rels`]).toEqual(
+				parts['visio/masters/_rels/master1.xml.rels'],
+			);
+		}
+		// A second call starts from the shipped master again.
+		expect(orgStencilBytes()).toEqual(orgStencilBytes());
 	});
 	it('refuses a stencil that is neither package bytes nor one this package ships', async () => {
 		const drop = visioOrgDropPosition('0', '1', 'Position Belt', { x: 2, y: 2 });

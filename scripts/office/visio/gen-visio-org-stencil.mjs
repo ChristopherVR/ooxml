@@ -1,6 +1,8 @@
 // Builds src/core/visio/org-chart-stencil-data.ts from Visio's own ORGCH_M.VSTX: a minimal
 // stencil package holding the Executive, Manager, Position and Assistant Belt masters, the
 // Dynamic connector and the style sheets they use. Provenance is recorded in PROVENANCE.md.
+// The four Belt masters are one 56 KB sheet with some 70 other characters in each, so the package
+// holds the first and the module makes the others from it.
 //   node scripts/office/visio/gen-visio-org-stencil.mjs [path to ORGCH_M.VSTX]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -99,6 +101,29 @@ out.file(
 		'</Types>',
 );
 
+/** What turns the first Belt master into the `n`th: the characters to write, each run at its offset. */
+const belt = Buffer.from(await out.file('visio/masters/master1.xml').async('uint8array'));
+const beltRels = await out.file('visio/masters/_rels/master1.xml.rels')?.async('string');
+const runs = {};
+for (let n = 2; n <= KEEP.indexOf('Assistant Belt') + 1; n++) {
+	const path = `visio/masters/master${n}.xml`;
+	const relsPath = `visio/masters/_rels/master${n}.xml.rels`;
+	const other = Buffer.from(await out.file(path).async('uint8array'));
+	if (other.length !== belt.length || (await out.file(relsPath)?.async('string')) !== beltRels)
+		throw new Error('The Belt masters no longer differ in single characters only.');
+	runs[n] = [];
+	for (let at = 0; at < belt.length; at++) {
+		if (other[at] === belt[at]) continue;
+		const start = at;
+		while (at < belt.length && other[at] !== belt[at]) at++;
+		const run = other.toString('latin1', start, at);
+		if (!/^[ -~]+$/.test(run)) throw new Error('A Belt master differs in more than plain text.');
+		runs[n].push([start, run]);
+	}
+	out.remove(path);
+	out.remove(relsPath);
+}
+
 for (const name of Object.keys(out.files)) if (out.files[name].dir) delete out.files[name];
 const bytes = await out.generateAsync({
 	type: 'uint8array',
@@ -116,12 +141,33 @@ writeFileSync(
 // Master IDs inside the stencil: ${KEEP.map((n, i) => `${n} = ${ids[i]}`).join(', ')}.
 // ORG_STENCIL_MASTER_IDS (ui/org-chart-edit.ts) lists them for the code that plans the edits; this
 // file is loaded only when an edit needs the masters.
+import { strToU8, unzipSync, zipSync } from 'fflate';
+
 const PARTS = [
 ${lines.join('\n')}
 ];
+/** The other Belt masters: the first one with these characters written at these offsets. */
+const BELTS: Readonly<Record<string, readonly (readonly [offset: number, text: string])[]>> = {
+${Object.entries(runs)
+	.map(
+		([n, list]) =>
+			`\t${n}: [\n${list.map(([at, run]) => `\t\t[${at}, ${JSON.stringify(run).replace(/^"|"$/g, "'")}],`).join('\n')}\n\t],`,
+	)
+	.join('\n')}
+};
 /** The stencil package bytes (a .vssx holding the org chart masters). */
-export const orgStencilBytes = (): Uint8Array =>
-	Uint8Array.from(atob(PARTS.join('')), (char) => char.charCodeAt(0));
+export function orgStencilBytes(): Uint8Array {
+	const parts = unzipSync(Uint8Array.from(atob(PARTS.join('')), (char) => char.charCodeAt(0)));
+	const belt = parts['visio/masters/master1.xml']!;
+	const rels = parts['visio/masters/_rels/master1.xml.rels']!;
+	for (const [n, runs] of Object.entries(BELTS)) {
+		const other = belt.slice();
+		for (const [offset, text] of runs) other.set(strToU8(text), offset);
+		parts[\`visio/masters/master\${n}.xml\`] = other;
+		parts[\`visio/masters/_rels/master\${n}.xml.rels\`] = rels;
+	}
+	return zipSync(parts, { mtime: Date.UTC(2020, 0, 1) });
+}
 `,
 );
 console.log(`stencil ${bytes.length} bytes, ids ${ids.join(',')}`);
