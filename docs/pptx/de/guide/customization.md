@@ -236,6 +236,12 @@ Crop-Einstiegspunkt aus, `pictureFormat.size.crop` (Bildformat > Größe); wer
 einen aus.
 Die vollständigen Listen stehen in der [Referenz](#ribbon-groups-ribbon-hiddengroups) unten.
 
+Eine Registerkarte ohne verbleibenden Befehl blendet sich aus und kehrt mit dem ersten Befehl
+zurück. Bildschirmpräsentation bleibt immer, da ihre Vorführoptionen keine Id haben. Blenden Sie
+in einer kontextbezogenen Registerkarte die Gruppe Anordnen über ihre eigene Id aus: Ihre Befehle
+tragen die Ids der Registerkarte Start. Eine leere Registerkarte Aufzeichnen lässt die
+Schaltfläche Aufzeichnen neben den Registerkarten stehen.
+
 Das Menü Präsentieren folgt denselben Gruppen- und Schaltflächeneinstellungen wie die Registerkarte Bildschirmpräsentation. Das Ausblenden von `slideShow.setUp` entfernt Neue Einblendzeiten testen und Bildschirmpräsentation einrichten aus diesem Menü. Das Ausblenden von `slideShow.captions` oder nur von `slideShow.captions.subtitles` entfernt außerdem den Untertitel-Schalter aus der Referentenansicht. Sie können diese Einstellungen während einer Präsentation ändern.
 
 Jede Bindung versieht ihr Menüband-Markup mit `data-ribbon-group` und

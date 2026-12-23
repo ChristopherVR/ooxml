@@ -22,8 +22,8 @@ import { HOME_DRAWING_ARRANGE_ITEMS } from '../ribbon-drawing-arrange';
 import { FORMAT_SECTION_ATTRIBUTE, FORMAT_SECTION_IDS } from '../inspector/format-sections';
 import { INSPECTOR_CARD_IDS } from './inspector-customization';
 import type { ResolvedCustomization } from './customization-resolve';
-import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS } from './ribbon-control-ids';
-import type { RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
+import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
+import type { RibbonCatalogTabId, RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
 import { RIBBON_CONTROL_REPLACED_ATTR } from './ribbon-control-regions-types';
 
 /** Attribute naming a ribbon group on its wrapper element. */
@@ -90,6 +90,45 @@ export function isRibbonControlVisible(
 	}
 	const group = id.slice(0, id.lastIndexOf('.')) as RibbonGroupId;
 	return !resolved.hiddenRibbonGroups.has(group);
+}
+
+/**
+ * Tabs that also hold commands without a catalogue id, so a host cannot hide everything in them:
+ * Slide Show's show options (narrations, timings, media controls).
+ */
+const TABS_WITH_OTHER_COMMANDS: ReadonlySet<string> = new Set(['slideShow']);
+
+/** The Arrange group of a contextual tab also draws Home's Arrange commands, under Home's ids. */
+const drawsHomeArrange = (id: RibbonGroupId): boolean =>
+	id.endsWith('.arrange') && !id.startsWith('home.');
+
+/**
+ * The tabs of which the host hid every command, as whole groups or one by one. Ids that only
+ * stand for others (`RIBBON_CONTROL_ALIASES`) are not commands of their own.
+ */
+export function emptyRibbonTabs(
+	resolved: Pick<ResolvedCustomization, 'hiddenRibbonControls' | 'hiddenRibbonGroups'>,
+): RibbonCatalogTabId[] {
+	if (resolved.hiddenRibbonGroups.size === 0 && resolved.hiddenRibbonControls.size === 0) {
+		return [];
+	}
+	const shown = new Set<RibbonCatalogTabId>();
+	for (const { id, tab, controls } of RIBBON_GROUPS) {
+		if (shown.has(tab) || id in RIBBON_CONTROL_ALIASES || resolved.hiddenRibbonGroups.has(id)) {
+			continue;
+		}
+		const left =
+			drawsHomeArrange(id) ||
+			controls.some(
+				(control) =>
+					!(control.id in RIBBON_CONTROL_ALIASES) && isRibbonControlVisible(resolved, control.id),
+			);
+		if (left) {
+			shown.add(tab);
+		}
+	}
+	const tabs = new Set(RIBBON_GROUPS.map((group) => group.tab));
+	return [...tabs].filter((tab) => !shown.has(tab) && !TABS_WITH_OTHER_COMMANDS.has(tab));
 }
 
 /** The attribute map a binding spreads onto a group wrapper. */

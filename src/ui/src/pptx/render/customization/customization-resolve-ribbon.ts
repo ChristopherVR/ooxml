@@ -18,6 +18,7 @@ import type { RibbonCustomization } from './customization-types';
 import type { RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
 import type { RibbonControlRenderer, RibbonControlRenderers } from './ribbon-control-regions-types';
 import {
+	emptyRibbonTabs,
 	isRibbonControlId,
 	isRibbonControlVisible,
 	isRibbonGroupId,
@@ -82,6 +83,22 @@ export function resolveRibbonCustomization(
 		}
 	}
 	return { actions, contextualTabs, groups, controls };
+}
+
+/**
+ * Hides the tabs that `ribbon` leaves without a command, as Word and Excel do. Call it once every
+ * rule that hides a group or control has run. The Record tab goes alone: its id also names the
+ * Record button beside the tabs, which the host did not hide.
+ */
+export function hideEmptyRibbonTabs(ribbon: ResolvedRibbonCustomization): void {
+	const hidden = { hiddenRibbonControls: ribbon.controls, hiddenRibbonGroups: ribbon.groups };
+	for (const tab of emptyRibbonTabs(hidden)) {
+		if (CONTEXTUAL_TAB_IDS.has(tab)) {
+			ribbon.contextualTabs.add(tab as RibbonContextualTabId);
+		} else {
+			ribbon.actions.add(tab === 'record' ? 'recordTab' : (tab as ToolbarActionId));
+		}
+	}
 }
 
 /** The replaced controls that still show; `hidden` holds everything the host's rules hid. */

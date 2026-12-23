@@ -2776,6 +2776,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
 
+- [x] **P3** In PowerPoint a tab whose commands the host all hides (its groups, or its controls one
+      by one) leaves the ribbon and returns with the first command that does, in all five bindings,
+      as in Word and Excel (`emptyRibbonTabs`; evidence:
+      `src/ui/src/pptx/render/customization/ribbon-control-visibility.test.ts`). The Arrange group of
+      a contextual tab counts as hidden only by its own id, since it draws Home's commands. No Visio
+      tab can be left empty this way: its host hides commands through capabilities only, and every tab
+      holds others (`src/ui/src/visio/viewer-hidden-tabs.test.ts`).
+
 - [x] **P1** Mail merge fills legacy VML-only text boxes and a field that begins before a table and
       ends in its first cell. Fields ending in a later cell stay open. Evidence:
       `src/core/docx/mail-merge/vml-text-box.test.ts`.

@@ -48,7 +48,8 @@ export type ToolbarTabId =
 	| 'view'
 	| 'help';
 
-export type ToolbarActionId = ToolbarButtonId | ToolbarTabId;
+/** `recordTab` is the Record tab alone; `record` also takes the Record button beside the tabs. */
+export type ToolbarActionId = ToolbarButtonId | ToolbarTabId | 'recordTab';
 
 /**
  * PowerPoint's contextual tabs: they join the tab row only while the
@@ -125,5 +126,9 @@ export function filterVisibleTabs<T extends { id: ToolbarTabId }>(
 	if (hiddenActions === undefined || hiddenActions.length === 0) {
 		return [...tabs];
 	}
-	return tabs.filter((tab) => !isActionHidden(tab.id, hiddenActions));
+	return tabs.filter(
+		({ id }) =>
+			!isActionHidden(id, hiddenActions) &&
+			!(id === 'record' && isActionHidden('recordTab', hiddenActions)),
+	);
 }

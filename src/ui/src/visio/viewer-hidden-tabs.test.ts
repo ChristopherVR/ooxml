@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseVsdx } from 'ooxml-core/visio';
-import { VISIO_RIBBON_TAB_IDS, demoDocument } from 'ooxml-core/visio/ui';
+import { VISIO_CAPABILITY_COMMANDS, VISIO_RIBBON_TAB_IDS, demoDocument } from 'ooxml-core/visio/ui';
 import type { DocumentSaveMeta, DocumentStorage } from 'ooxml-core/embedding';
 import { mountViewer } from './binding';
 import type { VisioCustomization } from './index';
-import { RIBBON_TABS } from './ribbon';
+import { RIBBON_TABS, buildRibbonPanels } from './ribbon';
 import { DEFAULT_BEHAVIOUR, writeBehaviour } from './viewer-behaviour';
 
 afterEach(() => {
@@ -41,6 +41,22 @@ const tabIds = async (root: ShadowRoot) => {
 describe('<visio-viewer> ribbon.hiddenTabs', () => {
 	it('names every native tab the ribbon builds', () => {
 		expect(['file', ...RIBBON_TABS.map(([id]) => id)]).toEqual([...VISIO_RIBBON_TAB_IDS]);
+	});
+
+	it('has no tab that switched-off capabilities could leave empty', () => {
+		const { viewer, root } = mount();
+		buildRibbonPanels(ribbonOf(root));
+		// Visio's host hides commands through capabilities only. A tab made of nothing else would
+		// have to hide with them, as it does in Word and Excel.
+		const hideable = new Set(Object.values(VISIO_CAPABILITY_COMMANDS).flat());
+		for (const panel of root.querySelectorAll<HTMLElement>('.ribbon-content')) {
+			const commands = [...panel.querySelectorAll('[command]')];
+			expect(
+				commands.some((command) => !hideable.has(command.getAttribute('command')!)),
+				panel.dataset.ribbonTab,
+			).toBe(true);
+		}
+		viewer.destroy();
 	});
 
 	it('removes File, its key tip and the backstage while the other tabs stay', async () => {

@@ -225,6 +225,10 @@ Size); naming `pictureFormat.size` or `pictureFormat.size.crop` hides only that
 one.
 The full lists are in the [reference](#ribbon-groups-ribbon-hiddengroups) below.
 
+A tab with no command left hides itself and returns with its first command. Slide Show always
+stays, since its show options have no id. In a contextual tab, hide the Arrange group by its own
+id: its commands carry Home's ids. An empty Record tab leaves the Record button beside the tabs.
+
 The Present menu follows the same group and button settings as the Slide Show
 tab. Hiding `slideShow.setUp` removes Rehearse Timings and Set Up Slide Show
 from that menu. Hiding `slideShow.captions` or just

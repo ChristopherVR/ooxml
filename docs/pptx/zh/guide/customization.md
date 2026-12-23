@@ -144,6 +144,8 @@ const customization: ViewerCustomization = {
 
 `ribbon.hiddenButtons` 同时接受两种 id：较早的顶层工具栏按钮（`share`、`zoom` 等）和目录中的功能区控件。`mergeShapes` / `home.arrange.mergeShapes` 以及 `crop` / `home.arrange.crop` 指向同一个控件，因此两种写法都能将其隐藏。两种裁剪写法也会隐藏第二个裁剪入口 `pictureFormat.size.crop`（图片格式 > 大小）；指定 `pictureFormat.size` 或 `pictureFormat.size.crop` 则只隐藏那一个。完整列表见下方的[参考](#ribbon-groups-ribbon-hiddengroups)。
 
+没有剩余命令的标签页会自动隐藏，并随第一个恢复的命令重新出现。“幻灯片放映”始终保留，因为其放映选项没有 id。在上下文标签页中，请用“排列”组自己的 id 隐藏它：其中的命令使用“开始”的 id。“录制”标签页为空时，标签页旁的“录制”按钮仍会保留。
+
 “演示”菜单与“幻灯片放映”标签页使用相同的组和按钮设置。隐藏 `slideShow.setUp` 会同时从该菜单中移除“排练时间”和“设置放映”。隐藏 `slideShow.captions`，或仅隐藏 `slideShow.captions.subtitles`，还会从演示者视图中移除字幕开关。放映期间也可以更改这些设置。
 
 每个绑定都会为其功能区标记添加 `data-ribbon-group` 和 `data-ribbon-control`，并渲染一份由共享模型根据解析后的自定义生成、限定在该查看器范围内（`data-pptx-ribbon-scope`）的样式表，因此隐藏的组或控件在全部五个绑定中都以相同方式从布局和无障碍树中移除。这些属性同样是你自己的样式或测试的稳定挂钩。

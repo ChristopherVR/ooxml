@@ -1180,8 +1180,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       buttons (menus, galleries, and commands the ribbon does not have) cannot be added to a group,
       Draw and the tabs a host adds (`ribbonAddIns`) have no KeyTip in Word, and the
       groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first opens) stay
-      on their tab. The file is our own format, not Office's `.exportedUI`. In PowerPoint and Visio a
-      tab whose commands the host all hides stays in the ribbon, empty, where Word and Excel hide it.
+      on their tab. The file is our own format, not Office's `.exportedUI`. PowerPoint's Slide Show
+      tab stays when a host hides every group of it, since its show options have no id to hide.
 
 ### Layout and rendering
 

@@ -13,7 +13,8 @@
  *  - hiding every export format removes the Export page and button;
  *  - `capabilities` expand into the dialogs, features and commands they gate,
  *    and hiding a dialog or panel removes the buttons, menu entries and
- *    shortcuts that open it (the tables are in `customization-entry-points.ts`).
+ *    shortcuts that open it (the tables are in `customization-entry-points.ts`);
+ *  - a ribbon tab left without a command is hidden (`emptyRibbonTabs`).
  *
  * @module render/customization/customization-resolve
  */
@@ -40,7 +41,11 @@ import type {
 	ViewerRegionRenderer,
 } from './customization-regions';
 import { resolveRegions } from './customization-resolve-regions';
-import { resolveRibbonControls, resolveRibbonCustomization } from './customization-resolve-ribbon';
+import {
+	hideEmptyRibbonTabs,
+	resolveRibbonControls,
+	resolveRibbonCustomization,
+} from './customization-resolve-ribbon';
 import type {
 	ViewerCapabilities,
 	OptionsPageId,
@@ -182,6 +187,7 @@ export function resolveCustomization(
 	for (const feature of features) {
 		hideEntryPoints(targets, FEATURE_ENTRY_POINTS[feature]);
 	}
+	hideEmptyRibbonTabs(ribbon);
 	const optionsPages = new Set<OptionsPageId>(c.options?.hiddenPages ?? []);
 	if (features.has('ai')) {
 		optionsPages.add('ai');

@@ -223,6 +223,11 @@ Taille) ; nommer `pictureFormat.size` ou `pictureFormat.size.crop` ne masque que
 celui-là.
 Les listes complètes figurent dans la [référence](#ribbon-groups-ribbon-hiddengroups) ci-dessous.
 
+Un onglet sans aucune commande restante se masque et revient avec sa première commande.
+Diaporama reste toujours, car ses options n'ont pas d'id. Dans un onglet contextuel, masquez le
+groupe Organiser par son propre id : ses commandes portent les ids d'Accueil. Un onglet
+Enregistrer vide laisse le bouton Enregistrer à côté des onglets.
+
 Le menu Présenter suit les mêmes réglages de groupe et de bouton que l'onglet Diaporama. Masquer `slideShow.setUp` retire Vérifier le minutage et Configurer le diaporama de ce menu. Masquer `slideShow.captions` ou seulement `slideShow.captions.subtitles` retire aussi la bascule des sous-titres du Mode Présentateur. Vous pouvez modifier ces réglages pendant un diaporama.
 
 Chaque liaison balise son balisage de ruban avec `data-ribbon-group` et

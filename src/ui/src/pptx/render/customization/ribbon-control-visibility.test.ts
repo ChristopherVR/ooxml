@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { filterVisibleTabs, isActionHidden, TOOLBAR_TABS } from '../toolbar-actions';
 import { createCustomizationController } from './customization-controller';
-import { resolveCustomization } from './customization-resolve';
+import { resolveCustomization, resolveEffectiveHiddenActions } from './customization-resolve';
+import type { ViewerCustomization } from './customization-types';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
 import {
+	emptyRibbonTabs,
 	isRibbonControlVisible,
 	isRibbonGroupVisible,
 	RIBBON_SCOPE_ATTR,
@@ -142,5 +145,79 @@ describe('ribbon group / control customisation', () => {
 		expect(controller.api.getCustomization().ribbon?.hiddenButtons).toStrictEqual([
 			'home.font.bold',
 		]);
+	});
+});
+
+describe('ribbon tabs without a command', () => {
+	const groupsOf = (tab: string) => RIBBON_GROUPS.filter((group) => group.tab === tab);
+	const rowTabs = (ribbon: ViewerCustomization['ribbon']) =>
+		filterVisibleTabs(
+			TOOLBAR_TABS,
+			resolveEffectiveHiddenActions(resolveCustomization({ ribbon })),
+		).map((tab) => tab.id);
+
+	it('hides a tab once every group in it is hidden, and shows it when one comes back', () => {
+		const controller = createCustomizationController();
+		const shown = () =>
+			filterVisibleTabs(TOOLBAR_TABS, resolveEffectiveHiddenActions(controller.getResolved())).some(
+				(tab) => tab.id === 'design',
+			);
+		const groups = groupsOf('design').map((group) => group.id);
+		for (const group of groups.slice(1)) controller.api.hideRibbonGroup(group);
+		expect(shown()).toBe(true);
+		controller.api.hideRibbonGroup(groups[0]!);
+		expect(shown()).toBe(false);
+		controller.api.showRibbonGroup(groups[2]!);
+		expect(shown()).toBe(true);
+	});
+
+	it('hides a tab whose commands are hidden one by one, but not while one is left', () => {
+		const controls = groupsOf('help').flatMap((group) => group.controls.map(({ id }) => id));
+		expect(rowTabs({ hiddenButtons: controls })).not.toContain('help');
+		expect(rowTabs({ hiddenButtons: controls.slice(1) })).toContain('help');
+	});
+
+	it('does not wait for ids that only stand for other controls', () => {
+		const home = groupsOf('home')
+			.map((group) => group.id)
+			.filter((id) => id !== 'home.arrange');
+		expect(rowTabs({ hiddenGroups: home })).not.toContain('home');
+		const insert = groupsOf('insert').flatMap((group) => group.controls.map(({ id }) => id));
+		expect(
+			rowTabs({ hiddenButtons: insert.filter((id) => id !== 'insert.text.field') }),
+		).not.toContain('insert');
+	});
+
+	it('hides a contextual tab, whose Arrange group must be hidden as a group', () => {
+		const groups = groupsOf('shapeFormat');
+		const others = groups.map(({ id }) => id).filter((id) => id !== 'shapeFormat.arrange');
+		const arrange = groups.find(({ id }) => id === 'shapeFormat.arrange')!;
+		const byControl = resolveCustomization({
+			ribbon: { hiddenGroups: others, hiddenButtons: arrange.controls.map(({ id }) => id) },
+		});
+		expect(byControl.hiddenContextualTabs.has('shapeFormat')).toBe(false);
+		const byGroup = resolveCustomization({ ribbon: { hiddenGroups: [...others, arrange.id] } });
+		expect(byGroup.hiddenContextualTabs.has('shapeFormat')).toBe(true);
+		expect(byGroup.hiddenActions.size).toBe(0);
+	});
+
+	it('keeps the Record button when only the Record tab is empty', () => {
+		const resolved = resolveCustomization({
+			ribbon: { hiddenGroups: groupsOf('record').map((group) => group.id) },
+		});
+		const hidden = resolveEffectiveHiddenActions(resolved);
+		expect(filterVisibleTabs(TOOLBAR_TABS, hidden).map((tab) => tab.id)).not.toContain('record');
+		expect(isActionHidden('record', hidden)).toBe(false);
+	});
+
+	it('keeps Slide Show, whose show options a host cannot hide', () => {
+		expect(rowTabs({ hiddenGroups: groupsOf('slideShow').map((group) => group.id) })).toContain(
+			'slideShow',
+		);
+	});
+
+	it('shows every tab when nothing is hidden', () => {
+		expect(rowTabs(undefined)).toEqual(TOOLBAR_TABS.map((tab) => tab.id));
+		expect(emptyRibbonTabs(resolveCustomization(undefined))).toEqual([]);
 	});
 });
