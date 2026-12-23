@@ -2462,11 +2462,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,
       placement and geometry of connectors and containers, or a formula that reads another sheet; it
       adds no sections or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
-      has no Code, Controls, Behavior or Operations commands. Shape Name does not edit the Help,
-      Language, Copyright and Data fields. Protect Document (Developer) stops selection of the shapes
-      locked against it and changes to background pages and masters in the viewer; there are no
-      commands that change styles for it to stop, and a program that edits the file is not stopped
-      (`edit-document-protection.test.ts`, `viewer-shape-design.test.ts`).
+      has no Code, Controls, Behavior or Operations commands. Shape Name does not edit the Language
+      field. Protect Document (Developer) stops selection of the shapes locked against it and changes
+      to background pages and masters in the viewer; there are no commands that change styles for it
+      to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
+      `viewer-shape-design.test.ts`).
 
 - [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and Ctrl+U
       format the selected characters, and alignment, indents and bullets the paragraphs they are in

@@ -57,6 +57,16 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		group: 'Gruppe',
 		connector: 'Verbinder',
 		foreign: 'Fremdobjekt',
+		Help: 'Hilfe',
+		Copyright: 'Copyright',
+		'Data 1': 'Daten 1',
+		'Data 2': 'Daten 2',
+		'Data 3': 'Daten 3',
+		'Updated the shape information.': 'Shape-Informationen aktualisiert.',
+		'The copyright of a shape cannot be changed once it is set.':
+			'Das Copyright eines Shapes kann nach dem Festlegen nicht mehr geändert werden.',
+		'A text field of the shape shows this Data text; change the field first.':
+			'Ein Textfeld des Shapes zeigt diesen Datentext; ändern Sie zuerst das Feld.',
 		'Renamed the shape.': 'Shape umbenannt.',
 		'Protection changed.': 'Schutz geändert.',
 		'From selection takes effect once Protect Document also covers shapes.':
@@ -117,6 +127,16 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		group: 'Grupo',
 		connector: 'Conector',
 		foreign: 'Objeto externo',
+		Help: 'Ayuda',
+		Copyright: 'Copyright',
+		'Data 1': 'Datos 1',
+		'Data 2': 'Datos 2',
+		'Data 3': 'Datos 3',
+		'Updated the shape information.': 'Se actualizó la información de la forma.',
+		'The copyright of a shape cannot be changed once it is set.':
+			'El copyright de una forma no se puede cambiar una vez establecido.',
+		'A text field of the shape shows this Data text; change the field first.':
+			'Un campo de texto de la forma muestra este texto de datos; cambie primero el campo.',
 		'Renamed the shape.': 'Se cambió el nombre de la forma.',
 		'Protection changed.': 'Se cambió la protección.',
 		'From selection takes effect once Protect Document also covers shapes.':
@@ -175,6 +195,16 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		group: 'Groupe',
 		connector: 'Connecteur',
 		foreign: 'Objet étranger',
+		Help: 'Aide',
+		Copyright: 'Copyright',
+		'Data 1': 'Données 1',
+		'Data 2': 'Données 2',
+		'Data 3': 'Données 3',
+		'Updated the shape information.': 'Informations de la forme mises à jour.',
+		'The copyright of a shape cannot be changed once it is set.':
+			'Le copyright d’une forme ne peut plus être modifié une fois défini.',
+		'A text field of the shape shows this Data text; change the field first.':
+			'Un champ de texte de la forme affiche ce texte de données ; modifiez d’abord le champ.',
 		'Renamed the shape.': 'Forme renommée.',
 		'Protection changed.': 'Protection modifiée.',
 		'From selection takes effect once Protect Document also covers shapes.':
@@ -233,6 +263,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		group: '组合',
 		connector: '连接线',
 		foreign: '外部对象',
+		Help: '帮助',
+		Copyright: '版权',
+		'Data 1': '数据 1',
+		'Data 2': '数据 2',
+		'Data 3': '数据 3',
+		'Updated the shape information.': '已更新形状信息。',
+		'The copyright of a shape cannot be changed once it is set.': '形状的版权一经设置便无法更改。',
+		'A text field of the shape shows this Data text; change the field first.':
+			'形状的文本字段显示此数据文本；请先更改该字段。',
 		'Renamed the shape.': '已重命名形状。',
 		'Protection changed.': '已更改保护。',
 		'From selection takes effect once Protect Document also covers shapes.':
@@ -290,6 +329,16 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		group: 'グループ',
 		connector: 'コネクタ',
 		foreign: '外部オブジェクト',
+		Help: 'ヘルプ',
+		Copyright: '著作権',
+		'Data 1': 'データ 1',
+		'Data 2': 'データ 2',
+		'Data 3': 'データ 3',
+		'Updated the shape information.': '図形の情報を更新しました。',
+		'The copyright of a shape cannot be changed once it is set.':
+			'図形の著作権は、一度設定すると変更できません。',
+		'A text field of the shape shows this Data text; change the field first.':
+			'図形のテキスト フィールドがこのデータのテキストを表示しています。先にフィールドを変更してください。',
 		'Renamed the shape.': '図形の名前を変更しました。',
 		'Protection changed.': '保護を変更しました。',
 		'From selection takes effect once Protect Document also covers shapes.':
@@ -347,6 +396,16 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		group: '그룹',
 		connector: '연결선',
 		foreign: '외부 개체',
+		Help: '도움말',
+		Copyright: '저작권',
+		'Data 1': '데이터 1',
+		'Data 2': '데이터 2',
+		'Data 3': '데이터 3',
+		'Updated the shape information.': '셰이프 정보를 업데이트했습니다.',
+		'The copyright of a shape cannot be changed once it is set.':
+			'셰이프의 저작권은 한 번 설정하면 변경할 수 없습니다.',
+		'A text field of the shape shows this Data text; change the field first.':
+			'셰이프의 텍스트 필드가 이 데이터 텍스트를 표시합니다. 먼저 필드를 변경하세요.',
 		'Renamed the shape.': '셰이프 이름을 바꿨습니다.',
 		'Protection changed.': '보호를 변경했습니다.',
 		'From selection takes effect once Protect Document also covers shapes.':

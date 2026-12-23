@@ -1,10 +1,12 @@
 import {
+	VISIO_METADATA_TEXT_LIMIT,
 	VISIO_PROTECTION_PARTS,
 	VISIO_SHAPE_NAME_LIMIT,
 	type VisioDocumentProtection,
 	type VisioEdit,
 	type VisioShape,
 	type VisioShapeLock,
+	type VisioShapeSpecial,
 } from 'ooxml-core/visio';
 import { editErrorMessage, isEditCancellation } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
@@ -20,6 +22,15 @@ import { ribbonLocale } from './ribbon-localize';
 import { choice, ViewerDialog } from './viewer-dialog';
 import { shapeDesignTargets } from './viewer-shape-design';
 
+/** The texts under the name, in the dialog's order. */
+const SPECIAL = [
+	['help', 'Help'],
+	['copyright', 'Copyright'],
+	['data1', 'Data 1'],
+	['data2', 'Data 2'],
+	['data3', 'Data 3'],
+] as const satisfies readonly (readonly [keyof VisioShapeSpecial, string])[];
+type SpecialField = (typeof SPECIAL)[number][0];
 type Part = keyof VisioDocumentProtection;
 const LOCKS = Object.keys(VISIO_LOCK_LABELS) as VisioShapeLock[];
 interface Target {
@@ -30,8 +41,8 @@ interface Target {
 }
 
 /**
- * Visio's Shape Name, Protection and Protect Document dialogs. Protection covers every selected shape in one undo
- * step: a box the shapes do not agree on is shown undecided and is left alone until it is clicked.
+ * Visio's Shape Name, Protection and Protect Document dialogs. Shape Name saves the name and the texts
+ * kept with the shape in one undo step. Protection covers every selected shape in one step too: a box the shapes do not agree on is shown undecided and is left alone until it is clicked.
  */
 export class ShapeDesignDialogs {
 	readonly name: ViewerDialog;
@@ -42,6 +53,10 @@ export class ShapeDesignDialogs {
 	readonly #facts: HTMLElement;
 	readonly #nameLabel: HTMLSpanElement;
 	readonly #nameInput: HTMLInputElement;
+	readonly #special = new Map<
+		SpecialField,
+		{ caption: HTMLElement; input: HTMLInputElement | HTMLTextAreaElement }
+	>();
 	readonly #boxes = new Map<VisioShapeLock, { caption: HTMLElement; input: HTMLInputElement }>();
 	readonly #sets: HTMLButtonElement[];
 	readonly #note: HTMLElement;
@@ -75,6 +90,19 @@ export class ShapeDesignDialogs {
 		});
 		label.append(this.#nameLabel, this.#nameInput);
 		this.name.body.append(this.#facts, label);
+		for (const [field] of SPECIAL) {
+			const row = doc.createElement('label');
+			const caption = doc.createElement('span');
+			// A Data text can have several lines.
+			const input = doc.createElement(field.startsWith('data') ? 'textarea' : 'input');
+			if (input instanceof HTMLTextAreaElement) input.rows = 2;
+			else input.type = 'text';
+			input.name = `shape-${field}`;
+			input.maxLength = VISIO_METADATA_TEXT_LIMIT;
+			row.append(caption, input);
+			this.#special.set(field, { caption, input });
+			this.name.body.append(row);
+		}
 
 		this.protection = dialog('shape-protection-dialog', 'Protection');
 		const boxes = <Key extends string>(
@@ -150,6 +178,17 @@ export class ShapeDesignDialogs {
 		].join(' · ');
 		this.#nameLabel.textContent = t('Name');
 		this.#nameInput.value = currentName(shape);
+		for (const [field, caption] of SPECIAL) {
+			const row = this.#special.get(field)!;
+			row.caption.textContent = t(caption);
+			row.input.value = shape.special?.[field] ?? '';
+		}
+		// As in Visio, a copyright is written once.
+		const copyright = this.#special.get('copyright')!.input;
+		copyright.readOnly = !!shape.special?.copyright;
+		copyright.title = copyright.readOnly
+			? t('The copyright of a shape cannot be changed once it is set.')
+			: '';
 		this.name.show();
 		this.#nameInput.focus();
 		this.#nameInput.select();
@@ -205,9 +244,19 @@ export class ShapeDesignDialogs {
 		if (this.name.open) {
 			const shape = shapes[0]!;
 			const name = this.#nameInput.value.trim();
-			return name === currentName(shape)
-				? []
-				: [{ type: 'set-shape-name', pageId, shapeId: shape.id, name }];
+			const texts = SPECIAL.map(
+				([field]) => [field, this.#special.get(field)!.input.value] as const,
+			);
+			const changed = texts.filter(([field, value]) => value !== (shape.special?.[field] ?? ''));
+			const target = { pageId, shapeId: shape.id };
+			return [
+				...(name === currentName(shape)
+					? []
+					: [{ type: 'set-shape-name' as const, ...target, name }]),
+				...(changed.length
+					? [{ type: 'set-shape-special' as const, ...target, ...Object.fromEntries(changed) }]
+					: []),
+			];
 		}
 		return shapes.flatMap((shape) => {
 			const changed = LOCKS.filter((lock) => {
@@ -238,7 +287,12 @@ export class ShapeDesignDialogs {
 			await this.controller.applyEdits(edits);
 			if (this.#target === target) this.close();
 			this.announce(
-				this.#t(edits[0]!.type === 'set-shape-name' ? 'Renamed the shape.' : 'Protection changed.'),
+				this.#t(
+					{
+						'set-shape-name': 'Renamed the shape.',
+						'set-shape-special': 'Updated the shape information.',
+					}[edits[0]!.type as string] ?? 'Protection changed.',
+				),
 			);
 		} catch (error) {
 			if (dialog.open && this.#target === target && !isEditCancellation(error))

@@ -69,7 +69,11 @@ Adding sections or rows, formula tracing and style or master sheets remain open.
 
 **Developer > Shape Name** changes the name of the selected shape. Formulas
 name shapes by their id, so none changes; a name another shape on the page has is refused, and so is a rename while
-a link names the shape. **Developer > Protection** shows the check boxes of
+a link names the shape. The dialog also keeps the **Help**, **Copyright** and **Data 1** to **Data 3**
+texts, written as Visio 16 saves them (recorded 2026-12-24): an emptied Data text is removed, so a
+stencil shape shows its master's again, and a copyright cannot be changed once it is set. A Data text
+that a field of the shape shows is refused, and the language is not offered.
+**Developer > Protection** shows the check boxes of
 [Visio's Protection dialog](https://support.microsoft.com/en-us/visio/protection-dialog-box) and
 writes the `Lock` cells of every selected shape in one undo step. A box the shapes do not agree on
 stays undecided and is left alone. A lock its own formula guards or works out is refused with the

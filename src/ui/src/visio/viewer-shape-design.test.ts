@@ -107,6 +107,36 @@ it('renames the selected shape and keeps the dialog open for a name that is refu
 	expect(view.dialog('name')).toBeNull();
 });
 
+it('saves the texts of the Shape Name dialog with the name in one undo step', async () => {
+	const view = await setup();
+	view.controller.selectShapes([one]);
+	await view.show('name');
+	const field = (name: string) =>
+		view.root.querySelector<HTMLInputElement>(`.shape-name-dialog [name="shape-${name}"]`)!;
+	field('name').value = 'Pump';
+	field('data1').value = 'first\nsecond';
+	field('copyright').value = '(c) me';
+	expect(field('copyright').readOnly).toBe(false);
+	view.press('name', 'ok');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Renamed the shape.'));
+	const shape = () => view.controller.state.document!.pages[0]!.shapes[0]!;
+	expect(shape()).toMatchObject({
+		name: 'Pump',
+		special: { data1: 'first\nsecond', copyright: '(c) me' },
+	});
+	await view.show('name');
+	expect(field('data1').value).toBe('first\nsecond');
+	expect(field('copyright').readOnly).toBe(true);
+	field('data1').value = '';
+	view.press('name', 'ok');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Updated the shape information.'));
+	expect(shape().special).toEqual({ copyright: '(c) me' });
+	await view.controller.undo();
+	await view.controller.undo();
+	expect(shape().special).toBeUndefined();
+	view.dispose();
+});
+
 it('has every text in every language', () => {
 	const keys = Object.keys(SHAPE_DESIGN_STRINGS.de).sort();
 	for (const label of Object.values(VISIO_LOCK_LABELS)) expect(keys).toContain(label);

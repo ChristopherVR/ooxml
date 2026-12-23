@@ -346,6 +346,15 @@ export interface VisioShapeVisibility {
 	 */
 	nonPrinting?: boolean;
 }
+/** The texts Visio's Shape Name dialog keeps with a shape. */
+export interface VisioShapeSpecial {
+	data1?: string;
+	data2?: string;
+	data3?: string;
+	/** The help file and topic (HelpTopic). */
+	help?: string;
+	copyright?: string;
+}
 export interface VisioShape {
 	id: string;
 	name: string;
@@ -414,6 +423,8 @@ export interface VisioShape {
 	 * placeable when a dynamic connector is glued to it; right-angle connectors avoid these only.
 	 */
 	placeable?: boolean;
+	/** The texts of Visio's Shape Name dialog, inherited ones included; absent when none is set. */
+	special?: VisioShapeSpecial;
 	/** The locks of Visio's Protection dialog that are set, inherited ones included; absent when none. */
 	locks?: VisioShapeLocks;
 }

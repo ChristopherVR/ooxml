@@ -501,6 +501,7 @@ export {
 	type VisioShapeDesignEdit,
 	type VisioShapeNameEdit,
 	type VisioShapeProtectionEdit,
+	type VisioShapeSpecialEdit,
 } from './edit-shape-design';
 export type { VisioShapeLock } from './shape-locks';
 export type {

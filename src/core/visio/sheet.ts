@@ -59,6 +59,8 @@ export interface RawShape extends Sheet {
 	id: string;
 	attributes: Map<string, string>;
 	text?: Element;
+	/** The Data1, Data2 and Data3 texts by their number. */
+	data?: Readonly<Record<string, string>>;
 	children: RawShape[];
 	foreign: boolean;
 	foreignData?: Element;
@@ -154,6 +156,7 @@ function readShapesFromContainer(container: Element): RawShape[] {
 		let text: Element | undefined;
 		let foreignData: Element | undefined;
 		let childShapesContainer: Element | undefined;
+		let data: Record<string, string> | undefined;
 		for (const sCur of cur.childNodes) {
 			if (!isVisioElement(sCur)) continue;
 			const local = sCur.localName;
@@ -164,6 +167,8 @@ function readShapesFromContainer(container: Element): RawShape[] {
 				sections.set(key, value);
 			} else if (local === 'Text' && text === undefined) {
 				text = sCur;
+			} else if (local === 'Data1' || local === 'Data2' || local === 'Data3') {
+				(data ??= {})[local[4]!] ??= sCur.textContent ?? '';
 			} else if (local === 'ForeignData' && foreignData === undefined) {
 				foreignData = sCur;
 			} else if (local === 'Shapes' && childShapesContainer === undefined) {
@@ -176,6 +181,7 @@ function readShapesFromContainer(container: Element): RawShape[] {
 			id: metadata(attribute(cur, 'ID') ?? '', 256, 'Shape ID'),
 			attributes: metadataAttributes(cur),
 			...(text ? { text } : {}),
+			...(data ? { data } : {}),
 			children: childShapesContainer ? readShapesFromContainer(childShapesContainer) : [],
 			foreign: !!foreignData,
 			...(foreignData ? { foreignData } : {}),

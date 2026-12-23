@@ -10,7 +10,13 @@ import {
 	writeInstanceCell,
 	type InstanceCell,
 } from './edit-instance-sheet';
-import type { VisioShapeNameEdit, VisioShapeProtectionEdit } from './edit-shape-design';
+import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
+import type {
+	VisioShapeNameEdit,
+	VisioShapeProtectionEdit,
+	VisioShapeSpecialEdit,
+} from './edit-shape-design';
+import { commitPlainSheetCell } from './edit-sheet-cell-text';
 import { commitSheetCells } from './edit-sheet-cells';
 import { memberScope } from './edit-sheet-member';
 import { effectiveShapeCell } from './edit-style-admission';
@@ -185,4 +191,84 @@ export function applyShapeName(
 		node.setAttribute('IsCustomNameU', '1');
 	}
 	return true;
+}
+
+/** What follows the Data texts of a shape, as Visio 16 writes them. */
+const AFTER_DATA = ['Text', 'ForeignData', 'Shapes'];
+
+/** Replace, add or remove one Data text of the shape itself. Returns whether it changed. */
+function writeData(shape: Element, inherited: string, number: 1 | 2 | 3, value: string): boolean {
+	const name = `Data${number}`;
+	const nodes = children(shape, name);
+	const current = nodes[0]?.textContent ?? inherited;
+	if (value === current && nodes.length < 2) return false;
+	if (current.length > VISIO_METADATA_TEXT_LIMIT)
+		fail('LIMIT_EDIT_TEXT', `${name} is too long to change here.`);
+	if (!value) {
+		// Visio stores no empty text; the master's shows again.
+		for (const node of nodes) shape.removeChild(node);
+		return nodes.length > 0;
+	}
+	let node = nodes[0];
+	if (!node) {
+		node = shape.ownerDocument!.createElementNS(shape.namespaceURI, name);
+		const later = [...[2, 3].filter((item) => item > number).map((n) => `Data${n}`), ...AFTER_DATA];
+		const before = Array.from(shape.childNodes).find(
+			(child) => child.nodeType === 1 && later.includes((child as Element).localName),
+		);
+		shape.insertBefore(node, before ?? null);
+	}
+	node.textContent = value;
+	return true;
+}
+
+/** Write the texts of the Shape Name dialog onto the shape itself. Returns whether any changed. */
+export async function applyShapeSpecial(
+	roots: ReadonlyMap<string, Element>,
+	edit: VisioShapeSpecialEdit,
+	template: MasterTemplate,
+	check: () => void,
+): Promise<boolean> {
+	const root = roots.get(edit.pageId);
+	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
+	const target = textTarget(root, edit.shapeId, check);
+	const base = await masterShape(template, target);
+	let changed = false;
+	for (const number of [1, 2, 3] as const) {
+		const value = edit[`data${number}`];
+		if (value === undefined) continue;
+		const inherited = (base && children(base, `Data${number}`)[0]?.textContent) ?? '';
+		if (!writeData(target.node, inherited, number, value)) continue;
+		changed = true;
+		// A text field shows the text through this function; its cached text would go stale.
+		const reads = new RegExp(`\\bDATA${number}\\s*\\(`, 'i');
+		for (const shape of [target.node, base])
+			for (const node of Array.from(shape?.getElementsByTagName('*') ?? [])) {
+				check();
+				if (reads.test(attribute(node, 'F') ?? ''))
+					fail(
+						'EDIT_UNSUPPORTED_DEPENDENCY',
+						'A text field of the shape shows this Data text; change the field first.',
+					);
+			}
+	}
+	for (const [name, value] of [
+		['HelpTopic', edit.help],
+		['Copyright', edit.copyright],
+	] as const) {
+		if (value === undefined) continue;
+		const scope = await memberScope(root, edit.shapeId, template, check);
+		const cell: InstanceCell = scope.root.byName.get(name.toLowerCase()) ?? {
+			names: [name.toLowerCase()],
+			name,
+			relative: false,
+		};
+		const current = attribute(effectiveNode(cell), 'V') ?? '';
+		if (value === current) continue;
+		if (name === 'Copyright' && current)
+			fail('EDIT_PROTECTED_CELL', 'The copyright of a shape cannot be changed once it is set.');
+		commitPlainSheetCell(roots, edit.pageId, scope, cell, { value }, check);
+		changed = true;
+	}
+	return changed;
 }
