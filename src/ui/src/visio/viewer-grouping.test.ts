@@ -128,12 +128,48 @@ it('disables Group and Ungroup for read-only, single, busy and inadmissible sele
 	expect(view.button('group-shapes').disabled).toBe(true);
 	view.commands.render(view.controller.state);
 	expect(view.button('group-shapes').disabled).toBe(false);
+	// A connector glued to a shape outside the selection cannot go into the group.
 	await view.controller.applyEdits([
-		{ type: 'create-line', pageId: '1', shapeId: '5', beginX: 1, beginY: 1, endX: 2, endY: 2 },
+		{
+			type: 'create-line',
+			pageId: '1',
+			shapeId: '5',
+			beginX: 2,
+			beginY: 2,
+			endX: 4,
+			endY: 3,
+			connect: { begin: '2', end: '3' },
+		},
 	]);
 	select(view, ['2', '5']);
 	expect(view.button('group-shapes').disabled).toBe(true);
+	view.commands.run({ type: 'grouping', operation: 'group' });
 	expect(view.edits).toHaveLength(edits + 1);
+	view.dispose();
+	view.controller.destroy();
+});
+
+it('groups a line with free ends with a shape', async () => {
+	const view = await setup();
+	await view.controller.applyEdits([
+		{ type: 'create-line', pageId: '1', shapeId: '5', beginX: 1, beginY: 1, endX: 2, endY: 2 },
+	]);
+	const before = view.controller.state.document!.pages[0]!.shapes.find(({ id }) => id === '5')!;
+	select(view, ['2', '5']);
+	expect(view.button('group-shapes').disabled).toBe(false);
+	view.press('group-shapes');
+	await view.done();
+	expect(view.edits.at(-1)).toMatchObject([{ type: 'group-shapes', memberIds: ['2', '5'] }]);
+	const group = view.controller.state.document!.pages[0]!.shapes.at(-1)!;
+	expect(view.controller.state.selectedShapes.map((shape) => shape.id)).toEqual([group.id]);
+	expect(group.children.map((shape) => shape.id)).toEqual(['2', '5']);
+	// Ungrouped again, the line lies where it was drawn.
+	view.press('ungroup');
+	await view.done();
+	const line = view.controller.state.document!.pages[0]!.shapes.find(({ id }) => id === '5')!;
+	for (const [index, value] of before.transform.entries())
+		expect(line.transform[index]).toBeCloseTo(value, 9);
+	expect(line.lineEnds).toEqual(before.lineEnds);
 	view.dispose();
 	view.controller.destroy();
 });
