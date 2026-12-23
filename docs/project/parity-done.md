@@ -2825,6 +2825,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       command. Which letter Word itself picks is not measured. Evidence:
       `src/ui/src/docx/ribbon-behavior.test.ts`.
 
+- [x] **P3** Every ribbon tab of Word has a KeyTip: Draw opens on D (Word's own key has two letters),
+      a tab the host adds (`ribbonAddIns`) on the letter it asks for or a free one of its name, with
+      KeyTips on its commands, and the contextual tabs without a letter of Word's on a free one
+      (`src/ui/src/docx/ribbon-behavior.test.ts`, 2026-12-24).
+
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
 

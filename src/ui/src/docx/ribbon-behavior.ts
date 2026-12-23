@@ -1,11 +1,14 @@
-import { isCustomTab } from '../ribbon/customize/layout';
 import { showCommandTips } from './ribbon-keytips';
 import { fileButton, panelOf, tabButtons } from './ribbon-tab-api';
 
-/** Word's tab KeyTips (Alt, then a letter), by tab key. File is `F`. */
+/**
+ * Word's tab KeyTips (Alt, then a letter), by tab key. File is `F`. Draw's letter is ours: Word's own
+ * is two letters, and a tab opens here on one.
+ */
 const KEY_TIPS: Record<string, string> = {
 	home: 'H',
 	insert: 'N',
+	draw: 'D',
 	design: 'G',
 	layout: 'P',
 	references: 'S',
@@ -21,27 +24,54 @@ const KEY_TIPS: Record<string, string> = {
 const FREE_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789';
 
 /**
- * The KeyTip of each tab: Word's own, and for a tab the user made the first letter of its name that
- * no tab of Word uses, shown now or not, so a table or header tab that appears never takes it over.
- * A name without such a letter gets the next free letter or digit. Past the last one a tab has none.
+ * The KeyTip of each tab: Word's own, and for any other tab (one the user made or the host added)
+ * the letter it asks for (`keytip`) or the first letter of its name that none of those uses, shown
+ * now or not, so a table or header tab that appears never takes it over. A name without such a
+ * letter gets the next free letter or digit. Past the last one a tab has none. The other
+ * `contextual` tabs choose last, so the letters of the rest stay while they come and go.
  */
 export function tabKeyTips(
-	tabs: ReadonlyArray<{ key: string; label: string }>,
+	tabs: ReadonlyArray<{
+		key: string;
+		label: string;
+		keytip?: string | undefined;
+		contextual?: boolean;
+	}>,
 ): Map<string, string> {
 	const free = new Set(FREE_KEYS);
 	for (const letter of ['F', ...Object.values(KEY_TIPS)]) free.delete(letter);
 	const tips = new Map<string, string>();
-	for (const { key, label } of tabs) {
+	const order = [...tabs].sort((a, b) => Number(!!a.contextual) - Number(!!b.contextual));
+	for (const { key, label, keytip } of order) {
 		let tip = Object.hasOwn(KEY_TIPS, key) ? KEY_TIPS[key] : undefined;
-		if (!tip && isCustomTab(key)) {
+		if (!tip) {
 			// An accented letter counts as its base letter, which is on the keyboard.
-			const letters = [...label.normalize('NFD').toUpperCase(), ...free];
-			tip = letters.find((letter) => free.has(letter));
+			const letters = [keytip?.toUpperCase(), ...label.normalize('NFD').toUpperCase(), ...free];
+			tip = letters.find((letter) => letter && free.has(letter));
 			if (tip) free.delete(tip);
 		}
 		if (tip) tips.set(key, tip);
 	}
 	return tips;
+}
+
+/**
+ * Runs `show` once `panel` has its commands: the Draw tab loads them when it is first selected. A
+ * key, a press or leaving the ribbon before that means the user went on without the tips.
+ */
+function whenBuilt(root: HTMLElement, panel: HTMLElement, show: () => void): void {
+	if (panel.childElementCount) return show();
+	const events = ['keydown', 'pointerdown', 'focusout'];
+	const stop = () => {
+		built.disconnect();
+		for (const event of events) root.removeEventListener(event, stop, true);
+	};
+	const built = new MutationObserver(() => {
+		stop();
+		show();
+	});
+	built.observe(panel, { childList: true });
+	for (const event of events) root.addEventListener(event, stop, true);
 }
 
 /** The badge style. The tabs live in the shared ribbon's shadow root, which editor CSS cannot reach. */
@@ -63,7 +93,12 @@ export function attachRibbonBehavior(root: HTMLElement): void {
 		hideTips?.();
 		const tabs = tabButtons(root);
 		const tips = tabKeyTips(
-			tabs.map((tab) => ({ key: tab.dataset.tab ?? '', label: tab.textContent ?? '' })),
+			tabs.map((tab) => ({
+				key: tab.dataset.tab ?? '',
+				label: tab.textContent ?? '',
+				keytip: tab.dataset.keytip,
+				contextual: 'contextual' in (panelOf(root, tab.dataset.tab ?? '')?.dataset ?? {}),
+			})),
 		);
 		const targets: Array<{ tab: HTMLElement; key: string | undefined; panel: string | undefined }> =
 			[
@@ -102,7 +137,8 @@ export function attachRibbonBehavior(root: HTMLElement): void {
 			match.tab.focus();
 			// Word's second level: the tab's commands get their own tips.
 			const panel = match.panel ? panelOf(root, match.panel) : null;
-			if (panel) showCommandTips(root, panel, () => match.tab.focus());
+			if (panel)
+				whenBuilt(root, panel, () => showCommandTips(root, panel, () => match.tab.focus()));
 		};
 		const onFocusOut = (event: FocusEvent) => {
 			if (!event.relatedTarget || !root.contains(event.relatedTarget as Node)) stop();
