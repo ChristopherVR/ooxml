@@ -1,3 +1,5 @@
+// @vitest-fresh-modules: the held paragraphs follow the page through listeners installed once per
+// module instance, and a shared worker removes document listeners between files.
 /**
  * The Format pane over two selected elements: the real inspector (constructed in
  * an injector, see `inspector-colour-live-preview.test.ts`) over a real editor,

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// @vitest-fresh-modules: the held paragraphs follow the page through listeners installed once per
+// module instance, and a shared worker removes document listeners between files.
 import type { PptxElement, PptxElementWithText, TextSegment } from 'ooxml-core/pptx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

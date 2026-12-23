@@ -1,3 +1,5 @@
+// @vitest-fresh-modules: the held paragraphs follow the page through listeners installed once per
+// module instance, and a shared worker removes document listeners between files.
 import { createLiveParagraphs, formatEditPatch, heldParagraphs } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide, TextSegment } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';

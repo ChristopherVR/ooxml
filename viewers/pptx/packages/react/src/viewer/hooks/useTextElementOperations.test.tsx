@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+// @vitest-fresh-modules: the held paragraphs follow the page through listeners installed once per
+// module instance, and a shared worker removes document listeners between files.
 import { createLiveParagraphs, heldParagraphs } from 'ooxml-ui/pptx';
 import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import React, { act } from 'react';

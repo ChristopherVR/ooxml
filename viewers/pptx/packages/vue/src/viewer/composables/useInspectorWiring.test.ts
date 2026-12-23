@@ -1,3 +1,5 @@
+// @vitest-fresh-modules: the held paragraphs follow the page through listeners installed once per
+// module instance, and a shared worker removes document listeners between files.
 import { mount } from '@vue/test-utils';
 import {
 	createLiveParagraphs,
