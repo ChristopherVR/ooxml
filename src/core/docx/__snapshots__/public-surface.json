@@ -243,6 +243,7 @@
 	"documentPropertyChoice",
 	"documentPropertyControl",
 	"documentPropertyValue",
+	"documentSignatureLines",
 	"documentStats",
 	"docxChartColorScheme",
 	"docxChartDataSheet",

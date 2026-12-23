@@ -24,7 +24,7 @@ import {
 	type HeaderFooterSlotName,
 	type InlineEditorOptions,
 } from './header-footer-editor';
-import { imageNodeView, type ImageMediaCache } from './image-media';
+import { imageNodeView, type ImageMediaCache, type ImageNodeViewOptions } from './image-media';
 import { buildNotesElement } from './notes-view';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
@@ -50,6 +50,8 @@ import {
 
 export interface PartsControllerHost extends EditorHost {
 	images(): ImageMediaCache;
+	/** Signing on a signature line in a header or footer, as in the body. */
+	signatureLines?: Pick<ImageNodeViewOptions, 'signedLine' | 'signLine'>;
 	/** Plugins shared with in-place editors (e.g. Ctrl+K). */
 	plugins(): Plugin[];
 	/** Where focus may go without closing an in-place editor: the ribbon and dialogs. */
@@ -294,6 +296,7 @@ export class PartsController {
 					theme: () => this.host.model().theme,
 					model: () => this.host.model(),
 					locale: () => this.host.locale(),
+					...(header ? this.host.signatureLines : {}),
 				}),
 			},
 			plugins: [

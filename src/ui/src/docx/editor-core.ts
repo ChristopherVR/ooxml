@@ -12,7 +12,7 @@ import type { WordFieldFileSource } from './included-files';
 import type { signature } from 'ooxml-core/opc';
 import type { DocxDecoration, DocxFieldShading, WordRoomContents } from 'ooxml-core/docx/ui';
 type PackageSigner = signature.PackageSigner;
-import { bodyImageNodeViews } from './body-image-node-views';
+import { bodyImageNodeViews, signatureLineViews } from './body-image-node-views';
 import { WORD_DESIGN_DEFAULT, type WordDesignPreferences } from './design-preferences';
 import { withStyleCatalogs } from './style-catalog-state';
 import type { ContextMenu } from './context-menu';
@@ -515,6 +515,7 @@ export class EditorCore {
 			canEditExceptions: () => !this.readOnly && !this.collab.active,
 			revisionIds: () => this.collab.ids,
 			images: () => this.imageMedia,
+			signatureLines: signatureLineViews(this),
 			plugins: () => this.inserts.plugins(),
 			sectionIndex: () => (this.view ? currentSectionIndex(this.view, this.model) : 0),
 			refreshControls: () => this.refreshControls(),

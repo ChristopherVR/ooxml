@@ -3,8 +3,9 @@
 // (`o:signatureline` inside a `v:shape`), with a placeholder picture. Only the line is inserted;
 // signing it needs a certificate and a signing service, which this package does not have.
 import { encodePng } from '../drawingml/raster-encode';
+import { findStories } from './find-stories';
 import type { InlineImage } from './inline-model';
-import type { Block } from './model';
+import type { Block, DocumentModel } from './model';
 import type { Paragraph } from './model-paragraph';
 import { pictureFrameShapeType } from './picture-watermark';
 import { makeNS, makeW, REL_NS, type XmlDocument, type XmlElement } from './xml';
@@ -152,7 +153,7 @@ export function signatureLinePlaceholderPng(): Uint8Array {
 	return encodePng(width, height, rgb, alpha);
 }
 
-/** Every signature line in the body (and its tables), in document order. */
+/** Every signature line in `blocks` (and their tables), in document order. */
 export function signatureLinesOf(blocks: readonly Block[]): SignatureLineSpec[] {
 	const lines: SignatureLineSpec[] = [];
 	const visit = (paragraph: Paragraph) => {
@@ -164,4 +165,20 @@ export function signatureLinesOf(blocks: readonly Block[]): SignatureLineSpec[] 
 		else for (const row of block.rows) for (const cell of row) cell.paragraphs.forEach(visit);
 	}
 	return lines;
+}
+
+/**
+ * Every signature line the document can be signed on: those of the body, then those of its headers
+ * and footers. A header that several sections share, or a line copied into several of them, counts
+ * once, since one signature signs every line with its id.
+ */
+export function documentSignatureLines(model: DocumentModel): SignatureLineSpec[] {
+	const lines = new Map<string, SignatureLineSpec>();
+	const add = (blocks: readonly Block[]) => {
+		for (const line of signatureLinesOf(blocks)) if (!lines.has(line.id)) lines.set(line.id, line);
+	};
+	add(model.blocks);
+	for (const story of findStories(model))
+		if (story.kind === 'header' || story.kind === 'footer') add(story.blocks);
+	return [...lines.values()];
 }

@@ -1,4 +1,4 @@
-import { signatureLinesOf, type SignatureLineSpec } from 'ooxml-core/docx';
+import { documentSignatureLines, type SignatureLineSpec } from 'ooxml-core/docx';
 // The signer itself loads on the first signing (`signature.signPackage`), so this module stays small.
 import { signature } from 'ooxml-core/opc';
 import { dialogButton, labelled, textInput } from './dialog-fields';
@@ -41,7 +41,7 @@ export function createSignDialog(core: EditorCore, requested?: SignatureLineSpec
 	const t = (key: string) => translate(core.locale, key as LocalizationKey);
 	const line =
 		requested ??
-		signatureLinesOf(core.model.blocks).find((candidate) => !signingOf(core, candidate.id));
+		documentSignatureLines(core.model).find((candidate) => !signingOf(core, candidate.id));
 	const name = textInput();
 	name.maxLength = 255;
 	const comments = textInput();

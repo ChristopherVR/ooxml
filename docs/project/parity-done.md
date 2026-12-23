@@ -3530,6 +3530,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `opc/signature/sign/sign-package-ecdsa.test.ts`). Checked against OpenSSL and Web Crypto
       values; not opened in Office.
 
+- [x] **P2** Sign offers the signature lines of headers and footers after those of the body, and a
+      double-click on one in an open header or footer opens the Sign dialog for it
+      (`src/core/docx/signature-line-stories.test.ts`,
+      `src/ui/src/docx/signature-line-stories.test.ts`). The order was not compared with Word.
+
 - [x] **P1** Insert group order, command placement and label fit at 1600px and 1280px match Word
       in all six bindings (`e2e/docx/ribbon-insert-order.spec.ts`, 2026-11-27).
 

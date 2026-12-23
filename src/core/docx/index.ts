@@ -502,6 +502,7 @@ export * from './design-schemes';
 export { wordThemeXml } from './theme-save';
 export {
 	SIGNATURE_LINE_SIZE_PT,
+	documentSignatureLines,
 	parseSignatureLineShape,
 	signatureLineImage,
 	signatureLinesOf,

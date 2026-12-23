@@ -2,6 +2,12 @@ import type { EditorCore } from './editor-core';
 import { imageNodeView } from './image-media';
 import { openSignDialog, signedLineOverlay } from './signature-signing';
 
+/** What a picture that is a signature line shows and does, in the body as in headers and footers. */
+export const signatureLineViews = (core: EditorCore) => ({
+	signedLine: (spec: string) => signedLineOverlay(core, spec),
+	signLine: (spec: string) => void openSignDialog(core, spec),
+});
+
 export function bodyImageNodeViews(core: EditorCore) {
 	return {
 		image: imageNodeView(core.imageMedia, {
@@ -11,8 +17,7 @@ export function bodyImageNodeViews(core: EditorCore) {
 			theme: () => core.model.theme,
 			model: () => core.model,
 			locale: () => core.locale,
-			signedLine: (spec) => signedLineOverlay(core, spec),
-			signLine: (spec) => void openSignDialog(core, spec),
+			...signatureLineViews(core),
 		}),
 	};
 }
