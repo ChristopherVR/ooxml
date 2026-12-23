@@ -395,6 +395,24 @@ describe('the number of a list made in a room', () => {
 		expect(numbersOf(a.documentModel!)).toMatchObject({ text: [1, 1], lists: ['1'] });
 	});
 
+	it('stays with a paragraph that somebody drags who does not have the list', () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		addItem(b, 7);
+		const view = viewOf(a);
+		const { doc } = view.state;
+		const slice = doc.slice(doc.firstChild!.nodeSize, doc.content.size);
+		const put = () => {
+			let result = slice;
+			view.someProp('transformPasted', (change) => void (result = change(result, view, false)));
+			return result.content.firstChild!.attrs.numId;
+		};
+		expect(put()).toBeNull();
+		view.dragging = { slice, move: true };
+		expect(put()).toBe(7);
+		view.dragging = null;
+	});
+
 	it('is not pasted into a document that does not have the list', () => {
 		const a = room()('Ada', true);
 		makeList(a, 'number');

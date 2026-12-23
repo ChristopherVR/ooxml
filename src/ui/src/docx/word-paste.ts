@@ -165,7 +165,9 @@ export function wordPastePlugin(
 				return normalized ?? html;
 			},
 			transformPasted: (pasted, view) => {
-				const slice = withoutUnknownLists(pasted, model(), view.state.doc);
+				// What is dragged here stays in its list, also in one that only others know: the number is
+				// that of the paragraph in this document.
+				const slice = view.dragging ? pasted : withoutUnknownLists(pasted, model(), view.state.doc);
 				const word = fromWord;
 				fromWord = false;
 				// Into an empty paragraph, Word's first pasted paragraph keeps its own list and
