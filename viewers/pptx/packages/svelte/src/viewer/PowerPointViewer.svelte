@@ -542,6 +542,7 @@
 	class:pptx-svelte-reduced-motion={parityUi.preferences.reducedMotion}
 	style={rootStyle}
 	data-pptx-theme-root
+	data-office-language={themeLocale.effectiveLocale}
  data-pptx-editor-chrome
 	data-pptx-ribbon-scope={ribbonScope}
 	role="region"

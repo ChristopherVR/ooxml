@@ -91,6 +91,18 @@ describe('powerPointViewer root display props', () => {
 		expect(has(wrapper, RIBBON)).toBeTruthy();
 	});
 
+	it('names the display language on its root, for the interface fonts', async () => {
+		const { wrapper } = await mountViewer({});
+		const language = () =>
+			wrapper.find('[data-pptx-theme-root]').attributes('data-office-language');
+		const i18n = (wrapper.vm as unknown as { $i18n: { locale: string } }).$i18n;
+		expect(language()).toBe('en');
+		i18n.locale = 'ja';
+		await flushPromises();
+		expect(language()).toBe('ja');
+		i18n.locale = 'en';
+	});
+
 	it('opens the deck on initialSlide', async () => {
 		const { viewer } = await mountViewer({ initialSlide: 2 }, 3);
 		expect(viewer.getActiveSlideIndex()).toBe(2);

@@ -46,10 +46,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       speakers. The suite's language list and `SUPPORTED_OFFICE_LOCALES` offer them, and Word,
       Excel, Visio, Teams, the SmartArt and equation strings, the shared options, the Share dialog and
       the ChartEx options have both. The interface fonts follow the page's `lang` or the editor's own
-      language (`locale`; Visio's File > Options choice through `data-office-language`). Still open:
-      the native review (Excel's PivotTable captions, Word's built-in style names and the salutations
-      of a mail merge are written into or shown for documents, so check them first), and PowerPoint
-      takes its CJK interface fonts only from the `lang` the host sets.
+      language (`locale`; Visio's File > Options choice and PowerPoint's display language through
+      `data-office-language`). Still open: the native review (Excel's PivotTable captions, Word's
+      built-in style names and the salutations of a mail merge are written into or shown for
+      documents, so check them first), and a PowerPoint dialog that a binding mounts outside the
+      viewer's root still takes its CJK fonts from the page's `lang`.
 
 - [ ] **P2** PowerPoint's Japanese and Korean animation names, newer SmartArt layout names, and
       bevel, material and 3-D camera presets still need review by native speakers.

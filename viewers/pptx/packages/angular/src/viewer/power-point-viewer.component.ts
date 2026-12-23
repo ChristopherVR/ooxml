@@ -385,6 +385,7 @@ const noopClose = (): void => undefined;
 			#viewerRoot
 			class="pptx-ng-viewer"
 			data-pptx-theme-root
+			[attr.data-office-language]="displayLanguage()"
 			data-pptx-editor-chrome
 			tabindex="0"
 			[ngClass]="rootClasses()"
@@ -2396,6 +2397,8 @@ export class PowerPointViewerComponent
 	 * {@link selectLocale}.
 	 */
 	protected readonly localeCode = signal<string>('en');
+	/** The language the texts are shown in, for the interface fonts; a host can switch it, too. */
+	protected readonly displayLanguage = computed(() => this.translateService.currentLang());
 	/** Theme catalog offered to the Settings dialog's Appearance tab. */
 	protected readonly resolvedThemes = computed<readonly ThemeCatalogEntry[]>(
 		() => this.availableThemes() ?? THEME_CATALOG,

@@ -395,7 +395,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// ── Locale (File > Options > Language) ─────────────────────────
 		// Resolved by `ViewerI18nRoot` above this component (the host's react-i18next
 		// instance, `defaultLocale`, the stored choice and `onLocaleChange`).
-		const { t } = useTranslation();
+		const { t, locale: displayLanguage } = useTranslation();
 		const {
 			localeCode,
 			locales: resolvedLocales,
@@ -1785,6 +1785,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				style={themeStyle}
 				data-pptx-viewer=''
 				data-pptx-theme-root
+				data-office-language={displayLanguage}
 				data-pptx-editor-chrome=''
 				{...{ [RIBBON_SCOPE_ATTR]: ribbonScope }}
 				{...showChrome.rootAttributes}

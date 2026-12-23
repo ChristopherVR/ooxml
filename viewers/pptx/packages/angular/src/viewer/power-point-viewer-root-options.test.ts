@@ -43,6 +43,15 @@ describe('powerPointViewerComponent readOnly input', () => {
 });
 
 describe('powerPointViewerComponent root display inputs', () => {
+	it('names the active language of the translations on its root, for the interface fonts', () => {
+		expect(source).toMatch(
+			/data-pptx-theme-root\s+\[attr\.data-office-language\]="displayLanguage\(\)"/u,
+		);
+		expect(source).toContain(
+			'displayLanguage = computed(() => this.translateService.currentLang());',
+		);
+	});
+
 	it('declares the root inputs undefaulted so the shared defaults apply', () => {
 		expect(source).toContain('readonly initialSlide = input<number | undefined>(undefined);');
 		expect(source).toContain('readonly showToolbar = input<boolean | undefined>(undefined);');
