@@ -160,8 +160,10 @@ export function editBand(
 				center: inputs.center.value,
 				right: inputs.right.value,
 			});
-			if (text !== (setup[key] ?? ''))
-				session.setPageSetup(o.sheetIndex, { [key]: text || undefined });
+			// Someone in the room can have moved the sheet, or deleted it, since the edit began.
+			const index = session.workbook.sheets.indexOf(sheet);
+			if (index >= 0 && !o.ctx.readOnly() && text !== (setup[key] ?? ''))
+				session.setPageSetup(index, { [key]: text || undefined });
 		}
 		done();
 	};

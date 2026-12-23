@@ -2,6 +2,7 @@
 import {
 	createGridMetrics,
 	createWorkbook,
+	createWorksheet,
 	getCell,
 	pageBreakPreview,
 	pageViewCellRect,
@@ -146,6 +147,31 @@ describe('Page Layout view', () => {
 		ctx.root.querySelectorAll<HTMLInputElement>('.xpl-band-input')[1]!.value = 'Title';
 		setViewMode(ctx, undefined);
 		expect(wb.sheets[0]!.pageSetup?.header).toBe('&CTitle');
+	});
+
+	it('saves a header to its sheet when a colleague inserts or deletes one meanwhile', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		const [own] = wb.sheets;
+		const edit = async (text: string, meanwhile: () => void) => {
+			setViewMode(ctx, 'pageLayout');
+			await frame();
+			const root = ctx.root.querySelector('.xpl-root')!;
+			const { header } = pageViewLayout(wb, ctx.activeSheet()).pages[0]!;
+			pointer(root, 'pointerdown', header.x + header.width / 2 + 24, header.y + 24 + 3);
+			const input = ctx.root.querySelectorAll<HTMLInputElement>('.xpl-band-input')[1]!;
+			input.value = text;
+			meanwhile();
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		};
+		await edit('Title', () => wb.sheets.unshift(createWorksheet('New', 2)));
+		expect(own!.pageSetup?.header).toBe('&CTitle');
+		expect(wb.sheets[0]!.pageSetup).toBeUndefined();
+
+		wb.sheets.reverse();
+		await edit('Gone', () => wb.sheets.shift());
+		expect(own!.pageSetup?.header).toBe('&CTitle');
+		expect(wb.sheets[0]!.pageSetup).toBeUndefined();
 	});
 });
 
