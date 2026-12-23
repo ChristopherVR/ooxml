@@ -50,7 +50,7 @@ export interface PdfExportResult {
 	pages: PdfPageReport[];
 	/** Families of the supplied fonts that were embedded as subsets. */
 	embeddedFonts: string[];
-	/** Supplied fonts that were not embedded (unknown or CID-keyed outlines, or the licence forbids it). */
+	/** Supplied fonts that were not embedded (unknown or damaged outlines, or the licence forbids it). */
 	refusedFonts: string[];
 	/** Set when PDF/A was asked for. */
 	pdfA?: {

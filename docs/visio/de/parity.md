@@ -563,8 +563,10 @@ speichert die Einstellungen und öffnet sie erneut.
   eine gelieferte Schrift abdeckt) wird als Teilmengen-Schrift Type0/CIDFontType2 mit fortlaufenden
   CIDs, `/W`-Breiten aus der Schrift und einer ToUnicode-CMap geschrieben, sodass er auswählbar bleibt.
   Der Subsetter (`core/text/truetype`) nummeriert Glyphen neu, schreibt zusammengesetzte Komponenten um
-  und verwirft das Hinting; Schriften mit CFF-Umrissen oder mit `fsType`-Lizenzen, die eingeschränkt
-  sind oder kein Subsetting erlauben, werden abgelehnt und gemeldet. Geprüft mit
+  und verwirft das Hinting; TrueType-Schriften mit `fsType`-Lizenzen, die eingeschränkt
+  sind oder kein Subsetting erlauben, werden abgelehnt und gemeldet. Eine OpenType-Schrift mit
+  CFF-Umrissen wird vollständig eingebettet, eine mit CIDs adressierte (wie viele ostasiatische
+  Schriften) auf die verwendeten Glyphen beschränkt. Geprüft mit
   Textextraktion über `pypdf` und einem Rendern einer Arial-Teilmenge (Latein, Minuszeichen,
   Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS, Unschärfe des Leuchtens, weiche Kanten und Spiegelungen.
 - **Komprimierte Streams, 2026-10-30.** Jeder Stream, den der Writer erzeugt, ist Flate

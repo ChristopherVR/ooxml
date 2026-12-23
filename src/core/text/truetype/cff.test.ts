@@ -13,12 +13,13 @@ describe('CFF outlines', () => {
 		for (let length = 0; length < table.length; length++)
 			expect(cffKeying(table.slice(0, length))).toBeUndefined();
 	});
-	it('are parsed only when asked for, and only when glyph-named', () => {
+	it('are parsed only when asked for, and are then measured but not drawn', () => {
 		const font = syntheticOpenType();
 		expect(parseTrueType(font)).toBeUndefined();
 		const parsed = parseTrueType(font, { cff: cffKeying })!;
 		expect(parsed.glyphFor(0x41)).toBeGreaterThan(0);
 		expect(parsed.outline(1)).toHaveLength(0);
-		expect(parseTrueType(syntheticOpenType(KEYED), { cff: cffKeying })).toBeUndefined();
+		expect(parseTrueType(syntheticOpenType(KEYED), { cff: cffKeying })?.glyphCount).toBe(4);
+		expect(parseTrueType(font, { cff: () => undefined })).toBeUndefined();
 	});
 });

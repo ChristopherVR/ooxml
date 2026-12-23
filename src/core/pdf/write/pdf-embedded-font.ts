@@ -3,7 +3,8 @@
  * so text outside WinAnsi (any script, a minus sign) stays real, selectable text. Characters get
  * sequential CIDs in the order they are first used; the subset is cut when the PDF is built. An
  * OpenType font with CFF outlines, when the writer asks for those, is embedded whole and addressed
- * by glyph id. DOM-free.
+ * by glyph id, or, when it is CID-keyed as East Asian fonts are, as the glyphs used, addressed by
+ * the CIDs of its charset. DOM-free.
  */
 import {
 	embeddingPermission,
@@ -18,6 +19,7 @@ import type { PairKerning } from '../../text/truetype/kerning';
 import { sfntFromWebFont } from '../../text/truetype/woff';
 import { standardLatinLigatureClusters } from '../../text/truetype/glyph-substitution';
 import type { CffKeying } from '../../text/truetype/cff';
+import type { CidKeyedCff } from '../../text/truetype/cff-cid';
 import {
 	glyphUnicodeCMap,
 	toUnicodeCMap,
@@ -53,13 +55,21 @@ export interface PdfFontFile {
 	italic?: boolean;
 	/**
 	 * TrueType bytes (`.ttf`, or a `.ttc` whose first font is used). A writer that sets
-	 * `openType` also takes `.otf` bytes with CFF outlines.
+	 * `openType` also takes fonts with CFF outlines (`.otf`, or the first font of a collection).
 	 */
 	data: Uint8Array;
 }
 
+/** Whether the file is a collection (`ttcf`), of which the first font is used. */
+const inCollection = ({ data }: TrueTypeFont) =>
+	data[0] === 0x74 && data[1] === 0x74 && data[2] === 0x63;
+
 /** An `OTTO` font draws with its CFF table, whatever other outline tables it carries. */
-const hasCffOutlines = (font: TrueTypeFont) => font.data[0] === 0x4f;
+const hasCffOutlines = (font: TrueTypeFont) => {
+	const { data } = font;
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	return data[inCollection(font) ? view.getUint32(12) : 0] === 0x4f;
+};
 
 export class PdfEmbeddedFont implements PdfCidFont {
 	readonly #cids = new Map<number | string, number>();
@@ -69,7 +79,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	readonly bold: boolean;
 	readonly italic: boolean;
 	readonly pdfWidth?: (text: string) => number;
-	/** CFF outlines, which are embedded whole and cannot be drawn as paths here. */
+	/** CFF outlines, which cannot be drawn as paths here (see `PdfCidFont.whole`). */
 	readonly whole: boolean;
 	private constructor(
 		file: PdfFontFile,
@@ -79,6 +89,8 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		readonly symbolUnicode?: (family: string, code: number) => number | undefined,
 		private readonly truncateWidths = false,
 		private readonly roundWidths?: (width: number) => number,
+		/** The CIDs of a CID-keyed font, and the writer of its subsets. */
+		private readonly cidKeyed?: CidKeyedCff,
 	) {
 		this.family = file.family;
 		// The host's flag, or the font's own weight (a bold face the host did not flag).
@@ -99,10 +111,10 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		symbolUnicode?: (family: string, code: number) => number | undefined,
 		truncateWidths?: boolean,
 		roundWidths?: (width: number) => number,
-		openType?: CffKeying,
+		openType?: OpenTypeReader,
 	): PdfEmbeddedFont | undefined {
 		// A WOFF 1.0 web font (what a host often passes for the screen) is unpacked to its sfnt.
-		const font = parseTrueType(sfntFromWebFont(file.data), { cff: openType });
+		const font = parseTrueType(sfntFromWebFont(file.data), { cff: openType?.keying });
 		if (!font) return undefined;
 		const permission = embeddingPermission(font.embeddingFlags);
 		// A PDF carries a subset of the outlines: restricted, no-subsetting and bitmap-only faces
@@ -111,6 +123,16 @@ export class PdfEmbeddedFont implements PdfCidFont {
 			? mayDisplayEmbeddedFont(permission) && !permission.bitmapOnly
 			: mayEmbedFontSubset(permission);
 		if (!allowed) return undefined;
+		let cidKeyed: CidKeyedCff | undefined;
+		if (openType && hasCffOutlines(font)) {
+			const { offset, length } = font.tables.get('CFF ')!;
+			const table = font.data.subarray(offset, offset + length);
+			if (openType.keying(table) === 'cid') {
+				cidKeyed = openType.cidKeyed(table, font.glyphCount);
+				if (!cidKeyed) return undefined;
+				// A glyph-named font is embedded as the file it is, which a collection is not.
+			} else if (inCollection(font)) return undefined;
+		}
 		return new PdfEmbeddedFont(
 			file,
 			font,
@@ -119,6 +141,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 			symbolUnicode,
 			truncateWidths,
 			roundWidths,
+			cidKeyed,
 		);
 	}
 	#coversCache = new Map<string, boolean>();
@@ -209,13 +232,14 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		// A substituted glyph can also be the default glyph for a different character.
 		const substituted = shaped && glyph !== this.#glyph(text);
 		if (this.whole) {
-			// The code is the glyph id, so a glyph stands for the first text it was used for.
+			// The code is the glyph's own, so a glyph stands for the first text it was used for.
+			const own = this.cidKeyed?.cids[glyph] ?? glyph;
 			if (!this.#cids.has(glyph)) {
-				this.#cids.set(glyph, glyph);
+				this.#cids.set(glyph, own);
 				this.#used.push(glyph);
 				this.#codes.push(code);
 			}
-			return glyph.toString(16).padStart(4, '0');
+			return own.toString(16).padStart(4, '0');
 		}
 		const key = typeof code === 'string' || substituted ? `${glyph}:${code}` : glyph || -code - 1;
 		let cid = this.#cids.get(key);
@@ -236,9 +260,14 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	}
 	/** Everything the PDF needs to write the font objects. */
 	build(): PdfFontParts {
+		// A CID-keyed font of several megabytes is cut to the glyphs used, unless its licence forbids it.
+		const cut = !embeddingPermission(this.font.embeddingFlags).noSubsetting
+			? this.cidKeyed?.subset(this.#used)
+			: undefined;
 		const subset: TrueTypeSubset = this.whole
-			? { data: this.font.data, glyphs: [] }
+			? { data: cut ?? this.cidKeyed?.table ?? this.font.data, glyphs: [] }
 			: subsetTrueType(this.font, this.#used);
+		const ownCid = (glyph: number) => this.#cids.get(glyph)!;
 		const scale = 1000 / this.font.unitsPerEm;
 		const widths = subset.glyphs.map((glyph) => this.pdfGlyphWidth(glyph));
 		const units = (value: number) => Math.round(value * scale);
@@ -248,10 +277,13 @@ export class PdfEmbeddedFont implements PdfCidFont {
 			fontFile: subset.data,
 			widths,
 			...(this.whole && {
-				glyphWidths: this.#used.map((glyph) => [glyph, this.pdfGlyphWidth(glyph)] as const),
+				fontFile3: this.cidKeyed ? 'CIDFontType0C' : 'OpenType',
+				complete: !cut,
+				glyphWidths: this.#used.map((glyph) => [ownCid(glyph), this.pdfGlyphWidth(glyph)] as const),
+				...(this.cidKeyed && { systemInfo: this.cidKeyed.systemInfo }),
 			}),
 			toUnicode: this.whole
-				? glyphUnicodeCMap(this.#used.map((glyph, index) => [glyph, this.#codes[index]!]))
+				? glyphUnicodeCMap(this.#used.map((glyph, index) => [ownCid(glyph), this.#codes[index]!]))
 				: toUnicodeCMap(this.#codes),
 			descriptor: {
 				flags: 4 | (this.italic ? 64 : 0) | (this.bold ? 262144 : 0),
@@ -266,9 +298,21 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	}
 }
 
+/** The readers of CFF tables a font set needs to take OpenType fonts (`loadOpenTypeReader`). */
+export interface OpenTypeReader {
+	readonly keying: CffKeying;
+	/** The CIDs of a CID-keyed table of `glyphCount` glyphs; undefined when it is damaged. */
+	readonly cidKeyed: (table: Uint8Array, glyphCount: number) => CidKeyedCff | undefined;
+}
+
 /** What `PdfFontSet` needs to take OpenType fonts, loaded by the exports that offer that. */
-export const loadOpenTypeReader = async (): Promise<CffKeying> =>
-	(await import('../../text/truetype/cff')).cffKeying;
+export async function loadOpenTypeReader(): Promise<OpenTypeReader> {
+	const [{ cffKeying }, { readCidKeyedCff }] = await Promise.all([
+		import('../../text/truetype/cff'),
+		import('../../text/truetype/cff-cid'),
+	]);
+	return { keying: cffKeying, cidKeyed: readCidKeyedCff };
+}
 
 /**
  * The embedded fonts for a document: matched by family and style, with every other font as a
@@ -300,10 +344,10 @@ export class PdfFontSet {
 			truncateWidths?: boolean;
 			roundWidths?: (width: number) => number;
 			/**
-			 * Also embed OpenType fonts with CFF outlines, whole (raises the file to PDF 1.6): the
-			 * table reader of `loadOpenTypeReader`.
+			 * Also embed OpenType fonts with CFF outlines, whole or, when CID-keyed, as the glyphs used
+			 * (raises the file to PDF 1.6): the table readers of `loadOpenTypeReader`.
 			 */
-			openType?: CffKeying;
+			openType?: OpenTypeReader;
 		} = {},
 	) {
 		this.embedAll = !!options.embedAll;

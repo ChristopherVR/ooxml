@@ -9,7 +9,10 @@ export interface PdfCidFont {
 	readonly family: string;
 	readonly bold: boolean;
 	readonly italic: boolean;
-	/** The font file is embedded whole, as OpenType with CFF outlines. */
+	/**
+	 * The font has CFF outlines, which cannot be drawn as paths here: it is addressed by its own
+	 * glyph ids or CIDs, and embedded whole or, when CID-keyed, as the glyphs used.
+	 */
 	readonly whole?: boolean;
 	/** Advance width of `text` in em units. */
 	width(text: string): number;
@@ -29,10 +32,16 @@ export interface PdfCidFont {
 export interface PdfFontParts {
 	fontFile: Uint8Array;
 	/**
-	 * `fontFile` is a whole OpenType font with CFF outlines: CIDs are its glyph ids and `widths`
-	 * is empty in favour of `glyphWidths`.
+	 * `fontFile` has CFF outlines: a whole OpenType font (`OpenType`), or the CFF table of a CID-keyed
+	 * one (`CIDFontType0C`), whose CIDs every PDF viewer looks up in its charset. CIDs are the font's
+	 * own (its glyph ids when it is not CID-keyed) and `widths` is empty in favour of `glyphWidths`.
 	 */
-	glyphWidths?: readonly (readonly [glyph: number, width: number])[];
+	fontFile3?: 'OpenType' | 'CIDFontType0C';
+	/** `fontFile` holds every glyph of the font, so its name carries no subset tag. */
+	complete?: boolean;
+	glyphWidths?: readonly (readonly [cid: number, width: number])[];
+	/** The character collection of a CID-keyed font. */
+	systemInfo?: { registry: string; ordering: string; supplement: number };
 	/** Advance per CID in 1/1000 em, starting at CID 0. */
 	widths: number[];
 	toUnicode: string;
@@ -62,7 +71,7 @@ export function toUnicodeCMap(codes: readonly (number | string)[]): string {
 	);
 }
 
-/** A ToUnicode CMap for a font whose 2-byte codes are glyph ids. */
+/** A ToUnicode CMap for a font whose 2-byte codes are its own CIDs or glyph ids. */
 export function glyphUnicodeCMap(entries: readonly (readonly [number, number | string])[]): string {
 	return unicodeCMap(entries, 2);
 }

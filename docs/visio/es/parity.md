@@ -510,8 +510,9 @@ guarda y vuelve a abrir los ajustes.
   familia coincidente (y cualquier texto fuera de WinAnsi que cubra una fuente suministrada) se escribe como una
   fuente Type0/CIDFontType2 en subconjunto con CID secuenciales, anchos `/W` de la fuente y un
   CMap ToUnicode, de modo que sigue siendo seleccionable. El generador de subconjuntos (`core/text/truetype`) renumera los glifos, reescribe
-  los componentes compuestos y descarta el hinting; las fuentes con contornos CFF o con licencias `fsType` restringidas o
-  sin subconjuntos se rechazan y se informa de ello. Revisado con extracción de texto de `pypdf` y un
+  los componentes compuestos y descarta el hinting; las fuentes TrueType con licencias `fsType` restringidas o
+  sin subconjuntos se rechazan y se informa de ello. Una fuente OpenType con contornos CFF se incrusta
+  entera; una direccionada por CID (como muchas de Asia oriental), solo con los glifos usados. Revisado con extracción de texto de `pypdf` y un
   renderizado de `pymupdf` de un subconjunto de Arial (latín, signo menos, griego, cirílico). No se incluye nada.
   Sigue abierto: XPS, desenfoque del resplandor, bordes suaves y reflejos.
 - **Flujos comprimidos, 2026-10-30.** Cada flujo que crea el escritor es Flate (`/FlateDecode`):

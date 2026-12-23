@@ -715,9 +715,10 @@ function writeEmbeddedFont(
 ): number {
 	const parts = font.build();
 	const whole = parts.glyphWidths;
-	const base = `${whole ? '' : `${[...'ABCDEF'].map((_, i) => String.fromCharCode(65 + ((id * 7 + i * 5) % 26))).join('')}+`}${font.family.replace(/[^A-Za-z0-9]/g, '') || 'Font'}`;
+	const base = `${parts.complete ? '' : `${[...'ABCDEF'].map((_, i) => String.fromCharCode(65 + ((id * 7 + i * 5) % 26))).join('')}+`}${font.family.replace(/[^A-Za-z0-9]/g, '') || 'Font'}`;
 	const [type0, cid, descriptor, file, unicode] = [id, id + 1, id + 2, id + 3, id + 4];
 	const d = parts.descriptor;
+	const info = parts.systemInfo ?? { registry: 'Adobe', ordering: 'Identity', supplement: 0 };
 	const cidSet = includeCidSet ? ` /CIDSet ${id + 5} 0 R` : '';
 	object(
 		type0,
@@ -725,18 +726,23 @@ function writeEmbeddedFont(
 	);
 	object(
 		cid,
-		`<< /Type /Font /Subtype /CIDFontType${whole ? 0 : 2} /BaseFont /${base} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R${whole ? '' : ' /CIDToGIDMap /Identity'} /DW 1000 /W [${whole ? whole.map(([glyph, width]) => `${glyph} [${width}]`).join(' ') : `0 [${parts.widths.join(' ')}]`}] >>`,
+		`<< /Type /Font /Subtype /CIDFontType${whole ? 0 : 2} /BaseFont /${base} /CIDSystemInfo << /Registry (${info.registry}) /Ordering (${info.ordering}) /Supplement ${info.supplement} >> /FontDescriptor ${descriptor} 0 R${whole ? '' : ' /CIDToGIDMap /Identity'} /DW 1000 /W [${whole ? whole.map(([glyph, width]) => `${glyph} [${width}]`).join(' ') : `0 [${parts.widths.join(' ')}]`}] >>`,
 	);
 	object(
 		descriptor,
 		`<< /Type /FontDescriptor /FontName /${base} /Flags ${d.flags} /FontBBox [${d.bbox.join(' ')}] /ItalicAngle ${num(d.italicAngle)} /Ascent ${d.ascent} /Descent ${d.descent} /CapHeight ${d.capHeight} /StemV ${d.stemV} /FontFile${whole ? 3 : 2} ${file} 0 R${cidSet} >>`,
 	);
-	stream(file, whole ? '/Subtype /OpenType' : `/Length1 ${parts.fontFile.length}`, parts.fontFile);
+	stream(
+		file,
+		parts.fontFile3 ? `/Subtype /${parts.fontFile3}` : `/Length1 ${parts.fontFile.length}`,
+		parts.fontFile,
+	);
 	stream(unicode, '', latin1(parts.toUnicode));
 	if (includeCidSet) {
-		const set = new Uint8Array(Math.ceil(parts.widths.length / 8));
-		for (let cid = 0; cid < parts.widths.length; cid++)
-			set[cid >> 3] = (set[cid >> 3] ?? 0) | (0x80 >> (cid & 7));
+		// A CFF subset keeps the font's own CIDs, .notdef and those used; a TrueType one numbers them.
+		const cids = whole ? [0, ...whole.map(([cid]) => cid)] : [...parts.widths.keys()];
+		const set = new Uint8Array((cids.reduce((most, cid) => Math.max(most, cid), 0) >> 3) + 1);
+		for (const cid of cids) set[cid >> 3] = set[cid >> 3]! | (0x80 >> (cid & 7));
 		stream(id + 5, '', set);
 	}
 	return id + (includeCidSet ? 6 : 5);

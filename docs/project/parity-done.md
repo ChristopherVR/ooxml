@@ -4743,6 +4743,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** PDF export embeds CID-keyed CFF fonts, as many East Asian OpenType fonts are, from an
+      `.otf` or the first font of a collection. The codes are the CIDs of the font's charset (ISO
+      32000-1 9.7.4.2), with its character collection, widths by CID and a ToUnicode map. The CFF
+      table is cut to the glyphs used, with their subroutines written out, or kept whole when the
+      licence forbids subsets; a licence that forbids embedding still refuses the font
+      (`text/truetype/cff-cid.ts`, `cff-charstring.ts`, `cff-cid.test.ts`,
+      `pdf-opentype-font.test.ts`). Checked 2026-12-23 on Noto Sans CJK and Noto Serif CJK (16 and
+      26 MB; three lines of text make a PDF of about 10 KB) with `pdftotext`, and with `pdftoppm`,
+      which draws the subset and the whole table alike. Not compared with Visio.
+
 - [x] **P2** Visio's [Layer Properties](https://support.microsoft.com/en-us/visio/video-manage-shapes-by-adding-layers)
       could save a viewing-only hide when the user changed only Print. Only edited boxes now
       affect the saved layer flags. A local hide stays local unless Visible is explicitly changed.

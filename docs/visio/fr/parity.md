@@ -511,8 +511,9 @@ enregistre et rouvre les paramètres.
   famille correspondante (et tout texte hors WinAnsi qu'une police fournie couvre) est écrit comme une
   police Type0/CIDFontType2 en sous-ensemble avec des CID séquentiels, des largeurs `/W` issues de la police et une CMap
   ToUnicode, ce qui le laisse sélectionnable. Le créateur de sous-ensembles (`core/text/truetype`) renumérote les glyphes, réécrit
-  les composants composites et supprime le hinting ; les polices à contours CFF ou dont la licence `fsType` est restreinte ou
-  interdit le sous-ensemble sont refusées et signalées. Vérifié par extraction de texte `pypdf` et un
+  les composants composites et supprime le hinting ; les polices TrueType dont la licence `fsType` est restreinte ou
+  interdit le sous-ensemble sont refusées et signalées. Une police OpenType à contours CFF est incorporée
+  en entier ; une police adressée par CID (comme beaucoup de polices d'Asie de l'Est), réduite aux glyphes utilisés. Vérifié par extraction de texte `pypdf` et un
   rendu `pymupdf` d'un sous-ensemble d'Arial (latin, signe moins, grec, cyrillique). Rien n'est embarqué.
   Reste à faire : XPS, flou de la lueur, bords adoucis et reflets.
 - **Flux compressés, 2026-10-30.** Chaque flux que l'écrivain produit est en Flate (`/FlateDecode`) :

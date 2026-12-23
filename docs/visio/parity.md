@@ -925,7 +925,9 @@ test saves and reopens the settings.
   composite components and drops hinting; TrueType fonts with
   `fsType` restricted or no-subsetting licences are refused and reported. An OpenType font with
   glyph-named CFF outlines is embedded whole as `/FontFile3` (PDF 1.6, CIDs are glyph ids;
-  `cff.test.ts`); CID-keyed ones are refused. Checked with `pypdf` text extraction and a
+  `cff.test.ts`). A CID-keyed one, as many East Asian fonts are, is cut to the glyphs used and
+  addressed by the CIDs of its own charset (`/CIDFontType0C`, `cff-cid.test.ts`), or embedded with
+  every glyph when its licence forbids subsets. Checked with `pypdf` text extraction and a
   `pymupdf` render of an Arial subset (Latin, minus sign, Greek, Cyrillic). Nothing is bundled.
   Still open: XPS.
 - **Compressed streams, 2026-10-30.** Every stream the writer makes is Flate (`/FlateDecode`):

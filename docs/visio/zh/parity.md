@@ -491,8 +491,9 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   字体族中的文本（以及任何超出 WinAnsi 但由所提供字体覆盖的文本）会写成
   子集 Type0/CIDFontType2 字体，使用顺序 CID、来自字体的 `/W` 宽度以及 ToUnicode
   CMap，因此仍可选中。子集化器（`core/text/truetype`）会重新编号字形、重写
-  复合组件并丢弃 hinting；带有 CFF 轮廓或 `fsType` 受限或
-  禁止子集化许可的字体会被拒绝并给出报告。已用 `pypdf` 文本提取和
+  复合组件并丢弃 hinting；`fsType` 受限或
+  禁止子集化许可的 TrueType 字体会被拒绝并给出报告。带有 CFF 轮廓的 OpenType 字体会整体嵌入；
+  以 CID 寻址的字体（许多东亚字体如此）只嵌入用到的字形。已用 `pypdf` 文本提取和
   `pymupdf` 渲染 Arial 子集进行检查（拉丁文、减号、希腊文、西里尔文）。不捆绑任何内容。
   仍未完成：XPS、发光模糊、柔化边缘和倒影。
 - **压缩流，2026-10-30。** 写入器生成的每个流都是 Flate（`/FlateDecode`）：

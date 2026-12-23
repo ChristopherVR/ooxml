@@ -153,8 +153,8 @@ function characterMap(
 
 /**
  * Parse a TrueType font; `undefined` when it is not TrueType outlines or is malformed. With
- * `cff`, the reader of that table (`cff.ts`, which most callers never load), a single OpenType font
- * whose CFF glyphs are addressed by glyph id (not CID-keyed) is taken too.
+ * `cff`, the reader of that table (`cff.ts`, which most callers never load), an OpenType font with
+ * CFF outlines, glyph-named or CID-keyed, is taken too.
  */
 export function parseTrueType(
 	data: Uint8Array,
@@ -164,7 +164,7 @@ export function parseTrueType(
 	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
 	const base = tag(view, 0) === 'ttcf' ? u32(view, 12) : 0;
 	if (base + 12 > data.length) return undefined;
-	const cff = !base && tag(view, 0) === 'OTTO' ? options.cff : undefined;
+	const cff = tag(view, base) === 'OTTO' ? options.cff : undefined;
 	if (!cff && u32(view, base) !== 0x00010000 && tag(view, base) !== 'true') return undefined;
 	const count = u16(view, base + 4);
 	const tables = new Map<string, { offset: number; length: number }>();
@@ -188,7 +188,7 @@ export function parseTrueType(
 		const outlines = tables.get('CFF ');
 		if (!outlines) return undefined;
 		const { offset, length } = outlines;
-		if (cff(data.subarray(offset, offset + length)) !== 'name') return undefined;
+		if (!cff(data.subarray(offset, offset + length))) return undefined;
 	} else if (!loca || !glyf) return undefined;
 	if (head.length < 54 || hhea.length < 36 || maxp.length < 6) return undefined;
 	const unitsPerEm = u16(view, head.offset + 18);
