@@ -1,26 +1,34 @@
 name: Welcome
 
 # Greets someone opening their first issue or pull request here, with the pointers that save a
-# round trip. Runs on `pull_request_target` so it can comment on PRs from forks; it never checks
-# out or runs the PR's code (it has no checkout at all), only posts a fixed message.
+# round trip. A fork's own run cannot comment, so a pull request is greeted from `workflow_run`, after
+# its first PR hygiene run. Nothing of the PR is checked out or run (there is no checkout at all):
+# this only posts a fixed message.
 on:
   issues:
     types: [opened]
-  pull_request_target: # zizmor: ignore[dangerous-triggers] posts a fixed comment, never runs PR code
-    types: [opened]
+  workflow_run: # zizmor: ignore[dangerous-triggers] posts a fixed comment, never runs PR code
+    workflows: [PR hygiene]
+    types: [completed]
 
 permissions:
   contents: read
 
+# One at a time for each pull request, so that two quick pushes cannot both greet its author.
+concurrency:
+  group: welcome-${{ github.event.issue.number || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: false
+
 jobs:
   welcome:
-    # Test the author, not github.actor: a maintainer can trigger an event for a bot's PR.
     if: >-
-      (github.event.issue.user.type == 'User' || github.event.pull_request.user.type == 'User') &&
-      (github.event.issue.user.login || github.event.pull_request.user.login) != 'dependabot[bot]'
+      github.event_name == 'issues' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       issues: write # the issue-comment endpoint also handles pull request comments
+      pull-requests: read # to find the pull request of the run
     steps:
       # Not actions/first-interaction: v3 comments when the author has no earlier *issue* (so every
       # PR from someone who only opens PRs) and its pull-request check ignores the author.
@@ -41,10 +49,26 @@ jobs:
             See [CONTRIBUTING.md](https://github.com/ChristopherVR/ooxml/blob/main/CONTRIBUTING.md) for the rest.
         with:
           script: |
-            const item = context.payload.pull_request ?? context.payload.issue;
-            const isPull = context.payload.pull_request !== undefined;
-            const author = item.user.login;
             const { owner, repo } = context.repo;
+            const { issue, workflow_run: run } = context.payload;
+            let item = issue;
+            if (run) {
+              // The open PR whose head is the checked commit (a fork's PR is not listed on the run).
+              const pulls = await github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: 'open',
+                head: `${run.head_repository.owner.login}:${run.head_branch}`,
+                per_page: 100,
+              });
+              item = pulls.find((pull) => pull.head.sha === run.head_sha);
+            }
+            // Test the author, not the actor: a maintainer can start a run for a bot's PR.
+            if (item?.user?.type !== 'User') {
+              core.info('Skipping: nothing open here is from a person.');
+              return;
+            }
+            const author = item.user.login;
             // Any issue or pull request this author opened before this one, of either kind.
             const found = await github.paginate(github.rest.search.issuesAndPullRequests, {
               q: `repo:${owner}/${repo} author:${author}`,
@@ -55,9 +79,18 @@ jobs:
               core.info(`Skipping: ${author} has ${earlier.length} earlier contribution(s).`);
               return;
             }
-            await github.rest.issues.createComment({
-              owner,
-              repo,
-              issue_number: item.number,
-              body: isPull ? process.env.PR_MESSAGE : process.env.ISSUE_MESSAGE,
-            });
+            const target = { owner, repo, issue_number: item.number };
+            const body = run ? process.env.PR_MESSAGE : process.env.ISSUE_MESSAGE;
+            if (run) {
+              // Every push to the PR ends in another run.
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                ...target,
+                per_page: 100,
+              });
+              const greeting = body.split('\n')[0];
+              if (comments.some((c) => c.user?.type === 'Bot' && c.body?.startsWith(greeting))) {
+                core.info(`Skipping: ${author} has been greeted here.`);
+                return;
+              }
+            }
+            await github.rest.issues.createComment({ ...target, body });

@@ -11,42 +11,60 @@ const workflow = parse(
 const { welcome } = workflow.jobs;
 const [step] = welcome.steps;
 
-test('Welcome handles fork PRs with issue-comment permission only and no repository checkout', () => {
+test('Welcome greets fork PRs after their hygiene run, with no repository checkout', () => {
+	assert.deepEqual(Object.keys(workflow.on), ['issues', 'workflow_run']);
 	assert.deepEqual(workflow.on.issues.types, ['opened']);
-	assert.deepEqual(workflow.on.pull_request_target.types, ['opened']);
-	assert.deepEqual(welcome.permissions, { issues: 'write' });
+	assert.deepEqual(workflow.on.workflow_run, { workflows: ['PR hygiene'], types: ['completed'] });
+	assert.deepEqual(welcome.permissions, { issues: 'write', 'pull-requests': 'read' });
 	assert.equal(welcome.steps.length, 1);
 	assert.match(step.uses, /^actions\/github-script@[a-f0-9]{40}$/u);
 	assert.equal(step.run, undefined);
 });
 
-async function welcomeLocally(event, earlier = []) {
-	const comments = [];
-	const github = {
-		rest: {
-			search: { issuesAndPullRequests() {} },
-			issues: { createComment: async (comment) => void comments.push(comment) },
+const run = {
+	head_sha: 'c0ffee',
+	head_branch: 'patch',
+	head_repository: { owner: { login: 'contributor' } },
+};
+
+async function welcomeLocally(event, { earlier = [], comments = [], type = 'User', sha } = {}) {
+	const posted = [];
+	const item = { number: 42, user: { login: 'contributor', type }, head: { sha: sha ?? 'c0ffee' } };
+	const rest = {
+		search: { issuesAndPullRequests() {} },
+		pulls: { list() {} },
+		issues: {
+			listComments() {},
+			createComment: async (comment) => void posted.push(comment),
 		},
-		paginate: async (_method, request) => {
-			assert.equal(request.q, 'repo:example/docs author:contributor');
-			return earlier;
-		},
+	};
+	const paginate = async (method, request) => {
+		if (method === rest.pulls.list) {
+			assert.equal(request.head, 'contributor:patch');
+			return [{ ...item, number: 41, head: { sha: 'other' } }, item];
+		}
+		if (method === rest.issues.listComments) {
+			assert.equal(request.issue_number, 42);
+			return comments;
+		}
+		assert.equal(request.q, 'repo:example/docs author:contributor');
+		return earlier;
 	};
 	const context = {
 		repo: { owner: 'example', repo: 'docs' },
-		payload: { [event]: { number: 42, user: { login: 'contributor' } } },
+		payload: event === 'issue' ? { issue: item } : { workflow_run: run },
 	};
-	const report = compileFunction('return (async () => {\n' + step.with.script + '\n})();', [
+	const greet = compileFunction('return (async () => {\n' + step.with.script + '\n})();', [
 		'github',
 		'context',
 		'core',
 		'process',
 	]);
-	await report(github, context, { info() {} }, { env: step.env });
-	return comments;
+	await greet({ rest, paginate }, context, { info() {} }, { env: step.env });
+	return posted;
 }
 
-test('the first issue and first pull request use the same comment operation with their welcome text', async () => {
+test('the first issue and first pull request each get their own welcome text', async () => {
 	for (const [event, message] of [
 		['issue', step.env.ISSUE_MESSAGE],
 		['pull_request', step.env.PR_MESSAGE],
@@ -57,6 +75,16 @@ test('the first issue and first pull request use the same comment operation with
 	}
 });
 
-test('an earlier contribution prevents a duplicate welcome', async () => {
-	assert.deepEqual(await welcomeLocally('pull_request', [{ number: 5 }]), []);
+test('an earlier contribution, a bot and a head that has moved on get no welcome', async () => {
+	assert.deepEqual(await welcomeLocally('pull_request', { earlier: [{ number: 5 }] }), []);
+	assert.deepEqual(await welcomeLocally('issue', { type: 'Bot' }), []);
+	assert.deepEqual(await welcomeLocally('pull_request', { type: 'Bot' }), []);
+	assert.deepEqual(await welcomeLocally('pull_request', { sha: 'newer' }), []);
+});
+
+test('a later push to the pull request does not greet its author again', async () => {
+	const greeting = { user: { type: 'Bot' }, body: step.env.PR_MESSAGE };
+	assert.deepEqual(await welcomeLocally('pull_request', { comments: [greeting] }), []);
+	const quoted = { user: { type: 'User' }, body: step.env.PR_MESSAGE };
+	assert.equal((await welcomeLocally('pull_request', { comments: [quoted] })).length, 1);
 });

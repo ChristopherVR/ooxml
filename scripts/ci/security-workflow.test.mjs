@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { parse } from 'yaml';
@@ -112,30 +112,62 @@ test('comment scanner coverage checks run on changes without a writable token', 
 	assert.equal(testStep.env, undefined);
 });
 
-test('PR hygiene checks out only its trusted event commit and does not persist credentials', () => {
-	const workflow = parse(
-		readFileSync(new URL('../../.github/workflows/pr-hygiene.yml', import.meta.url), 'utf8'),
-	);
-	// github.sha is the trusted base-repository commit for this event, not the pull request head.
-	assert.deepEqual(Object.keys(workflow.on), ['pull_request_target']);
-	assert.deepEqual(workflow.permissions, { contents: 'read', 'pull-requests': 'read' });
-	assert.equal(workflow.jobs.commits.permissions, undefined);
-	assert.deepEqual(workflow.jobs.label.permissions, {
-		contents: 'read',
-		'pull-requests': 'write',
-	});
-	for (const [name, job] of Object.entries(workflow.jobs)) {
-		const checkouts = job.steps.filter(({ uses }) => uses?.startsWith('actions/checkout@'));
-		assert.equal(checkouts.length, 1, name);
-		assert.deepEqual(
-			checkouts[0].with,
-			{ ref: '${{ github.sha }}', 'persist-credentials': false },
-			name,
-		);
+test('no workflow starts on pull_request_target, which GitHub blocks in public repositories', () => {
+	const folder = new URL('../../.github/workflows/', import.meta.url);
+	for (const name of readdirSync(folder)) {
+		const { on } = parse(readFileSync(new URL(name, folder), 'utf8'));
+		assert.ok(![on].flat().includes('pull_request_target'), name);
+		assert.equal(on.pull_request_target, undefined, name);
 	}
 });
 
-test('PR hygiene uses labels provisioned by the separate catalog sync', () => {
+test('PR hygiene judges a pull request by the checker of its base branch, with a read-only token', () => {
+	const workflow = parse(
+		readFileSync(new URL('../../.github/workflows/pr-hygiene.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(Object.keys(workflow.on), ['pull_request']);
+	assert.deepEqual(workflow.permissions, { contents: 'read', 'pull-requests': 'read' });
+	assert.deepEqual(Object.keys(workflow.jobs), ['commits']);
+	const { commits } = workflow.jobs;
+	assert.equal(commits.permissions, undefined);
+	const checkouts = commits.steps.filter(({ uses }) => uses?.startsWith('actions/checkout@'));
+	assert.equal(checkouts.length, 1);
+	assert.deepEqual(checkouts[0].with, {
+		ref: '${{ github.base_ref }}',
+		'persist-credentials': false,
+	});
+});
+
+test('PR labels follow PR hygiene and take nothing of the pull request but its metadata', () => {
+	const workflow = parse(
+		readFileSync(new URL('../../.github/workflows/pr-labels.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(workflow.on, {
+		workflow_run: { workflows: ['PR hygiene'], types: ['completed'] },
+	});
+	assert.deepEqual(workflow.permissions, { contents: 'read' });
+	const { label } = workflow.jobs;
+	assert.match(label.if, /workflow_run\.event == 'pull_request'/u);
+	assert.deepEqual(label.permissions, { contents: 'read', 'pull-requests': 'write' });
+	const [checkout, find, ...rest] = label.steps;
+	assert.match(checkout.uses, /^actions\/checkout@[a-f0-9]{40}$/u);
+	assert.equal(checkout.with.ref, undefined);
+	assert.equal(checkout.with['persist-credentials'], false);
+	assert.equal(find.id, 'find');
+	assert.equal(rest.length, 3);
+	for (const step of rest) {
+		assert.match(step.uses, /^actions\/(?:labeler|github-script)@[a-f0-9]{40}$/u);
+		assert.equal(step.if, 'steps.find.outputs.number');
+		assert.equal(
+			step.env?.PR ?? step.with['pr-number'],
+			'${{ steps.find.outputs.number }}',
+			step.name,
+		);
+	}
+	assert.ok(label.steps.every(({ run }) => run === undefined));
+});
+
+test('PR labels are provisioned by the separate catalog sync', () => {
 	const catalog = JSON.parse(
 		readFileSync(new URL('../../.github/labels.json', import.meta.url), 'utf8'),
 	);

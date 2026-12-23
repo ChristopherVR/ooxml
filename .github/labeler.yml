@@ -1,4 +1,4 @@
-# Path -> label mapping for actions/labeler (see .github/workflows/pr-hygiene.yml). The labels are
+# Path -> label mapping for actions/labeler (see .github/workflows/pr-labels.yml). The labels are
 # defined in .github/labels.json; add a label there before using it here.
 
 # Library areas (src/core)
