@@ -20,8 +20,6 @@ export {
 	isOoxmlCryptoError,
 	type OoxmlCryptoErrorCode,
 } from '../../crypto/errors';
-export {
-	encryptOoxmlPackage,
-	isEncryptedOoxmlPackage,
-	type EncryptionOptions,
-} from '../../crypto/index';
+export { isEncryptedOoxmlPackage } from '../../crypto/detect';
+export { encryptOoxmlPackage } from '../../crypto/encrypt-package';
+export type { EncryptionOptions } from '../../crypto/types';

@@ -71,7 +71,7 @@ export async function loadDocument(
 		);
 	}
 	// Few documents have a password, so the code that opens one downloads only for them.
-	const { decryptOoxmlPackage } = await import('../../crypto/index');
+	const { decryptOoxmlPackage } = await import('../../crypto/decrypt-package');
 	const plain = await decryptOoxmlPackage(input, options.password);
 	if (!isZip(plain)) throw new Error('The decrypted file is not a Word document package.');
 	const loaded = await loadDocx(plain, docxOptions);

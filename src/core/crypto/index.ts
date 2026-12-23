@@ -5,22 +5,14 @@
 //
 // Moved from the pptx area (`src/core/pptx/core/utils/ooxml-crypto*.ts`, `encryption-detection.ts`;
 // see PROVENANCE.md). Not re-exported from the root entry: it pulls the CFB codec in.
-import { parseOle2 } from '@christophervr/ole2/ole2-parser-read';
 export { createOfficeGuid } from './uuid';
-import {
-	decryptAgilePackage,
-	decryptStandardPackage,
-	verifyAgileDataIntegrity,
-	verifyAgilePassword,
-	verifyStandardPassword,
-	type DecryptOptions,
-} from './decrypt';
-import { openEncryptedPackage, toArrayBuffer, toBytes } from './detect';
-import { encryptAgile, encryptStandard } from './encrypt';
+import { verifyAgilePassword, verifyStandardPassword, type DecryptOptions } from './decrypt';
+import { isStandard, streams } from './decrypt-package';
+import { openEncryptedPackage, toBytes } from './detect';
 import { parseEncryptionInfo } from './encryption-info';
-import { IncorrectPasswordError } from './errors';
-import type { EncryptionInfo, EncryptionOptions, StandardEncryptionInfo } from './types';
 
+export { decryptOoxmlPackage } from './decrypt-package';
+export { encryptOoxmlPackage } from './encrypt-package';
 export {
 	DataIntegrityError,
 	IncorrectPasswordError,
@@ -68,51 +60,6 @@ export {
 	buildStandardEncryptionInfoStream,
 } from './encryption-info-write';
 
-const isStandard = (
-	info: EncryptionInfo | StandardEncryptionInfo,
-): info is StandardEncryptionInfo => 'isStandard' in info && info.isStandard;
-
-/** The two streams, or a descriptive error naming the missing one. */
-function streams(bytes: Uint8Array): { info: Uint8Array; data: Uint8Array } {
-	const opened = openEncryptedPackage(bytes);
-	if (opened) return { info: opened.encryptionInfo, data: opened.encryptedPackage };
-	// Re-open to report which stream is missing (or let the compound-file parser explain).
-	const file = parseOle2(toArrayBuffer(bytes));
-	if (!file.getStream('EncryptionInfo')) {
-		throw new Error(
-			'EncryptionInfo stream not found. The file may not be an encrypted OOXML package.',
-		);
-	}
-	throw new Error('EncryptedPackage stream not found. The file may be corrupted.');
-}
-
-/**
- * Decrypts a password-protected OOXML package (agile or Standard encryption) to the plain zip.
- *
- * @throws IncorrectPasswordError (`code: 'incorrect-password'`) when the password is wrong.
- * @throws DataIntegrityError (`code: 'data-integrity'`) when the agile HMAC does not match or
- *   is absent (pass `allowMissingIntegrity: true` to accept a package without one).
- *   Standard encryption has no integrity record at all: see {@link inspectOoxmlEncryption}.
- * @throws Error when the bytes are not an encrypted package or the scheme is unsupported.
- */
-export async function decryptOoxmlPackage(
-	input: Uint8Array | ArrayBuffer,
-	password: string,
-	options: DecryptOptions = {},
-): Promise<Uint8Array> {
-	const { info: infoStream, data } = streams(toBytes(input));
-	const info = parseEncryptionInfo(infoStream);
-	if (isStandard(info)) {
-		const key = await verifyStandardPassword(info, password);
-		if (!key) throw new IncorrectPasswordError();
-		return new Uint8Array(await decryptStandardPackage(data, key));
-	}
-	const key = await verifyAgilePassword(info, password, options);
-	if (!key) throw new IncorrectPasswordError();
-	await verifyAgileDataIntegrity(info, key, data, options);
-	return new Uint8Array(await decryptAgilePackage(data, key, info));
-}
-
 /** What an encrypted package offers, from {@link inspectOoxmlEncryption}. */
 export interface OoxmlEncryptionSummary {
 	scheme: 'agile' | 'standard';
@@ -129,22 +76,6 @@ export function inspectOoxmlEncryption(input: Uint8Array | ArrayBuffer): OoxmlEn
 	const info = parseEncryptionInfo(streams(toBytes(input)).info);
 	if (isStandard(info)) return { scheme: 'standard', integrityProtected: false };
 	return { scheme: 'agile', integrityProtected: info.dataIntegrity !== undefined };
-}
-
-/**
- * Encrypts an OOXML package (the zip bytes of a .xlsx, .docx, .pptx, ...) with a password to
- * open. Writes the agile scheme (AES-256, SHA-512, 100,000 spins: what Office 2010+ writes) by
- * default; `encryptionScheme: 'standard'` writes the Office 2007 scheme.
- */
-export function encryptOoxmlPackage(
-	input: Uint8Array | ArrayBuffer,
-	password: string,
-	options: EncryptionOptions = {},
-): Promise<Uint8Array> {
-	const bytes = toBytes(input);
-	return options.encryptionScheme === 'standard'
-		? encryptStandard(bytes, password, options)
-		: encryptAgile(bytes, password, options);
 }
 
 /** Whether `password` opens the encrypted package, without decrypting it. Never throws. */
