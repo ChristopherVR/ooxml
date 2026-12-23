@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createListDefinition, resolveNumberingLevel, withInstalledLists } from './index';
+import {
+	createListDefinition,
+	resolveNumberingLevel,
+	stylesForApply,
+	withInstalledLists,
+	type StyleCatalogs,
+} from './index';
 import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
 
 const level = (lvlText: string): NumberingLevelDefinition => ({
@@ -50,6 +56,19 @@ describe('a list that comes with a style', () => {
 		expect(again.catalog).toBe(catalog);
 		expect(again.numIds.get(7)).toBe(numId);
 	});
+
+	it.each([undefined, true] as const)(
+		'installs the list of a built-in style (shared: %s)',
+		(shared) => {
+			const here: NumberingCatalog = { ...catalogOf('A'), ...(shared && { shared }) };
+			const applied = stylesForApply<StyleCatalogs>({}, undefined, 'ListNumber', here)!;
+			const { numId } = applied.paragraphStyles!.styles.ListNumber!.numbering!;
+			const { catalog, numIds } = withInstalledLists(here, applied.numberingToInstall!);
+			const own = numIds.has(numId) ? numIds.get(numId) : numId;
+			expect(own! >= 2 ** 31).toBe(shared === true);
+			expect(marks(catalog)).toEqual(['1 A', `${own} %1.`]);
+		},
+	);
 
 	it('takes no definition of a list with another number', () => {
 		const sent = catalogOf('S');

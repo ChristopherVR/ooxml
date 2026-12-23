@@ -45,10 +45,11 @@ const BULLET_GLYPHS = ['•', '◦', '▪'];
 const DECIMAL_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'] as const;
 
 export function nextId(ids: string[], floor: number): string {
-	let next = floor;
-	for (const id of ids)
-		if (Number(id) >= next && Number.isSafeInteger(Number(id))) next = Number(id) + 1;
-	return String(next);
+	const max = ids.reduce((max, id) => {
+		const value = Number(id);
+		return Number.isSafeInteger(value) ? Math.max(max, value) : max;
+	}, floor - 1);
+	return String(max + 1);
 }
 
 /** The least id of a list made in a shared document: above every number that a file has. */

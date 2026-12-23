@@ -65,7 +65,8 @@ function readDefinition(
 	{ nums, abstractNums }: NumberingCatalog,
 	numId: string,
 ): AbstractNumDefinition | undefined {
-	if (!/^[1-9]\d{0,9}$/.test(numId)) return undefined;
+	// Up to 16 digits: the style of a shared document names a list of the room.
+	if (!/^([1-9]\d{0,14}|[1-8]\d{15})$/.test(numId)) return undefined;
 	const id = nums[numId]?.abstractNumId;
 	if (typeof id !== 'string' || !/^\d{1,10}$/.test(id)) return undefined;
 	const abstract = abstractNums?.[id];
