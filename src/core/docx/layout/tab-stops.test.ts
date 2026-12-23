@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signedTwips, type DocumentModel } from '../index';
+import { signedTwips, twips, type DocumentModel } from '../index';
 import { adaptDocumentModel } from './adapter';
 import type { LayoutParagraph, LayoutRun } from './input';
 import type { TextMeasurer } from './measure';
@@ -341,5 +341,52 @@ describe('tab stops in a right-to-left paragraph', () => {
 		expect(words.map(({ text }) => text)).toEqual(['Logo', 'partenaire']);
 		expect(at(words, 0).xPx).toBeCloseTo(0, 6);
 		expect(at(words, 1).xPx).toBeCloseTo(50, 6);
+	});
+
+	const drawn = (text: string, widthPx: number, extra: Partial<LayoutParagraph>) =>
+		fragmentsOf(
+			layoutParagraph(paragraph(text, { direction: 'rtl', ...extra }), widthPx, measurer, noop),
+		)
+			.filter((part) => part.text.trim())
+			.map((part) => [part.text, Math.round(part.xPx)]);
+
+	it('measures them from the right margin when the indents differ', () => {
+		expect(
+			drawn('\u05d0\u05d0\t\u05d1\u05d1', 400, {
+				indentStartTwips: signedTwips(600),
+				tabStops: [{ posPx: 200, align: 'left' }],
+			}),
+		).toEqual([
+			['\u05d1\u05d1', 180],
+			['\u05d0\u05d0', 340],
+		]);
+	});
+
+	it('stops at the hanging indent, on the right', () => {
+		expect(
+			drawn('\u05d0\t\u05d1\u05d1', 400, {
+				indentStartTwips: signedTwips(600),
+				hangingTwips: twips(600),
+			}),
+		).toEqual([
+			['\u05d1\u05d1', 340],
+			['\u05d0', 390],
+		]);
+	});
+
+	it('justifies the text after the last tab to the left margin', () => {
+		const result = drawn(
+			'\u05d0\t\u05d1\u05d1 \u05d2\u05d2 \u05d3\u05d3\u05d3\u05d3\u05d3\u05d3',
+			100,
+			{
+				align: 'justify',
+				tabStops: [{ posPx: 30, align: 'left' }],
+			},
+		);
+		expect(result.slice(0, 3)).toEqual([
+			['\u05d2\u05d2', 0],
+			['\u05d1\u05d1', 50],
+			['\u05d0', 90],
+		]);
 	});
 });

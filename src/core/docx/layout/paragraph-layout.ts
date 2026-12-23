@@ -1,5 +1,5 @@
 import type { LayoutFontSpec, TextMeasurer } from './measure';
-import { bidiLineOrder, mirrorTabbedLine, orderTabbedLine } from './bidi-order';
+import { bidiLineOrder, mirrorSeparatedLine, orderSeparatedLine } from './bidi-order';
 import { gluedCarry, tokenPosition, type BreakToken, type TokenPosition } from './text-breaks';
 import { findHyphenSplit, lineUsedWidthPx } from './hyphenate-line';
 import { fittingWordPrefix } from './word-overflow';
@@ -367,6 +367,7 @@ function measureParagraph(
 		clearsLegacyFloatingTable?: true;
 		/** The parts a line has after the pictures it ran past. */
 		parts?: LinePart[];
+		/** The holes between the line's indents, in reading order and measured from `readingStart`'s side. */
 		holes?: readonly LineHole[];
 	}[] = [];
 	let runningY = 0;
@@ -442,6 +443,12 @@ function measureParagraph(
 	};
 	const availableWidth = (lineIndex: number) =>
 		Math.max(1, contentWidthPx - lineStart(lineIndex) - lineEnd(lineIndex));
+	/**
+	 * The edges a line is filled between, from the side its text starts at. A right-to-left line is
+	 * laid out from the right edge, where its tab stops are measured from, and then mirrored.
+	 */
+	const readingStart = (lineIndex: number) => (rtl ? lineEnd(lineIndex) : lineStart(lineIndex));
+	const readingEnd = (lineIndex: number) => (rtl ? lineStart(lineIndex) : lineEnd(lineIndex));
 	/** Keeps the holes between the line's indents; one that reaches an indent only moves that end. */
 	const setHoles = (lineIndex: number, holes: readonly LineHole[]) => {
 		const box = expectDefined(boxes[lineIndex], 'line box');
@@ -457,12 +464,20 @@ function measureParagraph(
 			box.rightInsetPx = Math.max(box.rightInsetPx, contentWidthPx - last.startPx);
 			kept.pop();
 		}
-		if (kept.length) box.holes = kept;
+		if (kept.length)
+			box.holes = rtl
+				? kept
+						.map((hole) => ({
+							startPx: contentWidthPx - hole.endPx,
+							endPx: contentWidthPx - hole.startPx,
+						}))
+						.reverse()
+				: kept;
 	};
 	/** Where the text before hole `index` of a line ends, or the line itself, from the line's start. */
 	const partEnd = (lineIndex: number, index: number): number => {
 		const hole = boxFor(lineIndex).holes?.[index];
-		return hole ? hole.startPx - lineStart(lineIndex) : availableWidth(lineIndex);
+		return hole ? hole.startPx - readingStart(lineIndex) : availableWidth(lineIndex);
 	};
 	const balancedSpacePx = (balanced: 'average' | number, font: LayoutFontSpec | undefined) =>
 		font === undefined
@@ -622,7 +637,9 @@ function measureParagraph(
 		if (trailingSpacePx > 0) followingPx -= trailingSpacePx;
 		return { followingPx, beforeDecimalPx: beforeDecimalPx ?? followingPx };
 	}
-	const hangingStopPx = !rtl && firstLineExtraPx < 0 ? leftPx : undefined;
+	const startIndentPx = rtl ? rightPx : leftPx;
+	const endIndentPx = rtl ? leftPx : rightPx;
+	const hangingStopPx = firstLineExtraPx < 0 ? startIndentPx : undefined;
 	const placedTokens = () => placed.map((entry) => entry.token);
 	// Width of the punctuation hanging past each line's end, which alignment does not count.
 	const hangingPx = new Map<number, number>();
@@ -711,7 +728,7 @@ function measureParagraph(
 			const objectWidthLimit = Math.max(
 				partEnd(lineIndex, 0),
 				...(box.holes ?? []).map(
-					(hole, index) => partEnd(lineIndex, index + 1) - (hole.endPx - lineStart(lineIndex)),
+					(hole, index) => partEnd(lineIndex, index + 1) - (hole.endPx - readingStart(lineIndex)),
 				),
 			);
 			needsOwnPage = rendered.some(
@@ -1020,18 +1037,19 @@ function measureParagraph(
 			// Word centres between the chosen left edge and the right margin. A right tab
 			// stops at the paragraph's right indent when it sits inside that margin.
 			const { alignment, relativeTo } = positional;
-			const indentStartPx = alignment === 'center' ? leftPx : Math.max(leftPx, 0);
+			const indentStartPx = alignment === 'center' ? startIndentPx : Math.max(startIndentPx, 0);
 			const startPx = relativeTo === 'indent' ? indentStartPx : 0;
-			const endPx = alignment === 'right' ? contentWidthPx - Math.max(rightPx, 0) : contentWidthPx;
+			const endPx =
+				alignment === 'right' ? contentWidthPx - Math.max(endIndentPx, 0) : contentWidthPx;
 			const placeAt = (positionPx: number) =>
 				placePositionalTab(positionPx, positional, startPx, endPx, followingPx);
-			let tab = placeAt(lineStart(lines.length) + lineWidthPx);
+			let tab = placeAt(readingStart(lines.length) + lineWidthPx);
 			if (!tab && placed.length) {
 				// The line is past the tab's point: the tab goes to that point on the next line.
 				tokenCursor = tokenIndex;
 				flushLine(false, undefined);
 				tokenCursor = tokenIndex + 1;
-				tab = placeAt(lineStart(lines.length));
+				tab = placeAt(readingStart(lines.length));
 			}
 			width = tab?.widthPx ?? 0;
 			leader = tab?.leader === 'none' ? undefined : tab?.leader;
@@ -1039,33 +1057,34 @@ function measureParagraph(
 			if (alignedEndPx !== undefined && followingPx > 0 && alignment !== 'left')
 				positionalTab = { alignment, followingPx };
 			if (positional.relativeTo === 'margin')
-				marginReachPx = contentWidthPx - lineStart(lines.length);
+				marginReachPx = contentWidthPx - readingStart(lines.length);
 		} else if (token.kind === 'tab' && paragraph.runs[token.runIndex]?.marker?.legacy) {
 			// The text after a legacy marker starts at its legacy indent, not at a tab stop.
 			const legacy = expectDefined(paragraph.runs[token.runIndex]?.marker?.legacy, 'legacy');
-			const here = lineStart(lines.length) + lineWidthPx;
-			width = Math.max(0, legacyTextStartPx(lineStart(lines.length), here, legacy) - here);
+			const here = readingStart(lines.length) + lineWidthPx;
+			width = Math.max(0, legacyTextStartPx(readingStart(lines.length), here, legacy) - here);
 			alignedEndPx = undefined;
 		} else if (token.kind === 'tab') {
 			const { followingPx, beforeDecimalPx } = segmentAfter(tokenIndex);
+			const box = boxFor(lines.length);
 			const tab = placeTab(
-				lineStart(lines.length) + lineWidthPx,
+				readingStart(lines.length) + lineWidthPx,
 				paragraph.tabStops ?? [],
 				hangingStopPx,
 				followingPx,
 				beforeDecimalPx,
 				paragraph.defaultTabStopPx,
-				contentWidthPx - lineEnd(lines.length),
+				contentWidthPx - readingEnd(lines.length),
 				marker || paragraph.forgetLastTabAlignment
 					? {
 							listSuffix: marker !== undefined,
 							...(paragraph.forgetLastTabAlignment ? { forgetLastAlignment: true } : {}),
 						}
 					: undefined,
-				contentWidthPx - Math.max(0, boxFor(lines.length).rightInsetPx),
+				contentWidthPx - Math.max(0, rtl ? box.leftInsetPx : box.rightInsetPx),
 			);
 			if (tab.reachPx !== undefined)
-				marginReachPx = Math.max(marginReachPx, tab.reachPx - lineStart(lines.length));
+				marginReachPx = Math.max(marginReachPx, tab.reachPx - readingStart(lines.length));
 			alignedEndPx = tab.endPx;
 			followsAlignedTab = lineHasAlignedTab;
 			if (tab.endPx !== undefined) lineHasAlignedTab = true;
@@ -1138,7 +1157,7 @@ function measureParagraph(
 			placed.length > 0 &&
 			countedWidthPx + width > limit - 0.5
 		) {
-			const tabStartPx = lineStart(lineIndex) + lineWidthPx;
+			const tabStartPx = readingStart(lineIndex) + lineWidthPx;
 			const stopPx = tabStartPx + width;
 			let nextIndex = tokenIndex + 1;
 			let next = tokens[nextIndex];
@@ -1176,7 +1195,7 @@ function measureParagraph(
 			(token.kind === 'word' && token.text === '\u3000') ||
 			(alignedEndPx !== undefined &&
 				token.kind !== 'tab' &&
-				alignedEndPx - lineStart(lineIndex) <= limit) ||
+				alignedEndPx - readingStart(lineIndex) <= limit) ||
 			(token.kind === 'tab'
 				? countedWidthPx + width <= limit + 1e-6
 				: countedWidthPx + (uncounted ? 0 : fitAdvance) <= limit);
@@ -1206,7 +1225,7 @@ function measureParagraph(
 		let pastHole: { index: number; shiftPx: number } | undefined;
 		if (!fits && holes && token.kind === 'word')
 			for (let index = passedHoles; index < holes.length && !pastHole; index++) {
-				const shiftPx = holes[index]!.endPx - lineStart(lineIndex) - lineWidthPx;
+				const shiftPx = holes[index]!.endPx - readingStart(lineIndex) - lineWidthPx;
 				if (lineWidthPx + shiftPx + fitAdvance <= partEnd(lineIndex, index + 1))
 					pastHole = { index, shiftPx };
 			}
@@ -1427,18 +1446,25 @@ function measureParagraph(
 	);
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
-		const hole = boxes[index]?.holes?.[0];
-		const startX = lineStart(index);
+		const width = partEnd(index, 0);
+		const parts = boxes[index]?.parts;
+		const compress = compressedLines.has(index);
+		const tabbed = afterTabs.has(index) && !compress;
+		// A right-to-left paragraph measures its tab stops from the right margin (M-150: a right tab at
+		// the text width puts « Logo partenaire » against the left margin) and fills the space at the
+		// right of a picture first. Such a line, laid out from the right edge, is mirrored at the end.
+		const mirrored = rtl && order !== undefined && (tabbed || !!parts);
+		// Right-to-left text that ends before a picture stays at the picture's right.
+		const startX =
+			lineStart(index) +
+			(rtl && !mirrored && boxes[index]?.holes ? availableWidth(index) - width : 0);
 		if (endsWithLineBreak && index === lastIndex && !line.fragments.length) {
 			line.trailingBreakMark = {
 				xPx: startX,
 				font: paragraph.emptyLineFont ?? fonts.at(-1) ?? fontOf({ text: '' }),
 			};
 		}
-		const width = partEnd(index, 0);
-		const compress = compressedLines.has(index);
 		const compressed = compress ? compressTagLine(line.fragments, width) : line.fragments;
-		const parts = boxes[index]?.parts;
 		const ordered =
 			afterTabs.has(index) || !!parts ? compressed : (order?.(compressed) ?? compressed);
 		const alignmentWidth = width + (hangingPx.get(index) ?? 0);
@@ -1466,6 +1492,13 @@ function measureParagraph(
 		const keepsNaturalSpacing =
 			!!parts || compressed !== line.fragments || line.pastMargin === true;
 		const alignment = keepsNaturalSpacing ? 'left' : effectiveAlign;
+		// Before it is mirrored, a line's left is the side its text starts at.
+		const readingAlign =
+			!mirrored || effectiveAlign === 'center' || effectiveAlign === 'justify'
+				? effectiveAlign
+				: effectiveAlign === 'left'
+					? 'right'
+					: 'left';
 		const forgottenTabWidth = forgottenTabWidths?.get(index);
 		let aligned = alignFragments(
 			ordered,
@@ -1476,7 +1509,7 @@ function measureParagraph(
 				softBreakLines?.has(index) === true ||
 				pageBreakAfterLine.has(index) ||
 				columnBreakAfterLine.has(index),
-			alignment,
+			keepsNaturalSpacing ? 'left' : readingAlign,
 			// Filling the width would squeeze the whole line into the part before the float.
 			!keepsNaturalSpacing && squeezedLines.has(index),
 			afterTabs.get(index),
@@ -1486,25 +1519,17 @@ function measureParagraph(
 		if (
 			parts &&
 			compressed === line.fragments &&
-			(effectiveAlign === 'center' || effectiveAlign === 'right')
+			(readingAlign === 'center' || readingAlign === 'right')
 		) {
-			alignSplitFragments(aligned, [{ from: 0, endPx: width }, ...parts], effectiveAlign);
+			alignSplitFragments(aligned, [{ from: 0, endPx: width }, ...parts], readingAlign);
 		}
-		// A right-to-left paragraph measures its tab stops from the right margin: the line laid out
-		// from the start edge is mirrored, each part between tabs keeping its own bidi order (M-150:
-		// a right tab at the text width puts « Logo partenaire » against the left margin). Only
-		// lines whose indents match on both sides mirror onto the same stops.
-		const mirrored =
-			rtl &&
-			afterTabs.has(index) &&
-			!hole &&
-			!parts &&
-			!compress &&
-			alignment !== 'justify' &&
-			Math.abs(startX - lineEnd(index)) < 0.5;
-		if (mirrored && order) aligned = mirrorTabbedLine(aligned, width, order);
-		else if (order && !rtl && afterTabs.has(index) && !hole && !parts && !compress)
-			aligned = orderTabbedLine(aligned, order);
+		// Tabs and pictures separate the text of a line: each part keeps its own bidi order.
+		if (order && (tabbed || parts)) {
+			const starts = parts?.map(({ from }) => from);
+			aligned = mirrored
+				? mirrorSeparatedLine(aligned, availableWidth(index), order, starts)
+				: orderSeparatedLine(aligned, order, starts);
+		}
 		const end = aligned.at(-1);
 		// The legacy setting has already shifted this line using the forgotten tab width.
 		if (
@@ -1523,7 +1548,13 @@ function measureParagraph(
 		}
 		if (alignment === 'justify') line.justifyAlign = true;
 		const indent = leftIndent(index);
-		if (indent !== 0 && startX === indent && alignment !== 'center' && alignment !== 'right')
+		if (
+			!mirrored &&
+			indent !== 0 &&
+			startX === indent &&
+			alignment !== 'center' &&
+			alignment !== 'right'
+		)
 			line.textIndentPx = indent;
 		if (startX !== 0) {
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;

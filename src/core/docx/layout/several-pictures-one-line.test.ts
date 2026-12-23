@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { signedTwips } from '../index';
-import { createFakeMeasurer, type LayoutParagraph } from './index';
+import type { LayoutParagraph } from './index';
 import { layoutParagraph, type LineHole } from './paragraph-layout';
 import { lineBoxesFor, type Exclusion } from './wrap';
 
@@ -62,7 +62,7 @@ describe('a line that runs past several pictures', () => {
 		layoutParagraph(
 			{ kind: 'paragraph', id: 'p', runs: [{ text }], ...extra },
 			300,
-			createFakeMeasurer(),
+			{ widthOf: (value) => [...value].length * 10, lineHeightOf: () => 20 },
 			() => {},
 			() => ({ leftInsetPx: 0, rightInsetPx: 0, gapBeforePx: 0, holes }),
 		).lines.map((line) =>
@@ -73,7 +73,7 @@ describe('a line that runs past several pictures', () => {
 		{ startPx: 160, endPx: 200 },
 	];
 
-	// The test measurer gives every character 10 px.
+	// Every character is 10 px wide.
 	it('fills the strips from left to right', () => {
 		expect(lay('aaaa bbbb cc dd', holes)).toEqual([
 			[
@@ -101,6 +101,35 @@ describe('a line that runs past several pictures', () => {
 				['bbbb', 120],
 				['cc', 250],
 				['dd', 280],
+			],
+		]);
+	});
+
+	it('fills the strips of a right-to-left line from right to left', () => {
+		const words = [
+			'\u05d0\u05d0\u05d0\u05d0',
+			'\u05d1\u05d1\u05d1\u05d1',
+			'\u05d2\u05d2',
+			'\u05d3\u05d3',
+		];
+		expect(lay(words.join(' '), holes, { direction: 'rtl' })).toEqual([
+			[
+				[words[3], 110],
+				[words[2], 140],
+				[words[1], 210],
+				[words[0], 260],
+			],
+		]);
+		// Text that ends before the first picture stays at its right.
+		expect(lay(words[2]!, holes, { direction: 'rtl' })).toEqual([[[words[2], 280]]]);
+	});
+
+	it('orders right-to-left words in each strip of a left-to-right line', () => {
+		expect(lay('aaaa \u05d1\u05d1 \u05d2\u05d2', holes)).toEqual([
+			[
+				['aaaa', 0],
+				['\u05d2\u05d2', 100],
+				['\u05d1\u05d1', 130],
 			],
 		]);
 	});

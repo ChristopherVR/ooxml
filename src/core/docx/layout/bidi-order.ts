@@ -154,10 +154,18 @@ export function bidiLineOrder(
 	};
 }
 
-/** The parts of a line between its tabs. */
-function betweenTabs(fragments: readonly LayoutFragment[]): LayoutFragment[][] {
+/** The parts of a line between its tabs and pictures; `starts` are the fragments after a picture. */
+function separateParts(
+	fragments: readonly LayoutFragment[],
+	starts: readonly number[] = [],
+): LayoutFragment[][] {
 	const parts: LayoutFragment[][] = [[]];
-	for (const fragment of fragments) {
+	let nextStart = 0;
+	for (const [index, fragment] of fragments.entries()) {
+		if (starts[nextStart] === index) {
+			nextStart++;
+			parts.push([]);
+		}
 		if (fragment.tab) parts.push([]);
 		else parts.at(-1)!.push(fragment);
 	}
@@ -167,19 +175,21 @@ function betweenTabs(fragments: readonly LayoutFragment[]): LayoutFragment[][] {
 const byPlace = (parts: LayoutFragment[][], fragments: readonly LayoutFragment[]) =>
 	[...parts.flat(), ...fragments.filter((fragment) => fragment.tab)].sort((a, b) => a.xPx - b.xPx);
 
-/** Orders a tabbed line: a tab separates its text, so each part keeps its place. */
-export const orderTabbedLine = (
+/** Orders a line with tabs or past pictures: they separate its text, so each part keeps its place. */
+export const orderSeparatedLine = (
 	fragments: readonly LayoutFragment[],
 	order: LineOrder,
-): LayoutFragment[] => byPlace(betweenTabs(fragments).map(order), fragments);
+	starts?: readonly number[],
+): LayoutFragment[] => byPlace(separateParts(fragments, starts).map(order), fragments);
 
-/** Mirrors a tabbed line across its width; the text between two tabs keeps its visual order. */
-export function mirrorTabbedLine(
+/** Mirrors such a line across its width; the text of each part keeps its visual order. */
+export function mirrorSeparatedLine(
 	fragments: readonly LayoutFragment[],
 	widthPx: number,
 	order: LineOrder,
+	starts?: readonly number[],
 ): LayoutFragment[] {
-	const parts = betweenTabs(fragments).map((part) => {
+	const parts = separateParts(fragments, starts).map((part) => {
 		const endPx = part.reduce((end, item) => Math.max(end, item.xPx + item.widthPx), -Infinity);
 		let x = widthPx - endPx;
 		for (const fragment of part) {

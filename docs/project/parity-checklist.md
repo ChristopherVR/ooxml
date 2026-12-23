@@ -1205,9 +1205,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the direction of its run, as in Word; a word with text of both directions is split
       where its direction changes, for Print Layout, PDF, caret, selection and hit test alike, and
       the text between two tabs is ordered on its own (`docx/layout/bidi-order.ts`,
-      `text/bidi-levels.test.ts`). Still open: a line that a picture splits, and a
-      right-to-left tabbed line whose indents differ or that is justified, keep reading order; the
-      result is compared with Word only for the documents of the PDF corpus; the PDF holds right-to-left text in the order it is drawn,
+      `text/bidi-levels.test.ts`). Built 2026-12-23, tests not run: a right-to-left
+      line fills the space at the right of a picture first, its tab stops and hanging indent are
+      measured from the right margin whatever its indents, and it can be justified; the text on each
+      side of a picture is ordered on its own. Still open: the last line of a justified right-to-left
+      paragraph without tabs starts at the left; the result is
+      compared with Word only for the documents of the PDF corpus; the PDF holds right-to-left text in the order it is drawn,
       without `ActualText`, so copying it in reading order depends on the PDF reader and is unproven; and the Word UI has no right-to-left locale or mirrored
       chrome.
 
