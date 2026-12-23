@@ -1,6 +1,7 @@
 /** Turned and unfilled labels of the built-in layouts, in the drawing and after a save. */
 import { describe, expect, it } from 'vitest';
 
+import { turnedBounds } from '../../../../diagram/label-turn';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxSmartArtDrawingShape, SmartArtPptxElement } from '../../types';
 import { relayoutSmartArt } from '../smartart-relayout';
@@ -30,6 +31,31 @@ describe('labels of the built-in layouts', () => {
 			expect(box.fontColor?.toLowerCase()).not.toBe('#ffffff');
 		}
 	});
+
+	it.each(['Picture Accent List', 'Horizontal Multi-Level Hierarchy'])(
+		'keeps the side labels of %s, which stand inside the diagram once turned',
+		(title) => {
+			const turned = labelled(draw(title, ['One', 'Two']).drawingShapes).filter(
+				(shape) => Math.round(shape.textFrameRotation ?? 0) === 270,
+			);
+			expect(turned.map((shape) => shape.text?.trim()).sort()).toEqual(['One', 'Two']);
+			for (const shape of turned) {
+				const box = turnedBounds(
+					{
+						x: shape.textFrameX!,
+						y: shape.textFrameY!,
+						width: shape.textFrameWidth!,
+						height: shape.textFrameHeight!,
+					},
+					shape.textFrameRotation,
+				);
+				expect(box.x).toBeGreaterThan(-3);
+				expect(box.y).toBeGreaterThan(-3);
+				expect(box.x + box.width).toBeLessThan(FRAME.width + 3);
+				expect(box.y + box.height).toBeLessThan(FRAME.height + 3);
+			}
+		},
+	);
 
 	it('turns the words of Diverging Arrows as Office does, and keeps them through a save', async () => {
 		const data = draw('Diverging Arrows', ['One', 'Two', 'Three']);

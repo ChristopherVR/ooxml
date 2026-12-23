@@ -31,9 +31,9 @@ import type { PptxElement, PptxSmartArtData, PptxSmartArtNode } from '../types';
 import type { DrawingBounds } from './smartart-decompose-dispatch';
 import { ENGINE_FIRST_LAYOUT_IDS } from '../../../diagram/engine/engine-first-allowlist';
 import { runEngineLayout } from '../../../diagram/engine/engine-to-result';
-import { smartArtElementTextFrame } from './smartart-element-style-label';
 import { interpretedLayoutToElements } from './smartart-interpreter-drawing-bridge';
 import { interpretSmartArtLayout } from './smartart-layout-interpreter';
+import { readableItems } from './smartart-readable-items';
 import { flattenNodes } from '../../../diagram/layout/smartart-layout-style-helpers';
 import type { SmartArtLayoutResult } from '../../../diagram/layout/smartart-layout-types';
 
@@ -125,55 +125,4 @@ export function computeDiagramMlElements(
 	if (!seen || !other) return preferred ?? other;
 	const { labels, lost } = readableItems(other, nodes, containerBounds);
 	return lost < seen.lost && labels >= seen.labels ? other : preferred;
-}
-
-/** How far (pixels) words may reach past the diagram's frame: rounding, not a lost label. */
-const FRAME_SLACK = 3;
-/** Below this (pixels) no letter of a label can be read. */
-const MIN_LABEL = { width: 12, height: 8 };
-
-/** Whether a label's frame lies outside the diagram's or is too thin to hold a letter. */
-function isLost(label: DrawingBounds, frame: DrawingBounds): boolean {
-	return (
-		label.width < MIN_LABEL.width ||
-		label.height < MIN_LABEL.height ||
-		label.x < frame.x - FRAME_SLACK ||
-		label.y < frame.y - FRAME_SLACK ||
-		label.x + label.width > frame.x + frame.width + FRAME_SLACK ||
-		label.y + label.height > frame.y + frame.height + FRAME_SLACK
-	);
-}
-
-/**
- * How many labels `elements` has, and how many items lack their words or have them covered, cut off
- * by the frame or squeezed to a sliver.
- */
-function readableItems(
-	elements: PptxElement[],
-	nodes: readonly PptxSmartArtNode[],
-	frame: DrawingBounds,
-) {
-	const labels = elements.flatMap((element) => {
-		const text = element.type === 'shape' ? (element.text ?? '').trim() : '';
-		return text ? [{ text, box: smartArtElementTextFrame(element) ?? element }] : [];
-	});
-	const shown = labels.map(({ text }) => text).join('\n');
-	const missing = nodes.filter(({ text }) => text.trim() && !shown.includes(text.trim())).length;
-	const unreadable = labels.filter(
-		({ box }, index) =>
-			isLost(box, frame) ||
-			labels.slice(index + 1).some(({ box: other }) => {
-				const overlap =
-					Math.max(
-						0,
-						Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x),
-					) *
-					Math.max(
-						0,
-						Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y),
-					);
-				return overlap > 0.8 * Math.min(box.width * box.height, other.width * other.height);
-			}),
-	).length;
-	return { labels: labels.length, lost: missing + unreadable };
 }

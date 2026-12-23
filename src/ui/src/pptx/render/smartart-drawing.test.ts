@@ -60,6 +60,38 @@ describe('computeDrawingViewBox', () => {
 			]),
 		).toEqual({ minX: -20, minY: 20, width: 200, height: 50 });
 	});
+	it('counts a turned side label where it stands, so it does not shift the drawing', () => {
+		const body = shape({ id: 'body', x: 40, y: 0, width: 560, height: 300 });
+		// 300 by 40 read upwards at the left edge: 0..40 by 0..300 on the canvas.
+		const box = { x: -130, y: 130, width: 300, height: 40 };
+		const frame = {
+			textFrameX: box.x,
+			textFrameY: box.y,
+			textFrameWidth: box.width,
+			textFrameHeight: box.height,
+			textFrameRotation: 270,
+		};
+		for (const side of [
+			shape({ id: 'side', text: 'Side', ...box, rotation: 270, ...frame }),
+			shape({ id: 'side', text: 'Side', x: 0, y: 0, width: 40, height: 300, ...frame }),
+		]) {
+			const vb = computeDrawingViewBox([body, side]);
+			expect(vb.minX).toBeCloseTo(0, 6);
+			expect(vb.minY).toBeCloseTo(0, 6);
+			expect(vb.width).toBeCloseTo(600, 6);
+			expect(vb.height).toBeCloseTo(300, 6);
+		}
+	});
+
+	it('keeps room for upright words in the box of a turned shape', () => {
+		const turned = { x: 0, y: 100, width: 200, height: 40, rotation: 90 };
+		const words = computeDrawingViewBox([shape({ ...turned, text: 'Upright' })]);
+		expect([words.minX, words.width]).toEqual([0, 200]);
+		const bare = computeDrawingViewBox([shape(turned)]);
+		expect(bare.minX).toBeCloseTo(80, 6);
+		expect(bare.width).toBeCloseTo(40, 6);
+	});
+
 	it('fits a single shape, rebasing to its own origin', () => {
 		const vb = computeDrawingViewBox([shape({ x: 10, y: 20, width: 100, height: 50 })]);
 		expect(vb).toStrictEqual({ minX: 10, minY: 20, width: 100, height: 50 });
