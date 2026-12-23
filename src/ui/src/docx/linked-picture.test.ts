@@ -96,7 +96,8 @@ describe('the editor with a linked picture', () => {
 				core.imageMedia.source,
 			).element;
 			expect(linkedIn(pages)?.classList.contains('dve-print-picture')).toBe(true);
-			for (const root of [view.dom, pages]) expect(root.innerHTML).not.toContain('<img');
+			// The editing surface has separators of its own, images without an address.
+			for (const root of [view.dom, pages]) expect(root.querySelector('img[src]')).toBeNull();
 		},
 	);
 
