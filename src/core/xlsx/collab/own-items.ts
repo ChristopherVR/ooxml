@@ -1,5 +1,5 @@
 // A room of an older build says nothing about the lists and settings that came later, so each peer
-// keeps its own (`STAMPS`). Once a peer of a newer build that may write opens the room, that silence
+// keeps its own (`STAMPS`). Once a peer of a newer build brings some into the room, that silence
 // would read as "everybody deleted them". So what another peer has of its own at that moment is held
 // here: reading leaves it, and the peer publishes it at once, or as soon as it may write.
 import type { DrawingObject, Workbook, Worksheet } from '../model';

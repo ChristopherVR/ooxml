@@ -14,7 +14,7 @@ import { emptyDirty } from './dirty';
 import { sharedTypes, sharedWorkbook } from './schema';
 import { SheetKeys } from './sheets';
 import { isCellStyle } from './styles';
-import { beginSharing, writeWorkbook } from './write';
+import { shareAll, writeWorkbook } from './write';
 
 export interface XlsxAdapterOptions {
 	/**
@@ -74,10 +74,15 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 export function writeSharedWorkbook(doc: Y.Doc, workbook: Workbook, origin?: unknown): void {
 	const sharedView = defaultViewWorkbook(workbook);
 	const shared = sharedWorkbook(doc);
-	const keys = new SheetKeys(doc.clientID);
 	doc.transact(() => {
-		beginSharing(shared, keys, sharedView);
-		writeWorkbook(shared, keys, sharedView, { kind: 'all' }, sharedView === workbook);
+		shareAll(shared);
+		writeWorkbook(
+			shared,
+			new SheetKeys(doc.clientID),
+			sharedView,
+			{ kind: 'all' },
+			sharedView === workbook,
+		);
 	}, origin);
 }
 

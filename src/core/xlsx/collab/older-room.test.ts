@@ -66,6 +66,8 @@ const slicers = ({ edit: { workbook } }: Peer) =>
 	(workbook.slicers?.slicers ?? []).map(({ name }) => name).sort();
 const drawn = ({ edit: { workbook } }: Peer, kind: string) =>
 	workbook.sheets.flatMap((sheet) => sheet.drawings.filter((d) => d.kind === kind)).length;
+const stamps = ({ doc }: Peer) =>
+	STAMPS.filter((stamp) => sharedWorkbook(doc).meta.get(stamp) === 1);
 /** Someone without anything of their own types a value. */
 const type = (p: Peer): void => p.edit.setCellInput(0, 8, 0, 'typed');
 
@@ -84,6 +86,75 @@ describe('a room of an older build', () => {
 			expect(p.errors).toEqual([]);
 		}
 		expect(a.room.canUndo()).toBe(false);
+	});
+
+	describe.each([
+		[1, 2],
+		[2, 1],
+	])('opened first by someone with an empty workbook (%i, %i)', (first, second) => {
+		it('takes the slicers of whoever has some later', async () => {
+			const old = olderRoom(await file(), ['slicers']);
+			const a = peer(createWorkbook(), old, first);
+			expect(stamps(a)).not.toContain('slicers');
+			const b = peer(await file((edit) => insertSlicer(edit)), old, second);
+			sync(a, b);
+			type(a);
+			sync(a, b);
+			for (const p of [a, b]) {
+				expect(slicers(p)).toEqual(['Category']);
+				expect(p.errors).toEqual([]);
+			}
+			expect((await loadXlsx(await saveXlsx(b.edit.workbook))).slicers!.slicers).toHaveLength(1);
+		});
+
+		it('takes everything they have when it says nothing at all', async () => {
+			const old = olderRoom(await file(), STAMPS);
+			// A new file that was saved once has properties, which are nobody's.
+			const a = peer(await loadXlsx(await saveXlsx(createWorkbook())), old, first);
+			type(a);
+			expect(stamps(a)).toEqual([]);
+			const mine = await file((edit) => {
+				insertSlicer(edit);
+				edit.setComment(1, { row: 20, col: 0 }, 'mine', 'Ann');
+				edit.setFreeze(1, { rows: 2, cols: 0 });
+			});
+			const b = peer(mine, old, second);
+			sync(a, b);
+			sync(a, b);
+			for (const p of [a, b, peer(createWorkbook(), a, 7)]) {
+				const summary = p.edit.workbook.sheets[1]!;
+				expect(slicers(p)).toEqual(['Category']);
+				expect(summary.comments.map(({ text }) => text)).toEqual(['mine']);
+				expect(summary.view.freeze).toEqual({ rows: 2, cols: 0 });
+				expect(summary.pivotTables).toHaveLength(1);
+				expect(p.edit.workbook.sheets[0]!.tables).toHaveLength(1);
+				expect(p.errors).toEqual([]);
+			}
+		});
+
+		it('shares the first item of a kind, which its author can take back', async () => {
+			const old = olderRoom(await file(), ['slicers', 'settings']);
+			const a = peer(createWorkbook(), old, first);
+			insertSlicer(a.edit);
+			expect(stamps(a)).toContain('slicers');
+			expect(stamps(a)).not.toContain('settings');
+			a.edit.setFreeze(1, { rows: 1, cols: 0 });
+			const b = peer(createWorkbook(), a, second);
+			const freeze = (p: Peer) => p.edit.workbook.sheets[1]!.view.freeze;
+			expect([slicers(b), freeze(b)]).toEqual([['Category'], { rows: 1, cols: 0 }]);
+			a.room.undo();
+			a.room.undo();
+			sync(a, b);
+			for (const p of [a, b]) {
+				expect(slicers(p)).toEqual([]);
+				expect(freeze(p)).toBeUndefined();
+				// What everybody shares by now is not taken back with it.
+				expect(stamps(p)).toEqual([...STAMPS]);
+			}
+			a.room.redo();
+			sync(a, b);
+			for (const p of [a, b]) expect(slicers(p)).toEqual(['Category']);
+		});
 	});
 
 	it('adds the slicer of a file that two people opened once', async () => {
@@ -248,7 +319,7 @@ describe('a room of an older build', () => {
 			]);
 			expect(summary.view.freeze).toEqual({ rows: 2, cols: 0 });
 			expect(slicers(p)).toEqual(['Amount', 'Category']);
-			expect(STAMPS.every((stamp) => sharedWorkbook(p.doc).meta.get(stamp) === 1)).toBe(true);
+			expect(stamps(p)).toEqual(['parts', 'pivots', 'settings', 'slicers']);
 			expect(p.edit.workbook.sheets[0]!.rows.get(8)?.get(0)).toBeUndefined();
 			expect(p.errors).toEqual([]);
 		}

@@ -99,6 +99,15 @@ function applyLock(workbook: Workbook, raw: unknown): boolean {
 	return true;
 }
 
+/** The properties somebody gave; the others are in every file that was saved once. */
+const GIVEN = ['title', 'subject', 'keywords', 'description', 'category', 'custom'] as const;
+
+/** Whether the workbook has settings a new one does not have. */
+export const hasBook = (workbook: Workbook): boolean =>
+	GIVEN.some((key) => workbook.properties[key]?.length) ||
+	workbook.refMode === 'R1C1' ||
+	!!encodeLock(workbook);
+
 /** Writes the workbook settings where they differ; with `own`, only those the room has not got. */
 export function writeBook(book: Y.Map<unknown>, workbook: Workbook, own = false): void {
 	const put = (key: string, value: unknown) => {

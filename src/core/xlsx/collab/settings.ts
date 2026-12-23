@@ -20,6 +20,7 @@
 import { freezeFrom } from '../freeze';
 import type * as Y from 'yjs';
 import type { AutoFilter, SheetProtection, SheetView, Worksheet } from '../model';
+import { createWorksheet } from '../workbook';
 import { isColumns, isSort } from './filter-checks';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
 import {
@@ -266,6 +267,12 @@ const SETTINGS: readonly Setting[] = [
 
 /** The `props` keys that hold settings (a change to them is not a change to the sheet list). */
 export const SETTING_KEYS: ReadonlySet<string> = new Set(SETTINGS.map((s) => s.key));
+
+const valuesOf = (sheet: Worksheet) => SETTINGS.map(({ read }) => read(sheet));
+
+/** Whether a setting is not the one of a new sheet. */
+export const hasSettings = (sheet: Worksheet): boolean =>
+	!jsonEqual(valuesOf(sheet), valuesOf(createWorksheet('', 1)));
 
 /**
  * Writes the sheet's settings into its `props` map where they differ; with `own`, only those the

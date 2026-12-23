@@ -1,7 +1,7 @@
 // Model to shared document: writes only what differs, so a local edit becomes a minimal
 // transaction and concurrent edits to other cells, rows or sheets are left alone. Call inside
 // `doc.transact`.
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 import type { LeftOutValue } from '../../collab/refusal';
 import {
 	type CellRange,
@@ -30,6 +30,7 @@ import {
 	jsonEqual,
 	newSheetMap,
 	setIfChanged,
+	sharedWorkbook,
 	sheetPart,
 	shares,
 	stampOf,
@@ -39,9 +40,9 @@ import { PrefixStore } from './keyed';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { isRange } from './setting-checks';
-import { writeSettings } from './settings';
+import { hasSettings, writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
-import { writeBook } from './book';
+import { hasBook, writeBook } from './book';
 import { StyleBridge, sharedStyleKey } from './styles';
 import { keepTableNames } from './table-ids';
 
@@ -135,23 +136,36 @@ export function deleteSharedCells(
 	}
 }
 
+/** Says that the room shares everything: a whole workbook is about to be written into it. */
+export function shareAll({ meta }: SharedWorkbook): void {
+	setIfChanged(meta, 'v', SCHEMA_VERSION);
+	for (const stamp of STAMPS) setIfChanged(meta, stamp, 1);
+}
+
 /**
- * Says what the room shares from now on, and adds what this peer has of its own to the lists and
- * settings that it did not share so far, or not before others said so (`began`). An older room
- * becomes a newer one by this and by nothing else: it is no part of an edit, since undoing that would
- * take away what everybody shares by then.
+ * Of `stamps`, the kinds this peer has something of now is what the room shares from now on, and
+ * unless `bare`, what it has is added. An older room becomes a newer one by this and by nothing else:
+ * never as part of an edit, since undoing that would take away what everybody shares by then. A kind
+ * nobody here has anything of stays open, or the one who has some would lose it on joining.
  */
 export function beginSharing(
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	workbook: Workbook,
-	began: ReadonlySet<Stamp> = new Set(),
+	stamps: readonly Stamp[],
+	bare: boolean,
 ): void {
-	const { meta, sheets } = shared;
-	setIfChanged(meta, 'v', SCHEMA_VERSION);
-	const stamps = new Set(STAMPS.filter((stamp) => began.has(stamp) || !shares(shared, stamp)));
-	for (const stamp of stamps) if (!shares(shared, stamp)) meta.set(stamp, 1);
-	if (stamps.size && sheets.size) writeOwnItems(shared, keys, workbook, stamps);
+	// A trial in a room of its own: what gets no entry there cannot be shared.
+	const { parts, media } = sharedWorkbook(new Y.Doc());
+	const lists = new Set(stamps.filter((stamp) => stamp !== 'settings'));
+	writeOwnItems({ ...shared, parts, media }, keys, workbook, lists);
+	const own = stamps.filter(
+		(stamp) =>
+			LIST_PARTS.some((part) => stampOf(part) === stamp && parts[part].size > 0) ||
+			(stamp === 'settings' && (hasBook(workbook) || workbook.sheets.some(hasSettings))),
+	);
+	for (const stamp of own) setIfChanged(shared.meta, stamp, 1);
+	if (!bare && own.length) writeOwnItems(shared, keys, workbook, new Set(own));
 }
 
 /** Adds what this peer has of what `stamps` stand for; nothing of the room is replaced or deleted. */
@@ -185,7 +199,7 @@ const DRAWN: ReadonlySet<ListPart> = new Set(['charts', 'ink', 'pivots', 'pictur
 const PROBE_LIMIT = 4096;
 
 /**
- * Writes what an edit changed; `beginSharing` goes before it. Without `results`, a formula's result
+ * Writes what an edit changed, of the kinds the room shares. Without `results`, a formula's result
  * alone is not written, and a new formula goes without one: a sheet view changes what SUBTOTAL and
  * formulas on sorted rows show, and that is its user's own. Peers calculate results themselves.
  */
@@ -197,7 +211,8 @@ export function writeWorkbook(
 	results = true,
 ): void {
 	const { meta, sheets } = shared;
-	writeBook(shared.book, workbook);
+	const settings = shares(shared, 'settings');
+	if (settings) writeBook(shared.book, workbook);
 	let defaultKey = meta.get('defaultStyle');
 	if (typeof defaultKey !== 'string') {
 		const base = workbook.styles[0];
@@ -231,10 +246,10 @@ export function writeWorkbook(
 			sheets.set(key, map);
 		}
 		if (!full && !created && scope.kind === 'sheet' && scope.sheet !== index) {
-			writeProps(map, sheet);
+			writeProps(map, sheet, settings);
 			return;
 		}
-		writeProps(map, sheet);
+		writeProps(map, sheet, settings);
 		writeLines(
 			sheet,
 			{
@@ -260,18 +275,19 @@ export function writeWorkbook(
 				...partHost(shared, keys, key, pictures),
 				cells: { written, filled: (range) => filledCells(sheet, range) },
 			},
-			(part) => !ranges || !DRAWN.has(part),
+			(part) => shares(shared, stampOf(part)) && !(ranges && DRAWN.has(part)),
 		);
 	});
 	// A slicer can filter a PivotTable of a later sheet, so all of those have their keys by now.
 	const cellsOnly = !full && scope.kind === 'sheet' && scope.ranges !== undefined;
-	if (!cellsOnly) writeSlicers(workbook, slicerHost(shared, keys, keyList));
+	if (!cellsOnly && shares(shared, 'slicers'))
+		writeSlicers(workbook, slicerHost(shared, keys, keyList));
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 	if (!cellsOnly) keepTableNames({ shared, ids: (key, part) => keys.ids(key, part) });
 }
 
-function writeProps(map: Y.Map<unknown>, sheet: Worksheet): void {
+function writeProps(map: Y.Map<unknown>, sheet: Worksheet, settings: boolean): void {
 	const props = sheetPart(map, 'props');
 	setIfChanged(props, 'name', sheet.name);
 	setIfChanged(props, 'sheetId', sheet.sheetId);
@@ -280,7 +296,7 @@ function writeProps(map: Y.Map<unknown>, sheet: Worksheet): void {
 	setIfChanged(props, 'rh', sheet.defaultRowHeight);
 	setIfChanged(props, 'cw', sheet.defaultColWidth);
 	setIfChanged(props, 'threadedCommentsXml', sheet.threadedCommentsXml);
-	writeSettings(props, sheet);
+	if (settings) writeSettings(props, sheet);
 }
 
 function writeOrder(sheets: Y.Map<unknown>, keyList: string[], entries: SheetEntry[]): void {

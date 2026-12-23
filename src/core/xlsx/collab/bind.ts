@@ -35,6 +35,7 @@ import {
 	beginSharing,
 	deleteSharedCells,
 	isEmptyCell,
+	shareAll,
 	type WriteScope,
 	writeDeferredCalculation,
 	writeWorkbook,
@@ -141,19 +142,23 @@ export function bindWorkbookSession(
 	/** What an older room began to share, and what this peer has of it, until that is published. */
 	const began = new Set<Stamp>();
 	const ownItems = new Set<unknown>();
-	/**
-	 * Says what the room shares from now on, with what this peer has of it. Never in the transaction
-	 * of an edit, which an undo takes back.
-	 */
-	const begin = (): void => {
+	/** Never in the transaction of an edit, which an undo takes back; `bare` just before one. */
+	const begin = (bare = false): void => {
+		const kinds = STAMPS.filter((stamp) => began.has(stamp) || !shares(shared, stamp));
+		if (!kinds.length) return;
 		withDefaultViews(workbook, () =>
-			doc.transact(() => beginSharing(shared, keys, workbook, began), XLSX_SYNC_ORIGIN),
+			doc.transact(
+				() =>
+					shared.sheets.size
+						? beginSharing(shared, keys, workbook, kinds, bare && !began.size)
+						: shareAll(shared),
+				XLSX_SYNC_ORIGIN,
+			),
 		);
 		began.clear();
 		ownItems.clear();
-		stamps = new Set(STAMPS);
+		stamps = new Set(STAMPS.filter((stamp) => shares(shared, stamp)));
 	};
-	const sharesAll = (): boolean => STAMPS.every((stamp) => shares(shared, stamp));
 	const write = (scope: WriteScope, origin: symbol, results = !inView()): void => {
 		// A sorted view moves cells, so its ranges do not name the rows of the shared worksheet.
 		const moved =
@@ -161,7 +166,7 @@ export function bindWorkbookSession(
 				? { kind: scope.kind, sheet: scope.sheet }
 				: scope;
 		const send = (): void => {
-			if (began.size || !sharesAll()) begin();
+			begin(origin === XLSX_EDIT_ORIGIN);
 			withDefaultViews(workbook, () =>
 				doc.transact(() => writeWorkbook(shared, keys, workbook, moved, results), origin),
 			);
@@ -258,9 +263,8 @@ export function bindWorkbookSession(
 		}
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
-		// A room of an older release becomes one of this when somebody who may write opens it.
 		if (host.canWrite()) {
-			if (began.size || !sharesAll()) begin();
+			if (began.size || !settled) begin();
 		} else if (began.size) unsent = true;
 	};
 
@@ -286,7 +290,7 @@ export function bindWorkbookSession(
 			write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
 		} else if (!settled) apply(true);
 		else if (unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
-		else if (host.canWrite() && !sharesAll()) begin();
+		else if (host.canWrite()) begin();
 		settled = true;
 		waiting = false;
 		unsent = false;
