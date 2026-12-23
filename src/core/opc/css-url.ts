@@ -8,7 +8,8 @@ import { isAllowedResourceUrl, isObjectUrl } from './safe-resource-url';
 
 /**
  * The characters that end a double-quoted CSS string or read as an escape in one, and what
- * stands for each in a URL. Line breaks and tabs are dropped, as a URL parser drops them.
+ * stands for each in a URL. Line breaks end a string, so they are dropped, as a URL parser drops
+ * them; a tab may stand in one, and the URL parser drops it there.
  */
 const IN_STRING = [
 	['"', '%22'],

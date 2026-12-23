@@ -15,7 +15,9 @@ export function readDataUrlHeader(
 	const comma = url.indexOf(',', 5);
 	if (comma < 0 || comma > maxHeader) return undefined;
 	const parts = url.slice(5, comma).split(';');
-	const base64 = parts.length > 1 && parts.at(-1)?.toLowerCase() === 'base64';
+	// Browsers take spaces before the encoding: `data:image/png; base64,`.
+	const encoding = parts.length > 1 ? parts.at(-1)?.replace(/^ +/u, '') : undefined;
+	const base64 = encoding?.toLowerCase() === 'base64';
 	if (base64) parts.pop();
 	const [type = '', ...parameters] = parts;
 	if (type !== type.trim() || (type !== '' && !validMime(type))) return undefined;

@@ -26,6 +26,13 @@ describe('reading room media', () => {
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
+	it('reads a data URL with a space before its encoding', async () => {
+		await expect(readLocalUrl('data:image/png; base64,aGk=')).resolves.toEqual({
+			bytes: new Uint8Array([104, 105]),
+			type: 'image/png',
+		});
+	});
+
 	it.each([origin, 'null'])('reads a browser object URL of origin %s', async (site) => {
 		vi.stubGlobal('origin', site);
 		const fetch = vi

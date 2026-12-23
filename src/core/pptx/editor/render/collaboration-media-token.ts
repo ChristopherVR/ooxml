@@ -62,7 +62,7 @@ export function isLocalOnlyUrl(value: unknown): value is string {
 
 /** Whether `value` is a base64 `data:` URL, whose bytes can be read without a request. */
 export function isInlineDataUrl(value: unknown): value is string {
-	return typeof value === 'string' && /^data:[^,;]+(?:;[^,;]+)*;base64,/iu.test(value);
+	return typeof value === 'string' && /^data:[^,;]+(?:;[^,;]+)*; *base64,/iu.test(value);
 }
 
 /** The id inside a well-formed media token, or `undefined`. */

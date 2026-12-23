@@ -24,6 +24,15 @@ describe('parseDataUrlHeader', () => {
 		expect(parseDataUrlHeader('data:image/svg+xml;utf8,<svg/>')?.mime).toBe('image/svg+xml');
 	});
 
+	it('takes spaces before the encoding, as a browser does', () => {
+		const png = { mime: 'image/png', base64: true };
+		expect(parseDataUrlHeader('data:image/png; base64,iVBOR')).toEqual(png);
+		expect(parseDataUrlHeader('data:image/png;charset=utf-8;  BASE64,iVBOR')).toEqual(png);
+		expect(isAllowedResourceUrl('data:image/png; base64,iVBOR', { kind: 'image' })).toBe(true);
+		expect(parseDataUrlHeader('data:image/png;base 64,x')).toBeUndefined();
+		expect(parseDataUrlHeader('data:image/png ;base64,x')).toBeUndefined();
+	});
+
 	it('refuses anything that is not a well-formed data URL', () => {
 		for (const url of [
 			'https://example.com/a.png',
