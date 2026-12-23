@@ -108,7 +108,6 @@ export function createPageLayoutView(
 		const workbook = ctx.workbook();
 		if (!node || !workbook || !layout || filled.has(page.number)) return;
 		filled.add(page.number);
-		const sheet = workbook.sheets[sheetIndex()]!;
 		const content = node.querySelector<HTMLElement>('.xpl-content')!;
 		if (page.blank) {
 			const blank = el(doc, 'div', 'xpl-blank');
@@ -145,7 +144,6 @@ export function createPageLayoutView(
 
 	const headings = (page: PageViewPage, node: HTMLElement) => {
 		const workbook = ctx.workbook();
-		const sheet = workbook?.sheets[sheetIndex()];
 		if (!layout || !metrics || activeView(ctx)?.showHeaders === false) return;
 		page.columns.forEach((col, i) => {
 			const cell = el(doc, 'div', 'xpl-colhdr');

@@ -95,7 +95,12 @@ it('scrolls two windows together from where each stands', () => {
 	const make = (top: number) => {
 		const el = document.createElement('div');
 		let at = top;
-		Object.defineProperty(el, 'scrollTop', { get: () => at, set: (value: number) => (at = value) });
+		Object.defineProperty(el, 'scrollTop', {
+			get: () => at,
+			set: (value: number) => {
+				at = value;
+			},
+		});
 		return el;
 	};
 	const a = make(100);
