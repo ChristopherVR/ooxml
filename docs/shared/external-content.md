@@ -186,6 +186,13 @@ Hosts and users change it with:
 The core parser (`ooxml-core/pptx`) keeps its own default: `allowExternalImages` off, so a deck
 loaded without a viewer references no linked URL.
 
+A picture is drawn from a `data:` URL of an image type, a `blob:` URL of the page or, where linked
+content is allowed, an absolute `http(s)` address. That holds for every place that shows one:
+pictures, backgrounds, picture fills of shapes, table cells and text, and picture bullets. A
+relative address (`logo.png`, `/images/logo.png`) is not drawn, because it would be read against the
+host's page and not against the deck. A host that fills in the model itself passes
+`new URL(address, document.baseURI).href`.
+
 ### Word, Excel and Visio
 
 These products already fetch nothing a file links to, so no change was needed:
