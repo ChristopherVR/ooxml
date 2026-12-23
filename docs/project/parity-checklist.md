@@ -133,6 +133,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       built-in grammar engine, dictionaries of our own (none ship, by choice), marking a provider's
       findings in the text, and Visio's Thesaurus.
 
+- [ ] **P2** The Word, Excel, PowerPoint and e-mail PDF exports embed only fonts with TrueType
+      outlines. The shared writer also embeds OpenType fonts with CFF outlines, CID-keyed ones
+      included (`pdf/write/pdf-embedded-font.ts`, its `openType` option), but only the Visio export
+      asks for it; the others need their measuring and glyph outlines (`text/truetype/outline.ts`) to read
+      CFF first.
+
 - [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](../shared/email.md)) lays HTML bodies
       out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background
       pictures, solid, dashed, dotted and double borders, simple left and right floats, flex
@@ -1387,11 +1393,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       that its styles and the document defaults give (`fontHAnsiInherited`, measured against
       Word 16). Open: the viewer leaves such characters to the browser's font fallback.
 
-- [ ] **P2** PDF conversion reports (without silently dropping) mesh shadings (Type 4-7), JBIG2 colour
-      extensions, High Throughput JPEG 2000 and JPX Part 2 extensions; scanned pages stay pictures
-      unless the host supplies OCR (#319). Shapes and pictures are cut by any clip; still left whole
-      and reported are a CMYK JPEG, or a picture over 16 million pixels, under a clip that is not a
-      rectangle, and text is not cut at all. A dash pattern's phase is dropped where the clip leaves
+- [ ] **P2** PDF conversion reports (without silently dropping) function-based shadings (Type 1),
+      shadings whose function is sampled or a PostScript calculator (Types 0 and 4), mesh shadings in
+      Lab or indexed colours, outlines drawn with a pattern, an axial or radial shading painted
+      without a clip, JBIG2 colour extensions, High Throughput JPEG 2000 and JPX Part 2 extensions;
+      scanned pages stay pictures unless the host supplies OCR (#319). Shapes and pictures are cut by
+      any clip; still left whole and reported are a CMYK JPEG, or a picture over 16 million pixels or
+      8 MB, under a clip that is not a rectangle. Text is not cut, and text that is itself a clip
+      (rendering modes 4 to 7) does not cut anything; neither is reported. A dash pattern's phase is dropped where the clip leaves
       the line whole. How Word's own PDF conversion treats clipped artwork is unmeasured.
 
 - [ ] **P1** Pagination is approximate (no Word-rendered page corpus yet); caret placement at line

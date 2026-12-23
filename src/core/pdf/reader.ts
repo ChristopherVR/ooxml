@@ -161,7 +161,10 @@ export async function openPdf(bytes: Uint8Array, options: PdfOpenOptions = {}): 
 			const node = document.pages[index];
 			if (!node) throw new RangeError(`The PDF has no page ${index + 1}.`);
 			const { matrix, width, height } = pageMatrix(node);
-			const reader = new ContentReader(document, matrix, pageOptions.images !== false);
+			const reader = new ContentReader(document, matrix, pageOptions.images !== false, {
+				width,
+				height,
+			});
 			try {
 				await reader.run(
 					await contentBytes(document, node.dict.get('Contents')),

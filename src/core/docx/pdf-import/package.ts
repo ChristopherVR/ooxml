@@ -36,6 +36,8 @@ export interface PictureBlock {
 	align: 'left' | 'center' | 'right';
 	/** Space above the picture, in points. */
 	spaceBefore?: number;
+	/** Drawn from a shading: it keeps its place on the page, behind the text, as drawings do. */
+	artwork?: true;
 	/** What the picture hides at each side, as fractions of it (a clipping path in the PDF). */
 	crop?: { left: number; top: number; right: number; bottom: number };
 	/** Alternate text (a tagged figure's). */

@@ -158,6 +158,11 @@ export class PathBuilder {
 		this.current = undefined;
 	}
 
+	/** The path's segments in user space. */
+	segments(): PdfPathSegment[] {
+		return this.#subpaths.flatMap((sub) => sub.segments);
+	}
+
 	/** The path as a clip in reading coordinates, for `W` or `W*`, without painting it. */
 	bounds(page: Matrix, ctm: Matrix, evenOdd = false): ClipBox | undefined {
 		const m = multiply(ctm, page);

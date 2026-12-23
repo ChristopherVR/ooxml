@@ -107,9 +107,9 @@ export async function clipPicture(
 	const rows = Math.ceil(part.y1 / down) - top;
 	const [outWidth, outHeight] = [columns * across, rows * down];
 	const cost = (pixelWidth * pixelHeight + outWidth * outHeight) * PIXEL_WORK;
+	if (document.work.imageLeft < cost || page.left < cost) return undefined;
 	document.work.imageLeft -= cost;
 	page.left -= cost;
-	if (document.work.imageLeft < 0 || page.left < 0) return undefined;
 	const pixels = await pixelsOf(image, data);
 	if (!pixels || pixels.width !== pixelWidth || pixels.height !== pixelHeight) return undefined;
 	const moved: Region = {

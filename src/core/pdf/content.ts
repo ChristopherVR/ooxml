@@ -22,6 +22,7 @@ import {
 	type PdfDict,
 	type PdfValue,
 } from './objects';
+import type { MeshPaint } from './content-mesh';
 import type {
 	PdfGradientFill,
 	PdfPageImage,
@@ -30,7 +31,7 @@ import type {
 	PdfPatternFill,
 	PdfTextSpan,
 } from './page-content';
-import { readPdfPattern, readPdfShading } from './shading';
+import type { PdfMeshFill } from './shading';
 
 export type { Matrix };
 export { apply, multiply };
@@ -61,6 +62,8 @@ interface State {
 	strokePattern: boolean;
 	fillGradient: PdfGradientFill | undefined;
 	fillPatternFill: PdfPatternFill | undefined;
+	/** Set with `fillPattern` for a mesh shading, which is painted as a picture. */
+	fillMesh: PdfMeshFill | undefined;
 	clip: ClipBox | undefined;
 }
 
@@ -164,6 +167,8 @@ export class ContentReader {
 		/** User space to reading space (crop box and page rotation). */
 		readonly page: Matrix,
 		readonly withImages: boolean,
+		/** The page's size in reading space, which bounds what a shading without a clip paints. */
+		readonly size?: { width: number; height: number },
 	) {}
 
 	async #font(resources: PdfDict, name: string): Promise<PdfFont | undefined> {
@@ -229,6 +234,7 @@ export class ContentReader {
 					strokePattern: false,
 					fillGradient: undefined,
 					fillPatternFill: undefined,
+					fillMesh: undefined,
 					clip: undefined,
 				};
 		let tm: Matrix = [1, 0, 0, 1, 0, 0];
@@ -297,6 +303,14 @@ export class ContentReader {
 		const paint = async (stroked: boolean, filled: boolean, evenOdd = false) => {
 			// A clip set by `W` applies after the path that sets it is painted.
 			const clip = clipping ? path.bounds(this.page, state.ctm, clipping === 'W*') : undefined;
+			if (filled && state.fillMesh) {
+				await this.#paintMesh(state.fillMesh.shading, state.fillMesh.matrix, state, {
+					segments: path.segments(),
+					matrix: multiply(state.ctm, this.page),
+					evenOdd,
+				});
+				filled = false;
+			}
 			const painted =
 				stroked || filled ? path.paint(this.page, state, stroked, filled, evenOdd) : undefined;
 			path.clear();
@@ -309,7 +323,7 @@ export class ContentReader {
 			else if ('path' in painted) this.#addPath(painted.path);
 			else if ('unsupported' in painted) this.#leftOut(painted.unsupported);
 			else {
-				const { cutPainted } = await import('./content-cut');
+				const { cutPainted } = await import('./artwork');
 				const cut = cutPainted(painted.cut, this.document.work.clip);
 				this.#addRules(cut.rules);
 				cut.paths.forEach((left) => this.#addPath(left));
@@ -375,6 +389,7 @@ export class ContentReader {
 					state.fillPattern = false;
 					state.fillGradient = undefined;
 					state.fillPatternFill = undefined;
+					state.fillMesh = undefined;
 					break;
 				case 'G':
 				case 'RG':
@@ -410,15 +425,18 @@ export class ContentReader {
 					if (op.startsWith('s')) {
 						state.fillGradient = undefined;
 						state.fillPatternFill = undefined;
+						state.fillMesh = undefined;
 						if (pattern) {
+							const { readPdfPattern } = await import('./artwork');
 							const resolved = await readPdfPattern(
 								this.document,
 								resources,
 								lastOperand.name,
-								state.ctm,
+								ctm,
 								this.page,
 								state.fill,
 							);
+							state.fillMesh = resolved?.mesh;
 							if (resolved?.gradient) {
 								state.fillGradient = resolved.gradient;
 								state.fillPattern = false;
@@ -546,6 +564,7 @@ export class ContentReader {
 						name instanceof PdfName
 							? await this.document.dict(resources.get('Shading'))
 							: undefined;
+					const { clipPath, readPdfShading } = await import('./artwork');
 					const gradient =
 						name instanceof PdfName && shadings
 							? await readPdfShading(this.document, shadings.get(name.name), state.ctm, this.page)
@@ -575,7 +594,6 @@ export class ContentReader {
 							]);
 							break;
 						}
-						const { clipPath } = await import('./content-cut');
 						const region = clipPath(
 							state.clip,
 							{
@@ -588,7 +606,8 @@ export class ContentReader {
 						);
 						if (region) this.#addPath(region);
 						else this.#leftOut('clip');
-					} else this.#leftOut('shading');
+					} else if (name instanceof PdfName)
+						await this.#paintMesh(shadings?.get(name.name), multiply(state.ctm, this.page), state);
 					break;
 				}
 				case 'BMC':
@@ -652,6 +671,31 @@ export class ContentReader {
 		else this.#leftOut('count');
 	}
 
+	/** Paints a mesh shading, through the clip and the path a mesh pattern fills, as a picture. */
+	async #paintMesh(
+		shading: PdfValue | undefined,
+		matrix: Matrix,
+		state: State,
+		path?: MeshPaint['path'],
+	): Promise<void> {
+		const type = await this.document.resolve(
+			(await this.document.dict(shading))?.get('ShadingType'),
+		);
+		if (!isNumber(type) || type < 4 || type > 7) return this.#leftOut('shading');
+		if (!this.withImages) return;
+		const { meshPicture } = await import('./artwork');
+		const picture = await meshPicture(this.document, shading, {
+			matrix,
+			clip: state.clip,
+			...(path && { path }),
+			alpha: state.fillAlpha,
+			size: this.size,
+			budget: this.#imageBudget,
+		});
+		if (picture === 'shading' || picture === 'clip') this.#leftOut(picture);
+		else if (picture !== 'none') this.#addImage(picture);
+	}
+
 	/** Adds a picture as the clip leaves it. */
 	async #showImage(image: PdfPageImage, state: State): Promise<void> {
 		const { clip } = state;
@@ -668,7 +712,7 @@ export class ContentReader {
 		// A picture that was not read keeps its place, for the notice that says so.
 		if (image.format === 'unsupported' || insideClip(clip, corners, 0, 1))
 			return this.#addImage(image);
-		const { clipPicture } = await import('./picture-clip');
+		const { clipPicture } = await import('./artwork');
 		const shown = await clipPicture(this.document, image, toPage, clip, this.#imageBudget);
 		if (!shown)
 			this.result.notes.add(

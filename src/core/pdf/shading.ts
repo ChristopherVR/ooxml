@@ -1,6 +1,7 @@
 /**
  * Reads PDF shadings (Type 2 axial, Type 3 radial) and patterns (Type 1 tiling, Type 2 shading)
- * into format-neutral gradient and pattern fills for vector drawings.
+ * into format-neutral gradient and pattern fills for vector drawings. Mesh shadings (Types 4 to 7)
+ * are read by `content-mesh.ts`.
  */
 import type { PdfDocument } from './document';
 import { PdfLimitError } from './filters';
@@ -30,7 +31,7 @@ const MAX_PIECES = 256;
 /** Deepest stitching function nesting; a function that lists itself ends here. */
 const MAX_FUNCTION_DEPTH = 8;
 /** Most colour components a function's C0 and C1 are read for (ISO 32000-1 allows 32 outputs). */
-const MAX_COMPONENTS = 32;
+export const MAX_COMPONENTS = 32;
 
 async function numberArray(
 	document: PdfDocument,
@@ -62,7 +63,7 @@ interface FunctionParams {
 	functions: PdfValue[];
 }
 
-const functionDict = (resolved: PdfValue | undefined): PdfDict | undefined =>
+export const functionDict = (resolved: PdfValue | undefined): PdfDict | undefined =>
 	resolved instanceof PdfStream ? resolved.dict : isDict(resolved) ? resolved : undefined;
 
 async function readParams(
@@ -99,10 +100,10 @@ async function readParams(
 	return undefined;
 }
 
-const paramsOf = (document: PdfDocument, dict: PdfDict) =>
+export const paramsOf = (document: PdfDocument, dict: PdfDict) =>
 	document.memo('function-params', dict, () => readParams(document, dict));
 
-async function evalFunction(
+export async function evalFunction(
 	document: PdfDocument,
 	fnValue: PdfValue | undefined,
 	t: number,
@@ -220,7 +221,16 @@ async function tilingColor(document: PdfDocument, stream: PdfStream): Promise<st
 	return undefined;
 }
 
-/** Reads a PDF Pattern resource (Type 2 shading pattern or Type 1 tiling pattern). */
+/** A fill with a mesh shading, which only a picture can hold (`content-mesh.ts`). */
+export interface PdfMeshFill {
+	shading: PdfStream;
+	matrix: Matrix;
+}
+
+/**
+ * Reads a PDF Pattern resource (Type 2 shading pattern or Type 1 tiling pattern). `ctm` is the matrix
+ * the page or form that sets it starts with, not the current one (ISO 32000-1 section 8.7.3.1).
+ */
 export async function readPdfPattern(
 	document: PdfDocument,
 	resources: PdfDict,
@@ -228,7 +238,15 @@ export async function readPdfPattern(
 	ctm: Matrix,
 	page: Matrix,
 	fallbackColor: string,
-): Promise<{ gradient?: PdfGradientFill; patternFill?: PdfPatternFill } | undefined> {
+): Promise<
+	| {
+			gradient?: PdfGradientFill;
+			patternFill?: PdfPatternFill;
+			/** A mesh shading, and the way from its space to the page. */
+			mesh?: PdfMeshFill;
+	  }
+	| undefined
+> {
 	const patterns = await document.dict(resources.get('Pattern'));
 	const raw = await document.resolve(patterns?.get(name));
 	const dict = raw instanceof PdfStream ? raw.dict : isDict(raw) ? raw : undefined;
@@ -237,12 +255,11 @@ export async function readPdfPattern(
 	if (type === 2) {
 		const matVals = await numberArray(document, dict.get('Matrix'), 6);
 		const patMat: Matrix = matVals.length === 6 ? (matVals as Matrix) : [1, 0, 0, 1, 0, 0];
-		const gradient = await readPdfShading(
-			document,
-			dict.get('Shading'),
-			multiply(patMat, ctm),
-			page,
-		);
+		const toUser = multiply(patMat, ctm);
+		const shading = await document.resolve(dict.get('Shading'));
+		// Only mesh shadings are streams.
+		if (shading instanceof PdfStream) return { mesh: { shading, matrix: multiply(toUser, page) } };
+		const gradient = await readPdfShading(document, shading, toUser, page);
 		return gradient ? { gradient } : undefined;
 	}
 	if (type === 1) {

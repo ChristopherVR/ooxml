@@ -2822,6 +2822,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P2** PDF conversion reads mesh shadings: free-form and lattice triangle meshes (Types 4 and 5) and Coons and tensor-product patches (Types 6 and 7), painted by `sh`, under any clip, or as
+      a pattern's fill with its background and box. No drawing format holds such a mesh, so what
+      shows becomes a transparent PNG of about two pixels a point, behind the text at its place
+      (`pdf/mesh-read.ts`, `mesh-raster.ts`, `content-mesh.ts`). Colours go through the shading's
+      function and colour space at every pixel. Points, pixels and paint work are bounded, and a
+      mesh over them is reported. A shading pattern is now placed by the page or form that sets it,
+      not by the current matrix (ISO 32000-1 8.7.3.1). Evidence: `content-mesh.test.ts`; 18
+      generated pages, one a folded patch, match `pdftoppm` but for edge smoothing, its CMYK
+      conversion and the seams it draws between translucent triangles. Not compared with Word.
+
 - [x] **P2** PDF conversion cuts curves, outlines and pictures by any clipping path, clips with
       dents, holes, several parts and even-odd fills included. Curves become lines within 0.05 pt
       and the shared region is worked out as polygons (`geometry/polygon-region.ts`,

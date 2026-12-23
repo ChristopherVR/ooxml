@@ -135,7 +135,9 @@ async function readPage(
 		if (image.format === 'unsupported' && image.width > 6 && image.height > 6)
 			notes.push(`A picture was left out: ${image.reason ?? 'it could not be read'}.`);
 	const fullPage = pictures.find(
-		(image) => image.width * image.height > content.width * content.height * 0.5,
+		(image) =>
+			// A shading drawn as a picture is artwork, not a scan.
+			!image.shading && image.width * image.height > content.width * content.height * 0.5,
 	);
 	let scanned: true | undefined;
 	if (!visible.length && fullPage) {
@@ -199,6 +201,7 @@ async function readPage(
 			x: image.x,
 			...(image.alt ? { alt: image.alt } : {}),
 			...(image.crop ? { crop: image.crop } : {}),
+			...(image.shading ? { artwork: true } : {}),
 		})),
 		tables,
 		notes,

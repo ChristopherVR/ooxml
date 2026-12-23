@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { buildPdf, stream } from '../../pdf/test-support/build';
+import { meshStream } from '../../pdf/test-support/mesh';
 import { convertPdf } from './import';
 
 /** A page with a line of text, `content`, and a 40 x 20 picture `/I`. */
@@ -68,5 +69,37 @@ describe('artwork a clipping path cuts', () => {
 		const xml = await (await JSZip.loadAsync(docx)).file('word/document.xml')!.async('string');
 		expect(xml).toContain('Shown');
 		expect(xml).not.toContain('Hidden');
+	});
+
+	it('keeps a mesh shading behind the text at its place, and does not take it for a scan', async () => {
+		const corners = [
+			[0, 0],
+			[300, 0],
+			[0, 300],
+			[300, 300],
+		] as [number, number][];
+		const mesh = meshStream(
+			5,
+			corners.map((point, index) => ({ points: [point], colors: [[index / 3, 0, 1]] })),
+			{ more: '/VerticesPerRow 2' },
+		);
+		const page = (text: string) =>
+			buildPdf([
+				'<< /Type /Catalog /Pages 2 0 R >>',
+				'<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 400] >>',
+				'<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 6 0 R >> /Shading << /S 5 0 R >> >> >>',
+				stream('', `q 1 0 0 1 50 50 cm /S sh Q ${text}`),
+				mesh,
+				'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			]);
+		const { docx } = await convertPdf(page('BT /F1 12 Tf 72 300 Td (Over the shading) Tj ET'));
+		const xml = await (await JSZip.loadAsync(docx)).file('word/document.xml')!.async('string');
+		expect(xml).toContain('behindDoc="1"');
+		expect(xml).toContain(`<wp:posOffset>${50 * 12700}</wp:posOffset>`);
+		expect(xml).toContain('Over the shading');
+		const alone = await convertPdf(page(''));
+		expect(alone.warnings.join()).not.toContain('scan');
+		const files = Object.keys((await JSZip.loadAsync(alone.docx)).files);
+		expect(files).toContain('word/media/pdf-image1.png');
 	});
 });

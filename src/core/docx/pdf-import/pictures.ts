@@ -225,6 +225,7 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 				!isBackground && picture.top + picture.height > page.height - bottomMargin + MARGIN_REACH;
 			if (
 				isBackground ||
+				picture.artwork ||
 				(nearTop && (aboveBody || sender.length)) ||
 				overText ||
 				beside ||
@@ -233,7 +234,7 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 			) {
 				anchored.push({
 					...picture,
-					anchor: { x: picture.x, y: picture.top, behindDoc: isBackground },
+					anchor: { x: picture.x, y: picture.top, behindDoc: isBackground || !!picture.artwork },
 				});
 				if (sender.length) page.lines.splice(0, sender.length, ...sender);
 			} else kept.push(picture);
