@@ -134,18 +134,22 @@ function applyLock(workbook: Workbook, raw: unknown): boolean {
 	return true;
 }
 
-/** Writes the workbook settings where they differ. */
-export function writeBook(book: Y.Map<unknown>, workbook: Workbook): void {
-	setIfChanged(book, 'props', encodeProperties(workbook.properties));
-	setIfChanged(book, 'lock', encodeLock(workbook));
-	setIfChanged(book, 'refMode', workbook.refMode ?? 'A1');
+/** Writes the workbook settings where they differ; with `own`, only those the room has not got. */
+export function writeBook(book: Y.Map<unknown>, workbook: Workbook, own = false): void {
+	const put = (key: string, value: unknown) => {
+		if (!own || !book.has(key)) setIfChanged(book, key, value);
+	};
+	put('props', encodeProperties(workbook.properties));
+	put('lock', encodeLock(workbook));
+	put('refMode', workbook.refMode ?? 'A1');
 }
 
-/** Reads the shared workbook settings; returns whether any changed. */
+/** Reads the shared workbook settings (with `own`, only those it has); returns whether any changed. */
 export function applyBook(
 	book: Y.Map<unknown>,
 	workbook: Workbook,
 	refuse?: (field: string) => void,
+	own = false,
 ): boolean {
 	// Writers always write the properties: an empty map was never written (snapshot merges).
 	if (book.size === 0) return false;
@@ -167,7 +171,7 @@ export function applyBook(
 		} else refuse?.('properties');
 	}
 	const lock = book.get('lock');
-	if (!jsonEqual(lock, encodeLock(workbook))) {
+	if (!jsonEqual(lock, encodeLock(workbook)) && !(own && lock === undefined)) {
 		if (applyLock(workbook, lock)) changed = true;
 		else refuse?.('lock');
 	}

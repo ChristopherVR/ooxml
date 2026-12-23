@@ -256,25 +256,30 @@ const SETTINGS: readonly Setting[] = [
 /** The `props` keys that hold settings (a change to them is not a change to the sheet list). */
 export const SETTING_KEYS: ReadonlySet<string> = new Set(SETTINGS.map((s) => s.key));
 
-/** Writes the sheet's settings into its `props` map where they differ. */
-export function writeSettings(props: Y.Map<unknown>, sheet: Worksheet): void {
-	for (const setting of SETTINGS) setIfChanged(props, setting.key, setting.read(sheet));
+/**
+ * Writes the sheet's settings into its `props` map where they differ; with `own`, only those the
+ * room has not got.
+ */
+export function writeSettings(props: Y.Map<unknown>, sheet: Worksheet, own = false): void {
+	for (const { key, read } of SETTINGS)
+		if (!own || !props.has(key)) setIfChanged(props, key, read(sheet));
 }
 
 /**
  * Reads the shared settings into `sheet`; returns whether any changed. A malformed entry is left
- * out (the local value stays) and named to `refuse`.
+ * out (the local value stays) and named to `refuse`. With `own`, settings the room has not got stay.
  */
 export function applySettings(
 	props: Y.Map<unknown>,
 	sheet: Worksheet,
 	refuse?: (field: string) => void,
+	own = false,
 ): boolean {
 	let changed = false;
 	for (const setting of SETTINGS) {
 		const raw = props.get(setting.key);
 		const before = setting.read(sheet);
-		if (jsonEqual(raw, before)) continue;
+		if (jsonEqual(raw, before) || (own && raw === undefined)) continue;
 		const value = raw === undefined ? undefined : setting.decode(raw, sheet);
 		if (raw !== undefined && value === undefined) {
 			refuse?.(setting.key);

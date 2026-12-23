@@ -20,14 +20,23 @@ import { mergedPivots, restoreUndonePivots, type UndoneStep } from './pivot-merg
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
-import { SHARED_TOPS, changedKeys, sharedTypes, sharedWorkbook } from './schema';
+import { holdOwnItems } from './own-items';
+import {
+	SHARED_TOPS,
+	STAMPS,
+	type Stamp,
+	changedKeys,
+	sharedTypes,
+	sharedWorkbook,
+	shares,
+} from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
 import {
 	deleteSharedCells,
 	isEmptyCell,
 	type WriteScope,
 	writeDeferredCalculation,
-	writeSharedViews,
+	writeOwnItems,
 	writeWorkbook,
 } from './write';
 
@@ -125,10 +134,16 @@ export function bindWorkbookSession(
 	/** While a view is shown, results on screen can be that view's (see `writeWorkbook`). */
 	const inView = (): boolean => workbook.sheets.some((sheet) => sheet.activeNamedView);
 	let shownView = false;
-	/** Whether the room shared named sheet views when it was last read or written. */
-	let sharesViews = false;
-	/** Views this peer had when an older room began to share them, until they are published. */
-	const unsentViews = new Set<string>();
+	/** What the room shared when it was last read or written. */
+	let stamps: ReadonlySet<Stamp> = new Set();
+	/** What an older room began to share, and what this peer has of it, until that is published. */
+	const began = new Set<Stamp>();
+	const ownItems = new Set<unknown>();
+	const publishOwnItems = (): void => {
+		if (began.size) writeOwnItems(shared, keys, workbook, began);
+		began.clear();
+		ownItems.clear();
+	};
 	const write = (scope: WriteScope, origin: symbol, results = !inView()): void => {
 		// A sorted view moves cells, so its ranges do not name the rows of the shared worksheet.
 		const moved =
@@ -136,11 +151,13 @@ export function bindWorkbookSession(
 				? { kind: scope.kind, sheet: scope.sheet }
 				: scope;
 		withDefaultViews(workbook, () =>
-			doc.transact(() => writeWorkbook(shared, keys, workbook, moved, results), origin),
+			doc.transact(() => {
+				publishOwnItems();
+				writeWorkbook(shared, keys, workbook, moved, results);
+			}, origin),
 		);
 		undoManager.stopCapturing();
-		sharesViews = true;
-		unsentViews.clear();
+		stamps = new Set(STAMPS);
 	};
 	const publishCalculation = (): void => {
 		unsentCalculation = inView();
@@ -198,11 +215,14 @@ export function bindWorkbookSession(
 		const pending = all ? emptyDirty(true) : dirty;
 		dirty = emptyDirty();
 		const leftOut: LeftOutValue[] = [];
-		const shares = shared.meta.get('views') === 1;
-		if (settled && shares && !sharesViews)
-			for (const sheet of workbook.sheets)
-				for (const view of sheet.namedSheetViews ?? []) unsentViews.add(view.id);
-		sharesViews = shares;
+		const now = STAMPS.filter((stamp) => shares(shared, stamp));
+		if (settled)
+			for (const stamp of now)
+				if (!stamps.has(stamp)) {
+					began.add(stamp);
+					holdOwnItems(workbook, stamp, ownItems);
+				}
+		stamps = new Set(now);
 		try {
 			edit.applyExternal(() => {
 				const change = applyShared(
@@ -212,7 +232,7 @@ export function bindWorkbookSession(
 					pending,
 					undefined,
 					(value) => leftOut.push(value),
-					unsentViews,
+					ownItems,
 				);
 				redrawn = redraw(change, before, transaction);
 				const whole = redrawn ? redrawn.change : change;
@@ -224,13 +244,10 @@ export function bindWorkbookSession(
 		}
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
-		if (!unsentViews.size) return;
-		if (!host.canWrite()) {
-			unsent = true;
-			return;
-		}
-		unsentViews.clear();
-		doc.transact(() => writeSharedViews(shared, keys, workbook), XLSX_SYNC_ORIGIN);
+		if (!began.size) return;
+		if (host.canWrite())
+			withDefaultViews(workbook, () => doc.transact(publishOwnItems, XLSX_SYNC_ORIGIN));
+		else unsent = true;
 	};
 
 	/** Only removals are sent (see `edit/pivot-redraw.ts`); a peer that may not write sends none. */

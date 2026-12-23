@@ -16,7 +16,15 @@ import type { Dirty } from './dirty';
 import { PrefixStore } from './keyed';
 import { applyColumns, applyMerges, applyRows } from './lines';
 import { readNames } from './names';
-import { LIST_PARTS, type SharedWorkbook, childMap, isRecord, jsonEqual } from './schema';
+import {
+	type ListPart,
+	type SharedWorkbook,
+	childMap,
+	isRecord,
+	jsonEqual,
+	shares,
+	stampOf,
+} from './schema';
 import { applySheetParts } from './sheet-parts';
 import { applySettings } from './settings';
 import { applyBook } from './book';
@@ -25,26 +33,6 @@ import { applyViews } from './view-spec';
 import { partHost, slicerHost } from './write';
 import type { LeftOutValue } from '../../collab/refusal';
 
-/** Whether the room's writers share the object-list parts (see write.ts). */
-const sharesParts = (shared: SharedWorkbook): boolean => shared.meta.get('parts') === 1;
-/** Whether they share ink too: until then each peer keeps its own (an older build's room). */
-const sharesInk = (shared: SharedWorkbook): boolean => shared.meta.get('ink') === 1;
-/** Whether they share sheet and workbook settings and floating pictures (settings.ts, book.ts). */
-const sharesSettings = (shared: SharedWorkbook): boolean => shared.meta.get('settings') === 1;
-/**
- * Rooms whose writers share PivotTables, and pictures, are stamped too, so an older room never
- * clears them.
- */
-function listedParts(
-	shared: SharedWorkbook,
-	parts: ReadonlySet<string> | undefined,
-): ReadonlySet<string> | undefined {
-	const skip = new Set<string>();
-	if (shared.meta.get('pivots') !== 1) skip.add('pivots');
-	if (!sharesSettings(shared)) skip.add('pictures');
-	if (!skip.size) return parts;
-	return new Set([...(parts ?? LIST_PARTS)].filter((part) => !skip.has(part)));
-}
 import { type SheetEntry, type SheetKeys, sheetEntries } from './sheets';
 import { StyleBridge } from './styles';
 
@@ -61,8 +49,8 @@ export function applyShared(
 	dirty: Dirty,
 	label = 'Remote change',
 	refuse?: (value: LeftOutValue) => void,
-	/** Ids of local views the room has not been told of (see `bind.ts`). */
-	keepViews?: ReadonlySet<string>,
+	/** What this peer has of its own that the room was not told of yet (see `own-items.ts`). */
+	unsent?: Set<unknown>,
 ): ExternalChange | undefined {
 	const defaultKey = shared.meta.get('defaultStyle');
 	const styles = new StyleBridge(workbook, shared.styles, String(defaultKey ?? ''), false);
@@ -115,33 +103,32 @@ export function applyShared(
 		const props = childMap(map, 'props');
 		if (
 			props &&
-			sharesSettings(shared) &&
+			shares(shared, 'settings') &&
 			(full || part.settings) &&
-			applySettings(props, sheet, (field) => refuse?.({ part: 'settings', field }))
+			applySettings(
+				props,
+				sheet,
+				(field) => refuse?.({ part: 'settings', field }),
+				unsent?.has(sheet),
+			)
 		) {
 			// A filter, frozen panes or page setup change the layout views draw.
 			structural = true;
 			sheetsTouched.add(index);
 		}
-		if (sharesParts(shared) && (full || part.parts.has('pivots'))) reports = true;
-		if (
-			sharesParts(shared) &&
-			applySheetParts(
-				sheet,
-				partHost(shared, keys, key, pictures, refuse),
-				listedParts(shared, full ? undefined : part.parts),
-				{ ink: sharesInk(shared) },
-			)
-		)
-			sheetsTouched.add(index);
+		const wants = (name: ListPart): boolean =>
+			shares(shared, stampOf(name)) && (full || part.parts.has(name));
+		if (wants('pivots')) reports = true;
+		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
+		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);
 		// A view names tables and the AutoFilter, so it is matched to them again when they change.
 		if (
 			(full || part.settings || part.parts.has('views') || part.parts.has('tables')) &&
 			applyViews(
 				sheet,
-				shared.meta.get('views') === 1 ? new PrefixStore(shared.parts.views, key) : undefined,
+				shares(shared, 'views') ? new PrefixStore(shared.parts.views, key) : undefined,
 				keys.ids(key, 'tables'),
-				keepViews,
+				unsent,
 				(field) => refuse?.({ part: 'views', field }),
 			)
 		)
@@ -201,7 +188,7 @@ export function applyShared(
 		} else for (const address of part.cells) put(address);
 	}
 	const slicers =
-		shared.meta.get('slicers') === 1 &&
+		shares(shared, 'slicers') &&
 		(dirty.all ||
 			dirty.list ||
 			[...dirty.sheets.values()].some(
@@ -210,7 +197,7 @@ export function applyShared(
 			));
 	if (slicers) {
 		const sheetKeys = workbook.sheets.map((sheet) => keys.find(sheet, entries));
-		for (const index of applySlicers(workbook, slicerHost(shared, keys, sheetKeys, refuse)))
+		for (const index of applySlicers(workbook, slicerHost(shared, keys, sheetKeys, refuse), unsent))
 			sheetsTouched.add(index);
 	}
 	if (reports || slicers) followSharedReports(workbook);
@@ -223,8 +210,13 @@ export function applyShared(
 	}
 	const bookChanged =
 		(dirty.all || dirty.book) &&
-		sharesSettings(shared) &&
-		applyBook(shared.book, workbook, (field) => refuse?.({ part: 'book', field }));
+		shares(shared, 'settings') &&
+		applyBook(
+			shared.book,
+			workbook,
+			(field) => refuse?.({ part: 'book', field }),
+			unsent?.has(workbook),
+		);
 	if (!structural && !sheetsTouched.size && !namesChanged && !bookChanged) return undefined;
 	const change: ExternalChange = {
 		label,

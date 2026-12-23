@@ -2,12 +2,19 @@
 // tables, charts, ink, PivotTables, pictures) between the model and their shared maps. See
 // part-specs.ts and picture-spec.ts for the mapping.
 import { formatAddress } from '../address';
-import type { Comment, DrawingObject, ImageObject, InkObject, Worksheet } from '../model';
+import type {
+	ChartObject,
+	Comment,
+	DrawingObject,
+	ImageObject,
+	InkObject,
+	Worksheet,
+} from '../model';
 import {
 	type PartIds,
 	type PartSpec,
 	type PrefixStore,
-	type WrittenCells,
+	type WriteOptions,
 	readKeyed,
 	writeKeyed,
 } from './keyed';
@@ -27,17 +34,20 @@ import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec
 import type { ListPart } from './schema';
 import { writeViews } from './view-spec';
 
-/** What the sheet's keyed parts need from the binding: item identity and key minting. */
-export interface PartHost {
+/** What the sheet's keyed parts need from the binding: item identity and how to write. */
+export interface PartHost extends WriteOptions {
 	store: (part: ListPart) => PrefixStore;
 	ids: (part: ListPart) => PartIds;
-	mint: () => string;
-	cells?: WrittenCells;
 	/** The workbook's picture bytes by content hash (floating pictures). */
 	media: PictureMedia;
 	/** Told about each value a peer wrote that reading left out. */
 	refuse?: (part: ListPart, field: string) => void;
+	/** Items of this peer that the room was not told of yet: reading leaves them. */
+	unsent?: ReadonlySet<unknown>;
 }
+
+/** Whether to write or read a list. */
+type Wants = (part: ListPart) => boolean;
 
 type Reply = NonNullable<Comment['replies']>[number];
 
@@ -58,59 +68,63 @@ const inksOf = (sheet: Worksheet): InkObject[] =>
 const picturesOf = (sheet: Worksheet, media: PictureMedia): ImageObject[] =>
 	sheet.drawings.filter((d): d is ImageObject => d.kind === 'image' && pictureShareable(media, d));
 
-/**
- * Writes the object lists of `sheet`; `charts` (charts, ink, PivotTables, pictures) is skipped for
- * cell-range edits, which cannot touch any of them.
- */
-export function writeSheetParts(
-	sheet: Worksheet,
-	host: PartHost,
-	options: { charts: boolean },
-): void {
-	const put = <T extends object>(part: ListPart, items: readonly T[], spec: PartSpec<T>): void =>
-		writeKeyed(host.store(part), items, host.ids(part), spec, host.mint, undefined, host.cells);
-	put('comments', sheet.comments, commentSpec);
-	put('replies', allReplies(sheet.comments), replySpec(repliesOwners(sheet.comments), new Map()));
-	put('cf', sheet.conditionalFormats, conditionalSpec);
-	put('dv', sheet.dataValidations, validationSpec);
-	put('links', sheet.hyperlinks, linkSpec);
-	put('tables', sheet.tables, tableSpec);
-	writeViews(sheet, host.store('views'), host.ids('tables'), host.mint);
-	if (options.charts)
-		put(
-			'charts',
-			sheet.drawings.filter(
-				(d): d is Extract<DrawingObject, { kind: 'chart' }> => d.kind === 'chart',
-			),
-			chartSpec,
-		);
-	if (options.charts) put('ink', inksOf(sheet), inkSpec);
-	if (options.charts) put('pivots', sheet.pivotTables ?? [], pivotSpec);
-	if (options.charts) put('pictures', picturesOf(sheet, host.media), pictureSpec(host.media));
+const chartsOf = (sheet: Worksheet): ChartObject[] =>
+	sheet.drawings.filter((d): d is ChartObject => d.kind === 'chart');
+
+/** Writes the object lists of `sheet` that `wants` names. */
+export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants): void {
+	const put = <T extends object>(
+		part: ListPart,
+		items: () => readonly T[],
+		spec: PartSpec<T>,
+	): void => {
+		if (wants(part)) writeKeyed(host.store(part), items(), host.ids(part), spec, host);
+	};
+	put('comments', () => sheet.comments, commentSpec);
+	put(
+		'replies',
+		() => allReplies(sheet.comments),
+		replySpec(repliesOwners(sheet.comments), new Map()),
+	);
+	put('cf', () => sheet.conditionalFormats, conditionalSpec);
+	put('dv', () => sheet.dataValidations, validationSpec);
+	put('links', () => sheet.hyperlinks, linkSpec);
+	put('tables', () => sheet.tables, tableSpec);
+	if (wants('views')) writeViews(sheet, host.store('views'), host.ids('tables'), host);
+	put('charts', () => chartsOf(sheet), chartSpec);
+	put('ink', () => inksOf(sheet), inkSpec);
+	put('pivots', () => sheet.pivotTables ?? [], pivotSpec);
+	put('pictures', () => picturesOf(sheet, host.media), pictureSpec(host.media));
 }
 
 /**
- * Reads the object lists named in `parts` (all when undefined) into `sheet`, in place.  Returns whether
- * anything in the sheet changed. Ink is read only from a room whose writers share it (`ink`).
+ * Reads the object lists that `wants` names into `sheet`, in place. Returns whether anything in the
+ * sheet changed.
  */
-export function applySheetParts(
-	sheet: Worksheet,
-	host: PartHost,
-	parts?: ReadonlySet<string>,
-	options: { ink: boolean } = { ink: true },
-): boolean {
-	const wants = (part: ListPart): PrefixStore | undefined =>
-		(part !== 'ink' || options.ink) && (!parts || parts.has(part)) ? host.store(part) : undefined;
+export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants): boolean {
 	let changed = false;
-	const refuse = (part: ListPart) => (field: string) => host.refuse?.(part, field);
+	const read = <T extends object>(
+		part: ListPart,
+		list: readonly T[],
+		spec: PartSpec<T>,
+	): T[] | undefined =>
+		wants(part)
+			? readKeyed(
+					host.store(part),
+					list,
+					host.ids(part),
+					spec,
+					(field) => host.refuse?.(part, field),
+					host.unsent,
+				)
+			: undefined;
 	const swap = <T extends object>(
 		part: ListPart,
 		list: T[],
 		spec: PartSpec<T>,
 		rebuild: (next: T[]) => void,
 	): void => {
-		const shared = wants(part);
-		const next = shared && readKeyed(shared, list, host.ids(part), spec, refuse(part));
+		const next = read(part, list, spec);
 		if (!next) return;
 		rebuild(next);
 		changed = true;
@@ -120,32 +134,13 @@ export function applySheetParts(
 		(next: T[]) =>
 			void list.splice(0, list.length, ...next);
 
-	const commentsShared = wants('comments');
-	const repliesShared = wants('replies');
-	if (commentsShared || repliesShared) {
+	if (wants('comments') || wants('replies')) {
 		const owners = repliesOwners(sheet.comments);
 		const local = allReplies(sheet.comments);
-		let commentsNext: Comment[] | undefined;
-		if (commentsShared) {
-			commentsNext = readKeyed(
-				commentsShared,
-				sheet.comments,
-				host.ids('comments'),
-				commentSpec,
-				refuse('comments'),
-			);
-			if (commentsNext) sheet.comments.splice(0, sheet.comments.length, ...commentsNext);
-		}
+		const commentsNext = read('comments', sheet.comments, commentSpec);
+		if (commentsNext) sheet.comments.splice(0, sheet.comments.length, ...commentsNext);
 		const decoded = new Map<object, string>();
-		const repliesNext = repliesShared
-			? readKeyed(
-					repliesShared,
-					local,
-					host.ids('replies'),
-					replySpec(owners, decoded),
-					refuse('replies'),
-				)
-			: undefined;
+		const repliesNext = read('replies', local, replySpec(owners, decoded));
 		if (commentsNext || repliesNext) {
 			const grouped = new Map<string, Reply[]>();
 			for (const reply of repliesNext ?? local) {
@@ -193,9 +188,7 @@ export function applySheetParts(
 			while (k < next.length) merged.push(next[k++] as DrawingObject);
 			sheet.drawings.splice(0, sheet.drawings.length, ...merged);
 		};
-	const charts = sheet.drawings.filter(
-		(d): d is Extract<DrawingObject, { kind: 'chart' }> => d.kind === 'chart',
-	);
+	const charts = chartsOf(sheet);
 	swap('charts', charts, chartSpec, slots(charts));
 	const inks = inksOf(sheet);
 	swap('ink', inks, inkSpec, slots(inks));

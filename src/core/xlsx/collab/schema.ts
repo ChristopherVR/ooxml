@@ -13,7 +13,8 @@
 //   `meta.parts = 1` stamps rooms whose writers share the lists; `meta.ink = 1` those that also
 //   share ink (written by a later build), so ink of an older room's peers is never dropped;
 //   `meta.settings = 1` those that share sheet and workbook settings and floating pictures;
-//   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines.
+//   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines
+//   (see `STAMPS`).
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
 // Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
 // settings.ts), `cells` (`A1` ->
@@ -56,6 +57,26 @@ export const LIST_PARTS = [
 ] as const;
 export type ListPart = (typeof LIST_PARTS)[number];
 export type SheetPart = (typeof SHEET_PARTS)[number];
+
+/**
+ * What each later build added to a room, by the stamp of `xlsx:meta` its writers set. A room without
+ * a stamp leaves what each peer has of it alone, and a peer that sees one appear publishes what it
+ * has of its own (see `bind.ts`): the room says nothing about those items yet.
+ */
+export const STAMPS = ['parts', 'ink', 'pivots', 'settings', 'views', 'slicers'] as const;
+export type Stamp = (typeof STAMPS)[number];
+
+/** Whether the room's writers share what `stamp` stands for. */
+export const shares = (shared: SharedWorkbook, stamp: Stamp): boolean =>
+	shared.meta.get(stamp) === 1;
+
+/** The lists of `LIST_PARTS` that came with a stamp of their own; the others came with `parts`. */
+export const stampOf = (part: ListPart): Stamp =>
+	part === 'pictures'
+		? 'settings'
+		: part === 'ink' || part === 'pivots' || part === 'views' || part === 'slicers'
+			? part
+			: 'parts';
 
 export interface SharedWorkbook {
 	meta: Y.Map<unknown>;

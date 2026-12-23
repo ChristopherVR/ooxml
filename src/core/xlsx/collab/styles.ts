@@ -9,7 +9,7 @@ import { internStyle, styleKey } from '../styles';
 import { isRecord } from './schema';
 
 /** cyrb53: a fast 53-bit string hash, ample for the few hundred formats a workbook holds. */
-function hash53(text: string): number {
+export function hash53(text: string): number {
 	let h1 = 0xdeadbeef;
 	let h2 = 0x41c6ce57;
 	for (let i = 0; i < text.length; i++) {

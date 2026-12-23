@@ -22,7 +22,7 @@ import { nextFrameId, slicerFrameXml } from '../slicer/frame';
 import { isDay } from '../slicer/follow';
 import { slicerPivotTargets } from '../slicer/targets';
 import { boundsOfSpan, timelineSpan } from '../slicer/timeline-bounds';
-import { type PartIds, type PrefixStore, writeKeyed } from './keyed';
+import { type PartIds, type PrefixStore, type WriteOptions, writeKeyed } from './keyed';
 import { isText } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
 import { clone, every, isBool, isInt, isNum, optional } from './setting-checks';
@@ -32,12 +32,11 @@ const MAX_FRAMES = 4096;
 const MAX_REPORTS = 1024;
 
 /** What the slicers need from the binding, for the sheet at an index of the workbook. */
-export interface SlicerHost {
+export interface SlicerHost extends WriteOptions {
 	/** The key of each sheet of the workbook; undefined for one the room does not have. */
 	sheetKeys: readonly (string | undefined)[];
 	store: (sheetKey: string) => PrefixStore;
 	ids: (sheetKey: string, part: 'slicers' | 'tables' | 'pivots') => PartIds;
-	mint: () => string;
 	refuse?: (field: string) => void;
 }
 
@@ -247,7 +246,7 @@ export function writeSlicers(workbook: Workbook, host: SlicerHost): void {
 				decode: () => undefined,
 				natural: (raw) => (isSharedFrame(raw) ? `${raw.kind}:${raw.name}` : undefined),
 			},
-			host.mint,
+			host,
 		);
 	});
 }
@@ -300,7 +299,8 @@ function sourceOf(
 
 interface Item {
 	sheet: number;
-	key: string;
+	/** The key of the entry; none for one of this peer that the room was not told of yet. */
+	key?: string;
 	raw: SharedFrame;
 	source: Source;
 	/** The frame drawn here for this entry, if any. */
@@ -309,9 +309,20 @@ interface Item {
 	cache: Cache;
 }
 
-/** The entries of the room whose source is in the workbook, in the same order for every peer. */
-function readRoom(workbook: Workbook, host: SlicerHost): Item[] {
+/** Whether two caches filter by the same field of the same table or a common PivotTable. */
+const sameCache = (a: SharedCache, b: SharedCache): boolean =>
+	a.field === b.field &&
+	(a.table === undefined
+		? !!a.pivots?.some((ref) => b.pivots?.includes(ref))
+		: a.table === b.table);
+
+/**
+ * The entries of the room whose source is in the workbook, in the same order for every peer, and
+ * then the slicers of this peer in `unsent`, which get another name where the room has theirs.
+ */
+function readRoom(workbook: Workbook, host: SlicerHost, unsent?: ReadonlySet<unknown>): Item[] {
 	const items: Item[] = [];
+	const own: Item[] = [];
 	workbook.sheets.forEach((sheet, index) => {
 		const sheetKey = host.sheetKeys[index];
 		if (sheetKey === undefined || sheet.carriedSheet) return;
@@ -335,12 +346,24 @@ function readRoom(workbook: Workbook, host: SlicerHost): Item[] {
 			if (!source) continue;
 			const local =
 				known.get(key) ??
-				claim(frames.find((f) => !claimed.has(f) && f.kind === raw.kind && f.name === raw.name));
+				claim(
+					frames.find((f) => {
+						if (claimed.has(f) || f.kind !== raw.kind || f.name !== raw.name) return false;
+						const mine = unsent?.has(f) && encodeFrame(workbook, f, host);
+						return !mine || sameCache(mine.cache, raw.cache);
+					}),
+				);
 			const item = { sheet: index, key, raw, source, name: raw.name };
 			items.push({ ...item, ...(local && { local }) } as Item);
 		}
+		for (const local of frames) {
+			if (claimed.has(local) || !unsent?.has(local)) continue;
+			const raw = encodeFrame(workbook, local, host);
+			const source = raw && sourceOf(workbook, raw, host);
+			if (source) own.push({ sheet: index, raw, source, local, name: raw.name } as Item);
+		}
 	});
-	return items;
+	return [...items, ...own];
 }
 
 /** The same source, for two entries that name one cache. */
@@ -507,12 +530,17 @@ function decodeFrame(
 
 /**
  * Reads the slicers and timelines of the room into the workbook. Ones the room cannot carry (their
- * PivotTable is not shared) and the placeholders of a file stay. Returns the sheets that changed.
+ * PivotTable is not shared), the placeholders of a file and those in `unsent` stay. Returns the
+ * sheets that changed.
  */
-export function applySlicers(workbook: Workbook, host: SlicerHost): Set<number> {
+export function applySlicers(
+	workbook: Workbook,
+	host: SlicerHost,
+	unsent?: Set<unknown>,
+): Set<number> {
 	const before = workbook.slicers;
 	const items: Item[] = [];
-	const room = readRoom(workbook, host);
+	const room = readRoom(workbook, host, unsent);
 	const cacheNames = uniqueNames(room);
 	const caches = new Map<string, Cache>();
 	for (const item of room) {
@@ -535,11 +563,13 @@ export function applySlicers(workbook: Workbook, host: SlicerHost): Set<number> 
 		const replaced = new Map(
 			here.flatMap((item) => (item.local ? [[item.local as object, item] as const] : [])),
 		);
-		const ids: [SlicerFrameObject, string][] = [];
+		const placed: { frame: SlicerFrameObject; key: string | undefined }[] = [];
 		const place = (item: Item): SlicerFrameObject => {
-			const frame = decodeFrame(item, [...sheet.drawings, ...ids.map(([other]) => other)]);
+			const { key } = item;
+			const frame = decodeFrame(item, [...sheet.drawings, ...placed.map((other) => other.frame)]);
 			if (frame !== item.local) touched.add(index);
-			ids.push([frame, item.key]);
+			if (key === undefined) unsent?.add(frame);
+			placed.push({ frame, key });
 			return frame;
 		};
 		const next = sheet.drawings.flatMap((drawing): DrawingObject[] => {
@@ -551,8 +581,9 @@ export function applySlicers(workbook: Workbook, host: SlicerHost): Set<number> 
 			const stays =
 				!model ||
 				(!names.has(`${drawing.kind}:${drawing.name}`) &&
-					hasSource(workbook, model.cache) &&
-					(sheetKey === undefined || !encodeFrame(workbook, drawing, host)));
+					(unsent?.has(drawing) ||
+						(hasSource(workbook, model.cache) &&
+							(sheetKey === undefined || !encodeFrame(workbook, drawing, host)))));
 			if (stays) return [drawing];
 			own.delete(model.view);
 			touched.add(index);
@@ -563,7 +594,7 @@ export function applySlicers(workbook: Workbook, host: SlicerHost): Set<number> 
 		if (sheetKey === undefined) return;
 		const known = host.ids(sheetKey, 'slicers');
 		known.byKey.clear();
-		for (const [frame, key] of ids) known.set(frame, key);
+		for (const { frame, key } of placed) if (key !== undefined) known.set(frame, key);
 	});
 
 	const book: SlicerBook = {

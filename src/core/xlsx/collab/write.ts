@@ -20,14 +20,19 @@ import { writeLines } from './lines';
 import { writeNames } from './names';
 import {
 	LIST_PARTS,
+	type ListPart,
 	SCHEMA_VERSION,
+	STAMPS,
 	type SharedWorkbook,
+	type Stamp,
 	childMap,
 	isRecord,
 	jsonEqual,
 	newSheetMap,
 	setIfChanged,
 	sheetPart,
+	shares,
+	stampOf,
 } from './schema';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PrefixStore } from './keyed';
@@ -36,7 +41,6 @@ import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
-import { writeViews } from './view-spec';
 import { writeBook } from './book';
 import { StyleBridge, sharedStyleKey } from './styles';
 
@@ -130,20 +134,32 @@ export function deleteSharedCells(
 	}
 }
 
-/** Writes only the named sheet views, for a room that began to share them. */
-export function writeSharedViews(
+/** Adds what this peer has of its own to the lists and settings a room only now shares. */
+export function writeOwnItems(
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	workbook: Workbook,
+	stamps: ReadonlySet<Stamp>,
 ): void {
 	const entries = sheetEntries(shared.sheets);
-	for (const sheet of workbook.sheets) {
+	const pictures = new PictureBridge(workbook, shared.media, true);
+	const settings = stamps.has('settings');
+	const known = workbook.sheets.map((sheet) => {
 		const key = keys.find(sheet, entries);
-		if (key === undefined || !shared.sheets.has(key)) continue;
-		const store = new PrefixStore(shared.parts.views, key);
-		writeViews(sheet, store, keys.ids(key, 'tables'), () => keys.mint());
-	}
+		const map = key === undefined ? undefined : childMap(shared.sheets, key);
+		if (key === undefined || !map) return undefined;
+		if (settings) writeSettings(sheetPart(map, 'props'), sheet, true);
+		const host = { ...partHost(shared, keys, key, pictures), own: true };
+		writeSheetParts(sheet, host, (part) => stamps.has(stampOf(part)));
+		return key;
+	});
+	if (settings) writeBook(shared.book, workbook, true);
+	if (stamps.has('slicers'))
+		writeSlicers(workbook, { ...slicerHost(shared, keys, known), own: true });
 }
+
+/** A cell-range edit (typing, paste, format) cannot change these. */
+const DRAWN: ReadonlySet<ListPart> = new Set(['charts', 'ink', 'pivots', 'pictures']);
 
 /** Positions a range covers are probed one by one up to this size; larger ranges scan. */
 const PROBE_LIMIT = 4096;
@@ -162,18 +178,10 @@ export function writeWorkbook(
 ): void {
 	const { meta, sheets } = shared;
 	setIfChanged(meta, 'v', SCHEMA_VERSION);
-	// Stamps rooms whose peers share the object-list parts; older rooms are left alone on read.
-	setIfChanged(meta, 'parts', 1);
-	// And ink, which a build before it kept local: its peers' rooms leave a joiner's ink alone.
-	setIfChanged(meta, 'ink', 1);
-	// PivotTables joined the lists later: their own stamp keeps older rooms' PivotTables local.
-	setIfChanged(meta, 'pivots', 1);
-	// Sheet and workbook settings and floating pictures, which a build before them kept local.
-	setIfChanged(meta, 'settings', 1);
-	// And named sheet views, so a room without them leaves each peer's own list alone.
-	setIfChanged(meta, 'views', 1);
-	// And slicers and timelines. The write that says so carries them, whatever else it covers.
-	const beganSlicers = setIfChanged(meta, 'slicers', 1);
+	// The write that says what the room shares from now on carries all of it, whatever it covers.
+	const began = new Set(STAMPS.filter((stamp) => !shares(shared, stamp)));
+	for (const stamp of began) meta.set(stamp, 1);
+	if (began.size && sheets.size) writeOwnItems(shared, keys, workbook, began);
 	writeBook(shared.book, workbook);
 	let defaultKey = meta.get('defaultStyle');
 	if (typeof defaultKey !== 'string') {
@@ -231,19 +239,18 @@ export function writeWorkbook(
 			results,
 			ranges ? [] : releasedAreas(shared, keys, key, sheet),
 		);
-		// A cell-range edit (typing, paste, format) cannot change drawings: skip charts and ink.
 		writeSheetParts(
 			sheet,
 			{
 				...partHost(shared, keys, key, pictures),
 				cells: { written, filled: (range) => filledCells(sheet, range) },
 			},
-			{ charts: ranges === undefined },
+			(part) => !ranges || !DRAWN.has(part),
 		);
 	});
 	// A slicer can filter a PivotTable of a later sheet, so all of those have their keys by now.
 	const cellsOnly = !full && scope.kind === 'sheet' && scope.ranges !== undefined;
-	if (!cellsOnly || beganSlicers) writeSlicers(workbook, slicerHost(shared, keys, keyList));
+	if (!cellsOnly) writeSlicers(workbook, slicerHost(shared, keys, keyList));
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 }

@@ -7,6 +7,7 @@
 import * as Y from 'yjs';
 import type { CellRange } from '../address';
 import { isRecord, jsonEqual } from './schema';
+import { hash53 } from './styles';
 
 /** The writer's Yjs client, and its clock when the transaction began and now. */
 export interface WriteClocks {
@@ -175,18 +176,34 @@ function positions(keys: readonly (string | undefined)[], known: Map<string, num
 	return out;
 }
 
+export interface WriteOptions {
+	mint: () => string;
+	/** Keys of entries that are not deleted. */
+	keep?: ReadonlySet<string>;
+	/**
+	 * Adds what this peer had of its own to a list the room only now shares: no entry is taken for
+	 * another item or deleted, and two peers that opened the same file add its items once.
+	 */
+	own?: boolean;
+	cells?: WrittenCells;
+}
+
+/** Tables and PivotTables have a name of their own in a workbook; drawings often share one. */
+const ownKey = (encoded: unknown): string => {
+	const name = isRecord(encoded) && !('anchor' in encoded) ? nameOf(encoded) : undefined;
+	return `=${hash53(name?.toLowerCase() ?? JSON.stringify(encoded)).toString(36)}`;
+};
+
 /** Told about each value a peer wrote that reading left out: a field, or `entry` for a whole item. */
 export type RefuseValue = (field: string) => void;
 
-/** Writes `items` into `map` where they differ; keys of vanished items not in `keep` are deleted. */
+/** Writes `items` into `map` where they differ; keys of vanished items are deleted. */
 export function writeKeyed<T extends object>(
 	map: PrefixStore,
 	items: readonly T[],
 	ids: PartIds,
 	spec: PartSpec<T>,
-	mint: () => string,
-	keep?: ReadonlySet<string>,
-	cells?: WrittenCells,
+	{ mint, keep, own, cells }: WriteOptions,
 ): void {
 	const existing = new Map<string, unknown>();
 	const position = new Map<string, number>();
@@ -201,6 +218,9 @@ export function writeKeyed<T extends object>(
 	});
 	const keys: (string | undefined)[] = list.map(() => undefined);
 	const used = new Set<string>();
+	/** Two people's "Picture 1" are two pictures. */
+	const natural = (encoded: unknown): string | undefined =>
+		own && isRecord(encoded) && 'anchor' in encoded ? undefined : naturalOf(spec, encoded);
 	if (spec.fixedKey) {
 		list.forEach(({ encoded }, n) => {
 			const base = spec.fixedKey?.(encoded) ?? '';
@@ -222,7 +242,7 @@ export function writeKeyed<T extends object>(
 		for (const [key, d] of existing) {
 			if (used.has(key)) continue;
 			push(exact, JSON.stringify(d), key);
-			const nat = naturalOf(spec, d);
+			const nat = natural(d);
 			if (nat !== undefined) push(loose, nat, key);
 		}
 		const take = (index: Map<string, string[]>, at: string | undefined): string | undefined => {
@@ -237,9 +257,7 @@ export function writeKeyed<T extends object>(
 			list.forEach(({ encoded }, n) => {
 				if (keys[n] !== undefined) return;
 				const key =
-					pass === 'exact'
-						? take(exact, JSON.stringify(encoded))
-						: take(loose, naturalOf(spec, encoded));
+					pass === 'exact' ? take(exact, JSON.stringify(encoded)) : take(loose, natural(encoded));
 				if (key !== undefined) {
 					used.add(key);
 					keys[n] = key;
@@ -251,17 +269,25 @@ export function writeKeyed<T extends object>(
 		const spare = [...existing.keys()]
 			.filter((key) => !used.has(key))
 			.sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0) || (a < b ? -1 : 1));
-		if (unmatched.length > 0 && unmatched.length === spare.length)
+		if (!own && unmatched.length > 0 && unmatched.length === spare.length)
 			unmatched.forEach((n, k) => {
 				const key = spare[k];
 				if (key === undefined) return;
 				used.add(key);
 				keys[n] = key;
 			});
-		list.forEach((_entry, n) => {
+		const copies = new Map<string, number>();
+		const nextKey = (encoded: unknown): string => {
+			if (!own) return mint();
+			const base = ownKey(encoded);
+			const n = (copies.get(base) ?? 0) + 1;
+			copies.set(base, n);
+			return n > 1 ? `${base}.${n}` : base;
+		};
+		list.forEach(({ encoded }, n) => {
 			if (keys[n] !== undefined) return;
-			let key = mint();
-			while (map.has(key) || used.has(key)) key = mint();
+			let key = nextKey(encoded);
+			while (map.has(key) || used.has(key)) key = nextKey(encoded);
 			used.add(key);
 			keys[n] = key;
 		});
@@ -278,16 +304,21 @@ export function writeKeyed<T extends object>(
 			}) ?? encoded;
 		map.setIfChanged(key, { i: order[n] ?? n, d });
 	});
+	if (own) return;
 	for (const key of map.keys()) if (!used.has(key) && !keep?.has(key)) map.delete(key);
 }
 
-/** The items of `map` in order, reusing the objects of `local` that still match; undefined when unchanged. */
+/**
+ * The items of `map` in order, reusing the objects of `local` that still match; undefined when
+ * unchanged. Items the room says nothing about stay, last: those it cannot carry and those in `own`.
+ */
 export function readKeyed<T extends object>(
 	map: PrefixStore,
 	local: readonly T[],
 	ids: PartIds,
 	spec: PartSpec<T>,
 	refuse?: RefuseValue,
+	own?: ReadonlySet<unknown>,
 ): T[] | undefined {
 	const entries = [...map.entries()]
 		.filter((pair): pair is [string, Entry] => isEntry(pair[1]))
@@ -308,7 +339,8 @@ export function readKeyed<T extends object>(
 			const encoded = encode(item);
 			if (encoded === undefined) continue;
 			push(exact, JSON.stringify(encoded), item);
-			const nat = naturalOf(spec, encoded);
+			// As in `writeKeyed`.
+			const nat = own?.has(item) && 'anchor' in item ? undefined : naturalOf(spec, encoded);
 			if (nat !== undefined) push(loose, nat, item);
 		}
 	};
@@ -352,6 +384,8 @@ export function readKeyed<T extends object>(
 	}
 	ids.byKey.clear();
 	for (const [key, item] of keep) ids.set(item, key);
+	for (const item of local)
+		if (unclaimed.has(item) && (own?.has(item) || encode(item) === undefined)) next.push(item);
 	if (next.length === local.length && next.every((item, n) => item === local[n])) return undefined;
 	return next;
 }

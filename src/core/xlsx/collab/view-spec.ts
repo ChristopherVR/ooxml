@@ -14,7 +14,7 @@ import type {
 } from '../model';
 import { liveViewFilters } from '../view-regions';
 import { isViewColumns, isViewLevel } from './filter-checks';
-import { PartIds, type PrefixStore, writeKeyed } from './keyed';
+import { PartIds, type PrefixStore, type WriteOptions, writeKeyed } from './keyed';
 import { isRange, isText } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
 import { clone, isBool, isInt, isNum, optional, small } from './setting-checks';
@@ -158,7 +158,7 @@ export function writeViews(
 	sheet: Worksheet,
 	store: PrefixStore,
 	tables: PartIds,
-	mint: () => string,
+	options: WriteOptions,
 ): void {
 	if (locked(sheet)) return;
 	const { views, unread } = readRoom(store);
@@ -183,8 +183,7 @@ export function writeViews(
 			decode: () => undefined,
 			fixedKey: (encoded) => (encoded as NamedSheetView).id,
 		},
-		mint,
-		unread,
+		{ ...options, keep: unread },
 	);
 }
 
@@ -209,7 +208,7 @@ export function applyViews(
 	sheet: Worksheet,
 	store: PrefixStore | undefined,
 	tables: PartIds,
-	keep?: ReadonlySet<string>,
+	keep?: ReadonlySet<unknown>,
 	refuse?: (field: string) => void,
 ): boolean {
 	if (locked(sheet)) return false;
