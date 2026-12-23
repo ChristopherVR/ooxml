@@ -24,6 +24,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	CanvasSize,
+	CopyDeck,
 	HiddenSlideCue,
 	SlideSorterContextMenuCommandId,
 	SlideSorterContextMenuEntry,
@@ -87,6 +88,8 @@ export class SlideSorterOverlayComponent implements OnInit {
 	readonly slides = input.required<PptxSlide[]>();
 	readonly clipboardSourceSlides = input<readonly PptxSlide[]>();
 	readonly clipboardTemplates = input<Record<string, PptxElement[]>>({});
+	/** The open file: slides copied before another one opened are not pasted. */
+	readonly deck = input<CopyDeck | null>();
 
 	/** Natural (100 %) canvas dimensions, passed through to SlideCanvasComponent. */
 	readonly canvasSize = input.required<CanvasSize>();
@@ -139,6 +142,7 @@ export class SlideSorterOverlayComponent implements OnInit {
 			canCopy: () => this.canCopy(),
 			clipboardSourceSlides: () => this.clipboardSourceSlides(),
 			clipboardTemplates: () => this.clipboardTemplates(),
+			deck: () => this.deck(),
 			onOperation: (operation, indexes) => {
 				for (const index of indexes) {
 					if (operation === 'delete') {

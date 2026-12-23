@@ -7,7 +7,7 @@ import {
 	slideClipboardLabels,
 	slideSorterView,
 } from 'ooxml-ui/pptx';
-import type { SlideSorterState, SlidePasteRequest } from 'ooxml-ui/pptx';
+import type { CopyDeck, SlideSorterState, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
@@ -17,6 +17,8 @@ import { openSlideSorterContextMenu } from './slide-sorter-context-menu';
 export interface SlideSorterOptions {
 	slides: readonly PptxSlide[];
 	clipboardTemplates?: Record<string, PptxElement[]>;
+	/** The open file: slides copied before another one opened are not pasted. */
+	getDeck?(): CopyDeck | null;
 	current: number;
 	renderSlide?(slide: PptxSlide, scale: number): HTMLElement;
 	onSelect(index: number): void;
@@ -92,6 +94,7 @@ export function openSlideSorterOverlay(
 			canEdit: () => options.canEdit !== false,
 			canCopy: () => options.canCopy !== false,
 			clipboardTemplates: () => options.clipboardTemplates,
+			deck: () => options.getDeck?.(),
 			onOperation: (operation, indexes) => {
 				for (const index of indexes) {
 					if (operation === 'delete') {

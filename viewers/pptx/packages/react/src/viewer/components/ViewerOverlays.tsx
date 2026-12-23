@@ -1,4 +1,4 @@
-import type { SlidePasteRequest } from 'ooxml-ui/pptx';
+import type { CopyDeck, SlidePasteRequest } from 'ooxml-ui/pptx';
 import { isPanelVisible } from 'ooxml-ui/pptx';
 /**
  * ViewerOverlays: Shortcut, Accessibility, and Slide Sorter overlay panels.
@@ -53,6 +53,8 @@ export interface ViewerOverlaysProps {
 	onCopySystemSlides?: (indexes: number[]) => Promise<void>;
 	/** False when the host switched copying off (`capabilities.copy`). */
 	canCopy?: boolean | undefined;
+	/** The open file, for what the slide sorter copied. */
+	getDeck?: (() => CopyDeck | null) | undefined;
 	onPasteSystemSlides?: (insertAt: number) => Promise<void>;
 	onToggleHideSlides: (indexes: number[]) => void;
 	onCloseSorter: () => void;
@@ -100,6 +102,7 @@ export function ViewerOverlays({
 	onPasteSlides,
 	onCopySystemSlides,
 	canCopy,
+	getDeck,
 	onPasteSystemSlides,
 	onToggleHideSlides,
 	onCloseSorter,
@@ -144,6 +147,7 @@ export function ViewerOverlays({
 				<SlideSorterOverlay
 					slides={slides}
 					templateElementsBySlideId={templateElementsBySlideId}
+					getDeck={getDeck}
 					activeSlideIndex={activeSlideIndex}
 					canvasSize={canvasSize}
 					canEdit={canEdit}

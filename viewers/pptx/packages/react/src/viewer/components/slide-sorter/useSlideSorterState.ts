@@ -10,7 +10,7 @@
  * receives that event). A stable listener removes the race outright.
  */
 import { createSlideSorterController, slideSorterView } from 'ooxml-ui/pptx';
-import type { SlideSorterOperation, SlidePasteRequest } from 'ooxml-ui/pptx';
+import type { CopyDeck, SlideSorterOperation, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type React from 'react';
@@ -23,6 +23,7 @@ import type { SorterContextMenuState } from './types';
 interface UseSlideSorterStateParams {
 	slides: PptxSlide[];
 	templateElementsBySlideId?: Record<string, PptxElement[]>;
+	getDeck?: (() => CopyDeck | null) | undefined;
 	activeSlideIndex: number;
 	canEdit: boolean;
 	/** False when the host switched copying off: the sorter's Copy and Ctrl+C do nothing. */
@@ -50,6 +51,7 @@ export function useSlideSorterState(params: UseSlideSorterStateParams) {
 			canEdit: () => latest.current.canEdit,
 			canCopy: () => latest.current.canCopy !== false,
 			clipboardTemplates: () => latest.current.templateElementsBySlideId,
+			deck: () => latest.current.getDeck?.(),
 			onOperation: (operation: SlideSorterOperation, indexes) => {
 				const list = [...indexes];
 				const current = latest.current;

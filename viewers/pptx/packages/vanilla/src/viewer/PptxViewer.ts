@@ -796,6 +796,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		});
 		const parityWorkflowHost: ParityWorkflowHost = {
 			slidePackageClipboard: this.slidePackageClipboard,
+			getDeck: () => this.loading.getHandler(),
 			doc: this.doc,
 			t: this.t,
 			store: this.store,

@@ -1,10 +1,23 @@
-import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
+import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from './editor-state.svelte';
 
 const box = (id: string, text: string) =>
 	({ id, type: 'text', x: 0, y: 0, width: 10, height: 10, text }) as unknown as PptxElement;
+
+/** An open file that names the elements it takes over. */
+function file(name: string): PptxHandler {
+	const source = {};
+	return {
+		copySource: () => source,
+		ownsCopySource: (other: unknown) => other === source,
+		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
+			elements: elements.map((element) => ({ ...element, name })),
+			leftOut: ['part'],
+		})),
+	} as unknown as PptxHandler;
+}
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -24,4 +37,28 @@ describe('Svelte copy writes the system clipboard', () => {
 		expect(editor.clipboard).not.toBeNull();
 		await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('Alpha\nBeta'));
 	});
+});
+
+it('Svelte pastes a copy from another file as part of the open one, with a notice', async () => {
+	vi.stubGlobal('ClipboardItem', undefined);
+	vi.stubGlobal('navigator', {});
+	const [first, second] = [file('first'), file('second')];
+	let open = first;
+	const onNotice = vi.fn();
+	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => open, onNotice });
+	editor.setSlides([{ id: 's1', elements: [box('a', 'Alpha')] } as unknown as PptxSlide]);
+	editor.selection.set('a');
+	editor.clipboardOps.copySelected();
+	open = second;
+	const done = vi.fn();
+	editor.clipboardOps.pasteWithFormat('keep-source-formatting', done);
+	await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+	editor.clipboardOps.pasteClipboard();
+	expect(editor.slides[0].elements.map(({ name }) => name)).toEqual([
+		undefined,
+		'second',
+		'second',
+	]);
+	expect(second.adoptElements).toHaveBeenCalledOnce();
+	expect(onNotice).toHaveBeenCalledOnce();
 });

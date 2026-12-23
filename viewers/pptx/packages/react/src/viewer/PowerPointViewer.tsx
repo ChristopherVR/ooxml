@@ -1255,6 +1255,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			userName:
 				authorName ?? collaboration?.userName ?? (viewerOptions.general.userName || undefined),
 			handlerRef: actionSoundHandlerRef,
+			onNotice: compatToastsState.notify,
 			// Options > Proofing > AutoCorrect, applied to committed inline-edit text.
 			transformCommittedText: (text, previous) =>
 				applyAutoCorrectToEdit(text, previous, viewerOptions.proofing),
@@ -2237,6 +2238,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					onPasteSlides={editorOps.slideOps.handlePasteSlides}
 					onCopySystemSlides={(indexes) => slidePackageClipboardRef.current!.copy(indexes)}
 					canCopy={isCopyAllowed(customizationResolved)}
+					getDeck={() => handlerRef.current}
 					onPasteSystemSlides={(insertAt) => slidePackageClipboardRef.current!.paste(insertAt)}
 					onToggleHideSlides={editorOps.slideOps.handleToggleHideSlides}
 					onCloseSorter={() => state.setShowSlideSorter(false)}

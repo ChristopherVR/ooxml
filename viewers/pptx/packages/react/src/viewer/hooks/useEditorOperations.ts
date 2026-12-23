@@ -12,6 +12,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	ChangeCaseMode,
+	CompatibilityWarningToast,
 	ListConversionScope,
 	ResolvedKeyboardCustomization,
 } from 'ooxml-ui/pptx';
@@ -74,6 +75,8 @@ export interface UseEditorOperationsInput {
 	userName?: string;
 	/** Ref to the loaded PPTX handler; populated by the content-lifecycle hook. */
 	handlerRef?: React.RefObject<PptxHandler | null> | React.MutableRefObject<PptxHandler | null>;
+	/** Shows what a paste from another file could not bring along. */
+	onNotice?: (toast: CompatibilityWarningToast) => void;
 	/** AutoCorrect transform applied to committed inline text edits. */
 	transformCommittedText?: (text: string, previous?: string) => string;
 	/** Host keyboard customisation, forwarded to the Find shortcut. */
@@ -134,6 +137,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		presentation,
 		userName,
 		handlerRef,
+		onNotice,
 		transformCommittedText,
 		keyboard,
 		listConversionScope,
@@ -282,6 +286,17 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		canEdit,
 		handlerRef,
 		insertElement: insertHandlers.addElement,
+		insertElements: ({ elements, notice }) => {
+			ops.updateActiveElements((current) => [...current, ...elements]);
+			ops.applySelection(
+				elements[0]?.id ?? null,
+				elements.map(({ id }) => id),
+			);
+			history.markDirty();
+			if (notice) {
+				onNotice?.(notice);
+			}
+		},
 	});
 	const richTextPaste = useInlineRichTextPaste({
 		elementLookup: state.elementLookup,
@@ -329,6 +344,9 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	const pasteSpecial = usePasteSpecial({
 		clipboardPayload: state.clipboardPayload,
+		setClipboardPayload: state.setClipboardPayload,
+		handlerRef,
+		onNotice,
 		editTemplateMode: state.editTemplateMode,
 		ops,
 		markDirty: history.markDirty,
@@ -346,6 +364,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		canvasSize: state.stageSize,
 		clipboardPayload: state.clipboardPayload,
 		setClipboardPayload: state.setClipboardPayload,
+		handlerRef,
+		onNotice,
 		setSelectedElementIds: state.setSelectedElementIds,
 		setIsInspectorPaneOpen: state.setIsInspectorPaneOpen,
 		setSidebarPanelMode: state.setSidebarPanelMode,

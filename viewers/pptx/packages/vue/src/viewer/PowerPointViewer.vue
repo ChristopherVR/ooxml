@@ -1035,20 +1035,20 @@ const clipboard = useElementClipboard({
 	removeElement: (id) => ops.removeElement(id),
 	selectedElementIds,
 	rasterize: (_node, id) => rasterizePastedNode(id).catch(() => null),
+	getHandler: () => handler.value,
+	notify: (toast) => compatToasts.notify(toast),
 });
 
 // -- Paste Special (Ctrl+Alt+V) + the post-paste Paste Options toolbar ---
 const pasteSpecial = usePasteSpecial({
 	clipboard: clipboard.clipboard,
+	pasteClipboard: clipboard.pasteClipboard,
 	ops,
 	selectedElementIds,
 });
 /** An ordinary paste, plus recording the result for the Paste Options toolbar. */
 function pasteElementAndNoteForToolbar(): void {
-	const pasted = clipboard.pasteElement();
-	if (pasted) {
-		pasteSpecial.notePastedElement(pasted);
-	}
+	clipboard.pasteElement(pasteSpecial.notePastedElement);
 }
 
 // -- Presentation (slideshow) mode -------------------------------------
@@ -2448,6 +2448,12 @@ useCanvasImagePaste(viewerRootRef, {
 	},
 	insertElement: ops.addElement,
 	insertTextBox: ops.addElement,
+	insertElements: ({ elements, notice }) => {
+		ops.addElements(elements);
+		if (notice) {
+			compatToasts.notify(notice);
+		}
+	},
 });
 useInlineRichTextPaste(viewerRootRef, {
 	editingElement: () => inlineEdit.inlineEditingElement.value,
@@ -3294,6 +3300,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 			:presentation="presentation"
 			:merged-slides="mergedDisplaySlides"
 			:clipboard-templates="templateElementsBySlideId"
+			:get-deck="() => handler"
 			:slides="slides"
 			:canvas-size="canvasSize"
 			:media-data-urls="mediaDataUrls"

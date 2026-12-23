@@ -1,4 +1,4 @@
-import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
+import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createStore } from '../state/store';
@@ -14,6 +14,19 @@ function el(id: string, extra: Partial<PptxElement> = {}): PptxElement {
 
 function slide(elements: PptxElement[]): PptxSlide {
 	return { id: 's', rId: 'rId-s', slideNumber: 1, elements };
+}
+
+/** An open file that names the elements it takes over. */
+function file(name: string): PptxHandler {
+	const source = {};
+	return {
+		copySource: () => source,
+		ownsCopySource: (other: unknown) => other === source,
+		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
+			elements: elements.map((element) => ({ ...element, name })),
+			leftOut: ['part'],
+		})),
+	} as unknown as PptxHandler;
 }
 
 function harness(elements: PptxElement[]) {
@@ -133,7 +146,8 @@ describe('createClipboardActions pasteWithFormat', () => {
 		const styled = el('a', { shapeStyle: { fillColor: '#ff0000' } } as Partial<PptxElement>);
 		const { store, actions } = harness([styled]);
 		store.set({ clipboardPayload: { element: styled, isTemplate: false } });
-		const id = actions.pasteWithFormat('use-destination-theme');
+		actions.pasteWithFormat('use-destination-theme');
+		const id = store.get().selectedElementId;
 		expect(id).not.toBeNull();
 		const pasted = store.get().slides[0].elements.find((e) => e.id === id) as PptxElement & {
 			shapeStyle?: { fillColor?: string };
@@ -145,14 +159,18 @@ describe('createClipboardActions pasteWithFormat', () => {
 		const withText = el('a', { text: 'Hello' } as Partial<PptxElement>);
 		const { store, actions } = harness([withText]);
 		store.set({ clipboardPayload: { element: withText, isTemplate: false } });
-		const id = actions.pasteWithFormat('keep-text-only');
+		actions.pasteWithFormat('keep-text-only');
+		const id = store.get().selectedElementId;
 		const pasted = store.get().slides[0].elements.find((e) => e.id === id);
 		expect(pasted).toMatchObject({ type: 'text', text: 'Hello' });
 	});
 
-	it('returns null with an empty clipboard', () => {
-		const { actions } = harness([el('a')]);
-		expect(actions.pasteWithFormat('picture')).toBeNull();
+	it('inserts nothing with an empty clipboard', () => {
+		const { store, actions } = harness([el('a')]);
+		const done = vi.fn();
+		actions.pasteWithFormat('picture', done);
+		expect(done).not.toHaveBeenCalled();
+		expect(store.get().slides[0].elements).toHaveLength(1);
 	});
 });
 
@@ -164,7 +182,8 @@ describe('createClipboardActions reformatPasted / replaceElement', () => {
 		} as Partial<PptxElement>);
 		const { store, actions } = harness([styled]);
 		store.set({ clipboardPayload: { element: styled, isTemplate: false } });
-		const id = actions.pasteWithFormat('keep-source-formatting') as string;
+		actions.pasteWithFormat('keep-source-formatting');
+		const id = store.get().selectedElementId as string;
 		const sourceClone = store.get().pasteOptionsToolbar?.[0]?.sourceClone as PptxElement;
 
 		actions.reformatPasted(id, sourceClone, 'keep-text-only');
@@ -184,4 +203,43 @@ describe('createClipboardActions reformatPasted / replaceElement', () => {
 		actions.reformatPasted('a', el('a'), 'picture');
 		expect(store.get().slides[0].elements).toBe(before);
 	});
+});
+
+it('pastes a copy from another file as part of the open one, with a notice', async () => {
+	vi.stubGlobal('ClipboardItem', undefined);
+	vi.stubGlobal('navigator', {});
+	try {
+		const shape = el('a');
+		const { store } = harness([shape]);
+		const [first, second] = [file('first'), file('second')];
+		let open = first;
+		const ops = {
+			selectedElement: () => shape,
+			pushHistory: vi.fn(),
+			commitChange: vi.fn(),
+		} as unknown as EditorOps;
+		const actions = createClipboardActions({ store, ops, getHandler: () => open });
+		actions.copy();
+		open = second;
+		const done = vi.fn();
+		actions.pasteWithFormat('keep-source-formatting', done);
+		await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+		actions.paste();
+		expect(store.get().slides[0].elements.map(({ name }) => name)).toEqual([
+			undefined,
+			'second',
+			'second',
+		]);
+		expect(second.adoptElements).toHaveBeenCalledOnce();
+		expect(store.get().compatToasts).toMatchObject([{ id: 'paste-left-out' }]);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('adds elements copied in another window in one step and selects them', () => {
+	const { store, actions } = harness([el('a')]);
+	actions.insertPasted({ elements: [el('b'), el('c')] });
+	expect(store.get().slides[0].elements.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+	expect(store.get().selectedElementIds).toEqual(['b', 'c']);
 });

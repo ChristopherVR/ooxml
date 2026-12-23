@@ -243,7 +243,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		},
 		...createTextActions(store, applyToSelected, deps.getListConversionScope),
 		...createArrangeActions({ store, ops, applyToSelected }),
-		...createClipboardActions({ store, ops }),
+		...createClipboardActions({ store, ops, getHandler: deps.getHandler }),
 		...createSlideActions({ store, ops, getHandler: deps.getHandler }),
 		...createSlideBackgroundActions({ store, ops }),
 		...createTransitionActions({ store, ops }),

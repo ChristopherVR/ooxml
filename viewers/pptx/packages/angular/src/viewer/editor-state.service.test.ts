@@ -1,12 +1,13 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import type { DeckStyleHandler } from 'ooxml-ui/pptx';
 import { buildInlineTextCommitPatch, createDeckStyleHost, SLIDE_TEMPLATES } from 'ooxml-ui/pptx';
-import type { ChartPptxElement, PptxElement, PptxSlide } from 'pptx-viewer-core';
+import type { ChartPptxElement, PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { createChartElement } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CollaborationService } from './collaboration.service';
 import { EditorStateService } from './editor-state.service';
+import { LoadContentService } from './load-content.service';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 import { ViewerFormatPainterService } from './viewer-format-painter.service';
@@ -827,7 +828,8 @@ describe('editorStateService', () => {
 		svc.setEditTemplateMode(true);
 		svc.select([template.id]);
 		svc.copySelected(0);
-		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
+		let entries: { id: string; sourceClone: PptxElement }[] = [];
+		svc.pasteWithFormat(0, 'keep-source-formatting', (pasted) => (entries = pasted));
 		expect(entries).toHaveLength(1);
 		svc.reformatPasted(0, entries, 'keep-text-only');
 		expect(svc.templateElementsBySlideId().s1.at(-1)).toMatchObject({
@@ -846,7 +848,8 @@ describe('editorStateService', () => {
 		svc.setSlides([slide('s1', [styled])]);
 		svc.select(['a']);
 		svc.copySelected(0);
-		const entries = svc.pasteWithFormat(0, 'use-destination-theme');
+		let entries: { id: string; sourceClone: PptxElement }[] = [];
+		svc.pasteWithFormat(0, 'use-destination-theme', (pasted) => (entries = pasted));
 		expect(entries).toHaveLength(1);
 		const pasted = svc.slides()[0].elements.at(-1) as PptxElement & {
 			shapeStyle?: { fillColor?: string };
@@ -888,7 +891,8 @@ describe('editorStateService', () => {
 		svc.setSlides([slide('s1', [styled])]);
 		svc.select(['a']);
 		svc.copySelected(0);
-		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
+		let entries: { id: string; sourceClone: PptxElement }[] = [];
+		svc.pasteWithFormat(0, 'keep-source-formatting', (pasted) => (entries = pasted));
 
 		svc.reformatPasted(0, entries, 'keep-text-only');
 		expect(svc.slides()[0].elements.at(-1)?.type).toBe('text');
@@ -899,6 +903,48 @@ describe('editorStateService', () => {
 		};
 		expect(reformatted.type).toBe('shape');
 		expect(reformatted.shapeStyle?.fillColor).toBeUndefined();
+	});
+
+	it('pastes a copy from another file as part of the open one, with a notice', async () => {
+		const file = (name: string): PptxHandler => {
+			const source = {};
+			return {
+				copySource: () => source,
+				ownsCopySource: (other: unknown) => other === source,
+				adoptElements: vi.fn(async (elements: PptxElement[]) => ({
+					elements: elements.map((el) => ({ ...el, name })),
+					leftOut: ['part'],
+				})),
+			} as unknown as PptxHandler;
+		};
+		const [first, second] = [file('first'), file('second')];
+		let open = first;
+		const injector = Injector.create({
+			providers: [{ provide: LoadContentService, useValue: { getHandler: () => open } }],
+		});
+		const svc = runInInjectionContext(injector, () => new EditorStateService());
+		const notify = vi.fn();
+		svc.bindNotices(notify);
+		svc.setSlides([slide('s1', [element('a')])]);
+		svc.select(['a']);
+		svc.copySelected(0);
+		open = second;
+		const done = vi.fn();
+		svc.pasteWithFormat(0, 'keep-source-formatting', done);
+		await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+		svc.paste(0);
+		const [, ...pasted] = svc.slides()[0].elements;
+		expect(pasted.map(({ name }) => name)).toEqual(['second', 'second']);
+		expect(second.adoptElements).toHaveBeenCalledOnce();
+		expect(notify).toHaveBeenCalledOnce();
+	});
+
+	it('adds elements copied in another window in one step and selects them', () => {
+		const svc = service();
+		svc.addPasted(0, [element('x'), element('y')]);
+		expect(svc.selectedIds()).toEqual(['x', 'y']);
+		svc.undo();
+		expect(svc.slides()[0].elements.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
 	});
 
 	it('cuts elements (copy then delete)', () => {

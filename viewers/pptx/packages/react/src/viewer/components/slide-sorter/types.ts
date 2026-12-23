@@ -1,5 +1,5 @@
 import { SORTER_MAX_ZOOM, SORTER_MIN_ZOOM, SORTER_ZOOM_STEP } from 'ooxml-ui/pptx';
-import type { SlidePasteRequest } from 'ooxml-ui/pptx';
+import type { CopyDeck, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { CanvasSize, SlideSectionGroup } from '../../types';
@@ -11,6 +11,8 @@ import type { CanvasSize, SlideSectionGroup } from '../../types';
 export interface SlideSorterOverlayProps {
 	slides: PptxSlide[];
 	templateElementsBySlideId?: Record<string, PptxElement[]>;
+	/** The open file: slides copied before another one opened are not pasted. */
+	getDeck?: (() => CopyDeck | null) | undefined;
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
 	canEdit: boolean;

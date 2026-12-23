@@ -1072,6 +1072,7 @@ const noopClose = (): void => undefined;
 					[slides]="[...displaySlides()]"
 					[clipboardSourceSlides]="editor.slides()"
 					[clipboardTemplates]="editor.templateElementsBySlideId()"
+					[deck]="loader.getHandler()"
 					[copySystemSlides]="copySystemSlides"
 					[canCopy]="customizationService.copyAllowed()"
 					[pasteSystemSlides]="pasteSystemSlides"
@@ -3465,6 +3466,7 @@ export class PowerPointViewerComponent
 		this.findReplace.bind((index) => this.goTo(index));
 		// New Slide shows the slide it adds, from every place that offers it.
 		this.editor.bindSlideNavigation((index) => this.goTo(index));
+		this.editor.bindNotices((toast) => this.loadNotices.notify(toast));
 
 		// Hand the custom-shows controller the active-slide-index accessor (so a
 		// normal show starts at the current slide) and the LIVE edited-slides
@@ -3782,6 +3784,7 @@ export class PowerPointViewerComponent
 					this.activeDrawTool() !== 'select' ||
 					this.canvasEditing.editingId() !== null ||
 					tableSelection.selection()?.isEditing === true,
+				notify: (toast) => this.loadNotices.notify(toast),
 			},
 			this.loader,
 			this.editor,
@@ -4501,14 +4504,15 @@ export class PowerPointViewerComponent
 	 */
 	protected onPasteSpecialConfirm(format: PasteSpecialFormat): void {
 		this.editor.isPasteSpecialDialogOpen.set(false);
-		const entries = this.editor.pasteWithFormat(this.activeSlideIndex(), format);
-		if (format !== 'picture' || entries.length === 0) {
-			return;
-		}
-		requestAnimationFrame(() => {
-			for (const { id, sourceClone } of entries) {
-				void this.rasterizePastedNodeAsPicture(id, sourceClone);
+		this.editor.pasteWithFormat(this.activeSlideIndex(), format, (entries) => {
+			if (format !== 'picture') {
+				return;
 			}
+			requestAnimationFrame(() => {
+				for (const { id, sourceClone } of entries) {
+					void this.rasterizePastedNodeAsPicture(id, sourceClone);
+				}
+			});
 		});
 	}
 

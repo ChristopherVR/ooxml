@@ -7,6 +7,7 @@ import type {
 	ViewerOptionsStore,
 	ViewerOptionsTabId,
 	ViewerTheme,
+	CopyDeck,
 	SlidePasteRequest,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
@@ -55,6 +56,8 @@ import { openSlideSorterOverlay } from './ui/slide-sorter-overlay';
 
 export interface ParityWorkflowHost {
 	slidePackageClipboard?: SlidePackageClipboard;
+	/** The open file, for what the slide sorter copied. */
+	getDeck?(): CopyDeck | null;
 	doc: Document;
 	t: Translator;
 	store: Store<ViewerState>;
@@ -410,6 +413,7 @@ function openSorter(
 	openSlideSorterOverlay(host.doc, host.root(), host.t, {
 		slides: current.slides,
 		clipboardTemplates: current.templateElementsBySlideId,
+		getDeck: host.getDeck,
 		renderSlide: host.renderSlideNode,
 		onCopySystem: host.slidePackageClipboard
 			? (indexes) => host.slidePackageClipboard!.copy(indexes)

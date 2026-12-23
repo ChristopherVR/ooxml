@@ -259,6 +259,7 @@ export function useViewerBuildingBlocksState(
 		presentation,
 		userName,
 		handlerRef: actionSoundHandlerRef,
+		onNotice: compatToastsState.notify,
 		listConversionScope,
 	});
 

@@ -19,10 +19,12 @@ import {
  * is how PowerPoint's own Paste Options toolbar behaves.
  */
 import type { PptxElement } from 'pptx-viewer-core';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { renderElementToRasterDataUrl } from '../utils/export-helpers';
 import type { ElementOperations } from './element-operations-types';
+import { useCopiedElementsPaste } from './useCopiedElementsPaste';
+import type { CopiedElementsPasteInput } from './useCopiedElementsPaste';
 
 /** The pasted element the "Paste Options" toolbar is currently anchored to. */
 export interface PasteOptionsToolbarState {
@@ -31,8 +33,7 @@ export interface PasteOptionsToolbarState {
 	sourceClone: PptxElement;
 }
 
-export interface UsePasteSpecialInput {
-	clipboardPayload: { element: PptxElement; isTemplate: boolean } | null;
+export interface UsePasteSpecialInput extends CopiedElementsPasteInput {
 	editTemplateMode: boolean;
 	ops: ElementOperations;
 	markDirty: () => void;
@@ -97,13 +98,10 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 		[ops, markDirty],
 	);
 
-	const pasteWithFormat = useCallback(
-		async (format: PasteSpecialFormat) => {
-			if (!clipboardPayload) {
-				return;
-			}
-			setIsPasteSpecialDialogOpen(false);
-			const sourceClone = cloneElementForPaste(clipboardPayload.element, {
+	const pasteClipboard = useCopiedElementsPaste(input);
+	const insertWithFormat = useCallback(
+		async (element: PptxElement, format: PasteSpecialFormat) => {
+			const sourceClone = cloneElementForPaste(element, {
 				intoTemplate: editTemplateMode,
 			});
 			// "Picture" is inserted as the plain clone first (there is nothing to
@@ -124,7 +122,21 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 				}
 			}
 		},
-		[clipboardPayload, editTemplateMode, ops, markDirty, replacePastedElement],
+		[editTemplateMode, ops, markDirty, replacePastedElement],
+	);
+	// A copy from another file is inserted later, into what is open then.
+	const insert = useRef(insertWithFormat);
+	insert.current = insertWithFormat;
+	const pasteWithFormat = useCallback(
+		async (format: PasteSpecialFormat) => {
+			setIsPasteSpecialDialogOpen(false);
+			let inserted: Promise<void> | undefined;
+			await pasteClipboard((element) => {
+				inserted = insert.current(element, format);
+			});
+			await inserted;
+		},
+		[pasteClipboard],
 	);
 
 	const reformatPastedElement = useCallback(

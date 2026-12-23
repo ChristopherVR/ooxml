@@ -1,4 +1,8 @@
-import type { EditorImagePasteOptions, InlineRichPasteOptions } from 'ooxml-ui/pptx';
+import type {
+	EditorImagePasteOptions,
+	InlineRichPasteOptions,
+	TransferredElements,
+} from 'ooxml-ui/pptx';
 import type { ImagePptxElement, TextPptxElement } from 'pptx-viewer-core';
 import { useMemo, useRef } from 'react';
 
@@ -6,11 +10,13 @@ import type { UseEditorOperationsInput } from './useEditorOperations';
 
 type Input = Pick<UseEditorOperationsInput, 'state' | 'mode' | 'canEdit' | 'handlerRef'> & {
 	insertElement(element: ImagePptxElement | TextPptxElement): void;
+	/** Elements copied in another window, all in one step. */
+	insertElements?(pasted: TransferredElements): void;
 };
 
 export type CanvasImagePasteHandlers = Pick<
 	EditorImagePasteOptions,
-	'getTarget' | 'insertElement' | 'insertTextBox'
+	'getTarget' | 'insertElement' | 'insertTextBox' | 'insertElements'
 > & {
 	/** Rich text paste into the inline text editor (shared `attachInlineRichPaste`). */
 	richText?: InlineRichPasteOptions;
@@ -68,6 +74,7 @@ export function useCanvasImagePaste(input: Input): CanvasImagePasteHandlers {
 			},
 			insertElement: (element: ImagePptxElement) => latest.current.insertElement(element),
 			insertTextBox: (element: TextPptxElement) => latest.current.insertElement(element),
+			insertElements: (pasted: TransferredElements) => latest.current.insertElements?.(pasted),
 		}),
 		[loading, error, eligible, slideId, width, height],
 	);

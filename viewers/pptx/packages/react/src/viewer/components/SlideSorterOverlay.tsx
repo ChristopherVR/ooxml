@@ -20,6 +20,7 @@ import { useSlideSorterState } from './slide-sorter/useSlideSorterState';
 export function SlideSorterOverlay({
 	slides,
 	templateElementsBySlideId,
+	getDeck,
 	activeSlideIndex,
 	canvasSize,
 	canEdit,
@@ -40,6 +41,7 @@ export function SlideSorterOverlay({
 	const state = useSlideSorterState({
 		slides,
 		templateElementsBySlideId,
+		getDeck,
 		activeSlideIndex,
 		canEdit,
 		canCopy,

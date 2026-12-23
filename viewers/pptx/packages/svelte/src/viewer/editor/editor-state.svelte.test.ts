@@ -765,8 +765,8 @@ describe('editorState save', () => {
 		expect(editor.slides[0].elements.map((element) => element.id)).toStrictEqual(['e1']);
 
 		editor.clipboardOps.copySelected();
-		const pastedId = editor.clipboardOps.pasteClipboard();
-		expect(pastedId).toMatch(/^(layout|master)-/);
+		editor.clipboardOps.pasteClipboard();
+		expect(editor.selectedElementId).toMatch(/^(layout|master)-/);
 		expect(editor.templateElementsBySlideId.a).toHaveLength(2);
 	});
 });

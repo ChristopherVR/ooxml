@@ -34,6 +34,7 @@ function setup() {
 	const root = document.createElement('div');
 	const canvas = document.createElement('div');
 	const insertElement = vi.fn();
+	const insertPasted = vi.fn();
 	const isEditing = vi.fn(() => false);
 	const handler = {} as PptxHandler;
 	const dispose = attachCanvasImagePaste(root, canvas, {
@@ -41,6 +42,7 @@ function setup() {
 		getHandler: () => handler,
 		isEditing,
 		insertElement,
+		insertPasted,
 	});
 	cleanups.push(dispose);
 	return {
@@ -48,6 +50,7 @@ function setup() {
 		root,
 		canvas,
 		insertElement,
+		insertPasted,
 		isEditing,
 		dispose,
 		options: () => vi.mocked(attachEditorImagePaste).mock.lastCall![1],
@@ -58,6 +61,7 @@ describe('attachCanvasImagePaste', () => {
 	it('uses the existing insertion command and active canvas', () => {
 		const editor = setup();
 		expect(editor.options().insertElement).toBe(editor.insertElement);
+		expect(editor.options().insertElements).toBe(editor.insertPasted);
 		expect(editor.options().getCanvas()).toBe(editor.canvas);
 		expect(editor.options().getTarget()).toMatchObject({ slideId: 'slide-1' });
 	});

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
 	AuthoredSlideRange,
+	CopyDeck,
 	HyperlinkClickHandler,
 	NotesPageViewState,
 	SlidePasteRequest,
@@ -49,6 +50,8 @@ withDefaults(
 		/** Slides with their template layer merged in: what every VISUAL surface paints. */
 		mergedSlides: PptxSlide[];
 		clipboardTemplates?: Record<string, PptxElement[]>;
+		/** The open file, for what the slide sorter copied. */
+		getDeck?: () => CopyDeck | null;
 		/** The editable deck, without the template layer merged in. */
 		slides: PptxSlide[];
 		canvasSize: CanvasSize;
@@ -93,6 +96,7 @@ withDefaults(
 		:slides="mergedSlides"
 		:clipboard-source-slides="slides"
 		:clipboard-templates="clipboardTemplates"
+		:get-deck="getDeck"
 		:canvas-size="canvasSize"
 		:media-data-urls="mediaDataUrls"
 		:content="content"

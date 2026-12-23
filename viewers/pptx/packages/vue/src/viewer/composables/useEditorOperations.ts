@@ -87,6 +87,8 @@ export interface EditorOperations {
 
 	/** Append an element to the active slide and select it. */
 	addElement: (element: PptxElement) => void;
+	/** Append several elements in one undo step and select them. */
+	addElements: (elements: readonly PptxElement[]) => void;
 	/** Shallow-merge `updates` into the element with `elementId` on the active slide. */
 	updateElement: (elementId: string, updates: Partial<PptxElement>) => void;
 	/**
@@ -230,11 +232,12 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	// -- CRUD --------------------------------------------------------------
 
-	const addElement = (element: PptxElement): void => {
-		const cloned = cloneElement(element);
-		commitElements((elements) => [...elements, cloned]);
-		selectedElementIds.value = [cloned.id];
+	const addElements = (added: readonly PptxElement[]): void => {
+		const cloned = added.map((element) => cloneElement(element));
+		commitElements((elements) => [...elements, ...cloned]);
+		selectedElementIds.value = cloned.map(({ id }) => id);
 	};
+	const addElement = (element: PptxElement): void => addElements([element]);
 
 	const mergeInto =
 		(elementId: string, updates: Partial<PptxElement>) =>
@@ -378,6 +381,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		activeSlide,
 		selectedElementIds,
 		addElement,
+		addElements,
 		updateElement,
 		previewElement,
 		removeElement,

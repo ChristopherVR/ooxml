@@ -26,6 +26,7 @@ import type { Ref, ShallowRef } from 'vue';
 
 import { renderToCanvas } from '../../lib/canvas-export';
 import type { EditorOperations } from './useEditorOperations';
+import type { PasteClipboard } from './useElementClipboard';
 
 /** The pasted element the "Paste Options" toolbar is currently anchored to. */
 export interface PasteOptionsToolbarState {
@@ -36,6 +37,8 @@ export interface PasteOptionsToolbarState {
 
 export interface UsePasteSpecialInput {
 	clipboard: Ref<PptxElement | null>;
+	/** Paste through the clipboard, which makes a copy from another file part of this one. */
+	pasteClipboard?: PasteClipboard;
 	ops: EditorOperations;
 	selectedElementIds: Ref<string[]>;
 }
@@ -111,12 +114,22 @@ export function usePasteSpecial(input: UsePasteSpecialInput): UsePasteSpecialRes
 	}
 
 	async function pasteWithFormat(format: PasteSpecialFormat): Promise<void> {
-		if (!clipboard.value) {
-			return;
-		}
 		isPasteSpecialDialogOpen.value = false;
-		const sourceClone = cloneElementForPaste(clipboard.value, {
-			intoTemplate: isTemplateElementId(clipboard.value.id),
+		let inserted: Promise<void> | undefined;
+		const insert = (element: PptxElement): void => {
+			inserted = insertWithFormat(element, format);
+		};
+		if (input.pasteClipboard) {
+			await input.pasteClipboard(insert);
+		} else if (clipboard.value) {
+			insert(clipboard.value);
+		}
+		await inserted;
+	}
+
+	async function insertWithFormat(element: PptxElement, format: PasteSpecialFormat): Promise<void> {
+		const sourceClone = cloneElementForPaste(element, {
+			intoTemplate: isTemplateElementId(element.id),
 		});
 		// "Picture" is inserted as the plain clone first (there is nothing to
 		// rasterize before it is mounted); every other format applies immediately.

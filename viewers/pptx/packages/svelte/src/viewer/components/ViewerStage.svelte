@@ -183,15 +183,11 @@
 	/** Paste Special dialog OK: paste with `format`, rasterizing to picture once mounted. */
 	function onPasteSpecialConfirm(format: PasteSpecialFormat): void {
 		editor.pasteSpecialDialogOpen = false;
-		const id = editor.clipboardOps.pasteWithFormat(format);
-		if (!id || format !== 'picture') {
-			return;
-		}
-		const sourceClone = editor.pasteOptionsToolbar?.find((entry) => entry.id === id)?.sourceClone;
-		if (!sourceClone) {
-			return;
-		}
-		requestAnimationFrame(() => void replaceWithPicture(id, sourceClone));
+		editor.clipboardOps.pasteWithFormat(format, ({ id, sourceClone }) => {
+			if (format === 'picture') {
+				requestAnimationFrame(() => void replaceWithPicture(id, sourceClone));
+			}
+		});
 	}
 
 	/** Paste Options toolbar: re-derive the already-pasted element from its own pristine clone. */

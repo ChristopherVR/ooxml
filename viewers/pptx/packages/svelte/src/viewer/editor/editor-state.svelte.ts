@@ -3,6 +3,7 @@ import type {
 	YDocLike,
 	DeckSaveIntent,
 	ElementBoxPatch,
+	CompatibilityWarningToast,
 	ElementClipboardPayload,
 	FontEmbeddingDescriptor,
 	HeldDeck,
@@ -140,6 +141,8 @@ export interface EditorStateDeps {
 	 */
 	setHandler?: (handler: PptxHandler, keepPrevious?: boolean, data?: PptxData) => void;
 	onChange?: () => void;
+	/** Shows what a paste from another file left out. */
+	onNotice?: (toast: CompatibilityWarningToast) => void;
 	/** The slides to install when an edit asks for `next` (`PresentationLoader.acceptSlides`). */
 	acceptSlides?: (current: PptxSlide[], next: PptxSlide[]) => PptxSlide[];
 	/** What a save waits for first (`PresentationLoader.whenDeckLoaded`). */
@@ -466,6 +469,10 @@ export class EditorState {
 	/** Publish a theme an undo or redo put back (see `EditorStateDeps.onThemeRestored`). */
 	onThemeRestored(theme: PptxTheme): void {
 		this.#deps.onThemeRestored?.(theme);
+	}
+
+	notify(toast: CompatibilityWarningToast): void {
+		this.#deps.onNotice?.(toast);
 	}
 
 	/** Hand a rebuilt handler to the loader (see `EditorStateDeps.setHandler`). */

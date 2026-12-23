@@ -1,8 +1,21 @@
-import type { PptxElement } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import type { PptxElement, PptxHandler } from 'pptx-viewer-core';
+import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
 import { useElementClipboard } from './useElementClipboard';
+
+/** An open file that names the elements it takes over. */
+function file(name: string): PptxHandler {
+	const source = {};
+	return {
+		copySource: () => source,
+		ownsCopySource: (other: unknown) => other === source,
+		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
+			elements: elements.map((element) => ({ ...element, name })),
+			leftOut: ['part'],
+		})),
+	} as unknown as PptxHandler;
+}
 
 function shape(id: string, x = 0, y = 0): PptxElement {
 	return { type: 'shape', id, name: '', x, y, width: 100, height: 50 } as PptxElement;
@@ -58,5 +71,28 @@ describe('useElementClipboard', () => {
 		expect(childIds).not.toContain('child-1');
 		expect(childIds).not.toContain('child-2');
 		expect(new Set(childIds).size).toBe(2);
+	});
+
+	it('pastes a copy from another file as part of the open one, with a notice', async () => {
+		const elements = new Map([['a', shape('a')]]);
+		const [first, second] = [file('first'), file('second')];
+		let open = first;
+		const notify = vi.fn();
+		const clipboard = useElementClipboard({
+			findSlideElement: (id) => elements.get(id),
+			addElement: (element) => elements.set(element.id, element),
+			removeElement: (id) => elements.delete(id),
+			selectedElementIds: ref<string[]>([]),
+			getHandler: () => open,
+			notify,
+		});
+		clipboard.copyElement('a');
+		open = second;
+		clipboard.pasteElement();
+		await vi.waitFor(() => expect(elements.size).toBe(2));
+		clipboard.pasteElement();
+		expect([...elements.values()].map(({ name }) => name)).toEqual(['', 'second', 'second']);
+		expect(second.adoptElements).toHaveBeenCalledOnce();
+		expect(notify).toHaveBeenCalledOnce();
 	});
 });

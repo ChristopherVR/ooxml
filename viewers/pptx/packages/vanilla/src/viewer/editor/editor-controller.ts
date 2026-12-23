@@ -673,22 +673,17 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			}
 			openPasteSpecialDialog(doc, deps.getTranslator(), {
 				onConfirm: (format) => {
-					const id = editActions.pasteWithFormat(format);
-					if (!id || format !== 'picture') {
-						return;
-					}
-					const sourceClone = store
-						.get()
-						.pasteOptionsToolbar?.find((entry) => entry.id === id)?.sourceClone;
-					if (!sourceClone) {
-						return;
-					}
-					requestAnimationFrame(() => {
-						void rasterizePastedElementAsPicture(doc, id, sourceClone).then((picture) => {
-							if (picture) {
-								editActions.replaceElement(id, picture);
-							}
-							return undefined;
+					editActions.pasteWithFormat(format, ({ id, sourceClone }) => {
+						if (format !== 'picture') {
+							return;
+						}
+						requestAnimationFrame(() => {
+							void rasterizePastedElementAsPicture(doc, id, sourceClone).then((picture) => {
+								if (picture) {
+									editActions.replaceElement(id, picture);
+								}
+								return undefined;
+							});
 						});
 					});
 				},
@@ -882,6 +877,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 				getHandler: deps.getHandler,
 				isEditing: interactions.inlineActive,
 				insertElement: editActions.insertElement,
+				insertPasted: editActions.insertPasted,
 			});
 			detachRichPaste = attachCanvasInlineRichPaste(attachedRoot, {
 				store,

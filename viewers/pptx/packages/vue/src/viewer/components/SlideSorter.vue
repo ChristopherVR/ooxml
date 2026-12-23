@@ -10,7 +10,7 @@ import {
 	slideSorterContextMenuLabel,
 	slideSorterView,
 } from 'ooxml-ui/pptx';
-import type { SlideSorterContextMenuCommandId, SlidePasteRequest } from 'ooxml-ui/pptx';
+import type { CopyDeck, SlideSorterContextMenuCommandId, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import type { CSSProperties } from 'vue';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
@@ -29,6 +29,8 @@ const props = withDefaults(
 		slides: PptxSlide[];
 		clipboardSourceSlides?: PptxSlide[];
 		clipboardTemplates?: Record<string, PptxElement[]>;
+		/** The open file: slides copied before another one opened are not pasted. */
+		getDeck?: () => CopyDeck | null;
 		canvasSize: CanvasSize;
 		mediaDataUrls: Map<string, string>;
 		activeIndex: number;
@@ -59,6 +61,7 @@ const controller = createSlideSorterController({
 	canCopy: () => props.canCopy !== false,
 	clipboardSourceSlides: () => props.clipboardSourceSlides,
 	clipboardTemplates: () => props.clipboardTemplates,
+	deck: () => props.getDeck?.(),
 	onOperation: (operation, indexes) => {
 		for (const index of indexes) {
 			if (operation === 'delete') {

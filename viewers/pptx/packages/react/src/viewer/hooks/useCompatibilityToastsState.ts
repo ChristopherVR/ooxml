@@ -31,7 +31,12 @@ export function useCompatibilityToastsState() {
 		setToasts([]);
 	}, []);
 
-	return { toasts, setToasts, dismiss, dismissAll };
+	/** Show `toast` first; it replaces an earlier one of the same kind. */
+	const notify = useCallback((toast: CompatibilityWarningToast) => {
+		setToasts((prev) => [toast, ...prev.filter((entry) => entry.id !== toast.id)]);
+	}, []);
+
+	return { toasts, setToasts, dismiss, dismissAll, notify };
 }
 
 export type UseCompatibilityToastsStateResult = ReturnType<typeof useCompatibilityToastsState>;

@@ -1,14 +1,15 @@
 /**
  * Shared types for the useElementManipulation hook and its sub-hooks.
  */
-import type { FormatPaneController } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, FormatPaneController } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, MergeShapeOperation } from 'pptx-viewer-core';
 
 import type { ElementContextMenuAction } from '../types';
+import type { CopiedElementsPasteInput } from './useCopiedElementsPaste';
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { ElementOperations } from './useElementOperations';
 
-export interface UseElementManipulationInput {
+export interface UseElementManipulationInput extends CopiedElementsPasteInput {
 	activeSlide: PptxSlide | undefined;
 	activeSlideIndex: number;
 	selectedElement: PptxElement | null;
@@ -19,10 +20,7 @@ export interface UseElementManipulationInput {
 	editTemplateMode: boolean;
 	/** Slide bounds in px; a lone element aligns against these (Align to Slide). */
 	canvasSize?: { width: number; height: number };
-	clipboardPayload: { element: PptxElement; isTemplate: boolean } | null;
-	setClipboardPayload: React.Dispatch<
-		React.SetStateAction<{ element: PptxElement; isTemplate: boolean } | null>
-	>;
+	setClipboardPayload: (payload: ElementClipboardPayload) => void;
 	setSelectedElementIds: React.Dispatch<React.SetStateAction<string[]>>;
 	setIsInspectorPaneOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	setSidebarPanelMode: React.Dispatch<React.SetStateAction<string>>;
