@@ -16,6 +16,7 @@ const stop = (at: number, color: string) =>
 	`<a:gs pos="${at}"><a:schemeClr val="${color}"/></a:gs>`;
 const solid = (color: string) => props(`<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`);
 
+const LINK = 'https://example.invalid/a.png';
 const LINKED = props(
 	'<a:blipFill><a:blip r:link="rIdLink"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>',
 );
@@ -60,7 +61,7 @@ async function deck(background?: string): Promise<ArrayBuffer> {
 		rels.replace(
 			'</Relationships>',
 			`<Relationship Id="rIdOwn" Type="${IMAGE}" Target="../media/own.png"/>` +
-				`<Relationship Id="rIdLink" Type="${IMAGE}" Target="https://example.invalid/a.png" TargetMode="External"/></Relationships>`,
+				`<Relationship Id="rIdLink" Type="${IMAGE}" Target="${LINK}" TargetMode="External"/></Relationships>`,
 		),
 	);
 	return zip.generateAsync({ type: 'arraybuffer' });
@@ -94,7 +95,7 @@ async function saved(handler: PptxHandler, slides: PptxSlide[], slide = 1) {
 		// The writer closes empty elements with a tag of their own.
 		background: background?.replace(/<([\w:]+)([^<>]*[^/<>])?><\/\1>/gu, '<$1$2/>'),
 		layout: /slideLayout\d+/u.exec(rels)?.[0],
-		linked: rels.includes('https://example.invalid/a.png'),
+		linked: [...rels.matchAll(/Target="([^"]*)"/gu)].some(([, to]) => to === LINK),
 		picture: target && (await zip.file(`ppt/${target}`)?.async('base64')),
 	};
 }
