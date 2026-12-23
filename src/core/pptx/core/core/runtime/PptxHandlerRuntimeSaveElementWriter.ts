@@ -42,7 +42,8 @@ import {
 import { giveElementsOwnMarkup, writeShapeId } from './element-save-source';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
-import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
+import { scaleTableGridToFrame } from './table-column-width-save';
+import { startTableSave } from './table-save-source';
 import { collapseOrderedXmlChildren, replaceXmlNodeContents } from './template-group-node';
 
 export type { SaveSlideContext };
@@ -844,7 +845,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Transform
-		const savedFrameWidth = el.type === 'table' ? frameExtentWidth(shape) : 0;
+		const savedFrameWidth = el.type === 'table' ? startTableSave(shape) : 0;
 		this.elementTransformUpdater.applyTransform(
 			shape,
 			el,

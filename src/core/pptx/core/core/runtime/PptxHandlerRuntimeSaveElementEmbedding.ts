@@ -106,9 +106,6 @@ export interface SaveSlideContext {
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	/** The cell picture fills this session wrote (see `cellPictureWriter`). */
-	private readonly writtenCellPictures = new WeakSet<object>();
-
 	/** Serialize table, chart, and SmartArt data when applicable. */
 	protected applyDataSerialization(
 		shape: XmlObject,
@@ -121,7 +118,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				shape,
 				(el as TablePptxElement).tableData!,
 				(xmlCell, cell) => this.writeTableCellSegments(xmlCell, cell, ctx, el.id),
-				ctx && cellPictureWriter(this.pictureFillSaveContext(el, ctx), this.writtenCellPictures),
+				ctx && cellPictureWriter(this.pictureFillSaveContext(el, ctx)),
 			);
 		}
 		if (el.type === 'chart' && 'chartData' in el && el.chartData) {
