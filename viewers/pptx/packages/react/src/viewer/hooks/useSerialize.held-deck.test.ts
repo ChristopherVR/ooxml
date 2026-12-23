@@ -56,6 +56,17 @@ function serializerFor(
 	return serialize!;
 }
 
+it('passes the guarded room snapshot to the PPTX writer instead of local or preview slides', async () => {
+	const save = vi.fn(async (_slides: PptxSlide[]) => new Uint8Array([1]));
+	const handler = { save } as unknown as PptxHandler;
+	const serialize = serializerFor(handler, {
+		heldDeckRef: { current: { slides: [slide('#FF0000')], templateElementsBySlideId: {} } },
+		trackOutput: (write) => write([slide('#FFFFFF')]),
+	});
+	await serialize();
+	expect(save.mock.calls[0]?.[0]).toMatchObject([{ backgroundColor: '#FFFFFF' }]);
+});
+
 describe('serializing while a gallery preview shows', () => {
 	it('writes the real slides, not the previewed ones', async () => {
 		const saved: PptxSlide[][] = [];

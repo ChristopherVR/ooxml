@@ -915,6 +915,14 @@ export * from './collaboration-broadcast-follow';
 // Granular local -> Y.Doc reconciliation (per-slide/element/field diffing,
 // origin-tagged transactions). Prefer over writeSlidesToYDoc for live editing.
 export * from './collaboration-reconcile';
+export {
+	configureViewerCollaborationMedia,
+	createCollaborationSlidePublisher,
+	readCollaborationSlidesForSave,
+	readHostSlidesForSave,
+	trackCollaborationSave,
+} from './collaboration-slide-publisher';
+export type { CollaborationOutputTracker } from './collaboration-slide-publisher';
 // Live ("interim") patch channel: writes mid-gesture geometry and mid-edit text
 // straight into the element's Y.Map, throttled and origin-tagged, so remote
 // peers see a drag/resize/typing before the local gesture commits to state.

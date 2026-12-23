@@ -1,5 +1,6 @@
 /** A text's runs as characters, which `rebaseTextSegments` (collaboration-rebase-text.ts) merges. */
 
+import { copyTextMediaSources, textMediaSource } from '../../core/utils/text-media-provenance';
 import type { TextSegment } from '../../index';
 import { isBulletMarkerSegment } from './bullet-toggle';
 
@@ -12,12 +13,18 @@ export interface Char {
 
 /** Equal for runs formatted alike, whatever the order of their keys and with or without empty ones. */
 function formatKey(run: Omit<TextSegment, 'text'>): string {
-	return JSON.stringify(run, (key, value: unknown) => {
+	return JSON.stringify(run, function (this: object, key, value: unknown) {
+		// Visually identical fills can come from different room media. Do not coalesce
+		// the runs and discard one of those sources as part of a text merge.
+		if (typeof value === 'string') return textMediaSource(this, key, value) ?? value;
 		if (typeof value !== 'object' || value === null || Array.isArray(value)) {
 			return value;
 		}
 		const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
-		return entries.length === 0 && key !== '' ? undefined : Object.fromEntries(entries);
+		if (entries.length === 0 && key !== '') return undefined;
+		const sorted = Object.fromEntries(entries);
+		copyTextMediaSources(value, sorted);
+		return sorted;
 	});
 }
 

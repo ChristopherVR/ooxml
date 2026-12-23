@@ -1,5 +1,6 @@
 import type {
 	CloudDocumentController,
+	CollaborationOutputTracker,
 	ViewerExternalContentBar,
 	GoogleFontsOption,
 	HostFontsOption,
@@ -63,7 +64,7 @@ export interface UseViewerBuildingBlocksStateInput {
 	/** Forwarded to `useViewerIntegration`. */
 	cloudDocument?: CloudDocumentController | undefined;
 	/** Forwarded to `useViewerIntegration`. */
-	trackOutput?: CloudDocumentController['track'] | undefined;
+	trackOutput?: CollaborationOutputTracker | undefined;
 	/** Host `initialSlide`: the slide shown after each load; forwarded to `useViewerIntegration`. */
 	initialSlide?: number;
 	/** Host `googleFonts`: the Google Fonts fallback policy; forwarded to `useViewerIntegration`. */

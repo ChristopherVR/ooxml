@@ -25,7 +25,7 @@ vi.mock(import('ooxml-ui/pptx'), async (importOriginal) => {
 	const actual = await importOriginal();
 	return {
 		...actual,
-		readSlidesFromYDoc: vi.fn().mockReturnValue([{ id: 's1', elements: [] }]),
+		readCollaborationSlidesForSave: vi.fn().mockReturnValue([{ id: 's1', elements: [] }]),
 	};
 });
 

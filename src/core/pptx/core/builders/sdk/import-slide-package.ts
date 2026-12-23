@@ -20,6 +20,8 @@ export interface ImportSlidePackageOptions {
 	slideIndices?: readonly number[];
 	/** Destination insertion point, zero based. Defaults to after its last slide. */
 	insertAt?: number;
+	/** @internal Live slide ids that cannot be reused as new package paths. */
+	reservedSlidePaths?: readonly string[];
 }
 export interface ImportSlidePackageResult {
 	bytes: Uint8Array;
@@ -131,7 +133,7 @@ export async function importSlidePackage(
 	});
 	const selectedSet = new Set(selected),
 		copies = new Map<string, string>();
-	const reserved = new Set(Object.keys(zip.files));
+	const reserved = new Set([...Object.keys(zip.files), ...(options.reservedSlidePaths ?? [])]);
 	for (const path of selected) {
 		let index = 1;
 		while (reserved.has(`ppt/slides/slide${index}.xml`)) index++;

@@ -168,6 +168,9 @@ Every id, the rules and recipes are in the
 These props enable and control real-time co-editing. See [Collaboration](/vue/collaboration) for
 the full flow and the `CollaborationConfig` shape.
 
+For a borrowed session, set [`hostMedia`](/guide/host-owned-collaboration)
+on `CollaborationConfig` to opt in to host-only media storage.
+
 | Prop            | Type                                                         | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------------- | ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `collaboration` | `CollaborationInput`                                         | -       | When provided, enables collaborative editing with live cursors, presence, and Yjs CRDT sync. Takes the legacy `CollaborationConfig` or the shared `CollaborationOptions`. Requires the optional `yjs` peer; `y-websocket` and `y-webrtc` ship as optional dependencies. For package-backed media, see the [opt-in and loading requirements](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx). |

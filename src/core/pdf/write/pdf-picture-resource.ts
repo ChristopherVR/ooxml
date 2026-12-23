@@ -7,6 +7,7 @@ import {
 import { jpegComponents } from '../../drawingml/jpeg-components';
 import type { opaquePngStream } from '../../drawingml/png-stream';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
+import { parseDataUrlHeader } from '../../opc/safe-resource-url';
 import type { PdfImageResource } from './pdf-vector';
 
 /** Word-style "Optimize for" PDF export settings for pictures (#503). */
@@ -161,10 +162,11 @@ export function pdfRgbaPicture(picture: {
 
 /** Only embedded raster data is read. External URLs are left to the host. */
 export function pdfDataPictureResource(url: string): PdfImageResource | undefined {
-	const prefix = /^data:image\/(?:png|jpe?g);base64,/i.exec(url);
-	if (!prefix || url.length > 12 * 1024 * 1024) return undefined;
+	if (url.length > 12 * 1024 * 1024) return undefined;
+	const header = parseDataUrlHeader(url);
+	if (!header?.base64 || !/^image\/(?:png|jpe?g)$/u.test(header.mime)) return undefined;
 	try {
-		const bytes = decodeBase64(url.slice(prefix[0].length));
+		const bytes = decodeBase64(url.slice(url.indexOf(',') + 1));
 		return bytes && pdfPictureResource(bytes);
 	} catch {
 		return undefined;

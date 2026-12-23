@@ -1,5 +1,6 @@
 import type { PptxElement, PptxImageLikeElement, PptxSlide } from 'ooxml-core/pptx';
 import { canInteractWithElement } from '../render/element-locks';
+import { pictureRasterDataMime } from './picture-raster-data-url';
 
 export interface PictureRibbonState {
 	element: PptxElement | null | undefined;
@@ -30,31 +31,24 @@ export function canEditPicture(element: PptxImageLikeElement): boolean {
 	return canInteractWithElement(element, 'select') && !('liveFeed' in element && element.liveFeed);
 }
 
-const EDITABLE = { path: /\.(?:png|jpe?g)$/iu, data: /^data:image\/(?:png|jpe?g);base64,/iu };
-const MEASURED = {
-	path: /\.(?:png|jpe?g|gif|bmp|webp)$/iu,
-	data: /^data:image\/(?:png|jpe?g|gif|bmp|webp);base64,/iu,
-};
+const EDITABLE_PATH = /\.(?:png|jpe?g)$/iu;
+const MEASURED_PATH = /\.(?:png|jpe?g|gif|bmp|webp)$/iu;
+const EDITABLE_MIME = /^image\/(?:png|jpe?g)$/u;
 
 /** @param measureOnly The command needs the picture's size only, so more formats will do. */
 export function canProcessPictureRaster(
 	picture: PptxImageLikeElement,
 	measureOnly = false,
 ): boolean {
-	const formats = measureOnly ? MEASURED : EDITABLE;
+	const pathFormat = measureOnly ? MEASURED_PATH : EDITABLE_PATH;
 	if (picture.svgData || picture.svgPath) return false;
-	if (MEASURED.data.test(picture.imageData ?? '') && !formats.data.test(picture.imageData ?? ''))
-		return false;
+	const mime = pictureRasterDataMime(picture.imageData);
+	if (mime && !measureOnly && !EDITABLE_MIME.test(mime)) return false;
 	if (picture.imageDataEdited) return true;
 	if (
 		picture.imagePath &&
-		(!formats.path.test(picture.imagePath) ||
-			/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(picture.imagePath))
+		(!pathFormat.test(picture.imagePath) || /^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(picture.imagePath))
 	)
 		return false;
-	return Boolean(
-		picture.imagePath ||
-		picture.imageData?.startsWith('blob:') ||
-		formats.data.test(picture.imageData ?? ''),
-	);
+	return Boolean(picture.imagePath || picture.imageData?.startsWith('blob:') || mime);
 }

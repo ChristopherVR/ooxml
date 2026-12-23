@@ -1,5 +1,6 @@
 import type { FileSystemAdapter } from './types';
 import { at } from '../../geometry/indexed';
+import { parseDataUrlHeader } from '../../opc/safe-resource-url';
 
 /**
  * Lookup table mapping common MIME types to their canonical file extensions.
@@ -36,9 +37,9 @@ function mimeSubtypeToExt(mime: string): string {
  * Parses a Base64-encoded `data:` URL and returns the decoded binary
  * content along with a suitable file extension.
  *
- * @param dataUrl - A complete `data:` URL in the form `data:<mime>;base64,<payload>`.
+ * @param dataUrl - A complete base64 `data:` URL, optionally with MIME parameters.
  * @returns An object with `bytes` (the decoded binary data) and `ext` (the file extension).
- * @throws Error if the data URL does not match the expected `data:<mime>;base64,<payload>` format.
+ * @throws Error if the data URL is malformed or has no base64 payload.
  *
  * @example
  * ```ts
@@ -51,16 +52,16 @@ export function dataUrlToMediaBytes(dataUrl: string): {
 	bytes: Uint8Array;
 	ext: string;
 } {
-	// Match the MIME type and Base64 payload from the data URL (dotall flag handles newlines in payload)
-	const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
-	if (!match) {
+	const header = parseDataUrlHeader(dataUrl);
+	const payloadStart = dataUrl.indexOf(',') + 1;
+	if (!header?.base64 || payloadStart === dataUrl.length) {
 		throw new Error('Invalid data URL format');
 	}
-	const mime = at(match, 1).toLowerCase();
+	const { mime } = header;
 	const ext = MIME_TO_EXT[mime] ?? mimeSubtypeToExt(mime);
 
 	// Decode Base64 payload into a binary byte array
-	const base64 = match[2] ?? '';
+	const base64 = dataUrl.slice(payloadStart);
 	const binary = atob(base64);
 	const bytes = new Uint8Array(binary.length);
 	for (let i = 0; i < binary.length; i++) {

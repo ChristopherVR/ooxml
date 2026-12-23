@@ -17,6 +17,8 @@ export interface InlineListControllerOptions {
 	onRead?: (result: InlineListReadResult) => void;
 	/** Observe successful explicit formatting before its caller writes the model. */
 	onFormat?: (snapshot: import('./inline-list-types').InlineTextEditSnapshot) => void;
+	/** A local Tab format has no native input event for a connected editor to observe. */
+	onIndent?: () => void;
 	/** Includes descriptor identity, not just the selected element ID. */
 	isCurrent?: () => boolean;
 }
@@ -245,8 +247,8 @@ export function attachInlineListController(
 				...selected.snapshot,
 				textSegments: result.textSegments,
 			});
-			if (reconciled.kind === 'supported') {
-				refresh();
+			if (reconciled.kind === 'supported' && refresh().kind === 'supported') {
+				options.onIndent?.();
 			}
 		}
 		return true;

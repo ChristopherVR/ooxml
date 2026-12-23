@@ -1,5 +1,6 @@
 import type {
 	CloudDocumentController,
+	CollaborationOutputTracker,
 	DocumentStorage,
 	GoogleFontsOption,
 	HostFontsOption,
@@ -138,7 +139,7 @@ export interface UseViewerIntegrationInput {
 	/** The name of an open document that is not the host's; `filePath` is only its recovery key. */
 	ownFileName?: string | undefined;
 	/** Forwarded to {@link useContentLifecycle}. */
-	trackOutput?: CloudDocumentController['track'] | undefined;
+	trackOutput?: CollaborationOutputTracker | undefined;
 	/** Additional insertion gate for a headless host's loaded read-only recommendation. */
 	canInsertElement?: boolean;
 	/**

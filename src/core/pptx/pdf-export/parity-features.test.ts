@@ -171,7 +171,7 @@ describe('PPTX headless PDF export parity features (#488)', () => {
 		);
 	});
 
-	it('decodes BMP pictures and bakes saturation/colorWash effects headlessly in PPTX PDF export', async () => {
+	it.each(['', ';name=pixel.bmp'])('bakes BMP saturation/colorWash (%s)', async (parameters) => {
 		const bmp = makeRedBmp();
 		const bmpB64 = Buffer.from(bmp).toString('base64');
 		const slide: PptxSlide = {
@@ -186,7 +186,7 @@ describe('PPTX headless PDF export parity features (#488)', () => {
 					y: 20,
 					width: 100,
 					height: 100,
-					imageData: `data:image/bmp;base64,${bmpB64}`,
+					imageData: `data:image/bmp${parameters};base64,${bmpB64}`,
 					imageEffects: {
 						saturation: -100,
 						colorWash: { color: '#0000FF', opacity: 0.5 },
@@ -201,6 +201,19 @@ describe('PPTX headless PDF export parity features (#488)', () => {
 		expect(report.notes).not.toContain(
 			'Picture effect conversion skipped an unreadable image or an unsupported effect combination.',
 		);
+	});
+
+	it('prepares an inline parameterized BMP even without effects or a package loader', async () => {
+		const imageData = `data:image/bmp;name=pixel.bmp;base64,${Buffer.from(makeRedBmp()).toString('base64')}`;
+		const slide: PptxSlide = {
+			id: 'slide1',
+			rId: 'rId1',
+			slideNumber: 1,
+			elements: [{ type: 'picture', id: 'pic', x: 20, y: 20, width: 100, height: 100, imageData }],
+		};
+		const { bytes, report } = await exportPptxPdf(makeDeck([slide]));
+		expect(report.omitted).toEqual([]);
+		expect(new TextDecoder('latin1').decode(bytes)).toContain('/Subtype /Image');
 	});
 
 	it('emits clickable link annotations for actionClick elements nested inside groups', async () => {

@@ -30,9 +30,11 @@ import type {
 	DeckSaveIntent,
 	DocumentSaveReason,
 	DocumentStorage,
+	YDocLike,
 } from 'ooxml-ui/pptx';
 import {
 	createCloudDocumentController,
+	trackCollaborationSave,
 	createSaveRevisionController,
 	resolveCloudDocumentView,
 	deliverPresentationResult,
@@ -59,6 +61,7 @@ interface FileIOHost {
 	readonly content: () => Uint8Array | ArrayBuffer | null;
 	readonly onOpenFile: () => (() => void) | undefined;
 	readonly slides: () => readonly PptxSlide[];
+	readonly getCollaborationDoc?: () => YDocLike | undefined;
 	readonly sections: () => readonly PptxSection[];
 	readonly templateElementsBySlideId: () => TemplateElementsBySlideId;
 	readonly emitContentChange: (bytes: Uint8Array) => void;
@@ -169,7 +172,10 @@ export class ViewerFileIOService {
 	private readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
 
 	constructor() {
-		this.loader.trackOutput = this.cloudDocument.track;
+		this.loader.trackOutput = trackCollaborationSave(this.cloudDocument.track, () =>
+			this.host?.getCollaborationDoc?.(),
+		);
+		this.loader.getRoomSaveTemplates = () => this.host?.templateElementsBySlideId();
 		this.cloudDocument.subscribe(() => {
 			const { file, created } = this.cloudDocument.getSnapshot();
 			this.cloudFile.set(file);

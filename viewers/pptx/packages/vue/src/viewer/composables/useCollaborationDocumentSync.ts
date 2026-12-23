@@ -8,10 +8,11 @@ import type {
 } from 'ooxml-ui/pptx';
 import type { SyncGate } from 'ooxml-ui/pptx';
 import {
-	configureCollaborationMedia,
+	configureViewerCollaborationMedia,
 	continueRoomValues,
 	createCollaborationLivePatcher,
 	createRoomBaseline,
+	createCollaborationSlidePublisher,
 	createRoomJoinTracker,
 	createSyncGate,
 	createWriteBackScheduler,
@@ -19,7 +20,6 @@ import {
 	observeExternalCollaborationReadiness,
 	observeYDocSlides,
 	readSlidesFromYDoc,
-	reconcileSlidesInYDoc,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { ref, watch } from 'vue';
@@ -41,7 +41,8 @@ export function useCollaborationDocumentSync(
 	const livePatcher = createCollaborationLivePatcher();
 	const join = createRoomJoinTracker();
 	let doc: YDocLike | null = null;
-	let factories: YjsFactories | null = null;
+	let publisher: ReturnType<typeof createCollaborationSlidePublisher> | null = null;
+	let releaseMedia: (() => void) | undefined;
 	let config: CollaborationConfig | null = null;
 	let applyingRemote = false;
 	const baseline = createRoomBaseline();
@@ -71,7 +72,7 @@ export function useCollaborationDocumentSync(
 	};
 
 	function flush(): void {
-		if (!doc || !factories || !config || applyingRemote || !gate.isOpen()) {
+		if (!doc || !publisher || !config || applyingRemote || !gate.isOpen()) {
 			return;
 		}
 		if (options.slidesPaused?.()) {
@@ -84,17 +85,31 @@ export function useCollaborationDocumentSync(
 		) {
 			return;
 		}
-		const [slides, room, types] = [options.slides.value, doc, factories];
-		if (baseline.publish(slides, () => reconcileSlidesInYDoc(slides, room, types))) {
-			join.wrote();
-			writeBack.schedule(config);
-		}
+		const slides = options.slides.value;
+		const activeDoc = doc;
+		const activeConfig = config;
+		publisher.publish({
+			slides,
+			isCurrent: () =>
+				doc === activeDoc &&
+				config === activeConfig &&
+				!applyingRemote &&
+				gate.isOpen() &&
+				!options.slidesPaused?.() &&
+				options.slides.value === slides &&
+				(activeConfig.externalSession?.getSnapshot().synced ?? true),
+			onCommitted: () => {
+				join.wrote();
+				writeBack.schedule(activeConfig);
+			},
+		});
 	}
 	function adopt(slides: PptxSlide[], collaborating = false): void {
-		// Edits not published yet stay; the slides watch then publishes them.
+		const keepEdits = collaborating && !publisher?.hasUnsettledDraft();
+		publisher?.cancel();
 		const merge = baseline.adopt(slides);
 		const local = options.getHeldDeck?.()?.slides ?? options.slides.value;
-		const shown = collaborating ? merge(local) : slides;
+		const shown = keepEdits ? merge(local) : slides;
 		applyingRemote = true;
 		try {
 			options.onRemoteSlides(shown);
@@ -113,13 +128,23 @@ export function useCollaborationDocumentSync(
 		readOnly.value = next.role === 'viewer' || Boolean(next.externalSession);
 	}
 	function attach(nextDoc: YDocLike, nextFactories: YjsFactories): void {
+		publisher?.cancel();
 		doc = nextDoc;
-		factories = nextFactories;
 		// Before the room's slides are read or written.
 		continueRoomValues(nextDoc, options.getHeldDeck?.()?.slides ?? options.slides.value);
-		configureCollaborationMedia(nextDoc, {
-			localMediaUrl: (path) => options.getMediaDataUrls?.().get(path),
-		});
+		releaseMedia?.();
+		releaseMedia = configureViewerCollaborationMedia(
+			nextDoc,
+			(path) => options.getMediaDataUrls?.().get(path),
+			config,
+		);
+		publisher = createCollaborationSlidePublisher(
+			nextDoc,
+			nextFactories,
+			(error) => config?.hostMedia?.onWriteError(error),
+			config?.externalSession ? livePatcher : undefined,
+			baseline,
+		);
 		if (!config) {
 			return;
 		}
@@ -128,7 +153,7 @@ export function useCollaborationDocumentSync(
 			external = observeExternalCollaborationReadiness(activeConfig.externalSession, {
 				gate,
 				livePatcher,
-				factories,
+				factories: nextFactories,
 				role: activeConfig.role,
 				sessionIntent: activeConfig.sessionIntent,
 				hostOwnsSeed: activeConfig.packageBackedMedia,
@@ -146,14 +171,17 @@ export function useCollaborationDocumentSync(
 					}
 					flush();
 				},
-				onSuspend: () => writeBack.cancel(),
+				onSuspend: () => {
+					publisher?.cancel();
+					writeBack.cancel();
+				},
 				onReadOnlyChange: (value) => {
 					readOnly.value = value;
 				},
 			});
 			return;
 		}
-		livePatcher.configure(activeConfig.role === 'viewer' ? null : doc, factories);
+		livePatcher.configure(activeConfig.role === 'viewer' ? null : doc, nextFactories);
 		join.attached(activeConfig.sessionIntent);
 		unobserve = observeYDocSlides(doc, (_events, transaction) => {
 			if (transaction?.origin === LOCAL_SYNC_ORIGIN || applyingRemote || !doc) {
@@ -204,7 +232,10 @@ export function useCollaborationDocumentSync(
 		writeBackState.value = undefined;
 		livePatcher.configure(null, null);
 		doc = null;
-		factories = null;
+		publisher?.cancel();
+		publisher = null;
+		releaseMedia?.();
+		releaseMedia = undefined;
 		config = null;
 		applyingRemote = false;
 		baseline.reset();

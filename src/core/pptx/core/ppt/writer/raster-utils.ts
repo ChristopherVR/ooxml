@@ -12,6 +12,7 @@
  * @module ppt/writer/raster-utils
  */
 
+import { parseDataUrlHeader } from '../../../../opc/safe-resource-url';
 import { base64Decode } from '../../utils/ooxml-crypto-primitives';
 import { bytesToPicture } from './picture-encode';
 import type { WPictureData } from './write-model';
@@ -28,15 +29,9 @@ export function dataUrlToWav(dataUrl: string | undefined): Uint8Array | undefine
 	if (!dataUrl) {
 		return undefined;
 	}
-	const match = /^data:audio\/(?:x-)?wave?;base64,(.+)$/isu.exec(dataUrl);
-	if (!match) {
-		return undefined;
-	}
-	try {
-		return base64Decode(match[1]!);
-	} catch {
-		return undefined;
-	}
+	const header = parseDataUrlHeader(dataUrl);
+	if (!header?.base64 || !/^audio\/(?:x-)?wave?$/u.test(header.mime)) return undefined;
+	return decodeBase64DataUrl(dataUrl);
 }
 
 /** Decode a base64 `data:` URL's payload, or `undefined` when it is not one. */

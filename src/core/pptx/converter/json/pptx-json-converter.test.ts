@@ -101,6 +101,17 @@ describe('pptx json converter', () => {
 		expect(doc.assets.totalBytes).toBeGreaterThan(0);
 	});
 
+	it('counts parameterized data URLs without changing their identity', () => {
+		const alias = PNG_DATA_URL.replace(';base64', ';source=picture-1;base64');
+		const stats = { count: 0, totalBytes: 0 };
+		const urls = [PNG_DATA_URL, alias];
+		expect(encodeJsonValue(urls, stats)).toEqual(urls);
+		expect(stats).toEqual({
+			count: 2,
+			totalBytes: 2 * Math.floor((PNG_DATA_URL.split(',')[1]!.length * 3) / 4),
+		});
+	});
+
 	it('supports the class facade for both directions', () => {
 		const converter = new PptxJsonConverter({ generator: 'vitest', includeTimestamp: false });
 		const doc = converter.toDocument(makeTestData());

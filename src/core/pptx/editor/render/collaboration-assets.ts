@@ -103,12 +103,14 @@ export function writeAssetFields(
 	ymap: YMapLike,
 	assets: YMapLike,
 	slideId?: string,
+	previous?: YMapLike,
 ): void {
 	for (const field of ASSET_ELEMENT_FIELDS) {
-		// A page-local URL is written as its media token (collaboration-media-token.ts).
-		const value = sharedValue(rec[field]);
+		const key = assetKey(elementId, field, slideId);
+		const existingRef = previous?.get(ASSET_REF_KEYS[field]);
+		const current = typeof existingRef === 'string' ? assets.get(existingRef) : undefined;
+		const value = sharedValue(rec[field], field, current);
 		if (typeof value === 'string' && value.length > 0) {
-			const key = assetKey(elementId, field, slideId);
 			if (assets.get(key) !== value) {
 				assets.set(key, value);
 			}
@@ -132,9 +134,11 @@ export function reconcileAssetFields(
 ): void {
 	for (const field of ASSET_ELEMENT_FIELDS) {
 		const refKey = ASSET_REF_KEYS[field];
-		const value = sharedValue(rec[field]);
+		const key = assetKey(elementId, field, slideId);
+		const existingRef = ymap.get(refKey);
+		const current = assets.get(typeof existingRef === 'string' ? existingRef : key);
+		const value = sharedValue(rec[field], field, current);
 		if (typeof value === 'string' && value.length > 0) {
-			const key = assetKey(elementId, field, slideId);
 			if (assets.get(key) !== value) {
 				assets.set(key, value);
 				// The payload changed for an existing element. When the ref key is
@@ -145,11 +149,10 @@ export function reconcileAssetFields(
 				const currentVersion = ymap.get(vKey);
 				ymap.set(vKey, (typeof currentVersion === 'number' ? currentVersion : 0) + 1);
 			}
-			if (ymap.get(refKey) !== key) {
+			if (existingRef !== key) {
 				ymap.set(refKey, key);
 			}
 		} else {
-			const existingRef = ymap.get(refKey);
 			if (typeof existingRef === 'string') {
 				ymap.delete(refKey);
 				// Another slide may still reference a legacy entry. Never remove

@@ -2,7 +2,7 @@ import type { YDocLike } from 'ooxml-ui/pptx';
 import type { WriteBackScheduler } from 'ooxml-ui/pptx';
 import {
 	createWriteBackScheduler as createSharedWriteBackScheduler,
-	readSlidesFromYDoc,
+	readCollaborationSlidesForSave,
 	settleThemeWrites,
 } from 'ooxml-ui/pptx';
 /**
@@ -45,7 +45,10 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 			}
 			// Like every other save, after the theme part writes queued on the live handler.
 			return settleThemeWrites(handler).then(() =>
-				handler.save(readSlidesFromYDoc(ydoc), { ...deps.getSaveOptions?.(), sharedSession: true }),
+				handler.save(readCollaborationSlidesForSave(ydoc), {
+					...deps.getSaveOptions?.(),
+					sharedSession: true,
+				}),
 			);
 		},
 	});

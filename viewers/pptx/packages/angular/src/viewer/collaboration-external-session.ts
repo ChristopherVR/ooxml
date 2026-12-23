@@ -33,6 +33,9 @@ export function activateExternalSession(
 		scheduleWriteBack: deps.scheduleWriteBack,
 		readOnly: config.role === 'viewer',
 		external: true,
+		localOrigin: deps.livePatcher,
+		canPublish: () => external.getSnapshot().synced,
+		onMediaWriteError: (error) => config.hostMedia?.onWriteError(error),
 	});
 	const localPresence = new LocalPresencePublisher(awareness, {
 		userName: config.userName,

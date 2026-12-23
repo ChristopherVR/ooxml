@@ -1,5 +1,5 @@
 import type {
-	CloudDocumentController,
+	CollaborationOutputTracker,
 	AutosaveController as SharedAutosaveController,
 	AutosaveControllerState,
 	DeckSaveIntent,
@@ -57,7 +57,7 @@ export interface AutosaveDeps {
 	/** Host `storage` prop: recovery snapshots go to its recovery methods when it has them. */
 	getStorage?: () => DocumentStorage | undefined;
 	/** The current editable slides (watched for edits). */
-	getSlides: () => PptxSlide[];
+	getSlides: (roomSlides?: PptxSlide[]) => PptxSlide[];
 	/**
 	 * True while a Design gallery hover preview shows over the slides, and the identities of the
 	 * stores a preview swaps: the effect then tells an edit from a preview and its restore.
@@ -103,7 +103,7 @@ export interface AutosaveDeps {
 	/** Whether the deck has unsaved edits, read when a load or an arriving slide reseeds it. */
 	getDirty?: () => boolean;
 	/** Tells the document's own bytes when the host hands them back. */
-	trackOutput?: CloudDocumentController['track'];
+	trackOutput?: CollaborationOutputTracker;
 	/** Host callback with the freshly-serialized bytes on each successful save. */
 	onSaved?: (bytes: Uint8Array) => void;
 }
@@ -126,7 +126,9 @@ export class AutosaveController {
 			getFilePath: deps.getFilePath,
 			getIntervalMs: deps.getIntervalMs,
 			serialize: (draft) =>
-				deps.trackOutput ? deps.trackOutput(() => this.#serialize(draft)) : this.#serialize(draft),
+				deps.trackOutput
+					? deps.trackOutput((roomSlides) => this.#serialize(draft, roomSlides))
+					: this.#serialize(draft),
 			...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
 			getStorage: () => deps.getStorage?.(),
 			onSaved: (bytes) => deps.onSaved?.(bytes),
@@ -207,7 +209,10 @@ export class AutosaveController {
 	 * `recoverySnapshotIntent`, so a snapshot is always a plain ZIP that
 	 * recovery can reopen.
 	 */
-	async #serialize(draft: InlineTextDraft | null): Promise<Uint8Array | null> {
+	async #serialize(
+		draft: InlineTextDraft | null,
+		roomSlides?: PptxSlide[],
+	): Promise<Uint8Array | null> {
 		const handler = this.#deps.getHandler();
 		if (!handler) {
 			return null;
@@ -220,7 +225,7 @@ export class AutosaveController {
 		return saveDeckWithPassword(
 			handler,
 			// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
-			[...applyInlineTextDraft(this.#deps.getSlides(), draft)],
+			[...applyInlineTextDraft(this.#deps.getSlides(roomSlides), draft)],
 			{
 				...(hasMasters ? { slideMasters, notesMaster, handoutMaster } : {}),
 				sections: sections?.length ? sections : undefined,

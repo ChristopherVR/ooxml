@@ -352,8 +352,12 @@ Sessions start only when the user (or host) starts one.
   `configureCollaborationMedia`. Each new picture or media file (its bytes and type) is then handed
   to the host's `storeMedia`, and the room keeps the reference it returns, with the type and size;
   each participant's `loadMedia` receives the references found in the room. The viewer makes no
-  request of its own for this: where the files go is up to the host's functions. If `storeMedia`
-  fails, the bytes go in the room as above. Leave both unset to keep media in the room.
+  request of its own for this: where the files go is up to the host's functions. By default a failed
+  `storeMedia` falls back to room bytes. With `storage: 'host-only'` in the core or `hostMedia` on a
+  viewer's borrowed collaboration session, the edit is not published until host storage succeeds;
+  if it fails, new bytes do not fall back to the room. Existing room media remains readable.
+  Omit `hostMedia` to leave viewer-managed host storage off; detaching releases that viewer's
+  callbacks without removing a separate policy installed by the host in the core.
 
 ### AI assistant
 

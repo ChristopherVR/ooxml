@@ -11,6 +11,7 @@ import {
 	createEmbeddedFontsSheet,
 	createSaveProgressController,
 	createEmbeddedOutlineFontsSlot,
+	readHostSlidesForSave,
 	createPresenterShowGuard,
 	clearAutosaveSnapshots,
 	clearClosedAutosaveSnapshot,
@@ -640,6 +641,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getHandler: () => this.loading.getHandler(),
 			isSharedSession: () => this.sessions.getCollaborationState().active,
 			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
+			getRoomSlidesForSave: () => readHostSlidesForSave(this.sessions?.getExternalSessionDoc()),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
 			getUserName: () =>
 				options.authorName || this.optionsController?.getOptions().general.userName,
@@ -759,6 +761,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			{ initial: { save: { autoSave: options.autosave ?? true } } },
 		);
 		this.slidePackageClipboard = createSlidePackageClipboard({
+			getCollaborationDoc: () => this.sessions.getExternalSessionDoc(),
 			getSnapshot: () => {
 				const handler = this.loading.getHandler(),
 					state = this.store.get();

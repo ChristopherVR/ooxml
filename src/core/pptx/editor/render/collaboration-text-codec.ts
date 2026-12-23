@@ -14,7 +14,7 @@
  * fill, a picture bullet), like every other field of the shared document.
  */
 
-import { stringifyShared } from './collaboration-media-token';
+import { stringifySharedText } from './collaboration-media-token';
 
 export interface DeltaOp {
 	insert?: unknown;
@@ -39,7 +39,7 @@ function buildSegmentAttrs(seg: Record<string, unknown>): Record<string, string>
 	const a: Record<string, string> = {};
 	const style = seg.style;
 	if (style && typeof style === 'object' && Object.keys(style).length > 0) {
-		a.s = stringifyShared(style);
+		a.s = stringifySharedText(style);
 	}
 	if (seg.isParagraphBreak) {
 		a.pb = '1';
@@ -48,19 +48,19 @@ function buildSegmentAttrs(seg: Record<string, unknown>): Record<string, string>
 		a.lb = '1';
 	}
 	if (seg.bulletInfo) {
-		a.bi = stringifyShared(seg.bulletInfo);
+		a.bi = stringifySharedText(seg.bulletInfo);
 	}
 	if (seg.paragraphLevel !== undefined) {
 		a.pl = String(seg.paragraphLevel);
 	}
 	if (seg.endParaRunProperties) {
-		a.pr = stringifyShared(seg.endParaRunProperties);
+		a.pr = stringifySharedText(seg.endParaRunProperties);
 	}
 	if (seg.paragraphInsertionStyle) {
-		a.pi = stringifyShared(seg.paragraphInsertionStyle);
+		a.pi = stringifySharedText(seg.paragraphInsertionStyle);
 	}
 	if (seg.paragraphProperties) {
-		a.pp = stringifyShared(seg.paragraphProperties);
+		a.pp = stringifySharedText(seg.paragraphProperties);
 	}
 	if (typeof seg.fieldType === 'string') {
 		a.ft = seg.fieldType;
@@ -72,19 +72,19 @@ function buildSegmentAttrs(seg: Record<string, unknown>): Record<string, string>
 		a.fga = seg.fieldGuidAttr;
 	}
 	if (seg.fieldParagraphPropertiesXml) {
-		a.fp = stringifyShared(seg.fieldParagraphPropertiesXml);
+		a.fp = stringifySharedText(seg.fieldParagraphPropertiesXml);
 	}
 	if (seg.equationXml) {
-		a.eq = stringifyShared(seg.equationXml);
+		a.eq = stringifySharedText(seg.equationXml);
 	}
 	if (seg.equationSourceXml) {
-		a.eqs = stringifyShared(seg.equationSourceXml);
+		a.eqs = stringifySharedText(seg.equationSourceXml);
 	}
 	if (typeof seg.equationNumber === 'string') {
 		a.en = seg.equationNumber;
 	}
 	if (seg.breakRunProperties) {
-		a.br = stringifyShared(seg.breakRunProperties);
+		a.br = stringifySharedText(seg.breakRunProperties);
 	}
 	if (typeof seg.rubyText === 'string') {
 		a.rt = seg.rubyText;
@@ -96,7 +96,7 @@ function buildSegmentAttrs(seg: Record<string, unknown>): Record<string, string>
 		a.rfs = String(seg.rubyFontSize);
 	}
 	if (seg.rubyStyle) {
-		a.rs = stringifyShared(seg.rubyStyle);
+		a.rs = stringifySharedText(seg.rubyStyle);
 	}
 	return a;
 }
@@ -114,15 +114,15 @@ function segmentInsertText(seg: Record<string, unknown>): string {
 }
 
 export function encodeTextBody(segments: unknown[], ytext: YTextLike): void {
+	writeTextDelta(encodeSegmentsToDelta(segments), ytext);
+}
+
+export function writeTextDelta(delta: readonly DeltaOp[], ytext: YTextLike): void {
 	let offset = 0;
-	for (const raw of segments) {
-		const seg = raw as Record<string, unknown>;
-		const attrs = buildSegmentAttrs(seg);
-		const text = segmentInsertText(seg);
-		// Always pass an explicit attrs object: Yjs makes attribute-less inserts
-		// inherit the preceding character's formatting, which bled styles and
-		// paragraph-break markers into unstyled runs.
-		ytext.insert(offset, text, attrs);
+	for (const { insert, attributes } of delta) {
+		const text = insert as string;
+		// Yjs would inherit preceding formatting if the attrs object were omitted.
+		ytext.insert(offset, text, (attributes ?? {}) as Record<string, string>);
 		offset += text.length;
 	}
 }

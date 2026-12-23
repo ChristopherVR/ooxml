@@ -233,7 +233,12 @@ export class CollaborationController {
 		const history = this.#deps.getHistory?.();
 		const doc = this.#liveDoc;
 		if (history && doc && this.#historyReady) {
-			return bindCollaborationHistory(history, doc, collabModules.loadYjs);
+			return bindCollaborationHistory(
+				history,
+				doc,
+				collabModules.loadYjs,
+				this.activeCollaboration?.externalSession ? this.#document.livePatcher : undefined,
+			);
 		}
 	}
 	/** The session is live: attach the document and presence. */

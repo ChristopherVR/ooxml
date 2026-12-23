@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
+import { isAllowedResourceUrl } from '../../../opc/safe-resource-url';
 import { parseDataUrlToBytes } from './data-url-utils';
 
 // ---------------------------------------------------------------------------
@@ -71,6 +72,66 @@ describe('parseDataUrlToBytes', () => {
 		const result = parseDataUrlToBytes(`data:audio/mpeg;base64,${payload}`);
 		expect(result).not.toBeNull();
 		expect(result!.extension).toBe('mp3');
+	});
+
+	it.each([
+		['image/png', 'png'],
+		['video/mp4', 'mp4'],
+		['audio/wav', 'wav'],
+		['model/gltf-binary', 'glb'],
+	])(
+		'decodes parameterized %s without treating the parameter as part of the type',
+		(mime, extension) => {
+			expect(parseDataUrlToBytes(`DATA:${mime};name=sample;BASE64,AQID`)).toEqual({
+				bytes: Uint8Array.of(1, 2, 3),
+				extension,
+			});
+		},
+	);
+
+	it.each([
+		'application/x-project~data',
+		"application/x-!#$&^_.+'-data",
+		'application/x-%*`|data',
+		`application/x-${'a'.repeat(250)}`,
+	])('decodes an opaque attachment with MIME type %s', (mime) => {
+		expect(parseDataUrlToBytes(`data:${mime};base64,AP+A`)).toEqual({
+			bytes: Uint8Array.of(0, 255, 128),
+			extension: 'bin',
+		});
+	});
+
+	it('does not widen the room resource policy for opaque attachment MIME types', () => {
+		const url = 'data:application/x-project~data;base64,AP+A';
+		expect(parseDataUrlToBytes(url)?.extension).toBe('bin');
+		expect(isAllowedResourceUrl(url, { kind: 'file' })).toBe(false);
+	});
+
+	it.each([
+		['DATA:IMAGE/PNG;UTF8;name="A B";BASE64, AP+\tA ', 'png'],
+		["data:image/png;name*=UTF-8''a%20b;base64,AP+A", 'png'],
+		['data:;base64,AP+A', 'bin'],
+	])('keeps the prefix, parameters and payload separate in %s', (url, extension) => {
+		const expected = { bytes: Uint8Array.of(0, 255, 128), extension };
+		expect(parseDataUrlToBytes(url)).toEqual(expected);
+		vi.stubGlobal('Buffer', undefined);
+		try {
+			expect(parseDataUrlToBytes(url)).toEqual(expected);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it.each([
+		'data:application/x-project~data/extra;base64,AQID',
+		'data:application/x-project~data ;base64,AQID',
+		'data:application/x-project~data;name="unterminated;base64,AQID',
+		'data:application/x-project~data;;base64,AQID',
+		'data:application/x-project~data;base64;name=x,AQID',
+		'data:application/x-project~data;base64,',
+		' data:application/x-project~data;base64,AQID',
+	])('does not recover malformed or non-base64 data URLs: %s', (url) => {
+		expect(parseDataUrlToBytes(url)).toBeNull();
 	});
 
 	it('falls back to bin for unknown MIME types', () => {

@@ -5,6 +5,17 @@ import { EditorState } from './editor-state.svelte';
 
 const slide: PptxSlide = { id: 's1', rId: 'rId1', slideNumber: 1, elements: [] };
 
+it('passes the guarded room snapshot to the PPTX writer instead of local slides', async () => {
+	const save = vi.fn(async (_slides: PptxSlide[]) => new Uint8Array([1]));
+	const editor = new EditorState({
+		getCurrent: () => 0,
+		getHandler: () => ({ save }) as unknown as PptxHandler,
+	});
+	editor.trackOutput = (write) => write([{ ...slide, notes: 'Room' }]);
+	await editor.save();
+	expect(save.mock.calls[0]?.[0]).toMatchObject([{ notes: 'Room' }]);
+});
+
 describe('editor presentation metadata', () => {
 	it('accepts a rune-proxy value from a dialog, instead of throwing DataCloneError', () => {
 		const editor = new EditorState({

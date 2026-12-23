@@ -18,6 +18,17 @@ const PNG =
 const source = () => PNG;
 
 describe('chart picture paint gaps', () => {
+	it('tiles a parameterized picture at its native size and preserves its href', () => {
+		const alias = PNG.replace(';base64', ';source=picture-1;base64');
+		const paint = chartPicturePaint(
+			{ kind: 'picture', relId: 'rId1', layout: { tile: { scaleX: 2 } } },
+			() => alias,
+		)!;
+		const pattern = chartPicturePattern('p', paint);
+		expect(pattern).toContain('width="4" height="3"');
+		expect(pattern).toContain(`href="${alias}"`);
+	});
+
 	it('mirrors tiles by flip', () => {
 		const paint = chartPicturePaint(
 			{ kind: 'picture', relId: 'rId1', layout: { tile: { flip: 'xy', scaleX: 2 } } },

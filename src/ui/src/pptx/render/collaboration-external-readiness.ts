@@ -8,12 +8,23 @@ import type { CollabLoadOrigin } from './collaboration-load-origin';
 import type { ConnectionStatus } from './collaboration-presence';
 import { LOCAL_SYNC_ORIGIN, removeDuplicateSlidesInYDoc } from './collaboration-reconcile';
 import type { YjsFactories, YTransactionLike } from './collaboration-sync';
-import { observeYDocSlides, readSlidesFromYDoc } from './collaboration-sync';
+import {
+	deferCollaborationHydration,
+	forgetDeferredHydration,
+	hasUnsettledSlides,
+} from './collaboration-slide-publisher';
+import {
+	HOST_MEDIA_LOADED_ORIGIN,
+	observeYDocSlides,
+	readSlidesFromYDoc,
+} from './collaboration-sync';
 import type { SyncGate } from './collaboration-sync-gate';
 
 export interface ExternalCollaborationReadinessOptions {
 	gate: Pick<SyncGate, 'isOpen' | 'open' | 'reset'>;
 	livePatcher?: CollaborationLivePatcher;
+	/** Full-deck transaction origin when this binding does not have a live patcher. */
+	localOrigin?: object;
 	factories: YjsFactories;
 	role?: CollaborationRole;
 	sessionIntent?: CollaborationSessionIntent;
@@ -58,6 +69,7 @@ export function observeExternalCollaborationReadiness(
 	session: ExternalCollaborationSession,
 	options: ExternalCollaborationReadinessOptions,
 ): ExternalCollaborationReadiness {
+	const localOrigin = options.livePatcher ?? options.localOrigin ?? LOCAL_SYNC_ORIGIN;
 	let active = true;
 	let established = false;
 	let awaitingJoin = options.sessionIntent === 'join';
@@ -151,18 +163,32 @@ export function observeExternalCollaborationReadiness(
 			options.role === 'viewer' ? null : options.factories,
 			// The host owns readiness, so accepted edits cannot wait in our timer.
 			true,
+			localOrigin,
 		);
 		options.gate.open();
 		notifyReadOnly();
 		scheduleDuplicateCleanup();
 		options.onReady?.({ seedEmptyRoom: slides.length === 0 && !established });
 	};
+	const repaintHydratedMedia = (): void => {
+		if (!active || !session.getSnapshot().synced || !options.gate.isOpen()) return;
+		if (hasUnsettledSlides(session.doc)) {
+			deferCollaborationHydration(session.doc, repaintHydratedMedia);
+			return;
+		}
+		const slides = readSlidesFromYDoc(session.doc);
+		if (slides.length > 0 || established) adopt(slides, canWrite());
+	};
 	const unobserve = observeYDocSlides(session.doc, (_events, transaction?: YTransactionLike) => {
 		if (!active || !session.getSnapshot().synced) {
 			return;
 		}
+		if (transaction?.origin === HOST_MEDIA_LOADED_ORIGIN) {
+			repaintHydratedMedia();
+			return;
+		}
 		const slides = readSlidesFromYDoc(session.doc);
-		const local = transaction?.origin === LOCAL_SYNC_ORIGIN;
+		const local = transaction?.origin === localOrigin;
 		const joined = slides.length > 0 && !established && !local;
 		if (slides.length > 0) {
 			established = true;
@@ -170,9 +196,11 @@ export function observeExternalCollaborationReadiness(
 		}
 		if (local) {
 			// A no-op reconciliation of [] must not establish room ownership.
-			lastAdopted = JSON.stringify(slides);
+			// Publication need not repaint from the room. A later hydration notice must.
+			lastAdopted = undefined;
 			return;
 		}
+		if (hasUnsettledSlides(session.doc)) lastAdopted = undefined;
 		if (!options.gate.isOpen()) {
 			refresh();
 		} else if (slides.length > 0 || established) {
@@ -190,6 +218,7 @@ export function observeExternalCollaborationReadiness(
 		active = false;
 		unsubscribe?.();
 		unobserve();
+		forgetDeferredHydration(session.doc, repaintHydratedMedia);
 		suspend();
 	};
 	try {

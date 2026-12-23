@@ -32,6 +32,7 @@ import { collectSharedMedia, sharedValue, stringifyShared } from './collaboratio
 import { isRefusedSlideField } from './collaboration-remote-values';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import {
+	collectHostMediaIds,
 	COMPLEX_ELEMENT_FIELDS,
 	COMPLEX_SLIDE_FIELDS,
 	notePublishing,
@@ -45,9 +46,10 @@ import {
 } from './collaboration-sync';
 import {
 	decodeDelta,
+	type DeltaOp,
 	encodeSegmentsToDelta,
-	encodeTextBody,
 	isYTextLike,
+	writeTextDelta,
 } from './collaboration-text-codec';
 import { hasCollaborationTextLease } from './collaboration-text-lease';
 import { isYTextEditable, mergeDeltaIntoYText } from './collaboration-text-merge';
@@ -77,9 +79,9 @@ function reconcileScalars(
 		if (key === skipKey) {
 			continue;
 		}
-		// A page-local URL is written as its media token (collaboration-media-token.ts).
-		const next = sharedValue(rec[key], key);
 		const current = ymap.get(key);
+		// A page-local URL is written as its media token (collaboration-media-token.ts).
+		const next = sharedValue(rec[key], key, current);
 		if (next === undefined) {
 			if (current !== undefined) {
 				ymap.delete(key);
@@ -99,13 +101,13 @@ function reconcileComplexFields(
 	isKept?: (field: string) => boolean,
 ): void {
 	for (const [original, prefixed] of Object.entries(fields)) {
-		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original]);
+		const current = ymap.get(prefixed);
+		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original], current);
 		if (next === undefined && isKept?.(original)) continue;
 		if (edits && isLoggedKey(prefixed)) {
 			edits.write(ymap, place, prefixed, next);
 			continue;
 		}
-		const current = ymap.get(prefixed);
 		if (next === undefined) {
 			if (current !== undefined) {
 				ymap.delete(prefixed);
@@ -129,6 +131,7 @@ export function reconcileElementTextBody(
 	ymap: YMapLike,
 	rec: Record<string, unknown>,
 	factories: YjsFactories,
+	prepared?: DeltaOp[],
 ): void {
 	const segments = rec.textSegments;
 	const current = ymap.get('textBody');
@@ -138,9 +141,10 @@ export function reconcileElementTextBody(
 		}
 		return;
 	}
-	const desiredDelta = encodeSegmentsToDelta(segments);
+	const previous = isYTextLike(current) ? current.toDelta() : undefined;
+	const desiredDelta = prepared ?? encodeSegmentsToDelta(segments);
 	const desired = decodeDelta(desiredDelta);
-	const existing = isYTextLike(current) ? decodeDelta(current.toDelta()) : undefined;
+	const existing = previous && decodeDelta(previous);
 	if (existing !== undefined && jsonEqual(existing, desired)) {
 		return;
 	}
@@ -150,7 +154,7 @@ export function reconcileElementTextBody(
 		return;
 	}
 	const ytext = factories.createText();
-	encodeTextBody(segments, ytext);
+	writeTextDelta(desiredDelta, ytext);
 	ymap.set('textBody', ytext);
 }
 
@@ -175,7 +179,7 @@ export function reconcileElementYMap(
 
 interface ReconcileAdapter<T> {
 	idOf: (item: T) => string | undefined;
-	create: (item: T) => YMapLike;
+	create: (item: T, previous?: YMapLike) => YMapLike;
 	update: (ymap: YMapLike, item: T) => void;
 }
 
@@ -259,8 +263,17 @@ function reconcileYArrayById<T>(
 	// Pass 1: delete maps whose id is gone or repeated (the first copy stays), and
 	// those of moved items, which pass 2 writes again at their new position.
 	const stale = new Set(laterDuplicateIndices(arr));
-	for (const index of movedIndices(arr, items, adapter, stale)) {
-		stale.add(index);
+	const rebuilt = new Map<string, YMapLike>();
+	const moves = movedIndices(arr, items, adapter, stale);
+	if (moves.length > 0) {
+		const byId = new Map(items.map((item) => [adapter.idOf(item), item]));
+		for (const index of moves) {
+			stale.add(index);
+			const id = mapIdAt(arr, index)!;
+			// An integrated map loses its fields on deletion. Serialize with the
+			// old map still live so unchanged media keeps its original wire value.
+			rebuilt.set(id, adapter.create(byId.get(id)!, arr.get(index) as YMapLike));
+		}
 	}
 	for (let i = arr.length - 1; i >= 0; i--) {
 		const id = mapIdAt(arr, i);
@@ -297,11 +310,11 @@ function reconcileYArrayById<T>(
 				break;
 			}
 		}
-		if (foundAt >= 0) {
-			// Move: Yjs cannot re-insert an integrated type, so rebuild at pos.
-			arr.delete(foundAt, 1);
-		}
-		arr.insert(pos, [adapter.create(item)]);
+		const map =
+			rebuilt.get(id) ??
+			adapter.create(item, foundAt >= 0 ? (arr.get(foundAt) as YMapLike) : undefined);
+		if (foundAt >= 0) arr.delete(foundAt, 1);
+		arr.insert(pos, [map]);
 	}
 
 	// Pass 3: trim trailing leftovers.
@@ -339,9 +352,9 @@ export function reconcileSlideYMap(
 	};
 	const adapterFor = (noted?: RoomEdits): ReconcileAdapter<PptxElement> => ({
 		idOf: (el) => (typeof el.id === 'string' ? el.id : undefined),
-		create: (el) => {
+		create: (el, previous) => {
 			const map = factories.createMap();
-			writeElementToYMap(el, map, factories, assets, media, slide.id, noted);
+			writeElementToYMap(el, map, factories, assets, media, slide.id, noted, previous);
 			return map;
 		},
 		update: (map, el) => reconcileElementYMap(map, el, factories, assets, media, slide.id, noted),
@@ -396,19 +409,22 @@ export function reconcileSlidesInYDoc(
 	factories: YjsFactories,
 	origin: unknown = LOCAL_SYNC_ORIGIN,
 ): void {
-	notePublishing(ydoc, slides);
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const shared = collectSharedMedia(
 		() =>
 			ydoc.transact(() => {
+				const hosted = collectHostMediaIds(slides, ydoc, media);
+				if (hosted) media.assertHosted(hosted);
+				notePublishing(ydoc, slides);
+				if (hosted) media.publishHosted(hosted);
 				const arr = ydoc.getArray(YDOC_SLIDES_KEY);
 				const edits = roomEdits(ydoc, arr);
 				reconcileYArrayById<PptxSlide>(arr, slides, {
 					idOf: (slide) => (typeof slide.id === 'string' ? slide.id : undefined),
-					create: (slide) => {
+					create: (slide, previous) => {
 						const map = factories.createMap();
-						writeSlideToYMap(slide, map, factories, assets, media, edits);
+						writeSlideToYMap(slide, map, factories, assets, media, edits, previous);
 						return map;
 					},
 					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media, edits),

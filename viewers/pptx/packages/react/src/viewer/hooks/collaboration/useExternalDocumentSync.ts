@@ -3,8 +3,8 @@ import {
 	createRoomBaseline,
 	createSyncGate,
 	createSnapshotTextPositions,
+	createCollaborationSlidePublisher,
 	observeExternalCollaborationReadiness,
-	reconcileSlidesInYDoc,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useEffect, useRef } from 'react';
@@ -38,12 +38,16 @@ export function useExternalDocumentSync(
 		let superseded: PptxSlide[] | null = null;
 		const initialLoad = latest.current.loadVersion ?? 0;
 		const gate = createSyncGate(() => {});
+		const localOrigin = livePatcher ?? {};
+		let publisher: ReturnType<typeof createCollaborationSlidePublisher> | undefined;
 		const adopt = (slides: PptxSlide[], collaborating: boolean): void => {
+			const keepEdits = collaborating && !publisher?.hasUnsettledDraft();
+			publisher?.cancel();
 			const merge = baseline.adopt(slides);
 			revision++;
 			superseded = latest.current.slides;
 			// A deck that was loaded but not handled yet is not an edit of the room's slides.
-			if (collaborating && (latest.current.loadVersion ?? 0) === lastLoad.current) {
+			if (keepEdits && (latest.current.loadVersion ?? 0) === lastLoad.current) {
 				showRoomSlides(latest.current.setSlides, merge);
 			} else {
 				latest.current.setSlides(slides);
@@ -69,30 +73,37 @@ export function useExternalDocumentSync(
 						},
 					}),
 			};
+			publisher = createCollaborationSlidePublisher(
+				doc,
+				factories,
+				(error) => latest.current.config?.hostMedia?.onWriteError(error),
+				localOrigin,
+				baseline,
+			);
 			publish.current = (nextSlides) => {
 				const slides = nextSlides ?? latest.current.slides;
 				const { loadVersion = 0 } = latest.current;
 				const token = revision;
 				queueMicrotask(() => {
-					if (
-						!active ||
-						!controller.current?.canWrite() ||
-						token !== revision ||
-						slides === superseded ||
-						latest.current.isPaused?.() ||
-						loadVersion !== lastLoad.current
-					) {
-						return;
-					}
-					if (baseline.publish(slides, () => reconcileSlidesInYDoc(slides, doc, factories))) {
-						scheduleWriteBack();
-					}
+					publisher?.publish({
+						slides,
+						isCurrent: () =>
+							active &&
+							Boolean(controller.current?.canWrite()) &&
+							token === revision &&
+							slides !== superseded &&
+							!latest.current.isPaused?.() &&
+							loadVersion === lastLoad.current &&
+							slides === latest.current.slides,
+						onCommitted: scheduleWriteBack,
+					});
 				});
 			};
 			controller.current = observeExternalCollaborationReadiness(session, {
 				gate,
 				factories,
 				livePatcher,
+				localOrigin,
 				role,
 				sessionIntent: intent,
 				hostOwnsSeed: packageBackedMedia,
@@ -101,6 +112,7 @@ export function useExternalDocumentSync(
 				onRoomReplacedDeck: () => latest.current.onRoomReplacedDeck?.(),
 				onSuspend: () => {
 					revision++;
+					publisher?.cancel();
 				},
 				onReadOnlyChange: (readOnly) => latest.current.onReadOnlyChange?.(readOnly),
 				onReady: ({ seedEmptyRoom }) => {
@@ -117,6 +129,7 @@ export function useExternalDocumentSync(
 		return () => {
 			active = false;
 			revision++;
+			publisher?.cancel();
 			controller.current?.();
 			controller.current = null;
 			publish.current = () => {};

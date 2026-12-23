@@ -20,6 +20,7 @@ import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
 import type { SvgTextMeasurer } from '../converter/svg-text-lines';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
+import { pptxPdfPictureKind } from './picture-mime';
 import type { PptxPdfImageLoader } from './pictures';
 import type { PptxPdfLayout } from './page-layout';
 import { selectPptxPdfSlides, type PptxPdfSelection } from './selection';
@@ -110,8 +111,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				(element) =>
 					(element.type === 'image' || element.type === 'picture') &&
 					Boolean(
-						(element.imageData &&
-							/^data:image\/(?:bmp|x-ms-bmp|tiff?|gif);base64,/i.test(element.imageData)) ||
+						pptxPdfPictureKind(element.imageData) === 'legacy' ||
 						(element.imageEffects &&
 							(Number.isFinite(element.imageEffects.biLevel) ||
 								element.imageEffects.grayscale ||

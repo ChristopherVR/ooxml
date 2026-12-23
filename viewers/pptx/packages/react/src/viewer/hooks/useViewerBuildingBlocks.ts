@@ -5,6 +5,7 @@ import {
 	createCloudDocumentController,
 	hasNamedSaveTarget,
 	NEW_WHILE_SHARED_TOAST,
+	trackCollaborationSave,
 	resolveCloudDocumentView,
 	resolveCollaborationConfig,
 	resolveCollaborationShellEditability,
@@ -118,6 +119,11 @@ export function useViewerBuildingBlocks(
 	const [loadOrigin, setLoadOrigin] = useState<CollabLoadOrigin>('bootstrap');
 	// After File > New the host's file name and path belong to the replaced document.
 	const documentOrigin = useMemo(() => createCloudDocumentController(), []);
+	const externalSession = collaborationConfig?.externalSession;
+	const trackOutput = useMemo(
+		() => trackCollaborationSave(documentOrigin.track, () => externalSession?.doc),
+		[documentOrigin, externalSession],
+	);
 	const { file, created } = useController(documentOrigin);
 	const documentView = resolveCloudDocumentView(
 		file,
@@ -250,7 +256,7 @@ export function useViewerBuildingBlocks(
 		sharedSession: Boolean(collaborationConfig),
 		filePath,
 		cloudDocument: documentOrigin,
-		trackOutput: documentOrigin.track,
+		trackOutput,
 		initialSlide,
 		googleFonts,
 		fonts,

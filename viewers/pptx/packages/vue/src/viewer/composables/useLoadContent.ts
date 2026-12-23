@@ -1,5 +1,5 @@
 import type {
-	CloudDocumentController,
+	CollaborationOutputTracker,
 	DeckSaveIntent,
 	DeckSavePurpose,
 	DeckWebfontProgress,
@@ -241,7 +241,7 @@ export interface UseLoadContentOptions {
 	getPendingInlineEdit?: () => PendingInlineTextEdit | undefined;
 	/** The real deck while a Design gallery hover preview shows; save and recovery serialize it. */
 	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
-	trackOutput?: CloudDocumentController['track'];
+	trackOutput?: CollaborationOutputTracker;
 	getHeldDeck?: () =>
 		| { slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> }
 		| undefined;
@@ -697,6 +697,7 @@ export function useLoadContent(
 		format: PptxSaveFormat | undefined,
 		purpose: DeckSavePurpose,
 		draft: InlineTextDraft | null = null,
+		roomSlides?: PptxSlide[],
 	): Promise<Uint8Array> => {
 		if (!handler.value) {
 			throw new Error('No presentation is loaded.');
@@ -721,7 +722,7 @@ export function useLoadContent(
 				// A plain inline editor has no rich snapshot: its autosave draft stands in.
 				[
 					...applyInlineTextDraft(
-						options?.getHeldDeck?.()?.slides ?? slides.value,
+						roomSlides ?? options?.getHeldDeck?.()?.slides ?? slides.value,
 						pending ? null : draft,
 					),
 				],
@@ -780,10 +781,14 @@ export function useLoadContent(
 		);
 	};
 
-	const serialize: typeof serializeDocument = (...args) =>
+	const serialize = (
+		format: PptxSaveFormat | undefined,
+		purpose: DeckSavePurpose,
+		draft?: InlineTextDraft | null,
+	) =>
 		options?.trackOutput
-			? options.trackOutput(() => serializeDocument(...args))
-			: serializeDocument(...args);
+			? options.trackOutput((roomSlides) => serializeDocument(format, purpose, draft, roomSlides))
+			: serializeDocument(format, purpose, draft);
 
 	// Never part of a deck: a save asked for while the rest still parses waits for it.
 	const saveAs = async (format?: PptxSaveFormat): Promise<Uint8Array> => {

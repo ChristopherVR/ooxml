@@ -9,6 +9,7 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import type { ProviderFactory, WebrtcOptions, WriteBackRetry } from 'ooxml-core/collab';
 import type { ExternalCollaborationSession } from './render/collaboration-external-session';
+import type { CollaborationMediaOptions } from './render/collaboration-sync';
 import type { ElementUpdate, ElementUpdateOptions } from './render/element-update-batch';
 import type { PptxSaveAcknowledgement, PptxSaveSnapshot } from './render/controller/save-revision';
 
@@ -266,6 +267,10 @@ export interface CollaborationConfig {
 	 * these resources. Keep this object stable and report readiness via subscribe.
 	 */
 	externalSession?: ExternalCollaborationSession;
+	/** Storage for new or replaced media in a borrowed session. Room writes wait for storage. */
+	hostMedia?: Omit<CollaborationMediaOptions, 'localMediaUrl' | 'storage'> & {
+		onWriteError(error: unknown): void;
+	};
 	/**
 	 * Draw path-only pictures from the backing package of a borrowed session. The host
 	 * initializes the empty room with `preparePackageSlides`; the viewer does not seed it.

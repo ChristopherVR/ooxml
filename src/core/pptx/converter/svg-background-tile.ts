@@ -2,6 +2,7 @@ import { decodeBase64 } from '../../digest/base64';
 import { inspectBmp } from '../../drawingml/bmp-inspection';
 import { inspectRasterImage, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { pictureTileGeometry } from '../../geometry/picture-tile';
+import { parseDataUrlHeader } from '../../opc/safe-resource-url';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import type { PptxImageProperties } from '../core/types/image';
 import { wrapSvgImageCrop } from './svg-image-crop';
@@ -10,17 +11,16 @@ import { svgAttributes as attrs } from './svg-xml';
 type Frame = PptxImageProperties & { width: number; height: number };
 
 function embeddedRasterSize(href: string): { width: number; height: number } | undefined {
-	const prefix = /^data:image\/(png|jpe?g|gif|bmp);base64,/iu.exec(href);
-	if (
-		!prefix ||
-		href.length - prefix[0].length > Math.ceil(RASTER_IMAGE_LIMITS.maxImageBytes / 3) * 4
-	)
+	const header = parseDataUrlHeader(href);
+	if (!header?.base64 || !/^image\/(?:png|jpe?g|gif|bmp)$/u.test(header.mime)) return undefined;
+	const payloadStart = href.indexOf(',') + 1;
+	if (href.length - payloadStart > Math.ceil(RASTER_IMAGE_LIMITS.maxImageBytes / 3) * 4)
 		return undefined;
 
 	try {
-		const bytes = decodeBase64(href.slice(prefix[0].length));
+		const bytes = decodeBase64(href.slice(payloadStart));
 		if (!bytes || bytes.byteLength > RASTER_IMAGE_LIMITS.maxImageBytes) return undefined;
-		if (prefix[1]?.toLowerCase() === 'bmp') {
+		if (header.mime === 'image/bmp') {
 			if (bytes[0] !== 0x42 || bytes[1] !== 0x4d) return undefined;
 			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 			const [width, height] = inspectBmp(view, RASTER_IMAGE_LIMITS);

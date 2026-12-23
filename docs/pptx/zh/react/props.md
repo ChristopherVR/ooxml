@@ -160,6 +160,8 @@ import type { PowerPointViewerProps } from 'pptx-react-viewer';
 
 以下属性启用和控制实时共同编辑。完整流程和 `CollaborationConfig` 结构见[协作](/zh/react/collaboration)。
 
+对于宿主提供的会话，可在 `CollaborationConfig` 中设置 [`hostMedia`](/zh/guide/host-owned-collaboration) 来启用仅宿主存储。
+
 | 属性                    | 类型                                                         | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------------- | ------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `collaboration`         | `CollaborationInput`                                         | -      | 提供后启用远程光标、在线状态和 Yjs CRDT 同步。接受旧版 `CollaborationConfig`，或共享的 `CollaborationOptions`（session、user、intent、provider、webrtc）。需要 `yjs` 同级依赖，使用组件自有传输时还需要 `y-websocket` 或 `y-webrtc`。 如需从基础 PPTX 加载图片，请参阅[启用方法与加载限制](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)。 |

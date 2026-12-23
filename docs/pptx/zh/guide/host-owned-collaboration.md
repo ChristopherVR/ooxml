@@ -142,8 +142,7 @@ configureCollaborationMedia(doc, {
 	// 请检查该文件是为此房间或演示文稿存储的，并且当前用户有权读取。
 	loadMedia: async (reference) =>
 		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
-	// 可选：通过 data: URL 显示读取的媒体，适用于不允许页面读回自身 blob: URL
-	// 的内容安全策略（保存演示文稿时会读取它们）。
+	// 可选：使用 data: URL 而不是 blob: URL 显示房间媒体。
 	preferDataUrls: true,
 });
 ```
@@ -157,6 +156,30 @@ configureCollaborationMedia(doc, {
 :::
 
 如果 `storeMedia` 拒绝或未返回引用，字节会像以前一样放入房间。在它运行期间，幻灯片已经保存了该文件的令牌：如果页面在 `storeMedia` 完成之前关闭，任何参与者都无法显示该文件。关闭查看器之前，请等待正在进行的上传完成。
+
+如果集成可以在写入之前准备编辑，请将 `storage: 'host-only'` 与 `storeMedia`、`loadMedia` 一起设置。在调用 `writeSlidesToYDoc` 或 `reconcileSlidesInYDoc` 前，等待 `prepareSlidesForHostMedia(candidateSlides, doc, signal)`。此步骤上传新媒体，但不会修改共享文档。等待结束后，请先检查编辑是否仍然有效，再同步写入同一批候选幻灯片。新媒体引用会与幻灯片一起提交。未准备的写入会被拒绝，旧幻灯片保持不变。上传失败时不会回退到内联存储。只有在文件已持久保存且其他有权的参与者能够读取后，`storeMedia` 才应返回引用。
+
+失败或取消的编辑不应进入房间。重试时请重新准备编辑，不要用旧候选内容覆盖期间收到的协作编辑。取消会阻止发布，但不会停止宿主已经开始的上传。此选项不会迁移房间中已有的内联媒体，这些媒体仍可读取。
+
+如果内置查看器使用由宿主提供的会话，请设置 `collaboration.hostMedia`，而无需自行准备每条编辑命令：
+
+```ts
+const collaboration = {
+	...roomConfig,
+	externalSession,
+	hostMedia: { storeMedia, loadMedia, onWriteError: showSaveError },
+};
+```
+
+查看器会为插入、粘贴和替换的新媒体执行相同的准备步骤。如果存储失败，房间会保留上一次接受的幻灯片，并通过 `onWriteError` 报告错误。新的本地编辑或收到的协作编辑可能取代待处理的写入，而读取已有图片不会。关闭会话或会话不再就绪时，待处理的发布会取消。查看器离开时会释放自己的回调，不会清除宿主在核心库中单独设置的媒体策略。
+
+可以同时使用 `packageBackedMedia` 和 `hostMedia`，将原有媒体保留在已附加的 PPTX 中，并由宿主存储新增或替换的媒体。查看器不会重新上传演示文稿中已有的媒体。保存时请保持匹配的基础 PPTX 已附加。
+
+内容策略要求使用 data URL 时，仍可设置 `hostMedia.preferDataUrls`。富文本和嵌套幻灯片数据（例如表格单元格和组合对象）中由媒体令牌生成的显示 URL 仅适用于当前房间，即使其字节与内联媒体或其他令牌相同。在同一房间内编辑或复制时，请保持这些 URL 不变。拆分文本片段或重新排列嵌套内容不会改变媒体来源。如需独立可用的嵌入数据，请使用导出快照。
+
+保存 PowerPoint 文件时，查看器会使用媒体已加载的共享幻灯片快照。如果本地媒体编辑尚未发布或发布失败，或引用的文件无法读取，保存会被拒绝。重用幻灯片和粘贴幻灯片包也要求目标演示文稿的媒体已就绪。这两项操作会保留目标演示文稿中现有的媒体引用，只为导入的幻灯片准备媒体。如果读取尚未完成或上传失败，操作将被拒绝，不会更改当前打开的演示文稿或房间。读取完成或存储服务恢复后可以重试。所有参与者的 `loadMedia` 都必须检查引用是否属于当前房间，以及参与者是否有权读取该引用。
+
+提交待处理的本地编辑后，宿主可用 `readSlidesForExport(doc)` 读取当前房间进行导出。无论显示使用哪种 URL，共享媒体都会以嵌入数据的形式交给 PPTX 写入器。如果媒体尚未解析，该函数会报错，而不是保存包含空白图片的文件。如果宿主仍在读取媒体，请在媒体观察回调通知资源到达后重试。
 
 ## 试用演示 {#trying-the-demos}
 

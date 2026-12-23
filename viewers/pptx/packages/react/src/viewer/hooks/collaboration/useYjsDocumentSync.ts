@@ -6,7 +6,7 @@ import type {
 	YTransactionLike,
 } from 'ooxml-ui/pptx';
 import {
-	configureCollaborationMedia,
+	configureViewerCollaborationMedia,
 	continueRoomValues,
 	createRoomBaseline,
 	createRoomJoinTracker,
@@ -41,6 +41,7 @@ export interface UseYjsDocumentSyncInput {
 		| 'externalSession'
 		| 'sessionIntent'
 		| 'packageBackedMedia'
+		| 'hostMedia'
 	>;
 	getSourceBytes?: () => Uint8Array | null;
 	getSaveOptions?: () => PptxHandlerSaveOptions;
@@ -79,11 +80,21 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 	useEffect(() => {
 		if (doc) {
 			continueRoomValues(doc, latestMedia.current.slides);
-			configureCollaborationMedia(doc, {
-				localMediaUrl: (path) => latestMedia.current.mediaDataUrls?.get(path),
-			});
+			return configureViewerCollaborationMedia(
+				doc,
+				(path) => latestMedia.current.mediaDataUrls?.get(path),
+				latestMedia.current.config,
+			);
 		}
-	}, [doc]);
+	}, [
+		doc,
+		config?.externalSession,
+		Boolean(config?.hostMedia),
+		config?.hostMedia?.loadMedia,
+		config?.hostMedia?.storeMedia,
+		config?.hostMedia?.maxBytes,
+		config?.hostMedia?.preferDataUrls,
+	]);
 	const scheduleWriteBack = useCollaborationWriteBack(input);
 	useExternalDocumentSync(input, scheduleWriteBack);
 	const [baseline] = useState(createRoomBaseline);

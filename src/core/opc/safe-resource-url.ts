@@ -7,7 +7,10 @@
  * The type of a `data:` URL is always read from the URL itself, never from a separate MIME
  * field, because the browser decides how to render the URL from its own header.
  */
+import { readDataUrlHeader, type DataUrlHeader } from './data-url-header';
 import { hyperlinkPolicy } from './safe-href';
+
+export type { DataUrlHeader } from './data-url-header';
 
 /** What a resource field holds, which decides the `data:` types it accepts. */
 export type ResourceKind = 'image' | 'media' | 'model' | 'file';
@@ -21,12 +24,7 @@ export interface ResourceRule {
 	readonly path?: boolean;
 }
 
-/** The header of a `data:` URL. `mime` is lower case and has no parameters. */
-export interface DataUrlHeader {
-	readonly mime: string;
-	readonly base64: boolean;
-}
-
+// Keep the existing restricted alphabet for URLs admitted as resources.
 const TOKEN = "[a-z0-9!#$&^_.+'-]+";
 const MIME = new RegExp(`^${TOKEN}/${TOKEN}$`, 'u');
 // `name=value`, or a bare `name` such as the common `;utf8`.
@@ -60,17 +58,12 @@ export function isWellFormedContentType(value: unknown): value is string {
  * a browser.
  */
 export function parseDataUrlHeader(url: unknown): DataUrlHeader | undefined {
-	if (typeof url !== 'string' || url.slice(0, 5).toLowerCase() !== 'data:') return undefined;
-	const comma = url.indexOf(',', 5);
-	if (comma < 0 || comma > MAX_HEADER) return undefined;
-	const parts = url.slice(5, comma).toLowerCase().split(';');
-	const base64 = parts.length > 1 && parts.at(-1) === 'base64';
-	if (base64) parts.pop();
-	const [type = '', ...parameters] = parts;
-	const mime = type === '' ? 'text/plain' : normalizeMimeType(type);
-	if (!mime || type !== type.trim()) return undefined;
-	if (!parameters.every((parameter) => PARAMETER.test(parameter))) return undefined;
-	return { mime, base64 };
+	return readDataUrlHeader(
+		url,
+		(type) => MIME.test(type.toLowerCase()),
+		(parameter) => PARAMETER.test(parameter.toLowerCase()),
+		MAX_HEADER,
+	);
 }
 
 /**

@@ -105,7 +105,7 @@ describe('media-writer: record shape', () => {
 });
 
 describe('legacy .ppt writer: embedded audio end to end', () => {
-	it('writes a real SoundDataBlob the SDK-authored deck carries verbatim through save()', async () => {
+	it.each(['', ';name=sound.wav'])('writes the WAV verbatim (%s)', async (parameters) => {
 		const { handler, data, createSlide } = await PptxHandler.create({ initialSlideCount: 0 });
 		const slide = createSlide('Blank');
 		const wav = tinyWav();
@@ -113,7 +113,7 @@ describe('legacy .ppt writer: embedded audio end to end', () => {
 		for (const b of wav) {
 			binary += String.fromCharCode(b);
 		}
-		const dataUrl = `data:audio/wav;base64,${btoa(binary)}`;
+		const dataUrl = `data:audio/wav${parameters};base64,${btoa(binary)}`;
 		slide.addMedia('audio', dataUrl, { x: 50, y: 50, width: 200, height: 50, name: 'Sound1' });
 		data.slides.push(slide.build());
 
