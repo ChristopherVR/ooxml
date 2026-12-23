@@ -77,6 +77,8 @@ function tamper(from: Peer, to: Peer, change: (entry: Entry) => void): void {
 	sync(from, to);
 }
 
+const onReport = { name: 'Slicer_X', field: 'Category', id: 1 };
+
 describe('sharing slicers and timelines', () => {
 	it('carries a slicer that is inserted, moved, restyled and deleted', async () => {
 		const [a, b] = await pair();
@@ -214,6 +216,9 @@ describe('sharing slicers and timelines', () => {
 		['too many columns', (e) => (e.view.columnCount = 1e9)],
 		['a table and PivotTables', (e) => (e.cache.pivots = ['a/b'])],
 		['no source', (e) => delete e.cache.table],
+		['a PivotTable left empty', (e) => (e.cache = { ...onReport, pivots: new Array(1) })],
+		['a PivotTable that is no text', (e) => (e.cache = { ...onReport, pivots: [null] })],
+		['no PivotTable', (e) => (e.cache = { ...onReport, pivots: [] })],
 		['an unknown kind', (e) => (e.kind = 'image')],
 	])('refuses an entry with %s', async (_label, change) => {
 		const [a, b] = await pair();
@@ -224,6 +229,47 @@ describe('sharing slicers and timelines', () => {
 		expect(b.leftOut).toContain('slicers.entry');
 		expect(b.errors).toEqual([]);
 	});
+
+	it.each([
+		[1, 2],
+		[2, 1],
+	])(
+		'keeps the slicer of a report that is not shared beside one of its name (%i, %i)',
+		async (first, second) => {
+			const [{ edit }, , pivot] = await pair();
+			const bytes = await saveXlsx(edit.workbook);
+			const mine = await loadXlsx(bytes);
+			const own = createEditSession(mine);
+			// A date filter and a timeline range on one field: such a report stays with its peer.
+			const other = own.createPivotTable(1, { row: 0, col: 8 }, PIVOT_FIELDS);
+			own.insertSlicer(1, { kind: 'pivot', pivot: other, field: 'Category' });
+			const report = mine.sheets[1]!.pivotTables!.find(({ name }) => name === other)!;
+			report.dateFilter = { field: 'Category', start: 45_000, end: 45_100 };
+			report.condition = { kind: 'dateOlderThan', value: 45_050 };
+			const a = peer(mine, undefined, first);
+			expect(a.doc.getMap('xlsx:slicers').size).toBe(0);
+			const b = peer(await loadXlsx(bytes), a, second);
+			const name = b.edit.insertSlicer(1, { kind: 'pivot', pivot, field: 'Category' });
+			sync(a, b);
+			const { slicers = [], caches = [] } = a.edit.workbook.slicers!;
+			expect(slicers).toHaveLength(2);
+			expect(new Set(slicers.map((slicer) => slicer.name)).size).toBe(2);
+			const reportOf = (slicer: string) => {
+				const { cache } = slicers.find((view) => view.name === slicer)!;
+				const { source } = caches.find((entry) => entry.name === cache)!;
+				return source.kind === 'pivot' ? source.pivots.map((ref) => ref.name) : [];
+			};
+			expect(reportOf(name)).toEqual([pivot]);
+			expect(reportOf(slicers.find((slicer) => slicer.name !== name)!.name)).toEqual([other]);
+			expect(frames(a.edit.workbook)[1]).toHaveLength(2);
+			expect(b.edit.workbook.slicers!.slicers.map((slicer) => slicer.name)).toEqual([name]);
+			// Nothing of it reaches the room later either.
+			a.edit.setCellInput(0, 9, 0, 'typed');
+			sync(a, b);
+			expect(b.edit.workbook.slicers!.slicers).toHaveLength(1);
+			expect([...a.errors, ...b.errors]).toEqual([]);
+		},
+	);
 
 	it('leaves out an entry whose source is not in the workbook', async () => {
 		const [a, b] = await pair();

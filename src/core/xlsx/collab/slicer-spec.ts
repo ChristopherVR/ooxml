@@ -15,10 +15,12 @@ import type {
 	Workbook,
 	Worksheet,
 } from '../model';
+import { cloneBook } from '../slicer/book';
 import { nextFrameId, slicerFrameXml } from '../slicer/frame-xml';
 import { isDay } from '../slicer/follow';
 import { boundsOfSpan, timelineSpan } from '../slicer/timeline-bounds';
 import { type PartIds, type PrefixStore, push, type WriteOptions, writeKeyed } from './keyed';
+import { numbering, numberName } from './numbering';
 import { isRecord, jsonEqual } from './schema';
 import { clone, isNum } from './setting-checks';
 import {
@@ -159,8 +161,10 @@ function readRoom(
 				known.get(key) ??
 				named.get(`${raw.kind}:${raw.name}`)?.find((frame) => {
 					if (!frames.has(frame)) return false;
-					const mine = unsent?.has(frame) && sources.encode(frame);
-					return !mine || sameCache(mine.cache, raw.cache);
+					const mine = sources.encode(frame);
+					// One the room cannot carry is not the one of the room, unless it filters nothing.
+					if (!mine) return !sources.isAlive(frame);
+					return !unsent?.has(frame) || sameCache(mine.cache, raw.cache);
 				});
 			if (local) frames.delete(local);
 			const item = { sheet: index, key, raw, source, name: raw.name };
@@ -174,6 +178,67 @@ function readRoom(
 		}
 	});
 	return { room: [...items, ...own], full: left === 0 };
+}
+
+/**
+ * Slicers of this peer that stay though the room has no entry for them: their table or PivotTable is
+ * not in the room, or the room is full. One with the name of a slicer or cache of the room gets
+ * another name. Returns the sheets it changed.
+ */
+function stepAside(
+	workbook: Workbook,
+	sources: SlicerSources,
+	room: ReadonlyMap<Item, string>,
+	stays: (frame: SlicerFrameObject, sheet: number) => boolean,
+	unsent?: Set<unknown>,
+): Set<number> {
+	const locals = new Set([...room.keys()].map(({ local }) => local));
+	// A cache that a slicer of the room uses here too is the one the room names.
+	const common = new Set(
+		[...locals].map((frame) => (frame ? sources.modelOf(frame)?.cache : undefined)),
+	);
+	const names = new Set([...room.keys()].map(({ name }) => name.toLowerCase()));
+	const cacheNames = new Set([...room.values()].map((name) => name.toLowerCase()));
+	const touched = new Set<number>();
+	const cacheClashes = (cache: Cache): boolean =>
+		!common.has(cache) && cacheNames.has(cache.name.toLowerCase());
+	const clashing = workbook.sheets.flatMap((sheet, index) =>
+		framesOf(sheet).flatMap((frame) => {
+			const model = locals.has(frame) ? undefined : sources.modelOf(frame);
+			if (!model || !stays(frame, index)) return [];
+			return names.has(frame.name.toLowerCase()) || cacheClashes(model.cache)
+				? [{ sheet, index, frame, model }]
+				: [];
+		}),
+	);
+	if (!clashing.length) return touched;
+	const book = cloneBook(workbook);
+	book.dirty = true;
+	const views: View[] = [...book.slicers, ...book.timelines];
+	const caches: Cache[] = [...book.caches, ...book.timelineCaches];
+	const lower = (list: readonly { name: string }[]) => list.map(({ name }) => name.toLowerCase());
+	const rename = numbering(new Set([...names, ...lower(views)]), () => ' ');
+	const renameCache = numbering(new Set([...cacheNames, ...lower(caches)]), numberName);
+	const moved = new Map<Cache, string>();
+	for (const { sheet, index, frame, model } of clashing) {
+		const list: readonly View[] = frame.kind === 'slicer' ? book.slicers : book.timelines;
+		const view = list.find(({ name }) => name === model.view.name)!;
+		if (cacheClashes(model.cache)) {
+			const known = moved.get(model.cache) ?? renameCache(model.cache.name);
+			const of: readonly Cache[] = frame.kind === 'slicer' ? book.caches : book.timelineCaches;
+			for (const cache of of) if (cache.name === model.cache.name) cache.name = known;
+			moved.set(model.cache, known);
+			view.cache = known;
+		}
+		touched.add(index);
+		if (!names.has(frame.name.toLowerCase())) continue;
+		view.name = rename(frame.name);
+		const next = newFrame(frame.kind, view.name, nextFrameId(sheet.drawings), clone(frame.anchor));
+		sheet.drawings = sheet.drawings.map((drawing) => (drawing === frame ? next : drawing));
+		if (unsent?.delete(frame)) unsent.add(next);
+	}
+	workbook.slicers = book;
+	return touched;
 }
 
 /** What only this peer's package knows of a cache or view it had before. */
@@ -280,9 +345,17 @@ function decodeFrame({ raw, local, name }: Item, nextId: () => number): SlicerFr
 	const anchor = clone(raw.anchor);
 	if (local?.name === name)
 		return jsonEqual(clone(local.anchor), anchor) ? local : { ...local, anchor };
+	return newFrame(raw.kind, name, nextId(), anchor);
+}
+
+function newFrame(
+	kind: SlicerFrameObject['kind'],
+	name: string,
+	id: number,
+	anchor: SlicerFrameObject['anchor'],
+): SlicerFrameObject {
 	const box = { x: 0, y: 0, cx: 0, cy: 0 };
-	const sourceXml = slicerFrameXml(raw.kind, name, nextId(), anchor, box);
-	return { kind: raw.kind, anchor, name, sourceXml };
+	return { kind, anchor, name, sourceXml: slicerFrameXml(kind, name, id, anchor, box) };
 }
 
 /**
@@ -295,11 +368,22 @@ export function applySlicers(
 	host: SlicerHost,
 	unsent?: Set<unknown>,
 ): Set<number> {
-	const before = workbook.slicers;
 	const items: Item[] = [];
-	const sources = new SlicerSources(workbook, host);
+	let sources = new SlicerSources(workbook, host);
 	const { room, full } = readRoom(workbook, host, sources, unsent);
 	const cacheNames = uniqueNames(room);
+	/** Whether the room says nothing about a slicer of this peer, which is not one of its own then. */
+	const stays = (frame: SlicerFrameObject, sheet: number): boolean => {
+		const sheetKey = host.sheetKeys[sheet];
+		return (
+			!!unsent?.has(frame) ||
+			(full && (sheetKey === undefined || !host.ids(sheetKey, 'slicers').byItem.has(frame))) ||
+			(sources.isAlive(frame) && (sheetKey === undefined || !sources.encode(frame)))
+		);
+	};
+	const touched = stepAside(workbook, sources, cacheNames, stays, unsent);
+	if (touched.size) sources = new SlicerSources(workbook, host);
+	const before = workbook.slicers;
 	const caches = new Map<string, Cache>();
 	for (const item of room) {
 		const name = cacheNames.get(item)!;
@@ -308,7 +392,6 @@ export function applySlicers(
 		caches.set(name, cache);
 		items.push({ ...item, cache });
 	}
-	const touched = new Set<number>();
 	const views = new Map(items.map((item) => [item, decodeView(item, sources)]));
 	const names = new Set(items.map((item) => `${item.raw.kind}:${item.name}`));
 	/** The views of this peer that stay: nothing in the room is about them. */
@@ -343,13 +426,8 @@ export function applySlicers(
 			const model = sources.modelOf(drawing);
 			if (model && item) own.delete(model.view);
 			if (item) return [place(item)];
-			const stays =
-				!model ||
-				(!names.has(`${drawing.kind}:${drawing.name}`) &&
-					(unsent?.has(drawing) ||
-						(full && !known?.byItem.has(drawing)) ||
-						(sources.has(model.cache) && (sheetKey === undefined || !sources.encode(drawing)))));
-			if (stays) return [drawing];
+			if (!model || (!names.has(`${drawing.kind}:${drawing.name}`) && stays(drawing, index)))
+				return [drawing];
 			own.delete(model.view);
 			touched.add(index);
 			return [];

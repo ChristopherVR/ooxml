@@ -81,8 +81,10 @@ export class SlicerSources {
 		return this.models.get(`${frame.kind}:${frame.name}`);
 	}
 
-	/** Whether the table, or one of the PivotTables, a cache filters is still there. */
-	has(cache: Cache): boolean {
+	/** Whether the table, or one of the PivotTables, that a frame filters is still there. */
+	isAlive(frame: SlicerFrameObject): boolean {
+		const cache = this.modelOf(frame)?.cache;
+		if (!cache) return false;
 		return 'source' in cache && cache.source.kind === 'table'
 			? this.tables.has(cache.source.tableId)
 			: slicerPivotTargets(this.workbook, cache).length > 0;
