@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx, mergeFields } from '../index';
+import { listMergeFields, loadDocx, mergeFields } from '../index';
 import type { Block, InlineImage } from '../model';
 import { code, complex, marker, paragraph, run, simple, template } from './test-fixture';
 import { finishMailMerge, mailMergeDelimitedText } from './index';
@@ -118,6 +118,74 @@ describe('a field that begins before a table and ends in it', () => {
 		);
 		expect(text(model.blocks)[0]).toBe('yes');
 		expect(cells(model.blocks)).toEqual(['', 'B']);
+	});
+
+	it('leaves the cell as it was when the field keeps its saved result', async () => {
+		const loaded = await template(
+			paragraph(
+				run('Dear ') +
+					complex(code(' MERGEFIELD Name '), 'x') +
+					run(' ') +
+					marker('begin') +
+					code(' REF bm ') +
+					marker('separate') +
+					run('text'),
+			) + table(run('tail') + marker('end') + run(' rest')),
+		);
+		const { model, results } = await mergeFields(loaded.model, { values: { Name: 'Ada' } });
+		expect(results).toHaveLength(1);
+		expect(text(model.blocks)[0]).toBe('Dear Ada text');
+		expect(model.blocks[1]).toEqual(loaded.model.blocks[1]);
+		const { blocks } = (await loadDocx(await loaded.save(model))).model;
+		expect(text(blocks)[0]).toBe('Dear Ada text');
+		expect(cells(blocks)).toEqual(['tail rest', 'B']);
+	});
+
+	it('leaves the cell as it was when the field has no value and is kept', async () => {
+		const loaded = await template(
+			opening(' MERGEFIELD Name ') + table(run('old') + marker('end') + run(' rest')),
+		);
+		const { model, results } = await mergeFields(loaded.model, { values: {} }, { missing: 'keep' });
+		expect(results.map((result) => result.status)).toEqual(['missing']);
+		expect(model.blocks).toEqual(loaded.model.blocks);
+	});
+
+	it('merges the fields on both sides of the end once each', async () => {
+		const loaded = await template(
+			opening(' REF bm ') +
+				table(
+					simple('MERGEFIELD Name') + marker('end') + run(' and ') + simple('MERGEFIELD Other'),
+				),
+		);
+		expect((await listMergeFields(loaded.model)).fields.map((field) => field.name)).toEqual([
+			'Name',
+			'Other',
+		]);
+		const { model, results } = await mergeFields(
+			loaded.model,
+			{ values: { Name: 'Ada', Other: 'Bea' } },
+			{ unlink: true },
+		);
+		expect(results.map((result) => result.name)).toEqual(['Name', 'Other']);
+		expect(text(model.blocks)[0]).toBe('Dear saved');
+		expect(cells(model.blocks)).toEqual(['Ada and Bea', 'B']);
+	});
+
+	it('keeps the saved results when two fields are open before the table', async () => {
+		const loaded = await template(
+			paragraph(
+				marker('begin') +
+					code(' REF bm ') +
+					marker('separate') +
+					marker('begin') +
+					code(' MERGEFIELD Name ') +
+					marker('separate') +
+					run('saved'),
+			) + table(run('a') + marker('end') + run('b') + marker('end') + run('c')),
+		);
+		const { model } = await mergeFields(loaded.model, { values: { Name: 'Ada' } });
+		expect(text(model.blocks)[0]).toBe('saved');
+		expect(cells(model.blocks)).toEqual(['abc', 'B']);
 	});
 
 	it('keeps the saved result of a field that ends in a later cell', async () => {

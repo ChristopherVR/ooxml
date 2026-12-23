@@ -5,6 +5,7 @@ import { isFieldLocked } from '../field-lock';
 import { fieldName } from '../field-runs';
 import { withStoryBlocks } from '../field-stories';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
+import { CELL_START } from './closing-cell';
 import { holdsBlockMark, mapMergeStory, markSpaces } from './cross-paragraph';
 import { keptField, resultRun } from './result-runs';
 import type { MailMergeData } from './data-source';
@@ -220,7 +221,7 @@ function projectParagraph(
 			if (evaluated) {
 				const { result, kept } = evaluated;
 				next.push(...runs.slice(cursor, span.from));
-				if (kept) next.push(...kept);
+				if (kept) next.push(...kept.filter((run) => run !== CELL_START));
 				else if (result.text)
 					next.push(resultRun(paragraph, span, result.text, result.charFormat === true));
 				cursor = span.to + 1;

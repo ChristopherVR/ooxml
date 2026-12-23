@@ -386,8 +386,9 @@ content stops the save.
 Legacy text boxes that only VML holds (`w:pict` without DrawingML), alone or in a VML group, merge
 the same way. A field that begins before a table and ends in the first paragraph of its first cell,
 with its whole instruction before the table, is replaced above the table, and the cell keeps the
-text after the field; one that ends in a later cell keeps its saved result. How desktop Word updates
-such a field has not been compared. Desktop Word
+text after the field. When it keeps its saved result, the cell keeps its part of that too, and so
+does a field that ends in a later cell or beside another one that is still open. How desktop Word
+updates such a field has not been compared. Desktop Word
 compatibility remains open for the full set of regional address and greeting formats,
 printer-specific envelope settings, barcodes, caption picture tokens and the full range of
 template objects.
