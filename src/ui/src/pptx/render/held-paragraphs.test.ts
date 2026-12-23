@@ -153,4 +153,54 @@ describe('paragraphs held for the Format pane', () => {
 		expect(heldParagraphs({ ...element, textSegments: segments })).toBeUndefined();
 		expect(heldParagraphs(element)).toBeDefined();
 	});
+
+	it('get the value a field still holds when the slide is pressed, before the press acts', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		const order: string[] = [];
+		let patch: Box | undefined;
+		// A browser fires `change` as the focus leaves an edited field; jsdom does not.
+		field.addEventListener('blur', () => {
+			order.push('written');
+			patch = spaceBefore(element, 8);
+		});
+		const noted = () => order.push('noted');
+		document.body.addEventListener('pointerdown', noted, { capture: true, once: true });
+		viewport.addEventListener('pointerdown', () => order.push('acted'), { once: true });
+		field.focus();
+		press(viewport.appendChild(document.createElement('span')));
+		expect(order).toEqual(['noted', 'written', 'acted']);
+		expect(spacings(patch!)).toEqual([undefined, 8, undefined]);
+		expect(document.activeElement).not.toBe(field);
+		expect(heldParagraphs(element)).toBeUndefined();
+	});
+
+	it('are let go by a key in the text, which a press on the pane left the focus in', () => {
+		createLiveParagraphs();
+		const element = box();
+		const surface = open();
+		seedPlainInlineText(surface, element.textSegments, element.text ?? '', element.textStyle);
+		caretIn(surface, 'Two');
+		press(field.parentElement!);
+		expect(heldParagraphs(element)).toBeDefined();
+		surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		window.getSelection()!.removeAllRanges();
+		surface.remove();
+		expect(heldParagraphs(element)).toBeUndefined();
+	});
+
+	it('are let go when the keyboard moves the focus from the pane to the slide', () => {
+		createLiveParagraphs();
+		const element = box();
+		leaveForPane(element);
+		// The viewer itself can put the focus on the slide as the edit ends.
+		viewport.focus();
+		expect(heldParagraphs(element)).toBeDefined();
+		field.focus();
+		field.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true }));
+		expect(heldParagraphs(element)).toBeDefined();
+		viewport.focus();
+		expect(heldParagraphs(element)).toBeUndefined();
+	});
 });
