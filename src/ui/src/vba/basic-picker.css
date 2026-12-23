@@ -70,7 +70,7 @@ button:disabled {
 	color: var(--office-danger);
 }
 
-/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+/* See theme.ts. */
 @media (forced-colors: active) {
 	button.primary {
 		forced-color-adjust: none;

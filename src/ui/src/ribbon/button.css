@@ -181,7 +181,7 @@ svg.glyph:not([data-painted]) {
 	}
 }
 
-/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+/* See theme.ts. */
 @media (forced-colors: active) {
 	.badge {
 		forced-color-adjust: none;

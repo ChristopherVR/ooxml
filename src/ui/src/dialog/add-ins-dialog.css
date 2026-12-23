@@ -175,7 +175,7 @@ button.primary:enabled:hover {
 	}
 }
 
-/* Forced colours: an accent fill keeps a system pair, without the browser's text backplate. */
+/* See theme.ts. */
 @media (forced-colors: active) {
 	button.primary:enabled {
 		forced-color-adjust: none;

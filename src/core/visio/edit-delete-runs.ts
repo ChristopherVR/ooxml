@@ -1,7 +1,10 @@
 import type { VisioEdit } from './edit-commands';
 import { isVisioMasterDrop } from './edit-master-drop-commands';
 import { pageShapes } from './edit-instance-shape';
-import type { VisioPackage } from './package';
+import type { EditVsdxResult } from './edit';
+import { operationStep } from './memory-budget';
+import { VisioPackage } from './package';
+import { fail, type VisioPackageLimits } from './package-common';
 import { indexedPart, related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 
@@ -28,7 +31,7 @@ async function drawnGroups(pkg: VisioPackage, pageIds: ReadonlySet<string>): Pro
  * of deletions, so each run of deletions is a transaction of its own. Dropping a stencil shape
  * orders its batch itself (`edit-master-drop.ts`) and comes back here for the other edits.
  */
-export async function groupDeletionRuns(
+async function groupDeletionRuns(
 	pkg: VisioPackage,
 	edits: readonly VisioEdit[],
 ): Promise<VisioEdit[][] | undefined> {
@@ -48,4 +51,39 @@ export async function groupDeletionRuns(
 		deleting = deletes;
 	}
 	return runs;
+}
+
+/**
+ * Runs a batch that deletes a group among other edits as several transactions within the time of
+ * one; undefined when the batch is one transaction. The caller drops the names of deleted shapes
+ * once, from the whole batch, when a shape that replaces one exists.
+ */
+export async function editInRuns(
+	input: Uint8Array,
+	edits: readonly VisioEdit[],
+	limits: VisioPackageLimits,
+	preopened: VisioPackage | undefined,
+	edit: (
+		bytes: Uint8Array,
+		run: readonly VisioEdit[],
+		limits: VisioPackageLimits,
+	) => Promise<EditVsdxResult>,
+): Promise<EditVsdxResult | undefined> {
+	const deadline = Date.now() + limits.maxRuntimeMs;
+	const runs = await operationStep(limits, async () =>
+		groupDeletionRuns(preopened ?? (await VisioPackage.openReadOnly(input, limits)), edits),
+	);
+	if (!runs) return undefined;
+	let bytes = input;
+	const changedParts = new Set<string>();
+	const diagnostics: EditVsdxResult['diagnostics'][number][] = [];
+	for (const run of runs) {
+		const maxRuntimeMs = deadline - Date.now();
+		if (maxRuntimeMs <= 0) fail('LIMIT_RUNTIME', 'Visio edit deadline exceeded.');
+		const result = await edit(bytes, run, { ...limits, maxRuntimeMs });
+		bytes = result.bytes;
+		for (const part of result.changedParts) changedParts.add(part);
+		diagnostics.push(...result.diagnostics);
+	}
+	return { bytes, changedParts: [...changedParts], diagnostics };
 }

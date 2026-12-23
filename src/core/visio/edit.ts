@@ -345,20 +345,21 @@ async function editWithDeletionsLast(
 ): Promise<EditVsdxResult> {
 	const deferred = edits.filter((edit) => edit.type === 'delete-shape' && edit.deferred);
 	if (!deferred.length) {
-		const mixed =
-			edits.some((edit) => edit.type === 'delete-shape') &&
-			edits.some((edit) => edit.type !== 'delete-shape');
-		const runs = mixed
-			? await operationStep(options.limits, async () =>
-					(await loadOnDemand()).groupDeletionRuns(
-						preopened ??
-							(await VisioPackage.openReadOnly(input, { ...DEFAULTS, ...options.limits })),
+		const deletions = edits.filter((edit) => edit.type === 'delete-shape').length;
+		const inRuns =
+			deletions && deletions < edits.length
+				? await (
+						await loadOnDemand()
+					).editInRuns(
+						input,
 						edits,
-					),
-				)
-			: undefined;
-		if (!runs) return editVisioPrepared(input, edits, options, clock, preopened);
-		return editInRuns(input, runs, options);
+						{ ...DEFAULTS, ...options.limits },
+						preopened,
+						(bytes, run, limits) =>
+							editVisioPrepared(bytes, run, { ...options, limits }, editClock()),
+					)
+				: undefined;
+		return inRuns ?? editVisioPrepared(input, edits, options, clock, preopened);
 	}
 	const rest = edits.filter((edit) => !deferred.includes(edit));
 	const first = rest.length
@@ -371,35 +372,6 @@ async function editWithDeletionsLast(
 		changedParts: [...new Set([...first.changedParts, ...second.changedParts])],
 		diagnostics: [...first.diagnostics, ...second.diagnostics],
 	};
-}
-
-/**
- * Runs a batch as several transactions within the time of one. The caller drops the names of
- * deleted shapes once, from the whole batch, when a shape that replaces one exists.
- */
-async function editInRuns(
-	input: Uint8Array,
-	runs: readonly (readonly VisioEdit[])[],
-	options: EditVsdxOptions,
-): Promise<EditVsdxResult> {
-	const deadline = Date.now() + positive(options.limits?.maxRuntimeMs ?? DEFAULTS.maxRuntimeMs);
-	let bytes = input;
-	const changedParts = new Set<string>();
-	const diagnostics: EditVsdxResult['diagnostics'][number][] = [];
-	for (const run of runs) {
-		const left = deadline - Date.now();
-		if (left <= 0) fail('LIMIT_RUNTIME', 'Visio edit deadline exceeded.');
-		const result = await editVisioPrepared(
-			bytes,
-			run,
-			{ ...options, limits: { ...options.limits, maxRuntimeMs: left } },
-			editClock(),
-		);
-		bytes = result.bytes;
-		for (const part of result.changedParts) changedParts.add(part);
-		diagnostics.push(...result.diagnostics);
-	}
-	return { bytes, changedParts: [...changedParts], diagnostics };
 }
 
 async function editVisioPrepared(
