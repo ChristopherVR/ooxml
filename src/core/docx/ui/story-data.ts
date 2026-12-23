@@ -3,17 +3,24 @@
 // drawing the text, or every later save, fail. What a save refuses is found with its own rules, so
 // that nothing it would write is left out.
 import type { Block, Paragraph, Table, TableCell, TextRun } from '../model';
-import { each, object, oneOf, text, when, within, xml, type Reader } from '../data-readers';
+import { each, isObject, object, oneOf, text, when, xml, type Reader } from '../data-readers';
 import type { ContentControl } from '../content-control-model';
+import type { TableRowProperties } from '../table-model';
 import { parseRuby } from '../ruby';
-import { MAX_GRID_SPAN } from '../table-grid';
+import { isPercentageShading } from '../percentage-shading';
 import { checkedTextEffects, lengthOf } from '../text-effect-data';
-import { Checker, isUnsignedInteger, type ValidationIssue } from '../validate-issues';
+import {
+	Checker,
+	isUnsignedInteger,
+	isXsdDateTime,
+	type ValidationIssue,
+} from '../validate-issues';
 import { validateParagraph, validateRun } from '../validate-paragraph';
-import { validateCell, validateTable } from '../validate-structure';
+import { validateCell, validateRow, validateTable } from '../validate-structure';
 import { parseXml } from '../xml';
 import { controlFromValue } from './content-control-spans';
 import { RUN_FIELDS } from './run-properties-data';
+import { CELL_VALUES, ROW_VALUES, TABLE_VALUES, writtenProperties } from './table-data-readers';
 
 /** How often a value was left out, for an editor to say so after a co-author's change. */
 export const leftOut = { count: 0 };
@@ -74,8 +81,6 @@ function guideOf(value: TextRun['ruby']): TextRun['ruby'] {
 	}
 }
 
-export const isObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null && !Array.isArray(value);
 const every = (test: (item: unknown) => unknown) =>
 	when((value) => Array.isArray(value) && value.every((item) => test(item)));
 /** A list without the items that are not what it holds. */
@@ -93,8 +98,9 @@ const parses = remembered((value) => {
 		return undefined;
 	}
 });
-/** The snapshots of a tracked change, which rejecting it puts back. */
+/** The date of a tracked change, and its snapshots, which rejecting it puts back. */
 const SNAPSHOTS: Readonly<Record<string, Reader>> = {
+	date: when(isXsdDateTime),
 	previousRunPropertiesXml: propertiesXml,
 	previousParagraphPropertiesXml: paragraphXml,
 	previousPropertiesXml: parses,
@@ -117,14 +123,13 @@ const controls = (level: ContentControl['level']): Readonly<Record<string, Reade
 	return { contentControl: control, outerContentControls: every(control) };
 };
 
-/** Grid columns: as many as a file's cell may span, as saving walks them one by one. */
-const columns = within(0, MAX_GRID_SPAN);
-
 const SHARED: Readonly<Record<string, Reader>> = {
 	...controls('block'),
 	style: text(1024),
 	formatRevision: revision,
-	...each(['borders', 'shadingThemeFill', 'percentageShading', 'writtenProperties'], structure),
+	...each(['borders', 'shadingThemeFill'], structure),
+	percentageShading: when(isPercentageShading),
+	writtenProperties,
 };
 /** Bookmark edges in a paragraph and the length of a name: far past what Word lets a user make. */
 const MAX_ANCHORS = 2000;
@@ -155,13 +160,12 @@ const PARAGRAPH: Readonly<Record<string, Reader>> = {
 const ROW: Readonly<Record<string, Reader>> = {
 	...SHARED,
 	...controls('row'),
-	...each(['revision', 'exceptionsRevision'], revision),
-	tableOverrides: structure,
-	...each(['gridBefore', 'gridAfter'], columns),
+	...ROW_VALUES,
+	...each(['revision', 'insertion', 'exceptionsRevision'], revision),
 };
 const TABLE: Readonly<Record<string, Reader>> = {
 	...SHARED,
-	...each(['look', 'cellMargins', 'floating'], structure),
+	...TABLE_VALUES,
 	gridRevision: revision,
 	grid: every(isUnsignedInteger),
 	rowProperties: when(Array.isArray),
@@ -170,9 +174,8 @@ const previewRows = every(every((cell) => isObject(cell) && typeof cell.text ===
 const CELL: Readonly<Record<string, Reader>> = {
 	...SHARED,
 	...controls('cell'),
+	...CELL_VALUES,
 	cellRevision: revision,
-	gridSpan: columns,
-	margins: structure,
 	// Only this much of them is drawn, however deep the tables in them go.
 	nestedTables: every((table) => isObject(table) && previewRows(table.rows)),
 };
@@ -245,6 +248,7 @@ function checkedPrevious(value: Record<string, unknown>): Record<string, unknown
 	const set = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== null));
 	const read = savable(readable(set, { ...TABLE, ...ROW, ...CELL }), (at, fields) => {
 		validateTable(at, { ...(fields as unknown as Table), rows: [] });
+		validateRow(at, fields as unknown as TableRowProperties);
 		validateCell(at, fields as unknown as TableCell);
 	});
 	return Object.fromEntries(

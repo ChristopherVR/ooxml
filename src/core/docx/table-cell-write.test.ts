@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { createDocument, loadDocx, saveDocx, type DocumentModel, type Table } from './index';
 import { at, must } from './test-support/access';
+import { buildCellProperties, buildRowProperties } from './table-cell-write';
+import { buildXml, parseXml } from './xml';
 
 const para = (id: string) => ({ type: 'paragraph' as const, id, runs: [{ text: id }] });
 
@@ -192,3 +194,20 @@ it('keeps percentage widths of the grid columns before and after a new row', asy
 	expect(xml).toContain('<w:wBefore w:w="1000" w:type="pct"/>');
 	expect(xml).toContain('<w:wAfter w:w="625" w:type="pct"/>');
 });
+
+it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0, 1e-300, 1e300, 'x' as never])(
+	'writes no width for the share %s',
+	(share) => {
+		const doc = parseXml('<x/>');
+		const row = buildRowProperties(
+			doc,
+			{ gridBefore: 1, gridAfter: 1, widthBeforePercent: share, widthAfterTwips: share as never },
+			0,
+		);
+		const xml = buildXml(row!);
+		expect(xml).toContain('w:gridBefore');
+		expect(xml).not.toContain('w:wBefore');
+		expect(xml).not.toMatch(/ w:w="(?!\d+")/);
+		expect(buildCellProperties(doc, { paragraphs: [], widthPercent: share })).toBeUndefined();
+	},
+);

@@ -67,6 +67,34 @@ const bad: Record<string, Block> = {
 			},
 		},
 	),
+	'the widths of a cell': table(
+		{ widthPercent: 1e300, layout: 'x', floating: { xTwips: 'x', verticalAnchor: 5 } },
+		{
+			widthPercent: 'x',
+			noWrap: 5,
+			textDirection: 'up',
+			percentageShading: { pattern: 'pct20', color: 5 },
+			writtenProperties: { tcFitText: { 'a b': '1' } },
+			borders: { top: 5 },
+		},
+	),
+	'a row': table({
+		rowProperties: [
+			{
+				gridBefore: 1.5,
+				gridAfter: 1,
+				widthBeforePercent: 'x',
+				widthAfterPercent: -1,
+				widthAfterTwips: 'x',
+				heightTwips: 200,
+				heightRule: 'x',
+				insertion: { kind: 'insert' },
+				revision: { kind: 'delete', author: 'a', id: '1', date: 'x' },
+				tableOverrides: { indentTwips: 'x', borders: { top: 5 }, cellMargins: 5 },
+				writtenProperties: { hidden: { 'a:b': '1' }, jc: 5 },
+			},
+		],
+	}),
 	'a paragraph of a cell': table({}, { paragraphs: [paragraph({ align: 'x', bookmarks: {} })] }),
 	'a table in a cell': table({}, { sourceBlocks: [paragraph(), table({ alignment: 5 })] }),
 };
@@ -134,6 +162,94 @@ describe('the blocks of notes, headers and footers', () => {
 			table({ rowProperties: [{ gridBefore: 1e9, header: true }] }, { gridSpan: 1e9 }),
 		]);
 		expect(checked).toEqual(table({ rowProperties: [{ header: true }] }));
+	});
+
+	it.each(['x', -1, 0, 1e-300, 1e300, Number.NaN, Number.POSITIVE_INFINITY, null, {}])(
+		'leaves out %j where a width of a row, a cell or a table is a share',
+		(share) => {
+			const row = { header: true, gridBefore: 1, gridAfter: 2 };
+			const [checked] = checkedBlocks([
+				table(
+					{
+						widthPercent: share,
+						rowProperties: [{ ...row, widthBeforePercent: share, widthAfterPercent: share }],
+					},
+					{ widthPercent: share, noWrap: true },
+				),
+			]);
+			expect(checked).toEqual(table({ rowProperties: [row] }, { noWrap: true }));
+		},
+	);
+
+	it('keeps every plain value a table of a file can have, and the very block', () => {
+		const block = table(
+			{
+				widthPercent: 1.5,
+				layout: 'fixed',
+				floating: {
+					horizontalAnchor: 'page',
+					xTwips: -20,
+					yAlign: 'inline',
+					leftFromTextTwips: 180,
+					allowOverlap: false,
+				},
+				writtenProperties: { tblCellSpacing: { w: '20', type: 'dxa' } },
+				rowProperties: [
+					{
+						conditionalEdges: { firstRow: true },
+						tableOverrides: { layout: 'autofit', indentTwips: -5, cellMargins: { left: 10 } },
+						gridBefore: 1,
+						gridAfter: 1,
+						widthBeforePercent: 0.2,
+						widthAfterTwips: 300,
+						heightTwips: 400,
+						heightRule: 'exact',
+						cantSplit: true,
+						header: false,
+						writtenProperties: { hidden: {}, jc: { val: 'center' } },
+					},
+				],
+			},
+			{
+				widthPercent: 0.25,
+				textDirection: 'btLr',
+				hideMark: true,
+				noWrap: false,
+				percentageShading: { pattern: 'pct20', color: '#112233' },
+				writtenProperties: { tcFitText: { val: '1' } },
+			},
+		);
+		const count = leftOut.count;
+		expect(checkedBlocks([block])[0]).toBe(block);
+		expect(leftOut.count).toBe(count);
+	});
+
+	it('leaves out the bad values of a row before a tracked change, and keeps the others', () => {
+		const formatRevision = (previousProperties: object) => ({
+			kind: 'rowChange',
+			author: 'a',
+			id: '1',
+			previousProperties,
+		});
+		const [checked] = checkedBlocks([
+			table({
+				rowProperties: [
+					{
+						formatRevision: formatRevision({
+							heightTwips: -1,
+							widthBeforePercent: 'x',
+							gridBefore: 1,
+							header: null,
+						}),
+					},
+				],
+			}),
+		]);
+		expect(checked).toEqual(
+			table({
+				rowProperties: [{ formatRevision: formatRevision({ gridBefore: 1, header: null }) }],
+			}),
+		);
 	});
 
 	it('leaves out a note with a table where a paragraph of a cell belongs', () => {

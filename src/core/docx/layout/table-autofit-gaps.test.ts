@@ -3,6 +3,7 @@ import { loadDocx, saveDocx } from '../index';
 import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
+import { resolveTableAutofit } from './table-autofit';
 
 // Grids saved by Word 16.0.20625 (Documents.Open, Repaginate, SaveAs2, then read
 // w:tblGrid/w:gridCol). A deliberately stale grid of three 1000-twip columns, Courier
@@ -75,6 +76,33 @@ describe('Word AutoFit row gaps', () => {
 		// 20% of the 9360-twip text column is wider than the cell's 1500; 10% is not.
 		await checkGrid(preferred + afterShare(1000, 3000), [1872, 3000, 1500]);
 		await checkGrid(preferred + afterShare(500, 3000), [1500, 3000, 1500]);
+	});
+	it('ignores a share that is no width, however the model came by it', async () => {
+		await checkGrid(preferred + afterShare(1e300, 3000), [1500, 3000, 1500]);
+		const cells = (count: number) =>
+			Array.from({ length: count }, () => ({
+				paragraphs: [],
+				padding: { top: 0, right: 0, bottom: 0, left: 0 },
+				preferredWidthPx: 100,
+			}));
+		for (const share of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+			const { rows } = resolveTableAutofit(
+				{
+					kind: 'table',
+					id: 't',
+					autofit: { columns: 2 },
+					rows: [
+						{ cells: cells(2) },
+						{ cells: cells(1), gridBefore: 1, widthBeforeFraction: share },
+						{ cells: cells(1), gridBefore: 1, widthBeforePx: share },
+					],
+				},
+				600,
+				courier,
+			);
+			const widths = rows.map((row) => row.cells.map((cell) => Math.round(cell.widthPx!)));
+			expect(widths).toEqual([[100, 100], [100], [100]]);
+		}
 	});
 	it('gives a negative indent to an automatic table but keeps percentage widths relative to the column', async () => {
 		const rows = full(4000, 4000, 4000);

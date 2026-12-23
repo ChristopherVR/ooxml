@@ -6,6 +6,7 @@ import type { Table } from './model';
 import type { StJcTable } from './generated/wml-simple-types';
 import { rowColumnCount } from './table-grid';
 import type { TableBorderSide, TableBorders, TableCellMargins, TableLook } from './table-model';
+import { percentWidthValue } from './table-width';
 import { eighthPoints } from './units';
 import { children, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
@@ -166,12 +167,8 @@ export function buildNewTableProperties(
 		tblPr.appendChild(style);
 	}
 	const width = makeW(doc, 'tblW');
-	const percent = !table.widthTwips && table.widthPercent ? table.widthPercent : undefined;
-	setW(
-		width,
-		'w',
-		String(percent !== undefined ? Math.round(percent * 5000) : (table.widthTwips ?? 0)),
-	);
+	const percent = table.widthTwips ? undefined : percentWidthValue(table.widthPercent);
+	setW(width, 'w', percent ?? String(table.widthTwips ?? 0));
 	setW(width, 'type', table.widthTwips ? 'dxa' : percent !== undefined ? 'pct' : 'auto');
 	tblPr.appendChild(width);
 	const jcValue = tableJustification(table);

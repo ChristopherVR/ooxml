@@ -2,18 +2,27 @@
 // Pre-save validation of tables, sections and numbering against the ECMA-376 simple types.
 import {
 	isStBorder,
+	isStHeightRule,
 	isStJcTable,
 	isStMerge,
 	isStNumberFormat,
 	isStPageOrientation,
 	isStSectionMark,
+	isStTblLayoutType,
+	isStTextDirection,
 	isStVerticalJc,
 } from './generated/wml-simple-types';
 import type { NumberingCatalog } from './numbering-model';
 import type { SectionProperties, Table } from './model';
-import type { TableBorderSide, TableBorders, TableCell } from './table-model';
-import { validateThemeReference } from './validate-paragraph';
+import { isPercentageShading } from './percentage-shading';
+import type { TableBorderSide, TableBorders, TableCell, TableRowProperties } from './table-model';
+import { isWidthFraction } from './table-width';
+import { isFraction, validateThemeReference } from './validate-paragraph';
 import { Checker } from './validate-issues';
+
+function validateWidthFraction(c: Checker, field: string, value: unknown): void {
+	c.check(field, value, isWidthFraction, 'must be a positive finite fraction');
+}
 
 function validateBorderSide(c: Checker, side: TableBorderSide | undefined): void {
 	if (!side) return;
@@ -22,12 +31,17 @@ function validateBorderSide(c: Checker, side: TableBorderSide | undefined): void
 	c.unsigned('spacePoints', side.spacePoints, 'ST_PointMeasure');
 	c.hex('color', side.color);
 	c.theme('themeColor', side.themeColor);
+	c.check('themeTint', side.themeTint, isFraction, 'must be a fraction between 0 and 1');
+	c.check('themeShade', side.themeShade, isFraction, 'must be a fraction between 0 and 1');
 }
 
 export function validateBorders(c: Checker, borders: TableBorders | undefined): void {
 	if (!borders) return;
-	for (const side of ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const)
-		validateBorderSide(c.at(`.${side}`), borders[side]);
+	for (const side of ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const) {
+		const border: unknown = borders[side];
+		if (border && typeof border !== 'object') c.fail(side, border, 'must be a border');
+		else validateBorderSide(c.at(`.${side}`), borders[side]);
+	}
 }
 
 export function validateCell(c: Checker, cell: TableCell): void {
@@ -39,8 +53,17 @@ export function validateCell(c: Checker, cell: TableCell): void {
 	);
 	c.enum('verticalMerge', cell.verticalMerge, isStMerge, 'ST_Merge');
 	c.unsigned('widthTwips', cell.widthTwips, 'ST_TwipsMeasure');
+	validateWidthFraction(c, 'widthPercent', cell.widthPercent);
 	c.enum('verticalAlign', cell.verticalAlign, isStVerticalJc, 'ST_VerticalJc');
+	c.enum('textDirection', cell.textDirection, isStTextDirection, 'ST_TextDirection');
 	c.hex('shadingFill', cell.shadingFill);
+	c.check(
+		'percentageShading',
+		cell.percentageShading ?? undefined,
+		isPercentageShading,
+		'must be a percentage pattern (ST_Shd) with an optional color',
+	);
+	c.at('.percentageShading').hex('color', cell.percentageShading?.color);
 	validateThemeReference(c, 'shadingThemeFill', cell.shadingThemeFill);
 	validateBorders(c.at('.borders'), cell.borders);
 	if (cell.margins)
@@ -48,16 +71,35 @@ export function validateCell(c: Checker, cell: TableCell): void {
 			c.at('.margins').signed(side, cell.margins[side], 'ST_SignedTwipsMeasure');
 }
 
+/** Validates a row's own properties and its table property exceptions (`w:trPr`, `w:tblPrEx`). */
+export function validateRow(c: Checker, row: TableRowProperties): void {
+	for (const key of ['gridBefore', 'gridAfter'] as const)
+		c.unsigned(key, row[key], 'ST_DecimalNumber');
+	for (const key of ['heightTwips', 'widthBeforeTwips', 'widthAfterTwips'] as const)
+		c.unsigned(key, row[key], 'ST_TwipsMeasure');
+	for (const key of ['widthBeforePercent', 'widthAfterPercent'] as const)
+		validateWidthFraction(c, key, row[key]);
+	c.enum('heightRule', row.heightRule, isStHeightRule, 'ST_HeightRule');
+	if (row.tableOverrides) validateTableDefaults(c.at('.tableOverrides'), row.tableOverrides);
+}
+
+/** Validates what both a table and a row's exceptions to it say. */
+function validateTableDefaults(
+	c: Checker,
+	table: Pick<Table, 'layout' | 'indentTwips' | 'borders' | 'cellMargins'>,
+): void {
+	c.enum('layout', table.layout, isStTblLayoutType, 'ST_TblLayoutType');
+	c.signed('indentTwips', table.indentTwips, 'ST_SignedTwipsMeasure');
+	validateBorders(c.at('.borders'), table.borders);
+	if (table.cellMargins)
+		for (const side of ['top', 'bottom', 'left', 'right'] as const)
+			c.at('.cellMargins').signed(side, table.cellMargins[side], 'ST_SignedTwipsMeasure');
+}
+
 /** Validates table-level and cell-level properties; cell paragraphs are walked by the caller. */
 export function validateTable(c: Checker, table: Table): void {
 	c.unsigned('widthTwips', table.widthTwips, 'ST_TwipsMeasure');
-	c.check(
-		'widthPercent',
-		table.widthPercent,
-		(v) => typeof v === 'number' && Number.isFinite(v) && v > 0,
-		'must be a positive finite fraction',
-	);
-	c.signed('indentTwips', table.indentTwips, 'ST_SignedTwipsMeasure');
+	validateWidthFraction(c, 'widthPercent', table.widthPercent);
 	c.check(
 		'alignment',
 		table.alignment,
@@ -68,13 +110,9 @@ export function validateTable(c: Checker, table: Table): void {
 	table.grid?.forEach((width, index) =>
 		c.at(`.grid[${index}]`).unsigned('width', width, 'ST_TwipsMeasure'),
 	);
-	validateBorders(c.at('.borders'), table.borders);
-	if (table.cellMargins)
-		for (const side of ['top', 'bottom', 'left', 'right'] as const)
-			c.at('.cellMargins').signed(side, table.cellMargins[side], 'ST_SignedTwipsMeasure');
+	validateTableDefaults(c, table);
 	table.rowProperties?.forEach((row, index) => {
-		if (row)
-			c.at(`.rowProperties[${index}]`).unsigned('heightTwips', row.heightTwips, 'ST_TwipsMeasure');
+		if (row) validateRow(c.at(`.rowProperties[${index}]`), row);
 	});
 	table.rows.forEach((row, r) =>
 		row.forEach((cell, k) => validateCell(c.at(`.rows[${r}][${k}]`), cell)),

@@ -7,6 +7,8 @@ export type Reader = (value: unknown) => unknown;
 
 const MAX_XML = 1024 * 1024;
 
+export const isObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
 export const flag: Reader = (value) => (typeof value === 'boolean' ? value : undefined);
 export const on: Reader = (value) => (value === true ? true : undefined);
 export const within =
@@ -40,12 +42,10 @@ export const list =
 export const object =
 	(fields: Record<string, Reader>, required: readonly string[] = []): Reader =>
 	(value) => {
-		if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+		if (!isObject(value)) return undefined;
 		const clean: Record<string, unknown> = {};
 		for (const [key, read] of Object.entries(fields)) {
-			const kept = Object.hasOwn(value, key)
-				? read((value as Record<string, unknown>)[key])
-				: undefined;
+			const kept = Object.hasOwn(value, key) ? read(value[key]) : undefined;
 			if (kept !== undefined) clean[key] = kept;
 		}
 		return required.some((key) => clean[key] === undefined) ? undefined : clean;

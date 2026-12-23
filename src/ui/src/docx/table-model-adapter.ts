@@ -43,7 +43,7 @@ function readWidthTwips(value: unknown): TableCell['widthTwips'] {
 }
 
 function readWidthPercent(value: unknown): number | undefined {
-	return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+	return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 export function tableNode(

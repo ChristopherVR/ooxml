@@ -32,7 +32,9 @@ export function applyRowGapWidths(
 			[0, row.gridBefore ?? 0, row.widthBeforePx ?? share(row.widthBeforeFraction)],
 			[rowEnds[index]!, row.gridAfter ?? 0, row.widthAfterPx ?? share(row.widthAfterFraction)],
 		] as const) {
-			if (!span || widthPx === undefined || start + span > columns.length) continue;
+			if (!span || start + span > columns.length) continue;
+			// One width that is no number would turn every column into one.
+			if (widthPx === undefined || !Number.isFinite(widthPx) || widthPx < 0) continue;
 			gaps.set(`${start}:${span}`, { start, span, widthPx });
 		}
 	}

@@ -33,6 +33,7 @@ import type { Twips } from './units';
 import { parseShadingFill, parseShadingThemeFill, parseTableBorders } from './table-borders';
 import { parseTableFloating } from './parse-table-floating';
 import { parseCellMargins } from './table-margins';
+import { widthFraction } from './table-width';
 import {
 	CELL_WRITTEN,
 	ROW_WRITTEN,
@@ -51,7 +52,7 @@ function percentWidth(width: XmlElement | undefined): number | undefined {
 	const raw = getW(width, 'w')?.trim();
 	if (!raw) return undefined;
 	const value = raw.endsWith('%') ? Number(raw.slice(0, -1)) / 100 : Number(raw) / 5000;
-	return Number.isFinite(value) && value > 0 ? value : undefined;
+	return widthFraction(value);
 }
 
 function nestedPreview(node: XmlElement): NestedTablePreview {

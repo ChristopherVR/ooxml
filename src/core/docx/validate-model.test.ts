@@ -273,6 +273,36 @@ const rules: Rule[] = [
 		invalid: withTable({ widthTwips: -1 }),
 	},
 	{
+		name: 'table layout is ST_TblLayoutType',
+		field: 'layout',
+		valid: withTable({ layout: 'fixed' }),
+		invalid: withTable({ layout: 'x' as never }),
+	},
+	{
+		name: 'the share of a row gap is a positive finite fraction',
+		field: 'widthBeforePercent',
+		valid: withTable({ rowProperties: [{ gridBefore: 1, widthBeforePercent: 0.2 }] }),
+		invalid: withTable({ rowProperties: [{ gridBefore: 1, widthBeforePercent: Number.NaN }] }),
+	},
+	{
+		name: 'the width of a row gap is unsigned',
+		field: 'widthAfterTwips',
+		valid: withTable({ rowProperties: [{ gridAfter: 1, widthAfterTwips: twips(200) }] }),
+		invalid: withTable({ rowProperties: [{ gridAfter: 1, widthAfterTwips: -200 as never }] }),
+	},
+	{
+		name: 'the share of a cell is a fraction that a file can hold',
+		field: 'widthPercent',
+		valid: withTableCell({ widthPercent: 0.5 }),
+		invalid: withTableCell({ widthPercent: 1e300 }),
+	},
+	{
+		name: 'the text direction of a cell is ST_TextDirection',
+		field: 'textDirection',
+		valid: withTableCell({ textDirection: 'btLr' }),
+		invalid: withTableCell({ textDirection: 'up' }),
+	},
+	{
 		name: 'cell border style is ST_Border',
 		field: 'style',
 		valid: withTableCell({ borders: { left: { style: 'single' } } }),

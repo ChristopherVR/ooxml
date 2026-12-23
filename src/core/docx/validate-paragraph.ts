@@ -23,7 +23,7 @@ import { Checker } from './validate-issues';
 import { isLigatures } from './ligatures';
 import { isNumberForm, isNumberSpacing } from './number-typography';
 
-const isFraction = (value: unknown): boolean =>
+export const isFraction = (value: unknown): boolean =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 
 /** Validates a tint/shade-carrying theme reference (`w:color/@w:themeColor` and friends). */

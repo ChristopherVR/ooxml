@@ -35,6 +35,7 @@ import { compoundBorder, groupParagraphBorders } from './adapt-paragraph-box';
 import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
+import { isWidthFraction, widthFraction } from '../table-width';
 import { cellSourceBlocks } from '../cell-blocks';
 import {
 	contextualSpacingTwips,
@@ -47,6 +48,7 @@ import { sameList } from './keep-rules';
 import { NO_TWIPS, ptToPx } from './units';
 import { reservedBorderPx } from './border-reserve';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
+import type { Twips } from '../units';
 import type {
 	LayoutBorder,
 	LayoutCellBorders,
@@ -220,18 +222,25 @@ export function border(
 	return result;
 }
 
+/** A width in twips as pixels; undefined for none, zero and what is no length. */
+const lengthPx = (value: Twips | undefined): number | undefined =>
+	value !== undefined && value > 0 && Number.isFinite(value) ? twipsToPx(value) : undefined;
+
 /** Row height, keep-together and repeat-as-header flags for pagination. */
 function rowLayout(
 	props: NonNullable<Table['rowProperties']>[number] | undefined,
 ): Partial<LayoutTableRow> {
 	if (!props) return {};
+	const [beforePx, afterPx] = [lengthPx(props.widthBeforeTwips), lengthPx(props.widthAfterTwips)];
+	const beforeShare = widthFraction(props.widthBeforePercent);
+	const afterShare = widthFraction(props.widthAfterPercent);
 	return {
 		...(props.gridBefore ? { gridBefore: props.gridBefore } : {}),
 		...(props.gridAfter ? { gridAfter: props.gridAfter } : {}),
-		...(props.widthBeforeTwips ? { widthBeforePx: twipsToPx(props.widthBeforeTwips) } : {}),
-		...(props.widthAfterTwips ? { widthAfterPx: twipsToPx(props.widthAfterTwips) } : {}),
-		...(props.widthBeforePercent ? { widthBeforeFraction: props.widthBeforePercent } : {}),
-		...(props.widthAfterPercent ? { widthAfterFraction: props.widthAfterPercent } : {}),
+		...(beforePx ? { widthBeforePx: beforePx } : {}),
+		...(afterPx ? { widthAfterPx: afterPx } : {}),
+		...(beforeShare ? { widthBeforeFraction: beforeShare } : {}),
+		...(afterShare ? { widthAfterFraction: afterShare } : {}),
 		...(props.heightTwips !== undefined ? { heightSpecified: true } : {}),
 		...(props.heightTwips
 			? { heightPx: twipsToPx(props.heightTwips), heightRule: props.heightRule ?? 'atLeast' }
@@ -386,7 +395,7 @@ export function adaptTable(
 	// first cell's left and last cell's right margin, so the cells' text spans the share of the
 	// column (M-87: columns 3-4 of a 100 % table 7.4 and 9 pt further right than its grid gives).
 	const fixedWidthFraction =
-		table.layout === 'fixed' && table.widthPercent !== undefined ? table.widthPercent : undefined;
+		table.layout === 'fixed' ? widthFraction(table.widthPercent) : undefined;
 	const fixedLegacyMarginsPx =
 		fixedWidthFraction !== undefined && profile.generation === 'legacy'
 			? firstCellLeftMarginPx + (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
@@ -629,7 +638,7 @@ export function adaptTable(
 					...(width !== undefined ? { widthPx: width } : {}),
 					...(grid && xPx !== undefined ? { xPx } : {}),
 					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
-					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
+					...(isWidthFraction(cell.widthPercent) ? { preferredFraction: cell.widthPercent } : {}),
 					...(cell.noWrap ? { noWrap: true as const } : {}),
 					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
 					padding,
@@ -677,7 +686,7 @@ export function adaptTable(
 							...table.rows.map((_, index) => rowColumnCount(table, index)),
 						),
 						...(table.widthTwips ? { widthPx: twipsToPx(table.widthTwips) } : {}),
-						...(table.widthPercent ? { widthFraction: table.widthPercent } : {}),
+						...(isWidthFraction(table.widthPercent) ? { widthFraction: table.widthPercent } : {}),
 						...(parentLayout === 'autofit'
 							? { fitParentCell: true as const }
 							: autofitOverhangsCellMargins(profile)

@@ -10,6 +10,7 @@ import {
 	TABLE_LOOK_FLAGS,
 	tableJustification,
 } from './table-defaults';
+import { percentWidthValue } from './table-width';
 import { CELL_BORDER_ORDER, CELL_ORDER, TABLE_ORDER } from './write-table-properties';
 import { orderChildren } from './element-order';
 import { children, first, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
@@ -92,11 +93,12 @@ export function patchTableProperties(
 	}
 	if (widthChanged) {
 		const width = makeW(doc, 'tblW');
+		const percent = percentWidthValue(table.widthPercent);
 		if (table.widthTwips !== undefined) {
 			setW(width, 'w', String(table.widthTwips));
 			setW(width, 'type', 'dxa');
-		} else if (table.widthPercent !== undefined) {
-			setW(width, 'w', String(Math.round(table.widthPercent * 5000)));
+		} else if (percent !== undefined) {
+			setW(width, 'w', percent);
 			setW(width, 'type', 'pct');
 		} else {
 			setW(width, 'w', '0');
@@ -170,7 +172,8 @@ export function patchCellWidth(
 	base: TableCell | undefined,
 ): void {
 	if (next.widthTwips === base?.widthTwips && next.widthPercent === base?.widthPercent) return;
-	const width = next.widthTwips ?? next.widthPercent;
+	const inTwips = next.widthTwips !== undefined;
+	const width = inTwips ? String(next.widthTwips) : percentWidthValue(next.widthPercent);
 	let props = first(tc, 'tcPr');
 	if (!props) {
 		if (width === undefined) return;
@@ -181,8 +184,8 @@ export function patchCellWidth(
 	else {
 		const old = first(props, 'tcW');
 		const element = old ?? makeW(doc, 'tcW');
-		setW(element, 'w', String(next.widthTwips === undefined ? Math.round(width * 5000) : width));
-		setW(element, 'type', next.widthTwips === undefined ? 'pct' : 'dxa');
+		setW(element, 'w', width);
+		setW(element, 'type', inTwips ? 'dxa' : 'pct');
 		if (!old) props.appendChild(element);
 	}
 	orderChildren(props, CELL_ORDER);

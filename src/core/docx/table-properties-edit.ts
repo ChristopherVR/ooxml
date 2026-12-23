@@ -5,6 +5,7 @@ import type { Table } from './model';
 import type { TableBorders, TableBorderSide, TableLook } from './table-model';
 import { tableColumnCount } from './table-defaults';
 import { spanOf, tableGrid } from './table-grid';
+import { isWidthFraction } from './table-width';
 import { signedTwips, twips, type Twips } from './units';
 
 /** Preferred table width specification (`w:tblW`). For `pct`, `value` is a positive fraction (e.g. `0.5` for 50%). */
@@ -63,7 +64,7 @@ export function setTableWidth(table: Table, width: TableWidthSpec): Table {
 		delete next.widthPercent;
 		return next;
 	}
-	if (!Number.isFinite(width.value) || width.value <= 0)
+	if (!isWidthFraction(width.value))
 		throw new RangeError('Table percentage width must be a positive finite fraction.');
 	next.widthPercent = width.value;
 	delete next.widthTwips;

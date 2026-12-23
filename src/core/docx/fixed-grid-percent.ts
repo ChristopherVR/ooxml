@@ -1,4 +1,5 @@
 import type { Table } from './model';
+import { isWidthFraction, widthFraction } from './table-width';
 
 /** The text column `fixedTableGrid` assumes for a percentage table width (Letter, 1in margins). */
 export const NOMINAL_TEXT_COLUMN_TWIPS = 9360;
@@ -35,7 +36,7 @@ export function percentFixedGrid(
 			if (
 				span === 1 &&
 				cell.verticalMerge !== 'continue' &&
-				cell.widthPercent &&
+				isWidthFraction(cell.widthPercent) &&
 				start < grid.length
 			)
 				shares[start] = Math.max(shares[start] ?? 0, cell.widthPercent);
@@ -43,7 +44,8 @@ export function percentFixedGrid(
 		}
 	}
 	if (shares.every((share) => share === undefined)) return undefined;
-	if (table.widthPercent !== undefined && table.widthPercent > 1) {
+	const tableShare = widthFraction(table.widthPercent);
+	if (tableShare !== undefined && tableShare > 1) {
 		const savedWidth = grid.reduce((sum, width) => sum + width, 0);
 		// Word keeps the saved over-wide grid when its columns already match the cell shares
 		// (tdf164907_rowHeightAtLeast). A cell share is rounded to the nearest 1/5000.
@@ -67,9 +69,7 @@ export function percentFixedGrid(
 	const allPercent = shares.every((share) => share !== undefined);
 	const own =
 		table.widthTwips ??
-		(table.widthPercent !== undefined
-			? table.widthPercent * (textColumnTwips - OUTER_STROKES_TWIPS)
-			: undefined);
+		(tableShare !== undefined ? tableShare * (textColumnTwips - OUTER_STROKES_TWIPS) : undefined);
 	const other = (index: number) => sized[index] ?? grid[index]!;
 	let total: number;
 	let room: number;

@@ -5,6 +5,8 @@ import type { TableCell } from './model';
 import type { TableRowProperties } from './table-model';
 import { fractionToThemeByte } from './theme-color';
 import { buildBorders, buildMargins } from './table-defaults';
+import { percentWidthValue } from './table-width';
+import { isUnsignedInteger } from './validate-issues';
 import { rowRevisionElement } from './write-revisions';
 import { appendWrittenProperties, CELL_WRITTEN, ROW_WRITTEN } from './table-written-properties';
 import { makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
@@ -24,15 +26,16 @@ function withVal(doc: XmlDocument, name: string, value: string): XmlElement {
  */
 export function buildCellProperties(doc: XmlDocument, cell: TableCell): XmlElement | undefined {
 	const tcPr = makeW(doc, 'tcPr');
+	const percent = percentWidthValue(cell.widthPercent);
 	if (cell.widthTwips !== undefined) {
 		const width = makeW(doc, 'tcW');
 		setW(width, 'w', String(cell.widthTwips));
 		setW(width, 'type', 'dxa');
 		tcPr.appendChild(width);
-	} else if (cell.widthPercent !== undefined) {
+	} else if (percent !== undefined) {
 		// Transitional `ST_MeasurementOrPercent`: fiftieths of a percent.
 		const width = makeW(doc, 'tcW');
-		setW(width, 'w', String(Math.round(cell.widthPercent * 5000)));
+		setW(width, 'w', percent);
 		setW(width, 'type', 'pct');
 		tcPr.appendChild(width);
 	}
@@ -80,14 +83,16 @@ export function buildRowProperties(
 	if (row?.gridBefore) trPr.appendChild(withVal(doc, 'gridBefore', String(row.gridBefore)));
 	const after = row?.gridAfter ?? gridAfter;
 	if (after > 0) trPr.appendChild(withVal(doc, 'gridAfter', String(after)));
-	for (const [name, columns, width, percent] of [
+	for (const [name, columns, widthTwips, fraction] of [
 		['wBefore', row?.gridBefore, row?.widthBeforeTwips, row?.widthBeforePercent],
 		['wAfter', after, row?.widthAfterTwips, row?.widthAfterPercent],
 	] as const) {
-		if (!columns || (width === undefined && percent === undefined)) continue;
+		const inTwips = isUnsignedInteger(widthTwips);
+		const width = inTwips ? String(widthTwips) : percentWidthValue(fraction);
+		if (!columns || width === undefined) continue;
 		const element = makeW(doc, name);
-		setW(element, 'w', String(width ?? Math.round(percent! * 5000)));
-		setW(element, 'type', width === undefined ? 'pct' : 'dxa');
+		setW(element, 'w', width);
+		setW(element, 'type', inTwips ? 'dxa' : 'pct');
 		trPr.appendChild(element);
 	}
 	if (row?.cantSplit) trPr.appendChild(makeW(doc, 'cantSplit'));

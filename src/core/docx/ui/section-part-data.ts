@@ -4,12 +4,13 @@
 // part is left out.
 import type { Node } from 'prosemirror-model';
 import { createDocument, type DocumentModel, type Note, type SectionProperties } from '../model';
+import { isObject } from '../data-readers';
 import { sectionLayoutJson, sectionsOf } from '../section-layout';
 import { Checker, type ValidationIssue } from '../validate-issues';
 import { validateSection } from '../validate-structure';
 import { noLists, type Entry, type ListCodec, type Lists } from './list-step';
 import { isNote, parseJson } from './note-data';
-import { checkedBlocks, isObject, leftOut, revision } from './story-data';
+import { checkedBlocks, leftOut, revision } from './story-data';
 
 export type SectionParts = Pick<SectionProperties, 'endsAtBlockId' | 'headers' | 'footers'>;
 
