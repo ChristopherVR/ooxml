@@ -100,6 +100,15 @@ describe('shapes cut by clipping paths', () => {
 		expect(rules.map((rule) => rule.order)).toEqual([0, 1, 2, 3]);
 	});
 
+	it('keeps a small hole in a shape as large as the page', async () => {
+		const { paths, rules } = await page(
+			'q 0 0 612 792 re 300 300 28 28 re W* n 1 0 0 rg 0 0 612 792 re f Q',
+		);
+		expect(rules).toEqual([]);
+		expect(shows(paths!, 200, 200)).toBe(true);
+		expect(shows(paths!, 314, 314)).toBe(false);
+	});
+
 	it('draws no side of a rectangle that a rectangular clip cuts off', async () => {
 		const { rules, paths } = await page('100 100 100 100 re W n 2 w 150 150 100 30 re S');
 		expect(paths).toEqual([]);
@@ -213,6 +222,12 @@ describe('pictures cut by clipping paths', () => {
 		expect(alpha![at(170, 178)]).toBe(0);
 		expect([...rgb.subarray(at(200, 170) * 3, at(200, 170) * 3 + 3)]).toEqual([255, 0, 0]);
 		expect([...rgb.subarray(at(200, 130) * 3, at(200, 130) * 3 + 3)]).toEqual([0, 0, 255]);
+	});
+
+	it('keeps a small hole in a large picture', async () => {
+		const [cut] = await picture('100 100 200 100 re 150 150 5 5 re W* n');
+		const { alpha, width } = decodePng(cut!.data!)!;
+		expect(alpha![Math.floor(47.5 * 2) * width + 52 * 2]).toBe(0);
 	});
 
 	it('leaves out a picture its clip hides, and keeps one it does not reach', async () => {

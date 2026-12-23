@@ -9,7 +9,7 @@ import { encodePng } from '../drawingml/raster-encode';
 import { regionArea, type Region } from '../geometry/polygon-region';
 import { pointBounds, type ClipBox } from './content-clip';
 import { unitBox } from './content-images';
-import { clipRegion } from './content-cut';
+import { clipRegion, isWhole } from './content-cut';
 import type { PdfDocument } from './document';
 import { PIXEL_WORK } from './images';
 import { apply, invert, multiply, type Matrix } from './matrix';
@@ -20,8 +20,6 @@ import { regionMask, withinPixels } from './region-mask';
 const EDGE_PIXELS = 2;
 /** The pixels a picture is enlarged to at most for its clip. */
 const MAX_MASK_PIXELS = 4_000_000;
-/** The share of a picture that rounding may lose before it counts as cut. */
-const SAME = 0.002;
 
 interface Pixels {
 	width: number;
@@ -85,11 +83,13 @@ export async function clipPicture(
 	if (!shown) return undefined;
 	const area = regionArea(shown);
 	if (!shown.polygons.length || area === 0) return 'none';
-	if (area >= width * height * (1 - SAME)) return image;
+	// The pixels a square point of the page holds.
+	const scale = (width * height) / Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]);
+	if (isWhole(area, width * height, scale)) return image;
 	const part = pointBounds(shown.polygons.flat());
 	const placed = (x0: number, y0: number, x1: number, y1: number) =>
 		unitBox([(x1 - x0) / width, 0, 0, (y1 - y0) / height, x0 / width, 1 - y1 / height], matrix);
-	if (area >= (part.x1 - part.x0) * (part.y1 - part.y0) * (1 - SAME))
+	if (isWhole(area, (part.x1 - part.x0) * (part.y1 - part.y0), scale))
 		return {
 			...image,
 			...placed(part.x0, part.y0, part.x1, part.y1),

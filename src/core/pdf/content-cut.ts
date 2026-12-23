@@ -26,8 +26,12 @@ import type { PdfPagePath, PdfPageRule, PdfPathSegment } from './page-content';
 import { CURVE_TOLERANCE, pathLines } from './path-lines';
 
 const READING: Matrix = [1, 0, 0, 1, 0, 0];
-/** The part of an area that rounding and flattening may lose before a shape counts as cut. */
+/**
+ * The part of an area that rounding and flattening may lose before a shape counts as cut, and the
+ * most that is in square points: in a shape as large as the page a small hole is less than the part.
+ */
 const SAME = 0.002;
+const SAME_AREA = 1;
 /** The thinnest line drawn (points): zero width is one device pixel. */
 const HAIRLINE = 0.25;
 /** The widest line (points) still kept as a rule when the clip cuts its ends at a slant. */
@@ -53,14 +57,14 @@ const box = ({ x0, y0, x1, y1 }: Pick<ClipBox, 'x0' | 'y0' | 'x1' | 'y1'>): Regi
 	[x0, y1],
 ];
 
-/** The path as a region in the space `m` leads to, its curves within `tolerance`. */
+/** The path as a region in the space `m` leads to; undefined when it is too long to work with. */
 export function pathRegion(
 	segments: readonly PdfPathSegment[],
 	m: Matrix,
 	evenOdd: boolean | undefined,
 	budget: RegionBudget,
 ): Region | undefined {
-	if (budget.left < 0) return undefined;
+	if (budget.left < 0 || segments.length > MAX_SEGMENTS) return undefined;
 	const polygons = pathLines(segments, m, CURVE_TOLERANCE)
 		.map((line) => line.points)
 		.filter((points) => points.length > 2);
@@ -96,6 +100,10 @@ const outlineOf = ({ polygons }: Region): Outline => ({
 	...pointBounds(polygons.flat()),
 });
 
+/** Whether `area` is all of `whole`, areas in units of which `scale` make a square point. */
+export const isWhole = (area: number, whole: number, scale = 1): boolean =>
+	whole - area <= Math.min(whole * SAME, SAME_AREA * scale);
+
 type Cut = 'none' | 'all' | 'clip' | 'size' | (Outline & { evenOdd?: boolean | undefined });
 
 /** What `clip` leaves of `region`: nothing (`none`), `all` of it, an outline, or why it is unknown. */
@@ -106,9 +114,9 @@ function cutRegion(region: Region | undefined, clip: ClipBox, budget: RegionBudg
 	if (!left) return 'clip';
 	const area = regionArea(left);
 	if (!left.polygons.length || area === 0) return 'none';
-	if (area >= regionArea(whole) * (1 - SAME)) return 'all';
+	if (isWhole(area, regionArea(whole))) return 'all';
 	// A shape over the whole clip shows the clip itself, whose curves are still known.
-	if (clip.outline && area >= cutter.area * (1 - SAME)) {
+	if (clip.outline && isWhole(area, cutter.area)) {
 		const { outline: segments, x0, y0, x1, y1, evenOdd } = clip;
 		return { segments, x0, y0, x1, y1, evenOdd };
 	}
