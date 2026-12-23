@@ -30,6 +30,7 @@ import {
 	alignFragments,
 	alignSplitFragments,
 	buildFragments,
+	type LinePart,
 } from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
@@ -173,6 +174,12 @@ export interface ParagraphLayoutResult {
 	frame?: LayoutParagraphFrame;
 }
 
+/** Space a picture takes inside a line, from the column's left edge. */
+export interface LineHole {
+	startPx: number;
+	endPx: number;
+}
+
 /**
  * Lays out one paragraph's lines within `contentWidthPx` (the column/table
  * cell width available to the paragraph, before indents are subtracted).
@@ -202,8 +209,8 @@ export type LineBoxFn = (
 	besideWrappedDrawing?: true;
 	ownBottomClampedWrap?: true;
 	clearsLegacyFloatingTable?: true;
-	/** A picture the line runs around: text fills the space before it, then the space after it. */
-	hole?: { startPx: number; endPx: number };
+	/** Pictures the line runs around, left to right: text fills the space before each, then after. */
+	holes?: readonly LineHole[];
 };
 
 export function layoutParagraph(
@@ -323,6 +330,9 @@ function measureParagraph(
 	const compressedLines = new Set<number>();
 	// Where the current line continues past a picture, and how far its later fragments move for it.
 	let jump: { index: number; shiftPx: number } | undefined;
+	// Every such place on the line, and how many of its holes the text is past.
+	let jumps: { index: number; shiftPx: number; endPx: number }[] = [];
+	let passedHoles = 0;
 	// How far a line holding a positional tab relative to the margins may reach: to the margin.
 	let marginReachPx = 0;
 	// Where the text after the line's last right, centre or decimal tab ends (see `TabPlacement`).
@@ -354,8 +364,9 @@ function measureParagraph(
 		besideWrappedDrawing?: true;
 		ownBottomClampedWrap?: true;
 		clearsLegacyFloatingTable?: true;
-		splitAt?: number;
-		hole?: { startPx: number; endPx: number };
+		/** The parts a line has after the pictures it ran past. */
+		parts?: LinePart[];
+		holes?: readonly LineHole[];
 	}[] = [];
 	let runningY = 0;
 	// What the lines' tags raise them by without adding to their height (#427, #434).
@@ -405,8 +416,8 @@ function measureParagraph(
 				...(box?.pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 				...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 				...(clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
-				...(box?.hole ? { hole: box.hole } : {}),
 			};
+			if (box?.holes) setHoles(lineIndex, box.holes);
 		}
 		return expectDefined(boxes[lineIndex], 'line box');
 	};
@@ -430,6 +441,28 @@ function measureParagraph(
 	};
 	const availableWidth = (lineIndex: number) =>
 		Math.max(1, contentWidthPx - lineStart(lineIndex) - lineEnd(lineIndex));
+	/** Keeps the holes between the line's indents; one that reaches an indent only moves that end. */
+	const setHoles = (lineIndex: number, holes: readonly LineHole[]) => {
+		const box = expectDefined(boxes[lineIndex], 'line box');
+		const kept = holes.filter((hole) => {
+			if (hole.startPx <= lineStart(lineIndex)) {
+				box.leftInsetPx = Math.max(box.leftInsetPx, hole.endPx);
+				return false;
+			}
+			return hole.startPx < contentWidthPx - lineEnd(lineIndex);
+		});
+		const last = kept.at(-1);
+		if (last && last.endPx >= contentWidthPx - lineEnd(lineIndex)) {
+			box.rightInsetPx = Math.max(box.rightInsetPx, contentWidthPx - last.startPx);
+			kept.pop();
+		}
+		if (kept.length) box.holes = kept;
+	};
+	/** Where the text before hole `index` of a line ends, or the line itself, from the line's start. */
+	const partEnd = (lineIndex: number, index: number): number => {
+		const hole = boxFor(lineIndex).holes?.[index];
+		return hole ? hole.startPx - lineStart(lineIndex) : availableWidth(lineIndex);
+	};
 	const balancedSpacePx = (balanced: 'average' | number, font: LayoutFontSpec | undefined) =>
 		font === undefined
 			? undefined
@@ -674,12 +707,12 @@ function measureParagraph(
 		const gapBeforePx = box.gapBeforePx;
 		let needsOwnPage = false;
 		if (box.pageSpanningWrap) {
-			const objectWidthLimit = box.hole
-				? Math.max(
-						box.hole.startPx - lineStart(lineIndex),
-						contentWidthPx - lineEnd(lineIndex) - box.hole.endPx,
-					)
-				: availableWidth(lineIndex);
+			const objectWidthLimit = Math.max(
+				partEnd(lineIndex, 0),
+				...(box.holes ?? []).map(
+					(hole, index) => partEnd(lineIndex, index + 1) - (hole.endPx - lineStart(lineIndex)),
+				),
+			);
 			needsOwnPage = rendered.some(
 				({ token, widthPx }) => token.kind === 'object' && widthPx > objectWidthLimit + 1e-6,
 			);
@@ -711,9 +744,12 @@ function measureParagraph(
 			else if (fragment.object?.rule)
 				fragment.object = { ...fragment.object, heightPx: extent.above + extent.below };
 		});
-		if (jump) {
-			box.splitAt = jump.index;
-			for (const fragment of fragments.slice(jump.index)) fragment.xPx += jump.shiftPx;
+		if (jumps.length) {
+			box.parts = jumps.map(({ index, endPx }) => ({ from: index, endPx }));
+			for (const [part, { index, shiftPx }] of jumps.entries()) {
+				const end = Math.min(jumps[part + 1]?.index ?? fragments.length, fragments.length);
+				for (let at = index; at < end; at++) fragments[at]!.xPx += shiftPx;
+			}
 		}
 		lines.push({
 			...(pastMargin ? { pastMargin: true as const } : {}),
@@ -750,6 +786,8 @@ function measureParagraph(
 		lineUncountedPx = 0;
 		keepLeadingSpaces = false;
 		jump = undefined;
+		jumps = [];
+		passedHoles = 0;
 		marginReachPx = 0;
 		alignedEndPx = undefined;
 		lineHasAlignedTab = false;
@@ -1036,12 +1074,9 @@ function measureParagraph(
 			if (tab.flush) flushTabLines.add(lines.length);
 		}
 		const lineIndex = lines.length;
-		const hole = boxFor(lineIndex).hole;
-		const beforeHole = hole && !jump ? hole.startPx - lineStart(lineIndex) : undefined;
-		const limit = Math.max(
-			beforeHole ?? availableWidth(lineIndex) - (jump?.shiftPx ?? 0),
-			marginReachPx,
-		);
+		const holes = boxFor(lineIndex).holes;
+		const hole = holes?.[passedHoles];
+		const limit = Math.max(partEnd(lineIndex, passedHoles) - (jump?.shiftPx ?? 0), marginReachPx);
 		// A pending trailing space only ever gets counted once it turns out to be
 		// internal (i.e. this token fits after it); a trailing space at an actual
 		// wrap point is trimmed in flushLine instead, so it must not be
@@ -1165,11 +1200,15 @@ function measureParagraph(
 			fits ||
 			breaksAfterTabs ||
 			placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
-		// A word that no longer fits before a picture continues after it, on the same line.
-		const pastHole =
-			!fits && hole && !jump && token.kind === 'word'
-				? hole.endPx - lineStart(lineIndex) - lineWidthPx
-				: undefined;
+		// A word that no longer fits before a picture continues after it, on the same line, or after
+		// the next one when the space between them is too narrow for it.
+		let pastHole: { index: number; shiftPx: number } | undefined;
+		if (!fits && holes && token.kind === 'word')
+			for (let index = passedHoles; index < holes.length && !pastHole; index++) {
+				const shiftPx = holes[index]!.endPx - lineStart(lineIndex) - lineWidthPx;
+				if (lineWidthPx + shiftPx + fitAdvance <= partEnd(lineIndex, index + 1))
+					pastHole = { index, shiftPx };
+			}
 		// Line-end punctuation that may not start the next line hangs past the margin instead.
 		const hangingPrefix =
 			!wouldFit && !hole && !jump && placed.length > 0 && token.kind === 'word'
@@ -1180,11 +1219,10 @@ function measureParagraph(
 		const hanging =
 			hangingPrefix !== undefined && (prefixWidth === 0 || countedWidthPx + prefixWidth <= limit);
 		if (hanging) hangingPx.set(lineIndex, advance - prefixWidth);
-		if (
-			pastHole !== undefined &&
-			lineWidthPx + pastHole + fitAdvance <= availableWidth(lineIndex)
-		) {
-			jump = { index: placed.length, shiftPx: pastHole };
+		if (pastHole) {
+			jump = { index: placed.length, shiftPx: pastHole.shiftPx };
+			passedHoles = pastHole.index + 1;
+			jumps.push({ ...jump, endPx: partEnd(lineIndex, passedHoles) });
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
 			// The first word after a left tab does not fit: Word moves the tab to the next line, where
 			// it goes to the first stop after the line's start, instead of leaving it behind (#420).
@@ -1273,7 +1311,7 @@ function measureParagraph(
 			!hanging
 		) {
 			const available = jump
-				? availableWidth(lineIndex) - jump.shiftPx - lineWidthPx
+				? partEnd(lineIndex, passedHoles) - jump.shiftPx - lineWidthPx
 				: limit - lineWidthPx;
 			if (
 				width > available &&
@@ -1371,7 +1409,7 @@ function measureParagraph(
 	);
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
-		const hole = boxes[index]?.hole;
+		const hole = boxes[index]?.holes?.[0];
 		const startX = lineStart(index);
 		if (endsWithLineBreak && index === lastIndex && !line.fragments.length) {
 			line.trailingBreakMark = {
@@ -1379,20 +1417,16 @@ function measureParagraph(
 				font: paragraph.emptyLineFont ?? fonts.at(-1) ?? fontOf({ text: '' }),
 			};
 		}
-		const width = hole
-			? Math.min(availableWidth(index), hole.startPx - startX)
-			: availableWidth(index);
+		const width = partEnd(index, 0);
 		const compress = compressedLines.has(index);
 		const compressed = compress ? compressTagLine(line.fragments, width) : line.fragments;
-		const splitAt = boxes[index]?.splitAt;
+		const parts = boxes[index]?.parts;
 		const ordered =
-			afterTabs.has(index) || splitAt !== undefined
-				? compressed
-				: (order?.(compressed) ?? compressed);
+			afterTabs.has(index) || !!parts ? compressed : (order?.(compressed) ?? compressed);
 		const alignmentWidth = width + (hangingPx.get(index) ?? 0);
 		if (
 			(effectiveAlign === 'center' || effectiveAlign === 'right') &&
-			splitAt === undefined &&
+			!parts &&
 			!squeezedLines.has(index) &&
 			!afterTabs.has(index) &&
 			!compress &&
@@ -1412,7 +1446,7 @@ function measureParagraph(
 		}
 		// A line split around a float, compressed or past the margin keeps its natural spacing.
 		const keepsNaturalSpacing =
-			splitAt !== undefined || compressed !== line.fragments || line.pastMargin === true;
+			!!parts || compressed !== line.fragments || line.pastMargin === true;
 		const alignment = keepsNaturalSpacing ? 'left' : effectiveAlign;
 		const forgottenTabWidth = forgottenTabWidths?.get(index);
 		let aligned = alignFragments(
@@ -1432,11 +1466,11 @@ function measureParagraph(
 			forgottenTabWidth,
 		);
 		if (
-			splitAt !== undefined &&
+			parts &&
 			compressed === line.fragments &&
 			(effectiveAlign === 'center' || effectiveAlign === 'right')
 		) {
-			alignSplitFragments(aligned, splitAt, width, availableWidth(index), effectiveAlign);
+			alignSplitFragments(aligned, [{ from: 0, endPx: width }, ...parts], effectiveAlign);
 		}
 		// A right-to-left paragraph measures its tab stops from the right margin: the line laid out
 		// from the start edge is mirrored, each part between tabs keeping its own bidi order (M-150:
@@ -1446,12 +1480,12 @@ function measureParagraph(
 			rtl &&
 			afterTabs.has(index) &&
 			!hole &&
-			splitAt === undefined &&
+			!parts &&
 			!compress &&
 			alignment !== 'justify' &&
 			Math.abs(startX - lineEnd(index)) < 0.5;
 		if (mirrored && order) aligned = mirrorTabbedLine(aligned, width, order);
-		else if (order && !rtl && afterTabs.has(index) && !hole && splitAt === undefined && !compress)
+		else if (order && !rtl && afterTabs.has(index) && !hole && !parts && !compress)
 			aligned = orderTabbedLine(aligned, order);
 		const end = aligned.at(-1);
 		// The legacy setting has already shifted this line using the forgotten tab width.

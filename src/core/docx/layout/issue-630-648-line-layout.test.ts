@@ -33,7 +33,12 @@ it.each([
 		160,
 		measurer,
 		noop,
-		() => ({ leftInsetPx: 0, rightInsetPx: 0, gapBeforePx: 0, hole: { startPx: 50, endPx: 90 } }),
+		() => ({
+			leftInsetPx: 0,
+			rightInsetPx: 0,
+			gapBeforePx: 0,
+			holes: [{ startPx: 50, endPx: 90 }],
+		}),
 	);
 	expect(result.lines).toHaveLength(1);
 	const glyphs = at(result.lines, 0).fragments.filter(({ text }) => text.trim());

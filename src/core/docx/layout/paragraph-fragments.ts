@@ -207,18 +207,20 @@ export function alignFragments(
 	return fragments;
 }
 
-/** A wrapping hole leaves two separate spaces in which to align the text. */
+/** A stretch of a line between two pictures: its first fragment and the space's right edge. */
+export interface LinePart {
+	from: number;
+	endPx: number;
+}
+
+/** Pictures a line runs past leave separate spaces in which to align the text. */
 export function alignSplitFragments(
 	fragments: LayoutFragment[],
-	splitAt: number,
-	leftEndPx: number,
-	rightEndPx: number,
+	parts: readonly LinePart[],
 	align: 'center' | 'right',
 ): void {
-	for (const [start, end, edge] of [
-		[0, splitAt, leftEndPx],
-		[splitAt, fragments.length, rightEndPx],
-	] as const) {
+	for (const [part, { from: start, endPx: edge }] of parts.entries()) {
+		const end = parts[part + 1]?.from ?? fragments.length;
 		let lastIndex = end - 1;
 		// Spaces at the wrap point do not count toward a part's alignment.
 		while (lastIndex >= start && fragments[lastIndex]?.text === ' ') lastIndex--;

@@ -83,10 +83,10 @@ describe('Wrap Text on a picture', () => {
 			wrapSidesPx: { left: 16, right: 12 },
 		};
 		const lines = lineBoxesFor([floatExclusion(bounds)], 0, 0, 500);
-		expect(lines(0, 10).hole).toEqual({ startPx: 88, endPx: 132 });
-		expect(lines(40, 10).hole).toEqual({ startPx: 88, endPx: 212 });
+		expect(lines(0, 10).holes).toEqual([{ startPx: 88, endPx: 132 }]);
+		expect(lines(40, 10).holes).toEqual([{ startPx: 88, endPx: 212 }]);
 		const square = lineBoxesFor([floatExclusion({ ...bounds, wrap: 'square' })], 0, 0, 500);
-		expect(square(0, 10).hole).toEqual({ startPx: 84, endPx: 212 });
+		expect(square(0, 10).holes).toEqual([{ startPx: 84, endPx: 212 }]);
 	});
 
 	it('wraps to an unedited polygon as to an edited one (Word 16, R-polygone-non-edite)', async () => {

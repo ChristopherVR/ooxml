@@ -1204,8 +1204,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       without `ActualText`, so copying it in reading order depends on the PDF reader and is unproven; and the Word UI has no right-to-left locale or mirrored
       chrome.
 
-- [ ] **P2** Multiple pictures with both-sides wrapping on the same line still use the larger
-      side of each picture. A single picture can split a line into two spans (`layout/wrap.ts`).
+- [ ] **P2** Several pictures with both-sides wrapping on one line: text fills every strip they
+      leave that is as wide as the side Word asks for beside one picture (`layout/wrap.ts`,
+      `layout/several-pictures-one-line.test.ts`; built 2026-12-23, tests not run). Open: the least
+      width of a strip between two pictures is not measured in Word, and a line beside two floating
+      tables or text frames still takes the larger side of each.
 
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in

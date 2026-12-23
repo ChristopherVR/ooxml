@@ -658,7 +658,7 @@ export class SectionFlow {
 						gapBeforePx: tableBox.gapBeforePx,
 						...(tableBox.clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
 					};
-				return useSide && !box.leftInsetPx && !box.rightInsetPx && !box.hole
+				return useSide && !box.leftInsetPx && !box.rightInsetPx && !box.holes
 					? { ...box, leftInsetPx: tableBox.leftInsetPx, rightInsetPx: tableBox.rightInsetPx }
 					: box;
 			};
@@ -746,7 +746,7 @@ export class SectionFlow {
 		const inset = extended.leftInsetPx + extended.rightInsetPx;
 		if (result.lines.length !== 1 || alignment?.kind !== 'center' || inset <= 0) return result;
 		const actual = boxes(lastLine.yPx, last.heightPx, true);
-		if (actual.leftInsetPx || actual.rightInsetPx || actual.hole) return result;
+		if (actual.leftInsetPx || actual.rightInsetPx || actual.holes) return result;
 		const laneWidth = alignment.rightPx - alignment.leftPx - inset;
 		return alignment.textWidthPx <= laneWidth ? wrapped({ ...lastLine, useSide: true }) : result;
 	}

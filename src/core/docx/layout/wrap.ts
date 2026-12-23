@@ -509,6 +509,7 @@ export function lineBoxesFor(
 		let restrictedSide = false;
 		let overlappingTables = 0;
 		let overlappingTextBoxes = 0;
+		let picturesOnly = true;
 		let pageSpanningWrap = false;
 		let ownBottomClampedWrap = false;
 		let clearsLegacyFloatingTable = false;
@@ -584,7 +585,8 @@ export function lineBoxesFor(
 				}
 				continue;
 			}
-			if (!exclusion.fromTable && !exclusion.fromTextFrame) besideWrappedDrawing = true;
+			if (exclusion.fromTable || exclusion.fromTextFrame) picturesOnly = false;
+			else besideWrappedDrawing = true;
 			beside.push({ start, end });
 			const bothFit = exclusion.fromTable
 				? Math.min(left, right) > minSide + 1e-6
@@ -596,26 +598,44 @@ export function lineBoxesFor(
 			if (left >= right) rightInsetPx = Math.max(rightInsetPx, columnWidthPx - start);
 			else leftInsetPx = Math.max(leftInsetPx, end);
 		}
-		// One picture with room on both sides lets a line continue past it; with several pictures or
-		// an inset already taken, fall back to the larger side of each.
-		const single = shared.length === 1 && !leftInsetPx && !rightInsetPx ? shared[0] : undefined;
-		if (!single)
+		// Pictures with room on both sides let a line continue past them. Among several, or beside an
+		// object that takes one side, text fills each strip they leave that is wide enough.
+		let holes: { startPx: number; endPx: number }[] | undefined;
+		let noStrip = false;
+		if (shared.length === 1 && !leftInsetPx && !rightInsetPx)
+			holes = [{ startPx: shared[0]!.start, endPx: shared[0]!.end }];
+		else if (shared.length && picturesOnly) {
+			const strips = freeSpans(shared, leftInsetPx, columnWidthPx - rightInsetPx).filter(
+				(strip) => strip.end - strip.start + 1e-6 >= minimumSidePx,
+			);
+			if (strips.length) {
+				leftInsetPx = strips[0]!.start;
+				rightInsetPx = columnWidthPx - strips.at(-1)!.end;
+				holes = strips
+					.slice(1)
+					.map((strip, index) => ({ startPx: strips[index]!.end, endPx: strip.start }));
+			} else noStrip = true;
+		}
+		// Otherwise (floating tables and text frames) a line takes the larger side of each.
+		if (!holes)
 			for (const { start, end } of shared) {
 				if (start >= columnWidthPx - end)
 					rightInsetPx = Math.max(rightInsetPx, columnWidthPx - start);
 				else leftInsetPx = Math.max(leftInsetPx, end);
 			}
+		const pitch = track?.emptyMarkHeightPx;
 		// Adjacent tables or one-sided wraps can leave too little space. Retry at the next
 		// lower edge so the shorter table can clear before the taller one.
 		if (
-			(overlappingTables > 1 || restrictedSide) &&
+			(overlappingTables > 1 ||
+				restrictedSide ||
+				(noStrip && !(pitch && overlappingTextBoxes > 1))) &&
 			!gapBeforePx &&
 			leftInsetPx &&
 			rightInsetPx &&
 			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx
 		)
 			gapBeforePx = closestBottomPx - top;
-		const pitch = track?.emptyMarkHeightPx;
 		// Word 16 retries an empty mark at the next whole line position below the nearer box
 		// when boxes on opposite sides leave no usable strip (#809). A mark that fits in any
 		// strip of the column, such as past the outer side of a row of boxes, stays on its line.
@@ -637,21 +657,30 @@ export function lineBoxesFor(
 			...(pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 			...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 			...(clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
-			...(single ? { hole: { startPx: single.start, endPx: single.end } } : {}),
+			...(holes?.length ? { holes } : {}),
 		};
 	};
 }
 
-/** The widest column strip, in pixels, that none of `occupied` (column coordinates) covers. */
-function widestFreeSpanPx(
+/** The strips from `from` to `to` that none of `occupied` covers, left to right. */
+function freeSpans(
 	occupied: readonly { start: number; end: number }[],
-	columnWidthPx: number,
-): number {
-	let widest = 0;
-	let edge = 0;
+	from: number,
+	to: number,
+): { start: number; end: number }[] {
+	const spans: { start: number; end: number }[] = [];
+	let edge = from;
 	for (const { start, end } of [...occupied].sort((a, b) => a.start - b.start)) {
-		widest = Math.max(widest, Math.min(start, columnWidthPx) - edge);
+		if (Math.min(start, to) > edge) spans.push({ start: edge, end: Math.min(start, to) });
 		edge = Math.max(edge, end);
 	}
-	return Math.max(widest, columnWidthPx - edge);
+	if (to > edge) spans.push({ start: edge, end: to });
+	return spans;
 }
+
+/** The widest column strip, in pixels, that none of `occupied` (column coordinates) covers. */
+const widestFreeSpanPx = (
+	occupied: readonly { start: number; end: number }[],
+	columnWidthPx: number,
+): number =>
+	Math.max(0, ...freeSpans(occupied, 0, columnWidthPx).map(({ start, end }) => end - start));
