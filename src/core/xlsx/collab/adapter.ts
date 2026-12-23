@@ -8,6 +8,7 @@ import type { Workbook, Worksheet } from '../model';
 import { copyProjectBindings, copyProjectSource } from '../vba-source-state';
 import { defaultViewWorkbook } from '../named-view-default';
 import { DeferredPartMap } from '../read/deferred-parts';
+import { markShared } from '../shared-view';
 import { createWorkbook } from '../workbook';
 import { applyShared } from './apply';
 import { emptyDirty } from './dirty';
@@ -59,6 +60,7 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 		if (isCellStyle(style)) workbook.styles = [structuredClone(style)];
 	}
 	let leftOut = false;
+	markShared(workbook);
 	applyShared(shared, new SheetKeys(doc.clientID), workbook, emptyDirty(true), undefined, () => {
 		leftOut = true;
 	});

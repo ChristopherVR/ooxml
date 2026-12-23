@@ -25,6 +25,7 @@ import { CONTENT_TYPES, SourceIndex } from '../read/package';
 import { PersonRegistry } from './comments';
 import { relativeTarget } from './drawing';
 import { prepareXlsxChartEngine } from '../chart-engine';
+import { wasShared } from '../shared-view';
 import { prepareXlsxSmartArtEngine } from '../smart-art-engine';
 import { patchCarriedParts, workbookRefEdits } from './carried-refs';
 import { bindChartSheet } from './chart-sheet-module';
@@ -37,8 +38,8 @@ import { themePart } from './theme';
 import { regeneratesRootRel, writeDocProps } from './doc-props';
 import { workbookXml, type SheetRef } from './workbook-part';
 import { writeWorksheet, type SaveContext } from './worksheet';
-import { PIVOT_LEFT_OUT_MESSAGE, UnwritablePivots, withoutPivots } from '../pivot/unwritable';
-import { PivotWritePlan } from '../pivot/write';
+import { withoutPivots } from '../pivot/unwritable';
+import { PivotWritePlan, UnwritablePivots } from '../pivot/write';
 import { SlicerWritePlan } from '../slicer/write-plan';
 
 async function loadLinkWriters() {
@@ -119,6 +120,11 @@ export interface SaveXlsxOptions {
 	 * `signatures-removed` above all (see `VbaEditNotice` in `ooxml-core/opc/vba`).
 	 */
 	onVbaNotices?: (notices: readonly VbaEditNotice[]) => void;
+	/**
+	 * Called with the names of the PivotTables this save left out, because a co-author sent a
+	 * definition that cannot be laid out. Their cells and charts are in the file.
+	 */
+	onPivotsLeftOut?: (names: readonly string[]) => void;
 }
 
 /**
@@ -145,20 +151,29 @@ export async function saveXlsx(
 	});
 }
 
-/** A report a co-author sent that cannot be laid out is left out; its cells are saved. */
+/**
+ * A report a co-author sent that cannot be laid out is left out; its cells are saved. In a workbook
+ * nobody shared, one that cannot is a fault of this program, and the save fails with it.
+ */
 async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promise<Uint8Array> {
-	for (let from = workbook; ;)
+	const leftOut = new Set<string>();
+	for (let from = workbook; ;) {
 		try {
-			return await packageOf(from, options, workbook);
+			const bytes = await packageOf(from, options, workbook);
+			if (leftOut.size) options.onPivotsLeftOut?.([...leftOut]);
+			return bytes;
 		} catch (error) {
 			if (!(error instanceof UnwritablePivots)) throw error;
-			const { pivots } = error;
-			if (!from.sheets.some((sheet) => sheet.pivotTables?.some((pivot) => pivots.has(pivot))))
-				throw error;
+			const { pivots, cause } = error;
+			if (
+				!wasShared(workbook) ||
+				!from.sheets.some((sheet) => sheet.pivotTables?.some((pivot) => pivots.has(pivot)))
+			)
+				throw cause;
+			for (const { name } of pivots) leftOut.add(name);
 			from = withoutPivots(from, pivots);
-			if (!workbook.warnings.includes(PIVOT_LEFT_OUT_MESSAGE))
-				workbook.warnings.push(PIVOT_LEFT_OUT_MESSAGE);
 		}
+	}
 }
 
 async function packageOf(

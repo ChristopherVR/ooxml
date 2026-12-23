@@ -7,8 +7,16 @@ import type { Workbook } from './model';
 const bindings = sharedWeakMap<Workbook, number>('xlsx.sharedViews.v1');
 
 export function sharingWorkbook(book: Workbook): boolean {
-	return bindings.has(book);
+	return !!bindings.get(book);
 }
+
+/** Notes that `book` has values of a room, which can be what no edit here makes. */
+export function markShared(book: Workbook): void {
+	bindings.set(book, bindings.get(book) ?? 0);
+}
+
+/** Whether `book` is or was shared. */
+export const wasShared = (book: Workbook): boolean => bindings.has(book);
 
 export function requireDefaultView(book: Workbook): void {
 	if (book.sheets.some((sheet) => sheet.activeNamedView))
@@ -22,9 +30,7 @@ export function bindSharedView(book: Workbook): () => void {
 	return () => {
 		if (released) return;
 		released = true;
-		const count = bindings.get(book) ?? 0;
-		if (count <= 1) bindings.delete(book);
-		else bindings.set(book, count - 1);
+		bindings.set(book, bindings.get(book)! - 1);
 	};
 }
 

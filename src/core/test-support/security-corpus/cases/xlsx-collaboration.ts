@@ -229,7 +229,10 @@ export const cases: readonly SecurityCase[] = [
 				props.set('af', { range: { start: { row: 5, col: 0 }, end: { row: 0, col: 0 } } });
 				props.set('tab', { rgb: {} });
 			});
-			const saved = await loadXlsx(await saveXlsx(edit.workbook));
+			const unsaved: string[] = [];
+			const saved = await loadXlsx(
+				await saveXlsx(edit.workbook, { onPivotsLeftOut: (names) => unsaved.push(...names) }),
+			);
 			return {
 				errors: errors.length,
 				leftOut: [...new Set(leftOut)].sort(),
@@ -238,7 +241,7 @@ export const cases: readonly SecurityCase[] = [
 				reports: saved.sheets[1]?.pivotTables?.map(({ name }) => name === report),
 				carried: saved.sheets[1]?.carriedPivots?.length,
 				values: [0, 1, 2, 3].map((row) => getCell(saved.sheets[0]!, row, 3)?.value),
-				warnings: edit.workbook.warnings.length,
+				unsaved,
 			};
 		},
 		expected: {
@@ -249,7 +252,7 @@ export const cases: readonly SecurityCase[] = [
 			reports: [true],
 			carried: 1,
 			values: [0, 1, 2, 3],
-			warnings: 1,
+			unsaved: ['Q1'],
 		},
 	},
 	{

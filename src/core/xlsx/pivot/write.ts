@@ -12,7 +12,6 @@ import { pivotTableXml } from './table-xml';
 import { pivotChartTable, pivotComboIndices, pivotUsesPlotMapping } from './chart-binding';
 import type { PivotChartFormats } from './chart-formats';
 import { pivotOutputMatches } from './output-match';
-import { UnwritablePivots } from './unwritable';
 import { addCacheSiblings, splitIdentities } from './write-sharing';
 
 const TYPES = {
@@ -21,6 +20,16 @@ const TYPES = {
 		'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml',
 	records: 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml',
 };
+
+/** Reports that cannot be laid out, and why the last of them cannot. */
+export class UnwritablePivots extends Error {
+	constructor(
+		readonly pivots: ReadonlySet<PivotTable>,
+		cause: unknown,
+	) {
+		super('A PivotTable cannot be laid out.', { cause });
+	}
+}
 
 /** One save's part/cache identities. Unmodified and unsupported source parts remain verbatim. */
 export class PivotWritePlan {
@@ -106,6 +115,7 @@ export class PivotWritePlan {
 		/** Reports whose cells are not what they define: Excel is told to refresh them on opening. */
 		const outdated = new Set<string | PivotTable>();
 		const failed = new Set<PivotTable>();
+		let cause: unknown;
 		const plans: {
 			pivot: PivotTable;
 			cache: ReturnType<typeof pivotCacheData>;
@@ -127,11 +137,12 @@ export class PivotWritePlan {
 						recordsXml: pivotCacheRecordsXml(pivot, cache),
 						definitionXml: pivotCacheDefinitionXml(pivot, workbook, cache, 'rId1', numberFormatId),
 					});
-				} catch {
+				} catch (error) {
 					failed.add(pivot);
+					cause = error;
 				}
 			}
-		if (failed.size) throw new UnwritablePivots(failed);
+		if (failed.size) throw new UnwritablePivots(failed, cause);
 		const keyOf = ({ pivot, definitionXml, recordsXml }: (typeof plans)[number]) =>
 			pivot.cacheId === undefined
 				? undefined
@@ -202,8 +213,9 @@ export class PivotWritePlan {
 			let xml: string;
 			try {
 				xml = pivotTableXml(pivot, shared.cacheId, cache, chartFormats.get(pivot), numberFormatId);
-			} catch {
+			} catch (error) {
 				failed.add(pivot);
+				cause = error;
 				continue;
 			}
 			writer.add(table, xml, TYPES.table);
@@ -215,7 +227,7 @@ export class PivotWritePlan {
 			writer.rels(table, tableRels);
 			this.tableParts.set(pivot, table);
 		}
-		if (failed.size) throw new UnwritablePivots(failed);
+		if (failed.size) throw new UnwritablePivots(failed, cause);
 		this.cachesXml = owns
 			? entries.length
 				? `<pivotCaches>${entries.join('')}</pivotCaches>`
