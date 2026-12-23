@@ -36,7 +36,7 @@ svg {
 :host([indeterminate])::after {
 	content: '';
 	width: 50%;
-	height: 2px;
+	height: calc(2 * var(--office-border-width));
 	background: currentColor;
 }
 

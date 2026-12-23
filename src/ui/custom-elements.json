@@ -1396,13 +1396,16 @@
 					"name": "OfficeUiCheckbox",
 					"tagName": "office-ui-checkbox",
 					"customElement": true,
-					"description": "`<office-ui-checkbox checked disabled value aria-label>`.",
+					"description": "`<office-ui-checkbox checked indeterminate disabled value aria-label>`. An `indeterminate` one, like a native one, stands for several values: it shows a dash whatever `checked` says, and a click or Space ends that.",
 					"attributes": [
 						{
 							"name": "checked"
 						},
 						{
 							"name": "disabled"
+						},
+						{
+							"name": "indeterminate"
 						},
 						{
 							"name": "value"
@@ -1419,6 +1422,13 @@
 						{
 							"kind": "field",
 							"name": "disabled",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "indeterminate",
 							"type": {
 								"text": "boolean"
 							}
@@ -1883,7 +1893,7 @@
 					"name": "OfficeUiCommentsPane",
 					"tagName": "office-ui-comments-pane",
 					"customElement": true,
-					"description": "`<office-ui-comments-pane>`: Office's comments pane, one UX for Word, Excel and PowerPoint. Threads show each comment's avatar initials, author, time and text, with Reply, Resolve/Reopen, Edit (own comments, by `currentAuthor`) and Delete, under a new-comment box. The pane never changes its threads: every action is an event and the product sets `threads` again. Arrow keys, Home and End move between threads; Enter or Space (or a click) selects one (`thread-select`) so the product can go to its anchor. Escape is left to the host. Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled), `highlight` (a part of a comment's text to mark; `revealHighlight()` scrolls to it), `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`, `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out), `checkEdit` (host hook: why an edit cannot be saved; the draft stays open), `labels` (partial, English defaults), `classNames` (product hook classes), `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`, `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text, runs? }`, `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and `thread-select` `{ threadId }`, `comments-close`.",
+					"description": "`<office-ui-comments-pane>`: Office's comments pane, one UX for Word, Excel and PowerPoint. Threads show each comment's avatar initials, author, time and text, with Reply, Resolve/Reopen, Edit (own comments, by `currentAuthor`) and Delete, under a new-comment box. The pane never changes its threads: every action is an event and the product sets `threads` again. Arrow keys, Home and End move between threads; Enter or Space (or a click) selects one (`thread-select`) so the product can go to its anchor. Escape is left to the host. `checkLink` gives the target a typed address stands for, or undefined when it may not be one. Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled), `highlight` (a part of a comment's text to mark; `revealHighlight()` scrolls to it), `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`, `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out), `checkEdit` (host hook: why an edit cannot be saved; the draft stays open), `labels` (partial, English defaults), `classNames` (product hook classes), `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`, `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text, runs? }`, `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and `thread-select` `{ threadId }`, `comments-close`.",
 					"attributes": [
 						{
 							"name": "active-thread-id"
@@ -1935,6 +1945,10 @@
 						{
 							"kind": "field",
 							"name": "checkEdit"
+						},
+						{
+							"kind": "field",
+							"name": "checkLink"
 						},
 						{
 							"kind": "field",
@@ -2628,6 +2642,9 @@
 					"events": [
 						{
 							"name": "office-gallery-pick"
+						},
+						{
+							"name": "office-gallery-picture-refused"
 						},
 						{
 							"name": "office-gallery-preview"
@@ -4566,7 +4583,7 @@
 					"name": "OfficeUiSelect",
 					"tagName": "office-ui-select",
 					"customElement": true,
-					"description": "Single-select combobox. Moved from pptx-viewer `pptx-ui-select` (the declarative, most complete implementation). Choices come from `<option>` / `<optgroup>` children (with `data-display-label`, `data-description` and font previews through `style=\"font-family\"`), or from the `options` property when there are none. `value`, `disabled`, `selectedIndex`, `aria-label`; `variant=\"ribbon-font\"` (compact ribbon combo that accepts unlisted values, such as a typed font size) or `\"ribbon-icon\"`; `data-font-picker=\"family|size\"`; an `icon` slot and a `custom` slot at the top of the popup. Keyboard: arrows, Home, End, PageUp/PageDown (8 options), typeahead, Enter/Space, Escape, Tab; disabled and hidden choices are skipped. The popup is a top-layer `popover`, flipped above the trigger when there is more room. `input` then `change` bubble on a user choice; setting a property is silent. Form-associated. The presence of `commit-on-reselect` opts into one bubbling input/change pair when the user chooses the current value (pointer or keyboard). Programmatic value writes stay silent, and disabled controls cannot commit. Omitted: change-only select.",
+					"description": "Single-select combobox. Moved from pptx-viewer `pptx-ui-select` (the declarative, most complete implementation). Choices come from `<option>` / `<optgroup>` children (with `data-display-label`, `data-description` and font previews through `style=\"font-family\"`), or from the `options` property when there are none. `value`, `disabled`, `selectedIndex`, `aria-label`; `variant=\"ribbon-font\"` (compact ribbon combo that accepts unlisted values, such as a typed font size) or `\"ribbon-icon\"`; `data-font-picker=\"family|size\"`; an `icon` slot and a `custom` slot at the top of the popup. Keyboard: arrows, Home, End, PageUp/PageDown (8 options), typeahead, Enter/Space, Escape, Tab; disabled and hidden choices are skipped. The popup is a top-layer `popover`, flipped above the trigger when there is more room. `input` then `change` bubble on a user choice; setting a property is silent. Form-associated. The presence of `commit-on-reselect` opts into one bubbling input/change pair when the user chooses the current value (pointer or keyboard). Programmatic value writes stay silent, and disabled controls cannot commit. Omitted: change-only select. `data-mixed` says that it stands for several values that differ: nothing is shown or selected, `value` is empty, and any choice is a change. The host takes the attribute away once they agree.",
 					"attributes": [
 						{
 							"name": "aria-description"
@@ -4579,6 +4596,9 @@
 						},
 						{
 							"name": "data-font-picker"
+						},
+						{
+							"name": "data-mixed"
 						},
 						{
 							"name": "disabled"
@@ -4915,7 +4935,7 @@
 					"name": "OfficeUiSmartArtPicker",
 					"tagName": "office-ui-smartart-picker",
 					"customElement": true,
-					"description": "`<office-ui-smartart-picker>`: the body of every product's Insert SmartArt dialog: a category list, a gallery of layout tiles (`role=\"listbox\"`), and a pane with the chosen layout's large preview, name and its category's description. The product owns the dialog around it, the OK and Cancel buttons and the diagram model. The host sets `categories`, `layouts` and `labels` (translated), and optionally `drawPreview` (a live render; without it each tile draws its layout family in `accent`). `items-editor` adds a text box of node texts, one per line, seeded from the chosen layout's `defaultItems`. Read and write the choice with `value` and the shown category with `category`; choosing a category selects its first layout. Emits `office-smartart-change` with the value on every choice or edit, and `office-smartart-activate` with the value when a tile is double-clicked or Enter is pressed on it (the host inserts, as OK would).",
+					"description": "`<office-ui-smartart-picker>`: the body of every product's Insert SmartArt dialog: a category list, a gallery of layout tiles (`role=\"listbox\"`), and a pane with the chosen layout's large preview, name and its category's description. The product owns the dialog around it, the OK and Cancel buttons and the diagram model. The host sets `categories`, `layouts` and `labels` (translated), and optionally `drawPreview` (a live render; without it each tile draws its layout family in `accent`), or `drawLatePreview` for one drawn in idle time. `items-editor` adds a text box of node texts, one per line, seeded from the chosen layout's `defaultItems`. Read and write the choice with `value` and the shown category with `category`; choosing a category selects its first layout. Emits `office-smartart-change` with the value on every choice or edit, and `office-smartart-activate` with the value when a tile is double-clicked or Enter is pressed on it (the host inserts, as OK would).",
 					"attributes": [
 						{
 							"name": "accent"
@@ -4939,6 +4959,10 @@
 						{
 							"kind": "field",
 							"name": "category"
+						},
+						{
+							"kind": "field",
+							"name": "drawLatePreview"
 						},
 						{
 							"kind": "field",

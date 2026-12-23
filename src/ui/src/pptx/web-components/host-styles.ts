@@ -46,13 +46,13 @@ pptx-ui-checkbox:is([checked], [indeterminate]) { border-color: ${tok('--pptx-ch
 	border-radius: ${tok('--pptx-field-radius')};
 	border-color: ${tok('--pptx-field-border')};
 }
-input[type="range"][data-mixed]:not(:focus)::-webkit-slider-thumb { opacity: 0; }
-input[type="range"][data-mixed]:not(:focus)::-moz-range-thumb { opacity: 0; }
-input[type="range"][data-mixed]:not(:focus) { accent-color: GrayText; opacity: 0.6; }
-input[type="color"][data-mixed]::-webkit-color-swatch {
+:where([data-pptx-editor-chrome], [data-pptx-dialog], [role="dialog"]) input[type="range"][data-mixed]:not(:focus)::-webkit-slider-thumb { opacity: 0; }
+:where([data-pptx-editor-chrome], [data-pptx-dialog], [role="dialog"]) input[type="range"][data-mixed]:not(:focus)::-moz-range-thumb { opacity: 0; }
+:where([data-pptx-editor-chrome], [data-pptx-dialog], [role="dialog"]) input[type="range"][data-mixed]:not(:focus) { accent-color: GrayText; opacity: 0.6; }
+:where([data-pptx-editor-chrome], [data-pptx-dialog], [role="dialog"]) input[type="color"][data-mixed]::-webkit-color-swatch {
 	background-image: linear-gradient(to top right, Canvas 47%, GrayText 47% 53%, Canvas 53%);
 }
-input[type="color"][data-mixed]::-moz-color-swatch {
+:where([data-pptx-editor-chrome], [data-pptx-dialog], [role="dialog"]) input[type="color"][data-mixed]::-moz-color-swatch {
 	background-image: linear-gradient(to top right, Canvas 47%, GrayText 47% 53%, Canvas 53%);
 }
 pptx-ui-context-menu { position: fixed; display: block; z-index: 9000; }
