@@ -33,7 +33,14 @@ it('keeps the first Paragraph row within the width of the group', () => {
 			${ids.map((id) => `<button data-ribbon-control="home.paragraph.${id}"></button>`).join('')}
 		</div></div></div></div>`;
 	const row = document.querySelector('[data-pptx-chrome="paragraph-controls"]')!;
-	const buttons = [...row.querySelectorAll('button')].map((button) => {
+	// Another file may have defined the gallery element, which then draws a trigger of its own.
+	const measured = [
+		...[...row.querySelectorAll('pptx-ui-ribbon-gallery')].map((gallery) =>
+			gallery.querySelector('.trigger')!,
+		),
+		...row.querySelectorAll(':scope > button'),
+	];
+	const buttons = measured.map((button) => {
 		const { width, minWidth } = getComputedStyle(button);
 		expect(minWidth).toBe(width);
 		return Number.parseFloat(width);
