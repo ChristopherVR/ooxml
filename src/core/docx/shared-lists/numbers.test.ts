@@ -139,6 +139,16 @@ describe('the numbers of a saved model', () => {
 		]);
 	});
 
+	it('are given to a list that the file only names once the room defines it', () => {
+		const opened = document(file.numberingCatalog, item(3), item(EARLY));
+		const model = document(catalogWith(EARLY, LATE), item(3), item(EARLY), item(LATE));
+		const saved = withSavedNumbers(model, opened);
+		expect(saved.blocks.map(listOf)).toEqual([3, 4, 5]);
+		expect(saved.numberingCatalog!.nums['4']!.roomId).toBe(EARLY);
+		const back = withKnownLists(saved, model.numberingCatalog, opened);
+		expect(back.blocks.map(listOf)).toEqual([3, Number(EARLY), Number(LATE)]);
+	});
+
 	it('leave the building blocks of the file and imported content alone, which have own lists', () => {
 		const entry = { name: 'A', gallery: 'docParts', category: 'General' };
 		const model: DocumentModel = {

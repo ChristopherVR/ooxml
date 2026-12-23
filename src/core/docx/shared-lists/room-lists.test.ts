@@ -9,6 +9,7 @@ import {
 import { createDocument, ensureListDefinition, resolveNumberingLevel } from '../index';
 import type { DocumentModel } from '../model';
 import { sharedNumbering } from './definition';
+import { withSavedNumbers } from './numbers';
 import { MAX_ROOM_LISTS, WordYjsLists } from './room-lists';
 
 /** The first id of a list of a room. */
@@ -116,6 +117,25 @@ it('has the list as it was made when it came with the text that starts the room'
 	expect(numsOf(model)).toContain(id);
 	// Nothing in the place of what this editor made, such as a picture bullet.
 	expect(lists.install(model)).toBe(model);
+});
+
+it('takes a list that the opened file names without a definition, as version 3.0.0 saves it', () => {
+	const { model, id } = listed();
+	const item = { type: 'paragraph' as const, id: 'p', runs: [] };
+	const file = {
+		...createDocument(),
+		blocks: [{ ...item, numbering: { numId: Number(id), level: 0 } }],
+	};
+	const doc = new Y.Doc();
+	const session = { doc, canWrite: () => true };
+	new WordYjsLists(session, { numberingCatalog: listed().source }).publish(model);
+	const lists = new WordYjsLists(session, file);
+	const installed = lists.install(file);
+	expect(numsOf(installed)).toEqual([id]);
+	expect(lists.missing(installed).size).toBe(0);
+	const saved = withSavedNumbers(installed, file);
+	expect(numsOf(saved)).toEqual(['1']);
+	expect(saved.blocks[0]).toMatchObject({ numbering: { numId: 1 } });
 });
 
 it('names the lists that text is in and that nobody defined', () => {

@@ -34,7 +34,7 @@ interface Saved extends Numbers {
 
 /** `catalog` as a file has it: small numbers for the lists of a room, and for their definitions. */
 function savedNumbers(catalog: NumberingCatalog | undefined, file: ListSource | undefined): Saved {
-	const ofRoom = (id: string) => isRoomList(file, id);
+	const ofRoom = (id: string) => isRoomList(file, id, catalog);
 	const undefinedInFile = undefinedListsOf(file);
 	const numbers = new Map<string, string>();
 	return {
@@ -118,7 +118,7 @@ export function withRoomNumbers(model: DocumentModel, file?: ListSource): Docume
 	const nums: Record<string, NumDefinition> = {};
 	for (const [id, num] of Object.entries(catalog.nums)) {
 		// Only a document that was shared before has lists of a room.
-		const own = !isInFile(file, id) && !(catalog.shared && isRoomList(file, id));
+		const own = !isInFile(file, id) && !(catalog.shared && isRoomList(file, id, catalog));
 		const next = own ? newNumId(taken, shared) : id;
 		nums[next] = own ? { ...num, id: next } : num;
 		if (!own) continue;
@@ -145,7 +145,7 @@ export function withKnownLists(
 		const { roomId, ...own } = num;
 		const back =
 			roomId !== undefined &&
-			isRoomList(file, roomId) &&
+			isRoomList(file, roomId, known) &&
 			Object.hasOwn(known.nums, roomId) &&
 			!Object.hasOwn(nums, roomId);
 		if (back) ids.set(Number(id), Number(roomId));

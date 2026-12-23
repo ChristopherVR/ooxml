@@ -9,6 +9,7 @@
 import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/index';
 import type { DocumentModel } from '../model';
+import { canBeRoomList } from '../numbering-editing';
 import type { NumberingLevelDefinition } from '../numbering-model';
 import {
 	levelsOf,
@@ -19,7 +20,7 @@ import {
 	type NumberedList,
 	type SharedListDefinition,
 } from './definition';
-import { isInFile, isRoomList, undefinedListsOf } from './file-lists';
+import { isInFile, undefinedListsOf } from './file-lists';
 import { ListLinks } from './list-links';
 import { namedLists } from './walk';
 
@@ -175,7 +176,8 @@ export class WordYjsLists {
 	private take(key: string): boolean {
 		const end = key.indexOf('.');
 		const id = key.slice(0, end);
-		if (!isRoomList(this.file, id)) return false;
+		// Not so for an id that the file only names: no editor gives that to another list.
+		if (!canBeRoomList(id) || isInFile(this.file, id)) return false;
 		const known = this.lists.get(id);
 		// Nothing is read for one that is known.
 		if (known ? known.key <= key : this.lists.size >= MAX_ENTRIES) return false;

@@ -71,4 +71,8 @@ it('takes no id that the file defines or names for one of a list of a room', () 
 	};
 	const ids = ['1500000001', '1500000002', '1500000003'];
 	expect(ids.map((id) => isRoomList(file, id))).toEqual([false, false, true]);
+	// What it only names is one when the room defines it.
+	const nums = Object.fromEntries(ids.map((id) => [id, { id, abstractNumId: '0' }]));
+	const catalog = { ...file.numberingCatalog!, nums };
+	expect(ids.map((id) => isRoomList(file, id, catalog))).toEqual([false, true, true]);
 });
