@@ -46,7 +46,8 @@ export class RtfFrame {
 		const before = key === this.#key ? '' : this.end();
 		if (!key) return `${before}<p style="${paragraphCss(para)}">${html}</p>`;
 		[this.#key, this.#borders] = [key, own];
-		this.#paragraphs.push({ para, html });
+		// The reader goes on changing `para` for the paragraphs after this one.
+		this.#paragraphs.push({ para: { ...para }, html });
 		return before;
 	}
 	end(): string {

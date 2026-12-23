@@ -31,6 +31,16 @@ describe('rtfBody: paragraph borders', () => {
 		expect(out).toContain('<p style="margin:0 0 0">C</p>');
 	});
 
+	it('keeps the alignment and spacing of each paragraph in a frame', () => {
+		const out = html(
+			String.raw`\pard\qc\sa100\brdrt\brdrs\brdrw20 First\par\ql\sa400 Second\par\pard After\par`,
+		);
+		expect(out).toContain(
+			'<div style="margin:0 0 20pt;border-top:1pt solid #000000">' +
+				'<p style="margin:0 0 5pt;text-align:center">First</p><p style="margin:0 0 0">Second</p></div>',
+		);
+	});
+
 	it('takes a border of no line, or around characters, for no frame', () => {
 		const out = html(String.raw`\pard\brdrt\brdrnone A\par\pard {\chbrdr\brdrs\brdrw10 B}\par`);
 		expect(out).not.toContain('border');
