@@ -92,6 +92,88 @@ const white = '#ffffff';
  */
 // Keyed by `a:sp3d/@prstMaterial` (ECMA-376 ST_PresetMaterialType); no runtime or type import of
 // the PowerPoint model, so the shared bevel lighting compiles in the strict UI project too.
+// metal: Re-calibrated (2026-09, manual coordinate search evaluated against the
+// real render-vs-COM pipeline used throughout this module, all 4
+// `a:lightRig/@dir` values): the previous (diffuseConstant 0.55,
+// specularConstant 0.9, specularExponent 28, surfaceScaleMultiplier
+// implicitly 1) combination regressed `circle` specifically (54.9 ->
+// 80.1 mean error). This combination (surfaceScaleMultiplier 0.35,
+// diffuseConstant raised to 0.75) VERIFIED to bring `angle`, `hardEdge`
+// and `softRound` at or below the box-shadow baseline in EVERY direction
+// (`angle`: baseline ~70, now ~19-27; `hardEdge`: baseline ~69.5, now 44;
+// `softRound`: baseline ~50, now 6.5-19). `circle` alone could NOT be
+// brought below baseline with any tested combination of these four
+// MATERIAL parameters (tried down to `surfaceScaleMultiplier` 0.15 and up
+// to 2.5) against the then-current (ECMA-376-reasoned) profile table, and
+// was routed to the legacy `box-shadow` model instead of shipping a
+// regression. SUPERSEDED 2026-09: re-fitting the PROFILE table's own
+// `circle` entry against real COM data (a change orthogonal to these
+// material constants) resolved it without touching the numbers below; see
+// this file's module doc comment and `visual-3d-bevel-lighting-routing
+// .ts`.
+//
+// A SEPARATE, more severe issue was found (2026-09, while attempting an
+// ambient/wrap-term fix for the `circle` routing above) that this
+// calibration was never tested against: `specularConstant: 0.9` combined
+// with `specularExponent: 24` was tuned against `threePt` at its OLD
+// (pre-COM-calibration) `elevationDeg` of 45. `LIGHT_RIG_LIGHTING`'s real
+// per-rig COM campaign now measures `threePt` at `elevationDeg: 74`, and
+// several other rigs (`contrasting`, the `flat`/`legacyFlat*` family) sit
+// at 90. `feSpecularLighting`'s hot-spot brightness at a FLAT height-map
+// region (i.e. the shape's plain, non-bevelled interior, not just the
+// bevel band: N = (0,0,1) there regardless of `a:bevelT/@prst`, so this
+// is independent of bevel PROFILE) is `specularConstant *
+// max(0, N.H)^specularExponent`; solving that formula directly (not
+// rendered, the closed form) gives 0.135 at elevation 45 (small, as the
+// original calibration assumed) but 0.71 at elevation 74 and 0.9 (the
+// full `specularConstant`, N.H=1 exactly) at elevation 90 - confirmed by
+// actually rendering the real filter chain (a pure-SVG render matching
+// `resolveLayer`'s output byte-for-byte): a `metal`/`circle` square under
+// `threePt` now samples FULLY SATURATED (255,255,255) at its edge bands
+// AND its flat center alike, not just a shadow-side clamp. This means the
+// `circle`-only routing above no longer isolates the real defect for
+// these rigs: the whole shape washes out, so an ambient/wrap term on the
+// diffuse layer (which only helps the shadow-clamp problem) would not by
+// itself bring metal back under the box-shadow baseline. This is a
+// STRUCTURAL gap (this filter drives diffuse falloff and the specular
+// hot-spot from the SAME `feDistantLight` elevation, but a coupling this
+// codebase's simplified model never validated), not specific to `circle`
+// or to this pass's elevation recalibration (`flat`'s elevationDeg was
+// already ~90 before this campaign, so the same saturation already
+// existed for `metal` under the `flat` rig family; the campaign only
+// widened which rigs trigger it, by correcting `threePt`/`contrasting`
+// toward their real measured values). Re-tuning `specularConstant`/
+// `specularExponent` (or decoupling a separate specular elevation from
+// the diffuse one) needs its own COM campaign and was NOT done here; see
+// `docs/guide/limitations.md`.
+// RESOLVED (2026-09-24): the structural "same feDistantLight elevation
+// drives diffuse falloff AND the specular hot-spot" coupling described
+// above is fixed by `specularElevationCapDeg` (see `MaterialLighting`'s
+// doc comment): `Math.min(rigElevationDeg, 45)` bounds the SPECULAR
+// light's own elevation, leaving diffuse shading (and every low-elevation
+// rig, which is already below the cap) untouched. A joint coordinate
+// search of `specularElevationCapDeg`/`specularConstant`/
+// `specularExponent` (surfaceScaleMultiplier held fixed at 0.35, since
+// lowering it flattens the DIFFUSE band too and was a different, already
+// separately-calibrated defect) against real COM ground truth (`Slide
+// .Export`, mid-grey square, 24pt bevel, headless-Chromium rasterisation
+// of the ACTUAL filter chain, same pipeline as this module's other
+// campaigns) - 134 conditions: all 8 `com-main`-campaign rigs x 12
+// profiles, plus all 19 `com-rigs`-campaign rigs x `circle`/`angle`, all
+// `dir="t"`, full 96-sample cross-section MAE (not just the 2-edge-point
+// sample the earlier campaigns used, which cannot see this
+// flat-interior defect) - found specularConstant 0.5/specularExponent
+// 16/cap 45deg: mean absolute error (0-255) fell from 75.0 (the previous,
+// coupled-elevation constants) to 36.4 on this set, driven mostly by the
+// flat-interior term (centerAE 89.2 -> 20.4). The two previously-tried
+// remediations documented in `visual-3d-bevel-lighting.ts`'s module doc
+// (a FIXED specular elevation with the OLD specularConstant/Exponent, and
+// specular-band masking) are superseded by this cap + re-fit; see that
+// module's doc for their numbers. Every OTHER material is a structural
+// no-op (no `specularElevationCapDeg`), so this cannot regress them.
+//
+// legacyMetal: Not independently calibrated; positioned near the calibrated `metal`
+// entry (same category) rather than the pre-calibration guess.
 export const MATERIAL_LIGHTING = {
 	matte: {
 		diffuseConstant: 0.9,
@@ -156,85 +238,6 @@ export const MATERIAL_LIGHTING = {
 		lightingColor: white,
 		surfaceScaleMultiplier: 1,
 	},
-	// Re-calibrated (2026-09, manual coordinate search evaluated against the
-	// real render-vs-COM pipeline used throughout this module, all 4
-	// `a:lightRig/@dir` values): the previous (diffuseConstant 0.55,
-	// specularConstant 0.9, specularExponent 28, surfaceScaleMultiplier
-	// implicitly 1) combination regressed `circle` specifically (54.9 ->
-	// 80.1 mean error). This combination (surfaceScaleMultiplier 0.35,
-	// diffuseConstant raised to 0.75) VERIFIED to bring `angle`, `hardEdge`
-	// and `softRound` at or below the box-shadow baseline in EVERY direction
-	// (`angle`: baseline ~70, now ~19-27; `hardEdge`: baseline ~69.5, now 44;
-	// `softRound`: baseline ~50, now 6.5-19). `circle` alone could NOT be
-	// brought below baseline with any tested combination of these four
-	// MATERIAL parameters (tried down to `surfaceScaleMultiplier` 0.15 and up
-	// to 2.5) against the then-current (ECMA-376-reasoned) profile table, and
-	// was routed to the legacy `box-shadow` model instead of shipping a
-	// regression. SUPERSEDED 2026-09: re-fitting the PROFILE table's own
-	// `circle` entry against real COM data (a change orthogonal to these
-	// material constants) resolved it without touching the numbers below; see
-	// this file's module doc comment and `visual-3d-bevel-lighting-routing
-	// .ts`.
-	//
-	// A SEPARATE, more severe issue was found (2026-09, while attempting an
-	// ambient/wrap-term fix for the `circle` routing above) that this
-	// calibration was never tested against: `specularConstant: 0.9` combined
-	// with `specularExponent: 24` was tuned against `threePt` at its OLD
-	// (pre-COM-calibration) `elevationDeg` of 45. `LIGHT_RIG_LIGHTING`'s real
-	// per-rig COM campaign now measures `threePt` at `elevationDeg: 74`, and
-	// several other rigs (`contrasting`, the `flat`/`legacyFlat*` family) sit
-	// at 90. `feSpecularLighting`'s hot-spot brightness at a FLAT height-map
-	// region (i.e. the shape's plain, non-bevelled interior, not just the
-	// bevel band: N = (0,0,1) there regardless of `a:bevelT/@prst`, so this
-	// is independent of bevel PROFILE) is `specularConstant *
-	// max(0, N.H)^specularExponent`; solving that formula directly (not
-	// rendered, the closed form) gives 0.135 at elevation 45 (small, as the
-	// original calibration assumed) but 0.71 at elevation 74 and 0.9 (the
-	// full `specularConstant`, N.H=1 exactly) at elevation 90 - confirmed by
-	// actually rendering the real filter chain (a pure-SVG render matching
-	// `resolveLayer`'s output byte-for-byte): a `metal`/`circle` square under
-	// `threePt` now samples FULLY SATURATED (255,255,255) at its edge bands
-	// AND its flat center alike, not just a shadow-side clamp. This means the
-	// `circle`-only routing above no longer isolates the real defect for
-	// these rigs: the whole shape washes out, so an ambient/wrap term on the
-	// diffuse layer (which only helps the shadow-clamp problem) would not by
-	// itself bring metal back under the box-shadow baseline. This is a
-	// STRUCTURAL gap (this filter drives diffuse falloff and the specular
-	// hot-spot from the SAME `feDistantLight` elevation, but a coupling this
-	// codebase's simplified model never validated), not specific to `circle`
-	// or to this pass's elevation recalibration (`flat`'s elevationDeg was
-	// already ~90 before this campaign, so the same saturation already
-	// existed for `metal` under the `flat` rig family; the campaign only
-	// widened which rigs trigger it, by correcting `threePt`/`contrasting`
-	// toward their real measured values). Re-tuning `specularConstant`/
-	// `specularExponent` (or decoupling a separate specular elevation from
-	// the diffuse one) needs its own COM campaign and was NOT done here; see
-	// `docs/guide/limitations.md`.
-	// RESOLVED (2026-09-24): the structural "same feDistantLight elevation
-	// drives diffuse falloff AND the specular hot-spot" coupling described
-	// above is fixed by `specularElevationCapDeg` (see `MaterialLighting`'s
-	// doc comment): `Math.min(rigElevationDeg, 45)` bounds the SPECULAR
-	// light's own elevation, leaving diffuse shading (and every low-elevation
-	// rig, which is already below the cap) untouched. A joint coordinate
-	// search of `specularElevationCapDeg`/`specularConstant`/
-	// `specularExponent` (surfaceScaleMultiplier held fixed at 0.35, since
-	// lowering it flattens the DIFFUSE band too and was a different, already
-	// separately-calibrated defect) against real COM ground truth (`Slide
-	// .Export`, mid-grey square, 24pt bevel, headless-Chromium rasterisation
-	// of the ACTUAL filter chain, same pipeline as this module's other
-	// campaigns) - 134 conditions: all 8 `com-main`-campaign rigs x 12
-	// profiles, plus all 19 `com-rigs`-campaign rigs x `circle`/`angle`, all
-	// `dir="t"`, full 96-sample cross-section MAE (not just the 2-edge-point
-	// sample the earlier campaigns used, which cannot see this
-	// flat-interior defect) - found specularConstant 0.5/specularExponent
-	// 16/cap 45deg: mean absolute error (0-255) fell from 75.0 (the previous,
-	// coupled-elevation constants) to 36.4 on this set, driven mostly by the
-	// flat-interior term (centerAE 89.2 -> 20.4). The two previously-tried
-	// remediations documented in `visual-3d-bevel-lighting.ts`'s module doc
-	// (a FIXED specular elevation with the OLD specularConstant/Exponent, and
-	// specular-band masking) are superseded by this cap + re-fit; see that
-	// module's doc for their numbers. Every OTHER material is a structural
-	// no-op (no `specularElevationCapDeg`), so this cannot regress them.
 	metal: {
 		diffuseConstant: 0.75,
 		specularConstant: 0.5,
@@ -264,8 +267,6 @@ export const MATERIAL_LIGHTING = {
 		lightingColor: white,
 		surfaceScaleMultiplier: 1,
 	},
-	// Not independently calibrated; positioned near the calibrated `metal`
-	// entry (same category) rather than the pre-calibration guess.
 	legacyMetal: {
 		diffuseConstant: 0.7,
 		specularConstant: 0.8,

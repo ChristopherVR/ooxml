@@ -138,6 +138,31 @@ export interface BevelProfileHeightMap {
  * `visual-3d-bevel-lighting-tables.test.ts`; the full 40-point x 2-depth
  * table is in the task report.
  */
+// relaxedInset.heightTransferTable:
+// Normalised (0-1) directly from the pinned 24pt COM cross-section
+// curve (`visual-3d-bevel-lighting-tables.test.ts`'s
+// `MEASURED_24PT_CURVES.relaxedInset`, brightness 113.0/135.7/139.0/
+// 137.0/60.0/85.3/126.3/133.0/133.0/133.0): peaks at stop 2, troughs at
+// stop 4, recovers to flat by stop 6. See `heightTransferTable`'s doc
+// comment.
+//
+// slope: `relaxedInset`/`slope`/`hardEdge` (see this table's doc comment): COM
+// measured a genuine BRIGHT-BUMP-THEN-DARK-TROUGH double transition for
+// all three, which the blur(+erode) ramp's ORIGINAL 3 factors alone cannot
+// reproduce (its height field has one bell-shaped slope lobe, so the
+// diffuse/specular response can only rise-then-settle, never
+// rise-then-undershoot-then-settle). These 3 factors are kept as the
+// closest achievable fit for the underlying ramp's width/crispness; each
+// profile's `heightTransferTable` (see that field's doc comment) supplies
+// the actual non-monotonic double transition on top of that ramp.
+//
+// slope.heightTransferTable: Normalised from `MEASURED_24PT_CURVES.slope` (114.0/134.7/133.3/
+// 133.0/91.7/110.0/96.0/133.0/133.0/133.0): peaks at stop 1, dips at
+// stop 4, a second shallower dip at stop 6, recovers by stop 7.
+//
+// hardEdge.heightTransferTable: Normalised from `MEASURED_24PT_CURVES.hardEdge` (111.7/135.0/133.0/
+// 133.0/102.7/104.0/128.3/133.0/133.0/133.0): peaks at stop 1, troughs
+// at stop 4, recovers by stop 6.
 export const BEVEL_PROFILE_HEIGHT_MAP: Record<string, BevelProfileHeightMap> = {
 	circle: { blurFactor: 0.35, surfaceScaleFactor: 0.65, measuredUniform: false },
 	convex: {
@@ -157,12 +182,6 @@ export const BEVEL_PROFILE_HEIGHT_MAP: Record<string, BevelProfileHeightMap> = {
 		morphologyFactor: 0.5,
 		surfaceScaleFactor: 1.5,
 		measuredUniform: false,
-		// Normalised (0-1) directly from the pinned 24pt COM cross-section
-		// curve (`visual-3d-bevel-lighting-tables.test.ts`'s
-		// `MEASURED_24PT_CURVES.relaxedInset`, brightness 113.0/135.7/139.0/
-		// 137.0/60.0/85.3/126.3/133.0/133.0/133.0): peaks at stop 2, troughs at
-		// stop 4, recovers to flat by stop 6. See `heightTransferTable`'s doc
-		// comment.
 		heightTransferTable: [0.671, 0.958, 1.0, 0.975, 0.0, 0.32, 0.839, 0.924, 0.924, 0.924],
 	},
 	divot: { blurFactor: 0.18, surfaceScaleFactor: 0.5, measuredUniform: false },
@@ -195,23 +214,11 @@ export const BEVEL_PROFILE_HEIGHT_MAP: Record<string, BevelProfileHeightMap> = {
 		surfaceScaleFactor: 0.35,
 		measuredUniform: false,
 	},
-	// `relaxedInset`/`slope`/`hardEdge` (see this table's doc comment): COM
-	// measured a genuine BRIGHT-BUMP-THEN-DARK-TROUGH double transition for
-	// all three, which the blur(+erode) ramp's ORIGINAL 3 factors alone cannot
-	// reproduce (its height field has one bell-shaped slope lobe, so the
-	// diffuse/specular response can only rise-then-settle, never
-	// rise-then-undershoot-then-settle). These 3 factors are kept as the
-	// closest achievable fit for the underlying ramp's width/crispness; each
-	// profile's `heightTransferTable` (see that field's doc comment) supplies
-	// the actual non-monotonic double transition on top of that ramp.
 	slope: {
 		blurFactor: 0.55,
 		morphologyFactor: 0.5,
 		surfaceScaleFactor: 1.5,
 		measuredUniform: true,
-		// Normalised from `MEASURED_24PT_CURVES.slope` (114.0/134.7/133.3/
-		// 133.0/91.7/110.0/96.0/133.0/133.0/133.0): peaks at stop 1, dips at
-		// stop 4, a second shallower dip at stop 6, recovers by stop 7.
 		heightTransferTable: [0.519, 1.0, 0.967, 0.96, 0.0, 0.426, 0.1, 0.96, 0.96, 0.96],
 	},
 	hardEdge: {
@@ -219,9 +226,6 @@ export const BEVEL_PROFILE_HEIGHT_MAP: Record<string, BevelProfileHeightMap> = {
 		morphologyFactor: 0.5,
 		surfaceScaleFactor: 1.5,
 		measuredUniform: true,
-		// Normalised from `MEASURED_24PT_CURVES.hardEdge` (111.7/135.0/133.0/
-		// 133.0/102.7/104.0/128.3/133.0/133.0/133.0): peaks at stop 1, troughs
-		// at stop 4, recovers by stop 6.
 		heightTransferTable: [0.279, 1.0, 0.938, 0.938, 0.0, 0.04, 0.793, 0.938, 0.938, 0.938],
 	},
 };
