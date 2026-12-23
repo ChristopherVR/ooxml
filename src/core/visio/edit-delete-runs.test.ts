@@ -33,7 +33,7 @@ it('deletes a group between other edits of one batch, in the order given', async
 		['1', 'shape'],
 	]);
 	expect(shapes[0]!.rotation).toMatchObject({ pinX: 6, pinY: 4 });
-	expect(shapes[1]!.text).toBe('New');
+	expect(shapes[1]!.text.plainText).toBe('New');
 	expect(new Set(result.changedParts).size).toBe(result.changedParts.length);
 });
 
