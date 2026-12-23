@@ -10,7 +10,7 @@ import { drawingLineXml } from '../../drawingml/write-line';
 import { drawingEffectsXml } from '../../drawingml/drawing-effects';
 import { drawingRichTextBodyXml } from '../../drawingml/write-text-body';
 import type { DrawingRichTextBody, DrawingRunProperties } from '../../drawingml/text-model';
-import type { DiagramDrawing, DiagramDrawingShape, DiagramPath } from '../types';
+import type { DiagramDrawing, DiagramDrawingShape, DiagramFrame, DiagramPath } from '../types';
 import { DIAGRAM_XML_PROLOG, diagramAvLstXml, escapeDiagramXml as esc } from './data';
 
 const DSP = 'http://schemas.microsoft.com/office/drawing/2008/diagram';
@@ -75,6 +75,21 @@ function withText3d(body: string, text3d: string | undefined): string {
 	return `${body.slice(0, at)}${text3d}${body.slice(at)}`;
 }
 
+/**
+ * `dsp:txXfrm`: the label's own rectangle, unturned about its centre, and its turn in degrees
+ * relative to the shape's. Without it a reader lays the words out in the shape's box.
+ */
+export function diagramTextTransformXml(frame: DiagramFrame, rotation = 0): string {
+	if (
+		![frame.x, frame.y, frame.width, frame.height, rotation].every(Number.isFinite) ||
+		frame.width < 0 ||
+		frame.height < 0
+	)
+		throw new Error('The generated diagram has invalid label geometry.');
+	const turn = Math.round(rotation * 60000);
+	return `<dsp:txXfrm${turn ? ` rot="${turn}"` : ''}><a:off x="${Math.round(frame.x)}" y="${Math.round(frame.y)}"/><a:ext cx="${Math.round(frame.width)}" cy="${Math.round(frame.height)}"/></dsp:txXfrm>`;
+}
+
 /** Serialize generated neutral shapes, returning the GUIDs a host can bind to presentation points. */
 export function writeGeneratedDiagramDrawing(
 	drawing: DiagramDrawing,
@@ -97,7 +112,9 @@ export function writeGeneratedDiagramDrawing(
 			modelIds.set(shape.modelId, id);
 			const text = textBody(shape);
 			const body = text ? drawingRichTextBodyXml(text, 'dsp:txBody', DSP) : '';
-			return `<dsp:sp modelId="${esc(id)}"><dsp:nvSpPr><dsp:cNvPr id="${index + 1}" name="Shape ${index + 1}"/><dsp:cNvSpPr/></dsp:nvSpPr>${diagramShapePropertiesXml(shape)}${withText3d(body, shape.shape3d?.text3dXml)}</dsp:sp>`;
+			const label =
+				body && shape.textFrame ? diagramTextTransformXml(shape.textFrame, shape.textRotation) : '';
+			return `<dsp:sp modelId="${esc(id)}"><dsp:nvSpPr><dsp:cNvPr id="${index + 1}" name="Shape ${index + 1}"/><dsp:cNvSpPr/></dsp:nvSpPr>${diagramShapePropertiesXml(shape)}${withText3d(body, shape.shape3d?.text3dXml)}${label}</dsp:sp>`;
 		})
 		.join('');
 	return {

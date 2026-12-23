@@ -181,6 +181,23 @@ describe('inserting SmartArt in a workbook', () => {
 		);
 	});
 
+	it('keeps the turned labels of Diverging Arrows through an Excel save', async () => {
+		const wb = createWorkbook();
+		const layoutId = 'urn:microsoft.com/office/officeart/2005/8/layout/arrow1';
+		createEditSession(wb).insertSmartArt(0, {
+			...insertion(['One', 'Two', 'Three']),
+			layoutId,
+			layoutXml: loadBuiltinSmartArtLayoutXml(layoutId),
+			family: 'relationship',
+		});
+		const back = smartArt(await loadXlsx(await saveXlsx(wb)));
+		expect(back.cacheGenerated).toBe(true);
+		const labels = back.diagram!.shapes.filter((shape) => shape.text?.text);
+		expect(labels.map((shape) => Math.round(shape.rotation ?? 0))).toEqual([0, 120, 240]);
+		expect(labels.map((shape) => Math.round(shape.textRotation ?? 0))).toEqual([0, 270, 90]);
+		for (const shape of labels.slice(1)) expect(shape.textFrame).toBeDefined();
+	});
+
 	it('puts a hierarchy under one top node and avoids existing part names', async () => {
 		const wb = await loadXlsx(fixture());
 		const session = createEditSession(wb);

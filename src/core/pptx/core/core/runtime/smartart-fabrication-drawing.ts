@@ -1,5 +1,8 @@
 import { XMLBuilder } from 'fast-xml-parser';
-import { diagramShapePropertiesXml } from '../../../../diagram/write/drawing';
+import {
+	diagramShapePropertiesXml,
+	diagramTextTransformXml,
+} from '../../../../diagram/write/drawing';
 import { normalizeStShapeType } from '../../../../geometry/preset-geometry-names';
 import { drawingShapeLabelColor } from '../../../../diagram/drawing-label-color';
 import { labelTurn } from '../../../../diagram/label-turn';
@@ -118,12 +121,14 @@ function textTransformXml(shape: PptxSmartArtDrawingShape): string {
 		shape.textFrameHeight !== undefined;
 	// The label's turn is written relative to the shape's, so upright words undo the shape's turn.
 	const turn = own ? labelTurn(shape.textFrameRotation, -(shape.rotation ?? 0)) : undefined;
-	const rot = turn ? ` rot="${Math.round(turn * 60000)}"` : '';
-	return (
-		`<dsp:txXfrm${rot}>` +
-		`<a:off x="${toEmu(own ? shape.textFrameX! : shape.x)}" y="${toEmu(own ? shape.textFrameY! : shape.y)}"/>` +
-		`<a:ext cx="${toEmu(Math.max(own ? shape.textFrameWidth! : shape.width, 1))}" cy="${toEmu(Math.max(own ? shape.textFrameHeight! : shape.height, 1))}"/>` +
-		`</dsp:txXfrm>`
+	return diagramTextTransformXml(
+		{
+			x: toEmu(own ? shape.textFrameX! : shape.x),
+			y: toEmu(own ? shape.textFrameY! : shape.y),
+			width: toEmu(Math.max(own ? shape.textFrameWidth! : shape.width, 1)),
+			height: toEmu(Math.max(own ? shape.textFrameHeight! : shape.height, 1)),
+		},
+		turn,
 	);
 }
 

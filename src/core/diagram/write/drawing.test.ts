@@ -87,3 +87,39 @@ it('preserves custom arcs, alpha, rich runs and typed effects in a generated cac
 		writeGeneratedDiagramDrawing({ ...drawing, shapes: [{ ...drawing.shapes[0]!, has3d: true }] }),
 	).toThrow('3D');
 });
+
+it('keeps the rectangle and the turn of a label', () => {
+	const shape = {
+		geometry: 'rect',
+		has3d: false,
+		frame: { x: 0, y: 0, width: 381000, height: 2857500 },
+		text: { text: 'Side', paragraphs: [{ runs: [{ text: 'Side' }] }] },
+	};
+	const textFrame = { x: -1238250, y: 1238250, width: 2857500, height: 381000 };
+	const drawing: DiagramDrawing = {
+		issues: [],
+		shapes: [
+			{ ...shape, modelId: 'turned', rotation: 270, textFrame, textRotation: 90 },
+			{ ...shape, modelId: 'own', textFrame },
+			{ ...shape, modelId: 'plain' },
+		],
+	};
+	const { xml } = writeGeneratedDiagramDrawing(drawing);
+	// CT_Shape order: the label's transform follows the text body.
+	expect(xml).toMatch(/<\/dsp:txBody><dsp:txXfrm rot="5400000">/u);
+	const [turned, own, plain] = parseDiagramDrawing(xml).shapes;
+	expect(turned).toMatchObject({ rotation: 270, textFrame, textRotation: 90 });
+	expect(own).toMatchObject({ textFrame });
+	expect(own?.textRotation).toBeUndefined();
+	expect(plain?.textFrame).toBeUndefined();
+	for (const bad of [
+		{ ...textFrame, x: Number.NaN },
+		{ ...textFrame, width: -1 },
+	])
+		expect(() =>
+			writeGeneratedDiagramDrawing({
+				issues: [],
+				shapes: [{ ...shape, modelId: 'bad', textFrame: bad }],
+			}),
+		).toThrow('label geometry');
+});

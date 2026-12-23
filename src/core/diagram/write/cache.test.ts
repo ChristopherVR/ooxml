@@ -141,3 +141,23 @@ it('replaces only its own prior presentation points when regenerating', () => {
 		'Beta',
 	]);
 });
+
+it('writes the turned label frames of a layout into the cache', () => {
+	// Diverging Arrows: arrows at 0, 120 and 240 degrees, words turned back by whole quarters.
+	const arrows = 'urn:microsoft.com/office/officeart/2005/8/layout/arrow1';
+	const xml = writeInsertedDiagramData({
+		nodes: ['One', 'Two', 'Three'].map((text) => ({ id: text, text })),
+		layoutId: arrows,
+		colorsId: 'colors',
+		quickStyleId: 'style',
+	});
+	const cache = buildGeneratedDiagramCache(xml, {
+		...input,
+		layoutId: arrows,
+		source: { ...source, layoutXml: loadBuiltinSmartArtLayoutXml(arrows) },
+	})!;
+	const shapes = parseDiagramDrawing(cache.drawingXml).shapes.filter((shape) => shape.text?.text);
+	expect(shapes.map((shape) => Math.round(shape.rotation ?? 0))).toEqual([0, 120, 240]);
+	expect(shapes.map((shape) => Math.round(shape.textRotation ?? 0))).toEqual([0, 270, 90]);
+	for (const shape of shapes.slice(1)) expect(shape.textFrame).toBeDefined();
+});

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
+import { changeDocxDiagramLayout } from './diagram-edit';
 import { diagramsIn, formatDocxDiagram, loadDocx } from './index';
+import { loadBuiltinSmartArtLayoutXml } from '../diagram/builtin/index';
 import { parseDiagramDataModel } from '../diagram/index';
 import { NS, buildXml, elements, parseXml } from '../xml/index';
 
@@ -47,4 +49,41 @@ it('replaces a data-owned legacy cache relationship without damaging foreign rel
 		await after.file('word/diagrams/data1.xml')!.async('string'),
 	);
 	expect(savedData.drawingRelId).toBe(reopened.parts.drawing?.relId);
+});
+
+it('keeps the turned labels of a new layout through a Word save', async () => {
+	const arrows = 'urn:microsoft.com/office/officeart/2005/8/layout/arrow1';
+	const layoutXml = loadBuiltinSmartArtLayoutXml(arrows);
+	const loaded = await loadDocx(fixture());
+	const model = structuredClone(loaded.model);
+	const run = model.blocks
+		.flatMap((block) => (block.type === 'paragraph' ? block.runs : []))
+		.find((run) => run.image?.diagram)!;
+	run.image!.diagram = changeDocxDiagramLayout(
+		run.image!.diagram!,
+		arrows,
+		'relationship',
+		layoutXml,
+	);
+	const bytes = await loaded.save(
+		model,
+		new Map([
+			[
+				'word/diagrams/layout1.xml',
+				{ bytes: new TextEncoder().encode(layoutXml), contentType: 'application/xml' },
+			],
+		]),
+	);
+	const reopened = diagramsIn((await loadDocx(bytes)).model.blocks)[0]!;
+	expect(reopened.rendering).toBe('generated-drawing');
+	const labels = reopened.drawing!.shapes.filter((shape) => shape.text?.text);
+	expect(labels.length).toBeGreaterThan(1);
+	// Every turned arrow turns its words back by whole quarters and keeps their own rectangle.
+	const turned = labels.filter((shape) => (shape.rotation ?? 0) > 45);
+	expect(turned.length).toBeGreaterThan(0);
+	for (const shape of turned) {
+		expect(shape.textFrame).toBeDefined();
+		expect(Math.round((shape.textRotation ?? 0) % 90)).toBe(0);
+		expect(shape.textRotation ?? 0).toBeGreaterThan(0);
+	}
 });
