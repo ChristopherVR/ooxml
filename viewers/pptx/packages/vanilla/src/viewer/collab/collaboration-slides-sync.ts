@@ -122,11 +122,10 @@ export function createSlidesSync(
 		config: CollaborationConfig,
 		collaborating = false,
 	): void {
-		const keepEdits = collaborating && !publisher?.hasUnsettledDraft();
-		publisher?.cancel();
 		const merge = baseline.adopt(remote);
 		const held = store.get().heldDeck;
-		const shown = keepEdits ? merge(held?.slides ?? store.get().slides) : remote;
+		const shown = collaborating ? merge(held?.slides ?? store.get().slides) : remote;
+		publisher?.roomAdopted(shown !== remote);
 		applyingRemote = true;
 		try {
 			held?.adopt({ slides: shown });

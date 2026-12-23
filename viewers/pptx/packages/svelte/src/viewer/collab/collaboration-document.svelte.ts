@@ -154,10 +154,9 @@ export class CollaborationDocument {
 		};
 	}
 	#adopt(slides: PptxSlide[], collaborating = false): void {
-		const keepEdits = collaborating && !this.#publisher?.hasUnsettledDraft();
-		this.#publisher?.cancel();
 		const merge = this.#baseline.adopt(slides);
-		const shown = keepEdits ? merge(this.#deps.getSlides()) : slides;
+		const shown = collaborating ? merge(this.#deps.getSlides()) : slides;
+		this.#publisher?.roomAdopted(shown !== slides);
 		this.#applyingRemote = true;
 		try {
 			this.#applyRoomSlides(shown);

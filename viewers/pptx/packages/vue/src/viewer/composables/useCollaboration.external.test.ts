@@ -142,6 +142,32 @@ describe('useCollaboration external sessions', () => {
 		expect(h.read()).toStrictEqual([slide('a', 5), slide('b', 9)]);
 	});
 
+	it('keeps a picture that is still uploading when a collaborator changes the room', async () => {
+		const h = host([slide('room')]);
+		let finish!: (reference: string) => void;
+		const storeMedia = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+		const onWriteError = vi.fn();
+		const m = mount(h, undefined, { hostMedia: { storeMedia, onWriteError } });
+		await m.collab.start(m.config);
+		await vi.waitFor(() => expect(m.slides.value[0]!.id).toBe('room'));
+		const [shown] = m.slides.value;
+		const picture = { id: 'picture', type: 'picture', imageData: 'data:image/png;base64,AQID' };
+		m.slides.value = [
+			{ ...shown!, elements: [...shown!.elements, picture] } as unknown as PptxSlide,
+		];
+		await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+		reconcileSlidesInYDoc([slide('room', 42)], h.doc, factories, 'peer');
+		await nextTick();
+		expect(m.slides.value[0]!.elements).toMatchObject([{ id: 'shape', x: 42 }, picture]);
+		expect(h.read()[0]!.elements).toHaveLength(1);
+		finish('stored');
+		await vi.waitFor(() =>
+			expect(h.read()[0]!.elements).toMatchObject([{ id: 'shape', x: 42 }, { id: 'picture' }]),
+		);
+		expect(storeMedia).toHaveBeenCalledOnce();
+		expect(onWriteError).not.toHaveBeenCalled();
+	});
+
 	it('cancels late retained serialization when the external session is replaced', async () => {
 		vi.useFakeTimers();
 		let resolve: (bytes: Uint8Array) => void = () => {};

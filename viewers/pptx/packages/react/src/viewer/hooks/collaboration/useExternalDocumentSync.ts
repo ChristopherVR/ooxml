@@ -41,13 +41,13 @@ export function useExternalDocumentSync(
 		const localOrigin = livePatcher ?? {};
 		let publisher: ReturnType<typeof createCollaborationSlidePublisher> | undefined;
 		const adopt = (slides: PptxSlide[], collaborating: boolean): void => {
-			const keepEdits = collaborating && !publisher?.hasUnsettledDraft();
-			publisher?.cancel();
+			// A deck that was loaded but not handled yet is not an edit of the room's slides.
+			const keepEdits = collaborating && (latest.current.loadVersion ?? 0) === lastLoad.current;
+			publisher?.roomAdopted(keepEdits);
 			const merge = baseline.adopt(slides);
 			revision++;
 			superseded = latest.current.slides;
-			// A deck that was loaded but not handled yet is not an edit of the room's slides.
-			if (keepEdits && (latest.current.loadVersion ?? 0) === lastLoad.current) {
+			if (keepEdits) {
 				showRoomSlides(latest.current.setSlides, merge);
 			} else {
 				latest.current.setSlides(slides);

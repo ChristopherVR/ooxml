@@ -7,12 +7,16 @@ import type {
 	YDocLike,
 	YjsFactories,
 } from 'ooxml-ui/pptx';
-import { readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
+import {
+	readCollaborationSlidesForSave,
+	readSlidesFromYDoc,
+	reconcileSlidesInYDoc,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import React, { act, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { useDeckStyleHost } from '../useDeckStyleHost';
@@ -46,6 +50,7 @@ let slides: PptxSlide[];
 let setSlides: React.Dispatch<React.SetStateAction<PptxSlide[]>>;
 let paused = false;
 let loadVersion = 0;
+let hostMedia: CollaborationConfig['hostMedia'];
 
 const room = (): PptxSlide[] => readSlidesFromYDoc(doc as unknown as YDocLike);
 const peerWrites = (...next: PptxSlide[]): void =>
@@ -62,6 +67,7 @@ function Probe({ connected, hosted }: { connected: boolean; hosted: boolean }): 
 							getSnapshot: () => ({ status: 'connected', synced: true }),
 							subscribe: () => () => {},
 						},
+						hostMedia,
 					} as unknown as CollaborationConfig)
 				: undefined,
 		[hosted],
@@ -114,6 +120,7 @@ beforeEach(() => {
 	doc = new Y.Doc();
 	paused = false;
 	loadVersion = 0;
+	hostMedia = undefined;
 });
 afterEach(() => {
 	act(() => root.unmount());
@@ -204,6 +211,53 @@ describe.each([
 		await render(true, hosted);
 		expect(room()).toStrictEqual([slide('s1'), slide('s2'), slide('s3')]);
 	});
+});
+
+it('keeps a picture that is still uploading when a collaborator changes the room', async () => {
+	let finish!: (reference: string) => void;
+	const storeMedia = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+	hostMedia = { storeMedia, onWriteError: vi.fn() };
+	await render(true, true);
+	const elements = [{ id: 'picture', type: 'picture', imageData: 'data:image/png;base64,AQID' }];
+	await act(async () => {
+		setSlides((current) => [
+			{ ...current[0]!, elements } as unknown as PptxSlide,
+			...current.slice(1),
+		]);
+	});
+	await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+	await act(async () => peerWrites(slide('s1'), slide('s2', 'theirs')));
+	await render(true, true);
+	expect(slides).toMatchObject([
+		{ id: 's1', elements },
+		{ id: 's2', notes: 'theirs' },
+	]);
+	expect(room()).toStrictEqual([slide('s1'), slide('s2', 'theirs')]);
+	await act(async () => finish('stored'));
+	await vi.waitFor(() => expect(room()[0]!.elements).toMatchObject([{ id: 'picture' }]));
+	expect(room()[1]!.notes).toBe('theirs');
+	expect(storeMedia).toHaveBeenCalledOnce();
+	expect(hostMedia.onWriteError).not.toHaveBeenCalled();
+});
+
+it('can be saved again once a collaborator deleted the slide of an uploading picture', async () => {
+	const storeMedia = vi.fn(() => new Promise<string>(() => {}));
+	hostMedia = { storeMedia, onWriteError: vi.fn() };
+	await render(true, true);
+	const save = () => readCollaborationSlidesForSave(doc as unknown as YDocLike);
+	const elements = [{ id: 'picture', type: 'picture', imageData: 'data:image/png;base64,AQID' }];
+	await act(async () => {
+		setSlides((current) => [
+			{ ...current[0]!, elements } as unknown as PptxSlide,
+			...current.slice(1),
+		]);
+	});
+	await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+	expect(save).toThrow('not been shared');
+	await act(async () => peerWrites(slide('s2'), slide('s3')));
+	await render(true, true);
+	expect(slides).toStrictEqual([slide('s2'), slide('s3')]);
+	expect(save).not.toThrow();
 });
 
 it('keeps an edit made while disconnected when the room changed meanwhile', async () => {

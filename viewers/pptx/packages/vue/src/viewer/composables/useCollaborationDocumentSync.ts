@@ -105,11 +105,11 @@ export function useCollaborationDocumentSync(
 		});
 	}
 	function adopt(slides: PptxSlide[], collaborating = false): void {
-		const keepEdits = collaborating && !publisher?.hasUnsettledDraft();
-		publisher?.cancel();
+		// Edits not published yet stay; the slides watch then publishes them.
 		const merge = baseline.adopt(slides);
 		const local = options.getHeldDeck?.()?.slides ?? options.slides.value;
-		const shown = keepEdits ? merge(local) : slides;
+		const shown = collaborating ? merge(local) : slides;
+		publisher?.roomAdopted(shown !== slides);
 		applyingRemote = true;
 		try {
 			options.onRemoteSlides(shown);

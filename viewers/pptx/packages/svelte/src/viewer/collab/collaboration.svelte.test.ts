@@ -467,6 +467,49 @@ describe('collaborationController external sessions', () => {
 		host.doc.destroy();
 	});
 
+	it('keeps a picture that is still uploading when a collaborator changes the room', async () => {
+		const host = externalHost([slide('room', [shape('one')])]);
+		let finish!: (reference: string) => void;
+		const storeMedia = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+		const onWriteError = vi.fn();
+		await inRoot(async () => {
+			const editor = makeEditor([slide('bootstrap', [])]);
+			const config: CollaborationConfig = {
+				...CONFIG,
+				externalSession: host.session,
+				hostMedia: { storeMedia, onWriteError },
+			};
+			const collab = new CollaborationController({
+				getSlides: () => editor.slides,
+				applyRemoteSlides: (slides) => editor.applyRemoteSlides(slides),
+				getConfig: () => config,
+			});
+			await collab.start(config);
+			flushSync();
+			const picture = {
+				...shape('picture'),
+				type: 'picture',
+				imageData: 'data:image/png;base64,AQID',
+			};
+			editor.commitSlides([slide('room', [shape('one'), picture as PptxElement])], 'Insert');
+			flushSync();
+			await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+			const moved = { ...shape('one'), x: 42 };
+			reconcileSlidesInYDoc([slide('room', [moved])], host.doc, realFactories(), 'peer');
+			flushSync();
+			expect(editor.slides[0].elements).toMatchObject([{ id: 'one', x: 42 }, picture]);
+			expect(host.read()[0].elements).toHaveLength(1);
+			finish('stored');
+			await vi.waitFor(() =>
+				expect(host.read()[0].elements).toMatchObject([{ id: 'one', x: 42 }, { id: 'picture' }]),
+			);
+			expect(storeMedia).toHaveBeenCalledOnce();
+			expect(onWriteError).not.toHaveBeenCalled();
+			collab.stop();
+		});
+		host.doc.destroy();
+	});
+
 	it('borrows a shared-contract CollabSession passed as collaboration.session', async () => {
 		const hub = createMemoryHub();
 		const shared = createCollabSession({

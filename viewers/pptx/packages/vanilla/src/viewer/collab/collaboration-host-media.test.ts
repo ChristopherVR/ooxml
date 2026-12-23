@@ -1,12 +1,16 @@
-import { YDOC_MEDIA_KEY } from 'ooxml-core/pptx/editor/render/collaboration-media';
 import {
 	configureCollaborationMedia,
 	prepareSlidesForHostMedia,
 	readSlidesForExport,
 	writeSlidesToYDoc,
+	YDOC_MEDIA_KEY,
 	YDOC_SLIDES_KEY,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
-import type { CollaborationConfig, ExternalCollaborationSession } from 'ooxml-ui/pptx';
+import type {
+	CollaborationConfig,
+	CollaborationLivePatcher,
+	ExternalCollaborationSession,
+} from 'ooxml-ui/pptx';
 import { readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
 import { PptxHandler } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -184,7 +188,7 @@ describe('host-only media in the Vanilla viewer', () => {
 		}
 	});
 
-	it('saves the host reconcile and not the local insertion it superseded on the same doc', async () => {
+	it('keeps an insertion the host reconciles past, and saves both once it is shared', async () => {
 		const room = await openRoom();
 		const stored = deferred<string>();
 		const storeMedia = vi.fn(() => stored.promise);
@@ -196,17 +200,50 @@ describe('host-only media in the Vanilla viewer', () => {
 			await expect(room.viewer.getContent()).rejects.toThrow('not been shared');
 			const [slide] = readSlidesFromYDoc(room.doc);
 			reconcileSlidesInYDoc([{ ...slide!, notes: 'Host notes' }], room.doc, factories);
-			stored.resolve('unused');
+			expect(room.viewer.getElements(0)).toMatchObject([{ id: 'unshared' }]);
 			await pause();
-			expect(idsInRoom(room.doc)).toEqual([]);
+			// Not a file without the picture the user still sees.
+			await expect(room.viewer.getContent()).rejects.toThrow('not been shared');
+			stored.resolve('stored');
+			await vi.waitFor(() => expect(idsInRoom(room.doc)).toEqual(['unshared']));
+			expect(storeMedia).toHaveBeenCalledOnce();
 			const saved = await room.viewer.getContent();
 			const loaded = await reopened.load(Uint8Array.from(saved).buffer, {
 				eagerDecodeImages: true,
 			});
-			expect(loaded.slides[0]).toMatchObject({ notes: 'Host notes', elements: [] });
+			expect(loaded.slides[0]!.notes).toBe('Host notes');
+			expect(loaded.slides[0]!.elements).toHaveLength(1);
 		} finally {
 			stored.resolve('unused');
 			reopened.dispose();
+			room.close();
+		}
+	});
+
+	it('shares a picture although a drag was given up while it uploaded', async () => {
+		const room = await openRoom(picture('existing'));
+		const stored = deferred<string>();
+		const storeMedia = vi.fn(() => stored.promise);
+		try {
+			await room.start({ storeMedia, loadMedia: async () => pngBytes, onWriteError: vi.fn() });
+			await vi.waitFor(() => expect(readSlidesForExport(room.doc)).toHaveLength(1));
+			room.viewer.editor.getEditActions().insertElement(picture('inserted', secondMedia));
+			await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+			const patcher = (
+				room.viewer as unknown as {
+					sessions: { getCollaborationLivePatcher(): CollaborationLivePatcher };
+				}
+			).sessions.getCollaborationLivePatcher();
+			const slideId = room.viewer.getSlides()[0]!.id;
+			patcher.patchGeometry(slideId, 'existing', { x: 90 });
+			patcher.patchGeometry(slideId, 'existing', { x: 10 });
+			patcher.flush();
+			stored.resolve('stored');
+			await vi.waitFor(() => expect(idsInRoom(room.doc)).toEqual(['existing', 'inserted']), 5000);
+			expect(storeMedia).toHaveBeenCalledOnce();
+			await expect(room.viewer.getContent()).resolves.toBeInstanceOf(Uint8Array);
+		} finally {
+			stored.resolve('unused');
 			room.close();
 		}
 	});

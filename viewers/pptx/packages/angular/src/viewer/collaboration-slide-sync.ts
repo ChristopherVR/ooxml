@@ -156,11 +156,10 @@ export class SlideSyncEngine {
 	 * gate, once it opens) publishes them.
 	 */
 	adoptSlides(slides: PptxSlide[], collaborating = false): void {
-		const keepEdits = collaborating && !this.#publisher?.hasUnsettledDraft();
-		this.cancelPending();
 		const current = this.#binding?.getSlides?.() ?? this.#current;
 		const merge = this.#baseline.adopt(slides);
-		const shown = keepEdits ? merge(current) : slides;
+		const shown = collaborating ? merge(current) : slides;
+		this.#publisher?.roomAdopted(shown !== slides);
 		this.#current = shown;
 		this.#pending = shown === slides ? null : shown;
 		this.#applyingRemote = true;

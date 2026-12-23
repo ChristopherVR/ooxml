@@ -1,8 +1,12 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { createRoomBaseline } from './collaboration-reconcile';
+import {
+	createRoomBaseline,
+	LOCAL_SYNC_ORIGIN,
+	reconcileSlidesInYDoc,
+} from './collaboration-reconcile';
 import {
 	createCollaborationSlidePublisher,
 	readCollaborationSlidesForSave,
@@ -55,8 +59,8 @@ function setup() {
 		writer,
 		onError,
 		onCommitted,
-		publish: (isCurrent = () => true) =>
-			writer.publish({ slides: slides(replacement), isCurrent, onCommitted }),
+		publish: (isCurrent = () => true, title?: string) =>
+			writer.publish({ slides: slides(replacement, title), isCurrent, onCommitted }),
 		finish: (reference: string | undefined) => finish(reference),
 		close() {
 			writer.cancel();
@@ -64,6 +68,10 @@ function setup() {
 		},
 	};
 }
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 describe('host-only viewer slide publisher', () => {
 	it('rejects a pending or failed export and publishes in one update after a retry', async () => {
@@ -144,6 +152,94 @@ describe('host-only viewer slide publisher', () => {
 			expect(state.doc.getMap(YDOC_MEDIA_KEY).size).toBe(0);
 		} finally {
 			peer.destroy();
+			state.close();
+		}
+	});
+
+	it('publishes an edit merged into a room change with the upload already made', async () => {
+		const state = setup();
+		const { doc, baseline, writer } = state;
+		try {
+			state.publish();
+			await vi.waitFor(() => expect(state.storeMedia).toHaveBeenCalledOnce());
+			reconcileSlidesInYDoc(slides(original, 'theirs'), doc, factories, 'peer');
+			baseline.adopt(readSlidesFromYDoc(doc));
+			writer.roomAdopted(true);
+			expect(() => readCollaborationSlidesForSave(doc)).toThrow('not been shared');
+			state.publish(undefined, 'theirs');
+			state.finish('stored-picture');
+			await vi.waitFor(() => expect(state.onCommitted).toHaveBeenCalledOnce());
+			expect(state.storeMedia).toHaveBeenCalledOnce();
+			expect([...doc.getMap(YDOC_MEDIA_KEY).values()]).toMatchObject([{ r: 'stored-picture' }]);
+			expect(() => readCollaborationSlidesForSave(doc)).not.toThrow();
+		} finally {
+			state.close();
+		}
+	});
+
+	it('takes the room as shared once it was adopted without edits of its own', async () => {
+		const state = setup();
+		try {
+			state.publish();
+			await vi.waitFor(() => expect(state.storeMedia).toHaveBeenCalledOnce());
+			state.writer.roomAdopted(false);
+			expect(() => readCollaborationSlidesForSave(state.doc)).not.toThrow();
+			state.finish('unused-picture');
+			await new Promise<void>((resolve) => setTimeout(resolve, 0));
+			expect(state.onCommitted).not.toHaveBeenCalled();
+		} finally {
+			state.close();
+		}
+	});
+
+	it('does not start a failed upload again with every change of a busy room', async () => {
+		vi.useFakeTimers();
+		const state = setup();
+		const settled = () => vi.advanceTimersByTimeAsync(0);
+		try {
+			state.publish();
+			await settled();
+			state.finish(undefined);
+			await settled();
+			expect(state.onError).toHaveBeenCalledOnce();
+			for (const title of ['a', 'ab', 'abc']) {
+				state.writer.roomAdopted(true);
+				state.publish(undefined, title);
+				await vi.advanceTimersByTimeAsync(100);
+			}
+			expect(state.storeMedia).toHaveBeenCalledOnce();
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(state.storeMedia).toHaveBeenCalledTimes(2);
+			state.finish('stored-picture');
+			await settled();
+			expect(state.onCommitted).toHaveBeenCalledOnce();
+			expect(readSlidesFromYDoc(state.doc)[0].notes).toBe('abc');
+		} finally {
+			state.close();
+		}
+	});
+
+	it('tries again after a drag or text edit of this page that was given up', async () => {
+		vi.useFakeTimers();
+		const state = setup();
+		const settled = () => vi.advanceTimersByTimeAsync(0);
+		const move = (x: number) =>
+			state.doc.transact(() => {
+				const slide = state.doc.getArray(YDOC_SLIDES_KEY).get(0) as Y.Map<unknown>;
+				(slide.get('elements') as Y.Array<Y.Map<unknown>>).get(0).set('x', x);
+			}, LOCAL_SYNC_ORIGIN);
+		try {
+			state.publish();
+			await settled();
+			move(5);
+			move(0);
+			state.finish('stored-picture');
+			await settled();
+			expect(state.onCommitted).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(500);
+			expect(state.onCommitted).toHaveBeenCalledOnce();
+			expect(state.storeMedia).toHaveBeenCalledOnce();
+		} finally {
 			state.close();
 		}
 	});

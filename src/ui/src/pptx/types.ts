@@ -267,7 +267,10 @@ export interface CollaborationConfig {
 	 * these resources. Keep this object stable and report readiness via subscribe.
 	 */
 	externalSession?: ExternalCollaborationSession;
-	/** Storage for new or replaced media in a borrowed session. Room writes wait for storage. */
+	/**
+	 * Storage for new or replaced media in a borrowed session. Room writes wait for storage.
+	 * Keep its functions stable: a different `storeMedia` cancels an upload in progress.
+	 */
 	hostMedia?: Omit<CollaborationMediaOptions, 'localMediaUrl' | 'storage'> & {
 		onWriteError(error: unknown): void;
 	};

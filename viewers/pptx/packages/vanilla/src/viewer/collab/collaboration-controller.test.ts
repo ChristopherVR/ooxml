@@ -22,7 +22,7 @@ vi.mock(import('ooxml-ui/pptx'), async (importOriginal) => ({
 		baseline?: RoomBaseline,
 	) => ({
 		cancel() {},
-		hasUnsettledDraft: () => false,
+		roomAdopted() {},
 		publish(write: { slides: readonly PptxSlide[]; isCurrent(): boolean; onCommitted(): void }) {
 			if (!write.isCurrent()) return false;
 			const reconcile = (): void => {

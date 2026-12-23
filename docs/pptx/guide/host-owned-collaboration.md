@@ -291,9 +291,10 @@ const collaboration = {
 ```
 
 The viewer stages new media for insertion, paste and replacement. If storage rejects, the room
-retains its last accepted slides and `onWriteError` receives the error. A newer local edit or an
-incoming room edit can supersede the pending write; loading an existing picture does not. Closing
-the session or losing readiness cancels pending publication. Detaching releases the viewer's
+retains its last accepted slides and `onWriteError` receives the error. The edit stays on screen, and
+the next local edit tries again. When the room changes meanwhile, the edit is merged into the changed
+slides and published with the upload already made, or tried again a few seconds after a failure.
+Closing the session or losing readiness cancels pending publication. Detaching releases the viewer's
 callbacks without clearing any separate media policy installed by the host in the core.
 
 Use `packageBackedMedia` and `hostMedia` together to keep original media in the attached PPTX

@@ -76,6 +76,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 	const paused = input.isPaused?.() ?? false;
 	const latestMedia = useRef(input);
 	latestMedia.current = input;
+	const hostsMedia = Boolean(config?.hostMedia);
 	// Once per room, before any effect below reads or writes its slides.
 	useEffect(() => {
 		if (doc) {
@@ -89,7 +90,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 	}, [
 		doc,
 		config?.externalSession,
-		Boolean(config?.hostMedia),
+		hostsMedia,
 		config?.hostMedia?.loadMedia,
 		config?.hostMedia?.storeMedia,
 		config?.hostMedia?.maxBytes,

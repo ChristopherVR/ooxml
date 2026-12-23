@@ -189,6 +189,44 @@ describe('host-owned Angular collaboration', () => {
 		collab.disconnect();
 	});
 
+	it('keeps a picture that is still uploading when a collaborator changes the room', async () => {
+		const room = host(true);
+		room.seed('room');
+		let finish!: (reference: string) => void;
+		const storeMedia = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+		const onWriteError = vi.fn();
+		const collab = service();
+		let slides: readonly PptxSlide[] = [];
+		await collab.connect(
+			{ ...config(room.session), hostMedia: { storeMedia, onWriteError } },
+			{
+				getSlides: () => slides,
+				// The editor broadcasts its slides again once it shows them.
+				onRemoteSlides: (next) => {
+					slides = next;
+					queueMicrotask(() => collab.broadcastSlides(slides));
+				},
+			},
+		);
+		await vi.waitFor(() => expect(slides).toMatchObject([{ id: 'room' }]));
+		const picture = { id: 'picture', type: 'picture', imageData: 'data:image/png;base64,AQID' };
+		slides = [{ ...slides[0]!, elements: [picture] } as unknown as PptxSlide];
+		collab.broadcastSlides(slides);
+		await vi.waitFor(() => expect(storeMedia).toHaveBeenCalledOnce());
+		reconcileSlidesInYDoc([{ ...slide('room'), notes: 'theirs' }], room.doc, factories, 'peer');
+		expect(slides).toMatchObject([{ notes: 'theirs', elements: [picture] }]);
+		expect(readSlidesFromYDoc(room.doc)[0]!.elements).toEqual([]);
+		finish('stored');
+		await vi.waitFor(() =>
+			expect(readSlidesFromYDoc(room.doc)).toMatchObject([
+				{ notes: 'theirs', elements: [{ id: 'picture' }] },
+			]),
+		);
+		expect(storeMedia).toHaveBeenCalledOnce();
+		expect(onWriteError).not.toHaveBeenCalled();
+		collab.disconnect();
+	});
+
 	it('cancels pending and in-flight persistence when host readiness closes', async () => {
 		const room = host(true);
 		const collab = service();

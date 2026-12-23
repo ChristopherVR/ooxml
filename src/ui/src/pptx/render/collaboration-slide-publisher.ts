@@ -84,6 +84,11 @@ export function trackCollaborationSave(
 	return (serialize) => track(async () => serialize(readHostSlidesForSave(getDoc())));
 }
 
+/** This page moved or typed something without committing it: wait for it to settle. */
+const RETRY_AFTER_LIVE_EDIT_MS = 500;
+/** Storage failed: a busy room may not start the same upload again with every change. */
+const RETRY_AFTER_FAILURE_MS = 5000;
+
 interface SlideWrite {
 	/** The immutable editor snapshot that determined the write. */
 	slides: readonly PptxSlide[];
@@ -95,8 +100,9 @@ interface SlideWrite {
 /**
  * @internal A binding's full-deck writer. Existing modes still publish synchronously. A
  * host-only room waits for durable storage and never reconciles a candidate over
- * room changes made since the write started. The last accepted deck remains in
- * the room on an error, superseded write or loss of permission.
+ * room changes made since the write started: the binding merges the edit into the
+ * changed room (`roomAdopted`) and publishes the result, which reuses the upload. The
+ * last accepted deck remains in the room on an error or loss of permission.
  */
 export function createCollaborationSlidePublisher(
 	doc: YDocLike,
@@ -108,6 +114,10 @@ export function createCollaborationSlidePublisher(
 	let pending:
 		| { controller: AbortController; stop: () => void; slides: SlideWrite['slides'] }
 		| undefined;
+	let retry: ReturnType<typeof setTimeout> | undefined;
+	let holdUntil = 0;
+	/** The next publish carries edits merged into a room change, not a new edit of the user. */
+	let merged = false;
 	const writer = {};
 	const markUnsettled = () => {
 		const writers = unsettled.get(doc) ?? new Set<object>();
@@ -124,6 +134,7 @@ export function createCollaborationSlidePublisher(
 		});
 	};
 	const abort = () => {
+		clearTimeout(retry);
 		const obsolete = pending;
 		pending = undefined;
 		obsolete?.stop();
@@ -131,64 +142,91 @@ export function createCollaborationSlidePublisher(
 	};
 	const cancel = () => {
 		abort();
+		merged = false;
+		holdUntil = 0;
 		settle();
+	};
+	/** Whether this call committed synchronously. A hosted write commits via onCommitted. */
+	const publish = (write: SlideWrite): boolean => {
+		if (!write.isCurrent() || write.slides === pending?.slides) return false;
+		const reconcile = () => reconcileSlidesInYDoc(write.slides, doc, factories, origin);
+		const commit = () => {
+			if (baseline) return baseline.publish(write.slides, reconcile);
+			reconcile();
+			return true;
+		};
+		if (!collaborationMedia(doc).requiresHostStorage()) {
+			cancel();
+			const published = commit();
+			if (published) write.onCommitted();
+			return published;
+		}
+		if (baseline?.matches(write.slides)) {
+			// The user returned to the accepted state (for example via Undo).
+			cancel();
+			return false;
+		}
+		abort();
+		markUnsettled();
+		const wait = merged ? holdUntil - Date.now() : 0;
+		merged = false;
+		if (wait > 0) {
+			publishLater(write, wait);
+			return false;
+		}
+		const controller = new AbortController();
+		const stop = observeYDocSlides(doc, (_events, transaction) => {
+			// Cache notifications change what can be drawn, not the shared deck.
+			if (transaction?.origin === HOST_MEDIA_LOADED_ORIGIN) return;
+			// On a room edit, keep the barrier until the binding adopts the room.
+			abort();
+			// No commit follows a drag or text edit that is given up, so try this write again.
+			if (transaction?.origin === origin) publishLater(write, RETRY_AFTER_LIVE_EDIT_MS);
+		});
+		const candidate = { controller, stop, slides: write.slides };
+		pending = candidate;
+		void (async () => {
+			let committed = false;
+			try {
+				await prepareSlidesForHostMedia(write.slides, doc, controller.signal);
+				if (pending !== candidate) return;
+				stop();
+				pending = undefined;
+				if (!write.isCurrent()) return;
+				committed = commit();
+				if (committed) {
+					holdUntil = 0;
+					settle();
+					write.onCommitted();
+				}
+			} catch (error) {
+				if (controller.signal.aborted) return;
+				if (!committed) {
+					stop();
+					pending = undefined;
+					holdUntil = Date.now() + RETRY_AFTER_FAILURE_MS;
+				}
+				onError(error);
+			}
+		})();
+		return false;
+	};
+	const publishLater = (write: SlideWrite, delay: number): void => {
+		clearTimeout(retry);
+		retry = setTimeout(() => publish(write), delay);
 	};
 	return {
 		cancel,
-		hasUnsettledDraft: () => unsettled.get(doc)?.has(writer) ?? false,
-		/** Whether this call committed synchronously. A hosted write commits via onCommitted. */
-		publish(write: SlideWrite): boolean {
-			if (!write.isCurrent() || write.slides === pending?.slides) return false;
-			const reconcile = () => reconcileSlidesInYDoc(write.slides, doc, factories, origin);
-			const commit = () => {
-				if (baseline) return baseline.publish(write.slides, reconcile);
-				reconcile();
-				return true;
-			};
-			if (!collaborationMedia(doc).requiresHostStorage()) {
-				cancel();
-				const published = commit();
-				if (published) write.onCommitted();
-				return published;
-			}
-			if (baseline?.matches(write.slides)) {
-				// The user returned to the accepted state (for example via Undo).
-				cancel();
-				return false;
-			}
+		publish,
+		/**
+		 * The room changed and the binding shows it now. With `keptEdits`, its slides still hold
+		 * edits the room does not have, and the binding publishes them next: until then the deck
+		 * counts as unshared, so a save cannot leave them out.
+		 */
+		roomAdopted(keptEdits: boolean): void {
 			abort();
-			const controller = new AbortController();
-			const stop = observeYDocSlides(doc, (_events, transaction) => {
-				// Cache notifications change what can be drawn, not the shared deck.
-				// On a room edit, keep the barrier until the binding adopts the room.
-				if (transaction?.origin !== HOST_MEDIA_LOADED_ORIGIN) abort();
-			});
-			const candidate = { controller, stop, slides: write.slides };
-			pending = candidate;
-			markUnsettled();
-			void (async () => {
-				let committed = false;
-				try {
-					await prepareSlidesForHostMedia(write.slides, doc, controller.signal);
-					if (pending !== candidate) return;
-					stop();
-					pending = undefined;
-					if (!write.isCurrent()) return;
-					committed = commit();
-					if (committed) {
-						settle();
-						write.onCommitted();
-					}
-				} catch (error) {
-					if (controller.signal.aborted) return;
-					if (!committed) {
-						stop();
-						pending = undefined;
-					}
-					onError(error);
-				}
-			})();
-			return false;
+			merged = keptEdits;
+			if (!keptEdits) settle();
 		},
 	};
 }
