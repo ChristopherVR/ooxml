@@ -55,6 +55,7 @@ import { readWordThemeMedia } from './theme-media';
 const STRICT_WORD_NS = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
 
 import { type DrawingContext } from './drawing';
+import { readTiledPictureSizes } from './vml-tile';
 import {
 	bindMainDocumentPart,
 	documentPartPath,
@@ -178,7 +179,9 @@ export async function readPackage(
 		rels: storyRelationships(relsXml, mainPart),
 		contentTypes: parseContentTypes(contentTypesXml),
 		mediaParts,
+		pictureSizes: new Map(),
 	};
+	await readTiledPictureSizes(zip, sourceXml, drawings);
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// document parses and downloads nothing more.
 	const vba = await readShownVba(

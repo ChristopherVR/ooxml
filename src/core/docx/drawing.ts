@@ -71,6 +71,8 @@ export interface DrawingContext {
 	rels: ReadonlyMap<string, Relationship>;
 	contentTypes: ContentTypes;
 	mediaParts: ReadonlySet<string>;
+	/** The pixel sizes read for pictures that tile a VML shape, by part (`readTiledPictureSizes`). */
+	pictureSizes?: Map<string, { width: number; height: number } | undefined>;
 	/** Parses a story container (a text box's `w:txbxContent`) with the body's block parser. */
 	parseBlocks?: (container: XmlElement, idPrefix: string) => Block[];
 }

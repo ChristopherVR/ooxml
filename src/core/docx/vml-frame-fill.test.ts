@@ -69,7 +69,10 @@ describe('a VML picture fill', () => {
 	it('is cut to a preset outline, and fills a rectangle', () => {
 		const shape = (name: string) =>
 			frameFill(`<v:${name} style="width:75pt;height:75pt">FILL</v:${name}>`);
-		expect(shape('roundrect')?.geometry).toEqual({ preset: 'roundRect' });
+		expect(shape('roundrect')?.geometry).toEqual({
+			preset: 'roundRect',
+			adjustments: { adj: 20_000 },
+		});
 		expect(shape('oval')?.geometry).toEqual({ preset: 'ellipse' });
 		expect(shape('rect')).toEqual(picture);
 	});

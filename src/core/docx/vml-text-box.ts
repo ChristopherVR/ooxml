@@ -17,6 +17,7 @@ import {
 import { vmlShapeSpec, vmlShapeTypes, vmlTransform } from './vml-shape';
 import { vmlLineGeometry } from './vml-line';
 import { vmlAlignmentBounds } from './vml-alignment-bounds';
+import { vmlPictureTile } from './vml-tile';
 import type { XmlElement } from './xml';
 
 function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
@@ -57,30 +58,41 @@ const textFrameOnly: ShapeSpec = {
 
 type PictureResolver = (id: string) => GroupPicture | undefined;
 
+const shapeGeometry = ({ preset, adjustments }: ShapeSpec) => ({
+	preset,
+	...(adjustments && { adjustments }),
+});
+
 /** What of a shape its fill covers, for the picture that is its fill. */
 function filledOutline(shape: ShapeSpec | undefined): Pick<GroupPicture, 'geometry' | 'fillPaths'> {
 	if (shape?.vmlPaths) return { fillPaths: shape.vmlPaths.filter((path) => path.fill !== 'none') };
-	return shape && shape.preset !== 'rect' ? { geometry: { preset: shape.preset } } : {};
+	return shape && shape.preset !== 'rect' ? { geometry: shapeGeometry(shape) } : {};
 }
 
 /**
- * The picture of a shape: its image, or the frame fill that is stretched over its outline. Tiled
- * and patterned fills need their own coordinate space.
+ * The picture of a shape: its image, or the frame fill that is stretched over its outline. A
+ * tiled one keeps its own size; a patterned one is not drawn.
  */
 function pictureOf(
 	shape: XmlElement,
 	resolve: PictureResolver,
 	artwork: ShapeSpec | undefined,
+	sizes: DrawingContext['pictureSizes'],
+	box: { widthPx: number; heightPx: number },
 ): GroupPicture | undefined {
 	let data = vmlImageData(shape);
+	let tiled = false;
 	let outline: ReturnType<typeof filledOutline> = {};
 	if (!data) {
 		outline = filledOutline(artwork);
 		// None of its paths takes a fill.
 		if (outline.fillPaths && !outline.fillPaths.length) return;
 		const fill = first(shape, 'fill', VML_NS);
+		const type = fill?.getAttribute('type');
+		tiled = type === 'tile';
 		if (
-			fill?.getAttribute('type') !== 'frame' ||
+			!fill ||
+			(!tiled && type !== 'frame') ||
 			/^(?:f|false|0)$/i.test(shape.getAttribute('filled') ?? '') ||
 			/^(?:f|false|0)$/i.test(fill.getAttribute('on') ?? '')
 		)
@@ -90,6 +102,8 @@ function pictureOf(
 	const id = vmlImageId(data);
 	const picture = id && resolve(id);
 	if (!picture) return;
+	const tile = tiled ? vmlPictureTile(data, sizes?.get(picture.partName), box) : undefined;
+	if (tiled && !tile) return;
 	const pictureFill = vmlPictureFill(data);
 	const altText = shape.getAttribute('alt') || data.getAttribute('title');
 	return {
@@ -98,6 +112,7 @@ function pictureOf(
 		...(altText && { altText }),
 		...(shape.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
 		...outline,
+		...(tile && { tile }),
 	};
 }
 
@@ -200,7 +215,7 @@ function vmlGroup(
 		const box = first(child, 'textbox', VML_NS);
 		const content = box && first(box, 'txbxContent', NS.w);
 		const artwork = vmlShapeSpec(child, lookup);
-		const picture = pictureOf(child, resolve, artwork);
+		const picture = pictureOf(child, resolve, artwork, context.pictureSizes, frame);
 		if (!content && vmlImageData(child)) {
 			if (picture)
 				children.push({ ...frame, picture: { ...picture, transform: vmlTransform(child) } });
@@ -283,12 +298,12 @@ export function parseVmlTextBox(
 	const box = first(shape, 'textbox', VML_NS);
 	const content = box && first(box, 'txbxContent', NS.w);
 	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
-	const picture = pictureOf(shape, resolve, artwork);
-	if (!content && (!picture || vmlImageData(shape))) return;
 	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
 	const floating = vmlFloat(shape);
 	const widthPx = floating?.widthPx ?? vmlLengthPx(style.get('width'));
 	const heightPx = floating?.heightPx ?? vmlLengthPx(style.get('height'));
+	const picture = pictureOf(shape, resolve, artwork, context.pictureSizes, { widthPx, heightPx });
+	if (!content && (!picture || vmlImageData(shape))) return;
 	if (!(widthPx > 0 && heightPx > 0)) return undefined;
 	const spec = artwork ?? { ...textFrameOnly, ...vmlTransform(shape) };
 	const frame: InlineImage = {

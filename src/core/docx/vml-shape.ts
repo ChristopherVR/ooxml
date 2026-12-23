@@ -5,8 +5,9 @@ import type { ShapeSpec } from './shape-model';
 import { vmlDrawingPaths } from '../drawingml/vml-path';
 import { vmlTypes, type VmlTypeLookup } from '../drawingml/vml-types';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../units/constants';
-import { readVmlGradient, vmlGradientPaint, vmlSolidPaint } from '../drawingml/vml-fill';
+import { readVmlGradient, vmlGradientPaint, vmlShare, vmlSolidPaint } from '../drawingml/vml-fill';
 import { isVmlShape, vmlFloat, vmlLengthPx, VML_NS } from './vml-placement';
+import { vmlTextPath } from './vml-text-path';
 import type { XmlElement } from './xml';
 
 const OFFICE_NS = 'urn:schemas-microsoft-com:office:office';
@@ -19,6 +20,27 @@ const PRESETS = new Map([
 	['3', 'ellipse'],
 	['202', 'rect'],
 ]);
+/** VML measures a shape's handles on a square of this side. */
+const ADJUST_EXTENT = 21600;
+
+/**
+ * The corner size of a rounded rectangle as `roundRect`'s guide, a share of the shorter side. Word
+ * takes `arcsize` as that share too: it writes DrawingML's default corner (16667) as `10923f`, one
+ * sixth. Without one it is 0.2. Shape type 2 has a handle in its place.
+ */
+function cornerGuide(shape: XmlElement): Pick<ShapeSpec, 'adjustments'> {
+	const round = shape.localName === 'roundrect';
+	const raw = shape.getAttribute(round ? 'arcsize' : 'adj')?.trim() ?? '';
+	const share = round
+		? raw
+			? vmlShare(raw)
+			: 0.2
+		: /^\d{1,9}(?:,|$)/u.test(raw)
+			? parseInt(raw, 10) / ADJUST_EXTENT
+			: undefined;
+	if (share === undefined) return {};
+	return { adjustments: { adj: Math.round(Math.min(0.5, Math.max(0, share)) * 100_000) } };
+}
 const off = (input: string | null | undefined): boolean => /^(?:f|false|0)$/i.test(input ?? '');
 
 /**
@@ -112,6 +134,8 @@ export function vmlShapeSpec(
 	const path = pathOf(shape) || (!preset && pathOf(base));
 	const paths = path ? geometry(shape, base, path, stroked ? weight : 0) : undefined;
 	if (!paths && !preset) return undefined;
+	const textPath = vmlTextPath(shape, base, paths);
+	if (textPath === null) return undefined;
 	const color = read('color') ?? attr('fillcolor') ?? undefined;
 	const solid = vmlSolidPaint(
 		color,
@@ -125,6 +149,8 @@ export function vmlShapeSpec(
 		legacyVml: true,
 		...vmlTransform(shape),
 		...(paths && { vmlPaths: paths }),
+		...(!paths && preset === 'roundRect' && cornerGuide(shape)),
+		...(textPath && { textPath }),
 		fill: gradient ? vmlGradientPaint(gradient) : solid,
 		line: {
 			widthEmu: paths && !weight ? 0.14 * EMU_PER_POINT : weight * EMU_PER_PIXEL,
@@ -139,12 +165,31 @@ export function vmlShapeSpec(
 	};
 }
 
+/** Legacy WordArt in a line of text. */
+function parseVmlInlineWordArt(shape: XmlElement, pict: XmlElement): InlineImage | undefined {
+	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
+	const widthPx = vmlLengthPx(style.get('width'));
+	const heightPx = vmlLengthPx(style.get('height'));
+	if (!(widthPx > 0 && heightPx > 0)) return undefined;
+	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
+	if (!artwork?.textPath) return undefined;
+	return {
+		relId: '',
+		partName: '',
+		contentType: 'application/octet-stream',
+		widthPx,
+		heightPx,
+		shape: artwork,
+	};
+}
+
 /** A VML shape's placement is independent of whether its geometry can be drawn. */
 export function parseVmlAbsoluteShape(pict: XmlElement): InlineImage | undefined {
 	const shape = elements(pict).find(isVmlShape);
 	if (!shape || first(shape, 'imagedata', VML_NS)) return undefined;
 	const floating = vmlFloat(shape);
-	if (!floating || floating.widthPx <= 0 || floating.heightPx <= 0) return undefined;
+	if (!floating) return parseVmlInlineWordArt(shape, pict);
+	if (floating.widthPx <= 0 || floating.heightPx <= 0) return undefined;
 	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
 	return {
 		relId: '',

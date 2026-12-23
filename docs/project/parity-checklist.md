@@ -829,8 +829,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       still differ from the Word print reference.
 
 - [ ] **P1** VML frame fills can share a shape with a text story, including inside a group.
-      A frame fill is cut to its shape's preset or path (`docx/vml-frame-fill.test.ts`). Open:
-      the corner size of a `v:roundrect` (`arcsize`), legacy WordArt and tiled pictures. Drawing canvases (`wpc:wpc`, with their background
+      A frame fill is cut to its shape's preset or path (`docx/vml-frame-fill.test.ts`). The corner
+      size of a `v:roundrect` (`arcsize`), tiled pictures and straight, fitted legacy WordArt are
+      drawn (built 2026-12-23, tests not run: `docx/vml-tile.test.ts`, `docx/vml-word-art.test.ts`).
+      Open: legacy WordArt on a bent or slanted path, laid along a line (`fitshape="f"`) or with
+      `v-same-letter-heights`, and its gradients and outline in PDF; the letters' height with
+      `trim` is an estimate, not the font's; `pattern` fills with a picture. Drawing canvases (`wpc:wpc`, with their background
       and outline) and pictures inside `wpg` groups and canvases are drawn in every view and PDF
       export, the canvas picture matching Word 16's PDF position (`docx/picture-look.test.ts`,
       `docx/pdf-export/pdf-picture-look.test.ts`). A click inside a selected group or canvas

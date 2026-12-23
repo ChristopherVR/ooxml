@@ -25,6 +25,7 @@ import { parseBlocksFromContainer } from './block-parser';
 import { resolveBookmarkAnchors } from './bookmark-anchors';
 import { blockBookmarkTargets } from './block-bookmarks';
 import type { DrawingContext } from './drawing';
+import { readTiledPictureSizes } from './vml-tile';
 import {
 	documentPartPath,
 	documentRelationshipsPart,
@@ -37,12 +38,15 @@ async function partContext(
 	zip: JSZip,
 	path: string,
 	base: DrawingContext | undefined,
+	xml: string | undefined,
 ): Promise<DrawingContext | undefined> {
 	if (!base) return undefined;
-	return {
+	const context = {
 		...base,
 		rels: storyRelationships(await readPart(zip, relationshipsPartFor(path)), path),
 	};
+	await readTiledPictureSizes(zip, xml, context);
+	return context;
 }
 
 async function readPart(zip: JSZip, path: string): Promise<string | undefined> {
@@ -160,7 +164,7 @@ async function resolveSlots(
 		if (!blocks) {
 			const xml = await readPart(zip, path);
 			if (xml === undefined) continue;
-			const context = await partContext(zip, path, drawings);
+			const context = await partContext(zip, path, drawings, xml);
 			blocks = parseHeaderFooter(xml, path, context, sink);
 			cache.set(path, blocks);
 		}
@@ -244,11 +248,8 @@ export async function parseDocumentParts(
 	const [slotReads, footnotesXml, endnotesXml] = await Promise.all([
 		Promise.all(
 			slotPathList.map(async (path) => {
-				const [xml, context] = await Promise.all([
-					readPart(zip, path),
-					partContext(zip, path, drawings),
-				]);
-				return { path, xml, context };
+				const xml = await readPart(zip, path);
+				return { path, xml, context: await partContext(zip, path, drawings, xml) };
 			}),
 		),
 		readPart(zip, footnotesPath),
@@ -264,12 +265,12 @@ export async function parseDocumentParts(
 		const footers = await resolveSlots(zip, relationships, footerRefs, cache, drawings, warnings);
 		sections.push({ ...rest, ...(headers ? { headers } : {}), ...(footers ? { footers } : {}) });
 	}
-	const notesParser = async (path: string) => {
-		const context = await partContext(zip, path, drawings);
+	const notesParser = async (path: string, xml: string) => {
+		const context = await partContext(zip, path, drawings, xml);
 		return (container: XmlElement, prefix: string) =>
 			parseStory(container, prefix, context, warnings);
 	};
-	const footnotesParse = footnotesXml ? await notesParser(footnotesPath) : undefined;
+	const footnotesParse = footnotesXml ? await notesParser(footnotesPath, footnotesXml) : undefined;
 	const footnotes =
 		footnotesXml && footnotesParse
 			? parseNotesPart(footnotesXml, 'footnote', footnotesParse)
@@ -278,7 +279,7 @@ export async function parseDocumentParts(
 		footnotesXml && footnotesParse
 			? parseFootnoteSeparators(footnotesXml, footnotesParse)
 			: undefined;
-	const endnotesParse = endnotesXml ? await notesParser(endnotesPath) : undefined;
+	const endnotesParse = endnotesXml ? await notesParser(endnotesPath, endnotesXml) : undefined;
 	const endnotes =
 		endnotesXml && endnotesParse
 			? parseNotesPart(endnotesXml, 'endnote', endnotesParse)

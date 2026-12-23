@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { extractVmlFill, extractVmlStroke } from './vml-fill-stroke-parser';
 import { vmlCustomGeometry, parseVmlLine, parseVmlPolylinePoints } from './vml-path-converter';
+import { vmlShare } from '../../../drawingml/vml-fill';
 import { vmlTypes, type VmlTypeLookup } from '../../../drawingml/vml-types';
 import { mapVmlShapeType, vmlTagToShapeType } from './vml-shape-type-map';
 import {
@@ -30,7 +31,6 @@ import {
 	extractVmlFlip,
 } from './vml-style-parser';
 import { extractVmlText } from './vml-text-parser';
-import { isFiniteNumber } from '../../../units/finite';
 
 // ── Re-exports from sub-modules (backward compatibility) ─────────────
 
@@ -138,12 +138,10 @@ export function parseVmlElement(
 		if (tag === 'v:roundrect') {
 			const arcsize = String(node['@_arcsize'] || '').trim();
 			if (arcsize.length > 0) {
-				let pct = parseFloat(arcsize);
-				if (arcsize.endsWith('%')) {
-					pct = parseFloat(arcsize) / 100;
-				}
-				if (isFiniteNumber(pct)) {
-					shapeAdjustments = { adj: Math.round(pct * 50000) };
+				// A share of the shorter side, as `roundRect`'s guide is (Word writes its default as 10923f).
+				const share = vmlShare(arcsize);
+				if (share !== undefined) {
+					shapeAdjustments = { adj: Math.round(Math.min(0.5, share) * 100000) };
 				}
 			}
 		}

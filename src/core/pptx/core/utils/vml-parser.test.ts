@@ -182,7 +182,20 @@ describe('parseVmlElement - v:roundrect', () => {
 		const el = parseVmlElement('v:roundrect', node, 'test-', 0);
 		expect(el).not.toBeNull();
 		expect((el as { shapeAdjustments: Record<string, unknown> }).shapeAdjustments).toBeDefined();
-		expect((el as { shapeAdjustments: Record<string, unknown> }).shapeAdjustments.adj).toBe(10000); // 0.2 * 50000
+		expect((el as { shapeAdjustments: Record<string, unknown> }).shapeAdjustments.adj).toBe(20000); // 0.2 of the shorter side
+	});
+
+	it.each([
+		['10923f', 16667],
+		['5%', 5000],
+		['1', 50000],
+	])('reads the arc size %s', (arcsize, adj) => {
+		const node: XmlObject = {
+			'@_style': 'left:0;top:0;width:100pt;height:50pt',
+			'@_arcsize': arcsize,
+		};
+		const el = parseVmlElement('v:roundrect', node, 'test-', 0);
+		expect((el as { shapeAdjustments: Record<string, unknown> }).shapeAdjustments.adj).toBe(adj);
 	});
 });
 

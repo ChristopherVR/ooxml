@@ -40,6 +40,12 @@ function fraction(input: string): number {
 	return unit(value) * (input.trim().startsWith('-') ? -1 : 1);
 }
 
+/** A VML fraction (`0.2`, `20%`, `13107f`) that is not negative, or undefined. */
+export function vmlShare(value: string): number | undefined {
+	const share = parseVmlOpacity(value.trim().toLowerCase());
+	return share !== undefined && share >= 0 ? share : undefined;
+}
+
 function vector(raw?: string): [number, number] {
 	const [x, y] = (raw ?? '').split(',', 2);
 	return [unit(fraction(x ?? '')), unit(fraction(y ?? ''))];

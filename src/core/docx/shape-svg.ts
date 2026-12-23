@@ -25,6 +25,7 @@ import {
 	type ShapeSpec,
 } from './shape-model';
 import { appendGroupPicture } from './group-picture-svg';
+import { appendTextPath } from './text-path-svg';
 import type { ThemeCatalog } from './theme-model';
 import type { InlineImage } from './inline-model';
 import { capCompensatedDashArray, dashPatternUnits } from '../drawingml/dash-pattern';
@@ -338,7 +339,8 @@ function appendShapeContent(
 	};
 	const field = look.fill !== 'none' ? gradient(resolvedShapeFill(spec, theme), false) : undefined;
 	const outline = gradient(resolvedShapeLine(spec, theme)?.fill, true);
-	for (const path of geometry.paths) {
+	if (spec.textPath) appendTextPath(group, spec.textPath, w, h, look, chartMeasurer);
+	for (const path of spec.textPath ? [] : geometry.paths) {
 		const rectangle = spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
 		const groupedRectangle = grouped && rectangle;
 		const filled = !geometry.fillNone && path.fill !== 'none';

@@ -8,7 +8,7 @@ import { appendSvg, type createSvg } from '../drawingml/svg-elements';
 import { imageRectFromCrop } from '../geometry/picture-crop';
 import { appendPictureBorder, shapePathData } from './picture-frame-svg';
 import { resolvePictureLook } from './picture-look';
-import type { GroupPicture } from './shape-model';
+import { pictureTile, type GroupPicture } from './shape-model';
 import type { ThemeCatalog } from './theme-model';
 
 type SVGNode = ReturnType<typeof createSvg>;
@@ -74,6 +74,27 @@ export function appendGroupPicture(
 	// Each path is filled by itself with the even-odd rule, as the shape's own outline is: the picture
 	// once per path, as the PDF export takes one path in a clip.
 	const outlines = fillPathData(picture.fillPaths, w, h);
+	const tile = picture.tile && pictureTile(picture.tile);
+	if (tile) {
+		const id = `${idPrefix}-tile`;
+		const pattern = appendSvg(defs, 'pattern', {
+			id,
+			width: tile.widthPx,
+			height: tile.heightPx,
+			patternUnits: 'userSpaceOnUse',
+			patternTransform: `translate(${round(tile.xPx)} ${round(tile.yPx)})`,
+			'data-office-pattern': 'image',
+		});
+		appendSvg(pattern, 'image', {
+			href: `${DOCX_PART_HREF}${picture.partName}`,
+			width: tile.widthPx,
+			height: tile.heightPx,
+			preserveAspectRatio: 'none',
+		});
+		for (const d of outlines.length ? outlines : [shapePathData(picture.geometry, w, h)])
+			appendSvg(group, 'path', { d, fill: `url(#${id})`, 'fill-rule': 'evenodd' });
+		return;
+	}
 	(outlines.length ? outlines : [undefined]).forEach((d, index) => {
 		const id = `${idPrefix}-clip-${index}`;
 		appendSvg(

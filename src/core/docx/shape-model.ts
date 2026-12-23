@@ -50,7 +50,45 @@ export type GroupPicture = Pick<
 > & {
 	/** The outline of the VML shape the picture fills, when no preset has it: it is cut to it. */
 	fillPaths?: DrawingPath[];
+	/** The picture repeats over the outline instead of being stretched to its box. */
+	tile?: PictureTile;
 };
+
+/** The first tile of a picture that repeats over a shape, in pixels of the shape's box. */
+export interface PictureTile {
+	xPx: number;
+	yPx: number;
+	widthPx: number;
+	heightPx: number;
+}
+
+/** A smaller tile is no picture, only work for the painter. */
+const MIN_TILE_PX = 1;
+const MAX_TILE_PX = 100_000;
+
+/** A tile that can be painted, or undefined: a co-author can send any value. */
+export function pictureTile(value: PictureTile): PictureTile | undefined {
+	const { xPx, yPx, widthPx, heightPx } = value;
+	const sides = [widthPx, heightPx].every(
+		(side) => Number.isFinite(side) && side >= MIN_TILE_PX && side <= MAX_TILE_PX,
+	);
+	const placed = [xPx, yPx].every(
+		(offset) => Number.isFinite(offset) && Math.abs(offset) <= MAX_TILE_PX,
+	);
+	return sides && placed ? { xPx, yPx, widthPx, heightPx } : undefined;
+}
+
+/** Legacy WordArt: the text a VML shape (`v:textpath`) stretches over its box. */
+export interface ShapeTextPath {
+	lines: string[];
+	fontFamily?: string;
+	bold?: true;
+	italic?: true;
+	/** Where a shorter line sits; centred when absent. */
+	align?: 'left' | 'right';
+	/** The room above and below the letters is left out of the stretch. */
+	trim?: true;
+}
 
 export interface ShapeSpec {
 	/** `a:prstGeom/@prst`, e.g. `rect`, `roundRect`, `rightArrow`, `line`. */
@@ -61,6 +99,8 @@ export interface ShapeSpec {
 	customGeometryXml?: string;
 	/** Literal VML freeform geometry. The original VML remains in the source document. */
 	vmlPaths?: DrawingPath[];
+	/** Legacy WordArt drawn in place of the shape's own outline. */
+	textPath?: ShapeTextPath;
 	/** Child shapes when this drawing is a `wpg:wgp` group. */
 	groupChildren?: GroupShapeChild[];
 	/** The group contains only supported geometry with no child metadata to discard. */
