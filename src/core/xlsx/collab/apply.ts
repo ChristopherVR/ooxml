@@ -29,6 +29,7 @@ import { applySheetParts } from './sheet-parts';
 import { applySettings } from './settings';
 import { applyBook } from './book';
 import { applySlicers } from './slicer-spec';
+import { holdSlicerTables, separateTables } from './table-ids';
 import { applyViews } from './view-spec';
 import { partHost, slicerHost } from './write';
 import type { LeftOutValue } from '../../collab/refusal';
@@ -59,6 +60,10 @@ export function applyShared(
 	let structural = false;
 	const completeList = entries.length === shared.sheets.size;
 	const listBefore = [...workbook.sheets];
+	const followTables = holdSlicerTables(workbook, (sheet) => {
+		const key = keys.find(sheet, entries);
+		return key === undefined ? undefined : keys.ids(key, 'tables');
+	});
 	if (dirty.all || dirty.list) {
 		if (!completeList) refuse?.({ part: 'sheets', field: 'entry' });
 		else structural = applyList(workbook, keys, entries);
@@ -75,6 +80,7 @@ export function applyShared(
 	const ranges: CellRange[] = [];
 	const sheetsTouched = new Set<number>();
 	let reports = false;
+	let tables = false;
 	const visit = dirty.all ? entries.map((e) => e.key) : [...dirty.sheets.keys()];
 	for (const key of visit) {
 		const index = indexOf.get(key);
@@ -120,6 +126,7 @@ export function applyShared(
 		const wants = (name: ListPart): boolean =>
 			shares(shared, stampOf(name)) && (full || part.parts.has(name));
 		if (wants('pivots')) reports = true;
+		if (wants('tables')) tables = true;
 		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
 		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);
 		// A view names tables and the AutoFilter, so it is matched to them again when they change.
@@ -187,6 +194,10 @@ export function applyShared(
 			});
 			for (const address of [...cells.keys(), ...stale]) put(address);
 		} else for (const address of part.cells) put(address);
+	}
+	if (tables) {
+		for (const index of separateTables(workbook)) sheetsTouched.add(index);
+		followTables();
 	}
 	const slicers =
 		shares(shared, 'slicers') &&

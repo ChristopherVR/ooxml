@@ -441,7 +441,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       report that gets another source is disconnected from those that also filter other reports.
       While a co-author's refresh has reached only one of two reports, a save writes them as two
       caches, and a slicer or timeline on both is saved with the first one only. The frame written
-      for a slicer of a co-author has not been opened in Excel.
+      for a slicer of a co-author has not been opened in Excel. A room carries at most 1,024 of
+      them. Two tables that two people add at the same moment get an id and a name of their own
+      (`collab/table-ids.ts`), but a formula that already names the later one reads the first.
 
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data

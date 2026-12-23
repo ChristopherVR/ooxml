@@ -1,5 +1,5 @@
 // The names of the slicers of a room, which are unique in a workbook, and of their caches.
-import { looksLikeReference } from '../name-text';
+import { numbering, numberName } from './numbering';
 import type { SharedFrame } from './slicer-checks';
 import type { Source } from './slicer-sources';
 
@@ -7,24 +7,6 @@ interface Named {
 	raw: SharedFrame;
 	source: Source;
 	name: string;
-}
-
-/** Gives a taken name a number, going on from the last one given to the same name. */
-function numbering(taken: Set<string>, join: (stem: string) => string): (base: string) => string {
-	const last = new Map<string, number>();
-	return (base) => {
-		// Half of a surrogate pair is no text a file can hold.
-		const stem = base.slice(0, 240).replace(/[\ud800-\udbff]$/, '');
-		const lower = stem.toLowerCase();
-		const between = join(stem);
-		let n = last.get(lower) ?? 0;
-		let name: string;
-		do name = `${stem}${between}${++n}`;
-		while (taken.has(name.toLowerCase()));
-		last.set(lower, n);
-		taken.add(name.toLowerCase());
-		return name;
-	};
 }
 
 /**
@@ -41,7 +23,7 @@ export function uniqueNames<T extends Named>(items: readonly T[]): Map<T, string
 	);
 	const renameCache = numbering(
 		lower((raw) => raw.cache.name),
-		(stem) => (looksLikeReference(`${stem}1`) ? '_' : ''),
+		numberName,
 	);
 	const seen = new Set<string>();
 	const seenCaches = new Set<string>();
