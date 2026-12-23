@@ -718,7 +718,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.pendingWordDesign = undefined;
 		core.loaded = session;
 		const { numberingCatalog, paragraphStyles } = model;
-		core.fileLists = session && { numberingCatalog, paragraphStyles };
+		core.fileLists = { numberingCatalog, paragraphStyles };
 		core.model = model;
 		if (core.collab.ownMarkup) docxCollaborationStack().clearLeftOut(this);
 		core.collab.ownMarkup = undefined;

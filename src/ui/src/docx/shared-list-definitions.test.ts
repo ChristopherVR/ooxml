@@ -4,11 +4,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import {
 	createDocument,
-	ensureListDefinition,
+	createListDefinition,
 	loadDocx,
 	resolveNumberingLevel,
 	type DocumentModel,
+	type NumberingCatalog,
 	type Paragraph,
+	type ParagraphStyleDefinition,
 } from 'ooxml-core/docx';
 import {
 	createCollabSession,
@@ -141,6 +143,46 @@ describe('a list made in a room', () => {
 			makeList(editor, 'bullet');
 		});
 		expect(marker(join('Bob', false, (editor) => editor.setLoadedDocument(second)))).toBe('•');
+	});
+
+	it('leaves the lists of a `documentModel` that both were given as they are', () => {
+		const level = { start: 1, numFmt: 'decimal' as const };
+		const lists = ['Heading1', 'Heading2'].reduce<NumberingCatalog | undefined>(
+			(catalog, paragraphStyleId, index) =>
+				createListDefinition(catalog, [
+					{ ...level, level: 0, lvlText: `${index + 1}-%1`, paragraphStyleId },
+				]).catalog,
+			undefined,
+		)!;
+		const heading = (index: number): ParagraphStyleDefinition => ({
+			id: `Heading${index}`,
+			name: `heading ${index}`,
+			formatting: {},
+			numbering: { numId: index, level: 0 },
+		});
+		const given: DocumentModel = {
+			...createDocument(),
+			numberingCatalog: lists,
+			paragraphStyles: {
+				docDefaults: {},
+				styles: { Heading1: heading(1), Heading2: heading(2) },
+				warnings: [],
+			},
+		};
+		const join = room();
+		const open = (editor: DocxEditorElement) => (editor.documentModel = structuredClone(given));
+		const both = [join('Ada', true, open), join('Bob', false, open)];
+		for (const editor of both) {
+			const { numberingCatalog, paragraphStyles } = coreOf(editor).model;
+			expect(numberingCatalog).toMatchObject({
+				nums: lists.nums,
+				abstractNums: lists.abstractNums,
+			});
+			expect(paragraphStyles!.styles.Heading1!.numbering).toEqual({ numId: 1, level: 0 });
+			expect(paragraphStyles!.styles.Heading2!.numbering).toEqual({ numId: 2, level: 0 });
+		}
+		const { doc } = coreOf(both[0]!).collab.yjs!.session;
+		expect([doc.getMap('docx:lists').size, doc.getMap('docx:list-links').size]).toEqual([0, 0]);
 	});
 
 	it('stays defined when its maker undoes it, and after leaving', () => {
