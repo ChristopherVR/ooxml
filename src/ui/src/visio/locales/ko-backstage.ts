@@ -132,6 +132,19 @@ export const koBackstage: Readonly<Record<string, string>> = {
 	'Fonts embedded: {fonts}.': '포함한 글꼴: {fonts}.',
 	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
 		'포함하지 않은 글꼴(이 내보내기에서 포함할 수 있는 형식이 아니거나 글꼴 라이선스에서 포함을 금지함): {fonts}.',
+	'PDF/A compliant': 'PDF/A 규격',
+	'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.':
+		'장기 보관용(ISO 19005-2)입니다. 모든 글꼴을 포함하므로, 제공된 글꼴로 표시할 수 없는 텍스트가 있는 페이지는 그림으로 저장됩니다.',
+	'Saved as PDF/A-2u (ISO 19005-2).': 'PDF/A-2u(ISO 19005-2)로 저장했습니다.',
+	'Not saved as PDF/A: a side of {page} is longer than 200 inches or shorter than 3 points.':
+		'PDF/A로 저장하지 않았습니다: {page}의 한 변이 200인치보다 길거나 3포인트보다 짧습니다.',
+	'PDF/A needs every font embedded, and no supplied font covers all of its text':
+		'PDF/A에는 모든 글꼴을 포함해야 하지만, 제공된 글꼴 중 페이지의 텍스트를 모두 표시할 수 있는 글꼴이 없음',
+	'its groups are nested deeper than PDF/A allows': '그룹이 PDF/A에서 허용하는 것보다 깊게 중첩됨',
+	'{page}: Text in {fonts} uses a supplied font instead, because PDF/A needs every font embedded.':
+		'{page}: PDF/A에는 모든 글꼴을 포함해야 하므로 {fonts} 텍스트에 제공된 다른 글꼴을 사용했습니다.',
+	'PDF export requested, but the file is not PDF/A; see the report on the Export page.':
+		'PDF 내보내기를 요청했지만 파일이 PDF/A가 아닙니다. 내보내기 페이지의 보고서를 참조하세요.',
 	'PDF created: {count} page(s)': 'PDF 만듦: {count}페이지',
 	'This device': '이 장치',
 	Places: '위치',

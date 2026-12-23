@@ -566,7 +566,7 @@ speichert die Einstellungen und öffnet sie erneut.
   und verwirft das Hinting; Schriften mit CFF-Umrissen oder mit `fsType`-Lizenzen, die eingeschränkt
   sind oder kein Subsetting erlauben, werden abgelehnt und gemeldet. Geprüft mit
   Textextraktion über `pypdf` und einem Rendern einer Arial-Teilmenge (Latein, Minuszeichen,
-  Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS, PDF/A, Unschärfe des Leuchtens, weiche Kanten und Spiegelungen.
+  Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS, Unschärfe des Leuchtens, weiche Kanten und Spiegelungen.
 - **Komprimierte Streams, 2026-10-30.** Jeder Stream, den der Writer erzeugt, ist Flate
   (`/FlateDecode`): die Schriftdatei (`/Length1` bleibt die unkomprimierte Größe), ToUnicode, der
   Seiteninhalt und rohe Bilder. Bilder, die bereits einen Filter tragen (Flate oder JPEG), werden so

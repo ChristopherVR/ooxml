@@ -136,6 +136,20 @@ export const frBackstage: Readonly<Record<string, string>> = {
 	'Fonts embedded: {fonts}.': 'Polices intégrées : {fonts}.',
 	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
 		'Polices non intégrées (format que cette exportation ne peut pas intégrer, ou la licence de la police interdit l’intégration) : {fonts}.',
+	'PDF/A compliant': 'Conforme à PDF/A',
+	'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.':
+		'Pour l’archivage à long terme (ISO 19005-2). Toutes les polices sont intégrées ; une page dont le texte n’est couvert par aucune police fournie est donc enregistrée sous forme d’image.',
+	'Saved as PDF/A-2u (ISO 19005-2).': 'Enregistré au format PDF/A-2u (ISO 19005-2).',
+	'Not saved as PDF/A: a side of {page} is longer than 200 inches or shorter than 3 points.':
+		'Non enregistré au format PDF/A : un côté de {page} dépasse 200 pouces ou mesure moins de 3 points.',
+	'PDF/A needs every font embedded, and no supplied font covers all of its text':
+		'PDF/A exige que toutes les polices soient intégrées, et aucune police fournie ne couvre tout son texte',
+	'its groups are nested deeper than PDF/A allows':
+		'ses groupes sont imbriqués plus profondément que PDF/A ne le permet',
+	'{page}: Text in {fonts} uses a supplied font instead, because PDF/A needs every font embedded.':
+		'{page} : le texte en {fonts} utilise à la place une police fournie, car PDF/A exige que toutes les polices soient intégrées.',
+	'PDF export requested, but the file is not PDF/A; see the report on the Export page.':
+		'Export PDF demandé, mais le fichier n’est pas conforme à PDF/A ; consultez le rapport sur la page Exporter.',
 	'PDF created: {count} page(s)': 'PDF créé : {count} page(s)',
 	'This device': 'Cet appareil',
 	Places: 'Emplacements',

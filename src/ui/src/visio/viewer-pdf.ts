@@ -1,11 +1,16 @@
 import type { VisioDocument } from 'ooxml-core/visio';
 import { loadOpenTypeReader, PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
-import { buildVectorPdf, PdfVectorPage, type PdfImageResource } from 'ooxml-core/pdf/write';
+import {
+	buildVectorPdf,
+	pdfAPageIssues,
+	PdfVectorPage,
+	type PdfImageResource,
+} from 'ooxml-core/pdf/write';
 import { prepareVisioCharts } from './chart-painter';
 import { exportPageSvg } from './export-svg';
-import { collectSvgImages, convertSvgPage } from 'ooxml-core/pdf/write';
+import { collectSvgImages, convertSvgPage, type SvgPageConversion } from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
-import { drawingFontFamily } from './font-stack';
+import { drawingFontFamily, primaryFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
 
 /** Which pages the PDF holds. Background pages are always drawn behind the pages that use them. */
@@ -21,6 +26,12 @@ export interface PdfExportOptions {
 	 * fonts do not match, stays real text. The host supplies the bytes; none are bundled.
 	 */
 	fonts?: readonly PdfFontFile[];
+	/**
+	 * Write PDF/A-2u (ISO 19005-2). Every font must be embedded then: text takes one of `fonts`
+	 * when its own typeface is not among them, and a page with text none of them covers becomes a
+	 * picture. A file that cannot conform is written without the claim (`PdfExportResult.pdfA`).
+	 */
+	pdfA?: boolean;
 }
 
 export interface PdfPageReport {
@@ -41,10 +52,18 @@ export interface PdfExportResult {
 	embeddedFonts: string[];
 	/** Supplied fonts that were not embedded (unknown or CID-keyed outlines, or the licence forbids it). */
 	refusedFonts: string[];
+	/** Set when PDF/A was asked for. */
+	pdfA?: {
+		/** Whether the file declares PDF/A-2u. */
+		conformant: boolean;
+		/** Pages whose size PDF/A does not allow (a side over 200 inches, or under 3 points). */
+		oversized: string[];
+	};
 }
 
 const MAX_PAGES = 2000;
 const MAX_IMAGES_PER_PAGE = 500;
+const MAX_NAMED_FONTS = 10;
 
 /** The foreground page indexes a PDF export covers. */
 export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions = {}): number[] {
@@ -58,13 +77,35 @@ export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions =
 	return foreground.slice(from - 1, to).slice(0, MAX_PAGES);
 }
 
+/** A page that would break PDF/A as a picture page, and a note about typefaces it replaced. */
+function archivedPage(
+	converted: SvgPageConversion,
+	families: readonly string[],
+): SvgPageConversion {
+	if (!converted.page) return converted;
+	const issues = pdfAPageIssues(converted.page);
+	const picture = (reason: string): SvgPageConversion => ({ fallback: [reason], degraded: [] });
+	if (issues.includes('fonts'))
+		return picture('PDF/A needs every font embedded, and no supplied font covers all of its text');
+	if (issues.includes('nesting')) return picture('its groups are nested deeper than PDF/A allows');
+	if (!families.length) return converted;
+	const names = families.slice(0, MAX_NAMED_FONTS).join(', ');
+	return {
+		...converted,
+		degraded: [
+			...converted.degraded,
+			`Text in ${names} uses a supplied font instead, because PDF/A needs every font embedded.`,
+		],
+	};
+}
+
 /**
  * Pages as a PDF: vector paths, real (selectable) text and embedded pictures. Text uses the
  * 14 standard fonts (not embedded) unless the host passes `fonts`, which are subset and embedded.
  * Gradients are PDF shadings, in outlines too; shadows, glows and blurred reflections are small
  * pictures, and soft edges and the fade of a reflection are soft masks. A page the vector path cannot represent (text no
  * supplied font covers, charts, region gradients) becomes a picture page. The report says which and why
- * (`PdfPageReport.degraded` and `fallback`).
+ * (`PdfPageReport.degraded` and `fallback`). With `pdfA`, a page that would break PDF/A is a picture too.
  */
 export async function exportDocumentPdfDetailed(
 	doc: Document,
@@ -75,10 +116,10 @@ export async function exportDocumentPdfDetailed(
 	if (!indexes.length) throw new Error('The drawing has no foreground pages to export.');
 	// Charts are drawn by the chart painter, which a drawing without one never loads.
 	await prepareVisioCharts(model)?.catch(() => undefined);
-	const fontSet = new PdfFontSet(
-		options.fonts,
-		options.fonts?.length ? { openType: await loadOpenTypeReader() } : {},
-	);
+	const fontSet = new PdfFontSet(options.fonts, {
+		embedAll: options.pdfA === true,
+		...(options.fonts?.length && { openType: await loadOpenTypeReader() }),
+	});
 	const pages: PdfVectorPage[] = [];
 	const reports: PdfPageReport[] = [];
 	for (const index of indexes) {
@@ -91,14 +132,21 @@ export async function exportDocumentPdfDetailed(
 			const decoded = await decodePdfImage(doc, href);
 			if (decoded) images.set(href, decoded);
 		}
-		const converted = convertSvgPage(
+		// Typefaces of the page that no supplied font is named for.
+		const missing = new Set<string>();
+		let converted = convertSvgPage(
 			parsed,
 			exported.width,
 			exported.height,
 			images,
 			fontSet,
-			drawingFontFamily,
+			(value) => {
+				const family = drawingFontFamily(value);
+				if (!fontSet.has(family)) missing.add(primaryFontFamily(family) || 'sans-serif');
+				return family;
+			},
 		);
+		if (options.pdfA) converted = archivedPage(converted, [...missing]);
 		if (converted.page) {
 			pages.push(converted.page);
 			reports.push({
@@ -137,7 +185,12 @@ export async function exportDocumentPdfDetailed(
 			degraded: [],
 		});
 	}
-	const bytes = buildVectorPdf(pages);
+	// What `archivedPage` cannot repair keeps the claim out of the file.
+	const oversized = options.pdfA
+		? reports.filter((_, i) => pdfAPageIssues(pages[i]!).length).map((report) => report.name)
+		: [];
+	const conformant = options.pdfA === true && !oversized.length;
+	const bytes = buildVectorPdf(pages, conformant ? { pdfA: true, pdfALevel: 'U' } : {});
 	const families = new Set((options.fonts ?? []).map((file) => file.family));
 	const embedded = new Set(
 		pages.flatMap((page) => [...page.embeddedFonts.values()].map((font) => font.family)),
@@ -149,6 +202,7 @@ export async function exportDocumentPdfDetailed(
 		refusedFonts: [...families].filter(
 			(family) => !fontSet.fonts.some((font) => font.family === family),
 		),
+		...(options.pdfA && { pdfA: { conformant, oversized } }),
 	};
 }
 

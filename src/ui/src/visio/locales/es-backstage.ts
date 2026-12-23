@@ -136,6 +136,20 @@ export const esBackstage: Readonly<Record<string, string>> = {
 	'Fonts embedded: {fonts}.': 'Fuentes incrustadas: {fonts}.',
 	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
 		'Fuentes no incrustadas (esta exportación no puede incrustar su formato, o la licencia de la fuente prohíbe incrustarlas): {fonts}.',
+	'PDF/A compliant': 'Compatible con PDF/A',
+	'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.':
+		'Para archivo a largo plazo (ISO 19005-2). Se incrustan todas las fuentes, así que una página cuyo texto no cubre ninguna fuente suministrada se guarda como imagen.',
+	'Saved as PDF/A-2u (ISO 19005-2).': 'Guardado como PDF/A-2u (ISO 19005-2).',
+	'Not saved as PDF/A: a side of {page} is longer than 200 inches or shorter than 3 points.':
+		'No guardado como PDF/A: un lado de {page} mide más de 200 pulgadas o menos de 3 puntos.',
+	'PDF/A needs every font embedded, and no supplied font covers all of its text':
+		'PDF/A exige incrustar todas las fuentes y ninguna fuente suministrada cubre todo su texto',
+	'its groups are nested deeper than PDF/A allows':
+		'sus grupos están anidados a más profundidad de la que permite PDF/A',
+	'{page}: Text in {fonts} uses a supplied font instead, because PDF/A needs every font embedded.':
+		'{page}: el texto en {fonts} usa en su lugar una fuente suministrada, porque PDF/A exige incrustar todas las fuentes.',
+	'PDF export requested, but the file is not PDF/A; see the report on the Export page.':
+		'Exportación a PDF solicitada, pero el archivo no es PDF/A; consulte el informe en la página Exportar.',
 	'PDF created: {count} page(s)': 'PDF creado: {count} página(s)',
 	'This device': 'Este dispositivo',
 	Places: 'Ubicaciones',

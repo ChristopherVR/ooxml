@@ -1,17 +1,21 @@
 import type { VisioDocument } from 'ooxml-core/visio';
 import type { PdfExportOptions, PdfExportResult } from './viewer-pdf';
 
-/** What the Export page asks of the PDF: Visio's Publish options "Page range". */
-export type PdfRangeChoice =
+/** What the Export page asks of the PDF: Visio's Publish options "Page range" and PDF/A. */
+export type PdfRangeChoice = { pdfA?: true } & (
 	| { scope: 'all' }
 	| { scope: 'current' }
-	| { scope: 'range'; from: number; to: number };
+	| { scope: 'range'; from: number; to: number }
+);
 
 type PdfRangeField = 'from' | 'to';
 type PdfChoiceResult = { choice: PdfRangeChoice } | { invalid: PdfRangeField };
 
 /** The result summary the Export page shows after a PDF is made. */
-export type PdfReportSummary = Pick<PdfExportResult, 'pages' | 'embeddedFonts' | 'refusedFonts'>;
+export type PdfReportSummary = Pick<
+	PdfExportResult,
+	'pages' | 'embeddedFonts' | 'refusedFonts' | 'pdfA'
+>;
 
 const el = <K extends keyof HTMLElementTagNameMap>(
 	doc: Document,
@@ -75,11 +79,24 @@ export function pdfOptionsPanel(doc: Document): HTMLElement {
 	error.id = 'pdf-range-error';
 	error.setAttribute('role', 'alert');
 	error.hidden = true;
+	const archive = el(doc, 'label', 'pdf-check');
+	const archiveBox = el(doc, 'input');
+	archiveBox.type = 'checkbox';
+	archiveBox.dataset.pdfArchive = '';
+	const archiveNote = el(
+		doc,
+		'p',
+		'pdf-note',
+		'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.',
+	);
+	archiveNote.id = 'pdf-archive-note';
+	archiveBox.setAttribute('aria-describedby', archiveNote.id);
+	archive.append(archiveBox, el(doc, 'span', '', 'PDF/A compliant'));
 	const report = el(doc, 'div', 'pdf-report');
 	report.dataset.pdfReport = '';
 	report.setAttribute('role', 'status');
 	report.hidden = true;
-	panel.append(title, scope, range, error, report);
+	panel.append(title, scope, range, error, archive, archiveNote, report);
 	return panel;
 }
 
@@ -109,13 +126,16 @@ export function showPdfRangeError(root: ParentNode, field?: PdfRangeField): void
 /** Read the exact foreground page range the user requested, or identify the first bad field. */
 export function readPdfChoice(root: ParentNode, pageCount: number): PdfChoiceResult {
 	const scope = root.querySelector<HTMLSelectElement>('[data-pdf-scope]')?.value;
-	if (scope === 'current') return { choice: { scope } };
-	if (scope !== 'range') return { choice: { scope: 'all' } };
+	const archive = root.querySelector<HTMLInputElement>('[data-pdf-archive]')?.checked
+		? { pdfA: true as const }
+		: {};
+	if (scope === 'current') return { choice: { scope, ...archive } };
+	if (scope !== 'range') return { choice: { scope: 'all', ...archive } };
 	const from = pdfRangeField(root, 'from')?.valueAsNumber ?? NaN;
 	if (!Number.isInteger(from) || from < 1 || from > pageCount) return { invalid: 'from' };
 	const to = pdfRangeField(root, 'to')?.valueAsNumber ?? NaN;
 	if (!Number.isInteger(to) || to < from || to > pageCount) return { invalid: 'to' };
-	return { choice: { scope, from, to } };
+	return { choice: { scope, from, to, ...archive } };
 }
 
 /** Update the range limit without replacing incomplete edits. */
@@ -129,14 +149,20 @@ export function syncPdfPanel(root: ParentNode, model: VisioDocument | null | und
 
 /** The PDF export options for a choice (the current page is `pageIndex`). */
 export function pdfOptionsFor(choice: PdfRangeChoice, pageIndex: number): PdfExportOptions {
-	if (choice.scope === 'current') return { scope: 'current', pageIndex };
-	if (choice.scope === 'range') return { from: choice.from, to: choice.to };
-	return {};
+	const archive = choice.pdfA ? { pdfA: true } : {};
+	if (choice.scope === 'current') return { scope: 'current', pageIndex, ...archive };
+	if (choice.scope === 'range') return { from: choice.from, to: choice.to, ...archive };
+	return archive;
 }
 
-/** Lines of the per-page report: how each page was drawn and what it lost. */
+/** Lines of the report: whether the file is PDF/A, how each page was drawn and what it lost. */
 export function pdfReportLines(summary: PdfReportSummary): string[] {
 	const lines: string[] = [];
+	if (summary.pdfA?.conformant) lines.push('Saved as PDF/A-2u (ISO 19005-2).');
+	for (const name of summary.pdfA?.oversized ?? [])
+		lines.push(
+			`Not saved as PDF/A: a side of ${name} is longer than 200 inches or shorter than 3 points.`,
+		);
 	for (const page of summary.pages) {
 		const how =
 			page.mode === 'vector'

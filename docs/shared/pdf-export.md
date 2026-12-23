@@ -95,6 +95,10 @@ writes the PDF/UA-1 identification schema (`pdfuaid:part` = 1) in XMP and sets
 `report.pdfUa.conformant` to `true`; otherwise it omits the claim and lists the issues in
 `report.pdfUa.issues`.
 
+The Visio viewer's File > Export > PDF has the same box. It never leaves a page in a standard font:
+a page whose text no supplied font covers becomes a picture, and a file with a page PDF/A does not
+allow (`pdfAPageIssues`: a side over 200 inches) is written without the PDF/A claim.
+
 #### Validating with veraPDF
 
 `scripts/checks/pdfa-validate.mjs` exports a corpus with `pdfA: true` and validates it with

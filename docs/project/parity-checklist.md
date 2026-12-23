@@ -2394,8 +2394,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       edges and a blurred, fading reflection are drawn (`pdf-svg-effects.test.ts`). CID-keyed CFF
       fonts, as many East Asian ones are, and fonts
       whose licence forbids embedding are refused and reported. Region gradients still require a
-      picture page. A gradient outline has one averaged opacity (reported). PDF/A and XPS remain
-      open.
+      picture page. A gradient outline has one averaged opacity (reported). In a PDF/A
+      export a page whose text no supplied font covers is a picture without selectable text, and the
+      file has not been run through a PDF/A validator. XPS remains open.
 
 - [ ] **P2** The ShapeSheet window changes quoted text, `RGB` colours, Shape Data values and labels,
       `EventDblClick` and actions made of `SETF` steps when nothing else reads the cell

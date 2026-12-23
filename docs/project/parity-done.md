@@ -4826,6 +4826,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       preserves per-stop transparency in linear and radial fills with PDF soft masks.
       See `src/ui/src/visio/render-fill-pattern.test.ts` and `src/ui/src/visio/viewer-pdf.test.ts`.
 
+- [x] **P2** Visio's PDF options have a PDF/A compliant box. The file declares PDF/A-2u through the
+      shared archive writer when every page allows it: text takes a supplied font, with a note for
+      each typeface that is replaced, a page no supplied font covers is a picture, and a page over
+      200 inches keeps the claim out of the file, with the reason in the report. Visio's documented
+      automation names ISO 19005-1, which forbids transparency; part 2 is written, as in Word and
+      PowerPoint. The
+      output has not been run through a PDF/A validator (`pdf-archive-pages.test.ts`,
+      `viewer-pdf-archive.test.ts`, `viewer-pdf-options.test.ts`).
+
 - [x] **P2** Page tabs drag to reorder, background pages only among themselves
       (`chrome/tab-drag.ts`, shared with Excel's sheet tabs; `e2e/visio/page-tab-drag.spec.ts`).
 

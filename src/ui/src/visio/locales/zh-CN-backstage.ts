@@ -128,6 +128,19 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'Fonts embedded: {fonts}.': '已嵌入字体：{fonts}。',
 	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
 		'未嵌入的字体（此导出无法嵌入其格式，或字体许可禁止嵌入）：{fonts}。',
+	'PDF/A compliant': '符合 PDF/A',
+	'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.':
+		'用于长期存档 (ISO 19005-2)。所有字体都会嵌入，因此如果提供的字体无法涵盖某页的文本，该页会另存为图片。',
+	'Saved as PDF/A-2u (ISO 19005-2).': '已保存为 PDF/A-2u (ISO 19005-2)。',
+	'Not saved as PDF/A: a side of {page} is longer than 200 inches or shorter than 3 points.':
+		'未保存为 PDF/A：{page} 的某一边超过 200 英寸或小于 3 磅。',
+	'PDF/A needs every font embedded, and no supplied font covers all of its text':
+		'PDF/A 要求嵌入所有字体，而提供的字体无法涵盖该页的全部文本',
+	'its groups are nested deeper than PDF/A allows': '其组合的嵌套深度超过 PDF/A 允许的范围',
+	'{page}: Text in {fonts} uses a supplied font instead, because PDF/A needs every font embedded.':
+		'{page}：由于 PDF/A 要求嵌入所有字体，{fonts} 文本改用了提供的字体。',
+	'PDF export requested, but the file is not PDF/A; see the report on the Export page.':
+		'已请求导出 PDF，但该文件不是 PDF/A；请查看“导出”页面上的报告。',
 	'PDF created: {count} page(s)': '已创建 PDF：{count} 页',
 	'This device': '此设备',
 	Places: '位置',

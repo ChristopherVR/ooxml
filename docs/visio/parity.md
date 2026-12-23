@@ -890,6 +890,17 @@ test saves and reopens the settings.
 - **Publish options.** File > Export > PDF has Pages (all, current page, page range over the
   foreground pages) and keeps the Export page open afterwards with the per-page report: vector or
   picture (and why), what each page lost, fonts embedded and fonts refused.
+- **PDF/A.** The **PDF/A compliant** box writes PDF/A-2u (ISO 19005-2) through the archive writer
+  Word and PowerPoint use: XMP metadata, an sRGB output intent and a file identifier. Every font
+  must be embedded then. Text whose typeface the host did not supply is written in one it did, and
+  the report names the typeface. A page with text no supplied font covers, or with groups nested
+  too deep, is a picture, so its text is not selectable; a host that supplies no fonts gets a picture
+  for every page with text. A page with a side over 200 inches (or
+  under 3 points) cannot be PDF/A: the file is then written without the claim, and the report says
+  so (`viewer-pdf-archive.test.ts`, `pdf-archive-pages.test.ts`). Visio's documented
+  automation names ISO 19005-1 (`UseISO19005_1`); that part forbids transparency, so part 2 is
+  written here. The Visio output has not been
+  run through a PDF/A validator.
 - **Gradients, shadows, glow.** Linear and radial gradients are PDF axial and radial shadings
   (stitched exponential functions, bounding-box units and `gradientTransform` honoured, painted
   with `sh` inside the fill's clip). A matching greyscale shading in a luminosity mask
@@ -916,7 +927,7 @@ test saves and reopens the settings.
   glyph-named CFF outlines is embedded whole as `/FontFile3` (PDF 1.6, CIDs are glyph ids;
   `cff.test.ts`); CID-keyed ones are refused. Checked with `pypdf` text extraction and a
   `pymupdf` render of an Arial subset (Latin, minus sign, Greek, Cyrillic). Nothing is bundled.
-  Still open: XPS and PDF/A.
+  Still open: XPS.
 - **Compressed streams, 2026-10-30.** Every stream the writer makes is Flate (`/FlateDecode`):
   the font file (`/Length1` stays the uncompressed size), ToUnicode, page content and raw
   pictures. Pictures that already carry a filter (Flate or JPEG) are written as they are. The

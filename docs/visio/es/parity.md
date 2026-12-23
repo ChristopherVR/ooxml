@@ -513,7 +513,7 @@ guarda y vuelve a abrir los ajustes.
   los componentes compuestos y descarta el hinting; las fuentes con contornos CFF o con licencias `fsType` restringidas o
   sin subconjuntos se rechazan y se informa de ello. Revisado con extracción de texto de `pypdf` y un
   renderizado de `pymupdf` de un subconjunto de Arial (latín, signo menos, griego, cirílico). No se incluye nada.
-  Sigue abierto: XPS, PDF/A, desenfoque del resplandor, bordes suaves y reflejos.
+  Sigue abierto: XPS, desenfoque del resplandor, bordes suaves y reflejos.
 - **Flujos comprimidos, 2026-10-30.** Cada flujo que crea el escritor es Flate (`/FlateDecode`):
   el archivo de fuente (`/Length1` sigue siendo el tamaño sin comprimir), ToUnicode, el contenido de página y las imágenes
   sin procesar. Las imágenes que ya llevan un filtro (Flate o JPEG) se escriben tal cual. La compresión

@@ -135,6 +135,20 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'Fonts embedded: {fonts}.': 'Eingebettete Schriftarten: {fonts}.',
 	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
 		'Nicht eingebettete Schriftarten (kein Format, das dieser Export einbetten kann, oder die Schriftlizenz verbietet das Einbetten): {fonts}.',
+	'PDF/A compliant': 'PDF/A-kompatibel',
+	'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.':
+		'Für die Langzeitarchivierung (ISO 19005-2). Alle Schriftarten werden eingebettet; eine Seite, deren Text keine bereitgestellte Schriftart abdeckt, wird daher als Bild gespeichert.',
+	'Saved as PDF/A-2u (ISO 19005-2).': 'Als PDF/A-2u gespeichert (ISO 19005-2).',
+	'Not saved as PDF/A: a side of {page} is longer than 200 inches or shorter than 3 points.':
+		'Nicht als PDF/A gespeichert: Eine Seitenlänge von {page} ist größer als 200 Zoll oder kleiner als 3 Punkt.',
+	'PDF/A needs every font embedded, and no supplied font covers all of its text':
+		'PDF/A verlangt eingebettete Schriftarten, und keine bereitgestellte Schriftart deckt den gesamten Text ab',
+	'its groups are nested deeper than PDF/A allows':
+		'ihre Gruppen sind tiefer verschachtelt, als PDF/A erlaubt',
+	'{page}: Text in {fonts} uses a supplied font instead, because PDF/A needs every font embedded.':
+		'{page}: Text in {fonts} verwendet stattdessen eine bereitgestellte Schriftart, weil PDF/A eingebettete Schriftarten verlangt.',
+	'PDF export requested, but the file is not PDF/A; see the report on the Export page.':
+		'PDF-Export angefordert, aber die Datei ist kein PDF/A; siehe den Bericht auf der Seite „Exportieren“.',
 	'PDF created: {count} page(s)': 'PDF erstellt: {count} Seite(n)',
 	'This device': 'Dieses Gerät',
 	Places: 'Orte',

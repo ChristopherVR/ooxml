@@ -134,6 +134,20 @@ export const jaBackstage: Readonly<Record<string, string>> = {
 	'Fonts embedded: {fonts}.': '埋め込んだフォント: {fonts}。',
 	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
 		'埋め込まなかったフォント (このエクスポートで埋め込める形式でないか、フォントのライセンスで埋め込みが禁止されています): {fonts}。',
+	'PDF/A compliant': 'PDF/A に準拠',
+	'For long-term archiving (ISO 19005-2). Every font is embedded, so a page whose text no supplied font covers is saved as a picture.':
+		'長期保存用 (ISO 19005-2) です。すべてのフォントを埋め込むため、提供されたフォントで表せないテキストを含むページは画像として保存されます。',
+	'Saved as PDF/A-2u (ISO 19005-2).': 'PDF/A-2u (ISO 19005-2) として保存しました。',
+	'Not saved as PDF/A: a side of {page} is longer than 200 inches or shorter than 3 points.':
+		'PDF/A として保存されていません: {page} の辺が 200 インチより長いか、3 ポイントより短くなっています。',
+	'PDF/A needs every font embedded, and no supplied font covers all of its text':
+		'PDF/A ではすべてのフォントの埋め込みが必要ですが、このページのテキスト全体を表せるフォントが提供されていないため',
+	'its groups are nested deeper than PDF/A allows':
+		'グループの入れ子が PDF/A で許可される深さを超えているため',
+	'{page}: Text in {fonts} uses a supplied font instead, because PDF/A needs every font embedded.':
+		'{page}: PDF/A ではすべてのフォントの埋め込みが必要なため、{fonts} のテキストには提供された別のフォントを使用しました。',
+	'PDF export requested, but the file is not PDF/A; see the report on the Export page.':
+		'PDF のエクスポートを要求しましたが、ファイルは PDF/A ではありません。[エクスポート] ページのレポートを参照してください。',
 	'PDF created: {count} page(s)': 'PDF を作成しました: {count} ページ',
 	'This device': 'このデバイス',
 	Places: '場所',

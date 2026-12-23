@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
+import { translateRibbonText } from './ribbon-locale';
 import { localizeWording } from './ribbon-localize';
 import {
 	pdfOptionsPanel,
@@ -57,6 +58,25 @@ it('translates the PDF options panel and the export report with the locale', () 
 		'Eingebettete Schriftarten: Arial.',
 	]);
 	panel.remove();
+});
+
+it('translates what the report says about PDF/A', () => {
+	const reason = 'PDF/A needs every font embedded, and no supplied font covers all of its text';
+	const texts = [
+		'Saved as PDF/A-2u (ISO 19005-2).',
+		'Not saved as PDF/A: a side of Plan 1 is longer than 200 inches or shorter than 3 points.',
+		`Plan 1: saved as a picture (${reason}).`,
+		'Plan 1: Text in Rare Sans uses a supplied font instead, because PDF/A needs every font embedded.',
+		'PDF export requested, but the file is not PDF/A; see the report on the Export page.',
+	];
+	for (const locale of ['de', 'es', 'fr', 'ja', 'ko', 'zh-CN'] as const)
+		for (const text of texts) {
+			const translated = translateRibbonText(locale, text);
+			expect(translated, `${locale}: ${text}`).not.toBe(text);
+			expect(translated).toContain('PDF/A');
+			expect(translated.includes('Plan 1')).toBe(text.includes('Plan 1'));
+			expect(translated).not.toMatch(/supplied font|see the report/);
+		}
 });
 
 it('translates the File backstage when the locale changes, and back to English', () => {

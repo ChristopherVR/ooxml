@@ -645,9 +645,11 @@ export class ViewerBackstage {
 			this.#say(
 				format === 'png'
 					? 'PNG export requested. Pages are pictures of the approximate rendering.'
-					: degraded?.length
-						? `PDF export requested. ${degraded.length} page(s) lost something; see the report on the Export page.`
-						: 'PDF export requested.',
+					: report?.pdfA?.conformant === false
+						? 'PDF export requested, but the file is not PDF/A; see the report on the Export page.'
+						: degraded?.length
+							? `PDF export requested. ${degraded.length} page(s) lost something; see the report on the Export page.`
+							: 'PDF export requested.',
 			);
 		} catch (error) {
 			this.#reportFileFailure(error);

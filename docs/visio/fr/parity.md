@@ -514,7 +514,7 @@ enregistre et rouvre les paramètres.
   les composants composites et supprime le hinting ; les polices à contours CFF ou dont la licence `fsType` est restreinte ou
   interdit le sous-ensemble sont refusées et signalées. Vérifié par extraction de texte `pypdf` et un
   rendu `pymupdf` d'un sous-ensemble d'Arial (latin, signe moins, grec, cyrillique). Rien n'est embarqué.
-  Reste à faire : XPS, PDF/A, flou de la lueur, bords adoucis et reflets.
+  Reste à faire : XPS, flou de la lueur, bords adoucis et reflets.
 - **Flux compressés, 2026-10-30.** Chaque flux que l'écrivain produit est en Flate (`/FlateDecode`) :
   le fichier de police (`/Length1` reste la taille non compressée), ToUnicode, le contenu de page et les
   images brutes. Les images qui portent déjà un filtre (Flate ou JPEG) sont écrites telles quelles. La

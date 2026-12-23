@@ -79,6 +79,39 @@ describe('PDF options panel', () => {
 		expect(pdfOptionsFor({ scope: 'range', from: 2, to: 3 }, 0)).toEqual({ from: 2, to: 3 });
 	});
 
+	it('asks for PDF/A only when its box is checked, with any page range', () => {
+		const host = panel();
+		const box = host.querySelector<HTMLInputElement>('[data-pdf-archive]')!;
+		expect(box.checked).toBe(false);
+		expect(box.closest('label')!.textContent).toBe('PDF/A compliant');
+		expect(host.querySelector(`#${box.getAttribute('aria-describedby')}`)!.textContent).toMatch(
+			/no supplied font covers/,
+		);
+		box.checked = true;
+		expect(readPdfChoice(host, 4)).toEqual({ choice: { scope: 'all', pdfA: true } });
+		choose(host, 'range', '2', '3');
+		const result = readPdfChoice(host, 4);
+		expect(result).toEqual({ choice: { scope: 'range', from: 2, to: 3, pdfA: true } });
+		expect(pdfOptionsFor({ scope: 'range', from: 2, to: 3, pdfA: true }, 0)).toEqual({
+			from: 2,
+			to: 3,
+			pdfA: true,
+		});
+	});
+
+	it('says whether the file is PDF/A, and which page keeps it from being one', () => {
+		const summary = { pages: [], embeddedFonts: [], refusedFonts: [] };
+		expect(pdfReportLines(summary)).toEqual([]);
+		expect(pdfReportLines({ ...summary, pdfA: { conformant: true, oversized: [] } })).toEqual([
+			'Saved as PDF/A-2u (ISO 19005-2).',
+		]);
+		expect(
+			pdfReportLines({ ...summary, pdfA: { conformant: false, oversized: ['Site plan'] } }),
+		).toEqual([
+			'Not saved as PDF/A: a side of Site plan is longer than 200 inches or shorter than 3 points.',
+		]);
+	});
+
 	it('lists what each page lost and which fonts were embedded', () => {
 		const summary = {
 			pages: [
