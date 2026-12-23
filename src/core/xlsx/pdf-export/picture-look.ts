@@ -57,14 +57,16 @@ function framePath(picture: ImageObject, box: { w: number; h: number }, offset =
 
 const bevelled = (type: string | undefined) => type !== undefined && type !== 'none';
 
+/** Whether a camera sees its object from anywhere but the front. */
+export const turnsCamera = (scene: ImageObject['scene3d']): boolean =>
+	!!scene &&
+	(!!(scene.cameraRotX || scene.cameraRotY || scene.cameraRotZ) ||
+		(scene.cameraPreset ?? 'orthographicFront') !== 'orthographicFront');
+
 /** Whether the picture has 3-D that shows; a face-on camera without a bevel does not. */
 function shows3d({ scene3d, shape3d }: ImageObject): boolean {
 	return (
-		(!!scene3d &&
-			(!!(scene3d.cameraRotX || scene3d.cameraRotY || scene3d.cameraRotZ) ||
-				(scene3d.cameraPreset ?? 'orthographicFront') !== 'orthographicFront')) ||
-		bevelled(shape3d?.bevelTopType) ||
-		bevelled(shape3d?.bevelBottomType)
+		turnsCamera(scene3d) || bevelled(shape3d?.bevelTopType) || bevelled(shape3d?.bevelBottomType)
 	);
 }
 

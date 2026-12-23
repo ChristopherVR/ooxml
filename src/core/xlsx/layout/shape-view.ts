@@ -384,7 +384,17 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 				return drawNode(c, cb, ctx);
 			})
 			.join('');
-		return `${open}${inner}</g>`;
+		// The camera of a group turns all of it as one flat face; a group has no depth of its own.
+		const camera =
+			node.scene3d &&
+			loadedXlsxShapePaintKit()?.shapeSolid(node, box, {
+				id: '',
+				scale: ctx.scale,
+				paths: [],
+				side: 'none',
+			})?.camera;
+		const face = `${open}${inner}</g>`;
+		return camera ? `<g transform="${camera}">${face}</g>` : face;
 	}
 	const id = `${ctx.prefix}g${ctx.counter.n++}`;
 	const stroke = shapeStroke(node, ctx.scale, ctx.theme, ctx.calcPrint);

@@ -596,7 +596,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** That 3-D is an approximation: a perspective camera is one affine fit without
       convergence, sides are one flat shade without the light rig, contours and back bevels are not
-      drawn, a camera on a whole group is not applied, and PDF export draws no bevel (it says so in
+      drawn, a camera on a whole group turns it as one flat face (the depth of its shapes does not
+      follow it, and its selection frame stays upright), and PDF export draws no bevel (it says so in
       its notes). None of it has been compared with Excel's own rendering of these shapes.
 
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and

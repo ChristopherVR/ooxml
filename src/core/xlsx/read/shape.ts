@@ -132,6 +132,8 @@ export function readShapeNode(
 	if (transform?.flipVertical) node.flipV = true;
 	if ('adjustments' in geometry && geometry.adjustments) node.adjustments = geometry.adjustments;
 	if ('paths' in geometry && geometry.paths) node.paths = geometry.paths;
+	const scene3d = first(spPr, 'scene3d', NS.a);
+	if (scene3d) node.scene3d = readScene3DValues(scene3d, DOM_3D_READER);
 	if (!isGroup) {
 		const fill = parseDrawingFill(spPr);
 		if (fill) node.fill = fill;
@@ -144,8 +146,6 @@ export function readShapeNode(
 		if (effects?.effects.length) node.effects = effects.effects;
 		if (first(spPr, 'effectDag', NS.a)) node.effectDag = true;
 		if (node.effectDag || first(spPr, 'effectLst', NS.a)) node.hasExplicitEffects = true;
-		const scene3d = first(spPr, 'scene3d', NS.a);
-		if (scene3d) node.scene3d = readScene3DValues(scene3d, DOM_3D_READER);
 		const shape3d = first(spPr, 'sp3d', NS.a);
 		if (shape3d) {
 			const { sourceXml: _xml, ...view } = parseDrawingTextShape3D(shape3d);
