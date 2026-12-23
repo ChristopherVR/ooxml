@@ -2111,13 +2111,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       still say `[Equation]`. In a shared session an equation a co-author sent is saved without what is
       not part of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
 
-- [ ] **P1** An element copied in one PowerPoint file and pasted after another file was opened in the
-      same viewer keeps the relationship ids of the first file, in all five bindings. A picture,
-      chart, diagram, object, clip or table cell picture that was read from that file is then saved
-      as whatever part has its id or name in the new file, or stops the save ("missing
-      relationship", `element-part-binding.ts`). A cell picture chosen in the editor is written from
-      its own data, and slides pasted from another file bring their parts. Found by reading the
-      code, not yet reproduced.
+- [ ] **P3** What a PowerPoint element pasted from another file still leaves behind, in all five
+      bindings. It now brings its pictures, charts with their workbook, diagrams, objects, clips,
+      models and cell pictures, and the notice names what was left out (built 2026-12-23, tests not
+      run; `src/core/pptx/core/carried/`). Still open: a slide link or zoom to a slide of the other
+      file, a clip over 100 MiB, the custom table styles and the theme of the other file, and the
+      click sound, which plays after the next open. Between two windows this needs a browser with
+      web custom clipboard formats (Chromium) and its permission to read the clipboard, carries
+      parts up to 16 MiB and no online video links; elsewhere the text or the picture is pasted.
+      The Paste button of the ribbon reads only the viewer's own clipboard. Slides copied inside
+      the slide sorter are forgotten when another file is opened.
 
 - [ ] **P3** A table duplicated or copied after a save and an undo, before the next save, starts from
       the markup of the undone edit, so the copy can keep what the model does not say (a cell
