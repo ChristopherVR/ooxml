@@ -1756,8 +1756,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       its thumb and a colour box is crossed out where the selection disagrees
       (`render/inspector/mixed-control.ts`), and the Font family and size boxes of the Home tab are
       empty where the selected text or cells have several (`render/live-font-state.ts`; built
-      2026-12-23, tests not run). Open: gradient stops and the hand-made highlight and outline
-      number boxes show the primary's value; the Home tab's commands format the primary element of
+      2026-12-23, tests not run). Open: gradient stops and the boxes a binding draws by itself
+      (highlight, outline width, text size and underline style of the Text section, 3-D depth and
+      bevels) show the primary's value; the Home tab's commands format the primary element of
       a selection only, so its boxes stand for that one; a picture fill, a bevel and
       the size of a group, table, SmartArt or connector have no Apply to all; position is empty but
       not listed (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
@@ -2088,10 +2089,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
       (`runtime/paragraph-equation.ts`), and the rich notes editors (the notes pane and the Notes
-      Page) draw it as maths (`notes/notes-equation.ts`; built 2026-12-23, tests not run). Open: it
+      Page) draw it as maths (`notes/notes-equation.ts`; built 2026-12-23, tests not run) and take
+      one copied from other notes; maths of a web page is pasted as its text. Open: it
       cannot be changed there, and the plain text field, the presenter's notes and printed notes
       still say `[Equation]`. In a shared session an equation a co-author sent is saved without what is
       not part of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
+
+- [ ] **P1** An element copied in one PowerPoint file and pasted after another file was opened in the
+      same viewer keeps the relationship ids of the first file, in all five bindings. A picture,
+      chart, diagram, object, clip or table cell picture that was read from that file is then saved
+      as whatever part has its id or name in the new file, or stops the save ("missing
+      relationship", `element-part-binding.ts`). A cell picture chosen in the editor is written from
+      its own data, and slides pasted from another file bring their parts. Found by reading the
+      code, not yet reproduced.
+
+- [ ] **P3** A table duplicated or copied after a save and an undo, before the next save, starts from
+      the markup of the undone edit, so the copy can keep what the model does not say (a cell
+      picture's crop, a fill that was undone). The table itself gets its own markup back
+      (`table-save-source.ts`). Found by reading the code, not yet reproduced.
 
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
       gives the pasted notes that deck's notes master, since a presentation has one
