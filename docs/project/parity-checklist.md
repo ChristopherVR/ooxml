@@ -2085,32 +2085,45 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       engine loses, covers, cuts off or shrinks an item of a plain or a two-level list in them
       (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures every layout and fails when
       the list is out of date). They can still be picked in SmartArt Design > Layouts, where they
-      draw with those faults: Accent Process, Accented Picture, Alternating Picture Circles, Arrow
-      Ribbon, Ascending Picture Accent Process, Balance, Basic Radial, Captioned Pictures, Chevron
-      List, Circle Accent Timeline, Circle Process, Circle Relationship, Circular Picture Callout,
-      Continuous Arrow Process, Converging Arrows, Converging Radial, Counterbalance Arrows, Cycle
-      Matrix, Descending Block List, Descending Process, Detailed Process, Diverging Arrows,
-      Diverging Radial, Funnel, Gear, Grouped List, Hexagon Radial, Horizontal Action List,
-      Horizontal Labeled Hierarchy, Horizontal Multi-Level Hierarchy, Icon Circle Label List,
-      Increasing Arrows Process, Lined List, Meet The Team, Meet The Team Oval, Name and Title
-      Organization Chart, Nested Target, Numbered Linear Arrow Process, Opposing Arrows, Opposing
-      Ideas, Phased Process, Picture Accent Blocks, Picture Accent List, Picture Frame, Picture
-      Grid, Picture Lineup, Picture Organization Chart, Pie Process, Plus and Minus, Radial Cluster,
-      Radial Cycle, Radial List, Radial Picture List, Radial Venn, Reverse List, Segmented Process,
-      Snapshot Picture List, Spiral Picture, Stacked List, Stacked Venn, Tabbed Arc, Table List,
-      Target List, Theme Picture Alternating Accent, Theme Picture Grid, Titled Matrix, Vertical
-      Action List, Vertical Box List, Vertical Bracket List, Vertical Chevron List, Vertical Circle
-      List. The picker's tiles show a drawing of the category, not of the layout. A text box much
-      smaller than 640 by 360 pixels, or a longer list, can still give very small words.
+      draw with those faults. The engine changes named below are built 2026-12-23, tests not run;
+      only that test takes a layout off the list, and `engine-first-allowlist.ts` is to be measured
+      again afterwards. By the rule that failed: - Capped by the definition itself, so Office leaves items out too (21; they stay excluded):
+      Arrow Ribbon, Balance, Basic Radial, Circle Relationship, Converging Radial,
+      Counterbalance Arrows, Diverging Radial, Gear, Hexagon Radial, Nested Target, Opposing
+      Arrows, Opposing Ideas, Phased Process, Plus and Minus, Radial Cluster, Radial Cycle,
+      Radial Picture List, Radial Venn, Reverse List, Table List, Titled Matrix. - Words too small in Office's own drawing as well: Alternating Picture Circles, Meet The
+      Team, Meet The Team Oval, Picture Frame, Picture Grid, Snapshot Picture List, Spiral
+      Picture, Theme Picture Alternating Accent, Theme Picture Grid. - Turned words, style-label fills, runs and compositions larger than the frame, shrinking by
+      rule, lengths from a fixed font (built 2026-12-23, tests not run), expected to pass: Accent
+      Process, Accented Picture, Chevron List, Circle Accent Timeline, Circular Picture Callout,
+      Continuous Arrow Process, Descending Block List, Descending Process, Detailed Process,
+      Funnel, Grouped List, Horizontal Action List, Horizontal Multi-Level Hierarchy, Lined List,
+      Numbered Linear Arrow Process, Picture Accent Blocks, Picture Accent List, Picture Lineup,
+      Pie Process, Stacked List, Target List, Vertical Chevron List. Converging Arrows, Diverging
+      Arrows and Tabbed Arc are turned too, but Office's turned boxes reach past the frame, which
+      the measuring test counts as a fault. - Still open in the engine: Ascending Picture Accent Process, Captioned Pictures, Circle
+      Process, Cycle Matrix, Horizontal Labeled Hierarchy, Icon Circle Label List, Increasing
+      Arrows Process, Name and Title Organization Chart, Picture Organization Chart, Radial List,
+      Segmented Process, Stacked Venn, Vertical Action List, Vertical Box List, Vertical Bracket
+      List, Vertical Circle List.
+      Vertical Chevron List's literal spacer shrinks with its items in Office while Basic Chevron
+      Process's does not; the engine tells them apart by the rule on the items' length, a reading
+      of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer
+      list, can still give very small words. A turned label in a 3D SmartArt style is drawn upright.
 
-- [ ] **P2** The boxes of the Upward Arrow SmartArt layout are drawn filled; Office leaves them
-      unfilled. `src/core/diagram`.
+- [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's, are drawn by
+      their style label (`src/core/diagram/engine/label-paint.ts`, built 2026-12-23, tests not run).
+      Left: the older family interpreter, which draws the layouts outside
+      `engine-first-allowlist.ts`, still fills them, and the tints are the default colour
+      definition's, not those of a file with its own.
 
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
       superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
       their links (the picker says when links go), fonts and sizes, nor the text box's own fill and
       outline. A text box with an equation or more than 300 paragraphs is refused.
-      PowerPoint's short gallery in front of the full picker is not offered. The diagram keeps
+      (A link needs a relationship of its own in both diagram parts; whether PowerPoint keeps fonts,
+      sizes, fill and outline needs measuring.) PowerPoint's short gallery in front of the full
+      picker is not offered: which layouts it holds needs measuring. The diagram keeps
       the text box's name, alternative text, click action, content placeholder and animations (a
       build by paragraph becomes one effect). Text inside a group is not converted, and a threaded
       comment anchored to the text box stays on the slide with its anchor still naming a shape.
