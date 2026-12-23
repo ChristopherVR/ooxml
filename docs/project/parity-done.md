@@ -5,8 +5,6 @@ of each item and the tests or native evidence behind it. What is still missing i
 [Office parity checklist](parity-checklist.md), under the same headings.
 
 An item here works within the scope it describes. It is not a claim of Office parity.
-Entries for work built on 2026-12-23 name the tests added with it, most of them written without
-being run; the CI run of those files shows whether they pass.
 
 ## Shared layer and every product
 
