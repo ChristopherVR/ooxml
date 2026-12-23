@@ -930,7 +930,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changed and removed while a comment is edited (built 2026-12-23, tests not run). All of
       an edited text is saved, also when a co-author's record lacks the place of its paragraphs. A
       comment with fields, tracked changes or content controls shows the same way but stays read
-      only, and one with a text box shows its plain text. Still open: pictures inside a drawn shape or
+      only, and one with a text box shows its plain text. Still open: a new link does
+      not get Word's Hyperlink character style nor a removed one lose it, pictures inside a drawn shape or
       group, SmartArt saved without a drawing (named unless the SmartArt tools are loaded), pictures and tables in the PDF
       balloons, authoring them, undoing a format or link button in the edit box with Ctrl+Z (press it again), and formatting
       while a new comment or reply is written (it can be edited afterwards).

@@ -36,6 +36,7 @@ export function checkedComments(value: unknown): Comment[] {
 		if (runs) checked.displayRuns = runs;
 		else delete checked.displayRuns;
 	}
+	if (checked.linksEdited !== true) delete checked.linksEdited;
 	return [checked as unknown as Comment];
 }
 

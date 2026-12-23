@@ -253,6 +253,7 @@ it('takes from a co-author only formats that a comment has', () => {
 		id: '1',
 		author: 'M',
 		text: 'abc',
+		linksEdited: 'yes',
 		displayRuns: [
 			{
 				text: 'a',
@@ -272,6 +273,7 @@ it('takes from a co-author only formats that a comment has', () => {
 		{ text: 'b' },
 		{ text: 'c' },
 	]);
+	expect(comment).not.toHaveProperty('linksEdited');
 });
 
 it('saves all the text of a comment whose paragraphs a co-author joined', async () => {
