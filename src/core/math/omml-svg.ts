@@ -4,6 +4,7 @@ import { layoutEquation } from './omml-box-layout';
 import { escapeXml } from './omml-mathml-helpers';
 import { parseOmml } from './omml-dom';
 import type { OmmlNode } from './omml-node';
+import type { MathTextFont } from './omml-text-font';
 import { EQUATION_PLACEHOLDER, fillPlaceholders } from './equation-placeholder';
 
 const FONT_FAMILY = "'Cambria Math','STIX Two Math','Latin Modern Math','Times New Roman',serif";
@@ -17,6 +18,8 @@ export interface EquationDrawing {
 	descentPx: number;
 }
 
+const escapeAttribute = (value: string): string => escapeXml(value).replace(/"/g, '&quot;');
+
 function primMarkup(prim: Prim): string {
 	switch (prim.kind) {
 		case 'text': {
@@ -24,6 +27,7 @@ function primMarkup(prim: Prim): string {
 				`font-size="${round(prim.size)}"`,
 				prim.italic ? 'font-style="italic"' : '',
 				prim.bold ? 'font-weight="bold"' : '',
+				prim.family ? `font-family="${escapeAttribute(prim.family)}"` : '',
 				Array.from(prim.text).length > 1
 					? `textLength="${round(prim.fit)}" lengthAdjust="spacing"`
 					: '',
@@ -47,12 +51,12 @@ export function drawOmmlTree(
 	root: OmmlNode,
 	sizePx: number,
 	label = '',
-	options: { display?: boolean } = {},
+	options: { display?: boolean; text?: MathTextFont } = {},
 ): EquationDrawing | undefined {
 	const { box, widthPx, heightPx, descentPx } = layoutEquation(root, sizePx, options);
 	if (!box.prims.length) return undefined;
 	const body = box.prims.map(primMarkup).join('');
-	const aria = label ? ` aria-label="${escapeXml(label).replace(/"/g, '&quot;')}"` : '';
+	const aria = label ? ` aria-label="${escapeAttribute(label)}"` : '';
 	const svg =
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}" role="img"${aria}>` +
 		`<g font-family="${FONT_FAMILY}" fill="currentColor" transform="translate(0 ${round(box.ascent)})">${body}</g></svg>`;
@@ -61,13 +65,14 @@ export function drawOmmlTree(
 
 /**
  * Draws OMML markup (`m:oMath` or `m:oMathPara`); undefined when it cannot be read or is empty.
- * With `placeholders`, empty arguments (and an empty equation) show the box an editor shows.
+ * With `placeholders`, empty arguments (and an empty equation) show the box an editor shows; `text`
+ * gives the fonts of normal text, which is otherwise drawn in the math font too.
  */
 export function drawEquation(
 	omml: string,
 	sizePx: number,
 	label = '',
-	options: { display?: boolean; placeholders?: boolean } = {},
+	options: { display?: boolean; placeholders?: boolean; text?: MathTextFont } = {},
 ): EquationDrawing | undefined {
 	try {
 		const tree = parseOmml(omml);

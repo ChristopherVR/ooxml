@@ -1754,6 +1754,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Match Word's spacing after standalone equation punctuation, including across math
       runs. The native Word PDF for `tdf170171` matches line by line.
 
+- [x] **P2** Print Layout and the PDF export draw normal text (`m:nor`) in an equation in the font of
+      its own run, by theme reference or name and by kind of character, or else in the font of the
+      paragraph, as `tdf170171` needs for its plus sign. The mathematics around it stays in the math
+      font (`docx/layout/equation-text-font.test.ts`). The widths come from the page measurer; the
+      result was not compared with Word again.
+
 - [x] **P2** Centre flat area-chart labels between the top and bottom of their filled segment
       and use the authored fill opacity. The native PDF comparison for `tdf130031`
       shows its value labels inside the filled area.

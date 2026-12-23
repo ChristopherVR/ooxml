@@ -120,6 +120,27 @@ function hintedSegments(
 	return pieces;
 }
 
+/** The font of each script slot of a run whose ASCII font is `latin`. */
+export function scriptFonts(
+	latin: string,
+	formatting: RunFormatting,
+	theme: ThemeCatalog | undefined,
+) {
+	return {
+		latin,
+		eastAsia:
+			formatting.fontFamilyEastAsia ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
+			latin,
+		complexScript:
+			formatting.fontFamilyComplexScript ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
+			latin,
+		symbol: latin,
+		hAnsi: hAnsiFont(latin, formatting, theme),
+	};
+}
+
 /** Split only literal source text; generated fields and objects keep their source mapping. */
 export function scriptLayoutRuns(
 	run: LayoutRun,
@@ -136,19 +157,7 @@ export function scriptLayoutRuns(
 	)
 		return [run];
 	const latin = run.fontFamily || DEFAULT_FONT_FAMILY;
-	const fonts = {
-		latin,
-		eastAsia:
-			formatting.fontFamilyEastAsia ||
-			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
-			latin,
-		complexScript:
-			formatting.fontFamilyComplexScript ||
-			resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
-			latin,
-		symbol: latin,
-		hAnsi: hAnsiFont(latin, formatting, theme),
-	};
+	const fonts = scriptFonts(latin, formatting, theme);
 	const complexSize = formatting.fontSizeComplexScript ?? run.fontSizePt;
 	// A right-to-left run takes its complex script font, whatever the hint (a `w:cs` run returned
 	// above).

@@ -6,7 +6,7 @@ import { applyLineGrid } from './line-grid';
 import { applyDocumentGrid } from './document-grid';
 import { wrapsText } from './wrap';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from '../default-styles';
-import { scriptLayoutRuns } from './script-fonts';
+import { scriptFonts, scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
 	ContentControl,
@@ -41,7 +41,7 @@ import { resolveStyleListIndents } from '../paragraph-styles';
 import { listTabClears } from '../list-tab-clears';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
-import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
+import { DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
 import { chartPaint } from './chart-paint-overlay';
 import { inkPaint } from './ink-paint';
 import { smartArtPaint } from './smartart-paint';
@@ -554,6 +554,12 @@ export function adaptDocumentModel(
 					ptToPx(size ?? DEFAULT_FONT_SIZE_PT),
 					Boolean(run.equation.display),
 					ink,
+					{
+						...scriptFonts(family || DEFAULT_FONT_FAMILY, formatting, theme),
+						theme,
+						fallbacks: model.fontFallbacks,
+						measurer: textMeasurer,
+					},
 				)
 			: undefined;
 		if (run.equation && !equation) reportOnce(EQUATION_NOTE);

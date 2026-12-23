@@ -5,6 +5,7 @@
  * draw it as SVG; they never depend on the DOM, so layout and tests are deterministic.
  */
 import type { OmmlNode } from './omml-node';
+import type { MathTextFont } from './omml-text-font';
 
 export type Prim =
 	| {
@@ -15,6 +16,8 @@ export type Prim =
 			size: number;
 			italic: boolean;
 			bold: boolean;
+			/** The CSS font list of normal text; the math font when absent. */
+			family?: string;
 			/** Width the run is fitted to, so glyph spacing follows the estimate. */
 			fit: number;
 			/** Vertical stretch for large delimiters. */
@@ -43,6 +46,8 @@ export interface MathStyle {
 	plain?: boolean;
 	bold?: boolean;
 	italic?: boolean;
+	/** Where normal text (`m:nor`) takes its font from; the math font when absent. */
+	text?: MathTextFont;
 }
 
 export const AXIS = 0.25;

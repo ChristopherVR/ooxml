@@ -15,6 +15,7 @@ import { layoutStructure } from './omml-box-structures';
 import { child, ensureArray, readText, val } from './omml-mathml-helpers';
 import type { OmmlNode } from './omml-node';
 import { stripXmlOrderSuffix } from './omml-node';
+import { runTextFace, type MathTextFont } from './omml-text-font';
 
 /** Whether a sign after `ch` is a prefix sign: it follows an operator, a relation or an opening bracket. */
 const isUnaryContext = (ch: string): boolean =>
@@ -42,6 +43,7 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean, following
 	const slanted = own('w:i');
 	const plain = style.plain || nor || sty === 'p' || sty === 'b';
 	const bold = Boolean(style.bold) || sty === 'b' || sty === 'bi' || own('w:b');
+	const faceOf = nor ? runTextFace(style, wordPr) : undefined;
 	const boxes: Box[] = [];
 	let previous = atStart ? '(' : 'x';
 	const glyphs = Array.from(text);
@@ -54,7 +56,9 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean, following
 		const unary = index === 0 ? atStart : isUnaryContext(previous);
 		const spaced = style.level > 0 ? 0 : isRelation(ch) ? 0.28 : isBinary(ch) && !unary ? 0.22 : 0;
 		previous = ch;
-		const width = glyphEm(ch, bold) * style.size;
+		const face = faceOf?.(ch);
+		const width =
+			face?.widthOf?.(ch, { sizePx: style.size, bold, italic }) ?? glyphEm(ch, bold) * style.size;
 		const pad = spaced * style.size;
 		// Word leaves one sixth of an em after math punctuation, including across runs.
 		// A colon before white space and a comma in a number use the authored spacing.
@@ -76,6 +80,7 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean, following
 				size: style.size,
 				italic,
 				bold,
+				...(face && { family: face.css }),
 				fit: width,
 			});
 		boxes.push(box);
@@ -93,6 +98,7 @@ function mergeText(box: Box): Box {
 			last?.kind === 'text' &&
 			last.italic === prim.italic &&
 			last.bold === prim.bold &&
+			last.family === prim.family &&
 			last.size === prim.size &&
 			last.y === prim.y &&
 			Math.abs(last.x + last.fit - prim.x) < 0.01
@@ -154,9 +160,14 @@ export interface EquationMetrics {
 export function layoutEquation(
 	root: OmmlNode,
 	sizePx: number,
-	options: { display?: boolean } = {},
+	options: { display?: boolean; text?: MathTextFont } = {},
 ): EquationMetrics {
-	const box = layoutChildren(root, { level: 0, size: sizePx, display: Boolean(options.display) });
+	const box = layoutChildren(root, {
+		level: 0,
+		size: sizePx,
+		display: Boolean(options.display),
+		...(options.text && { text: options.text }),
+	});
 	// The line a math zone occupies is never shorter than Cambria Math's: Word reserves about 1.14 em
 	// for a lone run (ascent 0.9, descent 0.24), and scripts that stay inside it add nothing.
 	const pad = 1;

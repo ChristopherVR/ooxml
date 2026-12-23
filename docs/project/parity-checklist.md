@@ -684,7 +684,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match the remaining VML path coordinate precision, wide-stroke bounds, and the
       vertical alignment tie in the A4 freeform probe.
 
-- [ ] **P2** Honour per-run fonts within standalone equations (`tdf170171`).
+- [ ] **P2** Fonts within equations: the editing view still draws normal text (`m:nor`) in the math
+      font (Print Layout and the PDF export use its own font, `docx/layout/equation-text-font.ts`),
+      and a font named on a mathematical run is not used, since what Word does with one is not
+      measured (`math/omml-mathml-converters.ts`).
 
 - [ ] **P2** Match Word's page flow on the corrected A4 paper size in the fractional page
       settings fixtures. Three of the five still differ in page count.

@@ -4,6 +4,7 @@ export { convertLatexToOmml } from './latex-to-omml';
 export { latexToOmmlXml } from './latex-to-omml-xml';
 export { OMML_NAMESPACE, ommlToXml } from './omml-to-xml';
 export { drawEquation, drawOmmlTree, type EquationDrawing } from './omml-svg';
+export type { MathTextFace, MathTextFont } from './omml-text-font';
 export { convertOmmlToLatex } from './omml-to-latex';
 export { convertOmmlToMathMl, ommlToMathml } from './omml-to-mathml';
 export { getOmmlMathColor, getOmmlMathFontSize } from './omml-color';
