@@ -18,6 +18,7 @@ export function rewriteConditionalRule(
 	if (rule.type === 'colorScale' || rule.type === 'iconSet')
 		for (const threshold of rule.thresholds)
 			if (threshold.type === 'formula' && threshold.value) threshold.value = safe(threshold.value);
+	if (rule.type === 'iconSet' && rule.formula !== undefined) rule.formula = safe(rule.formula);
 	if (rule.type === 'dataBar')
 		for (const threshold of [rule.min, rule.max])
 			if (threshold.type === 'formula' && threshold.value) threshold.value = safe(threshold.value);

@@ -30,8 +30,9 @@ function ruleUsesFilterXml(rule: ConditionalRule): boolean {
 			return usesFilterXml(rule.formula);
 		case 'cellIs':
 			return rule.formulas.some(usesFilterXml);
-		case 'colorScale':
 		case 'iconSet':
+			return usesFilterXml(rule.formula) || rule.thresholds.some(thresholdUsesFilterXml);
+		case 'colorScale':
 			return rule.thresholds.some(thresholdUsesFilterXml);
 		case 'dataBar':
 			return thresholdUsesFilterXml(rule.min) || thresholdUsesFilterXml(rule.max);

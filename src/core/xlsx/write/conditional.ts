@@ -1,7 +1,7 @@
 import { NS } from '../../xml/index';
 import { boundingStart, formatAddress, formatRange } from '../address';
 import { dataBarBaseLengths } from '../conditional-extensions';
-import { isX14IconSet } from '../conditional-icons';
+import { isX14IconRule } from '../conditional-icons';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule } from '../model';
 import { writeFormulaText } from '../read/formula-text';
 import { timePeriodFormula } from '../time-period';
@@ -94,7 +94,7 @@ function ruleXml(rule: ConditionalRule, styles: StyleWriter, anchor: string): st
 		}
 		case 'iconSet':
 			// Written with the sheet's extensions (`conditionalExtensionsXml`).
-			if (isX14IconSet(rule.iconSet)) return '';
+			if (isX14IconRule(rule)) return '';
 			return el(
 				'cfRule',
 				{ ...base, ...stop },

@@ -38,6 +38,7 @@ textarea.xve-input { resize: vertical; }
 .xve-fieldset legend { padding: 0 4px; font-weight: 600; }
 .xve-row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
 .xve-row > * { flex: 1 1 160px; }
+.xve-row > .xve-cf-icon-sample { flex: 0 0 16px; height: 16px; align-self: center; }
 .xve-font-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 2fr); }
 .xve-font-row > .xve-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .xve-font-row .xve-input, .xve-font-row select { width: 100%; box-sizing: border-box; }

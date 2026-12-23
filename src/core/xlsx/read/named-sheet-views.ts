@@ -2,6 +2,7 @@
 // each view's name and GUID with the filters and sorts it applies.
 import { elements, NS, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
+import { shownConditionalFormats } from '../conditional-extensions';
 import { isX14IconSet, showsIconSet } from '../conditional-icons';
 import { hasFilterCriteria } from '../filter-menu';
 import { readFilterColumn, x14IconFilter } from './filter-columns';
@@ -262,7 +263,8 @@ function filtersOf(
 			const criterion = readFilterColumn(filter);
 			// Without a rule that shows the icons, the filter would hide every row or none.
 			const set = criterion.icon?.iconSet;
-			if (set && isX14IconSet(set) && sheet && !showsIconSet(sheet, set)) return;
+			if (set && isX14IconSet(set) && sheet && !showsIconSet(shownConditionalFormats(sheet), set))
+				return;
 			if (!!dxf !== !!criterion.color) return;
 			if (dxf && criterion.color) criterion.color.style = parseDxf(dxf, new Map(), palette);
 			const [criteria] = elements(filter);

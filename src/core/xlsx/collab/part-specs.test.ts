@@ -7,8 +7,33 @@ import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { createWorkbook } from '../workbook';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
-import { linkSpec } from './part-specs';
+import { conditionalSpec, linkSpec } from './part-specs';
 import { sharedWorkbook } from './schema';
+
+describe('conditionalSpec.decode', () => {
+	const format = (rule: Record<string, unknown>) => ({
+		ranges: [{ start: { row: 0, col: 0 }, end: { row: 2, col: 0 } }],
+		rules: [
+			{ type: 'iconSet', iconSet: '3Arrows', thresholds: [{}, {}, {}], priority: 1, ...rule },
+		],
+	});
+	const icon = { set: '3Flags', index: 2 };
+
+	it('takes icons that exist, one per threshold, and refuses others', () => {
+		const good = format({ icons: [icon, null, icon], formula: 'A1>0' });
+		expect(conditionalSpec.decode(good)?.rules[0]).toMatchObject({ icons: [icon, null, icon] });
+		for (const bad of [
+			{ icons: [icon] },
+			{ icons: 'x' },
+			{ icons: [icon, undefined, icon] },
+			{ icons: [icon, { set: '3Flags', index: 3 }, icon] },
+			{ icons: [icon, { set: '<svg>', index: 0 }, icon] },
+			{ formula: 'A'.repeat(8193) },
+			{ formula: 1 },
+		])
+			expect(conditionalSpec.decode(format(bad))).toBeUndefined();
+	});
+});
 
 describe('linkSpec.decode', () => {
 	it('keeps the link fields a document holds', () => {

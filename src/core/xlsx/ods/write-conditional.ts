@@ -1,6 +1,6 @@
 import { boundingStart, formatAddress, type CellAddress } from '../address';
 import { dataBarLengths } from '../conditional-extensions';
-import { ICON_SETS } from '../conditional-icons';
+import { ICON_SETS, isX14IconRule } from '../conditional-icons';
 import type { CfvoThreshold, ConditionalRule, Worksheet } from '../model';
 import { TYPES } from './conditional';
 import { dates, writeValue } from './conditional-values';
@@ -62,7 +62,7 @@ function ruleXml(
 	if (rule.type === 'colorScale') return `<calcext:color-scale>${children}</calcext:color-scale>`;
 	const show = rule.showValue === false ? ' calcext:show-value="false"' : '';
 	if (rule.type === 'iconSet') {
-		if (!ICON_SETS.includes(rule.iconSet) || rule.reverse) return undefined;
+		if (!ICON_SETS.includes(rule.iconSet) || rule.reverse || isX14IconRule(rule)) return undefined;
 		return `<calcext:icon-set calcext:icon-set-type="${rule.iconSet}"${show}>${children}</calcext:icon-set>`;
 	}
 	const color = colorHex(ctx.workbook, rule.color);

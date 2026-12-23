@@ -9,6 +9,7 @@ import {
 } from './filter-criteria';
 import { displayText } from './display-text';
 import { compareText } from './formula/text-compare';
+import { shownConditionalFormats } from './conditional-extensions';
 import { createConditionalFormatEvaluator } from './layout/cf-evaluator';
 import { serialToDate } from './numfmt/date';
 import { isDateFormat } from './numfmt/format';
@@ -108,7 +109,7 @@ export function filterMenuModel(
 	const column = filter.columns?.find((c) => c.offset === offset);
 	const col = filter.range.start.col + offset;
 	let formatAt = options.formatAt;
-	if (!formatAt && sheet.conditionalFormats.length > 0) {
+	if (!formatAt && shownConditionalFormats(sheet).length > 0) {
 		const sheetIndex = workbook.sheets.indexOf(sheet);
 		if (sheetIndex >= 0) {
 			try {

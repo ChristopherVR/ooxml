@@ -54,6 +54,43 @@ describe('new formatting rule dialog', () => {
 		expect(rule.type === 'colorScale' && rule.colors).toHaveLength(3);
 	});
 
+	it('chooses icons of other sets, and keeps what it does not show', async () => {
+		const ctx = setup();
+		ctx.session()!.addConditionalFormat(0, {
+			ranges: [{ start: { row: 0, col: 0 }, end: { row: 5, col: 0 } }],
+			rules: [
+				{
+					type: 'iconSet',
+					iconSet: '3Arrows',
+					thresholds: [
+						{ type: 'percent', value: '0' },
+						{ type: 'num', value: '3', gte: false },
+						{ type: 'num', value: '6' },
+					],
+					icons: [{ set: '3Flags', index: 0 }, null, { set: '3Arrows', index: 2 }],
+					formula: '$B1>0',
+					priority: 1,
+				},
+			],
+		});
+		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
+		const dialog = dialogEl(ctx, 'cf-rule');
+		expect(inputByLabel<HTMLSelectElement>(dialog, 'Icon 1').value).toBe('3Flags:0');
+		expect(inputByLabel<HTMLSelectElement>(dialog, 'Icon 2').value).toBe('');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Icon 2'), '5Boxes:4');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(formats(ctx)[0]!.rules[0]).toMatchObject({
+			icons: [
+				{ set: '3Flags', index: 0 },
+				{ set: '5Boxes', index: 4 },
+				{ set: '3Arrows', index: 2 },
+			],
+			formula: '$B1>0',
+			thresholds: [{}, { type: 'num', value: '3', gte: false }, { type: 'num', value: '6' }],
+		});
+	});
+
 	it('builds data bars and icon sets', async () => {
 		const ctx = setup();
 		let result = ctx.dialogs.open('cf-rule');

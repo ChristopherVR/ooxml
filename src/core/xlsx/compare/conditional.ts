@@ -64,6 +64,7 @@ function ruleKey(rule: ConditionalRule): string {
 const hasFormulas = (rule: ConditionalRule) =>
 	rule.type === 'expression' ||
 	rule.type === 'cellIs' ||
+	(rule.type === 'iconSet' && rule.formula !== undefined) ||
 	('thresholds' in rule && rule.thresholds.some((t) => t.type === 'formula')) ||
 	(rule.type === 'dataBar' && (rule.min.type === 'formula' || rule.max.type === 'formula'));
 

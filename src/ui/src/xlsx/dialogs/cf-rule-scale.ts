@@ -1,8 +1,15 @@
 // "Format all cells based on their values": 2- and 3-color scales, data bars and icon sets, with
 // threshold types (lowest / highest value, number, percent, percentile, formula) and colours.
-import type { CellAddress, CfvoThreshold, Color, ConditionalRule } from 'ooxml-core/xlsx';
-import { ICON_SETS, iconCount, iconThresholds } from 'ooxml-core/xlsx/ui';
+import type {
+	CellAddress,
+	CfvoThreshold,
+	Color,
+	ConditionalRule,
+	IconChoice,
+} from 'ooxml-core/xlsx';
+import { ICON_SETS, iconCount, iconSvg, iconThresholds } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { svgNode } from '../grid/dom';
 import type { PanelRead, RulePanel } from './cf-rule-panels';
 import { checkbox, el, field, row, select, textInput } from './fields';
 import { formulaShown, formulaTyped } from './reference-style';
@@ -78,6 +85,56 @@ const loadPoint = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): vo
 	if (color) p.color.value = hex(color, '000000');
 };
 
+type Pick = IconChoice | null;
+
+const iconKey = (icon: Pick): string => (icon ? `${icon.set}:${icon.index}` : '');
+
+/** The icons of a set, from the lowest values up. */
+function setIcons(set: string, reverse: boolean): Pick[] {
+	const icons = Array.from({ length: iconCount(set) }, (_v, index) => ({ set, index }));
+	return reverse ? icons.reverse() : icons;
+}
+
+/** One list per icon of the rule: any icon of any set, or none. */
+function iconPicks(ctx: EditorContext) {
+	const element = el(ctx, 'div', 'xve-cf-icons');
+	const options: (readonly [string, string])[] = [
+		['', ctx.t('No Cell Icon')],
+		...ICON_SETS.flatMap(([set, label]) =>
+			setIcons(set, false).map((icon, i) => [iconKey(icon), `${ctx.t(label)} ${i + 1}`] as const),
+		),
+	];
+	let lists: HTMLSelectElement[] = [];
+	const read = (): Pick[] =>
+		lists.map(({ value }) => {
+			const [set, index] = value.split(':');
+			return set ? { set, index: Number(index) } : null;
+		});
+	const show = (icons: readonly Pick[]): void => {
+		lists = [];
+		element.replaceChildren(
+			...icons.map((icon, i) => {
+				const list = select(ctx, options, iconKey(icon), true);
+				const sample = el(ctx, 'span', 'xve-cf-icon-sample');
+				const draw = (): void => {
+					const at = lists.indexOf(list);
+					const chosen = read()[at];
+					sample.replaceChildren(
+						...(chosen
+							? [svgNode(sample.ownerDocument, iconSvg(chosen.set, chosen.index, 16))]
+							: []),
+					);
+				};
+				lists.push(list);
+				list.addEventListener('change', draw);
+				draw();
+				return row(ctx, sample, field(ctx, `Icon ${i + 1}`, list));
+			}),
+		);
+	};
+	return { element, show, read };
+}
+
 /** The value scales; a formula threshold's relative references are measured from `base`. */
 export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, col: 0 }): RulePanel {
 	const loadAt = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): void =>
@@ -135,6 +192,7 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 	const reverse = checkbox(ctx, 'Reverse Icon Order');
 	const iconOnly = checkbox(ctx, 'Show Icon Only');
 	const iconRows = el(ctx, 'div', 'xve-cf-icons');
+	const picks = iconPicks(ctx);
 	let icons: Point[] = [];
 	const buildIcons = (): void => {
 		const n = iconCount(iconSet.value);
@@ -150,11 +208,19 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 			return p;
 		});
 		iconRows.replaceChildren(...icons.map((p) => p.element));
+		picks.show(setIcons(iconSet.value, reverse.input.checked));
 	};
+	reverse.input.addEventListener('change', () => picks.show(picks.read().reverse()));
 	iconSet.addEventListener('change', buildIcons);
 	buildIcons();
 	const iconFields = el(ctx, 'div');
-	iconFields.append(field(ctx, 'Icon Style', iconSet), reverse.wrapper, iconOnly.wrapper, iconRows);
+	iconFields.append(
+		field(ctx, 'Icon Style', iconSet),
+		reverse.wrapper,
+		iconOnly.wrapper,
+		picks.element,
+		iconRows,
+	);
 	const sync = (): void => {
 		const v = style.value as Style;
 		min.element.hidden = v === 'iconSet';
@@ -196,12 +262,13 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 			} else if (rule.type === 'iconSet') {
 				style.value = 'iconSet';
 				iconSet.value = rule.iconSet;
+				reverse.input.checked = !!rule.reverse && !rule.icons;
 				buildIcons();
+				if (rule.icons) picks.show(rule.icons);
 				rule.thresholds.slice(1).forEach((cfvo, i) => {
 					const p = icons[i];
 					if (p) loadAt(p, cfvo);
 				});
-				reverse.input.checked = !!rule.reverse;
 				iconOnly.input.checked = rule.showValue === false;
 			}
 			sync();
@@ -221,7 +288,11 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 					thresholds,
 					priority: 1,
 				};
-				if (reverse.input.checked) rule.reverse = true;
+				const chosen = picks.read();
+				const same = (list: readonly Pick[]) =>
+					list.every((icon, i) => iconKey(icon) === iconKey(chosen[i] ?? null));
+				if (same(setIcons(iconSet.value, true))) rule.reverse = true;
+				else if (!same(setIcons(iconSet.value, false))) rule.icons = chosen;
 				if (iconOnly.input.checked) rule.showValue = false;
 				return rule;
 			}

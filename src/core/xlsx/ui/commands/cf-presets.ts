@@ -80,12 +80,15 @@ export const ICON_SETS: ReadonlyArray<readonly [id: string, label: string]> = [
 	['3Arrows', '3 Arrows (Colored)'],
 	['3ArrowsGray', '3 Arrows (Gray)'],
 	['3Triangles', '3 Triangles'],
+	['4ArrowsGray', '4 Arrows (Gray)'],
 	['4Arrows', '4 Arrows (Colored)'],
+	['5ArrowsGray', '5 Arrows (Gray)'],
 	['5Arrows', '5 Arrows (Colored)'],
 	['3TrafficLights1', '3 Traffic Lights (Unrimmed)'],
 	['3TrafficLights2', '3 Traffic Lights (Rimmed)'],
 	['3Signs', '3 Signs'],
 	['4TrafficLights', '4 Traffic Lights'],
+	['4RedToBlack', 'Red To Black'],
 	['3Symbols', '3 Symbols (Circled)'],
 	['3Symbols2', '3 Symbols (Uncircled)'],
 	['3Flags', '3 Flags'],
@@ -93,6 +96,7 @@ export const ICON_SETS: ReadonlyArray<readonly [id: string, label: string]> = [
 	['4Rating', '4 Ratings'],
 	['5Rating', '5 Ratings'],
 	['5Quarters', '5 Quarters'],
+	['5Boxes', '5 Boxes'],
 ];
 
 export const iconCount = (set: string): number => Number(/^\d/.exec(set)?.[0] ?? 3);

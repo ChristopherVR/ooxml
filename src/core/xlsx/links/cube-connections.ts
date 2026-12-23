@@ -42,6 +42,7 @@ export function usesCubeConnection(workbook: Workbook, name: string): boolean {
 			for (const rule of format.rules) {
 				if (rule.type === 'cellIs' && rule.formulas.some(uses)) return true;
 				if (rule.type === 'expression' && uses(rule.formula)) return true;
+				if (rule.type === 'iconSet' && uses(rule.formula)) return true;
 				const thresholds =
 					rule.type === 'dataBar'
 						? [rule.min, rule.max]

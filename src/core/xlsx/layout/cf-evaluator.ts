@@ -1,6 +1,6 @@
 import { boundingStart, cellKey } from '../address';
 import { forEachCellInRange, getValue } from '../cells';
-import { extendedConditionalFormulas } from '../conditional-extensions';
+import { extendedConditionalFormulas, shownConditionalFormats } from '../conditional-extensions';
 import { compileRuleTemplate, type FormulaTemplate } from '../formula/transform';
 import { inTimePeriod } from '../time-period';
 import { iconIndex, literal, localTodaySerial, mergeDxf, scaleColor } from './cf-helpers';
@@ -81,9 +81,8 @@ export function createConditionalFormatEvaluator(
 	const templates = customTranslate ? undefined : new Map<string, FormulaTemplate>();
 	const entries: Entry[] = [];
 	let order = 0;
-	const formats = options.calcPrint
-		? [...sheet.conditionalFormats, ...extendedConditionalFormulas(sheet)]
-		: sheet.conditionalFormats;
+	const shown = shownConditionalFormats(sheet);
+	const formats = options.calcPrint ? [...shown, ...extendedConditionalFormulas(sheet)] : shown;
 	for (const format of formats)
 		for (const rule of format.rules) entries.push({ format, rule, order: order++ });
 	entries.sort((a, b) => a.rule.priority - b.rule.priority || a.order - b.order);
@@ -307,12 +306,15 @@ export function createConditionalFormatEvaluator(
 			return true;
 		}
 		if (rule.type === 'iconSet') {
-			if (result.icon || typeof value !== 'number') return false;
+			if (result.icon || result.noIcon || typeof value !== 'number') return false;
+			if (rule.formula !== undefined && !isTruthy(run(rule.formula, entry.format, row, col)))
+				return false;
 			const index = iconIndex(value, thresholds(entry, rule.thresholds), rule.thresholds);
-			result.icon = {
-				set: rule.iconSet,
-				index: rule.reverse ? rule.thresholds.length - 1 - index : index,
-			};
+			const icon = rule.icons
+				? rule.icons[index]
+				: { set: rule.iconSet, index: rule.reverse ? rule.thresholds.length - 1 - index : index };
+			if (icon) result.icon = { ...icon };
+			else result.noIcon = true;
 			if (rule.showValue === false) result.hideValue = true;
 			return true;
 		}

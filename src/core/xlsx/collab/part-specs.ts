@@ -23,6 +23,7 @@ import type {
 	InkObject,
 	Table,
 } from '../model';
+import { areIconChoices } from '../conditional-icons';
 import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/comment-mentions';
 import { validNoteAnchor } from '../read/note-box';
 import { decodePhonetic, decodeRuns } from './codec';
@@ -202,10 +203,24 @@ export function replySpec(
 	};
 }
 
+/** The icons of a peer's choice name icons that exist; a rule without its own passes. */
+const hasOwnIcons = (rule: unknown): boolean =>
+	!isRecord(rule) ||
+	rule.type !== 'iconSet' ||
+	(optional(rule.formula, (v) => isText(v, 8192)) &&
+		optional(
+			rule.icons,
+			(v) => Array.isArray(rule.thresholds) && areIconChoices(v, rule.thresholds.length),
+		));
+
 export const conditionalSpec: PartSpec<ConditionalFormat> = {
 	encode: (cf) => clone(cf),
 	decode: (raw) =>
-		isRecord(raw) && rangeList(raw.ranges) && Array.isArray(raw.rules) && raw.rules.length <= 1024
+		isRecord(raw) &&
+		rangeList(raw.ranges) &&
+		Array.isArray(raw.rules) &&
+		raw.rules.length <= 1024 &&
+		raw.rules.every(hasOwnIcons)
 			? (clone(raw) as unknown as ConditionalFormat)
 			: undefined,
 };

@@ -486,12 +486,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       stays unapplied when no icon rule of the model shows it.
       ActiveX controls never run and their properties and events are not read.
 
-- [ ] **P2** Icon rules with icons of the user's own choice (`x14:iconSet/@custom`) or with a formula
-      that turns them on, and those of a PivotTable (`@pivot`), are kept in the file, but not
-      drawn, edited, filtered or sorted by. Rules
-      and sorts with the 3 stars, 3 triangles and 5 boxes are read and written in the `x14`
-      extension (`conditional-extensions.ts`, `write/sort-state.ts`); not opened in Excel. In a room that an older
-      release started, the list of rules has none of them, and it replaces the one of a newcomer.
+- [ ] **P2** Icon rules (built 2026-12-23, tests not run): icons of the user's own choice
+      (`x14:iconSet/@custom`, with No Cell Icon) and a formula that turns the icons on are read,
+      drawn, filtered and sorted by, written and shared; the icons can be chosen in the rule
+      dialog, the formula is kept but has no field there (`conditional-extensions.ts`,
+      `write/conditional.test.ts`). The `x14` icon rules of a PivotTable (`@pivot`) are drawn,
+      filtered and sorted by, but stay as read: the report names each by its priority, so they are
+      not listed or edited, and other people in a room do not see them. Open: that No Cell Icon
+      holds back an icon rule below it is not measured; a rule of the older sets that is in the
+      extension for another reason (a threshold on another sheet) is kept but not drawn; a rule of
+      a PivotTable outside the extension is saved without its `pivot` mark; an earlier release in a
+      room shows the icons of the plain set and would save those. None of what is written has been
+      opened in Excel. In a room that an older release started, the list of rules has none of the
+      `x14` rules, and it replaces the one of a newcomer.
 
 - [ ] **P2** Insert cells and delete cells (a band) preserve a single hyperlink range when the shift
       crosses it, and move, resize or remove a link fully covered by the band (measured in Excel 16,

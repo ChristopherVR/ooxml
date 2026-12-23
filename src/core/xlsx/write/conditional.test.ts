@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { putCell } from '../cells';
 import type { ConditionalRule, DifferentialStyle } from '../model';
+import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from './index';
@@ -98,7 +99,7 @@ describe('conditional-format round trip', () => {
 		const again = await loadXlsx(await saveXlsx(back));
 		expect(again.sheets[0]!.conditionalFormats).toEqual([{ ranges, rules: [stars] }]);
 
-		// Icons of its own choice are not modelled: the rule stays as it was.
+		// Fewer icons than thresholds is no choice of icons: the rule stays as it was.
 		const zip = await JSZip.loadAsync(bytes);
 		const custom = xml
 			.replace('iconSet="3Stars"', 'iconSet="3Stars" custom="1"')
@@ -109,7 +110,50 @@ describe('conditional-format round trip', () => {
 		expect(await sheetXml(await saveXlsx(kept))).toContain('<x14:cfIcon iconSet="3Flags"');
 	});
 
-	it('leaves the icon rules of a PivotTable as they are', async () => {
+	it("reads, draws and writes icons of the user's own choice and a formula", async () => {
+		const wb = createWorkbook();
+		const sheet = wb.sheets[0]!;
+		for (let i = 0; i < 3; i++) putCell(sheet, i, 0, { value: i });
+		const ranges = [{ start: { row: 0, col: 0 }, end: { row: 2, col: 0 } }];
+		const custom: ConditionalRule = {
+			type: 'iconSet',
+			iconSet: '3Arrows',
+			thresholds: [0, 1, 2].map((n) => ({ type: 'num', value: String(n) })),
+			icons: [{ set: '3Flags', index: 2 }, null, { set: '5Boxes', index: 4 }],
+			formula: '$A1<2',
+			priority: 1,
+		};
+		const below: ConditionalRule = {
+			type: 'iconSet',
+			iconSet: '3Signs',
+			thresholds: [0, 1, 2].map((n) => ({ type: 'num', value: String(n) })),
+			priority: 2,
+		};
+		sheet.conditionalFormats.push({ ranges, rules: [custom] }, { ranges, rules: [below] });
+		const bytes = await saveXlsx(wb);
+		const xml = await (
+			await JSZip.loadAsync(bytes)
+		)
+			.file('xl/worksheets/sheet1.xml')!
+			.async('string');
+		expect(xml).toMatch(/<x14:cfRule [^>]*activePresent="1"/);
+		expect(xml).toMatch(/<x14:iconSet [^>]*custom="1"/);
+		expect(xml).toContain('<x14:cfIcon iconSet="NoIcons" iconId="0"/>');
+		const back = await loadXlsx(bytes);
+		expect(back.sheets[0]!.conditionalFormats.flatMap(({ rules }) => rules)).toEqual([
+			below,
+			custom,
+		]);
+		const cf = createConditionalFormatEvaluator(back, 0, (_formula, at) => at.row < 2);
+		// No Cell Icon also holds back the rule below; the formula lets that one through.
+		expect([0, 1, 2].map((row) => cf.at(row, 0)?.icon)).toEqual([
+			{ set: '3Flags', index: 2 },
+			undefined,
+			{ set: '3Signs', index: 2 },
+		]);
+	});
+
+	it('draws the icon rules of a PivotTable and leaves them as they are', async () => {
 		const wb = createWorkbook();
 		const sheet = wb.sheets[0]!;
 		sheet.conditionalFormats.push({
@@ -131,6 +175,10 @@ describe('conditional-format round trip', () => {
 		zip.file(part, pivot);
 		const back = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
 		expect(back.sheets[0]!.conditionalFormats).toEqual([]);
+		putCell(back.sheets[0]!, 0, 0, { value: 1 });
+		putCell(back.sheets[0]!, 9, 0, { value: 9 });
+		const cf = createConditionalFormatEvaluator(back, 0, () => null);
+		expect(cf.at(9, 0)?.icon).toEqual({ set: '3Stars', index: 2 });
 		const saved = await JSZip.loadAsync(await saveXlsx(back));
 		expect(await saved.file(part)!.async('string')).toMatch(
 			/<x14:conditionalFormatting [^>]*pivot="1"/,

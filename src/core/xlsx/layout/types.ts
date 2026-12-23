@@ -124,6 +124,8 @@ export interface ConditionalFormatResult {
 	/** Colour-scale background, `#RRGGBB`. */
 	colorScale?: string;
 	icon?: IconView;
+	/** The icon rule of the cell chose No Cell Icon, so no rule below it draws one. */
+	noIcon?: boolean;
 	/** A data bar or icon set with `showValue="0"` hides the cell text. */
 	hideValue?: boolean;
 }

@@ -401,6 +401,12 @@ export interface CfvoThreshold {
 	gte?: boolean;
 }
 
+/** One icon of an icon set; index 0 is the one of the lowest values. */
+export interface IconChoice {
+	set: string;
+	index: number;
+}
+
 export type ConditionalRule =
 	| {
 			type: 'cellIs';
@@ -448,6 +454,13 @@ export type ConditionalRule =
 			stopIfTrue?: boolean;
 			reverse?: boolean;
 			showValue?: boolean;
+			/**
+			 * Icons of the user's own choice, one per threshold (`x14:iconSet/@custom`; null is No Cell
+			 * Icon). They are shown instead of those of `iconSet`, and `reverse` does not apply to them.
+			 */
+			icons?: (IconChoice | null)[];
+			/** Shows the icons only where it is not zero (`x14:cfRule/xm:f`, `@activePresent`). */
+			formula?: string;
 	  }
 	| {
 			type: 'top10';
