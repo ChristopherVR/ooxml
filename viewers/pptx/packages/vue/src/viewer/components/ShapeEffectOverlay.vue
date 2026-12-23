@@ -161,7 +161,7 @@ const reflection = computed<CSSProperties | undefined>(() =>
 		v-if="fillLayer"
 		class="pptx-vue-silhouette-fill"
 		aria-hidden="true"
-		:style="fillLayer.cssText"
+		:style="fillLayer.style"
 	></div>
 	<svg
 		v-if="subpathFill"

@@ -145,3 +145,15 @@ describe('connector morph strand', () => {
 		expect(strands[0]?.tagName.toLowerCase()).toBe('line');
 	});
 });
+
+describe('connector label', () => {
+	it('centres a label whose alignment is no alignment', () => {
+		for (const align of ['url("a;b)c")', 'left;top:0', 'right']) {
+			const labelled = { text: 'Label', textSegments: [{ text: 'Label', style: {} }] };
+			const element = connector({ ...labelled, textStyle: { align } } as Partial<PptxElement>);
+			const wrapper = renderConnectorElement(element, 0, makeContext()) as HTMLElement;
+			const label = wrapper.querySelector<HTMLElement>('.pptxv-connector-label');
+			expect(label?.style.textAlign, align).toBe(align === 'right' ? 'right' : 'center');
+		}
+	});
+});

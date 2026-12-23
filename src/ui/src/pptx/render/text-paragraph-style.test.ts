@@ -77,6 +77,12 @@ describe('resolveCssTextAlign', () => {
 		expect(resolveCssTextAlign(undefined, true)).toBe('right');
 		expect(resolveCssTextAlign(undefined, false)).toBeUndefined();
 	});
+
+	it('takes a text that is no alignment for none', () => {
+		const align = 'url("a")' as unknown as TextStyle['align'];
+		expect(resolveCssTextAlign(align, true)).toBe('right');
+		expect(resolveCssTextAlign(align, false)).toBeUndefined();
+	});
 });
 
 describe('resolveTextAlignLast', () => {

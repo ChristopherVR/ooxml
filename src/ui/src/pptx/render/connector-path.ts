@@ -337,12 +337,15 @@ export function connectorWrapperTransform(element: PptxElement): string | undefi
 }
 
 /**
- * Build the inline `style` string for the connector wrapper `<div>`.
- * Position, size, z-index, rotation, opacity, and visibility.
+ * The style of the connector wrapper `<div>`: position, size, z-index, rotation, opacity and
+ * visibility.
  */
-export function buildWrapperStyle(element: PptxElement, zIndex: number): string {
+export function connectorWrapperStyle(
+	element: PptxElement,
+	zIndex: number,
+): Record<string, string | number | undefined> {
 	const { x, y, width, height, opacity, hidden } = withFiniteGeometry(element);
-	return declarationsText({
+	return {
 		position: 'absolute',
 		left: `${x}px`,
 		top: `${y}px`,
@@ -354,5 +357,10 @@ export function buildWrapperStyle(element: PptxElement, zIndex: number): string 
 		transform: connectorWrapperTransform(element),
 		opacity,
 		display: hidden ? 'none' : undefined,
-	});
+	};
+}
+
+/** {@link connectorWrapperStyle} as the text of a `style` attribute. */
+export function buildWrapperStyle(element: PptxElement, zIndex: number): string {
+	return declarationsText(connectorWrapperStyle(element, zIndex));
 }

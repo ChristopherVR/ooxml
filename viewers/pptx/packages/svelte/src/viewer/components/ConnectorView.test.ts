@@ -167,3 +167,18 @@ describe('ConnectorView morph strand', () => {
 		expect(strands[0]?.tagName.toLowerCase()).toBe('line');
 	});
 });
+
+describe('ConnectorView label', () => {
+	it.each(['url("a;b)c")', 'left;top:0', 'right'])('aligns a label by %s', (align) => {
+		const target = render({
+			...connector({}),
+			text: 'Label',
+			textSegments: [{ text: 'Label', style: {} }],
+			textStyle: { align },
+		} as unknown as PptxElement);
+		const label = target.querySelector<HTMLElement>('.pptx-svelte-connector-text');
+		expect(label?.getAttribute('style')).toBe(
+			`text-align: ${align === 'right' ? 'right' : 'center'};`,
+		);
+	});
+});

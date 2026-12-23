@@ -115,8 +115,8 @@ describe('shape-following shadow (angular)', () => {
 		expect(style['background-image']).toBeUndefined();
 		expect(style['filter']).toContain('url(#shape-fx-tri-g)');
 		const layer = getFillLayer(gradientTriangle());
-		expect(layer?.cssText).toContain('linear-gradient');
-		expect(layer?.cssText).toContain('clip-path');
+		expect(layer?.style['backgroundImage']).toContain('linear-gradient');
+		expect(layer?.style['clipPath']).toBeTruthy();
 	});
 
 	it('re-enables the text of a text-bearing silhouette shape', () => {

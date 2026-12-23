@@ -15,35 +15,39 @@
  *
  * The styles come from the shared `connectorLabel*Style` functions every
  * binding uses; `buildOverlayContainerStyle`, `buildOverlayBlockStyle` and
- * `buildSegmentStyle` write them as `style` attribute text, and can be
- * unit-tested without TestBed (see `connector-text-overlay.component.test.ts`).
+ * `buildSegmentStyle` add the overlay's own layout as `[ngStyle]` maps, and can
+ * be unit-tested without TestBed (see `connector-text-overlay.component.test.ts`).
+ * They stay maps: Angular reads a `[style]` string with a parser of its own.
  */
 
+import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import {
 	connectorLabelBlockStyle,
 	connectorLabelContainerStyle,
 	connectorLabelSegmentStyle,
-	declarationsText,
 } from 'ooxml-ui/pptx';
 import type { TextSegment, TextStyle } from 'pptx-viewer-core';
+
+/** An `[ngStyle]` map of the label. */
+type LabelStyle = Readonly<Record<string, string | undefined>>;
 
 // ---------------------------------------------------------------------------
 // Pure exported helpers (tested independently, no Angular dependency)
 // ---------------------------------------------------------------------------
 
 /**
- * Inline style string for the outer overlay container.
+ * Style of the outer overlay container.
  *
  * The container fills the connector bounding box, uses flexbox to centre
  * content, and is `pointer-events: none`.
  *
  * @param align - OOXML paragraph alignment token. Variants `justLow`, `dist`,
- *   and `thaiDist` collapse to `justify`; every other value passes through;
- *   absent → `center` (connector-label convention).
+ *   and `thaiDist` collapse to `justify`; absent or unknown → `center`
+ *   (connector-label convention).
  */
-export function buildOverlayContainerStyle(align: TextStyle['align'] | undefined): string {
-	return declarationsText({
+export function buildOverlayContainerStyle(align: TextStyle['align'] | undefined): LabelStyle {
+	return {
 		position: 'absolute',
 		inset: '0',
 		display: 'flex',
@@ -52,33 +56,36 @@ export function buildOverlayContainerStyle(align: TextStyle['align'] | undefined
 		overflow: 'hidden',
 		pointerEvents: 'none',
 		...connectorLabelContainerStyle(align),
-	});
+	};
 }
 
-/** Inline style string for the inner text-block `<div>`: the paragraph's font and the layout. */
-export function buildOverlayBlockStyle(textStyle: TextStyle | undefined): string {
-	return declarationsText({
+/** Style of the inner text-block `<div>`: the paragraph's font and the layout. */
+export function buildOverlayBlockStyle(textStyle: TextStyle | undefined): LabelStyle {
+	return {
 		...connectorLabelBlockStyle(textStyle),
 		padding: '0 4px',
 		whiteSpace: 'pre-wrap',
 		lineHeight: '1.2',
 		maxWidth: '100%',
-	});
+	};
 }
 
-/** Inline style string for a single text-run `<span>`, falling back to the paragraph's style. */
-export function buildSegmentStyle(segment: TextSegment, textStyle: TextStyle | undefined): string {
-	return declarationsText(connectorLabelSegmentStyle(segment, textStyle));
+/** Style of a single text-run `<span>`, falling back to the paragraph's style. */
+export function buildSegmentStyle(
+	segment: TextSegment,
+	textStyle: TextStyle | undefined,
+): LabelStyle {
+	return connectorLabelSegmentStyle(segment, textStyle);
 }
 
 // ---------------------------------------------------------------------------
-// Derived segment type (carries the style string so the template loops cleanly)
+// Derived segment type (carries the style so the template loops cleanly)
 // ---------------------------------------------------------------------------
 
 /** A `TextSegment` pre-processed with its computed inline style. */
 export interface StyledSegment {
 	text: string;
-	style: string;
+	style: LabelStyle;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,13 +113,13 @@ export interface StyledSegment {
 	selector: 'pptx-connector-text-overlay',
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [],
+	imports: [NgStyle],
 	template: `
 		@if (hasText()) {
-			<div class="pptx-ng-connector-text" [style]="containerStyle()">
-				<div class="pptx-ng-connector-text__block" [style]="blockStyle()">
+			<div class="pptx-ng-connector-text" [ngStyle]="containerStyle()">
+				<div class="pptx-ng-connector-text__block" [ngStyle]="blockStyle()">
 					@for (seg of styledSegments(); track $index) {
-						<span class="pptx-ng-connector-text__run" [style]="seg.style">{{ seg.text }}</span>
+						<span class="pptx-ng-connector-text__run" [ngStyle]="seg.style">{{ seg.text }}</span>
 					}
 				</div>
 			</div>
@@ -154,7 +161,7 @@ export class ConnectorTextOverlayComponent {
 	/** Inline style for the inner paragraph block. */
 	readonly blockStyle = computed(() => buildOverlayBlockStyle(this.textStyle()));
 
-	/** Pre-computed segments with their individual inline style strings. */
+	/** Pre-computed segments with their individual inline styles. */
 	readonly styledSegments = computed<StyledSegment[]>(() => {
 		const segs = this.segments() ?? [];
 		const ts = this.textStyle();

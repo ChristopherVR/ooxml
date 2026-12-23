@@ -18,6 +18,14 @@ describe('connector label styles', () => {
 		}
 	});
 
+	it('centres a label whose alignment is no alignment', () => {
+		for (const align of ['start', 'url("a")', 'url("a)b;c")', '', 7, {}, 'constructor']) {
+			expect(connectorLabelContainerStyle(align as unknown as TextStyle['align'])).toStrictEqual({
+				textAlign: 'center',
+			});
+		}
+	});
+
 	it('gives the block the paragraph style, or the defaults of a label', () => {
 		expect(connectorLabelBlockStyle(undefined)).toStrictEqual({
 			fontFamily: 'inherit',

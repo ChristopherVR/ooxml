@@ -1,6 +1,6 @@
 /**
- * Font names of a loaded deck in the styles Angular writes: the label's `[style]` text and the
- * table cell's `[ngStyle]` map. Pure helpers, no TestBed.
+ * Font names of a loaded deck in the `[ngStyle]` maps Angular binds: the connector label's and the
+ * table cell's. Pure helpers, no TestBed.
  */
 import JSZip from 'jszip';
 import { PptxHandler } from 'pptx-viewer-core';
@@ -18,9 +18,10 @@ describe('font names of a loaded deck in Angular styles', () => {
 		const [segment] = connector.textSegments!;
 		expect(segment.style.fontFamily).toBe(UNUSUAL_FONT);
 		const run = buildSegmentStyle(segment, connector.textStyle);
-		expect(run.startsWith(`font-family:${family}`)).toBe(true);
-		expect(run).toContain(';font-weight:normal;');
-		expect(buildOverlayBlockStyle({ fontFamily: UNUSUAL_FONT })).toContain(`font-family:${family}`);
+		expect(run.fontFamily?.startsWith(family)).toBe(true);
+		expect(run.fontWeight).toBe('normal');
+		const block = buildOverlayBlockStyle({ fontFamily: UNUSUAL_FONT });
+		expect(block.fontFamily?.startsWith(family)).toBe(true);
 
 		const [row] = buildTableViewModel(table, { tableStyleMap });
 		const cell = row.cells[0].tdStyle;

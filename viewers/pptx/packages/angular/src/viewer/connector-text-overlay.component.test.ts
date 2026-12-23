@@ -33,39 +33,44 @@ function seg(text: string, style: TextStyle = {}): TextSegment {
 describe('buildOverlayContainerStyle', () => {
 	it('defaults text-align to center when align is undefined', () => {
 		const style = buildOverlayContainerStyle(undefined);
-		expect(style).toContain('text-align:center');
+		expect(style.textAlign).toBe('center');
 	});
 
 	it('maps left / right / center alignment directly', () => {
-		expect(buildOverlayContainerStyle('left')).toContain('text-align:left');
-		expect(buildOverlayContainerStyle('right')).toContain('text-align:right');
-		expect(buildOverlayContainerStyle('center')).toContain('text-align:center');
+		expect(buildOverlayContainerStyle('left').textAlign).toBe('left');
+		expect(buildOverlayContainerStyle('right').textAlign).toBe('right');
+		expect(buildOverlayContainerStyle('center').textAlign).toBe('center');
 	});
 
 	it('maps justify directly', () => {
-		expect(buildOverlayContainerStyle('justify')).toContain('text-align:justify');
+		expect(buildOverlayContainerStyle('justify').textAlign).toBe('justify');
 	});
 
 	it('collapses "justLow" to justify', () => {
-		expect(buildOverlayContainerStyle('justLow')).toContain('text-align:justify');
+		expect(buildOverlayContainerStyle('justLow').textAlign).toBe('justify');
 	});
 
 	it('collapses "dist" to justify', () => {
-		expect(buildOverlayContainerStyle('dist')).toContain('text-align:justify');
+		expect(buildOverlayContainerStyle('dist').textAlign).toBe('justify');
 	});
 
 	it('collapses "thaiDist" to justify', () => {
-		expect(buildOverlayContainerStyle('thaiDist')).toContain('text-align:justify');
+		expect(buildOverlayContainerStyle('thaiDist').textAlign).toBe('justify');
+	});
+
+	it('centres a label whose alignment is no alignment', () => {
+		const align = 'url("a)b")' as unknown as TextStyle['align'];
+		expect(buildOverlayContainerStyle(align).textAlign).toBe('center');
 	});
 
 	it('includes the fixed flex / positioning properties', () => {
 		const style = buildOverlayContainerStyle(undefined);
-		expect(style).toContain('position:absolute');
-		expect(style).toContain('display:flex');
-		expect(style).toContain('align-items:center');
-		expect(style).toContain('justify-content:center');
-		expect(style).toContain('overflow:hidden');
-		expect(style).toContain('pointer-events:none');
+		expect(style.position).toBe('absolute');
+		expect(style.display).toBe('flex');
+		expect(style.alignItems).toBe('center');
+		expect(style.justifyContent).toBe('center');
+		expect(style.overflow).toBe('hidden');
+		expect(style.pointerEvents).toBe('none');
 	});
 });
 
@@ -76,50 +81,50 @@ describe('buildOverlayContainerStyle', () => {
 describe('buildOverlayBlockStyle', () => {
 	it('falls back to sensible defaults when textStyle is undefined', () => {
 		const style = buildOverlayBlockStyle(undefined);
-		expect(style).toContain('font-family:inherit');
-		expect(style).toContain('font-size:10px');
-		expect(style).toContain('color:#000000');
-		expect(style).toContain('font-weight:normal');
-		expect(style).toContain('font-style:normal');
-		expect(style).toContain('text-decoration:none');
+		expect(style.fontFamily).toBe('inherit');
+		expect(style.fontSize).toBe('10px');
+		expect(style.color).toBe('#000000');
+		expect(style.fontWeight).toBe('normal');
+		expect(style.fontStyle).toBe('normal');
+		expect(style.textDecoration).toBe('none');
 	});
 
 	it('applies font family from textStyle', () => {
 		const style = buildOverlayBlockStyle({ fontFamily: 'Arial' });
-		expect(style).toContain(`font-family:${getSubstituteFontFamily('Arial')};`);
+		expect(style.fontFamily).toBe(getSubstituteFontFamily('Arial'));
 	});
 
 	it('applies font size from textStyle (in points)', () => {
 		const style = buildOverlayBlockStyle({ fontSize: 14 });
-		expect(style).toContain('font-size:14px');
+		expect(style.fontSize).toBe('14px');
 	});
 
 	it('applies colour from textStyle', () => {
 		const style = buildOverlayBlockStyle({ color: '#ff0000' });
-		expect(style).toContain('color:#ff0000');
+		expect(style.color).toBe('#ff0000');
 	});
 
 	it('applies bold weight', () => {
 		const style = buildOverlayBlockStyle({ bold: true });
-		expect(style).toContain('font-weight:bold');
+		expect(style.fontWeight).toBe('bold');
 	});
 
 	it('applies italic style', () => {
 		const style = buildOverlayBlockStyle({ italic: true });
-		expect(style).toContain('font-style:italic');
+		expect(style.fontStyle).toBe('italic');
 	});
 
 	it('applies underline text decoration', () => {
 		const style = buildOverlayBlockStyle({ underline: true });
-		expect(style).toContain('text-decoration:underline');
+		expect(style.textDecoration).toBe('underline');
 	});
 
 	it('includes the fixed block layout properties', () => {
 		const style = buildOverlayBlockStyle(undefined);
-		expect(style).toContain('padding:0 4px');
-		expect(style).toContain('white-space:pre-wrap');
-		expect(style).toContain('line-height:1.2');
-		expect(style).toContain('max-width:100%');
+		expect(style.padding).toBe('0 4px');
+		expect(style.whiteSpace).toBe('pre-wrap');
+		expect(style.lineHeight).toBe('1.2');
+		expect(style.maxWidth).toBe('100%');
 	});
 });
 
@@ -138,27 +143,27 @@ describe('buildSegmentStyle', () => {
 			underline: false,
 		};
 		const style = buildSegmentStyle(seg('hello'), ts);
-		expect(style).toContain(`font-family:${getSubstituteFontFamily('Calibri')};`);
-		expect(style).toContain('color:#333333');
-		expect(style).toContain('font-weight:bold');
-		expect(style).toContain('font-style:normal');
-		expect(style).toContain('text-decoration:none');
+		expect(style.fontFamily).toBe(getSubstituteFontFamily('Calibri'));
+		expect(style.color).toBe('#333333');
+		expect(style.fontWeight).toBe('bold');
+		expect(style.fontStyle).toBe('normal');
+		expect(style.textDecoration).toBe('none');
 		// font-size is only emitted when the run has an explicit value
-		expect(style).not.toContain('font-size');
+		expect(style.fontSize).toBeUndefined();
 	});
 
 	it('run overrides take priority over paragraph defaults', () => {
 		const ts: TextStyle = { color: '#000000', bold: false };
 		const s = seg('bold run', { color: '#ff0000', bold: true });
 		const style = buildSegmentStyle(s, ts);
-		expect(style).toContain('color:#ff0000');
-		expect(style).toContain('font-weight:bold');
+		expect(style.color).toBe('#ff0000');
+		expect(style.fontWeight).toBe('bold');
 	});
 
 	it('emits font-size in points when the run specifies one', () => {
 		const s = seg('big', { fontSize: 20 });
 		const style = buildSegmentStyle(s, undefined);
-		expect(style).toContain('font-size:20px');
+		expect(style.fontSize).toBe('20px');
 	});
 
 	it('keeps an unusual font name and colour inside their own properties', () => {
@@ -166,33 +171,31 @@ describe('buildSegmentStyle', () => {
 			seg('a', { fontFamily: 'A, B;x:(', color: 'red}', bold: true }),
 			undefined,
 		);
-		expect(style.startsWith('font-family:"A, B;x:(", ')).toBe(true);
-		expect(
-			style.endsWith(';color:#000000;font-weight:bold;font-style:normal;text-decoration:none'),
-		).toBe(true);
+		expect(style.fontFamily?.startsWith('"A, B;x:(", ')).toBe(true);
+		expect(style).toMatchObject({ color: '#000000', fontWeight: 'bold' });
 	});
 
 	it('omits font-size when neither run nor paragraph has one', () => {
 		const style = buildSegmentStyle(seg('text'), undefined);
-		expect(style).not.toContain('font-size');
+		expect(style.fontSize).toBeUndefined();
 	});
 
 	it('defaults to black / normal / inherit when no styles are provided', () => {
 		const style = buildSegmentStyle(seg('text'), undefined);
-		expect(style).toContain('color:#000000');
-		expect(style).toContain('font-weight:normal');
-		expect(style).toContain('font-style:normal');
-		expect(style).toContain('font-family:inherit');
+		expect(style.color).toBe('#000000');
+		expect(style.fontWeight).toBe('normal');
+		expect(style.fontStyle).toBe('normal');
+		expect(style.fontFamily).toBe('inherit');
 	});
 
 	it('handles italic override from a run', () => {
 		const style = buildSegmentStyle(seg('slant', { italic: true }), undefined);
-		expect(style).toContain('font-style:italic');
+		expect(style.fontStyle).toBe('italic');
 	});
 
 	it('handles underline override from a run', () => {
 		const style = buildSegmentStyle(seg('under', { underline: true }), undefined);
-		expect(style).toContain('text-decoration:underline');
+		expect(style.textDecoration).toBe('underline');
 	});
 
 	it('inherits paragraph-level bold when the run does not set bold itself', () => {
@@ -204,6 +207,6 @@ describe('buildSegmentStyle', () => {
 		const s = seg('inherits bold', { bold: false });
 		const style = buildSegmentStyle(s, ts);
 		// Paragraph bold propagates to the run.
-		expect(style).toContain('font-weight:bold');
+		expect(style.fontWeight).toBe('bold');
 	});
 });

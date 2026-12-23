@@ -1,6 +1,8 @@
+import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import {
 	connectorStrandScreenWidth,
+	connectorWrapperStyle,
 	getLineGlowFilterCss,
 	getLineShadowParams,
 } from 'ooxml-ui/pptx';
@@ -41,11 +43,11 @@ import { DynamicStyleComponent } from './dynamic-style.component';
 	selector: 'pptx-connector-renderer',
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConnectorTextOverlayComponent, DynamicStyleComponent],
+	imports: [NgStyle, ConnectorTextOverlayComponent, DynamicStyleComponent],
 	template: `
 		<div
 			class="pptx-ng-element pptx-ng-connector"
-			[style]="wrapperStyle()"
+			[ngStyle]="wrapperStyle()"
 			[attr.data-element-id]="elementIdAttr()"
 			[attr.data-pptx-element]="interactive() || marked() ? 'true' : null"
 		>
@@ -245,10 +247,10 @@ export class ConnectorRendererComponent {
 	readonly shadowFilterId = computed(
 		() => `${this.geo().startMarkerId.replace(/-start$/u, '')}-line-shadow`,
 	);
-	readonly wrapperStyle = computed(() => {
-		const glow = this.lineGlow();
-		return glow ? `${this.geo().wrapperStyle};filter:${glow}` : this.geo().wrapperStyle;
-	});
+	readonly wrapperStyle = computed<Record<string, string | number | undefined>>(() => ({
+		...connectorWrapperStyle(this.element(), this.zIndex()),
+		filter: this.lineGlow(),
+	}));
 
 	/**
 	 * Parallel strokes for compound (double/triple) line styles. A single line

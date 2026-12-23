@@ -23,7 +23,7 @@
 		[attr.data-pptx-animation-layer]="backgroundState() ? 'background' : null"
 	>
 		@if (fillLayer(); as fl) {
-			<div class="pptx-ng-silhouette-fill" aria-hidden="true" [attr.style]="fl.cssText"></div>
+			<div class="pptx-ng-silhouette-fill" aria-hidden="true" [ngStyle]="fl.style"></div>
 		}
 		@if (subpathFill(); as sf) {
 			<svg

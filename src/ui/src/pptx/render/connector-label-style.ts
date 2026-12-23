@@ -1,8 +1,8 @@
 /**
  * The styles of a connector's text label, drawn as HTML centred over the connector. Every
- * binding maps these onto its own template: React and Vue as objects, Svelte and Angular as the
- * text of a `style` attribute (`styleToString`, `declarationsText`). Fonts go through the chain
- * the shape text uses, which also quotes the name.
+ * binding maps these onto its own template: React, Vue and Angular as objects, Svelte as the text
+ * of a `style` attribute (`styleToString`). Fonts go through the chain the shape text uses, which
+ * also quotes the name.
  *
  * @module render/connector-label-style
  */
@@ -10,6 +10,8 @@ import { cssPaint } from 'ooxml-core/color';
 import type { TextStyle } from 'ooxml-core/pptx';
 import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import { finiteNumberText } from 'ooxml-core/units';
+
+import { cssTextAlign } from './text-paragraph-style';
 
 type Align = NonNullable<TextStyle['align']>;
 
@@ -40,12 +42,7 @@ function pixels(size: number | undefined): string | undefined {
 export function connectorLabelContainerStyle(
 	align: Align | undefined,
 ): ConnectorLabelContainerStyle {
-	return {
-		textAlign:
-			align === 'justLow' || align === 'dist' || align === 'thaiDist'
-				? 'justify'
-				: (align ?? 'center'),
-	};
+	return { textAlign: cssTextAlign(align) ?? 'center' };
 }
 
 /** The label's block: the paragraph's font, 10px and black where it sets none. */

@@ -29,6 +29,22 @@ export interface ParagraphStyleEntry {
 /** CSS `text-align` keyword values produced by {@link resolveCssTextAlign}. */
 export type CssTextAlign = 'left' | 'right' | 'center' | 'justify' | 'start' | 'end';
 
+const TEXT_ALIGN: ReadonlyMap<unknown, 'left' | 'right' | 'center' | 'justify'> = new Map([
+	['left', 'left'],
+	['center', 'center'],
+	['right', 'right'],
+	['justify', 'justify'],
+	['justLow', 'justify'],
+	['dist', 'justify'],
+	['thaiDist', 'justify'],
+]);
+
+/**
+ * The `text-align` of an alignment the model holds, or `undefined` for none. The model can come
+ * from a shared document, so a text that is no alignment is none either.
+ */
+export const cssTextAlign = (align: unknown) => TEXT_ALIGN.get(align);
+
 /**
  * Resolve per-paragraph RTL direction from segment styles.
  *
@@ -92,14 +108,8 @@ export function resolveCssTextAlign(
 	align: TextStyle['align'] | undefined,
 	isRtl: boolean,
 ): CssTextAlign | undefined {
-	if (align === 'justLow' || align === 'dist' || align === 'thaiDist') {
-		return 'justify';
-	}
-	if (align) {
-		return align as CssTextAlign;
-	}
 	// Default: RTL paragraphs align right, LTR paragraphs inherit (undefined).
-	return isRtl ? 'right' : undefined;
+	return cssTextAlign(align) ?? (isRtl ? 'right' : undefined);
 }
 
 /**

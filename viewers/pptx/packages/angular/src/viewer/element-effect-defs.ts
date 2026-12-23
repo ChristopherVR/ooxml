@@ -11,6 +11,7 @@ import {
 import type {
 	FillOverlayCss,
 	ReflectionWrapperStyle,
+	SilhouetteFillLayer,
 	StrokeOutline,
 	SubpathFillOverlay,
 	SvgFilterDefinition,
@@ -148,7 +149,7 @@ export function getStrokeOutline(el: PptxElement): StrokeOutline | undefined {
 }
 
 /** The clipped child layer that paints a gradient, pattern or picture silhouette fill. */
-export function getFillLayer(el: PptxElement): { cssText: string } | undefined {
+export function getFillLayer(el: PptxElement): SilhouetteFillLayer | undefined {
 	return getSilhouetteFillLayer(el);
 }
 

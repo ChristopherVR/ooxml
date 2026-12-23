@@ -574,3 +574,16 @@ describe('connectorRenderer morph strand', () => {
 		expect(wrapper.get('line').attributes('data-pptx-line')).toBe('');
 	});
 });
+
+describe('connectorRenderer label', () => {
+	it.each(['url("a;b)c")', 'left;top:0', 'right'])('aligns a label by %s', (align) => {
+		const element = connector({
+			text: 'Label',
+			textSegments: [{ text: 'Label', style: {} }],
+			textStyle: { align },
+		} as unknown as Partial<PptxElement>);
+		const wrapper = mount(ConnectorRenderer, { props: { element, zIndex: 1 } });
+		const label = wrapper.get('.pptx-vue-connector-text').element as HTMLElement;
+		expect(label.style.textAlign).toBe(align === 'right' ? 'right' : 'center');
+	});
+});

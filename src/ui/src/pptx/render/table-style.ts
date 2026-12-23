@@ -20,6 +20,7 @@
  * passed to {@link getTableCellBandStyle}.
  */
 import { cssPaint } from 'ooxml-core/color';
+import { cssDrawingUrl } from 'ooxml-core/opc';
 import type {
 	ParsedTableStyleEntry,
 	ParsedTableStyleFill,
@@ -53,6 +54,7 @@ import { styleDeclaresFills } from './table-style-scheme';
 import { tableEffectsCss, tableStyleShadowCss } from './table-style-shadow';
 import { resolveTableStyleThemeRefs } from './table-style-theme-refs';
 import { isKoreanLanguage } from './text-east-asian-breaks';
+import { cssTextAlign } from './text-paragraph-style';
 import { authoredLetterSpacingPx } from './text-run-spacing';
 import { cellSmallCapsStrike } from './table-cell-caps';
 import { withoutLineThrough } from './text-run-small-caps';
@@ -286,9 +288,8 @@ export function cellPatternFillCss(style: PptxTableCellStyle): CellPatternFillCs
 	const bg = normalizeHexColor(style.patternFillBackground, '#ffffff');
 	const svgMarkup = getPatternSvg(style.patternFillPreset, fg, bg);
 	if (svgMarkup) {
-		const encoded = encodeURIComponent(svgMarkup);
 		return {
-			backgroundImage: `url("data:image/svg+xml,${encoded}")`,
+			backgroundImage: cssDrawingUrl(svgMarkup),
 			backgroundColor: bg,
 		};
 	}
@@ -531,15 +532,16 @@ export function cellStyleToCss(style?: PptxTableCellStyle): TableCellCss {
 		css.backgroundColor = style.backgroundColor;
 	}
 
-	if (style.align) {
-		css.textAlign = style.align;
+	const align = cssTextAlign(style.align);
+	if (align) {
+		css.textAlign = align;
 	} else if (style.anchorCtr) {
 		// `anchorCtr` centres the text block perpendicular to the text flow.
 		// For horizontal text this is horizontal centring; an explicit
 		// paragraph `align` takes precedence when present.
 		css.textAlign = 'center';
 	}
-	if (style.vAlign) {
+	if (style.vAlign === 'top' || style.vAlign === 'middle' || style.vAlign === 'bottom') {
 		css.verticalAlign = style.vAlign;
 	}
 

@@ -10,6 +10,7 @@
 	import {
 		buildConnectorGeometry,
 		connectorStrandScreenWidth,
+		connectorWrapperStyle,
 		getLineGlowFilterCss,
 		getLineShadowParams,
 	} from 'ooxml-ui/pptx';
@@ -35,7 +36,7 @@
 	const lineGlow = $derived(getLineGlowFilterCss(shapeStyle));
 	const shadowFilterId = $derived(`${geometry.startMarkerId.replace(/-start$/u, '')}-line-shadow`);
 	const wrapperStyle = $derived(
-		lineGlow ? `${geometry.wrapperStyle};filter:${lineGlow}` : geometry.wrapperStyle,
+		styleToString({ ...connectorWrapperStyle(element, zIndex), filter: lineGlow }),
 	);
 
 	/** The element narrowed to its text properties, when it carries a label. */

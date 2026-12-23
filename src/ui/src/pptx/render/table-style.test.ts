@@ -104,6 +104,14 @@ describe('cellStyleToCss', () => {
 		expect(css.textAlign).toBe('center');
 	});
 
+	it('aligns a cell only by the alignments that a file has', () => {
+		const css = cellStyleToCss({ align: 'left;top:0', vAlign: 'top;left:0' } as never);
+		expect(css.textAlign).toBeUndefined();
+		expect(css.verticalAlign).toBeUndefined();
+		expect(cellStyleToCss({ align: 'justLow', vAlign: 'bottom' }).textAlign).toBe('justify');
+		expect(cellStyleToCss({ align: 'justLow', vAlign: 'bottom' }).verticalAlign).toBe('bottom');
+	});
+
 	it('lets an explicit align win over anchorCtr', () => {
 		const css = cellStyleToCss({ anchorCtr: true, align: 'right' } as PptxTableCellStyle);
 		expect(css.textAlign).toBe('right');

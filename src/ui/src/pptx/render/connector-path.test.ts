@@ -8,6 +8,7 @@ import {
 	buildWrapperStyle,
 	connectorHitStrokeWidth,
 	connectorSnapTransform,
+	connectorWrapperStyle,
 	connectorWrapperTransform,
 	markerPath,
 } from './connector-path';
@@ -220,6 +221,32 @@ describe('buildConnectorPathD: bent/curved routing', () => {
 // swap back out (this is exactly what React's ConnectorElementRenderer did
 // by using the generic getElementTransform, which includes flip, before this
 // fix routed it through connectorWrapperTransform instead).
+describe('connectorWrapperStyle', () => {
+	const element = {
+		id: 'c',
+		type: 'connector',
+		x: 1,
+		y: 2,
+		width: 30,
+		height: 0,
+		opacity: 0.5,
+	} as PptxElement;
+
+	it('gives the box of the connector, as an object and as text', () => {
+		expect(connectorWrapperStyle(element, 4)).toMatchObject({
+			left: '1px',
+			top: '2px',
+			width: '30px',
+			height: '0px',
+			zIndex: 4,
+			opacity: 0.5,
+			display: undefined,
+		});
+		expect(connectorWrapperStyle({ ...element, hidden: true }, 4).display).toBe('none');
+		expect(buildWrapperStyle(element, 4)).toContain('width:30px');
+	});
+});
+
 describe('connectorWrapperTransform', () => {
 	it('omits scale for a flipped bentConnector2, carrying rotation only', () => {
 		const el = {

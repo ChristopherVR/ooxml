@@ -121,7 +121,7 @@ import { SlideTextBlockComponent } from './slide-text-block.component';
 		} @else {
 			<div style="width: 100%; height: 100%" [ngStyle]="boxStyle()">
 				@if (fillLayer(); as fl) {
-					<div aria-hidden="true" [attr.style]="fl.cssText"></div>
+					<div aria-hidden="true" [ngStyle]="fl.style"></div>
 				}
 				@if (subpathFill(); as sf) {
 					<svg

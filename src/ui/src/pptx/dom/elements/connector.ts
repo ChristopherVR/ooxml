@@ -4,6 +4,7 @@ import {
 	buildDashArray,
 	buildParagraphs,
 	connectorHitStrokeWidth,
+	connectorLabelContainerStyle,
 	connectorNeedsPath,
 	connectorSnapTransform,
 	connectorSquareCapPath,
@@ -252,7 +253,7 @@ function appendConnectorLabel(
 		width: '80%',
 		height: 'auto',
 		transform: 'translateY(-50%)',
-		textAlign: element.textStyle?.align ?? 'center',
+		...connectorLabelContainerStyle(element.textStyle?.align),
 		pointerEvents: 'none',
 	});
 	label.classList.add('pptxv-connector-label');
