@@ -206,8 +206,9 @@ function measureColumns(
 	// pay for it once instead of once per row.
 	const applied = new Set<string>();
 	for (const { placed, range } of spans) {
-		const preferred = placed.cell.preferredWidthPx;
-		const key = `${placed.start}:${placed.span}:${range.minPx}:${range.maxPx}:${preferred}`;
+		const key = `${placed.start}:${placed.span}:${range.minPx}:${range.maxPx}:${placed.cell.preferredWidthPx}`;
+		if (placed.cell.preferredWidthPx !== undefined && !usedPreferredSpans)
+			note(AUTOFIT_SPAN_PREFERRED_NOTE);
 		// Only wide spans are deduplicated: re-spreading a short one can still move columns by a
 		// pixel, and ordinary tables keep the widths they always had.
 		if (placed.span > DIRECT_SPAN_SUM) {
@@ -215,18 +216,7 @@ function measureColumns(
 			applied.add(key);
 		}
 		const covered = columns.slice(placed.start, placed.start + placed.span);
-		if (preferred !== undefined && !usedPreferredSpans) {
-			// Preferred widths that disagree: 17.18.87 lays the cells of each row on the grid and adds
-			// what a merged cell still needs to the last column it covers. Word 16 does the same with
-			// the gaps before and after a row and with fixed tables (`fixed-grid.ts`).
-			if (
-				covered.length === placed.span &&
-				covered.every((column) => column.preferredPx !== undefined)
-			) {
-				const shortfall = preferred - covered.reduce((sum, column) => sum + column.preferredPx!, 0);
-				if (shortfall >= TWIP_PX / 2) covered.at(-1)!.preferredPx! += shortfall;
-			} else note(AUTOFIT_SPAN_PREFERRED_NOTE);
-		}
+		const preferred = placed.cell.preferredWidthPx;
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
 		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0)) {
 			const fitted = covered.every(

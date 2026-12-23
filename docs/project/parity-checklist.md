@@ -1272,12 +1272,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table
       grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
       wider than the available text area. Built 2026-12-23, tests not run: a percentage
-      `wBefore`/`wAfter` is a share of the text width (ECMA-376 17.4.86), and a merged cell wider
-      than the preferred widths of its columns widens the last of them (17.18.87). Open, each
-      needing Word's saved grids: a percentage gap beside percentage columns or in a nested table, a
-      gap without a width, a merged cell over columns of which some have no preferred width, and
-      cell spacing (`w:tblCellSpacing` is kept on save but neither sized nor drawn; the standard
-      does not say how AutoFit counts it).
+      `wBefore`/`wAfter` is a share of the text width (ECMA-376 17.4.86). Open, each needing Word's
+      saved grids: a merged cell whose preferred width disagrees with those of its columns (it is
+      sized like its content; 17.18.87 widens the last column only in the fixed width steps, and
+      then lets AutoFit change the result), a percentage gap beside percentage columns or in a
+      nested table, a gap without a width, and cell spacing (`w:tblCellSpacing` is kept on save but
+      neither sized nor drawn; the standard does not say how AutoFit counts it).
 
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard

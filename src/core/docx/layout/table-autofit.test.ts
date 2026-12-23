@@ -5,7 +5,7 @@ import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableBox } from './result';
-import { resolveTableAutofit } from './table-autofit';
+import { AUTOFIT_SPAN_PREFERRED_NOTE, resolveTableAutofit } from './table-autofit';
 import { layoutRow } from './table-layout';
 import { paragraphRange } from './table-autofit-measure';
 import type { LayoutTable } from './input';
@@ -414,13 +414,14 @@ describe('resolveTableAutofit', () => {
 		expect(resolved.rows[1]!.cells[1]!.widthPx).toBeCloseTo(7516 / 15, 5);
 	});
 
-	it('adds what a merged cell still needs to its last column when widths disagree (17.18.87)', () => {
+	it('keeps the columns and says so when a merged cell prefers another width than they do', () => {
 		const cell = (id: string, widthTwips: number, gridSpan = 1) => ({
 			paragraphs: [paragraph(id, 'A')],
 			padding,
 			preferredWidthPx: widthTwips / 15,
 			gridSpan,
 		});
+		const notes: string[] = [];
 		const widths = (merged: number) =>
 			resolveTableAutofit(
 				{
@@ -434,10 +435,11 @@ describe('resolveTableAutofit', () => {
 				},
 				600,
 				courier,
+				(message) => notes.push(message),
 			).rows[0]!.cells.map((resolved) => Math.round(resolved.widthPx! * 15));
-		expect(widths(2600)).toEqual([1000, 1600, 1000]);
-		// The columns are already wider than the merged cell asks for.
+		// How Word divides the difference has not been measured (AUTOFIT_SPAN_PREFERRED_NOTE).
 		expect(widths(1500)).toEqual([1000, 1000, 1000]);
+		expect(notes).toContain(AUTOFIT_SPAN_PREFERRED_NOTE);
 	});
 
 	it('keeps a column that only merged cells cover when every row reaches the last column', () => {
