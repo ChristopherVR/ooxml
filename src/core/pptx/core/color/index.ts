@@ -10,7 +10,6 @@ export {
 	clampUnitInterval,
 	normalizeHexColor,
 	hexToRgbChannels,
-	colorWithOpacity,
 	parseOoxmlPercent,
 	parseDrawingPercent,
 	parseDrawingFraction,
@@ -19,6 +18,8 @@ export {
 	hslToRgb,
 	toHex,
 } from '../../../color/color-primitives';
+
+export { colorWithOpacity } from '../../../color/color-with-opacity';
 
 export type { HslColor } from '../../../color/color-primitives';
 

@@ -5,7 +5,6 @@ import {
 	clampUnitInterval,
 	normalizeHexColor,
 	hexToRgbChannels,
-	colorWithOpacity,
 	parseOoxmlPercent,
 	parseDrawingPercent,
 	parseDrawingFraction,
@@ -14,6 +13,7 @@ import {
 	rgbToHsl,
 	hslToRgb,
 } from './color-primitives';
+import { colorWithOpacity } from './color-with-opacity';
 
 // ---------------------------------------------------------------------------
 // clampUnitInterval

@@ -3,7 +3,7 @@
 // `#id`) and inline `style`, in CSS cascade order. Selectors with combinators or pseudo-classes
 // other than `:link` / `:visited` are not matched, and `@media` blocks are skipped.
 
-import { quotedCssUrl } from '../opc/css-url';
+import { quotedCssUrl } from '../opc/quoted-css-url';
 import { parseDeclarations, readStyleRules } from '../text/css-rules';
 import { fontElementSize } from './css-values';
 import type { HtmlElement } from './html-tree';

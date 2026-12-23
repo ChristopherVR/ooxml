@@ -1,4 +1,5 @@
 export * from './color-primitives';
+export * from './color-with-opacity';
 export * from './css-paint';
 export * from './color-linear';
 export * from './contrast';

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { isObjectUrl, isWebResourceUrl } from './object-url';
 import {
 	isAllowedResourceUrl,
 	isBrowserOpenableDataUrl,
 	isBrowserOpenableType,
-	isObjectUrl,
-	isWebResourceUrl,
 	normalizeMimeType,
 	parseDataUrlHeader,
 } from './safe-resource-url';

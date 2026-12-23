@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { cssPictureUrl, quotedCssUrl } from './css-url';
+import { cssPictureUrl } from './css-url';
+import { quotedCssUrl } from './quoted-css-url';
 
 const PNG = 'data:image/png;base64,AAAA';
 
