@@ -286,6 +286,7 @@
 	"findFormattedMatches",
 	"findRevision",
 	"findTableOfContents",
+	"finiteNumberText",
 	"flattenBlocksForFind",
 	"flattenContentControls",
 	"formCheckboxChecked",
