@@ -55,7 +55,7 @@ describe('shapeEffectOverlay', () => {
 		expect(layer).not.toBeNull();
 		expect(layer?.style.position).toBe('absolute');
 		expect(layer?.style.mixBlendMode).toBe('multiply');
-		expect(layer?.style.background).toBeTruthy();
+		expect(layer?.style.backgroundColor).toBeTruthy();
 		expect(layer?.style.pointerEvents).toBe('none');
 	});
 

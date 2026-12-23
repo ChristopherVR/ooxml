@@ -50,7 +50,7 @@ describe('thumbnail section colour', () => {
 		expect(swatches).toHaveLength(1);
 		expect(swatches[0].dataset.pptxSectionColor).toBe('#ff0000');
 		// happy-dom keeps the authored hex; a real browser serialises it to rgb().
-		expect(swatches[0].style.background).toMatch(/#ff0000|rgb\(255, 0, 0\)/);
+		expect(swatches[0].style.backgroundColor).toMatch(/#ff0000|rgb\(255, 0, 0\)/);
 	});
 
 	it('renders no marker when no section declares a colour', () => {
