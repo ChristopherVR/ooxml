@@ -186,6 +186,100 @@ describe('tables that two people add at the same moment', () => {
 		},
 	);
 
+	it.each(ORDERS)('lose no edit to the name another one had first (%i, %i)', async (...ids) => {
+		const { a, b } = await clash(...ids);
+		sync(a, b);
+		const kept = b.edit.workbook.sheets[1]!.tables[0]!.name;
+		// One table goes while the other one is made longer.
+		a.edit.convertTableToRange(0, 0);
+		b.edit.setCellInput(1, 2, 1, '6');
+		b.edit.resizeTable(1, 0, range('A1:B3'));
+		b.edit.setCellInput(2, 0, 0, `=SUM(${kept}[Sum])`);
+		sync(a, b);
+		const longer = (p: Peer) => {
+			const [table] = p.edit.workbook.sheets[1]!.tables;
+			expect([table!.name, table!.range]).toEqual([kept, range('A1:B3')]);
+			expect(total(p)).toBe(11);
+		};
+		expect(agree(a, b)).toEqual([kept]);
+		for (const p of [a, b]) longer(p);
+		a.room.undo();
+		sync(a, b);
+		expect(agree(a, b).sort()).toEqual(['Table1', 'Table2']);
+		for (const p of [a, b]) longer(p);
+	});
+
+	it.each(ORDERS)('keep the names formulas use when one is taken back (%i, %i)', async (...ids) => {
+		const { a, b } = await clash(...ids);
+		sync(a, b);
+		for (const [mine, other, at] of [
+			[a, b, 1],
+			[b, a, 0],
+		] as const) {
+			const { name } = other.edit.workbook.sheets[at]!.tables[0]!;
+			other.edit.setCellInput(2, 0, 0, `=SUM(${name}[Sum])`);
+			sync(a, b);
+			while (mine.room.canUndo()) mine.room.undo();
+			sync(a, b);
+			expect(agree(a, b)).toEqual([name]);
+			expect(total(a)).toBe(at ? 5 : 3);
+			while (mine.room.canRedo()) mine.room.redo();
+			sync(a, b);
+			expect(agree(a, b).sort()).toEqual(['Table1', 'Table2']);
+		}
+	});
+
+	it.each(ORDERS)('can be given the name they were added with (%i, %i)', async (...ids) => {
+		const { a, b } = await clash(...ids);
+		sync(a, b);
+		const at = a.edit.workbook.sheets.findIndex(({ tables }) => tables[0]?.name === 'Table2');
+		a.edit.convertTableToRange(1 - at, 0);
+		sync(a, b);
+		const rename = (p: Peer, name: string) => {
+			p.edit.updateTable(at, 0, { name, displayName: name });
+			sync(a, b);
+			expect(agree(a, b)).toEqual([name]);
+		};
+		rename(b, 'Table1');
+		b.room.undo();
+		sync(a, b);
+		expect(agree(a, b)).toEqual(['Table2']);
+		rename(a, 'Stock');
+		rename(b, 'Table1');
+	});
+
+	it('keep the name formulas use when only the other name is taken', () => {
+		const workbook = createWorkbook({ sheets: ['One', 'Two'] });
+		const edit = createEditSession(workbook);
+		for (const sheet of [0, 1]) addTable(edit, sheet);
+		const [one, two] = workbook.sheets.map((sheet) => sheet.tables[0]!);
+		Object.assign(one!, { name: 'Raw', displayName: 'Sales' });
+		Object.assign(two!, { name: 'raw', displayName: 'Stock' });
+		expect([...separateTables(workbook)]).toEqual([1]);
+		expect(tablesOf(workbook)).toEqual([[[1, 'Raw', 'Sales']], [[2, 'Stock1', 'Stock']]]);
+	});
+
+	it('take no name from a note that is none', () => {
+		const a = peer(createWorkbook({ sheets: ['One'] }), undefined, 1);
+		addTable(a.edit, 0);
+		const { meta, parts } = sharedWorkbook(a.doc);
+		const note = `tables:${[...parts.tables.keys()][0]}`;
+		for (const bad of [
+			'x',
+			{ name: 'x', displayName: ['Table1'], id: ['1', 9] },
+			{ id: [1, 0.5], displayName: ['Table1', ''] },
+			{ id: [1, 2 ** 40], displayName: ['Table1', 'x'.repeat(256)] },
+			{ displayName: ['Table1', { a: 1 }], source: ['Table1', 'x'] },
+			{ displayName: ['Table7', 'x'] },
+		]) {
+			a.doc.transact(() => meta.set(note, bad), 'other program');
+			expect(tablesOf(a.edit.workbook)).toEqual([[[1, 'Table1', 'Table1']]]);
+		}
+		a.doc.transact(() => meta.set(note, { displayName: ['Table1', 'Shown'] }), 'other program');
+		expect(tablesOf(a.edit.workbook)).toEqual([[[1, 'Table1', 'Shown']]]);
+		expect(a.errors).toEqual([]);
+	});
+
 	it.each(ORDERS)('keep the PivotTable made of each on its own table (%i, %i)', async (...ids) => {
 		const bytes = await saveXlsx(createWorkbook({ sheets: ['One', 'Two', 'Three'] }));
 		const a = peer(await loadXlsx(bytes), undefined, ids[0]);

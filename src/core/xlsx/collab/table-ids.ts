@@ -1,101 +1,136 @@
 // The ids and names of the tables of a shared workbook. Two people who add a table at the same
 // moment both take the next id and the next name there is, and a file, its slicers and its sheet
-// views need them all to differ. What each table is called is worked out from the entries of the
-// room alone, never from what a peer showed before, so everybody sees the same names whatever
-// arrived first. The entries keep the names as they were written: undo then finds them.
+// views need them all to differ. What each table is called is worked out from the room alone, never
+// from what a peer showed before, so everybody sees the same names whatever arrived first.
+//
+// The entries keep the names as they were written: undo then finds them, and nobody's edit of a table
+// is lost for a name. What everybody sees instead is noted in `xlsx:meta`, and stays when the table
+// that had the name first is renamed, deleted or taken back:
+//   `tables:<entry key>`, `pivots:<entry key>` -> { <field>: [in the entry, shown] }
+// A note counts while the entry has the value it is about.
 import { formatAddress } from '../address';
 import type { PivotTable, Table, Workbook, Worksheet } from '../model';
 import { markDirty } from '../slicer/book';
 import { type PartIds, push } from './keyed';
 import { numbering, numberName } from './numbering';
-import { isRecord, type SharedWorkbook } from './schema';
+import { isRecord, setIfChanged, type SharedWorkbook } from './schema';
 import { isInt, isText } from './setting-checks';
+import type { SheetKeys } from './sheets';
 import { asShared, showAs } from './shown-as';
 
-interface Identity {
-	id: number;
-	name: string;
-	displayName: string;
-}
-const identityOf = ({ id, name, displayName }: Identity): Identity => ({ id, name, displayName });
-const same = (a: Identity, b: Identity): boolean =>
-	a.id === b.id && a.name === b.name && a.displayName === b.displayName;
+type Identity = Pick<Table, 'id' | 'name' | 'displayName'>;
+const IDENTITY = ['id', 'name', 'displayName'] as const;
+const SOURCE = ['source'] as const;
+const MAX_ID = 2 ** 32 - 1;
+
+const pick = <T extends object, K extends keyof T>(from: T, fields: readonly K[]): Pick<T, K> =>
+	Object.fromEntries(fields.map((field) => [field, from[field]])) as Pick<T, K>;
+const same = <T extends object>(a: T, b: T): boolean =>
+	Object.entries(a).every(([field, value]) => b[field as keyof T] === value);
 
 /** What naming the tables reads of a room. */
 export interface TableRoom {
-	shared: Pick<SharedWorkbook, 'sheets' | 'names' | 'parts'>;
-	/** The items of a list that this peer has for the entries of a sheet. */
-	ids: (sheetKey: string, part: 'tables' | 'pivots') => PartIds;
+	shared: Pick<SharedWorkbook, 'meta' | 'sheets' | 'names' | 'parts'>;
+	keys: SheetKeys;
+}
+
+/** `own` with the values the room notes for them. */
+function noted<T extends object>(meta: SharedWorkbook['meta'], key: string, own: T): T {
+	const note = meta.get(key);
+	const out = { ...own };
+	for (const field of isRecord(note) ? (Object.keys(own) as (keyof T & string)[]) : []) {
+		const pair = (note as Record<string, unknown>)[field];
+		if (!Array.isArray(pair) || pair[0] !== own[field]) continue;
+		if (field === 'id' ? isInt(pair[1], MAX_ID) : pair[1] && isText(pair[1], 255))
+			out[field] = pair[1];
+	}
+	return out;
 }
 
 /** The entries of a list on the sheets of the room, in an order that never changes. */
-function* entriesOf<T extends object>({ shared, ids }: TableRoom, part: 'tables' | 'pivots') {
+function* entriesOf<T extends Table | PivotTable, K extends keyof T & string>(
+	{ shared, keys }: TableRoom,
+	part: 'tables' | 'pivots',
+	fields: readonly K[],
+) {
 	const map = shared.parts[part];
 	for (const key of [...map.keys()].sort()) {
 		const cut = key.indexOf('/');
 		const sheet = key.slice(0, cut);
 		const entry = map.get(key);
 		if (!shared.sheets.has(sheet) || !isRecord(entry) || !isRecord(entry.d)) continue;
-		const item = ids(sheet, part).byKey.get(key.slice(cut + 1)) as T | undefined;
-		const send = (fields: object): void =>
-			void map.set(key, { ...entry, d: { ...(entry.d as object), ...fields } });
-		yield { raw: entry.d, item, send };
+		const own = pick(entry.d as unknown as T, fields);
+		if (!fields.every((field) => field === 'id' || isText(own[field], 255))) continue;
+		const item = keys.ids(sheet, part).byKey.get(key.slice(cut + 1)) as T | undefined;
+		const note = `${part}:${key}`;
+		yield { raw: entry.d, item, own, note, seen: noted(shared.meta, note, own) };
 	}
 }
 
-interface Taken {
-	ids: Set<number>;
-	names: Set<string>;
+/** Notes on `item` what it is shown as instead of `own`, so that writing it changes nothing. */
+const show = (item: object, own: object, shown: object): void =>
+	showAs(
+		item,
+		[['id'], ['name', 'displayName'], ['source']].map((fields) =>
+			Object.fromEntries(
+				fields
+					.filter((field) => field in own)
+					.map((field) => [field, [shown[field as never], own[field as never]]]),
+			),
+		),
+	);
+
+/** Takes an id or name of a kind (one character), unless another table has it. */
+function take(taken: Set<string>, kind: string, value: string | number): boolean {
+	const key = kind + String(value).toLowerCase();
+	return !taken.has(key) && !!taken.add(key);
 }
 
 /**
- * Each of `list` with an id and a name of its own: the first one with an id or a name keeps it, a
- * later one gets the first free id or number. None of `words` is given as a name.
+ * Each of `list` with an id and names of its own: the first one with an id or a name keeps it, a
+ * later one gets the first free id or number. None of `words` is given as a name. Formulas use the
+ * display name, so that one stays when only the other name is taken.
  */
-function distinct(list: readonly Identity[], taken: Taken, words: readonly string[]): Identity[] {
-	const out = list.map(identityOf);
-	const unnumbered = out.filter(({ id }) => {
-		if (!isInt(id, 2 ** 32 - 1) || !id || taken.ids.has(id)) return true;
-		taken.ids.add(id);
-		return false;
-	});
+function distinct(
+	list: readonly Identity[],
+	taken: Set<string>,
+	words: readonly string[],
+): Identity[] {
+	const out = list.map((item) => pick(item, IDENTITY));
 	let free = 1;
-	for (const item of unnumbered) {
-		while (taken.ids.has(free)) free++;
+	for (const item of out.filter(({ id }) => !isInt(id, MAX_ID) || !id || !take(taken, '#', id))) {
+		while (!take(taken, '#', free)) free++;
 		item.id = free;
-		taken.ids.add(free);
 	}
-	const unnamed = out.filter(({ name, displayName }) => {
-		const own = [name.toLowerCase(), displayName.toLowerCase()];
-		if (own.some((text) => taken.names.has(text))) return true;
-		for (const text of own) taken.names.add(text);
-		return false;
+	const unnamed = out.flatMap((item) => {
+		const shown = take(taken, '=', item.displayName);
+		return shown && take(taken, ' ', item.name) ? [] : [{ item, shown }];
 	});
 	const number = numbering(
-		new Set([...taken.names, ...words.map((word) => word.toLowerCase())]),
+		new Set([...[...taken].map((key) => key.slice(1)), ...words.map((word) => word.toLowerCase())]),
 		numberName,
 	);
-	for (const item of unnamed) {
-		item.name = item.displayName = number(item.displayName.replace(/\d+$/, '') || 'Table');
-		taken.names.add(item.name.toLowerCase());
+	for (const { item, shown } of unnamed) {
+		item.name = number(item.displayName.replace(/\d+$/, '') || 'Table');
+		if (!shown) item.displayName = item.name;
+		take(taken, ' ', item.name);
+		take(taken, '=', item.displayName);
 	}
 	return out;
 }
 
 /** The tables of the room as their entries say (`own`) and as everybody shows them (`next`). */
 function tablesOf(room: TableRoom) {
-	const rows = [...entriesOf<Table>(room, 'tables')].flatMap((row) => {
-		const { id, name, displayName } = row.raw;
-		return isText(name, 255) && isText(displayName, 255)
-			? [{ ...row, own: { id: id as number, name, displayName } }]
-			: [];
-	});
-	const taken: Taken = { ids: new Set(), names: new Set() };
+	// Names people have seen come first: a table that arrives late never takes one of them.
+	const rows = [...entriesOf<Table, keyof Identity>(room, 'tables', IDENTITY)].sort(
+		(a, b) => Number(same(a.own, a.seen)) - Number(same(b.own, b.seen)),
+	);
+	const taken = new Set<string>();
 	const words = [...room.shared.names.values()].flatMap((entry) =>
 		isRecord(entry) && isText(entry.n, 255) ? [entry.n] : [],
 	);
 	const next = distinct(
-		rows.map(({ own }) => own),
+		rows.map(({ seen }) => seen),
 		taken,
 		words,
 	);
@@ -110,21 +145,27 @@ const headerOf = (columns: unknown): string =>
 
 /** The PivotTables of the room with the name of the table each was made of. */
 function sourcesOf(room: TableRoom, tables: readonly SharedTable[]) {
+	const lower = (text: string): string => text.trim().toLowerCase();
+	const named = (names: Identity, source: string) =>
+		(['displayName', 'name'] as const).find((field) => lower(names[field]) === lower(source));
 	const byName = new Map<string, SharedTable[]>();
 	for (const table of tables)
-		for (const name of new Set([table.own.name.toLowerCase(), table.own.displayName.toLowerCase()]))
-			push(byName, name, table);
-	return [...entriesOf<PivotTable>(room, 'pivots')].flatMap((row) => {
-		const own = row.raw.source;
-		if (!isText(own, 1024)) return [];
-		const named = byName.get(own.trim().toLowerCase()) ?? [];
-		// Of two tables with one name, the fields of the report tell which one it was made of.
+		for (const { displayName, name } of [table.own, table.seen])
+			for (const text of new Set([lower(displayName), lower(name)])) push(byName, text, table);
+	return [...entriesOf<PivotTable, 'source'>(room, 'pivots', SOURCE)].map((row) => {
+		const { raw, own, seen } = row;
+		const from = seen.source;
+		// The entry of the report can have the name its table was added with. Of the tables that had it,
+		// the fields of the report tell which one it was made of.
+		const all = byName.get(lower(from)) ?? [];
+		const fields = JSON.stringify(raw.fields);
 		const table =
-			named.length > 1
-				? named.find(({ raw }) => headerOf(raw.columns) === JSON.stringify(row.raw.fields))
-				: named[0];
-		const renamed = table && table.next.name !== table.own.name;
-		return [{ ...row, own, next: renamed ? table.next.name : own }];
+			(from === own.source
+				? all.find((entry) => named(entry.own, from) && headerOf(entry.raw.columns) === fields)
+				: undefined) ?? all.find((entry) => named(entry.seen, from));
+		const field = table && (named(table.seen, from) ?? named(table.own, from))!;
+		const moved = field && lower(table.next[field]) !== lower(from);
+		return { ...row, next: { source: moved ? table.next[field] : from } };
 	});
 }
 
@@ -136,38 +177,25 @@ function sourcesOf(room: TableRoom, tables: readonly SharedTable[]) {
 export function separateTables(workbook: Workbook, room?: TableRoom): Set<number> {
 	const { rows, taken, words } = room
 		? tablesOf(room)
-		: { rows: [], taken: { ids: new Set<number>(), names: new Set<string>() }, words: [] };
+		: { rows: [], taken: new Set<string>(), words: [] };
 	const changed = new Set<object>();
-	const give = (table: Table, next: Identity): void => {
-		if (same(table, next)) return;
-		Object.assign(table, next);
-		changed.add(table);
-	};
-	const known = new Set<Table>();
-	for (const { item, own, next } of rows) {
+	const known = new Set<object>();
+	for (const { item, own, next } of [...rows, ...(room ? sourcesOf(room, rows) : [])]) {
 		if (!item) continue;
 		known.add(item);
 		// One that differs from its entry was changed here, and that is still to be sent.
-		if (!same(asShared(item, identityOf(item)), own)) continue;
-		give(item, next);
-		showAs(item, [
-			{ id: [next.id, own.id] },
-			{ name: [next.name, own.name], displayName: [next.displayName, own.displayName] },
-		]);
+		if (!same(own, asShared(item, item) as typeof own)) continue;
+		if (!same(next, item as typeof next)) {
+			Object.assign(item, next);
+			changed.add(item);
+			if ('source' in item && item.partName !== undefined) item.dirty = true;
+		}
+		show(item, own, next);
 	}
 	const others = workbook.sheets.flatMap(({ tables }) => tables.filter((item) => !known.has(item)));
 	const names = workbook.definedNames.map(({ name }) => name);
 	for (const [i, next] of distinct(others, taken, [...words, ...names]).entries())
-		give(others[i]!, next);
-	for (const { item, own, next } of room ? sourcesOf(room, rows) : []) {
-		if (!item || asShared(item, { source: item.source }).source !== own) continue;
-		if (item.source !== next) {
-			item.source = next;
-			if (item.partName !== undefined) item.dirty = true;
-			changed.add(item);
-		}
-		showAs(item, [{ source: [next, own] }]);
-	}
+		if (!same(next, others[i]!)) changed.add(Object.assign(others[i]!, next));
 	return new Set(
 		workbook.sheets.flatMap(({ tables, pivotTables }, index) =>
 			[...tables, ...(pivotTables ?? [])].some((item) => changed.has(item)) ? [index] : [],
@@ -176,24 +204,26 @@ export function separateTables(workbook: Workbook, room?: TableRoom): Set<number
 }
 
 /**
- * After an edit here: when the entries alone would now give a table another name than people see (the
- * other table of that name was renamed or deleted, say), the names they see are sent for good, with
- * the edit. Formulas may name them by now.
+ * Notes in the room what the tables and the sources of PivotTables are shown as here, where the
+ * entries alone say something else. Formulas may name them by now, so whatever becomes of the table
+ * that had the name first, they keep it.
  */
-export function keepTableNames(room: TableRoom): void {
-	const { rows } = tablesOf(room);
-	if (rows.every(({ item, next }) => !item || same(item, next))) return;
-	const sources = sourcesOf(room, rows);
-	for (const { item, own, send } of rows)
-		if (item && !same(item, own)) {
-			send(identityOf(item));
-			showAs(item, []);
-		}
-	for (const { item, own, send } of sources)
-		if (item && item.source !== own) {
-			send({ source: item.source });
-			showAs(item, []);
-		}
+export function noteNames(room: TableRoom): void {
+	const { meta } = room.shared;
+	for (const { item, own, note, seen } of [
+		...entriesOf<Table, keyof Identity>(room, 'tables', IDENTITY),
+		...entriesOf<PivotTable, 'source'>(room, 'pivots', SOURCE),
+	]) {
+		if (!item || same(seen, item as typeof seen)) continue;
+		// What was changed here and is still to be sent is no name for another.
+		if (!same(own, asShared(item, item) as typeof own)) continue;
+		const pairs = Object.entries(own).flatMap(([field, value]) => {
+			const shown = item[field as never];
+			return shown === value ? [] : [[field, [value, shown]] as const];
+		});
+		setIfChanged(meta, note, pairs.length ? Object.fromEntries(pairs) : undefined);
+		show(item, own, item);
+	}
 }
 
 /** What a formula reads of the tables, to tell whether it has to be calculated again. */
@@ -218,7 +248,7 @@ export const tablesInFormulas = ({ sheets }: Workbook): string =>
  */
 function successorsOf(gone: readonly Table[], fresh: readonly Table[]): Map<Table, Table> {
 	const traits = (table: Table): string[] => {
-		const { id, displayName } = asShared(table, identityOf(table));
+		const { id, displayName } = asShared(table, pick(table, IDENTITY));
 		return [
 			displayName.toLowerCase(),
 			String(id),

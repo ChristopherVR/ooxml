@@ -15,7 +15,7 @@ import { trimPivotFills } from '../pivot/output-marks';
 import { bindSharedView, REDRAW_PIVOTS, requireDefaultView } from '../shared-view';
 import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
-import { collectDirty, emptyDirty, isDirty } from './dirty';
+import { collectDirty, emptyDirty, isDirty, mayRename } from './dirty';
 import { mergedPivots, restoreUndonePivots, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
@@ -31,6 +31,7 @@ import {
 	shares,
 } from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
+import { noteNames } from './table-ids';
 import {
 	beginSharing,
 	deleteSharedCells,
@@ -265,6 +266,7 @@ export function bindWorkbookSession(
 		publishRedrawn(redrawn);
 		if (host.canWrite()) {
 			if (began.size || !settled) begin();
+			if (mayRename(pending)) doc.transact(() => noteNames({ shared, keys }), XLSX_SYNC_ORIGIN);
 		} else if (began.size) unsent = true;
 	};
 

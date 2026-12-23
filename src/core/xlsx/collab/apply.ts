@@ -11,7 +11,7 @@ import { createWorksheet } from '../workbook';
 import { PictureBridge } from './cell-pictures';
 import { decodeCell, encodeCell } from './codec';
 import { readSharedCell } from './cached-cell';
-import type { Dirty } from './dirty';
+import { type Dirty, mayRename, touches } from './dirty';
 import { PrefixStore } from './keyed';
 import { applyColumns, applyMerges, applyRows } from './lines';
 import { ownNames, readNames } from './names';
@@ -59,15 +59,7 @@ export function applyShared(
 	let structural = false;
 	const completeList = entries.length === shared.sheets.size;
 	const listBefore = [...workbook.sheets];
-	// Any of these can give a table another name (see `table-ids.ts`).
-	const naming =
-		shares(shared, 'parts') &&
-		(dirty.all ||
-			dirty.list ||
-			dirty.names ||
-			[...dirty.sheets.values()].some(
-				({ full, parts }) => full || parts.has('tables') || parts.has('pivots'),
-			));
+	const naming = shares(shared, 'parts') && mayRename(dirty);
 	const tablesBefore = naming ? tablesInFormulas(workbook) : '';
 	const followTables = naming
 		? holdTables(workbook, (sheet) => {
@@ -198,10 +190,7 @@ export function applyShared(
 		} else for (const address of part.cells) put(address);
 	}
 	if (naming) {
-		const named = separateTables(workbook, {
-			shared,
-			ids: (key, part) => keys.ids(key, part),
-		});
+		const named = separateTables(workbook, { shared, keys });
 		for (const index of named) sheetsTouched.add(index);
 		for (const [key, index] of indexOf) if (named.has(index)) viewed.add(key);
 		followTables?.();
@@ -221,14 +210,7 @@ export function applyShared(
 		)
 			sheetsTouched.add(index);
 	}
-	const slicers =
-		shares(shared, 'slicers') &&
-		(dirty.all ||
-			dirty.list ||
-			[...dirty.sheets.values()].some(
-				({ full, parts }) =>
-					full || parts.has('slicers') || parts.has('tables') || parts.has('pivots'),
-			));
+	const slicers = shares(shared, 'slicers') && touches(dirty, 'slicers', 'tables', 'pivots');
 	if (slicers) {
 		const sheetKeys = workbook.sheets.map((sheet) => keys.find(sheet, entries));
 		for (const index of applySlicers(workbook, slicerHost(shared, keys, sheetKeys, refuse), unsent))

@@ -2,7 +2,7 @@
 // visits only the changed cells, rows and sheets. Events must be read inside the observer.
 import type * as Y from 'yjs';
 import { cacheAddress } from './cached-cell';
-import type { SharedTop } from './schema';
+import type { ListPart, SharedTop } from './schema';
 import { SETTING_KEYS } from './settings';
 
 export interface SheetDirty {
@@ -39,6 +39,16 @@ export const emptyDirty = (all = false): Dirty => ({
 export const isDirty = (dirty: Dirty): boolean =>
 	dirty.all || dirty.list || dirty.names || dirty.book || dirty.sheets.size > 0;
 
+/** Whether any of `lists` can have changed. */
+export const touches = ({ all, list, sheets }: Dirty, ...lists: ListPart[]): boolean =>
+	all ||
+	list ||
+	[...sheets.values()].some(({ full, parts }) => full || lists.some((part) => parts.has(part)));
+
+/** Whether a change can give a table another name (see `table-ids.ts`). */
+export const mayRename = (dirty: Dirty): boolean =>
+	dirty.names || touches(dirty, 'tables', 'pivots');
+
 function sheetDirty(dirty: Dirty, key: string): SheetDirty {
 	let entry = dirty.sheets.get(key);
 	if (!entry) {
@@ -64,7 +74,10 @@ const changedKeys = (event: AnyEvent): string[] => [...event.changes.keys.keys()
 export function collectDirty(dirty: Dirty, top: SharedTop, events: AnyEvent[]): void {
 	if (top === 'styles') return; // Formats are content-addressed and read on demand.
 	if (top === 'meta') {
-		dirty.all = true;
+		// A note on what a table is shown as (table-ids.ts), or something of the whole room.
+		if (events.every((event) => changedKeys(event).every((key) => key.includes(':'))))
+			dirty.names = true;
+		else dirty.all = true;
 		return;
 	}
 	if (top === 'names') {

@@ -1,6 +1,6 @@
 // The shared workbook schema. Top-level Yjs maps (top-level types never conflict when two
 // peers initialise a room at once, unlike nested maps created concurrently):
-//   xlsx:meta    { v: schema version, defaultStyle: style key, date1904 }
+//   xlsx:meta    { v: schema version, defaultStyle: style key, date1904, notes of table-ids.ts }
 //   xlsx:styles  style key -> resolved CellStyle (content-addressed, see styles.ts)
 //   xlsx:names   `${sheetKey}!${lower-case name}` -> NameEntry
 //   xlsx:sheets  sheet key -> Y.Map { props, cells, rows, cols, merges }
