@@ -233,6 +233,28 @@ describe('remote values inside tables, fills and text', () => {
 		]);
 	});
 
+	it('checks each picture of a diagram, whatever part it is filed under', () => {
+		const diagram = {
+			...ole({}),
+			id: 'd',
+			type: 'smartArt',
+			smartArtData: {
+				nodes: [{ id: 'n', text: 'a' }],
+				pictureUrls: {
+					'ppt/media/image1.png': PNG,
+					'ppt/media/image2.png': 'https://pictures.test/a.png',
+					'customXml/a.xml': '//pictures.test/a.png',
+					rawXml: 'data:text/html,a',
+				},
+			},
+		};
+		const { slides } = receive([slideWith(diagram)]);
+		const element = slides[0]?.elements[0] as unknown as typeof diagram;
+		expect(element.smartArtData.pictureUrls).toEqual({ 'ppt/media/image1.png': PNG });
+		expect(element.smartArtData.nodes).toEqual(diagram.smartArtData.nodes);
+		expect(rejections(slides[0])).toHaveLength(1);
+	});
+
 	it('takes a colour as versions before this one read it from VML', () => {
 		const shape = {
 			...ole({}),

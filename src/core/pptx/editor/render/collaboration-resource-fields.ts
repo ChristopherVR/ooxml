@@ -3,6 +3,7 @@
  * their own, which `collaboration-remote-values.ts` checks them by.
  */
 import type { ResourceRule } from '../../../opc/safe-resource-url';
+import { PICTURE_MAP_ENTRY } from '../../core/utils/resource-fields';
 
 /**
  * Element fields that hold a resource URL, with where each may point. Web URLs are the
@@ -22,6 +23,14 @@ export const ELEMENT_RESOURCES: Readonly<Record<string, ResourceRule>> = {
 	modelData: { kind: 'model' },
 	oleEmbeddedData: { kind: 'file' },
 };
+
+/**
+ * The same for fields below the top level that have a rule. The pictures of a diagram's data are
+ * read from its package and never linked.
+ */
+export const NESTED_RESOURCES: ReadonlyMap<string, ResourceRule> = new Map([
+	[PICTURE_MAP_ENTRY, { kind: 'image' }],
+]);
 
 export const SLIDE_RESOURCES: Readonly<Record<string, ResourceRule>> = {
 	backgroundImage: { kind: 'image', web: true },

@@ -44,6 +44,26 @@ describe('checkedValues', () => {
 		expect(reads).toBe(1);
 	});
 
+	it('reads a map of pictures by its values, whatever its keys are', () => {
+		const asked: string[] = [];
+		const note = (field: string, value: string) => {
+			asked.push(field);
+			return text(field, value);
+		};
+		const pictureUrls = { 'ppt/media/a.png': 'yes', 'a.xml': 'no', '@_b': 'no', c: { d: 'yes' } };
+		// The same object under another field is read by its own names there.
+		const model = { other: pictureUrls, pictureUrls };
+		const refused: string[] = [];
+		const next = checkedValues(model, { text: note, refuse: (field) => refused.push(field) });
+		expect(next.pictureUrls).toEqual({ 'ppt/media/a.png': 'yes' });
+		expect(next.other).toBe(pictureUrls);
+		expect(asked).toEqual(['ppt/media/a.png', 'd', 'pictureUrl', 'pictureUrl', 'pictureUrl']);
+		expect(refused).toEqual(['pictureUrl', 'pictureUrl', 'pictureUrl']);
+		expect(checkedValues({ pictureUrls: ['no', 'yes'] }, { text })).toEqual({
+			pictureUrls: ['', 'yes'],
+		});
+	});
+
 	it('leaves out a value that holds itself', () => {
 		const inner: Record<string, unknown> = { name: 'a' };
 		inner.again = inner;

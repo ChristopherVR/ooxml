@@ -1,6 +1,8 @@
 import { previewDiagramLayout } from '../../../diagram/layout-preview';
 import { resolveDiagramDrawingShape } from '../../../diagram/drawing-resolve';
 import { resolveDrawingColor } from '../../../drawingml/drawing-color';
+import { isObjectUrl } from '../../../opc/object-url';
+import { isAllowedResourceUrl } from '../../../opc/safe-resource-url';
 import type { PptxSmartArtData, PptxSmartArtDrawingShape } from '../types';
 
 /** Picture-bearing layouts use the same placeholder-aware engine as Word and Excel. */
@@ -63,8 +65,11 @@ export function reflowSmartArtPictures(
 				source.pictureParts && Object.hasOwn(source.pictureParts, relId)
 					? source.pictureParts[relId]
 					: undefined;
-			if (part && Object.hasOwn(pictureUrls, part) && pictureUrls[part]) {
-				view.fillImageUrl = pictureUrls[part];
+			const url = part && Object.hasOwn(pictureUrls, part) ? pictureUrls[part] : undefined;
+			// Pictures of a diagram's data are read from the package, never linked, so any other
+			// address was put there by whoever wrote the model.
+			if (isAllowedResourceUrl(url, { kind: 'image' }) || isObjectUrl(url)) {
+				view.fillImageUrl = url;
 			}
 			if (part && Object.hasOwn(pictureSizes, part) && pictureSizes[part]) {
 				view.fillImageWidth = pictureSizes[part].width;

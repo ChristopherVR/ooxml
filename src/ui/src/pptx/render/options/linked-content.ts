@@ -15,15 +15,7 @@
  * @module render/options/linked-content
  */
 import { isWebResourceUrl } from 'ooxml-core/opc';
-
-/**
- * A model field names a resource the browser fetches when its name says so:
- * it ends in `Path`, `Data`, `Url`, `Image` or `Src` (`imagePath`, `svgData`,
- * `fillImageUrl`, `posterImage`, `soundPath`, a table style picture's `path`
- * and `data`). The rule is the field's role, not a list of kinds, so a kind of
- * linked content added later is withheld from the day it is parsed.
- */
-const RESOURCE_FIELD = /(?:path|data|url|image|src)$/iu;
+import { isPictureMap, RESOURCE_FIELD } from 'ooxml-core/pptx';
 
 /**
  * Resource-named fields that hold an address the deck only opens when it is
@@ -52,6 +44,11 @@ function isFetchedField(key: string): boolean {
 	return !key.startsWith('@_') && RESOURCE_FIELD.test(key) && !CLICKED_ADDRESS_FIELDS.has(key);
 }
 
+/** Whether `value`, held under `key`, is withheld. In a map of pictures each value is fetched. */
+function isWithheld(key: string, value: string, inMap: boolean): boolean {
+	return (inMap || isFetchedField(key)) && isWebResourceUrl(value);
+}
+
 function isTraversable(value: unknown): value is Record<string, unknown> | unknown[] {
 	if (Array.isArray(value)) {
 		return true;
@@ -75,9 +72,12 @@ function markWithheldPicture(view: Record<string | symbol, unknown>): void {
 	view[WITHHELD_PICTURE] = true;
 }
 
-// Model objects are replaced, never mutated, so a result per object stays valid.
+// Model objects are replaced, never mutated, so a result per object stays valid. A map of pictures
+// (`isPictureMap`) is read by another rule than an object with fields, so it has its own.
 const withheldByValue = new WeakMap<object, unknown>();
+const withheldByMap = new WeakMap<object, unknown>();
 const linksByValue = new WeakMap<object, boolean>();
+const linksByMap = new WeakMap<object, boolean>();
 // Each withheld copy back to the model object it was made from (`restoreLinkedContent`).
 const modelByView = new WeakMap<object, object>();
 
@@ -97,11 +97,19 @@ const SKIP_SUBTREE_FIELDS: ReadonlySet<string> = new Set([
 	'backgroundFillXml',
 ]);
 
-function withhold(value: unknown, seen: Set<object>): unknown {
+/** Whether the walk leaves out `key` of `value`: inherited, or a subtree no surface fetches from. */
+function isSkipped(value: object, key: string, inMap: boolean): boolean {
+	return (
+		!Object.prototype.hasOwnProperty.call(value, key) || (!inMap && SKIP_SUBTREE_FIELDS.has(key))
+	);
+}
+
+function withhold(value: unknown, seen: Set<object>, inMap = false): unknown {
 	if (!isTraversable(value) || seen.has(value)) {
 		return value;
 	}
-	const memo = withheldByValue.get(value);
+	const memos = inMap ? withheldByMap : withheldByValue;
+	const memo = memos.get(value);
 	if (memo !== undefined) {
 		return memo;
 	}
@@ -111,7 +119,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 		let copy: unknown[] | undefined;
 		for (let index = 0; index < value.length; index++) {
 			const item = value[index];
-			const next = withhold(item, seen);
+			const next = inMap && isWebResourceUrl(item) ? undefined : withhold(item, seen);
 			if (next !== item) {
 				copy ??= [...value];
 				copy[index] = next;
@@ -122,12 +130,12 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 		let copy: Record<string, unknown> | undefined;
 		let removed = false;
 		for (const key in value) {
-			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
+			if (isSkipped(value, key, inMap)) {
 				continue;
 			}
 			const item = value[key];
 			if (typeof item === 'string') {
-				if (isFetchedField(key) && isWebResourceUrl(item)) {
+				if (isWithheld(key, item, inMap)) {
 					copy ??= { ...value };
 					delete copy[key];
 					removed = true;
@@ -135,7 +143,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 				continue;
 			}
 			if (item !== null && typeof item === 'object') {
-				const next = withhold(item, seen);
+				const next = withhold(item, seen, isPictureMap(key));
 				if (next !== item) {
 					copy ??= { ...value };
 					copy[key] = next;
@@ -146,7 +154,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 		result = copy ?? value;
 	}
 	seen.delete(value);
-	withheldByValue.set(value, result);
+	memos.set(value, result);
 	if (result !== value) {
 		modelByView.set(result as object, value);
 	}
@@ -177,7 +185,7 @@ function restore(value: unknown, seen: Set<object>): unknown {
 	} else {
 		let copy: Record<string, unknown> | undefined;
 		for (const key in value) {
-			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
+			if (isSkipped(value, key, false)) {
 				continue;
 			}
 			const item = value[key];
@@ -195,11 +203,12 @@ function restore(value: unknown, seen: Set<object>): unknown {
 	return result;
 }
 
-function links(value: unknown, seen: Set<object>): boolean {
+function links(value: unknown, seen: Set<object>, inMap = false): boolean {
 	if (!isTraversable(value) || seen.has(value)) {
 		return false;
 	}
-	const memo = linksByValue.get(value);
+	const memos = inMap ? linksByMap : linksByValue;
+	const memo = memos.get(value);
 	if (memo !== undefined) {
 		return memo;
 	}
@@ -207,30 +216,34 @@ function links(value: unknown, seen: Set<object>): boolean {
 	let found = false;
 	if (Array.isArray(value)) {
 		for (let index = 0; index < value.length; index++) {
-			if (links(value[index], seen)) {
+			if ((inMap && isWebResourceUrl(value[index])) || links(value[index], seen)) {
 				found = true;
 				break;
 			}
 		}
 	} else {
 		for (const key in value) {
-			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
+			if (isSkipped(value, key, inMap)) {
 				continue;
 			}
 			const item = value[key];
 			if (typeof item === 'string') {
-				if (isFetchedField(key) && isWebResourceUrl(item)) {
+				if (isWithheld(key, item, inMap)) {
 					found = true;
 					break;
 				}
-			} else if (item !== null && typeof item === 'object' && links(item, seen)) {
+			} else if (
+				item !== null &&
+				typeof item === 'object' &&
+				links(item, seen, isPictureMap(key))
+			) {
 				found = true;
 				break;
 			}
 		}
 	}
 	seen.delete(value);
-	linksByValue.set(value, found);
+	memos.set(value, found);
 	return found;
 }
 

@@ -155,6 +155,28 @@ describe('linkedContentView', () => {
 		expect(layoutRuleReads).toBe(0);
 	});
 
+	it('withholds every address in a map of pictures, whatever its keys are', () => {
+		const pictureUrls = {
+			'ppt/media/a.png': DATA,
+			'ppt/media/b.png': WEB,
+			rawXml: WEB,
+			'@_c': WEB,
+		};
+		const element = { type: 'smartArt', smartArtData: { pictureUrls, nodes: [{ text: WEB }] } };
+		expect(hasLinkedContent(element)).toBe(true);
+		const view = linkedContentView(element, false);
+		expect(view.smartArtData.pictureUrls).toStrictEqual({ 'ppt/media/a.png': DATA });
+		expect(view.smartArtData.nodes).toBe(element.smartArtData.nodes);
+		expect(restoreLinkedContent(view)).toBe(element);
+		const listed = { pictureUrls: [DATA, WEB] };
+		expect(hasLinkedContent(listed)).toBe(true);
+		expect(withholdLinkedContent(listed).pictureUrls).toStrictEqual([DATA, undefined]);
+		// The same object read by its field names first has another answer.
+		const other = { fields: pictureUrls };
+		expect(withholdLinkedContent(other)).toBe(other);
+		expect(withholdLinkedContent({ pictureUrls }).pictureUrls).not.toBe(pictureUrls);
+	});
+
 	it('is the model itself once allowed', () => {
 		const model = deck();
 		expect(linkedContentView(model, true)).toBe(model);

@@ -790,3 +790,4 @@ export {
 export { notesStandInLooseShape, printPageElements } from './print-page-elements';
 export { markSlideOrigin, slideOrigin } from './slide-part-mark';
 export { withFiniteGeometry, withNumberFields } from './number-fields';
+export { isPictureMap, RESOURCE_FIELD } from './resource-fields';

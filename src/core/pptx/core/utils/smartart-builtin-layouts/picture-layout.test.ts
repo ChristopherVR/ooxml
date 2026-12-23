@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxImageLikeElement, SmartArtPptxElement } from '../../types';
+import { reflowSmartArtPictures } from '../smartart-picture-reflow';
 import { listPictureLayouts, pictureLayoutSmartArt } from './picture-layout';
 
 const PNG =
@@ -48,6 +49,28 @@ describe('Picture Layout', () => {
 		expect(pictures.map((item) => item.nodeId)).toEqual(data.nodes.map((node) => node.id));
 		// The drawing places the pictures in the layout's placeholders now, before any save.
 		expect(data.drawingShapes?.filter((shape) => shape.fillImageUrl === PNG)).toHaveLength(3);
+	});
+
+	it('draws only the pictures of the package, whatever a shared model names', async () => {
+		const result = await pictureLayoutSmartArt([picture('a', 40, 40)], layoutId('Picture Grid'), {
+			id: 'sa-1',
+		});
+		if (typeof result === 'string') throw new Error(result);
+		const data = result.smartArtData!;
+		const [part] = Object.keys(data.pictureUrls!);
+		const drawn = (url: string) =>
+			reflowSmartArtPictures({ ...data, pictureUrls: { [part!]: url } }, 400, 300)!.flatMap(
+				(shape) => shape.fillImageUrl ?? [],
+			);
+		expect(drawn(PNG)).toEqual([PNG]);
+		expect(drawn('blob:https://app.test/1-2')).toEqual(['blob:https://app.test/1-2']);
+		for (const url of [
+			'https://pictures.test/a.png',
+			'//pictures.test/a.png',
+			'data:text/html,a',
+		]) {
+			expect(drawn(url), url).toEqual([]);
+		}
 	});
 
 	it('refuses pictures it cannot read and layouts it does not know', async () => {

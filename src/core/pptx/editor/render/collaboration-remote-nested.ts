@@ -7,28 +7,34 @@
  * added to the model later is checked from the day it is shared: a `...Path`/`...Data`/`...Url`/
  * `...Image`/`...Src` that holds inline data must hold a well-formed `data:` URL, and a colour or
  * gradient must be one (`cssPaint`). A field of numbers holds a number or a word
- * (`number-fields.ts`). Linked addresses pass: each viewer decides about them where it draws.
+ * (`number-fields.ts`). Linked addresses pass where a file can link one: each viewer decides about
+ * them where it draws.
  */
 import { cssPaint } from '../../../color/css-paint';
 import { withoutPaletteIndex } from '../../../color/vml-color';
-import { isAllowedResourceUrl, parseDataUrlHeader } from '../../../opc/safe-resource-url';
+import {
+	isAllowedResourceUrl,
+	parseDataUrlHeader,
+	type ResourceRule,
+} from '../../../opc/safe-resource-url';
 import { checkedValues } from '../../core/utils/checked-values';
 import { numberFieldText } from '../../core/utils/number-fields';
+import { RESOURCE_FIELD } from '../../core/utils/resource-fields';
 import type { CollaborationMedia } from './collaboration-media';
+import { NESTED_RESOURCES } from './collaboration-resource-fields';
 
 /** What decides whether a value is a picture or file of the room itself. */
 export type MediaCheck = Pick<CollaborationMedia, 'accepts'>;
 
-const RESOURCE_FIELD = /(?:path|data|url|image|src)$/iu;
 const PAINT_FIELD =
 	/(?:colou?rs?|gradient|gradient(?:fill)?css|background|foreground|^fill|^stroke)$/iu;
 
 /** What ends an address early in the places an address is written into. */
 const NOT_BASE64 = ['"', "'", '(', ')', '\\', '<'];
 
-function isInlineResource(value: string, media: MediaCheck | undefined): boolean {
-	if (media?.accepts(value, 'file') === true) return true;
-	if (!isAllowedResourceUrl(value, { kind: 'file' })) return false;
+function isAllowed(value: string, rule: ResourceRule, media: MediaCheck | undefined): boolean {
+	if (media?.accepts(value, rule.kind) === true) return true;
+	if (!isAllowedResourceUrl(value, rule)) return false;
 	return !parseDataUrlHeader(value)?.base64 || !NOT_BASE64.some((mark) => value.includes(mark));
 }
 
@@ -41,8 +47,10 @@ function checkedText(
 		// Versions before this one kept the palette index that VML writes behind a colour.
 		return value === '' ? value : (cssPaint(value) ?? cssPaint(withoutPaletteIndex(value)));
 	}
+	const rule = NESTED_RESOURCES.get(field);
+	if (rule) return isAllowed(value, rule, media) ? value : undefined;
 	if (RESOURCE_FIELD.test(field)) {
-		return !/^\s*(?:data|blob):/iu.test(value) || isInlineResource(value, media)
+		return !/^\s*(?:data|blob):/iu.test(value) || isAllowed(value, { kind: 'file' }, media)
 			? value
 			: undefined;
 	}

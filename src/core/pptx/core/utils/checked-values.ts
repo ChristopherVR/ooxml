@@ -2,6 +2,7 @@
  * checked-values.ts: one walk over the values of a model that others can write (a shared document,
  * a model a host saved), which leaves out each text that is not allowed in its field.
  */
+import { isPictureMap, PICTURE_MAP_ENTRY } from './resource-fields';
 
 /** Deeper than any structure of the model, and shallow enough for every engine's call stack. */
 export const MAX_VALUE_DEPTH = 200;
@@ -19,7 +20,10 @@ export function isPlainRecord(value: object): value is Record<string, unknown> {
 }
 
 export interface ValueCheck {
-	/** What `text` becomes in `field`, or in the list of that name; `undefined` leaves it out. */
+	/**
+	 * What `text` becomes in `field`, or in the list of that name; `undefined` leaves it out. Each
+	 * value of a map or list of pictures is asked for as `pictureUrl`, whatever its key.
+	 */
 	readonly text: (field: string, text: string) => string | undefined;
 	/** Told the name of each field that was left out. */
 	readonly refuse?: (field: string) => void;
@@ -31,9 +35,9 @@ export interface ValueCheck {
 
 interface Walk {
 	readonly check: ValueCheck;
-	/** What each object became, `undefined` while it is read; a list by the field it is under. */
+	/** What each object became, `undefined` while it is read; one read by its field, by that too. */
 	readonly records: Map<object, unknown>;
-	readonly lists: Map<string, Map<object, unknown>>;
+	readonly byField: Map<string, Map<object, unknown>>;
 	left: number;
 }
 
@@ -57,15 +61,18 @@ function checkedRecord(
 	walk: Walk,
 	depth: number,
 	skip?: ReadonlySet<string>,
+	isMap = false,
 ): Record<string, unknown> {
 	let copy: Record<string, unknown> | undefined;
 	for (const field of Object.keys(record)) {
-		if (skip?.has(field) || RAW_FIELD.test(field)) continue;
+		if (skip?.has(field) || (!isMap && RAW_FIELD.test(field))) continue;
 		const value = record[field];
 		let next: unknown;
 		// One that would change what the record inherits once it is copied is never kept.
 		if (field === '__proto__') walk.check.refuse?.(field);
-		else next = checked(field, value, walk, depth);
+		else if (!isMap) next = checked(field, value, walk, depth);
+		else if (typeof value === 'string') next = checked(PICTURE_MAP_ENTRY, value, walk, depth);
+		else if (value !== undefined) walk.check.refuse?.(PICTURE_MAP_ENTRY);
 		if (next === value) continue;
 		copy ??= { ...record };
 		if (next === undefined) delete copy[field];
@@ -76,17 +83,18 @@ function checkedRecord(
 
 function checkedObject(field: string, value: object, walk: Walk, depth: number): unknown {
 	const isList = Array.isArray(value);
+	const isMap = isPictureMap(field);
 	let known = walk.records;
-	if (isList) {
-		known = walk.lists.get(field) ?? new Map<object, unknown>();
-		walk.lists.set(field, known);
+	if (isList || isMap) {
+		known = walk.byField.get(field) ?? new Map<object, unknown>();
+		walk.byField.set(field, known);
 	}
 	if (known.has(value)) return known.get(value);
 	if (depth > MAX_VALUE_DEPTH) return undefined;
 	known.set(value, undefined);
 	let next: unknown;
-	if (isList) next = checkedList(field, value, walk, depth + 1);
-	else if (isPlainRecord(value)) next = checkedRecord(value, walk, depth + 1);
+	if (isList) next = checkedList(isMap ? PICTURE_MAP_ENTRY : field, value, walk, depth + 1);
+	else if (isPlainRecord(value)) next = checkedRecord(value, walk, depth + 1, undefined, isMap);
 	else if (walk.check.keepsInstances) next = value;
 	known.set(value, next);
 	return next;
@@ -115,7 +123,7 @@ export function checkedValues<T extends object>(record: T, check: ValueCheck): T
 		check,
 		// A value that holds the outermost one again is left out as well.
 		records: new Map([[record as object, undefined]]),
-		lists: new Map(),
+		byField: new Map(),
 		left: MAX_VALUES,
 	};
 	const next = Array.isArray(record)

@@ -4,7 +4,17 @@ import * as Y from 'yjs';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
 import { SharedPresentationSave } from '../../../pptx/core/core/runtime/shared-presentation-save';
-import type { PptxSlide, TextPptxElement } from '../../../pptx/core/types';
+import type {
+	PptxImageLikeElement,
+	PptxSlide,
+	PptxSmartArtData,
+	TextPptxElement,
+} from '../../../pptx/core/types';
+import {
+	listPictureLayouts,
+	pictureLayoutSmartArt,
+} from '../../../pptx/core/utils/smartart-builtin-layouts/picture-layout';
+import { relayoutSmartArt } from '../../../pptx/core/utils/smartart-relayout';
 import { originsOf } from '../../../pptx/core/utils/shared-model';
 import { slidePartMark } from '../../../pptx/core/utils/slide-part-mark';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
@@ -205,6 +215,39 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { data: null, path: null },
+	},
+	{
+		name: 'a picture diagram draws the pictures of its package and no other address',
+		limits: { ms: 6_000, heapMb: 256 },
+		async run() {
+			const picture = { ...box, id: 'p', type: 'picture', imageData: 'data:image/png;base64,AA==' };
+			const layout = listPictureLayouts().find(({ title }) => title === 'Picture Grid');
+			const diagram = await pictureLayoutSmartArt(
+				[picture as unknown as PptxImageLikeElement],
+				layout?.id ?? '',
+				{ id: 'd' },
+			);
+			if (typeof diagram === 'string' || !diagram.smartArtData) return diagram;
+			const { pictureUrls, ...data } = diagram.smartArtData;
+			const [part = ''] = Object.keys(pictureUrls ?? {});
+			const drawn = (smartArtData: PptxSmartArtData) =>
+				relayoutSmartArt(smartArtData, 400, 300).flatMap((shape) => shape.fillImageUrl ?? []);
+			const linked = {
+				...data,
+				drawingShapes: [],
+				pictureUrls: { [part]: 'https://pictures.test/a.png' },
+			};
+			const [shared] = received([{ ...diagram, smartArtData: linked }]);
+			const { smartArtData } = shared as unknown as { smartArtData: PptxSmartArtData };
+			return {
+				own: drawn({ ...linked, pictureUrls: pictureUrls! }).length > 0,
+				room: smartArtData.pictureUrls,
+				fromRoom: drawn(smartArtData),
+				// A model that a host passes in does not go through the check of a room.
+				fromHost: drawn(linked),
+			};
+		},
+		expected: { own: true, room: {}, fromRoom: [], fromHost: [] },
 	},
 	{
 		name: 'a room stays readable when the formatting of one text is nested without end',
