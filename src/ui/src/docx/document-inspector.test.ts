@@ -136,6 +136,7 @@ describe('Document Inspector dialog', () => {
 			'Collapsed Headings',
 			'Custom XML Data',
 			'Headers, Footers, and Watermarks',
+			'Invisible Content',
 			'Hidden Text',
 		]);
 		dialog.element.querySelector<HTMLInputElement>('input[data-category="customXml"]')!.click();
@@ -147,6 +148,7 @@ describe('Document Inspector dialog', () => {
 			'properties',
 			'collapsedHeadings',
 			'headersFooters',
+			'invisibleContent',
 			'hiddenText',
 		]);
 		const hidden = rows().find((row) => row.dataset.category === 'hiddenText')!;

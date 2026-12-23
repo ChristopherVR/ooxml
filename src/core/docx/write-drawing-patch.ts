@@ -82,6 +82,7 @@ export function updateDocPr(
 	}
 	if (image.drawingName && image.drawingName !== base?.drawingName)
 		node.setAttribute('name', image.drawingName);
+	if (image.hidden && !base?.hidden) node.setAttribute('hidden', '1');
 	if (Boolean(image.decorative) !== isDecorative(node))
 		setDecorative(doc, node, Boolean(image.decorative));
 }

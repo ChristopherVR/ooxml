@@ -16,6 +16,7 @@ export const INSPECTION_CATEGORIES = [
 	'collapsedHeadings',
 	'customXml',
 	'headersFooters',
+	'invisibleContent',
 	'hiddenText',
 ] as const;
 export type InspectionCategory = (typeof INSPECTION_CATEGORIES)[number];
@@ -36,6 +37,7 @@ export type InspectionFindingKind =
 	| 'headers'
 	| 'footers'
 	| 'watermarks'
+	| 'invisibleObjects'
 	| 'hiddenText';
 
 /** One item a category found: how many, and the values Word would remove (names, paths...). */
@@ -190,6 +192,16 @@ function inspectHiddenText(model: DocumentModel): InspectionFinding[] {
 	return finding('hiddenText', count);
 }
 
+/** Objects formatted as invisible, in every story; those only covered by others do not count. */
+function inspectInvisibleContent(model: DocumentModel): InspectionFinding[] {
+	let count = 0;
+	for (const blocks of documentRevisionBlockLists(model))
+		forEachParagraph(blocks, ({ runs }) => {
+			for (const run of runs) if (run.image?.hidden) count++;
+		});
+	return finding('invisibleObjects', count);
+}
+
 const INSPECTORS: Record<InspectionCategory, (model: DocumentModel) => InspectionFinding[]> = {
 	comments: inspectComments,
 	properties: inspectProperties,
@@ -203,6 +215,7 @@ const INSPECTORS: Record<InspectionCategory, (model: DocumentModel) => Inspectio
 					: 0),
 		),
 	headersFooters: inspectHeadersFooters,
+	invisibleContent: inspectInvisibleContent,
 	hiddenText: inspectHiddenText,
 };
 

@@ -20,6 +20,7 @@ describe('inspectDocument', () => {
 			'collapsedHeadings',
 			'customXml',
 			'headersFooters',
+			'invisibleContent',
 			'hiddenText',
 		]);
 		const found = byCategory(model);

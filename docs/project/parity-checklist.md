@@ -1098,10 +1098,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       notes (Word 16.0.20625 does the same); explicit visible overrides stay. Text hidden by a
       paragraph style goes too, as in Word, and so does hidden text in text boxes and nested tables
       (what Word does there is not measured). Collapsed Headings (`w15:collapsed`, any paragraph)
-      is a category of the dialog and its removal is one undoable step. Open: Invisible Content
-      (objects with `hidden` on their `docPr`: the editor's picture node has no such attribute, and
-      `ooxml-core/docx/ui` has no byte budget left for one) and hidden paragraph marks, which stay
-      when their text goes (Word's result is not measured). Emptied
+      is a category of the dialog and its removal is one undoable step. Invisible Content (objects with
+      `hidden` on their `docPr`) is found and removed in every story (built 2026-12-23, tests not run).
+      Open: objects hidden inside a group or by VML are not found, and hidden objects are still drawn
+      in the editor; hidden paragraph marks stay when their text goes (Word's result is not measured).
+      Emptied
       comment parts are kept where Word deletes them, the glossary is not scrubbed,
       and the privacy flag cannot be turned off.
 

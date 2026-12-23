@@ -72,6 +72,8 @@ export const imageNodeSpec: NodeSpec = {
 		drawingName: { default: null },
 		/** Marked decorative in the file: assistive technology skips it. */
 		decorative: { default: null },
+		/** Marked as not shown in the file (`wp:docPr/@hidden`). */
+		hidden: { default: null },
 		anchored: { default: false },
 		/** Floating picture wrapping/position (`PicturePlacement`) as JSON; display only. */
 		placement: { default: null },

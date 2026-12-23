@@ -304,4 +304,25 @@ describe('collapsed headings and text hidden by a character style (Word 16.0.206
 		expect(table.rows[0]![0]!.paragraphs[0]!.runs.map((run) => run.text)).toEqual(['cell ']);
 		expect(cleaned.footnotes![0]!.blocks[0]).toMatchObject({ runs: [{ text: 'note ' }] });
 	});
+
+	it('removes objects formatted as invisible and leaves the others', async () => {
+		const picture = (hidden: string) =>
+			`<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="9525" cy="9525"/><wp:docPr id="1" name="Object"${hidden}/></wp:inline></w:drawing></w:r>`;
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p><w:r><w:t>text</w:t></w:r>${picture(' hidden="1"')}${picture(' hidden="0"')}</w:p><w:tbl><w:tr><w:tc><w:p>${picture(' hidden="true"')}</w:p></w:tc></w:tr></w:tbl><w:p/><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(findings(loaded.model, 'invisibleContent')).toEqual([
+			{ kind: 'invisibleObjects', count: 2 },
+		]);
+		const cleaned = removeDocumentInformation(loaded.model, ['invisibleContent']);
+		expect(findings(cleaned, 'invisibleContent')).toEqual([]);
+		const saved = await loadDocx(await loaded.save(cleaned));
+		expect(findings(saved.model, 'invisibleContent')).toEqual([]);
+		const [paragraph] = saved.model.blocks as Paragraph[];
+		expect(paragraph!.runs.filter((run) => run.image)).toHaveLength(1);
+		expect(paragraph!.runs[0]!.text).toBe('text');
+	});
 });

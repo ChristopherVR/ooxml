@@ -323,6 +323,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const title = docPr?.getAttribute('title') || undefined;
 	const drawingName = docPr?.getAttribute('name') || undefined;
 	const decorative = isDecorative(docPr) || undefined;
+	const hidden = ['1', 'true', 'on'].includes(docPr?.getAttribute('hidden') ?? '') || undefined;
 	const anchored = Boolean(anchor && anchor !== inline) || undefined;
 	const placement = anchored && anchor ? parsePlacement(anchor) : undefined;
 	const graphicData = descendantNS(anchor, A_NS, 'graphicData');
@@ -359,7 +360,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 				: {}),
 			widthPx,
 			heightPx,
-			...definedProps({ altText, title, drawingName, decorative, anchored }),
+			...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),
 			...(placement ? { placement } : {}),
 			...(svg ? { svgPartName: svg.partName } : {}),
 			...(webVideo ? { webVideo } : {}),
@@ -371,7 +372,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			...preview,
 			widthPx,
 			heightPx,
-			...definedProps({ altText, title, drawingName, decorative, anchored }),
+			...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),
 			...definedProps({ unsupported, payload }),
 			...(placement ? { placement } : {}),
 		};
@@ -383,7 +384,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			contentType: 'application/octet-stream',
 			widthPx,
 			heightPx,
-			...definedProps({ altText, title, drawingName, decorative, anchored }),
+			...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),
 			unsupported: 'Ink',
 			...(placement ? { placement } : {}),
 			ink: parseInkGraphic(graphicData, context.rels, widthPx, heightPx),
@@ -440,7 +441,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		widthPx,
 		heightPx,
 		...(Object.values(inlineEffectExtentPx).some(Boolean) ? { inlineEffectExtentPx } : {}),
-		...definedProps({ altText, title, drawingName, decorative, anchored }),
+		...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),
 		unsupported: textBox ? 'Text box' : unsupportedKindLabel(uri),
 		...(diagram ? { diagram } : {}),
 		...(chart ? { chart } : {}),

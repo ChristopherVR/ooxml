@@ -47,6 +47,10 @@ export const CATEGORY_TEXT: Record<InspectionCategory, readonly [string, string]
 		'Headers, Footers, and Watermarks',
 		'Inspects the document for information in headers, footers, and watermarks.',
 	],
+	invisibleContent: [
+		'Invisible Content',
+		'Inspects the document for objects that have been formatted as invisible.',
+	],
 	hiddenText: ['Hidden Text', 'Inspects the document for text that has been formatted as hidden.'],
 };
 
@@ -66,6 +70,7 @@ export const FINDING_TEXT: Record<InspectionFindingKind, string> = {
 	headers: 'Headers',
 	footers: 'Footers',
 	watermarks: 'Watermarks',
+	invisibleObjects: 'Invisible objects',
 	hiddenText: 'Hidden text',
 };
 

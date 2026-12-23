@@ -24,6 +24,10 @@ export const enDocumentInspector = {
 	'Hidden Text': 'Hidden Text',
 	'Inspects the document for text that has been formatted as hidden.':
 		'Inspects the document for text that has been formatted as hidden.',
+	'Invisible Content': 'Invisible Content',
+	'Inspects the document for objects that have been formatted as invisible.':
+		'Inspects the document for objects that have been formatted as invisible.',
+	'Invisible objects': 'Invisible objects',
 	'No items were found.': 'No items were found.',
 	'The following items were found:': 'The following items were found:',
 	'All items were removed.': 'All items were removed.',

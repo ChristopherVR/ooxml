@@ -7,6 +7,7 @@
 // - customXml: the custom XML data parts;
 // - headersFooters: every header and footer story is emptied (the parts stay, as in Word);
 // - collapsedHeadings: every heading is saved expanded;
+// - invisibleContent: objects formatted as invisible (`wp:docPr/@hidden`) are deleted;
 // - hiddenText: runs of hidden (`w:vanish`) text are deleted, in text boxes too.
 import type {
 	Block,
@@ -14,6 +15,7 @@ import type {
 	HeaderFooterContent,
 	HeaderFooterSlots,
 	Paragraph,
+	TextRun,
 } from './model';
 import { mapDocumentParagraphs, mapDocumentRevisionParagraphs } from './document-paragraphs';
 import { acceptAllRevisions } from './revision-commands';
@@ -135,10 +137,12 @@ function withoutHeadersFooters(model: DocumentModel): DocumentModel {
 	};
 }
 
-function withoutHiddenText(model: DocumentModel): DocumentModel {
-	const hidden = hiddenTextMatcher(model);
+function withoutRuns(
+	model: DocumentModel,
+	removed: (paragraph: Paragraph, run: TextRun) => boolean,
+): DocumentModel {
 	return mapDocumentRevisionParagraphs(model, (paragraph) => {
-		const runs = paragraph.runs.filter((run) => !hidden(paragraph, run));
+		const runs = paragraph.runs.filter((run) => !removed(paragraph, run));
 		if (runs.length === paragraph.runs.length) return paragraph;
 		return { ...paragraph, runs: runs.length ? runs : [{ text: '' }] };
 	});
@@ -150,7 +154,8 @@ const REMOVERS: Record<InspectionCategory, (model: DocumentModel) => DocumentMod
 	collapsedHeadings: expandCollapsedHeadings,
 	customXml: withoutCustomXml,
 	headersFooters: withoutHeadersFooters,
-	hiddenText: withoutHiddenText,
+	invisibleContent: (model) => withoutRuns(model, (_paragraph, run) => Boolean(run.image?.hidden)),
+	hiddenText: (model) => withoutRuns(model, hiddenTextMatcher(model)),
 };
 
 /**

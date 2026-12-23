@@ -24,7 +24,16 @@ const attributeJson = (value: object | undefined) => (value ? JSON.stringify(val
 /** The image node's attributes that are the picture's own values, and those kept as JSON. */
 const IMAGE_VALUES = [
 	...['relId', 'partName', 'contentType', 'widthPx', 'heightPx', 'sourcePartName'],
-	...['altText', 'title', 'drawingId', 'drawingName', 'decorative', 'svgPartName', 'unsupported'],
+	...[
+		'altText',
+		'title',
+		'drawingId',
+		'drawingName',
+		'decorative',
+		'hidden',
+		'svgPartName',
+		'unsupported',
+	],
 	...['textBoxEditable', 'textBoxBorder'],
 ] as const;
 const IMAGE_OBJECTS = [
@@ -254,7 +263,7 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 				...values('sourcePartName'),
 				widthPx: attrs.widthPx,
 				heightPx: attrs.heightPx,
-				...values('altText', 'title', 'drawingId', 'drawingName', 'decorative'),
+				...values('altText', 'title', 'drawingId', 'drawingName', 'decorative', 'hidden'),
 				...(attrs.anchored ? { anchored: true } : {}),
 				...(attrs.vmlFloat === true ? { vmlFloat: true } : {}),
 				...(attrs.vmlPicture === true ? { vmlPicture: true } : {}),
