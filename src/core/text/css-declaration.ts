@@ -6,10 +6,9 @@
  */
 
 const TOKEN = /url\(|[;{}"'()[\]\\]|\/\*/giu;
-/** An unquoted address that is an id in the same document, up to and with its `)`. */
-const OWN_REFERENCE = /#[^\s\p{Cc}"'()[\]{};\\]*\)/uy;
-const QUOTE_AFTER_SPACE = /\s*(?=["'])/uy;
-const CLOSE_AFTER_SPACE = /\s*\)/uy;
+/** A character that ends an unquoted address. */
+const ENDS_REFERENCE = /[\s\p{Cc}"'()[\]{};\\]/u;
+const NOT_SPACE = /\S/u;
 
 /** What a string never holds: an escape, a line end or the start of a comment. */
 const NOT_IN_STRING = ['\\', '\n', '\r', '\f', '/*'] as const;
@@ -19,10 +18,11 @@ const NOT_IN_ADDRESS = [...NOT_IN_STRING, '(', ')'] as const;
 const MAX_NESTING = 32;
 const MAX_TOKENS = 20_000;
 
-/** Where `pattern` ends when it matches at `from`, otherwise -1. */
-function endOf(pattern: RegExp, value: string, from: number): number {
-	pattern.lastIndex = from;
-	return pattern.test(value) ? pattern.lastIndex : -1;
+/** The first place from `from` on whose character `pattern` matches, otherwise the end. */
+function until(pattern: RegExp, value: string, from: number): number {
+	let at = from;
+	while (at < value.length && !pattern.test(value[at]!)) at += 1;
+	return at;
 }
 
 /**
@@ -53,11 +53,16 @@ export function cssDeclarationValue(value: string): string | undefined {
 	};
 	/** Past the address and the bracket of the `url(` that ends at `from`, or -1. */
 	const endOfAddress = (from: number): number => {
-		const own = endOf(OWN_REFERENCE, value, from);
-		if (own >= 0) return own;
-		const quote = endOf(QUOTE_AFTER_SPACE, value, from);
-		const end = quote < 0 ? -1 : endOfString(value[quote]!, quote + 1, NOT_IN_ADDRESS);
-		return end < 0 ? -1 : endOf(CLOSE_AFTER_SPACE, value, end);
+		let end = until(NOT_SPACE, value, from);
+		const first = value[end];
+		if (first === '"' || first === "'") {
+			end = endOfString(first, end + 1, NOT_IN_ADDRESS);
+			if (end > 0) end = until(NOT_SPACE, value, end);
+		} else {
+			// Not quoted: only an id in the same document, straight after the bracket.
+			end = value[from] === '#' ? until(ENDS_REFERENCE, value, from) : -1;
+		}
+		return value[end] === ')' ? end + 1 : -1;
 	};
 	const open: string[] = [];
 	let left = MAX_TOKENS;
