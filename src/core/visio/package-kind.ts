@@ -1,11 +1,8 @@
 import JSZip from 'jszip';
 import { buildXml, elements, parseXml } from '../xml/index';
 import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
-import {
-	inspectPackageSignatures,
-	isSignaturePart,
-	stripPackageSignatures,
-} from '../opc/signature/index';
+import { isSignaturePart } from '../opc/signature/detection';
+import { inspectPackageSignatures, stripPackageSignatures } from '../opc/signature/package';
 import { VisioPackage, VisioPackageError } from './package';
 import { decodePath, type VisioPackageLimits } from './package-common';
 

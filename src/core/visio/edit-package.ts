@@ -14,7 +14,7 @@ import {
 } from './package-kind';
 import { isVbaProjectPartName } from '../opc/vba-sign';
 import { refuseUntrustedVisioVba } from './vba';
-import { isSignaturePart } from '../opc/signature/index';
+import { isSignaturePart } from '../opc/signature/detection';
 import { related, indexedPart, visioXml } from './parts';
 import { attribute, children } from './sheet';
 
