@@ -35,8 +35,8 @@ function commaDecimal(section: string, locale?: string): boolean {
 	const point = section.lastIndexOf('.');
 	const comma = section.lastIndexOf(',');
 	if (point >= 0 && comma >= 0) return comma > point;
-	if (comma >= 0 && !/,[#0]{3}(?![#0])/u.test(section)) return true;
-	if (point >= 0 && !/\.[#0]{3}(?![#0])/u.test(section)) return false;
+	if (comma >= 0 && !/,[#0xX]{3}(?![#0xX])/u.test(section)) return true;
+	if (point >= 0 && !/\.[#0xX]{3}(?![#0xX])/u.test(section)) return false;
 	return decimalSeparatorForLanguage(locale) === ',';
 }
 
@@ -51,19 +51,40 @@ export function formNumber(text: string, picture = '', locale?: string): number 
 	const value = numeric.trim();
 	const parens = value.startsWith('(') && value.endsWith(')');
 	const match =
-		/^([+-]?)([$€£¥]?)(-?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)(%?)$/u.exec(
+		/^([+-]?)([$€£¥]?)([ +-]?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)(%?)$/u.exec(
 			parens ? value.slice(1, -1) : value,
 		);
-	if (!match || (match[1] && match[3]) || (parens && (match[1] || match[3]))) return undefined;
+	// A picture's `-` writes a space for a positive number, which can stand after its currency.
+	const inner = match?.[3]?.trim();
+	if (!match || (match[1] && inner) || (parens && (match[1] || inner))) return undefined;
 	const raw = match[4]!.replace(/,/g, '');
 	if (raw.replace('.', '').replace(/^0+/u, '').length > 15) return undefined;
-	const sign = parens || match[1] === '-' || match[3] ? -1 : 1;
+	const sign = parens || match[1] === '-' || inner === '-' ? -1 : 1;
 	return (sign * Number(raw)) / (match[5] ? 100 : 1);
 }
 
+const QUOTED = /'([^']*)'|"([^"]*)"/gu;
+const HIDDEN = 0xe000;
+/** Moves the `x`, `+` and `-` of quoted text out of the way of those that mean something. */
+const hideQuoted = (section: string) =>
+	section.replace(QUOTED, (text) =>
+		text.replace(/[xX+-]/gu, (mark) => String.fromCharCode(mark.charCodeAt(0) + HIDDEN)),
+	);
+
+/** The text around a picture's number, with its sign where the picture has `+` or `-`. */
+const literalText = (text: string, value: number) =>
+	text
+		.replace(/[+-]/gu, (mark) => (value < 0 ? '-' : value > 0 && mark === '+' ? '+' : ' '))
+		.replace(QUOTED, '$1$2')
+		.replace(/[\ue02b\ue02d\ue058\ue078]/gu, (mark) =>
+			String.fromCharCode(mark.charCodeAt(0) - HIDDEN),
+		);
+
 /**
- * A number written with a Word number picture (`0`, `0.00`, `#,##0.00`, `0%`, with text around
- * it, and a second `;` section for negative numbers). Undefined for a picture it cannot read.
+ * A number written with a Word number picture (ECMA-376 Part 1, 17.16.4.2): `0`, `0.00`,
+ * `#,##0.00`, `0%`, with text around it, `+` or `-` where the sign goes, and sections after `;`
+ * for negative numbers and zero. An `x` drops the digits to its left, or after the decimal point
+ * rounds to its place. Undefined for a picture it cannot read.
  */
 export function formatNumber(value: number, picture: string, locale?: string): string | undefined {
 	if (!Number.isFinite(value) || picture.length > 512) return undefined;
@@ -74,23 +95,35 @@ export function formatNumber(value: number, picture: string, locale?: string): s
 	if (value === 0 && section === zero && /^(['"])[^'"]*\1$/u.test(section))
 		return section.slice(1, -1);
 	const comma = commaDecimal(section, locale);
-	const match = /^([^#0,.%]*)([#0,]+)(?:\.(0*#*))?(%?)([^#0,.%]*)$/u.exec(
-		comma ? swapSeparators(section) : section,
+	const match = /^([^#0,.%xX]*)([#0,.xX]+)(%?)([^#0,.%xX]*)$/u.exec(
+		hideQuoted(comma ? swapSeparators(section) : section),
 	);
-	if (!match || match[3] === '' || !/^[#0]+(?:,[#0]{3})*$/u.test(match[2]!)) return undefined;
-	const [, prefix = '', whole = '', fraction = '', percent = '', suffix = ''] = match;
-	if (['[', ']', '\\'].some((char) => (prefix + suffix).includes(char)) || fraction.length > 100)
+	if (!match) return undefined;
+	const [, prefix = '', places = '', percent = '', suffix = ''] = match;
+	const [whole = '', fraction, more] = places.split('.');
+	if (more !== undefined || (whole ? !/^[#0xX]+(?:,[#0xX]{3})*$/u.test(whole) : !fraction))
 		return undefined;
-	const rounded = roundDecimals(shift(toDigits(value), percent ? 2 : 0), fraction.length);
-	const required = fraction.match(/0/gu)?.length ?? 0;
-	const decimals = fractionPart(rounded, fraction.length).replace(/0+$/u, '').padEnd(required, '0');
-	let integer = (integerPart(rounded) || '0').padStart(whole.match(/0/gu)?.length ?? 0, '0');
+	if (fraction !== undefined && !/^(?:0+#*|#+|0*[xX])$/u.test(fraction)) return undefined;
+	const scale = fraction?.length ?? 0;
+	if (['[', ']', '\\'].some((char) => (prefix + suffix).includes(char)) || scale > 100)
+		return undefined;
+	const rounded = roundDecimals(shift(toDigits(value), percent ? 2 : 0), scale);
+	const required = fraction?.match(/[0xX]/gu)?.length ?? 0;
+	const decimals = fractionPart(rounded, scale).replace(/0+$/u, '').padEnd(required, '0');
+	// `.00` names no place before the point, so none is filled there.
+	let integer = integerPart(rounded) || (whole ? '0' : '');
+	const dropped = whole.search(/[xX]/u);
+	if (dropped >= 0) integer = integer.slice(-whole.slice(dropped).replace(/,/gu, '').length);
+	integer = integer.padStart(whole.match(/0/gu)?.length ?? 0, '0');
 	if (whole.includes(',')) integer = integer.replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
 	const amount = decimals ? `${integer}.${decimals}` : integer;
-	const literal = (s: string) => s.replace(/'([^']*)'|"([^"]*)"/gu, '$1$2');
-	const sign = value < 0 && !own ? '-' : '';
+	const sign = value < 0 && !own && !/[+-]/u.test(prefix + suffix) ? '-' : '';
 	return (
-		literal(prefix) + sign + (comma ? swapSeparators(amount) : amount) + percent + literal(suffix)
+		literalText(prefix, value) +
+		sign +
+		(comma ? swapSeparators(amount) : amount) +
+		percent +
+		literalText(suffix, value)
 	);
 }
 

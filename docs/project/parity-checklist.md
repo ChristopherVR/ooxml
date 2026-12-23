@@ -793,9 +793,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       document's project (`ui/src/docx/form-field-macros.ts`). They do not run in a shared session,
       where a co-author can still write a macro name that runs later, outside the room, once macros
       are enabled. Bookmark references in `fillFormFields`, nested fields, rewriting a result in
-      several formats, number pictures with `x`, `+` or `-`, `ActiveDocument.FormFields` for macros
-      and native checks (whether Word runs these macros outside a protected form) remain open
-      (`docx/parse-warnings.ts`).
+      several formats, `ActiveDocument.FormFields` for macros and native checks (whether Word runs
+      these macros outside a protected form) remain open (`docx/parse-warnings.ts`).
 
 - [ ] **P2** Check the default DATE padding on a single-digit day and month in Word.
       Current pictures infer it from SAVEDATE. The long date shown by TIME for zh-HK

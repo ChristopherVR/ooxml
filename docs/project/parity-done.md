@@ -2534,6 +2534,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the archive only, and the comments of a chunk in the body are in the PDF export (not in the
       Comments pane). Evidence: `src/core/docx/alt-chunks/alt-chunks.test.ts`.
 
+- [x] **P2** Number pictures of legacy form fields read `x`, `+` and `-` (ECMA-376 Part 1,
+      17.16.4.2), in the editor and in `fillFormFields`: `x` drops the digits to its left or rounds
+      to its place, `+` and `-` say where the sign goes. As before, a place without a digit takes no
+      space, and a 0 right of an `x` in the number stays (`x##` gives `005` for 1005); neither is
+      measured in Word. Evidence: `src/core/docx/form-fill-values.test.ts`.
+
 ### Editing and behaviour
 
 - [x] **P2** Word's Page Setup could silently save a cleared margin as zero. The
