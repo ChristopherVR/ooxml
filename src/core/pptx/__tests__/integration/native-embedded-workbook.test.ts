@@ -43,7 +43,12 @@ it('keeps a native embedded Excel workbook editable and rebinds only its preview
 		const priorPart = embedded.previewImagePath;
 		const originalImage = await source.file(priorPart)?.async('uint8array');
 		expect(originalImage?.byteLength).toBeGreaterThan(0);
-		await expect(saved.file(priorPart)?.async('uint8array')).resolves.toEqual(originalImage);
+		// Nothing shows the first preview any more, until the edit is undone.
+		expect(saved.file(priorPart)).toBeNull();
+		slide.elements = slide.elements.map((item) => (item === edited ? embedded : item));
+		slide.isDirty = true;
+		const undone = await JSZip.loadAsync(await handler.save(data.slides));
+		await expect(undone.file(priorPart)?.async('uint8array')).resolves.toEqual(originalImage);
 	} finally {
 		reloader.dispose();
 		handler.dispose();

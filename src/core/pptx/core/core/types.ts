@@ -230,7 +230,8 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	sharedSession?: boolean;
 	/**
 	 * Keep the pictures that nothing shows any more. For bytes that another handler opens to go on
-	 * with the same deck (`continueFrom`): an undo there can still bring those pictures back.
+	 * with the same deck (`continueFrom`): an undo there can still bring those pictures back. A
+	 * save with `sharedSession` keeps them too.
 	 */
 	keepUnusedPictures?: boolean;
 	headerFooter?: PptxHeaderFooter | undefined;

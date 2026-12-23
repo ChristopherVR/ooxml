@@ -3898,7 +3898,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       after a save, is left out of the next saved file when no other part names it
       (`save-picture-media.ts`). The open deck keeps the bytes, so an undo after the save brings the
       picture back, also when a Slide Master command or a paste of slides opened the deck anew in
-      between. A picture that the file already came with and nothing showed stays
+      between. A file saved from a shared session keeps them, for an undo by a colleague who opens
+      it, and so does a picture that the file already came with and nothing showed
       (`__tests__/integration/deleted-picture-media.test.ts`, `save-picture-media.test.ts`). The
       size of the file was not compared with one PowerPoint saves.
 

@@ -92,6 +92,15 @@ describe('pictures that a saved file no longer shows', () => {
 		expect(await media(next)).toEqual(['ppt/media/image1.png']);
 	});
 
+	it('keeps a deleted picture in a file saved from a shared session', async () => {
+		const { handler, slides, slide, media } = await open();
+		slide.elements = own(slide.elements);
+		const saved = await JSZip.loadAsync(await handler.save(slides, { sharedSession: true }));
+		expect(saved.file('ppt/media/image1.png')).not.toBeNull();
+		// Outside the session the next save leaves it out.
+		expect(await media()).toEqual([]);
+	});
+
 	it('leaves out a picture whose insertion was undone after a save', async () => {
 		const { slide, media } = await open();
 		const { elements } = slide;

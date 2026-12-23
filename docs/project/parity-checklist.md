@@ -1612,8 +1612,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a layout or master shape pasted in Slide Master view with a `layout-` / `master-` id.
 
 - [ ] **P2** The sound or video of a deleted clip stays in the saved file as a part that nothing
-      plays, and so does the picture of a slide that was deleted in a shared session; PowerPoint
-      leaves them out (`save-picture-media.ts` cleans up pictures only).
+      plays; PowerPoint leaves it out (`save-picture-media.ts` cleans up pictures only). A file
+      saved while the deck is shared also keeps the pictures of deleted objects and slides: a room
+      names its pictures by part, so a colleague who opens that file needs them for an undo.
 
 - [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
       an original chart or embedded object cannot reconstruct it from a peer's part name and

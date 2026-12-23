@@ -49,7 +49,8 @@ describe('package backed collaboration save and undo', () => {
 					expect(new TextDecoder().decode(room.update)).not.toContain('iVBOR');
 					restored = room.slides;
 				}
-				const deleted = await editor.save(slides.slice(1));
+				// As every editor saves while it is in the room.
+				const deleted = await editor.save(slides.slice(1), { sharedSession: true });
 				await peer.load(Uint8Array.from(deleted).buffer);
 				const saved = await peer.save(restored);
 				const result = await reopened.load(Uint8Array.from(saved).buffer, {
