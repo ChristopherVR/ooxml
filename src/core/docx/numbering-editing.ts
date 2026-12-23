@@ -44,7 +44,7 @@ function levelFormat(kind: ListKind, level: number) {
 const BULLET_GLYPHS = ['•', '◦', '▪'];
 const DECIMAL_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'] as const;
 
-function nextId(ids: string[], floor: number): string {
+export function nextId(ids: string[], floor: number): string {
 	const max = ids.reduce((max, id) => {
 		const value = Number(id);
 		return Number.isSafeInteger(value) ? Math.max(max, value) : max;
@@ -55,7 +55,7 @@ function nextId(ids: string[], floor: number): string {
 const MAX_RANDOM_NUM_ID = 32_767;
 
 /** The id of a new list: the next free one, or a free one at random in a shared document. */
-function newNumId(nums: Readonly<Record<string, unknown>>, shared: boolean): string {
+export function newNumId(nums: Readonly<Record<string, unknown>>, shared: boolean): string {
 	if (shared) {
 		const drawn = idInRange(randomIdSource, 1, MAX_RANDOM_NUM_ID);
 		for (let tries = 0; tries < MAX_RANDOM_NUM_ID; tries++) {
@@ -168,32 +168,6 @@ export function createListDefinition(
 		},
 		numId: Number(numId),
 	};
-}
-
-/**
- * `catalog` with each of `lists`, whose levels were checked (`listLevels`), under its own number, all
- * in one copy. A list that had the number goes, with its definition unless another list uses that.
- */
-export function withListDefinitions(
-	catalog: NumberingCatalog | undefined,
-	lists: Iterable<readonly [numId: string, levels: readonly NumberingLevelDefinition[]]>,
-): NumberingCatalog {
-	const abstractNums: Record<string, AbstractNumDefinition> = { ...(catalog?.abstractNums ?? {}) };
-	const nums: Record<string, NumDefinition> = { ...(catalog?.nums ?? {}) };
-	let next = Number(nextId(Object.keys(abstractNums), 0));
-	const replaced = new Set<string>();
-	for (const [numId, levels] of lists) {
-		if (Object.hasOwn(nums, numId)) replaced.add(nums[numId]!.abstractNumId);
-		const id = String(next++);
-		const copied = Object.fromEntries(levels.map((level) => [level.level, { ...level }]));
-		abstractNums[id] = { id, levels: copied };
-		nums[numId] = { id: numId, abstractNumId: id };
-	}
-	if (replaced.size) {
-		for (const { abstractNumId } of Object.values(nums)) replaced.delete(abstractNumId);
-		for (const id of replaced) delete abstractNums[id];
-	}
-	return { ...catalog, abstractNums, nums, warnings: catalog?.warnings ?? [] };
 }
 
 /**

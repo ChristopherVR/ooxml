@@ -10,11 +10,12 @@ import type { WordYjsCollaboration } from '../ui/yjs-collaboration';
 import {
 	levelsOf,
 	sharedListText,
-	withSharedLists,
+	withListDefinitions,
 	type ListSource,
-	type SharedListDefinition,
+	type NumberedList,
 } from './definition';
 import { firstKey, RoomListIndex, type RoomList } from './list-index';
+import { linkName, ListLinks } from './list-links';
 import { renumber } from './renumber';
 
 /** How many lists people can put in a room. */
@@ -36,6 +37,7 @@ interface Conflict {
 export class WordYjsLists {
 	private readonly entries: Y.Map<unknown>;
 	private readonly index: RoomListIndex;
+	private readonly links: ListLinks;
 	/** The room's list each number of this document has. */
 	private readonly placed = new Map<string, RoomList>();
 	/** The lists made here as they were made: a picture bullet does not go to the others. */
@@ -52,16 +54,22 @@ export class WordYjsLists {
 	constructor(
 		private readonly room: Pick<WordYjsCollaboration, 'session' | 'fragment' | 'stories'>,
 		/** The file that everybody in the room loaded. */
-		file?: ListSource,
+		private readonly file?: ListSource,
 	) {
 		this.entries = room.session.doc.getMap('docx:lists');
 		this.index = new RoomListIndex(file, MAX_ENTRIES);
+		this.links = new ListLinks(room.session.doc, (key) => {
+			const list = this.index.named(key);
+			const numId = this.index.place(list);
+			return numId ? { numId, levels: list!.levels } : undefined;
+		});
 		for (const key of [...this.entries.keys()].sort()) this.index.take(key, this.entries.get(key));
 		for (const numId of this.index.numbers())
 			if (this.index.losers(numId).some((list) => !this.index.home(list)))
 				this.conflicts.set(numId, { arrived: [] });
 		this.settle();
 		this.entries.observe(this.changed);
+		this.links.map.observe(this.relinked);
 	}
 
 	/** Whether lists made here can go to the others now. */
@@ -81,7 +89,8 @@ export class WordYjsLists {
 		for (const id of Object.keys(model.numberingCatalog?.nums ?? {})) {
 			if (this.index.inFile(id) || this.placed.has(id)) continue;
 			const full = this.entries.size + added.length >= MAX_ROOM_LISTS;
-			const text = full || this.tooLarge.has(id) ? undefined : sharedListText(model, id);
+			const text =
+				full || this.tooLarge.has(id) ? undefined : sharedListText(model.numberingCatalog, id);
 			if (text !== undefined) added.push([id, text]);
 			else {
 				all = false;
@@ -92,29 +101,49 @@ export class WordYjsLists {
 			this.room.session.doc.transact(() => {
 				for (const [id, text] of added) {
 					const key = `${id}.${this.room.session.doc.clientID}`;
-					this.made.set(key, levelsOf(model.numberingCatalog!, id));
+					const levels = levelsOf(model.numberingCatalog!, id);
+					this.made.set(key, levels);
 					const list = this.index.take(key, text);
 					if (list && this.index.winner(id) === list) this.placed.set(id, list);
 					this.entries.set(key, text);
+					const name = list && linkName(model, id, levels);
+					if (name) this.links.set(name, key);
 				}
 			}, this);
 		return all;
 	}
 
-	/** `model` with the room's lists under their numbers; `model` itself when it has them. */
+	/**
+	 * `model` with the room's lists under their numbers, and its styles numbered by them as the room
+	 * says; `model` itself when it is so already.
+	 */
 	install(model: DocumentModel): DocumentModel {
 		const { index, placed } = this;
 		const wanted = [index.version, model.numberingCatalog, model.paragraphStyles];
 		if (wanted.every((value, at) => value === this.installed[at])) return model;
 		const nums = model.numberingCatalog?.nums ?? {};
-		const lists: [string, SharedListDefinition][] = [];
+		const lists: NumberedList[] = [];
 		for (const numId of index.numbers()) {
 			const list = index.winner(numId);
 			if (!list || (Object.hasOwn(nums, numId) && placed.get(numId) === list)) continue;
 			placed.set(numId, list);
-			lists.push([numId, { ...list, levels: [...(this.made.get(firstKey(list)) ?? list.levels)] }]);
+			lists.push([numId, this.made.get(firstKey(list)) ?? list.levels]);
 		}
-		const next = withSharedLists(model, lists);
+		const styles = this.links.apply(model.paragraphStyles, this.file, (numId) => {
+			const list = placed.get(numId);
+			if (list) return list.levels;
+			return Object.hasOwn(nums, numId) && !index.inFile(numId) ? null : undefined;
+		});
+		const next =
+			lists.length || styles !== model.paragraphStyles
+				? {
+						...model,
+						...(lists.length && {
+							numberingCatalog: withListDefinitions(model.numberingCatalog, lists),
+						}),
+						...(styles && { paragraphStyles: styles }),
+					}
+				: model;
 		this.installed = [index.version, next.numberingCatalog, next.paragraphStyles];
 		return next;
 	}
@@ -128,6 +157,7 @@ export class WordYjsLists {
 	destroy(): void {
 		this.destroyed = true;
 		this.entries.unobserve(this.changed);
+		this.links.map.unobserve(this.relinked);
 		this.listeners.clear();
 	}
 
@@ -156,6 +186,11 @@ export class WordYjsLists {
 			conflicts.set(numId, conflict);
 		}
 		this.settleSoon();
+		for (const listener of this.listeners) listener();
+	};
+
+	private readonly relinked = (): void => {
+		this.index.version++;
 		for (const listener of this.listeners) listener();
 	};
 

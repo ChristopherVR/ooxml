@@ -200,6 +200,7 @@ export {
 	linkStylesToList,
 	type ListKind,
 } from './numbering-editing';
+export { withInstalledLists } from './numbering-install';
 export { formatNoteNumber, numberNotesInOrder } from './notes';
 export {
 	PICTURE_WATERMARK_SCALES,

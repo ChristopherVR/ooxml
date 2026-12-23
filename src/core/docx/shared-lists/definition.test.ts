@@ -8,14 +8,16 @@ import {
 	sharedListText,
 	sharedNumbering,
 	withFileLists,
-	withSharedLists,
+	withListDefinitions,
 	isSharedListId,
 } from './definition';
 
 /** `model` with the one list that `text` gives, as a room installs it. */
 function withSharedList(model: DocumentModel, numId: string, text: unknown): DocumentModel {
 	const definition = isSharedListId(numId) ? readSharedList(text) : undefined;
-	return withSharedLists(model, definition ? [[numId, definition]] : []);
+	if (!definition) return model;
+	const lists = [[numId, definition.levels] as const];
+	return { ...model, numberingCatalog: withListDefinitions(model.numberingCatalog, lists) };
 }
 
 function withList(kind: 'bullet' | 'multilevel') {
@@ -35,7 +37,11 @@ const textOf = (...levels: object[]) => JSON.stringify({ levels });
 describe('a list sent to another editor', () => {
 	it('arrives with every level, under the same number', () => {
 		const { model, numId } = withList('multilevel');
-		const other = withSharedList(createDocument(), numId, sharedListText(model, numId));
+		const other = withSharedList(
+			createDocument(),
+			numId,
+			sharedListText(model.numberingCatalog, numId),
+		);
 		for (let index = 0; index < 9; index++)
 			expect(resolveNumberingLevel(other.numberingCatalog!, numId, index)).toEqual(
 				resolveNumberingLevel(model.numberingCatalog!, numId, index),
@@ -46,7 +52,11 @@ describe('a list sent to another editor', () => {
 		const { model, numId } = withList('multilevel');
 		const [num] = Object.values(model.numberingCatalog!.abstractNums);
 		num!.levels[0] = { ...num!.levels[0]!, start };
-		const other = withSharedList(createDocument(), numId, sharedListText(model, numId));
+		const other = withSharedList(
+			createDocument(),
+			numId,
+			sharedListText(model.numberingCatalog, numId),
+		);
 		expect(resolveNumberingLevel(other.numberingCatalog!, numId, 0)!.start).toBe(start);
 	});
 
@@ -54,26 +64,13 @@ describe('a list sent to another editor', () => {
 		const own = withList('bullet');
 		const { model, numId } = withList('multilevel');
 		expect(own.numId).toBe(numId);
-		const other = withSharedList(own.model, numId, sharedListText(model, numId));
+		const other = withSharedList(own.model, numId, sharedListText(model.numberingCatalog, numId));
 		expect(resolveNumberingLevel(other.numberingCatalog!, numId, 0)!.lvlText).toBe('%1.');
 		expect(Object.keys(other.numberingCatalog!.abstractNums)).toHaveLength(1);
 		const [abstractNumId] = Object.keys(own.model.numberingCatalog!.abstractNums);
 		own.model.numberingCatalog!.nums['9'] = { id: '9', abstractNumId: abstractNumId! };
-		const both = withSharedList(own.model, numId, sharedListText(model, numId));
+		const both = withSharedList(own.model, numId, sharedListText(model.numberingCatalog, numId));
 		expect(resolveNumberingLevel(both.numberingCatalog!, '9', 0)!.lvlText).toBe('•');
-	});
-
-	it('numbers the styles it is linked to', () => {
-		const { model, numId } = withList('multilevel');
-		const styles = {
-			styles: { H1: { id: 'H1', name: 'H1' } },
-			warnings: [],
-		} as unknown as NonNullable<DocumentModel['paragraphStyles']>;
-		const text = JSON.stringify({ levels: [level({ paragraphStyleId: 'H1' })], linked: true });
-		const other = withSharedList({ ...createDocument(), paragraphStyles: styles }, '7', text);
-		expect(other.paragraphStyles!.styles.H1!.numbering).toEqual({ numId: 7, level: 0 });
-		// Not linked where it was made: the text does not say that it is.
-		expect(readSharedList(sharedListText(model, numId))!.linked).toBeUndefined();
 	});
 });
 

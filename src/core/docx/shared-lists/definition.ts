@@ -5,8 +5,13 @@
 import { each, integer, list, object, on, oneOf, when, within, type Reader } from '../data-readers';
 import { isStNumberFormat } from '../generated/wml-simple-types';
 import type { DocumentModel } from '../model';
-import { linkStylesToList, listLevels, withListDefinitions } from '../numbering-editing';
-import type { NumberingCatalog, NumberingLevelDefinition } from '../numbering-model';
+import { listLevels, nextId } from '../numbering-editing';
+import type {
+	AbstractNumDefinition,
+	NumberingCatalog,
+	NumberingLevelDefinition,
+	NumDefinition,
+} from '../numbering-model';
 import { MAX_LIST_START, MIN_LIST_START, resolveNumberingLevel } from '../numbering-parse';
 import { isNumberForm, isNumberSpacing } from '../number-typography';
 
@@ -24,8 +29,6 @@ export interface ListSource {
 
 export interface SharedListDefinition {
 	levels: NumberingLevelDefinition[];
-	/** The paragraph styles its levels name are numbered by it, as a heading list's are. */
-	linked?: true;
 }
 
 /** Characters XML has no form for would make every later save fail. */
@@ -82,7 +85,6 @@ const readDefinition = object(
 				['level', 'start', 'numFmt', 'lvlText'],
 			),
 		),
-		linked: on,
 	},
 	['levels'],
 );
@@ -106,17 +108,13 @@ export function levelsOf(catalog: NumberingCatalog, numId: string): NumberingLev
  * large. A level with a picture bullet goes with the character it has beside the picture.
  */
 export function sharedListText(
-	{ numberingCatalog: catalog, paragraphStyles }: ListSource,
+	catalog: NumberingCatalog | undefined,
 	numId: string,
 ): string | undefined {
 	if (!catalog || !isSharedListId(numId)) return undefined;
 	const levels = levelsOf(catalog, numId).map(({ pictureBulletId: _picture, ...level }) => level);
 	if (!levels.length) return undefined;
-	const linked = levels.some(({ paragraphStyleId }) => {
-		const style = paragraphStyleId && paragraphStyles?.styles[paragraphStyleId];
-		return style && String(style.numbering?.numId) === numId;
-	});
-	const text = JSON.stringify({ levels, ...(linked && { linked }) } satisfies SharedListDefinition);
+	const text = JSON.stringify({ levels } satisfies SharedListDefinition);
 	return text.length <= MAX_SHARED_LIST_TEXT ? text : undefined;
 }
 
@@ -132,23 +130,33 @@ export function readSharedList(text: unknown): SharedListDefinition | undefined 
 	}
 }
 
-/** `model` with each of `lists` under its number, all in one copy; `model` itself without any. */
-export function withSharedLists(
-	model: DocumentModel,
-	lists: readonly (readonly [numId: string, definition: SharedListDefinition])[],
-): DocumentModel {
-	if (!lists.length) return model;
-	let styles = model.paragraphStyles;
-	for (const [numId, { levels, linked }] of lists)
-		if (linked) styles = linkStylesToList(styles, levels, Number(numId));
-	return {
-		...model,
-		numberingCatalog: withListDefinitions(
-			model.numberingCatalog,
-			lists.map(([numId, { levels }]) => [numId, levels] as const),
-		),
-		...(styles && { paragraphStyles: styles }),
-	};
+/** A list with the number it goes under. */
+export type NumberedList = readonly [numId: string, levels: readonly NumberingLevelDefinition[]];
+
+/**
+ * `catalog` with each of `lists`, whose levels were checked (`listLevels`), under its own number, all
+ * in one copy. A list that had the number goes, with its definition unless another list uses that.
+ */
+export function withListDefinitions(
+	catalog: NumberingCatalog | undefined,
+	lists: readonly NumberedList[],
+): NumberingCatalog {
+	const abstractNums: Record<string, AbstractNumDefinition> = { ...(catalog?.abstractNums ?? {}) };
+	const nums: Record<string, NumDefinition> = { ...(catalog?.nums ?? {}) };
+	let next = Number(nextId(Object.keys(abstractNums), 0));
+	const replaced = new Set<string>();
+	for (const [numId, levels] of lists) {
+		if (Object.hasOwn(nums, numId)) replaced.add(nums[numId]!.abstractNumId);
+		const id = String(next++);
+		const copied = Object.fromEntries(levels.map((level) => [level.level, { ...level }]));
+		abstractNums[id] = { id, levels: copied };
+		nums[numId] = { id: numId, abstractNumId: id };
+	}
+	if (replaced.size) {
+		for (const { abstractNumId } of Object.values(nums)) replaced.delete(abstractNumId);
+		for (const id of replaced) delete abstractNums[id];
+	}
+	return { ...catalog, abstractNums, nums, warnings: catalog?.warnings ?? [] };
 }
 
 /**

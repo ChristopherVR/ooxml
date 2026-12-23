@@ -157,6 +157,11 @@ Whoever joins a room takes its lists. A list made before joining that is not in 
 opened file is left out, as is the text it was made for. The person who makes a list that
 cannot be shared, because the room has its most lists or the list is too large, is told so.
 
+All headings of a room follow one list. When somebody chooses a heading list, the headings
+follow it for everybody, and a heading it does not name goes back to the list it has in the
+file. When two people choose one at the same time, one of the two lists wins, the same for
+all and for who joins later. A list style, such as List Number, keeps the first list it got.
+
 A picture bullet reaches the others as the character beside it. Undoing the list leaves its
 definition in the room. A definition from a co-author's editor is checked (known fields,
 within bounds, at most 2,000 lists) and left out when it is none. In authority-step mode

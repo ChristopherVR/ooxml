@@ -1,5 +1,24 @@
-import type { DocumentModel, StyleCatalogs } from 'ooxml-core/docx';
+import { withInstalledLists, type DocumentModel, type StyleCatalogs } from 'ooxml-core/docx';
 import type { Node } from 'prosemirror-model';
+
+type ParagraphStyles = NonNullable<DocumentModel['paragraphStyles']>;
+
+/** `catalog` with the lists that have another number here, or are none, under the numbers of here. */
+function renumbered(
+	catalog: ParagraphStyles,
+	numIds: ReadonlyMap<number, number | undefined>,
+): ParagraphStyles {
+	const styles = Object.entries(catalog.styles).map(([id, style]) => {
+		const { numbering, ...rest } = style;
+		if (!numbering || !numIds.has(numbering.numId)) return [id, style] as const;
+		const numId = numIds.get(numbering.numId);
+		return [
+			id,
+			numId === undefined ? rest : { ...rest, numbering: { ...numbering, numId } },
+		] as const;
+	});
+	return { ...catalog, styles: Object.fromEntries(styles) };
+}
 
 /** Catalog changes are root attributes so undo and redo restore the whole edit atomically. */
 export function withStyleCatalogs(model: DocumentModel, doc: Node): DocumentModel {
@@ -9,16 +28,11 @@ export function withStyleCatalogs(model: DocumentModel, doc: Node): DocumentMode
 	if (!change) return model;
 	const { numberingToInstall, ...catalogs } = change;
 	if (numberingToInstall) {
-		const previous = model.numberingCatalog;
-		model = {
-			...model,
-			numberingCatalog: {
-				...previous,
-				nums: { ...numberingToInstall.nums, ...previous?.nums },
-				abstractNums: { ...numberingToInstall.abstractNums, ...previous?.abstractNums },
-				warnings: previous?.warnings ?? [],
-			},
-		};
+		const { catalog, numIds } = withInstalledLists(model.numberingCatalog, numberingToInstall);
+		if (catalog && catalog !== model.numberingCatalog)
+			model = { ...model, numberingCatalog: catalog };
+		if (catalogs.paragraphStyles && numIds.size)
+			catalogs.paragraphStyles = renumbered(catalogs.paragraphStyles, numIds);
 	}
 	if (
 		catalogs.paragraphStyles === model.paragraphStyles &&

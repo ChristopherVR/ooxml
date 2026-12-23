@@ -80,6 +80,10 @@ export class RoomListIndex {
 		return list;
 	}
 
+	named(key: unknown): RoomList | undefined {
+		return typeof key === 'string' ? this.byKey.get(key) : undefined;
+	}
+
 	numbers(): Iterable<string> {
 		return this.byNumber.keys();
 	}
@@ -101,7 +105,7 @@ export class RoomListIndex {
 	losers(numId: string): readonly RoomList[] {
 		const lists = this.at(numId);
 		if (!lists.length || !this.inFile(numId)) return lists.slice(1);
-		const own = sharedListText(this.file!, numId);
+		const own = sharedListText(this.file!.numberingCatalog, numId);
 		return lists.filter(({ text }) => text !== own);
 	}
 
