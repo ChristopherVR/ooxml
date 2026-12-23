@@ -178,3 +178,17 @@ describe('new table cell properties', () => {
 		expect(stale).toContain('<w:jc w:val="center"/>');
 	});
 });
+
+it('keeps percentage widths of the grid columns before and after a new row', async () => {
+	const xml = await tableXml(
+		modelWith({
+			grid: [twips(1000), twips(2000), twips(1000)],
+			rows: [[{ paragraphs: [para('a')] }]],
+			rowProperties: [
+				{ gridBefore: 1, gridAfter: 1, widthBeforePercent: 0.2, widthAfterPercent: 0.125 },
+			],
+		}),
+	);
+	expect(xml).toContain('<w:wBefore w:w="1000" w:type="pct"/>');
+	expect(xml).toContain('<w:wAfter w:w="625" w:type="pct"/>');
+});

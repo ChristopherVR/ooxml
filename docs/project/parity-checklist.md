@@ -1215,8 +1215,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
       and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table
       grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
-      wider than the available text area. Remaining gaps include percentage and implicit
-      `wBefore`/`wAfter` widths, cell spacing and conflicting preferred widths on merged cells.
+      wider than the available text area. Built 2026-12-23, tests not run: a percentage
+      `wBefore`/`wAfter` is a share of the text width (ECMA-376 17.4.86), and a merged cell wider
+      than the preferred widths of its columns widens the last of them (17.18.87). Open, each
+      needing Word's saved grids: a percentage gap beside percentage columns or in a nested table, a
+      gap without a width, a merged cell over columns of which some have no preferred width, and
+      cell spacing (`w:tblCellSpacing` is kept on save but neither sized nor drawn; the standard
+      does not say how AutoFit counts it).
 
 - [ ] **P2** Rotated cells with nested tables, floats, or notes and upright East Asian cell
       writing directions need Print Layout and PDF coverage. The table border raster in

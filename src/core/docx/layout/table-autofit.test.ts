@@ -414,6 +414,32 @@ describe('resolveTableAutofit', () => {
 		expect(resolved.rows[1]!.cells[1]!.widthPx).toBeCloseTo(7516 / 15, 5);
 	});
 
+	it('adds what a merged cell still needs to its last column when widths disagree (17.18.87)', () => {
+		const cell = (id: string, widthTwips: number, gridSpan = 1) => ({
+			paragraphs: [paragraph(id, 'A')],
+			padding,
+			preferredWidthPx: widthTwips / 15,
+			gridSpan,
+		});
+		const widths = (merged: number) =>
+			resolveTableAutofit(
+				{
+					kind: 'table',
+					id: 't',
+					autofit: { columns: 3 },
+					rows: [
+						{ cells: [cell('a', 1000), cell('b', 1000), cell('c', 1000)] },
+						{ cells: [cell('d', merged, 2), cell('e', 1000)] },
+					],
+				},
+				600,
+				courier,
+			).rows[0]!.cells.map((resolved) => Math.round(resolved.widthPx! * 15));
+		expect(widths(2600)).toEqual([1000, 1600, 1000]);
+		// The columns are already wider than the merged cell asks for.
+		expect(widths(1500)).toEqual([1000, 1000, 1000]);
+	});
+
 	it('keeps a column that only merged cells cover when every row reaches the last column', () => {
 		const cell = (id: string, widthTwips: number, gridSpan = 1) => ({
 			paragraphs: [paragraph(id, 'text')],

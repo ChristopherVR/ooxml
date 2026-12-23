@@ -80,14 +80,14 @@ export function buildRowProperties(
 	if (row?.gridBefore) trPr.appendChild(withVal(doc, 'gridBefore', String(row.gridBefore)));
 	const after = row?.gridAfter ?? gridAfter;
 	if (after > 0) trPr.appendChild(withVal(doc, 'gridAfter', String(after)));
-	for (const [name, width] of [
-		['wBefore', row?.gridBefore ? row.widthBeforeTwips : undefined],
-		['wAfter', after > 0 ? row?.widthAfterTwips : undefined],
+	for (const [name, columns, width, percent] of [
+		['wBefore', row?.gridBefore, row?.widthBeforeTwips, row?.widthBeforePercent],
+		['wAfter', after, row?.widthAfterTwips, row?.widthAfterPercent],
 	] as const) {
-		if (width === undefined) continue;
+		if (!columns || (width === undefined && percent === undefined)) continue;
 		const element = makeW(doc, name);
-		setW(element, 'w', String(width));
-		setW(element, 'type', 'dxa');
+		setW(element, 'w', String(width ?? Math.round(percent! * 5000)));
+		setW(element, 'type', width === undefined ? 'pct' : 'dxa');
 		trPr.appendChild(element);
 	}
 	if (row?.cantSplit) trPr.appendChild(makeW(doc, 'cantSplit'));

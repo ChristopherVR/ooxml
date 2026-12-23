@@ -72,11 +72,15 @@ export function patchRowProperties(
 		['gridAfter', next?.gridAfter !== base?.gridAfter],
 		[
 			'wBefore',
-			next?.widthBeforeTwips !== base?.widthBeforeTwips || next?.gridBefore !== base?.gridBefore,
+			next?.widthBeforeTwips !== base?.widthBeforeTwips ||
+				next?.widthBeforePercent !== base?.widthBeforePercent ||
+				next?.gridBefore !== base?.gridBefore,
 		],
 		[
 			'wAfter',
-			next?.widthAfterTwips !== base?.widthAfterTwips || next?.gridAfter !== base?.gridAfter,
+			next?.widthAfterTwips !== base?.widthAfterTwips ||
+				next?.widthAfterPercent !== base?.widthAfterPercent ||
+				next?.gridAfter !== base?.gridAfter,
 		],
 		['cantSplit', Boolean(next?.cantSplit) !== Boolean(base?.cantSplit)],
 		['tblHeader', next?.header !== base?.header],

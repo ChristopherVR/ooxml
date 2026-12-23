@@ -230,6 +230,8 @@ function rowLayout(
 		...(props.gridAfter ? { gridAfter: props.gridAfter } : {}),
 		...(props.widthBeforeTwips ? { widthBeforePx: twipsToPx(props.widthBeforeTwips) } : {}),
 		...(props.widthAfterTwips ? { widthAfterPx: twipsToPx(props.widthAfterTwips) } : {}),
+		...(props.widthBeforePercent ? { widthBeforeFraction: props.widthBeforePercent } : {}),
+		...(props.widthAfterPercent ? { widthAfterFraction: props.widthAfterPercent } : {}),
 		...(props.heightTwips !== undefined ? { heightSpecified: true } : {}),
 		...(props.heightTwips
 			? { heightPx: twipsToPx(props.heightTwips), heightRule: props.heightRule ?? 'atLeast' }

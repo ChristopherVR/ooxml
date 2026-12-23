@@ -20,13 +20,17 @@ export function applyRowGapWidths(
 	columns: AutofitColumn[],
 	ownCell: boolean[],
 	hasMergedCells: boolean,
+	/** The text width that percentage gaps are a share of (17.4.86); unknown for a nested table. */
+	textWidthPx?: number,
 ): Gap[] {
 	const gaps = new Map<string, Gap>();
+	const share = (fraction: number | undefined) =>
+		fraction === undefined || textWidthPx === undefined ? undefined : fraction * textWidthPx;
 	for (const [index, row] of rows.entries()) {
 		if (row.fixedGrid || (!row.gridBefore && !row.gridAfter)) continue;
 		for (const [start, span, widthPx] of [
-			[0, row.gridBefore ?? 0, row.widthBeforePx],
-			[rowEnds[index]!, row.gridAfter ?? 0, row.widthAfterPx],
+			[0, row.gridBefore ?? 0, row.widthBeforePx ?? share(row.widthBeforeFraction)],
+			[rowEnds[index]!, row.gridAfter ?? 0, row.widthAfterPx ?? share(row.widthAfterFraction)],
 		] as const) {
 			if (!span || widthPx === undefined || start + span > columns.length) continue;
 			gaps.set(`${start}:${span}`, { start, span, widthPx });

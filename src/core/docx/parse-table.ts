@@ -285,13 +285,15 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 		const count = Number(getW(first(trPr, key), 'val'));
 		if (Number.isInteger(count) && count > 0 && count <= MAX_GRID_SPAN) result[key] = count;
 	}
-	for (const [name, key] of [
-		['wBefore', 'widthBeforeTwips'],
-		['wAfter', 'widthAfterTwips'],
+	for (const [name, key, percentKey] of [
+		['wBefore', 'widthBeforeTwips', 'widthBeforePercent'],
+		['wAfter', 'widthAfterTwips', 'widthAfterPercent'],
 	] as const) {
 		const element = first(trPr, name);
 		const width = (getW(element, 'type') ?? 'dxa') === 'dxa' ? dxa(getW(element, 'w')) : undefined;
 		if (width !== undefined && width > 0) result[key] = width;
+		const percent = percentWidth(element);
+		if (percent !== undefined) result[percentKey] = percent;
 	}
 	const height = first(trPr, 'trHeight');
 	const heightTwips = dxa(getW(height, 'val'));

@@ -84,6 +84,9 @@ export interface TableRowProperties {
 	/** `w:wBefore` and `w:wAfter` in twips (`type="dxa"`): the widths of those empty columns. */
 	widthBeforeTwips?: Twips;
 	widthAfterTwips?: Twips;
+	/** The same as fractions of the page's text width (`type="pct"`), when they are not in twips. */
+	widthBeforePercent?: number;
+	widthAfterPercent?: number;
 	heightTwips?: Twips;
 	/** `exact` fixes the height; `atLeast` (Word's `atLeast` and `auto`) is a minimum. */
 	heightRule?: 'atLeast' | 'exact';

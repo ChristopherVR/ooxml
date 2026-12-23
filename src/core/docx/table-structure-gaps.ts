@@ -34,6 +34,9 @@ export function settleRowGaps(table: Table, added: readonly number[] = []): bool
 			table.grid.push(twips(widths[k % widths.length] ?? widths.at(-1) ?? 0));
 	}
 	properties.forEach((entry, r) => {
+		// The new gaps are measured from the grid; without one a percentage no longer applies either.
+		delete entry.widthBeforePercent;
+		delete entry.widthAfterPercent;
 		const before = entry.gridBefore ?? 0;
 		const after = columns - (ends[r] ?? 0);
 		const grid = table.grid;

@@ -552,6 +552,9 @@ export interface LayoutTableRow {
 	/** `w:wBefore` / `w:wAfter`: preferred widths of those empty columns, for AutoFit. */
 	widthBeforePx?: number;
 	widthAfterPx?: number;
+	/** The same as fractions of the page's text width, when the document gives percentages. */
+	widthBeforeFraction?: number;
+	widthAfterFraction?: number;
 }
 
 export interface LayoutTable {

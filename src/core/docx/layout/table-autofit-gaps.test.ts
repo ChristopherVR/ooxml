@@ -23,6 +23,9 @@ function short(before: number, after: number, left: number, right: number, width
 		size ? `<w:w${name} w:w="${size}" w:type="dxa"/>` : '';
 	return `<w:tr><w:trPr>${property('Before', before)}${property('After', after)}${gap('Before', left)}${gap('After', right)}</w:trPr>${cell(width)}</w:tr>`;
 }
+/** A row that starts after one column, whose width is a share of the text width in 1/50 percent. */
+const afterShare = (fiftieths: number, width: number) =>
+	`<w:tr><w:trPr><w:gridBefore w:val="1"/><w:gridAfter w:val="1"/><w:wBefore w:w="${fiftieths}" w:type="pct"/></w:trPr>${cell(width)}</w:tr>`;
 const centered = (left: number, right: number) => short(1, 1, left, right, 3000);
 const preferred = full(1500, 3000, 1500);
 const auto = '<w:tblW w:w="0" w:type="auto"/>';
@@ -67,6 +70,11 @@ describe('Word AutoFit row gaps', () => {
 		await checkGrid(preferred + short(2, 0, 5000, 0, 1500), [1500, 3500, 1500]);
 		await checkGrid(preferred + short(0, 2, 0, 5000, 1500), [1500, 3000, 2000]);
 		await checkGrid(full(1500, undefined, 1500) + short(2, 0, 4500, 0, 1500), [1500, 3000, 1500]);
+	});
+	it('reads a percentage gap as a share of the text width (ECMA-376 17.4.86)', async () => {
+		// 20% of the 9360-twip text column is wider than the cell's 1500; 10% is not.
+		await checkGrid(preferred + afterShare(1000, 3000), [1872, 3000, 1500]);
+		await checkGrid(preferred + afterShare(500, 3000), [1500, 3000, 1500]);
 	});
 	it('gives a negative indent to an automatic table but keeps percentage widths relative to the column', async () => {
 		const rows = full(4000, 4000, 4000);
