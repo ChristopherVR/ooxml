@@ -200,7 +200,7 @@ export function createBackstage(doc: Document): HTMLElement {
 	templates.append(slot);
 	const input = el(doc, 'input', 'backstage-file-input');
 	input.type = 'file';
-	input.accept = '.vsdx,.vsdm,.vstx,.vstm,.vsd,.vdx';
+	input.accept = '.vsdx,.vsdm,.vstx,.vstm,.vsd,.vst,.vdx';
 	input.hidden = true;
 	input.setAttribute('aria-label', 'Choose a Visio drawing');
 	// File > Open places: the shared switcher; it shows only its children without providers.
@@ -210,7 +210,7 @@ export function createBackstage(doc: Document): HTMLElement {
 			doc,
 			'open',
 			'Browse',
-			'Open a Visio drawing or preview a .vsd or .vdx file from this device.',
+			'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.',
 		),
 		input,
 		el(doc, 'p', 'backstage-muted', `Recent drawings are not tracked. ${LOCAL}`),

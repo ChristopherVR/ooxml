@@ -87,7 +87,7 @@ Choose a sample to open it in Visio, or [download the files](https://christopher
 
 - **A Visio-style window:** ribbon with File backstage, Tell me and KeyTips, Shapes window, page tabs, rulers, Pan & Zoom, Find, layers, shape data, comments and Presentation Mode. Unavailable commands say why.
 - **Editing:** text and shape formatting, multi-selection, align and distribute, ordering, duplicate, create, move, resize, rotate and delete, connectors with glue, containers, pages and page setup. The core validates each atomic edit; undo and redo cover them all.
-- **Files:** `.vsdx`, `.vsdm`, `.vstx` and `.vstm` open as drawings; `.vssx` and `.vssm` stencils open in the Shapes window; legacy `.vsd` previews read-only. Saving writes a new copy, and a VBA project is kept, never run.
+- **Files:** `.vsdx`, `.vsdm`, `.vstx` and `.vstm` open as drawings; `.vssx` and `.vssm` stencils open in the Shapes window; legacy `.vsd`, `.vst` and `.vdx` files open as read-only previews. Saving writes a new copy, and a VBA project is kept, never run.
 - **Objects:** master inheritance, groups, background pages, paths, arcs, splines and bounded NURBS, themes and variants, rich text, pictures, a subset of EMF, and embedded charts (including ChartEx) with Edit Data.
 - **Export and print:** SVG, PNG and PDF export (vector pages with extractable standard-font text), print preview and frozen print artifacts.
 - **Collaboration:** the `collaboration` property shares the open drawing in a room, merged per page and shape ([collaboration](../../docs/visio/collaboration.md)).

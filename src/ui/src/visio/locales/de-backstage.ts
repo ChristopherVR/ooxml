@@ -36,8 +36,8 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'Comment on the current page or selected shape.':
 		'Kommentieren Sie die aktuelle Seite oder die ausgewählte Form.',
 	Browse: 'Durchsuchen',
-	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
-		'Öffnen Sie eine Visio-Zeichnung oder zeigen Sie eine .vsd- oder .vdx-Datei von diesem Gerät in der Vorschau an.',
+	'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.':
+		'Öffnen Sie eine Visio-Zeichnung oder zeigen Sie eine .vsd-, .vst- oder .vdx-Datei von diesem Gerät in der Vorschau an.',
 	'Download a copy': 'Kopie herunterladen',
 	'Replace text in a .vsd copy': 'Text in einer .vsd-Kopie ersetzen',
 	'Select shapes with identical plain text. The replacement must have the same length.':

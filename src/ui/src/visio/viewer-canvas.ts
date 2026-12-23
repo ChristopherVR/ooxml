@@ -164,7 +164,7 @@ export class ViewerCanvas {
 				heading.textContent = 'Open a Visio drawing';
 				empty.append(
 					heading,
-					'Open a Visio drawing or preview a .vsd or .vdx file from this device.',
+					'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.',
 				);
 				this.viewport.replaceChildren(empty);
 				this.#indexRenderedShapes(null, '');

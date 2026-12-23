@@ -2236,7 +2236,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       masters, style sheets, layers, connection points, groups, connects, text and bitmaps, from
       stored values, with a `legacy-vdx-preview` notice; it cannot be edited or saved, and
       embedded objects other than bitmaps and the VBA project stay in the original file. The Open
-      dialog does not offer `.vss` and `.vst`.
+      dialog does not offer `.vss`: a stencil holds masters, which the `.vsd` reader does not read.
 
 - [ ] **P1** Edit Master changes a group or a selected member's text and formatting. Supported
       top-level instances follow a master resize, including their glued endpoints. Adding a

@@ -498,7 +498,8 @@ export class ViewerBackstage {
 			if (!current()) return;
 			this.#save(
 				new Blob([new Uint8Array(bytes)], { type: 'application/vnd.visio' }),
-				`${this.#base()}-copy.vsd`,
+				// A template keeps its own ending: the copy is the same file with other text.
+				`${this.#base()}-copy.${/\.vst$/i.test(this.host.fileName()) ? 'vst' : 'vsd'}`,
 			);
 			this.hide();
 			this.#say('Downloaded a copy of the drawing.');

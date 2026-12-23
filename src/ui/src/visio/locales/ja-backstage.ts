@@ -36,8 +36,8 @@ export const jaBackstage: Readonly<Record<string, string>> = {
 	'Comment on the current page or selected shape.':
 		'現在のページまたは選択した図形にコメントします。',
 	Browse: '参照',
-	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
-		'このデバイスから Visio 図面を開くか、.vsd または .vdx ファイルをプレビューします。',
+	'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.':
+		'このデバイスから Visio 図面を開くか、.vsd、.vst、.vdx ファイルをプレビューします。',
 	'Download a copy': 'コピーをダウンロード',
 	'Replace text in a .vsd copy': '.vsd コピー内のテキストを置換',
 	'Select shapes with identical plain text. The replacement must have the same length.':

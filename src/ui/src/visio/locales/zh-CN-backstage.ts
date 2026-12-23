@@ -35,8 +35,8 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'Add Comment': '添加批注',
 	'Comment on the current page or selected shape.': '对当前页面或所选形状添加批注。',
 	Browse: '浏览',
-	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
-		'从此设备打开 Visio 绘图或预览 .vsd 或 .vdx 文件。',
+	'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.':
+		'从此设备打开 Visio 绘图或预览 .vsd、.vst 或 .vdx 文件。',
 	'Download a copy': '下载副本',
 	'Replace text in a .vsd copy': '替换 .vsd 副本中的文本',
 	'Select shapes with identical plain text. The replacement must have the same length.':

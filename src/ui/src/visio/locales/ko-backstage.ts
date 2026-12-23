@@ -36,8 +36,8 @@ export const koBackstage: Readonly<Record<string, string>> = {
 	'Comment on the current page or selected shape.':
 		'현재 페이지 또는 선택한 셰이프에 메모를 답니다.',
 	Browse: '찾아보기',
-	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
-		'이 장치에서 Visio 드로잉을 열거나 .vsd 또는 .vdx 파일을 미리 봅니다.',
+	'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.':
+		'이 장치에서 Visio 드로잉을 열거나 .vsd, .vst 또는 .vdx 파일을 미리 봅니다.',
 	'Download a copy': '사본 다운로드',
 	'Replace text in a .vsd copy': '.vsd 사본의 텍스트 바꾸기',
 	'Select shapes with identical plain text. The replacement must have the same length.':

@@ -4469,6 +4469,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       keeps the VBA project byte for byte, saves a template as a drawing and removes a
       standard signature with a notice (`package-kind.ts`, `package-kinds.test.ts`).
 
+- [x] **P1** The Open dialog offers `.vst` templates of Visio 2003 to 2010 next to `.vsd`: the reader
+      goes by the content of the file, so a template opens as the same read-only preview, and a copy
+      with other text keeps the `.vst` ending (`src/ui/src/visio/viewer-legacy-template.test.ts`).
+      Not checked with a template that Visio saved. `.vss` stays out: a stencil holds masters, which
+      the reader does not read.
+
 - [x] **P1** A signed drawing shows its verified signature state (signed, signer not verified,
       invalid, not verified) in the status bar, a load notice and File > Info, translated, and is
       never called signed unless the signature verifies
