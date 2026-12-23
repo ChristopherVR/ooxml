@@ -806,8 +806,10 @@ test saves and reopens the settings.
   glued to. Its ends and pin move into the group's coordinates; its size, path, text, glue formulas
   and Connect records stay. Ungrouping the recorded drawing and grouping it again gives back the
   cells Visio wrote. A connector outside keeps its glue to a member.
-- **Remaining limits.** Groups that hold other lines, free ends or external glue sources can still
-  block edits, as can stencil members with pose formulas other than the group's size and, on
+  (Update 2026-12-23: a line or connector with a free end is grouped as well, and turns with its
+  group; the tests of this update have not been run.)
+- **Remaining limits.** Groups that hold other lines of a stencil or external glue sources can still
+  block edits, a group that holds a line with a free end cannot be resized, as can stencil members with pose formulas other than the group's size and, on
   resize, a part of a stencil member with a fixed size. A connector in a
   selection still needs both ends glued
   inside the selection.
@@ -1509,11 +1511,11 @@ the shape concerned is itself a container.
 
 Still refused, with a plain reason:
 
-- Grouping a line of a stencil, or a connector without both of the shapes it is glued to.
+- Grouping a line of a stencil, or a connector without the shapes it is glued to.
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
-- Ungrouping a rotated or flipped group that holds stencil shapes or connectors with bends, or a
-  group that a connector is glued to.
+- Ungrouping a rotated or flipped group that holds connectors with bends, or a group that a
+  connector is glued to.
 - Change Shape when a connector is glued to a connection point of the shape,
   when a glued connector would have to follow another size, or when the shape
   changed its master's outline by hand. A drawn shape still changes to a Basic
@@ -2695,7 +2697,7 @@ edits. A top-level group can be moved (pointer drag or the Size & Position pane)
 one sheet; the first click on a member selects its outermost group and a second
 click subselects one level deeper, as in Visio. Both edits are single undoable
 transactions and the new group, or the former members, become the selection.
-Free lines and other 1D sheets, foreign objects, a connector glued to the group itself, layered
+Lines of a stencil and other 1D sheets, foreign objects, a connector glued to the group itself, layered
 members, LockGroup or other active protection, formulas that read a member's pin
 (or, on ungroup, its rotation and flips), dynamic or page-referencing member
 formulas, references to the removed group and groups with their own geometry or
