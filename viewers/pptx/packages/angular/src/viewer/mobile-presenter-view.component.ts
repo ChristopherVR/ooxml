@@ -40,6 +40,7 @@ import {
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
+import { PresenterNotesTextComponent } from './presenter-notes-text.component';
 import {
 	currentSlideAt,
 	nextSlideAfter,
@@ -87,7 +88,13 @@ const CLOCK_TICK_MS = 1000;
 		'[style]': 'layout().root',
 		'[attr.data-pptx-mpresenter-orientation]': 'layout().orientation',
 	},
-	imports: [NgStyle, SlideCanvasComponent, PresentationInkMirrorComponent, TranslatePipe],
+	imports: [
+		NgStyle,
+		PresenterNotesTextComponent,
+		SlideCanvasComponent,
+		PresentationInkMirrorComponent,
+		TranslatePipe,
+	],
 	styleUrl: './mobile-presenter-view.component.css',
 	templateUrl: './mobile-presenter-view.component.html',
 })

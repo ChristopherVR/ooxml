@@ -108,6 +108,30 @@ describe('the presenter notes rail', () => {
 		expect(previewedSlideId()).toBe('c');
 	});
 
+	it('draws an equation in the notes as maths', () => {
+		const run = (text: string) => ({ 'm:r': { 'm:t': text } });
+		renderRail(
+			[
+				{
+					...slide('a'),
+					notes: 'If [Equation]',
+					notesSegments: [
+						{ text: 'If ', style: {} },
+						{
+							text: '[Equation]',
+							style: { bold: true },
+							equationXml: { 'm:oMath': { 'm:f': { 'm:num': run('a'), 'm:den': run('b') } } },
+						},
+					],
+				},
+			],
+			0,
+		);
+		const notes = container.querySelector('[data-pptx-presenter-notes]');
+		expect(notes?.textContent).toContain('If ab');
+		expect(notes?.querySelector('mfrac')?.closest('span')?.style.fontWeight).toBe('bold');
+	});
+
 	it('says the presentation ends when every later slide is hidden', () => {
 		renderRail([slide('a'), slide('b', true)], 0);
 		expect(previewedSlideId()).toBeNull();

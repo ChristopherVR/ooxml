@@ -22,6 +22,7 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import type { StyleMap } from './element-style';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresenterControlsComponent } from './presenter-controls.component';
+import { PresenterNotesTextComponent } from './presenter-notes-text.component';
 import {
 	NOTES_FONT_SIZE_DEFAULT,
 	NOTES_FONT_SIZE_MAX,
@@ -77,6 +78,7 @@ const CLOCK_TICK_MS = 1000;
 		NgStyle,
 		SlideCanvasComponent,
 		PresenterControlsComponent,
+		PresenterNotesTextComponent,
 		PresentationInkMirrorComponent,
 		TranslatePipe,
 	],

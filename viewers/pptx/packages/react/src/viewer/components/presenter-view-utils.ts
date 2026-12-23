@@ -33,10 +33,13 @@ export function renderNotesSegments(segments: TextSegment[]): React.ReactNode[] 
 		if (span.kind === 'break') {
 			return React.createElement('br', { key: span.key });
 		}
-		return React.createElement(
-			'span',
-			{ key: span.key, style: span.style as React.CSSProperties },
-			span.text,
-		);
+		const props = { key: span.key, style: span.style as React.CSSProperties };
+		// An equation comes as MathML the shared spec has sanitised.
+		return span.mathMl
+			? React.createElement('span', {
+					...props,
+					dangerouslySetInnerHTML: { __html: span.mathMl },
+				})
+			: React.createElement('span', props, span.text);
 	});
 }

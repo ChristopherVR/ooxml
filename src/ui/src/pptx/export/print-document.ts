@@ -17,6 +17,7 @@ import type { PptxHandoutMaster, PptxSlide } from 'ooxml-core/pptx';
 
 import { sanitizeMarkupOrEmpty } from '../render/dompurify-safe';
 import { isTemplateElement } from '../render/element';
+import { notesTextMarkup } from '../render/notes/notes-equation';
 import {
 	handoutBackgroundStyle,
 	handoutChromeBoxesHtml,
@@ -318,8 +319,8 @@ export function buildOutlineHtml(
 				return '';
 			}
 			const titleText = slideTitle(slide, idx);
-			const notes = (slide.notes ?? '').trim();
-			return `<h2>${escapeHtml(titleText)}</h2>${notes ? `<p>${escapeHtml(notes)}</p>` : ''}`;
+			const notes = notesTextMarkup(slide);
+			return `<h2>${escapeHtml(titleText)}</h2>${notes ? `<p>${notes}</p>` : ''}`;
 		})
 		.join('');
 }
@@ -343,10 +344,11 @@ export function buildNotesHtml(
 	return slideImages
 		.map((img, i) => {
 			const idx = slideIndices[i] ?? i;
-			const notes = (slides[idx]?.notes ?? '').trim();
+			const slide = slides[idx];
+			const notes = slide ? notesTextMarkup(slide) : '';
 			return `<section class="page notes-page">
   <img class="notes-slide" src="${safeDataImageSrc(img)}" alt="Slide ${idx + 1}" />
-  <div class="notes-text">${escapeHtml(notes)}</div>
+  <div class="notes-text">${notes}</div>
 </section>`;
 		})
 		.join('');
@@ -489,8 +491,8 @@ function isSafePrintBodyHtml(html: string): boolean {
 	return !EVENT_HANDLER_ATTR_RE.test(html);
 }
 
-/** DOMPurify config for the assembled print-window body: plain HTML, no MathML/SVG needed. */
-const PRINT_BODY_SANITIZE_CONFIG = { USE_PROFILES: { html: true } };
+/** DOMPurify config for the assembled print-window body: HTML, and MathML for equations in notes. */
+const PRINT_BODY_SANITIZE_CONFIG = { USE_PROFILES: { html: true, mathMl: true } };
 
 /**
  * Assemble the complete printable HTML document string (doctype + head with

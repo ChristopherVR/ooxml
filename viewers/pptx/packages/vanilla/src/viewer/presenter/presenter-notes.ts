@@ -25,7 +25,12 @@ export function paintPresenterNotes(
 				continue;
 			}
 			const node = doc.createElement('span');
-			node.textContent = span.text;
+			if (span.mathMl) {
+				// Sanitised MathML from the shared spec.
+				node.innerHTML = span.mathMl;
+			} else {
+				node.textContent = span.text;
+			}
 			Object.assign(node.style, span.style);
 			body.append(node);
 		}

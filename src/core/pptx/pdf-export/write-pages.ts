@@ -45,7 +45,7 @@ interface PptxPdfPagesOptions {
 		box: SlideBox,
 		index: number,
 		section?: PdfStructElement,
-	) => PdfVectorPage[];
+	) => PdfVectorPage[] | Promise<PdfVectorPage[]>;
 }
 
 function checkAbort(signal: AbortSignal | undefined): void {
@@ -142,7 +142,7 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			if (!destinations.has(index)) destinations.set(index, destination);
 			rendered.push({ index, destination, box, slide: data.slides[index], links });
 			if (layout === 'notes' && options.paintNotes) {
-				for (const sheet of options.paintNotes(page, box, index, section)) {
+				for (const sheet of await options.paintNotes(page, box, index, section)) {
 					pages.push(sheet);
 					if (structure) sheet.beginArtifact('Pagination');
 					await options.paintPrintFields?.(sheet, index, pages.length);

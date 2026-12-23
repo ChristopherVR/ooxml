@@ -360,6 +360,20 @@ describe('buildNotesSegments', () => {
 		expect(Object.keys(out[0].style).some((key) => /[A-Z]/u.test(key))).toBeFalsy();
 	});
 
+	it('hands an equation on as the MathML the notes component shows', () => {
+		const run = (text: string) => ({ 'm:r': { 'm:t': text } });
+		const [text, equation] = buildNotesSegments([
+			segment('If '),
+			{
+				...segment('[Equation]', { bold: true }),
+				equationXml: { 'm:oMath': { 'm:f': { 'm:num': run('a'), 'm:den': run('b') } } },
+			},
+		]);
+		expect(text).not.toHaveProperty('mathMl');
+		expect(equation.mathMl).toContain('<mfrac>');
+		expect(equation.style['font-weight']).toBe('bold');
+	});
+
 	it('produces stable, unique keys per token', () => {
 		const out = buildNotesSegments([
 			segment('a'),

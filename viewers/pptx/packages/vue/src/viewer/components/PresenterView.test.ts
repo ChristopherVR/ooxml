@@ -75,6 +75,22 @@ describe('presenterView', () => {
 		expect(wrapper.find('.pptx-vue-presenter-notes').text()).toContain('Speaker notes here');
 	});
 
+	it('draws an equation in the notes as maths', () => {
+		const run = (text: string) => ({ 'm:r': { 'm:t': text } });
+		const equationXml = { 'm:oMath': { 'm:f': { 'm:num': run('a'), 'm:den': run('b') } } };
+		const slide = makeSlide('s1', {
+			notes: 'If [Equation]',
+			notesSegments: [
+				{ text: 'If ', style: {} },
+				{ text: '[Equation]', style: { bold: true }, equationXml },
+			],
+		});
+		const notes = mountView({ slides: [slide] }).find('.pptx-vue-presenter-notes');
+		expect(notes.text()).toContain('ab');
+		expect(notes.text()).not.toContain('[Equation]');
+		expect(notes.find('mfrac').exists()).toBeTruthy();
+	});
+
 	it('shows the no-notes placeholder when a slide has none', () => {
 		const wrapper = mountView({ currentSlideIndex: 1 });
 		expect(wrapper.find('.pptx-vue-presenter-notes-empty').exists()).toBeTruthy();

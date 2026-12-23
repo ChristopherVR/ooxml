@@ -31,7 +31,7 @@ const firstFamily = (family: string) =>
 	(family.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '');
 
 export { writePptxPdfPages } from './write-pages';
-export { paintPptxPdfNotes } from './notes-pages';
+export { paintPptxPdfNotes, readPptxPdfNotesEquations } from './notes-pages';
 export { writePptxPdfOutline } from './outline';
 export { exportPptxFilePdf } from './file-export';
 export type { PptxPdfLayout } from './page-layout';
@@ -328,7 +328,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				}),
 		}),
 		...(notesPainter && {
-			paintNotes: (page, box, index, section) =>
+			paintNotes: async (page, box, index, section) =>
 				notesPainter.paintPptxPdfNotes({
 					page,
 					section,
@@ -336,6 +336,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					slide: data.slides[index]!,
 					master: data.notesMaster,
 					fonts,
+					equations: await notesPainter.readPptxPdfNotesEquations(data.slides[index]!),
 					onMissingGlyphs: () =>
 						reportOmitted('notes', 'Some notes characters have no available font.', index),
 				}),

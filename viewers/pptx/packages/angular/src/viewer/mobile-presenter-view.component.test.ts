@@ -40,6 +40,13 @@ describe('the phone presenter console', () => {
 		expect(SOURCE).toContain('data-pptx-presenter-control="next"');
 	});
 
+	it('shows rich notes with the component the desktop console uses', () => {
+		const shown = '<pptx-presenter-notes-text [segments]="notes().segments" />';
+		const folder = dirname(fileURLToPath(import.meta.url));
+		expect(SOURCE).toContain(shown);
+		expect(componentSource(folder, 'presenter-view.component.ts')).toContain(shown);
+	});
+
 	it('agrees with the desktop console about the last slide', () => {
 		expect(presenterNextDisabled()).toBeFalsy();
 		expect(presenterPrevDisabled(0)).toBeTruthy();

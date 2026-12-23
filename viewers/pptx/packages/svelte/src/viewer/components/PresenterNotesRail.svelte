@@ -194,7 +194,9 @@
 					{#if span.kind === 'break'}
 						<br />
 					{:else}
-						<span style={styleToString(span.style)}>{span.text}</span>
+						<span style={styleToString(span.style)}
+							>{#if span.mathMl}{@html span.mathMl}{:else}{span.text}{/if}</span
+						>
 					{/if}
 				{/each}
 			{:else if plainNotes}

@@ -182,6 +182,22 @@ describe('vanilla presenter view', () => {
 		expect(span?.style.fontWeight).toBe('bold');
 	});
 
+	it('draws an equation in the notes as maths', () => {
+		const run = (text: string) => ({ 'm:r': { 'm:t': text } });
+		const equationXml = { 'm:oMath': { 'm:f': { 'm:num': run('a'), 'm:den': run('b') } } };
+		harness = mount([
+			slide('s1', {
+				notesSegments: [
+					{ text: 'If ', style: {} },
+					{ text: '[Equation]', style: { bold: true }, equationXml },
+				],
+			} as Partial<PptxSlide>),
+		]);
+		const notes = harness.container.querySelector('.pptxv-presenter-notes-body');
+		expect(notes?.textContent).toBe('If ab');
+		expect(notes?.querySelector('mfrac')).toBeTruthy();
+	});
+
 	// The whole point of the preview is to show what Next will actually reach.
 	it('skips a hidden slide in the next-slide preview', () => {
 		harness = mount([slide('s1'), slide('s2', { hidden: true }), slide('s3')]);

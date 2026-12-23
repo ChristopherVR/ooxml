@@ -144,6 +144,8 @@ export interface NotesSegmentViewModel {
 	text: string;
 	/** Inline style derived from the segment's text style. */
 	style: StyleMap;
+	/** An equation: its sanitised MathML, shown in place of `text`. */
+	mathMl?: string;
 }
 
 /**
@@ -162,6 +164,7 @@ export function buildNotesSegments(segments: readonly TextSegment[]): NotesSegme
 					isBreak: false,
 					text: span.text,
 					style: cssObjectToStyleMap(span.style),
+					...(span.mathMl && { mathMl: span.mathMl }),
 				},
 	);
 }

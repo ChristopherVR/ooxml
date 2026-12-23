@@ -10,6 +10,7 @@
 import type { PptxSlide, PptxTextStyleLevels } from 'ooxml-core/pptx';
 
 import { resolveNotesSegments } from './notes-editor';
+import { notesRunsMarkup } from './notes-equation';
 import { DEFAULT_NOTES_FONT_SIZE_PT, resolveNotesLevelStyle } from './notes-style-cascade';
 import { quotedFontName, plainCssColor } from './notes-print-css';
 import { escapeHtml, segmentsToParagraphs } from './notes-utils';
@@ -65,7 +66,7 @@ export function buildNotesPrintHtml(
 
 	const pages = slides
 		.map((slide) => {
-			// Only text/bullet/indent metadata is read from these segments below
+			// Only text, equations and bullet/indent metadata are read from these segments below
 			// (this builder never renders per-run inline styles); the notesStyle
 			// defaults for the printed page are applied once, above, via
 			// `descriptor` and the `.notes-text` rule.
@@ -89,10 +90,7 @@ export function buildNotesPrintHtml(
 						prefix = `${numCounter}. `;
 					}
 
-					const text = para.segments
-						.filter((s) => !s.isParagraphBreak)
-						.map((s) => escapeHtml(s.text))
-						.join('');
+					const text = notesRunsMarkup(para.segments);
 
 					return `<div class="para" style="padding-left:${indent}px">${escapeHtml(prefix)}${text}</div>`;
 				})

@@ -262,6 +262,7 @@ const previewFrameStyle = computed(() => ({
 				<template v-if="notesSpans">
 					<template v-for="span in notesSpans" :key="span.key">
 						<br v-if="span.kind === 'break'" />
+						<span v-else-if="span.mathMl" :style="span.style" v-html="span.mathMl" />
 						<span v-else :style="span.style">{{ span.text }}</span>
 					</template>
 				</template>

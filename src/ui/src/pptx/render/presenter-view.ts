@@ -8,6 +8,7 @@
 
 import type { TextSegment } from 'ooxml-core/pptx';
 
+import { notesEquationMarkup } from './notes/notes-equation';
 import type { PresentationPointerTool } from './presentation-session-types';
 
 /**
@@ -69,11 +70,19 @@ export function formatElapsed(elapsedMs: number): string {
 /** A render-spec node for a rich-text notes segment. */
 export type NotesSpan =
 	| { kind: 'break'; key: string }
-	| { kind: 'text'; key: string; text: string; style: Record<string, string> };
+	| {
+			kind: 'text';
+			key: string;
+			text: string;
+			style: Record<string, string>;
+			/** An equation: its sanitised MathML, to insert as markup in place of `text`. */
+			mathMl?: string;
+	  };
 
 /**
  * Convert rich-text notes segments into a framework-agnostic render spec. Each
- * binding maps each entry to a `<br>` or styled `<span>`.
+ * binding maps each entry to a `<br>` or styled `<span>`, which holds the text or
+ * the equation.
  */
 export function notesSegmentsToSpans(segments: TextSegment[]): NotesSpan[] {
 	return segments.map((segment, index) => {
@@ -102,6 +111,13 @@ export function notesSegmentsToSpans(segments: TextSegment[]): NotesSpan[] {
 		if (segment.style.fontFamily) {
 			style.fontFamily = segment.style.fontFamily;
 		}
-		return { kind: 'text', key: `seg-${index}`, text: segment.text, style };
+		const mathMl = notesEquationMarkup(segment);
+		return {
+			kind: 'text',
+			key: `seg-${index}`,
+			text: segment.text,
+			style,
+			...(mathMl && { mathMl }),
+		};
 	});
 }

@@ -12,6 +12,7 @@ import { collectLocalFontFiles } from '../../export/pdf-font-faces';
 import { PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
 import {
 	paintPptxPdfNotes,
+	readPptxPdfNotesEquations,
 	writePptxPdfOutline,
 	writePptxPdfPages,
 } from 'ooxml-core/pptx/pdf-export';
@@ -164,13 +165,15 @@ export async function exportSlidesVectorPdf(
 				...(publication?.tagged && { tagged: true }),
 				...(publication?.includeProperties &&
 					publication.properties && { properties: publication.properties }),
-				paintNotes(page, slideBox, index, section) {
+				async paintNotes(page, slideBox, index, section) {
+					const slide = options.slides[index]!;
 					return paintPptxPdfNotes({
 						page,
 						slideBox,
 						section,
-						slide: options.slides[index]!,
+						slide,
 						fonts,
+						equations: await readPptxPdfNotesEquations(slide),
 						master: publication?.notesMaster,
 						onMissingGlyphs: () => reports.at(-1)?.diagnostics.push({ code: 'unsearchableText' }),
 					});

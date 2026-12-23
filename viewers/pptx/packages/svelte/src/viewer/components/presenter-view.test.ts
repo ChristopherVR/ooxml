@@ -220,6 +220,21 @@ describe('presenterView speaker notes', () => {
 		expect(notes?.querySelector('br')).not.toBeNull();
 	});
 
+	it('draws an equation as maths', () => {
+		const run = (text: string) => ({ 'm:r': { 'm:t': text } });
+		const equationXml = { 'm:oMath': { 'm:f': { 'm:num': run('a'), 'm:den': run('b') } } };
+		const slide = textSlide(1, 'one', {
+			notes: 'If [Equation]',
+			notesSegments: [
+				{ text: 'If ', style: {} },
+				{ text: '[Equation]', style: { bold: true }, equationXml },
+			],
+		} as Partial<PptxSlide>);
+		const notes = mountConsole([slide]).target.querySelector('[data-pptx-presenter-notes]');
+		expect(notes?.querySelector('mfrac')).not.toBeNull();
+		expect(notes?.textContent).not.toContain('[Equation]');
+	});
+
 	it('falls back to plain notes, then to the placeholder', () => {
 		const withNotes = mountConsole([
 			textSlide(1, 'one', { notes: 'just text' } as Partial<PptxSlide>),

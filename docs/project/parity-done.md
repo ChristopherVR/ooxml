@@ -4569,6 +4569,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       picture whose data the page may read, else the plain colour of an object, so not one point
       of its gradient.
 
+- [x] **P3** An equation in the speaker notes is drawn as maths wherever the notes are only read, in
+      the style of its run: in the presenter's notes (split screen and phone, all five bindings:
+      `notesSegmentsToSpans` in `render/presenter-view.ts`, with a presenter test per binding), in
+      the pages of the notes pane's Print, Print > Notes Pages and the notes under an outline
+      (`render/notes/notes-equation.ts`, `notes-equation.test.ts`), and in a PDF of the notes pages,
+      where a tall equation moves the lines around it apart (`pdf-export/notes-equations.ts`,
+      `notes-equations.test.ts`). One that converts to nothing keeps saying `[Equation]`, as do
+      notes a host changed as plain text. The size and line pitch of an equation on a PowerPoint
+      notes page are not measured.
+
 ## Visio
 
 ### File format and model

@@ -5,7 +5,13 @@ import type { PdfFontSet, PdfStructElement, PdfVectorPage } from 'ooxml-core/pdf
 import type { PptxNotesMaster, PptxSlide } from '../core/types';
 import { svgTextLines } from '../converter/svg-text-lines';
 import { svgBulletSegments } from '../converter/svg-bullet-markers';
+import { svgEquationSegments, type SvgTextSegment } from '../converter/svg-text-runs';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
+import {
+	notesEquationDrawing,
+	paintNotesEquation,
+	type PdfNotesEquations,
+} from './notes-equations';
 import {
 	PDF_SLIDE_MARGIN,
 	POINTS_PER_PIXEL,
@@ -13,12 +19,16 @@ import {
 	type SlideBox,
 } from './page-layout';
 
+export { readPptxPdfNotesEquations } from './notes-equations';
+
 interface PaintNotesOptions {
 	page: PdfVectorPage;
 	slideBox: SlideBox;
 	slide: Pick<PptxSlide, 'notes' | 'notesSegments' | 'notesShapes'>;
 	master: PptxNotesMaster | undefined;
 	fonts: PdfFontSet;
+	/** From `readPptxPdfNotesEquations`; an equation that is not there prints its stand-in text. */
+	equations?: PdfNotesEquations | undefined;
 	onMissingGlyphs: () => void;
 	section?: PdfStructElement | undefined;
 }
@@ -30,6 +40,7 @@ export function paintPptxPdfNotes({
 	slide,
 	master,
 	fonts,
+	equations,
 	onMissingGlyphs,
 	section,
 }: PaintNotesOptions): PdfVectorPage[] {
@@ -116,7 +127,9 @@ export function paintPptxPdfNotes({
 				})
 			: [{ text: notes, style: { bold: style.bold, italic: style.italic } }];
 	const lines = svgTextLines(
-		svgBulletSegments(segments),
+		svgEquationSegments(svgBulletSegments(segments), size, 1, (source, runSize) =>
+			notesEquationDrawing(equations, source, runSize),
+		),
 		width,
 		size,
 		style.family,
@@ -135,7 +148,15 @@ export function paintPptxPdfNotes({
 				? exactPitch
 				: (frame ? lineSize * POWERPOINT_SINGLE_LINE_PITCH : Math.max(15, lineSize)) *
 					(Number.isFinite(proportion) && proportion > 0 ? proportion : 1);
-		return { line, lineSize, pitch };
+		// An equation taller than its line pushes the lines around it apart.
+		let over = 0;
+		let under = 0;
+		for (const { drawing } of line as SvgTextSegment[]) {
+			if (!drawing) continue;
+			over = Math.max(over, drawing.heightPx - drawing.descentPx - lineSize);
+			under = Math.max(under, drawing.descentPx - (pitch - lineSize));
+		}
+		return { line, ascent: over + lineSize, pitch: over + pitch + under };
 	});
 	let y = frame ? frame.y + top : slideBox.y + slideBox.height + 24 - size;
 	let lastBaseline = frame
@@ -150,8 +171,8 @@ export function paintPptxPdfNotes({
 		);
 		y += anchor === 'bottom' ? room : room / 2;
 	}
-	for (const { line, lineSize, pitch } of layout) {
-		if (y + lineSize > lastBaseline) {
+	for (const { line, ascent, pitch } of layout) {
+		if (y + ascent > lastBaseline) {
 			sheet = new NotesPage(page.width, page.height);
 			sheet.concat([1, 0, 0, -1, 0, sheet.height]);
 			continuations.push(sheet);
@@ -159,8 +180,10 @@ export function paintPptxPdfNotes({
 			lastBaseline = sheet.height - PDF_SLIDE_MARGIN;
 		}
 		const runs = line.map((run) => ({
+			drawing: (run as SvgTextSegment).drawing,
+			equation: run.equationXml && equations?.get(run.equationXml),
 			text: staticPdfText(
-				run.text,
+				(run as SvgTextSegment).drawing ? '' : run.text,
 				{
 					family: run.style.fontFamily ?? style.family,
 					size: run.style.fontSize ?? size,
@@ -174,7 +197,10 @@ export function paintPptxPdfNotes({
 			strikethrough: Boolean(run.style.strikethrough),
 			color: parseColor(run.style.color) ?? color,
 		}));
-		const textWidth = runs.reduce((total, run) => total + run.text.width, 0);
+		const textWidth = runs.reduce(
+			(total, run) => total + (run.drawing?.widthPx ?? run.text.width),
+			0,
+		);
 		const paraStyle = line[0]?.style;
 		const align = paraStyle?.align ?? level?.alignment;
 		const marginLeft =
@@ -190,12 +216,18 @@ export function paintPptxPdfNotes({
 				: align === 'center'
 					? (availWidth - textWidth) / 2
 					: 0);
-		const baseline = y + lineSize;
+		const baseline = y + ascent;
 		section?.kids.push({ type: 'P', kids: [{ page: sheet, mcid: sheet.beginMarked('P') }] });
 		for (const run of runs) {
 			const r = run.color?.r ?? 0;
 			const g = run.color?.g ?? 0;
 			const b = run.color?.b ?? 0;
+			if (run.drawing && run.equation) {
+				const ink = `rgb(${[r, g, b].map((part) => Math.round(part * 255)).join(',')})`;
+				paintNotesEquation(sheet, run.equation, run.drawing, { x: cursor, baseline }, ink, fonts);
+				cursor += run.drawing.widthPx;
+				continue;
+			}
 			sheet.fillColor(r, g, b);
 			run.text.paint(sheet, cursor, baseline);
 			const ruleThickness = Math.max(0.5, run.size * 0.06);

@@ -179,13 +179,7 @@
 				</div>
 				<div class="pptx-ng-presenter-notes-body" [ngStyle]="notesBodyStyle()">
 					@if (notes().hasRichNotes) {
-						@for (seg of notes().segments; track seg.key) {
-							@if (seg.isBreak) {
-								<br />
-							} @else {
-								<span [ngStyle]="seg.style">{{ seg.text }}</span>
-							}
-						}
+						<pptx-presenter-notes-text [segments]="notes().segments" />
 					} @else if (notes().hasAnyNotes) {
 						{{ notes().plainText }}
 					} @else {

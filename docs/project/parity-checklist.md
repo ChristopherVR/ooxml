@@ -2050,8 +2050,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       change, since saving updates that part but does not add one.
 
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
-      (`runtime/paragraph-equation.ts`). The rich notes editors draw it as maths. Open: it cannot be
-      changed there, and the plain text field, the presenter's notes and printed notes still say
+      (`runtime/paragraph-equation.ts`). The rich notes editors, the presenter's notes and printed
+      notes draw it as maths. Open: it cannot be changed there, and the plain text field still says
       `[Equation]`. Maths of a web page is pasted as plain text (x squared as `x 2`), not as an
       equation. In a shared session an equation a co-author sent is saved without what is not part
       of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
