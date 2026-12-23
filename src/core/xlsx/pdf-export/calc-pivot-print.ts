@@ -1,4 +1,4 @@
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { elements, parseXml, type XmlElement } from '../../xml/index';
 import { parseRange, rangeContains, rangesIntersect } from '../address';
 import { getCell } from '../cells';

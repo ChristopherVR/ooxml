@@ -5,7 +5,7 @@
  * Raster-only documents can use `pdf-pages.ts`.
  */
 import { composeAffine, type AffineMatrix } from '../../geometry/affine';
-import { zlibCompress } from '../../opc/index';
+import { zlibCompress } from '../../opc/zlib';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
 import { simpleFontUnicodeCMap } from './pdf-cid-font';
 import type { PdfCidFont } from './pdf-cid-font';
