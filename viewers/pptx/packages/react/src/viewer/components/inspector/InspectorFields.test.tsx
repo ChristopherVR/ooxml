@@ -398,7 +398,7 @@ it('leaves a number the selection disagrees on empty, and unchanged when left so
 			y: 0,
 			width: 1,
 			height: 1,
-			shapeStyle: { strokeWidth },
+			shapeStyle: { strokeWidth, strokeDash: strokeWidth === 2 ? 'solid' : 'dash' },
 		}) as PptxElement;
 	const selection = [shape('a', 2), shape('b', 5)];
 	const onPatch = vi.fn();
@@ -416,6 +416,12 @@ it('leaves a number the selection disagrees on empty, and unchanged when left so
 	);
 	const width = byTestId('line-width')!;
 	expect(width.value).toBe('');
+	const mixed = marked('pptx.formatPane.mixed');
+	expect(width.getAttribute('aria-description')).toBe(mixed);
+	const dash = byTestId('line-dash')!;
+	expect(dash.dataset.mixed).toBe('');
+	expect(dash.getAttribute('aria-description')).toBe(mixed);
+	expect(byTestId('line-cap')!.hasAttribute('data-mixed')).toBe(false);
 	act(() => void width.dispatchEvent(new Event('change', { bubbles: true })));
 	expect(onPatch).not.toHaveBeenCalled();
 });

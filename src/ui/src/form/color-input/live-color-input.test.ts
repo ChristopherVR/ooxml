@@ -156,6 +156,26 @@ describe('createLiveColorInput', () => {
 		expect(ed.recent).toStrictEqual(['#4472c4']);
 	});
 
+	it('commits a pick of the start colour when the control stood for several colours', () => {
+		const committed: string[] = [];
+		const style = { fill: '#4472C4' };
+		const control = createLiveColorInput<{ fill: string }, { fill: string }>({
+			read: () => ({ key: 'a', color: style.fill, value: style }),
+			patch: (_value, hex) => ({ fill: hex }),
+			lookup: () => style,
+			preview: () => undefined,
+			commit: (_patch, _key, hex) => committed.push(hex),
+			remember: () => undefined,
+			mixed: () => true,
+		});
+		control.input('#4472c4');
+		control.blur('#4472c4');
+		expect(committed).toStrictEqual([]);
+		control.input('#330000');
+		control.change('#4472c4');
+		expect(committed).toStrictEqual(['#4472c4']);
+	});
+
 	it('commits a pick that arrives as a lone change event; one at the current colour is no edit', () => {
 		const ed = editor(START);
 		ed.control.change('#4472c4');

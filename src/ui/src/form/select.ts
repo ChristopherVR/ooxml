@@ -37,6 +37,8 @@ let uid = 0;
  * The presence of `commit-on-reselect` opts into one bubbling input/change pair when the user
  * chooses the current value (pointer or keyboard). Programmatic value writes stay silent,
  * and disabled controls cannot commit. Omitted: change-only select.
+ * `data-mixed` says that it stands for several values that differ: nothing is shown or selected,
+ * `value` is empty, and any choice is a change. The host takes the attribute away once they agree.
  */
 export class OfficeUiSelect extends OfficeElement {
 	static formAssociated = true;
@@ -64,12 +66,15 @@ export class OfficeUiSelect extends OfficeElement {
 		'variant',
 		'data-font-picker',
 		'commit-on-reselect',
+		'data-mixed',
 	];
 
 	private readonly internals: ElementInternals | undefined;
 	private readonly observer: MutationObserver | undefined;
 	private readonly menuId = `office-ui-select-options-${++uid}`;
 	private requested: string | null = null;
+	/** A choice is being reported: its value is read although the host still says `data-mixed`. */
+	private picking = false;
 	private data: OfficeSelectOption[] = [];
 	private refreshFrame = 0;
 	private search = '';
@@ -112,7 +117,12 @@ export class OfficeUiSelect extends OfficeElement {
 		this.refresh();
 	}
 
+	private get mixed(): boolean {
+		return !this.picking && this.hasAttribute('data-mixed');
+	}
+
 	get value(): string {
+		if (this.mixed) return '';
 		const requested = this.requested;
 		const choices = this.choices.length ? this.choices : this.collect();
 		if (requested !== null && this.getAttribute('variant') === 'ribbon-font') return requested;
@@ -133,7 +143,7 @@ export class OfficeUiSelect extends OfficeElement {
 	}
 
 	get selectedIndex(): number {
-		return this.options.findIndex((option) => option.value === this.value);
+		return this.mixed ? -1 : this.options.findIndex((option) => option.value === this.value);
 	}
 	set selectedIndex(index: number) {
 		this.value = this.options[index]?.value ?? '';
@@ -202,6 +212,11 @@ export class OfficeUiSelect extends OfficeElement {
 		this.requestUpdate();
 	}
 
+	/** An option can have an empty value of its own, which a mixed select does not stand for. */
+	private isSelected(choice: SelectChoice): boolean {
+		return !this.mixed && choice.value === this.value;
+	}
+
 	private isUsable(choice: SelectChoice | undefined): boolean {
 		return Boolean(choice) && !choice!.disabled && !choice!.hidden;
 	}
@@ -209,7 +224,7 @@ export class OfficeUiSelect extends OfficeElement {
 	private show(): void {
 		this.choices = this.collect();
 		if (present(this.disabled) || this.open || !this.choices.some((c) => this.isUsable(c))) return;
-		const selected = this.choices.findIndex((c) => c.value === this.value && this.isUsable(c));
+		const selected = this.choices.findIndex((c) => this.isSelected(c) && this.isUsable(c));
 		this.active = selected >= 0 ? selected : this.choices.findIndex((c) => this.isUsable(c));
 		this.opened = true;
 		this.open = true;
@@ -284,15 +299,17 @@ export class OfficeUiSelect extends OfficeElement {
 	private commit(index: number): void {
 		const choice = this.choices[index];
 		if (!choice || !this.isUsable(choice)) return;
-		const changed = this.value !== choice.value;
+		const changed = !this.isSelected(choice);
 		this.value = choice.value;
 		this.close();
 		this.trigger?.focus();
 		// Formatting commands can intentionally reapply the displayed value to a
 		// mixed selection. Ordinary selects retain their change-only behaviour.
 		if (changed || this.hasAttribute('commit-on-reselect')) {
+			this.picking = true;
 			this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
 			this.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+			this.picking = false;
 		}
 	}
 
@@ -390,7 +407,7 @@ export class OfficeUiSelect extends OfficeElement {
 					id="${this.menuId}-${index}"
 					data-index=${index}
 					?data-active=${this.open && index === this.active}
-					aria-selected=${String(choice.value === this.value)}
+					aria-selected=${String(this.isSelected(choice))}
 					aria-disabled=${String(choice.disabled)}
 					style=${styleMap({ 'font-family': choice.fontFamily })}
 					>${text}${note}</div
@@ -400,7 +417,7 @@ export class OfficeUiSelect extends OfficeElement {
 
 	protected override render() {
 		const value = this.value;
-		const shown = this.choices.find((choice) => choice.value === value);
+		const shown = this.choices.find((choice) => this.isSelected(choice));
 		const name = this.getAttribute('aria-label');
 		const open = present(this.open);
 		const native = typeof HTMLElement.prototype.showPopover === 'function';

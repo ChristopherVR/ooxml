@@ -159,7 +159,13 @@ export function createInspectorFields<T, P>(
 				})),
 				onChange: (value) => change(sectionId, field.id, value),
 			});
-			handle = { ...select, setValue: (v) => select.setValue(String(v)) };
+			handle = {
+				...select,
+				setValue: (v, mixed) => {
+					select.setValue(String(v));
+					select.setMixed(mixed, mixedLabel);
+				},
+			};
 		} else if (field.control === 'color') {
 			const row = createEl(doc, 'div', 'pptxv-inspector-row');
 			const caption = createEl(doc, 'span', 'pptxv-inspector-row-label');
@@ -216,7 +222,13 @@ export function createInspectorFields<T, P>(
 				...(field.step !== undefined ? { step: field.step } : {}),
 				onCommit: (v) => change(sectionId, field.id, v),
 			});
-			handle = { ...number, setValue: (v) => number.setValue(v === '' ? undefined : Number(v)) };
+			handle = {
+				...number,
+				setValue: (v, mixed) => {
+					number.setValue(v === '' ? undefined : Number(v));
+					number.setMixed(mixed, mixedLabel);
+				},
+			};
 		}
 		handle.el.classList.toggle('pptxv-inspector-fields-wide', field.wide);
 		if (field.control !== 'gallery') {

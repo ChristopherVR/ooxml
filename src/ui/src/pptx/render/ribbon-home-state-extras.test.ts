@@ -48,6 +48,21 @@ describe('font picker state', () => {
 		expect(controls['home.font.fontFamily']).toMatchObject({ disabled: true, value: 'Calibri' });
 		expect(controls['home.font.fontSize']).toMatchObject({ disabled: true, value: '18' });
 	});
+
+	it('says that a font or a size is mixed, each on its own', () => {
+		const said = (fontFamily: string, fontSize: number | '') => {
+			const controls = fontPickerHomeControls(
+				{ enabled: true, fontFamily, fontSize },
+				(key) => `t:${key}`,
+			);
+			return [
+				controls['home.font.fontFamily']?.description,
+				controls['home.font.fontSize']?.description,
+			];
+		};
+		expect(said('', 18)).toStrictEqual(['t:pptx.formatPane.mixed', undefined]);
+		expect(said('Calibri', '')).toStrictEqual([undefined, 't:pptx.formatPane.mixed']);
+	});
 });
 
 describe('font and paragraph extras state', () => {

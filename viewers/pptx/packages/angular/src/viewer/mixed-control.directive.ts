@@ -13,16 +13,16 @@ export function injectMixedControls(): (control: MixedControl) => boolean {
 }
 
 /**
- * A slider or colour box in the mixed state: `[pptxMixed]` is whether it is, or the control whose
- * value the selection may disagree on.
+ * A slider, colour box, number box or drop-down in the mixed state: `[pptxMixed]` is whether it is,
+ * or the control whose value the selection may disagree on.
  */
-@Directive({ selector: 'input[pptxMixed]', standalone: true })
+@Directive({ selector: 'input[pptxMixed], pptx-ui-select[pptxMixed]', standalone: true })
 export class MixedControlDirective {
 	readonly pptxMixed = input.required<boolean | MixedControl>();
 	private readonly translation = inject(TranslateService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
 	private readonly disagrees = injectMixedControls();
-	private readonly host = inject<ElementRef<HTMLInputElement>>(ElementRef);
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly mixed = computed(() => {
 		const mixed = this.pptxMixed();
 		return typeof mixed === 'string' ? this.disagrees(mixed) : mixed;

@@ -59,6 +59,7 @@ export function homeGalleryApply(
 
 export interface FontPickerHomeInput extends FontCatalogInput {
 	enabled: boolean;
+	/** Empty where the text has several (`live-font-state`); the same goes for the size. */
 	fontFamily: string;
 	/** Size in points, as shown. */
 	fontSize: string | number;
@@ -99,9 +100,16 @@ export function fontPickerHomeControls(
 	t: (key: string) => string,
 ): RibbonHomeViewState['controls'] {
 	const disabled = !input.enabled;
+	const size = String(input.fontSize);
+	const mixed = { description: t('pptx.formatPane.mixed') };
 	return {
-		'home.font.fontFamily': { disabled, value: input.fontFamily, items: fontFamilyItems(input, t) },
-		'home.font.fontSize': { disabled, value: String(input.fontSize) },
+		'home.font.fontFamily': {
+			disabled,
+			value: input.fontFamily,
+			items: fontFamilyItems(input, t),
+			...(input.fontFamily === '' && mixed),
+		},
+		'home.font.fontSize': { disabled, value: size, ...(size === '' && mixed) },
 	};
 }
 

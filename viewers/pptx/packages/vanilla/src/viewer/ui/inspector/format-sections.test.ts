@@ -179,6 +179,27 @@ describe('vanilla Format pane sections', () => {
 	});
 });
 
+it('says that a number box and a drop-down are mixed, and gives the first dash to all', () => {
+	const { select, handlers } = mount(createFormatPaneController());
+	const setShapeStyle = vi.fn();
+	Object.assign(handlers, { setShapeStyle });
+	const line = (id: string, strokeWidth: number, strokeDash: string) =>
+		({ ...shape(id), shapeStyle: { strokeWidth, strokeDash } }) as PptxElement;
+	const a = line('a', 2, 'solid');
+	const b = line('b', 5, 'dash');
+	select(a, [a, b]);
+	const outline = section('outline');
+	const width = outline.querySelector<HTMLInputElement>('[data-testid="line-width"]')!;
+	expect(width.value).toBe('');
+	expect(width.getAttribute('aria-description')).toBe('pptx.formatPane.mixed');
+	const dash = outline.querySelector<HTMLSelectElement>('[data-testid="line-dash"]')!;
+	expect(dash.value).toBe('');
+	const { shadowRoot } = dash;
+	shadowRoot!.querySelector<HTMLElement>('button[role="combobox"]')!.click();
+	shadowRoot!.querySelector<HTMLElement>('[data-index="0"]')!.click();
+	expect(setShapeStyle.mock.calls).toEqual([[{ strokeDash: 'solid' }]]);
+});
+
 it('crosses out the fill colour the selection disagrees on', () => {
 	const { select } = mount(createFormatPaneController());
 	const a = shape('a', '#ff0000');

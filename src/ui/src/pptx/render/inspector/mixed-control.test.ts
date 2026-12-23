@@ -44,6 +44,15 @@ describe('controls a binding draws itself', () => {
 		showMixedControl(input, false, 'Mixed');
 		expect(input.getAttributeNames()).toEqual(['type']);
 	});
+
+	it('says in words what an empty number box or drop-down does not', () => {
+		const said = { 'data-mixed': '', title: 'Mixed', 'aria-description': 'Mixed' };
+		expect(mixedControlAttributes(true, 'number', 'Mixed')).toEqual(said);
+		expect(mixedControlAttributes(true, 'select', 'Mixed')).toEqual(said);
+		const select = document.createElement('pptx-ui-select');
+		showMixedControl(select, true, 'Mixed');
+		expect(select.getAttribute('aria-description')).toBe('Mixed');
+	});
 });
 
 describe('checkboxes of a mixed selection', () => {

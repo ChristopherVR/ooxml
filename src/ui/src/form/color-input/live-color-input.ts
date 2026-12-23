@@ -16,7 +16,9 @@
  *   settles where the drag started is no edit at all: the previews are put back (theme ref
  *   included) and no undo step is recorded. A `change` there is still the user's pick, so its
  *   colour goes into the recent colours like any other; a `blur` there is not a pick (an
- *   Escape, a drag back to the start), so it records nothing.
+ *   Escape, a drag back to the start), so it records nothing. A control that stands for several
+ *   targets of different colours (`mixed`) has no colour of its own to settle on: every pick of it
+ *   is an edit, the colour its first target has already included.
  *
  * The previews own only the leaves they wrote (`shapeStyle.fillColor`, its theme ref, ...),
  * each remembered with the value it had before the drag. Putting a drag back and committing
@@ -78,6 +80,8 @@ export interface LiveColorInputOptions<T, P extends object> {
 	 * that settles on the colour the drag started from (a pick, though not an edit).
 	 */
 	remember(hex: string): void;
+	/** The targets of the control had different colours when the pick that is settling began. */
+	mixed?(): boolean;
 }
 
 /** The native events of one colour input, each with the input's current value. */
@@ -156,7 +160,8 @@ export function createLiveColorInput<T, P extends object>(
 			base = { ...(source.value as object), ...revert } as unknown as T;
 		}
 		const start = current ? current.start : source.color;
-		const moved = normalizeColor(hex) !== normalizeColor(start);
+		const moved =
+			normalizeColor(hex) !== normalizeColor(start) || (picked && options.mixed?.() === true);
 		// Recent colours first: a binding whose undo snapshot holds the list then keeps the pick
 		// when the edit is undone.
 		if (moved || picked) {

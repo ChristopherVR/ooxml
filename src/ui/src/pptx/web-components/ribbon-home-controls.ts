@@ -249,6 +249,14 @@ export function buildSelectControl(
 				// ooxml-ui before the fix for relabelling did not repaint the trigger on this change.
 				(select as { requestUpdate?: () => void }).requestUpdate?.();
 			}
+			const description = current?.description ?? null;
+			if (select.getAttribute('aria-description') !== description) {
+				if (description === null) {
+					select.removeAttribute('aria-description');
+				} else {
+					select.setAttribute('aria-description', description);
+				}
+			}
 			select.title = label;
 			select.hidden = Boolean(current?.hidden);
 			const { nodes, signature: next } = selectOptions(

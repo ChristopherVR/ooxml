@@ -160,6 +160,7 @@
 							{t(field.labelKey)}
 							{#if field.control === 'select'}
 								<pptx-ui-select
+									{...mixedControlAttributes(field.mixed, 'select', t('pptx.formatPane.mixed'))}
 									data-testid={field.testId}
 									aria-label={t(field.labelKey)}
 									value={String(field.value)}
@@ -216,6 +217,7 @@
 							{:else}
 								<input
 									type="number"
+									{...mixedControlAttributes(field.mixed, 'number', t('pptx.formatPane.mixed'))}
 									data-testid={field.testId}
 									aria-label={t(field.labelKey)}
 									min={field.min}

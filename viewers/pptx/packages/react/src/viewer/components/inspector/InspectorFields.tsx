@@ -98,6 +98,7 @@ export function InspectorFields<T, P>({
 					<WebSelect
 						data-testid={field.testId}
 						aria-label={label}
+						{...mixedControlAttributes(field.mixed, 'select', t('pptx.formatPane.mixed'))}
 						value={String(field.value)}
 						disabled={disabled}
 						onChange={(e) => change(sectionId, field.id, e.target.value)}
@@ -215,11 +216,7 @@ export function InspectorFields<T, P>({
 					min={field.min}
 					max={field.max}
 					step={field.step}
-					{...mixedControlAttributes(
-						field.mixed && field.control === 'range',
-						'range',
-						t('pptx.formatPane.mixed'),
-					)}
+					{...mixedControlAttributes(field.mixed, field.control, t('pptx.formatPane.mixed'))}
 					value={field.value === '' ? '' : Number(field.value)}
 					disabled={disabled}
 					onChange={(e) => change(sectionId, field.id, e.target.value)}

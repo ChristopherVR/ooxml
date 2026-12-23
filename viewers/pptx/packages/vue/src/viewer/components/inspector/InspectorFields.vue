@@ -197,6 +197,7 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 						class="pptx-vue-fields-select w-full rounded border border-border bg-muted px-2 py-1 max-md:min-h-[44px]"
 						:data-testid="field.testId"
 						:aria-label="t(field.labelKey)"
+						v-bind="mixedControlAttributes(field.mixed, 'select', t('pptx.formatPane.mixed'))"
 						:value="String(field.value)"
 						:disabled="props.disabled"
 						@change="onField(section.id, field.id, valueOf($event))"
@@ -253,13 +254,7 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 						:min="field.min"
 						:max="field.max"
 						:step="field.step"
-						v-bind="
-							mixedControlAttributes(
-								field.mixed && field.control === 'range',
-								'range',
-								t('pptx.formatPane.mixed'),
-							)
-						"
+						v-bind="mixedControlAttributes(field.mixed, field.control, t('pptx.formatPane.mixed'))"
 						:value="field.value"
 						:disabled="props.disabled"
 						@input="onField(section.id, field.id, valueOf($event))"

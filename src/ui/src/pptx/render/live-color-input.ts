@@ -1,6 +1,6 @@
 /**
  * PowerPoint's live colour inputs: the shared colour transaction controller, kept off the text of
- * an open list editor.
+ * an open list editor, and told of a pick that gives several elements one colour.
  *
  * @module render/live-color-input
  */
@@ -10,6 +10,7 @@ import type {
 } from '../../form/color-input/live-color-input';
 import { createLiveColorInput as createSharedInput } from '../../form/color-input/live-color-input';
 import { isInlineListOpenFor } from './inline-list-controller';
+import { isMixedColorPick } from './mixed-color-pick';
 
 export * from '../../form/color-input/live-color-input';
 
@@ -34,5 +35,6 @@ export function createLiveColorInput<T, P extends object>(
 		},
 		commit: (patch, key, hex) => options.commit(patch, key, hex),
 		remember: (hex) => options.remember(hex),
+		mixed: isMixedColorPick,
 	});
 }

@@ -73,6 +73,20 @@ describe('home select controls', () => {
 		expect(read()).toStrictEqual([{ id: 'home.font.fontSize', value: '36' }]);
 	});
 
+	it('reads an empty font box out as mixed, until the text has one font', () => {
+		const controls = (fontFamily: string) =>
+			fontPickerHomeControls({ enabled: true, fontFamily, fontSize: 24 }, (key) => key);
+		const host = mount('font-picker', controls(''));
+		const family = control(host, 'home.font.fontFamily') as HTMLElement & { value: string };
+		const trigger = () => family.shadowRoot!.querySelector('button[role="combobox"]')!;
+		expect(family.value).toBe('');
+		expect(trigger().getAttribute('aria-description')).toBe('pptx.formatPane.mixed');
+		expect(control(host, 'home.font.fontSize').hasAttribute('aria-description')).toBe(false);
+		host.state = { controls: controls('Calibri') };
+		expect(family.value).toBe('Calibri');
+		expect(trigger().hasAttribute('aria-description')).toBe(false);
+	});
+
 	it('keeps icon menus (spacing, line spacing, direction, columns) value-bound', () => {
 		const host = mount('paragraph', paragraphHomeControls({ enabled: true, lineSpacing: 1.5 }));
 		const spacing = control(host, 'home.paragraph.lineSpacing') as HTMLElement & { value: string };

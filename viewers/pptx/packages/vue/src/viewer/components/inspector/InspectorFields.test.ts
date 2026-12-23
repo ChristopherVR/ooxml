@@ -72,7 +72,7 @@ it('leaves a number the selection disagrees on empty, and unchanged when left so
 			y: 0,
 			width: 1,
 			height: 1,
-			shapeStyle: { strokeWidth },
+			shapeStyle: { strokeWidth, strokeDash: strokeWidth === 2 ? 'solid' : 'dash' },
 		}) as PptxElement;
 	const selection = [shape('a', 2), shape('b', 5)];
 	const wrapper = mount(InspectorFields, {
@@ -81,6 +81,11 @@ it('leaves a number the selection disagrees on empty, and unchanged when left so
 	});
 	const width = wrapper.find('[data-testid="line-width"]');
 	expect((width.element as HTMLInputElement).value).toBe('');
+	expect(width.attributes('aria-description')).toBeTruthy();
+	const dash = wrapper.find('[data-testid="line-dash"]');
+	expect(dash.attributes('data-mixed')).toBe('');
+	expect(dash.attributes('aria-description')).toBeTruthy();
+	expect(wrapper.find('[data-testid="line-cap"]').attributes('data-mixed')).toBeUndefined();
 	await width.trigger('change');
 	expect(wrapper.emitted('patch')).toBeUndefined();
 });

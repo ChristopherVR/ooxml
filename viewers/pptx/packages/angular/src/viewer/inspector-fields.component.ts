@@ -136,6 +136,7 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 										@if (field.control === 'select') {
 											<pptx-ui-select
 												class="pptx-ng-fields__input"
+												[pptxMixed]="field.mixed"
 												[attr.data-testid]="field.testId"
 												[attr.aria-label]="field.labelKey | translate"
 												[value]="'' + field.value"
@@ -194,7 +195,7 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 											<input
 												class="pptx-ng-fields__input pptx-ng-fields__input--number"
 												[type]="field.control"
-												[pptxMixed]="field.mixed && field.control === 'range'"
+												[pptxMixed]="field.mixed"
 												inputmode="decimal"
 												[attr.data-testid]="field.testId"
 												[attr.aria-label]="field.labelKey | translate"

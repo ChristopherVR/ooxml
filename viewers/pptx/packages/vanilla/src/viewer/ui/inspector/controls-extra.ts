@@ -41,6 +41,8 @@ export interface SelectFieldHandle<T extends string> {
 	el: HTMLElement;
 	setOptions(options: ReadonlyArray<SelectFieldOption<T>>): void;
 	setValue(value: T): void;
+	/** The selection disagrees on this value: nothing is chosen, which `label` says in words. */
+	setMixed(mixed: boolean, label: string): void;
 	setDisabled(disabled: boolean): void;
 }
 
@@ -87,6 +89,7 @@ export function makeSelectField<T extends string>(
 		setValue(value) {
 			select.value = value;
 		},
+		setMixed: (mixed, label) => showMixedControl(select, mixed, label),
 		setDisabled(disabled) {
 			select.disabled = disabled;
 		},

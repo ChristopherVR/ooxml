@@ -167,6 +167,8 @@ export interface RibbonHomeControlState {
 	hidden?: boolean;
 	/** Select, number, colour bar and checked menu row. */
 	value?: string | number;
+	/** What a select says beside its label, translated: "Mixed" where its value is empty. */
+	description?: string;
 	/** Menu or select rows that replace the spec's static ones. */
 	items?: readonly RibbonHomeItem[];
 	/** Colour popover content; the trigger shows `value` in its bar. */

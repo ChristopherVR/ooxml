@@ -160,6 +160,8 @@ export interface NumberFieldHandle {
 	input: HTMLInputElement;
 	/** `undefined` leaves the field blank: the selection has several values. */
 	setValue(value: number | undefined): void;
+	/** Says so in words, which a blank field does not: `label` is the translated "Mixed". */
+	setMixed(mixed: boolean, label: string): void;
 	setDisabled(disabled: boolean): void;
 }
 
@@ -240,6 +242,7 @@ export function makeNumberField(doc: Document, options: NumberFieldOptions): Num
 				committedText = undefined;
 			}
 		},
+		setMixed: (mixed, label) => showMixedControl(input, mixed, label),
 		setDisabled(disabled) {
 			input.disabled = disabled;
 		},

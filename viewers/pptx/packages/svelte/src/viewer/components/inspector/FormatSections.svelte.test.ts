@@ -141,11 +141,18 @@ describe('Svelte Format pane sections', () => {
 
 it('leaves a number the selection disagrees on empty, and unchanged when left so', () => {
 	const wide = (id: string, strokeWidth: number) =>
-		({ ...shape(id), shapeStyle: { strokeWidth } }) as PptxElement;
+		({
+			...shape(id),
+			shapeStyle: { strokeWidth, strokeDash: strokeWidth === 2 ? 'solid' : 'dash' },
+		}) as PptxElement;
 	const { editor, target } = setup([wide('a', 2), wide('b', 5)]);
 	select(editor, 'a', 'b');
 	const width = target.querySelector<HTMLInputElement>('[data-testid="line-width"]')!;
 	expect(width.value).toBe('');
+	expect(width.getAttribute('aria-description')).toBeTruthy();
+	const dash = target.querySelector<HTMLElement>('[data-testid="line-dash"]')!;
+	expect(dash.dataset.mixed).toBe('');
+	expect(dash.getAttribute('aria-description')).toBeTruthy();
 	width.dispatchEvent(new Event('change', { bubbles: true }));
 	flushSync();
 	expect(
