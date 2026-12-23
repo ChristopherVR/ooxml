@@ -1,3 +1,4 @@
+import { finishCalculation } from '../pending-calculation';
 import type { Workbook } from '../model';
 import { Budget, compareSheetCells } from './cells';
 import { FormatIndex } from './format-key';
@@ -25,6 +26,8 @@ export function compareWorkbooks(
 	after: Workbook,
 	options: CompareOptions = {},
 ): WorkbookComparison {
+	finishCalculation(before);
+	finishCalculation(after);
 	const wanted = options.categories;
 	const categories = COMPARE_CATEGORIES.filter((c) => !wanted || wanted.includes(c));
 	const on = new Set(categories);

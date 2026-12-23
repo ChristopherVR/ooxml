@@ -1,3 +1,4 @@
+import { finishCalculation } from '../pending-calculation';
 import { pendingXPath } from '#xpath-runtime';
 import type { VbaEditNotice } from '../../opc/vba-edit-plan';
 import { editVbaLazily } from '../../opc/vba-sign';
@@ -139,6 +140,7 @@ export async function saveXlsx(
 ): Promise<Uint8Array> {
 	if (options.saveVba && options.vbaProject !== undefined)
 		throw new Error('Choose either a live VBA editor or a replacement project.');
+	finishCalculation(workbook);
 	if (options.vbaProject === null) return writePackage(workbook, options);
 	return withWorkbookBindings(workbook, async () => {
 		if (options.saveVba) return options.saveVba(writePackage(workbook, options));
@@ -156,6 +158,8 @@ export async function saveXlsx(
  * nobody shared, one that cannot is a fault of this program, and the save fails with it.
  */
 async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promise<Uint8Array> {
+	// Again after what loaded meanwhile: an edit may have paused another recalculation.
+	finishCalculation(workbook);
 	const leftOut = new Set<string>();
 	for (let from = workbook; ;) {
 		try {

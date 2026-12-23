@@ -17,6 +17,7 @@ export {
 	type CalcEngine,
 	type CalcEngineOptions,
 	type CalcExternalProviders,
+	type CalculationProgress,
 	type CalculationStop,
 	type CellPosition,
 	type CopilotPromptPart,

@@ -41,7 +41,7 @@ import type {
 } from '../model';
 import type { FontView } from '../layout/types';
 import type { StylePatch } from '../styles';
-import type { CalcEngine } from './deps';
+import type { CalcEngine, CalculationProgress } from './deps';
 import type { ChartPatch } from './charts';
 import type { SmartArtEditResult, SmartArtInsertion, SmartArtLayoutChange } from './smart-art';
 import type { DiagramNodeEdit } from '../../diagram/edit/node-edit';
@@ -144,6 +144,11 @@ export interface WorkbookChange {
 	external?: true;
 	/** Cached formula results refreshed after their implementation finished loading. */
 	deferredCalculation?: true;
+	/**
+	 * A recalculation that outlasted its slice (`EditSession.calculation`) has ended: every formula
+	 * now has its result. The edits that started it were announced before.
+	 */
+	settledCalculation?: true;
 	/** Ad hoc formulas can now be evaluated again. Workbook data did not change. */
 	viewOnly?: true;
 }
@@ -162,6 +167,14 @@ export interface EditSessionOptions {
 	calcOptions?: import('../formula/index').CalcEngineOptions;
 	/** Recalculate formulas after every edit (default true). */
 	recalc?: boolean;
+	/**
+	 * Lets recalculations pause, for a user interface that has to stay responsive: the longest
+	 * time in milliseconds the recalculation of an edit made through
+	 * `EditSession.calculation.interactively`, or of a collaborator's change, may run before it
+	 * pauses. The host then calls `resume` until nothing is left. Without it, and for every other
+	 * edit, a recalculation runs to its end.
+	 */
+	calculationSlice?: number;
 	/** Undo depth (default 100). */
 	historyLimit?: number;
 	/** Base of new sheet names (`Sheet` gives `Sheet2`, ...), for localized UIs. */
@@ -182,6 +195,27 @@ export interface SkippedPivot {
 	reason: string;
 }
 
+/**
+ * Recalculations in slices (`EditSessionOptions.calculationSlice`). While one is paused, the
+ * formulas it has not reached hold the values from before the edit and `Workbook.valuesStale` is
+ * set. Typing, clearing, formatting, inserting, deleting, renaming, undo and redo join it;
+ * everything else in the session, and the writers and exporters of this package, finish it first.
+ */
+export interface SessionCalculation {
+	/** Runs `edit`, whose recalculation may pause once the slice is over. */
+	interactively<T>(edit: () => T): T;
+	/** What a paused recalculation has left, or undefined when none is paused. */
+	progress(): CalculationProgress | undefined;
+	/**
+	 * Continues a paused recalculation until `timeRemaining()` (milliseconds) reaches zero, or
+	 * without it to the end. True when nothing is left, which `onChange` also announces with
+	 * `settledCalculation`.
+	 */
+	resume(timeRemaining?: () => number): boolean;
+	/** Computes what is left now: call it before reading formula results from the workbook. */
+	finish(): void;
+}
+
 /** The editing API every UI drives. Each method is one undo step; `batch` groups several. */
 export interface EditSession {
 	addCellPicture(sheet: number, at: CellAddress, bytes: Uint8Array, altText?: string): boolean;
@@ -190,6 +224,8 @@ export interface EditSession {
 	setCellPictureAltText(sheet: number, at: CellAddress, text: string): boolean;
 	readonly workbook: Workbook;
 	readonly calc: CalcEngine;
+	/** Recalculation in slices, when the session was created with `calculationSlice`. */
+	readonly calculation?: SessionCalculation;
 	/** Legacy array formulas intersecting a range, including those anchored outside it. */
 	arrayFormulas?(sheet: number, area: CellRange): readonly CellRange[];
 	setCellInput(sheet: number, row: number, col: number, text: string): void;

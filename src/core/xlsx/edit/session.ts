@@ -38,6 +38,7 @@ import {
 	restoreSnapshot,
 } from './history';
 import { SessionCalculator } from './session-calc';
+import { SessionSlices } from './session-slices';
 import { restoreRefs } from './history-refs';
 import * as calcMode from './calc-mode';
 import * as dataTable from './data-table';
@@ -95,7 +96,7 @@ import type {
 	WorkbookChange,
 	WorkbookChangeKind,
 } from './types';
-import { validateCellInput } from './validation';
+import { validateCellInput, validationAt } from './validation';
 import { setSlicerConnections } from './slicer-connections';
 import * as view from './view';
 import { movedPanes, movePanes, paneMoves, windowPanes } from '../freeze';
@@ -149,23 +150,31 @@ export function createEditSession(
 	// Row AutoFit measures wrapped text with Excel's whole-pixel advances, loaded on demand.
 	if (workbookWrapsText(workbook)) void loadHintedAdvances();
 	const waitingForFunctions = new Map<Promise<void>, boolean>();
+	/** Functions still loading that a recalculation which may pause waits for. */
+	const waitingInteractively = new WeakSet<Promise<void>>();
 	const waitForFunction = (ready: Promise<void>, recalculate: boolean): void => {
 		const alreadyWaiting = waitingForFunctions.has(ready);
 		if (recalculate || !alreadyWaiting) waitingForFunctions.set(ready, recalculate);
+		if (recalculate && (calculator.slicing || calculator.progress)) waitingInteractively.add(ready);
 		if (alreadyWaiting) return;
 		void ready.then(() => {
 			const recalculate = waitingForFunctions.get(ready);
 			waitingForFunctions.delete(ready);
-			if (recalculate) {
-				calculator.finishDeferredCalculation();
-				refreshTables();
+			if (!recalculate) {
+				emit({ kind: 'view', label: 'Calculate now', structural: false, viewOnly: true });
+				return;
 			}
-			emit({
-				kind: recalculate ? 'cells' : 'view',
+			if (waitingInteractively.has(ready))
+				calculator.interactively(() => calculator.finishDeferredCalculation());
+			else calculator.finishDeferredCalculation();
+			slices.calculated(true);
+			slices.announce({
+				kind: 'cells',
 				label: 'Calculate now',
 				structural: false,
-				...(recalculate ? { deferredCalculation: true } : { viewOnly: true }),
+				deferredCalculation: true,
 			});
+			slices.announceEnd();
 		});
 	};
 	const calc = createCalcEngine(workbook, {
@@ -183,10 +192,10 @@ export function createEditSession(
 		for (const listener of [...listeners]) listener(change);
 	};
 
-	const calculator = new SessionCalculator(workbook, calc, autoRecalc);
+	const calculator = new SessionCalculator(workbook, calc, autoRecalc, options.calculationSlice);
 	const recalc = (step: HistoryStep, mode: 'apply' | 'undo' | 'redo' = 'apply'): void => {
 		calculator.afterStep(step, mode);
-		refreshTables();
+		slices.calculated(true);
 	};
 	// Data table results follow their inputs after every calculation (not in manual mode).
 	const refreshTables = (): void => {
@@ -199,6 +208,14 @@ export function createEditSession(
 			if (!workbook.warnings.includes(message)) workbook.warnings.push(message);
 		}
 	};
+
+	const slices = new SessionSlices({
+		workbook,
+		calculator,
+		emit,
+		settled: refreshTables,
+		busy: () => !!open,
+	});
 
 	const begin = (label: string, kind: WorkbookChangeKind, info: RunInfo): OpenStep => {
 		const step: HistoryStep = { label, entries: [], structural: info.structural ?? false };
@@ -227,6 +244,7 @@ export function createEditSession(
 		);
 		if (moves.length) movedPanes.set(change, moves);
 		emit(change);
+		slices.announceEnd();
 	};
 
 	const rollback = (current: OpenStep, from: number): void => {
@@ -299,6 +317,7 @@ export function createEditSession(
 				if (scope.kind === 'cells')
 					for (const range of scope.ranges) arrays.requireWhole(scope.sheet, range);
 		const outer = !open;
+		if (outer) slices.beforeEdit(info);
 		const current = open ?? begin(label, kind, info);
 		const trim = savepoint(current);
 		if (!outer) {
@@ -406,17 +425,20 @@ export function createEditSession(
 		// While connected, the binding owns undo. A private snapshot may
 		// include a personal sort or predate a collaborator's edits.
 		if (sharingWorkbook(workbook)) return false;
+		slices.beforeEdit();
 		const step = kind === 'undo' ? history.undo(workbook) : history.redo(workbook);
 		if (!step) return false;
 		for (const entry of step.entries) arrays.changed(entry);
 		recalc(step, kind);
 		emit({ kind, label: step.label, structural: !!step.structural });
+		slices.announceEnd();
 		return true;
 	};
 
 	const session: EditSession = {
 		workbook,
 		calc,
+		...(options.calculationSlice === undefined ? {} : { calculation: slices.api }),
 		arrayFormulas: (sheet, area) => structuredClone(arrays.intersect(sheet, area)),
 		setCellInput: (s, r, c, text) => values.setCellInput(ctx, s, r, c, text),
 		setCellValue: (s, r, c, value) => values.setCellValue(ctx, s, r, c, value),
@@ -650,18 +672,26 @@ export function createEditSession(
 		setAutoRecalc: (enabled) => calcMode.setCalcMode(ctx, enabled ? 'auto' : 'manual'),
 		autoRecalc: () => autoRecalc && calcMode.calcModeOf(workbook) === 'auto',
 		calculateNow(options) {
+			slices.beforeCalculation();
 			calculator.now(options?.full ?? false);
-			emit({ kind: 'cells', label: 'Calculate now', structural: false });
+			slices.calculated(false);
+			slices.announce({ kind: 'cells', label: 'Calculate now', structural: false });
+			slices.announceEnd();
 		},
 		prepareCalculation: (opts) => calculator.prepare(opts?.timeRemaining),
 		calculateSheet(s) {
+			slices.beforeCalculation();
 			calculator.sheet(s);
-			emit({ kind: 'cells', label: 'Calculate sheet', sheet: s, structural: false });
+			slices.calculated(false);
+			slices.announce({ kind: 'cells', label: 'Calculate sheet', sheet: s, structural: false });
+			slices.announceEnd();
 		},
-		validate: (s, r, c, value) =>
-			validateCellInput(workbook, s, r, c, value, {
+		validate: (s, r, c, value) => {
+			if (validationAt(workbook, s, r, c)) slices.finish();
+			return validateCellInput(workbook, s, r, c, value, {
 				evaluate: (formula, at) => calc.evaluate(formula, at),
-			}),
+			});
+		},
 		batch(label, fn) {
 			if (open) {
 				// A caller may catch the error and go on, so a failed inner batch leaves nothing.
@@ -677,6 +707,8 @@ export function createEditSession(
 				}
 				return;
 			}
+			// What the callback reads must be final.
+			slices.finish();
 			const current = begin(label, 'batch', {});
 			open = current;
 			try {
@@ -701,7 +733,7 @@ export function createEditSession(
 			return () => listeners.delete(listener);
 		},
 		applyExternal: (apply) =>
-			applyExternal({ calculator, emit, busy: () => !!open }, () => {
+			applyExternal({ calculator, slices, emit, busy: () => !!open }, () => {
 				let moved = false;
 				try {
 					const change = changeDefaultViews(ctx, apply, () => {
@@ -715,7 +747,9 @@ export function createEditSession(
 					arrays.clear();
 					if (moved) {
 						calculator.afterExternal(true, []);
+						slices.calculated(false);
 						emit({ kind: 'remote', label: 'Remote change', structural: true, external: true });
+						slices.announceEnd();
 					}
 					throw error;
 				} finally {
@@ -724,7 +758,13 @@ export function createEditSession(
 			}),
 	};
 	// The lazily loaded `ooxml-core/xlsx/links` entry edits links and connections through this.
-	Object.defineProperty(session, EDIT_CONTEXT, { value: ctx });
+	Object.defineProperty(session, EDIT_CONTEXT, {
+		get() {
+			slices.finish();
+			return ctx;
+		},
+	});
 	Object.defineProperty(session, REDRAW_PIVOTS, { value: redrawPivots });
+	if (options.calculationSlice !== undefined) slices.guard(session);
 	return session;
 }

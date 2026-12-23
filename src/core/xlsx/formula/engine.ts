@@ -14,7 +14,6 @@ import { evaluateNode } from './evaluator';
 import { analyze, type FormulaNode } from './graph';
 import { PassCache } from './pass-cache';
 import { implicitIntersection, toMatrix } from './references';
-import { CalculationStopped } from './recalc-limits';
 import { clearFootprint, isSpilledCell } from './spill';
 import {
 	type Area,
@@ -30,6 +29,7 @@ export {
 	type CalcEngine,
 	type CalcEngineOptions,
 	type CalcExternalProviders,
+	type CalculationProgress,
 	type CalculationStop,
 	CIRCULAR_REFERENCE_WARNING,
 	type CellPosition,
@@ -149,6 +149,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	// ---- recalculation ----
 
 	recalculateAll(): void {
+		this.forgetQueue();
 		this.begin();
 		this.changeLog.reset(this.valueGeneration);
 		this.fresh = false;
@@ -159,10 +160,11 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.released = [];
 		this.structuralSeeds.clear();
 		this.cycles = new Set();
-		this.runWithin(new Set(this.allNodes()), true);
+		this.run(new Set(this.allNodes()), true);
 	}
 
 	recalculateFrom(changes: CellPosition[]): void {
+		this.absorbQueue();
 		try {
 			this.recalculateChanges(changes);
 		} catch (error) {
@@ -246,10 +248,11 @@ class Engine extends EngineStructure implements CalcEngine {
 			reverse.dependents(area.sheet, area.range, seeds);
 		}
 		for (const node of this.volatiles()) seeds.add(node);
-		this.runWithin(seeds, false);
+		this.run(seeds, false);
 	}
 
 	recalculateFilterDependents(sheet?: number): void {
+		this.absorbQueue();
 		this.begin();
 		// What filtering hides is not a value change, but its readers are not tracked here.
 		this.changeLog.reset(this.valueGeneration);
@@ -279,34 +282,30 @@ class Engine extends EngineStructure implements CalcEngine {
 				}
 			}
 		}
-		if (!seeds.size && !this.released.length) return;
+		if (!seeds.size && !this.released.length && !this.owes) return;
 		const changed = this.released;
 		this.released = [];
 		if (changed.length) {
 			const reverse = this.reverse();
 			for (const area of changed) reverse.dependents(area.sheet, area.range, seeds);
 		}
-		if (seeds.size) this.runWithin(seeds, false);
+		if (seeds.size || this.owes) this.run(seeds, false);
 	}
 
 	private begin(): void {
 		this.valueGeneration++;
 		this.stopped = undefined;
+		this.passTime = undefined;
 		this.limits.begin();
 	}
 
 	/**
-	 * Runs a recalculation within its limits. One that stops leaves the formulas it did not reach
-	 * as they were, so the next recalculation starts over and computes all of them.
+	 * A recalculation that stops leaves the formulas it did not reach as they were, so the next one
+	 * starts over and computes all of them.
 	 */
-	private runWithin(seeds: Set<FormulaNode>, everything: boolean): void {
-		try {
-			this.run(seeds, everything);
-		} catch (e) {
-			if (!(e instanceof CalculationStopped)) throw e;
-			this.stopped = e.reason;
-			this.needsFull = true;
-		}
+	protected stoppedBy(reason: CalculationStop): void {
+		this.stopped = reason;
+		this.needsFull = true;
 	}
 
 	/**
@@ -361,6 +360,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	invalidate(): void {
+		this.forgetQueue();
 		this.anythingChanged();
 		this.structuralSeeds.clear();
 		this.releaseAllSpills();

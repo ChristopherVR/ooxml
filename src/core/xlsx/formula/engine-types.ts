@@ -104,6 +104,35 @@ export interface CalcEngine {
 	 * formulas it did not reach keep their previous values; the next recalculation computes all.
 	 */
 	readonly stopped: CalculationStop | undefined;
+	/**
+	 * Runs `recalculate` (which calls the recalculation methods above) so that a recalculation still
+	 * under way once `timeRemaining` (milliseconds) reaches zero pauses between two formulas and
+	 * returns; `resume` continues it. The cells it has not reached keep their previous values until
+	 * then. Returns whether everything was computed. Outside of this no recalculation pauses.
+	 */
+	sliced(timeRemaining: () => number, recalculate: () => void): boolean;
+	/**
+	 * Continues a paused recalculation until `timeRemaining` reaches zero, or without it to the end.
+	 * Returns true when nothing is left. Another recalculation that comes first computes what the
+	 * paused one had not reached as well.
+	 */
+	resume(timeRemaining?: () => number): boolean;
+	/** What a paused recalculation has left, or undefined when none is paused. */
+	readonly calculating: CalculationProgress | undefined;
+	/**
+	 * Whether a change made now ends with the same values as one made after `resume()` finished. It
+	 * is false where the order of calculation shows: iterated circular references, which start
+	 * from the last values, and dynamic arrays whose spills could collide. Finish first then.
+	 */
+	mergeable(): boolean;
+}
+
+/** How far a paused recalculation has come. */
+export interface CalculationProgress {
+	/** Formulas not computed yet. */
+	remaining: number;
+	/** Formulas it began with. */
+	total: number;
 }
 
 /**

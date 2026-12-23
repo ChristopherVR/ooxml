@@ -8,7 +8,8 @@ import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
 import type { ExternalChange } from '../edit/external';
 import { movedPanes, movePanes, type PaneMove } from '../freeze';
-import type { PivotTable } from '../model';
+import { forEachCellInRange } from '../cells';
+import type { PivotTable, Workbook } from '../model';
 import type { redrawPivots, RedrawResult } from '../edit/pivot-redraw';
 import type { EditSession, WorkbookChange } from '../edit/types';
 import { trimPivotFills } from '../pivot/output-marks';
@@ -95,6 +96,19 @@ export function scopeOf(change: WorkbookChange): WriteScope {
 	return { kind: 'sheet', sheet: change.sheet };
 }
 
+/** Whether what `scopeOf(change)` sends can hold the result of a formula. */
+function sendsResults(workbook: Workbook, change: WorkbookChange): boolean {
+	const scope = scopeOf(change);
+	const sheet = scope.kind === 'sheet' ? workbook.sheets[scope.sheet] : undefined;
+	if (scope.kind !== 'sheet' || !sheet || !scope.ranges) return true;
+	let found = false;
+	for (const range of scope.ranges)
+		forEachCellInRange(sheet, range, (cell) => {
+			found ||= cell.formula !== undefined;
+		});
+	return found;
+}
+
 export function bindWorkbookSession(
 	host: WorkbookCollabHost,
 	edit: EditSession,
@@ -116,6 +130,8 @@ export function bindWorkbookSession(
 	/** Local edits made while writes were blocked; published in full once they are allowed. */
 	let unsent = false;
 	let unsentCalculation = false;
+	/** An edit was sent while its recalculation was paused, so with results from before it. */
+	let resultsDue = false;
 	let replaying: 'undo' | 'redo' | undefined;
 	let undone: UndoneStep | undefined;
 	/** The panes of further windows that each undo step moved with its rows and columns. */
@@ -354,8 +370,12 @@ export function bindWorkbookSession(
 	});
 	const stopEdits = edit.onChange((change) => {
 		if (disposed || change.external || change.viewOnly || !settled) return;
+		// Peers calculate for themselves: only the formulas an edit sent need their results again.
+		if (change.settledCalculation && !resultsDue) return;
 		trimPivotFills(workbook);
-		if (change.deferredCalculation) {
+		if (edit.calculation?.progress()) resultsDue ||= sendsResults(workbook, change);
+		else if (change.settledCalculation) resultsDue = false;
+		if (change.deferredCalculation || change.settledCalculation) {
 			if (host.canWrite()) publishCalculation();
 			else unsentCalculation = true;
 			return;

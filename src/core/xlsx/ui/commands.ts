@@ -1,6 +1,7 @@
 // Command registry: every ribbon button, menu item and shortcut runs a command by id. The
 // implementations live in `commands/` (UI-COMMANDS) and the grid; this file is only the registry.
 import type { EditorContext } from './context';
+import { runCommand } from './interactive-edits';
 
 export interface Command {
 	/** Stable kebab id: 'home.bold', 'home.merge-center', 'view.freeze-panes'. */
@@ -85,7 +86,7 @@ export function createCommandRegistry(
 			const ctx = context();
 			ctx.emit('ribbon-action', { id });
 			try {
-				await command.run(ctx, arg);
+				await runCommand(ctx.session(), id, () => command.run(ctx, arg));
 			} catch (error) {
 				options.onError?.(id, error);
 				return false;

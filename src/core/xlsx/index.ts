@@ -136,4 +136,5 @@ export {
 export * from './embedded-chart-space';
 export * from './embedded-chart-ex-space';
 
+export { finishCalculation } from './pending-calculation';
 export { xlsxChartExDataSheet } from './edit/chart-ex';

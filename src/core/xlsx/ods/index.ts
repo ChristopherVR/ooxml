@@ -3,6 +3,7 @@
 // so the main entries carry none of it. Opening a file never downloads the writer.
 export { loadFlatOds, loadOds } from './read';
 export { readOdsBasicModule } from './basic-module';
+import { finishCalculation } from '../pending-calculation';
 import type { Workbook } from '../model';
 import type { SaveOdsOptions } from './write';
 
@@ -14,6 +15,7 @@ export async function saveOds(
 	options: SaveOdsOptions = {},
 ): Promise<Uint8Array> {
 	const { saveOds: save } = await import('./write');
+	finishCalculation(workbook);
 	return save(workbook, options);
 }
 
@@ -23,6 +25,7 @@ export async function saveFlatOds(
 	options: SaveOdsOptions = {},
 ): Promise<Uint8Array> {
 	const { saveOds: save } = await import('./write');
+	finishCalculation(workbook);
 	return save(workbook, options, true);
 }
 export { openFormulaToExcel } from './formula-read';

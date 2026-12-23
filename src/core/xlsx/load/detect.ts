@@ -3,6 +3,7 @@
 // text. Detection sniffs
 // content; a file name only distinguishes macro-enabled and binary packages and never overrides
 // what the bytes are.
+import { finishCalculation } from '../pending-calculation';
 import { PasswordRequiredError } from '../../crypto/errors';
 import { decodeXmlBytes } from '../../xml/decode';
 import {
@@ -257,6 +258,7 @@ export async function saveWorkbook(
 	format: 'xlsx' | 'csv' | 'ods' | 'fods' | 'xls' | 'xlsb',
 	sheetIndexOrOptions?: number | SaveWorkbookOptions,
 ): Promise<Uint8Array> {
+	finishCalculation(workbook);
 	const options: SaveWorkbookOptions =
 		typeof sheetIndexOrOptions === 'number'
 			? { sheetIndex: sheetIndexOrOptions }

@@ -68,6 +68,8 @@ export abstract class EngineHost implements EvalHost {
 	/** When each formula was last evaluated in this round (an increasing count). */
 	protected evaluatedAt = new Map<FormulaNode, number>();
 	protected evaluations = 0;
+	/** The time NOW and TODAY give during the current recalculation. */
+	protected passTime: Date | undefined;
 	protected built = false;
 	protected needsFull = false;
 	/** No recalculation has run since the workbook was opened: stored values may stand. */
@@ -237,8 +239,10 @@ export abstract class EngineHost implements EvalHost {
 		return this.parsed.parse(formula);
 	}
 
+	/** One time for a whole recalculation, however long it takes and however often it pauses. */
 	now(): Date {
-		return this.options.now ? this.options.now() : new Date();
+		const read = () => (this.options.now ? this.options.now() : new Date());
+		return this.pending ? (this.passTime ??= read()) : read();
 	}
 
 	random(): number {

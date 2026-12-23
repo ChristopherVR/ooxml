@@ -1,5 +1,6 @@
 import { sharedWeakMap } from '../../opc/shared-state';
 import { defaultViewWorkbook } from '../named-views';
+import { finishCalculation } from '../pending-calculation';
 import { withWorkbookBindings } from '../document-modules';
 import type { Workbook } from '../model';
 import type { XlsxLoadLimits } from '../read/limits';
@@ -117,6 +118,7 @@ export function rememberBinaryPackage(book: Workbook, source: BinaryPackage): vo
 export async function saveXlsb(book: Workbook, project?: VbaProjectModel): Promise<Uint8Array> {
 	const source = packages.get(book);
 	if (!source || book.format !== 'xlsb') throw new Error('The original .xlsb file is unavailable.');
+	finishCalculation(book);
 	return withWorkbookBindings(
 		book,
 		async () => {

@@ -23,6 +23,7 @@ export { aggregate } from '../formula/functions/aggregate';
 export { ErrorSignal, type Scalar } from '../formula/values';
 export type {
 	CalcEngine,
+	CalculationProgress,
 	CalculationStop,
 	CellPosition,
 	RefSpec,

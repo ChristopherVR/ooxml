@@ -3,6 +3,7 @@
 // recalculated like a local step and reach `onChange` listeners flagged `external`.
 import type { CellRange } from '../address';
 import type { SessionCalculator } from './session-calc';
+import type { SessionSlices } from './session-slices';
 import type { WorkbookChange, WorkbookChangeKind } from './types';
 
 /** What an external change touched, returned by the function passed to `applyExternal`. */
@@ -22,6 +23,7 @@ export interface ExternalChange {
 
 export interface ExternalHost {
 	calculator: SessionCalculator;
+	slices: SessionSlices;
 	emit: (change: WorkbookChange) => void;
 	/** True while a local edit step is open. */
 	busy: () => boolean;
@@ -33,10 +35,12 @@ export function applyExternal(
 	apply: () => ExternalChange | undefined,
 ): boolean {
 	if (host.busy()) throw new Error('Cannot apply an external change inside an edit');
+	host.slices.beforeExternal();
 	const change = apply();
 	if (!change) return false;
 	const structural = change.structural ?? false;
 	host.calculator.afterExternal(structural, change.cells ?? []);
+	host.slices.calculated(false);
 	const out: WorkbookChange = {
 		kind: change.kind ?? 'remote',
 		label: change.label,
@@ -46,5 +50,6 @@ export function applyExternal(
 	if (change.sheet !== undefined) out.sheet = change.sheet;
 	if (change.ranges?.length) out.ranges = change.ranges;
 	host.emit(out);
+	host.slices.announceEnd();
 	return true;
 }

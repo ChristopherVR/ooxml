@@ -1,6 +1,7 @@
 // CSV (RFC 4180) reading and writing for the workbook model: quoted fields with doubled quotes,
 // embedded line breaks, CRLF/LF/CR line endings, a leading byte-order mark and delimiter
 // detection between comma, semicolon and tab.
+import { finishCalculation } from '../pending-calculation';
 import { usedRange } from '../cells';
 import type { Cell, Workbook } from '../model';
 import { formatValue } from '../numfmt/index';
@@ -119,6 +120,7 @@ export function sheetToCsv(
 	sheetIndex: number,
 	options: CsvWriteOptions = {},
 ): string {
+	finishCalculation(workbook);
 	const escape = options.escapeFormulas ?? true;
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError(`No sheet at index ${sheetIndex}`);

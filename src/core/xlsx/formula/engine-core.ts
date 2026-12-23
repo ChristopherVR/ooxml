@@ -5,8 +5,7 @@ import type { FormulaAst } from './ast';
 import type { Frame } from './context';
 import { withDateSystem } from './date-serial';
 import { Deferred, EngineHost } from './engine-host';
-import { formulaOrder } from './engine-order';
-import { CIRCULAR_REFERENCE_WARNING } from './engine-types';
+import { type FormulaOrder, formulaOrder } from './engine-order';
 import { boundingBox, clean, finalize, rangeHas, sameRange } from './engine-util';
 import { evaluateNode } from './evaluator';
 import type { FormulaNode } from './graph';
@@ -18,6 +17,8 @@ import { storeResult } from './store';
 import { ERR, ErrorSignal, Matrix, type Scalar, withFormulaBudget, WorkCapReached } from './values';
 
 const MAX_ROUNDS = 8;
+
+type Component = FormulaOrder['components'][number];
 
 /** The cells a result fills: an array formula its range, a spill its footprint, else one. */
 const storedCells = (node: FormulaNode, result: Scalar | Matrix): number => {
@@ -34,6 +35,8 @@ function valueChange(before: unknown, after: unknown): number {
 
 export abstract class EngineCore extends EngineHost {
 	protected readonly limits = new RecalcLimits(this.options.timeLimitMs);
+	/** While a recalculation is paused: the formulas it has not computed yet. */
+	protected queued: ReadonlySet<FormulaNode> | undefined;
 
 	protected releaseAllSpills(): void {
 		for (const sheet of this.workbook.sheets) {
@@ -44,33 +47,45 @@ export abstract class EngineCore extends EngineHost {
 		}
 	}
 
-	protected run(seeds: Set<FormulaNode>, everything: boolean): void {
+	/**
+	 * The recalculation as steps: it yields wherever it may pause (see `EngineResume`). `owed` are
+	 * formulas an earlier, paused recalculation left: they follow the seeds' own order.
+	 */
+	protected *steps(
+		seeds: Set<FormulaNode>,
+		everything: boolean,
+		owed: ReadonlySet<FormulaNode>,
+	): Generator<void, void> {
 		let current = seeds;
-		for (let round = 0; round < MAX_ROUNDS && current.size; round++) {
-			const dirty = everything && round === 0 ? current : this.closure(current);
+		for (let round = 0; round < MAX_ROUNDS; round++) {
+			const first = round === 0;
+			if (!current.size && !(first && owed.size)) break;
+			const dirty = everything && first ? current : this.closure(current);
+			if (first && owed.size) for (const node of this.closure(owed)) dirty.add(node);
 			this.footprintChanges = [];
 			this.evaluatedAt = new Map();
-			this.evaluateSet(dirty, everything && round === 0);
+			yield* this.evaluateSet(dirty, everything && first);
 			if (this.footprintChanges.length === 0) break;
-			const next = new Set<FormulaNode>();
-			const reverse = this.reverse();
-			const found: FormulaNode[] = [];
-			for (const area of this.footprintChanges) {
-				found.length = 0;
-				reverse.dependents(area.sheet, area.range, found);
-				// A formula evaluated after the spill changed already read its new values.
-				for (const node of found)
-					if (!((this.evaluatedAt.get(node) ?? -1) > area.at)) next.add(node);
-			}
-			current = next;
-		}
-		if (this.cycles.size && !this.workbook.warnings.includes(CIRCULAR_REFERENCE_WARNING)) {
-			this.workbook.warnings.push(CIRCULAR_REFERENCE_WARNING);
+			current = this.readersOfMovedSpills();
 		}
 	}
 
+	/** Formulas that read a spill which changed this round after they were evaluated. */
+	protected readersOfMovedSpills(): Set<FormulaNode> {
+		const next = new Set<FormulaNode>();
+		const reverse = this.reverse();
+		const found: FormulaNode[] = [];
+		for (const area of this.footprintChanges) {
+			found.length = 0;
+			reverse.dependents(area.sheet, area.range, found);
+			// A formula evaluated after the spill changed already read its new values.
+			for (const node of found) if (!((this.evaluatedAt.get(node) ?? -1) > area.at)) next.add(node);
+		}
+		return next;
+	}
+
 	/** Seeds plus every formula that (transitively) reads their cells or spill ranges. */
-	protected closure(seeds: Set<FormulaNode>): Set<FormulaNode> {
+	protected closure(seeds: ReadonlySet<FormulaNode>): Set<FormulaNode> {
 		const out = new Set(seeds);
 		const queue = [...seeds];
 		const reverse = this.reverse();
@@ -97,61 +112,29 @@ export abstract class EngineCore extends EngineHost {
 		return out;
 	}
 
-	protected evaluateSet(dirty: Set<FormulaNode>, full: boolean): void {
+	private *evaluateSet(dirty: Set<FormulaNode>, full: boolean): Generator<void, void> {
 		if (!dirty.size) return;
 		this.boundsCache.clear();
 		this.passCache.clear();
 		if (!full && dirty.size === 1) {
 			const first = dirty.values().next().value as FormulaNode;
 			const fp = first.spill ?? first.arrayRange;
-			let selfCyclic = false;
+			let cyclic = false;
 			for (const dep of first.deps) {
 				if (dep.sheet !== first.sheet) continue;
 				if (rangeHas(dep.range, first.row, first.col) || (fp && rangesIntersect(dep.range, fp))) {
-					selfCyclic = true;
+					cyclic = true;
 					break;
 				}
 			}
-			this.pending = new Set(dirty);
-			this.dynamicCycleHits = new Set();
-			try {
-				if (selfCyclic) {
-					const iterate = this.workbook.iterate;
-					if (iterate) this.iterateGroup([first], iterate);
-					else this.markCycle(first);
-				} else {
-					this.computeFrom(first);
-				}
-			} finally {
-				this.pending = undefined;
-				this.passCache.clear();
-			}
+			yield* this.evaluateOrdered(dirty, [{ nodes: [first], cyclic }]);
 			return;
 		}
-		const cachedOrder = this.fullOrder;
-		if (!full && cachedOrder) {
-			const components = this.orderedDirtyComponents(dirty, cachedOrder);
-			if (components) {
-				this.pending = new Set(dirty);
-				this.dynamicCycleHits = new Set();
-				try {
-					for (let i = 0; i < components.length; i++) {
-						const component = components[i]!;
-						const first = component.nodes[0] as FormulaNode;
-						if (component.cyclic) {
-							const iterate = this.workbook.iterate;
-							if (iterate) this.iterateGroup(component.nodes, iterate);
-							else for (const node of component.nodes) this.markCycle(node);
-						} else if (this.pending.has(first)) {
-							this.computeFrom(first);
-						}
-					}
-				} finally {
-					this.pending = undefined;
-					this.passCache.clear();
-				}
-				return;
-			}
+		const known =
+			!full && this.fullOrder ? this.orderedDirtyComponents(dirty, this.fullOrder) : undefined;
+		if (known) {
+			yield* this.evaluateOrdered(dirty, known);
+			return;
 		}
 		// For small incremental recalculations when the full ColumnIndex is not built, index only
 		// the dirty nodes instead of scanning and sorting every formula in the workbook.
@@ -177,17 +160,27 @@ export abstract class EngineCore extends EngineHost {
 		};
 		const order = (full && this.fullOrder) || formulaOrder(dirty, successors);
 		if (full) this.fullOrder = order;
+		yield* this.evaluateOrdered(dirty, order.components);
+	}
+
+	/** Evaluates components in order; it may pause between two of them. */
+	private *evaluateOrdered(
+		dirty: Set<FormulaNode>,
+		components: readonly Component[],
+	): Generator<void, void> {
 		this.pending = new Set(dirty);
 		this.dynamicCycleHits = new Set();
 		try {
-			for (const component of order.components) {
-				const first = component.nodes[0] as FormulaNode;
-				if (component.cyclic) {
+			for (const { nodes, cyclic } of components) {
+				if (this.limits.pauseDue()) yield* this.pause();
+				const first = nodes[0] as FormulaNode;
+				if (cyclic) {
 					const iterate = this.workbook.iterate;
-					if (iterate) this.iterateGroup(component.nodes, iterate);
-					else for (const node of component.nodes) this.markCycle(node);
-				} else if (this.pending.has(first)) {
-					this.computeFrom(first);
+					if (iterate) yield* this.iterateGroup(nodes, iterate);
+					else for (const node of nodes) this.markCycle(node);
+				} else if (this.pending?.has(first)) {
+					const deferred = this.computeOrDefer(first);
+					if (deferred) yield* this.computeFrom(first, deferred);
 				}
 			}
 		} finally {
@@ -197,23 +190,35 @@ export abstract class EngineCore extends EngineHost {
 	}
 
 	/**
+	 * Hands control back between two formulas. Meanwhile nothing is pending, so readers see what the
+	 * cells hold; `queued` keeps the formulas still to compute (`iterated`: a group mid-iteration).
+	 */
+	private *pause(iterated?: readonly FormulaNode[]): Generator<void, void> {
+		const { pending, iterating } = this;
+		this.queued = iterated ? new Set([...(pending ?? []), ...iterated]) : pending;
+		this.pending = undefined;
+		this.iterating = false;
+		yield;
+		this.queued = undefined;
+		this.pending = pending;
+		this.iterating = iterating;
+	}
+
+	/**
 	 * Orders a dirty subset directly from a valid cached `fullOrder`, skipping Tarjan SCC and
 	 * `ColumnIndex` work completely while preserving cyclic component grouping.
 	 */
 	private orderedDirtyComponents(
 		dirty: Set<FormulaNode>,
-		order: {
-			components: { nodes: FormulaNode[]; cyclic: boolean }[];
-			ranks: Map<FormulaNode, number>;
-		},
-	): { nodes: FormulaNode[]; cyclic: boolean }[] | undefined {
+		order: FormulaOrder,
+	): Component[] | undefined {
 		const { components, ranks } = order;
 		if (dirty.size * 4 >= components.length) {
 			// Verify every dirty node is covered by the cached order, then scan components linearly.
 			for (const node of dirty) {
 				if (!ranks.has(node)) return undefined;
 			}
-			const out: { nodes: FormulaNode[]; cyclic: boolean }[] = [];
+			const out: Component[] = [];
 			for (let i = 0; i < components.length; i++) {
 				const comp = components[i]!;
 				if (comp.nodes.length === 1) {
@@ -231,7 +236,7 @@ export abstract class EngineCore extends EngineHost {
 			rankList.push(rank);
 		}
 		rankList.sort((a, b) => a - b);
-		const out: { nodes: FormulaNode[]; cyclic: boolean }[] = [];
+		const out: Component[] = [];
 		let prev = -1;
 		for (let i = 0; i < rankList.length; i++) {
 			const rank = rankList[i]!;
@@ -247,32 +252,43 @@ export abstract class EngineCore extends EngineHost {
 	 * limit they unwind with `Deferred` and are computed here first (an explicit stack), so long
 	 * INDIRECT chains need no deep recursion. A node needed again while it waits is in a loop.
 	 */
-	protected computeFrom(root: FormulaNode): void {
+	private *computeFrom(root: FormulaNode, first: Deferred): Generator<void, void> {
 		const stack = [root];
 		const waiting = new Set(stack);
+		let deferred: Deferred | undefined = first;
 		while (stack.length) {
-			const node = stack[stack.length - 1] as FormulaNode;
-			if (!this.pending?.has(node)) {
-				waiting.delete(stack.pop() as FormulaNode);
+			if (deferred) {
+				const needed = deferred.node;
+				if (!waiting.has(needed)) {
+					stack.push(needed);
+					waiting.add(needed);
+				} else {
+					// Every formula from the needed one up to the top waits on the next: a circular reference.
+					for (;;) {
+						const member = stack.pop() as FormulaNode;
+						waiting.delete(member);
+						this.markCycle(member);
+						if (member === needed) break;
+					}
+				}
+				deferred = undefined;
 				continue;
 			}
-			try {
-				this.compute(node);
-			} catch (e) {
-				if (!(e instanceof Deferred)) throw e;
-				if (!waiting.has(e.node)) {
-					stack.push(e.node);
-					waiting.add(e.node);
-					continue;
-				}
-				// Every formula from the needed one up to the top waits on the next: a circular reference.
-				for (;;) {
-					const member = stack.pop() as FormulaNode;
-					waiting.delete(member);
-					this.markCycle(member);
-					if (member === e.node) break;
-				}
-			}
+			if (this.limits.pauseDue()) yield* this.pause();
+			const node = stack[stack.length - 1] as FormulaNode;
+			if (this.pending?.has(node)) deferred = this.computeOrDefer(node);
+			else waiting.delete(stack.pop() as FormulaNode);
+		}
+	}
+
+	/** Computes a formula, or returns the one that has to be computed before it. */
+	private computeOrDefer(node: FormulaNode): Deferred | undefined {
+		try {
+			this.compute(node);
+			return undefined;
+		} catch (e) {
+			if (e instanceof Deferred) return e;
+			throw e;
 		}
 	}
 
@@ -281,7 +297,10 @@ export abstract class EngineCore extends EngineHost {
 	 * turn, reading the others' values from the previous step, until the largest change is within
 	 * `delta` or `count` passes have run. The group starts from the values the cells hold.
 	 */
-	protected iterateGroup(nodes: FormulaNode[], limits: { count: number; delta: number }): void {
+	private *iterateGroup(
+		nodes: readonly FormulaNode[],
+		limits: { count: number; delta: number },
+	): Generator<void, void> {
 		for (const node of nodes) this.pending?.delete(node);
 		const cellOf = (node: FormulaNode) =>
 			this.workbook.sheets[node.sheet]?.rows.get(node.row)?.get(node.col);
@@ -290,6 +309,7 @@ export abstract class EngineCore extends EngineHost {
 			for (let pass = 0; pass < limits.count; pass++) {
 				let change = 0;
 				for (const node of nodes) {
+					if (this.limits.pauseDue()) yield* this.pause(nodes);
 					const before = cellOf(node)?.value ?? null;
 					this.compute(node);
 					const after = cellOf(node)?.value ?? null;

@@ -51,6 +51,7 @@ export * from './dialogs/scenario-summary';
 export * from './dialogs/grid-chart';
 export * from './dirty-state';
 export * from './formula-bar/name-resolve';
+export * from './interactive-edits';
 export * from './grid/cell-items';
 export * from './grid/cell-paint';
 export * from './grid/edit-bridge';

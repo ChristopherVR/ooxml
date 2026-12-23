@@ -240,6 +240,7 @@
 	"findThemeColorPreset",
 	"findThemeFontPreset",
 	"findThemePreset",
+	"finishCalculation",
 	"flashFill",
 	"fontFamilyName",
 	"fontView",

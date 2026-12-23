@@ -2,9 +2,9 @@
 // the calc engine can follow in place (row and column inserts and deletes, sheet renames), fully
 // after other structural ones, and not at all in manual calculation mode until calculateNow /
 // calculateSheet.
-import type { Workbook } from '../model';
+import type { Workbook, Worksheet } from '../model';
 import { calcModeOf } from './calc-mode';
-import type { CalcEngine } from './deps';
+import type { CalcEngine, CalculationProgress } from './deps';
 import { type CalcHint, type HistoryStep, touchedCells } from './history';
 
 type Position = { sheet: number; row: number; col: number };
@@ -72,7 +72,53 @@ export class SessionCalculator {
 		private readonly calc: CalcEngine,
 		/** False when the session was created with `recalc: false`. */
 		readonly enabled: boolean,
+		/** How long an interactive edit's recalculation may run before it pauses; never without it. */
+		private readonly sliceMs?: number,
 	) {}
+
+	/** Edits that may leave their recalculation paused are being made (see `interactively`). */
+	private interactive = false;
+
+	/** Runs `edit`; a recalculation it starts pauses once the time slice is over. */
+	interactively<T>(edit: () => T): T {
+		const outer = this.interactive;
+		this.interactive = true;
+		try {
+			return edit();
+		} finally {
+			this.interactive = outer;
+		}
+	}
+
+	/** Whether recalculations started now may pause. */
+	get slicing(): boolean {
+		return this.interactive && this.sliceMs !== undefined;
+	}
+
+	/** What a paused recalculation has left; undefined when none is paused. */
+	get progress(): CalculationProgress | undefined {
+		return this.calc.calculating;
+	}
+
+	/** Continues a paused recalculation (see `CalcEngine.resume`). */
+	resume(timeRemaining?: () => number): void {
+		this.guard(() => {
+			this.calc.resume(timeRemaining);
+			if (!this.calc.calculating) this.markStale(this.staleAfter);
+		});
+	}
+
+	/** Whether calculating again now ends like calculating after a paused recalculation ended. */
+	orderFree(): boolean {
+		return this.calc.mergeable();
+	}
+
+	/** Whether an edit made now can join a paused recalculation (see `CalcEngine.mergeable`). */
+	mayMerge(): boolean {
+		return (
+			this.enabled && !this.staleGraph && calcModeOf(this.workbook) === 'auto' && this.orderFree()
+		);
+	}
 
 	/** Recalculates after an applied, undone or redone step (failures become warnings). */
 	afterStep(step: HistoryStep, mode: 'apply' | 'undo' | 'redo' = 'apply'): void {
@@ -114,6 +160,10 @@ export class SessionCalculator {
 
 	/** Recalculates after a change applied outside the history (a collaborator's edit). */
 	afterExternal(structural: boolean, cells: Position[]): void {
+		this.interactively(() => this.external(structural, cells));
+	}
+
+	private external(structural: boolean, cells: Position[]): void {
 		if (!this.enabled || calcModeOf(this.workbook) === 'manual') {
 			this.calc.discardPreparation();
 			this.workbook.valuesStale = true;
@@ -131,8 +181,12 @@ export class SessionCalculator {
 	}
 
 	private guard(run: () => void): void {
+		const { sliceMs } = this;
 		try {
-			run();
+			if (this.slicing && sliceMs !== undefined) {
+				const end = performance.now() + sliceMs;
+				this.calc.sliced(() => end - performance.now(), run);
+			} else run();
 		} catch (error) {
 			const message = `Recalculation failed: ${error instanceof Error ? error.message : String(error)}`;
 			if (!this.workbook.warnings.includes(message)) this.workbook.warnings.push(message);
@@ -179,10 +233,21 @@ export class SessionCalculator {
 
 	/**
 	 * Clears `valuesStale` once no change is waiting for a calculation: the graph matches the
-	 * workbook and no manual-mode edit is pending. Never clears it while recalculation is off.
+	 * workbook, no recalculation is paused and no manual-mode edit is pending. Never clears it while recalculation is off.
 	 */
 	private settle(): void {
-		if (this.enabled && !this.staleGraph && !this.dirty.length) delete this.workbook.valuesStale;
+		if (this.enabled && !this.staleGraph && !this.dirty.length) this.markStale(false);
+		else if (this.calc.calculating) this.markStale(this.workbook.valuesStale === true);
+	}
+
+	/** Whether values stay stale once the paused recalculation has ended. */
+	private staleAfter = false;
+
+	/** Records whether values are stale; while a recalculation is paused they always are. */
+	private markStale(stale: boolean): void {
+		this.staleAfter = stale;
+		if (stale || this.calc.calculating) this.workbook.valuesStale = true;
+		else delete this.workbook.valuesStale;
 	}
 
 	/** Rebuilds the dependency graph and recalculates every formula (Ctrl+Alt+F9). */
@@ -202,6 +267,11 @@ export class SessionCalculator {
 	 * is stale.
 	 */
 	now(full: boolean): void {
+		if (this.slicing) this.guard(() => this.recalculateNow(full));
+		else this.recalculateNow(full);
+	}
+
+	private recalculateNow(full: boolean): void {
 		if (full || this.staleGraph || this.calculated !== settingsOf(this.workbook)) {
 			this.full();
 			return;
@@ -219,6 +289,11 @@ export class SessionCalculator {
 	sheet(s: number): void {
 		const sheet = this.workbook.sheets[s];
 		if (!sheet) throw new RangeError(`No sheet at index ${s}`);
+		if (this.slicing) this.guard(() => this.recalculateSheet(s, sheet));
+		else this.recalculateSheet(s, sheet);
+	}
+
+	private recalculateSheet(s: number, sheet: Worksheet): void {
 		if (this.staleGraph) {
 			this.full();
 			return;
@@ -227,6 +302,10 @@ export class SessionCalculator {
 		for (const [row, line] of sheet.rows)
 			for (const [col, cell] of line)
 				if (cell.formula !== undefined) cells.push({ sheet: s, row, col });
-		if (cells.length) this.calc.recalculateFrom(cells);
+		if (!cells.length) return;
+		// The other sheets are not calculated, so what was stale there stays so.
+		const stale = this.calc.calculating ? this.staleAfter : this.workbook.valuesStale === true;
+		this.calc.recalculateFrom(cells);
+		this.markStale(stale);
 	}
 }

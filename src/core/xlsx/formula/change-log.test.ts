@@ -91,15 +91,15 @@ describe('CalcEngine.changedSince', () => {
 	it('keeps nothing when a recalculation fails', () => {
 		const s = session();
 		const from = s.calc.generation();
-		const engine = s.calc as unknown as { runWithin: (...args: unknown[]) => void };
-		const run = engine.runWithin;
-		engine.runWithin = () => {
+		const engine = s.calc as unknown as { run: (...args: unknown[]) => void };
+		const run = engine.run;
+		engine.run = () => {
 			throw new Error('stop');
 		};
 		try {
 			expect(() => s.calc.recalculateFrom([{ sheet: 0, row: 0, col: 0 }])).toThrow('stop');
 		} finally {
-			engine.runWithin = run;
+			engine.run = run;
 		}
 		expect(s.calc.changedSince(from)).toBeUndefined();
 	});

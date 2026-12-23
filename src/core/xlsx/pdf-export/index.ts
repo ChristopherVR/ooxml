@@ -1,3 +1,4 @@
+import { finishCalculation } from '../pending-calculation';
 import { prepareXlsxGeometryEngine, workbookNeedsGeometry } from '../geometry-engine';
 import { loadHintedAdvances, workbookWrapsText } from '../layout/hinted-advances';
 import { printBound } from '../layout/print-layout';
@@ -171,6 +172,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	// Wrapped text is measured with Excel's whole-pixel advances, which also load on demand,
 	// only for a workbook whose formats wrap.
 	if (workbookWrapsText(input)) await loadHintedAdvances();
+	finishCalculation(input);
 	const paintIcon = calcIconPainter();
 	const paintDecoration = cellDecorationPainter();
 	const calcProfile = options.printProfile === 'calc';

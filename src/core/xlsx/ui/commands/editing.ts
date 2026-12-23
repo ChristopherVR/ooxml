@@ -2,6 +2,7 @@
 import { type CellRange, formatRange, getCell } from '../../index';
 import type { Command } from '../commands';
 import type { EditorContext } from '../context';
+import { clearRanges } from '../interactive-edits';
 import { icon } from './icons';
 import { type Target, editing, target, viewing } from './util';
 import { sortCommands } from './sort-filter';
@@ -188,9 +189,7 @@ export function editingCommands(): Command[] {
 				run: (ctx) => {
 					const t = target(ctx);
 					if (!t) return;
-					t.session.batch(label, () => {
-						for (const range of t.ranges) t.session.clearRange(t.sheet, range, what);
-					});
+					clearRanges(t.session, t.sheet, t.ranges, what, label);
 				},
 			}),
 		),

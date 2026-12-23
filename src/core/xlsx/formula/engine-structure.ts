@@ -3,7 +3,7 @@
 // can change are queued for the next recalculation; everything else keeps its value.
 import { cellKey, normalizeRange } from '../address';
 import { FormulaError } from './ast';
-import { EngineCore } from './engine-core';
+import { EngineResume } from './engine-resume';
 import { sameRange } from './engine-util';
 import { analyze, type FormulaNode } from './graph';
 import {
@@ -26,7 +26,7 @@ const sameAreas = (a: readonly Area[], b: readonly Area[]): boolean =>
 		return x.sheet === y.sheet && sameRange(x.range, y.range);
 	});
 
-export abstract class EngineStructure extends EngineCore {
+export abstract class EngineStructure extends EngineResume {
 	/** Formulas a structural edit left to recalculate (with their dependents) on the next pass. */
 	protected readonly structuralSeeds = new Set<FormulaNode>();
 
@@ -73,6 +73,8 @@ export abstract class EngineStructure extends EngineCore {
 	 * and anything unexpected fall back to a rebuild on the next recalculation.
 	 */
 	shiftCells(sheet: number, shift: GraphShift): void {
+		// Paused work moves with the graph (its formulas are found again by identity).
+		this.oweQueue();
 		this.anythingChanged();
 		if (!this.graphReady() || !this.shiftable(sheet, shift)) {
 			this.invalidate();
@@ -229,6 +231,7 @@ export abstract class EngineStructure extends EngineCore {
 	 * (CELL, SHEET, FORMULATEXT) or read defined names whose areas changed are recalculated.
 	 */
 	renameSheet(from: string, to: string): void {
+		this.oweQueue();
 		this.anythingChanged();
 		if (!this.graphReady()) {
 			this.invalidate();
