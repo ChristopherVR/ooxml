@@ -113,10 +113,18 @@ export function htmlClipboardFragment(html: string): string {
 	return first > 0 && /^Version:\d/.test(html) ? html.slice(first) : html;
 }
 
-/** Index of the `>` closing a tag opened at `from`, honouring quoted attribute values. */
-function tagEnd(html: string, from: number, picture = false): number {
+/**
+ * Index of the `>` closing a tag opened at `from`, honouring quoted attribute values: -1 when none
+ * does, -2 when the tag goes on past `limit`.
+ */
+function tagEnd(
+	html: string,
+	from: number,
+	picture = false,
+	limit = from + MAX_TAG_LENGTH,
+): number {
 	let quote = '';
-	let limit = Math.min(html.length, from + MAX_TAG_LENGTH);
+	limit = Math.min(html.length, limit);
 	for (let i = from; i < limit; i++) {
 		const ch = html[i];
 		if (quote) {
@@ -140,7 +148,7 @@ function tagEnd(html: string, from: number, picture = false): number {
 		} else if (ch === '>') return i;
 		else if (ch === '<') return -1;
 	}
-	return -1;
+	return limit < html.length ? -2 : -1;
 }
 
 /**
@@ -164,7 +172,8 @@ function svgEnd(html: string, from: number): number {
 /**
  * Splits HTML into tokens in one pass. Comments, doctypes and processing instructions are
  * dropped, raw-text elements (`script`, `style`...) are skipped with their content, and a `<`
- * that does not start a tag stays text. At most `maxTokens` tokens are produced; the rest of the
+ * that does not start a tag stays text. A tag too long to read (a picture written into its address)
+ * is one without attributes, never text. At most `maxTokens` tokens are produced; the rest of the
  * input is then returned as one text token with its tags removed.
  */
 export function tokenizeHtml(
@@ -180,6 +189,8 @@ export function tokenizeHtml(
 	};
 	/** Cleared once an `<svg>` is never closed, so a flood of them costs one scan. */
 	let nestedSvg = true;
+	/** Long tags that may turn out never to close, each read to the end at most. */
+	let unclosed = 8;
 	let i = 0;
 	while (i < html.length) {
 		if (tokens.length >= maxTokens) {
@@ -220,24 +231,27 @@ export function tokenizeHtml(
 			continue;
 		}
 		const closing = next === '/';
-		const nameMatch = /^[a-zA-Z][\w:-]{0,63}/.exec(html.slice(i + (closing ? 2 : 1), i + 70));
-		const end = nameMatch
-			? tagEnd(html, i + 1, !closing && nameMatch[0].toLowerCase() === 'img')
-			: -1;
-		if (!nameMatch || end < 0) {
+		const name = /^[a-zA-Z][\w:-]{0,63}/
+			.exec(html.slice(i + (closing ? 2 : 1), i + 70))?.[0]
+			.toLowerCase();
+		let end = name ? tagEnd(html, i + 1, !closing && name === 'img') : -1;
+		const long = end === -2;
+		if (long && unclosed && (end = tagEnd(html, i + 1, false, html.length)) < 0) unclosed--;
+		if (!name || end < 0) {
 			text += '<';
 			i += 1;
 			continue;
 		}
-		const name = nameMatch[0].toLowerCase();
 		flush();
 		if (closing) {
 			tokens.push({ kind: 'close', name });
 			i = end + 1;
 			continue;
 		}
-		const inner = html.slice(i + 1 + nameMatch[0].length, end);
+		const inner = html.slice(i + 1 + name.length, end);
 		const selfClosing = inner.trimEnd().endsWith('/');
+		const attrs = parseHtmlAttributes(long ? '' : inner);
+		const token: HtmlToken = { kind: 'open', name, attrs, selfClosing };
 		i = end + 1;
 		if (options.svg && name === 'svg') {
 			let after = selfClosing ? i : nestedSvg ? svgEnd(html, i) : -1;
@@ -246,14 +260,8 @@ export function tokenizeHtml(
 				const close = html.slice(i).search(/<\/svg[\s>]/i);
 				after = close < 0 ? -1 : html.indexOf('>', i + close) + 1 || -1;
 			}
-			const token: HtmlToken = {
-				kind: 'open',
-				name,
-				attrs: parseHtmlAttributes(inner),
-				selfClosing: true,
-			};
 			if (after >= 0) {
-				tokens.push({ ...token, markup: html.slice(lt, after) });
+				tokens.push({ ...token, selfClosing: true, markup: html.slice(lt, after) });
 				i = after;
 				continue;
 			}
@@ -262,14 +270,12 @@ export function tokenizeHtml(
 			// Counted as a token so a flood of empty raw elements still meets the cap.
 			tokens.push({ kind: 'text', text: '' });
 			if (selfClosing) continue;
-			const closer = new RegExp(`</${name}`, 'gi');
-			closer.lastIndex = i;
-			const found = closer.exec(html);
-			const after = found ? html.indexOf('>', found.index) : -1;
+			const close = html.slice(i).search(new RegExp(`</${name}`, 'i'));
+			const after = close < 0 ? -1 : html.indexOf('>', i + close);
 			i = after < 0 ? html.length : after + 1;
 			continue;
 		}
-		tokens.push({ kind: 'open', name, attrs: parseHtmlAttributes(inner), selfClosing });
+		tokens.push(token);
 	}
 	flush();
 	return tokens;

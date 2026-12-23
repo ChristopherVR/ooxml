@@ -14,3 +14,36 @@ describe('tokenizeHtml past its token limit', () => {
 		expect(performance.now() - started).toBeLessThan(2000);
 	});
 });
+
+describe('tokenizeHtml and tags too long to read', () => {
+	const long = 'R0lGODlh'.repeat(5_000);
+
+	it('has the element without its attributes, and never the markup as text', () => {
+		const html = `<p>a<img alt="x" src="data:image/gif;base64,${long}">b<br data-x='${long}>'/>c</p>`;
+		expect(tokenizeHtml(html)).toEqual([
+			{ kind: 'open', name: 'p', attrs: new Map(), selfClosing: false },
+			{ kind: 'text', text: 'a' },
+			{ kind: 'open', name: 'img', attrs: new Map(), selfClosing: false },
+			{ kind: 'text', text: 'b' },
+			{ kind: 'open', name: 'br', attrs: new Map(), selfClosing: true },
+			{ kind: 'text', text: 'c' },
+			{ kind: 'close', name: 'p' },
+		]);
+		expect(tokenizeHtml(`<script src="${long}">x()</script>y`)).toEqual([
+			{ kind: 'text', text: '' },
+			{ kind: 'text', text: 'y' },
+		]);
+	});
+
+	it('keeps text with a "<" in it that no tag follows', () => {
+		for (const text of [`a <b then it's ${long}`, `a <b "${long}" <`, `a <b ${long} <i`])
+			expect(tokenizeHtml(text)).toEqual([{ kind: 'text', text }]);
+	});
+
+	it('stays linear on many tags that never close', () => {
+		const started = performance.now();
+		for (const tag of ['<a "', `<a '"`, `<a "'`, `<a "${'x'.repeat(9_000)}`])
+			tokenizeHtml(tag.repeat(Math.ceil(400_000 / tag.length)));
+		expect(performance.now() - started).toBeLessThan(5000);
+	});
+});
