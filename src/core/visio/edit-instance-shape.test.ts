@@ -506,7 +506,27 @@ describe('grouping stencil instances', () => {
 		expect(outside(xml)).toBe(outside(await part(wired, PAGE)));
 	});
 
-	it('refuses free stencil connectors, a grouping lock and a rotated group', async () => {
+	it('ungroups a turned group where its shapes are, and leaves the connectors outside alone', async () => {
+		const grouped = await part((await editVsdx(await source(WIRED), [group])).bytes, PAGE);
+		const turned = await fixtureWithPage(
+			grouped.replace('<Cell N="Angle" V="0"/>', '<Cell N="Angle" V="1"/>'),
+		);
+		const saved = await editVsdx(turned, [{ type: 'ungroup-shape', pageId: '0', shapeId: '9' }]);
+		expect(await ids(saved.bytes)).toEqual(['1:2', '2:2', '3:2', '4:3', '5:3']);
+		const shapes = (await parseVsdx(saved.bytes)).pages[0]!.shapes;
+		// One inch above and below the pin (2, 8) of the group, which is turned by one radian.
+		for (const [index, side] of [1, -1].entries()) {
+			const { pinX, pinY, angle } = shapes[index]!.rotation!;
+			expect(pinX).toBeCloseTo(2 - side * Math.sin(1), 9);
+			expect(pinY).toBeCloseTo(8 + side * Math.cos(1), 9);
+			expect(angle).toBeCloseTo(1, 9);
+			expect([shapes[index]!.width, shapes[index]!.height]).toEqual([1, 0.75]);
+		}
+		const outside = (page: string) => page.slice(page.indexOf('<Shape ID="4"'));
+		expect(outside(await part(saved.bytes, PAGE))).toBe(outside(await part(turned, PAGE)));
+	});
+
+	it('refuses free stencil connectors and a grouping lock', async () => {
 		const free = await source({
 			page: THREE + connector('4', '1', '2').replaceAll(/ F="[^"]*"/g, ''),
 		});
@@ -520,14 +540,6 @@ describe('grouping stencil instances', () => {
 		);
 		expect(await refused(await source({ masters: locked }), [group])).toBe('EDIT_PROTECTED_CELL');
 		expect(await refused(await source({ lock: 1 }), [group])).toBe('EDIT_PROTECTED_CELL');
-		const turned = (await part((await editVsdx(await source(), [group])).bytes, PAGE)).replace(
-			'<Cell N="Angle" V="0"/>',
-			'<Cell N="Angle" V="1"/>',
-		);
-		const rotated = await fixtureWithPage(turned);
-		expect(await refused(rotated, [{ type: 'ungroup-shape', pageId: '0', shapeId: '9' }])).toBe(
-			'UNSUPPORTED_GROUP_EDIT',
-		);
 	});
 });
 
