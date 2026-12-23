@@ -4,15 +4,10 @@ import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/const
 import { calcChartPlaceholder } from '../../chart/render/chart-svg-calc-print';
 import { primaryFamily } from '../../pdf/write/pdf-drawing-font';
 import {
-	collectSvgImages,
-	drawSvgLayers,
-	parseSvgMarkup,
 	pdfCssFontMetrics,
 	pdfCssTextWidth,
-	pdfDataPictureResource,
 	staticPdfText,
 	type PdfFontSet,
-	type PdfImageResource,
 	type PdfOptimizeOptions,
 	type PdfVectorPage,
 } from '../../pdf/write';
@@ -30,9 +25,11 @@ import {
 	shapeSvg,
 	workbookFontFamily,
 	type CalcEngine,
+	type ChartObject,
 	type DrawingAnchor,
 	type DrawingObject,
 	type GridMetrics,
+	type ImageObject,
 	type PixelBox,
 	type Workbook,
 	type Worksheet,
@@ -44,10 +41,8 @@ import { CALC_CONTROL_UNIT } from '../layout/calc-range-control-view';
 import { CALC_PRINT_UNIT } from './calc-print';
 import { smartArtSvg } from './paint-smart-art';
 import { withChartUserShapes } from '../layout/chart-user-shapes';
+import { GroupMembers, svgPainter } from './paint-group-members';
 import { prepareWorksheetPicture } from './paint-picture';
-
-const holdsMember = (node: { member?: unknown; children?: readonly (typeof node)[] }): boolean =>
-	!!node.member || (node.children ?? []).some(holdsMember);
 
 export interface WorksheetDrawing {
 	/** Placement of the drawn graphic before its own transform. */
@@ -193,12 +188,52 @@ export async function prepareDrawings(
 			descent: face ? (-face.descent * size) / face.unitsPerEm : size * 0.25,
 		};
 	};
+	const paintPicture = (image: ImageObject, box: PixelBox) =>
+		prepareWorksheetPicture(
+			image,
+			workbook.source?.parts,
+			box,
+			fonts,
+			optimize,
+			onDownsampled,
+			calcPrint,
+			workbook.theme,
+			metafiles,
+		);
+	const chartMarkup = (
+		view: ReturnType<typeof chartView>,
+		chart: ChartObject | undefined,
+		box: PixelBox,
+	): string | undefined => {
+		if (!view.supported) return undefined;
+		if (calcPrint && calcChartPlaceholder(view.type))
+			omit('chart', `The Calc print profile displays a placeholder for the ${view.type} series.`);
+		const chartSvg = renderChartSvg(view, box.w, box.h, {
+			...(calcPrint
+				? {
+						calcPrint,
+						defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont),
+						measureText: pdfCssTextWidth(fonts),
+						measureLegendText: pdfCssTextWidth(fonts, printFont),
+						measurePrintFont: pdfCssFontMetrics(fonts, printFont),
+					}
+				: {}),
+		});
+		// The shapes laid over the chart (`c:userShapes`) print over it, as Excel prints them.
+		return withChartUserShapes(chartSvg, chart?.userShapes, box.w, box.h, {
+			theme: workbook.theme,
+			idPrefix: `xcu${results.length}_`,
+		});
+	};
+	const familyOf = calcPrint ? printFont : undefined;
+	const paintGroupedChart = async (chart: ChartObject, box: PixelBox) => {
+		const markup = chartMarkup(chartView(workbook, sheetIndex, chart, refs, calcPrint), chart, box);
+		return markup ? svgPainter(markup, { kind: 'chart', fonts, omit, familyOf }) : undefined;
+	};
 	for (const drawing of sheet.drawings) {
 		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
-		if (shape && holdsMember(shape))
-			omit('group', 'Pictures and charts inside a group are not drawn in PDF export.');
 		const chart =
 			drawing.kind === 'chart'
 				? drawing
@@ -258,17 +293,7 @@ export async function prepareDrawings(
 				: shapePlacement(placement, shape?.rotation, calcPrint && shape !== undefined);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
-			const paint = await prepareWorksheetPicture(
-				drawing,
-				workbook.source?.parts,
-				box,
-				fonts,
-				optimize,
-				onDownsampled,
-				calcPrint,
-				workbook.theme,
-				metafiles,
-			);
+			const paint = await paintPicture(drawing, box);
 			if (paint) results.push({ box, bounds: rotatedBounds(box, rotation), paint });
 			else omit('picture', 'A worksheet picture could not be decoded.');
 			continue;
@@ -298,32 +323,13 @@ export async function prepareDrawings(
 			let markup: string | undefined;
 			let drawingNotes: string[] = [];
 			let controlDrawing: ReturnType<typeof calcFormControlSvg>;
-			if (view?.supported) {
-				if (calcPrint && calcChartPlaceholder(view.type))
-					omit(
-						'chart',
-						`The Calc print profile displays a placeholder for the ${view.type} series.`,
-					);
-				const chartSvg = renderChartSvg(view, box.w, box.h, {
-					...(calcPrint
-						? {
-								calcPrint,
-								defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont),
-								measureText: pdfCssTextWidth(fonts),
-								measureLegendText: pdfCssTextWidth(fonts, printFont),
-								measurePrintFont: pdfCssFontMetrics(fonts, printFont),
-							}
-						: {}),
-				});
-				// The shapes laid over the chart (`c:userShapes`) print over it, as Excel prints them.
-				markup = withChartUserShapes(chartSvg, chart?.userShapes, box.w, box.h, {
-					theme: workbook.theme,
-					idPrefix: `xcu${results.length}_`,
-				});
-			} else if (shape)
+			const members = shape?.kind === 'group' ? new GroupMembers(shape) : undefined;
+			if (view?.supported) markup = chartMarkup(view, chart, box);
+			else if (shape)
 				markup = shapeSvg(shape, box.w, box.h, {
 					theme: workbook.theme,
 					...(calcPrint && { calcPrint, textAscent }),
+					...(members && { member: members.slot }),
 					picture: (partName) => {
 						const bytes = workbook.source?.parts.get(partName);
 						const href = bytes && chartPictureDataUrl(partName, bytes);
@@ -365,35 +371,21 @@ export async function prepareDrawings(
 					);
 				markup = controlDrawing?.markup ?? formControlSvg(drawing, state, box.w, box.h, { items });
 			}
-			const svg = markup && (await parseSvgMarkup(markup));
 			const kind = chart ? 'chart' : shape ? 'shape' : drawing.kind;
-			if (!svg) {
-				omit(kind, 'The worksheet drawing could not be rendered.');
-				continue;
-			}
-			const images = new Map<string, PdfImageResource>();
-			for (const href of collectSvgImages(svg)) {
-				const image = pdfDataPictureResource(href);
-				if (image) images.set(href, image);
-			}
-			results.push({
-				box,
-				bounds: rotatedBounds(box, shape?.rotation),
-				...(usesChartGrid
-					? { calcAnchorInset: 0, calcAnchorAtClip: true }
-					: usesCalcAnchorGrid && { calcAnchorInset: shape?.rotation ? 0 : CALC_PRINT_UNIT }),
-				paint(page, x, y, warn) {
-					page.save();
-					page.concat([1, 0, 0, 1, x, y]);
-					const result = drawSvgLayers(
-						page,
-						svg,
-						images,
-						fonts,
-						1,
-						calcPrint && (chart || shape || drawing.kind === 'smartArt') ? printFont : undefined,
-					);
-					if (controlDrawing?.captions.length) {
+			const paint =
+				markup &&
+				(await svgPainter(markup, {
+					kind,
+					fonts,
+					omit,
+					familyOf: chart || shape || drawing.kind === 'smartArt' ? familyOf : undefined,
+					notes: drawingNotes,
+					members: await members?.prepare(
+						{ picture: paintPicture, chart: paintGroupedChart },
+						omit,
+					),
+					over(page, warn) {
+						if (!controlDrawing?.captions.length) return;
 						page.fillColor(0, 0, 0);
 						for (const caption of controlDrawing.captions) {
 							const text = staticPdfText(
@@ -409,12 +401,19 @@ export async function prepareDrawings(
 							if (text.missingGlyphs) warn('Some form control characters have no available font.');
 							text.paint(page, caption.x, caption.y);
 						}
-					}
-					page.restore();
-					for (const reason of result.omitted) omit(kind, reason);
-					for (const note of drawingNotes) warn(note);
-					for (const note of result.notes) warn(note);
-				},
+					},
+				}));
+			if (!paint) {
+				omit(kind, 'The worksheet drawing could not be rendered.');
+				continue;
+			}
+			results.push({
+				box,
+				bounds: rotatedBounds(box, shape?.rotation),
+				...(usesChartGrid
+					? { calcAnchorInset: 0, calcAnchorAtClip: true }
+					: usesCalcAnchorGrid && { calcAnchorInset: shape?.rotation ? 0 : CALC_PRINT_UNIT }),
+				paint,
 			});
 			continue;
 		}

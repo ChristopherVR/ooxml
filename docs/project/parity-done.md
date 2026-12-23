@@ -394,6 +394,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       for content at Z1, including the leading blank pages. An explicit print area starts at
       the selected range.
 
+- [x] **P2** Worksheet PDF prints the pictures and charts inside a group, nested groups included,
+      at the group's place and scale and in its order (`pdf-export/paint-group-members.ts`). A
+      picture follows a turned or flipped group; a chart in one is reported as left out, as is a
+      picture that cannot be decoded. Not compared with Excel's PDF. Evidence:
+      `src/core/xlsx/pdf-export/paint-group-members.test.ts`.
+
 - [x] **P2** PDF export paints supported worksheet form controls using their linked values.
       The corpus checkbox and option button print with selectable captions. A control whose
       Print Object setting is off stays off the page.
@@ -1377,8 +1383,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       SmartArt and kept frames in the Selection Pane, and Bring Forward / Send Backward inside a
       group from the Selection Pane's group items. Saved files reopen in Excel with the same group
       tree and geometry (`xlsx/edit/group-mixed.test.ts`, `xlsx/edit/group-charts.test.ts`, `e2e/xlsx/arrange-groups.spec.ts`).
-      Open: pictures and charts inside a group are not drawn in PDF export (the export reports
-      them as omitted); a nested group is rebuilt from the model, so its own effects, fill, locks
+      Open: a nested group is rebuilt from the model, so its own effects, fill, locks
       and `descr`/`hlink` are lost when it is grouped again or ungrouped; a group holding an
       `mc:AlternateContent` child (a form control) is refused; Group and Ungroup are disabled for
       charts while the workbook is shared (members are not shared); hiding form controls, slicers,

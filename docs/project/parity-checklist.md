@@ -333,7 +333,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       beyond it is reported as left out), and plain outlines of rectangular
       pictures print too (`src/core/xlsx/pdf-export/cell-decoration.test.ts`), none of them
       measured against Excel's PDF; other picture frames, shadows and image adjustments, and
-      pictures and charts inside groups, are reported as left out.
+      charts inside a turned or flipped group, are reported as left out.
       The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.

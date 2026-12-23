@@ -41,6 +41,9 @@ export interface SvgPageConversion {
 	degraded: string[];
 }
 
+/** Paints what belongs in an empty `<g data-pdf-slot="name"/>`, in that group's coordinates. */
+export type SvgSlotPainter = (name: string, page: PdfVectorPage) => void;
+
 const MAX_NODES = 250_000;
 const SKIPPED = new Set([
 	'defs',
@@ -103,6 +106,7 @@ class Converter {
 		readonly allowPatterns = true,
 		readonly pathPaint?: PdfPathPaintOptions,
 	) {}
+	slot: SvgSlotPainter | undefined;
 	/** Set while a glow group is drawn: the halo width in the group's units. */
 	#glow: number | undefined;
 	resetLayer(): void {
@@ -268,9 +272,12 @@ class Converter {
 	/** What an element draws, inside its transform, clip and effects. */
 	#content(element: Element, opacity: number): void {
 		switch (element.localName) {
-			case 'g':
+			case 'g': {
+				const slot = this.slot && element.getAttribute('data-pdf-slot');
+				if (slot) this.slot?.(slot, this.page);
 				for (const child of childElements(element)) this.walk(child, opacity);
 				break;
+			}
 			case 'svg':
 				this.#nestedSvg(element, opacity);
 				break;
@@ -557,7 +564,10 @@ export function drawSvgSubtree(
 	return [...converter.degraded];
 }
 
-/** Paints top-level SVG layers independently and keeps the layers the writer supports. */
+/**
+ * Paints top-level SVG layers independently and keeps the layers the writer supports. `slot` paints
+ * what the caller left room for (`SvgSlotPainter`).
+ */
 export function drawSvgLayers(
 	page: PdfVectorPage,
 	svg: Element,
@@ -565,8 +575,10 @@ export function drawSvgLayers(
 	fonts?: PdfFontSet,
 	alpha = 1,
 	familyOf?: SvgFontFamilyMapper,
+	slot?: SvgSlotPainter,
 ): { omitted: string[]; notes: string[] } {
 	const converter = new Converter(svg, page, images, fonts, familyOf);
+	converter.slot = slot;
 	const omitted: string[] = [];
 	for (const child of childElements(svg)) {
 		try {
