@@ -35,6 +35,8 @@ async function workbookBytes(): Promise<Buffer> {
 						: { richText: [{ text: 'Hxg' }, { text: word, font: { bold: true } }] }),
 				});
 				if (wrapText || row % 2) sheet.rowInfo.set(row, { height: 36, customHeight: true });
+				// The editor opens over D1 in the font of the other cells; an empty cell rounds its size.
+				if (row === 0) putCell(sheet, row, 3, { value: 'Hxg', styleId });
 				row++;
 			}
 	// Wide enough that only the line breaks above wrap.
@@ -117,7 +119,8 @@ test('editing Japanese text keeps the line it has in the cell', async ({ page })
 			node.querySelector('.xg-field-backdrop')!.append(mark);
 			const at = mark.getBoundingClientRect().bottom - node.getBoundingClientRect().top;
 			mark.remove();
-			return { at, height: getComputedStyle(node.querySelector('textarea')!).lineHeight };
+			const { lineHeight, fontSize } = getComputedStyle(node.querySelector('textarea')!);
+			return { at, height: lineHeight, fontSize };
 		});
 		await page.keyboard.press('Escape');
 		await expect(host).toHaveCount(0);
@@ -126,12 +129,16 @@ test('editing Japanese text keeps the line it has in the cell', async ({ page })
 	const inCell = await grid(page)
 		.locator('.xg-t', { hasText: /^テスト$/ })
 		.first()
-		.evaluate((node) => getComputedStyle(node).lineHeight);
+		.evaluate((node) => {
+			const { lineHeight, fontSize } = getComputedStyle(node);
+			return { lineHeight, fontSize };
+		});
 	const latin = await edited('="Hxg"');
+	expect(latin.fontSize).toBe(inCell.fontSize);
 	expect(latin.height).toBe('normal');
 	for (const word of WORDS) {
 		const line = await edited(`="${word}"`);
 		expect(line.at, word).toBeCloseTo(latin.at, 1);
-		expect(line.height, word).toBe(inCell);
+		expect(line.height, word).toBe(inCell.lineHeight);
 	}
 });
