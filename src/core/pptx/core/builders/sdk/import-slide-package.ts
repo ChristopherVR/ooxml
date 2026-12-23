@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { openPptxZip } from '../../utils/zip-open';
 import { buildBlankPresentationArchive } from './PresentationBuilder';
 import { PptxHandler } from '../../PptxHandler';
+import { fitSlideSize } from '../../utils/slide-size-fit';
 import { clonePartGraph, relativePartTarget } from '../../../../opc/clone-part-graph';
 import { inspectVbaPackage, zipPackageReader } from '../../../../opc/vba-part';
 import { requireSameMacroRelationships } from '../../../../opc/vba-edit-apply';
@@ -33,6 +34,7 @@ export interface ImportSlidePackageResult {
  * Import slide OOXML and its complete owned dependency graph into another deck.
  * Source layouts, masters and themes receive independent paths. Destination theme,
  * slide size and existing parts remain unchanged. The input archives are immutable.
+ * Slides of another size are scaled by one factor and centred, with their layouts and masters.
  * Slides of a deck in the other conformance class (Strict or Transitional) take the destination's.
  * Unsupported global dependencies are rejected explicitly before producing a result.
  */
@@ -61,13 +63,8 @@ export async function importSlidePackage(
 	const sourceRoot = sourceDoc.documentElement;
 	if (sourceRoot.namespaceURI !== ns)
 		throw new Error('The source is not a presentation of a known conformance class');
-	const sourceSize = first(sourceRoot, 'sldSz', ns),
-		size = first(root, 'sldSz', ns);
-	if (
-		sourceSize?.getAttribute('cx') !== size?.getAttribute('cx') ||
-		sourceSize?.getAttribute('cy') !== size?.getAttribute('cy')
-	)
-		throw new Error('Cannot import slides with a different slide size');
+	const sourceSize = slideSizeOf(sourceRoot, ns),
+		size = slideSizeOf(root, ns);
 	if (first(sourceRoot, 'embeddedFontLst', ns))
 		throw new Error('Cross-deck embedded fonts are not supported');
 	const relationshipNs =
@@ -182,6 +179,16 @@ export async function importSlidePackage(
 			},
 		});
 	}
+	if (sourceSize.width !== size.width || sourceSize.height !== size.height) {
+		const { rescaleSlideParts } = await import('./rescale-slide-parts');
+		const fit = fitSlideSize(sourceSize, size, 'ensureFit');
+		await rescaleSlideParts(zip, copies.values(), {
+			fit,
+			fractionX: (sourceSize.width * fit.scale) / size.width,
+			fractionY: (sourceSize.height * fit.scale) / size.height,
+			defaultTextStyle: first(sourceRoot, 'defaultTextStyle', ns),
+		});
+	}
 	const slideList = first(root, 'sldIdLst', ns) ?? destinationDoc.createElementNS(ns, 'p:sldIdLst');
 	if (!slideList.parentNode) root.insertBefore(slideList, first(root, 'sldSz', ns) ?? null);
 	const existingSlides = elements(slideList);
@@ -262,6 +269,17 @@ export async function importSlidePackage(
 		slidePaths: selected.map((path) => copies.get(path)!),
 	};
 }
+/** The slide size in EMU. A deck that states none has the size PowerPoint gives it, 4:3. */
+function slideSizeOf(root: XmlElement, ns: string): { width: number; height: number } {
+	const size = first(root, 'sldSz', ns);
+	const width = Number(size?.getAttribute('cx') ?? 9144000),
+		height = Number(size?.getAttribute('cy') ?? 6858000);
+	// ST_SlideSizeCoordinate: one to 56 inches.
+	if ([width, height].some((side) => !(side >= 914400 && side <= 51206400)))
+		throw new Error('The slide size of a presentation is not valid');
+	return { width, height };
+}
+
 async function requiredXml(zip: JSZip, path: string): Promise<string> {
 	const text = await zip.file(path)?.async('string');
 	if (!text) throw new Error(`Required package part is missing: ${path}`);

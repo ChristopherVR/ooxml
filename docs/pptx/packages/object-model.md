@@ -64,7 +64,7 @@ Details that are worth knowing:
 - **Links:** `setHyperlink` and `hyperlinks.add` take an `address` with its scheme, such as `https://example.com` or `mailto:help@example.com`, and an optional `screenTip`, and replace the links the shape or text has. An address that can run a script or a program is refused. `slide.hyperlinks` lists the shapes in stacking order, those in groups too, each with its own link first and then those in its text. A link over several paragraphs is one per paragraph. A link to a slide of the presentation is listed with an empty `address`; give it an address to turn it into a web link. Links in table cells, links on hover, and shapes that play, run a macro or start a program are not listed. A link in text is found by where it starts, so get it again after you changed the text before it.
 - **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
 - **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works. Load its `id` again in the next sync: one loaded in the sync that makes the copy is still the old one.
-- **Inserting slides:** both decks need the same slide size, and a source deck with embedded fonts or its own table styles is refused.
+- **Inserting slides:** slides of another size are scaled by one factor and centred (Ensure Fit), with their layouts and masters. PowerPoint's own placement was not compared. A source deck with embedded fonts or its own table styles is refused.
 
 ## What is not covered
 

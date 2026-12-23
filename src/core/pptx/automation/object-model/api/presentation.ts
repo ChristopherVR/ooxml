@@ -61,7 +61,7 @@ export class Presentation extends ClientObject {
 		},
 	};
 
-	/** Copies slides of another presentation of the same slide size into this one. */
+	/** Copies slides of another presentation into this one, fitted to its slide size. */
 	insertSlidesFromBase64(base64File: string, options?: InsertSlideOptions): void {
 		queueCall<DeckTransaction>(
 			this,

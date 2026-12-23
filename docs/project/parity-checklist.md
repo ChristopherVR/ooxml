@@ -320,8 +320,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer
       control on every browser surface, a recording dock that follows other apps, and in-place
-      Photo Album editing are open. Reuse Slides still needs destination-theme formatting and import
-      between different slide sizes.
+      Photo Album editing are open. Reuse Slides still needs destination-theme formatting. Slides
+      of another size are scaled by one factor and centred, the Ensure Fit rule of Design > Slide
+      Size; PowerPoint's own placement was not compared, lines with a width from the theme and chart
+      text without a size keep theirs, and animation formulas and guides are not converted.
 
 ### Insert Icons
 
