@@ -17,7 +17,7 @@
 import type { ContextMenuCommandId } from 'ooxml-ui/pptx';
 import { buildContextMenuEntries } from 'ooxml-ui/pptx';
 import type { TablePptxElement, XmlObject } from 'pptx-viewer-core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { isMergedTableCell, tableMenuContext } from './editor-context-menu-context';
 import type { ContextMenuActions, TableCommandOp } from './editor-context-menu-dispatch';
@@ -431,6 +431,8 @@ describe('the Angular menu contents', () => {
 	});
 
 	it('greys Paste out with an empty clipboard instead of hiding it', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const paste = buildContextMenuEntries({ hasClipboard: false }).find(
 			(entry) => entry.id === 'paste',
 		);

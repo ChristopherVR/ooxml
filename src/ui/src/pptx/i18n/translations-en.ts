@@ -4510,6 +4510,13 @@ export const translationsEn: Record<string, string> = {
 		'The slide or master you pasted on is no longer open, so nothing was pasted.',
 	'pptx.paste.stopped':
 		'The presentation was closed or can no longer be edited, so nothing was pasted.',
+	'pptx.paste.textClosed':
+		'The text box was closed or changed before the content arrived, so nothing was pasted.',
+	'pptx.paste.clipboardDenied':
+		'The browser did not let the presentation read the clipboard. Press Ctrl+V (⌘V on a Mac) to paste.',
+	'pptx.paste.clipboardEmpty': 'There is no text or picture on the clipboard to paste.',
+	'pptx.paste.clipboardNotHere':
+		'Text and pictures from other applications can be pasted onto a slide in the normal view, with no drawing tool active.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'Part of an element pasted from another file could not be saved.',
 	'pptx.compatibility.exportBackendUnavailable':

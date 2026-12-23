@@ -39,6 +39,26 @@ describe('Svelte copy writes the system clipboard', () => {
 	});
 });
 
+it('Svelte asks the browser for the clipboard when nothing was copied here', async () => {
+	const read = vi.fn(async () => []);
+	vi.stubGlobal('navigator', { clipboard: { read } });
+	const onNotice = vi.fn();
+	const editor = new EditorState({
+		getCurrent: () => 0,
+		getHandler: () => null,
+		getPasteRoot: () => document.body,
+		onNotice,
+	});
+	editor.setSlides([{ id: 's1', elements: [] } as unknown as PptxSlide]);
+	editor.clipboardOps.pasteClipboard();
+	expect(read).not.toHaveBeenCalled();
+	editor.editable = true;
+	expect(editor.clipboardOps.pasteClipboard()).toBeNull();
+	expect(read).toHaveBeenCalledOnce();
+	// No slide canvas listens to paste events here.
+	await vi.waitFor(() => expect(onNotice).toHaveBeenCalledOnce());
+});
+
 it('Svelte copies, cuts, pastes and reformats the whole selection, one undo step each', () => {
 	vi.stubGlobal('ClipboardItem', undefined);
 	vi.stubGlobal('navigator', {});

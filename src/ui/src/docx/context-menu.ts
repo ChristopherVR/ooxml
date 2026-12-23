@@ -7,7 +7,8 @@
 import { defineContextMenu } from '../controls-chrome';
 import type { OfficeMenuItem, OfficeMenuState } from '../controls';
 import type { EditorView } from 'prosemirror-view';
-import { clipboardReadAllowed, copyOrCut, pasteClipboard } from './context-menu-actions';
+import { clipboardReadAllowed } from '../files/clipboard-read';
+import { copyOrCut, pasteClipboard } from './context-menu-actions';
 import { computeMenuItems, menuStateFromView, type MenuItem } from './context-menu-items';
 import { removeLink } from './link-commands';
 import { toggleFieldCodes } from './field-commands';

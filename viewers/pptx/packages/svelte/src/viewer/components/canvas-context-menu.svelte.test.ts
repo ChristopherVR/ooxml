@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { EditorState } from '../editor/editor-state.svelte';
 import CanvasContextMenu from './CanvasContextMenu.svelte';
@@ -76,6 +76,8 @@ describe('canvasContextMenu', () => {
 	});
 
 	it('greys Paste when the clipboard is empty', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const target = mountMenu(createEditor(false));
 		const paste = items(target).find((b) => b.textContent?.includes('Paste'));
 		expect(paste?.disabled).toBeTruthy();

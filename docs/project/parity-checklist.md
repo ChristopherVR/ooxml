@@ -2122,8 +2122,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       original parts of an element over about 12 MiB, the custom table styles and the theme of the
       other file, and the click sound, which plays after the next open. In a shared session what
       does not fit the room's file budget stays behind too, and a person on version 3.0.0 cannot
-      save while a pasted picture, chart or object is on a slide. The Paste button of the ribbon
-      reads only the viewer's own clipboard. Slides copied inside the slide sorter are forgotten
+      save while a pasted picture, chart or object is on a slide. The Paste button reads what
+      another application copied only while nothing was copied in the viewer, as Ctrl+V does, so an
+      older copy made here wins over a newer one made elsewhere. Slides copied inside the slide sorter are forgotten
       when another file is opened.
 
 - [ ] **P3** Saving copies and undone edits (`element-save-source.ts`, `copied-element-ids.ts`).

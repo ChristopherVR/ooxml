@@ -1,7 +1,7 @@
 import { resolveCustomization } from 'ooxml-ui/pptx';
 import type { ViewerCustomization } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { EditActions } from '../editor';
 import { createTranslator } from '../i18n';
@@ -122,6 +122,8 @@ describe('mountCanvasContextMenu', () => {
 	});
 
 	it('greys Paste when the clipboard is empty', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const context = harness({ clipboardPayload: null });
 		rightClick(context.viewport);
 		const paste = items().find((b) => (b.textContent ?? '').trim() === t('pptx.contextMenu.paste'));

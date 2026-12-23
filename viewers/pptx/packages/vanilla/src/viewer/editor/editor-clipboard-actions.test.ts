@@ -244,6 +244,24 @@ describe('several objects', () => {
 		}
 	});
 
+	it('asks the browser for the clipboard when nothing was copied here', async () => {
+		const read = vi.fn(async () => []);
+		vi.stubGlobal('navigator', { clipboard: { read } });
+		try {
+			const { store, ops } = harness([]);
+			const actions = createClipboardActions({ store, ops, getPasteRoot: () => document.body });
+			actions.paste();
+			expect(read).toHaveBeenCalledOnce();
+			// No slide canvas listens to paste events here.
+			await vi.waitFor(() => expect(store.get().compatToasts).toHaveLength(1));
+			store.set({ editable: false });
+			actions.paste();
+			expect(read).toHaveBeenCalledOnce();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('cuts only what it copied', () => {
 		vi.stubGlobal('ClipboardItem', undefined);
 		vi.stubGlobal('navigator', {});

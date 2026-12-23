@@ -256,6 +256,11 @@ export const translations = {
 	'pptx.paste.failed': '无法读取复制的内容，因此未粘贴任何内容。',
 	'pptx.paste.slideGone': '您粘贴到的幻灯片或母版已不再打开，因此未粘贴任何内容。',
 	'pptx.paste.stopped': '演示文稿已关闭或无法再编辑，因此未粘贴任何内容。',
+	'pptx.paste.textClosed': '内容到达之前，文本框已关闭或更改，因此未粘贴任何内容。',
+	'pptx.paste.clipboardDenied': '浏览器不允许读取剪贴板。请按 Ctrl+V（Mac 上按 ⌘V）进行粘贴。',
+	'pptx.paste.clipboardEmpty': '剪贴板中没有可粘贴的文本或图片。',
+	'pptx.paste.clipboardNotHere':
+		'其他应用程序中的文本和图片可以在普通视图中粘贴到幻灯片上，前提是没有启用绘图工具。',
 	'pptx.compatibility.saveCarriedPartLeftOut': '从另一个文件粘贴的元素有一部分无法保存。',
 	'pptx.compatibility.exportBackendUnavailable': '当前环境中无法导出为此格式。',
 	'pptx.externalContent.title': '安全警告',

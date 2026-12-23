@@ -23,6 +23,7 @@ import {
 	buildSlideTemplateSlide,
 	elementsToCopy,
 	pasteCopies,
+	pasteFromSystemClipboard,
 	reformatPasted,
 	replaceElementsById,
 	copyElementsToSystemClipboard,
@@ -109,6 +110,8 @@ export interface EditorPasteHost {
 	canEdit(): boolean;
 	/** The slide that is shown. */
 	slideIndex(): number;
+	/** The element whose paste events the slide listens to, if it does. */
+	root?(): HTMLElement | undefined;
 }
 
 @Injectable()
@@ -946,8 +949,17 @@ export class EditorStateService {
 		this.deleteSelected(slideIndex);
 	}
 
-	/** Paste clipboard elements onto a slide (offset + fresh ids) and select them. */
+	/**
+	 * Paste clipboard elements onto a slide (offset + fresh ids) and select them. With nothing copied
+	 * in the viewer, the system clipboard is read and pasted.
+	 */
 	paste(slideIndex: number): void {
+		const viewer = this.pasteHost;
+		if (viewer?.canEdit() && !this.hasClipboard()) {
+			// Only the buttons come here: the keyboard's paste event brings the content itself.
+			void pasteFromSystemClipboard(viewer.root?.(), (toast) => viewer.notify(toast));
+			return;
+		}
 		this.pasteWithFormat(slideIndex, 'keep-source-formatting');
 	}
 

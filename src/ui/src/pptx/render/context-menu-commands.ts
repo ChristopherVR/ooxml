@@ -22,6 +22,7 @@
  */
 import type { PptxTableData } from 'ooxml-core/pptx';
 
+import { canReadSystemClipboard } from '../../files/clipboard-read';
 import { chartFormatContextMenuLabelKey } from './chart-format/chart-format-context-menu';
 import type { EditPointsAvailability } from './edit-points/edit-points-availability';
 import type { MergeShapesCommandId } from './merge-shapes/merge-shapes-menu';
@@ -137,7 +138,8 @@ export interface ContextMenuContext {
 	 */
 	canCrop?: boolean;
 	/**
-	 * Whether there is anything to paste. Omit when the binding does not track
+	 * Whether the viewer's own clipboard holds something. Paste is offered without that too, where
+	 * the browser lets a page read the clipboard of the system. Omit when the binding does not track
 	 * it: Paste is then offered enabled, which is what React has always done.
 	 */
 	hasClipboard?: boolean;
@@ -262,7 +264,7 @@ export function buildContextMenuEntries(context: ContextMenuContext = {}): Conte
 	const entries: ContextMenuEntry[] = [
 		entry('copy'),
 		entry('cut'),
-		entry('paste', hasClipboard === false ? { disabled: true } : {}),
+		entry('paste', hasClipboard === false && !canReadSystemClipboard() ? { disabled: true } : {}),
 		entry('duplicate'),
 	];
 	if (elementType && TEXT_EDITABLE_ELEMENT_TYPES.has(elementType)) {

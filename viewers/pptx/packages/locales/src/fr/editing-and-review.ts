@@ -380,6 +380,13 @@ export const translations = {
 		"La diapositive ou le masque où vous avez collé n'est plus ouvert ; rien n'a été collé.",
 	'pptx.paste.stopped':
 		"La présentation a été fermée ou n'est plus modifiable ; rien n'a été collé.",
+	'pptx.paste.textClosed':
+		"La zone de texte a été fermée ou modifiée avant l'arrivée du contenu ; rien n'a été collé.",
+	'pptx.paste.clipboardDenied':
+		"Le navigateur n'a pas autorisé la lecture du presse-papiers. Appuyez sur Ctrl+V (⌘V sur Mac) pour coller.",
+	'pptx.paste.clipboardEmpty': 'Le presse-papiers ne contient ni texte ni image à coller.',
+	'pptx.paste.clipboardNotHere':
+		"Le texte et les images d'autres applications peuvent être collés sur une diapositive en mode Normal, sans outil de dessin actif.",
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		"Une partie d'un élément collé depuis un autre fichier n'a pas pu être enregistrée.",
 	'pptx.compatibility.exportBackendUnavailable':

@@ -1,6 +1,6 @@
 import { registerPptxWebControls } from 'ooxml-ui/pptx';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { EditorState } from '../../../editor/editor-state.svelte';
 import ClipboardGroup from './ClipboardGroup.svelte';
@@ -39,6 +39,8 @@ function mountGroup() {
 
 describe('clipboardGroup', () => {
 	it('renders the shared group and disables selection actions without a selection', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const { button, target } = mountGroup();
 		expect(target.querySelector('[data-ribbon-group="home.clipboard"]')).not.toBeNull();
 		expect(button('copy').disabled).toBeTruthy();

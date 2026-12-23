@@ -50,6 +50,8 @@ export interface UseElementManipulationInput extends CopiedElementsPasteInput {
 	 * Not called for Duplicate: PowerPoint's toolbar only follows a paste.
 	 */
 	onPasted?: (pasted: PastedElement[]) => void;
+	/** The element whose paste events the slide canvas listens to. */
+	viewportRef?: React.RefObject<HTMLElement | null>;
 }
 
 export interface ElementManipulationHandlers {

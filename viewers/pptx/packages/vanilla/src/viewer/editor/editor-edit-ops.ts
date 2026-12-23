@@ -185,6 +185,8 @@ export interface EditActions
 }
 
 export interface EditActionsDeps {
+	/** The element whose paste events the slide listens to. */
+	getPasteRoot?: () => HTMLElement | null;
 	doc: Document;
 	/** Live getter: a `setLocale` switch must reach the master-view CRUD actions. */
 	getTranslator(): Translator;
@@ -242,7 +244,12 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		},
 		...createTextActions(store, applyToSelected, deps.getListConversionScope),
 		...createArrangeActions({ store, ops, applyToSelected }),
-		...createClipboardActions({ store, ops, getHandler: deps.getHandler }),
+		...createClipboardActions({
+			store,
+			ops,
+			getHandler: deps.getHandler,
+			getPasteRoot: deps.getPasteRoot,
+		}),
 		...createSlideActions({ store, ops, getHandler: deps.getHandler }),
 		...createSlideBackgroundActions({ store, ops }),
 		...createTransitionActions({ store, ops }),

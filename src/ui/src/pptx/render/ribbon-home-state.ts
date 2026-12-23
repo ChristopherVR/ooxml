@@ -1,6 +1,7 @@
 import type { PptxThemeColorRef } from 'ooxml-core/pptx';
 
 import type { RibbonHomeViewState } from './ribbon-home-spec';
+import { canReadSystemClipboard } from '../../files/clipboard-read';
 
 export * from './ribbon-home-spec';
 export * from './ribbon-home-state-objects';
@@ -29,6 +30,7 @@ export function homeColourState(disabled: boolean, input: HomeColourInput) {
 export interface ClipboardHomeInput {
 	editable: boolean;
 	hasSelection: boolean;
+	/** The viewer's own clipboard holds something. */
 	hasClipboard: boolean;
 	formatPainterActive: boolean;
 	/** The selection carries formatting the painter can pick up. */
@@ -37,10 +39,16 @@ export interface ClipboardHomeInput {
 	showFormatPainter: boolean;
 }
 
-/** Paste/Cut need edit rights; Copy needs only a selection; the painter stays armed to cancel. */
+/**
+ * Paste/Cut need edit rights, and Paste something to paste: with nothing on the viewer's own
+ * clipboard it reads that of the system, where the browser has that. Copy needs only a selection; the painter
+ * stays armed to cancel.
+ */
 export function clipboardHomeControls(input: ClipboardHomeInput): RibbonHomeViewState['controls'] {
 	return {
-		'home.clipboard.paste': { disabled: !input.editable || !input.hasClipboard },
+		'home.clipboard.paste': {
+			disabled: !input.editable || !(input.hasClipboard || canReadSystemClipboard()),
+		},
 		'home.clipboard.cut': { disabled: !input.editable || !input.hasSelection },
 		'home.clipboard.copy': { disabled: !input.hasSelection },
 		'home.clipboard.formatPainter': {

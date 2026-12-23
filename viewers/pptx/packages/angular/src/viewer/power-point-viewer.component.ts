@@ -3479,6 +3479,7 @@ export class PowerPointViewerComponent
 			notify: (toast) => this.loadNotices.notify(toast),
 			canEdit: () => this.canEdit(),
 			slideIndex: () => this.activeSlideIndex(),
+			root: () => this.viewerRoot()?.nativeElement,
 		});
 
 		// Hand the custom-shows controller the active-slide-index accessor (so a

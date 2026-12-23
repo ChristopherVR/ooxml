@@ -68,7 +68,18 @@ export function pasteLeftOutToast(
 	};
 }
 
-const notPasted = (reason: 'failed' | 'slideGone' | 'stopped'): CompatibilityWarningToast => ({
+/** Why a paste came to nothing (`pptx.paste.<reason>`). */
+export type NotPastedReason =
+	| 'failed'
+	| 'slideGone'
+	| 'stopped'
+	| 'textClosed'
+	| 'clipboardDenied'
+	| 'clipboardEmpty'
+	| 'clipboardNotHere';
+
+/** The notice of a paste that came to nothing. */
+export const notPasted = (reason: NotPastedReason): CompatibilityWarningToast => ({
 	id: 'paste-failed',
 	code: 'PASTE_FAILED',
 	severity: 'warning',

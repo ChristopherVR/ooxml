@@ -4,7 +4,7 @@
  */
 import { mount } from '@vue/test-utils';
 import { registerPptxWebControls } from 'ooxml-ui/pptx';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import ClipboardGroup from './ClipboardGroup.vue';
 
@@ -48,6 +48,8 @@ describe('clipboardGroup', () => {
 	});
 
 	it('gates actions on selection, clipboard, edit rights and painter availability', async () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const { wrapper, handlers, button } = mountGroup({
 			hasSelection: false,
 			clipboardPayload: null,

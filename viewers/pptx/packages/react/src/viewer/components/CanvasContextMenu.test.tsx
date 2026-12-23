@@ -8,7 +8,7 @@ import { resolveCustomization } from 'ooxml-ui/pptx';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ViewerCustomizationContext } from './viewer-customization-context';
 
@@ -123,6 +123,8 @@ describe('canvasContextMenu', () => {
 	});
 
 	it('greys Paste when the clipboard is empty', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		act(() => {
 			root.render(<CanvasContextMenu {...props({ hasClipboard: false })} />);
 		});

@@ -40,6 +40,7 @@ import {
 	loadPresenterSessionDeck,
 } from 'ooxml-ui/pptx';
 import {
+	pasteFromSystemClipboard,
 	applyAutoCorrectToEdit,
 	buildSaveSlides,
 	attachViewerHyperlinks,
@@ -1058,7 +1059,12 @@ const pasteSpecial = usePasteSpecial({
 });
 /** An ordinary paste, plus recording the result for the Paste Options toolbar. */
 function pasteElementAndNoteForToolbar(): void {
-	clipboard.pasteElement(pasteSpecial.notePastedElements);
+	if (clipboard.hasClipboard.value) {
+		clipboard.pasteElement(pasteSpecial.notePastedElements);
+	} else {
+		// Only the buttons come here: the keyboard's paste event brings the content itself.
+		void pasteFromSystemClipboard(viewerRootRef.value, compatToasts.notify);
+	}
 }
 
 // -- Presentation (slideshow) mode -------------------------------------

@@ -264,6 +264,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		store,
 		ops,
 		getHandler: deps.getHandler,
+		getPasteRoot: () => attachedRoot,
 		setHandler: deps.setHandler,
 		getUserName: deps.getUserName,
 		getListConversionScope: deps.getListConversionScope,

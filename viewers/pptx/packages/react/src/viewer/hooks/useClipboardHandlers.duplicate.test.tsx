@@ -38,6 +38,7 @@ describe('Duplicate in React', () => {
 		const markDirty = vi.fn();
 		const setClipboardPayload = vi.fn();
 		const onPasted = vi.fn();
+		const onNotice = vi.fn();
 		let handlers: ClipboardHandlers | undefined;
 		function Probe() {
 			handlers = useClipboardHandlers({
@@ -49,6 +50,8 @@ describe('Duplicate in React', () => {
 				clipboardPayload,
 				setClipboardPayload,
 				onPasted,
+				onNotice,
+				viewportRef: { current: document.body },
 				ops: {
 					activeElements: elements,
 					updateActiveElements,
@@ -70,6 +73,7 @@ describe('Duplicate in React', () => {
 			markDirty,
 			setClipboardPayload,
 			onPasted,
+			onNotice,
 			close: () => act(() => root.unmount()),
 		};
 	}
@@ -106,6 +110,18 @@ describe('Duplicate in React', () => {
 		expect(editor.updateActiveElements).toHaveBeenCalledOnce();
 		expect(editor.applySelection).toHaveBeenCalledExactlyOnceWith(a.id, ids);
 		expect(editor.onPasted.mock.lastCall?.[0]).toMatchObject(ids.map((id) => ({ id })));
+		editor.close();
+	});
+
+	it('asks the browser for the clipboard when nothing was copied here', async () => {
+		const read = vi.fn(async () => []);
+		vi.stubGlobal('navigator', { clipboard: { read } });
+		const editor = open([]);
+		editor.handlers.handlePaste();
+		expect(read).toHaveBeenCalledOnce();
+		// No slide canvas listens to paste events here.
+		await vi.waitFor(() => expect(editor.onNotice).toHaveBeenCalledOnce());
+		expect(editor.updateActiveElements).not.toHaveBeenCalled();
 		editor.close();
 	});
 

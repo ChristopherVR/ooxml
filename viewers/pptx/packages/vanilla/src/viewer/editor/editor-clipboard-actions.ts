@@ -6,6 +6,7 @@ import {
 	noteCopySource,
 	pasteCopiedElements,
 	pasteCopies,
+	pasteFromSystemClipboard,
 	reformatPasted,
 	replaceElementsById,
 	withClipboardElements,
@@ -58,6 +59,8 @@ export interface ClipboardActionsDeps {
 	ops: EditorOps;
 	/** The open file: a copy remembers it, since the clipboard outlives it. */
 	getHandler?: () => PptxHandler | null;
+	/** The element whose paste events the slide listens to. */
+	getPasteRoot?: () => HTMLElement | null;
 }
 
 export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardActions {
@@ -149,7 +152,15 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		// A plain paste IS "Keep Source Formatting": the clone is its own pristine
 		// source, so the Paste Options toolbar's later choices always re-derive
 		// from it, never from an already-transformed element.
-		paste: () => void pasteWithFormat('keep-source-formatting'),
+		paste() {
+			const state = store.get();
+			if (state.editable && !state.clipboardPayload) {
+				// Only the buttons come here: the keyboard's paste event brings the content itself.
+				void pasteFromSystemClipboard(deps.getPasteRoot?.(), notify);
+				return;
+			}
+			pasteWithFormat('keep-source-formatting');
+		},
 		pasteWithFormat,
 
 		reformatPasted: (pasted, format) => replaceElements(reformatPasted(pasted, format)),

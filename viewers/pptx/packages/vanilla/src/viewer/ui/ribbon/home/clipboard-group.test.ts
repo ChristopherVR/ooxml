@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createTranslator } from '../../../i18n';
 import { createClipboardGroup } from './clipboard-group';
@@ -40,6 +40,8 @@ describe('createClipboardGroup', () => {
 	});
 
 	it('gates paste on the clipboard and cut/copy on the selection', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const t = createTranslator();
 		const group = createClipboardGroup(document, t, handlers());
 		const [paste, cut, copy, painter] = group.el.querySelectorAll<HTMLButtonElement>('button');

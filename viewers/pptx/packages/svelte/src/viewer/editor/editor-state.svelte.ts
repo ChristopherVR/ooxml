@@ -144,6 +144,8 @@ export interface EditorStateDeps {
 	onChange?: () => void;
 	/** Shows what a paste from another file left out. */
 	onNotice?: (toast: CompatibilityWarningToast) => void;
+	/** The element whose paste events the slide listens to. */
+	getPasteRoot?: () => HTMLElement | null | undefined;
 	/** The slides to install when an edit asks for `next` (`PresentationLoader.acceptSlides`). */
 	acceptSlides?: (current: PptxSlide[], next: PptxSlide[]) => PptxSlide[];
 	/** What a save waits for first (`PresentationLoader.whenDeckLoaded`). */
@@ -472,6 +474,11 @@ export class EditorState {
 
 	notify(toast: CompatibilityWarningToast): void {
 		this.#deps.onNotice?.(toast);
+	}
+
+	/** Where the slide listens to paste events. */
+	pasteRoot(): HTMLElement | null | undefined {
+		return this.#deps.getPasteRoot?.();
 	}
 
 	/** Hand a rebuilt handler to the loader (see `EditorStateDeps.setHandler`). */

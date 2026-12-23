@@ -6,6 +6,7 @@ import {
 	noteCopySource,
 	pasteCopiedElements,
 	pasteCopies,
+	pasteFromSystemClipboard,
 	pasteLayer,
 	reformatPasted,
 	replaceElementsById,
@@ -61,8 +62,15 @@ export class EditorClipboardController {
 	 * Paste the clipboard payload onto the current slide (fresh ids, offset, selects them). A plain
 	 * paste IS "Keep Source Formatting": the clone is its own pristine source, so the Paste Options
 	 * toolbar's later choices always re-derive from it, never from an already-transformed element.
+	 * With nothing copied in the viewer, the system clipboard is read and pasted.
 	 */
 	pasteClipboard(): string | null {
+		const editor = this.#editor;
+		if (editor.editable && !editor.clipboard) {
+			// Only the buttons come here: the keyboard's paste event brings the content itself.
+			void pasteFromSystemClipboard(editor.pasteRoot(), (toast) => editor.notify(toast));
+			return null;
+		}
 		return this.pasteWithFormat('keep-source-formatting');
 	}
 

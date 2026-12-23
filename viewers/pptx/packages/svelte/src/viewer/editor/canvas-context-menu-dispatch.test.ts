@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
 	buildCanvasMenuEntries,
@@ -40,6 +40,8 @@ function createDeps(
 
 describe('buildCanvasMenuEntries', () => {
 	it('offers the shared six-command set, greying Paste with an empty clipboard', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const deps = createDeps({ editor: { hasClipboard: false } as unknown as EditorState });
 		const ids = buildCanvasMenuEntries(deps).map((e) => e.id);
 		expect(ids).toStrictEqual([

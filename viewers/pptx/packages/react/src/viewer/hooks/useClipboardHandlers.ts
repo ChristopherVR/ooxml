@@ -5,6 +5,7 @@ import {
 	elementsToCopy,
 	noteCopySource,
 	pasteCopies,
+	pasteFromSystemClipboard,
 } from 'ooxml-ui/pptx';
 import type { ElementClipboardPayload, PastedElement } from 'ooxml-ui/pptx';
 /**
@@ -34,6 +35,8 @@ interface ClipboardInput extends CopiedElementsPasteInput {
 	setClipboardPayload: (payload: ElementClipboardPayload) => void;
 	ops: ElementOperations;
 	history: EditorHistoryResult;
+	/** The element whose paste events the slide canvas listens to. */
+	viewportRef?: React.RefObject<HTMLElement | null>;
 	/** Notified with what an ordinary paste inserted. */
 	onPasted?: (pasted: PastedElement[]) => void;
 }
@@ -108,6 +111,12 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		}
 	};
 	const handlePaste = () => {
+		if (!input.clipboardPayload) {
+			// Only the buttons come here: the keyboard's paste event brings the content itself.
+			const { onNotice, viewportRef } = input;
+			void pasteFromSystemClipboard(viewportRef?.current, (toast) => onNotice?.(toast));
+			return;
+		}
 		void pasteClipboard((elements) => insertPasted.current(elements), 'keep-source-formatting');
 	};
 

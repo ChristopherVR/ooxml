@@ -281,6 +281,13 @@ export const translations = {
 		'貼り付け先のスライドまたはマスターが開かれていないため、何も貼り付けられませんでした。',
 	'pptx.paste.stopped':
 		'プレゼンテーションが閉じられたか編集できなくなったため、何も貼り付けられませんでした。',
+	'pptx.paste.textClosed':
+		'内容が届く前にテキスト ボックスが閉じられたか変更されたため、何も貼り付けられませんでした。',
+	'pptx.paste.clipboardDenied':
+		'ブラウザーがクリップボードの読み取りを許可しませんでした。貼り付けるには Ctrl+V (Mac では ⌘V) を押してください。',
+	'pptx.paste.clipboardEmpty': 'クリップボードに貼り付けられるテキストまたは画像がありません。',
+	'pptx.paste.clipboardNotHere':
+		'他のアプリケーションのテキストや画像は、標準表示で描画ツールを使っていないときにスライドに貼り付けられます。',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'別のファイルから貼り付けた要素の一部を保存できませんでした。',
 	'pptx.compatibility.exportBackendUnavailable':

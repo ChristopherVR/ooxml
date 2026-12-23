@@ -1,7 +1,7 @@
 import { resolveCustomization } from 'ooxml-ui/pptx';
 import type { ResolvedCustomization } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { EditActions } from '../editor';
 import { createTranslator } from '../i18n';
@@ -235,6 +235,8 @@ describe('mountElementContextMenu', () => {
 	});
 
 	it('greys out Paste with an empty clipboard and offers Group on a multi-selection', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const context = harness(shapeSlide(), {
 			state: { selectedElementId: 'el-2', selectedElementIds: ['el-1', 'el-2'] },
 		});

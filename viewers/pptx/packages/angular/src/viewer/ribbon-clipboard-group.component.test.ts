@@ -4,7 +4,7 @@
  * `vitest.config.ts`): the component is instantiated with stubbed signals.
  */
 import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { EditorStateService } from './editor-state.service';
 import { RibbonClipboardGroupComponent } from './ribbon-clipboard-group.component';
@@ -35,6 +35,8 @@ describe('ribbonClipboardGroupComponent', () => {
 	});
 
 	it('reflects selection, clipboard and read-only state in the shared controls', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const component = create({ hasClipboard: signal(false) });
 		Object.assign(component, { selectedElement: signal({ id: 'e1' }) });
 		const controls = component['view']().controls;

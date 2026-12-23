@@ -11,6 +11,7 @@
  *
  * @module render/canvas-context-menu-commands
  */
+import { canReadSystemClipboard } from '../../files/clipboard-read';
 
 /** Every command the empty-canvas context menu can offer, in no particular order. */
 export type CanvasContextMenuCommandId =
@@ -40,7 +41,8 @@ export interface CanvasContextMenuEntry {
 /** What the empty-canvas menu is being opened over. */
 export interface CanvasContextMenuContext {
 	/**
-	 * Whether there is anything to paste. Omit when the binding does not track
+	 * Whether the viewer's own clipboard holds something. Paste is offered without that too, where
+	 * the browser lets a page read the clipboard of the system. Omit when the binding does not track
 	 * it: Paste is then offered enabled, matching the element menu's default.
 	 */
 	hasClipboard?: boolean;
@@ -80,7 +82,7 @@ export function buildCanvasContextMenuEntries(
 ): CanvasContextMenuEntry[] {
 	const { hasClipboard, showGrid, showRulers } = context;
 	return [
-		entry('paste', hasClipboard === false ? { disabled: true } : {}),
+		entry('paste', hasClipboard === false && !canReadSystemClipboard() ? { disabled: true } : {}),
 		entry('layout', { separatorBefore: true }),
 		entry('reset-slide'),
 		entry('format-background', { separatorBefore: true }),

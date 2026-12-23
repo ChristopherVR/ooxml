@@ -62,6 +62,7 @@ export interface UseEditorOperationsInput {
 	zoom: {
 		editorScale: number;
 		canvasStageRef: React.RefObject<HTMLDivElement | null>;
+		canvasViewportRef?: React.RefObject<HTMLDivElement | null>;
 	};
 	mode: ViewerMode;
 	canEdit: boolean;
@@ -388,6 +389,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		},
 		onSaveElementAsPicture: handleSaveElementAsPicture,
 		onPasted: pasteSpecial.notePastedElements,
+		viewportRef: zoom.canvasViewportRef,
 	});
 
 	const slideOps = useSlideManagement({
