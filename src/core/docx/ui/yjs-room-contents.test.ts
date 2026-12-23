@@ -23,6 +23,23 @@ describe('whether a room has what a document had', () => {
 		expect(wordRoomHasAll(later, contents)).toBe(true);
 	});
 
+	it('is not so while something is there that was deleted', () => {
+		const mine = roomWith();
+		write(mine, 'one two');
+		const other = roomWith(Y.encodeStateAsUpdate(mine.doc));
+		mine.doc.getText('text').delete(0, 4);
+		// Nothing was written since: only what is deleted tells them apart.
+		const contents = wordRoomContents(mine);
+		expect(wordRoomHasAll(other, contents)).toBe(false);
+		other.doc.getText('text').delete(0, 2);
+		expect(wordRoomHasAll(other, contents)).toBe(false);
+		// All of it in more than one go, and more than that.
+		other.doc.getText('text').delete(0, 3);
+		expect(other.doc.getText('text').toString()).toBe('wo');
+		expect(wordRoomHasAll(other, contents)).toBe(true);
+		expect(wordRoomHasAll(mine, wordRoomContents(other))).toBe(false);
+	});
+
 	it('is not so in another room, also one of the same name with the same text', () => {
 		const [mine, other] = [roomWith(), roomWith()];
 		for (const room of [mine, other]) write(room, 'one');
