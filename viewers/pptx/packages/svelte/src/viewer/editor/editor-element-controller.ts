@@ -1,8 +1,8 @@
 import type { ElementBoxPatch } from 'ooxml-ui/pptx';
 import {
-	cloneElementForPaste,
 	deferWhileComposing,
 	draftIndents,
+	duplicateSelection,
 	elementWithDraft,
 	formattedDraft,
 	inlineListBodyText,
@@ -86,17 +86,21 @@ export class EditorElementController {
 		this.#editor.commitChange();
 	}
 
+	/** Copy every selected element, as one undo step; the id of the primary one's copy. */
 	duplicateSelected(): string | null {
-		const source = this.#editor.selectedElement;
-		if (!this.#editor.editable || !source) {
+		if (!this.#editor.editable) {
 			return null;
 		}
-		const copy = cloneElementForPaste(source, { intoTemplate: this.#editor.editTemplateMode });
+		const elements = this.#editor.activeElements;
+		const { copies, ids } = duplicateSelection(elements, this.#editor.selection.ids);
+		if (copies.length === 0) {
+			return null;
+		}
 		this.#editor.pushHistory();
-		this.#editor.replaceActiveElements([...this.#editor.activeElements, copy]);
-		this.#editor.selection.set(copy.id);
+		this.#editor.replaceActiveElements([...elements, ...copies]);
+		this.#editor.selection.setAll(ids);
 		this.#editor.commitChange();
-		return copy.id;
+		return this.#editor.selection.primary;
 	}
 
 	/** Replace element `id` with `elements` in place as one undoable edit (e.g. Convert to Shapes). */

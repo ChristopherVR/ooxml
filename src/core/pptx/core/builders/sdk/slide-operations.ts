@@ -100,6 +100,6 @@ export function duplicateSlide(slide: PptxSlide, newSlideNumber: number): PptxSl
  */
 export function duplicateElement(element: PptxElement): PptxElement {
 	const cloned = cloneElementDeep(element);
-	renewCopiedElementIds(cloned, cloneIdFor);
+	renewCopiedElementIds([cloned], cloneIdFor);
 	return cloned;
 }

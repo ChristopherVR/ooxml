@@ -647,6 +647,49 @@ describe('editorStateService', () => {
 		expect(['a', 'b', 'c']).not.toContain(svc.selectedIds()[0]);
 	});
 
+	it('joins a copied connector to the copied shapes, by Duplicate and by paste', () => {
+		const line = {
+			...element('line'),
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: 'a', connectionSiteIndex: 3 },
+				connectorEndConnection: { shapeId: 'b', connectionSiteIndex: 1 },
+			},
+		} as unknown as PptxElement;
+		for (const copyAll of [
+			(svc: EditorStateService) => svc.duplicateSelected(0),
+			(svc: EditorStateService) => {
+				svc.copySelected(0);
+				svc.paste(0);
+			},
+		]) {
+			const svc = new EditorStateService();
+			svc.setSlides([slide('s1', [element('a'), element('b'), line])]);
+			svc.select(['a', 'b', 'line']);
+			copyAll(svc);
+			const [, , , a, b, copy] = svc.slides()[0].elements;
+			expect(svc.selectedIds()).toStrictEqual([a.id, b.id, copy.id]);
+			expect(copy).toMatchObject({
+				type: 'connector',
+				shapeStyle: {
+					connectorStartConnection: { shapeId: a.id },
+					connectorEndConnection: { shapeId: b.id },
+				},
+			});
+			svc.undo();
+			expect(svc.slides()[0].elements.map(({ id }) => id)).toStrictEqual(['a', 'b', 'line']);
+			expect(svc.canUndo()).toBeFalsy();
+		}
+	});
+
+	it('does not record a Duplicate that copies nothing', () => {
+		const svc = service();
+		svc.select(['gone']);
+		svc.duplicateSelected(0);
+		expect(svc.canUndo()).toBeFalsy();
+		expect(svc.selectedIds()).toStrictEqual(['gone']);
+	});
+
 	it('reorders z-index (bring to front / send to back)', () => {
 		const svc = service();
 		svc.select(['a']);

@@ -56,7 +56,10 @@ export interface ElementManipulationHandlers {
 	handleCopy: () => void;
 	handleCut: () => void;
 	handlePaste: () => void;
+	/** Copies every selected element, as one undo step. */
 	handleDuplicate: () => void;
+	/** {@link handleDuplicate} for these elements; the ids of the copies, none when nothing was copied. */
+	duplicateElements: (elementIds: readonly string[]) => string[];
 	handleGroupElements: () => void;
 	handleUngroupElement: () => void;
 	handleDelete: () => void;
@@ -77,7 +80,10 @@ export interface ClipboardHandlers {
 	handleCopy: () => void;
 	handleCut: () => void;
 	handlePaste: () => void;
+	/** Copies every selected element, as one undo step. */
 	handleDuplicate: () => void;
+	/** {@link handleDuplicate} for these elements; the ids of the copies, none when nothing was copied. */
+	duplicateElements: (elementIds: readonly string[]) => string[];
 	handleDelete: () => void;
 }
 

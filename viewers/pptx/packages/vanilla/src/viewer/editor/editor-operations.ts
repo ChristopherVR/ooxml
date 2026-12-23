@@ -18,6 +18,7 @@ import {
 	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
+	duplicateSelection,
 	notesSlideIndex,
 	historyTheme,
 	resolveSlideSizeSelection,
@@ -44,7 +45,6 @@ import type {
 	TextSegment,
 	TextStyle,
 } from 'pptx-viewer-core';
-import { duplicateElement } from 'pptx-viewer-core';
 
 import { clampSlideIndex } from '../state';
 import type { Store, ViewerState } from '../state';
@@ -116,6 +116,7 @@ export interface EditorOps {
 	 */
 	previewElement(id: string, patch: Partial<PptxElement>): void;
 	deleteSelected(): void;
+	/** Copy every selected element, as one undo step; the id of the primary one's copy. */
 	duplicateSelected(): string | null;
 	nudgeSelected(dx: number, dy: number): void;
 	commitInlineText(
@@ -434,25 +435,22 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 
 		duplicateSelected() {
 			const state = store.get();
-			const id = state.selectedElementId;
-			if (!state.editable || !id) {
+			if (!state.editable) {
 				return null;
 			}
-			const source = selectedElement(state);
-			if (!source) {
+			const elements = getActiveElements(state);
+			const { copies, ids } = duplicateSelection(elements, state.selectedElementIds);
+			const primary = ids.at(-1);
+			if (primary === undefined) {
 				return null;
 			}
-			const copy = duplicateElement(source);
-			copy.x += 20;
-			copy.y += 20;
 			pushHistory();
 			store.set({
-				...replaceActiveElements(state, [...getActiveElements(state), copy]),
-				selectedElementId: copy.id,
-				selectedElementIds: [copy.id],
+				...replaceActiveElements(state, [...elements, ...copies]),
+				...selectionState(primary, ids),
 			});
 			commitChange();
-			return copy.id;
+			return primary;
 		},
 
 		nudgeSelected(dx, dy) {

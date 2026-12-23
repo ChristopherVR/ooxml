@@ -1647,6 +1647,7 @@ export * from './theme-editor-presets';
 // string codec (binary-safe) for round-tripping elements through the system
 // clipboard. Each binding's cut/copy/paste handlers are thin wrappers on this.
 export * from './element-clipboard';
+export { duplicateSelection, type DuplicatedSelection } from './duplicate-selection';
 export {
 	noteCopySource,
 	pasteCopiedElements,

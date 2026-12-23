@@ -7,6 +7,7 @@ import { ref, shallowRef } from 'vue';
 
 import { useEditorHistory } from './useEditorHistory';
 import { useEditorOperations } from './useEditorOperations';
+import { useMultiSelectOps } from './useMultiSelectOps';
 
 function shapeEl(id: string, x = 0): PptxElement {
 	return {
@@ -127,6 +128,39 @@ describe('useEditorOperations - duplicate', () => {
 		const [original, copy] = slides.value[0].elements;
 		expect(original.shapeId).toBe('2');
 		expect(copy).not.toHaveProperty('shapeId');
+	});
+
+	it('duplicates a selection in one undo step, its connector joined to the copied shapes', () => {
+		const line = {
+			...shapeEl('line'),
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: 'a', connectionSiteIndex: 3 },
+				connectorEndConnection: { shapeId: 'b', connectionSiteIndex: 1 },
+			},
+		} as PptxElement;
+		const { ops, slides, history } = setup([shapeEl('a'), shapeEl('b', 200), line]);
+		ops.selectedElementIds.value = ['a', 'b', 'line'];
+		const { duplicateSelected } = useMultiSelectOps({
+			selectedElementIds: ops.selectedElementIds,
+			ops,
+			clearSelection: () => undefined,
+		});
+		duplicateSelected();
+		const [, , original, a, b, copy] = slides.value[0].elements;
+		expect(slides.value[0].elements).toHaveLength(6);
+		expect(copy).toMatchObject({
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: a.id },
+				connectorEndConnection: { shapeId: b.id },
+			},
+		});
+		expect(original).toStrictEqual(line);
+		expect(ops.selectedElementIds.value).toStrictEqual([a.id, b.id, copy.id]);
+		history.undo();
+		expect(slides.value[0].elements.map(({ id }) => id)).toStrictEqual(['a', 'b', 'line']);
+		expect(history.canUndo.value).toBeFalsy();
 	});
 
 	it('duplicateElement returns undefined for an unknown id', () => {

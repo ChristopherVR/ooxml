@@ -119,6 +119,45 @@ describe('createEditorOps duplicate', () => {
 	});
 });
 
+describe('createEditorOps duplicate of several objects', () => {
+	it('copies them in one undo step, and joins the connector to the copied shapes', () => {
+		const box = (id: string) => ({ type: 'shape', id, x: 0, y: 0, width: 10, height: 10 });
+		const line = {
+			...box('line'),
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: 'a', connectionSiteIndex: 3 },
+				connectorEndConnection: { shapeId: 'b', connectionSiteIndex: 1 },
+			},
+		};
+		const store = createStore({
+			...createInitialViewerState(),
+			slides: [{ ...buildSlide('s'), elements: [box('a'), box('b'), line] } as PptxSlide],
+			currentSlide: 0,
+			editable: true,
+			selectedElementId: 'line',
+			selectedElementIds: ['a', 'b', 'line'],
+		});
+		const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
+
+		const primary = ops.duplicateSelected();
+
+		const [, , , a, b, copy] = store.get().slides[0].elements;
+		expect(primary).toBe(copy.id);
+		expect(store.get().selectedElementIds).toStrictEqual([a.id, b.id, copy.id]);
+		expect(copy).toMatchObject({
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: a.id },
+				connectorEndConnection: { shapeId: b.id },
+			},
+		});
+		ops.undo();
+		expect(store.get().slides[0].elements.map(({ id }) => id)).toStrictEqual(['a', 'b', 'line']);
+		expect(ops.canUndo()).toBeFalsy();
+	});
+});
+
 describe('createEditorOps Format Painter', () => {
 	it('copies source formatting to the target as one undoable change', () => {
 		const store = createStore({

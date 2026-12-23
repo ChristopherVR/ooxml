@@ -22,10 +22,11 @@ import {
 	applyPasteSpecialFormat,
 	applyReroutedConnectors,
 	buildSlideTemplateSlide,
-	cloneElementForPaste,
+	cloneElementsForPaste,
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
 	createRoomLayoutArtwork,
+	duplicateSelection,
 	groupSlidesBySection,
 	pendingSlidesIntact,
 	placeInsertedLayout,
@@ -71,7 +72,6 @@ import {
 	bringForward,
 	bringToFront,
 	deleteElementsByIds,
-	duplicateElementById,
 	moveElementBy,
 	resizeElement,
 	sendBackward,
@@ -85,9 +85,6 @@ import { groupElements, ungroupElements } from './group-ops';
 import { LoadContentService } from './load-content.service';
 import { partitionSlides } from './template-mode';
 import type { TemplateElementsBySlideId } from './template-mode';
-
-/** Offset (px) applied to a duplicated element so it is visible. */
-const DUPLICATE_OFFSET = 12;
 
 /**
  * A complete editor snapshot recorded on the undo/redo stack: the editable
@@ -537,22 +534,20 @@ export class EditorStateService {
 	}
 
 	duplicateSelected(slideIndex: number): void {
-		const ids = this.selectedIds();
-		if (ids.length === 0) {
+		const slide = this.slides()[slideIndex];
+		if (!slide) {
 			return;
 		}
-		const newIds: string[] = [];
-		this.commit(this.t('pptx.undoAction.duplicate'), slideIndex, (els) =>
-			ids.reduce<PptxElement[]>(
-				(acc, id) => {
-					const newId = this.newId();
-					newIds.push(newId);
-					return duplicateElementById(acc, id, newId, DUPLICATE_OFFSET);
-				},
-				[...els],
-			),
+		// Together, so that a connector follows the shapes copied with it.
+		const { copies, ids } = duplicateSelection(
+			[...this.templatesForSlide(slide.id), ...slide.elements],
+			this.selectedIds(),
 		);
-		this.selectedIds.set(newIds);
+		if (copies.length === 0) {
+			return;
+		}
+		this.commit(this.t('pptx.undoAction.duplicate'), slideIndex, (els) => [...els, ...copies]);
+		this.selectedIds.set(ids);
 	}
 
 	bringSelectedToFront(slideIndex: number): void {
@@ -1014,7 +1009,7 @@ export class EditorStateService {
 			return [];
 		}
 		const intoTemplate = this.editTemplateMode();
-		const sourceClones = elements.map((el) => cloneElementForPaste(el, { intoTemplate }));
+		const sourceClones = cloneElementsForPaste(elements, { intoTemplate });
 		// A picture is rasterized from the mounted clone by the caller.
 		const additions = sourceClones.map((clone) => applyPasteSpecialFormat(clone, format));
 		this.commit(this.t('pptx.undoAction.paste'), slideIndex, (elements) => [

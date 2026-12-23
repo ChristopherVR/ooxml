@@ -36,24 +36,28 @@ function followConnections(
 }
 
 /**
- * Give `copy`, an element that was just cloned, ids of its own, the members of a group included.
- * The copy is a new shape in the file too, which the next save numbers. Its connectors follow the
- * shapes that were copied with them and stay on the ones that were not. Changes `copy` in place.
+ * Give `copies`, elements that were just cloned together, ids of their own, the members of groups
+ * included. Each copy is a new shape in the file too, which the next save numbers. Their connectors
+ * follow the shapes that were copied with them and stay on the ones that were not. Changes the
+ * copies in place; `mintId` also gets the id of the original that the copy was made of.
  */
 export function renewCopiedElementIds(
-	copy: PptxElement,
-	mintId: (element: PptxElement) => string,
+	copies: readonly PptxElement[],
+	mintId: (element: PptxElement, originalId: string) => string,
 ): void {
 	const ids = new Map<string, string>();
 	const nativeIds = new Map<string, string>();
-	visitElements([copy], (element) => {
-		const id = mintId(element);
-		ids.set(element.id, id);
-		if (element.shapeId !== undefined) nativeIds.set(element.shapeId, id);
-		element.id = id;
-		delete element.shapeId;
-	});
-	followConnections([copy], (id) => ids.get(id) ?? nativeIds.get(id));
+	for (const copy of copies) {
+		const originalId = copy.id;
+		visitElements([copy], (element) => {
+			const id = mintId(element, originalId);
+			ids.set(element.id, id);
+			if (element.shapeId !== undefined) nativeIds.set(element.shapeId, id);
+			element.id = id;
+			delete element.shapeId;
+		});
+	}
+	followConnections(copies, (id) => ids.get(id) ?? nativeIds.get(id));
 }
 
 /**

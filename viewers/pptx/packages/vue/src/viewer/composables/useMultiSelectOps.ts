@@ -30,16 +30,8 @@ export function useMultiSelectOps(input: UseMultiSelectOpsInput): UseMultiSelect
 		clearSelection();
 	}
 	function duplicateSelected(): void {
-		const next: string[] = [];
-		for (const id of [...selectedElementIds.value]) {
-			const newId = ops.duplicateElement(id);
-			if (newId) {
-				next.push(newId);
-			}
-		}
-		if (next.length > 0) {
-			selectedElementIds.value = next;
-		}
+		// Together, so that a connector follows the shapes copied with it.
+		ops.duplicateElements([...selectedElementIds.value]);
 	}
 	function bringForward(): void {
 		for (const id of [...selectedElementIds.value]) {

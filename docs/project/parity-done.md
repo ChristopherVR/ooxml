@@ -4537,6 +4537,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `core/utils/number-ranges.test.ts`, security corpus). A list number writes at most 5,000
       letters, whichever file or room it came from.
 
+- [x] **P3** Duplicate copies every selected object in one undo step in all five bindings, and a
+      connector copied together with its shapes joins the copies, a member of a copied group
+      included; an end on a shape that was not copied stays on the original
+      (`render/duplicate-selection.ts` over `renewCopiedElementIds` in `copied-element-ids.ts`;
+      `duplicate-selection.test.ts` with a save and reopen, and a test per binding). A paste of
+      several objects in Angular, whose clipboard holds them, keeps its connectors in the same way.
+
 ## Visio
 
 ### File format and model

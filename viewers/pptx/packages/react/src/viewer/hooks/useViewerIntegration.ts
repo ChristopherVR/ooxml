@@ -671,10 +671,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 						editorOps.manipulation.handleDelete();
 					},
 					duplicateElement(elementId: string) {
-						state.setSelectedElementIds([elementId]);
-						state.setSelectedElementId(elementId);
-						editorOps.manipulation.handleDuplicate();
-						return state.selectedElementIds[0];
+						return editorOps.manipulation.duplicateElements([elementId])[0];
 					},
 				},
 				() => canEdit,

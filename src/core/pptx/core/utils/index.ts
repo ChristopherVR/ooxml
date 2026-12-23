@@ -18,6 +18,7 @@ export {
 	type UngroupOptions,
 	type UngroupResult,
 } from './group-ops';
+export { renewCopiedElementIds } from './copied-element-ids';
 export {
 	applyCustomShows,
 	applySections,

@@ -1,18 +1,14 @@
 import {
 	bringForward as sharedBringForward,
 	bringToFront as sharedBringToFront,
+	duplicateSelection,
 	isGroupMember,
 	isTemplateElementId,
 	sendBackward as sharedSendBackward,
 	sendToBack as sharedSendToBack,
 	updateElementInTree,
 } from 'ooxml-ui/pptx';
-import {
-	cloneElement,
-	cloneSlide,
-	duplicateElement,
-	updateSmartArtNodeText,
-} from 'pptx-viewer-core';
+import { cloneElement, cloneSlide, updateSmartArtNodeText } from 'pptx-viewer-core';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { computed, ref } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
@@ -37,7 +33,7 @@ import { setTemplateElements } from './template-editing';
  *  3. assign it to `slides.value`.
  *
  * Element cloning / creation always defers to the core helpers (`cloneSlide`,
- * `cloneElement`, `duplicateElement`, `updateSmartArtNodeText`) rather than
+ * `cloneElement`, `updateSmartArtNodeText`, shared `duplicateSelection`) rather than
  * re-implementing them.
  */
 
@@ -102,9 +98,12 @@ export interface EditorOperations {
 	/** Alias of {@link transformElement}: mirrors the React "move" semantics. */
 	moveElement: (elementId: string, transform: ElementTransform) => void;
 	/**
-	 * Deep-clone an element (new ids via core `duplicateElement`), offset it
-	 * slightly, append it, and select the copy. Returns the new element's id.
+	 * Copy elements together (shared `duplicateSelection`: new ids, a slight
+	 * offset, connectors that follow the shapes copied with them), append the
+	 * copies and select them, as one undo step. Returns the ids of the copies.
 	 */
+	duplicateElements: (elementIds: readonly string[]) => string[];
+	/** {@link duplicateElements} for one element. */
 	duplicateElement: (elementId: string) => string | undefined;
 	/** Swap an element one step later in z-order (towards the front). */
 	bringForward: (elementId: string) => void;
@@ -286,20 +285,29 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	// -- Duplicate ---------------------------------------------------------
 
-	const duplicateElementById = (elementId: string): string | undefined => {
-		const source = elementsForId(elementId).find((el) => el.id === elementId);
-		if (!source) {
-			return undefined;
+	const duplicateElements = (elementIds: readonly string[]): string[] => {
+		const slide = activeSlide.value;
+		if (!slide) {
+			return [];
 		}
-		// Core `duplicateElement` deep-clones and re-assigns ids (incl. group
-		// children). Offset by 20px so the copy is visibly distinct. The copy gets a
-		// fresh (non-template) id, so it always lands on the slide as real content.
-		const copy = duplicateElement(source);
-		copy.x += 20;
-		copy.y += 20;
-		commitElements((elements) => [...elements, copy]);
-		selectedElementIds.value = [copy.id];
-		return copy.id;
+		const inherited = templateMap?.value[slide.id] ?? [];
+		const { copies, ids } = duplicateSelection([...inherited, ...slide.elements], elementIds);
+		if (copies.length === 0) {
+			return [];
+		}
+		// A copy goes where its original is: its id says so.
+		const isInherited = (copy: PptxElement): boolean =>
+			templateMap !== undefined && isTemplateElementId(copy.id);
+		pushHistory();
+		if (copies.some(isInherited)) {
+			commitTemplateElements((elements) => [...elements, ...copies.filter(isInherited)], false);
+		}
+		if (!copies.every(isInherited)) {
+			const own = copies.filter((copy) => !isInherited(copy));
+			commitElements((elements) => [...elements, ...own], false);
+		}
+		selectedElementIds.value = ids;
+		return ids;
 	};
 
 	// -- Z-order -----------------------------------------------------------
@@ -383,7 +391,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		removeElement,
 		transformElement,
 		moveElement: transformElement,
-		duplicateElement: duplicateElementById,
+		duplicateElements,
+		duplicateElement: (elementId) => duplicateElements([elementId])[0],
 		bringForward,
 		sendBackward,
 		bringToFront,

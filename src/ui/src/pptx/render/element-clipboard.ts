@@ -19,7 +19,12 @@
  * @module render/element-clipboard
  */
 import type { PptxElement } from 'ooxml-core/pptx';
-import { createEditorId, makeStoreAwareId, reassignDescendantIds } from 'ooxml-core/pptx';
+import {
+	createEditorId,
+	makeStoreAwareId,
+	reassignDescendantIds,
+	renewCopiedElementIds,
+} from 'ooxml-core/pptx';
 
 /** MIME type bindings should use when writing the payload as a custom clipboard format. */
 export const ELEMENT_CLIPBOARD_MIME_TYPE = 'application/x-pptx-viewer-elements+json';
@@ -111,56 +116,43 @@ export function buildElementClipboardPayload(
 }
 
 /**
- * Produce the clone inserted by paste/duplicate: a deep copy with a fresh
- * (template-prefix aware) id and the standard cascade offset applied.
- *
- * Every element INSIDE a pasted group is re-ided too (see
- * {@link reassignDescendantIds}); only the root used to be, which put a
- * duplicate of every grouped shape's id on the slide.
+ * Make `clones`, elements that were just cloned together, ready to insert: ids of their own (members
+ * of groups too, all for the store of the original the clone is of) and the cascade offset. A
+ * connector joins the clones of the shapes it was copied with. Changes the clones in place.
  */
+export function placeClonedElements(
+	clones: PptxElement[],
+	options: PasteCloneOptions = {},
+): PptxElement[] {
+	const intoTemplate = options.intoTemplate ?? false;
+	renewCopiedElementIds(clones, (_element, originalId) => makeCloneId(intoTemplate, originalId));
+	for (const clone of clones) {
+		clone.x += options.offsetX ?? PASTE_OFFSET_PX;
+		clone.y += options.offsetY ?? PASTE_OFFSET_PX;
+	}
+	return clones;
+}
+
+/**
+ * Produce the clones that one paste inserts: deep copies with fresh (template-prefix aware) ids and
+ * the standard cascade offset applied, whose connectors stay with the shapes pasted along.
+ */
+export function cloneElementsForPaste(
+	elements: readonly PptxElement[],
+	options: PasteCloneOptions = {},
+): PptxElement[] {
+	return placeClonedElements(
+		elements.map((element) => structuredClone(element)),
+		options,
+	);
+}
+
+/** {@link cloneElementsForPaste} for one element. */
 export function cloneElementForPaste(
 	element: PptxElement,
 	options: PasteCloneOptions = {},
 ): PptxElement {
-	const clone = structuredClone(element);
-	const intoTemplate = options.intoTemplate ?? false;
-	const modelIds = new Map<string, string>();
-	const nativeIds = new Map<string, string>();
-	const mintId = (node: PptxElement): string => {
-		const id = makeCloneId(intoTemplate, element.id);
-		modelIds.set(node.id, id);
-		if (node.shapeId !== undefined) {
-			nativeIds.set(node.shapeId, id);
-		}
-		// A clone is a new native shape too; save allocates IDs for its targets.
-		delete node.shapeId;
-		return id;
-	};
-	clone.id = mintId(clone);
-	// The root's ORIGINAL id decides the template store for the whole subtree,
-	// so a descendant that carries no prefix of its own cannot vote it elsewhere.
-	reassignDescendantIds(clone, mintId);
-	const remapConnections = (node: PptxElement): void => {
-		if (node.type === 'group') {
-			node.children.forEach(remapConnections);
-		}
-		if (node.type !== 'connector') {
-			return;
-		}
-		for (const ref of [
-			node.shapeStyle?.connectorStartConnection,
-			node.shapeStyle?.connectorEndConnection,
-		]) {
-			if (!ref?.shapeId) {
-				continue;
-			}
-			ref.shapeId = modelIds.get(ref.shapeId) ?? nativeIds.get(ref.shapeId) ?? ref.shapeId;
-		}
-	};
-	remapConnections(clone);
-	clone.x += options.offsetX ?? PASTE_OFFSET_PX;
-	clone.y += options.offsetY ?? PASTE_OFFSET_PX;
-	return clone;
+	return cloneElementsForPaste([element], options)[0];
 }
 
 /** Clone every element in decoded clipboard data for insertion (fresh ids + offset). */
@@ -168,7 +160,7 @@ export function prepareElementsForPaste(
 	data: ElementClipboardData,
 	options: PasteCloneOptions = {},
 ): PptxElement[] {
-	return data.elements.map((element) => cloneElementForPaste(element, options));
+	return cloneElementsForPaste(data.elements, options);
 }
 
 /** Tag used to mark base64-encoded binary fields inside the JSON payload. */

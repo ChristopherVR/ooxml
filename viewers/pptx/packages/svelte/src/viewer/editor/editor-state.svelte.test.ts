@@ -476,6 +476,34 @@ describe('editorState history-tracked mutations', () => {
 		expect(editor.selectedElementId).toBe(newId);
 	});
 
+	it('duplicateSelected copies the whole selection in one undo step, connector included', () => {
+		const { editor } = make();
+		const line = {
+			...shape('line'),
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: 'e1', connectionSiteIndex: 3 },
+				connectorEndConnection: { shapeId: 'e2', connectionSiteIndex: 1 },
+			},
+		} as unknown as PptxElement;
+		editor.setSlides([slide('a', [shape('e1'), shape('e2'), line])]);
+		editor.selection.setAll(['e1', 'e2', 'line']);
+		const primary = editor.duplicateSelected();
+		const [, , , first, second, copy] = editor.slides[0].elements;
+		expect(primary).toBe(copy.id);
+		expect(editor.selection.ids).toStrictEqual([first.id, second.id, copy.id]);
+		expect(copy).toMatchObject({
+			type: 'connector',
+			shapeStyle: {
+				connectorStartConnection: { shapeId: first.id },
+				connectorEndConnection: { shapeId: second.id },
+			},
+		});
+		editor.undo();
+		expect(editor.slides[0].elements.map(({ id }) => id)).toStrictEqual(['e1', 'e2', 'line']);
+		expect(editor.canUndo).toBeFalsy();
+	});
+
 	it('coalesces rapid nudges into a single history entry', () => {
 		const { editor } = make();
 		editor.setSlides([slide('a', [shape('e1')])]);

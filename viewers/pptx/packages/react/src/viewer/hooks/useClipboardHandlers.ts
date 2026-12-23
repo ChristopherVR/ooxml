@@ -2,6 +2,7 @@ import {
 	buildElementClipboardPayload,
 	cloneElementForPaste,
 	copyElementsToSystemClipboard,
+	duplicateSelection,
 	noteCopySource,
 } from 'ooxml-ui/pptx';
 import type { ElementClipboardPayload } from 'ooxml-ui/pptx';
@@ -105,11 +106,21 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		void pasteClipboard((element) => insertPasted.current(element), 'keep-source-formatting');
 	};
 
-	const handleDuplicate = () => {
-		if (!selectedElement || !activeSlide) {
-			return;
+	const duplicateElements = (elementIds: readonly string[]): string[] => {
+		if (!activeSlide) {
+			return [];
 		}
-		insertClone(selectedElement);
+		const { copies, ids } = duplicateSelection(ops.activeElements, elementIds);
+		if (copies.length === 0) {
+			return [];
+		}
+		ops.updateActiveElements((els) => [...els, ...copies]);
+		ops.applySelection(ids[0], ids);
+		history.markDirty();
+		return ids;
+	};
+	const handleDuplicate = () => {
+		duplicateElements(effectiveSelectedIds);
 	};
 
 	return {
@@ -117,6 +128,7 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		handleCut,
 		handlePaste,
 		handleDuplicate,
+		duplicateElements,
 		handleDelete,
 	};
 }
