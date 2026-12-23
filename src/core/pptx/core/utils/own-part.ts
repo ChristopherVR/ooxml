@@ -90,8 +90,9 @@ export function canWriteXmlPart(
 	if (typeof path !== 'string') return false;
 	if (related.has(path)) {
 		// Customer data keeps a name of its own choice; every other kind of part here is `.xml`.
-		const named = kind === 'customerData' ? /^customXml\/|\.xml$/u : /\.xml$/iu;
-		return named.test(path) && !isPackageItem(path);
+		const named =
+			/\.xml$/iu.test(path) || (kind === 'customerData' && path.startsWith('customXml/'));
+		return named && !isPackageItem(path);
 	}
 	return isOwnPartPlace(kind, path) && !hasPart(zip, path);
 }
