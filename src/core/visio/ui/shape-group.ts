@@ -21,7 +21,7 @@ function groupable(page: VisioPage, id: string): VisioShape | undefined {
 		: undefined;
 }
 
-/** A connector can be grouped with both of the shapes its ends are glued to. */
+/** A connector can be grouped with the shapes its ends are glued to; a free end stays a point. */
 function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<string>): boolean {
 	const shape = topShapeById(page, id);
 	if (
@@ -35,12 +35,12 @@ function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<st
 		return false;
 	const rows = connectorsFromShape(page, id);
 	return (
-		rows.length === 2 &&
-		['BeginX', 'EndX'].every((cell) =>
-			rows.some(
-				(row) =>
-					row.fromCell === cell && members.has(row.toShapeId) && !!groupable(page, row.toShapeId),
-			),
+		new Set(rows.map((row) => row.fromCell)).size === rows.length &&
+		rows.every(
+			(row) =>
+				(row.fromCell === 'BeginX' || row.fromCell === 'EndX') &&
+				members.has(row.toShapeId) &&
+				!!groupable(page, row.toShapeId),
 		) &&
 		!page.connectors.some((row) => row.toShapeId === id)
 	);
@@ -62,8 +62,7 @@ export function visioGroupCommand(
 		return undefined;
 	const wanted = new Set(shapeIds);
 	const members = page.shapes.filter((shape) => wanted.has(shape.id));
-	if (members.length !== wanted.size || members.every((shape) => shape.kind === 'connector'))
-		return undefined;
+	if (members.length !== wanted.size) return undefined;
 	if (
 		members.some(
 			(shape) => !groupable(page, shape.id) && !groupableConnector(page, shape.id, wanted),
@@ -84,7 +83,7 @@ export function visioGroupCommand(
 	};
 }
 
-/** A connector of one straight run, which is drawn again between its shapes. */
+/** A connector of one straight run, which is drawn again between its ends. */
 const straight = (shape: VisioShape): boolean =>
 	shape.geometry.length === 1 && /^\s*M[\d\s,.eE+-]*L[\d\s,.eE+-]*$/.test(shape.geometry[0]!.path);
 
@@ -96,11 +95,9 @@ export function visioUngroupCommand(
 	const id = shapeIds.length === 1 ? shapeIds[0]! : undefined;
 	const group = id === undefined ? undefined : visioMovableGroup(page, id);
 	if (!group || page.connectors.some((connection) => connection.toShapeId === id)) return undefined;
-	// A turned or flipped group cannot let go of what keeps its own pose formulas, nor of bends.
+	// A turned or flipped group cannot let go of a connector with bends.
 	if (
-		group.children.some((member) =>
-			member.kind === 'connector' ? !straight(member) : member.masterId,
-		) &&
+		group.children.some((member) => member.kind === 'connector' && !straight(member)) &&
 		[1, 0, 0, 1].some((value, index) => Math.abs(group.transform[index]! - value) > 1e-9)
 	)
 		return undefined;

@@ -233,19 +233,22 @@ export async function editVsdx(
 	return operationStep(options.limits, () => editVsdxWith(input, edits, options));
 }
 
+/** What one edit call notes while it runs, for the steps after its transaction. */
+const editClock = () => ({
+	deadline: 0,
+	autoSize: new Set<string>(),
+	textSizes: [] as TextSizeTarget[],
+	jumpPages: new Set<string>(),
+	jumpSource: undefined as Uint8Array | undefined,
+	noDataGraphics: false,
+});
+
 async function editVsdxWith(
 	input: Uint8Array | ArrayBuffer,
 	edits: readonly VisioEdit[],
 	options: EditVsdxOptions,
 ): Promise<EditVsdxResult> {
-	const clock = {
-		deadline: 0,
-		autoSize: new Set<string>(),
-		textSizes: [] as TextSizeTarget[],
-		jumpPages: new Set<string>(),
-		jumpSource: undefined as Uint8Array | undefined,
-		noDataGraphics: false,
-	};
+	const clock = editClock();
 	// Like Visio, saving drops digital signatures (an edit invalidates them) and turns a template
 	// into a drawing; the VBA project of a macro-enabled package is kept and never run.
 	// Commands and input are copied before the first await: caller mutation cannot change the edit.
@@ -328,7 +331,8 @@ async function dropRemovedNames(
 }
 
 /**
- * Stencil instances can only be deleted in a transaction of deletions alone. Deletions marked
+ * Groups and stencil instances can only be deleted in a transaction of deletions alone. A batch
+ * that deletes a group among other edits runs as several (`edit-delete-runs.ts`). Deletions marked
  * `deferred` (a refresh that updates, draws and removes in one call) run after the other edits as
  * a second transaction; the caller still sees one edit.
  */
@@ -340,7 +344,22 @@ async function editWithDeletionsLast(
 	preopened?: VisioPackage,
 ): Promise<EditVsdxResult> {
 	const deferred = edits.filter((edit) => edit.type === 'delete-shape' && edit.deferred);
-	if (!deferred.length) return editVisioPrepared(input, edits, options, clock, preopened);
+	if (!deferred.length) {
+		const mixed =
+			edits.some((edit) => edit.type === 'delete-shape') &&
+			edits.some((edit) => edit.type !== 'delete-shape');
+		const runs = mixed
+			? await operationStep(options.limits, async () =>
+					(await loadOnDemand()).groupDeletionRuns(
+						preopened ??
+							(await VisioPackage.openReadOnly(input, { ...DEFAULTS, ...options.limits })),
+						edits,
+					),
+				)
+			: undefined;
+		if (!runs) return editVisioPrepared(input, edits, options, clock, preopened);
+		return editInRuns(input, runs, options);
+	}
 	const rest = edits.filter((edit) => !deferred.includes(edit));
 	const first = rest.length
 		? await editVsdx(input, rest, options)
@@ -352,6 +371,35 @@ async function editWithDeletionsLast(
 		changedParts: [...new Set([...first.changedParts, ...second.changedParts])],
 		diagnostics: [...first.diagnostics, ...second.diagnostics],
 	};
+}
+
+/**
+ * Runs a batch as several transactions within the time of one. The caller drops the names of
+ * deleted shapes once, from the whole batch, when a shape that replaces one exists.
+ */
+async function editInRuns(
+	input: Uint8Array,
+	runs: readonly (readonly VisioEdit[])[],
+	options: EditVsdxOptions,
+): Promise<EditVsdxResult> {
+	const deadline = Date.now() + positive(options.limits?.maxRuntimeMs ?? DEFAULTS.maxRuntimeMs);
+	let bytes = input;
+	const changedParts = new Set<string>();
+	const diagnostics: EditVsdxResult['diagnostics'][number][] = [];
+	for (const run of runs) {
+		const left = deadline - Date.now();
+		if (left <= 0) fail('LIMIT_RUNTIME', 'Visio edit deadline exceeded.');
+		const result = await editVisioPrepared(
+			bytes,
+			run,
+			{ ...options, limits: { ...options.limits, maxRuntimeMs: left } },
+			editClock(),
+		);
+		bytes = result.bytes;
+		for (const part of result.changedParts) changedParts.add(part);
+		diagnostics.push(...result.diagnostics);
+	}
+	return { bytes, changedParts: [...changedParts], diagnostics };
 }
 
 async function editVisioPrepared(
@@ -465,14 +513,7 @@ async function runTransaction(
 	input: Uint8Array | ArrayBuffer,
 	edits: readonly VisioEdit[],
 	options: EditVsdxOptions,
-	clock = {
-		deadline: 0,
-		autoSize: new Set<string>(),
-		textSizes: [] as TextSizeTarget[],
-		jumpPages: new Set<string>(),
-		jumpSource: undefined as Uint8Array | undefined,
-		noDataGraphics: false,
-	},
+	clock = editClock(),
 	preopened?: VisioPackage,
 ): Promise<EditVsdxResult> {
 	const limits = { ...DEFAULTS, ...options.limits };
@@ -1051,7 +1092,24 @@ async function runTransaction(
 		} else if (isVisioGroupEdit(command)) {
 			if (command.type === 'group-shapes')
 				groupVisioShapes(root, document!, command, check, groupMembers);
-			else ungroupVisioShape(root, document!, command, check, groupMembers);
+			else {
+				const { pageId } = command;
+				for (const turn of ungroupVisioShape(root, document!, command, check, groupMembers)) {
+					const on = { pageId, shapeId: turn.shapeId };
+					// A flip mirrors the angle, so the angle is set last.
+					for (const edit of [
+						...turn.flips.map((axis) => ({ type: 'flip-shape' as const, ...on, axis })),
+						{ type: 'rotate-shape' as const, ...on, angle: turn.angle },
+					])
+						for (const changed of await applyInstanceGeometryEdit(
+							roots,
+							edit,
+							masterTemplate(pkg),
+							check,
+						))
+							dirty.set(pages.get(changed)!, roots.get(changed)!);
+				}
+			}
 			dirty.set(path, root);
 			groupChanged = true;
 		} else if (isVisioDiagramPartEdit(command)) {

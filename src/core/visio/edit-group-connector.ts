@@ -26,7 +26,8 @@ function pageOf(shape: Element): Element {
 	return node;
 }
 
-/** A connector moving with its parent. Register only exact native glue to siblings.
+/** A connector moving with its parent. Register only exact native glue to siblings; an end that is
+ * glued to nothing is a plain point of the parent and goes along with it.
  * Moving one end outside this group would need a separate routing pass for that other parent.
  */
 export function prepareGroupConnector(
@@ -41,7 +42,7 @@ export function prepareGroupConnector(
 	const refuse = (): never =>
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
-			'A grouped connector needs two ends glued to shapes in its own group.',
+			'An end of a grouped connector may only be glued to a shape in its own group.',
 		);
 	const siblings = shape.parentNode as Element;
 	const root = pageOf(shape);
@@ -61,9 +62,17 @@ export function prepareGroupConnector(
 		settleDrawnLine(shape);
 		proveConnectorShape(shape);
 	}
-	for (const end of [glue.ends.begin, glue.ends.end]) {
+	const local = cells(shape);
+	for (const name of ['begin', 'end'] as const) {
+		const end = glue.ends[name];
+		if (!end) {
+			// A free end is a stored point: a formula would be cut off from what it reads.
+			const point = name === 'begin' ? ['BeginX', 'BeginY'] : ['EndX', 'EndY'];
+			if (point.some((cell) => !['', 'Inh'].includes(attribute(local.get(cell), 'F') ?? '')))
+				return refuse();
+			continue;
+		}
 		if (
-			!end ||
 			!(members ?? children(siblings, 'Shape')).some(
 				(item) =>
 					item !== shape &&

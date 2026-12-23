@@ -84,7 +84,16 @@ export function localGroupResize(
 	for (const shape of shapes) {
 		check();
 		// A connector is routed between the resized members, not scaled as a 2D rectangle.
-		if (groupConnector(shape)) continue;
+		const line = groupConnector(shape);
+		if (line) {
+			// How Visio scales the free end of a line in a group was not recorded.
+			if (!line.ends.begin || !line.ends.end)
+				fail(
+					'UNSUPPORTED_GROUP_EDIT',
+					'A group that holds a line with a free end cannot be resized yet.',
+				);
+			continue;
+		}
 		assertCanonicalResizeCells(shape);
 		// A stencil member's locks come from its master and are read where it is planned.
 		if (!groupMemberInstance(shape)) protectedShape(shape, document);

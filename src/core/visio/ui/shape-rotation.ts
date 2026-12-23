@@ -60,9 +60,11 @@ export function visioLocalRotationShape(
 					ids.has(child.id) ||
 					ids.size >= 10000 ||
 					hasLockedLayer(page, child) ||
-					rows.length !== 2 ||
-					!['BeginX', 'EndX'].every((cell) =>
-						rows.some((row) => row.fromCell === cell && siblings!.has(row.toShapeId)),
+					new Set(rows.map((row) => row.fromCell)).size !== rows.length ||
+					rows.some(
+						(row) =>
+							!(row.fromCell === 'BeginX' || row.fromCell === 'EndX') ||
+							!siblings!.has(row.toShapeId),
 					)
 				)
 					return undefined;

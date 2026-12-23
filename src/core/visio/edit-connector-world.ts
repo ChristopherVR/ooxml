@@ -18,6 +18,12 @@ export function localPoint(
 	return { x: (d * x - c * y) / determinant, y: (a * y - b * x) / determinant };
 }
 
+/** The page point of a point in a frame: the inverse of `localPoint`. */
+export const pagePoint = (
+	[a, b, c, d, e, f]: VisioMatrix,
+	{ x, y }: VisioRoutePoint,
+): VisioRoutePoint => ({ x: a * x + c * y + e, y: b * x + d * y + f });
+
 /**
  * The shape named `shapeId` at any depth of the page, with the chain of groups above it (outermost
  * first, the shape last). Nothing is proven here; callers read the chain's cached cells.

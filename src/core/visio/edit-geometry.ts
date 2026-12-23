@@ -94,7 +94,12 @@ export function applyGeometryEdit(
 		if (!pages.length) return pages;
 		const result = new Set(pages);
 		for (const connector of glue.connectors) {
-			if (edit.type === 'move-shape' && groupConnector(connector.shape)) continue;
+			// A line in the group that is glued to nothing keeps its place in the group's frame.
+			if (
+				groupConnector(connector.shape) &&
+				(edit.type === 'move-shape' || (!connector.ends.begin && !connector.ends.end))
+			)
+				continue;
 			for (const page of rerouteConnector(roots, edit.pageId, connector, check)) result.add(page);
 		}
 		return [...result];

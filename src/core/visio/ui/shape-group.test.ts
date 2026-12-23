@@ -22,8 +22,10 @@ it('plans Group for two or more admissible top-level shapes in page order', asyn
 		shapeId: '4',
 		memberIds: ['1', '2'],
 	});
-	for (const ids of [['1'], ['1', '1'], ['1', '3'], ['1', '9']])
+	for (const ids of [['1'], ['1', '1'], ['1', '9']])
 		expect(visioGroupCommand(page, ids)).toBeUndefined();
+	// A line glued to nothing is grouped as the two points it joins.
+	expect(visioGroupCommand(page, ['1', '3'])?.memberIds).toEqual(['1', '3']);
 	expect(visioUngroupCommand(page, ['1'])).toBeUndefined();
 	const grouped = await editVsdx(drawn.bytes, [visioGroupCommand(page, ['1', '2'])!]);
 	const after = (await parseVsdx(grouped.bytes)).pages[0]!;

@@ -2262,13 +2262,20 @@ installed Visio 16 build is used to check that saved files open without repair.
       deletion is undone. The data links are one part, and the last person to write it wins. With
       an earlier release in the room, a comment that release deletes comes back, and one it
       adds at the very moment of another change can be lost.
-      Open: merging data links per row in a room; deleting a group in one transaction with other kinds of edits is refused, and so is
-      ungrouping a turned group that holds stencil shapes or connectors with bends, whose result
-      in Visio was not recorded.
+      A batch may delete a group among other edits; it runs as several transactions within the time of one
+      (built 2026-12-23, tests not run: `edit-delete-runs.test.ts`).
+      Open: merging data links per row in a room; deleting a stencil shape in one transaction with
+      other kinds of edits; ungrouping a turned group that holds connectors with bends, whose
+      result in Visio was not recorded.
 
-- [ ] **P1** Still refused: grouping a connector with a free end or an end glued outside the
-      group, or a line of a stencil that is not the Dynamic connector, and a group holding one;
-      ungrouping a turned or flipped group that holds a connector or stencil shape; resizing a group whose
+- [ ] **P1** Lines and connectors with a free end can be grouped, move and turn with the group, and stencil
+      shapes leave a turned or flipped group with their pin, angle and flips on the page (built
+      2026-12-23, tests not run: `edit-group-free-ends.test.ts`).
+      Still refused: resizing a group that holds a line with a free end (how Visio scales that end was not
+      recorded), grouping a connector glued to a shape outside the group (whether Visio routes it
+      again when the outer shape moves was not recorded), or a line of a stencil that is not the
+      Dynamic connector, and a group holding one; ungrouping a turned or flipped group that holds
+      a connector with bends; resizing a group whose
       stencil member has a part with a fixed size of its own;
       stencil members whose pose cells carry formulas other than the group's own size, a selected
       connector with a free end or an end glued outside the selection, and a locked layer on any

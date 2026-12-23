@@ -32,7 +32,7 @@ import {
 	proveConnector,
 	type ConnectorGlue,
 } from './edit-connector';
-import { localPoint, shapeChain, worldFrame } from './edit-connector-world';
+import { localPoint, pagePoint, shapeChain, worldFrame } from './edit-connector-world';
 import { groupConnector } from './edit-group-rotation';
 import { settleDrawnLine } from './edit-line-settle';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
@@ -126,17 +126,21 @@ export function rerouteConnector(
 	const current = routeOf(shape);
 	proveConnectorShape(shape, current);
 	const local = connectorCells(shape);
+	// A connector in a group stores its points in the group's frame; routing works on the page.
+	const parents = groupConnector(shape)
+		? shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1)
+		: [];
+	const parent = parents.length ? worldFrame(parents).transform : undefined;
+	const stored = (end: End): VisioRoutePoint => {
+		const point = {
+			x: numeric(local.get(`${prefix(end)}X`)),
+			y: numeric(local.get(`${prefix(end)}Y`)),
+		};
+		return parent ? pagePoint(parent, point) : point;
+	};
 	const sites = (end: End): ConnectorSite[] => {
 		const target = glue.ends[end];
-		if (target) return glueSites(root, target);
-		return [
-			{
-				point: options.free?.[end] ?? {
-					x: numeric(local.get(`${prefix(end)}X`)),
-					y: numeric(local.get(`${prefix(end)}Y`)),
-				},
-			},
-		];
+		return target ? glueSites(root, target) : [{ point: options.free?.[end] ?? stored(end) }];
 	};
 	// An org chart reporting line leaves the bottom of the manager and enters the subordinate's top.
 	const org = stencil ? orgChartSites(root, shape, glue, sites) : undefined;
@@ -198,16 +202,13 @@ export function rerouteConnector(
 			route === 'right-angle'
 				? spaceConnectorRoute(root, glue, vertices, obstacles, org ? {} : slidingEnds(chosen))
 				: vertices;
-		if (!groupConnector(shape)) return spaced;
 		// Glue and obstacle routing use page axes. A grouped connector stores all of its
-		// coordinates, including the bend, in its immediate parent's frame.
-		const parents = shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1);
-		// Just ungrouped: the page is its frame.
-		if (!parents.length) return spaced;
-		const parent = worldFrame(parents);
+		// coordinates, including the bend, in its immediate parent's frame. One that was just
+		// ungrouped has the page as its frame.
+		if (!parent) return spaced;
 		return spaced.map(
 			(vertex) =>
-				localPoint(parent.transform, vertex) ??
+				localPoint(parent, vertex) ??
 				fail('UNSUPPORTED_GROUP_EDIT', 'The connector parent has no usable transform.'),
 		);
 	};

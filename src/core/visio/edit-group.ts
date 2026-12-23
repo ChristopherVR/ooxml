@@ -19,11 +19,18 @@ import {
 	eachGroupFormula as eachFormula,
 	isSheet,
 } from './edit-group-formulas';
+import { pagePoint } from './edit-connector-world';
 import { transform } from './geometry';
 import { placeInstance } from './edit-instance-shape';
 import type { GroupInstance } from './edit-instance-group';
 
 const clean = (value: number) => (Math.abs(value) < 1e-12 ? 0 : value);
+/** What a stencil shape takes on when it leaves a rotated or flipped group; its pin is in place. */
+export interface InstanceTurn {
+	shapeId: string;
+	angle: number;
+	flips: readonly ('horizontal' | 'vertical')[];
+}
 type Instances = ReadonlyMap<Element, GroupInstance>;
 const NONE: Instances = new Map();
 
@@ -159,7 +166,7 @@ export function groupVisioShapes(
 		root,
 		subtree,
 		undefined,
-		'A connector can be grouped only with both of the shapes it is glued to.',
+		'A connector can be grouped only with the shapes it is glued to.',
 	);
 	eachFormula(root, check, (node, owner, facts) => {
 		const from = ownerId(owner);
@@ -223,11 +230,12 @@ export function groupVisioShapes(
 }
 
 /** Native Ungroup: direct members return to page coordinates through the group's pin,
- * rotation and flips; the group sheet (with its own data) is removed. Returns member IDs.
- * A stencil member (`instances`) takes its page pin as a local value; it cannot yet leave a
- * rotated or flipped group, because its angle would have to change with it. A straight connector
- * can: it is drawn again between the shapes it is glued to. What Visio makes of the bends of
- * another route, which would no longer run along the page, was not recorded.
+ * rotation and flips; the group sheet (with its own data) is removed. A stencil member
+ * (`instances`) takes its page pin as a local value. Out of a rotated or flipped group its angle
+ * and flips change as those of a plain member do; they are returned for the caller to write with
+ * the ordinary rotate and flip of a stencil shape, which refreshes what its master computes.
+ * A straight connector is drawn again between its ends. What Visio makes of the bends of another
+ * route, which would no longer run along the page, was not recorded.
  */
 export function ungroupVisioShape(
 	root: Element,
@@ -235,7 +243,7 @@ export function ungroupVisioShape(
 	edit: VisioUngroupShapeEdit,
 	check: () => void,
 	instances: Instances = NONE,
-): readonly string[] {
+): readonly InstanceTurn[] {
 	check();
 	const candidates = topLevel(root).filter((shape) => attribute(shape, 'ID') === edit.shapeId);
 	if (candidates.length !== 1 || attribute(candidates[0], 'Type') !== 'Group')
@@ -256,7 +264,7 @@ export function ungroupVisioShape(
 		root,
 		subtree,
 		undefined,
-		'A connector in the group is not glued to two of its shapes.',
+		'A connector in the group is glued to a shape outside it.',
 	);
 	const memberIds = new Set(members.map((member) => attribute(member, 'ID')!));
 	const changing = /^(pinx|piny|beginx|beginy|endx|endy|angle|flipx|flipy)$/i;
@@ -307,15 +315,10 @@ export function ungroupVisioShape(
 	const [a, b, c, d, e, f] = parent.matrix;
 	const oneFlip = parent.flipX !== parent.flipY;
 	const turned = parent.angle !== 0 || parent.flipX || parent.flipY;
-	if (
-		turned &&
-		members.some((member) =>
-			groupConnector(member) ? routeOf(member) !== 'straight' : instances.has(member),
-		)
-	)
+	if (turned && members.some((member) => groupConnector(member) && routeOf(member) !== 'straight'))
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
-			'A rotated or flipped group that holds stencil shapes or bent connectors cannot be ungrouped yet.',
+			'A rotated or flipped group that holds bent connectors cannot be ungrouped yet.',
 		);
 	const plans = members.map((member) => {
 		const box = transformOf(member, instances);
@@ -335,7 +338,23 @@ export function ungroupVisioShape(
 			fail('UNSUPPORTED_GROUP_EDIT', 'Ungrouped pins exceed coordinate limits.');
 		return plan;
 	});
+	// Where the ends of a line are on the page, read before it leaves the group's frame.
+	const pageEnds = new Map(
+		turned
+			? members.flatMap((member) => {
+					if (!groupConnector(member)) return [];
+					const local = effectiveCells(member);
+					const at = (end: string) =>
+						pagePoint(parent.matrix, {
+							x: numeric(local.get(`${end}X`)),
+							y: numeric(local.get(`${end}Y`)),
+						});
+					return [[member, { begin: at('Begin'), end: at('End') }] as const];
+				})
+			: [],
+	);
 	check();
+	const turns: InstanceTurn[] = [];
 	for (const node of scaling) node.removeAttribute('F');
 	const container = group.parentNode!;
 	for (const plan of plans) {
@@ -348,6 +367,15 @@ export function ungroupVisioShape(
 		if (instance) {
 			placeInstance(instance, plan.pinX, plan.pinY, check);
 			container.insertBefore(plan.member, group);
+			if (turned)
+				turns.push({
+					shapeId: attribute(plan.member, 'ID')!,
+					angle: plan.angle,
+					flips: [
+						...((plan.flipX !== 0) !== plan.box.flipX ? (['horizontal'] as const) : []),
+						...((plan.flipY !== 0) !== plan.box.flipY ? (['vertical'] as const) : []),
+					],
+				});
 			continue;
 		}
 		setCell(plan.member, 'PinX', plan.pinX);
@@ -366,7 +394,10 @@ export function ungroupVisioShape(
 	if (turned)
 		for (const { member } of plans) {
 			const line = groupConnector(member);
-			if (line) rerouteConnector(new Map([[edit.pageId, root]]), edit.pageId, line, check);
+			if (line)
+				rerouteConnector(new Map([[edit.pageId, root]]), edit.pageId, line, check, {
+					free: pageEnds.get(member)!,
+				});
 		}
-	return [...memberIds];
+	return turns;
 }

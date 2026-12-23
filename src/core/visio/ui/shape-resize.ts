@@ -2,6 +2,7 @@ import type { VisioPage, VisioShape, VisioMatrix } from '../model';
 import type { VisioEdit } from '../edit-commands';
 import { visioAnchoredResizeGeometry, type VisioResizeAnchor } from '../resize-anchor';
 import { visioMovementShape, visioPageDragDelta, type VisioPagePoint } from './shape-move';
+import { connectorsFromShape } from './page-shape-index';
 import { visioPageEditToDrawing } from './page-edit';
 
 /** Layer membership never blocks a resize in core except a locked layer; an unknown layer counts as locked. */
@@ -26,9 +27,13 @@ function resizableLocalGroup(page: VisioPage, shape: VisioShape): boolean {
 		if (ids.has(group.id)) return false;
 		ids.add(group.id);
 		for (const member of group.children) {
-			// visioMovementShape already proved both ends follow siblings. The core routes
-			// the connector after resizing those shapes, so it needs no rectangle frame.
-			if (member.kind === 'connector') continue;
+			// visioMovementShape already proved its glued ends follow siblings. The core routes
+			// the connector after resizing those shapes, so it needs no rectangle frame. It does
+			// not scale a free end.
+			if (member.kind === 'connector') {
+				if (connectorsFromShape(page, member.id).length !== 2) return false;
+				continue;
+			}
 			if (
 				ids.has(member.id) ||
 				!unlockedLayers(page, member) ||
