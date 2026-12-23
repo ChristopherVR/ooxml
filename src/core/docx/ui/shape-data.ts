@@ -1,16 +1,19 @@
-// What a drawing's shape and text box hold, as an attribute that a co-author's editor can write
-// anything into has it. The code that draws them takes them as the parser reads them, so whatever is
+// What a drawing's shape, text box and picture hold, as an attribute that a co-author's editor can
+// write anything into has it. The code that draws them takes them as the parser reads them, so whatever is
 // something else is left out here: a colour without a value, a number that is none, text that is
 // stretched line by line, a group in a group without end. All that the parser reads passes, and is
 // the same object afterwards.
+import { ARTISTIC_PRIMARY_ATTRIBUTE } from '../../drawingml/picture-artistic';
 import { each, isObject, oneOf, text, when, type Reader } from '../data-readers';
 import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES, type GroupShapeChild } from '../shape-model';
+import type { InlineImage } from '../inline-model';
 import { parseXml } from '../xml';
+import { SCENE_NUMBERS, SHAPE_NUMBERS } from './run-properties-data';
 
 /** Lists and objects in one another: more than a file's groups make, and few enough for the stack. */
 const MAX_DEPTH = 250;
-/** The adjustments of a shape: far more than any preset has. */
-const MAX_ADJUSTMENTS = 1000;
+/** Adjustments of a shape, and colour effects and strokes of a picture: far more than a file has. */
+const MAX_ENTRIES = 1000;
 
 const string = text(Infinity);
 /**
@@ -65,6 +68,12 @@ const items =
 			: kept;
 	};
 
+/** The same for a list that is no longer than any is. */
+const few = (read: Reader): Reader => {
+	const list = items(read);
+	return (value) => (Array.isArray(value) && value.length <= MAX_ENTRIES ? list(value) : undefined);
+};
+
 const color = part(
 	{
 		value: string,
@@ -74,12 +83,19 @@ const color = part(
 	['value', 'transforms'],
 );
 const stops = items(part({ position: number, color }, ['position', 'color']));
-const FILL = { color, stops, angle: number, fillToRect: all(number, 'l', 't', 'r', 'b') };
-/** A fill, which is nothing without its colour or its stops. */
-const fill: Reader = (value) => {
-	const kind = (value as { kind?: unknown } | null | undefined)?.kind;
-	return part(FILL, [kind === 'solid' ? 'color' : kind === 'gradient' ? 'stops' : 'kind'])(value);
-};
+const insets = all(number, 'l', 't', 'r', 'b');
+/** An object that is nothing without its kind, and without the field that `needs` names for it. */
+const ofKind =
+	(fields: Readonly<Record<string, Reader>>, needs: ReadonlyMap<unknown, string>): Reader =>
+	(value) =>
+		part(fields, ['kind', needs.get(isObject(value) && value.kind) ?? 'kind'])(value);
+const fill = ofKind(
+	{ kind: string, color, stops, angle: number, fillToRect: insets },
+	new Map([
+		['solid', 'color'],
+		['gradient', 'stops'],
+	]),
+);
 const line = part({
 	widthEmu: number,
 	fill,
@@ -92,9 +108,7 @@ const effect = part({
 	...numbers('blurRadiusEmu', 'distanceEmu', 'directionAngle', 'radiusEmu', 'scaleX', 'scaleY'),
 	...numbers('skewXAngle', 'skewYAngle', 'startAlpha', 'startPosition', 'endAlpha', 'endPosition'),
 });
-const adjustments = when(
-	(value) => isObject(value) && Object.keys(value).length <= MAX_ADJUSTMENTS,
-);
+const adjustments = when((value) => isObject(value) && Object.keys(value).length <= MAX_ENTRIES);
 
 /** The numbers each command of a path is drawn with. */
 const COMMANDS = new Map<unknown, readonly string[]>([
@@ -118,15 +132,76 @@ const textPathLines = when(
 		value.join('\n').length <= MAX_TEXT_PATH_CHARS,
 );
 
-const picture = part({
-	...each(['partName', 'altText'], string),
+const effects = part({ effects: items(effect) }, ['effects']);
+/** What a picture's own pixels are changed by, in the order it is done. */
+const pictureEffects = few(
+	ofKind(
+		{
+			...each(['kind', 'name'], string),
+			sourceXml: markup,
+			...numbers('brightness', 'contrast', 'amount', 'radius'),
+			unhandled: items(string),
+			values: part(numbers('threshold', 'amount', 'hue', 'saturation', 'luminance', 'radiusEmu')),
+			colors: items(color),
+		},
+		new Map([['alphaModFix', 'amount']]),
+	),
+);
+
+const strokes = few(all(number, 'x1', 'y1', 'x2', 'y2'));
+/** The image a picture's own was made from, and what was drawn into it. */
+const layer = part(
+	{
+		...each(['partName', 'contentType'], string),
+		removal: part(
+			{
+				...numbers('left', 'top', 'right', 'bottom'),
+				...each(['foregroundMarks', 'backgroundMarks'], strokes),
+			},
+			['left', 'top', 'right', 'bottom'],
+		),
+		...numbers('sharpen', 'temperature', 'saturation'),
+		artistic: part({ name: oneOf(...Object.keys(ARTISTIC_PRIMARY_ATTRIBUTE)), radius: number }, [
+			'name',
+		]),
+	},
+	['partName', 'contentType'],
+);
+
+/** How a picture is drawn, on its own or in a group. */
+const PICTURE = {
 	transform: part(numbers('rotation')),
 	pictureFill: part({
 		crop: part(numbers('cropLeft', 'cropTop', 'cropRight', 'cropBottom')),
+		effects: pictureEffects,
+		layer,
+		unsupportedPicture: items(string),
+		layout: part({
+			tile: part({
+				...numbers('scaleX', 'scaleY', 'offsetXEmu', 'offsetYEmu'),
+				...each(['alignment', 'flip'], string),
+			}),
+			fillRect: insets,
+			dpi: number,
+		}),
 	}),
 	outline: line,
 	geometry: part({ preset: string, adjustments }, ['preset']),
-});
+	effects,
+	frameFill: fill,
+	picture3d: part({
+		scene: part({
+			...numbers(...SCENE_NUMBERS),
+			...each(['cameraPreset', 'lightRigType', 'lightRigDirection'], string),
+		}),
+		shape: part({
+			...numbers(...SHAPE_NUMBERS),
+			...each(['presetMaterial', 'bevelTopType', 'bevelBottomType'], string),
+		}),
+	}),
+	inlineEffectExtentPx: all(number, 'left', 'top', 'right', 'bottom'),
+} satisfies { readonly [Name in keyof InlineImage]?: Reader };
+const picture = part({ ...each(['partName', 'altText'], string), ...PICTURE });
 /** What a chart is named by; painting it takes anything else (`docxChartPaint`). */
 const chart = part({ title: string, layoutId: string });
 
@@ -153,8 +228,11 @@ const isShallow = (value: unknown, left = MAX_DEPTH): boolean =>
 
 const FRAME = ['xPx', 'yPx', 'widthPx', 'heightPx'];
 
-/** The readers of a drawing's `shape` and `textBoxContent`; `block` reads a block of its text. */
-export function drawingFields(block: Reader): Readonly<Record<'shape' | 'textBoxContent', Reader>> {
+/** The fields of a drawing that are read here. */
+export type DrawingField = keyof typeof PICTURE | 'shape' | 'textBoxContent';
+
+/** The readers of a drawing's fields; `block` reads a block of its text. */
+export function drawingFields(block: Reader): Readonly<Record<DrawingField, Reader>> {
 	const textBoxContent = part(
 		{
 			blocks: items(block),
@@ -194,7 +272,7 @@ export function drawingFields(block: Reader): Readonly<Record<'shape' | 'textBox
 			fill,
 			line,
 			...each(['fillRef', 'lineRef', 'effectRef'], part({ color })),
-			effects: part({ effects: items(effect) }, ['effects']),
+			effects,
 			fontColor: color,
 			text: items(string),
 			textColor: string,
@@ -202,9 +280,11 @@ export function drawingFields(block: Reader): Readonly<Record<'shape' | 'textBox
 		},
 		['preset'],
 	);
-	const bounded =
-		(read: Reader): Reader =>
-		(value) =>
-			isShallow(value) ? read(value) : undefined;
-	return { shape: bounded(shape), textBoxContent: bounded(textBoxContent) };
+	const bounded = Object.entries({ ...PICTURE, shape, textBoxContent }).map(
+		([name, read]): [string, Reader] => [
+			name,
+			(value) => (isShallow(value) ? read(value) : undefined),
+		],
+	);
+	return Object.fromEntries(bounded) as Record<DrawingField, Reader>;
 }

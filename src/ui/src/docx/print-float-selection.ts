@@ -1,3 +1,4 @@
+import { drawingField } from 'ooxml-core/docx/ui';
 import { NodeSelection, Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -50,14 +51,7 @@ export interface PrintFloats {
 }
 
 function drawingRotation(node: Located['node']): number {
-	const shape = shapeSpecOf(node);
-	if (shape) return shape.rotation ?? 0;
-	try {
-		const rotation: unknown = JSON.parse(String(node.attrs.transform))?.rotation;
-		return typeof rotation === 'number' && Number.isFinite(rotation) ? rotation : 0;
-	} catch {
-		return 0;
-	}
+	return (shapeSpecOf(node) ?? drawingField(node.attrs, 'transform'))?.rotation ?? 0;
 }
 
 /**

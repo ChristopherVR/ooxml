@@ -189,11 +189,11 @@ what you save or print, and the editor says so once in a session with a
 `document-warning` event. The value itself stays in the shared document. Mail merge,
 themes, styles and document properties are not checked this way yet.
 
-The shape and the text box of a drawing are also checked before the page draws them. A
-drawing is drawn without a fill, line, effect, path or group member that cannot be read, and
-legacy WordArt without a text that is longer than a file can hold. A drawing whose shape is no
-shape is not drawn or saved. The border, effects and crop of a picture outside a group, and the
-data of a chart, are not checked field by field yet.
+The shape, the text box and the look of a drawing are also checked before the page draws them.
+A drawing is drawn without a fill, line, effect, path or group member that cannot be read, a
+picture without a border, effect, crop, outline or turn that cannot be read, and legacy WordArt
+without a text that is longer than a file can hold. A drawing whose shape is no shape is not
+drawn or saved. The data of a chart, SmartArt and ink are not checked field by field yet.
 
 Editors of an earlier version can stay in the room, but they know these lists only
 whole. What such an editor changes in one replaces the whole list as it last saw it: a

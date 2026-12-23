@@ -2,7 +2,13 @@
 // SVG drawing that crops or recolours it when its fill needs one. The editing surface's node view
 // and the read-only story previews both paint pictures here, from the same media cache.
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { PICTURE_FRAME_ID, pictureFrameSvg, type ThemeCatalog } from 'ooxml-core/docx';
+import {
+	PICTURE_FRAME_ID,
+	pictureFrameSvg,
+	type InlineImage,
+	type ThemeCatalog,
+} from 'ooxml-core/docx';
+import { drawingField } from 'ooxml-core/docx/ui';
 import { pictureNeedsSvg, pictureSvg } from '../picture-view';
 import { pictureFrameElement } from './picture-frame';
 
@@ -26,27 +32,24 @@ export type PictureRepaint = (preview?: PreviewedPicture) => void;
 /** By the element of a picture's view. */
 export const pictureRepainters = new WeakMap<Node, PictureRepaint>();
 
-/** An attribute's JSON; a co-author's editor can put any text there. */
-export const json = (value: unknown) => {
-	try {
-		return typeof value === 'string' ? (JSON.parse(value) ?? undefined) : undefined;
-	} catch {
-		return undefined;
-	}
-};
-
 /** The node's frame markup: its border, outline shape and effects, or undefined for none. */
-function frameMarkup(node: ProseMirrorNode, theme: ThemeCatalog | undefined): string | undefined {
-	if (!node.attrs.effects && !node.attrs.outline && !node.attrs.geometry && !node.attrs.picture3d)
-		return undefined;
+function frameMarkup(
+	{ attrs }: ProseMirrorNode,
+	picture3d: InlineImage['picture3d'],
+	theme: ThemeCatalog | undefined,
+): string | undefined {
+	const effects = drawingField(attrs, 'effects');
+	const outline = drawingField(attrs, 'outline');
+	const geometry = drawingField(attrs, 'geometry');
+	if (!effects && !outline && !geometry && !picture3d) return undefined;
 	return pictureFrameSvg(
 		{
-			...(node.attrs.effects ? { effects: json(node.attrs.effects) } : {}),
-			...(node.attrs.outline ? { outline: json(node.attrs.outline) } : {}),
-			...(node.attrs.geometry ? { geometry: json(node.attrs.geometry) } : {}),
-			...(node.attrs.picture3d ? { picture3d: json(node.attrs.picture3d) } : {}),
-			widthPx: Number(node.attrs.widthPx),
-			heightPx: Number(node.attrs.heightPx),
+			...(effects && { effects }),
+			...(outline && { outline }),
+			...(geometry && { geometry }),
+			...(picture3d && { picture3d }),
+			widthPx: Number(attrs.widthPx),
+			heightPx: Number(attrs.heightPx),
 		},
 		theme,
 		PICTURE_FRAME_ID,
@@ -75,8 +78,9 @@ export function paintPicture(
 		urlFor(String(node.attrs.partName), String(node.attrs.contentType));
 	if (src) content.setAttribute('src', src);
 	content.classList.toggle('dve-image-missing', !src);
-	const fill = json(node.attrs.pictureFill);
-	const markup = src ? frameMarkup(node, theme) : undefined;
+	const fill = drawingField(node.attrs, 'pictureFill');
+	const picture3d = drawingField(node.attrs, 'picture3d');
+	const markup = src ? frameMarkup(node, picture3d, theme) : undefined;
 	const framed =
 		src && markup
 			? pictureFrameElement(
@@ -87,7 +91,7 @@ export function paintPicture(
 					src,
 					width,
 					height,
-					json(node.attrs.picture3d),
+					picture3d,
 				)
 			: undefined;
 	if (framed) {
@@ -96,7 +100,7 @@ export function paintPicture(
 		content.style.display = 'none';
 		return framed;
 	}
-	if (!src || !pictureNeedsSvg(fill)) {
+	if (!src || !fill || !pictureNeedsSvg(fill)) {
 		if (painted) {
 			painted.remove();
 			content.style.removeProperty('display');

@@ -19,7 +19,7 @@ import {
 	type PicturePlacement,
 	type TextBoxContent,
 } from 'ooxml-core/docx';
-import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { drawingField, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type Transaction } from 'prosemirror-state';
@@ -225,8 +225,7 @@ function rotate(
 		return;
 	}
 	const shape = shapeSpecOf(node);
-	const transform: DrawingTransform =
-		shape ?? (node.attrs.transform ? JSON.parse(node.attrs.transform) : {});
+	const transform: DrawingTransform = shape ?? drawingField(node.attrs, 'transform') ?? {};
 	const next = rotateDrawing(transform, value);
 	commit(
 		view,
@@ -294,7 +293,7 @@ export function runArrange(
 			const member = selectedGroupMember(view.state);
 			const transform: DrawingTransform = member
 				? groupMemberTransform(member.member)
-				: (shape ?? (node.attrs.transform ? JSON.parse(node.attrs.transform) : {}));
+				: (shape ?? drawingField(node.attrs, 'transform') ?? {});
 			arrangementDialog(core, view, pos, 'rotate', String(transform.rotation ?? 0), (text) =>
 				rotate(view, pos, node, Number(text)),
 			);

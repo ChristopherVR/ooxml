@@ -39,7 +39,7 @@ export * from './field-results';
 export { emptySimpleFieldResult } from './simple-field-input';
 export * from './header-footer-history';
 export { sectionLayoutOf } from './section-part-data';
-export { shapeOf, textBoxOf } from './drawing-attributes';
+export { drawingField, shapeOf, textBoxOf } from './drawing-attributes';
 export { checkedBlocks, leftOut } from './story-data';
 export * from './hard-break-command';
 export * from './link-commands';

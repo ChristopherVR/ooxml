@@ -71,14 +71,14 @@ const info = object({ type: when(isStInfoTextType), value: name }, ['type', 'val
 const control: Reader = (value) => controlFromValue(value, 'inline');
 const token = matching(/^[A-Za-z0-9]{1,64}$/);
 
-const SCENE_NUMBERS = [
+export const SCENE_NUMBERS = [
 	...['cameraFieldOfView', 'cameraZoom', 'cameraRotX', 'cameraRotY', 'cameraRotZ'],
 	...['lightRigRotX', 'lightRigRotY', 'lightRigRotZ'],
 	...['backdropAnchorX', 'backdropAnchorY', 'backdropAnchorZ'],
 	...['backdropNormalX', 'backdropNormalY', 'backdropNormalZ'],
 	...['backdropUpX', 'backdropUpY', 'backdropUpZ'],
 ];
-const SHAPE_NUMBERS = [
+export const SHAPE_NUMBERS = [
 	...['extrusionHeight', 'z', 'contourWidth', 'bevelTopWidth', 'bevelTopHeight'],
 	...['bevelBottomWidth', 'bevelBottomHeight'],
 ];

@@ -1,13 +1,20 @@
-// The attributes of a drawing's node, for the views that draw it: a co-author's editor can write
-// anything into them, and the document of the editor keeps what it was sent.
-import type { TextBoxContent } from '../inline-model';
-import type { ShapeSpec } from '../shape-model';
+// The attributes of a drawing's node, for the views that draw it and the commands that change it: a
+// co-author's editor can write anything into them, and the document of the editor keeps what it was
+// sent.
+import type { InlineImage } from '../inline-model';
 import { parseJson } from './note-data';
+import type { DrawingField } from './shape-data';
 import { DRAWING } from './story-data';
 
+/** What the attribute `name` of a drawing's node holds, without what cannot be drawn. */
+export const drawingField = <Name extends DrawingField>(
+	attrs: Readonly<Record<string, unknown>>,
+	name: Name,
+) => DRAWING[name](parseJson(attrs[name])) as InlineImage[Name];
+
 /** The shape that the attribute `shape` holds, without what cannot be drawn. */
-export const shapeOf = (json: unknown) => DRAWING.shape(parseJson(json)) as ShapeSpec | undefined;
+export const shapeOf = (shape: unknown) => drawingField({ shape }, 'shape');
 
 /** The text box that the attribute `textBoxContent` holds, without what cannot be drawn. */
-export const textBoxOf = (json: unknown) =>
-	DRAWING.textBoxContent(parseJson(json)) as TextBoxContent | undefined;
+export const textBoxOf = (textBoxContent: unknown) =>
+	drawingField({ textBoxContent }, 'textBoxContent');

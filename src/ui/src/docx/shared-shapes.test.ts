@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-// The drawings of a shared document whose shape or text box holds what no editor writes: the page
+// The drawings of a shared document whose shape, text box or picture holds what no editor writes: the page
 // that is edited draws the attributes themselves, and every other view and the file the model.
 import { createDocument, type Paragraph } from 'ooxml-core/docx';
 import { shapePaint } from 'ooxml-core/docx/layout';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkSharedBodies, docToModel } from './model-adapter';
+import { pictureOf } from './picture-format-commands';
+import { paintPicture } from './picture-paint';
 import { shapeSpecOf } from './print-float-locate';
 import { schema } from './schema';
 import { selectedShape } from './shape-commands';
@@ -88,5 +90,46 @@ describe("a co-author's drawing", () => {
 		expect(selectedTextBox(state)).toBeNull();
 		const attrs = textBoxDrawingAttrs(['new'], true, node.attrs);
 		expect(attrs.textBoxContent).toContain('"new"');
+	});
+});
+
+describe("a co-author's picture", () => {
+	const picture = (more: Record<string, unknown>) =>
+		schema.node('image', {
+			partName: 'word/media/image1.png',
+			contentType: 'image/png',
+			widthPx: 100,
+			heightPx: 50,
+			...Object.fromEntries(
+				Object.entries(more).map(([name, value]) => [name, JSON.stringify(value)]),
+			),
+		});
+	const shown = (node: Drawing): string => {
+		const holder = document.createElement('span');
+		const content = holder.appendChild(document.createElement('img'));
+		paintPicture(content, node, () => 'blob:picture');
+		return holder.innerHTML;
+	};
+
+	it.each<[string, Record<string, unknown>]>([
+		['effects that are no list', { effects: {} }],
+		['a border without a colour', { outline: { fill: { kind: 'solid' }, dash: odd } }],
+		['a shape without a name', { geometry: { preset: odd } }],
+		['a crop that is none', { pictureFill: { crop: { cropLeft: odd }, layout: { tile: 5 } } }],
+		['colour effects that are none', { pictureFill: { effects: [null, { kind: 'alphaModFix' }] } }],
+		['a turn that is no number', { transform: { rotation: odd } }],
+		['a camera that is none', { picture3d: 5 }],
+	])('is drawn without %s, on the page and from the model', (_name, wrong) => {
+		const node = picture(wrong);
+		expect(shown(node)).toContain('blob:picture');
+		expect(shown(node)).not.toMatch(/NaN|undefined|\[object/);
+		expect(modelled(node)?.partName).toBe('word/media/image1.png');
+	});
+
+	it('is changed by a command without what is wrong in it', () => {
+		const crop = { cropLeft: 0.25 };
+		const node = picture({ effects: {}, pictureFill: { kind: 'picture', crop, effects: [null] } });
+		expect(pictureOf(node)).toMatchObject({ pictureFill: { kind: 'picture', crop, effects: [] } });
+		expect(pictureOf(node)).not.toHaveProperty('effects');
 	});
 });

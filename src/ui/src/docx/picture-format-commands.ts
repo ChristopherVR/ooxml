@@ -19,7 +19,12 @@ import {
 	type PicturePlacement,
 } from 'ooxml-core/docx';
 import type { CropInsets } from 'ooxml-core/geometry';
-import { trackChangesPluginKey, violatesControlLock, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import {
+	drawingField,
+	trackChangesPluginKey,
+	violatesControlLock,
+	wordYjsPluginKey,
+} from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import { patchPictureEffects, type PictureEffectPatch } from 'ooxml-core/drawingml';
 
@@ -62,14 +67,12 @@ export function selectedPicturePos(state: EditorState): number | undefined {
 /** The model fields of a picture node that cropping, its shape and wrapping read and write. */
 export function pictureOf(node: ProseMirrorNode): InlineImage {
 	const placement = parse<PicturePlacement>(node.attrs.placement);
-	const geometry = parse<NonNullable<InlineImage['geometry']>>(node.attrs.geometry);
-	const outline = parse<NonNullable<InlineImage['outline']>>(node.attrs.outline);
-	const frameFill = parse<NonNullable<InlineImage['frameFill']>>(node.attrs.frameFill);
-	const effects = parse<NonNullable<InlineImage['effects']>>(node.attrs.effects);
-	const picture3d = parse<NonNullable<InlineImage['picture3d']>>(node.attrs.picture3d);
-	const inlineEffectExtentPx = parse<NonNullable<InlineImage['inlineEffectExtentPx']>>(
-		node.attrs.inlineEffectExtentPx,
-	);
+	const geometry = drawingField(node.attrs, 'geometry');
+	const outline = drawingField(node.attrs, 'outline');
+	const frameFill = drawingField(node.attrs, 'frameFill');
+	const effects = drawingField(node.attrs, 'effects');
+	const picture3d = drawingField(node.attrs, 'picture3d');
+	const inlineEffectExtentPx = drawingField(node.attrs, 'inlineEffectExtentPx');
 	return {
 		relId: String(node.attrs.relId),
 		partName: String(node.attrs.partName),
@@ -79,7 +82,7 @@ export function pictureOf(node: ProseMirrorNode): InlineImage {
 		widthPx: Number(node.attrs.widthPx),
 		heightPx: Number(node.attrs.heightPx),
 		// A picture inserted in this session has no source fill yet; it is a plain picture fill.
-		pictureFill: parse<NonNullable<InlineImage['pictureFill']>>(node.attrs.pictureFill) ?? {
+		pictureFill: drawingField(node.attrs, 'pictureFill') ?? {
 			kind: 'picture',
 		},
 		...(node.attrs.anchored ? { anchored: true } : {}),

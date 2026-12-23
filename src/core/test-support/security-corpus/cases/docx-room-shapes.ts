@@ -1,5 +1,6 @@
 import { shapePaint } from '../../../docx/layout/shape-paint';
-import { shapeOf, textBoxOf } from '../../../docx/ui/drawing-attributes';
+import { pictureFrameSvg } from '../../../docx/picture-frame-svg';
+import { drawingField, shapeOf, textBoxOf } from '../../../docx/ui/drawing-attributes';
 import { checkedBlocks } from '../../../docx/ui/story-data';
 import type { Block, Paragraph } from '../../../docx/model';
 import type { SecurityCase } from '../case';
@@ -45,7 +46,46 @@ const malformed: readonly string[] = [
 	shape(`"groupChildren":[{${FRAME},"picture":{"partName":${ODD},"outline":{"fill":null}}}]`),
 ];
 
-// A room lets a co-author put any value into the shape of a drawing, which every view then draws.
+/** What a view draws of the attributes of a picture's node; its border shows that the rest is kept. */
+function drawPicture(attrs: Readonly<Record<string, string>>): string {
+	try {
+		const all = { outline: `{"fill":{"kind":"solid","color":${RED}}}`, ...attrs };
+		const [effects, outline, geometry] = [
+			drawingField(all, 'effects'),
+			drawingField(all, 'outline'),
+			drawingField(all, 'geometry'),
+		];
+		const svg = pictureFrameSvg(
+			{
+				widthPx: 300,
+				heightPx: 200,
+				...(effects && { effects }),
+				...(outline && { outline }),
+				...(geometry && { geometry }),
+			},
+			undefined,
+			'picture',
+		);
+		if (!svg) return 'nothing';
+		return /NaN|Infinity|\[object/.test(svg) ? 'bad' : 'drawn';
+	} catch {
+		return 'throws';
+	}
+}
+const malformedPictures: readonly Readonly<Record<string, string>>[] = [
+	{ effects: '{}' },
+	{ effects: '"x"' },
+	{ effects: `{"effects":[null,{"kind":"glow","color":${RED},"radiusEmu":${ODD}}]}` },
+	{ effects: '{"effects":[{"kind":"outerShadow","color":{"kind":"srgb","value":"FF0000"}}]}' },
+	{ geometry: `{"preset":${ODD}}` },
+	{ geometry: `{"preset":"roundRect","adjustments":{"adj":${ODD}}}` },
+	{ outline: `{"fill":{"kind":"solid","color":${RED}},"widthEmu":${ODD},"dash":${ODD}}` },
+];
+const pictureFill = (effects: string) =>
+	drawingField({ pictureFill: `{"kind":"picture","effects":${effects}}` }, 'pictureFill');
+
+// A room lets a co-author put any value into the shape or the picture of a drawing, which every
+// view then draws.
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'a malformed shape of a shared document is drawn without what is wrong in it',
@@ -92,5 +132,29 @@ export const cases: readonly SecurityCase[] = [
 			return draw(`${open.repeat(20)}{"preset":"rect"}${'}]}'.repeat(20)}`);
 		},
 		expected: 'drawn',
+	},
+	{
+		name: 'a malformed picture of a shared document is drawn without what is wrong in it',
+		limits: { ms: 5_000, heapMb: 128 },
+		run: () => [
+			...new Set(malformedPictures.map(drawPicture)),
+			drawPicture({ outline: '{"fill":{"kind":"solid"}}' }),
+		],
+		expected: ['drawn', 'nothing'],
+	},
+	{
+		// Each effect is a filter of its own in the page.
+		name: 'a picture of a shared document has no more colour effects than a file could have',
+		limits: { ms: 5_000, heapMb: 256 },
+		run: () => pictureFill(`[${'{"kind":"grayscale"},'.repeat(500_000)}{"kind":"grayscale"}]`),
+		expected: { kind: 'picture' },
+	},
+	{
+		// The effects are written as text again to find a picture that was drawn before.
+		name: 'the effects of a picture of a shared document end before the stack does',
+		limits: { ms: 5_000, heapMb: 256 },
+		run: () =>
+			pictureFill(`${'[{"kind":"x","in":'.repeat(100_000)}0${'}]'.repeat(100_000)}`) ?? null,
+		expected: null,
 	},
 ];
