@@ -420,6 +420,56 @@ describe('remote values in fields of numbers', () => {
 	});
 });
 
+describe('numbers from a peer', () => {
+	it('leaves out what no file could state and warns, whatever else the element holds', () => {
+		const text = {
+			...ole({}),
+			type: 'text',
+			width: 1e30,
+			rotation: 1e12,
+			shapeStyle: { strokeWidth: 1e300, fillColor: '#112233' },
+			textStyle: { fontSize: 1e9, color: '#445566' },
+			textSegments: [
+				{
+					text: 'a. ',
+					style: {},
+					bulletInfo: { autoNumType: 'alphaLcPeriod', autoNumStartAt: 2e9, paragraphIndex: 0 },
+				},
+			],
+		};
+		const { slides } = receive([slideWith(text)]);
+		const element = slides[0]?.elements[0] as Record<string, unknown> | undefined;
+		expect(element?.width).toBe(0);
+		expect(element).not.toHaveProperty('rotation');
+		expect(element?.shapeStyle).toEqual({ fillColor: '#112233' });
+		expect(element?.textStyle).toEqual({ color: '#445566' });
+		expect(element?.textSegments).toEqual([
+			{ text: 'a. ', style: {}, bulletInfo: { autoNumType: 'alphaLcPeriod', paragraphIndex: 0 } },
+		]);
+		expect(rejections(slides[0]).length).toBeGreaterThan(0);
+	});
+
+	it('keeps the values of a chart, whatever their size', () => {
+		const chartData = {
+			chartType: 'bubble',
+			categories: ['A', 'B'],
+			series: [{ name: 'S', values: [1e300, -1e300], bubbleSizes: [1e200, 1] }],
+		};
+		const { slides } = receive([slideWith({ ...ole({}), type: 'chart', chartData })]);
+		expect(slides[0]?.elements[0]).toHaveProperty('chartData', chartData);
+		expect(rejections(slides[0])).toEqual([]);
+	});
+
+	it('leaves the refused number of an element in the room when somebody changes another', () => {
+		const { doc, slides } = receive([slideWith(ole({ shapeStyle: { strokeWidth: 1e300 } }))]);
+		const [slide] = slides as [PptxSlide];
+		const moved = { ...slide, elements: slide.elements.map((el) => ({ ...el, x: 7 })) };
+		reconcileSlidesInYDoc([moved as PptxSlide], asDoc(doc), factories);
+		expect(JSON.stringify(doc.getArray('pptx:slides').toJSON())).toContain('1e+300');
+		expect(readSlidesFromYDoc(asDoc(doc))[0]?.elements[0]?.x).toBe(7);
+	});
+});
+
 describe('remote values from real decks', () => {
 	const fixtures = resolve(__dirname, '../../__tests__/fixtures');
 	const decks = [

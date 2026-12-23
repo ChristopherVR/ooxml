@@ -20,6 +20,7 @@ import {
 	svgLineCap,
 } from '../../index';
 
+import { modelPaint } from '../../render/svg-paint';
 import { createEl, createSvgEl } from '../dom';
 import { getTextBlockStyle } from '../element-styles';
 import type { ElementRenderContext, ElementRenderer } from '../types';
@@ -40,7 +41,7 @@ export const renderConnectorElement: ElementRenderer = (element, zIndex, context
 	const ss = hasShapeProperties(element) ? element.shapeStyle : undefined;
 
 	const strokeWidth = Math.max(0, ss?.strokeWidth ?? 2);
-	const strokeColor = ss?.strokeColor ?? DEFAULT_STROKE_COLOR;
+	const strokeColor = modelPaint(ss?.strokeColor, DEFAULT_STROKE_COLOR);
 	const strokeOpacity = ss?.strokeOpacity ?? 1;
 	// Shared dash builder: honours every `prstDash` preset (dash/lgDash/dashDot/
 	// sysDashDotDot, etc.) plus a `custDash` segment list, instead of the old

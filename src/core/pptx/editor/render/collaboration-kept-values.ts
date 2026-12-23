@@ -17,7 +17,7 @@
 
 import { deepEqual } from '../../../opc/model-equality';
 import { safeIdToken } from '../../../opc/part-name';
-import { withFiniteGeometry } from '../../core/utils/number-fields';
+import { withGeometryInRange } from '../../core/utils/number-ranges';
 import { type EditPlace, isLoggedKey, type RoomEdits } from './collaboration-edits';
 import { mediaTokenId } from './collaboration-media-token';
 import { isPlainValue } from './collaboration-plain-value';
@@ -50,7 +50,7 @@ function shownOf(field: string, room: unknown, elsewhere: ReadonlySet<string>): 
 	if (field === 'children') return sanitizeRemoteElements(withSafeIds(room), [], TOKENS);
 	if (!isPlainValue(room)) return undefined;
 	const record: Fields = { [field]: room };
-	takeFields(record, withFiniteGeometry(record));
+	takeFields(record, withGeometryInRange(record));
 	dropInvalidNested(record, elsewhere, () => undefined, TOKENS);
 	return record[field];
 }

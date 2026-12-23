@@ -6,7 +6,8 @@
  * through it the DOM, a download or a new browser tab), every element id is put in the safe
  * token form the loader builds ids in, and every resource URL and MIME type is checked
  * against the rule of its field, inside tables, fills and text too
- * (`collaboration-remote-nested.ts`). A box is drawn from finite numbers only. A value that
+ * (`collaboration-remote-nested.ts`). A box is drawn from finite numbers only, and no number is
+ * larger than a file can state it (`number-ranges.ts`). A value that
  * fails is left out and reported as a `COLLABORATION_REMOTE_VALUE_REJECTED` warning on its
  * slide, which the bindings show.
  *
@@ -19,7 +20,7 @@ import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-cor
 import { mayBeCarried } from '../../core/carried/format';
 import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
 import { isCustomerDataType, isOwnPartPlace } from '../../core/utils/own-part';
-import { withFiniteGeometry } from '../../core/utils/number-fields';
+import { withGeometryInRange } from '../../core/utils/number-ranges';
 import { hasOnlyXmlNames } from '../../core/utils/raw-markup-names';
 import { REMOTE_VALUE_REJECTED } from '../../core/utils/remote-value-code';
 import { shareModel } from '../../core/utils/shared-model';
@@ -181,7 +182,7 @@ export function sanitizeRemoteElement(
 		rejected.push({ elementId, field: 'carriedParts' });
 	}
 	dropInvalidResources(element, ELEMENT_RESOURCES, rejected, elementId, media);
-	takeFields(element, withFiniteGeometry(element, refuse));
+	takeFields(element, withGeometryInRange(element, refuse));
 	dropInvalidNested(element, ELEMENT_OWN, refuse, media);
 	for (const field of CONTENT_TYPE_FIELDS) {
 		if (element[field] !== undefined && !isWellFormedContentType(element[field])) {

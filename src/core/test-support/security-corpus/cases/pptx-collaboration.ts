@@ -9,7 +9,9 @@ import type {
 	PptxSlide,
 	PptxSmartArtData,
 	TextPptxElement,
+	TextSegment,
 } from '../../../pptx/core/types';
+import { formatAutoNumberMarker } from '../../../pptx/core/utils/auto-number-format';
 import {
 	listPictureLayouts,
 	pictureLayoutSmartArt,
@@ -681,5 +683,36 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { presentation: true, master: true, typed: false, other: false, named: true },
+	},
+	{
+		name: 'a number from a peer that no file could state never decides how much is drawn',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const bulletInfo = {
+				autoNumType: 'hebrew2Minus',
+				autoNumStartAt: 1e300,
+				paragraphIndex: 0,
+			};
+			const [element] = received([
+				{
+					...box,
+					id: 'list',
+					type: 'text',
+					width: 1e300,
+					shapeStyle: { strokeWidth: 1e300 },
+					textSegments: [{ text: 'a', style: {}, bulletInfo }],
+				},
+			]);
+			const segment = (element?.textSegments as TextSegment[] | undefined)?.[0];
+			return {
+				width: element?.width,
+				strokeWidth:
+					(element?.shapeStyle as { strokeWidth?: number } | undefined)?.strokeWidth ?? null,
+				startAt: segment?.bulletInfo?.autoNumStartAt ?? null,
+				// The label holds without the room's check too: a file states the same number.
+				longest: formatAutoNumberMarker(bulletInfo.autoNumType, bulletInfo.autoNumStartAt).length,
+			};
+		},
+		expected: { width: 0, strokeWidth: null, startAt: null, longest: 5_001 },
 	},
 ];

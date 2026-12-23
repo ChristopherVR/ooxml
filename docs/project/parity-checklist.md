@@ -1758,9 +1758,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changes nothing on such a shape, since only a file can be embedded; what PowerPoint itself
       keeps on this command and the preset gradients are not compared with PowerPoint.
 
-- [ ] **P2** The colours of a model that a host passes in go into SVG attributes (connectors, charts)
-      as they are, without the check that CSS paints have (`src/ui/src/pptx/dom/dom.ts`); those of a
-      shared room are checked.
 - [ ] **P2** Stretched slide background pictures honour positive source `a:srcRect` insets or
       separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
       embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,
@@ -2088,10 +2085,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       type checks that content of a shared room gets (any page can write the clipboard), the newer
       copy winning over what the viewer copied earlier, and an entry in `PRIVACY.md`.
 
-- [ ] **P2** Values that arrive from a shared PowerPoint room are checked by type, address and depth,
-      but numbers have no range yet (`editor/render/collaboration-remote-values.ts`). Also, the files
-      of an element that was deleted stay in the room as text and keep counting against its file
-      budget.
+- [ ] **P2** In a shared PowerPoint room, the files of an element that was deleted stay in the room
+      as text and keep counting against its file budget (`editor/render/collaboration-sync.ts`).
 
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
       gives the pasted notes that deck's notes master, since a presentation has one

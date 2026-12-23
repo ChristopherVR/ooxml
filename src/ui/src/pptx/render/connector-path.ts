@@ -28,6 +28,7 @@ import { snappedStrokeTransform } from './device-pixel-stroke';
 import { routeOrthogonalConnector, waypointsToPathD } from './connector-router';
 import type { RouterRect } from './connector-router';
 import { svgIdToken } from './svg-id';
+import { modelPaint } from './svg-paint';
 import {
 	connectorKind,
 	getCompoundLineOffsets,
@@ -155,7 +156,7 @@ export function buildConnectorGeometry(
 	const ss = hasShapeProperties(element) ? element.shapeStyle : undefined;
 
 	const strokeWidth = Math.max(0, ss?.strokeWidth ?? 2);
-	const strokeColor = ss?.strokeColor ?? DEFAULT_STROKE_COLOR;
+	const strokeColor = modelPaint(ss?.strokeColor, DEFAULT_STROKE_COLOR);
 	const strokeOpacity = ss?.strokeOpacity ?? 1;
 	const dashArray = buildDashArray(
 		ss?.strokeDash,

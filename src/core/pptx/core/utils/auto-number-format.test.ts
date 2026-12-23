@@ -138,4 +138,13 @@ describe('formatAutoNumberMarker', () => {
 		expect(romanNumeral(2024)).toBe('MMXXIV');
 		expect(alphaLabel(28)).toBe('bb');
 	});
+
+	it('writes no more letters than the latest start of a list takes', () => {
+		expect(alphaLabel(32_767)).toHaveLength(1261);
+		for (const scheme of ['alphaLcPeriod', 'hindiAlphaPeriod', 'hebrew2Minus']) {
+			for (const ordinal of [2_147_483_647, 1e300, Infinity]) {
+				expect(formatAutoNumberMarker(scheme, ordinal).length, scheme).toBeLessThan(5_010);
+			}
+		}
+	});
 });

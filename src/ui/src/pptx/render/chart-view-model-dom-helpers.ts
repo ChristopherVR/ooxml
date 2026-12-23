@@ -9,14 +9,16 @@
 import { resolveChartSvgDef } from './chart-svg-def-types';
 import { chartPartToAttrs } from './chart-interaction';
 import type { ChartPartRef, ChartSvgDef } from './chart-view-model';
+import { svgAttributeText } from './svg-paint';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Set attributes on an SVG element, skipping undefined values. */
 export function setSvgAttrs(el: Element, attrs: Record<string, string | number | undefined>): void {
 	for (const [name, value] of Object.entries(attrs)) {
-		if (value !== undefined) {
-			el.setAttribute(name, String(value));
+		const text = svgAttributeText(name, value);
+		if (text !== undefined) {
+			el.setAttribute(name, text);
 		}
 	}
 }

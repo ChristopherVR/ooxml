@@ -28,6 +28,7 @@ import type { RenderedGradient } from './smartart-drawing-gradient';
 import { drawingShapeFillOpacity, drawingShapeLabelColor } from './smartart-drawing-label-color';
 import type { DrawingViewBox } from './smartart-drawing-viewbox';
 import { styleShadow, styleStroke } from './smartart-layout-helpers';
+import { modelPaint } from './svg-paint';
 import { getPresetShapeVectorGeometry } from './stroke-outline';
 import { svgIdToken } from './svg-id';
 import type { SvgTextLine } from './svg-text-lines';
@@ -67,7 +68,8 @@ export function resolvePalette(data: PptxSmartArtData | undefined): string[] {
 	}
 	const ctFills = data.colorTransform?.fillColors;
 	if (ctFills && ctFills.length > 0) {
-		return ctFills;
+		const checked = ctFills.map((color, i) => modelPaint(color, paletteColour(i, DEFAULT_PALETTE)));
+		return checked.every((color, i) => color === ctFills[i]) ? ctFills : checked;
 	}
 	return PALETTES[data.colorScheme ?? 'colorful1'] ?? DEFAULT_PALETTE;
 }
@@ -232,7 +234,10 @@ export function projectDrawingShapes(
 			? 'none'
 			: gradient
 				? `url(#${gradient.id})`
-				: (shape.fillPatternForegroundColor ?? shape.fillColor ?? paletteColour(i, palette));
+				: modelPaint(
+						shape.fillPatternForegroundColor ?? shape.fillColor,
+						paletteColour(i, palette),
+					);
 		const fillOpacity = gradient ? undefined : drawingShapeFillOpacity(shape);
 		const relX = shape.x - minX;
 		const relY = shape.y - minY;
@@ -241,7 +246,7 @@ export function projectDrawingShapes(
 			getShapeType(shape.shapeType) === 'roundRect' ? Math.min(shape.width, shape.height) * 0.1 : 0;
 		const cx = relX + shape.width / 2;
 		const cy = relY + shape.height / 2;
-		const stroke = shape.strokeColor ?? (sw > 0 ? 'rgba(255,255,255,0.3)' : 'none');
+		const stroke = modelPaint(shape.strokeColor, sw > 0 ? 'rgba(255,255,255,0.3)' : 'none');
 		const transform = drawingShapeTransform(shape, cx, cy);
 		const presetGeometry =
 			kind === 'path'
@@ -308,7 +313,7 @@ export function projectDrawingShapes(
 			textY: textCenterY,
 			textWidth: frame.width,
 			textHeight: frame.height,
-			fontColor: shape.fontColor ?? drawingShapeLabelColor(shape, shapes, i, fill),
+			fontColor: modelPaint(shape.fontColor, drawingShapeLabelColor(shape, shapes, i, fill)),
 			fontSize,
 			fontFamily: shape.fontFamily ? getSubstituteFontFamily(shape.fontFamily) : undefined,
 			fontWeight: shape.fontWeight,

@@ -142,13 +142,24 @@ export const ARABIC_ABJADI_LETTERS: ReadonlyArray<string> = [
 export const HEBREW_LETTERS: ReadonlyArray<string> = Array.from('אבגדהוזחטיכלמנסעפצקרשת');
 
 /**
+ * The most letters in one label. A list starts at 32767 at the latest
+ * (`ST_TextBulletStartAtNum`), which takes 2,048 of the shortest alphabet; a
+ * file or a shared room that states more would ask for millions.
+ */
+const MAX_LETTERS = 5_000;
+
+/** How often the alphabet was walked through before `index`. */
+const passesBefore = (index: number, alphabet: ReadonlyArray<string>): number =>
+	Math.min(Math.floor(index / alphabet.length), MAX_LETTERS - 1);
+
+/**
  * PowerPoint's repeated-letter label: the letter at `(n-1) % len`, written
  * `floor((n-1) / len) + 1` times (`a`..`z`, `aa`..`zz`, `aaa`, ...).
  */
 export function repeatedLabel(n: number, alphabet: ReadonlyArray<string>): string {
 	const index = Math.max(0, Math.floor(n) - 1);
 	const letter = alphabet[index % alphabet.length] ?? '';
-	return letter.repeat(Math.floor(index / alphabet.length) + 1);
+	return letter.repeat(passesBefore(index, alphabet) + 1);
 }
 
 /**
@@ -157,7 +168,7 @@ export function repeatedLabel(n: number, alphabet: ReadonlyArray<string>): strin
  */
 export function hebrewAlphaLabel(n: number): string {
 	const index = Math.max(0, Math.floor(n) - 1);
-	return 'ת'.repeat(Math.floor(index / HEBREW_LETTERS.length)) + HEBREW_LETTERS[index % 22];
+	return 'ת'.repeat(passesBefore(index, HEBREW_LETTERS)) + HEBREW_LETTERS[index % 22];
 }
 
 const CJK_DIGITS = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];

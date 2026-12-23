@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { cssPaint } from './css-paint';
+import { cssPaint, svgPaint } from './css-paint';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -72,5 +72,39 @@ describe('cssPaint', () => {
 		slice.mockRestore();
 		expect(kept).toBeUndefined();
 		expect(names).toBeLessThan(40);
+	});
+});
+
+describe('svgPaint', () => {
+	it('takes colours, theme tokens and paints of the same document', () => {
+		for (const value of [
+			'#ff0000',
+			'none',
+			'currentColor',
+			'rgba(18, 52, 86, 0.5)',
+			'url(#el1-gradient-0)',
+			'var(--office-foreground)',
+			'var(--office-foreground, CanvasText)',
+		]) {
+			expect(svgPaint(value), value).toBe(value);
+		}
+	});
+
+	it('refuses a paint of another document and what is no paint', () => {
+		for (const value of [
+			undefined,
+			3,
+			'',
+			'url(https://example.test/a.svg#b)',
+			'url(//example.test/a.svg#b)',
+			'url(a.svg#b)',
+			'URL(#b)',
+			'url(#a) url(https://example.test/a.svg#b)',
+			'url("data:image/svg+xml,%3Csvg%3E")',
+			'var(--a, url(https://example.test/a.svg#b))',
+			'red;color:blue',
+		]) {
+			expect(svgPaint(value), String(value)).toBeUndefined();
+		}
 	});
 });

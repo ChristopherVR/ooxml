@@ -4244,6 +4244,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       turns about is the one the slides use. Evidence:
       `src/core/pptx/converter/svg-turned-text.test.ts`.
 
+- [x] **P2** The colours of a model that a host passes in reach SVG attributes only as a colour, a
+      theme token or a paint of the same drawing (`svgPaint`), in all five bindings: connectors, ink,
+      charts, SmartArt and the diagonal borders of a table fall back to their default colour, and the
+      shared DOM helpers leave any other paint out (`render/svg-paint.test.ts`,
+      `color/css-paint.test.ts`).
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.
@@ -4469,6 +4475,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       whose file is missing) is saved in place of the picture, alone and in a shared session, and
       undo brings the link back in the next file. Evidence:
       `src/core/pptx/__tests__/integration/background-own-markup.test.ts`.
+
+- [x] **P2** Numbers that arrive from a shared PowerPoint room have ranges
+      (`core/utils/number-ranges.ts`): none is larger than a file can state it, and list starts, font
+      sizes, boxes and turns are held to the schema's own range. A refused number is left out of the
+      slide, reported on it, and stays in the room; the values of a chart are any number. Every
+      sample deck passes unchanged (`editor/render/collaboration-remote-values.test.ts`,
+      `core/utils/number-ranges.test.ts`, security corpus). A list number writes at most 5,000
+      letters, whichever file or room it came from.
 
 ## Visio
 

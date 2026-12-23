@@ -14,6 +14,7 @@
  * this move is meant to end.
  */
 
+import { cssPaint } from '../../color/css-paint';
 import type { DiagramNode } from '../model';
 import type { DiagramStyleIntensity } from '../types';
 import type { RenderedNodeTextStyle } from './smartart-layout-types';
@@ -30,8 +31,7 @@ export function colour(index: number, palette: string[]): string {
  * `node.style.fillColor` override wins, otherwise the cycled palette colour.
  */
 export function nodeFill(node: DiagramNode, index: number, palette: string[]): string {
-	const override = node.style?.fillColor;
-	return override && override.length > 0 ? override : colour(index, palette);
+	return cssPaint(node.style?.fillColor) ?? colour(index, palette);
 }
 
 /**
@@ -39,8 +39,7 @@ export function nodeFill(node: DiagramNode, index: number, palette: string[]): s
  * `node.style.lineColor` override wins, otherwise the style-derived default.
  */
 export function nodeStroke(node: DiagramNode, defaultStroke: string): string {
-	const override = node.style?.lineColor;
-	return override && override.length > 0 ? override : defaultStroke;
+	return cssPaint(node.style?.lineColor) ?? defaultStroke;
 }
 
 /**
@@ -56,8 +55,9 @@ export function nodeTextStyle(node: DiagramNode): RenderedNodeTextStyle {
 		return {};
 	}
 	const out: RenderedNodeTextStyle = {};
-	if (style.fontColor && style.fontColor.length > 0) {
-		out.fontColor = style.fontColor;
+	const fontColor = cssPaint(style.fontColor);
+	if (fontColor) {
+		out.fontColor = fontColor;
 	}
 	if (style.bold) {
 		out.fontWeight = 700;

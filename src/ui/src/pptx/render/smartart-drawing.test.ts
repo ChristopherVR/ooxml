@@ -135,6 +135,14 @@ describe('resolvePalette', () => {
 		expect(resolvePalette(data({ colorTransform: { fillColors: fills } }))).toBe(fills);
 	});
 
+	it('takes the default colour in place of one that is none', () => {
+		const fills = ['#111111', 'url(https://example.test/a.svg#b)'];
+		expect(resolvePalette(data({ colorTransform: { fillColors: fills } }))).toEqual([
+			'#111111',
+			DEFAULT_PALETTE[1],
+		]);
+	});
+
 	it('falls back to the named scheme when colorTransform fills are empty', () => {
 		expect(
 			resolvePalette(data({ colorScheme: 'colorful2', colorTransform: { fillColors: [] } })),

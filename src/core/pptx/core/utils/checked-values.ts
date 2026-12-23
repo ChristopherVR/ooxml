@@ -1,6 +1,6 @@
 /**
  * checked-values.ts: one walk over the values of a model that others can write (a shared document,
- * a model a host saved), which leaves out each text that is not allowed in its field.
+ * a model a host saved), which leaves out each text and number that is not allowed in its field.
  */
 import { isPictureMap, PICTURE_MAP_ENTRY } from './resource-fields';
 
@@ -25,6 +25,8 @@ export interface ValueCheck {
 	 * value of a map or list of pictures is asked for as `pictureUrl`, whatever its key.
 	 */
 	readonly text: (field: string, text: string) => string | undefined;
+	/** Whether a number may stand in `field`, or in the list of that name. Default: every one may. */
+	readonly number?: (field: string, value: number) => boolean;
 	/** Told the name of each field that was left out. */
 	readonly refuse?: (field: string) => void;
 	/** The fields of the outermost record that are checked elsewhere. */
@@ -51,7 +53,8 @@ function checkedList(field: string, list: unknown[], walk: Walk, depth: number):
 		const item = list[index];
 		const next = checked(field, item, walk, depth);
 		// A refused entry keeps its place: the lists beside it are read by the same index.
-		if (next !== item) (copy ??= [...list])[index] = next ?? '';
+		if (!Object.is(next, item))
+			(copy ??= [...list])[index] = next ?? (typeof item === 'number' ? 0 : '');
 	}
 	return copy ?? list;
 }
@@ -73,7 +76,7 @@ function checkedRecord(
 		else if (!isMap) next = checked(field, value, walk, depth);
 		else if (typeof value === 'string') next = checked(PICTURE_MAP_ENTRY, value, walk, depth);
 		else if (value !== undefined) walk.check.refuse?.(PICTURE_MAP_ENTRY);
-		if (next === value) continue;
+		if (Object.is(next, value)) continue;
 		copy ??= { ...record };
 		if (next === undefined) delete copy[field];
 		else copy[field] = next;
@@ -101,6 +104,11 @@ function checkedObject(field: string, value: object, walk: Walk, depth: number):
 }
 
 function checked(field: string, value: unknown, walk: Walk, depth: number): unknown {
+	if (typeof value === 'number') {
+		if (walk.check.number?.(field, value) !== false) return value;
+		walk.check.refuse?.(field);
+		return undefined;
+	}
 	const isText = typeof value === 'string';
 	if (!isText && (typeof value !== 'object' || value === null)) return value;
 	let next: unknown;

@@ -27,12 +27,15 @@ export function resolveListLevel(
 	return Math.max(0, Math.round(spacingPoints / 24));
 }
 
+/** Above the last start of a list (32767) and every paragraph after it; a Roman one grows by it. */
+const MAX_ORDINAL = 100_000;
+
 /** Resolves the marker string (e.g. `-`, `1.`, `a)`) for a list item. */
 export function resolveListMarker(bulletInfo: SegmentBulletInfo, paragraphIndex: number): string {
 	if (bulletInfo.autoNumType) {
 		const startAt = bulletInfo.autoNumStartAt ?? 1;
 		const offset = bulletInfo.paragraphIndex ?? paragraphIndex;
-		const value = Math.max(1, startAt + offset);
+		const value = Math.min(MAX_ORDINAL, Math.max(1, startAt + offset));
 		return formatAutoNumber(value, bulletInfo.autoNumType);
 	}
 

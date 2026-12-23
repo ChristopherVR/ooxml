@@ -16,6 +16,7 @@ import {
 	withElementFormatLabelBoxes,
 } from './chart-format/chart-format-render';
 import { withChartPartIndexes } from './chart-format/chart-series-selection';
+import { withCheckedPaints } from 'ooxml-core/pptx';
 import type { ChartPptxElement, PptxChartData, PptxElement } from 'ooxml-core/pptx';
 
 import { applyChart3DDepth } from './chart-3d-depth';
@@ -52,7 +53,12 @@ import { buildRegionMapViewModel, buildWaterfallViewModel } from './chart-waterf
 // Main view-model builder
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function buildChartViewModel(element: PptxElement): ChartViewModel {
+export function buildChartViewModel(source: PptxElement): ChartViewModel {
+	// The colours reach SVG attributes in every binding, so what is none gives way to the palette.
+	const element =
+		source.type === 'chart' && source.chartData
+			? withChartData(source, withCheckedPaints(source.chartData))
+			: source;
 	const built = buildChartViewModelInner(element);
 	const inner =
 		element.type === 'chart' && element.chartData
@@ -74,6 +80,9 @@ export function buildChartViewModel(element: PptxElement): ChartViewModel {
 		? { ...vm, dataLabels: vm.dataLabels.flatMap(splitLabelLines) }
 		: vm;
 }
+
+const withChartData = (element: ChartPptxElement, chartData: PptxChartData): ChartPptxElement =>
+	element.chartData === chartData ? element : { ...element, chartData };
 
 function buildChartViewModelInner(element: PptxElement): ChartViewModel {
 	if (element.type !== 'chart') {

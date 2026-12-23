@@ -198,7 +198,7 @@ const ConnectorElementRendererMemo: React.FC<ConnectorRendererProps> = /* @__PUR
 									dx={ss?.lineShadowOffsetX ?? 2}
 									dy={ss?.lineShadowOffsetY ?? 2}
 									stdDeviation={Math.max(0, (ss?.lineShadowBlur ?? 4) / 2)}
-									floodColor={ss?.lineShadowColor ?? '#000000'}
+									floodColor={normalizeHexColor(ss?.lineShadowColor, '#000000')}
 									floodOpacity={ss?.lineShadowOpacity ?? 0.35}
 								/>
 							</filter>

@@ -23,6 +23,7 @@ import { resolveInkOpacity } from './ink-rendering';
 import type { InkStrokeView } from './ink-stroke-view';
 import { buildInkStrokeView } from './ink-stroke-view';
 import { tiltChannelsFromVectors } from './ink-tilt-nib';
+import { modelPaint } from './svg-paint';
 
 /** One rendered ink-group stroke, keyed for list rendering. */
 export interface InkGroupStrokeView extends InkStrokeView {
@@ -47,7 +48,7 @@ export function buildInkGroupStrokes(
 ): InkGroupStrokeView[] {
 	const paths = element.inkPaths ?? [];
 	return paths.map((path, i) => {
-		const color = element.inkColors?.[i] ?? defaults.color;
+		const color = modelPaint(element.inkColors?.[i], defaults.color);
 		const width = element.inkWidths?.[i] ?? defaults.width;
 		const opacity = resolveInkOpacity(element.inkOpacities, i);
 		const pressures = element.inkPointPressures?.[i];

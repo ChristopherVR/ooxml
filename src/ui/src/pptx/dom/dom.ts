@@ -1,4 +1,5 @@
 import type { CssStyleMap } from '../index';
+import { svgAttributeText } from '../render/svg-paint';
 
 /**
  * Small DOM helpers shared by the render + UI layers. All creation goes
@@ -58,14 +59,15 @@ export function createSvgEl<K extends keyof SVGElementTagNameMap>(
 	return el;
 }
 
-/** Set attributes on an SVG element, skipping undefined values. */
+/** Set attributes on an SVG element, skipping undefined values and paints that are none. */
 export function setSvgAttrs(
 	el: SVGElement,
 	attrs: Record<string, string | number | undefined>,
 ): void {
 	for (const [name, value] of Object.entries(attrs)) {
-		if (value !== undefined) {
-			el.setAttribute(name, String(value));
+		const text = svgAttributeText(name, value);
+		if (text !== undefined) {
+			el.setAttribute(name, text);
 		}
 	}
 }

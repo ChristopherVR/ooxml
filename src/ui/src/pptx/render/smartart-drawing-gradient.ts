@@ -6,6 +6,8 @@
  */
 import type { PptxSmartArtDrawingShape } from 'ooxml-core/pptx';
 
+import { modelPaint } from './svg-paint';
+
 /** One stop of a cached shape's gradient fill, ready to place as an SVG `<stop>`. */
 export interface RenderedGradientStop {
 	/** Percentage offset, e.g. `"37%"`. */
@@ -55,7 +57,7 @@ export function resolveDrawingShapeGradient(
 	}
 	const mapped: RenderedGradientStop[] = stops.map((stop) => ({
 		offset: `${Math.max(0, Math.min(100, stop.position))}%`,
-		color: stop.color,
+		color: modelPaint(stop.color, 'transparent'),
 		...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
 	}));
 	if (shape.fillGradientType === 'radial') {

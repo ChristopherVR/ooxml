@@ -68,3 +68,20 @@ export function cssPaint(value: unknown): string | undefined {
 	const text = value.replace(DRAWN_GRADIENT, ' ');
 	return PLAIN.test(text) && !text.includes('/*') && onlyPaintFunctions(text) ? value : undefined;
 }
+
+/** A gradient, pattern or the like of the same document. */
+const OWN_PAINT = /^url\(#[^\s"'()\\<>]{1,500}\)$/u;
+/** A theme token, on its own or with the colour that stands in for it. */
+const TOKEN = /^var\(--[\w-]{1,100}(?:,([^()]{1,100}))?\)$/u;
+
+/**
+ * `value` when an SVG `fill` or `stroke` may take it: a colour, a theme token, or a paint of the
+ * same document (`url(#id)`); otherwise `undefined`. A paint of another document would be loaded.
+ */
+export function svgPaint(value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	if (OWN_PAINT.test(value)) return value;
+	const token = TOKEN.exec(value);
+	if (token) return token[1] === undefined || cssPaint(token[1]) ? value : undefined;
+	return value.includes('url(') ? undefined : cssPaint(value);
+}

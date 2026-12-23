@@ -70,6 +70,18 @@ describe('checkedValues', () => {
 		expect(checkedValues({ inner }, { text })).toEqual({ inner: { name: 'a' } });
 	});
 
+	it('leaves out a number that is not allowed, and keeps its place in a list', () => {
+		const number = (field: string, value: number) => field !== 'size' || value < 10;
+		const refused: string[] = [];
+		const refuse = (field: string) => refused.push(field);
+		const model = { size: 12, count: 12, list: [Number.NaN, 1], inner: { size: [1, 12, 3] } };
+		const next = checkedValues(model, { text, number, refuse });
+		expect(next).toEqual({ count: 12, list: [Number.NaN, 1], inner: { size: [1, 0, 3] } });
+		expect(next.list).toBe(model.list);
+		expect(refused).toEqual(['size', 'size']);
+		expect(checkedValues(model, { text })).toBe(model);
+	});
+
 	it('knows an object literal of any realm', () => {
 		expect(isPlainRecord({})).toBe(true);
 		expect(isPlainRecord(Object.create(null) as object)).toBe(true);

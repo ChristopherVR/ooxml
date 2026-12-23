@@ -672,8 +672,8 @@ export function getDiagonalBorders(
 	style?: PptxTableCellStyle,
 	styleDiagonals?: DiagonalBorderInfo | null,
 ): DiagonalBorderInfo | null {
-	const cellHasDown = Boolean(style?.borderDiagDownColor && style?.borderDiagDownWidth);
-	const cellHasUp = Boolean(style?.borderDiagUpColor && style?.borderDiagUpWidth);
+	const cellHasDown = Boolean(cssPaint(style?.borderDiagDownColor) && style?.borderDiagDownWidth);
+	const cellHasUp = Boolean(cssPaint(style?.borderDiagUpColor) && style?.borderDiagUpWidth);
 	const styleHasDown = Boolean(styleDiagonals?.diagDownColor && styleDiagonals?.diagDownWidth);
 	const styleHasUp = Boolean(styleDiagonals?.diagUpColor && styleDiagonals?.diagUpWidth);
 
