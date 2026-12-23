@@ -73,6 +73,13 @@ describe('tab stop editing', () => {
 		expect(await xml(saved.bytes)).toBe(await xml(bytes));
 	});
 
+	it('refuses a row whose last stop has a number no text needs', async () => {
+		const bytes = await source(section('Tabs', `<Row IX="0">${cell('Position400000', 1)}</Row>`));
+		await expect(
+			editVsdx(bytes, [{ ...command, tabStops: [{ position: 72, align: 'left' }] }]),
+		).rejects.toThrow(/too many tab stops/);
+	});
+
 	it('refuses unordered, negative or unknown stops and keeps them through the viewer snapshot', () => {
 		const stops = [{ position: 72, align: 'left' as const }];
 		expect(snapshotEdits([{ ...command, tabStops: stops }] as never)[0]).toMatchObject({
