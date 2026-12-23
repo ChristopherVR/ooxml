@@ -1,7 +1,7 @@
 ---
 title: One rule for picture addresses in PowerPoint
 product: powerpoint
-date: 2026-12-23
+date: 2026-12-24
 ---
 
 Backgrounds, picture fills, table cells and picture bullets are now drawn from the same addresses everywhere: a picture embedded in the presentation, one the page made itself (`blob:`), or, where linked content is allowed, a full `http(s)` address. Values in a shared room are checked by the same rule.
