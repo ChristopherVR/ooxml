@@ -7,6 +7,7 @@ import {
 	validationAt,
 	type CellValue,
 } from 'ooxml-core/xlsx';
+import { interactively } from 'ooxml-core/xlsx/ui';
 import { h, place, showPopupAt } from './dom';
 import { centreInList, hideFromTopLayer } from '../../ribbon/top-layer';
 import type { GridView } from './grid-view';
@@ -68,6 +69,8 @@ export class ValidationList {
 		const session = view.ctx.session();
 		const { row, col } = view.ctx.selection.get().active;
 		if (!workbook) return undefined;
+		// The list can come from cells a paused calculation has not reached.
+		session?.calculation?.finish();
 		return listValidationOptions(workbook, view.sheetIndex(), row, col, {
 			evaluate: (formula, at) => (session ? session.calc.evaluate(formula, at) : null),
 		});
@@ -163,7 +166,7 @@ export class ValidationList {
 		const session = view.ctx.session();
 		const { row, col } = view.ctx.selection.get().active;
 		this.close(true);
-		session?.setCellInput(view.sheetIndex(), row, col, value);
+		interactively(session, () => session?.setCellInput(view.sheetIndex(), row, col, value));
 	}
 
 	close(refocus = false): void {

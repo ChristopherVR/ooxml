@@ -14,7 +14,7 @@ import {
 } from 'ooxml-core/xlsx';
 import { requestValidationAlert } from './alert-route';
 import type { AlertAnswer } from './alert';
-import { cssFont } from 'ooxml-core/xlsx/ui';
+import { cssFont, interactively } from 'ooxml-core/xlsx/ui';
 import { h, place } from './dom';
 import {
 	editBridge,
@@ -214,19 +214,15 @@ export class CellEditor implements EditDriver {
 		if (!session) return;
 		const { sheet, address } = state;
 		try {
-			if (allSelected)
-				fillSelection(
-					session,
-					sheet,
-					address,
-					this.#view.ctx.selection.get().ranges,
-					text,
-					state.r1c1,
-				);
-			else {
+			interactively(session, () => {
+				if (allSelected) {
+					const { ranges } = this.#view.ctx.selection.get();
+					fillSelection(session, sheet, address, ranges, text, state.r1c1);
+					return;
+				}
 				const input = state.r1c1 && isFormulaText(text) ? formulaFromR1C1(text, address) : text;
 				session.setCellInput(sheet, address.row, address.col, input);
-			}
+			});
 		} catch (error) {
 			this.#view.ctx.toast(
 				this.#view.ctx.t(error instanceof Error ? error.message : String(error)),

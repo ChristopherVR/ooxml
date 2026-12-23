@@ -79,7 +79,7 @@ Choose a sample to open it in Excel, or [download the files](https://christopher
 ## Features
 
 - **The Excel window:** ribbon with Tell me, Name Box, formula bar, grid with frozen panes, sheet tabs, status bar, File backstage, Find and Replace, undo and redo, read-only mode.
-- **Formulas:** more than 500 functions with dynamic arrays, `LET` and `LAMBDA`; automatic or manual and iterative calculation. Each formula has a work budget, and a slow calculation on open runs in a worker.
+- **Formulas:** more than 500 functions with dynamic arrays, `LET` and `LAMBDA`; automatic or manual and iterative calculation. Each formula has a work budget, a slow calculation on open runs in a worker, and a slow recalculation after an edit runs in short steps while you keep working.
 - **Formatting:** fonts, fills, borders, number formats, merged cells, tables, outline groups, data validation and conditional formatting with colour scales, data bars and icon sets.
 - **Objects:** charts drawn from live values with Chart Design and a Format pane, SmartArt, shapes, pictures, sparklines, worksheet PivotTables, slicers, form controls linked to cells, and ink from the Draw tab.
 - **Files:** `.xlsx`, `.xlsm` (macros require Enable Content), `.xltx`, password-protected workbooks, legacy `.xls` and `.xlsb` (saved as `.xlsx`), `.ods`, `.fods` and `.csv`.

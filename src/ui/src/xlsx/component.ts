@@ -303,8 +303,12 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.shell?.ribbon.setAddIns(this.addIns);
 	}
 
-	/** The open workbook model, or null. Assigning one shows it with a fresh undo history. */
+	/**
+	 * The open workbook model, or null. Assigning one shows it with a fresh undo history. Reading it
+	 * finishes a recalculation still under way, so its formula results are final.
+	 */
 	get workbook(): Workbook | null {
+		this.core.session?.calculation?.finish();
 		return this.core.workbook ?? null;
 	}
 	set workbook(value: Workbook | null) {

@@ -411,6 +411,8 @@ function commitDraft(core: EditorCore): Workbook {
 	if (grid?.isEditing() && !grid.commitEdit())
 		throw new Error(core.ctx.t('Finish or cancel the current cell edit before saving.'));
 	if (core.workbook !== workbook) throw new Error('The workbook changed during save.');
+	// Its announcement counts as part of the saved state, not as an edit made meanwhile.
+	core.session?.calculation?.finish();
 	return workbook;
 }
 

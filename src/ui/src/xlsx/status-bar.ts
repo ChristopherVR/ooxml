@@ -7,7 +7,7 @@
  */
 import { formatSelectionStat, selectionStats } from 'ooxml-core/xlsx';
 import { defineStatusBar, defineZoomSlider } from '../controls-chrome';
-import type { OfficeStatusBarState } from '../controls';
+import type { OfficeStatusBarState, OfficeStatusText } from '../controls';
 import { registerIcon } from '../icons';
 import { statusLayout, watchStatusWidth, type StatusLayout } from '../chrome/status-layout';
 import { activeView, type EditorContext } from 'ooxml-core/xlsx/ui';
@@ -65,6 +65,8 @@ export interface StatusBarHandlers {
 	 */
 	infoAvailable?(): boolean;
 	setZoom(percent: number): void;
+	/** How much of a recalculation is done, in percent, once it has taken noticeably long. */
+	calculated?(): number | undefined;
 }
 
 export interface StatusBar {
@@ -162,6 +164,20 @@ export function createStatusBar(ctx: EditorContext, handlers: StatusBarHandlers)
 		if (command) void ctx.commands.run(command);
 	});
 
+	/** Shown and spoken while formulas are still being computed; the percentage is only shown. */
+	let calculating = '';
+	const calculationItems = (): OfficeStatusText[] => {
+		const percent = handlers.calculated?.();
+		if (percent !== undefined) calculating = ctx.t('Calculating');
+		else if (calculating) calculating = ctx.t('Calculation finished');
+		return [
+			...(percent === undefined
+				? []
+				: [{ id: 'calculating', text: ctx.t('Calculating: {percent}%', { percent }) }]),
+			{ id: 'calculation-status', text: calculating, live: true, srOnly: true },
+		];
+	};
+
 	const render = () => {
 		const sheet = ctx.workbook()?.sheets[ctx.activeSheet()];
 		const mode = activeView(ctx)?.mode;
@@ -178,6 +194,7 @@ export function createStatusBar(ctx: EditorContext, handlers: StatusBarHandlers)
 			items: [
 				{ id: 'mode', text: ctx.t(MODE_LABELS[cellMode(ctx)]) },
 				...(ctx.readOnly() ? [{ id: 'readonly', text: ctx.t('Read-only') }] : []),
+				...calculationItems(),
 			],
 			toggles: [
 				{

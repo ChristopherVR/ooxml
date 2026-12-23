@@ -65,6 +65,7 @@ import type { CalculationMode } from './backstage';
 import type { WorkbookWindows } from './windows/controller';
 import type { SurfaceHostActions } from './surface-actions';
 import { CalcPreparation } from './calc-preparation';
+import { CalcSlices, FIRST_SLICE_MS } from './calc-slices';
 import { DEFAULT_OPEN_LIMITS } from './workbook-opener';
 import { savedErrorRules } from './error-rules';
 import { XlsxWebfonts } from './webfonts';
@@ -168,6 +169,8 @@ export class EditorCore {
 	readonly collab: XlsxCollaboration;
 	/** Builds the formula graph in idle time after a workbook opens. */
 	readonly calcPreparation: CalcPreparation;
+	/** Continues a recalculation that outlasted the edit that started it. */
+	readonly calcSlices: CalcSlices;
 	/** The `googleFonts` webfont fallback (off unless the host sets it). */
 	readonly webfonts: XlsxWebfonts;
 	limits: XlsxLoadLimits | undefined;
@@ -294,6 +297,11 @@ export class EditorCore {
 		});
 		this.collab = collaborationFor(this);
 		this.calcPreparation = new CalcPreparation(host, () => !!this.gridController?.isEditing());
+		this.calcSlices = new CalcSlices({
+			session: () => this.session,
+			repaint: () => this.notifyModel({ kind: 'calculation' }),
+			hidden: () => host.ownerDocument.hidden,
+		});
 		this.webfonts = new XlsxWebfonts({
 			host,
 			workbook: () => this.workbook,
@@ -447,6 +455,7 @@ export class EditorCore {
 		}
 		this.stopSession?.();
 		this.stopSession = undefined;
+		this.calcSlices.stop();
 		this.windows?.destroy();
 		this.windows = undefined;
 		this.useViews(undefined);
@@ -539,6 +548,7 @@ export class EditorCore {
 			return createEditSession(workbook, {
 				defaultSheetBase: sheetBaseName(this.ctx.t),
 				autoRowHeight: true,
+				calculationSlice: FIRST_SLICE_MS,
 				calcOptions: { providers: this.calculationProviders },
 				measureText: (text, font) => this.measureText(text, font),
 			});
@@ -550,8 +560,15 @@ export class EditorCore {
 	}
 
 	private onSessionChange(change: WorkbookChange): void {
+		this.calcSlices.schedule();
 		if (change.viewOnly) {
 			this.notifyModel(change);
+			return;
+		}
+		if (change.settledCalculation) {
+			// The results of edits already counted: the host hears of them, the save state does not.
+			if (this.workbook) emit(this.host, 'workbook-change', { workbook: this.workbook });
+			this.notifyModel({ kind: 'calculation' });
 			return;
 		}
 		const workbook = this.workbook;
@@ -691,6 +708,7 @@ export class EditorCore {
 			: undefined;
 		const current = workbook.iterate;
 		if (clean?.count === current?.count && clean?.delta === current?.delta) return;
+		this.session?.calculation?.finish();
 		if (clean) workbook.iterate = clean;
 		else delete workbook.iterate;
 		this.session?.calculateNow();

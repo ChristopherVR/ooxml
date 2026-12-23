@@ -51,6 +51,8 @@ Las referencias circulares se notifican y se dejan en 0 a menos que el cálculo 
 
 El cálculo se puede alternar entre Automático y Manual (Fórmulas > Opciones para el cálculo, o Archivo > Opciones); el modo se guarda con el libro. Calcular ahora (F9) y Calcular hoja (Mayús+F9) recalculan a petición. Mostrar fórmulas (Ctrl+\`) muestra el texto de las fórmulas en lugar de los resultados.
 
+Cuando una edición obliga a recalcular muchas fórmulas lentas, el editor sigue respondiendo: tras una décima de segundo el resto se calcula en pasos cortos mientras usted escribe y se desplaza, y la barra de estado muestra `Calculando: n %`. Hasta entonces las demás celdas conservan sus valores anteriores. Guardar, exportar, imprimir, copiar, ejecutar macros y Buscar objetivo esperan a los valores definitivos.
+
 ## Edición
 
 Escritura en las celdas (valores y fórmulas), la barra de fórmulas y el cuadro de nombres, Ctrl+; y Ctrl+Mayús+; para la fecha y la hora actuales, rellenar, copiar y pegar (con el portapapeles del sistema como texto y HTML; se copian varias áreas cuando comparten filas o columnas, como en Excel), insertar y eliminar filas, columnas y celdas, ordenar, filtrar, quitar duplicados, buscar y reemplazar, gestión de hojas (añadir, cambiar el nombre, mover, ocultar, color; las hojas nuevas reciben nombre en el idioma de la interfaz, por ejemplo `Tabelle2` en alemán), los estilos de celda integrados, tablas (opciones de estilo, filas de encabezado y de totales, cambio de tamaño, convertir en rango), grupos de esquema de filas y columnas, configuración de página y opciones de impresión (líneas de cuadrícula, encabezados, centrado), deshacer y rehacer con nombres de paso significativos. Las referencias de las fórmulas siguen a las ediciones estructurales.

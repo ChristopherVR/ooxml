@@ -110,6 +110,8 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 			(sheet && !source.sheets.includes(sheet))
 		)
 			throw new VbaHostError(1004);
+		// A macro reads final values, also when an edit left its recalculation running.
+		core.session?.calculation?.finish();
 		return source;
 	};
 	const worksheets = () => current().sheets.filter((sheet) => !sheet.carriedSheet);

@@ -552,10 +552,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the engine's depth: `__fixtures__/excel-lambda-recursion.json`, `lambda-depth.test.ts`);
       a recursion through MAP, REDUCE or another function that calls a LAMBDA still nests on
       the JavaScript stack and can end before that depth (`#NUM!`).
-      Only the calculation on open has a time limit: a recalculation after an edit of a workbook
-      with many slow formulas (each within its budget) still runs to the end on the page, because
-      stopping early would leave the formulas it did not reach with stale values (an interrupted
-      post-edit recalculation needs a resumable dirty queue and a visible calculating state).
+      A slow recalculation after an edit yields to the page between formulas, not inside one: a
+      single formula that uses its whole budget, and the ordering of the formulas an edit reaches,
+      still hold the page. An edit made meanwhile waits for the rest to be computed when its order
+      would show or results are needed: with iterative calculation on, while formulas that could
+      spill are left (see `mergeable` in `xlsx/formula/engine-resume.ts`), with data tables, in
+      manual mode, and for every command that reads results. How often Excel yields, and what its
+      status bar says meanwhile, was not measured.
 
 ### Editing and behaviour
 

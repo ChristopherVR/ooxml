@@ -18,7 +18,7 @@ import { GridSelection } from './grid-selection';
 import { GridView } from './grid-view';
 import { followLink, wireTooltips } from './indicators';
 import { installNotePopups } from './note-popups';
-import { selectCell } from 'ooxml-core/xlsx/ui';
+import { selectCell, interactively } from 'ooxml-core/xlsx/ui';
 import { GRID_CSS } from './styles';
 import { installSplitBars } from './split-bars';
 import { FilterButtons } from './filter-buttons';
@@ -136,7 +136,8 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			editor,
 			followLink: (row, col) => followLink(view, selection, row, col),
 			fill(source, target) {
-				ctx.session()?.fill(view.sheetIndex(), source, target);
+				const session = ctx.session();
+				interactively(session, () => session?.fill(view.sheetIndex(), source, target));
 				selection.set({ ...selection.get(), ranges: [target] });
 			},
 			inking: (event) => inkWiring.inking(event),

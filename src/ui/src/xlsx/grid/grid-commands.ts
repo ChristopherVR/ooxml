@@ -10,7 +10,7 @@ import {
 import type { GridClipboard } from '../clipboard';
 import type { Command } from 'ooxml-core/xlsx/ui';
 import type { EditorContext, Selection } from 'ooxml-core/xlsx/ui';
-import { historyOf } from 'ooxml-core/xlsx/ui';
+import { clearRanges, historyOf } from 'ooxml-core/xlsx/ui';
 
 export interface CommandHost {
 	clipboard: GridClipboard;
@@ -164,11 +164,8 @@ export function gridCommands(host: CommandHost): Command[] {
 			run: (ctx) => {
 				const session = ctx.session();
 				if (!session) return;
-				const sheet = ctx.activeSheet();
-				const ranges = ctx.selection.get().ranges;
-				session.batch('Clear Contents', () => {
-					for (const range of ranges) session.clearRange(sheet, range, 'contents');
-				});
+				const { ranges } = ctx.selection.get();
+				clearRanges(session, ctx.activeSheet(), ranges, 'contents', 'Clear Contents');
 			},
 		},
 		{

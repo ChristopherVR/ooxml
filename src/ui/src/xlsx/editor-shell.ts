@@ -260,6 +260,7 @@ export function buildShell(core: EditorCore): Shell {
 			else ctx.grid()?.setZoom(percent);
 			core.requestRender();
 		},
+		calculated: () => core.calcSlices.percent,
 	});
 	const toaster = createToaster(doc, () => ctx.t('Close'));
 

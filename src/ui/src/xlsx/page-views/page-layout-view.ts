@@ -15,7 +15,7 @@ import {
 	type PageViewPage,
 	type PageViewRect,
 } from 'ooxml-core/xlsx';
-import { activeView, type EditorContext } from 'ooxml-core/xlsx/ui';
+import { activeView, type EditorContext, interactively } from 'ooxml-core/xlsx/ui';
 import { extendSelection, selectCell } from 'ooxml-core/xlsx/ui';
 import { createPageLayoutClipboard, pageRects } from './page-layout-clipboard';
 import { pageTable } from '../print-pages';
@@ -366,12 +366,14 @@ export function createPageLayoutView(
 			event.preventDefault();
 			const session = ctx.session();
 			if (session && !ctx.readOnly())
-				session.batch('Clear contents', () => {
-					for (const range of sel.ranges)
-						for (let r = range.start.row; r <= range.end.row; r++)
-							for (let c = range.start.col; c <= range.end.col; c++)
-								session.setCellInput(sheetIndex(), r, c, '');
-				});
+				interactively(session, () =>
+					session.batch('Clear contents', () => {
+						for (const range of sel.ranges)
+							for (let r = range.start.row; r <= range.end.row; r++)
+								for (let c = range.start.col; c <= range.end.col; c++)
+									session.setCellInput(sheetIndex(), r, c, '');
+					}),
+				);
 		} else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
 			event.preventDefault();
 			editor.begin(at.row, at.col, event.key);

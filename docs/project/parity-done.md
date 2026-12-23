@@ -1031,6 +1031,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Calculation
 
+- [x] **P2** A slow recalculation after an edit no longer holds the page: past 100 ms the engine
+      keeps the formulas it has not reached (`xlsx/formula/engine-resume.ts`), the editor computes
+      them in short slices, repaints as values settle and shows `Calculating: n%` in the status
+      bar (a polite live region says when it starts and ends). Typing, clearing, formatting,
+      inserting and deleting, renaming, undo, redo, F9 and Shift+F9 join the queue; saving,
+      exporting, printing, copying, macros, Goal Seek and data tables finish it first, and an
+      `EditSession` without `calculationSlice` stays synchronous. `session-slices.random.test.ts`
+      compares random edits (spills, circular references with and without iteration, volatile
+      functions, manual mode, collaborators' edits) over a calculation cut after every formula
+      with the same edits calculated at once; `session-slices.test.ts`,
+      `collab/calculation-slices.test.ts` and `calc-slices.test.ts` cover the rest. Not compared
+      with Excel, whose own cadence and wording were not measured.
+
 - [x] **P2** XIRR checks explicit array sizes and retains invalid-entry errors instead of silently
       dropping values or dates. Excel 16 cases cover numeric and nonnumeric entries, earlier
       dates attached to zero cash flows, invalid starting guesses, and save and reopen.

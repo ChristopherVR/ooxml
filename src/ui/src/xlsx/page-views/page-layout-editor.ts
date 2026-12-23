@@ -10,7 +10,7 @@ import {
 	type Worksheet,
 } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
-import { selectCell } from 'ooxml-core/xlsx/ui';
+import { selectCell, interactively } from 'ooxml-core/xlsx/ui';
 import { excelProofing, updateCellSpellcheck } from '../proofing-options';
 
 export interface PageEditorOptions {
@@ -59,7 +59,7 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 				});
 				const input =
 					r1c1 && isFormulaText(corrected) ? formulaFromR1C1(corrected, { row, col }) : corrected;
-				session.setCellInput(sheetIndex, row, col, input);
+				interactively(session, () => session.setCellInput(sheetIndex, row, col, input));
 			} catch (error) {
 				o.ctx.toast(error instanceof Error ? error.message : String(error), 'error');
 			}
