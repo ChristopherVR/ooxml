@@ -3,6 +3,7 @@ import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 type WebControlProps = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
 	value?: string;
 	checked?: boolean;
+	indeterminate?: boolean;
 	name?: string;
 	disabled?: boolean;
 	placeholder?: string;

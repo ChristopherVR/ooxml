@@ -9,6 +9,7 @@ import type {
 	ReviewCommentsHost,
 	RibbonGalleryContext,
 	RibbonTransitionDraft,
+	TableCellRef,
 	ViewerOptionsStore,
 } from 'ooxml-ui/pptx';
 import type {
@@ -333,6 +334,8 @@ export interface RibbonSelectionState {
 	layoutPreviews?: ReadonlyMap<string, PptxLayoutPreview>;
 	/** `layoutPath` of the active slide, marking the current gallery tile. */
 	currentLayoutPath?: string;
+	/** The selected cells of a selected table; none selected, all of them. */
+	selectedCells?: readonly TableCellRef[] | undefined;
 	/** Theme major/minor latin faces, leading the font dropdown. */
 	themeFonts?: { heading?: string; body?: string };
 	/** Families the deck embeds, offered as their own dropdown group. */

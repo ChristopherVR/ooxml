@@ -59,7 +59,7 @@ describe('ordinary text font size units', () => {
 
 	it('keeps authored fractional point sizes visible and editable', () => {
 		// The shared select retains an authored value that is not one of the presets.
-		expect(ribbonSource).toContain('fontSize: this.curFontSize()');
+		expect(ribbonSource).toContain('fontSize: this.liveFont().fontSize ?? this.curFontSize()');
 		expect(inspectorSource).toContain('inputmode="decimal"');
 		expect(inspectorSource).toContain('step="any"');
 		expect(steppedFontSizePt(48.1, 1)).toBe(54);

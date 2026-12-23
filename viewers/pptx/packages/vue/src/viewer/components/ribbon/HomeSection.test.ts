@@ -218,3 +218,14 @@ describe('homeSection - font size box (shared fontSizeOf)', () => {
 		expect(displayedValue(wrapper.get('[aria-label="Font size"]').element)).toBe('24');
 	});
 });
+
+it('leaves the size field empty where the runs have several sizes', () => {
+	const run = (text: string, fontSize: number) => ({ text, style: { fontSize } });
+	const wrapper = mountHome({
+		selectedElement: textShape({ textSegments: [run('a', 24), run('b', 32)] }),
+	});
+	const picker = wrapper.get('[data-font-picker="size"]').element as HTMLElement & {
+		value: string;
+	};
+	expect(picker.value).toBe('');
+});

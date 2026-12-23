@@ -56,6 +56,7 @@ export function StrokeEffectsSection({
 				<ColorPickerRow
 					label={t('pptx.inspector.stroke')}
 					prefix='stroke'
+					control='strokeColor'
 					value={normalizeHexColor(style?.strokeColor, DEFAULT_STROKE_COLOR)}
 					selectedRef={style?.strokeColorRef}
 					onChange={onSetStrokeColor}

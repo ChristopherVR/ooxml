@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
-import { createLiveParagraphs } from 'ooxml-ui/pptx';
+import { createLiveFont, createLiveParagraphs } from 'ooxml-ui/pptx';
+import type { HomeFont, HomeFontSubject } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 
 /** The format of the paragraphs being edited in `element`, or of all of them; it follows the caret. */
@@ -13,6 +14,17 @@ export function injectLiveParagraphStyle(
 	return computed(() => {
 		moved();
 		return paragraphs.style(element());
+	});
+}
+
+/** The font the Home tab shows for `subject`; it follows the caret. */
+export function injectLiveFont(subject: () => HomeFontSubject): Signal<HomeFont> {
+	const font = createLiveFont();
+	const moved = signal(0);
+	inject(DestroyRef).onDestroy(font.subscribe(() => moved.update((count) => count + 1)));
+	return computed(() => {
+		moved();
+		return font.read(subject());
 	});
 }
 

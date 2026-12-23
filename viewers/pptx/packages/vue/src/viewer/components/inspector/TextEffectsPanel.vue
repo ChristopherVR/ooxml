@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TEXT_EFFECT_SECTIONS } from 'ooxml-ui/pptx';
+import { TEXT_EFFECT_SECTIONS, textStyleTarget } from 'ooxml-ui/pptx';
 import type { TextStyle } from 'pptx-viewer-core';
 import { useI18n } from 'vue-i18n';
 
@@ -36,6 +36,7 @@ const { t } = useI18n();
 		<InspectorFields
 			:sections="TEXT_EFFECT_SECTIONS"
 			:target="props.ts"
+			:read="textStyleTarget"
 			:disabled="props.disabled"
 			@patch="emit('update', $event)"
 		/>

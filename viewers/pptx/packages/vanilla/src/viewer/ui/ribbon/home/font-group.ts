@@ -1,11 +1,12 @@
-import type { ChangeCaseMode } from 'ooxml-ui/pptx';
+import type { ChangeCaseMode, TableCellRef } from 'ooxml-ui/pptx';
 import {
+	createLiveFont,
 	fontHomeControls,
 	fontPickerHomeControls,
 	registerPptxWebControls,
 	resolveDefaultFontFamily,
 } from 'ooxml-ui/pptx';
-import type { PptxThemeColorRef } from 'pptx-viewer-core';
+import type { PptxElement, PptxThemeColorRef } from 'pptx-viewer-core';
 
 import type { TextFormatState } from '../../../editor/editor-format-mutations';
 import type { Translator } from '../../../i18n';
@@ -34,6 +35,10 @@ export interface FontGroupState {
 	canFormat: boolean;
 	editable: boolean;
 	text: TextFormatState;
+	/** The selected element, whose font the family and size fields show. */
+	element?: PptxElement | undefined;
+	/** Its selected cells, for a table. */
+	selectedCells?: readonly TableCellRef[] | undefined;
 	/** Theme major/minor latin faces, leading the font dropdown. */
 	themeFonts?: { heading?: string; body?: string };
 	/** Families the deck embeds, offered as their own dropdown group. */
@@ -123,30 +128,38 @@ export function createFontGroup(
 	row.append(picker.el, strip.el);
 	el.append(formatting);
 
-	const update = ({
-		canFormat,
-		editable,
-		text,
-		themeFonts,
-		embeddedFontFamilies,
-		customFontFamilies,
-		recentColors,
-		themeColorMap,
-	}: FontGroupState) => {
-		const enabled = editable && canFormat;
+	let last: FontGroupState = { canFormat: false, editable: false, text: EMPTY_TEXT };
+	const live = createLiveFont();
+	let stopLive: (() => void) | undefined;
+	const renderPicker = (): void => {
+		const { text, themeFonts } = last;
+		stopLive?.();
+		stopLive = live.subscribe(renderPicker, el);
+		// The font of the text a pick changes; a field is empty where that text has several.
+		const font = live.read({ element: last.element, themeFonts, cells: last.selectedCells });
 		picker.set(
 			fontPickerHomeControls(
 				{
-					enabled,
-					fontFamily: text.fontFamily ?? resolveDefaultFontFamily(text.placeholderType, themeFonts),
-					fontSize: text.fontSize,
+					enabled: last.editable && last.canFormat,
+					fontFamily:
+						font.fontFamily ??
+						text.fontFamily ??
+						resolveDefaultFontFamily(text.placeholderType, themeFonts),
+					fontSize: font.fontSize ?? text.fontSize,
 					themeFonts,
-					embeddedFonts: embeddedFontFamilies,
-					customFonts: customFontFamilies,
+					embeddedFonts: last.embeddedFontFamilies,
+					customFonts: last.customFontFamilies,
 				},
 				t,
 			),
 		);
+	};
+
+	const update = (state: FontGroupState) => {
+		last = state;
+		renderPicker();
+		const { canFormat, editable, text, recentColors, themeColorMap } = state;
+		const enabled = editable && canFormat;
 		strip.set(
 			fontHomeControls({
 				enabled,
@@ -166,6 +179,6 @@ export function createFontGroup(
 			}),
 		);
 	};
-	update({ canFormat: false, editable: false, text: EMPTY_TEXT });
+	update(last);
 	return { el, update };
 }

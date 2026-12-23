@@ -66,3 +66,21 @@ describe('ribbonFontControlsComponent font family on a whole box', () => {
 		});
 	});
 });
+
+it('leaves the size field empty where the runs have several sizes', () => {
+	const injector = Injector.create({
+		providers: [{ provide: EditorStateService, useValue: {} }],
+	});
+	const component = runInInjectionContext(injector, () => new RibbonFontControlsComponent());
+	const run = (text: string, fontSize: number) => ({ text, style: { fontSize } });
+	const element = { ...textBox(), textSegments: [run('a', 24), run('b', 32)] };
+	Object.defineProperty(component, 'selectedElement', { value: () => element });
+	const { controls } = (
+		component as unknown as {
+			pickerView(): { controls: Record<string, { value?: unknown }> };
+		}
+	).pickerView();
+	expect(controls['home.font.fontSize']?.value).toBe('');
+	expect(controls['home.font.fontFamily']?.value).toBe('Old Sans');
+	(injector as unknown as { destroy(): void }).destroy();
+});

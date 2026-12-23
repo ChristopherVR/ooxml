@@ -102,6 +102,8 @@ export interface TableCellEditorState {
 	elementId: string;
 	rowIndex: number;
 	columnIndex: number;
+	/** The Shift+click range, when there is one. */
+	selectedCells?: ReadonlyArray<{ row: number; col: number }>;
 }
 
 /**

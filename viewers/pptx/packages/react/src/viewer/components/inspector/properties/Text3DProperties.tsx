@@ -11,6 +11,7 @@ import React from 'react';
 import { useTranslation } from '../../../i18n/use-translation';
 import { normalizeHexColor } from '../../../utils';
 import { WebSelect, WebCheckbox } from '../../WebControls';
+import { useMixedControls } from '../use-mixed-control';
 import { useRecentColorCommit } from '../useRecentColorCommit';
 
 // `max-md:min-h-[44px]!` matches MIN_TOUCH_TARGET_PX (44) from
@@ -31,6 +32,7 @@ export function Text3DProperties({
 }: Text3DPropertiesProps): React.ReactElement {
 	const { t } = useTranslation();
 	const commitRecentColor = useRecentColorCommit();
+	const mixed = useMixedControls();
 	const t3d = ts?.text3d;
 	const hasExtrusion = Boolean(t3d?.extrusionHeight && t3d.extrusionHeight > 0);
 
@@ -55,7 +57,11 @@ export function Text3DProperties({
 			{/* ── Extrusion toggle ── */}
 			<div className='space-y-1.5'>
 				<label className='inline-flex items-center gap-2 text-foreground'>
-					<WebCheckbox checked={hasExtrusion} onChange={(e) => toggleExtrusion(e.target.checked)} />
+					<WebCheckbox
+						checked={hasExtrusion}
+						mixed={mixed.is('text3d')}
+						onChange={(e) => toggleExtrusion(e.target.checked)}
+					/>
 					{t('pptx.text3d.extrusion')}
 				</label>
 				{hasExtrusion && (
@@ -83,6 +89,7 @@ export function Text3DProperties({
 							<span className='text-muted-foreground'>{t('pptx.text3d.extrusionColor')}</span>
 							<input
 								type='color'
+								{...mixed.look('extrusionColor')}
 								value={normalizeHexColor(t3d?.extrusionColor, '#888888')}
 								ref={commitRecentColor}
 								onChange={(e) => update3d({ extrusionColor: e.target.value })}

@@ -15,10 +15,7 @@ import {
 import { translationsEn } from '../../i18n';
 import { RecentColorsProvider } from './inspector/RecentColorsContext';
 import { TextEffectsPanel } from './inspector/TextEffectsPanel';
-import {
-	AdvancedTextFormatting,
-	createNumericChangeHandler,
-} from './inspector/TextPropertiesHelpers';
+import { AdvancedTextFormatting } from './inspector/TextPropertiesHelpers';
 import { MobileDismissSheet } from './mobile/MobileDismissSheet';
 import { SlideNotesPanel } from './SlideNotesPanel';
 import { CustomShowsControls } from './toolbar/CustomShowsControls';
@@ -114,7 +111,6 @@ describe('editor chrome localization', () => {
 		it(`${locale} translates home group captions, notes, custom shows, and text effects`, async () => {
 			const i18n = await translator(locale, dictionary);
 			const update = vi.fn();
-			const numChange = createNumericChangeHandler(update);
 			const container = document.createElement('div');
 			container.innerHTML = renderToStaticMarkup(
 				<I18nextProvider i18n={i18n}>
@@ -150,16 +146,10 @@ describe('editor chrome localization', () => {
 							onDeleteActiveCustomShow={vi.fn()}
 							onToggleCurrentSlideInActiveShow={vi.fn()}
 						/>
-						<AdvancedTextFormatting
-							ts={{}}
-							canEdit
-							onUpdateTextStyle={update}
-							numChange={numChange}
-						/>
+						<AdvancedTextFormatting ts={{}} canEdit onUpdateTextStyle={update} />
 						<TextEffectsPanel
 							ts={{ textShadowColor: '#000000', textGlowColor: '#ffffff', textReflection: true }}
 							onUpdateTextStyle={update}
-							numChange={numChange}
 						/>
 						<MobileDismissSheet onClose={vi.fn()}>
 							<span />

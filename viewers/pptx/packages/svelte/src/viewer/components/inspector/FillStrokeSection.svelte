@@ -19,6 +19,7 @@
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
+	import { getMixedControls } from '../../state/mixed-controls';
 	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -38,6 +39,7 @@
 	const showFill = $derived(part !== 'outline');
 	const showLine = $derived(part !== 'fill');
 	const t = useTranslator();
+	const mixed = getMixedControls();
 
 	const stroke = $derived(strokeColorOf(el));
 	const shapeStyle = $derived(hasShapeProperties(el) ? el.shapeStyle : undefined);
@@ -79,13 +81,14 @@
 		<span>{t('pptx.inspector.line')}</span>
 		<input
 			type="color"
+			{...mixed.look('strokeColor')}
 			value={/^#/.test(stroke) ? stroke : '#000000'}
 			use:liveColorEvents={strokeInput}
 		/>
 		<ThemeColorSwatchGrid
 			themeColorMap={editor.themeColorMap}
-			selectedRef={strokeColorRef}
-			selectedHex={stroke}
+			selectedRef={mixed.is('strokeColor') ? undefined : strokeColorRef}
+			selectedHex={mixed.is('strokeColor') ? undefined : stroke}
 			onpick={commitStrokeTheme}
 		/>
 		<RecentColorsRow colors={editor.mruColors} onselect={commitStroke} />

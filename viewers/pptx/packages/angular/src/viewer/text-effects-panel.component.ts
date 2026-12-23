@@ -22,7 +22,7 @@
  * @module viewer/text-effects-panel
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { TEXT_EFFECT_SECTIONS, formatEditPatch } from 'ooxml-ui/pptx';
+import { TEXT_EFFECT_SECTIONS, formatEditPatch, textStyleTarget } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
@@ -38,6 +38,7 @@ import { InspectorFieldsComponent } from './inspector-fields.component';
 			class="pptx-ng-text-fx"
 			[sections]="sections"
 			[target]="textStyle()"
+			[read]="read"
 			(patch)="onEffectPatch($event)"
 		/>
 	`,
@@ -50,6 +51,7 @@ export class TextEffectsPanelComponent {
 	readonly patch = output<Partial<PptxElement>>();
 
 	protected readonly sections = TEXT_EFFECT_SECTIONS;
+	protected readonly read = textStyleTarget;
 
 	/** The element's text style, the value the text effect descriptors read. */
 	protected readonly textStyle = computed<TextStyle | undefined>(() => {

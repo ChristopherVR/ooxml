@@ -1,4 +1,4 @@
-import { BEVEL_PRESETS, MATERIAL_PRESETS } from 'ooxml-ui/pptx';
+import { BEVEL_PRESETS, isControlMixed, MATERIAL_PRESETS, showMixedControl } from 'ooxml-ui/pptx';
 import type { BevelPresetType, MaterialPresetType, Text3DStyle } from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
@@ -150,7 +150,13 @@ export function createText3DSection(
 			el.hidden = !state.canText;
 			current = state.textStyle?.text3d;
 			const hasExtrusion = Boolean(current?.extrusionHeight && current.extrusionHeight > 0);
-			enabled.setValue(hasExtrusion);
+			const selection = state.selection ?? [];
+			enabled.setValue(hasExtrusion, isControlMixed(selection, 'text3d'));
+			showMixedControl(
+				color,
+				isControlMixed(selection, 'extrusionColor'),
+				t('pptx.formatPane.mixed'),
+			);
 			enabled.setDisabled(!state.canText);
 			options.hidden = !hasExtrusion;
 			depth.setValue(emuToPt(current?.extrusionHeight));

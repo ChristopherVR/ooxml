@@ -49,6 +49,7 @@ import {
 import type { MaterialPresetType, PptxElement, Text3DStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
+import { injectMixedControls, MixedControlDirective } from './mixed-control.directive';
 import { RecentColorsService } from './recent-colors.service';
 import {
 	TEXT_3D_BOTTOM_BEVEL_KEYS,
@@ -64,12 +65,13 @@ const DEFAULT_EXTRUSION_COLOR = '#888888';
 	selector: 'pptx-text-3d-panel',
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [TranslatePipe, Text3DBevelSectionComponent],
+	imports: [TranslatePipe, MixedControlDirective, Text3DBevelSectionComponent],
 	template: `
 		<div class="t3d">
 			<label class="t3d__check">
 				<pptx-ui-checkbox
-					[checked]="hasExtrusion()"
+					[checked]="hasExtrusion() && !mixed('text3d')"
+					[indeterminate]="mixed('text3d')"
 					[attr.aria-label]="'pptx.text3d.extrusion' | translate"
 					(change)="onExtrusionToggle($event)"
 				></pptx-ui-checkbox>
@@ -95,6 +97,7 @@ const DEFAULT_EXTRUSION_COLOR = '#888888';
 						<span class="t3d__label">{{ 'pptx.text3d.extrusionColor' | translate }}</span>
 						<input
 							type="color"
+							pptxMixed="extrusionColor"
 							class="t3d__color"
 							[value]="extrusionColor()"
 							[attr.aria-label]="'pptx.text3d.extrusionColor' | translate"
@@ -212,6 +215,7 @@ export class Text3DPanelComponent {
 		return hasTextProperties(el) ? el.textStyle?.text3d : undefined;
 	});
 
+	protected readonly mixed = injectMixedControls();
 	protected readonly hasExtrusion = computed(() => hasText3dExtrusion(this.text3d()));
 	protected readonly depthPt = computed(() => text3dEmuToPt(this.text3d()?.extrusionHeight));
 	protected readonly extrusionColor = computed(() =>

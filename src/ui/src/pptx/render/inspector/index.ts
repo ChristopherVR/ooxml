@@ -186,6 +186,8 @@ export {
 	isFormatSectionMixed,
 } from './format-section-mixed';
 export type { FormatFieldValue } from './format-section-mixed';
+export { isControlMixed, mixedControlAttributes, showMixedControl } from './mixed-control';
+export type { MixedControl, MixedControlAttributes } from './mixed-control';
 export {
 	findFormatSection,
 	formatSectionForAnchor,

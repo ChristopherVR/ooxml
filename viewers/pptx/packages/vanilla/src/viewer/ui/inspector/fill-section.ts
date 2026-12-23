@@ -1,4 +1,9 @@
-import { SHAPE_LINE_SECTIONS, selectionTarget, shapeStyleTarget } from 'ooxml-ui/pptx';
+import {
+	isControlMixed,
+	SHAPE_LINE_SECTIONS,
+	selectionTarget,
+	shapeStyleTarget,
+} from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
 import { makeColorControl } from '../controls';
@@ -99,14 +104,19 @@ export function createFillSection(
 				part.hidden = !state.hasSelection || !state.canShape;
 			}
 			fillControls.update(state);
+			const mixed = isControlMixed(state.selection ?? [], 'strokeColor');
 			stroke.setValue(state.strokeColor);
+			stroke.setMixed(mixed, t('pptx.formatPane.mixed'));
 			stroke.setDisabled(!state.canShape);
 			lineFields.update(
 				selectionTarget(state.shapeStyle, state.selection ?? [], shapeStyleTarget),
 				!state.canShape,
 			);
 			strokeTheme.setThemeColorMap(state.themeColorMap);
-			strokeTheme.setSelected(state.strokeColorRef, state.strokeColor);
+			strokeTheme.setSelected(
+				mixed ? undefined : state.strokeColorRef,
+				mixed ? undefined : state.strokeColor,
+			);
 			strokeTheme.setDisabled(!state.canShape);
 			strokeRecent.setColors(state.recentColors ?? []);
 			strokeRecent.setDisabled(!state.canShape);

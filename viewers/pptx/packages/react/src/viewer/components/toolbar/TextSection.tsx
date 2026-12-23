@@ -3,6 +3,7 @@ import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
 import React from 'react';
 
+import { useLiveFont } from '../../hooks/useLiveFont';
 import { useTranslation } from '../../i18n/use-translation';
 import type { TableCellEditorState } from '../../types';
 import type { ChangeCaseMode } from '../../utils/text-case-transform';
@@ -11,7 +12,11 @@ import { FontFormatGroup } from './FontFormatGroup';
 import { FontPickerGroup } from './FontPickerGroup';
 import { ParagraphGroup } from './ParagraphGroup';
 import { groupAttr } from './PowerPointRibbonControls';
-import { getEffectiveTextStyle, textSectionBulletKind } from './text-section-state';
+import {
+	getEffectiveTextStyle,
+	selectedTableCells,
+	textSectionBulletKind,
+} from './text-section-state';
 import { sep } from './toolbar-constants';
 import { useParagraphListKind } from './useParagraphListKind';
 
@@ -36,7 +41,12 @@ export function TextSection(p: TextSectionProps): React.ReactElement {
 	const { t } = useTranslation();
 	const hasSel = Boolean(p.selectedElement);
 	const canMut = hasSel && p.canEdit;
-	const { fontFamily, fontSize } = extractFontInfo(p.selectedElement, p.themeFonts);
+	const fallback = extractFontInfo(p.selectedElement, p.themeFonts);
+	const font = useLiveFont({
+		element: p.selectedElement,
+		themeFonts: p.themeFonts,
+		cells: selectedTableCells(p.tableEditorState),
+	});
 	const isTextEl = hasSel && p.selectedElement !== null && hasTextProperties(p.selectedElement);
 	const isTable = hasSel && p.selectedElement?.type === 'table';
 	const canFormat = isTextEl || isTable;
@@ -84,8 +94,8 @@ export function TextSection(p: TextSectionProps): React.ReactElement {
 					<FontPickerGroup
 						// A table needs a selected cell for the family and size boxes to mean anything.
 						enabled={p.canEdit && (isTextEl || (isTable && Boolean(p.tableEditorState)))}
-						fontFamily={fontFamily}
-						fontSize={fontSize}
+						fontFamily={font.fontFamily ?? fallback.fontFamily}
+						fontSize={String(font.fontSize ?? fallback.fontSize)}
 						themeFonts={p.themeFonts}
 						embeddedFonts={p.embeddedFontFamilies}
 						customFonts={p.customFontFamilies}

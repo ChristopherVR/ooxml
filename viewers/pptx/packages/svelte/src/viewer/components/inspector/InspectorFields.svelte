@@ -17,6 +17,7 @@
 		inspectorOptionLabel,
 		inspectorTogglePatch,
 		linkedContentUrl,
+		mixedControlAttributes,
 		resolveInspectorSections,
 		selectionTarget,
 	} from 'ooxml-ui/pptx';
@@ -99,7 +100,8 @@
 			<label class="pptx-svelte-fields-toggle">
 				<pptx-ui-checkbox
 					data-testid={section.toggleTestId}
-					checked={section.on}
+					checked={section.on && !section.mixed}
+					indeterminate={section.mixed}
 					{disabled}
 					onchange={(e) => onToggle(section.id, e.currentTarget.checked)}
 				></pptx-ui-checkbox>
@@ -146,6 +148,7 @@
 							<pptx-ui-checkbox
 								data-testid={field.testId}
 								checked={Boolean(field.value)}
+								indeterminate={field.mixed}
 								{disabled}
 								onchange={(e) => onField(section.id, field.id, e.currentTarget.checked)}
 							></pptx-ui-checkbox>
@@ -170,6 +173,7 @@
 							{:else if field.control === 'color'}
 								<input
 									type="color"
+									{...mixedControlAttributes(field.mixed, 'color', t('pptx.formatPane.mixed'))}
 									data-testid={field.testId}
 									aria-label={t(field.labelKey)}
 									value={String(field.value)}
@@ -199,6 +203,7 @@
 							{:else if field.control === 'range'}
 								<input
 									type="range"
+									{...mixedControlAttributes(field.mixed, 'range', t('pptx.formatPane.mixed'))}
 									data-testid={field.testId}
 									aria-label={t(field.labelKey)}
 									min={field.min}

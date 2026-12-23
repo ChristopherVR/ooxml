@@ -16,6 +16,7 @@ import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useLiveFont } from '../../composables/useLiveFont';
 import type { TableCellEditorState } from './ribbon-types';
 
 interface Props {
@@ -78,8 +79,19 @@ const canFormat = computed(
 			(hasTextProperties(props.selectedElement) || props.selectedElement.type === 'table'),
 		),
 );
-const fontFamily = computed(() => fontInfo.value.fontFamily);
-const fontSize = computed(() => fontInfo.value.fontSize);
+/** The font of the text a pick changes; a field is empty where that text has several. */
+const liveFont = useLiveFont(() => {
+	const table = props.tableEditorState;
+	return {
+		element: props.selectedElement,
+		themeFonts: props.themeFonts,
+		cells: table
+			? (table.selectedCells ?? [{ row: table.rowIndex, col: table.columnIndex }])
+			: undefined,
+	};
+});
+const fontFamily = computed(() => liveFont.value.fontFamily ?? fontInfo.value.fontFamily);
+const fontSize = computed(() => String(liveFont.value.fontSize ?? fontInfo.value.fontSize));
 
 const fontState = computed(() => ({
 	controls: fontPickerHomeControls(

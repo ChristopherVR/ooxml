@@ -6,7 +6,12 @@ import {
 	tableCellsTextFormat,
 	TEXT_DECORATION_FLAGS,
 } from 'ooxml-ui/pptx';
-import type { ElementBulletKind, SelectionTextStyleFlags, TextDecorationFlag } from 'ooxml-ui/pptx';
+import type {
+	ElementBulletKind,
+	SelectionTextStyleFlags,
+	TableCellRef,
+	TextDecorationFlag,
+} from 'ooxml-ui/pptx';
 /**
  * Pure state readers for the ribbon's TextSection (Home > Font / Paragraph):
  * what the toggles show as pressed and what a click decides from. The
@@ -17,6 +22,17 @@ import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
 import type { TableCellEditorState } from '../../types';
+
+/** The selected cells of a table being worked in; undefined when no cell of it is selected. */
+export function selectedTableCells(
+	tableEditorState: TableCellEditorState | null | undefined,
+): TableCellRef[] | undefined {
+	return tableEditorState
+		? tableEditorState.selectedCells?.length
+			? tableEditorState.selectedCells
+			: [{ row: tableEditorState.rowIndex, col: tableEditorState.columnIndex }]
+		: undefined;
+}
 
 /**
  * Returns the text style currently in effect for toolbar controls:
@@ -40,11 +56,7 @@ export function getEffectiveTextStyle(
 		return element.textStyle;
 	}
 	if (element.type === 'table' && element.tableData) {
-		const cells = tableEditorState
-			? tableEditorState.selectedCells?.length
-				? tableEditorState.selectedCells
-				: [{ row: tableEditorState.rowIndex, col: tableEditorState.columnIndex }]
-			: undefined;
+		const cells = selectedTableCells(tableEditorState);
 		const cell = tableEditorState
 			? element.tableData.rows[tableEditorState.rowIndex]?.cells[tableEditorState.columnIndex]
 			: undefined;

@@ -25,6 +25,7 @@
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import { liveParagraphStyle } from '../../state/live-paragraphs';
+	import { getMixedControls } from '../../state/mixed-controls';
 	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -47,6 +48,7 @@
 	const showFont = $derived(part !== 'paragraph');
 	const showParagraph = $derived(part !== 'font');
 	const t = useTranslator();
+	const mixed = getMixedControls();
 	const liveParagraph = liveParagraphStyle();
 
 	const textColor = $derived(textColorOf(el));
@@ -83,6 +85,7 @@
 	<span class="pptx-svelte-field-label">{t('pptx.textPanel.color')}</span>
 	<input
 		type="color"
+		{...mixed.look('textColor')}
 		class="pptx-svelte-text-color"
 		value={/^#/.test(textColor) ? textColor : '#000000'}
 		use:liveColorEvents={textColorInput}
@@ -90,8 +93,8 @@
 </label>
 <ThemeColorSwatchGrid
 	themeColorMap={editor.themeColorMap}
-	selectedRef={textColorRef}
-	selectedHex={textColor}
+	selectedRef={mixed.is('textColor') ? undefined : textColorRef}
+	selectedHex={mixed.is('textColor') ? undefined : textColor}
 	onpick={commitTextColorTheme}
 />
 <RecentColorsRow colors={editor.mruColors} onselect={commitTextColor} />

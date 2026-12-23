@@ -12,6 +12,8 @@ import { getActiveInlineListSelection } from './inline-list-controller';
 import { elementWithDraft } from './inline-list-draft';
 import { activeInlineListParagraphs } from './inline-paragraph-range';
 import { otherTargetsOf, withOtherTargets } from './inspector/mixed-target';
+import { createLiveReading } from './live-reading';
+import type { LiveReading } from './live-reading';
 import { readLivePlainText } from './live-text-format';
 import { indentStepUpdate } from './paragraph-indent-step';
 import { paragraphStyleEntries } from './paragraph-styles';
@@ -65,82 +67,15 @@ export function steppedParagraphIndent(
 export interface LiveParagraphs {
 	/** The style now: the same object until the format changes. Undefined for no text element. */
 	style(element: PptxElement | null | undefined): TextStyle | undefined;
-	/**
-	 * Calls `onChange` when the caret or the typing changes what {@link style} last returned. With a
-	 * `host` it stops by itself once that node has left the page.
-	 */
-	subscribe(onChange: () => void, host?: Node): () => void;
-}
-
-function listen(check: () => void): () => void {
-	document.addEventListener('selectionchange', check);
-	document.addEventListener('input', check);
-	return () => {
-		document.removeEventListener('selectionchange', check);
-		document.removeEventListener('input', check);
-	};
-}
-
-/** The checks of each host, which live as long as it does. */
-const hostChecks = new WeakMap<Node, Set<() => void>>();
-
-/**
- * {@link listen} until `host` has left the page. The document holds neither `host` nor `check`,
- * so a closed viewer can be freed before the next caret move.
- */
-function listenWhileAlive(host: Node, check: () => void): () => void {
-	const checks = hostChecks.get(host) ?? new Set();
-	hostChecks.set(host, checks.add(check));
-	const stop = listenWeakly(new WeakRef(host), new WeakRef(check));
-	return () => {
-		stop();
-		checks.delete(check);
-	};
-}
-
-/** Apart from {@link listenWhileAlive}, whose variables a listener made there would keep. */
-function listenWeakly(host: WeakRef<Node>, check: WeakRef<() => void>): () => void {
-	const stop = listen(() => {
-		if (host.deref()?.isConnected) {
-			check.deref()?.();
-		} else {
-			stop();
-		}
-	});
-	return stop;
+	subscribe: LiveReading<PptxElement, TextStyle | undefined>['subscribe'];
 }
 
 export function createLiveParagraphs(): LiveParagraphs {
-	let element: PptxElement | null | undefined;
-	let key = '';
-	let value: TextStyle | undefined;
-	const read = (): TextStyle | undefined => {
-		const next = element ? paragraphStyleAtLiveSelection(element) : undefined;
-		const nextKey = JSON.stringify([element?.id, next, otherTargetsOf(next)]);
-		if (nextKey !== key) {
-			key = nextKey;
-			value = next;
-		}
-		return value;
-	};
-	return {
-		style: (shown) => {
-			element = shown;
-			return read();
-		},
-		subscribe: (onChange, host) => {
-			if (typeof document === 'undefined') {
-				return () => {};
-			}
-			const check = () => {
-				const before = value;
-				if (read() !== before) {
-					onChange();
-				}
-			};
-			return host ? listenWhileAlive(host, check) : listen(check);
-		},
-	};
+	const reading = createLiveReading(
+		(element: PptxElement | undefined) => element && paragraphStyleAtLiveSelection(element),
+		(style, element) => [element?.id, style, otherTargetsOf(style)],
+	);
+	return { style: (element) => reading.read(element ?? undefined), subscribe: reading.subscribe };
 }
 
 /** The parts of the Paragraph group's state that come from `style`; blank where it is mixed. */

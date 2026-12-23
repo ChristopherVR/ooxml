@@ -1,4 +1,4 @@
-import type { ToolbarActionId } from 'ooxml-ui/pptx';
+import type { TableCellRef, ToolbarActionId } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxLayoutPreview } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -53,6 +53,8 @@ export interface HomeTabSyncState {
 	layoutPreviews?: ReadonlyMap<string, PptxLayoutPreview>;
 	/** `layoutPath` of the active slide, marking the current gallery tile. */
 	currentLayoutPath?: string;
+	/** The selected cells of a selected table; none selected, all of them. */
+	selectedCells?: readonly TableCellRef[] | undefined;
 	/** Theme major/minor latin faces, leading the font dropdown. */
 	themeFonts?: { heading?: string; body?: string };
 	/** Families the deck embeds, offered as their own dropdown group. */
@@ -207,6 +209,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 			layouts,
 			layoutPreviews,
 			currentLayoutPath,
+			selectedCells,
 			themeFonts,
 			embeddedFontFamilies,
 			customFontFamilies,
@@ -228,6 +231,8 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 				canFormat: canFormat || selectedElement?.type === 'table',
 				editable,
 				text,
+				element: selectedElement,
+				selectedCells,
 				themeFonts,
 				embeddedFontFamilies,
 				customFontFamilies,

@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectInspectorPreview } from '../../composables/inspector-preview-context';
+import { useMixedControls } from '../../composables/useMixedControls';
 import InspectorFields from './InspectorFields.vue';
 import QuickStylesGallery from './QuickStylesGallery.vue';
 
@@ -79,6 +80,7 @@ function onQuickStyleSelect(preset: Partial<ShapeStyle>): void {
 // Opacity (element-level, shallow patch)
 // ---------------------------------------------------------------------------
 
+const mixed = useMixedControls();
 const opacityPercent = computed(() => Math.round((props.element.opacity ?? 1) * 100));
 
 function onOpacity(value: string): void {
@@ -101,6 +103,7 @@ function onOpacity(value: string): void {
 				class="pptx-vue-effects-range w-full accent-primary"
 				min="0"
 				max="100"
+				v-bind="mixed.look('opacity', 'range')"
 				:value="opacityPercent"
 				@input="onOpacity(($event.target as HTMLInputElement).value)"
 			/>

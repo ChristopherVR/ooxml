@@ -166,3 +166,21 @@ describe('createFontGroup shared pickers and menus', () => {
 		).toBe('Casse');
 	});
 });
+
+it('leaves the size field empty where the runs have several sizes', () => {
+	const run = (text: string, fontSize: number) => ({ text, style: { fontSize } });
+	const mixed = { ...element, textSegments: [run('a', 24), run('b', 32)] };
+	const group = createFontGroup(document, createTranslator(), handlers());
+	document.body.append(group.el);
+	group.update({
+		canFormat: true,
+		editable: true,
+		text: readTextFormatState(mixed),
+		element: mixed,
+	});
+	const size = group.el.querySelector<HTMLElement & { value: string }>(
+		'[data-font-picker="size"]',
+	)!;
+	expect(size.value).toBe('');
+	group.el.remove();
+});

@@ -6,6 +6,7 @@ import {
 	inspectorOptionLabel,
 	inspectorTogglePatch,
 	linkedContentUrl,
+	mixedControlAttributes,
 	resolveInspectorSections,
 	selectionTarget,
 } from 'ooxml-ui/pptx';
@@ -112,7 +113,8 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 		>
 			<pptx-ui-checkbox
 				:data-testid="section.toggleTestId"
-				:checked="section.on"
+				:checked="section.on && !section.mixed"
+				:indeterminate="section.mixed"
 				:disabled="props.disabled"
 				@change="onToggle(section.id, checkedOf($event))"
 			/>
@@ -132,6 +134,7 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 					<pptx-ui-checkbox
 						:data-testid="field.testId"
 						:checked="Boolean(field.value)"
+						:indeterminate="field.mixed"
 						:disabled="props.disabled"
 						@change="onField(section.id, field.id, checkedOf($event))"
 					/>
@@ -208,6 +211,7 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 						class="pptx-vue-fields-color h-7 w-full rounded border border-border bg-muted p-0"
 						:data-testid="field.testId"
 						:aria-label="t(field.labelKey)"
+						v-bind="mixedControlAttributes(field.mixed, 'color', t('pptx.formatPane.mixed'))"
 						:value="String(field.value)"
 						:disabled="props.disabled"
 						@input="onColor(section.id, field.id, $event)"
@@ -249,6 +253,13 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 						:min="field.min"
 						:max="field.max"
 						:step="field.step"
+						v-bind="
+							mixedControlAttributes(
+								field.mixed && field.control === 'range',
+								'range',
+								t('pptx.formatPane.mixed'),
+							)
+						"
 						:value="field.value"
 						:disabled="props.disabled"
 						@input="onField(section.id, field.id, valueOf($event))"

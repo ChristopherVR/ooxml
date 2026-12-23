@@ -216,3 +216,17 @@ describe('textSection bullets and numbering', () => {
 		expect(onToggleBullets).not.toHaveBeenCalled();
 	});
 });
+
+describe('text section font fields', () => {
+	it('leaves the size empty where the runs have several', () => {
+		const run = (text: string, fontSize: number) => ({
+			text,
+			style: { fontFamily: 'Arial', fontSize },
+		});
+		renderSection({ selectedElement: textElement([run('a', 24), run('b', 32)]) });
+		const field = (name: string) =>
+			container.querySelector<HTMLElement & { value: string }>(`[data-font-picker="${name}"]`)!;
+		expect(field('size').value).toBe('');
+		expect(field('family').value).toBe('Arial');
+	});
+});

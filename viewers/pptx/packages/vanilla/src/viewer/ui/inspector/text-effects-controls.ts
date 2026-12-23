@@ -1,7 +1,11 @@
 import {
 	TEXT_EFFECT_SECTIONS,
 	buildTextWarpGallery,
+	isControlMixed,
 	registerPptxWebControls,
+	selectionTarget,
+	showMixedControl,
+	textStyleTarget,
 	textWarpStyle,
 } from 'ooxml-ui/pptx';
 import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
@@ -111,8 +115,17 @@ export function createTextEffectsControls(
 			columnSpacing.value = String(style.columnSpacing ?? 0);
 			outlineColor.value = style.textOutlineColor ?? '#000000';
 			outlineWidth.value = String(style.textOutlineWidth ?? 0);
-			effects.update(next.textStyle, !next.canText);
-			strike.checked = Boolean(style.strikethrough);
+			const selection = next.selection ?? [];
+			effects.update(selectionTarget(next.textStyle, selection, textStyleTarget), !next.canText);
+			strike.indeterminate = isControlMixed(selection, 'strikethrough');
+			strike.checked = Boolean(style.strikethrough) && !strike.indeterminate;
+			const mixedLabel = t('pptx.formatPane.mixed');
+			for (const [input, control] of [
+				[outlineColor, 'textOutlineColor'],
+				[highlight, 'highlightColor'],
+			] as const) {
+				showMixedControl(input, isControlMixed(selection, control), mixedLabel);
+			}
 			highlight.value = style.highlightColor ?? '#ffff00';
 			warp.descriptor = buildTextWarpGallery(style.textWarpPreset, !next.canText);
 			warp.disabled = !next.canText;

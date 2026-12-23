@@ -3,6 +3,7 @@ import {
 	PARAGRAPH_SPACING_SECTIONS,
 	TEXT_BOX_SECTIONS,
 	createLiveParagraphs,
+	isControlMixed,
 	paragraphStyleAtLiveSelection,
 	selectionTarget,
 	textStyleTarget,
@@ -117,9 +118,14 @@ export function createTextSection(
 		update(state) {
 			el.hidden = !state.hasSelection || !state.canText;
 			paragraphEl.hidden = el.hidden;
+			const mixed = isControlMixed(state.selection ?? [], 'textColor');
 			color.setValue(state.textStyle?.color);
+			color.setMixed(mixed, t('pptx.formatPane.mixed'));
 			colorTheme.setThemeColorMap(state.themeColorMap);
-			colorTheme.setSelected(state.textStyle?.colorRef, state.textStyle?.color);
+			colorTheme.setSelected(
+				mixed ? undefined : state.textStyle?.colorRef,
+				mixed ? undefined : state.textStyle?.color,
+			);
 			colorTheme.setDisabled(!state.canText);
 			colorRecent.setColors(state.recentColors ?? []);
 			colorRecent.setDisabled(!state.canText);

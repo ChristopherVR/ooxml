@@ -163,3 +163,25 @@ describe('shared font controls in Svelte', () => {
 		target.remove();
 	});
 });
+
+it('leaves the size field empty where the runs have several sizes', () => {
+	const run = (words: string, fontSize: number) => ({ text: words, style: { fontSize } });
+	const target = document.createElement('div');
+	document.body.append(target);
+	const instance = mount(FontPickerGroup, {
+		target,
+		props: {
+			editor: {
+				editable: true,
+				selectedElement: { ...text, textSegments: [run('a', 24), run('b', 32)] },
+			} as unknown as EditorState,
+		},
+	});
+	try {
+		flushSync();
+		expect(picker(target, 'size').value).toBe('');
+	} finally {
+		void unmount(instance);
+		target.remove();
+	}
+});

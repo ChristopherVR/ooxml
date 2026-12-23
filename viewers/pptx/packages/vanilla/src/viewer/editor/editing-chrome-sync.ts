@@ -23,6 +23,7 @@ import type { LayoutOption } from '../ui/ribbon/ribbon-types';
 import { findActiveElement } from './editor-active-elements';
 import { chartFormatTargetOf } from './editor-chart-format-actions';
 import { currentRecentColors, recordRecentColor } from './editor-recent-colors';
+import { selectedCells } from './editor-table-text-format';
 import { buildInspectorState } from './inspector-state-builder';
 
 /**
@@ -202,6 +203,7 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 			customFontFamilies: mergeHostFontFamilies(state.hostFontFamilies, state.customFontFamilies),
 			recentColors: currentRecentColors(state),
 			themeColorMap: state.colorScheme ? buildThemeColorMap(state.colorScheme) : undefined,
+			selectedCells: el?.type === 'table' ? selectedCells(state) : undefined,
 			canMergeShapes: editingVisible && canMergeShapes(selectedElements(state)),
 			canCrop: state.selectedElementIds.length === 1 && canCropElement(el),
 			cropActive: state.cropSession !== null,

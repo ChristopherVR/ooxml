@@ -45,6 +45,7 @@ import type { PptxElement } from 'pptx-viewer-core';
 import { isCheckboxControl, isSelectControl } from './control-event-targets';
 import { injectLinkedContentAllowed } from './external-content.service';
 import { FormatSelectionService } from './live-paragraph-style';
+import { MixedControlDirective } from './mixed-control.directive';
 import { RecentColorsService } from './recent-colors.service';
 import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 
@@ -52,7 +53,7 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	selector: 'pptx-inspector-fields',
 	standalone: true,
-	imports: [TranslatePipe],
+	imports: [TranslatePipe, MixedControlDirective],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div class="pptx-ng-fields">
@@ -63,7 +64,8 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 							<pptx-ui-checkbox
 								class="pptx-ng-fields__checkbox"
 								[attr.data-testid]="section.toggleTestId"
-								[checked]="section.on"
+								[checked]="section.on && !section.mixed"
+								[indeterminate]="section.mixed"
 								[disabled]="disabled()"
 								(change)="onToggle(section.id, $event)"
 							></pptx-ui-checkbox>
@@ -122,6 +124,7 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 											class="pptx-ng-fields__checkbox"
 											[attr.data-testid]="field.testId"
 											[checked]="field.value === true"
+											[indeterminate]="field.mixed"
 											[disabled]="disabled()"
 											(change)="onField(section.id, field.id, $event)"
 										></pptx-ui-checkbox>
@@ -152,6 +155,7 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 											<input
 												class="pptx-ng-fields__color"
 												type="color"
+												[pptxMixed]="field.mixed"
 												[attr.data-testid]="field.testId"
 												[attr.aria-label]="field.labelKey | translate"
 												[value]="field.value"
@@ -190,6 +194,7 @@ import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 											<input
 												class="pptx-ng-fields__input pptx-ng-fields__input--number"
 												[type]="field.control"
+												[pptxMixed]="field.mixed && field.control === 'range'"
 												inputmode="decimal"
 												[attr.data-testid]="field.testId"
 												[attr.aria-label]="field.labelKey | translate"

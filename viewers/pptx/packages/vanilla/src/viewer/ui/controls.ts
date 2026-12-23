@@ -1,3 +1,5 @@
+import { showMixedControl } from 'ooxml-ui/pptx';
+
 import { createEl } from '../render';
 import type { IconName } from './icons';
 import { createIcon } from './icons';
@@ -92,6 +94,8 @@ export interface ColorControlOptions {
 
 export interface ColorControlHandle {
 	el: HTMLElement;
+	/** The selection disagrees on this colour: `label` says so on the crossed-out box. */
+	setMixed(mixed: boolean, label: string): void;
 	setValue(hex: string | undefined): void;
 	setDisabled(disabled: boolean): void;
 }
@@ -131,6 +135,7 @@ export function makeColorControl(
 	el.appendChild(input);
 	return {
 		el,
+		setMixed: (mixed, label) => showMixedControl(input, mixed, label),
 		setValue(hex) {
 			input.value = toHexInputValue(hex, fallback);
 		},

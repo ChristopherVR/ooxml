@@ -16,6 +16,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
+import { useMixedControls } from '../../composables/useMixedControls';
 import Text3DBevelSection from './Text3DBevelSection.vue';
 
 /**
@@ -58,6 +59,8 @@ function update3d(partial: Partial<Text3DStyle>): void {
 	emitText3d(mergeText3d(t3d.value, partial));
 }
 
+const mixed = useMixedControls();
+
 function toggleExtrusion(checked: boolean): void {
 	emitText3d(toggleText3dExtrusion(t3d.value, checked));
 }
@@ -92,7 +95,8 @@ const COLOR_CLS = 'h-8 bg-muted border border-border rounded px-1';
 		<div class="space-y-1.5">
 			<label class="inline-flex items-center gap-2 text-foreground">
 				<pptx-ui-checkbox
-					:checked="hasExtrusion"
+					:checked="hasExtrusion && !mixed.is('text3d')"
+					:indeterminate="mixed.is('text3d')"
 					:disabled="props.disabled"
 					@change="toggleExtrusion(($event.target as HTMLInputElement).checked)"
 				/>
@@ -120,6 +124,7 @@ const COLOR_CLS = 'h-8 bg-muted border border-border rounded px-1';
 						:class="COLOR_CLS"
 						:aria-label="t('pptx.text3d.extrusionColor')"
 						:disabled="props.disabled"
+						v-bind="mixed.look('extrusionColor')"
 						:value="normalizeHexColor(t3d?.extrusionColor, '#888888')"
 						@input="update3d({ extrusionColor: ($event.target as HTMLInputElement).value })"
 						@change="onExtrusionColorCommit"

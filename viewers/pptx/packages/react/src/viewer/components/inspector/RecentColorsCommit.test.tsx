@@ -88,8 +88,6 @@ function settle(input: HTMLInputElement): void {
 	});
 }
 
-const noNum = () => () => {};
-
 const stops = [
 	{ color: '#ff0000', position: 0 },
 	{ color: '#0000ff', position: 100 },
@@ -249,7 +247,6 @@ const CASES: Case[] = [
 			<TextEffectsPanel
 				ts={{ textShadowColor: '#000000', textGlowColor: '#ffff00' } as TextStyle}
 				onUpdateTextStyle={apply}
-				numChange={noNum}
 			/>
 		),
 	},
@@ -261,7 +258,6 @@ const CASES: Case[] = [
 				ts={{ textOutlineWidth: 1 } as TextStyle}
 				canEdit
 				onUpdateTextStyle={apply}
-				numChange={noNum}
 			/>
 		),
 	},

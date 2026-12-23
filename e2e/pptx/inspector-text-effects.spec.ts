@@ -2,8 +2,7 @@
 /**
  * The format inspector's Text Effects: text shadow, glow and reflection of the TEXT
  * (`a:rPr/a:effectLst`), as opposed to the shape's own Effects. Every binding offers them as
- * checkboxes in `<label>`s captioned "Text Shadow", "Text Glow" and "Text Reflection" (React and
- * Svelte with their own controls, Vue, Angular and vanilla through the shared
+ * checkboxes in `<label>`s captioned "Text Shadow", "Text Glow" and "Text Reflection" (the shared
  * `TEXT_EFFECT_SECTIONS`).
  *
  * Two bindings had none on screen: Vue imported its panels and never rendered them, and Angular

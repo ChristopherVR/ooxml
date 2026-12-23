@@ -1,11 +1,16 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { formatEditPatch } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
+import { injectMixedControls } from './mixed-control.directive';
+
+/** A flip of a selection that disagrees on it (`mixed`) flips all of it. */
 export function toggleElementFlip(
 	element: PptxElement,
 	key: 'flipHorizontal' | 'flipVertical',
+	mixed = false,
 ): Partial<PptxElement> {
-	return { [key]: !element[key] } as Partial<PptxElement>;
+	return formatEditPatch(element, { geometry: { [key]: mixed || !element[key] } });
 }
 
 @Component({
@@ -16,16 +21,16 @@ export function toggleElementFlip(
 		<div class="row" role="group" aria-label="Flip element">
 			<button
 				type="button"
-				[class.active]="element().flipHorizontal"
-				[attr.aria-pressed]="!!element().flipHorizontal"
+				[class.active]="pressed('flipHorizontal') === true"
+				[attr.aria-pressed]="pressed('flipHorizontal')"
 				(click)="toggle('flipHorizontal')"
 			>
 				Flip horizontal
 			</button>
 			<button
 				type="button"
-				[class.active]="element().flipVertical"
-				[attr.aria-pressed]="!!element().flipVertical"
+				[class.active]="pressed('flipVertical') === true"
+				[attr.aria-pressed]="pressed('flipVertical')"
 				(click)="toggle('flipVertical')"
 			>
 				Flip vertical
@@ -49,6 +54,10 @@ export function toggleElementFlip(
 			font-size: 10px;
 			cursor: pointer;
 		}
+		button[aria-pressed='mixed'] {
+			border-style: dashed;
+			border-color: var(--pptx-primary, #2563eb);
+		}
 		button.active {
 			border-color: var(--pptx-primary, #2563eb);
 			background: color-mix(in srgb, var(--pptx-primary, #2563eb) 25%, transparent);
@@ -69,7 +78,13 @@ export class ElementFlipControlsComponent {
 	readonly element = input.required<PptxElement>();
 	readonly patch = output<Partial<PptxElement>>();
 
+	private readonly mixed = injectMixedControls();
+
+	protected pressed(key: 'flipHorizontal' | 'flipVertical'): boolean | 'mixed' {
+		return this.mixed(key) ? 'mixed' : Boolean(this.element()[key]);
+	}
+
 	protected toggle(key: 'flipHorizontal' | 'flipVertical'): void {
-		this.patch.emit(toggleElementFlip(this.element(), key));
+		this.patch.emit(toggleElementFlip(this.element(), key, this.mixed(key)));
 	}
 }

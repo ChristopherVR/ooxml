@@ -66,6 +66,7 @@ export function ShapeFillSection({
 				<ColorPickerRow
 					label={t('pptx.fill.fill')}
 					prefix='fill'
+					control='fillColor'
 					value={view.color.value}
 					selectedRef={view.color.colorRef}
 					disabled={isLine}
@@ -136,6 +137,7 @@ export function ShapeFillSection({
 					<ColorPickerRow
 						label={t('pptx.fillAdvanced.foregroundColor')}
 						prefix='pattern-fg'
+						control='patternForeground'
 						value={view.pattern.foreground}
 						selectedRef={view.pattern.foregroundRef}
 						disabled={isLine}
@@ -145,6 +147,7 @@ export function ShapeFillSection({
 					<ColorPickerRow
 						label={t('pptx.fillAdvanced.backgroundColor')}
 						prefix='pattern-bg'
+						control='patternBackground'
 						value={view.pattern.background}
 						disabled={isLine}
 						onChange={(hex) => act({ type: 'patternBackground', hex })}

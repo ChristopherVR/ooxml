@@ -20,6 +20,7 @@ import { LiveColorInput } from './LiveColorInput';
 import { RecentColorsRow } from './RecentColorsRow';
 import { TextAdvancedSections } from './TextAdvancedSections';
 import { ThemeColorSwatchGrid } from './ThemeColorSwatchGrid';
+import { useMixedControls } from './use-mixed-control';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -72,6 +73,7 @@ export function ShapeTextPanels({
 	part,
 }: ShapeTextPanelsProps): React.ReactElement {
 	const { t } = useTranslation();
+	const mixed = useMixedControls();
 	const show = (which: ShapeTextPart) => part === undefined || part === which;
 	const strokePart = part === 'fill' || part === 'outline' || part === 'effects' ? part : undefined;
 	const showFillStroke = part === undefined || strokePart !== undefined;
@@ -163,6 +165,7 @@ export function ShapeTextPanels({
 							<LiveColorInput
 								disabled={!canEdit}
 								aria-label='Text Color'
+								{...mixed.look('textColor')}
 								value={normalizeHexColor(selectedElement.textStyle?.color, '#000000')}
 								className='w-full h-7 rounded border border-border bg-transparent cursor-pointer'
 								onApply={(hex) => onUpdateTextStyle({ color: hex, colorRef: undefined })}
@@ -172,8 +175,10 @@ export function ShapeTextPanels({
 						<div className='col-span-2'>
 							<ThemeColorSwatchGrid
 								disabled={!canEdit}
-								selectedRef={selectedElement.textStyle?.colorRef}
-								selectedHex={selectedElement.textStyle?.color}
+								selectedRef={
+									mixed.is('textColor') ? undefined : selectedElement.textStyle?.colorRef
+								}
+								selectedHex={mixed.is('textColor') ? undefined : selectedElement.textStyle?.color}
 								onPick={(c) => onUpdateTextStyle({ color: c.hex, colorRef: c.ref })}
 							/>
 						</div>

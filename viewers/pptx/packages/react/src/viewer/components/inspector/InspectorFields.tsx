@@ -3,6 +3,7 @@ import {
 	inspectorOptionLabel,
 	inspectorTogglePatch,
 	linkedContentUrl,
+	mixedControlAttributes,
 	resolveInspectorSections,
 	selectionTarget,
 } from 'ooxml-ui/pptx';
@@ -81,6 +82,7 @@ export function InspectorFields<T, P>({
 					<WebCheckbox
 						data-testid={field.testId}
 						checked={Boolean(field.value)}
+						mixed={field.mixed}
 						disabled={disabled}
 						onChange={(e) => change(sectionId, field.id, e.target.checked)}
 						className='h-4 w-4'
@@ -117,6 +119,7 @@ export function InspectorFields<T, P>({
 					<LiveColorInput
 						data-testid={field.testId}
 						aria-label={label}
+						{...mixedControlAttributes(field.mixed, 'color', t('pptx.formatPane.mixed'))}
 						value={String(field.value)}
 						disabled={disabled}
 						onApply={(hex) => change(sectionId, field.id, hex)}
@@ -212,6 +215,11 @@ export function InspectorFields<T, P>({
 					min={field.min}
 					max={field.max}
 					step={field.step}
+					{...mixedControlAttributes(
+						field.mixed && field.control === 'range',
+						'range',
+						t('pptx.formatPane.mixed'),
+					)}
 					value={field.value === '' ? '' : Number(field.value)}
 					disabled={disabled}
 					onChange={(e) => change(sectionId, field.id, e.target.value)}
@@ -230,6 +238,7 @@ export function InspectorFields<T, P>({
 							<WebCheckbox
 								data-testid={section.toggleTestId}
 								checked={section.on}
+								mixed={section.mixed}
 								disabled={disabled}
 								onChange={(e) => {
 									const patch = inspectorTogglePatch(

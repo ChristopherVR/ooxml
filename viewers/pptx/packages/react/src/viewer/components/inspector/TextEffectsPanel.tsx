@@ -1,213 +1,34 @@
+import { TEXT_EFFECT_SECTIONS, textStyleTarget } from 'ooxml-ui/pptx';
 import type { TextStyle } from 'pptx-viewer-core';
 import React from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
-import { normalizeHexColor } from '../../utils';
-import { WebCheckbox } from '../WebControls';
-import { INPUT_CLS, COLOR_CLS } from './TextPropertiesHelpers';
-import { TextReflectionSection } from './TextReflectionSection';
-import { useRecentColorCommit } from './useRecentColorCommit';
-
-// ==========================================================================
-// Props
-// ==========================================================================
+import { InspectorFields } from './InspectorFields';
 
 interface TextEffectsPanelProps {
 	ts: TextStyle | undefined;
 	onUpdateTextStyle: (updates: Partial<TextStyle>) => void;
-	numChange: (
-		fn: (v: number) => Partial<TextStyle>,
-	) => (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
-// ==========================================================================
-// Component
-// ==========================================================================
-
+/** Text shadow, glow and reflection: the shared descriptors, drawn by the generic renderer. */
 export function TextEffectsPanel({
 	ts,
 	onUpdateTextStyle,
-	numChange,
 }: TextEffectsPanelProps): React.ReactElement {
 	const { t } = useTranslation();
-	const commitRecentColor = useRecentColorCommit();
-	const hasShadow = Boolean(
-		ts?.textShadowColor || (typeof ts?.textShadowBlur === 'number' && ts.textShadowBlur > 0),
-	);
-	const hasGlow = Boolean(
-		ts?.textGlowColor || (typeof ts?.textGlowRadius === 'number' && ts.textGlowRadius > 0),
-	);
-
 	return (
 		<div className='mt-2 rounded border border-border bg-card p-2 space-y-2'>
 			<div className='text-[11px] uppercase tracking-wide text-muted-foreground'>
 				{t('pptx.textEffects.title')}
 			</div>
-
-			{/* ── Text Shadow ── */}
-			<div className='space-y-1.5'>
-				<label className='inline-flex items-center gap-2 text-foreground'>
-					<WebCheckbox
-						checked={hasShadow}
-						onChange={(e) => {
-							if (e.target.checked) {
-								onUpdateTextStyle({
-									textShadowColor: '#000000',
-									textShadowBlur: 4,
-									textShadowOffsetX: 2,
-									textShadowOffsetY: 2,
-									textShadowOpacity: 0.5,
-								});
-							} else {
-								onUpdateTextStyle({
-									textShadowColor: undefined,
-									textShadowBlur: undefined,
-									textShadowOffsetX: undefined,
-									textShadowOffsetY: undefined,
-									textShadowOpacity: undefined,
-								});
-							}
-						}}
-					/>
-					{t('pptx.textEffects.shadow')}
-				</label>
-				{hasShadow && (
-					<div className='grid grid-cols-2 gap-2 pl-4'>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.color')}</span>
-							<input
-								type='color'
-								value={normalizeHexColor(ts?.textShadowColor, '#000000')}
-								ref={commitRecentColor}
-								onChange={(e) => onUpdateTextStyle({ textShadowColor: e.target.value })}
-								className={COLOR_CLS}
-							/>
-						</label>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.opacity')}</span>
-							<input
-								type='number'
-								min={0}
-								max={1}
-								step={0.05}
-								value={Number(ts?.textShadowOpacity ?? 0.5).toFixed(2)}
-								onChange={numChange((v) => ({
-									textShadowOpacity: Math.max(0, Math.min(1, v)),
-								}))}
-								className={INPUT_CLS}
-							/>
-						</label>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.blur')}</span>
-							<input
-								type='number'
-								min={0}
-								max={50}
-								step={1}
-								value={Math.round(ts?.textShadowBlur ?? 4)}
-								onChange={numChange((v) => ({
-									textShadowBlur: Math.max(0, Math.min(50, v)),
-								}))}
-								className={INPUT_CLS}
-							/>
-						</label>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.offsetX')}</span>
-							<input
-								type='number'
-								min={-50}
-								max={50}
-								step={1}
-								value={Math.round(ts?.textShadowOffsetX ?? 2)}
-								onChange={numChange((v) => ({ textShadowOffsetX: v }))}
-								className={INPUT_CLS}
-							/>
-						</label>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.offsetY')}</span>
-							<input
-								type='number'
-								min={-50}
-								max={50}
-								step={1}
-								value={Math.round(ts?.textShadowOffsetY ?? 2)}
-								onChange={numChange((v) => ({ textShadowOffsetY: v }))}
-								className={INPUT_CLS}
-							/>
-						</label>
-					</div>
-				)}
+			<div className='grid grid-cols-2 gap-2'>
+				<InspectorFields
+					sections={TEXT_EFFECT_SECTIONS}
+					target={ts}
+					read={textStyleTarget}
+					onPatch={onUpdateTextStyle}
+				/>
 			</div>
-
-			{/* ── Text Glow ── */}
-			<div className='space-y-1.5'>
-				<label className='inline-flex items-center gap-2 text-foreground'>
-					<WebCheckbox
-						checked={hasGlow}
-						onChange={(e) => {
-							if (e.target.checked) {
-								onUpdateTextStyle({
-									textGlowColor: '#ffff00',
-									textGlowRadius: 6,
-									textGlowOpacity: 0.6,
-								});
-							} else {
-								onUpdateTextStyle({
-									textGlowColor: undefined,
-									textGlowRadius: undefined,
-									textGlowOpacity: undefined,
-								});
-							}
-						}}
-					/>
-					{t('pptx.textEffects.glow')}
-				</label>
-				{hasGlow && (
-					<div className='grid grid-cols-2 gap-2 pl-4'>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.color')}</span>
-							<input
-								type='color'
-								value={normalizeHexColor(ts?.textGlowColor, '#ffff00')}
-								ref={commitRecentColor}
-								onChange={(e) => onUpdateTextStyle({ textGlowColor: e.target.value })}
-								className={COLOR_CLS}
-							/>
-						</label>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.opacity')}</span>
-							<input
-								type='number'
-								min={0}
-								max={1}
-								step={0.05}
-								value={Number(ts?.textGlowOpacity ?? 0.6).toFixed(2)}
-								onChange={numChange((v) => ({
-									textGlowOpacity: Math.max(0, Math.min(1, v)),
-								}))}
-								className={INPUT_CLS}
-							/>
-						</label>
-						<label className='flex flex-col gap-1'>
-							<span className='text-muted-foreground'>{t('pptx.textEffects.size')}</span>
-							<input
-								type='number'
-								min={1}
-								max={50}
-								step={1}
-								value={Math.round(ts?.textGlowRadius ?? 6)}
-								onChange={numChange((v) => ({
-									textGlowRadius: Math.max(1, Math.min(50, v)),
-								}))}
-								className={INPUT_CLS}
-							/>
-						</label>
-					</div>
-				)}
-			</div>
-
-			{/* ── Text Reflection ── */}
-			<TextReflectionSection ts={ts} onUpdateTextStyle={onUpdateTextStyle} numChange={numChange} />
 		</div>
 	);
 }

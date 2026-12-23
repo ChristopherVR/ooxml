@@ -20,6 +20,7 @@ import { useLinkedContentUrl } from '../../composables/linked-content';
 import { injectRecentColors } from '../../composables/recent-colors-context';
 import { injectThemeColorMap } from '../../composables/theme-color-map-context';
 import { useLiveElementColor } from '../../composables/useLiveElementColor';
+import { useMixedControls } from '../../composables/useMixedControls';
 import RecentColorsRow from '../RecentColorsRow.vue';
 import FillGradientControls from './FillGradientControls.vue';
 import InspectorFields from './InspectorFields.vue';
@@ -57,6 +58,8 @@ const style = computed<ShapeStyle | undefined>(() => shapeFillStyleOf(props.elem
 const view = computed(() => resolveShapeFillView(style.value));
 /** The picture fill preview: a linked picture only once this viewer allows linked content. */
 const imagePreview = useLinkedContentUrl(() => view.value.image?.url);
+
+const mixed = useMixedControls();
 
 function patchStyle(patch: Partial<ShapeStyle>): void {
 	emit('update', formatEditPatch(props.element, { shapeStyle: patch }));
@@ -120,13 +123,14 @@ const valueOf = (event: Event): string => (event.target as HTMLInputElement).val
 					<input
 						type="color"
 						class="pptx-vue-fill-color w-full h-8 p-0 bg-muted border border-border rounded"
+						v-bind="mixed.look('fillColor')"
 						:value="view.color.value"
 						v-on="fillColorEvents"
 					/>
 				</label>
 				<ThemeColorSwatchGrid
-					:selected-ref="view.color.colorRef"
-					:selected-hex="view.color.value"
+					:selected-ref="mixed.is('fillColor') ? undefined : view.color.colorRef"
+					:selected-hex="mixed.is('fillColor') ? undefined : view.color.value"
 					@pick="onThemeColor"
 				/>
 				<RecentColorsRow
@@ -184,6 +188,7 @@ const valueOf = (event: Event): string => (event.target as HTMLInputElement).val
 					<input
 						type="color"
 						class="pptx-vue-pattern-color h-8 w-full rounded border border-border bg-muted p-0"
+						v-bind="mixed.look('patternForeground')"
 						:value="view.pattern.foreground"
 						@input="act({ type: 'patternForeground', hex: valueOf($event) })"
 						@change="recentColors?.push(valueOf($event))"
@@ -196,6 +201,7 @@ const valueOf = (event: Event): string => (event.target as HTMLInputElement).val
 					<input
 						type="color"
 						class="pptx-vue-pattern-color h-8 w-full rounded border border-border bg-muted p-0"
+						v-bind="mixed.look('patternBackground')"
 						:value="view.pattern.background"
 						@input="act({ type: 'patternBackground', hex: valueOf($event) })"
 						@change="recentColors?.push(valueOf($event))"

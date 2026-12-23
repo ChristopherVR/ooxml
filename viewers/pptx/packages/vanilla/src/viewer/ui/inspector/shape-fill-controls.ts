@@ -1,4 +1,5 @@
 import {
+	isControlMixed,
 	resolveShapeFillView,
 	SHAPE_FILL_MODE_SECTIONS,
 	shapeFillOptionsSections,
@@ -261,10 +262,19 @@ export function createShapeFillControls(
 			optionFields.update(target, disabled);
 
 			colorGroup.hidden = !view.color;
+			const selection = state.selection ?? [];
+			const mixed = isControlMixed(selection, 'fillColor');
+			const mixedLabel = t('pptx.formatPane.mixed');
 			fill.setValue(state.fillColor);
+			fill.setMixed(mixed, mixedLabel);
+			foreground.setMixed(isControlMixed(selection, 'patternForeground'), mixedLabel);
+			background.setMixed(isControlMixed(selection, 'patternBackground'), mixedLabel);
 			fill.setDisabled(disabled);
 			fillTheme.setThemeColorMap(state.themeColorMap);
-			fillTheme.setSelected(state.fillColorRef, state.fillColor);
+			fillTheme.setSelected(
+				mixed ? undefined : state.fillColorRef,
+				mixed ? undefined : state.fillColor,
+			);
 			fillTheme.setDisabled(disabled);
 			fillRecent.setColors(state.recentColors ?? []);
 			fillRecent.setDisabled(disabled);

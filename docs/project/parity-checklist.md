@@ -1745,9 +1745,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a gradient or
       pattern line, an artistic effect, line compound, join and cap, character spacing, indents and
       paragraph spacing have Apply to all
-      (`format-mixed-fields.test.ts`, `mixed-target.test.ts`). Open: sliders, checkboxes and colours
-      still show the primary's value where the selection is
-      mixed, and so do the Font family and size boxes of the Home tab; a picture fill, a bevel and
+      (`format-mixed-fields.test.ts`, `mixed-target.test.ts`). A checkbox shows a dash, a slider hides
+      its thumb and a colour box is crossed out where the selection disagrees
+      (`render/inspector/mixed-control.ts`), and the Font family and size boxes of the Home tab are
+      empty where the selected text or cells have several (`render/live-font-state.ts`; built
+      2026-12-23, tests not run). Open: gradient stops and the hand-made highlight and outline
+      number boxes show the primary's value; the Home tab's commands format the primary element of
+      a selection only, so its boxes stand for that one; a picture fill, a bevel and
       the size of a group, table, SmartArt or connector have no Apply to all; position is empty but
       not listed (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
       chart, media and Alt Text edits still change the primary only; the table's Paragraph section

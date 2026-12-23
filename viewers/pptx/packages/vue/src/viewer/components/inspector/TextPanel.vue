@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n';
 import { injectRecentColors } from '../../composables/recent-colors-context';
 import { useLiveElementColor } from '../../composables/useLiveElementColor';
 import { useLiveParagraphStyle } from '../../composables/useLiveParagraphStyle';
+import { useMixedControls } from '../../composables/useMixedControls';
 import RecentColorsRow from '../RecentColorsRow.vue';
 import InspectorFields from './InspectorFields.vue';
 import Text3DProperties from './Text3DProperties.vue';
@@ -62,6 +63,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const paragraphStyle = useLiveParagraphStyle(() => props.element);
 const recentColors = injectRecentColors();
+const mixed = useMixedControls();
 
 const FONT_OPTIONS: ReadonlyArray<string> = [
 	'Arial',
@@ -212,14 +214,15 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 						<input
 							type="color"
 							class="pptx-vue-text-color w-full h-8 bg-muted border border-border rounded p-0.5"
+							v-bind="mixed.look('textColor')"
 							:value="color"
 							v-on="colorEvents"
 						/>
 					</label>
 				</div>
 				<ThemeColorSwatchGrid
-					:selected-ref="colorRef"
-					:selected-hex="color"
+					:selected-ref="mixed.is('textColor') ? undefined : colorRef"
+					:selected-hex="mixed.is('textColor') ? undefined : color"
 					@pick="onColorThemePick"
 				/>
 				<RecentColorsRow

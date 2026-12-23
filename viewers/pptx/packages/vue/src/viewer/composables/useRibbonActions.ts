@@ -110,7 +110,12 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		if (!sel || !el || el.type !== 'table' || sel.elementId !== el.id) {
 			return null;
 		}
-		return { elementId: sel.elementId, rowIndex: sel.rowIndex, columnIndex: sel.columnIndex };
+		return {
+			elementId: sel.elementId,
+			rowIndex: sel.rowIndex,
+			columnIndex: sel.columnIndex,
+			...(sel.selectedCells?.length ? { selectedCells: sel.selectedCells } : {}),
+		};
 	});
 
 	/**

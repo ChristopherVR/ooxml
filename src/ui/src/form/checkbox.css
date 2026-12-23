@@ -12,7 +12,8 @@
 	cursor: pointer;
 	vertical-align: middle;
 }
-:host([checked]) {
+:host([checked]),
+:host([indeterminate]) {
 	border-color: var(--office-checkbox-accent);
 	background: var(--office-checkbox-accent);
 }
@@ -29,8 +30,14 @@ svg {
 	width: var(--office-icon-size-sm);
 	height: var(--office-icon-size-sm);
 }
-:host([checked]) svg {
+:host([checked]:not([indeterminate])) svg {
 	display: block;
+}
+:host([indeterminate])::after {
+	content: '';
+	width: 50%;
+	height: 2px;
+	background: currentColor;
 }
 
 @media (pointer: coarse), (max-width: 767px) {
@@ -50,7 +57,8 @@ svg {
 		color: CanvasText;
 		forced-color-adjust: auto;
 	}
-	:host([checked]) {
+	:host([checked]),
+	:host([indeterminate]) {
 		forced-color-adjust: none;
 		border-color: Highlight;
 		background: Highlight;

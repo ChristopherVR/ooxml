@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
 import { useLiveElementColor } from '../../composables/useLiveElementColor';
+import { useMixedControls } from '../../composables/useMixedControls';
 import RecentColorsRow from '../RecentColorsRow.vue';
 import InspectorFields from './InspectorFields.vue';
 import ThemeColorSwatchGrid from './ThemeColorSwatchGrid.vue';
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const recentColors = injectRecentColors();
+const mixed = useMixedControls();
 
 const applicable = computed(() => hasShapeProperties(props.element));
 
@@ -95,13 +97,14 @@ function onThemeColor(commit: ThemeColorPickerCommit): void {
 				<input
 					type="color"
 					class="pptx-vue-stroke-color w-full h-8 bg-muted border border-border rounded p-0.5"
+					v-bind="mixed.look('strokeColor')"
 					:value="strokeColor"
 					v-on="strokeColorEvents"
 				/>
 			</label>
 			<ThemeColorSwatchGrid
-				:selected-ref="shapeStyle?.strokeColorRef"
-				:selected-hex="strokeColor"
+				:selected-ref="mixed.is('strokeColor') ? undefined : shapeStyle?.strokeColorRef"
+				:selected-hex="mixed.is('strokeColor') ? undefined : strokeColor"
 				@pick="onThemeColor"
 			/>
 			<RecentColorsRow

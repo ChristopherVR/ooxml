@@ -1,5 +1,5 @@
 import { OFFICE_COLOR_SWATCHES, officeColorSwatchLabel, shapeQuickStylePatch } from 'ooxml-ui/pptx';
-import type { ShapeFillAction, ShapeFillStopView } from 'ooxml-ui/pptx';
+import type { MixedControl, ShapeFillAction, ShapeFillStopView } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxThemeColorRef, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 import React from 'react';
@@ -12,6 +12,7 @@ import { LiveColorInput } from './LiveColorInput';
 import { useRecentColors } from './RecentColorsContext';
 import { RecentColorsRow } from './RecentColorsRow';
 import { ThemeColorSwatchGrid } from './ThemeColorSwatchGrid';
+import { useMixedControls } from './use-mixed-control';
 import { useRecentColorCommit } from './useRecentColorCommit';
 
 // ---------------------------------------------------------------------------
@@ -42,6 +43,7 @@ export function ColorPickerRow({
 	selectedRef,
 	disabled,
 	prefix,
+	control,
 	onChange,
 	styleChange,
 }: {
@@ -51,6 +53,8 @@ export function ColorPickerRow({
 	selectedRef?: PptxThemeColorRef;
 	disabled?: boolean;
 	prefix: string;
+	/** What the picker shows, so it looks mixed where the selection disagrees on it. */
+	control?: MixedControl;
 	onChange: (c: string, ref?: PptxThemeColorRef) => void;
 	/**
 	 * The shape-style change a native pick of `hex` makes (what `onChange` commits
@@ -61,6 +65,7 @@ export function ColorPickerRow({
 }): React.ReactElement {
 	const { t } = useTranslation();
 	const { pushColor } = useRecentColors();
+	const mixed = useMixedControls();
 	const commit = (color: string, ref?: PptxThemeColorRef): void => {
 		onChange(color, ref);
 		pushColor(color);
@@ -77,6 +82,7 @@ export function ColorPickerRow({
 			<span className={LBL}>{label}</span>
 			<div className='flex items-center gap-1'>
 				<LiveColorInput
+					{...mixed.look(control)}
 					value={value}
 					disabled={disabled}
 					onApply={onChange}
@@ -103,8 +109,8 @@ export function ColorPickerRow({
 			</div>
 			<ThemeColorSwatchGrid
 				disabled={disabled}
-				selectedRef={selectedRef}
-				selectedHex={value}
+				selectedRef={mixed.is(control) ? undefined : selectedRef}
+				selectedHex={mixed.is(control) ? undefined : value}
 				onPick={(c) => commit(c.hex, c.ref)}
 			/>
 			<div className='mt-1'>

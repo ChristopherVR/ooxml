@@ -419,3 +419,31 @@ it('leaves a number the selection disagrees on empty, and unchanged when left so
 	act(() => void width.dispatchEvent(new Event('change', { bubbles: true })));
 	expect(onPatch).not.toHaveBeenCalled();
 });
+
+it('shows a dash and a crossed colour where the selection disagrees', () => {
+	const glow = { glowColor: '#ffff00', glowRadius: 6 };
+	const shape = (id: string, shapeStyle: ShapeStyle) =>
+		({ id, type: 'shape', x: 0, y: 0, width: 1, height: 1, shapeStyle }) as PptxElement;
+	const selection = [
+		shape('a', glow),
+		shape('b', { ...glow, glowColor: '#00ff00' }),
+		shape('c', {}),
+	];
+	act(() =>
+		root.render(
+			<FormatSelectionContext.Provider value={selection}>
+				<InspectorFields
+					sections={SHAPE_EFFECT_SECTIONS}
+					target={glow as ShapeStyle | undefined}
+					read={shapeStyleTarget}
+					onPatch={vi.fn()}
+				/>
+			</FormatSelectionContext.Provider>,
+		),
+	);
+	const dashed = [...container.querySelectorAll<HTMLInputElement>('pptx-ui-checkbox')].filter(
+		(box) => box.indeterminate,
+	);
+	expect(dashed.map((box) => box.checked)).toStrictEqual([false]);
+	expect(container.querySelectorAll('input[type="color"][data-mixed]')).toHaveLength(1);
+});

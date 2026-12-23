@@ -30,6 +30,7 @@
 	import GradientPanel from './GradientPanel.svelte';
 	import InspectorFields from './InspectorFields.svelte';
 	import { getLinkedContentGetter } from '../../state/linked-content';
+	import { getMixedControls } from '../../state/mixed-controls';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import PatternFillPanel from './PatternFillPanel.svelte';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -37,6 +38,7 @@
 
 	const { editor, el }: { editor: EditorState; el: PptxElement } = $props();
 	const t = useTranslator();
+	const mixed = getMixedControls();
 
 	const style = $derived(shapeFillStyleOf(el));
 	const view = $derived(resolveShapeFillView(style));
@@ -97,11 +99,11 @@
 {#if view.color}
 	<label class="pptx-svelte-inspector-color">
 		<span>{t('pptx.inspector.fill')}</span>
-		<input type="color" value={view.color.value} use:liveColorEvents={fillInput} />
+		<input type="color" {...mixed.look('fillColor')} value={view.color.value} use:liveColorEvents={fillInput} />
 		<ThemeColorSwatchGrid
 			themeColorMap={editor.themeColorMap}
-			selectedRef={view.color.colorRef}
-			selectedHex={view.color.value}
+			selectedRef={mixed.is('fillColor') ? undefined : view.color.colorRef}
+			selectedHex={mixed.is('fillColor') ? undefined : view.color.value}
 			onpick={commitFillTheme}
 		/>
 		<RecentColorsRow colors={editor.mruColors} onselect={commitFill} />

@@ -1,8 +1,8 @@
 /**
  * The fields a multi-selection disagrees on, one by one, and giving the
  * primary element's value to the others. A number box or drop-down is empty where
- * the selection disagrees (`mixed-target.ts`); the other controls show the
- * primary's value, and choosing a value one already shows is no change, so each
+ * the selection disagrees (`mixed-target.ts`), and the other controls look mixed
+ * (`mixed-control.ts`) and hold the primary's value; to give that value to all, each
  * section lists its mixed fields with an action that applies the shown value to
  * the whole selection as one edit (`<pptx-ui-format-section>`'s `mixedFields`).
  *

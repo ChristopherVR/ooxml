@@ -13,6 +13,7 @@
  * @module render/inspector/inspector-field-model
  */
 import { otherTargetsOf } from './mixed-target';
+import { describeRepeatedChoice } from './repeated-choice';
 
 /**
  * What a field edits, which decides its control and how input is coerced:
@@ -147,7 +148,10 @@ export interface InspectorFieldView {
 	kind: InspectorFieldKind;
 	control: InspectorFieldControl;
 	labelKey: string;
-	/** Empty for a number box or drop-down whose targets disagree; leaving it so changes nothing. */
+	/**
+	 * Empty for a number box or drop-down whose targets disagree, and off for such a checkbox, so a
+	 * click on it switches all of them on; leaving it so changes nothing.
+	 */
 	value: InspectorFieldValue;
 	/** The targets of the control disagree on this value (`withOtherTargets`). */
 	mixed: boolean;
@@ -174,6 +178,8 @@ export interface InspectorSectionView {
 	toggleable: boolean;
 	/** The toggle is on (always `true` for a section without one). */
 	on: boolean;
+	/** The targets disagree on the toggle: draw its checkbox unchecked and indeterminate. */
+	mixed: boolean;
 	toggleTestId?: string;
 	/** The visible fields; empty while a toggle is off. */
 	fields: InspectorFieldView[];
@@ -206,12 +212,13 @@ function fieldView<T, P>(field: InspectorFieldDescriptor<T, P>, target: T): Insp
 	const mixed = otherTargetsOf(target).some(
 		(other) => displayNumber(field.read(other), field.decimals) !== value,
 	);
+	const empty = control === 'number' || control === 'select' ? '' : value;
 	const view: InspectorFieldView = {
 		id: field.id,
 		kind: field.kind,
 		control,
 		labelKey: field.labelKey,
-		value: mixed && (control === 'number' || control === 'select') ? '' : value,
+		value: mixed ? (control === 'checkbox' ? false : empty) : value,
 		mixed,
 		wide: field.wide === true,
 	};
@@ -241,10 +248,14 @@ export function resolveInspectorSections<T, P>(
 ): InspectorSectionView[] {
 	return sections.map((section) => {
 		const on = section.toggle ? section.toggle.isOn(target) : true;
+		const mixed = otherTargetsOf(target).some(
+			(other) => section.toggle !== undefined && section.toggle.isOn(other) !== on,
+		);
 		const view: InspectorSectionView = {
 			id: section.id,
 			toggleable: section.toggle !== undefined,
 			on,
+			mixed,
 			fields: on
 				? section.fields
 						.filter((field) => field.visibleWhen?.(target) ?? true)
@@ -322,7 +333,25 @@ export function inspectorFieldPatch<T, P>(
 		return undefined;
 	}
 	const value = coerceInspectorFieldValue(field, raw, target);
-	return value === undefined ? undefined : field.write(target, value);
+	return value === undefined
+		? undefined
+		: describeRepeatedChoice(target, field.write(target, value), () =>
+				field.write(target, anotherValue(field, value, target)),
+			);
+}
+
+/** A value of `field` other than `value`. */
+function anotherValue<T, P>(
+	field: InspectorFieldDescriptor<T, P>,
+	value: InspectorFieldValue,
+	target: T,
+): InspectorFieldValue {
+	if (typeof value !== 'string') {
+		return typeof value === 'boolean' ? !value : value + 1;
+	}
+	const options = field.optionsOf?.(target) ?? field.options;
+	const other = options?.find((option) => option.value !== value)?.value;
+	return other ?? (value === '#000000' ? '#ffffff' : '#000000');
 }
 
 /** The patch for switching a section's toggle; `undefined` without one. */
@@ -336,5 +365,6 @@ export function inspectorTogglePatch<T, P>(
 	if (!toggle) {
 		return undefined;
 	}
-	return on ? toggle.enable(target) : toggle.disable(target);
+	const write = (state: boolean) => (state ? toggle.enable(target) : toggle.disable(target));
+	return describeRepeatedChoice(target, write(on), () => write(!on));
 }

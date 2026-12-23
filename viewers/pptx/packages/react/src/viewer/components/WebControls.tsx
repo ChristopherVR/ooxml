@@ -176,21 +176,34 @@ export function WebSelect({
 
 export function WebCheckbox({
 	checked,
+	mixed = false,
 	disabled = false,
 	onChange,
 	value,
 	...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'checked' | 'onChange'> & {
 	checked: boolean;
+	/** It stands for several values that differ: a dash; a click switches all of them on. */
+	mixed?: boolean;
 	onChange?: React.ChangeEventHandler<HTMLInputElement>;
 }): React.ReactElement {
-	const ref = useRef<Host>(null);
+	const ref = useRef<Host & { indeterminate: boolean }>(null);
+	const on = checked && !mixed;
 	useLayoutEffect(() => {
 		if (ref.current) {
-			ref.current.checked = checked;
+			ref.current.checked = on;
 			ref.current.disabled = disabled;
 		}
-	}, [checked, disabled]);
+	}, [on, disabled]);
+	// At every render: a click ends the dash, but the values can still differ (one is locked).
+	useLayoutEffect(() => {
+		if (ref.current && mixed) {
+			ref.current.checked = false;
+		}
+		if (ref.current) {
+			ref.current.indeterminate = mixed;
+		}
+	});
 	useHostEvent(
 		ref,
 		'change',
@@ -201,7 +214,7 @@ export function WebCheckbox({
 	return (
 		<pptx-ui-checkbox
 			ref={ref}
-			checked={checked || undefined}
+			checked={on || undefined}
 			disabled={disabled || undefined}
 			value={value === undefined ? undefined : String(value)}
 			{...rest}

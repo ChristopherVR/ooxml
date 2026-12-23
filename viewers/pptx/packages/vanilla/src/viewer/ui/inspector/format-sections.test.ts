@@ -178,3 +178,13 @@ describe('vanilla Format pane sections', () => {
 		expect(section('outline').mixed).toBe(false);
 	});
 });
+
+it('crosses out the fill colour the selection disagrees on', () => {
+	const { select } = mount(createFormatPaneController());
+	const a = shape('a', '#ff0000');
+	select(a, [a, shape('b', '#00ff00')]);
+	const fill = section('fill');
+	const color = fill.querySelector<HTMLInputElement>('input[type="color"]')!;
+	expect(color.dataset.mixed).toBe('');
+	expect(color.getAttribute('aria-description')).toBeTruthy();
+});

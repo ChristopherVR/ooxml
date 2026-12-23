@@ -19,6 +19,7 @@
 	import { setFontFamilyPatch, setFontSizePatch } from '../../../editor';
 	import { tableTextFormatOf, tableTextFormatPatch } from '../../../editor/editor-table-text-format';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import { liveFont } from '../../../state/live-paragraphs';
 
 	const { editor }: { editor: EditorState } = $props();
 	const t = useTranslator();
@@ -31,9 +32,12 @@
 		body: editor.theme?.fontScheme?.minorFont?.latin,
 	});
 	// With nothing overriding it, the box shows the family the deck would render.
+	const readFont = liveFont();
+	const font = $derived(
+		readFont({ element: el, themeFonts, cells: el?.type === 'table' ? editor.tableCells.cellsFor(el.id) : undefined }),
+	);
 	const fontFamily = $derived(
-		table?.fontFamily ??
-		(el && hasTextProperties(el) ? el.textStyle?.fontFamily : undefined) ??
+		font.fontFamily ??
 			resolveDefaultFontFamily(
 				(el as { placeholderType?: string } | undefined)?.placeholderType,
 				themeFonts,
@@ -44,7 +48,7 @@
 			{
 				enabled: editor.editable && active,
 				fontFamily,
-				fontSize: table?.fontSize ?? (el ? fontSizeOf(el) : 24),
+				fontSize: font.fontSize ?? (el ? fontSizeOf(el) : 24),
 				themeFonts,
 				embeddedFonts: editor.embeddedFontFamilies,
 				customFonts: editor.pickerFontFamilies,

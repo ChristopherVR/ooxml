@@ -118,3 +118,12 @@ describe('Vue Format pane sections', () => {
 		expect(section(root, 'outline')!.mixed).toBeFalsy();
 	});
 });
+
+it('crosses out the fill colour the selection disagrees on', () => {
+	const a = shape('a', '#ff0000');
+	const root = render(createFormatPaneController(), a, [a, shape('b', '#00ff00')]).element;
+	const fill = section(root, 'fill')!;
+	const color = fill.querySelector<HTMLInputElement>('input[type="color"]')!;
+	expect(color.dataset.mixed).toBe('');
+	expect(color.getAttribute('aria-description')).toBeTruthy();
+});

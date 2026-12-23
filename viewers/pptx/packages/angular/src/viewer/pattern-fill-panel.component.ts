@@ -29,12 +29,13 @@ import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
+import { MixedControlDirective } from './mixed-control.directive';
 import { RecentColorsService } from './recent-colors.service';
 
 @Component({
 	selector: 'pptx-pattern-fill-panel',
 	standalone: true,
-	imports: [TranslatePipe],
+	imports: [TranslatePipe, MixedControlDirective],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div class="pptx-ng-pf">
@@ -69,6 +70,7 @@ import { RecentColorsService } from './recent-colors.service';
 						id="pf-fg"
 						type="color"
 						class="pptx-ng-pf__color"
+						pptxMixed="patternForeground"
 						[value]="pattern().foreground"
 						(change)="onColor($event, 'patternForeground')"
 					/>
@@ -81,6 +83,7 @@ import { RecentColorsService } from './recent-colors.service';
 						id="pf-bg"
 						type="color"
 						class="pptx-ng-pf__color"
+						pptxMixed="patternBackground"
 						[value]="pattern().background"
 						(change)="onColor($event, 'patternBackground')"
 					/>

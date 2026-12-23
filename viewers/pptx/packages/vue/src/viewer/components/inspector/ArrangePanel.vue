@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { Lock, LockOpen } from '@lucide/vue';
-import { sizePositionSections, elementLockTogglePatch, isElementLocked } from 'ooxml-ui/pptx';
+import {
+	sizePositionSections,
+	elementLockTogglePatch,
+	formatEditPatch,
+	isElementLocked,
+} from 'ooxml-ui/pptx';
 import type { ZoomCoverPatchEvent } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useMixedControls } from '../../composables/useMixedControls';
 import InspectorFields from './InspectorFields.vue';
 
 /**
@@ -34,6 +40,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const mixed = useMixedControls();
 const zoomCover = computed(() => ({
 	element: props.element,
 	disabled: !props.canEdit,
@@ -58,11 +65,11 @@ function toggleLock(): void {
 }
 
 function onFlipHorizontal(checked: boolean): void {
-	emit('update', { flipHorizontal: checked });
+	emit('update', formatEditPatch(props.element, { geometry: { flipHorizontal: checked } }));
 }
 
 function onFlipVertical(checked: boolean): void {
-	emit('update', { flipVertical: checked });
+	emit('update', formatEditPatch(props.element, { geometry: { flipVertical: checked } }));
 }
 </script>
 
@@ -100,14 +107,16 @@ function onFlipVertical(checked: boolean): void {
 		<div v-if="showArrange" class="pptx-vue-arrange-flips grid grid-cols-2 gap-2">
 			<label class="pptx-vue-arrange-check inline-flex items-center gap-2 text-foreground">
 				<pptx-ui-checkbox
-					:checked="flipHorizontal"
+					:checked="flipHorizontal && !mixed.is('flipHorizontal')"
+					:indeterminate="mixed.is('flipHorizontal')"
 					@change="onFlipHorizontal(($event.target as HTMLInputElement).checked)"
 				/>
 				{{ t('pptx.arrange.flipHorizontally') }}
 			</label>
 			<label class="pptx-vue-arrange-check inline-flex items-center gap-2 text-foreground">
 				<pptx-ui-checkbox
-					:checked="flipVertical"
+					:checked="flipVertical && !mixed.is('flipVertical')"
+					:indeterminate="mixed.is('flipVertical')"
 					@change="onFlipVertical(($event.target as HTMLInputElement).checked)"
 				/>
 				{{ t('pptx.arrange.flipVertically') }}

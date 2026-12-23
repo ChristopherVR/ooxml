@@ -2032,6 +2032,9 @@ export {
 	steppedParagraphIndent,
 } from './live-paragraph-state';
 export type { LiveParagraphs } from './live-paragraph-state';
+export { createLiveFont, homeFontAtLiveSelection } from './live-font-state';
+export type { HomeFont, HomeFontSubject } from './live-font-state';
+export type { LiveReading } from './live-reading';
 export { selectionTarget, shapeStyleTarget, textStyleTarget } from './inspector/mixed-target';
 export { deferWhileComposing } from './inline-composition';
 export { liveTextNeedsCommit, syncLiveText, trackLiveText } from './live-text-session';

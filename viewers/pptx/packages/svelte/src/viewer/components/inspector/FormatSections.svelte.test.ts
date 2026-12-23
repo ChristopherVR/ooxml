@@ -154,3 +154,12 @@ it('leaves a number the selection disagrees on empty, and unchanged when left so
 		),
 	).toStrictEqual([2, 5]);
 });
+
+it('crosses out the fill colour the selection disagrees on', () => {
+	const { editor, target } = setup([shape('a', '#ff0000'), shape('b', '#00ff00')]);
+	select(editor, 'a', 'b');
+	const fill = section(target, 'fill')!;
+	const color = fill.querySelector<HTMLInputElement>('input[type="color"]')!;
+	expect(color.dataset.mixed).toBe('');
+	expect(color.getAttribute('aria-description')).toBeTruthy();
+});

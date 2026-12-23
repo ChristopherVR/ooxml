@@ -1,4 +1,5 @@
-import { createLiveParagraphs } from 'ooxml-ui/pptx';
+import { createLiveFont, createLiveParagraphs } from 'ooxml-ui/pptx';
+import type { HomeFont, HomeFontSubject } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { getContext, setContext } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
@@ -15,6 +16,16 @@ export function liveParagraphStyle(): (
 	return (element) => {
 		track();
 		return paragraphs.style(element);
+	};
+}
+
+/** Reads the font the Home tab shows; what reads it runs again when the caret moves to another. */
+export function liveFont(): (subject: HomeFontSubject) => HomeFont {
+	const font = createLiveFont();
+	const track = createSubscriber((update) => font.subscribe(update));
+	return (subject) => {
+		track();
+		return font.read(subject);
 	};
 }
 

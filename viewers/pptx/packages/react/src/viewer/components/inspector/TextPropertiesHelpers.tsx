@@ -24,6 +24,7 @@ import type { ListMode } from '../../utils';
 import { normalizeHexColor } from '../../utils';
 import { WebSelect, WebCheckbox } from '../WebControls';
 import { InspectorFields } from './InspectorFields';
+import { useMixedControls } from './use-mixed-control';
 import { useRecentColorCommit } from './useRecentColorCommit';
 
 export interface TextPropertiesProps {
@@ -103,17 +104,6 @@ export const BASELINE_TOGGLES: Array<[string, number]> = [
 	['Subscript', -25000],
 ];
 
-export function createNumericChangeHandler(
-	onUpdateTextStyle: (updates: Partial<TextStyle>) => void,
-) {
-	return (fn: (v: number) => Partial<TextStyle>) => (e: React.ChangeEvent<HTMLInputElement>) => {
-		const v = Number(e.target.value);
-		if (Number.isFinite(v)) {
-			onUpdateTextStyle(fn(v));
-		}
-	};
-}
-
 interface AdvancedTextFormattingProps {
 	element: PptxElement;
 	ts: TextStyle | undefined;
@@ -136,6 +126,7 @@ export function AdvancedTextFormatting({
 }: AdvancedTextFormattingProps): React.ReactElement {
 	const { t } = useTranslation();
 	const commitRecentColor = useRecentColorCommit();
+	const mixed = useMixedControls();
 	const font = part !== 'paragraph';
 	const paragraph = part !== 'font';
 	const paragraphStyle = useLiveParagraphStyle(element);
@@ -153,11 +144,8 @@ export function AdvancedTextFormatting({
 							<label key={label} className='inline-flex items-center gap-2 text-foreground'>
 								<WebCheckbox
 									checked={ts?.baseline === baseline}
-									onChange={() =>
-										onUpdateTextStyle({
-											baseline: ts?.baseline === baseline ? 0 : baseline,
-										})
-									}
+									mixed={mixed.is(baseline > 0 ? 'superscript' : 'subscript')}
+									onChange={(e) => onUpdateTextStyle({ baseline: e.target.checked ? baseline : 0 })}
 								/>
 								{label}
 							</label>
@@ -169,6 +157,7 @@ export function AdvancedTextFormatting({
 						<span className='text-muted-foreground'>{t('pptx.text.highlightColor')}</span>
 						<input
 							type='color'
+							{...mixed.look('highlightColor')}
 							value={normalizeHexColor(ts?.highlightColor, '#ffff00')}
 							ref={commitRecentColor}
 							onChange={(e) => onUpdateTextStyle({ highlightColor: e.target.value })}
@@ -208,6 +197,7 @@ export function AdvancedTextFormatting({
 							</span>
 							<input
 								type='color'
+								{...mixed.look('underlineColor')}
 								value={ts?.underlineColor || ts?.color || '#000000'}
 								ref={commitRecentColor}
 								onChange={(e) => onUpdateTextStyle({ underlineColor: e.target.value })}
@@ -241,6 +231,7 @@ export function AdvancedTextFormatting({
 								</span>
 								<input
 									type='color'
+									{...mixed.look('textOutlineColor')}
 									value={ts?.textOutlineColor || '#000000'}
 									ref={commitRecentColor}
 									onChange={(e) => onUpdateTextStyle({ textOutlineColor: e.target.value })}

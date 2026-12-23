@@ -28,10 +28,11 @@ import type { PptxElement, PptxThemeColorRef } from 'pptx-viewer-core';
 import { CustomFontsService } from './custom-fonts.service';
 import { EditorStateService } from './editor-state.service';
 import { EmbeddedFontsService } from './embedded-fonts.service';
+import { injectLiveFont } from './live-paragraph-style';
 import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 import { fontHomeAction } from './ribbon-font-home';
-import { tableFontRequestPatch, tableFontStyle } from './ribbon-font-table';
+import { tableFontCells, tableFontRequestPatch, tableFontStyle } from './ribbon-font-table';
 import { homeLanguage, homeTranslator } from './ribbon-home-lang';
 /**
  * ribbon-font-controls.component.ts: the ribbon's reusable Font control group,
@@ -170,6 +171,19 @@ export class RibbonFontControlsComponent {
 		};
 	}
 
+	/** The font of the text a pick changes; a field is empty where that text has several. */
+	private readonly liveFont = injectLiveFont(() => {
+		const element = this.selectedElement();
+		return {
+			element,
+			themeFonts: this.themeFonts(),
+			cells:
+				element?.type === 'table'
+					? tableFontCells(element, this.tableSelection?.selection())
+					: undefined,
+		};
+	});
+
 	/** Font family and size fields. */
 	protected pickerView() {
 		const translate = homeTranslator(this.translation, this.language, ['font-picker']);
@@ -177,8 +191,8 @@ export class RibbonFontControlsComponent {
 			controls: fontPickerHomeControls(
 				{
 					enabled: this.enabled(),
-					fontFamily: this.curFontFamily(),
-					fontSize: this.curFontSize(),
+					fontFamily: this.liveFont().fontFamily ?? this.curFontFamily(),
+					fontSize: this.liveFont().fontSize ?? this.curFontSize(),
 					themeFonts: this.themeFonts(),
 					embeddedFonts: (this.loader?.embeddedFonts() ?? []).map((font) => font.name),
 					// The host's fonts (the `fonts` input) first, then those added in Options.

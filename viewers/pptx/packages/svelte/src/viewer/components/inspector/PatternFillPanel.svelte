@@ -9,6 +9,7 @@
 
 	import { useTranslator } from '../../../i18n/context';
 	import { ownStyleValue } from '../../style';
+	import { getMixedControls } from '../../state/mixed-controls';
 
 	const {
 		pattern,
@@ -21,6 +22,7 @@
 		oncolorcommit: (hex: string) => void;
 	} = $props();
 	const t = useTranslator();
+	const mixed = getMixedControls();
 
 	function onColor(type: 'patternForeground' | 'patternBackground', hex: string): void {
 		onaction({ type, hex });
@@ -56,6 +58,7 @@
 		<span class="pptx-svelte-field-label">{t('pptx.fillAdvanced.foregroundColor')}</span>
 		<input
 			type="color"
+			{...mixed.look('patternForeground')}
 			value={pattern.foreground}
 			onchange={(e) => onColor('patternForeground', e.currentTarget.value)}
 		/>
@@ -64,6 +67,7 @@
 		<span class="pptx-svelte-field-label">{t('pptx.fillAdvanced.backgroundColor')}</span>
 		<input
 			type="color"
+			{...mixed.look('patternBackground')}
 			value={pattern.background}
 			onchange={(e) => onColor('patternBackground', e.currentTarget.value)}
 		/>

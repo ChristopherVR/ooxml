@@ -60,7 +60,7 @@ export interface InspectorFieldsHandle<T> {
 
 interface FieldHandle {
 	el: HTMLElement;
-	setValue(value: InspectorFieldValue): void;
+	setValue(value: InspectorFieldValue, mixed: boolean): void;
 	setDisabled(disabled: boolean): void;
 	/** A gallery's preview picture, repainted in place. */
 	setPreview?(src: string | undefined): void;
@@ -69,7 +69,7 @@ interface FieldHandle {
 interface SectionSlot {
 	el: HTMLElement;
 	signature: string;
-	toggle?: { setValue(on: boolean): void; setDisabled(disabled: boolean): void };
+	toggle?: { setValue(on: boolean, mixed?: boolean): void; setDisabled(disabled: boolean): void };
 	fields: Map<string, FieldHandle>;
 }
 
@@ -137,6 +137,8 @@ export function createInspectorFields<T, P>(
 		remember: (hex) => options.onColorCommit?.(hex),
 	});
 
+	const mixedLabel = t('pptx.formatPane.mixed');
+
 	const buildField = (sectionId: string, field: InspectorFieldView): FieldHandle => {
 		const label = t(field.labelKey);
 		let handle: FieldHandle;
@@ -147,7 +149,7 @@ export function createInspectorFields<T, P>(
 				label,
 				onChange: (checked) => change(sectionId, field.id, checked),
 			});
-			handle = { ...box, setValue: (v) => box.setValue(v === true) };
+			handle = { ...box, setValue: (v, mixed) => box.setValue(v === true, mixed) };
 		} else if (field.control === 'select') {
 			const select = makeSelectField<string>(doc, {
 				label,
@@ -176,7 +178,10 @@ export function createInspectorFields<T, P>(
 			row.append(caption, color.el);
 			handle = {
 				el: row,
-				setValue: (v) => color.setValue(String(v)),
+				setValue: (v, mixed) => {
+					color.setValue(String(v));
+					color.setMixed(mixed, mixedLabel);
+				},
 				setDisabled: color.setDisabled,
 			};
 		} else if (field.control === 'text' || field.control === 'textarea') {
@@ -196,7 +201,13 @@ export function createInspectorFields<T, P>(
 				formatValue: (v) => `${Math.round(v)}${field.unit ?? ''}`,
 				onCommit: (v) => change(sectionId, field.id, v),
 			});
-			handle = { ...range, setValue: (v) => range.setValue(Number(v)) };
+			handle = {
+				...range,
+				setValue: (v, mixed) => {
+					range.setValue(Number(v));
+					range.setMixed(mixed, mixedLabel);
+				},
+			};
 		} else {
 			const number = makeNumberField(doc, {
 				label,
@@ -325,11 +336,11 @@ export function createInspectorFields<T, P>(
 					slots.set(view.id, next);
 					slot = next;
 				}
-				slot.toggle?.setValue(view.on);
+				slot.toggle?.setValue(view.on, view.mixed);
 				slot.toggle?.setDisabled(disabled);
 				for (const field of view.fields) {
 					const handle = slot.fields.get(field.id);
-					handle?.setValue(field.value);
+					handle?.setValue(field.value, field.mixed);
 					handle?.setDisabled(disabled);
 					handle?.setPreview?.(field.previewImage);
 				}

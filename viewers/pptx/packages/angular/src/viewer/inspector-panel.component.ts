@@ -96,6 +96,7 @@ import { LineFormatPanelComponent } from './line-format-panel.component';
 import { FormatSelectionService } from './live-paragraph-style';
 import { LoadContentService } from './load-content.service';
 import { MediaPropertiesPanelComponent } from './media-properties-panel.component';
+import { injectMixedControls, MixedControlDirective } from './mixed-control.directive';
 import { RecentColorsRowComponent } from './recent-colors-row.component';
 import { RecentColorsService } from './recent-colors.service';
 import { ShapeAuthoringPanelComponent } from './shape-authoring-panel.component';
@@ -133,6 +134,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 		ActionSettingsPanelComponent,
 		ImagePropertiesPanelComponent,
 		MediaPropertiesPanelComponent,
+		MixedControlDirective,
 		ElementMiscPropertiesComponent,
 		ElementFlipControlsComponent,
 		FormatSectionsComponent,
@@ -189,6 +191,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 										id="insp-text-color"
 										class="pptx-ng-inspector__color"
 										type="color"
+										pptxMixed="textColor"
 										[value]="seed().textColor"
 										(input)="onLiveColor(textColorInput, $event)"
 										(change)="onLiveColor(textColorInput, $event)"
@@ -209,8 +212,8 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 									/>
 								</div>
 								<pptx-theme-color-swatch-grid
-									[selectedRef]="textColorRef()"
-									[selectedHex]="liveTextColor()"
+									[selectedRef]="mixed('textColor') ? undefined : textColorRef()"
+									[selectedHex]="mixed('textColor') ? undefined : liveTextColor()"
 									(pick)="onTextThemeColor($event)"
 								/>
 								<pptx-recent-colors-row
@@ -382,6 +385,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 										id="insp-fill"
 										class="pptx-ng-inspector__color"
 										type="color"
+										pptxMixed="fillColor"
 										[value]="seed().fillColor"
 										(input)="onLiveColor(fillColorInput, $event)"
 										(change)="onLiveColor(fillColorInput, $event)"
@@ -393,8 +397,8 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 										'pptx.inspector.fill' | translate
 									}}</span>
 									<pptx-theme-color-swatch-grid
-										[selectedRef]="fillColorRef()"
-										[selectedHex]="liveFillColor()"
+										[selectedRef]="mixed('fillColor') ? undefined : fillColorRef()"
+										[selectedHex]="mixed('fillColor') ? undefined : liveFillColor()"
 										(pick)="onFillThemeColor($event)"
 									/>
 								</div>
@@ -417,6 +421,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 									id="insp-stroke"
 									class="pptx-ng-inspector__color"
 									type="color"
+									pptxMixed="strokeColor"
 									[value]="seed().strokeColor"
 									(input)="onLiveColor(strokeColorInput, $event)"
 									(change)="onLiveColor(strokeColorInput, $event)"
@@ -428,8 +433,8 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 									'pptx.inspector.stroke' | translate
 								}}</span>
 								<pptx-theme-color-swatch-grid
-									[selectedRef]="strokeColorRef()"
-									[selectedHex]="liveStrokeColor()"
+									[selectedRef]="mixed('strokeColor') ? undefined : strokeColorRef()"
+									[selectedHex]="mixed('strokeColor') ? undefined : liveStrokeColor()"
 									(pick)="onStrokeThemeColor($event)"
 								/>
 							</div>
@@ -999,6 +1004,9 @@ export class InspectorPanelComponent {
 	constructor() {
 		inject(FormatSelectionService).elements = this.formatElements;
 	}
+
+	/** Whether the selection disagrees on what a control drawn here shows. */
+	protected readonly mixed = injectMixedControls();
 
 	/** What the fields of the sections below read on the rest of the selection. */
 	protected readonly sameElement = (element: PptxElement) => element;

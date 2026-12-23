@@ -1,3 +1,5 @@
+import { showMixedControl } from 'ooxml-ui/pptx';
+
 import { createEl } from '../../render';
 
 /** Keep the inspector's existing imperative control handles while using the shared elements. */
@@ -99,7 +101,8 @@ export interface CheckboxFieldOptions {
 
 export interface CheckboxFieldHandle {
 	el: HTMLElement;
-	setValue(checked: boolean): void;
+	/** `mixed` shows a dash instead: the selection disagrees, and a click switches all on. */
+	setValue(checked: boolean, mixed?: boolean): void;
 	setDisabled(disabled: boolean): void;
 }
 
@@ -118,8 +121,9 @@ export function makeCheckboxField(
 
 	return {
 		el,
-		setValue(checked) {
-			input.checked = checked;
+		setValue(checked, mixed = false) {
+			input.checked = checked && !mixed;
+			input.indeterminate = mixed;
 		},
 		setDisabled(disabled) {
 			input.disabled = disabled;
@@ -142,6 +146,8 @@ export interface RangeFieldOptions {
 
 export interface RangeFieldHandle {
 	el: HTMLElement;
+	/** The selection disagrees on this value: `label` stands in for the readout. */
+	setMixed(mixed: boolean, label: string): void;
 	setValue(value: number): void;
 	setDisabled(disabled: boolean): void;
 }
@@ -163,11 +169,13 @@ export function makeRangeField(doc: Document, options: RangeFieldOptions): Range
 	const readout = createEl(doc, 'span', 'pptxv-field-range-readout');
 
 	const format = options.formatValue ?? ((v: number) => String(v));
+	let mixedLabel: string | undefined;
 	const refreshReadout = (): void => {
-		readout.textContent = format(Number.parseFloat(input.value));
+		readout.textContent = mixedLabel ?? format(Number.parseFloat(input.value));
 	};
 
 	input.addEventListener('input', () => {
+		mixedLabel = undefined;
 		refreshReadout();
 		options.onInput?.(Number.parseFloat(input.value));
 	});
@@ -178,6 +186,11 @@ export function makeRangeField(doc: Document, options: RangeFieldOptions): Range
 
 	return {
 		el,
+		setMixed(mixed, label) {
+			showMixedControl(input, mixed, label);
+			mixedLabel = mixed ? label : undefined;
+			refreshReadout();
+		},
 		setValue(value) {
 			if (doc.activeElement !== input) {
 				input.value = String(value);

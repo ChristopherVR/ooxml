@@ -12,10 +12,8 @@
  * The other bindings show the same Text Warp, Text Effects and 3D text: Vue
  * in `TextPanel.vue`, Angular in its inspector's Text Warp gallery and Text
  * Effects and 3D Text sections, Svelte in `TextEffectsSection.svelte`, vanilla
- * in `text-effects-controls.ts` and `text-3d-section.ts`. Vue, Angular and
- * vanilla draw shadow/glow/reflection from the shared `TEXT_EFFECT_SECTIONS`
- * descriptors; `TextEffectsPanel` here still builds its own controls, with the
- * same defaults.
+ * in `text-effects-controls.ts` and `text-3d-section.ts`. Shadow, glow and
+ * reflection come from the shared `TEXT_EFFECT_SECTIONS` descriptors.
  *
  * The font/size/colour/alignment controls of the old `TextProperties` are
  * deliberately NOT here: the ribbon's Home tab already owns them, and a second
@@ -28,7 +26,7 @@ import React from 'react';
 
 import { Text3DProperties } from './properties/Text3DProperties';
 import { TextEffectsPanel } from './TextEffectsPanel';
-import { AdvancedTextFormatting, createNumericChangeHandler } from './TextPropertiesHelpers';
+import { AdvancedTextFormatting } from './TextPropertiesHelpers';
 import { TextWarpGallery } from './TextWarpGallery';
 
 // ---------------------------------------------------------------------------
@@ -60,9 +58,6 @@ export function TextAdvancedSections({
 	}
 
 	const ts = selectedElement.textStyle;
-	// Shared factory so each numeric field rejects a non-finite entry instead of
-	// writing NaN into the deck.
-	const numChange = createNumericChangeHandler(onUpdateTextStyle);
 
 	return (
 		<div data-pptx-text-advanced>
@@ -78,7 +73,7 @@ export function TextAdvancedSections({
 				<>
 					<TextWarpGallery ts={ts} onUpdateTextStyle={onUpdateTextStyle} />
 
-					<TextEffectsPanel ts={ts} onUpdateTextStyle={onUpdateTextStyle} numChange={numChange} />
+					<TextEffectsPanel ts={ts} onUpdateTextStyle={onUpdateTextStyle} />
 
 					<Text3DProperties ts={ts} onUpdateTextStyle={onUpdateTextStyle} />
 				</>
