@@ -155,14 +155,14 @@ function onFocus(event: Event): void {
 	}
 }
 
-const followed = new WeakSet<Document>();
-
-/** Start holding paragraphs. Called by the controls that show them; more calls change nothing. */
+/**
+ * Start holding paragraphs. Called by the controls that show them. A page keeps the same listener
+ * once, so more calls change nothing.
+ */
 export function followHeldParagraphs(): void {
-	if (typeof document === 'undefined' || followed.has(document)) {
+	if (typeof document === 'undefined') {
 		return;
 	}
-	followed.add(document);
 	// In the capture phase, before the editor's own handlers end the edit.
 	document.addEventListener('pointerdown', onPointerDown, true);
 	document.addEventListener('keydown', onKeyDown, true);

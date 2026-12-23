@@ -23,7 +23,6 @@ interface MixedPick {
 }
 
 let pick: MixedPick | undefined;
-const watched = new WeakSet<Document>();
 
 /** `#rrggbb` one step of blue away; undefined for any other value. */
 function nextShade(hex: string): string | undefined {
@@ -92,17 +91,18 @@ function onBlur(event: Event): void {
 	}
 }
 
-/** Watch the colour boxes of the page, once, whoever asks; nothing on a server. */
+/**
+ * Watch the colour boxes of the page, whoever asks; nothing on a server. A page keeps the same
+ * listener once, so more calls change nothing.
+ */
 export function watchMixedColorPicks(): void {
-	const doc = typeof document === 'undefined' ? undefined : document;
-	if (!doc || watched.has(doc)) {
+	if (typeof document === 'undefined') {
 		return;
 	}
-	watched.add(doc);
-	doc.addEventListener('click', onClick, true);
-	doc.addEventListener('input', onPick, true);
-	doc.addEventListener('change', onPick, true);
-	doc.addEventListener('blur', onBlur, true);
+	document.addEventListener('click', onClick, true);
+	document.addEventListener('input', onPick, true);
+	document.addEventListener('change', onPick, true);
+	document.addEventListener('blur', onBlur, true);
 }
 
 /** Whether the pick now reported began in a box that stood for several colours. */
