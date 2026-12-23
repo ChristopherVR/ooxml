@@ -31,6 +31,7 @@ import {
 	alignFragments,
 	alignSplitFragments,
 	buildFragments,
+	startAtRight,
 	type LinePart,
 } from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
@@ -1530,6 +1531,8 @@ function measureParagraph(
 				? mirrorSeparatedLine(aligned, availableWidth(index), order, starts)
 				: orderSeparatedLine(aligned, order, starts);
 		}
+		const movedToRight =
+			rtl && !mirrored && alignment === 'justify' && startAtRight(aligned, width);
 		const end = aligned.at(-1);
 		// The legacy setting has already shifted this line using the forgotten tab width.
 		if (
@@ -1538,7 +1541,7 @@ function measureParagraph(
 			end &&
 			end.xPx + end.widthPx <= width + 1e-6
 		) {
-			if (alignment === 'right') line.rightAlignEdgePx = startX + width;
+			if (alignment === 'right' || movedToRight) line.rightAlignEdgePx = startX + width;
 			if (alignment === 'center')
 				line.centerAlignEdgesPx = {
 					left: startX,
@@ -1550,6 +1553,7 @@ function measureParagraph(
 		const indent = leftIndent(index);
 		if (
 			!mirrored &&
+			!movedToRight &&
 			indent !== 0 &&
 			startX === indent &&
 			alignment !== 'center' &&
@@ -1564,11 +1568,11 @@ function measureParagraph(
 			const font = paragraph.emptyLineFont ?? fonts[0] ?? fontOf({ text: '' });
 			const space = measurer.widthOf(' ', font);
 			const room = Math.max(0, width - space);
+			const atRight = effectiveAlign === 'right' || (rtl && effectiveAlign === 'justify');
 			line.emptyMark = {
 				text: ' ',
 				runIndex: 0,
-				xPx:
-					startX + (effectiveAlign === 'center' ? room / 2 : effectiveAlign === 'right' ? room : 0),
+				xPx: startX + (effectiveAlign === 'center' ? room / 2 : atRight ? room : 0),
 				widthPx: space,
 				fontFamily: font.family,
 				fontSizePt: font.sizePx * 0.75,

@@ -3308,6 +3308,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       corpus. Evidence: `src/core/docx/layout/several-pictures-one-line.test.ts`,
       `src/core/docx/layout/tab-stops.test.ts`.
 
+- [x] **P1** The last line of a justified right-to-left paragraph starts at the right, as does a line
+      of one word, which has no space to stretch, in Print Layout and the PDF export. Not measured
+      against Word. Evidence: `src/core/docx/layout/paragraph-layout.test.ts` ("justified
+      right-to-left text"), `src/core/docx/layout/bidi-run-order.test.ts`.
+
 - [x] **P2** With several both-sides wrapped pictures on one line, text fills every strip they leave
       that is wide enough. The least strip width between two pictures is not measured in Word.
       Evidence: `src/core/docx/layout/several-pictures-one-line.test.ts`,

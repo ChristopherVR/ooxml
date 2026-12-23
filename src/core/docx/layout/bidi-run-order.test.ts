@@ -162,6 +162,17 @@ describe('bidirectional run order', () => {
 		expect(drawn.indexOf(')')).toBeGreaterThan(drawn.indexOf('abc'));
 	});
 
+	it('ends a justified right-to-left paragraph at the right margin in the PDF export', async () => {
+		const model = await open(
+			`<w:p><w:pPr><w:bidi/><w:jc w:val="both"/></w:pPr>${run(`${hebrew[0]} ${hebrew[1]}`)}</w:p>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const page = await (await openPdf(bytes)).page(0);
+		const starts = page.spans.filter((span) => span.text.trim()).map((span) => span.x);
+		// The text area runs from 72 to 540 points: the two short words stand in its right half.
+		expect(Math.min(...starts)).toBeGreaterThan(400);
+	});
+
 	it('draws a w:bdo override in the PDF export', async () => {
 		const model = await open(
 			`<w:p>${run('x ')}<w:bdo w:val="rtl">${run('abc def')}</w:bdo>${run(' y')}</w:p>`,

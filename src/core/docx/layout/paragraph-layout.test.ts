@@ -283,6 +283,66 @@ describe('layoutParagraph alignment', () => {
 	);
 });
 
+describe('justified right-to-left text', () => {
+	const drawn = (text: string, overrides: Partial<LayoutParagraph> = {}) =>
+		layoutParagraph(
+			paragraph([{ text }], { direction: 'rtl', align: 'justify', ...overrides }),
+			100,
+			measurer,
+			noop,
+		).lines.map((line) => ({
+			words: line.fragments
+				.filter((part) => part.text.trim())
+				.map((part) => [part.text, Math.round(part.xPx)]),
+			rightEdge: line.rightAlignEdgePx,
+			indent: line.textIndentPx,
+		}));
+
+	it('fills the width of a full line and starts the last line at the right', () => {
+		expect(drawn('\u05d0\u05d0\u05d0 \u05d1\u05d1\u05d1 \u05d2\u05d2\u05d2 \u05d3\u05d3')).toEqual([
+			{
+				words: [
+					['\u05d1\u05d1\u05d1', 0],
+					['\u05d0\u05d0\u05d0', 70],
+				],
+				rightEdge: undefined,
+				indent: undefined,
+			},
+			{
+				words: [
+					['\u05d3\u05d3', 40],
+					['\u05d2\u05d2\u05d2', 70],
+				],
+				rightEdge: 100,
+				indent: undefined,
+			},
+		]);
+	});
+
+	it('starts a line of one word, which has no space to stretch, at the right', () => {
+		const lines = drawn(
+			'\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0 \u05d1\u05d1\u05d1\u05d1\u05d1\u05d1\u05d1',
+		);
+		expect(lines.map(({ words }) => words)).toEqual([
+			[['\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0', 40]],
+			[['\u05d1\u05d1\u05d1\u05d1\u05d1\u05d1\u05d1', 30]],
+		]);
+	});
+
+	it('ends the last line at the indent of the right side', () => {
+		const lines = drawn('\u05d0\u05d0', {
+			indentLeftTwips: signedTwips(150),
+			indentRightTwips: signedTwips(300),
+			indentStartTwips: signedTwips(300),
+		});
+		expect(lines).toEqual([{ words: [['\u05d0\u05d0', 60]], rightEdge: 80, indent: undefined }]);
+	});
+
+	it('leaves the last line of a left-to-right paragraph at the left', () => {
+		expect(drawn('aa', { direction: 'ltr' })[0]?.words).toEqual([['aa', 0]]);
+	});
+});
+
 describe('layoutParagraph line spacing rules', () => {
 	it('scales natural height by the auto multiple', () => {
 		const result = layoutParagraph(

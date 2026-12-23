@@ -159,7 +159,7 @@ function justify(
 	return fragments;
 }
 
-export function alignedTextWidth(fragments: LayoutFragment[]): number {
+export function alignedTextWidth(fragments: readonly LayoutFragment[]): number {
 	// Word shapes trailing ideographic spaces at their full widths beyond the aligned text.
 	let end = fragments.length;
 	while (end && fragments[end - 1]?.text === '\u3000') end--;
@@ -205,6 +205,17 @@ export function alignFragments(
 		for (let i = 0; i < count; i++) fragments[i]!.xPx += offset;
 	}
 	return fragments;
+}
+
+/**
+ * Moves a justified right-to-left line that no space fills out to `width` (a paragraph's last line,
+ * a line of one word) to the right, where its text starts. Returns whether it moved.
+ */
+export function startAtRight(fragments: readonly LayoutFragment[], width: number): boolean {
+	const room = width - alignedTextWidth(fragments);
+	if (!fragments.length || room <= 1e-6) return false;
+	for (const fragment of fragments) fragment.xPx += room;
+	return true;
 }
 
 /** A stretch of a line between two pictures: its first fragment and the space's right edge. */
