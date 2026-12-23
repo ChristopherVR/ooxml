@@ -1,6 +1,7 @@
 import { DestroyRef, Injector } from '@angular/core';
 import type {
 	CollaborationConfig,
+	CollaborationHistory,
 	ExternalCollaborationSession,
 	ExternalCollaborationSnapshot,
 } from 'ooxml-ui/pptx';
@@ -505,6 +506,36 @@ describe('viewer-owned Angular collaboration', () => {
 		collab.disconnect();
 		expect(collab.active()).toBeFalsy();
 		expect(fake.destroy).toHaveBeenCalledOnce();
+	});
+
+	it('undoes an edit made in a room the viewer opened itself', async () => {
+		const resolved = resolveCollaborationConfig({
+			roomId: 'owned-undo',
+			provider: fakeProvider().provider,
+			user: { name: 'Ada' },
+			intent: 'create',
+		})!;
+		const collab = service();
+		let history: CollaborationHistory | null = null;
+		const attachCollaboration = (next: CollaborationHistory | null) => {
+			history = next;
+			return () => {};
+		};
+		let slides = [slide('mine')];
+		await collab.connect(resolved, { getSlides: () => slides, history: { attachCollaboration } });
+		await vi.waitFor(() => expect(history).not.toBeNull());
+		collab.broadcastSlides(slides);
+		const { liveDoc } = collab as unknown as { liveDoc: () => Y.Doc };
+		const room = () => readSlidesFromYDoc(liveDoc());
+		await vi.waitFor(() => expect(room()).toMatchObject([{ id: 'mine' }]));
+		history!.clear();
+		slides = [{ ...slide('mine'), notes: 'after' }];
+		collab.broadcastSlides(slides);
+		await vi.waitFor(() => expect(room()[0]!.notes).toBe('after'));
+		expect(history!.getSnapshot().canUndo).toBeTruthy();
+		history!.undo();
+		expect(room()[0]!.notes).toBeUndefined();
+		collab.disconnect();
 	});
 
 	it('shares between windows without a server and opens nothing when stopped while pending', async () => {

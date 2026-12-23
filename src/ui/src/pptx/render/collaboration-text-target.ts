@@ -62,6 +62,7 @@ export function createCollaborationTextTarget({
 			element,
 			factories,
 			() => isWritable() && findElementYMap(doc, slideId, elementId) === element,
+			origin,
 		);
 	}
 	const text = element?.get('textBody');

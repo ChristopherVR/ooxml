@@ -1,6 +1,10 @@
 import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { CollaborationHistory } from 'ooxml-ui/pptx';
+import { readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
+import * as Y from 'yjs';
 
 import { useCollaboration } from './useCollaboration';
 
@@ -95,6 +99,57 @@ describe('useCollaboration with the shared collaboration contract', () => {
 		await settle();
 		expect(host.peers()).toHaveLength(0);
 		expect(host.doc.isDestroyed).toBeFalsy();
+	});
+
+	it('undoes an edit made in a room the viewer opened itself', async () => {
+		const hub = createMemoryHub();
+		const host = createCollabSession({
+			roomId: 'owned-room',
+			provider: transportProvider({ transport: hub.createTransport('owned-room') }),
+			user: { name: 'Host' },
+			heartbeatMs: 0,
+		});
+		cleanup.push(() => host.destroy());
+		const slide = (notes: string) =>
+			({ id: 's1', rId: 's1', slideNumber: 1, elements: [], notes }) as PptxSlide;
+		reconcileSlidesInYDoc([slide('before')], host.doc, {
+			createMap: () => new Y.Map(),
+			createArray: () => new Y.Array(),
+			createText: () => new Y.Text(),
+		});
+		const slides = ref<PptxSlide[]>([]);
+		let history: CollaborationHistory | null = null;
+		const scope = effectScope();
+		cleanup.push(() => scope.stop());
+		scope.run(() =>
+			useCollaboration({
+				collaboration: shallowRef({
+					roomId: 'owned-room',
+					provider: transportProvider({ transport: hub.createTransport('owned-room') }),
+					user: { name: 'Ada' },
+					intent: 'join',
+				}),
+				slides,
+				onRemoteSlides: (next: PptxSlide[]) => {
+					slides.value = next;
+				},
+				loadVersion: ref(0),
+				getLoadOrigin: () => 'bootstrap',
+				history: {
+					attachCollaboration: (next: CollaborationHistory | null) => {
+						history = next;
+						return () => {};
+					},
+				},
+			} as never),
+		);
+		await vi.waitFor(() => expect(slides.value).toMatchObject([{ notes: 'before' }]));
+		await vi.waitFor(() => expect(history).not.toBeNull());
+		slides.value = [slide('after')];
+		await vi.waitFor(() => expect(readSlidesFromYDoc(host.doc)[0]!.notes).toBe('after'));
+		expect(history!.getSnapshot().canUndo).toBeTruthy();
+		history!.undo();
+		await vi.waitFor(() => expect(readSlidesFromYDoc(host.doc)[0]!.notes).toBe('before'));
 	});
 
 	it('shares between windows without a server and opens nothing when stopped while pending', async () => {

@@ -177,7 +177,8 @@ export class CollaborationService {
 				history,
 				doc,
 				collabModules.loadYjs,
-				config?.externalSession ? this.livePatcher : undefined,
+				// The origin the slides are written with: the viewer's own room counts as borrowed too.
+				this.sessionCtl.getSnapshot().prepared?.externalSession ? this.livePatcher : undefined,
 			);
 		} else if (!ready && this.releaseHistory) {
 			this.releaseHistory();

@@ -237,7 +237,10 @@ export class CollaborationController {
 				history,
 				doc,
 				collabModules.loadYjs,
-				this.activeCollaboration?.externalSession ? this.#document.livePatcher : undefined,
+				// The origin the slides are written with: the viewer's own room counts as borrowed too.
+				this.#session.getSnapshot().prepared?.externalSession
+					? this.#document.livePatcher
+					: undefined,
 			);
 		}
 	}

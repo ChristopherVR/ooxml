@@ -13,6 +13,7 @@ export function initializeCollaborationText(
 	element: YMapLike,
 	factories: YjsFactories,
 	isCurrent: () => boolean,
+	origin: unknown = LOCAL_SYNC_ORIGIN,
 ): void {
 	const needsSeed = (): boolean => {
 		const body = element.get('textBody');
@@ -57,5 +58,5 @@ export function initializeCollaborationText(
 		if (text !== previous) {
 			element.set('textBody', text);
 		}
-	}, LOCAL_SYNC_ORIGIN);
+	}, origin);
 }

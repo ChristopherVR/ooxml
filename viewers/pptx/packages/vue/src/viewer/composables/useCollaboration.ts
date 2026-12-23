@@ -126,7 +126,8 @@ export function useCollaboration(options: UseCollaborationOptions): UseCollabora
 						options.history,
 						doc,
 						collabModules.loadYjs,
-						activeCollaboration.value?.externalSession ? document.livePatcher : undefined,
+						// The origin the slides are written with: the viewer's own room counts as borrowed too.
+						sessionState.value.prepared?.externalSession ? document.livePatcher : undefined,
 					),
 				);
 			}

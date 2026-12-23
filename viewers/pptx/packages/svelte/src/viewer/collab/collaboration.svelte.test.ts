@@ -2,6 +2,7 @@ import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-c
 import type {
 	AwarenessLike,
 	CollaborationConfig,
+	CollaborationHistory,
 	ExternalCollaborationSession,
 	ExternalCollaborationSnapshot,
 	YDocLike,
@@ -578,6 +579,51 @@ describe('collaborationController external sessions', () => {
 			expect(collab.active).toBeFalsy();
 			expect(host.peers()).toHaveLength(0);
 			expect(host.doc.isDestroyed).toBeFalsy();
+		});
+		host.destroy();
+	});
+
+	it('undoes an edit made in a room the viewer opened itself', async () => {
+		const hub = createMemoryHub();
+		const host = createCollabSession({
+			roomId: 'owned-room',
+			provider: transportProvider({ transport: hub.createTransport('owned-room') }),
+			user: { name: 'Host' },
+			heartbeatMs: 0,
+		});
+		reconcileSlidesInYDoc([slide('room', [shape('one')])], host.doc, realFactories());
+		const config = resolveCollaborationConfig({
+			roomId: 'owned-room',
+			provider: transportProvider({ transport: hub.createTransport('owned-room') }),
+			user: { name: 'Ada' },
+			intent: 'join',
+		})!;
+		const x = () => readSlidesFromYDoc(host.doc)[0]?.elements[0]?.x;
+		await inRoot(async () => {
+			const editor = makeEditor([slide('bootstrap', [])]);
+			let history: CollaborationHistory | null = null;
+			const collab = new CollaborationController({
+				getSlides: () => editor.slides,
+				applyRemoteSlides: (slides) => editor.applyRemoteSlides(slides),
+				getConfig: () => config,
+				getHistory: () => ({
+					attachCollaboration: (next) => {
+						history = next;
+						return () => {};
+					},
+				}),
+			});
+			await collab.start(config);
+			await vi.waitFor(() => expect(editor.slides).toMatchObject([{ id: 'room' }]));
+			flushSync();
+			await vi.waitFor(() => expect(history).not.toBeNull());
+			editor.commitSlides([slide('room', [{ ...shape('one'), x: 42 }])], 'Move');
+			flushSync();
+			await vi.waitFor(() => expect(x()).toBe(42));
+			expect(history!.getSnapshot().canUndo).toBeTruthy();
+			history!.undo();
+			await vi.waitFor(() => expect(x()).toBe(0));
+			collab.stop();
 		});
 		host.destroy();
 	});

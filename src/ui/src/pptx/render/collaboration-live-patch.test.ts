@@ -220,6 +220,19 @@ describe('createCollaborationLivePatcher', () => {
 		},
 	);
 
+	it('seeds legacy text as a write of this page, so its slides are not adopted again', () => {
+		const doc = seedDoc();
+		findElementYMap(asDoc(doc), 's1', 'e1')!.delete('textBody');
+		const patcher = createCollaborationLivePatcher();
+		patcher.configure(asDoc(doc), nativeFactories(doc), true, patcher);
+		const origins: unknown[] = [];
+		doc.on('update', (_update: Uint8Array, origin: unknown) => origins.push(origin));
+		expect(patcher.beginTextEdit!('s1', 'e1')).toBeDefined();
+		expect(origins).toEqual([patcher]);
+		patcher.dispose();
+		doc.destroy();
+	});
+
 	it('retires replaced text handles without letting old cleanup release a new editor', () => {
 		const doc = seedDoc();
 		const patcher = nativePatcher(doc);
