@@ -32,7 +32,19 @@ export async function insertLocalDrawing(
 			close: t('Close'),
 			cancel: t('Cancel'),
 			insert: t('Insert'),
-			error: t('Could not insert the selected file.'),
+			...(kind === 'model3d'
+				? {
+						error: t(
+							'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
+						),
+						hint: t(
+							'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+						),
+						partial: t(
+							'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+						),
+					}
+				: { error: t('Could not insert the selected file.') }),
 		});
 		if (!item || !current()) return;
 		const previewType = 'image/png';
@@ -40,7 +52,11 @@ export async function insertLocalDrawing(
 		const stem = previewName.slice(0, -4);
 		const payload =
 			item.kind === 'model3d'
-				? { kind: 'model3d' as const, partName: `${stem}.glb` }
+				? {
+						kind: 'model3d' as const,
+						partName: `${stem}.glb`,
+						metersPerModelUnit: item.metersPerModelUnit,
+					}
 				: {
 						kind: 'officePackage' as const,
 						partName: `${stem.replace(/^word\/media\//, 'word/embeddings/')}.${item.format.extension}`,

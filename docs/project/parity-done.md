@@ -1386,6 +1386,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       embeds an existing DOCX, XLSX or PPTX as a worksheet icon. The original bytes survive
       save and reopen, and the embedded Office file can be downloaded from its icon.
 
+- [x] **P1** Insert > 3D Models also takes OBJ (with its MTL and PNG or JPEG pictures picked
+      together), STL (text and binary), PLY (text and binary in both byte orders, with colours) and
+      3MF (components, build items, units, base materials, colour groups and textures), and embeds
+      each as a self-contained GLB 2.0. The scene is scaled so the default camera frames the model.
+      `drawingml/model-import/*.test.ts`; the GLB loads in three's `GLTFLoader`
+      (`src/ui/src/pptx/render/model3d-import.test.ts`). Written from the public format
+      descriptions, not compared with Office; what is left out is in the open list (2026-12-23).
+
 - [x] **P1** Insert places Add-ins after Illustrations and fits at 1600px and 1280px; PivotTable
       and Sparkline editing live on their contextual tabs. Review > Notes > New Note creates legacy
       notes, and the header Comments button toggles the threaded comments pane with New Comment
@@ -3637,6 +3645,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Insert > Object embeds an existing DOCX, XLSX or PPTX as a native inline file icon.
       The original bytes and preview survive save and reopen.
 
+- [x] **P1** Insert > 3D Models also takes OBJ (with its MTL and PNG or JPEG pictures picked
+      together), STL (text and binary), PLY (text and binary in both byte orders, with colours) and
+      3MF (components, build items, units, base materials, colour groups and textures), and embeds
+      each as a self-contained GLB 2.0. The scene is scaled so the default camera frames the model.
+      `drawingml/model-import/*.test.ts`; the GLB loads in three's `GLTFLoader`
+      (`src/ui/src/pptx/render/model3d-import.test.ts`). Written from the public format
+      descriptions, not compared with Office; what is left out is in the open list (2026-12-23).
+
 - [x] **P2** Home > Character Border boxes the selection in a single half-point line in the
       automatic colour (`w:bdr`), boxes the whole of a partly boxed selection, takes the box off
       again (with `w:val="none"` where a style draws it), shows its pressed state and draws the
@@ -4424,6 +4440,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P1** PowerPoint Insert > 3D Models accepts a local self-contained GLB 2.0 with a poster
       fallback. Insert > Object embeds an existing DOCX, XLSX or PPTX as a file icon.
+
+- [x] **P1** Insert > 3D Models also takes OBJ (with its MTL and PNG or JPEG pictures picked
+      together), STL (text and binary), PLY (text and binary in both byte orders, with colours) and
+      3MF (components, build items, units, base materials, colour groups and textures), and embeds
+      each as a self-contained GLB 2.0. The scene is scaled so the default camera frames the model.
+      `drawingml/model-import/*.test.ts`; the GLB loads in three's `GLTFLoader`
+      (`src/ui/src/pptx/render/model3d-import.test.ts`). Written from the public format
+      descriptions, not compared with Office; what is left out is in the open list (2026-12-23).
 
 - [x] **P1** Insert Microsoft Forms response links in PowerPoint and Excel, and open the response
       form on demand during a PowerPoint slide show.

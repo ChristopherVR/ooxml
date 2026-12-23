@@ -26,6 +26,12 @@ export const jaRibbon: RibbonStrings = {
 	'3D Models': '3D モデル',
 	Object: 'オブジェクト',
 	'Could not insert the selected file.': '選択したファイルを挿入できませんでした。',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.':
+		'OBJ モデルの場合は、MTL ファイルと画像も一緒に選択してください。FBX ファイルには対応していません。',
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		'このモデルの一部 (テクスチャ、マテリアル、曲線など) は変換できなかったため、省略されます。',
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		'このモデルは挿入できません。有効な GLB 2.0、OBJ、STL、PLY、3MF ファイルを 1 つ選択してください (最大 32 MB)。',
 	Screenshot: 'スクリーンショット',
 	'Screen Clipping': '画面の領域',
 	'Search icons': 'アイコンの検索',

@@ -122,6 +122,12 @@ export const translations = {
 	'pptx.graphic.zoomKeepUnusedSections': '사용하지 않는 구역 유지',
 	'pptx.graphic.zoomSectionTargets': '구역 선택',
 	'pptx.insert.models3d': '3D 모델',
+	'pptx.insert.models3dHint':
+		'OBJ 모델은 MTL 파일과 그림을 함께 선택하세요. FBX 파일은 지원되지 않습니다.',
+	'pptx.insert.models3dPartial':
+		'텍스처, 재질 또는 곡선 등 이 모델의 일부를 변환할 수 없어 제외됩니다.',
+	'pptx.insert.models3dError':
+		'이 모델을 삽입할 수 없습니다. 올바른 GLB 2.0, OBJ, STL, PLY 또는 3MF 파일 하나를 선택하세요(최대 32MB).',
 	'pptx.insert.forms': '양식',
 	'pptx.insert.getAddIns': '추가 기능 가져오기',
 	'pptx.insert.myAddIns': '내 추가 기능',
@@ -162,7 +168,7 @@ export const translations = {
 	'pptx.insert.tip.cameo': '슬라이드에 실시간 카메라 피드를 추가합니다.',
 	'pptx.insert.tip.shapes': '사각형, 화살표, 별 등 미리 만들어진 도형을 삽입합니다.',
 	'pptx.insert.tip.icons': '기호로 시각적으로 전달할 수 있도록 아이콘을 삽입합니다.',
-	'pptx.insert.tip.models3d': 'GLB 파일에서 3D 모델을 삽입합니다.',
+	'pptx.insert.tip.models3d': 'GLB, OBJ, STL, PLY 또는 3MF 파일에서 3D 모델을 삽입합니다.',
 	'pptx.insert.tip.smartArt': '정보를 시각적으로 전달할 수 있도록 SmartArt 그래픽을 삽입합니다.',
 	'pptx.insert.tip.chart': '데이터를 표시하고 비교할 수 있도록 차트를 삽입합니다.',
 	'pptx.addIns.Get Add-ins': '추가 기능 가져오기',

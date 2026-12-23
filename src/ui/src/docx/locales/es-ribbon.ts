@@ -26,6 +26,12 @@ export const esRibbon: RibbonStrings = {
 	'3D Models': 'Modelos 3D',
 	Object: 'Objeto',
 	'Could not insert the selected file.': 'No se pudo insertar el archivo seleccionado.',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.':
+		'Para un modelo OBJ, seleccione también su archivo MTL y sus imágenes. Los archivos FBX no son compatibles.',
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		'Algunas partes de este modelo, como texturas, materiales o curvas, no se pudieron convertir y se omiten.',
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		'No se puede insertar este modelo. Elija un único archivo GLB 2.0, OBJ, STL, PLY o 3MF válido, de 32 MB como máximo.',
 	Screenshot: 'Captura de pantalla',
 	'Screen Clipping': 'Recorte de pantalla',
 	'Search icons': 'Buscar iconos',

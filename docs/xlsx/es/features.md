@@ -110,7 +110,7 @@ tratan como vacías.
 
 ## Modelos 3D y objetos
 
-Inserte un GLB local autónomo o incruste un DOCX, XLSX o PPTX como icono. El libro conserva el modelo nativo, que se puede editar en Excel. El navegador muestra la imagen o el icono guardados y permite descargar el archivo Office incrustado. La edición 3D interactiva, los modelos de catálogo, la vinculación de archivos y la activación OLE in situ requieren Excel.
+Inserte un modelo local GLB, OBJ, STL, PLY o 3MF (los que no son GLB se convierten a GLB en el navegador; con un OBJ, seleccione también su MTL y sus imágenes; FBX no es compatible) o incruste un DOCX, XLSX o PPTX como icono. El libro conserva el modelo nativo, que se puede editar en Excel. El navegador muestra la imagen o el icono guardados y permite descargar el archivo Office incrustado. La edición 3D interactiva, los modelos de catálogo, la vinculación de archivos y la activación OLE in situ requieren Excel.
 
 **PivotChart** en la pestaña Insertar crea un gráfico de columnas agrupadas a partir de un rango, una tabla de Excel o la tabla dinámica bajo la celda activa. Actualizar la tabla dinámica o cambiar sus campos y filtros admitidos actualiza el gráfico. Los botones de campo del gráfico abren la misma configuración y los mismos filtros de elementos que la tabla dinámica. Diseño de gráfico > Botones de campo permite mostrar u ocultar todos los botones o solo los de filtro de informe, eje, leyenda o valor. La proyección se limita a 128 series y 50.000 puntos en caché. Los gráficos importados con contenido no admitido conservan sus partes originales.
 

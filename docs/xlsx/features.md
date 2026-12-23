@@ -170,7 +170,9 @@ treated as empty.
 
 ## 3D Models and Object
 
-Insert a local self-contained GLB model, or embed a DOCX, XLSX or PPTX as an icon.
+Insert a local GLB, OBJ, STL, PLY or 3MF model, or embed a DOCX, XLSX or PPTX as an icon.
+For an OBJ, select its MTL file and pictures with it. A model that is not a GLB is converted to
+one in the browser; FBX is not supported.
 The workbook keeps the native model, which Excel can edit. The browser shows the
 saved poster or icon and lets you download the embedded Office file. Interactive
 3D editing, stock models, file linking and in-place OLE activation require Excel.

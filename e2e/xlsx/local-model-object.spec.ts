@@ -94,3 +94,41 @@ test('inserts and reopens a 3D model and Office object from the phone ribbon', a
 	);
 	expect((await downloadReady).suggestedFilename()).toBe('Source.xlsx');
 });
+
+test('converts an OBJ picked with its MTL, and refuses an FBX', async ({ page }) => {
+	await newWorkbook(page);
+	const host = editor(page);
+	const picker = host.locator('office-ui-dialog[open]');
+	await host.getByRole('tab', { name: 'Insert', exact: true }).tap();
+	await host.getByRole('button', { name: 'Illustrations', exact: true }).tap();
+	await host.getByRole('button', { name: '3D Models', exact: true }).tap();
+	const file = (name: string, text: string) => ({
+		name,
+		mimeType: 'application/octet-stream',
+		buffer: Buffer.from(text),
+	});
+	const insert = picker.getByRole('button', { name: 'Insert', exact: true });
+	await picker.locator('input[type="file"]').setInputFiles(file('Part.fbx', 'Kaydara'));
+	await expect(picker.getByRole('alert')).not.toBeEmpty();
+	await expect(insert).toBeDisabled();
+	await picker
+		.locator('input[type="file"]')
+		.setInputFiles([
+			file('Part.obj', 'mtllib p.mtl\nv 0 0 0\nv 4 0 0\nv 0 2 0\nusemtl Red\nf 1 2 3\n'),
+			file('p.mtl', 'newmtl Red\nKd 1 0 0\n'),
+		]);
+	await expect(picker.getByRole('status')).toHaveText('Part.obj, p.mtl');
+	await insert.click();
+	await expect(host.getByRole('img', { name: 'Part.obj' })).toBeVisible();
+	const bytes = Uint8Array.from(
+		await host.evaluate(async (node) =>
+			Array.from(await (node as HTMLElement & { saveBytes(): Promise<Uint8Array> }).saveBytes()),
+		),
+	);
+	const saved = await loadXlsx(bytes);
+	const model = saved.sheets[0]?.drawings[0];
+	if (model?.kind !== 'model3d') throw new Error('Missing model');
+	const glb = Buffer.from(saved.source!.parts.get(model.partName)!);
+	expect(glb.subarray(0, 4).toString()).toBe('glTF');
+	expect(glb.toString('latin1')).toContain('"baseColorFactor":[1,0,0,1]');
+});

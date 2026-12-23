@@ -2909,6 +2909,12 @@ export const translationsEn: Record<string, string> = {
 	'pptx.graphic.zoomKeepUnusedSections': 'Keep unused sections',
 	'pptx.graphic.zoomSectionTargets': 'Choose sections',
 	'pptx.insert.models3d': '3D Models',
+	'pptx.insert.models3dHint':
+		'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+	'pptx.insert.models3dPartial':
+		'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+	'pptx.insert.models3dError':
+		'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
 	'pptx.insert.forms': 'Forms',
 	'pptx.insert.getAddIns': 'Get Add-ins',
 	'pptx.insert.myAddIns': 'My Add-ins',
@@ -2949,7 +2955,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.insert.tip.cameo': 'Add a live camera feed to the slide.',
 	'pptx.insert.tip.shapes': 'Insert ready-made shapes such as rectangles, arrows and stars.',
 	'pptx.insert.tip.icons': 'Insert icons to communicate visually with symbols.',
-	'pptx.insert.tip.models3d': 'Insert a 3D model from a GLB file.',
+	'pptx.insert.tip.models3d': 'Insert a 3D model from a GLB, OBJ, STL, PLY or 3MF file.',
 	'pptx.insert.tip.smartArt': 'Insert a SmartArt graphic to visually communicate information.',
 	'pptx.insert.tip.chart': 'Insert a chart to illustrate and compare data.',
 	'pptx.addIns.Get Add-ins': 'Get Add-ins',

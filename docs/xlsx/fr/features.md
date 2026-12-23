@@ -110,7 +110,7 @@ traitées comme vides.
 
 ## Modèles 3D et objets
 
-Insérez un GLB local autonome ou incorporez un DOCX, XLSX ou PPTX sous forme d’icône. Le classeur conserve le modèle natif, modifiable dans Excel. Le navigateur affiche l’aperçu ou l’icône enregistré et permet de télécharger le fichier Office incorporé. La modification 3D interactive, les modèles du catalogue, les liens vers des fichiers et l’activation OLE sur place nécessitent Excel.
+Insérez un modèle local GLB, OBJ, STL, PLY ou 3MF (les autres formats sont convertis en GLB dans le navigateur ; avec un OBJ, sélectionnez aussi son MTL et ses images ; FBX n’est pas pris en charge) ou incorporez un DOCX, XLSX ou PPTX sous forme d’icône. Le classeur conserve le modèle natif, modifiable dans Excel. Le navigateur affiche l’aperçu ou l’icône enregistré et permet de télécharger le fichier Office incorporé. La modification 3D interactive, les modèles du catalogue, les liens vers des fichiers et l’activation OLE sur place nécessitent Excel.
 
 **PivotChart** de l’onglet Insertion crée un histogramme groupé à partir d’une plage, d’un tableau Excel ou du tableau croisé dynamique situé sous la cellule active. Actualiser le tableau croisé dynamique ou modifier ses champs et filtres pris en charge met à jour le graphique. Les boutons de champ du graphique ouvrent les mêmes paramètres et filtres d’éléments que le tableau croisé dynamique. Création de graphique > Boutons de champ permet d’afficher ou de masquer tous les boutons ou seulement ceux des filtres de rapport, des axes, de la légende ou des valeurs. La projection est limitée à 128 séries et 50 000 points en cache. Les graphiques importés comportant un contenu non pris en charge conservent leurs parties d’origine.
 

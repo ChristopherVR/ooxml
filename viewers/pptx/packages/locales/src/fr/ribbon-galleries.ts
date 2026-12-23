@@ -124,6 +124,12 @@ export const translations: Record<string, string> = {
 	'pptx.graphic.zoomKeepUnusedSections': 'Conserver les sections inutilisées',
 	'pptx.graphic.zoomSectionTargets': 'Choisir des sections',
 	'pptx.insert.models3d': 'Modèles 3D',
+	'pptx.insert.models3dHint':
+		'Pour un modèle OBJ, sélectionnez avec lui son fichier MTL et ses images. Les fichiers FBX ne sont pas pris en charge.',
+	'pptx.insert.models3dPartial':
+		'Certains éléments de ce modèle, comme des textures, des matériaux ou des courbes, n’ont pas pu être convertis et sont omis.',
+	'pptx.insert.models3dError':
+		'Impossible d’insérer ce modèle. Choisissez un seul fichier GLB 2.0, OBJ, STL, PLY ou 3MF valide, de 32 Mo au maximum.',
 	'pptx.insert.forms': 'Formulaires',
 	'pptx.insert.getAddIns': 'Obtenir des compléments',
 	'pptx.insert.myAddIns': 'Mes compléments',
@@ -165,7 +171,8 @@ export const translations: Record<string, string> = {
 	'pptx.insert.tip.shapes':
 		'Insère des formes prédéfinies, comme des rectangles, des flèches et des étoiles.',
 	'pptx.insert.tip.icons': 'Insère des icônes pour communiquer visuellement avec des symboles.',
-	'pptx.insert.tip.models3d': 'Insère un modèle 3D à partir d’un fichier GLB.',
+	'pptx.insert.tip.models3d':
+		'Insère un modèle 3D à partir d’un fichier GLB, OBJ, STL, PLY ou 3MF.',
 	'pptx.insert.tip.smartArt':
 		'Insère un graphique SmartArt pour communiquer visuellement des informations.',
 	'pptx.insert.tip.chart': 'Insère un graphique pour illustrer et comparer des données.',

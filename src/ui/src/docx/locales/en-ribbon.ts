@@ -19,6 +19,12 @@ export const enRibbon = {
 	'3D Models': '3D Models',
 	Object: 'Object',
 	'Could not insert the selected file.': 'Could not insert the selected file.',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.':
+		'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
 	Screenshot: 'Screenshot',
 	'Screen Clipping': 'Screen Clipping',
 	'Search icons': 'Search icons',

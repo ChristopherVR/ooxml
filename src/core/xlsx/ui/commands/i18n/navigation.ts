@@ -760,13 +760,13 @@ export const NAVIGATION_STRINGS: Translations = {
 		'ワードアートのスタイルと文字の変形',
 		'WordArt 스타일 및 텍스트 변환',
 	],
-	'Local GLB models and embedded Office files with static previews': [
-		'Modèles GLB locaux et fichiers Office incorporés avec aperçus statiques',
-		'Lokale GLB-Modelle und eingebettete Office-Dateien mit statischen Vorschauen',
-		'Modelos GLB locales y archivos de Office incrustados con vistas previas estáticas',
-		'支持静态预览的本地 GLB 模型和嵌入的 Office 文件',
-		'静的プレビュー付きのローカル GLB モデルと埋め込み Office ファイル',
-		'정적 미리 보기가 있는 로컬 GLB 모델 및 포함된 Office 파일',
+	'Local 3D models and embedded Office files with static previews': [
+		'Modèles 3D locaux et fichiers Office incorporés avec aperçus statiques',
+		'Lokale 3D-Modelle und eingebettete Office-Dateien mit statischen Vorschauen',
+		'Modelos 3D locales y archivos de Office incrustados con vistas previas estáticas',
+		'支持静态预览的本地 3D 模型和嵌入的 Office 文件',
+		'静的プレビュー付きのローカル 3D モデルと埋め込み Office ファイル',
+		'정적 미리 보기가 있는 로컬 3D 모델 및 포함된 Office 파일',
 	],
 	'Interactive 3D editing and opening OLE objects in place': [
 		'Modification 3D interactive et ouverture sur place des objets OLE',

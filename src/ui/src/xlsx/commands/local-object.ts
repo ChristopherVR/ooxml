@@ -32,7 +32,9 @@ async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Prom
 	const t = (key: string) => ctx.t(key);
 	const error =
 		kind === 'model3d'
-			? t('Choose a self-contained GLB model.')
+			? t(
+					'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
+				)
 			: t('Choose a valid Word, Excel or PowerPoint file.');
 	try {
 		const item = await loaded.pickLocalModelObject(ctx.root, kind, {
@@ -42,6 +44,16 @@ async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Prom
 			cancel: t('Cancel'),
 			insert: t('Insert'),
 			error,
+			...(kind === 'model3d'
+				? {
+						hint: t(
+							'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+						),
+						partial: t(
+							'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+						),
+					}
+				: {}),
 		});
 		if (!item || !live()) return;
 		const bytes = new Uint8Array(item.bytes);

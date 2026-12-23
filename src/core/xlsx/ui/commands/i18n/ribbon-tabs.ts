@@ -235,14 +235,32 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'埋め込みファイルのダウンロード',
 		'포함된 파일 다운로드',
 	],
-	'Choose a self-contained GLB model.': [
-		'Choisissez un modèle GLB autonome.',
-		'Wählen Sie ein eigenständiges GLB-Modell.',
-		'Elija un modelo GLB autónomo.',
-		'请选择自包含的 GLB 模型。',
-		'自己完結型の GLB モデルを選択してください。',
-		'자체 포함 GLB 모델을 선택하세요.',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.': [
+		'Pour un modèle OBJ, sélectionnez avec lui son fichier MTL et ses images. Les fichiers FBX ne sont pas pris en charge.',
+		'Wählen Sie bei einem OBJ-Modell auch die MTL-Datei und die Bilder aus. FBX-Dateien werden nicht unterstützt.',
+		'Para un modelo OBJ, seleccione también su archivo MTL y sus imágenes. Los archivos FBX no son compatibles.',
+		'对于 OBJ 模型，请同时选择其 MTL 文件和图片。不支持 FBX 文件。',
+		'OBJ モデルの場合は、MTL ファイルと画像も一緒に選択してください。FBX ファイルには対応していません。',
+		'OBJ 모델은 MTL 파일과 그림을 함께 선택하세요. FBX 파일은 지원되지 않습니다.',
 	],
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		[
+			'Certains éléments de ce modèle, comme des textures, des matériaux ou des courbes, n’ont pas pu être convertis et sont omis.',
+			'Einige Teile dieses Modells, etwa Texturen, Materialien oder Kurven, konnten nicht konvertiert werden und werden weggelassen.',
+			'Algunas partes de este modelo, como texturas, materiales o curvas, no se pudieron convertir y se omiten.',
+			'此模型的部分内容（如纹理、材质或曲线）无法转换，将被省略。',
+			'このモデルの一部 (テクスチャ、マテリアル、曲線など) は変換できなかったため、省略されます。',
+			'텍스처, 재질 또는 곡선 등 이 모델의 일부를 변환할 수 없어 제외됩니다.',
+		],
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		[
+			'Impossible d’insérer ce modèle. Choisissez un seul fichier GLB 2.0, OBJ, STL, PLY ou 3MF valide, de 32 Mo au maximum.',
+			'Dieses Modell kann nicht eingefügt werden. Wählen Sie eine gültige GLB 2.0-, OBJ-, STL-, PLY- oder 3MF-Datei mit höchstens 32 MB.',
+			'No se puede insertar este modelo. Elija un único archivo GLB 2.0, OBJ, STL, PLY o 3MF válido, de 32 MB como máximo.',
+			'无法插入此模型。请选择一个有效的 GLB 2.0、OBJ、STL、PLY 或 3MF 文件，大小不超过 32 MB。',
+			'このモデルは挿入できません。有効な GLB 2.0、OBJ、STL、PLY、3MF ファイルを 1 つ選択してください (最大 32 MB)。',
+			'이 모델을 삽입할 수 없습니다. 올바른 GLB 2.0, OBJ, STL, PLY 또는 3MF 파일 하나를 선택하세요(최대 32MB).',
+		],
 	'Choose a valid Word, Excel or PowerPoint file.': [
 		'Choisissez un fichier Word, Excel ou PowerPoint valide.',
 		'Wählen Sie eine gültige Word-, Excel- oder PowerPoint-Datei.',

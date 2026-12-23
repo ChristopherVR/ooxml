@@ -26,6 +26,12 @@ export const deRibbon: RibbonStrings = {
 	'3D Models': '3D-Modelle',
 	Object: 'Objekt',
 	'Could not insert the selected file.': 'Die ausgewählte Datei konnte nicht eingefügt werden.',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.':
+		'Wählen Sie bei einem OBJ-Modell auch die MTL-Datei und die Bilder aus. FBX-Dateien werden nicht unterstützt.',
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		'Einige Teile dieses Modells, etwa Texturen, Materialien oder Kurven, konnten nicht konvertiert werden und werden weggelassen.',
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		'Dieses Modell kann nicht eingefügt werden. Wählen Sie eine gültige GLB 2.0-, OBJ-, STL-, PLY- oder 3MF-Datei mit höchstens 32 MB.',
 	Screenshot: 'Screenshot',
 	'Screen Clipping': 'Bildschirmausschnitt',
 	'Search icons': 'Piktogramme suchen',

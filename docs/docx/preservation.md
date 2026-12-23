@@ -151,7 +151,9 @@ available), and complex `HYPERLINK` fields (kept as field codes),
 table-structure tracked changes (kept in the XML, not in the model), picture bullets and some
 style-linked numbering.
 
-Insert > 3D Models adds a local, self-contained GLB and a static preview. Insert > Object
+Insert > 3D Models adds a local GLB, OBJ, STL, PLY or 3MF model and a static preview. For an OBJ,
+select its MTL file and pictures with it. A model that is not a GLB is converted to one in the
+browser, and that GLB is what the DOCX holds; FBX is not supported. Insert > Object
 embeds a local .docx, .xlsx or .pptx as an icon. The native payloads stay in the DOCX on save.
 Desktop Word can rotate the model and activate the object. The browser displays the available
 preview or a placeholder, including for legacy OLE objects with unsupported previews.

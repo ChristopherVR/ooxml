@@ -140,7 +140,7 @@ modelos 3D (con la imagen guardada) y objetos de Office incrustados (con su icon
 como códigos de campo), cambios controlados de estructura de tabla (se conservan en el XML, no en el modelo), viñetas
 de imagen y parte de la numeración vinculada a estilos.
 
-Use **Insertar > Modelos 3D** para agregar un GLB local autónomo con vista previa estática, e **Insertar > Objeto** para incrustar un DOCX, XLSX o PPTX local como icono. El DOCX conserva los datos originales. Word de escritorio puede girar el modelo y activar el objeto. El navegador muestra la vista previa o un marcador, también para objetos OLE antiguos sin vista previa compatible.
+Use **Insertar > Modelos 3D** para agregar un modelo local GLB, OBJ, STL, PLY o 3MF con vista previa estática (los que no son GLB se convierten a GLB en el navegador; con un OBJ, seleccione también su MTL y sus imágenes; FBX no es compatible), e **Insertar > Objeto** para incrustar un DOCX, XLSX o PPTX local como icono. El DOCX conserva los datos originales. Word de escritorio puede girar el modelo y activar el objeto. El navegador muestra la vista previa o un marcador, también para objetos OLE antiguos sin vista previa compatible.
 
 ## Límites conocidos de la garantía {#known-limits-of-the-guarantee}
 

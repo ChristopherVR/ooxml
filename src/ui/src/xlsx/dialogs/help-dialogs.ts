@@ -49,7 +49,7 @@ export const SUPPORTED_FEATURES = [
 	'Worksheet shapes, text boxes, pictures, charts and groups',
 	'Picture and shape formatting, sizing and alternative text',
 	'Print scaling, Print Titles, worksheet backgrounds and header and footer editing',
-	'Local GLB models and embedded Office files with static previews',
+	'Local 3D models and embedded Office files with static previews',
 	'Sparklines (create, format and clear)',
 	'Worksheet PivotTables with nested rows and columns, up to sixteen values and a report filter',
 	'Calculated items, date report filters and timelines connected to several PivotTables',

@@ -23,7 +23,7 @@
 	touch-action: manipulation;
 }
 
-.office-local-object-picker > button:hover:not(:disabled) {
+.office-local-object-picker > button:hover:not(:disabled, [aria-disabled='true']) {
 	background: var(--office-selected);
 }
 
@@ -32,7 +32,7 @@
 	outline-offset: var(--office-focus-offset);
 }
 
-.office-local-object-picker > button:disabled {
+.office-local-object-picker > button:is(:disabled, [aria-disabled='true']) {
 	opacity: 0.55;
 	cursor: not-allowed;
 }
@@ -53,7 +53,7 @@
 	overflow-wrap: anywhere;
 }
 
-.office-local-object-picker > :is([role='status'], [role='alert']):empty {
+.office-local-object-picker > [role='alert']:empty {
 	position: absolute;
 }
 

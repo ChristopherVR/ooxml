@@ -227,7 +227,7 @@ export const INSERT_GROUPS: readonly InsertGroupSpec[] = [
 				'model3d',
 				'models3d',
 				'3D Models',
-				'Insert a 3D model from a GLB file.',
+				'Insert a 3D model from a GLB, OBJ, STL, PLY or 3MF file.',
 				{ intent: { kind: 'workflow', value: 'model3d' } },
 			),
 			fromCommand('smartArt'),

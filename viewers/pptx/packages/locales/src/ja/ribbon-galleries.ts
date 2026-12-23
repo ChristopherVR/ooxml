@@ -122,6 +122,12 @@ export const translations = {
 	'pptx.graphic.zoomKeepUnusedSections': '未使用のセクションを保持する',
 	'pptx.graphic.zoomSectionTargets': 'セクションを選択',
 	'pptx.insert.models3d': '3D モデル',
+	'pptx.insert.models3dHint':
+		'OBJ モデルの場合は、MTL ファイルと画像も一緒に選択してください。FBX ファイルには対応していません。',
+	'pptx.insert.models3dPartial':
+		'このモデルの一部 (テクスチャ、マテリアル、曲線など) は変換できなかったため、省略されます。',
+	'pptx.insert.models3dError':
+		'このモデルは挿入できません。有効な GLB 2.0、OBJ、STL、PLY、3MF ファイルを 1 つ選択してください (最大 32 MB)。',
 	'pptx.insert.forms': 'フォーム',
 	'pptx.insert.getAddIns': 'アドインを入手',
 	'pptx.insert.myAddIns': '個人用アドイン',
@@ -162,7 +168,7 @@ export const translations = {
 	'pptx.insert.tip.cameo': 'スライドにライブ カメラ映像を追加します。',
 	'pptx.insert.tip.shapes': '四角形、矢印、星などの既製の図形を挿入します。',
 	'pptx.insert.tip.icons': 'アイコンを挿入して、記号で視覚的に伝えます。',
-	'pptx.insert.tip.models3d': 'GLB ファイルから 3D モデルを挿入します。',
+	'pptx.insert.tip.models3d': 'GLB、OBJ、STL、PLY、3MF ファイルから 3D モデルを挿入します。',
 	'pptx.insert.tip.smartArt': 'SmartArt グラフィックを挿入して、情報を視覚的に伝えます。',
 	'pptx.insert.tip.chart': 'グラフを挿入して、データを図示および比較します。',
 	'pptx.addIns.Get Add-ins': 'アドインを入手',

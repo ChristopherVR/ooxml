@@ -599,8 +599,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       write); and with an earlier release in the room, a mixed report that an inserted row moves can
       stay without its mark (`xlsx/collab/pivot-merges.ts`).
 
-- [ ] **P1** Insert still needs stock models, other model formats, interactive 3D controls,
-      desktop OLE activation, Create New and link-to-file.
+- [ ] **P1** Insert still needs stock models, interactive 3D controls, desktop OLE activation,
+      Create New and link-to-file. The model formats left are under PowerPoint's Insert line.
 
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
       Other Sources need a host provider (`customization.dataSources.getData`, which returns a
@@ -1519,8 +1519,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ECDSA certificate (`pptx/signature-node/ocsp.ts` builds the request with RSA certificates
       only).
 
-- [ ] **P1** Insert still needs stock models, other model formats, interactive 3D controls,
-      Create New and link-to-file.
+- [ ] **P1** Insert still needs stock models, interactive 3D controls, Create New and link-to-file.
+      The model formats left are under PowerPoint's Insert line.
 
 - [ ] **P2** View: Window group; Review: Block Authors (Hide Ink is a button of Review > Ink that hides
       the drawings on screen for this document, not in the file or in print; Thesaurus and
@@ -2046,8 +2046,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the list editor does not know: from reading the code, paragraph formats then stop being drawn
       until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
 
-- [ ] **P1** PowerPoint Insert still lacks stock 3D assets, other 3D formats, desktop OLE activation,
-      Create New, link-to-file, live previews of newly inserted objects.
+- [ ] **P1** PowerPoint Insert still lacks stock 3D assets, desktop OLE activation, Create New,
+      link-to-file, live previews of newly inserted objects.
+
+- [ ] **P2** Word, Excel and PowerPoint, Insert > 3D Models: FBX is not read (the picker says so).
+      In a 3MF, composite and multiple properties, beam lattices and slices are left out (a file
+      that requires an extension not read is refused), as are the texture maps of an OBJ other than
+      `map_Kd` and the colours some programs add to an STL. The picker says something is missing,
+      except for `map_Ka` and for STL colours written without a `COLOR=` header, which it does not
+      detect. A GLB whose scene is not centred on its origin is scaled to the camera but not moved
+      to it (`preTrans` stays 0). How desktop Office shows a converted model, and its own choice of
+      unit and up axis for OBJ, STL and PLY, which name neither, are not measured.
 
 - [ ] **P1** Native embedded Forms objects and signed-in Forms management in PowerPoint, and
       Microsoft 365 workbook response synchronization in Excel.

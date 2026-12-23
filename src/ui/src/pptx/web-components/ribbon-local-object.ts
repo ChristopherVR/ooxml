@@ -20,7 +20,22 @@ export async function pickLocalObject(
 		close: text('pptx.common.close', 'Close'),
 		cancel: text('pptx.common.cancel', 'Cancel'),
 		insert: text('pptx.common.insert', 'Insert'),
-		error: text('pptx.graphic.insertFailed', 'Could not insert the selected item.'),
+		...(kind === 'model3d'
+			? {
+					error: text(
+						'pptx.insert.models3dError',
+						'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
+					),
+					hint: text(
+						'pptx.insert.models3dHint',
+						'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+					),
+					partial: text(
+						'pptx.insert.models3dPartial',
+						'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+					),
+				}
+			: { error: text('pptx.graphic.insertFailed', 'Could not insert the selected item.') }),
 	});
 	if (!picked) return undefined;
 
@@ -40,6 +55,7 @@ export async function pickLocalObject(
 			modelMimeType: picked.mime,
 			modelData: await asDataUrl(picked.bytes, picked.mime),
 			posterImage: picked.preview,
+			scene: { transform: { meterPerModelUnit: picked.metersPerModelUnit }, lights: [] },
 		};
 	}
 	const { format } = picked;

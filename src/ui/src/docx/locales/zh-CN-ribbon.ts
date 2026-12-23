@@ -26,6 +26,12 @@ export const zhCNRibbon: RibbonStrings = {
 	'3D Models': '3D 模型',
 	Object: '对象',
 	'Could not insert the selected file.': '无法插入所选文件。',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.':
+		'对于 OBJ 模型，请同时选择其 MTL 文件和图片。不支持 FBX 文件。',
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		'此模型的部分内容（如纹理、材质或曲线）无法转换，将被省略。',
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		'无法插入此模型。请选择一个有效的 GLB 2.0、OBJ、STL、PLY 或 3MF 文件，大小不超过 32 MB。',
 	Screenshot: '屏幕截图',
 	'Screen Clipping': '屏幕剪辑',
 	'Search icons': '搜索图标',

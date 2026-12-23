@@ -26,6 +26,12 @@ export const koRibbon: RibbonStrings = {
 	'3D Models': '3D 모델',
 	Object: '개체',
 	'Could not insert the selected file.': '선택한 파일을 삽입할 수 없습니다.',
+	'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.':
+		'OBJ 모델은 MTL 파일과 그림을 함께 선택하세요. FBX 파일은 지원되지 않습니다.',
+	'Some of this model, such as textures, materials or curves, could not be converted and is left out.':
+		'텍스처, 재질 또는 곡선 등 이 모델의 일부를 변환할 수 없어 제외됩니다.',
+	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
+		'이 모델을 삽입할 수 없습니다. 올바른 GLB 2.0, OBJ, STL, PLY 또는 3MF 파일 하나를 선택하세요(최대 32MB).',
 	Screenshot: '스크린샷',
 	'Screen Clipping': '화면 캡처',
 	'Search icons': '아이콘 검색',

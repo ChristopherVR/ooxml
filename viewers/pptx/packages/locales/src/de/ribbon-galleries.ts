@@ -123,6 +123,12 @@ export const translations: Record<string, string> = {
 	'pptx.graphic.zoomKeepUnusedSections': 'Nicht verwendete Abschnitte behalten',
 	'pptx.graphic.zoomSectionTargets': 'Abschnitte auswählen',
 	'pptx.insert.models3d': '3D-Modelle',
+	'pptx.insert.models3dHint':
+		'Wählen Sie bei einem OBJ-Modell auch die MTL-Datei und die Bilder aus. FBX-Dateien werden nicht unterstützt.',
+	'pptx.insert.models3dPartial':
+		'Einige Teile dieses Modells, etwa Texturen, Materialien oder Kurven, konnten nicht konvertiert werden und werden weggelassen.',
+	'pptx.insert.models3dError':
+		'Dieses Modell kann nicht eingefügt werden. Wählen Sie eine gültige GLB 2.0-, OBJ-, STL-, PLY- oder 3MF-Datei mit höchstens 32 MB.',
 	'pptx.insert.forms': 'Forms',
 	'pptx.insert.getAddIns': 'Add-Ins abrufen',
 	'pptx.insert.myAddIns': 'Meine Add-Ins',
@@ -164,7 +170,8 @@ export const translations: Record<string, string> = {
 	'pptx.insert.tip.cameo': 'Fügt der Folie einen Live-Kamerafeed hinzu.',
 	'pptx.insert.tip.shapes': 'Fügt vorgefertigte Formen wie Rechtecke, Pfeile und Sterne ein.',
 	'pptx.insert.tip.icons': 'Fügt Icons ein, um visuell mit Symbolen zu kommunizieren.',
-	'pptx.insert.tip.models3d': 'Fügt ein 3D-Modell aus einer GLB-Datei ein.',
+	'pptx.insert.tip.models3d':
+		'Fügt ein 3D-Modell aus einer GLB-, OBJ-, STL-, PLY- oder 3MF-Datei ein.',
 	'pptx.insert.tip.smartArt':
 		'Fügt eine SmartArt-Grafik ein, um Informationen visuell darzustellen.',
 	'pptx.insert.tip.chart':
