@@ -33,9 +33,9 @@ describe('native Property section dependency names', () => {
 				`<Shape xmlns="${VISIO_NS}" ID="1"${attributes}><Section N="Connection">${rows.join('')}</Section></Shape>`,
 			).documentElement;
 		const cellOf = (shape: Element, row: number) =>
-			shape
-				.getElementsByTagNameNS(VISIO_NS, 'Row')
-				[row]!.getElementsByTagNameNS(VISIO_NS, 'Cell')[1];
+			Array.from(shape.getElementsByTagNameNS(VISIO_NS, 'Cell')).filter(
+				(cell) => cell.getAttribute('N') === 'Y',
+			)[row];
 		const master = sheet('');
 		expect(masterCells(master).get('connections.y1')).toBe(cellOf(master, 0));
 		expect(masterCells(master).get('connections.y2')).toBe(cellOf(master, 1));

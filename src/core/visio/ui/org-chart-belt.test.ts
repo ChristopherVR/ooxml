@@ -281,9 +281,8 @@ describe('org chart Belt masters and reporting-line glue', () => {
 			await apply(resized, [{ type: 'format-text', ...on, horizontalAlign: 'left' }]),
 		);
 		const text = page.shapes.find((shape) => shape.id === T(4))!.text;
-		expect(text.paragraphs.map((paragraph) => paragraph.horizontalAlign)).toEqual(
-			text.paragraphs.map(() => 'left'),
-		);
+		const alignments = text.paragraphs?.map((paragraph) => paragraph.horizontalAlign);
+		expect(new Set(alignments)).toEqual(new Set(['left']));
 		expect(text.plainText).toBe('Name\nPosition');
 	});
 
