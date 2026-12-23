@@ -26,9 +26,12 @@
  *
  * @module group-ops
  */
+import { EMU_PER_PIXEL } from '../../../units';
+import { hasCapturedChildSpace } from '../core/runtime/group-xfrm-preservation';
 import type { GroupPptxElement, PptxElement } from '../types';
 import { cloneElement } from './clone-utils';
 import { createEditorId } from './element-utils';
+import { isXfrmEmuUnchanged } from './xfrm-emu-resolution';
 
 /** Result of {@link groupElements}. */
 export interface GroupResult {
@@ -136,25 +139,30 @@ export function groupElements(
 		}
 	}
 
-	const first = gathered[0];
-	if (!first || gathered.length < 2) {
+	if (gathered.length < 2) {
 		return { elements: [...elements], groupId: null };
 	}
 
-	let minX = first.x;
-	let minY = first.y;
-	let maxX = first.x + first.width;
-	let maxY = first.y + first.height;
+	const boxes = gathered.map((el) => ({
+		x: exactLength(el, 'x'),
+		y: exactLength(el, 'y'),
+		width: exactLength(el, 'width'),
+		height: exactLength(el, 'height'),
+	}));
+	let minX = Infinity;
+	let minY = Infinity;
+	let maxX = -Infinity;
+	let maxY = -Infinity;
 
-	for (const el of gathered.slice(1)) {
-		if (el.x < minX) {
-			minX = el.x;
+	for (const box of boxes) {
+		if (box.x < minX) {
+			minX = box.x;
 		}
-		if (el.y < minY) {
-			minY = el.y;
+		if (box.y < minY) {
+			minY = box.y;
 		}
-		const rx = el.x + el.width;
-		const ry = el.y + el.height;
+		const rx = box.x + box.width;
+		const ry = box.y + box.height;
 		if (rx > maxX) {
 			maxX = rx;
 		}
@@ -165,10 +173,10 @@ export function groupElements(
 
 	// Convert each child to group-relative coordinates. The child is cloned so
 	// the caller's originals (and any undo snapshot holding them) are untouched.
-	const children: PptxElement[] = gathered.map((el) => {
+	const children: PptxElement[] = gathered.map((el, index) => {
 		const child = cloneElement(el);
-		child.x = el.x - minX;
-		child.y = el.y - minY;
+		child.x = boxes[index]!.x - minX;
+		child.y = boxes[index]!.y - minY;
 		return child;
 	});
 
@@ -199,6 +207,17 @@ export function groupElements(
 	};
 }
 
+/**
+ * A length in pixels as the file has it: the model rounds what it loads to whole pixels and keeps
+ * the exact value beside it, so grouping and ungrouping do not move a shape by a part of a pixel.
+ */
+function exactLength(element: PptxElement, key: 'x' | 'y' | 'width' | 'height'): number {
+	const stored = element[`${key}Emu`];
+	return stored !== undefined && isXfrmEmuUnchanged(element[key], stored, EMU_PER_PIXEL)
+		? stored / EMU_PER_PIXEL
+		: element[key];
+}
+
 type Placement = Pick<PptxElement, 'x' | 'y' | 'rotation' | 'flipHorizontal' | 'flipVertical'>;
 
 /**
@@ -209,13 +228,14 @@ function placeOutsideGroup(child: PptxElement, group: GroupPptxElement): Placeme
 	const turn = group.rotation ?? 0;
 	const across = group.flipHorizontal === true;
 	const down = group.flipVertical === true;
-	if (turn === 0 && !across && !down) return { x: child.x + group.x, y: child.y + group.y };
+	const [groupX, groupY] = [exactLength(group, 'x'), exactLength(group, 'y')];
+	if (turn === 0 && !across && !down) return { x: child.x + groupX, y: child.y + groupY };
 	const fromMiddleX = (child.x + child.width / 2 - group.width / 2) * (across ? -1 : 1);
 	const fromMiddleY = (child.y + child.height / 2 - group.height / 2) * (down ? -1 : 1);
 	const angle = (turn * Math.PI) / 180;
 	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-	const middleX = group.x + group.width / 2 + fromMiddleX * cos - fromMiddleY * sin;
-	const middleY = group.y + group.height / 2 + fromMiddleX * sin + fromMiddleY * cos;
+	const middleX = groupX + group.width / 2 + fromMiddleX * cos - fromMiddleY * sin;
+	const middleY = groupY + group.height / 2 + fromMiddleX * sin + fromMiddleY * cos;
 	// A mirror image turns the other way.
 	const rotation = turn + (across === down ? 1 : -1) * (child.rotation ?? 0);
 	return {
@@ -225,6 +245,31 @@ function placeOutsideGroup(child: PptxElement, group: GroupPptxElement): Placeme
 		flipHorizontal: (child.flipHorizontal === true) !== across,
 		flipVertical: (child.flipVertical === true) !== down,
 	};
+}
+
+/**
+ * Restates the lengths of the file beside a promoted child, which were in the units of the group it
+ * left: read as lengths on the slide, they would say that it was resized since the file was loaded.
+ * A group keeps units of its own (`group-xfrm-preservation.ts`), so what the outer one scaled it by
+ * goes to its box.
+ */
+function restateLengths(promoted: PptxElement, outer: GroupPptxElement): void {
+	const restate = (key: 'x' | 'y' | 'width' | 'height', px: number) => {
+		if (promoted[`${key}Emu`] !== undefined) promoted[`${key}Emu`] = Math.round(px * EMU_PER_PIXEL);
+	};
+	restate('x', promoted.x);
+	restate('y', promoted.y);
+	if (promoted.type !== 'group') {
+		restate('width', exactLength(promoted, 'width'));
+		restate('height', exactLength(promoted, 'height'));
+		return;
+	}
+	if (!hasCapturedChildSpace(promoted) || !hasCapturedChildSpace(outer)) return;
+	const { widthEmu, heightEmu } = promoted;
+	if (widthEmu !== undefined && outer.widthEmu !== undefined)
+		promoted.widthEmu = Math.round((widthEmu * outer.widthEmu) / outer.chExtWidthEmu!);
+	if (heightEmu !== undefined && outer.heightEmu !== undefined)
+		promoted.heightEmu = Math.round((heightEmu * outer.heightEmu) / outer.chExtHeightEmu!);
 }
 
 /**
@@ -264,6 +309,7 @@ export function ungroupElements(
 		const promoted = cloneElement(child);
 		promoted.id = newChildId;
 		Object.assign(promoted, placeOutsideGroup(child, group));
+		restateLengths(promoted, group);
 		// Keep the whole promoted subtree in one store. A descendant already on
 		// the right side keeps its id, so ungrouping on a slide does not churn
 		// ids that animations and collaborators still refer to.

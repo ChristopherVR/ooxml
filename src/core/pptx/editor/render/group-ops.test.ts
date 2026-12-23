@@ -1,7 +1,7 @@
 import type { GroupPptxElement, PptxElement } from '../../index';
 import { describe, expect, it } from 'vitest';
 
-import { ungroupElements } from './group-ops';
+import { groupElements, ungroupElements } from './group-ops';
 
 /** A minimal shape in the coordinate space its container uses. */
 function shape(id: string, x = 0, y = 0): PptxElement {
@@ -137,5 +137,83 @@ describe('ungroupElements: a turned or flipped group', () => {
 		const plain = member({});
 		expect(plain.rotation).toBe(30);
 		expect(plain).not.toHaveProperty('flipHorizontal');
+	});
+});
+
+describe('grouping and the exact lengths of the file', () => {
+	const EMU = 9525;
+	/** A shape as loaded: whole pixels, and the lengths of the file beside them. */
+	const loaded = (id: string, [x, y, width, height]: [number, number, number, number]) =>
+		({
+			type: 'shape',
+			id,
+			x: Math.round(x / EMU),
+			y: Math.round(y / EMU),
+			width: Math.round(width / EMU),
+			height: Math.round(height / EMU),
+			xEmu: x,
+			yEmu: y,
+			widthEmu: width,
+			heightEmu: height,
+		}) as PptxElement;
+
+	it('does not move shapes by the part of a pixel that loading rounds off', () => {
+		const shapes = [
+			loaded('a', [1_000_000, 500_000, 400_000, 300_000]),
+			loaded('b', [2_004_000, 900_000, 404_000, 300_000]),
+		];
+		const { elements } = groupElements(shapes, ['a', 'b'], 'g');
+		const group = elements[0] as GroupPptxElement;
+		expect(group.x * EMU).toBeCloseTo(1_000_000);
+		expect(group.width * EMU).toBeCloseTo(1_408_000);
+		expect(group.children[1].x * EMU).toBeCloseTo(1_004_000);
+
+		const back = ungroupElements(elements, 'g', []).elements;
+		expect(back.map((shape) => [shape.xEmu, shape.yEmu, shape.widthEmu])).toEqual([
+			[1_000_000, 500_000, 400_000],
+			[2_004_000, 900_000, 404_000],
+		]);
+	});
+
+	it('hands the scale of the outer group to a group inside it', () => {
+		// The outer group shows what it holds at twice the size.
+		const inner = {
+			...loaded('inner', [952_500, 0, 952_500, 952_500]),
+			type: 'group',
+			x: 200,
+			y: 0,
+			width: 200,
+			height: 200,
+			chOffXEmu: 0,
+			chOffYEmu: 0,
+			chExtWidthEmu: 952_500,
+			chExtHeightEmu: 952_500,
+			children: [{ ...loaded('leaf', [0, 0, 952_500, 952_500]), width: 200, height: 200 }],
+		} as GroupPptxElement;
+		const outer = {
+			...loaded('outer', [952_500, 952_500, 3_810_000, 1_905_000]),
+			type: 'group',
+			chOffXEmu: 0,
+			chOffYEmu: 0,
+			chExtWidthEmu: 1_905_000,
+			chExtHeightEmu: 952_500,
+			children: [
+				inner,
+				{ ...loaded('turned', [0, 0, 952_500, 476_250]), width: 200, height: 100, rotation: 30 },
+			],
+		} as GroupPptxElement;
+		const [promoted, turned] = ungroupElements([outer], 'outer', []).elements;
+		expect(promoted).toMatchObject({
+			x: 300,
+			y: 100,
+			width: 200,
+			xEmu: 2_857_500,
+			yEmu: 952_500,
+			widthEmu: 1_905_000,
+			heightEmu: 1_905_000,
+			chExtWidthEmu: 952_500,
+		});
+		// Its size in the file is now the one it is seen with, so a save does not take it for resized.
+		expect(turned).toMatchObject({ widthEmu: 1_905_000, heightEmu: 952_500, xEmu: 952_500 });
 	});
 });

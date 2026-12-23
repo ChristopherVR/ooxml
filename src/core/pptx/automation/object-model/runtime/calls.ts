@@ -7,17 +7,22 @@ import { callText, createItem, hasState, modelOf, snapshot, stateOf } from './ob
 import type { TextKind } from './request-queue';
 import type { Awaitable, ClientObjectClass, CollectionMembers } from './object-types';
 
-/** An argument of a method: plain data copied, objects of this context kept. */
+/** The arguments of a method: plain data copied, objects of this context kept, also in a list. */
 function takeArguments(object: object, label: string, args: readonly unknown[], kind?: TextKind) {
 	const state = stateOf(object);
-	return args.map((value) => {
+	const take = (value: unknown): unknown => {
 		if (value && typeof value === 'object' && hasState(value)) {
 			if (stateOf(value).context !== state.context)
 				throw PowerPointApiError.at(label, invalid('The object belongs to another context'));
 			return value;
 		}
 		return snapshot(state, label, value, kind);
-	});
+	};
+	return args.map((value) =>
+		Array.isArray(value) && value.some((item) => item && typeof item === 'object' && hasState(item))
+			? value.map(take)
+			: take(value),
+	);
 }
 
 interface CallOptions {

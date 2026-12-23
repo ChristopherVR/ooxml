@@ -1,5 +1,6 @@
 /** Shapes as a script sees them: found by id in the slide, layout or master that holds them. */
 import type {
+	GroupPptxElement,
 	PptxElement,
 	PptxElementWithText,
 	PptxSlide,
@@ -11,7 +12,7 @@ import type {
 import { hasTextProperties } from '../../../index';
 import type { DataOwner } from '../runtime/attached-data';
 import { ownElements } from '../runtime/shape-ids';
-import { invalid } from '../errors';
+import { PowerPointApiError, invalid } from '../errors';
 import type { StyleHolder } from './paint';
 
 export interface ShapeOwner {
@@ -25,6 +26,8 @@ export interface ShapeOwner {
 export interface ShapeModel {
 	element: PptxElement;
 	owner: ShapeOwner;
+	/** The groups the shape is in, the outermost first. */
+	groups: readonly GroupPptxElement[];
 }
 
 const holder = ({ slide, layout, master }: ShapeOwner) => {
@@ -38,11 +41,51 @@ export const allElements = (owner: ShapeOwner): PptxElement[] => (holder(owner).
 export const shapesOf = (owner: ShapeOwner): PptxElement[] =>
 	owner.slide ? ownElements(allElements(owner)) : allElements(owner);
 
-export const shapeId = ({ element }: ShapeModel): string => element.shapeId ?? element.id;
+export const shapeId = ({ element }: Pick<ShapeModel, 'element'>): string =>
+	element.shapeId ?? element.id;
 
+/**
+ * Groups of the file whose size this batch changed. The file keeps the places of the members in
+ * units of the group, so where they are now is known once it is saved.
+ */
+export const resizedGroups = new WeakSet<PptxElement>();
+
+export function checkMembers(groups: readonly GroupPptxElement[]): void {
+	if (groups.some((group) => resizedGroups.has(group)))
+		throw new PowerPointApiError(
+			'InvalidOperation',
+			'The size of the group changed in this batch: sync before you use the shapes in it',
+		);
+}
+
+/** Finds a shape, also inside groups. */
 export function findShape(owner: ShapeOwner, id: string): ShapeModel | null {
-	const element = shapesOf(owner).find((candidate) => candidate.shapeId === id);
-	return element ? { element, owner } : null;
+	const search = (
+		elements: readonly PptxElement[],
+		groups: readonly GroupPptxElement[],
+	): ShapeModel | null => {
+		for (const element of elements) {
+			if (element.shapeId === id) {
+				checkMembers(groups);
+				return { element, owner, groups };
+			}
+			const inside = element.type === 'group' && search(element.children, [...groups, element]);
+			if (inside) return inside;
+		}
+		return null;
+	};
+	return search(shapesOf(owner), []);
+}
+
+/** The shapes a shape is stacked with: those of its group, or of its slide, layout or master. */
+export const siblingsOf = ({ owner, groups }: ShapeModel): PptxElement[] =>
+	groups.at(-1)?.children ?? shapesOf(owner);
+
+/** Replaces them; for a slide, together with the elements it shows from its layout. */
+export function setSiblings({ owner, groups }: ShapeModel, elements: PptxElement[]): void {
+	const group = groups.at(-1);
+	if (group) group.children = elements;
+	else holder(owner).elements = elements;
 }
 
 /** Adds an element on top, with its new id and a numbered name. Returns the id. */
@@ -58,13 +101,27 @@ export function insertShape(
 	return element.shapeId;
 }
 
-export function removeShape({ element, owner }: ShapeModel): void {
-	holder(owner).elements = allElements(owner).filter((candidate) => candidate !== element);
+/** Removes a shape, and the groups that are empty without it. Returns what is gone. */
+export function removeShape(shape: ShapeModel): PptxElement[] {
+	const { element, owner, groups } = shape;
+	const parent = groups.at(-1);
+	const siblings = parent ? parent.children : allElements(owner);
+	setSiblings(
+		shape,
+		siblings.filter((candidate) => candidate !== element),
+	);
+	return parent?.children.length === 0
+		? [element, ...removeShape({ element: parent, owner, groups: groups.slice(0, -1) })]
+		: [element];
 }
 
-/** Moves a shape in the stacking order; elements a slide shows from its layout stay in place. */
-export function restackShape({ element, owner }: ShapeModel, position: unknown): void {
-	const own = shapesOf(owner);
+/**
+ * Moves a shape in the stacking order of its slide or group; elements a slide shows from its layout
+ * stay in place.
+ */
+export function restackShape(shape: ShapeModel, position: unknown): void {
+	const { element, owner, groups } = shape;
+	const own = [...siblingsOf(shape)];
 	const from = own.indexOf(element);
 	const to =
 		position === 'BringToFront'
@@ -80,8 +137,9 @@ export function restackShape({ element, owner }: ShapeModel, position: unknown):
 		throw invalid('Expected one of BringForward, BringToFront, SendBackward, SendToBack');
 	own.splice(from, 1);
 	own.splice(to, 0, element);
-	const others = allElements(owner).filter((candidate) => !own.includes(candidate));
-	holder(owner).elements = [...others, ...own];
+	const others =
+		groups.length > 0 ? [] : allElements(owner).filter((candidate) => !own.includes(candidate));
+	setSiblings(shape, [...others, ...own]);
 }
 
 export function shapeType(element: PptxElement): string {

@@ -5,15 +5,21 @@ import {
 	createTableElement,
 	createTextElement,
 } from '../../../core/builders/sdk/ElementFactory';
-import { resolveXfrmEmu, setXfrmLength } from '../../../core/utils/xfrm-emu-resolution';
 import type { PptxElement } from '../../../index';
 import { MAX_TABLE_CELLS, MAX_TABLE_SIDE } from '../../../editor/render/table-split';
-import { EMU_PER_PIXEL } from '../../../../units';
+import { MAX_GROUP_MEMBERS } from '../../tools/group-rules';
 import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
 import { applyElementAltText, applyElementTitle } from '../../tools/style-tools';
-import { invalid, notFound, unsupported } from '../errors';
-import { adjustmentValues, setAdjustment } from '../model/adjustments';
+import { PowerPointApiError, invalid, notFound } from '../errors';
+import {
+	PLACE,
+	optionsOf,
+	placeOf,
+	type ShapeAddOptions,
+	type TableAddOptions,
+} from '../model/add-options';
 import { GEOMETRIES } from '../model/geometry-names';
+import { groupOf, groupShapes, lengthOf, setLength } from '../model/groups';
 import { shapeFill } from '../model/paint';
 import {
 	findShape,
@@ -24,68 +30,30 @@ import {
 	shapeStyle,
 	shapeType,
 	shapesOf,
+	siblingsOf,
 	tableElement,
 	type ShapeModel,
 	type ShapeOwner,
 } from '../model/shapes';
+import type { TableModel } from '../model/tables';
 import { replaceSpan } from '../model/text-ranges';
 import type { DataOwner } from '../runtime/attached-data';
 import { ClientObject } from '../runtime/client-object';
 import type { DeckTransaction } from '../runtime/deck-transaction';
-import { queueCall, queueItem, queueResult } from '../runtime/calls';
+import { argumentModel, queueCall, queueItem } from '../runtime/calls';
 import type { ObjectMembers, PropertyMember } from '../runtime/object-types';
-import type { ClientResult } from '../runtime/client-result';
 import { ClientCollection } from '../runtime/collection';
-import {
-	EnumMap,
-	booleanValue,
-	countValue,
-	indexValue,
-	numberValue,
-	textValue,
-} from '../runtime/values';
+import { EnumMap, booleanValue, countValue, numberValue, textValue } from '../runtime/values';
+import { Adjustments } from './adjustments';
 import { TagCollection } from './attached';
-import type { TableModel } from '../model/tables';
+import { ShapeGroup } from './groups';
 import { Table, tableValues } from './tables';
 import { ShapeFill, ShapeLineFormat } from './text';
 import { TextFrame, textFrameOf } from './text-frame';
 
-/** Adjust handles, by their zero-based position. */
-export class Adjustments extends ClientObject {
-	declare readonly count: number;
-
-	static readonly members: ObjectMembers<PptxElement> = {
-		properties: { count: { get: (element) => adjustmentValues(element).length } },
-	};
-
-	/** A length as a fraction of the shape, an angle in degrees. */
-	get(index: number): ClientResult<number> {
-		return queueResult<PptxElement, number>(this, 'get', [index], (element, args) => {
-			const values = adjustmentValues(element);
-			return values[indexValue(args[0], values.length)] ?? 0;
-		});
-	}
-
-	override set(index: number | Record<string, unknown>, value?: number): void {
-		queueCall<PptxElement>(this, 'set', [index, value], (element, args) =>
-			setAdjustment(
-				element,
-				indexValue(args[0], adjustmentValues(element).length),
-				numberValue(args[1], -21_000, 21_000),
-			),
-		);
-	}
-}
-
-/** A model rounds what it loads to whole pixels, and keeps beside it what the file says exactly. */
 const length = (key: 'x' | 'y' | 'width' | 'height', min?: number): PropertyMember<ShapeModel> => ({
-	get: ({ element }) =>
-		pixelsToPoints(
-			resolveXfrmEmu(element[key], element[`${key}Emu`], EMU_PER_PIXEL) / EMU_PER_PIXEL,
-		),
-	set: ({ element }, value) => {
-		setXfrmLength(element, key, pointsToPixels(numberValue(value, min)));
-	},
+	get: (shape) => pixelsToPoints(lengthOf(shape, key)),
+	set: (shape, value) => setLength(shape, key, pointsToPixels(numberValue(value, min))),
 });
 
 const described = (element: PptxElement) => element as { altText?: string; title?: string };
@@ -95,7 +63,7 @@ export class Shape extends ClientObject {
 	declare name: string;
 	/** A `ShapeType`. */
 	declare readonly type: string;
-	/** Points. */
+	/** Points, from the edge of the slide, also in a group: before that is turned or flipped. */
 	declare left: number;
 	declare top: number;
 	declare width: number;
@@ -105,10 +73,16 @@ export class Shape extends ClientObject {
 	declare visible: boolean;
 	declare altTextDescription: string;
 	declare altTextTitle: string;
-	/** 0 at the bottom. */
+	/** 0 at the bottom of its slide, or of its group. */
 	declare readonly zOrderPosition: number;
+	/** 0 when the shape is in no group, 1 in a group, more in groups of groups. */
+	declare readonly level: number;
 	declare readonly adjustments: Adjustments;
 	declare readonly fill: ShapeFill;
+	/** What a shape of the type `Group` holds. Fails for any other. */
+	declare readonly group: ShapeGroup;
+	/** The shape of the group this one is in. Fails when it is in none. */
+	declare readonly parentGroup: Shape;
 	declare readonly lineFormat: ShapeLineFormat;
 	declare readonly tags: TagCollection;
 	declare readonly textFrame: TextFrame;
@@ -148,11 +122,28 @@ export class Shape extends ClientObject {
 				get: ({ element }) => described(element).title ?? '',
 				set: ({ element }, value) => applyElementTitle(element, textValue(value)),
 			},
-			zOrderPosition: { get: ({ element, owner }) => shapesOf(owner).indexOf(element) },
+			zOrderPosition: { get: (shape) => siblingsOf(shape).indexOf(shape.element) },
+			level: { get: ({ groups }) => groups.length },
 		},
 		navigation: {
 			adjustments: { type: () => Adjustments, get: ({ element }) => element },
 			fill: { type: () => ShapeFill, get: ({ element }) => shapeFill(shapeStyle(element)) },
+			group: {
+				type: () => ShapeGroup,
+				get: (shape) => {
+					groupOf(shape);
+					return shape;
+				},
+			},
+			parentGroup: {
+				type: () => Shape,
+				get: ({ owner, groups }): ShapeModel => {
+					const element = groups.at(-1);
+					if (!element)
+						throw new PowerPointApiError('GeneralException', 'The shape is not in a group');
+					return { element, owner, groups: groups.slice(0, -1) };
+				},
+			},
 			lineFormat: { type: () => ShapeLineFormat, get: ({ element }) => shapeStyle(element) },
 			tags: {
 				type: () => TagCollection,
@@ -176,8 +167,7 @@ export class Shape extends ClientObject {
 			'delete',
 			[],
 			async (shape, _args, transaction) => {
-				await transaction.forgetShapes(shape.owner.data, [shape.element]);
-				removeShape(shape);
+				await transaction.forgetShapes(shape.owner.data, removeShape(shape));
 			},
 			{ optional: true },
 		);
@@ -209,50 +199,7 @@ export class Shape extends ClientObject {
 	}
 }
 
-/** Where a new shape goes, in points. */
-export interface ShapeAddOptions {
-	left?: number;
-	top?: number;
-	width?: number;
-	height?: number;
-}
-
-export interface TableAddOptions extends ShapeAddOptions {
-	/** The text of every cell, by row. */
-	values?: string[][];
-}
-
 const CONNECTORS = new EnumMap({ Straight: 'straight', Elbow: 'bent', Curve: 'curved' });
-
-/** The options of an `add...` call. One this model does not know is refused, not dropped. */
-function optionsOf(value: unknown, known: readonly string[]): Record<string, unknown> {
-	if (value === undefined || value === null) return {};
-	if (typeof value !== 'object' || Array.isArray(value))
-		throw invalid('Expected an options object');
-	const options = value as Record<string, unknown>;
-	for (const name of Object.keys(options))
-		if (!known.includes(name)) throw unsupported(`The option "${name}" is not supported`);
-	return options;
-}
-
-const PLACE = ['left', 'top', 'width', 'height'] as const;
-
-function placeOf(options: Record<string, unknown>) {
-	const pixels = (name: (typeof PLACE)[number], min?: number) =>
-		options[name] === undefined ? undefined : pointsToPixels(numberValue(options[name], min));
-	const place = {
-		x: pixels('left'),
-		y: pixels('top'),
-		width: pixels('width', 0),
-		height: pixels('height', 0),
-	};
-	return Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined)) as {
-		x?: number;
-		y?: number;
-		width?: number;
-		height?: number;
-	};
-}
 
 export class ShapeCollection extends ClientCollection<Shape> {
 	static readonly members: ObjectMembers<ShapeOwner> = {
@@ -264,6 +211,19 @@ export class ShapeCollection extends ClientCollection<Shape> {
 			missing: (id) => notFound(`There is no shape with the id "${id.slice(0, 100)}"`),
 		},
 	};
+
+	/** Groups shapes of this collection, given as objects or as their ids. Returns the group. */
+	addGroup(values: readonly (string | Shape)[]): Shape {
+		return queueItem<ShapeOwner, string, Shape>(this, Shape, 'addGroup', [values], {
+			pick: async (owner, [list], transaction) => {
+				await transaction.edit();
+				const members = await membersOf(owner, list, transaction);
+				const id = await transaction.newShapeId(owner.data, shapesOf(owner));
+				return groupShapes(owner, members, id);
+			},
+			find: findShape,
+		});
+	}
 
 	/** Adds a shape of a `GeometricShapeType`. */
 	addGeometricShape(geometricShapeType: string, options?: ShapeAddOptions): Shape {
@@ -313,6 +273,28 @@ export class ShapeCollection extends ClientCollection<Shape> {
 			return { element, name: 'Table' };
 		});
 	}
+}
+
+/** The shapes a script names, each once. They stand on the slide, not in a group. */
+async function membersOf(
+	owner: ShapeOwner,
+	values: unknown,
+	transaction: DeckTransaction,
+): Promise<PptxElement[]> {
+	if (!Array.isArray(values) || values.length > MAX_GROUP_MEMBERS)
+		throw invalid(`Expected an array of up to ${MAX_GROUP_MEMBERS} shapes or their ids`);
+	const members = new Set<PptxElement>();
+	for (const value of values) {
+		const shape =
+			typeof value === 'string'
+				? findShape(owner, value)
+				: await argumentModel<ShapeModel>(value, Shape, transaction);
+		if (!shape) throw notFound(`There is no shape with the id "${String(value).slice(0, 100)}"`);
+		if (shape.groups.length > 0) throw invalid('A shape is in a group already');
+		if (!shapesOf(owner).includes(shape.element)) throw invalid('A shape belongs to another slide');
+		members.add(shape.element);
+	}
+	return [...members];
 }
 
 const addShape = (

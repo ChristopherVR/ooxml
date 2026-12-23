@@ -488,6 +488,23 @@ describe('groupElements', () => {
 			'At least 2',
 		);
 	});
+
+	it.each([
+		['A placeholder', { placeholderType: 'title' }],
+		['A table', { type: 'table' }],
+		['locked', { locks: { noGrouping: true } }],
+	])('refuses what PowerPoint does not group: %s', (message, change) => {
+		const c = ctx();
+		Object.assign(
+			c.pptxData.slides[0].elements.find((e) => e.id === 'el-1')!,
+			change,
+		);
+		const before = c.pptxData.slides[0].elements;
+		expect(() => groupElements(c, { slideIndex: 0, elementIds: ['el-0', 'el-1'] })).toThrow(
+			message,
+		);
+		expect(c.pptxData.slides[0].elements).toBe(before);
+	});
 });
 
 describe('ungroupElements', () => {
@@ -507,6 +524,14 @@ describe('ungroupElements', () => {
 		expect(
 			c.pptxData.slides[0].elements.find((e) => e.id === groupResult.result.groupId),
 		).toBeUndefined();
+	});
+
+	it('leaves a locked group together', () => {
+		const c = ctx();
+		const { groupId } = groupElements(c, { slideIndex: 0, elementIds: ['el-0', 'el-1'] }).result;
+		const group = c.pptxData.slides[0].elements.find((e) => e.id === groupId)!;
+		Object.assign(group, { locks: { noGrouping: true } });
+		expect(() => ungroupElements(c, { slideIndex: 0, groupElementId: groupId })).toThrow('locked');
 	});
 
 	it('throws when element is not a group', () => {

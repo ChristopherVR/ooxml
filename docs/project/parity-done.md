@@ -4276,6 +4276,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `automation/__tests__/tools/table-tools.test.ts`). The size and the look of the new cells
       were not compared with PowerPoint.
 
+- [x] **P2** The headless PowerPoint object model has groups: `ShapeCollection.addGroup`,
+      `Shape.group` with its `shapes` and `ungroup`, `Shape.parentGroup` and `Shape.level`; shapes
+      in a group are read and changed like any other (`automation/__tests__/object-model-groups.test.ts`).
+      The `group_elements` tool refuses placeholders, tables and locked shapes, as PowerPoint does
+      (`automation/__tests__/tools/element-tools.test.ts`). Grouping and ungrouping, in the editor
+      too, no longer move a shape by a part of a pixel, and what a scaled group held keeps its
+      size and place in the saved file (`editor/render/group-ops.test.ts`). The box of a group
+      whose member was deleted is fitted again only when another member changes; it was not
+      compared with PowerPoint.
+
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.

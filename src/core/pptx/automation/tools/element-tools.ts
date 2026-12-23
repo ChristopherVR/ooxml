@@ -22,7 +22,9 @@ import type {
 
 import { setXfrmLength } from '../../core/utils/xfrm-emu-resolution';
 import type { ToolContext, ToolResult } from '../types';
+import { canInteractWithElement } from '../../editor/render/element-locks';
 import { textRunsStylePatch } from '../../editor/render/text-runs-style-patch';
+import { groupingRefusal } from './group-rules';
 import { validateSlideIndex, generateElementId } from './helpers';
 import { applyElementAltText, applyElementTitle } from './style-tools';
 import { setElementText } from './text-editing';
@@ -730,16 +732,17 @@ export function groupElements(
 	if (err) {
 		throw new Error(err);
 	}
-	if (params.elementIds.length < 2) {
-		throw new Error('At least 2 elements are required to form a group.');
-	}
-
 	const slide = at(ctx.pptxData.slides, params.slideIndex);
 	const idSet = new Set(params.elementIds);
-	const found = new Set(slide.elements.filter((e) => idSet.has(e.id)).map((e) => e.id));
+	const members = slide.elements.filter((e) => idSet.has(e.id));
+	const found = new Set(members.map((e) => e.id));
 	if (found.size !== idSet.size) {
 		const missing = params.elementIds.filter((id) => !found.has(id));
 		throw new Error(`Elements not found: ${missing.join(', ')}`);
+	}
+	const refused = groupingRefusal(members);
+	if (refused) {
+		throw new Error(`${refused}.`);
 	}
 
 	// The bounding box, the group-relative child coordinates and (critically)
@@ -785,6 +788,9 @@ export function ungroupElements(
 	}
 	if (group.type !== 'group') {
 		throw new Error(`Element '${params.groupElementId}' is not a group.`);
+	}
+	if (!canInteractWithElement(group, 'group')) {
+		throw new Error(`Group '${params.groupElementId}' is locked against ungrouping.`);
 	}
 
 	// Promote through core rather than by hand: it deep-clones each promoted

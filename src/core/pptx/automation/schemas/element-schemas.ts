@@ -169,7 +169,11 @@ export const SetElementAnimationSchema = z.object({
 export const GroupElementsSchema = z.object({
 	filePath: z.string().describe('Path to the PPTX file'),
 	slideIndex: z.number().int().min(0),
-	elementIds: z.array(z.string()).min(2).describe('At least 2 element IDs to group'),
+	elementIds: z
+		.array(z.string())
+		.min(2)
+		.max(1000)
+		.describe('At least 2 element IDs to group; not placeholders or tables'),
 });
 
 export const UngroupElementsSchema = z.object({

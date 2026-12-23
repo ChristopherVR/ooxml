@@ -23,13 +23,10 @@ export type {
 	TagCollection,
 } from './api/attached';
 export type { DocumentProperties, Presentation } from './api/presentation';
-export type {
-	Adjustments,
-	Shape,
-	ShapeAddOptions,
-	ShapeCollection,
-	TableAddOptions,
-} from './api/shapes';
+export type { Adjustments } from './api/adjustments';
+export type { ShapeGroup, ShapeScopedCollection } from './api/groups';
+export type { Shape, ShapeCollection } from './api/shapes';
+export type { ShapeAddOptions, TableAddOptions } from './model/add-options';
 export type {
 	AddSlideOptions,
 	Slide,
