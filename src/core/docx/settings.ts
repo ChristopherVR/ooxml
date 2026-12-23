@@ -6,7 +6,7 @@ import { orderChildren } from './element-order';
 import { onOffElement, parseOnOff } from './simple-types';
 import { isStDocProtect } from './generated/wml-simple-types';
 import type { DocumentProtection } from './form-field-model';
-import { readProtectionPassword } from './protection';
+import { readProtectionPassword } from './protection-read';
 import type JSZip from 'jszip';
 import {
 	buildXml,
