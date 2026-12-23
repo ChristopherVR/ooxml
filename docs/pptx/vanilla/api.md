@@ -211,11 +211,11 @@ card.replaceChildren(
 
 ## Loading {#loading}
 
-| Method                   | Signature                                                    | Description                                                                                              |
-| ------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Method                   | Signature                                                    | Description                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `loadFile`               | `(file: Blob \| ArrayBuffer \| Uint8Array) => Promise<void>` | Load a presentation from bytes or a Blob/File. In an active [package-backed room](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx), attach the original backing instead of replacing the room's slides. |
-| `loadUrl`                | `(url: string) => Promise<void>`                             | Fetch and load a presentation from a URL, with the same room behavior as `loadFile`. |
-| `dismissAllCompatToasts` | `() => void`                                                 | Dismiss every compatibility warning toast of the current load, as the stack's "Dismiss all" button does. |
+| `loadUrl`                | `(url: string) => Promise<void>`                             | Fetch and load a presentation from a URL, with the same room behavior as `loadFile`.                                                                                                                                               |
+| `dismissAllCompatToasts` | `() => void`                                                 | Dismiss every compatibility warning toast of the current load, as the stack's "Dismiss all" button does.                                                                                                                           |
 
 Both resolve once the presentation is rendered; failures surface through the `onError` callback.
 A deck with compatibility warnings opens a toast stack after each load; pass

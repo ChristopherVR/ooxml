@@ -34,7 +34,7 @@ it('draws package pictures without changing room slides, ignoring loads from the
 		const picture = slide.elements[0];
 		return (
 			<div data-background={slide.backgroundImage}>
-				<img alt="" src={picture.type === 'picture' ? picture.imageData : undefined} />
+				<img alt='' src={picture.type === 'picture' ? picture.imageData : undefined} />
 			</div>
 		);
 	}

@@ -148,10 +148,10 @@ Every id, the rules and recipes are in the
 
 See [Collaboration](/svelte/collaboration) for the config shape and transports.
 
-| Prop            | Type                                                         | Default | Description                                                                                                                                                              |
-| --------------- | ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Prop            | Type                                                         | Default | Description                                                                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collaboration` | `CollaborationInput`                                         | -       | When set, connects to the room and syncs edits in real time (the legacy `CollaborationConfig` or the shared `CollaborationOptions`). Clearing it tears the session down. For package-backed media, see the [opt-in and loading requirements](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx). |
-| `shareDefaults` | `{ roomId?: string; userName?: string; serverUrl?: string }` | -       | Prefilled values for the built-in Share dialog (Broadcast reuses `serverUrl`).                                                                                           |
+| `shareDefaults` | `{ roomId?: string; userName?: string; serverUrl?: string }` | -       | Prefilled values for the built-in Share dialog (Broadcast reuses `serverUrl`).                                                                                                                                                                                                                                            |
 
 ## Event callbacks
 

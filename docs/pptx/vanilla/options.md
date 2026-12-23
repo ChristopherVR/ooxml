@@ -217,10 +217,10 @@ already taken delivery of (for example when the host itself restored it through
 
 ## Collaboration
 
-| Option          | Type                 | Default | Description                                                                                                                                                                                                           |
-| --------------- | -------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option          | Type                 | Default | Description                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collaboration` | `CollaborationInput` | -       | Start a real-time collaboration session immediately (Yjs over y-websocket or serverless y-webrtc): the legacy `CollaborationConfig` or the shared `CollaborationOptions`. A `role: 'viewer'` config forces read-only. For package-backed media, see the [opt-in and loading requirements](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx). |
-| `shareDefaults` | `ShareDefaults`      | -       | Prefilled values for the built-in Share/Broadcast dialog form fields (`{ roomId?, userName?, serverUrl? }`); the broadcast dialog uses `userName` as the presenter's display name.                                    |
+| `shareDefaults` | `ShareDefaults`      | -       | Prefilled values for the built-in Share/Broadcast dialog form fields (`{ roomId?, userName?, serverUrl? }`); the broadcast dialog uses `userName` as the presenter's display name.                                                                                                                                                                                     |
 
 Sessions can also be started or stopped later with
 [`startCollaboration` / `stopCollaboration`](/vanilla/api#collaboration).
