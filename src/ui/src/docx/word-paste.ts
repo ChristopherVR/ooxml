@@ -18,6 +18,7 @@ import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isSharedDocument, NotePartsStep } from 'ooxml-core/docx/ui';
+import { knownLists } from './known-lists';
 import { PastedWordNotes } from './word-paste-notes';
 
 /** Word's HTML in the editor's terms, registering its lists in `model`; `null` when not Word's. */
@@ -71,17 +72,10 @@ function insertedParts(staged: StagedParts, doc: Node, from: number, to: number)
 	return { notes, catalogs: staged.styles.insertedCatalogs(used) };
 }
 
-/** The ids of lists made in shared documents begin here (`newNumId`). */
-const MIN_ROOM_LIST_ID = 2 ** 31;
-
-/**
- * `slice` without the lists of another shared document: their ids name nothing here, and would be
- * written to a file as they are.
- */
-export function withoutRoomLists(slice: Slice, { numberingCatalog }: DocumentModel): Slice {
-	const nums = numberingCatalog?.nums ?? {};
-	const isForeign = ({ attrs: { numId } }: Node) =>
-		numId >= MIN_ROOM_LIST_ID && !Object.hasOwn(nums, String(numId));
+/** `slice`, which goes into `doc`, without the lists that are none there. */
+export function withoutUnknownLists(slice: Slice, model: DocumentModel, doc: Node): Slice {
+	const isKnown = knownLists(model, doc);
+	const isForeign = ({ attrs }: Node) => !isKnown(attrs.numId);
 	let found = false;
 	slice.content.descendants((node) => void (found ||= isForeign(node)));
 	if (!found) return slice;
@@ -171,7 +165,7 @@ export function wordPastePlugin(
 				return normalized ?? html;
 			},
 			transformPasted: (pasted, view) => {
-				const slice = withoutRoomLists(pasted, model());
+				const slice = withoutUnknownLists(pasted, model(), view.state.doc);
 				const word = fromWord;
 				fromWord = false;
 				// Into an empty paragraph, Word's first pasted paragraph keeps its own list and

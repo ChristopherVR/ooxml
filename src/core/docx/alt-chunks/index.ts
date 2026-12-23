@@ -46,7 +46,10 @@ const MAX_PART_BYTES = 8 * MIB;
 const MAX_TOTAL_BYTES = 64 * MIB;
 /** The most model objects (runs, their formats, styles) all the copies shown may add together. */
 const MAX_COPIED_ITEMS = 1_000_000;
-/** List ids no document uses: Word numbers its own from 1. */
+/**
+ * List ids no document uses: Word numbers its own from 1, and the lists of a shared document begin
+ * far above what the chunks of a file have room for (`canBeRoomList`).
+ */
 const FIRST_NUM_ID = 1_000_000_000;
 
 /** What is left for the chunks of one file. Shared by the chunks nested in it. */

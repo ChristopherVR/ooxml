@@ -9,7 +9,7 @@ const level = { level: 0, start: 1, numFmt: 'decimal', lvlText: '%1.' };
 const refused = JSON.stringify({ levels: [level, level], more: Array(15_000).fill(0) });
 
 /** The first id of a list of a room. */
-const FIRST = 2 ** 31;
+const FIRST = 2 ** 30;
 const sessionOf = (doc: Y.Doc) => ({ doc, canWrite: () => true }) as unknown as CollabSession;
 
 export const cases: readonly SecurityCase[] = [

@@ -11,6 +11,8 @@ import type { DocumentModel } from '../model';
 import { sharedNumbering } from './definition';
 import { MAX_ROOM_LISTS, WordYjsLists } from './room-lists';
 
+/** The first id of a list of a room. */
+const FIRST = String(2 ** 30);
 const sessions: CollabSession[] = [];
 afterEach(() => {
 	for (const session of sessions.splice(0)) session.destroy();
@@ -140,8 +142,8 @@ describe('an entry that is known', () => {
 	});
 
 	it('is not taken when it is gone again at once', () => {
-		const { bob, lists, entries, key } = room();
-		const other = String(2 ** 40);
+		const { bob, lists, entries, key, id } = room();
+		const other = String(id === FIRST ? 2 ** 30 + 1 : FIRST);
 		bob.transact(() => {
 			entries.set(`${other}${key.slice(key.indexOf('.'))}`, true);
 			entries.delete(`${other}${key.slice(key.indexOf('.'))}`);

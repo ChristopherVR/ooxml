@@ -14,13 +14,17 @@ import type {
 } from '../numbering-model';
 import { MAX_LIST_START, MIN_LIST_START, resolveNumberingLevel } from '../numbering-parse';
 import { isNumberForm, isNumberSpacing } from '../number-typography';
+import { isInFile, undefinedListsOf } from './file-lists';
 
 /** The largest text of one definition, in characters. */
 export const MAX_SHARED_LIST_TEXT = 32 * 1024;
 /** 22 inches, the widest page Word has. */
 const MAX_TWIPS = 31_680;
 
-/** What a document knows of its lists: a model, or what a file had when it was read. */
+/**
+ * What a document knows of its lists: a model. For a file it is the whole model as it was opened, as
+ * its text can name lists that it does not define (`undefinedListsOf`).
+ */
 export interface ListSource {
 	readonly numberingCatalog?: NumberingCatalog | undefined;
 	readonly paragraphStyles?: DocumentModel['paragraphStyles'] | undefined;
@@ -163,8 +167,7 @@ export function withFileLists(model: DocumentModel, file: ListSource | undefined
 	const catalog = file?.numberingCatalog;
 	const styles = Object.entries(paragraphStyles?.styles ?? {}).map(([id, style]) => {
 		const { numbering, ...others } = style;
-		if (!numbering || Object.hasOwn(catalog?.nums ?? {}, String(numbering.numId)))
-			return [id, style] as const;
+		if (!numbering || isInFile(file, String(numbering.numId))) return [id, style] as const;
 		const before = file?.paragraphStyles?.styles[id]?.numbering;
 		return [id, before ? { ...others, numbering: before } : others] as const;
 	});
@@ -177,8 +180,14 @@ export function withFileLists(model: DocumentModel, file: ListSource | undefined
 	};
 }
 
-/** `catalog` for a document that others define lists in too (`NumberingCatalog.shared`). */
-export const sharedNumbering = (catalog: NumberingCatalog | undefined): NumberingCatalog =>
+/** `catalog` for a document opened from `file` that others define lists in too. */
+export const sharedNumbering = (
+	catalog: NumberingCatalog | undefined,
+	file?: ListSource,
+): NumberingCatalog =>
 	catalog?.shared
 		? catalog
-		: { ...(catalog ?? { abstractNums: {}, nums: {}, warnings: [] }), shared: true };
+		: {
+				...(catalog ?? { abstractNums: {}, nums: {}, warnings: [] }),
+				shared: [...undefinedListsOf(file)],
+			};

@@ -7,7 +7,7 @@ import type {
 	NumDefinition,
 } from './numbering-model';
 import type { ParagraphStyleCatalog } from './model-paragraph';
-import { randomIdSource } from '../opc/reproducible';
+import { idInRange, randomIdSource } from '../opc/reproducible';
 import { expectDefined } from './expect-defined';
 import { signedTwips, twips } from './units';
 import { Checker, DocxModelValidationError, type ValidationIssue } from './validate-issues';
@@ -52,18 +52,29 @@ export function nextId(ids: string[], floor: number): string {
 	return String(max + 1);
 }
 
-/** The least id of a list made in a shared document: above every number that a file has. */
-export const MIN_ROOM_LIST_ID = 2 ** 31;
+/**
+ * The ids of lists made in shared documents: far above the numbers that files have, and still for a
+ * program that reads a `w:numId` as a signed 32-bit integer. A file can use them all the same, so an
+ * id says no more than that it can be one of a room (`isRoomList`).
+ */
+const MIN_ROOM_LIST_ID = 2 ** 30;
+const MAX_ROOM_LIST_ID = 2 ** 31 - 1;
+export const canBeRoomList = (id: string): boolean =>
+	/^[12]\d{9}$/.test(id) && Number(id) >= MIN_ROOM_LIST_ID && Number(id) <= MAX_ROOM_LIST_ID;
 
 /**
- * The id of a new list: the next free one, or in a shared document one of 2^52 drawn at random, so
- * that no two people draw the same. A saved file has another number (`withSavedNumbers`).
+ * The id of a new list: the next free one, or in a shared document one drawn at random, again while
+ * the room or the file has it. A saved file has another number (`withSavedNumbers`).
  */
-export function newNumId(nums: Readonly<Record<string, unknown>>, shared: boolean): string {
+export function newNumId(
+	nums: Readonly<Record<string, unknown>>,
+	shared: readonly string[] | undefined,
+): string {
 	if (!shared) return nextId(Object.keys(nums), 1);
-	const { next } = randomIdSource;
-	const id = String(MIN_ROOM_LIST_ID + (next() % 2 ** 20) * 2 ** 32 + next());
-	return Object.hasOwn(nums, id) ? newNumId(nums, shared) : id;
+	let id: string;
+	do id = String(idInRange(randomIdSource, MIN_ROOM_LIST_ID, MAX_ROOM_LIST_ID));
+	while (Object.hasOwn(nums, id) || shared.includes(id));
+	return id;
 }
 
 function buildLevels(kind: ListKind): Record<number, NumberingLevelDefinition> {
@@ -113,7 +124,7 @@ export function createPictureBulletList(
 			...(catalog?.pictureBullets ?? {}),
 			[pictureBulletId]: { ...picture, id: pictureBulletId },
 		},
-		...(catalog?.shared && { shared: true as const }),
+		...(catalog?.shared && { shared: catalog.shared }),
 		warnings: catalog?.warnings ?? [],
 	};
 	const levels = Object.values(buildLevels('bullet')).map((level) => ({
@@ -155,7 +166,7 @@ export function createListDefinition(
 	const abstractNums: Record<string, AbstractNumDefinition> = { ...(catalog?.abstractNums ?? {}) };
 	const nums: Record<string, NumDefinition> = { ...(catalog?.nums ?? {}) };
 	const abstractId = nextId(Object.keys(abstractNums), 0);
-	const numId = newNumId(nums, catalog?.shared === true);
+	const numId = newNumId(nums, catalog?.shared);
 	abstractNums[abstractId] = { id: abstractId, levels: copied };
 	nums[numId] = { id: numId, abstractNumId: abstractId };
 	return {
@@ -163,7 +174,7 @@ export function createListDefinition(
 			abstractNums,
 			nums,
 			...(catalog?.pictureBullets ? { pictureBullets: catalog.pictureBullets } : {}),
-			...(catalog?.shared && { shared: true as const }),
+			...(catalog?.shared && { shared: catalog.shared }),
 			warnings: catalog?.warnings ?? [],
 		},
 		numId: Number(numId),

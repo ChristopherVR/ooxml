@@ -27,7 +27,7 @@ export function withInstalledLists(
 	const numIds = new Map<number, number | undefined>();
 	const nums = { ...catalog?.nums };
 	const abstractNums = { ...catalog?.abstractNums };
-	const shared = catalog?.shared === true;
+	const { shared } = catalog ?? {};
 	let changed = false;
 	for (const id of Object.keys(added.nums ?? {}).slice(0, MAX_INSTALLED)) {
 		const definition = readDefinition(added, id);
@@ -40,7 +40,7 @@ export function withInstalledLists(
 		const known = Object.hasOwn(nums, id);
 		if (known && holds(id)) continue;
 		// In a shared document somebody else can bring another list with the same number.
-		const taken = known || shared;
+		const taken = known || shared !== undefined;
 		let numId = taken ? Object.keys(nums).find(holds) : undefined;
 		if (numId === undefined) {
 			numId = taken ? newNumId(nums, shared) : id;
@@ -65,8 +65,7 @@ function readDefinition(
 	{ nums, abstractNums }: NumberingCatalog,
 	numId: string,
 ): AbstractNumDefinition | undefined {
-	// Up to 16 digits: the style of a shared document names a list of the room.
-	if (!/^([1-9]\d{0,14}|[1-8]\d{15})$/.test(numId)) return undefined;
+	if (!/^[1-9]\d{0,9}$/.test(numId)) return undefined;
 	const id = nums[numId]?.abstractNumId;
 	if (typeof id !== 'string' || !/^\d{1,10}$/.test(id)) return undefined;
 	const abstract = abstractNums?.[id];

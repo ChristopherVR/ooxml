@@ -13,7 +13,10 @@ const told = new WeakSet<WordYjsLists>();
 /** The lists the room already has, before the document is first drawn. */
 export function installRoomLists(core: EditorCore, lists: WordYjsLists): void {
 	const model = lists.install(core.model);
-	core.model = { ...model, numberingCatalog: sharedNumbering(model.numberingCatalog) };
+	core.model = {
+		...model,
+		numberingCatalog: sharedNumbering(model.numberingCatalog, core.fileLists),
+	};
 }
 
 /** Before the plugin that writes the text to the room, so that a list is there before its items. */

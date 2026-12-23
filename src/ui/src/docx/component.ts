@@ -355,7 +355,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		const { core } = this;
 		if (core.collab.active) throw new Error('Stop collaboration before applying a document model.');
 		const back = core.collab.ownMarkup
-			? docxCollaborationStack().withKnownLists(model, core.model.numberingCatalog)
+			? docxCollaborationStack().withKnownLists(model, core.model.numberingCatalog, core.fileLists)
 			: model;
 		core.collab.addOwnMarkup(back);
 		if (core.view && !core.view.isDestroyed && !core.loading && applyModelEdit(core, back)) return;
@@ -717,8 +717,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (bumpGeneration) core.loading = false;
 		core.pendingWordDesign = undefined;
 		core.loaded = session;
-		const { numberingCatalog, paragraphStyles } = model;
-		core.fileLists = { numberingCatalog, paragraphStyles };
+		// The editor puts new parts in the model, not in the parts it has: a copy stays as it was opened.
+		core.fileLists = { ...model };
 		core.model = model;
 		if (core.collab.ownMarkup) docxCollaborationStack().clearLeftOut(this);
 		core.collab.ownMarkup = undefined;

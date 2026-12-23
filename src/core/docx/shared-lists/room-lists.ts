@@ -1,10 +1,11 @@
-// The lists defined in a room (`definition.ts`). Each has an id that nobody else draws
+// The lists defined in a room (`definition.ts`). Each has an id drawn at random
 // (`newNumId`), which its paragraphs name wherever they are; only a saved model has small numbers
 // (`numbers.ts`). The key of an entry is its id and its whole text, so that nobody can change it:
 // whoever has a definition goes on with it even when the entry is deleted, and undo leaves it, as
-// another person's paragraphs can be in that list by then. For two definitions of one id it takes an
-// editor that is broken or means harm. The one whose key sorts first counts then, for those who are
-// in the room and for those who join it, and nobody's text is touched.
+// another person's paragraphs can be in that list by then. For two definitions of one id it takes two
+// people apart who draw the same one of 2^30, or an editor that is broken or means harm. The one whose
+// key sorts first counts then, for those who are in the room and for those who join it, and nobody's
+// text is touched.
 import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/index';
 import type { DocumentModel } from '../model';
@@ -18,8 +19,8 @@ import {
 	type NumberedList,
 	type SharedListDefinition,
 } from './definition';
+import { isInFile, isRoomList } from './file-lists';
 import { ListLinks } from './list-links';
-import { isRoomListId } from './numbers';
 
 /** How many lists people can put in a room. */
 export const MAX_ROOM_LISTS = 2000;
@@ -75,7 +76,7 @@ export class WordYjsLists {
 		const added: (() => void)[] = [];
 		let all = true;
 		for (const id of Object.keys(catalog?.nums ?? {})) {
-			if (this.inFile(id) || this.placed.has(id)) continue;
+			if (isInFile(this.file, id) || this.placed.has(id)) continue;
 			const full = this.entries.size + added.length >= MAX_ROOM_LISTS;
 			const text = full || this.unfit.has(id) ? undefined : sharedListText(catalog, id);
 			const key = text === undefined ? '' : `${id}.${text}`;
@@ -139,15 +140,11 @@ export class WordYjsLists {
 		this.listeners.clear();
 	}
 
-	private inFile(id: string): boolean {
-		return Object.hasOwn(this.file?.numberingCatalog?.nums ?? {}, id);
-	}
-
 	/** Takes in the entry `key`; whether that is the definition of its id from now on. */
 	private take(key: string): boolean {
 		const end = key.indexOf('.');
 		const id = key.slice(0, end);
-		if (!isRoomListId(id) || this.inFile(id)) return false;
+		if (!isRoomList(this.file, id)) return false;
 		const known = this.lists.get(id);
 		// Nothing is read for one that is known.
 		if (known ? known.key <= key : this.lists.size >= MAX_ENTRIES) return false;

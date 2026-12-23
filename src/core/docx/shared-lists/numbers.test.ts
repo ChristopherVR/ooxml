@@ -3,11 +3,11 @@ import { createDocument, ensureListDefinition } from '../index';
 import type { DocumentModel, Paragraph } from '../model';
 import type { NumberingCatalog } from '../numbering-model';
 import { WORD_NS } from '../xml';
-import { isRoomListId, withKnownLists, withRoomNumbers, withSavedNumbers } from './numbers';
+import { withKnownLists, withRoomNumbers, withSavedNumbers } from './numbers';
 
 const LEVELS = { 0: { level: 0, start: 1, numFmt: 'decimal' as const, lvlText: '%1.' } };
-const EARLY = '4000000000000001';
-const LATE = '4000000000000002';
+const EARLY = '1500000001';
+const LATE = '1500000002';
 /** The file has list 3 and definition 5; the lists of the room come in the order of `ids`. */
 function catalogWith(...ids: string[]): NumberingCatalog {
 	const catalog: NumberingCatalog = {
@@ -23,7 +23,7 @@ function catalogWith(...ids: string[]): NumberingCatalog {
 		};
 		catalog.nums[id] = { id, abstractNumId };
 	});
-	return { ...catalog, shared: true };
+	return { ...catalog, shared: [] };
 }
 /** The same as a file has it. */
 function fileWith(...ids: string[]): { numberingCatalog: NumberingCatalog } {
@@ -141,13 +141,15 @@ it('gives the lists made before a document is shared ids of the room, but not th
 	);
 	const shared = withRoomNumbers(model, fileWith(EARLY));
 	const [list, ...others] = shared.blocks.map(listOf);
-	expect(list).toBeGreaterThanOrEqual(2 ** 31);
+	expect(list).toBeGreaterThanOrEqual(2 ** 30);
 	expect(others).toEqual([3, Number(EARLY)]);
 	expect((shared.blocks[0] as Paragraph).formatRevision!.previousParagraphPropertiesXml).toBe(
 		kept(list!),
 	);
 	const { nums } = shared.numberingCatalog!;
 	expect(nums).not.toHaveProperty('4');
+	// Counted on from the file's list, as a document that is not shared does: no id of a room either.
+	expect(nums).not.toHaveProperty(String(numId));
 	expect(nums[String(list)]).toEqual({ ...own.nums[4], id: String(list) });
 	expect(withRoomNumbers(shared, fileWith(EARLY))).toBe(shared);
 });
@@ -165,7 +167,7 @@ describe('a model that comes back from the host', () => {
 			['3', String(own.numId), EARLY, LATE].sort(),
 		);
 		expect(back.numberingCatalog!.nums[LATE]).toEqual({ id: LATE, abstractNumId: '7' });
-		expect(back.numberingCatalog!.shared).toBe(true);
+		expect(back.numberingCatalog!.shared).toEqual([]);
 	});
 
 	it('stays as it is in a document that has none of its lists', () => {
@@ -173,15 +175,4 @@ describe('a model that comes back from the host', () => {
 		expect(withKnownLists(model, file.numberingCatalog)).toBe(model);
 		expect(withKnownLists(model, undefined)).toBe(model);
 	});
-});
-
-it.each([
-	['2147483647', false],
-	['2147483648', true],
-	['9007199254740991', true],
-	['9007199254740993', false],
-	['04000000000', false],
-	['__proto__', false],
-])('takes %s for the id of a list of a room: %s', (id, expected) => {
-	expect(isRoomListId(id)).toBe(expected);
 });

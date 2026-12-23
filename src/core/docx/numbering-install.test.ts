@@ -46,29 +46,26 @@ describe('a list that comes with a style', () => {
 	});
 
 	it('gets an id of its own in a shared document, where others can bring that number too', () => {
-		const here: NumberingCatalog = { ...catalogOf('A'), shared: true };
+		const here: NumberingCatalog = { ...catalogOf('A'), shared: [] };
 		const sent = { ...catalogOf('S'), nums: { '7': { id: '7', abstractNumId: '0' } } };
 		const { catalog, numIds } = withInstalledLists(here, sent);
 		const numId = numIds.get(7)!;
-		expect(numId).toBeGreaterThanOrEqual(2 ** 31);
+		expect(numId).toBeGreaterThanOrEqual(2 ** 30);
 		expect(marks(catalog)).toEqual(['1 A', `${numId} S`]);
 		const again = withInstalledLists(catalog, sent);
 		expect(again.catalog).toBe(catalog);
 		expect(again.numIds.get(7)).toBe(numId);
 	});
 
-	it.each([undefined, true] as const)(
-		'installs the list of a built-in style (shared: %s)',
-		(shared) => {
-			const here: NumberingCatalog = { ...catalogOf('A'), ...(shared && { shared }) };
-			const applied = stylesForApply<StyleCatalogs>({}, undefined, 'ListNumber', here)!;
-			const { numId } = applied.paragraphStyles!.styles.ListNumber!.numbering!;
-			const { catalog, numIds } = withInstalledLists(here, applied.numberingToInstall!);
-			const own = numIds.has(numId) ? numIds.get(numId) : numId;
-			expect(own! >= 2 ** 31).toBe(shared === true);
-			expect(marks(catalog)).toEqual(['1 A', `${own} %1.`]);
-		},
-	);
+	it.each([undefined, []])('installs the list of a built-in style (shared: %s)', (shared) => {
+		const here: NumberingCatalog = { ...catalogOf('A'), ...(shared && { shared }) };
+		const applied = stylesForApply<StyleCatalogs>({}, undefined, 'ListNumber', here)!;
+		const { numId } = applied.paragraphStyles!.styles.ListNumber!.numbering!;
+		const { catalog, numIds } = withInstalledLists(here, applied.numberingToInstall!);
+		const own = numIds.has(numId) ? numIds.get(numId) : numId;
+		expect(own! >= 2 ** 30).toBe(shared !== undefined);
+		expect(marks(catalog)).toEqual(['1 A', `${own} %1.`]);
+	});
 
 	it('takes no definition of a list with another number', () => {
 		const sent = catalogOf('S');

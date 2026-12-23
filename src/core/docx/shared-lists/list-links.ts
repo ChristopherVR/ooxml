@@ -6,7 +6,7 @@ import type * as Y from 'yjs';
 import type { DocumentModel, ParagraphStyleDefinition } from '../model';
 import type { NumberingLevelDefinition } from '../numbering-model';
 import type { ListSource } from './definition';
-import { isRoomListId } from './numbers';
+import { isRoomList } from './file-lists';
 
 type Numbering = NonNullable<ParagraphStyleDefinition['numbering']>;
 type Styles = DocumentModel['paragraphStyles'];
@@ -61,7 +61,7 @@ export class ListLinks {
 			const numId = String(numbering?.numId);
 			const levels = this.levelsOf(numId);
 			// A list made here that the others do not know yet.
-			if (!levels && isRoomListId(numId) && !this.inFile(numId)) continue;
+			if (!levels && isRoomList(this.file, numId)) continue;
 			const next =
 				this.numberingOf(id) ??
 				(levels?.some(({ paragraphStyleId }) => paragraphStyleId === id)
@@ -72,9 +72,5 @@ export class ListLinks {
 		}
 		if (!styles || !changed.length) return styles;
 		return { ...styles, styles: { ...styles.styles, ...Object.fromEntries(changed) } };
-	}
-
-	private inFile(id: string): boolean {
-		return Object.hasOwn(this.file?.numberingCatalog?.nums ?? {}, id);
 	}
 }

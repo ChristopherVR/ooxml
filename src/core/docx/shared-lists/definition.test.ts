@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { randomIdSource } from '../../opc/reproducible';
 import { createDocument, ensureListDefinition, resolveNumberingLevel } from '../index';
 import type { DocumentModel } from '../model';
 import type { ParagraphStyleCatalog, ParagraphStyleDefinition } from '../model-paragraph';
@@ -116,9 +117,26 @@ describe('new lists of a shared document', () => {
 			return created.numId;
 		});
 		expect(new Set(ids).size).toBe(20);
-		expect(ids.every((id) => id >= 2 ** 31 && Number.isSafeInteger(id))).toBe(true);
-		// Of 20 ids drawn from 2^52, one below 2^40 is a chance of 1 in 200.
-		expect(Math.max(...ids)).toBeGreaterThan(2 ** 40);
+		// In the upper half of what a signed 32-bit integer holds.
+		expect(ids.every((id) => id >= 2 ** 30 && id <= 2 ** 31 - 1)).toBe(true);
+	});
+
+	it('are drawn again when the room or the file has the id', () => {
+		const drawn = [5, 5, 6, 7, 7, 8];
+		const draw = vi.spyOn(randomIdSource, 'next').mockImplementation(() => drawn.shift()!);
+		try {
+			const first = 2 ** 30;
+			const numbering = { numId: first + 6, level: 0 };
+			const styles = { A: { id: 'A', name: 'A', formatting: {}, numbering } };
+			// The file has a style in a list that it does not define.
+			const file = { paragraphStyles: { docDefaults: {}, styles, warnings: [] } };
+			const { catalog, numId } = ensureListDefinition(sharedNumbering(undefined, file), 'bullet');
+			const second = ensureListDefinition(catalog, 'bullet');
+			const third = ensureListDefinition(second.catalog, 'bullet');
+			expect([numId, second.numId, third.numId]).toEqual([first + 5, first + 7, first + 8]);
+		} finally {
+			draw.mockRestore();
+		}
 	});
 });
 

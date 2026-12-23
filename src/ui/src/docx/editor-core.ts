@@ -134,7 +134,7 @@ export class EditorCore {
 	ribbonAddIns: readonly RibbonAddInTab[] = [];
 	view?: EditorView | undefined;
 	loaded?: LoadedDocument | undefined;
-	/** The lists of the file or model as it was opened: one made since goes into `model` only. */
+	/** The file or model as it was opened, for its lists: one made since goes into `model` only. */
 	fileLists?: ListSource | undefined;
 
 	get requiresMacroCopy(): boolean {

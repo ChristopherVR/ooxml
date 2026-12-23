@@ -1,80 +1,17 @@
 // The numbers of the lists people make in a document they share. In the room such a list has an id
-// that nobody else draws (`newNumId`), and keeps it everywhere: in the text, notes, headers and text
-// boxes, in what is kept of an earlier format, on the clipboard and in undo. A file has small
-// numbers, so a model that is saved or handed out gets them here, in the order of the ids: the same
-// for everybody, whoever's list came first.
+// drawn at random (`newNumId`), and keeps it everywhere: in the text, notes, headers and text boxes,
+// in what is kept of an earlier format, on the clipboard and in undo. A file has small numbers, so a
+// model that is saved or handed out gets them here, in the order of the ids: the same for all who
+// have the same lists, whoever's came first.
 import type { DocumentModel } from '../model';
-import { MIN_ROOM_LIST_ID, newNumId } from '../numbering-editing';
+import { newNumId } from '../numbering-editing';
 import type { NumberingCatalog, NumDefinition } from '../numbering-model';
-import type { ListSource } from './definition';
-
-/** Whether `id` is one of a list made in a room, unless a file has it. */
-export const isRoomListId = (id: string): boolean =>
-	/^[1-9]\d{9,15}$/.test(id) && Number(id) >= MIN_ROOM_LIST_ID && Number.isSafeInteger(Number(id));
+import { sharedNumbering, type ListSource } from './definition';
+import { isInFile, isRoomList } from './file-lists';
+import { replacing, withNumbers, type Numbers } from './walk';
 
 /** The largest number to count on from: a file can have any, and Word stays far below. */
 const MAX_USUAL = 32_767;
-
-type Fields = Record<string, unknown>;
-
-/** Other numbers for the lists of one document. */
-interface Numbers {
-	numberOf(numId: number): number;
-	/** The blocks and parts done, as one edit changes few of them. */
-	readonly done: WeakMap<object, unknown>;
-}
-
-/** Whether `name` holds markup kept as it was, such as the properties before a tracked change. */
-const isKept = (name: string): boolean => name.endsWith('Xml');
-/** The number in a `w:numId` element of kept markup. */
-const IN_MARKUP = /(numId\s[^<>]{0,200}?val=["'])(\d{1,16})(?=["'])/g;
-
-/**
- * `value`, found under `name`, with other list numbers. What has none stays the same object. Checked
- * content (`withOwnMarkup`) is not nested too deep for this.
- */
-function renumbered(name: string, value: unknown, numbers: Numbers): unknown {
-	if (typeof value === 'number') return name === 'numId' ? numbers.numberOf(value) : value;
-	if (typeof value === 'string')
-		return isKept(name)
-			? value.replace(IN_MARKUP, (_all, head: string, id) => head + numbers.numberOf(Number(id)))
-			: value;
-	if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return value;
-	const known = numbers.done.get(value);
-	if (known) return known;
-	const list = Array.isArray(value);
-	let result = value as Fields;
-	for (const key of Object.keys(value)) {
-		const before = (value as Fields)[key];
-		const next = renumbered(list ? name : key, before, numbers);
-		if (Object.is(next, before)) continue;
-		if (result === value) result = (list ? [...value] : { ...value }) as Fields;
-		result[key] = next;
-	}
-	if (name === 'blocks') numbers.done.set(value, result);
-	return result;
-}
-
-/** `model` with other list numbers and with `catalog`, which has its lists under them. */
-function withNumbers(
-	model: DocumentModel,
-	numbers: Numbers,
-	catalog: NumberingCatalog | undefined,
-): DocumentModel {
-	const changes: Fields = {};
-	for (const [name, value] of Object.entries(model)) {
-		const next = name === 'numberingCatalog' ? catalog : renumbered(name, value, numbers);
-		if (!Object.is(next, value)) changes[name] = next;
-		if (typeof value === 'object' && value !== null) numbers.done.set(value, next);
-	}
-	return Object.keys(changes).length ? { ...model, ...changes } : model;
-}
-
-/** The numbers of `ids` instead of those it has them for. */
-const replacing = (ids: ReadonlyMap<number, number>): Numbers => ({
-	numberOf: (numId) => ids.get(numId) ?? numId,
-	done: new WeakMap(),
-});
 
 /** Numbers that are not `used`, beginning after them; `first` when there are none. */
 function freeNumbers(used: readonly string[], first: number): () => string {
@@ -98,7 +35,7 @@ interface Saved extends Numbers {
 /** `catalog` as a file has it: small numbers for the lists of a room, and for their definitions. */
 function savedNumbers(catalog: NumberingCatalog | undefined, file: ListSource | undefined): Saved {
 	const inFile = file?.numberingCatalog;
-	const ofRoom = (id: string) => isRoomListId(id) && !Object.hasOwn(inFile?.nums ?? {}, id);
+	const ofRoom = (id: string) => isRoomList(file, id);
 	const numbers = new Map<string, string>();
 	return {
 		file,
@@ -174,24 +111,30 @@ export function withSavedNumbers(model: DocumentModel, file?: ListSource): Docum
 export function withRoomNumbers(model: DocumentModel, file?: ListSource): DocumentModel {
 	const { numberingCatalog: catalog } = model;
 	if (!catalog) return model;
+	const { shared = [] } = sharedNumbering(catalog, file);
+	const taken: Record<string, NumDefinition> = { ...catalog.nums };
 	const ids = new Map<number, number>();
 	const nums: Record<string, NumDefinition> = {};
 	for (const [id, num] of Object.entries(catalog.nums)) {
-		const own = !isRoomListId(id) && !Object.hasOwn(file?.numberingCatalog?.nums ?? {}, id);
-		const next = own ? newNumId(catalog.nums, true) : id;
+		// Only a document that was shared before has lists of a room.
+		const own = !isInFile(file, id) && !(catalog.shared && isRoomList(file, id));
+		const next = own ? newNumId(taken, shared) : id;
 		nums[next] = own ? { ...num, id: next } : num;
-		if (own) ids.set(Number(id), Number(next));
+		if (!own) continue;
+		taken[next] = num;
+		ids.set(Number(id), Number(next));
 	}
-	return ids.size ? withNumbers(model, replacing(ids), { ...catalog, nums }) : model;
+	return ids.size ? withNumbers(model, replacing(ids), { ...catalog, nums, shared }) : model;
 }
 
 /**
  * `model`, which `withSavedNumbers` handed out and a host may have changed, with the ids that its
- * lists have in `known`, the catalog of the document it goes back into.
+ * lists have in `known`, the catalog of the document it goes back into. That was opened from `file`.
  */
 export function withKnownLists(
 	model: DocumentModel,
 	known: NumberingCatalog | undefined,
+	file?: ListSource,
 ): DocumentModel {
 	const { numberingCatalog: catalog } = model;
 	if (!catalog || !known) return model;
@@ -201,7 +144,7 @@ export function withKnownLists(
 		const { roomId, ...own } = num;
 		const back =
 			roomId !== undefined &&
-			isRoomListId(roomId) &&
+			isRoomList(file, roomId) &&
 			Object.hasOwn(known.nums, roomId) &&
 			!Object.hasOwn(nums, roomId);
 		if (back) ids.set(Number(id), Number(roomId));
@@ -211,6 +154,6 @@ export function withKnownLists(
 	return withNumbers(model, replacing(ids), {
 		...catalog,
 		nums,
-		...(known.shared && { shared: true as const }),
+		...(known.shared && { shared: known.shared }),
 	});
 }

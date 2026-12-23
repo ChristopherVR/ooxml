@@ -24,8 +24,9 @@ import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement } from './index';
 import './index';
 import type { EditorCore } from './editor-core';
+import { modelToDoc } from './model-adapter';
 import { runListAction, type ListAction } from './list-commands';
-import { withoutRoomLists } from './word-paste';
+import { withoutUnknownLists } from './word-paste';
 
 const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
@@ -124,7 +125,7 @@ describe('a list made in a room', () => {
 			expect(marker(editor)).toBe('%1.');
 		});
 		// Ada's list was number 1 too, until she shared the document.
-		expect(numIdOf(bob)).toBeGreaterThanOrEqual(2 ** 31);
+		expect(numIdOf(bob)).toBeGreaterThanOrEqual(2 ** 30);
 		expect(marker(bob)).toBe('•');
 		expect(Object.keys(coreOf(bob).model.numberingCatalog!.nums)).toEqual([String(numIdOf(bob))]);
 	});
@@ -245,8 +246,9 @@ describe('the number of a list made in a room', () => {
 		makeList(a, 'number');
 		const { doc } = viewOf(a).state;
 		const slice = doc.slice(0, doc.content.size);
-		expect(withoutRoomLists(slice, coreOf(a).model)).toBe(slice);
-		const pasted = withoutRoomLists(slice, createDocument());
+		expect(withoutUnknownLists(slice, coreOf(a).model, doc)).toBe(slice);
+		const other = createDocument();
+		const pasted = withoutUnknownLists(slice, other, modelToDoc(other));
 		expect(pasted.content.firstChild!.attrs).toMatchObject({ numId: null, ilvl: null });
 		expect(pasted.openStart).toBe(slice.openStart);
 	});

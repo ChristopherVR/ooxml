@@ -120,11 +120,12 @@ export interface NumberingCatalog {
 	/** `w:numPicBullet` pictures by id. Existing ones are preserved and may be referenced by new levels. */
 	pictureBullets?: Record<string, NumberingPictureBullet>;
 	/**
-	 * Other people define lists in the document at the same time, so the id of a new one is drawn at
-	 * random from a large space: "the next free one" would name two lists. Not written to the file,
+	 * Set when other people define lists in the document at the same time: the id of a new one is
+	 * drawn at random then, as "the next free one" would name two lists. Holds the ids that the text
+	 * of the opened file names without a definition, which no new list gets. Not written to the file,
 	 * and not in a model that the editor hands out, where these lists have small numbers.
 	 */
-	shared?: true;
+	shared?: readonly string[];
 	warnings: string[];
 }
 /** A computed, render-only list marker for one paragraph. Never written back to the model. */
