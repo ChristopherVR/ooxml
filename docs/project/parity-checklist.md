@@ -1505,10 +1505,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       inside the old frame) is a guess: no Microsoft statement of Word's rule was found and it was
       not measured in Word. Also open: a picture whose colour profile does not fit the result
       (CMYK, gray, damaged) is skipped by Compress; a turned photo is stored upright when its
-      cropped areas are deleted; accepting a tracked Change Picture leaves the old image part in
-      the package, as deleting any picture does; and a picture copied to another document brings
-      its image along only between editors on one page (between tabs it is left out, with a
-      message).
+      cropped areas are deleted; a deleted chart, diagram or embedded object leaves its parts in
+      the package (a deleted picture does not, `docx/deleted-picture-media.test.ts`); and a picture
+      copied to another document brings its image along only between editors on one page (between
+      tabs it is left out, with a message).
 
 - [ ] **P2** Word and Excel WordArt: the WordArt dialog edits a linear gradient of up to ten stops
       (position, angle, plain and theme colours with their lighter and darker variants, saved as
