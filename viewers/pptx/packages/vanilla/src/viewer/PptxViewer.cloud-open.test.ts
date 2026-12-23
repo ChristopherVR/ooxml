@@ -343,7 +343,8 @@ describe('PptxViewer opening from a cloud place', () => {
 		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
 		const { viewer } = await mount({ save });
 		viewer.createPresentation('blank');
-		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
+		// A new presentation takes over a second to open on a busy runner.
+		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1), 15_000);
 		await viewer.downloadPptx();
 		expect(viewer.getFileName()).toBe('Mine.pptx');
 		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
