@@ -105,8 +105,8 @@ cells and text that is hard to read on its background (below 4.5:1) are warnings
 without heading styles or a table of contents gets a tip. Choose a finding to go to it. A button beside it opens Alt Text
 or the control's properties, turns on the table's header row or gives the text a readable color.
 The pane checks again as you edit, after a longer pause in a document that takes long to check.
-A finding outside the body names its place; choosing it opens the header, footer or note in Draft
-view, or selects the text box.
+A finding outside the body names its place; choosing it opens the header, footer, note or text box
+in Draft view. A text box that cannot be edited in place is selected.
 
 **Alt Text** (Layout, Picture Format, Shape Format and the right-click menu) describes pictures,
 shapes, charts, SmartArt and ink. Its **Mark as decorative** tells screen readers to skip the object, and
@@ -114,8 +114,9 @@ the checker skips it too; the description is kept in the file. Objects saved in 
 have no place for the mark.
 
 Comments are not checked, nor is the contrast of text over a picture, a gradient or a shape without
-its own fill. Findings inside a text box and table structure have no fix in the pane, nor do tables
-outside the body. The published rule on restricted access is about rights-managed files, which are
+its own fill. Table structure has no fix in the pane, nor do tables in headers, footers and notes.
+Findings inside a text box have none when the box holds plain text only, shares its text with linked
+boxes, holds WordArt, or stands in a header, footer or note. The published rule on restricted access is about rights-managed files, which are
 encrypted and cannot be opened here. Hosts can call
 `checkDocumentAccessibility(model)` from `ooxml-core/docx` for the same report, and hide the
 command with the `check-accessibility` action id.

@@ -25,18 +25,13 @@ export type AccessibilityRule =
 	| 'low-contrast'
 	| 'no-headings';
 
-export type AccessibilityLocation = {
-	/** The header, footer or note it is in (`findStoryKey`); the body when absent. */
-	story?: string;
-} & (
-	| { kind: 'document' }
+/** Where a finding is in the paragraphs and tables that hold it. */
+export type AccessibilityPlace =
 	/** `index` counts the pictures, shapes and other objects of the paragraph from 0. */
 	| { kind: 'drawing'; paragraphId: string; index: number }
 	/** `paragraphId` is the first paragraph of the table's first cell. */
 	| { kind: 'table'; tableId: string; paragraphId: string }
 	| { kind: 'control'; paragraphId: string; controlId: string }
-	/** Somewhere inside a text box: the paragraph that holds the box, and its place as for a drawing. */
-	| { kind: 'textBox'; paragraphId: string; index: number }
 	/**
 	 * `text` is the paragraph's hard-to-read text, `background` the colour behind it, and `offset`
 	 * and `length` its place in the paragraph as the editor counts it (an object takes one place; a
@@ -50,7 +45,19 @@ export type AccessibilityLocation = {
 			length: number;
 			color: string;
 			background: string;
-	  }
+	  };
+
+export type AccessibilityLocation = {
+	/** The header, footer or note it is in (`findStoryKey`); the body when absent. */
+	story?: string;
+} & (
+	| { kind: 'document' }
+	| AccessibilityPlace
+	/**
+	 * Inside a text box: the paragraph that holds the box, and its place as for a drawing. `inside`
+	 * is the place in the box's own blocks, and absent for a box inside that box.
+	 */
+	| { kind: 'textBox'; paragraphId: string; index: number; inside?: AccessibilityPlace }
 );
 
 export interface AccessibilityIssue {
@@ -154,7 +161,11 @@ class Checker {
 		this.page = `#${displayedPageColor(model) ?? 'FFFFFF'}`;
 	}
 
-	add(rule: AccessibilityRule, location: AccessibilityLocation, subject?: string): void {
+	add(
+		rule: AccessibilityRule,
+		location: AccessibilityPlace | { kind: 'document' },
+		subject?: string,
+	): void {
 		const count = this.counts.get(rule) ?? 0;
 		if (count >= this.maxPerRule) {
 			this.truncated = true;
@@ -165,7 +176,13 @@ class Checker {
 			rule,
 			severity: SEVERITY[rule],
 			location: {
-				...(this.box ? { kind: 'textBox', ...this.box } : location),
+				...(this.box && location.kind !== 'document'
+					? {
+							kind: 'textBox',
+							...this.box,
+							...(this.depth === 1 && { inside: location }),
+						}
+					: location),
 				...(this.story && { story: this.story }),
 			},
 			...(subject ? { subject } : {}),

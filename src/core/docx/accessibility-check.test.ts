@@ -165,9 +165,46 @@ describe('checkDocumentAccessibility', () => {
 				blocks: [{ ...title, runs: [...title.runs, box(fill)] }],
 			} as typeof model);
 		expect((await boxed('FFFFFF')).issues).toMatchObject([
-			{ rule: 'low-contrast', location: { kind: 'textBox', paragraphId: title.id, index: 0 } },
+			{
+				rule: 'low-contrast',
+				location: {
+					kind: 'textBox',
+					paragraphId: title.id,
+					index: 0,
+					inside: { kind: 'text', paragraphId: pale.id, offset: 0, length: 7 },
+				},
+			},
 		]);
 		expect((await boxed('000000')).issues).toEqual([]);
+	});
+
+	it('gives no inner place to a finding in a text box inside a text box', async () => {
+		const { model } = await loadDocx(await docx(heading + run('<w:color w:val="CCCCCC"/>')));
+		const [title, pale] = model.blocks;
+		if (title?.type !== 'paragraph' || pale?.type !== 'paragraph')
+			throw new Error('Expected paragraphs.');
+		const box = (blocks: unknown) => ({
+			text: '',
+			image: {
+				relId: '',
+				partName: '',
+				contentType: '',
+				widthPx: 100,
+				heightPx: 50,
+				textBoxText: ['Mooring'],
+				textBoxEditable: true,
+				textBoxContent: { blocks },
+			},
+		});
+		const outer = [{ ...title, id: 'outer', runs: [box([pale])] }];
+		const { issues } = await checkDocumentAccessibility({
+			...model,
+			blocks: [{ ...title, runs: [...title.runs, box(outer)] }],
+		} as typeof model);
+		expect(issues).toMatchObject([
+			{ rule: 'low-contrast', location: { kind: 'textBox', paragraphId: title.id, index: 0 } },
+		]);
+		expect(issues[0]!.location).not.toHaveProperty('inside');
 	});
 
 	it('writes alt text and the decorative mark of a chart and a shape', async () => {

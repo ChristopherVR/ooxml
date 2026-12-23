@@ -262,6 +262,7 @@ export type {
 	AccessibilityCheckOptions,
 	AccessibilityIssue,
 	AccessibilityLocation,
+	AccessibilityPlace,
 	AccessibilityReport,
 	AccessibilityRule,
 	AccessibilitySeverity,

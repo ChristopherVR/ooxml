@@ -13,6 +13,7 @@ import {
 import { findStories, findStoryKey, loadWordTableTools } from 'ooxml-core/docx/ui';
 import { selectionPaneFrame } from '../chrome/selection-pane';
 import { accessibilitySelection } from './accessibility-targets';
+import { boxedIssue, editableBox, takesBoxFix, turnOnBoxHeaderRow } from './accessibility-text-box';
 import { runArrange } from './arrange-controller';
 import { revealDrawing } from './arrange-pane';
 import { describedDrawing, isArrangeDrawing, selectDrawing } from './arrange-selection';
@@ -24,6 +25,7 @@ import { accessibilityText, type AccessibilityText } from './locales/accessibili
 import { translate } from './localization';
 import css from './styles/accessibility-pane.css?raw';
 import { tableTabContext, tableTabReason } from './table-tab-context';
+import { showTextBox } from './text-box-story-open';
 
 const SECTIONS: readonly [AccessibilitySeverity, AccessibilityText][] = [
 	['error', 'Errors ({count})'],
@@ -89,24 +91,43 @@ function storyView(core: EditorCore, { location }: AccessibilityIssue): EditorVi
 	return parts.openFoundStory(story, shell.canvas, shell.paper);
 }
 
-/** Shows the finding's place and selects it; undefined when it is gone or cannot be selected. */
+/**
+ * Shows the finding's place and selects it; undefined when it is gone or cannot be selected. A text
+ * box that is edited in place opens for a finding inside it, and is selected otherwise.
+ */
 function goTo(core: EditorCore, issue: AccessibilityIssue): EditorView | undefined {
 	const view = storyView(core, issue);
-	const selection: Selection | undefined = view && accessibilitySelection(view.state.doc, issue);
+	const selection = view && accessibilitySelection(view.state.doc, issue);
 	if (!view || !selection) return undefined;
+	const inside = view.editable && editableBox(selection) ? boxedIssue(issue) : undefined;
+	const box = inside && showTextBox(core, selection.from);
+	const place = box && accessibilitySelection(box.state.doc, inside!);
+	if (box && place) select(core, box, place);
+	else select(core, view, selection);
+	return place ? box : view;
+}
+
+function select(core: EditorCore, view: EditorView, selection: Selection): void {
 	if (selection instanceof NodeSelection) {
 		if (isArrangeDrawing(selection.node)) selectDrawing(view, selection.from, false);
 		else view.dispatch(view.state.tr.setSelection(selection));
 		revealDrawing(core, view, selection.from);
 	} else view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
-	return view;
 }
 
 /** Runs the finding's fix; resolves to the reason it cannot run here, if any. */
 async function fix(core: EditorCore, issue: AccessibilityIssue, opener: HTMLElement) {
-	const view = canFix(core, issue) && goTo(core, issue);
-	if (!view) return undefined;
-	const { location } = issue;
+	if (!canFix(core, issue)) return undefined;
+	const inside = boxedIssue(issue);
+	if (inside?.location.kind === 'table') {
+		const view = storyView(core, issue);
+		const reason = view && turnOnBoxHeaderRow(core, view, issue);
+		return reason && translate(core.locale, reason);
+	}
+	const view = goTo(core, issue);
+	// A box that did not open: the fix is for what is in it, not for the box.
+	if (!view || (inside && view === core.view)) return undefined;
+	const { location } = inside ?? issue;
 	if (location.kind === 'drawing') runArrange(core, view, { key: 'alt', value: '' });
 	else if (location.kind === 'control') core.formatDialogs.open('contentControl', opener);
 	else if (location.kind === 'text') {
@@ -127,12 +148,12 @@ async function fix(core: EditorCore, issue: AccessibilityIssue, opener: HTMLElem
 }
 
 /**
- * The fix the pane offers: none inside a text box, whose content is not edited in place, none for
- * a table outside the body and none for an object that takes no alternative text.
+ * The fix the pane offers: none inside a text box that is not edited in place, none for a table of a
+ * header, footer or note and none for an object that takes no alternative text.
  */
 function fixLabel(core: EditorCore, issue: AccessibilityIssue): AccessibilityText | undefined {
 	const { location } = issue;
-	if (location.kind === 'textBox') return undefined;
+	if (location.kind === 'textBox') return takesBoxFix(core, issue) ? FIXES[issue.rule] : undefined;
 	// The Table Design options work on the body's tables only.
 	if (location.kind === 'table' && location.story) return undefined;
 	if (location.kind === 'drawing' && !location.story && core.view) {

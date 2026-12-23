@@ -2,7 +2,7 @@
 // headers, footers, footnotes and endnotes, and of the text boxes anchored in them. A name is used
 // once in a document, so a bookmark added in one story leaves the others. Loaded with the dialog
 // or the panel that lists them.
-import { createDocument, withoutBookmarks } from 'ooxml-core/docx';
+import { withoutBookmarks } from 'ooxml-core/docx';
 import {
 	dispatchIsolatedCommand,
 	expectDefined,
@@ -13,7 +13,7 @@ import {
 	type FindStory,
 } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import {
 	addBookmark,
 	bookmarkNameProblem,
@@ -28,12 +28,10 @@ import {
 	type BookmarkRange,
 } from './bookmark-commands';
 import type { EditorCore } from './editor-core';
-import { modelToDoc } from './model-adapter';
 import { writeHeaderFooter, writeNotes } from './parts-story-writes';
 import { editorSearchStories } from './search-story-host';
 import { storyDoc } from './search-stories';
-import { editableTextBox, TEXT_BOX_EDITOR_CLASS, textBoxStoryHost } from './text-box-story';
-import { openTextBoxStory } from './text-box-story-open';
+import { showTextBox, textBoxDoc } from './text-box-story-open';
 
 /** What the Bookmark dialog and Go To do with bookmarks, wherever they are. */
 export interface BookmarkStories {
@@ -66,13 +64,8 @@ function boxBookmarks(node: ProseMirrorNode): BookmarkRange[] {
 	if (typeof textBoxContent !== 'string' || !textBoxContent.includes('"bookmark')) return [];
 	const known = boxes.get(node);
 	if (known) return known;
-	let ranges: BookmarkRange[] = [];
-	try {
-		const blocks = textBoxOf(textBoxContent)?.blocks;
-		if (blocks) ranges = bookmarkRanges(modelToDoc({ ...createDocument(), blocks }));
-	} catch {
-		// Content a co-author's editor wrote in a form this one cannot show.
-	}
+	const doc = textBoxDoc(node);
+	const ranges = doc ? bookmarkRanges(doc) : [];
 	boxes.set(node, ranges);
 	return ranges;
 }
@@ -160,30 +153,8 @@ function takeOut(
 
 /** Selects a text box of the body and, where it can be edited in place, the bookmark in it. */
 function goToBox(core: EditorCore, pos: number, { from, to }: BookmarkRange): boolean {
-	const { view } = core;
-	const node = view?.state.doc.nodeAt(pos);
-	if (!view || !node) return false;
-	core.parts.closeOpenStory(false);
-	// Stories open on the continuous surface, as for Find.
-	if (core.pages.viewMode === 'print') core.pages.setViewMode('draft');
-	view.dispatch(
-		view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView(),
-	);
-	view.focus();
-	const host = textBoxStoryHost(core);
-	const content = editableTextBox(node);
-	if (!host || !content) return true;
-	openTextBoxStory(host, view, {
-		node,
-		pos,
-		content,
-		className: TEXT_BOX_EDITOR_CLASS,
-		locate: () => {
-			const dom = view.isDestroyed ? null : view.nodeDOM(pos);
-			return dom instanceof HTMLElement ? dom : undefined;
-		},
-	});
-	const inner = core.parts.activeView();
+	if (!core.view?.state.doc.nodeAt(pos)) return false;
+	const inner = showTextBox(core, pos);
 	if (!inner) return true;
 	const { doc, tr } = inner.state;
 	const size = doc.content.size;

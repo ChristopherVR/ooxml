@@ -2716,6 +2716,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/docx/inspect-document.test.ts`, `src/core/docx/remove-document-information.test.ts`,
       `src/ui/src/docx/document-inspector.test.ts`.
 
+- [x] **P1** Review > Check Accessibility goes to a finding inside a text box and fixes it as in the
+      body (alt text, header row, control title, readable text colour) where the box is edited in
+      place. Evidence: `src/core/docx/accessibility-check.test.ts`,
+      `src/ui/src/docx/accessibility-text-box.test.ts`.
+
 - [x] **P2** Removing the last comment, with Inspect Document or by hand, deletes the comment parts
       with their relationships, content types and the pictures only they used. After Inspect Document
       removed personal information, File > Info says that each save removes it and offers "Allow this
