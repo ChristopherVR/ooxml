@@ -12,6 +12,7 @@ import {
 	formControlSvg,
 	groupDrawingMacros,
 	shapeSvg,
+	turnedBox,
 	shapeEquationTargets,
 	type FormControlAction,
 	type FormControlObject,
@@ -25,7 +26,10 @@ import { trackPointerGesture } from '../../pointer-gesture';
 import { macroButton, paintDrawingMacro } from './macro-button';
 import { mountShapeEquations } from './shape-equations';
 
-/** Paints a shape, connector or group into `node` from its drawing box. */
+/**
+ * Paints a shape, connector or group into `node`, which has the anchor's box. A shape turned near a
+ * quarter is drawn in its own box, about the same centre, so it fills the node once it is turned.
+ */
 export function paintShape(
 	view: GridView,
 	node: HTMLElement,
@@ -41,9 +45,10 @@ export function paintShape(
 	node.setAttribute('aria-label', shape.description || shape.name || '');
 	const equations: NonNullable<NonNullable<Parameters<typeof shapeSvg>[3]>['equations']> = [];
 	const actions = group ? [...groupDrawingMacros(group)] : [];
+	const own = turnedBox({ x: 0, y: 0, w: box.w, h: box.h }, shape.rotation);
 	const svg = svgNode(
 		view.doc,
-		shapeSvg(shape, box.w, box.h, {
+		shapeSvg(shape, own.w, own.h, {
 			theme: view.workbook()?.theme,
 			scale: view.zoom() / 100,
 			idPrefix,
@@ -86,6 +91,13 @@ export function paintShape(
 				slot.style.pointerEvents = 'auto';
 			}
 		}
+	}
+	if (own.w !== box.w && box.w > 0 && box.h > 0) {
+		// In shares of the node, so the drawing follows a resize that is not finished yet.
+		const share = (length: number, side: number) => `${(length / side) * 100}%`;
+		(svg as SVGElement).style.cssText +=
+			`;position:absolute;left:${share(own.x, box.w)};top:${share(own.y, box.h)};` +
+			`width:${share(own.w, box.w)};height:${share(own.h, box.h)}`;
 	}
 	node.append(svg);
 	void bendWordArt(node);

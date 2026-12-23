@@ -11,6 +11,7 @@ import { buildRelationshipsXml, relationshipsPartFor } from '../../opc/relations
 import { NS } from '../../xml/index';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import type { FormControlObject, Workbook, Worksheet } from '../model';
+import { repairTurnedAnchors } from '../layout/turned-box';
 import { parseDrawing } from '../read/drawing';
 import { CONTENT_TYPES, SourceIndex } from '../read/package';
 import { resolveSmartArt } from '../read/smart-art';
@@ -229,6 +230,7 @@ export async function loadBinaryDrawings(
 		}
 		if (!count) continue;
 		sheet.drawings = frames;
+		repairTurnedAnchors(sheet);
 		// The source worksheet is used only to find the original drawing when
 		// writing. Its actual cells and settings come from the binary reader.
 		project(

@@ -1,6 +1,8 @@
 import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
-import type { DrawingObject } from '../model';
+import { reanchorTurned } from '../layout/turned-box';
+import type { DrawingObject, UnsupportedDrawingObject, Worksheet } from '../model';
+import type { ShapeNode } from '../model-shapes';
 import { type EditContext, sheetAt } from './context';
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { holdsChart } from './group-tree';
@@ -73,13 +75,24 @@ export function canRotateDrawing(drawing: DrawingObject | undefined): boolean {
 	return isWorksheetShape(drawing) && !holdsChart(drawing.shape);
 }
 
+/** Turns a shape about its centre; its anchor has the sides it seems to have, as Excel saves it. */
+function turnShape(
+	sheet: Worksheet,
+	drawing: UnsupportedDrawingObject & { shape: ShapeNode },
+	rotation: number,
+): void {
+	drawing.anchor = reanchorTurned(sheet, drawing.anchor, drawing.shape.rotation, rotation);
+	drawing.shape.rotation = rotation;
+}
+
 export function rotateDrawing(ctx: EditContext, s: number, index: number, degrees: number): void {
-	const drawing = sheetAt(ctx.workbook, s).drawings[index];
+	const sheet = sheetAt(ctx.workbook, s);
+	const drawing = sheet.drawings[index];
 	if (!drawing || !Number.isFinite(degrees) || !canRotateDrawing(drawing)) return;
 	const rotated = (old: number) => (((old + degrees) % 360) + 360) % 360;
 	if (isWorksheetShape(drawing)) {
 		editDrawings(ctx, s, 'Rotate object', () => {
-			drawing.shape.rotation = rotated(drawing.shape.rotation ?? 0);
+			turnShape(sheet, drawing, rotated(drawing.shape.rotation ?? 0));
 			if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, transform: true };
 		});
 	} else if (drawing.kind === 'image') {
@@ -98,14 +111,15 @@ export function flipDrawing(
 	index: number,
 	axis: 'horizontal' | 'vertical',
 ): void {
-	const drawing = sheetAt(ctx.workbook, s).drawings[index];
+	const sheet = sheetAt(ctx.workbook, s);
+	const drawing = sheet.drawings[index];
 	const horizontal = axis === 'horizontal';
 	if (!canRotateDrawing(drawing)) return;
 	if (isWorksheetShape(drawing)) {
 		editDrawings(ctx, s, 'Flip object', () => {
 			if (horizontal) drawing.shape.flipH = !drawing.shape.flipH;
 			else drawing.shape.flipV = !drawing.shape.flipV;
-			if (drawing.shape.rotation) drawing.shape.rotation = mirrored(drawing.shape.rotation);
+			if (drawing.shape.rotation) turnShape(sheet, drawing, mirrored(drawing.shape.rotation));
 			if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, transform: true };
 		});
 	} else if (drawing?.kind === 'image') {

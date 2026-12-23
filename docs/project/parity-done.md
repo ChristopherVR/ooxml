@@ -1040,6 +1040,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       partly crosses, and move, resize or remove one that the band covers, as measured in Excel 16
       (`src/core/xlsx/edit/shift-hyperlinks.test.ts`).
 
+- [x] **P2** Worksheet shapes, text boxes, connectors and groups turned by 45 to 135 or 225 to 315
+      degrees keep their proportions. Excel saves their anchor with the width and height swapped
+      about the centre; the grid, moving, resizing, the size fields, grouping, the PDF export and
+      `.ods` follow that rule (`xlsx/layout/turned-box.ts`), and Arrange > Rotate, Ungroup, Ink to
+      Shape and opening an `.ods` write such anchors. A file an earlier release saved unswapped is
+      recognised by the size in the shape's own transform and corrected when it is read, unless
+      resized cells leave that in doubt. Pictures are not treated so, because no Excel measurement
+      of theirs is recorded. Tests: `xlsx/layout/turned-box.test.ts`,
+      `ui/src/xlsx/grid/shapes.test.ts`.
+
 ### Calculation
 
 - [x] **P2** A slow recalculation after an edit no longer holds the page: past 100 ms the engine

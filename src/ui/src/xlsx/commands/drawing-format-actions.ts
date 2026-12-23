@@ -4,7 +4,7 @@ import {
 	WORD_ART_STYLES,
 	wordArtRgb,
 } from 'ooxml-core/drawingml';
-import { anchorToPixelBox, createGridMetrics, shapeColor } from 'ooxml-core/xlsx';
+import { anchorToPixelBox, createGridMetrics, shapeColor, turnedBox } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, numberInput, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
@@ -83,7 +83,10 @@ export async function runDrawingFormat(
 			return;
 		}
 		case 'drawing.size': {
-			const box = anchorToPixelBox(ws, drawing.anchor, createGridMetrics(ws, { zoom: 100 }));
+			const box = turnedBox(
+				anchorToPixelBox(ws, drawing.anchor, createGridMetrics(ws, { zoom: 100 })),
+				selected.kind === 'shape' ? selected.shape.rotation : undefined,
+			);
 			const width = numberInput(ctx, Math.round(box.w), 4, 10000);
 			const height = numberInput(ctx, Math.round(box.h), 4, 10000);
 			await showDialog(ctx, {

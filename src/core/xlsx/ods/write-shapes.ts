@@ -6,6 +6,7 @@ import type { DrawingColor, DrawingFill } from '../../drawingml/types';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import { MIN_TWO_CELL_PIXELS } from '../layout/anchors';
 import { shapeResolvedColor } from '../layout/shape-color';
+import { turnedBox } from '../layout/turned-box';
 import { fontFamilyName } from '../layout/style-view';
 import type { DrawingObject, ThemePalette, UnsupportedDrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
@@ -56,18 +57,9 @@ export function isWritableShape(drawing: DrawingObject): drawing is WritableShap
 /** The grid gives a level or upright line this much height or width, so it can be selected. */
 const WIDENED = MIN_TWO_CELL_PIXELS * EMU_PER_PIXEL;
 
-/**
- * Where a shape lies before it is turned, from the box of its anchor. Excel saves the anchor of a
- * shape turned near a quarter with the sides swapped about the centre; the size in the shape's own
- * transform (`frame`) tells such an anchor from one written here.
- */
+/** Where a shape lies before it is turned, from the box of its anchor. */
 export function shapeBox({ geometry, rotation, frame }: ShapeNode, anchor: OdsBox): OdsBox {
-	let { x, y, w, h } = anchor;
-	const turn = normalTurn(rotation ?? 0) % 180;
-	const off = (width: number, height: number) =>
-		Math.abs(frame.width - width) + Math.abs(frame.height - height);
-	if (turn >= 45 && turn < 135 && off(h, w) < off(w, h))
-		[x, y, w, h] = [x + (w - h) / 2, y + (h - w) / 2, h, w];
+	let { x, y, w, h } = turnedBox(anchor, rotation);
 	if (isLine(geometry)) {
 		if (w <= WIDENED) w = Math.min(w, frame.width);
 		if (h <= WIDENED) h = Math.min(h, frame.height);

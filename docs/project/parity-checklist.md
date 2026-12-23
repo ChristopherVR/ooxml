@@ -426,12 +426,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       custom views, sheet backgrounds, editable ranges and data connections. Broader conversion and native comparisons for both
       formats are open ([format coverage](../xlsx/dev/parity-status.md)).
 
-- [ ] **P2** A worksheet shape turned by 45 to 135 or 225 to 315 degrees. Excel saves its anchor with
-      the width and height swapped about the centre. The PDF export and a save to `.ods` allow for
-      that, but the grid draws the shape in the box of the anchor as it is, so such a shape from
-      Excel has the wrong proportions there. Arrange > Rotate and opening an `.ods` write the
-      unswapped box, which the PDF export then swaps. How Excel shows such a file is not measured.
-
 - [ ] **P1** Power Query (M) queries are carried verbatim and never run; query tables and
       connections are listed, their properties edited and refreshed only with data a host
       provider supplies. Edit Links lists, changes the source of, updates (through a host

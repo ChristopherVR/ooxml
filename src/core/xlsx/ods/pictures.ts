@@ -7,8 +7,9 @@ import { declaredEntrySize } from '../../opc/zip-limits';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import type { CellAddress } from '../address';
 import { IMAGE_EXTENSIONS } from '../media-part';
-import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
+import { anchorToPixelBox } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
+import { turnedBoxToAnchor } from '../layout/turned-box';
 import type {
 	ChartObject,
 	DrawingAnchor,
@@ -189,8 +190,8 @@ export class PictureReader {
 			// The box of a turned shape can start before the cell that holds the shape.
 			const cell = { ...at, colOffset: 0, rowOffset: 0 };
 			const origin = anchorToPixelBox(sheet, { from: cell }, grid());
-			const box = { x: Math.max(0, origin.x + x), y: Math.max(0, origin.y + y), w, h };
-			anchor = pixelBoxToAnchor(sheet, box, grid());
+			const box = { x: origin.x + x, y: origin.y + y, w, h };
+			anchor = turnedBoxToAnchor(sheet, box, shape.node.rotation, grid());
 		} else if (at) {
 			const from = {
 				...at,
@@ -210,7 +211,7 @@ export class PictureReader {
 						}
 					: { from, ext: { cx: Math.round(w * EMU_PER_PIXEL), cy: Math.round(h * EMU_PER_PIXEL) } };
 		} else {
-			anchor = pixelBoxToAnchor(sheet, { x, y, w, h }, grid());
+			anchor = turnedBoxToAnchor(sheet, { x, y, w, h }, shape?.node.rotation, grid());
 		}
 		const drawing = { ...content, anchor };
 		if (drawing.kind === 'unsupported') {

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createEditSession } from '../edit/session';
 import { anchorToPixelBox } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import { turnedBox } from '../layout/turned-box';
 import type { UnsupportedDrawingObject, Workbook } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { createWorkbook } from '../workbook';
@@ -24,7 +25,10 @@ const load = async (content: string) =>
 function first(book: Workbook) {
 	const sheet = book.sheets[0]!;
 	const drawing = sheet.drawings[0] as UnsupportedDrawingObject & { shape: ShapeNode };
-	const at = anchorToPixelBox(sheet, drawing.anchor, createGridMetrics(sheet, { zoom: 100 }));
+	const at = turnedBox(
+		anchorToPixelBox(sheet, drawing.anchor, createGridMetrics(sheet, { zoom: 100 })),
+		drawing.shape.rotation,
+	);
 	const box = { x: at.x * 0.75, y: at.y * 0.75, w: at.w * 0.75, h: at.h * 0.75 };
 	return { shape: drawing.shape, box, drawing };
 }
@@ -104,23 +108,21 @@ describe('OpenDocument turned shapes', () => {
 	});
 
 	// Excel's anchor of a shape turned near a quarter has the sides the shape seems to have.
-	it.each([
-		['saved by Excel', { cx: 457_200, cy: 914_400 }, { x: 78, y: 93, w: 72, h: 36 }],
-		['turned here', { cx: 914_400, cy: 457_200 }, { x: 96, y: 75, w: 72, h: 36 }],
-	])('keeps the sides of a quarter-turned shape %s', async (_name, ext, expected) => {
+	it('keeps the sides of a quarter-turned shape', async () => {
 		const book = createWorkbook();
-		createEditSession(book).addShape(
+		const session = createEditSession(book);
+		session.addShape(
 			0,
-			{ from: { row: 5, col: 2, colOffset: 0, rowOffset: 0 }, ext },
+			{ from: { row: 5, col: 2, colOffset: 0, rowOffset: 0 }, ext: { cx: 914_400, cy: 457_200 } },
 			{ kind: 'preset', preset: 'rect', name: 'Turned' },
 		);
-		const { shape } = first(book);
-		shape.rotation = 90;
-		shape.frame = { x: 0, y: 0, width: 914_400, height: 457_200 };
+		session.rotateDrawing(0, 0, 90);
+		expect(first(book).drawing.anchor.ext).toEqual({ cx: 457_200, cy: 914_400 });
 		const { lost, back } = await saved(book);
 		expect(lost).toEqual([]);
 		expect(back.shape.rotation).toBe(90);
-		near(back.box, expected);
+		expect(back.drawing.anchor.ext).toEqual({ cx: 457_200, cy: 914_400 });
+		near(back.box, { x: 96, y: 75, w: 72, h: 36 });
 	});
 });
 
