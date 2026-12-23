@@ -285,11 +285,13 @@ describe('the conditional formatting rules of a PivotTable on save', () => {
 	});
 
 	it('numbers a rule kept as read on a sheet without a report', async () => {
-		const workbook = createWorkbook({ sheets: ['Sheet1', 'Other'] });
-		const sheet = workbook.sheets[0]!;
-		sheet.preserved.set('extLst', [
+		const source = createWorkbook({ sheets: ['Sheet1', 'Other'] });
+		source.sheets[0]!.preserved.set('extLst', [
 			`<extLst><ext xmlns:x14="${X14}" uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}"><x14:conditionalFormattings xmlns:xm="${XM}"><x14:conditionalFormatting><x14:cfRule type="expression" priority="1" id="${BAR}"><xm:f>Other!A1&gt;0</xm:f></x14:cfRule><xm:sqref>A1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>`,
 		]);
+		// Reading the file notes which rules stay as read.
+		const workbook = await loadXlsx(await saveXlsx(source));
+		expect(workbook.sheets[0]!.keptRules).toEqual({ [BAR]: [1, 1] });
 		createEditSession(workbook, { recalc: false }).addConditionalFormat(0, plain('5'));
 		const zip = await JSZip.loadAsync(await saveXlsx(workbook));
 		const xml = await zip.file(SHEET)!.async('string');
