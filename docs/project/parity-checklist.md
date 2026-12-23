@@ -2075,8 +2075,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       change, since saving updates that part but does not add one.
 
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
-      (`runtime/paragraph-equation.ts`), but the notes editors show it as `[Equation]` and cannot
-      change it. In a shared session an equation a co-author sent is saved without what is
+      (`runtime/paragraph-equation.ts`), and the rich notes editors (the notes pane and the Notes
+      Page) draw it as maths (`notes/notes-equation.ts`; built 2026-12-23, tests not run). Open: it
+      cannot be changed there, and the plain text field, the presenter's notes and printed notes
+      still say `[Equation]`. In a shared session an equation a co-author sent is saved without what is
       not part of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
 
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master

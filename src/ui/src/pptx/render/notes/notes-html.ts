@@ -17,6 +17,7 @@ import type { PptxTextStyleLevels, TextSegment, TextStyle } from 'ooxml-core/ppt
 import { srgbHexColor } from 'ooxml-core/pptx';
 
 import { resolveHyperlinkHref } from '../hyperlink-security';
+import { notesEquationMarkup } from './notes-equation';
 import { applyNotesLevelDefaults, resolveNotesLevelStyle } from './notes-style-cascade';
 import {
 	INDENT_PX,
@@ -246,6 +247,8 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 		if (
 			previous &&
 			run !== undefined &&
+			// Two copies of an equation are two equations.
+			!segment.equationXml &&
 			!segment.isLineBreak &&
 			!previous.isLineBreak &&
 			current.last?.run === run &&
@@ -304,6 +307,13 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 					{},
 				);
 			}
+			return;
+		}
+		if (run !== undefined && node.dataset.equation !== undefined) {
+			// The maths shown is not text: the piece is the equation, with the format it has now.
+			const format = readFormat(node, { ...inherited, run });
+			const original = seed!.segments[run]!;
+			add(editedRun(original, seed!.shown[run]!, original.text, format), format);
 			return;
 		}
 		const isBlock = BLOCK.test(node.tagName.toLowerCase());
@@ -412,8 +422,9 @@ export function segmentsToEditorHtml(segments: TextSegment[], token?: string): s
 						return `<br${name}>${position === runs.length - 1 ? '<br>' : ''}`;
 					}
 					const css = runCss(segment.style);
-					const text = escapeHtml(segment.text);
-					const locked = segment.fieldType || segment.equationXml ? ' contenteditable="false"' : '';
+					const maths = notesEquationMarkup(segment);
+					const text = maths || escapeHtml(segment.text);
+					const locked = `${segment.fieldType || segment.equationXml ? ' contenteditable="false"' : ''}${maths && ' data-equation'}`;
 					const link = resolveHyperlinkHref(segment.style.hyperlink);
 					if (link) {
 						const href = escapeHtml(link);

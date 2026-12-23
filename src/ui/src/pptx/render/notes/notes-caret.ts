@@ -29,7 +29,14 @@ function pointAt(field: HTMLElement, offset: number): Point {
 			const walker = field.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT);
 			for (let text = walker.nextNode() as Text | null; text; text = walker.nextNode() as Text) {
 				if (rest <= text.length) {
-					return [text, rest];
+					// Nobody can type inside a locked piece, such as an equation: stand after it.
+					const locked = text.parentElement?.closest('[contenteditable="false"]');
+					return locked && locked !== field && locked.parentNode
+						? [
+								locked.parentNode,
+								Array.prototype.indexOf.call(locked.parentNode.childNodes, locked) + 1,
+							]
+						: [text, rest];
 				}
 				rest -= text.length;
 			}

@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadOnDemand } from '../../on-demand-loader';
 import { definePptxNotesPage } from '../../web-components/notes-page';
 import { updateSlideNotes } from '../editor-mutations';
+import { keepNotesCaret } from './notes-caret';
 import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
 import { parseSegmentsFromRichEditor, seedNotesEditor } from './notes-html';
 import { editPlainNotes } from './notes-utils';
@@ -265,6 +266,72 @@ describe('an equation in the notes', () => {
 		seedNotesEditor(editor, [{ text: 'If ', style: {} }, equation()]);
 		expect(editor.querySelector('[contenteditable="false"]')?.textContent).toBe('[Equation]');
 		expect(parseSegmentsFromRichEditor(editor)[1]).toMatchObject(equation());
+	});
+
+	const run = (text: string) => ({ 'm:r': { 'm:t': text } });
+	const fraction = (): TextSegment => ({
+		...equation(),
+		equationXml: { 'm:oMath': { 'm:f': { 'm:num': run('a'), 'm:den': run('b') } } },
+	});
+
+	it('shows its maths, and reads back as the same equation', () => {
+		const editor = document.createElement('div');
+		const segments = [{ text: 'If ', style: {} }, fraction(), { text: ' then', style: {} }];
+		seedNotesEditor(editor, segments);
+		const shown = editor.querySelector('[contenteditable="false"]')!;
+		expect(shown.querySelector('mfrac')).not.toBeNull();
+		expect(shown.textContent).toBe('ab');
+		expect(parseSegmentsFromRichEditor(editor)).toMatchObject(segments);
+		shown.after('!');
+		const typed = parseSegmentsFromRichEditor(editor);
+		expect(typed.map(({ text }) => text)).toEqual(['If ', '[Equation]', '!', ' then']);
+		expect(typed[1]!.equationXml).toEqual(fraction().equationXml);
+	});
+
+	it('stays an equation when it is made bold, copied or stands next to its copy', () => {
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, [fraction()]);
+		const shown = editor.querySelector<HTMLElement>('[data-equation]')!;
+		shown.after(shown.cloneNode(true));
+		const bold = document.createElement('b');
+		shown.replaceWith(bold);
+		bold.append(shown);
+		const read = parseSegmentsFromRichEditor(editor);
+		expect(read.map(({ equationXml, style }) => [Boolean(equationXml), style.bold])).toEqual([
+			[true, true],
+			[true, undefined],
+		]);
+	});
+
+	it('cannot bring markup of its own, or stop the notes from opening', () => {
+		const editor = document.createElement('div');
+		const hostile = fraction();
+		hostile.equationXml = { 'm:oMath': run('<img src=x onerror=alert(1)>') };
+		let deep: Record<string, unknown> = run('x');
+		for (let level = 0; level < 20_000; level++) {
+			deep = { 'm:f': { 'm:num': deep, 'm:den': {} } };
+		}
+		seedNotesEditor(editor, [hostile, { ...equation(), equationXml: { 'm:oMath': deep } }]);
+		expect(editor.querySelector('img, script, [onerror]')).toBeNull();
+		expect(editor.textContent).toContain('[Equation]');
+	});
+
+	it('keeps the caret next to it, not inside, when the notes are filled again', () => {
+		const editor = document.createElement('div');
+		editor.contentEditable = 'true';
+		editor.tabIndex = 0;
+		document.body.append(editor);
+		const segments = [{ text: 'If ', style: {} }, fraction()];
+		seedNotesEditor(editor, segments);
+		editor.focus();
+		const line = editor.firstElementChild!;
+		getSelection()!.collapse(line, line.childNodes.length);
+		keepNotesCaret(editor, () => seedNotesEditor(editor, segments));
+		const { anchorNode, anchorOffset } = getSelection()!;
+		expect(anchorNode).toBe(editor.firstElementChild);
+		expect(anchorOffset).toBe(2);
+		getSelection()!.removeAllRanges();
+		editor.remove();
 	});
 
 	it('does not swallow text typed next to it in the plain editor', () => {
