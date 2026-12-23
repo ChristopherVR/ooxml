@@ -14,7 +14,7 @@ import {
 	docxCollaborationStack,
 	prepareDocxCollaboration,
 } from './collaboration-loader';
-import { docToModel } from './model-adapter';
+import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import type { WordYjsOptions } from 'ooxml-core/docx/ui';
 import type { EditorCore } from './editor-core';
@@ -237,19 +237,26 @@ export class DocxRoom {
 /** Binds the open document to a synchronized session (the body of `startYjsCollaboration`). */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
-	const { doc } = core.view.state;
+	const stack = docxCollaborationStack();
+	const { fileLists } = core;
+	let { doc } = core.view.state;
 	// Also as the room will give it back: a model read from the editor can write a drawing otherwise.
 	const model = docToModel(doc, core.model);
-	const own = [core.loaded?.model, core.model, model];
+	const comments = options.initialComments ?? core.model.comments ?? [];
+	// The lists made here so far get ids of the room, before anybody else sees them.
+	const seed = stack.withRoomNumbers({ ...model, comments: [...comments] }, fileLists);
+	const renumbered = seed.numberingCatalog !== model.numberingCatalog;
+	if (renumbered) doc = modelToDoc(seed);
+	const own = [core.loaded?.model, core.model, model, ...(renumbered ? [seed] : [])];
 	const joining = {
 		...options,
 		initialMedia: new Map([...(options.initialMedia ?? []), ...core.inserts.pendingMedia]),
-		initialComments: options.initialComments ?? core.model.comments ?? [],
+		initialComments: seed.comments ?? [],
 	};
-	core.collab.startYjs(session, doc, own, joining, core.fileLists);
-	if (!core.collab.yjs!.created)
-		core.model = docxCollaborationStack().withFileLists(model, core.fileLists);
-	if (options.initialComments) core.collab.addOwnMarkup({ comments: [...options.initialComments] });
+	core.collab.startYjs(session, doc, own, joining, fileLists);
+	if (!core.collab.yjs!.created) core.model = stack.withFileLists(model, fileLists);
+	else if (renumbered) core.model = seed;
+	if (options.initialComments) core.collab.addOwnMarkup({ comments: seed.comments ?? [] });
 	core.loadGeneration++;
 	core.fileGeneration++;
 	core.detachedState = undefined;

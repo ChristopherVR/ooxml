@@ -7,7 +7,7 @@ import type {
 	NumDefinition,
 } from './numbering-model';
 import type { ParagraphStyleCatalog } from './model-paragraph';
-import { idInRange, randomIdSource } from '../opc/reproducible';
+import { randomIdSource } from '../opc/reproducible';
 import { expectDefined } from './expect-defined';
 import { signedTwips, twips } from './units';
 import { Checker, DocxModelValidationError, type ValidationIssue } from './validate-issues';
@@ -45,27 +45,24 @@ const BULLET_GLYPHS = ['•', '◦', '▪'];
 const DECIMAL_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'] as const;
 
 export function nextId(ids: string[], floor: number): string {
-	const max = ids.reduce((max, id) => {
-		const value = Number(id);
-		return Number.isSafeInteger(value) ? Math.max(max, value) : max;
-	}, floor - 1);
-	return String(max + 1);
+	let next = floor;
+	for (const id of ids)
+		if (Number(id) >= next && Number.isSafeInteger(Number(id))) next = Number(id) + 1;
+	return String(next);
 }
 
-const MAX_RANDOM_NUM_ID = 32_767;
 /** The least id of a list made in a shared document: above every number that a file has. */
 export const MIN_ROOM_LIST_ID = 2 ** 31;
 
-/** The id of a new list: the next free one, or a free one at random in a shared document. */
+/**
+ * The id of a new list: the next free one, or in a shared document one of 2^52 drawn at random, so
+ * that no two people draw the same. A saved file has another number (`withSavedNumbers`).
+ */
 export function newNumId(nums: Readonly<Record<string, unknown>>, shared: boolean): string {
-	if (shared) {
-		const drawn = idInRange(randomIdSource, 1, MAX_RANDOM_NUM_ID);
-		for (let tries = 0; tries < MAX_RANDOM_NUM_ID; tries++) {
-			const id = String(((drawn - 1 + tries) % MAX_RANDOM_NUM_ID) + 1);
-			if (!Object.hasOwn(nums, id)) return id;
-		}
-	}
-	return nextId(Object.keys(nums), 1);
+	if (!shared) return nextId(Object.keys(nums), 1);
+	const { next } = randomIdSource;
+	const id = String(MIN_ROOM_LIST_ID + (next() % 2 ** 20) * 2 ** 32 + next());
+	return Object.hasOwn(nums, id) ? newNumId(nums, shared) : id;
 }
 
 function buildLevels(kind: ListKind): Record<number, NumberingLevelDefinition> {

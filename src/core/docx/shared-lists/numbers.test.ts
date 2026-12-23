@@ -3,7 +3,7 @@ import { createDocument, ensureListDefinition } from '../index';
 import type { DocumentModel, Paragraph } from '../model';
 import type { NumberingCatalog } from '../numbering-model';
 import { WORD_NS } from '../xml';
-import { isRoomListId, withKnownLists, withSavedNumbers } from './numbers';
+import { isRoomListId, withKnownLists, withRoomNumbers, withSavedNumbers } from './numbers';
 
 const LEVELS = { 0: { level: 0, start: 1, numFmt: 'decimal' as const, lvlText: '%1.' } };
 const EARLY = '4000000000000001';
@@ -127,6 +127,29 @@ describe('the numbers of a saved model', () => {
 		expect(second.numberingCatalog).toBe(first.numberingCatalog);
 		expect(withSavedNumbers(model, file).blocks).toBe(first.blocks);
 	});
+});
+
+it('gives the lists made before a document is shared ids of the room, but not those of the file', () => {
+	const { catalog, numId } = ensureListDefinition(fileWith(EARLY).numberingCatalog, 'bullet');
+	expect(numId).toBeGreaterThan(3);
+	const own = { ...catalog, nums: { ...catalog.nums, 4: { ...catalog.nums[numId]!, id: '4' } } };
+	const model = document(
+		own,
+		item(4, { formatRevision: { previousParagraphPropertiesXml: kept(4) } as never }),
+		item(3),
+		item(EARLY),
+	);
+	const shared = withRoomNumbers(model, fileWith(EARLY));
+	const [list, ...others] = shared.blocks.map(listOf);
+	expect(list).toBeGreaterThanOrEqual(2 ** 31);
+	expect(others).toEqual([3, Number(EARLY)]);
+	expect((shared.blocks[0] as Paragraph).formatRevision!.previousParagraphPropertiesXml).toBe(
+		kept(list!),
+	);
+	const { nums } = shared.numberingCatalog!;
+	expect(nums).not.toHaveProperty('4');
+	expect(nums[String(list)]).toEqual({ ...own.nums[4], id: String(list) });
+	expect(withRoomNumbers(shared, fileWith(EARLY))).toBe(shared);
 });
 
 describe('a model that comes back from the host', () => {

@@ -9,12 +9,11 @@ import {
 	sharedNumbering,
 	withFileLists,
 	withListDefinitions,
-	isSharedListId,
 } from './definition';
 
 /** `model` with the one list that `text` gives, as a room installs it. */
 function withSharedList(model: DocumentModel, numId: string, text: unknown): DocumentModel {
-	const definition = isSharedListId(numId) ? readSharedList(text) : undefined;
+	const definition = readSharedList(text);
 	if (!definition) return model;
 	const lists = [[numId, definition.levels] as const];
 	return { ...model, numberingCatalog: withListDefinitions(model.numberingCatalog, lists) };
@@ -106,18 +105,10 @@ describe('a definition from another editor', () => {
 		const model = createDocument();
 		expect(withSharedList(model, '3', text)).toBe(model);
 	});
-
-	it.each(['0', '-1', '01', '1.5', '__proto__', '2147483648'])(
-		'is left out under the number %s',
-		(id) => {
-			const model = createDocument();
-			expect(withSharedList(model, id, textOf(level()))).toBe(model);
-		},
-	);
 });
 
 describe('new lists of a shared document', () => {
-	it('do not take the next free number', () => {
+	it('get ids that nobody else draws and no file has', () => {
 		let catalog = sharedNumbering(undefined);
 		const ids = Array.from({ length: 20 }, () => {
 			const created = ensureListDefinition(catalog, 'bullet');
@@ -125,8 +116,9 @@ describe('new lists of a shared document', () => {
 			return created.numId;
 		});
 		expect(new Set(ids).size).toBe(20);
-		expect(ids.every((id) => id >= 1 && id <= 32_767)).toBe(true);
-		expect(ids).not.toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
+		expect(ids.every((id) => id >= 2 ** 31 && Number.isSafeInteger(id))).toBe(true);
+		// Of 20 ids drawn from 2^52, one below 2^40 is a chance of 1 in 200.
+		expect(Math.max(...ids)).toBeGreaterThan(2 ** 40);
 	});
 });
 

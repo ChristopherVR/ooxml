@@ -27,6 +27,7 @@ export function withInstalledLists(
 	const numIds = new Map<number, number | undefined>();
 	const nums = { ...catalog?.nums };
 	const abstractNums = { ...catalog?.abstractNums };
+	const shared = catalog?.shared === true;
 	let changed = false;
 	for (const id of Object.keys(added.nums ?? {}).slice(0, MAX_INSTALLED)) {
 		const definition = readDefinition(added, id);
@@ -36,11 +37,13 @@ export function withInstalledLists(
 		}
 		const holds = (numId: string) =>
 			sameLevels(abstractNums[nums[numId]!.abstractNumId]?.levels, definition.levels);
-		const taken = Object.hasOwn(nums, id);
-		if (taken && holds(id)) continue;
+		const known = Object.hasOwn(nums, id);
+		if (known && holds(id)) continue;
+		// In a shared document somebody else can bring another list with the same number.
+		const taken = known || shared;
 		let numId = taken ? Object.keys(nums).find(holds) : undefined;
 		if (numId === undefined) {
-			numId = taken ? newNumId(nums, catalog?.shared === true) : id;
+			numId = taken ? newNumId(nums, shared) : id;
 			const abstractNumId = Object.hasOwn(abstractNums, definition.id)
 				? nextId(Object.keys(abstractNums), 0)
 				: definition.id;

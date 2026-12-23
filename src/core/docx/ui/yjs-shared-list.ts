@@ -6,7 +6,7 @@
 // Only an entry that was edited, added or removed has a record: giving one to the others too would
 // let the copy made by one person's first edit win over the other person's edit of that entry.
 import * as Y from 'yjs';
-import { codecOf, entryKeys, isEntry, listNameOf, type Entry, type Lists } from './list-step';
+import { codecOf, entryKeys, isEntry, listNameOf, type Lists } from './list-step';
 import { isNote, parseJson as parse } from './note-data';
 
 /** Those whose entries are shared one by one; comment threads have maps of their own. */
@@ -156,26 +156,6 @@ export class SharedList {
 		// Where the body was asked, the answer changes with it.
 		this.cached = body ? undefined : { raw, value };
 		return value;
-	}
-
-	/** Puts what `change` makes of the JSON of each entry in its place; `id` is what wrote it. */
-	rewrite(change: (text: string, id: Y.ID) => string): void {
-		const value = this.value();
-		const { read, write } = codecOf(this.attribute);
-		const lists = read(value) ?? {};
-		for (const [name, entries] of Object.entries(lists))
-			lists[name] = entries.map((entry) => {
-				const record = this.records._map.get(`${name}:${entry.id}`);
-				const item = record?.deleted === false ? record : this.attributes._map.get(this.attribute);
-				const text = JSON.stringify(entry);
-				const next = item ? change(text, item.id) : text;
-				return next === text ? entry : (JSON.parse(next) as Entry);
-			});
-		const next = typeof value === 'string' ? write(lists) : value;
-		const [before, after] = [this.textsOf(value).entries, this.textsOf(next).entries];
-		if ([...after].every(([key, text]) => before.get(key) === text)) return;
-		this.prepare(value, next);
-		this.store(value, next);
 	}
 
 	/** Stores an edit: the entries that differ between `previous` and `next`. */

@@ -94,7 +94,7 @@ export class CollaborationSession {
 		// Before the first content of a co-author is in the document.
 		this.noteOwn(own);
 		this.yjs = new stack.WordYjsCollaboration(session, doc, options);
-		this.lists = new stack.WordYjsLists(this.yjs, file);
+		this.lists = new stack.WordYjsLists(session, file);
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,
 			color: session.identity.userColor,

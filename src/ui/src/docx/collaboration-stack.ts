@@ -16,6 +16,7 @@ import {
 import {
 	withFileLists,
 	withKnownLists,
+	withRoomNumbers,
 	withSavedNumbers,
 	WordYjsLists,
 } from 'ooxml-core/docx/shared-lists';
@@ -44,6 +45,7 @@ export const docxCollaborationStack = {
 	withFileLists,
 	withKnownLists,
 	withOwnMarkup,
+	withRoomNumbers,
 	withSavedNumbers,
 	yjsPresence,
 };

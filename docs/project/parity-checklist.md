@@ -925,13 +925,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drop, not confirmed in a browser or compared with Word.
 
 - [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons, typing or a
-      building block is sent with its definition, checked and bounded on arrival; the room's lists
-      win on joining, two lists that got one number both stay, all headings follow one list, and the
-      maker of a list that cannot be shared is told (`docx/shared-lists/*.test.ts`,
+      building block is sent with its definition, checked and bounded on arrival, under an id that
+      nobody else draws; a saved file has small numbers, the same for everybody; the room's lists win
+      on joining, each heading follows the list chosen for it last, and the maker of a list that
+      cannot be shared is told (`docx/shared-lists/*.test.ts`,
       `src/ui/src/docx/shared-list-definitions.test.ts`, built 2026-12-23, tests not run). Open: in an
       authority-step session definitions are not shared, a picture bullet arrives as its character,
-      a list whose number was taken shows the marks of the other one until somebody who can write
-      sees both, and Define New Multilevel List stays off while collaborating.
+      joining a room replaces what was typed before without a notice, and Define New Multilevel List
+      stays off while collaborating.
 
 - [ ] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
       which Word does not write) covers the text up to its other end, stays where it was on save,

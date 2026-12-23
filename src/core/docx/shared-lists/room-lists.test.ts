@@ -1,11 +1,14 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 import {
 	createCollabSession,
 	createMemoryHub,
 	transportProvider,
 	type CollabSession,
 } from '../../collab/index';
-import { createDocument, ensureListDefinition } from '../index';
+import { createDocument, ensureListDefinition, resolveNumberingLevel } from '../index';
+import type { DocumentModel } from '../model';
+import { sharedNumbering } from './definition';
 import { MAX_ROOM_LISTS, WordYjsLists } from './room-lists';
 
 const sessions: CollabSession[] = [];
@@ -25,36 +28,38 @@ function pair(viewer = false) {
 			teardown: false,
 		});
 		sessions.push(session);
-		const fragment = session.doc.getXmlFragment('docx:body');
-		return new WordYjsLists({ session, fragment, stories: [] }, source);
+		return new WordYjsLists(session, source);
 	}) as [WordYjsLists, WordYjsLists];
 }
+/** A file with one list, and a model of it in a room where somebody made another. */
 const listed = () => {
 	const first = ensureListDefinition(undefined, 'bullet');
-	const second = ensureListDefinition(first.catalog, 'multilevel');
+	const second = ensureListDefinition(sharedNumbering(first.catalog), 'multilevel');
 	return {
 		source: first.catalog,
+		id: String(second.numId),
 		model: { ...createDocument(), numberingCatalog: second.catalog },
 	};
 };
+const numsOf = (model: DocumentModel) => Object.keys(model.numberingCatalog?.nums ?? {});
 
 it('gives the lists the file does not have, once', () => {
 	const [a, b] = pair();
 	const seen = vi.fn();
 	const stop = b.observe(seen);
-	const { model } = listed();
+	const { model, id } = listed();
 	a.publish(model);
 	a.publish(model);
 	expect(seen).toHaveBeenCalledOnce();
 	const installed = b.install(createDocument());
-	expect(Object.keys(installed.numberingCatalog!.nums)).toEqual(['2']);
+	expect(numsOf(installed)).toEqual([id]);
 	expect(b.install(installed)).toBe(installed);
 	stop();
 });
 
 it('says when a list finds no room, and gives the others what it can', () => {
 	const [a, b] = pair();
-	const { model } = listed();
+	const { model, id } = listed();
 	expect(a.publish(model)).toBe(true);
 	const map = sessions[0]!.doc.getMap('docx:lists');
 	sessions[0]!.doc.transact(() => {
@@ -64,7 +69,7 @@ it('says when a list finds no room, and gives the others what it can', () => {
 	const more = { ...model, numberingCatalog: third.catalog };
 	expect(a.publish(more)).toBe(false);
 	expect(map.size).toBe(MAX_ROOM_LISTS);
-	expect(Object.keys(b.install(createDocument()).numberingCatalog!.nums)).toEqual(['2']);
+	expect(numsOf(b.install(createDocument()))).toEqual([id]);
 });
 
 it('says when a list is too large, and looks at it once', () => {
@@ -83,18 +88,12 @@ it('says when a list is too large, and looks at it once', () => {
 	}
 });
 
-it('refuses what is no list once, however often the lists are installed', () => {
-	const [, b] = pair();
-	const map = sessions[1]!.doc.getMap('docx:lists');
-	map.set('3.1', '{"levels":[]}');
-	const parse = vi.spyOn(JSON, 'parse');
-	try {
-		const model = createDocument();
-		for (let round = 0; round < 5; round++) expect(b.install(model)).toBe(model);
-		expect(parse).toHaveBeenCalledOnce();
-	} finally {
-		parse.mockRestore();
-	}
+it('gives no list whose number a file could have', () => {
+	const [a, b] = pair();
+	const own = ensureListDefinition(listed().source, 'multilevel');
+	expect(a.publish({ ...createDocument(), numberingCatalog: own.catalog })).toBe(false);
+	const model = createDocument();
+	expect(b.install(model)).toBe(model);
 });
 
 it('takes nothing from a viewer', () => {
@@ -102,4 +101,79 @@ it('takes nothing from a viewer', () => {
 	a.publish(listed().model);
 	const model = createDocument();
 	expect(b.install(model)).toBe(model);
+});
+
+describe('an entry that is known', () => {
+	/** Somebody in the room, and the entry of a list made there. */
+	function room() {
+		const [ada, bob] = [new Y.Doc(), new Y.Doc()];
+		ada.on('update', (update: Uint8Array) => Y.applyUpdate(bob, update));
+		bob.on('update', (update: Uint8Array) => Y.applyUpdate(ada, update));
+		const join = (doc: Y.Doc) => {
+			const session = { doc, canWrite: () => true } as unknown as CollabSession;
+			return new WordYjsLists(session);
+		};
+		const { model, id } = listed();
+		const lists = join(ada);
+		const { catalog, numId } = ensureListDefinition(sharedNumbering(undefined), 'decimal');
+		lists.publish({ ...model, numberingCatalog: catalog });
+		const entries = bob.getMap<unknown>('docx:lists');
+		const [key] = [...entries.keys()] as [string];
+		return { ada, bob, join, lists, entries, key, id: String(numId), other: id };
+	}
+	const markOf = (lists: WordYjsLists, id: string) => {
+		const { numberingCatalog } = lists.install(createDocument());
+		return numberingCatalog && resolveNumberingLevel(numberingCatalog, id, 0)?.lvlText;
+	};
+
+	it.each([
+		['changed', '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1!"}]}'],
+		['no text', { levels: [] }],
+		['a value JSON does not know', 5n],
+	])('stays as it was when it becomes %s, and is not taken by who joins', (_name, value) => {
+		const { bob, join, lists, entries, key, id } = room();
+		const told = vi.fn();
+		lists.observe(told);
+		entries.set(key, value);
+		expect(markOf(lists, id)).toBe('%1.');
+		expect(told).not.toHaveBeenCalled();
+		// Its text does not belong to its key any more, so a changed list is never shown for it.
+		expect(markOf(join(bob), id)).toBeUndefined();
+	});
+
+	it('stays when it is deleted, and whoever joins then has none', () => {
+		const { bob, join, lists, entries, key, id } = room();
+		entries.delete(key);
+		expect(markOf(lists, id)).toBe('%1.');
+		expect(markOf(join(bob), id)).toBeUndefined();
+	});
+
+	it('is one of two definitions of an id by the same rule for all, in any order', () => {
+		const { bob, join, lists, entries, id } = room();
+		// What an editor that draws the same id would give.
+		const second = ensureListDefinition(undefined, 'bullet').catalog;
+		second.nums = { [id]: { id, abstractNumId: Object.keys(second.abstractNums)[0]! } };
+		const apart = new Y.Doc();
+		join(apart).publish({ ...createDocument(), numberingCatalog: second });
+		const early = join(bob);
+		Y.applyUpdate(bob, Y.encodeStateAsUpdate(apart));
+		expect(entries.size).toBe(2);
+		const marks = [lists, early, join(bob)].map((each) => markOf(each, id));
+		expect(marks[0]).toMatch(/^(?:%1\.|•)$/);
+		expect(new Set(marks).size).toBe(1);
+	});
+});
+
+it('refuses what is no list once, however often the lists are installed', () => {
+	const [, b] = pair();
+	const map = sessions[1]!.doc.getMap('docx:lists');
+	map.set(`${listed().id}.${'0'.repeat(32)}`, '{"levels":[]}');
+	const parse = vi.spyOn(JSON, 'parse');
+	try {
+		const model = createDocument();
+		for (let round = 0; round < 5; round++) expect(b.install(model)).toBe(model);
+		expect(parse).not.toHaveBeenCalled();
+	} finally {
+		parse.mockRestore();
+	}
 });

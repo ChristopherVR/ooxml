@@ -14,7 +14,7 @@ import {
 	type StyleCatalogs,
 	type WordPasteMode,
 } from 'ooxml-core/docx';
-import { Slice, type Node } from 'prosemirror-model';
+import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isSharedDocument, NotePartsStep } from 'ooxml-core/docx/ui';
@@ -69,6 +69,31 @@ function insertedParts(staged: StagedParts, doc: Node, from: number, to: number)
 	});
 	const notes = staged.notes?.insertedParts(references, used);
 	return { notes, catalogs: staged.styles.insertedCatalogs(used) };
+}
+
+/** The ids of lists made in shared documents begin here (`newNumId`). */
+const MIN_ROOM_LIST_ID = 2 ** 31;
+
+/**
+ * `slice` without the lists of another shared document: their ids name nothing here, and would be
+ * written to a file as they are.
+ */
+export function withoutRoomLists(slice: Slice, { numberingCatalog }: DocumentModel): Slice {
+	const nums = numberingCatalog?.nums ?? {};
+	const isForeign = ({ attrs: { numId } }: Node) =>
+		numId >= MIN_ROOM_LIST_ID && !Object.hasOwn(nums, String(numId));
+	let found = false;
+	slice.content.descendants((node) => void (found ||= isForeign(node)));
+	if (!found) return slice;
+	const own = (fragment: Fragment): Fragment => {
+		const nodes: Node[] = [];
+		fragment.forEach((node) => {
+			const attrs = isForeign(node) ? { ...node.attrs, numId: null, ilvl: null } : node.attrs;
+			nodes.push(node.isText ? node : node.type.create(attrs, own(node.content), node.marks));
+		});
+		return Fragment.from(nodes);
+	};
+	return new Slice(own(slice.content), slice.openStart, slice.openEnd);
 }
 
 /**
@@ -145,7 +170,8 @@ export function wordPastePlugin(
 				fromWord = normalized !== null;
 				return normalized ?? html;
 			},
-			transformPasted: (slice, view) => {
+			transformPasted: (pasted, view) => {
+				const slice = withoutRoomLists(pasted, model());
 				const word = fromWord;
 				fromWord = false;
 				// Into an empty paragraph, Word's first pasted paragraph keeps its own list and

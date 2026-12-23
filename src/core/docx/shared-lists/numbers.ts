@@ -4,7 +4,7 @@
 // numbers, so a model that is saved or handed out gets them here, in the order of the ids: the same
 // for everybody, whoever's list came first.
 import type { DocumentModel } from '../model';
-import { MIN_ROOM_LIST_ID } from '../numbering-editing';
+import { MIN_ROOM_LIST_ID, newNumId } from '../numbering-editing';
 import type { NumberingCatalog, NumDefinition } from '../numbering-model';
 import type { ListSource } from './definition';
 
@@ -69,6 +69,12 @@ function withNumbers(
 	}
 	return Object.keys(changes).length ? { ...model, ...changes } : model;
 }
+
+/** The numbers of `ids` instead of those it has them for. */
+const replacing = (ids: ReadonlyMap<number, number>): Numbers => ({
+	numberOf: (numId) => ids.get(numId) ?? numId,
+	done: new WeakMap(),
+});
 
 /** Numbers that are not `used`, beginning after them; `first` when there are none. */
 function freeNumbers(used: readonly string[], first: number): () => string {
@@ -162,6 +168,24 @@ export function withSavedNumbers(model: DocumentModel, file?: ListSource): Docum
 }
 
 /**
+ * `model` with ids of a room for its lists that are not in `file`, as whoever starts a room gives it
+ * to the others: somebody else could have another list under the same small number.
+ */
+export function withRoomNumbers(model: DocumentModel, file?: ListSource): DocumentModel {
+	const { numberingCatalog: catalog } = model;
+	if (!catalog) return model;
+	const ids = new Map<number, number>();
+	const nums: Record<string, NumDefinition> = {};
+	for (const [id, num] of Object.entries(catalog.nums)) {
+		const own = !isRoomListId(id) && !Object.hasOwn(file?.numberingCatalog?.nums ?? {}, id);
+		const next = own ? newNumId(catalog.nums, true) : id;
+		nums[next] = own ? { ...num, id: next } : num;
+		if (own) ids.set(Number(id), Number(next));
+	}
+	return ids.size ? withNumbers(model, replacing(ids), { ...catalog, nums }) : model;
+}
+
+/**
  * `model`, which `withSavedNumbers` handed out and a host may have changed, with the ids that its
  * lists have in `known`, the catalog of the document it goes back into.
  */
@@ -184,10 +208,9 @@ export function withKnownLists(
 		nums[back ? roomId : id] = back ? { ...own, id: roomId } : num;
 	}
 	if (!ids.size && !known.shared) return model;
-	const numberOf = (numId: number) => ids.get(numId) ?? numId;
-	return withNumbers(
-		model,
-		{ numberOf, done: new WeakMap() },
-		{ ...catalog, nums, ...(known.shared && { shared: true as const }) },
-	);
+	return withNumbers(model, replacing(ids), {
+		...catalog,
+		nums,
+		...(known.shared && { shared: true as const }),
+	});
 }

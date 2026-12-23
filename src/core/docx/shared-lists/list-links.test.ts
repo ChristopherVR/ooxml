@@ -1,5 +1,4 @@
-// Everybody in a room has the same list for the headings and for each list style, whatever came
-// first.
+// Everybody in a room has the same list for each heading and each list style, whatever came first.
 import { expect, it } from 'vitest';
 import * as Y from 'yjs';
 import type { CollabSession } from '../../collab/index';
@@ -14,7 +13,7 @@ import {
 } from '../index';
 import type { ParagraphStyleDefinition } from '../model-paragraph';
 import type { NumberingLevelDefinition } from '../numbering-model';
-import type { ListSource } from './definition';
+import { sharedNumbering, type ListSource } from './definition';
 import { WordYjsLists } from './room-lists';
 
 const HEADINGS = Array.from({ length: 9 }, (_, index) => ({
@@ -43,21 +42,23 @@ class Person {
 		this.doc.clientID = clientID;
 		if (from) Y.applyUpdate(this.doc, Y.encodeStateAsUpdate(from.doc));
 		const session = { doc: this.doc, canWrite: () => true } as unknown as CollabSession;
-		const fragment = this.doc.getXmlFragment('docx:body');
 		const source: ListSource | undefined = file && {
 			numberingCatalog: file.numberingCatalog,
 			paragraphStyles: file.paragraphStyles,
 		};
-		this.lists = new WordYjsLists({ session, fragment, stories: [] }, source);
+		this.lists = new WordYjsLists(session, source);
 		this.model = this.lists.install(file ?? documentWith());
 		this.lists.observe(() => (this.model = this.lists.install(this.model)));
 	}
 
-	/** Makes a list whose levels number the styles they name. */
-	choose(levels: readonly NumberingLevelDefinition[]): void {
-		const { catalog, numId } = createListDefinition(this.model.numberingCatalog, levels);
-		const styles = linkStylesToList(this.model.paragraphStyles, levels, numId)!;
-		this.model = { ...this.model, numberingCatalog: catalog, paragraphStyles: styles };
+	/** Makes lists whose levels number the styles they name. */
+	choose(...lists: (readonly NumberingLevelDefinition[])[]): void {
+		for (const levels of lists) {
+			const known = sharedNumbering(this.model.numberingCatalog);
+			const { catalog, numId } = createListDefinition(known, levels);
+			const styles = linkStylesToList(this.model.paragraphStyles, levels, numId)!;
+			this.model = { ...this.model, numberingCatalog: catalog, paragraphStyles: styles };
+		}
 		this.lists.publish(this.model);
 	}
 
@@ -111,7 +112,34 @@ it('has the headings follow the list that was chosen last', async () => {
 		expect(each.marks(...ALL)).toEqual(marksOf(TWO));
 });
 
-it('takes a heading that the new list does not name back to what the file has', async () => {
+it('leaves the headings that the new list does not name with the list they have', async () => {
+	const [first] = headingListLevels(TWO);
+	const [ada, bob] = [new Person(10), new Person(20)];
+	ada.headings(ONE);
+	await meet(ada, bob);
+	bob.choose([first!]);
+	const marks = [marksOf(TWO)[0], ...marksOf(ONE).slice(1)];
+	expect(bob.marks(...ALL)).toEqual(marks);
+	await meet(ada, bob);
+	for (const each of [ada, bob, new Person(30, ada)]) expect(each.marks(...ALL)).toEqual(marks);
+});
+
+it('keeps two headings with two lists as they are when their document is shared', async () => {
+	const [one] = headingListLevels(ONE);
+	const [two] = headingListLevels(TWO);
+	const ada = new Person(10);
+	ada.choose([one!], [{ ...two!, paragraphStyleId: 'Heading2' }]);
+	const bob = new Person(20, ada);
+	await meet(ada, bob);
+	for (const each of [ada, bob])
+		expect(each.marks('Heading1', 'Heading2', 'Heading3')).toEqual([
+			marksOf(ONE)[0],
+			marksOf(TWO)[0],
+			undefined,
+		]);
+});
+
+it('takes a heading that no list of the room numbers any more back to what the file has', async () => {
 	const [first] = headingListLevels(TWO);
 	const file = documentWith();
 	const own = createListDefinition(undefined, [{ ...first!, lvlText: 'File %1' }]);
@@ -123,11 +151,12 @@ it('takes a heading that the new list does not name back to what the file has', 
 	const [ada, bob] = [new Person(10, undefined, file), new Person(20, undefined, file)];
 	ada.headings(ONE);
 	await meet(ada, bob);
-	bob.choose([first!]);
+	const links = bob.doc.getMap('docx:list-links');
+	for (const style of ['Heading2', 'Heading3']) links.delete(style);
 	await meet(ada, bob);
 	for (const each of [ada, bob])
 		expect(each.marks('Heading1', 'Heading2', 'Heading3')).toEqual([
-			marksOf(TWO)[0],
+			marksOf(ONE)[0],
 			`${first!.numFmt} File %1`,
 			undefined,
 		]);
@@ -149,26 +178,15 @@ it('keeps the list of a list style that is applied by somebody else too', async 
 	expect(ada.marks('Heading1', 'ListNumber')).toEqual([marksOf(TWO)[0], `${level.numFmt} A`]);
 });
 
-it('follows the list to its new number', async () => {
-	const [ada, bob] = [new Person(20), new Person(10)];
-	// Both lists are number 1: these catalogs do not say that they are shared.
-	ada.headings(ONE);
-	bob.choose([{ level: 0, start: 1, numFmt: 'bullet', lvlText: 'B' }]);
-	await meet(ada, bob);
-	for (const each of [ada, bob]) {
-		expect(each.marks(...ALL)).toEqual(marksOf(ONE));
-		expect(each.model.paragraphStyles!.styles.Heading1!.numbering!.numId).not.toBe(1);
-	}
-});
-
 it('takes nothing else for the name of a list', () => {
 	const ada = new Person(10);
 	const links = ada.doc.getMap('docx:list-links');
 	const before = ada.model;
 	ada.doc.transact(() => {
-		links.set('headings', { numId: 1 });
-		links.set('style:ListNumber', '5.1');
-		for (let index = 0; index < 2_000; index++) links.set(`style:${index}`, '__proto__');
+		links.set('Heading1', { numId: 1 });
+		links.set('Heading2', 5n);
+		links.set('ListNumber', '4503599627370496');
+		for (let index = 0; index < 2_000; index++) links.set(`Style${index}`, '__proto__');
 	});
 	expect(ada.model).toBe(before);
 });

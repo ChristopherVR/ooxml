@@ -66,8 +66,7 @@ export interface WordYjsViewOptions {
 export class WordYjsCollaboration {
 	readonly fragment: Y.XmlFragment;
 	readonly media: WordYjsMedia;
-	/** The notes, headers, footers and page setup. */
-	readonly stories: readonly SharedList[];
+	private readonly lists: readonly SharedList[];
 	/** Whether the room got its text from here: it was empty before. */
 	readonly created: boolean;
 	readonly comments: WordYjsComments;
@@ -109,7 +108,7 @@ export class WordYjsCollaboration {
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
 		this.attributes = session.doc.getMap('docx:attributes');
-		this.stories = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
+		this.lists = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
 		const identity = session.doc.getMap<string>('docx:identity');
 		this.created = !identity.has('documentId');
 		this.sourceAttributes = initial.attrs;
@@ -164,7 +163,7 @@ export class WordYjsCollaboration {
 			[
 				this.fragment,
 				this.attributes,
-				...this.stories.map(({ records }) => records),
+				...this.lists.map(({ records }) => records),
 				this.comments.records,
 				this.comments.resolved,
 				this.comments.deleted,
@@ -198,7 +197,7 @@ export class WordYjsCollaboration {
 		if (wordInlinePropertyCodec(schema) !== this.roomFormat)
 			throw new Error('Unsupported Word collaboration schema for this room format.');
 		const { doc, mapping } = initProseMirrorDoc(this.fragment, schema);
-		const lists = this.stories.map((list) => [list.attribute, list.value()] as const);
+		const lists = this.lists.map((list) => [list.attribute, list.value()] as const);
 		const attributes: Node['attrs'] = {
 			...this.sourceAttributes,
 			...this.attributes.toJSON(),
@@ -215,7 +214,7 @@ export class WordYjsCollaboration {
 				wordYjsDocumentAttributes(
 					this.attributes,
 					() => this.session.canWrite(),
-					this.stories,
+					this.lists,
 					(action) => this.commitWithText(action),
 				),
 				...(this.sharedInlineComments ? [this.comments.inlineAnchors.plugin()] : []),

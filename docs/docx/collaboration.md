@@ -146,21 +146,36 @@ Undoing an added row removes the text others typed in it.
 ### Lists
 
 In a Yjs room a list made by a paste, the list buttons, typing `1. ` or a building block is
-shared with its definition: everybody sees its numbers or bullets and can save it. The
-number that names a new list in the file is drawn at random, so two people who start
-lists at the same time get two lists. When two people who are apart draw the same number,
-one list gets another number once they are connected again, with its paragraphs in the
-text, notes, headers, footers and text boxes: the same number in every editor. Until
-somebody who can write is there, all of them show the marks of the other list.
+shared with its definition: everybody sees its numbers or bullets and can save it. Each such
+list has an id drawn at random from 2^52 numbers, so two people who start lists at the same
+time get two lists. The list keeps that id for as long as the document is open: in the text,
+notes, headers, footers and text boxes, in tracked formatting, through undo, and in what is
+copied and pasted within the room.
 
-Whoever joins a room takes its lists. A list made before joining that is not in the
-opened file is left out, as is the text it was made for. The person who makes a list that
+A file has small numbers instead. Saving, PDF export, `documentModel` and `document-change`
+give these lists the next numbers after those of the opened file, in the order of their ids, so
+everybody's file has the same ones. A number can be another one in the next file when somebody
+adds a list in between. A list in such a model also says its id, as `roomId` in
+`numberingCatalog.nums`. Leave it there when you change the model and give it back with
+`applyDocumentModel` after the session: the list then goes on as the one it was.
+
+Everybody in a room opens the same file, or is given the same `documentModel`. The lists it has
+then are not sent, and keep their numbers. A list the creator of the room made since goes to
+the others. Whoever joins a room takes its lists: a list made before joining that is not in the
+opened document is left out, as is the text it was made for. The person who makes a list that
 cannot be shared, because the room has its most lists or the list is too large, is told so.
 
-All headings of a room follow one list. When somebody chooses a heading list, the headings
-follow it for everybody, and a heading it does not name goes back to the list it has in the
-file. When two people choose one at the same time, one of the two lists wins, the same for
-all and for who joins later. A list style, such as List Number, keeps the first list it got.
+A definition does not change once it is in the room. An entry of the shared data that is
+changed, damaged or deleted, which no editor does, changes nothing for those who have the list.
+Whoever joins later takes only an entry that is as it was made: without one, the paragraphs
+show no numbers or bullets there, and are saved as paragraphs that are in no list. An editor
+that is broken or means harm can give a second definition for an id. All editors then use the
+same one of the two, also those that join later, and no paragraph is changed.
+
+Every heading follows the list that was chosen for it last, for everybody. Headings that a new
+list does not number keep the one they have, so two headings can have two lists. When two people
+choose lists for the same headings at one time, one of the two lists wins for all of them. A
+list style, such as List Number, keeps the first list it got.
 
 A picture bullet reaches the others as the character beside it. Undoing the list leaves its
 definition in the room. A definition from a co-author's editor is checked (known fields,

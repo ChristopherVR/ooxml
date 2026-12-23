@@ -1,80 +1,77 @@
-// The lists defined in a room (`definition.ts`), by number and maker (`list-index.ts`). A definition
-// never changes once it is there, and undo leaves it: another person's paragraphs can be in that
-// list by then. Where two people apart gave two lists one number, whoever learns of both and can
-// write gives the paragraphs of the one that loses it its new number. All of them come to the same
-// numbers, so it does not matter that several do so at once.
+// The lists defined in a room (`definition.ts`). Each has an id that nobody else draws
+// (`newNumId`), which its paragraphs name wherever they are; only a saved model has small numbers
+// (`numbers.ts`). An entry is stored under its id and a digest of its text, so that nobody can
+// change it: whoever has a definition goes on with it whatever becomes of the entry, and undo leaves
+// it, as another person's paragraphs can be in that list by then. For two definitions of one id it
+// takes an editor that is broken or means harm. The one with the lower digest counts then, for those
+// who are in the room and for those who join it, and nobody's text is touched.
 import type * as Y from 'yjs';
+import type { CollabSession } from '../../collab/index';
+import { sha256 } from '../../digest/sha256';
 import type { DocumentModel } from '../model';
 import type { NumberingLevelDefinition } from '../numbering-model';
-import type { WordYjsCollaboration } from '../ui/yjs-collaboration';
 import {
 	levelsOf,
+	MAX_SHARED_LIST_TEXT,
+	readSharedList,
 	sharedListText,
 	withListDefinitions,
 	type ListSource,
 	type NumberedList,
+	type SharedListDefinition,
 } from './definition';
-import { firstKey, RoomListIndex, type RoomList } from './list-index';
-import { linkName, ListLinks } from './list-links';
-import { renumber } from './renumber';
+import { ListLinks } from './list-links';
+import { isRoomListId } from './numbers';
 
 /** How many lists people can put in a room. */
 export const MAX_ROOM_LISTS = 2000;
-/** With those given a second number, and those added at once by people apart. */
+/** With those that people apart add at once. */
 const MAX_ENTRIES = 2 * MAX_ROOM_LISTS;
 
-/** What came in for one number that several lists have. */
-interface Conflict {
-	/** The list the number stood for here until then. */
-	was?: RoomList | undefined;
-	/** The lists that came and have no other number yet. */
-	arrived: RoomList[];
-	/** The clock of each client before the first and after the last of them; none on joining. */
-	before?: Map<number, number>;
-	after?: Map<number, number>;
+/** `id.digest`. */
+const KEY = /^(\d+)\.([\da-f]{32})$/;
+const keyOf = (id: string, text: string): string => {
+	const digest = sha256(new TextEncoder().encode(text)).subarray(0, 16);
+	return `${id}.${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+};
+
+interface RoomList extends SharedListDefinition {
+	readonly key: string;
 }
 
 export class WordYjsLists {
 	private readonly entries: Y.Map<unknown>;
-	private readonly index: RoomListIndex;
 	private readonly links: ListLinks;
-	/** The room's list each number of this document has. */
-	private readonly placed = new Map<string, RoomList>();
+	/** The definition that counts for each id. */
+	private readonly lists = new Map<string, RoomList>();
+	/** The key of the definition that each id has in this document. */
+	private readonly placed = new Map<string, string>();
 	/** The lists made here as they were made: a picture bullet does not go to the others. */
 	private readonly made = new Map<string, readonly NumberingLevelDefinition[]>();
-	/** The lists made here whose text is too large for the room. */
-	private readonly tooLarge = new Set<string>();
-	private readonly conflicts = new Map<string, Conflict>();
+	/** The lists made here that cannot go to the others, such as one that is too large. */
+	private readonly unfit = new Set<string>();
 	private readonly listeners = new Set<() => void>();
-	private queued = false;
-	private destroyed = false;
+	/** Changes with every list and link that comes in. */
+	private version = 0;
 	/** What the last install was for: nothing to do for the same again. */
 	private installed: readonly unknown[] = [];
 
 	constructor(
-		private readonly room: Pick<WordYjsCollaboration, 'session' | 'fragment' | 'stories'>,
+		private readonly session: Pick<CollabSession, 'doc' | 'canWrite'>,
 		/** The file that everybody in the room loaded. */
 		private readonly file?: ListSource,
 	) {
-		this.entries = room.session.doc.getMap('docx:lists');
-		this.index = new RoomListIndex(file, MAX_ENTRIES);
-		this.links = new ListLinks(room.session.doc, (key) => {
-			const list = this.index.named(key);
-			const numId = this.index.place(list);
-			return numId ? { numId, levels: list!.levels } : undefined;
-		});
-		for (const key of [...this.entries.keys()].sort()) this.index.take(key, this.entries.get(key));
-		for (const numId of this.index.numbers())
-			if (this.index.losers(numId).some((list) => !this.index.home(list)))
-				this.conflicts.set(numId, { arrived: [] });
-		this.settle();
+		this.entries = session.doc.getMap('docx:lists');
+		this.links = new ListLinks(session.doc, file, (id) => this.lists.get(id)?.levels);
+		// Sorted, so that everybody who joins a room with too many takes the same ones.
+		for (const key of [...this.entries.keys()].sort()) this.take(key, this.entries.get(key));
 		this.entries.observe(this.changed);
 		this.links.map.observe(this.relinked);
 	}
 
 	/** Whether lists made here can go to the others now. */
 	canWrite(): boolean {
-		return this.room.session.canWrite();
+		return this.session.canWrite();
 	}
 
 	/**
@@ -83,57 +80,48 @@ export class WordYjsLists {
 	 */
 	publish(model: DocumentModel): boolean {
 		if (!this.canWrite()) return true;
-		this.settleSoon();
-		const added: [string, string][] = [];
+		const { numberingCatalog: catalog } = model;
+		const added: (() => void)[] = [];
 		let all = true;
-		for (const id of Object.keys(model.numberingCatalog?.nums ?? {})) {
-			if (this.index.inFile(id) || this.placed.has(id)) continue;
+		for (const id of Object.keys(catalog?.nums ?? {})) {
+			if (this.inFile(id) || this.placed.has(id)) continue;
 			const full = this.entries.size + added.length >= MAX_ROOM_LISTS;
-			const text =
-				full || this.tooLarge.has(id) ? undefined : sharedListText(model.numberingCatalog, id);
-			if (text !== undefined) added.push([id, text]);
-			else {
+			const text = full || this.unfit.has(id) ? undefined : sharedListText(catalog, id);
+			const key = text === undefined ? '' : keyOf(id, text);
+			// As the others will read it.
+			if (key) this.take(key, text);
+			if (!key || !this.lists.has(id)) {
 				all = false;
-				if (!full) this.tooLarge.add(id);
+				if (!full) this.unfit.add(id);
+				continue;
 			}
+			const levels = levelsOf(catalog!, id);
+			this.made.set(key, levels);
+			if (this.lists.get(id)!.key === key) this.placed.set(id, key);
+			added.push(() => {
+				this.entries.set(key, text);
+				this.links.add(model, id, levels);
+			});
 		}
-		if (added.length)
-			this.room.session.doc.transact(() => {
-				for (const [id, text] of added) {
-					const key = `${id}.${this.room.session.doc.clientID}`;
-					const levels = levelsOf(model.numberingCatalog!, id);
-					this.made.set(key, levels);
-					const list = this.index.take(key, text);
-					if (list && this.index.winner(id) === list) this.placed.set(id, list);
-					this.entries.set(key, text);
-					const name = list && linkName(model, id, levels);
-					if (name) this.links.set(name, key);
-				}
-			}, this);
+		if (added.length) this.session.doc.transact(() => added.forEach((add) => add()), this);
 		return all;
 	}
 
 	/**
-	 * `model` with the room's lists under their numbers, and its styles numbered by them as the room
-	 * says; `model` itself when it is so already.
+	 * `model` with the room's lists, and its styles numbered by them as the room says; `model` itself
+	 * when it is so already.
 	 */
 	install(model: DocumentModel): DocumentModel {
-		const { index, placed } = this;
-		const wanted = [index.version, model.numberingCatalog, model.paragraphStyles];
+		const wanted = [this.version, model.numberingCatalog, model.paragraphStyles];
 		if (wanted.every((value, at) => value === this.installed[at])) return model;
 		const nums = model.numberingCatalog?.nums ?? {};
 		const lists: NumberedList[] = [];
-		for (const numId of index.numbers()) {
-			const list = index.winner(numId);
-			if (!list || (Object.hasOwn(nums, numId) && placed.get(numId) === list)) continue;
-			placed.set(numId, list);
-			lists.push([numId, this.made.get(firstKey(list)) ?? list.levels]);
+		for (const [id, { key, levels }] of this.lists) {
+			if (Object.hasOwn(nums, id) && this.placed.get(id) === key) continue;
+			this.placed.set(id, key);
+			lists.push([id, this.made.get(key) ?? levels]);
 		}
-		const styles = this.links.apply(model.paragraphStyles, this.file, (numId) => {
-			const list = placed.get(numId);
-			if (list) return list.levels;
-			return Object.hasOwn(nums, numId) && !index.inFile(numId) ? null : undefined;
-		});
+		const styles = this.links.apply(model.paragraphStyles);
 		const next =
 			lists.length || styles !== model.paragraphStyles
 				? {
@@ -144,7 +132,7 @@ export class WordYjsLists {
 						...(styles && { paragraphStyles: styles }),
 					}
 				: model;
-		this.installed = [index.version, next.numberingCatalog, next.paragraphStyles];
+		this.installed = [this.version, next.numberingCatalog, next.paragraphStyles];
 		return next;
 	}
 
@@ -155,82 +143,43 @@ export class WordYjsLists {
 	}
 
 	destroy(): void {
-		this.destroyed = true;
 		this.entries.unobserve(this.changed);
 		this.links.map.unobserve(this.relinked);
 		this.listeners.clear();
 	}
 
-	private readonly changed = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
-		const { index, conflicts } = this;
-		const came = new Map<string, Conflict>();
-		for (const key of [...event.keysChanged].sort()) {
-			const numId = key.slice(0, key.indexOf('.'));
-			const was = index.winner(numId);
-			const list = index.take(key, this.entries.get(key));
-			if (!list) continue;
-			const found = came.get(numId) ?? { was, arrived: [] };
-			found.arrived.push(list);
-			came.set(numId, found);
-		}
-		for (const [numId, { was, arrived }] of came) {
-			if (!index.losers(numId).length) continue;
-			const conflict = conflicts.get(numId) ?? {
-				was,
-				arrived: [],
-				before: transaction.beforeState,
-			};
-			// One that has its new number already came from people who knew of both lists.
-			conflict.arrived.push(...arrived.filter((list) => !index.home(list)));
-			if (conflict.before) conflict.after = transaction.afterState;
-			conflicts.set(numId, conflict);
-		}
-		this.settleSoon();
-		for (const listener of this.listeners) listener();
+	private inFile(id: string): boolean {
+		return Object.hasOwn(this.file?.numberingCatalog?.nums ?? {}, id);
+	}
+
+	/** Takes in what the room has under `key`; whether that is the definition of its id from now on. */
+	private take(key: string, text: unknown): boolean {
+		const id = KEY.exec(key)?.[1];
+		if (!id || !isRoomListId(id) || this.inFile(id)) return false;
+		const known = this.lists.get(id);
+		// Nothing is read for one that is known, whatever the entry became.
+		if (known ? known.key <= key : this.lists.size >= MAX_ENTRIES) return false;
+		if (typeof text !== 'string' || text.length > MAX_SHARED_LIST_TEXT || keyOf(id, text) !== key)
+			return false;
+		const definition = readSharedList(text);
+		if (!definition) return false;
+		this.lists.set(id, { ...definition, key });
+		this.version++;
+		return true;
+	}
+
+	private readonly changed = ({ keysChanged }: Y.YMapEvent<unknown>): void => {
+		let news = false;
+		for (const key of keysChanged) if (this.take(key, this.entries.get(key))) news = true;
+		if (news) this.tell();
 	};
 
 	private readonly relinked = (): void => {
-		this.index.version++;
-		for (const listener of this.listeners) listener();
+		this.version++;
+		this.tell();
 	};
 
-	/** Once the text of the same change is in the room and in the editor, which would undo it. */
-	private settleSoon(): void {
-		if (this.queued || !this.conflicts.size) return;
-		this.queued = true;
-		queueMicrotask(() => {
-			this.queued = false;
-			if (!this.destroyed) this.settle();
-		});
-	}
-
-	/** Gives every list that lost its number another one, and its paragraphs with it. */
-	private settle(): void {
-		const { conflicts, index, entries, room } = this;
-		if (!conflicts.size || !this.canWrite()) return;
-		room.session.doc.transact(() => {
-			for (const numId of [...conflicts.keys()].sort())
-				for (const list of index.losers(numId)) {
-					const key = index.home(list) ? undefined : index.homeKey(list);
-					if (!key || entries.size >= MAX_ENTRIES) continue;
-					index.take(key, list.text);
-					entries.set(key, list.text);
-				}
-			renumber(room.fragment, room.stories, (numId, id) => {
-				const conflict = conflicts.get(numId);
-				return (conflict && index.place(this.meant(numId, conflict, id))) ?? numId;
-			});
-		}, this);
-		conflicts.clear();
-	}
-
-	/** The list that `numId` stood for to whoever wrote it as `id`; undefined for that of now. */
-	private meant(numId: string, conflict: Conflict, { client, clock }: Y.ID): RoomList | undefined {
-		const { was, arrived, before, after } = conflict;
-		const own = ({ maker }: RoomList) => maker === String(client);
-		if (!before || !after) return this.index.at(numId).find(own);
-		if (clock >= (after.get(client) ?? 0)) return undefined;
-		if (clock < (before.get(client) ?? 0)) return was;
-		return arrived.find(own) ?? arrived[0];
+	private tell(): void {
+		for (const listener of this.listeners) listener();
 	}
 }

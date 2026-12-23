@@ -121,7 +121,8 @@ export interface NumberingCatalog {
 	pictureBullets?: Record<string, NumberingPictureBullet>;
 	/**
 	 * Other people define lists in the document at the same time, so the id of a new one is drawn at
-	 * random: "the next free one" would name two lists. Not written to the file.
+	 * random from a large space: "the next free one" would name two lists. Not written to the file,
+	 * and not in a model that the editor hands out, where these lists have small numbers.
 	 */
 	shared?: true;
 	warnings: string[];

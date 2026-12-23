@@ -1,5 +1,5 @@
 // List definitions as one editor of a shared document sends them to the others. Every editor keeps
-// its own numbering catalog, so a definition travels whole: its resolved levels, under the `numId`
+// its own numbering catalog, so a definition travels whole: its resolved levels, under the id
 // its paragraphs name. What arrives was written by someone else: it is rebuilt from known fields,
 // each within bounds, and one that is no list is left out.
 import { each, integer, list, object, on, oneOf, when, within, type Reader } from '../data-readers';
@@ -17,7 +17,6 @@ import { isNumberForm, isNumberSpacing } from '../number-typography';
 
 /** The largest text of one definition, in characters. */
 export const MAX_SHARED_LIST_TEXT = 32 * 1024;
-const MAX_NUM_ID = 2 ** 31 - 1;
 /** 22 inches, the widest page Word has. */
 const MAX_TWIPS = 31_680;
 
@@ -89,10 +88,6 @@ const readDefinition = object(
 	['levels'],
 );
 
-/** Whether `id` can name a list: a positive whole number, written without anything else. */
-export const isSharedListId = (id: string): boolean =>
-	/^[1-9]\d{0,9}$/.test(id) && Number(id) <= MAX_NUM_ID;
-
 /** The levels of the list `numId` as they apply. */
 export function levelsOf(catalog: NumberingCatalog, numId: string): NumberingLevelDefinition[] {
 	const levels: NumberingLevelDefinition[] = [];
@@ -111,7 +106,7 @@ export function sharedListText(
 	catalog: NumberingCatalog | undefined,
 	numId: string,
 ): string | undefined {
-	if (!catalog || !isSharedListId(numId)) return undefined;
+	if (!catalog) return undefined;
 	const levels = levelsOf(catalog, numId).map(({ pictureBulletId: _picture, ...level }) => level);
 	if (!levels.length) return undefined;
 	const text = JSON.stringify({ levels } satisfies SharedListDefinition);
@@ -130,12 +125,12 @@ export function readSharedList(text: unknown): SharedListDefinition | undefined 
 	}
 }
 
-/** A list with the number it goes under. */
+/** A list with the id it goes under. */
 export type NumberedList = readonly [numId: string, levels: readonly NumberingLevelDefinition[]];
 
 /**
- * `catalog` with each of `lists`, whose levels were checked (`listLevels`), under its own number, all
- * in one copy. A list that had the number goes, with its definition unless another list uses that.
+ * `catalog` with each of `lists`, whose levels were checked (`listLevels`), under its own id, all
+ * in one copy. A list that had the id goes, with its definition unless another list uses that.
  */
 export function withListDefinitions(
 	catalog: NumberingCatalog | undefined,
@@ -161,8 +156,7 @@ export function withListDefinitions(
 
 /**
  * `model` with the lists of `file` only, as someone who joins a room starts: the text comes from the
- * room, and a list made here before could have the number of another one there. Styles are numbered
- * as in the file.
+ * room, and so do its lists. Styles are numbered as in the file.
  */
 export function withFileLists(model: DocumentModel, file: ListSource | undefined): DocumentModel {
 	const { numberingCatalog: _own, paragraphStyles, ...rest } = model;

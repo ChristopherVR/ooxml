@@ -2,7 +2,14 @@
 // A list made in a room is the same list for everybody in it.
 import { afterEach, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { loadDocx, resolveNumberingLevel } from 'ooxml-core/docx';
+import {
+	createDocument,
+	ensureListDefinition,
+	loadDocx,
+	resolveNumberingLevel,
+	type DocumentModel,
+	type Paragraph,
+} from 'ooxml-core/docx';
 import {
 	createCollabSession,
 	createMemoryHub,
@@ -16,6 +23,7 @@ import { DocxEditorElement } from './index';
 import './index';
 import type { EditorCore } from './editor-core';
 import { runListAction, type ListAction } from './list-commands';
+import { withoutRoomLists } from './word-paste';
 
 const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
@@ -53,9 +61,11 @@ function room() {
 }
 const makeList = (editor: DocxEditorElement, kind: ListAction) =>
 	runListAction(viewOf(editor), kind, coreOf(editor).model);
+const numIdOf = (editor: DocxEditorElement): number | null =>
+	viewOf(editor).state.doc.firstChild!.attrs.numId;
 /** The marker text of the first paragraph's level, as this editor knows it. */
 function marker(editor: DocxEditorElement): string | undefined {
-	const { numId } = viewOf(editor).state.doc.firstChild!.attrs;
+	const numId = numIdOf(editor);
 	const catalog = coreOf(editor).model.numberingCatalog;
 	return numId == null || !catalog
 		? undefined
@@ -108,12 +118,13 @@ describe('a list made in a room', () => {
 		join('Ada', true, (editor) => makeList(editor, 'bullet'));
 		const bob = join('Bob', false, (editor) => {
 			makeList(editor, 'number');
-			expect(viewOf(editor).state.doc.firstChild!.attrs.numId).toBe(1);
+			expect(numIdOf(editor)).toBe(1);
 			expect(marker(editor)).toBe('%1.');
 		});
-		expect(viewOf(bob).state.doc.firstChild!.attrs.numId).toBe(1);
+		// Ada's list was number 1 too, until she shared the document.
+		expect(numIdOf(bob)).toBeGreaterThanOrEqual(2 ** 31);
 		expect(marker(bob)).toBe('•');
-		expect(Object.keys(coreOf(bob).model.numberingCatalog!.nums)).toEqual(['1']);
+		expect(Object.keys(coreOf(bob).model.numberingCatalog!.nums)).toEqual([String(numIdOf(bob))]);
 	});
 
 	it('is shared when it was made in an opened file before the file was', async () => {
@@ -137,9 +148,64 @@ describe('a list made in a room', () => {
 		const [a, b] = [join('Ada', true), join('Bob')];
 		makeList(a, 'number');
 		coreOf(a).collab.yjs!.undo();
-		expect(viewOf(b).state.doc.firstChild!.attrs.numId).toBeNull();
+		expect(numIdOf(b)).toBeNull();
 		makeList(a, 'bullet');
 		b.stopCollaboration(true);
 		expect(marker(b)).toBe('•');
+	});
+});
+
+describe('the number of a list made in a room', () => {
+	const numbersOf = ({ blocks, numberingCatalog }: DocumentModel) => ({
+		text: (blocks as Paragraph[]).map(({ numbering }) => numbering?.numId),
+		lists: Object.keys(numberingCatalog?.nums ?? {}),
+		definitions: Object.keys(numberingCatalog?.abstractNums ?? {}),
+	});
+
+	it('is small and the same in the file of everybody, whoever made a list first', async () => {
+		const join = room();
+		const [a, b] = [join('Ada', true), join('Bob')];
+		makeList(a, 'number');
+		const { type, attrs } = viewOf(b).state.doc.firstChild!;
+		viewOf(b).dispatch(viewOf(b).state.tr.insert(0, type.create({ ...attrs, id: '' })));
+		makeList(b, 'bullet');
+		await Promise.resolve();
+		const [ada, bob] = [numbersOf(a.documentModel!), numbersOf(b.documentModel!)];
+		expect(ada).toEqual(bob);
+		expect([...ada.text].sort()).toEqual([1, 2]);
+		expect(ada).toMatchObject({ lists: ['1', '2'], definitions: ['0', '1'] });
+		for (const editor of [a, b]) {
+			const zip = await JSZip.loadAsync(await editor.saveBytes({ copy: true }));
+			const text = await zip.file('word/document.xml')!.async('string');
+			const numbers = [...text.matchAll(/<w:numId w:val="(\d+)"/g)].map(([, id]) => Number(id));
+			expect(numbers).toEqual(ada.text);
+			expect(await zip.file('word/numbering.xml')!.async('string')).not.toContain('roomId');
+		}
+	});
+
+	it('goes back into the document as the list it was, once the room is left', () => {
+		const join = room();
+		const a = join('Ada', true);
+		makeList(a, 'number');
+		a.stopCollaboration(true);
+		const numId = numIdOf(a);
+		const model = JSON.parse(JSON.stringify(a.documentModel)) as DocumentModel;
+		expect(numbersOf(model).text).toEqual([1]);
+		const [first] = model.blocks as [Paragraph];
+		a.applyDocumentModel({ ...model, blocks: [first, { ...first, id: 'more' }] });
+		viewOf(a).state.doc.forEach(({ attrs }) => expect(attrs.numId).toBe(numId));
+		expect(marker(a)).toBe('%1.');
+		expect(numbersOf(a.documentModel!)).toMatchObject({ text: [1, 1], lists: ['1'] });
+	});
+
+	it('is not pasted into a document that does not have the list', () => {
+		const a = room()('Ada', true);
+		makeList(a, 'number');
+		const { doc } = viewOf(a).state;
+		const slice = doc.slice(0, doc.content.size);
+		expect(withoutRoomLists(slice, coreOf(a).model)).toBe(slice);
+		const pasted = withoutRoomLists(slice, createDocument());
+		expect(pasted.content.firstChild!.attrs).toMatchObject({ numId: null, ilvl: null });
+		expect(pasted.openStart).toBe(slice.openStart);
 	});
 });

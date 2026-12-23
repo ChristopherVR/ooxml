@@ -39,6 +39,18 @@ describe('a list that comes with a style', () => {
 		expect([...again.numIds]).toEqual([[1, 2]]);
 	});
 
+	it('gets an id of its own in a shared document, where others can bring that number too', () => {
+		const here: NumberingCatalog = { ...catalogOf('A'), shared: true };
+		const sent = { ...catalogOf('S'), nums: { '7': { id: '7', abstractNumId: '0' } } };
+		const { catalog, numIds } = withInstalledLists(here, sent);
+		const numId = numIds.get(7)!;
+		expect(numId).toBeGreaterThanOrEqual(2 ** 31);
+		expect(marks(catalog)).toEqual(['1 A', `${numId} S`]);
+		const again = withInstalledLists(catalog, sent);
+		expect(again.catalog).toBe(catalog);
+		expect(again.numIds.get(7)).toBe(numId);
+	});
+
 	it('takes no definition of a list with another number', () => {
 		const sent = catalogOf('S');
 		const { catalog } = withInstalledLists(catalogOf('A'), {
