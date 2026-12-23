@@ -499,10 +499,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not listed or edited, and other people in a room do not see them. A rule of a PivotTable
       outside the extension keeps its `pivot` mark, and the report is given its new priority when
       rules are added, removed or reordered (`write/pivot-rules.ts`); a copy, or a rule given
-      another area, is a rule of the sheet. Open: that No Cell Icon
-      holds back an icon rule below it is not measured; a rule of the older sets that is in the
-      extension for another reason (a threshold on another sheet) is kept but not drawn; an `x14`
-      icon rule of a PivotTable does not move in the order when the rules around it do; an `.xlsb`
+      another area, is a rule of the sheet. An `x14` rule that stays as read keeps its place in the
+      order when the rules around it change, except when someone else in a room changed them. Open:
+      here No Cell Icon holds back an icon rule below it, which is an assumption: it is not
+      documented and needs a measurement in Excel; a rule of the older sets that is in the
+      extension for another reason (a threshold on another sheet) is kept but not drawn; an `.xlsb`
       file's rules of a PivotTable are not read; an earlier release in a room shows the icons of the
       plain set and would save those. None of what is written has been opened in Excel. In a room
       that an older release started, the list of rules has none of the `x14` rules, and it replaces
