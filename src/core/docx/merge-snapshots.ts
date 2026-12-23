@@ -161,11 +161,11 @@ function mergeOnce(
 	choices: MergeChoices | undefined,
 ): Promise<SnapshotMergeResult> {
 	return mergeOpcSnapshots(base, local, remote, {
-		checkChosen: (packages, paths) =>
+		checkChosen: (packages) =>
 			chosenPartIssues(
 				packages,
-				// A note, comment or style left out may still be named by the text.
-				[...new Set([...paths, 'word/document.xml'])],
+				// A note, comment or style left out may still be named by any text.
+				Object.keys(packages[3].files).filter((path) => TEXT_PART.test(path)),
 				wordPartFaults,
 			),
 		async mergePart(input) {

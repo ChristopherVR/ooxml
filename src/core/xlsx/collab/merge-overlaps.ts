@@ -14,7 +14,7 @@ import type { Workbook, Worksheet } from '../model';
 import { mergeCell } from './merge-cell';
 import { isPlainNote, mergeNote, notesResolver } from './merge-notes';
 import type { workbookResidual } from './merge-residual';
-import { isRecord, sharedWorkbook } from './schema';
+import { childMap, isRecord, sharedWorkbook } from './schema';
 import { sheetEntries } from './sheets';
 
 type Residual = ReturnType<typeof workbookResidual>;
@@ -45,6 +45,36 @@ function isBound(sheet: Worksheet | undefined, row: number, col: number): boolea
 			(range) => contains(range, row, col) && !(row === range.start.row && col === range.start.col),
 		)
 	);
+}
+
+/** What a cell holds without its format, or the text of a note, to look for it elsewhere. */
+function contentOf(entry: unknown): string | undefined {
+	if (!isRecord(entry)) return undefined;
+	if (typeof entry.f === 'string') return `=${entry.f}`;
+	const value = entry.v ?? entry.text;
+	return value === undefined || value === null || value === ''
+		? undefined
+		: `${typeof value} ${String(value)}`;
+}
+
+/** How often a version has each content, in cells and in notes. */
+function contentCounts({ book, doc }: WorkbookVersion) {
+	const count = (entries: Iterable<unknown>) => {
+		const counts = new Map<string, number>();
+		for (const entry of entries) {
+			const content = contentOf(entry);
+			if (content) counts.set(content, (counts.get(content) ?? 0) + 1);
+		}
+		return counts;
+	};
+	return {
+		cell: count(
+			sheetEntries(sharedWorkbook(doc).sheets).flatMap(({ map }) => [
+				...(childMap(map, 'cells')?.values() ?? []),
+			]),
+		),
+		note: count(book.sheets.flatMap(({ comments }) => comments)),
+	};
 }
 
 export function workbookOverlaps(
@@ -86,6 +116,25 @@ export function workbookOverlaps(
 			typeof f === 'string' ? `=${f}` : t === 'b' ? String(v).toUpperCase() : String(v ?? '');
 		return { text, properties: [...jsonEntries(styleOf(s)), ...jsonEntries(rest)] };
 	};
+	let counts: ReturnType<typeof contentCounts>[] | undefined;
+	/**
+	 * Whether a version moved content to or from here, as an inserted or deleted row does to all
+	 * below it: the other version's change is to another item then, and taking it would lose or
+	 * double one.
+	 */
+	const hasMoved = (kind: 'cell' | 'note', entries: readonly unknown[]): boolean => {
+		const [before, ...own] = entries.map(contentOf);
+		counts ??= versions.map(contentCounts);
+		return own.some((content, branch) => {
+			if (content === before) return false;
+			const [old, now] = [counts![0]![kind], counts![branch + 1]![kind]];
+			const used = (content && old.get(content)) || 0;
+			return (
+				(before !== undefined && (now.get(before) ?? 0) >= (old.get(before) ?? 0)) ||
+				(used > 0 && now.get(content!)! <= used)
+			);
+		});
+	};
 	const isCellFree = (key: string, address: string, entries: readonly unknown[]): boolean => {
 		const at = parseAddress(address);
 		if (!at) return false;
@@ -124,13 +173,17 @@ export function workbookOverlaps(
 				place: MergeOverlapStep[],
 				show: (version: unknown) => OverlapContent,
 			) => overlaps.settle({ part, place, versions: entries, show }, own[0]!, issues);
-			if (cell && isCellFree(key, item, entries))
+			if (cell && isCellFree(key, item, entries) && !hasMoved('cell', entries))
 				return settle(
 					`${sheetPart(key)} cell ${item}`,
 					[addressStep('cell', key, item)],
 					showEntry,
 				);
-			if (note && entries.every((entry) => entry === undefined || isPlainNote(noteData(entry))))
+			if (
+				note &&
+				entries.every((entry) => entry === undefined || isPlainNote(noteData(entry))) &&
+				!hasMoved('note', entries.map(noteData))
+			)
 				return settle(`${sheetPart(key)} note ${item}`, [addressStep('note', key, item)], showNote);
 			if (line && entries.every(isRecord)) {
 				const [, , list, span = ''] = line;

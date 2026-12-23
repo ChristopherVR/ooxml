@@ -135,4 +135,15 @@ describe('choosing a version for each overlap of a presentation', () => {
 		expect(result.status).toBe('unresolved');
 		expect(result).not.toHaveProperty('overlaps');
 	});
+
+	it('does not offer a removed shape whose text is in a new one', async () => {
+		const rest = shape(3, 'Body', 'Body');
+		const result = await mergePptxSnapshots(
+			await pptx(shape(2, 'Title 1', 'Quarterly results') + rest),
+			await pptx(rest + shape(9, 'Title 8', 'Quarterly results')),
+			await pptx(shape(2, 'Title 1', 'Quarterly results edited') + rest),
+		);
+		expect(result.status).toBe('unresolved');
+		expect(result).not.toHaveProperty('overlaps');
+	});
 });

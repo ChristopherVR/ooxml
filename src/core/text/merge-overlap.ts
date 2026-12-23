@@ -65,6 +65,9 @@ export interface MergeOverlap {
 	theirs: MergePreview | null;
 }
 
+/** More overlaps than this are too many to choose one by one, and to look for. */
+export const MAX_OVERLAPS = 500;
+
 const MAX_TEXT = 300;
 const LEAD = 40;
 const MAX_DETAILS = 12;
@@ -224,7 +227,7 @@ export async function offerChoices<T extends ChoiceResult>(
 	const result = await run(choices);
 	const { overlaps } = result;
 	if (result.status === 'merged' || !overlaps?.length) return result;
-	for (const side of ['mine', 'theirs'] as const) {
+	for (const side of overlaps.length > MAX_OVERLAPS ? [] : (['mine', 'theirs'] as const)) {
 		const trial = await run(Object.fromEntries(overlaps.map(({ id }) => [id, side])));
 		if (trial.status === 'merged' || trial.overlaps?.length) return result;
 	}

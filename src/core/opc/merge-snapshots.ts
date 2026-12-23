@@ -28,7 +28,12 @@ export interface PartMergeInput {
 	remote?: Uint8Array;
 }
 export type PartMergeResult =
-	| { status: 'merged'; bytes: Uint8Array | undefined; isChosen?: boolean }
+	| {
+			status: 'merged';
+			bytes: Uint8Array | undefined;
+			/** The overlaps for which a version was chosen, if there were any. */
+			overlaps?: readonly MergeOverlap[];
+	  }
 	| {
 			status: 'unresolved';
 			issues: readonly string[];
@@ -163,11 +168,15 @@ export async function mergeOpcSnapshots(
 				const result = mergeManifest(input) ?? (await options.mergePart?.(input));
 				if (!result || result.status === 'unresolved') {
 					issues.push(...(result?.issues ?? [`${path}: both versions changed the same part`]));
-					if (result?.overlaps?.length) overlaps.push(...result.overlaps);
+					if (result?.overlaps) overlaps.push(...result.overlaps);
 					else isWhole = true;
 					continue;
 				}
-				if (result.isChosen) chosenParts.push(path);
+				// Settled ones too: while another part still needs a choice, all are asked for again.
+				if (result.overlaps) {
+					overlaps.push(...result.overlaps);
+					chosenParts.push(path);
+				}
 				chosen = result.bytes;
 			}
 			if (chosen) remote.file(path, chosen);

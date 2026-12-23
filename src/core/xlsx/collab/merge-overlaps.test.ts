@@ -186,4 +186,56 @@ describe('choosing a version for each overlap of a workbook', () => {
 		expect(result.status).toBe('unresolved');
 		expect(result).not.toHaveProperty('overlaps');
 	});
+
+	const column =
+		(...values: string[]) =>
+		(book: Workbook) => {
+			for (let row = 0; row < 8; row++) deleteCell(sheetOf(book), row, 0);
+			values.forEach((value, row) => value && type(book, row, 0, value));
+		};
+	it.each([
+		['inserted a row', column('v0', 'new', 'v1', 'v2', 'v3', 'v4')],
+		['inserted an empty row', column('v0', '', 'v1', 'v2', 'v3', 'v4')],
+		['deleted a row', column('v0', 'v2', 'v3', 'v4')],
+		['deleted this row', column('v0', 'v1', 'v2', 'v4')],
+		['sorted the rows', column('v4', 'v3', 'v1', 'v2', 'v0')],
+	])('does not offer a cell that is another one since a version %s', async (_what, moved) => {
+		const start = column('v0', 'v1', 'v2', 'v3', 'v4');
+		const edit = (book: Workbook) => type(book, 3, 0, 'v3 edited');
+		for (const versions of [await files(start, moved, edit), await files(start, edit, moved)]) {
+			const result = await mergeWorkbookSnapshots(...versions);
+			expect(result.status).toBe('unresolved');
+			expect(result).not.toHaveProperty('overlaps');
+		}
+	});
+
+	it('does not offer a note that a version moved to another cell', async () => {
+		const note = (row: number, text: string) => (book: Workbook) => {
+			sheetOf(book).comments = [{ address: { row, col: 1 }, author: 'A', text }];
+		};
+		const versions = await files(note(1, 'old'), note(2, 'old'), note(1, 'edited'));
+		const result = await mergeWorkbookSnapshots(...versions);
+		expect(result.status).toBe('unresolved');
+		expect(result).not.toHaveProperty('overlaps');
+	});
+
+	it('still offers cells that take a value other cells have too', async () => {
+		const versions = await files(
+			column('Open', 'Done', 'Open', 'Done'),
+			column('Done', 'Done', 'Open', 'Done'),
+			column('Blocked', 'Done', 'Open', 'Done'),
+		);
+		expect(getCell(sheetOf(await choose(versions, 'mine')), 0, 0)?.value).toBe('Done');
+	});
+
+	it('offers whole files only for more overlaps than anyone would go through', async () => {
+		const fill = (name: string) => (book: Workbook) => {
+			for (let row = 0; row < 501; row++) type(book, row, 0, `${name}${row}`);
+		};
+		const result = await mergeWorkbookSnapshots(
+			...(await files(fill('base'), fill('mine'), fill('theirs'))),
+		);
+		expect(result.status).toBe('unresolved');
+		expect(result).not.toHaveProperty('overlaps');
+	});
 });

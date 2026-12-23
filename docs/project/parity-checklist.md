@@ -62,7 +62,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ([which ones](../suite/onedrive-integration.md#choose-a-version-for-each-overlap)). Still
       whole-file only: every Visio overlap other than a shape's text; Excel tables, array formulas,
       threaded comments, sheet and defined names, filters and conditional formats; changes inside a
-      SmartArt, chart or other opaque part; and any file that mixes one of these with the rest. The
+      SmartArt, chart or other opaque part; cells one version moved (inserted, deleted or sorted
+      rows) and paragraphs it split, joined or moved; more than 500 overlaps; and any file that mixes
+      one of these with the rest. The
       File > Open connection of the standalone editors does not offer the choice yet, and how Office
       words and orders its own conflict choices is unmeasured. A Word or
       PowerPoint version that edits, adds, removes and moves unidentified paragraphs or runs at

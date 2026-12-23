@@ -1,5 +1,6 @@
 // Overlaps of a merge of shared maps (`merge-values.ts`) that a choice between the versions settles.
 import {
+	MAX_OVERLAPS,
 	chosenSide,
 	describeOverlap,
 	type MergeChoices,
@@ -35,6 +36,10 @@ export class SnapshotOverlaps {
 	/** The value of the chosen version, or none and an issue while no version is chosen. */
 	settle(overlap: NamedOverlap, issue: string, issues: string[]): { value: unknown } {
 		const { part, place, versions, show } = overlap;
+		if (this.byPart.size >= MAX_OVERLAPS && !this.byPart.has(part)) {
+			issues.push(issue);
+			return { value: undefined };
+		}
 		const known =
 			this.byPart.get(part) ??
 			describeOverlap({

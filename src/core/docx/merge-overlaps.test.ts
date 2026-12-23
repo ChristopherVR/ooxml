@@ -256,4 +256,77 @@ describe('choosing a version for each overlap of a Word file', () => {
 		]);
 		expect(await xmlOf(await choose(files, 'theirs', 'mine', 'mine'))).toContain('333333');
 	});
+
+	it.each([
+		[
+			'split in two',
+			p('1', 'Alpha beta Budget approved yesterday') + p('3', 'End'),
+			p('1', 'Alpha beta') + p('2', 'Budget approved yesterday') + p('3', 'End'),
+			p('1', 'Alpha beta Budget rejected yesterday') + p('3', 'End'),
+		],
+		[
+			'joined with the next one',
+			p('1', 'Alpha beta gamma') + p('2', 'Budget approved') + p('3', 'End'),
+			p('1', 'Alpha beta changed over many other words here Budget approved') + p('3', 'End'),
+			p('1', 'Alpha beta delta') + p('2', 'Budget approved') + p('3', 'End'),
+		],
+	])('does not offer a paragraph that one version %s', async (_what, base, local, remote) => {
+		const [first, mine, theirs] = await Promise.all([docx(base), docx(local), docx(remote)]);
+		for (const files of [
+			[first, mine, theirs],
+			[first, theirs, mine],
+		] as const) {
+			const result = await mergeDocxSnapshots(...files);
+			expect(result.status).toBe('unresolved');
+			expect(result).not.toHaveProperty('overlaps');
+		}
+	});
+
+	it('lists the overlaps of every part again while one of them has no choice', async () => {
+		const parts = (text: string) => ({
+			'word/header1.xml': `<w:hdr ${roots}>${p('8', text)}</w:hdr>`,
+		});
+		const files: Files = [
+			await docx(p('1', 'First'), parts('Head')),
+			await docx(p('1', 'Mine'), parts('Mine too')),
+			await docx(p('1', 'Theirs'), parts('Theirs too')),
+		];
+		const overlaps = overlapsOf(await mergeDocxSnapshots(...files));
+		expect(overlaps).toHaveLength(2);
+		for (const { id } of overlaps)
+			expect(overlapsOf(await mergeDocxSnapshots(...files, { choices: { [id]: 'mine' } }))).toEqual(
+				overlaps,
+			);
+	});
+
+	it('refuses to remove a style that a header of the other version uses', async () => {
+		const parts = (style: string, header: string) => ({
+			'word/styles.xml': `<w:styles ${roots}>${style}</w:styles>`,
+			'word/header1.xml': `<w:hdr ${roots}><w:p w14:paraId="8">${header}${run('Head')}</w:p></w:hdr>`,
+		});
+		const style = (size: number) =>
+			`<w:style w:styleId="Big"><w:name w:val="Big"/><w:rPr><w:sz w:val="${size}"/></w:rPr></w:style>`;
+		const files: Files = [
+			await docx(p('1', 'Text'), parts(style(20), '')),
+			await docx(p('1', 'Text'), parts('', '')),
+			await docx(p('1', 'Text'), parts(style(30), '<w:pPr><w:pStyle w:val="Big"/></w:pPr>')),
+		];
+		const refused = await choose(files, 'mine');
+		expect(refused.status === 'unresolved' && refused.issues.join()).toContain(
+			'style Big is missing',
+		);
+		expect((await choose(files, 'theirs')).status).toBe('merged');
+	});
+
+	it('offers whole files only for more overlaps than anyone would go through', async () => {
+		const body = (name: string) =>
+			Array.from({ length: 501 }, (_, i) => p(`A${i}`, `${name}${i}`)).join('');
+		const result = await mergeDocxSnapshots(
+			await docx(body('base')),
+			await docx(body('mine')),
+			await docx(body('theirs')),
+		);
+		expect(result.status).toBe('unresolved');
+		expect(result).not.toHaveProperty('overlaps');
+	});
 });

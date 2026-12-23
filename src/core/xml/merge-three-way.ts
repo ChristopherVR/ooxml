@@ -52,7 +52,7 @@ export interface OverlapNamer {
 		orderOf: (local: readonly string[], remote: readonly string[]) => string[] | undefined,
 	) => string[] | undefined;
 	/** What the result says about choices. */
-	report: () => { isChosen?: boolean; overlaps?: readonly MergeOverlap[] };
+	report: () => { overlaps?: readonly MergeOverlap[] };
 }
 
 export interface XmlMergeOptions {
@@ -84,7 +84,12 @@ export interface XmlMergeOptions {
 	settle?: (root: Element) => void;
 }
 export type XmlMergeResult =
-	| { status: 'merged'; xml: string; isChosen?: boolean }
+	| {
+			status: 'merged';
+			xml: string;
+			/** The overlaps for which a version was chosen, if there were any. */
+			overlaps?: readonly MergeOverlap[];
+	  }
 	| {
 			status: 'unresolved';
 			issues: readonly string[];

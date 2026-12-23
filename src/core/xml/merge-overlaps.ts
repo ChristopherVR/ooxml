@@ -2,6 +2,7 @@
 // inside an item whose identity is certain, which is then taken whole from one version, so that no
 // match has to be guessed. Not part of `ooxml-core/xml`: the mergers of documents load it.
 import {
+	MAX_OVERLAPS,
 	chosenSide,
 	describeOverlap,
 	type MergeChoices,
@@ -9,9 +10,9 @@ import {
 	type MergeOverlapStep,
 	type MergeSide,
 } from '../text/merge-overlap';
-import { wordsOf } from '../text/words';
-import { MOVED, sameList, tag } from './merge-sequence';
+import { MOVED, sameList } from './merge-sequence';
 import type { OverlapNamer, XmlMergeOptions } from './merge-three-way';
+import { textMoves } from './merge-text-moves';
 import { NS } from './namespaces';
 import { buildXml, elements } from './xml';
 
@@ -80,25 +81,6 @@ function readAll(versions: readonly (readonly Element[] | undefined)[], rules: O
 	return new Set(present.map((part) => JSON.stringify(part))).size > 1 ? seen : content(true);
 }
 
-/** The texts of the items of one kind in a version, and how often it has each. */
-function itemTexts(root: Element, name: string, rules: OverlapRules): Map<string, number> {
-	const found = new Map<string, number>();
-	for (const node of Array.from(root.getElementsByTagName('*')))
-		if (tag(node) === name) {
-			const text = read(node, rules).text.trim();
-			if (text) found.set(text, (found.get(text) ?? 0) + 1);
-		}
-	return found;
-}
-
-/** Whether two texts share at least half of the words of either: one may be the other, edited. */
-function resembles(a: string, b: string): boolean {
-	const [left, right] = [wordsOf(a.toLowerCase()), wordsOf(b.toLowerCase())];
-	const rest = new Set(right);
-	const shared = new Set(left.filter((word) => rest.has(word))).size;
-	return shared * 2 >= Math.min(new Set(left).size, rest.size) && shared > 0;
-}
-
 /** `nameOverlaps` of {@link XmlMergeOptions} for one part. */
 export function overlapNamer(
 	part: string,
@@ -107,33 +89,10 @@ export function overlapNamer(
 ): NonNullable<XmlMergeOptions['nameOverlaps']> {
 	return (roots, options, issues): OverlapNamer => {
 		const list: MergeOverlap[] = [];
-		const texts = new Map<string, Map<string, number>>();
-		const textsOf = (version: number, name: string) => {
-			const key = `${version} ${name}`;
-			const known = texts.get(key) ?? itemTexts(roots[version]!, name, rules);
-			texts.set(key, known);
-			return known;
-		};
+		const moves = textMoves(roots, (element) => read(element, rules).text);
 		const isItem = (element: Element) =>
 			element.parentNode?.nodeType === 1 &&
 			options.allowResize?.(element.parentNode as Element, element) === true;
-		/**
-		 * Whether `item`, which `version` left out (or added), may be elsewhere in that version (or
-		 * come from the base): taking the other version there would double or lose it.
-		 */
-		const mayHaveMoved = (item: Element, version: number, added: boolean): boolean => {
-			const text = read(item, rules).text.trim();
-			if (!wordsOf(text).length) return true;
-			const [own, before] = [textsOf(version, tag(item)), textsOf(0, tag(item))];
-			if (added) {
-				if (before.has(text)) return true;
-				return [...before].some(
-					([other, count]) => (own.get(other) ?? 0) < count && resembles(text, other),
-				);
-			}
-			if ((own.get(text) ?? 0) >= (before.get(text) ?? 0)) return true;
-			return [...own].some(([other]) => !before.has(other) && resembles(text, other));
-		};
 		// The two versions of alternate content say the same: a choice for one of them splits them.
 		const unitOf = (element: Element) => {
 			for (let up = element.parentNode; up?.nodeType === 1; up = up.parentNode)
@@ -172,8 +131,10 @@ export function overlapNamer(
 				options.keyElement?.(sample, sample.parentNode as Element) !== undefined;
 			if (!unit || (unit === 'presence' && base && local && remote)) return undefined;
 			if (!base && !isKeyed && (unit === 'presence' || isItem(sample))) return undefined;
-			if (base && !(local && remote) && isItem(base) && mayHaveMoved(base, local ? 2 : 1, false))
+			if (known >= MAX_OVERLAPS) return undefined;
+			if (base && !(local && remote) && moves.isElsewhere(base, local ? 2 : 1, isItem(base)))
 				return undefined;
+			if (base && local && remote && moves.isShared(base, [local, remote])) return undefined;
 			return add(
 				[base, local, remote].map((element) => element && [element]),
 				path,
@@ -208,10 +169,11 @@ export function overlapNamer(
 				if (!own.length || !other.length) continue;
 				const items = [own.map((key) => local.get(key)!), other.map((key) => remote.get(key)!)];
 				if ([...own, ...other].every(isKeyed)) continue;
+				if (list.length >= MAX_OVERLAPS) return undefined;
 				if (
 					items.some((row, branch) =>
 						row.some(
-							(item) => !unitOf(item) || !isItem(item) || mayHaveMoved(item, branch + 1, true),
+							(item) => !unitOf(item) || !isItem(item) || moves.isFromBase(item, branch + 1),
 						),
 					)
 				)
@@ -230,13 +192,7 @@ export function overlapNamer(
 		const named = new Set<string>();
 		return {
 			report: () =>
-				!list.length
-					? {}
-					: !issues.length
-						? { isChosen: true }
-						: issues.every((issue) => named.has(issue))
-							? { overlaps: list }
-							: {},
+				!list.length ? {} : issues.every((issue) => named.has(issue)) ? { overlaps: list } : {},
 			settle(versions, path, merge) {
 				const [before, known] = [issues.length, list.length];
 				const out = merge();

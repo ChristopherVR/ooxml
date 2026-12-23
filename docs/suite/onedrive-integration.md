@@ -393,7 +393,8 @@ The Office app offers this as **Choose for each change**. Apply stays off until 
 a version. The merge then runs again with the choices, under the same checks as an automatic one,
 and is written against the latest revision. An `id` depends on what all three versions have at that
 place. If OneDrive changes once more, the merge starts again from the opened file, choices for
-overlaps that stayed the same still count, and the save asks about the others.
+overlaps that stayed the same still count, and the save asks about the others. Pass the earlier
+choices along with the new ones when it asks again.
 
 A chosen version is taken as a whole there: choosing yours for a paragraph drops the other version's
 edits to that same paragraph. Everything else of both versions is kept.
@@ -406,9 +407,12 @@ edits to that same paragraph. Everything else of both versions is kept.
 | Visio      | The text of a shape, when both versions use the same character and paragraph formatting rows                                                                                                       |
 
 A result has `overlaps` only if a choice for all of them leads to a valid file. One change that
-cannot be named (an item that may have moved, equal items that match in more than one way,
+cannot be named (an item that may have moved, a paragraph that one version split or joined, a cell
+whose content one version moved, as inserting, deleting or sorting rows does, equal items that match
+in more than one way,
 conflicting pictures or other opaque parts, relationships, ribbons and macros, threaded comments in
-Excel, sheet names, defined names) leaves only the whole-file choices above.
+Excel, sheet names, defined names) leaves only the whole-file choices above. So do more than 500
+overlaps.
 
 Do not clear dirty state on a failed save, remove `If-Match`, or retry an unmerged local snapshot
 against a newer revision. Unsupported or overlapping edits require explicit recovery; the format
