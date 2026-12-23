@@ -279,7 +279,7 @@ test('native Office checks the repository and main ref before requesting a self-
 	const acceptance = parse(
 		readFileSync(new URL('../../.github/workflows/office-acceptance.yml', import.meta.url), 'utf8'),
 	);
-	assert.deepEqual(Object.keys(acceptance.on), ['schedule', 'workflow_dispatch']);
+	assert.deepEqual(Object.keys(acceptance.on), ['workflow_dispatch'], 'a maintainer starts it');
 	assert.deepEqual(acceptance.permissions, { contents: 'read' });
 
 	// Check the job condition, not a step condition: the runner is assigned before any step.
@@ -290,7 +290,6 @@ test('native Office checks the repository and main ref before requesting a self-
 	assert.ok(gates, 'the job must require both the repository and branch ref');
 	const [, repository, ref] = gates;
 	const cases = [
-		['weekly default branch', 'ChristopherVR/ooxml', 'refs/heads/main', true],
 		['manual main branch', 'ChristopherVR/ooxml', 'refs/heads/main', true],
 		['manual alternate branch', 'ChristopherVR/ooxml', 'refs/heads/topic', false],
 		['tag named main', 'ChristopherVR/ooxml', 'refs/tags/main', false],

@@ -154,8 +154,8 @@ Each product (Word, Excel, PowerPoint, Visio, Teams) carries a label in its READ
      file the product edited, or the product reports that it cannot keep it. Silent loss is a
      bug that is fixed in a patch release.
   4. **Native Office save and reopen acceptance** (the real application opens what we saved
-     without repair) run on a schedule, with the last passing run recorded in the docs. For Excel
-     that is `src/core/scripts/xlsx-excel-acceptance.ps1`.
+     without repair), started by a maintainer, with the last passing run recorded in the docs. For
+     Excel that is `src/core/scripts/xlsx-excel-acceptance.ps1`.
 
 Until the self-hosted Office runner is registered, a passing local run of the same
 workflow (`node scripts/office/office-acceptance.mjs <product>`), recorded with its date, Office build and

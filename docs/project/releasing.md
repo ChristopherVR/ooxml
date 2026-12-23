@@ -222,11 +222,11 @@ Native Office checks gate Stable labels, not releases: see
 
 PowerShell scripts drive the real Word, Excel, PowerPoint and Visio through COM to show that they
 open what we save without repair. Hosted runners have no Office, so
-`.github/workflows/office-acceptance.yml` runs them weekly and on demand on a self-hosted Windows
-runner (labels `self-hosted`, `windows`, `office`), one job at a time, never for a pull request and
-never from the main CI. It only reads the repository. A Stable label (see [stability](stability.md))
-requires a recent passing run of that product.
-For a manual run, select `main` in `ChristopherVR/ooxml`. The job checks the repository and branch before
+`.github/workflows/office-acceptance.yml` runs them on a self-hosted Windows runner (labels
+`self-hosted`, `windows`, `office`), one job at a time and only when a maintainer starts it: never on
+a schedule, for a pull request or from the main CI. It only reads the repository. A Stable label
+(see [stability](stability.md)) requires a recent passing run of that product.
+To start a run, select `main` in `ChristopherVR/ooxml`. The job checks the repository and branch before
 requesting an Office runner. GitHub compares these strings without regard to case, and an edited
 workflow can change the check. This does not replace runner isolation or access controls.
 
