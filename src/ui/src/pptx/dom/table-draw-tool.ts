@@ -6,6 +6,7 @@
  *
  * It listens on the editor root in the capture phase, so no binding needs to know about it.
  */
+import { MIN_DRAWN_TABLE_PX } from '../render/drawn-table';
 import type {
 	TableRectAction,
 	TableStrokeAction,
@@ -31,8 +32,6 @@ const VIEWPORT = '[data-pptx-viewport]';
 const STAGE = `${VIEWPORT} [aria-roledescription="slide"]`;
 /** Screen px within which a stroke is on a line of the table. */
 const SNAP_PX = 6;
-/** A rectangle with a shorter side than this is a slip of the pointer, not a table. */
-const MIN_TABLE_PX = 8;
 const SVG = 'http://www.w3.org/2000/svg';
 /** What the page would do with the same press; the tool takes them all. */
 const SWALLOWED = ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'] as const;
@@ -83,7 +82,7 @@ function rectOn(stage: Element, from: Point, to: Point): TableRectAction | undef
 	const xs = [from.x, to.x].map((x) => clamp(x - box.left, box.width)).sort((a, b) => a - b);
 	const ys = [from.y, to.y].map((y) => clamp(y - box.top, box.height)).sort((a, b) => a - b);
 	const rect = [xs[0]!, ys[0]!, xs[1]! - xs[0]!, ys[1]! - ys[0]!];
-	if (rect[2]! < MIN_TABLE_PX || rect[3]! < MIN_TABLE_PX) return undefined;
+	if (Math.min(rect[2]!, rect[3]!) < MIN_DRAWN_TABLE_PX) return undefined;
 	const tables = tablesOn(stage).map(({ id, table }) => [id, table.getBoundingClientRect().width]);
 	return { rect, tables: Object.fromEntries(tables) };
 }

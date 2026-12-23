@@ -13,6 +13,9 @@ import type { TableBorderPen } from './ribbon-galleries/gallery-types';
 /** PowerPoint's "No Style, No Grid": only the pen's own lines show. */
 const NO_STYLE_NO_GRID = '{2D5ABB26-0587-4C30-8999-92F81FD0307C}';
 
+/** A rectangle with a shorter side than this on the screen is a slip of the pointer, not a table. */
+export const MIN_DRAWN_TABLE_PX = 8;
+
 export function newDrawnTable(
 	bounds: Pick<TablePptxElement, 'x' | 'y' | 'width' | 'height'>,
 	pen: TableBorderPen = DEFAULT_TABLE_BORDER_PEN,

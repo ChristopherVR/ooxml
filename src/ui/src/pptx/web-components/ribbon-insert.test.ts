@@ -175,12 +175,19 @@ describe('Draw Text Box', () => {
 			vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 400, 200));
 			return layer;
 		};
-		let layer = armTable();
-		fire(layer, 'pointerdown', 60, 60);
-		fire(layer, 'pointerup', 60, 60);
-		expect(layer.isConnected).toBe(false);
+		// A click, and a drag too flat or too narrow on the screen to be meant, make no table.
+		for (const [x, y] of [
+			[60, 60],
+			[260, 63],
+			[63, 160],
+		] as const) {
+			const slip = armTable();
+			fire(slip, 'pointerdown', 60, 60);
+			fire(slip, 'pointerup', x, y);
+			expect(slip.isConnected).toBe(false);
+		}
 		expect(target.insert).not.toHaveBeenCalled();
-		layer = armTable();
+		const layer = armTable();
 		fire(layer, 'pointerdown', 210, 120);
 		fire(layer, 'pointerup', 60, 70);
 		expect(insertTextBox).not.toHaveBeenCalled();

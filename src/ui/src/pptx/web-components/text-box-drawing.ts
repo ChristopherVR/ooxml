@@ -1,6 +1,6 @@
 import { DRAW_STAGE } from '../render/draw-canvas';
 import { clientToSlidePoint } from '../render/edit-points/edit-points-dom';
-import { newDrawnTable } from '../render/drawn-table';
+import { MIN_DRAWN_TABLE_PX, newDrawnTable } from '../render/drawn-table';
 import { drawnTextBoxBounds, type TextBoxBounds } from '../render/editor-insert';
 import {
 	insertLabel,
@@ -96,12 +96,21 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 		let drag:
 			| { id: number; start: ReturnType<typeof point>; clientX: number; clientY: number }
 			| undefined;
+		// A click gives a text box its usual size; a table needs its rectangle.
 		const isTap = (event: PointerEvent) =>
-			!!drag && Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) < 3;
+			kind === 'textBox' &&
+			!!drag &&
+			Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) < 3;
 		function bounds(event: PointerEvent) {
 			if (!drag || drag.id !== event.pointerId) return;
 			event.stopPropagation();
 			return drawnTextBoxBounds({ width, height }, drag.start, point(event), isTap(event));
+		}
+
+		function isSlip(box: TextBoxBounds) {
+			const shown = layer.getBoundingClientRect();
+			const sides = [(box.width / width) * shown.width, (box.height / height) * shown.height];
+			return kind === 'table' && Math.min(...sides) < MIN_DRAWN_TABLE_PX;
 		}
 
 		layer.addEventListener(
@@ -139,8 +148,7 @@ export function createTextBoxDrawing(host: HTMLElement, read: () => RibbonInsert
 			(event) => {
 				const box = bounds(event);
 				if (!box) return;
-				// A click gives a text box its usual size; a table needs its rectangle.
-				const insert = kind === 'table' && isTap(event) ? undefined : live();
+				const insert = isSlip(box) ? undefined : live();
 				cancel();
 				insert?.(box);
 			},
