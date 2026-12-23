@@ -185,7 +185,7 @@ const viewer = createPptxViewer(container, {
 
 | 选项            | 类型                 | 默认值 | 说明                                                                                                                                                                              |
 | --------------- | -------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collaboration` | `CollaborationInput` | -      | 立即启动实时协作会话，使用 Yjs 配合 y-websocket 或无服务器的 y-webrtc：可以是旧版 `CollaborationConfig`，也可以是共享的 `CollaborationOptions`。`role: 'viewer'` 配置会强制只读。 |
+| `collaboration` | `CollaborationInput` | -      | 立即启动实时协作会话，使用 Yjs 配合 y-websocket 或无服务器的 y-webrtc：可以是旧版 `CollaborationConfig`，也可以是共享的 `CollaborationOptions`。`role: 'viewer'` 配置会强制只读。 如需从基础 PPTX 加载图片，请参阅[启用方法与加载限制](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)。 |
 | `shareDefaults` | `ShareDefaults`      | -      | 内置共享和广播对话框表单字段的预填值（`{ roomId?, userName?, serverUrl? }`）；广播对话框使用 `userName` 作为演示者的显示名称。                                                    |
 
 也可以稍后通过 [`startCollaboration` / `stopCollaboration`](/zh/vanilla/api#collaboration) 启动或停止会话。

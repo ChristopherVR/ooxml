@@ -10,6 +10,7 @@ import type {
 import {
 	computeGridSpacingPx,
 	createElementRenderFailures,
+	createPackageSlideDisplay,
 	findTextHighlightsByElement,
 	masterViewCrudActions,
 	masterViewPageSize,
@@ -21,7 +22,7 @@ import {
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
    (many independent short-lived `const`s per render pass); merging them
    isn't a style choice here. */
-import type { PptxChartData, PptxElement, PptxSlide } from 'pptx-viewer-core';
+import type { PptxChartData, PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { buildThemeColorMap } from 'pptx-viewer-core';
 
 import type { PresentationPlayback } from './animation';
@@ -61,6 +62,8 @@ export interface RenderControllerDeps {
 	getChrome(): ViewerChrome;
 	getTranslator(): Translator;
 	getFitOptions?(): ViewportFitOptions;
+	getPackagePictureHandler?(): Pick<PptxHandler, 'getImageData'> | null;
+	onPackagePicturesReady?(): void;
 	/**
 	 * Opt-in WebGL SmartArt renderer flag; see `PptxViewerOptions.smartArt3D`.
 	 * Already ANDed with Options > Advanced > "Disable 3D rendering" by the
@@ -162,6 +165,7 @@ export interface RenderController {
 	invalidateViewportSize(): void;
 	/** Rebuild the thumbnail rail from the current slide list. */
 	renderThumbnails(forceRepaint?: boolean): void;
+	disposePackageDisplay(): void;
 	/**
 	 * Render one slide statically at `scale` (template elements included), for
 	 * surfaces outside the main canvas such as Reading View. Same path the
@@ -200,6 +204,40 @@ export interface RenderController {
 export function createRenderController(deps: RenderControllerDeps): RenderController {
 	const { doc, store, registry } = deps;
 	const presentationPlayback = createPresentationPlayback();
+	let packageHandler: Pick<PptxHandler, 'getImageData'> | null = null;
+	let packageDisplay: ReturnType<typeof createPackageSlideDisplay> | null = null;
+	let unwatchPackage: (() => void) | undefined;
+	let watchedSlides: PptxSlide[] | undefined;
+	const disposePackageDisplay = () => {
+		unwatchPackage?.();
+		unwatchPackage = undefined;
+		packageDisplay = null;
+		packageHandler = null;
+		watchedSlides = undefined;
+	};
+	const getPackageHandler = (state: ViewerState) =>
+		!state.loading && !state.error ? (deps.getPackagePictureHandler?.() ?? null) : null;
+	const projectPackagePicture = (state: ViewerState, slide: PptxSlide): PptxSlide => {
+		const handler = getPackageHandler(state);
+		if (handler !== packageHandler) {
+			disposePackageDisplay();
+			packageHandler = handler;
+			packageDisplay = handler ? createPackageSlideDisplay(handler) : null;
+		}
+		if (!packageDisplay) return slide;
+		if (watchedSlides !== state.slides) {
+			const slides = state.slides;
+			watchedSlides = slides;
+			unwatchPackage?.();
+			unwatchPackage = packageDisplay.watch(slides, () => {
+				const current = store.get();
+				if (current.slides !== slides || getPackageHandler(current) !== handler) return;
+				renderThumbnails(true);
+				deps.onPackagePicturesReady?.();
+			});
+		}
+		return packageDisplay.project([slide])[0];
+	};
 
 	// Render context + stage node of the last presentation render, so playback can
 	// re-render single elements (staged build, `p:animClr`) without a full rebuild.
@@ -229,7 +267,10 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		canvasSize = store.get().canvasSize,
 	): HTMLElement => {
 		const state = store.get();
-		const renderSlide = slideWithTemplateElements(slide, state.templateElementsBySlideId[slide.id]);
+		const renderSlide = slideWithTemplateElements(
+			projectPackagePicture(state, slide),
+			state.templateElementsBySlideId[slide.id],
+		);
 		return renderSlideStage({
 			document: doc,
 			slide: renderSlide,
@@ -558,6 +599,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		renderStage,
 		invalidateViewportSize,
 		renderThumbnails,
+		disposePackageDisplay,
 		renderSlideNode: (slide, scale) => renderStageFor(slide, scale),
 		effectiveScale,
 		editingScale,

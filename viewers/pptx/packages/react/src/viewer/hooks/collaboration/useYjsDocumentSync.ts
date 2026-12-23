@@ -40,6 +40,7 @@ export interface UseYjsDocumentSyncInput {
 		| 'writeBackRetry'
 		| 'externalSession'
 		| 'sessionIntent'
+		| 'packageBackedMedia'
 	>;
 	getSourceBytes?: () => Uint8Array | null;
 	getSaveOptions?: () => PptxHandlerSaveOptions;

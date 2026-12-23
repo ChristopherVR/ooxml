@@ -17,6 +17,11 @@ export interface ExternalCollaborationReadinessOptions {
 	factories: YjsFactories;
 	role?: CollaborationRole;
 	sessionIntent?: CollaborationSessionIntent;
+	/**
+	 * The host seeds package-backed rooms; bindings forward the opt-in here.
+	 * @internal
+	 */
+	hostOwnsSeed?: boolean;
 	onStatus: (status: ConnectionStatus) => void;
 	/**
 	 * Show the room's slides and make them the binding's echo baseline. `collaborating` is true
@@ -137,7 +142,7 @@ export function observeExternalCollaborationReadiness(
 			}
 		} else if (established) {
 			adopt(slides);
-		} else if (awaitingJoin) {
+		} else if (awaitingJoin || options.hostOwnsSeed) {
 			suspend();
 			return;
 		}
@@ -205,7 +210,7 @@ export function observeExternalCollaborationReadiness(
 				refresh();
 			} else if (session.getSnapshot().synced) {
 				const slides = readSlidesFromYDoc(session.doc);
-				if (slides.length > 0) {
+				if (slides.length > 0 || (options.hostOwnsSeed && established)) {
 					lastAdopted = undefined;
 					adopt(slides);
 					options.onRoomReplacedDeck?.();

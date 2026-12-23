@@ -619,6 +619,9 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		get displaySlides() {
 			return derived.displaySlides;
 		},
+		get packageDisplaySlides() {
+			return derived.packageDisplaySlides;
+		},
 		get activeSlide() {
 			return derived.activeSlide;
 		},

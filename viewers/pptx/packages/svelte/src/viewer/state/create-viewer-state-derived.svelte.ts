@@ -1,5 +1,5 @@
 import type { ViewerMode } from 'ooxml-ui/pptx';
-import { slideWithTemplateElements } from 'ooxml-ui/pptx';
+import { createPackageSlideDisplay, slideWithTemplateElements } from 'ooxml-ui/pptx';
 
 import type { CollaborationController } from '../collab';
 import type { EditorState } from '../editor/editor-state.svelte';
@@ -24,6 +24,7 @@ export interface ViewerDerived {
 	readonly scale: number;
 	readonly effectivePercent: number;
 	readonly displaySlides: EditorState['renderedSlides'];
+	readonly packageDisplaySlides: EditorState['renderedSlides'] | undefined;
 	readonly activeSlide: EditorState['renderedSlides'][number] | undefined;
 	readonly chromeVisible: boolean;
 	readonly editingActive: boolean;
@@ -72,6 +73,19 @@ export function useViewerDerived(deps: ViewerDerivedDeps): ViewerDerived {
 		),
 	);
 	const activeSlide = $derived(displaySlides[viewer.current]);
+	const packageDisplay = $derived.by(() => {
+		const config = options.collaboration;
+		const handler = !loader.loading && !loader.error ? loader.handler : null;
+		return config?.externalSession && config.packageBackedMedia && handler
+			? createPackageSlideDisplay(handler)
+			: null;
+	});
+	let revision = $state(0);
+	$effect(() => packageDisplay?.watch(displaySlides, () => revision++));
+	const packageDisplaySlides = $derived.by(() => {
+		void revision;
+		return packageDisplay?.read(displaySlides);
+	});
 	const chromeVisible = $derived(!viewer.isFullscreen);
 	const editingActive = $derived(deps.getEditable() && !viewer.isFullscreen && !collab.readOnly);
 	// The ribbon replaces the lean `ViewerToolbar` once a presentation is loaded
@@ -108,6 +122,9 @@ export function useViewerDerived(deps: ViewerDerivedDeps): ViewerDerived {
 		},
 		get displaySlides() {
 			return displaySlides;
+		},
+		get packageDisplaySlides() {
+			return packageDisplaySlides;
 		},
 		get activeSlide() {
 			return activeSlide;

@@ -41,6 +41,7 @@ export function createExternalSessionSync(
 		livePatcher: deps.livePatcher,
 		role: config.role,
 		sessionIntent: config.sessionIntent,
+		hostOwnsSeed: config.packageBackedMedia,
 		adoptSlides: deps.adoptSlides,
 		onRoomReplacedDeck: deps.onRoomReplacedDeck,
 		onStatus: deps.setStatus,

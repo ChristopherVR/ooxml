@@ -1,4 +1,8 @@
 import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
+import {
+	preparePackageSlides,
+	writeSlidesToYDoc,
+} from 'ooxml-core/pptx/editor/render/collaboration-sync';
 import type {
 	CollaborationConfig,
 	CollaborationState,
@@ -15,6 +19,18 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import {
+	editableDeck,
+	restorePackageRoom,
+} from '../../../../../../../src/core/pptx/__tests__/helpers/package-collaboration';
+import {
+	holdPresentationAsset,
+	presentationLoadFixtures,
+} from '../../../../shared/test-utils/presentation-load.mjs';
+import {
+	holdPresentationParse,
+	longPresentation,
+} from '../../../../shared/test-utils/progressive-load.mjs';
 import { createPptxViewer, PptxViewer } from '../PptxViewer';
 import { createInitialViewerState, createStore } from '../state';
 import { createCollaborationController } from './collaboration-controller';
@@ -305,6 +321,391 @@ describe('host-owned Vanilla collaboration', () => {
 		expect(destroy).not.toHaveBeenCalled();
 		collab.destroy();
 		shared.destroy();
+	});
+
+	it.each([
+		['viewer', 'before'],
+		['viewer', 'after'],
+		['viewer', 'across'],
+		['collaborator', 'before'],
+		['collaborator', 'after'],
+		['collaborator', 'across'],
+	] as const)(
+		'paints the restored package room for a %s loading %s joining',
+		async (role, order) => {
+			const source = await editableDeck(2);
+			const room = host(true);
+			const creator = new Y.Doc();
+			const handler = new PptxHandler();
+			const container = document.createElement('div');
+			document.body.appendChild(container);
+			const viewer = createPptxViewer(container, {
+				editable: true,
+				googleFonts: false,
+			}) as PptxViewer;
+			let release: (() => void) | undefined;
+			let pending: Promise<void> | undefined;
+			try {
+				const original = await handler.load(source.slice().buffer);
+				const seed = preparePackageSlides(original.slides, source, 0);
+				if (typeof seed === 'string') throw new Error(seed);
+				expect(seed).toHaveLength(2);
+				// The persisted room deleted slide 1; the package still starts with it.
+				writeSlidesToYDoc(seed.slice(1), creator, factories);
+				const persisted = Y.encodeStateAsUpdate(creator);
+				Y.applyUpdate(room.doc, persisted);
+				const [share] = readSlidesFromYDoc(room.doc);
+				const picture = share.elements.find((element) => element.type === 'picture');
+				expect(picture).toMatchObject({ imagePath: expect.any(String) });
+				expect(picture?.imageData).toBeUndefined();
+				expect(share.backgroundImagePath).toBeTruthy();
+				expect(share.backgroundImage).toBeUndefined();
+				if (order === 'before') {
+					await viewer.loadFile(source);
+					expect(viewer.getSlides()).toHaveLength(2);
+				} else if (order === 'across') {
+					const response = new Promise<Response>((resolve) => {
+						release = () => resolve(new Response(source.slice().buffer));
+					});
+					const fetch = vi.fn(() => response);
+					vi.stubGlobal('fetch', fetch);
+					pending = viewer.loadUrl('https://backing.invalid/deck.pptx');
+					expect(fetch).toHaveBeenCalledOnce();
+				}
+				await viewer.startCollaboration({
+					...config(room.session, role),
+					packageBackedMedia: true,
+				});
+				expect(viewer.getSlides()).toEqual([share]);
+				const { currentSlide, deckLoad } = viewer.store.get();
+				if (order === 'after') await viewer.loadFile(source);
+				release?.();
+				await pending;
+				expect(viewer.getSlides()).toEqual([share]);
+				expect(viewer.store.get()).toMatchObject({ currentSlide, deckLoad });
+				const stage = () => container.querySelector('[data-pptx-viewport]');
+				await expect.poll(() => stage()?.textContent).toContain('Title 2');
+				expect(stage()?.textContent).not.toContain('Title 1');
+				await expect
+					.poll(() =>
+						stage()?.querySelector(`[data-element-id="${picture?.id}"] img`)?.getAttribute('src'),
+					)
+					.toMatch(/^(?:blob:|data:image\/)/u);
+				await expect
+					.poll(() => stage()?.querySelector('[style*="background-image"]')?.getAttribute('style'))
+					.toMatch(/url\(["']?(?:blob:|data:image\/)/u);
+				expect(viewer.getSlides()).toEqual([share]);
+				expect(Y.encodeStateAsUpdate(room.doc)).toEqual(persisted);
+			} finally {
+				viewer.destroy();
+				release?.();
+				await pending;
+				if (order === 'across') vi.unstubAllGlobals();
+				handler.dispose();
+				creator.destroy();
+				room.doc.destroy();
+				container.remove();
+			}
+		},
+	);
+
+	it.each(['no previous', 'completed progressive', 'pending progressive'] as const)(
+		'resolves audio from an attached room package (%s load)',
+		async (previous) => {
+			const { first: audio } = await presentationLoadFixtures(PptxHandler, 'media');
+			const long = previous === 'no previous' ? undefined : await longPresentation(PptxHandler);
+			const seedReader = new PptxHandler();
+			const room = host(true);
+			const container = document.body.appendChild(document.createElement('div'));
+			const onPartialLoad = vi.fn();
+			const viewer = createPptxViewer(container, {
+				editable: true,
+				googleFonts: false,
+				autosave: false,
+				onPartialLoad,
+			}) as PptxViewer;
+			let held: ReturnType<typeof holdPresentationParse> | undefined;
+			let loading: Promise<void> | undefined;
+			try {
+				const { slides } = await seedReader.load(audio.slice().buffer);
+				const seed = preparePackageSlides(slides, audio, 1 << 20);
+				if (typeof seed === 'string') throw new Error(seed);
+				writeSlidesToYDoc(seed, room.doc, factories);
+				const media = seed[0]?.elements.find((el) => el.type === 'media');
+				if (!media?.mediaPath) throw new Error('Expected embedded audio in the room seed');
+				const path = media.mediaPath;
+				const roomUpdate = Y.encodeStateAsUpdate(room.doc);
+				const join = { ...config(room.session, 'viewer'), packageBackedMedia: true };
+				if (previous === 'pending progressive') held = holdPresentationParse(PptxHandler);
+				if (long) {
+					loading = viewer.loadFile(long);
+					await (held?.entered ?? loading);
+					expect(onPartialLoad.mock.calls).toEqual([['editable']]);
+					expect(viewer.store.get().deckLoading).toBe(Boolean(held));
+				}
+				const joining = viewer.startCollaboration(join);
+				if (held) {
+					// A room cannot adopt or broadcast a partial deck while parsing is held.
+					expect(viewer.getCollaborationState().active).toBe(false);
+					held.release();
+					await loading;
+				}
+				await joining;
+				const { deckLoad } = viewer.store.get();
+				await viewer.loadFile(audio);
+				const url = viewer.store.get().mediaDataUrls.get(path);
+				const stockSource = () =>
+					container
+						.querySelector(`[data-pptx-viewport] [data-element-id="${media.id}"] audio`)
+						?.getAttribute('src');
+				await expect.poll(stockSource).toMatch(/^blob:/u);
+				expect(stockSource()).toBe(url);
+				expect(viewer.getSlides().map((slide) => slide.id)).toEqual(seed.map((slide) => slide.id));
+				expect(viewer.store.get()).toMatchObject({ deckLoad, deckLoading: false });
+				const before = viewer.store.get();
+				const handler = viewer.getHandler();
+				await viewer.loadFile(audio.slice());
+				expect(viewer.store.get()).toBe(before);
+				expect(viewer.getHandler()).toBe(handler);
+				expect(stockSource()).toBe(url);
+				expect(Y.encodeStateAsUpdate(room.doc)).toEqual(roomUpdate);
+			} finally {
+				held?.release();
+				await loading;
+				if (held) vi.restoreAllMocks();
+				await vi.dynamicImportSettled();
+				viewer.destroy();
+				room.doc.destroy();
+				seedReader.dispose();
+				container.remove();
+			}
+		},
+		25_000,
+	);
+
+	it('keeps local sections and custom show selection when reattaching identical package bytes', async () => {
+		const room = await restorePackageRoom();
+		const container = document.body.appendChild(document.createElement('div'));
+		const viewer = createPptxViewer(container, {
+			editable: true,
+			googleFonts: false,
+		}) as PptxViewer;
+		try {
+			await viewer.loadFile(room.content);
+			await viewer.startCollaboration({ ...room.config, role: 'collaborator' });
+			const settings = {
+				sections: [{ id: 'mine', name: 'Mine', slideIds: [room.slide.id] }],
+				customShows: [{ id: '7', name: 'Short', slideRIds: [room.slide.rId] }],
+				activeCustomShowId: '7',
+			};
+			viewer.store.set(settings);
+			await viewer.loadFile(new Blob([room.content.slice().buffer]));
+			expect(viewer.store.get()).toMatchObject(settings);
+		} finally {
+			viewer.destroy();
+			room.dispose();
+			container.remove();
+		}
+	});
+
+	it('keeps unsaved slide numbering, the live handler and an inline draft on identical attachment', async () => {
+		const room = await restorePackageRoom();
+		const container = document.body.appendChild(document.createElement('div'));
+		const viewer = createPptxViewer(container, {
+			editable: true,
+			googleFonts: false,
+			autosave: false,
+		}) as PptxViewer;
+		const savedFirstSlideNumber = async () => {
+			const handler = new PptxHandler();
+			try {
+				const bytes = await viewer.save();
+				return (await handler.load(bytes.slice().buffer)).firstSlideNumber;
+			} finally {
+				handler.dispose();
+			}
+		};
+		try {
+			const input = room.content.slice().buffer;
+			await viewer.loadFile(input);
+			new Uint8Array(input).fill(0); // The caller can reuse its buffer after the load.
+			await viewer.startCollaboration({ ...room.config, role: 'collaborator' });
+			const update = Y.encodeStateAsUpdate(room.doc);
+			const { updateFirstSlideNumber } = viewer.editor.getEditActions();
+			updateFirstSlideNumber(42);
+			expect(await savedFirstSlideNumber()).toBe(42); // control without attachment
+			updateFirstSlideNumber(43);
+			const text = room.slide.elements.find((element) => element.type === 'text')!;
+			container
+				.querySelector(`[data-pptx-viewport] [data-element-id="${text.id}"]`)!
+				.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+			const surface = container.querySelector<HTMLElement>('[data-inline-editor]')!;
+			expect(surface).not.toBeNull();
+			surface.focus();
+			const before = viewer.store.get();
+			const handler = viewer.getHandler();
+			await viewer.loadFile(new Blob([room.content.slice().buffer]));
+			expect(viewer.store.get().firstSlideNumber).toBe(43);
+			expect(viewer.store.get()).toBe(before);
+			expect(viewer.getHandler()).toBe(handler);
+			expect(container.querySelector('[data-inline-editor]')).toBe(surface);
+			expect(document.activeElement).toBe(surface);
+			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(update);
+			expect(await savedFirstSlideNumber()).toBe(43);
+			viewer.setEditable(false);
+			await viewer.loadFile(room.content);
+			expect(viewer.getMode()).toBe('preview');
+		} finally {
+			await vi.dynamicImportSettled();
+			viewer.destroy();
+			room.dispose();
+			container.remove();
+		}
+	});
+
+	it.each(['stop', 'restart', 'join then leave'] as const)(
+		'discards a pending host URL across a package room %s',
+		async (action) => {
+			const room = await restorePackageRoom();
+			const container = document.body.appendChild(document.createElement('div'));
+			const viewer = createPptxViewer(container, {
+				editable: true,
+				googleFonts: false,
+			}) as PptxViewer;
+			const config = { ...room.config, role: 'collaborator' as const };
+			let release!: () => void;
+			const response = new Promise<Response>((resolve) => {
+				release = () => resolve(new Response(room.content.slice().buffer));
+			});
+			const fetch = vi.fn(() => response);
+			vi.stubGlobal('fetch', fetch);
+			let pending: Promise<void> | undefined;
+			try {
+				const joining =
+					action === 'join then leave' ? undefined : viewer.startCollaboration(config);
+				pending = viewer.loadUrl('https://backing.invalid/deck.pptx');
+				expect(fetch).toHaveBeenCalledOnce();
+				await (joining ?? viewer.startCollaboration(config));
+				if (action === 'restart') await viewer.startCollaboration(config);
+				else viewer.stopCollaboration();
+				const before = viewer.store.get();
+				const update = Y.encodeStateAsUpdate(room.doc);
+				release();
+				await pending;
+				expect(viewer.getHandler()).toBeNull();
+				expect(viewer.store.get()).toEqual({ ...before, loading: false });
+				expect(Y.encodeStateAsUpdate(room.doc)).toEqual(update);
+			} finally {
+				viewer.destroy();
+				release();
+				await pending;
+				vi.unstubAllGlobals();
+				room.dispose();
+				container.remove();
+			}
+		},
+	);
+
+	it('disposes an old backing parse if a different room takes over before media resolves', async () => {
+		const fixtures = await presentationLoadFixtures(PptxHandler);
+		const first = host(true);
+		const second = host(true);
+		first.seed('first');
+		second.seed('second');
+		const container = document.body.appendChild(document.createElement('div'));
+		const viewer = createPptxViewer(container, {
+			editable: true,
+			googleFonts: false,
+		}) as PptxViewer;
+		const held = holdPresentationAsset(PptxHandler);
+		let pending: Promise<void> | undefined;
+		try {
+			await viewer.startCollaboration({ ...config(first.session), packageBackedMedia: true });
+			pending = viewer.loadFile(fixtures.first);
+			await held.entered;
+			await viewer.startCollaboration({ ...config(second.session), packageBackedMedia: true });
+			const before = viewer.store.get();
+			held.release();
+			await pending;
+			expect(held.disposal).toHaveBeenCalledOnce();
+			expect(viewer.getHandler()).toBeNull();
+			expect(viewer.store.get()).toBe(before);
+			expect(viewer.getSlides()[0].id).toBe('second');
+		} finally {
+			held.release();
+			await pending;
+			viewer.destroy();
+			vi.restoreAllMocks();
+			first.doc.destroy();
+			second.doc.destroy();
+			container.remove();
+		}
+	});
+
+	it('lets an explicit open replace a room deck and supersede a pending host URL', async () => {
+		const room = await restorePackageRoom();
+		const other = await editableDeck(3);
+		const container = document.body.appendChild(document.createElement('div'));
+		const viewer = createPptxViewer(container, {
+			editable: true,
+			googleFonts: false,
+		}) as PptxViewer;
+		const originalUpdate = Y.encodeStateAsUpdate(room.doc);
+		let release!: () => void;
+		const response = new Promise<Response>((resolve) => {
+			release = () => resolve(new Response(room.content.slice().buffer));
+		});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => response),
+		);
+		let pending: Promise<void> | undefined;
+		try {
+			await viewer.startCollaboration({ ...room.config, role: 'collaborator' });
+			await viewer.loadFile(room.content);
+			viewer.store.set({ sections: [{ id: 'old', name: 'Old', slideIds: [room.slide.id] }] });
+			await viewer.loadFile(other);
+			expect(viewer.getSlides()).toEqual([room.slide]);
+			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(originalUpdate);
+			expect(viewer.store.get().sections).toEqual([]);
+			pending = viewer.loadUrl('https://backing.invalid/deck.pptx');
+			await viewer.openCloudFile({
+				entry: { id: 'other', name: 'Other.pptx', type: 'file', kind: 'pptx' },
+				kind: 'pptx',
+				fileName: 'Other.pptx',
+				bytes: other,
+				canEdit: true,
+				storage: { save: vi.fn() },
+			});
+			const { deckLoad } = viewer.store.get();
+			const handler = viewer.getHandler();
+			release();
+			await pending;
+			expect(viewer.getSlides()).toHaveLength(3);
+			expect(readSlidesFromYDoc(room.doc)).toHaveLength(3);
+			expect(viewer.store.get()).toMatchObject({ deckLoad, loading: false, error: null });
+			expect(viewer.getHandler()).toBe(handler);
+			// The identical bytes are still a replacement when explicitly opened, not attached.
+			viewer.editor.getEditActions().updateFirstSlideNumber(43);
+			await viewer.openCloudFile({
+				entry: { id: 'other', name: 'Other.pptx', type: 'file', kind: 'pptx' },
+				kind: 'pptx',
+				fileName: 'Other.pptx',
+				bytes: other,
+				canEdit: true,
+				storage: { save: vi.fn() },
+			});
+			expect(viewer.store.get().deckLoad).toBe(deckLoad + 1);
+			expect(viewer.store.get().firstSlideNumber).not.toBe(43);
+			expect(viewer.getHandler()).not.toBe(handler);
+		} finally {
+			viewer.destroy();
+			release();
+			await pending;
+			vi.unstubAllGlobals();
+			room.dispose();
+			container.remove();
+		}
 	});
 
 	it('keeps the public viewer read-only through file loading and mode changes', async () => {

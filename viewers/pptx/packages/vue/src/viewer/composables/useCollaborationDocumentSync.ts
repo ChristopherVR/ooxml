@@ -131,6 +131,7 @@ export function useCollaborationDocumentSync(
 				factories,
 				role: activeConfig.role,
 				sessionIntent: activeConfig.sessionIntent,
+				hostOwnsSeed: activeConfig.packageBackedMedia,
 				onStatus: (value) => {
 					status.value = value;
 				},

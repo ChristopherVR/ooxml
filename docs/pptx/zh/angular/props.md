@@ -172,7 +172,7 @@ Angular 没有 `forwardRef` 句柄。`PowerPointViewerComponent` 的公开方法
 
 | 输入            | 类型                                                                      | 默认值 | 说明                                                                                                                                                                                 |
 | --------------- | ------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `collaboration` | `CollaborationInput \| undefined`                                         | -      | 提供后启用协同编辑，包括实时光标、在线状态和 Yjs CRDT 同步。接受旧版 `CollaborationConfig` 或共享的 `CollaborationOptions`。需要 `yjs` peer 依赖，以及 `y-websocket` 或 `y-webrtc`。 |
+| `collaboration` | `CollaborationInput \| undefined`                                         | -      | 提供后启用协同编辑，包括实时光标、在线状态和 Yjs CRDT 同步。接受旧版 `CollaborationConfig` 或共享的 `CollaborationOptions`。需要 `yjs` peer 依赖，以及 `y-websocket` 或 `y-webrtc`。 如需从基础 PPTX 加载图片，请参阅[启用方法与加载限制](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)。 |
 | `shareDefaults` | `{ roomId?: string; userName?: string; serverUrl?: string } \| undefined` | -      | 共享或广播对话框字段的默认值。省略时字段为空，userName 回退为 `authorName`。                                                                                                         |
 
 ::: info 说明

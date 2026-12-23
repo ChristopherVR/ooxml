@@ -129,7 +129,7 @@ description: PowerPointViewer Svelte 5 组件完整的属性和事件回调约�
 
 | 属性            | 类型                                                         | 默认值 | 说明                                                                                                         |
 | --------------- | ------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------ |
-| `collaboration` | `CollaborationInput`                                         | -      | 设置后连接房间并实时同步编辑（旧版 `CollaborationConfig` 或共享的 `CollaborationOptions`）；清空后结束会话。 |
+| `collaboration` | `CollaborationInput`                                         | -      | 设置后连接房间并实时同步编辑（旧版 `CollaborationConfig` 或共享的 `CollaborationOptions`）；清空后结束会话。 如需从基础 PPTX 加载图片，请参阅[启用方法与加载限制](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)。 |
 | `shareDefaults` | `{ roomId?: string; userName?: string; serverUrl?: string }` | -      | 内置共享对话框的预填值，广播对话框复用 `serverUrl`。                                                         |
 
 ## 事件回调 {#event-callbacks}

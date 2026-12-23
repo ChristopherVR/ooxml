@@ -94,6 +94,7 @@ export class CollaborationDocument {
 				factories,
 				role: config.role,
 				sessionIntent: config.sessionIntent,
+				hostOwnsSeed: config.packageBackedMedia,
 				onStatus: this.#setStatus,
 				adoptSlides: (slides, collaborating) => {
 					this.#adopt(slides, collaborating);

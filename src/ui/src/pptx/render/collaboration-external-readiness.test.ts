@@ -8,7 +8,7 @@ import type {
 } from './collaboration-external-session';
 import { createCollaborationLivePatcher } from './collaboration-live-patch';
 import { reconcileSlidesInYDoc, LOCAL_SYNC_ORIGIN } from './collaboration-reconcile';
-import { readSlidesFromYDoc } from './collaboration-sync';
+import { readSlidesFromYDoc, writeSlidesToYDoc } from './collaboration-sync';
 import { createSyncGate } from './collaboration-sync-gate';
 
 function createSession(snapshot: ExternalCollaborationSnapshot, doc: Y.Doc) {
@@ -112,6 +112,49 @@ describe('observeExternalCollaborationReadiness', () => {
 			dispose();
 			doc.destroy();
 			vi.useRealTimers();
+		}
+	});
+
+	it('waits for the host to seed a package-backed room even after a local load', () => {
+		const doc = new Y.Doc();
+		const { session } = createSession({ status: 'connected', synced: true }, doc);
+		const gate = createSyncGate(() => {});
+		const onReady = vi.fn();
+		const adoptSlides = vi.fn();
+		const readiness = observeExternalCollaborationReadiness(session, {
+			gate,
+			factories,
+			sessionIntent: 'create',
+			hostOwnsSeed: true,
+			onStatus: () => {},
+			onReady,
+			adoptSlides,
+		});
+		try {
+			readiness.handleLoad('bootstrap');
+			readiness.handleLoad('user');
+			expect(readiness.canWrite()).toBe(false);
+			expect(onReady).not.toHaveBeenCalled();
+			const slide = {
+				id: 'slide',
+				rId: 'r',
+				slideNumber: 1,
+				elements: [],
+				backgroundImagePath: 'ppt/media/master.png',
+			};
+			writeSlidesToYDoc([slide], doc, factories);
+			expect(adoptSlides.mock.lastCall?.[0][0]).toMatchObject(slide);
+			expect(onReady).toHaveBeenCalledExactlyOnceWith({ seedEmptyRoom: false });
+			expect(readiness.canWrite()).toBe(true);
+			// An established room may have deleted every slide. A late host load cannot
+			// treat its empty authoritative deck like an unseeded room.
+			writeSlidesToYDoc([], doc, factories);
+			adoptSlides.mockClear();
+			expect(readiness.handleLoad('bootstrap')).toBe(true);
+			expect(adoptSlides).toHaveBeenCalledExactlyOnceWith([], false);
+		} finally {
+			readiness();
+			doc.destroy();
 		}
 	});
 

@@ -158,6 +158,8 @@ export class SlidesPanelComponent {
 	 * every command instead of editing the enclosing `EditorStateService`.
 	 */
 	readonly slides = input<readonly PptxSlide[] | undefined>(undefined);
+	/** @internal Paint-only version of the editor deck. Does not change rail ownership. */
+	readonly packageDisplaySlides = input<readonly PptxSlide[] | undefined>(undefined);
 	/**
 	 * Inherited layout and master elements keyed by slide id, drawn behind each
 	 * thumbnail's own elements exactly as the canvas draws them. Falls back to the
@@ -283,7 +285,7 @@ export class SlidesPanelComponent {
 	/** True when the host drives the rail through `[slides]`. */
 	readonly hostDriven = computed(() => this.slides() !== undefined);
 	readonly deck = computed<readonly PptxSlide[]>(
-		() => this.slides() ?? this.editor?.slides() ?? [],
+		() => this.slides() ?? this.packageDisplaySlides() ?? this.editor?.slides() ?? [],
 	);
 	readonly templateMap = computed<TemplateElementsBySlideId>(
 		() => this.templateElementsBySlideId() ?? this.editor?.templateElementsBySlideId() ?? {},

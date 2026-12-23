@@ -548,9 +548,9 @@ export interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptio
 
 /** The viewer handle returned by `createPptxViewer`. */
 export interface PptxViewerInstance extends PowerPointViewerAPI, ViewerCustomizationApi {
-	/** Load a presentation from bytes or a Blob/File (replaces the current one). */
+	/** Load a presentation, or attach its original backing package without changing a package-backed room. */
 	loadFile(file: Blob | ArrayBuffer | Uint8Array): Promise<void>;
-	/** Fetch and load a presentation from a URL. */
+	/** Fetch and load a presentation with the same room behavior as `loadFile`. */
 	loadUrl(url: string): Promise<void>;
 	/** Go to the next slide (no-op on the last slide). */
 	next(): void;

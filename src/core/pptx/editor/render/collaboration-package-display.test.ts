@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { PptxHandler, type PptxSlide } from 'ooxml-core/pptx';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { openPdf } from '../../../pdf';
 import { exportPptxPdf } from '../../pdf-export';
@@ -9,7 +9,11 @@ import {
 	masterBackgroundDeck,
 	otherPixel,
 } from '../../__tests__/helpers/package-collaboration';
-import { packagePictureView, preparePackageSlides } from './collaboration-package';
+import {
+	createPackageCollaboration,
+	packagePictureView,
+	preparePackageSlides,
+} from './collaboration-package';
 import { updateSlide } from './editor-mutations';
 
 describe('package backed collaboration display', () => {
@@ -99,6 +103,38 @@ describe('package backed collaboration display', () => {
 			backgroundImagePath: path,
 		})) as unknown as PptxSlide[];
 		expect([...packagePictureView(slides).missing]).toEqual([]);
+	});
+
+	it('seeds and displays a repeated master background without sharing its bytes', async () => {
+		const file = await masterBackgroundDeck(30, otherPixel);
+		const handler = new PptxHandler();
+		const doc = new Y.Doc();
+		const peer = new Y.Doc();
+		try {
+			const data = await handler.load(file.slice().buffer);
+			const readPart = vi.fn((path: string) => handler.getImageData(path));
+			const media = createPackageCollaboration(file, readPart);
+			const seed = media.prepareSeed(data.slides, 0);
+			if (typeof seed === 'string') throw Error(seed);
+			const room = joinRoom(seed, doc, peer).slides;
+			const before = Y.encodeStateAsUpdate(peer);
+			const [active, strip] = await Promise.all([
+				media.resolveDisplay(room.slice(0, 1)),
+				media.resolveDisplay(room),
+			]);
+			expect(strip).toHaveLength(30);
+			expect(readPart).toHaveBeenCalledTimes(1);
+			expect(active[0]?.backgroundImage).toBeTruthy();
+			expect(strip.every((slide) => slide.backgroundImage === active[0]?.backgroundImage)).toBe(
+				true,
+			);
+			expect(room.every((slide) => !slide.backgroundImage && slide.backgroundImagePath)).toBe(true);
+			expect(Y.encodeStateAsUpdate(peer)).toEqual(before);
+		} finally {
+			handler.dispose();
+			doc.destroy();
+			peer.destroy();
+		}
 	});
 
 	it('prints a native notes picture with the package byte loader', async () => {

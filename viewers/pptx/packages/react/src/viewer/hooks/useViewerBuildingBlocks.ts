@@ -51,6 +51,7 @@ import type { CollabLoadOrigin } from 'ooxml-ui/pptx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
+import { usePackageBackedSlides } from './collaboration/usePackageBackedSlides';
 import { useController } from './useController';
 import { useLoadNotifications } from './useLoadNotifications';
 import { buildCanvasProps } from './useViewerBuildingBlocks-canvas-props';
@@ -377,11 +378,20 @@ export function useViewerBuildingBlocks(
 		toolbarProps.customFontFamilies = hostFontFamilies;
 	}
 
+	const displaySlides = usePackageBackedSlides(
+		slides,
+		collaborationConfig?.externalSession &&
+			collaborationConfig.packageBackedMedia &&
+			!loading &&
+			!error
+			? handlerRef.current
+			: null,
+	);
 	const canvasProps = buildCanvasProps({
 		mode,
 		canEdit,
-		slides,
-		activeSlide,
+		slides: displaySlides,
+		activeSlide: displaySlides[activeSlideIndex] ?? activeSlide,
 		masterPseudoSlide,
 		templateElements: state.templateElements,
 		canvasSize: state.stageSize,
@@ -405,7 +415,7 @@ export function useViewerBuildingBlocks(
 	canvasProps.linkedContent = externalContent.allowed;
 	const slidesPaneProps = useSlidesPaneProps({
 		state,
-		slides,
+		slides: displaySlides,
 		canEdit,
 		activeSlideIndex,
 		slideSectionGroups,

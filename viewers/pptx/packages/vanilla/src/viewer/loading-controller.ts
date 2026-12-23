@@ -1,3 +1,4 @@
+import { sameBytes } from 'ooxml-core/opc';
 import {
 	buildSaveSlides,
 	compatibilityWarningToasts,
@@ -26,6 +27,7 @@ import type {
 import type { PptxDeckSettings, PptxEmbeddedFont, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { EncryptedFileError } from 'pptx-viewer-core';
 
+import type { PackageBackingSession } from './collab/collaboration-controller-types';
 import type { EditorController } from './editor';
 import { seedDeckViewPreferences } from './editor';
 import type { Translator } from './i18n';
@@ -53,7 +55,9 @@ export interface LoadingControllerDeps {
 	/** A collaboration session runs or is configured: a room must never see part of a deck. */
 	isCollaborating?: () => boolean;
 	/** Called synchronously right after a parsed deck was applied to the store. */
-	onContentApplied?: (origin: CollabLoadOrigin) => void;
+	onContentApplied?: (origin: CollabLoadOrigin, backingOnly?: boolean) => void;
+	/** The room that could own this load, including its last generation after leaving. */
+	getPackageBackingSession?: () => PackageBackingSession | undefined;
 	/**
 	 * The CSS2 base the load waits on for its webfonts (host `googleFonts`,
 	 * else Trust Center > "Download fonts"), `null` when downloads are off.
@@ -94,6 +98,8 @@ export interface LoadOptions {
 	 * not for opening one, which is what Protected View gates.
 	 */
 	skipProtectedView?: boolean;
+	/** Public loadFile/loadUrl may supply the backing package if a room joins during the load. */
+	hostSource?: boolean;
 }
 
 export interface LoadingController {
@@ -140,6 +146,8 @@ export interface LoadingController {
 export function createLoadingController(deps: LoadingControllerDeps): LoadingController {
 	const { options, store } = deps;
 	let handler: PptxHandler | null = null;
+	// The input to the installed handler, not a URL, filename or media-only fingerprint.
+	let installedSource: Uint8Array | undefined;
 	let blobUrls: string[] = [];
 	let loadToken = 0;
 	/** The rules of the deck on screen, when it opened before all of it had parsed. */
@@ -163,6 +171,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		blobUrls = [];
 		handler?.dispose();
 		handler = null;
+		installedSource = undefined;
 	}
 
 	/** What the user may change while the slides load: set once, when the deck opens. */
@@ -318,22 +327,57 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		loadOptions?: LoadOptions,
 	): Promise<void> {
 		const token = ++loadToken;
-		dropProgressive();
+		const packageSession = () =>
+			origin === 'bootstrap' || loadOptions?.hostSource === true
+				? deps.getPackageBackingSession?.()
+				: undefined;
+		const initialSession = packageSession();
+		let backingSession = initialSession?.active ? initialSession : undefined;
+		const sessionIsCurrent = () => {
+			const current = packageSession();
+			if (backingSession) return current === backingSession;
+			const initialGeneration = initialSession?.generation ?? 0;
+			if (!current || current.generation === initialGeneration) return true;
+			// A host read can supply the room that joins while it awaits bytes. It cannot
+			// cross a leave or a second join, even if both happened during a single await.
+			if (!current.active || current.generation !== initialGeneration + 1) return false;
+			backingSession = current;
+			return true;
+		};
+		const isCurrent = () => token === loadToken && sessionIsCurrent();
+		const isRepeat = (input: Uint8Array) =>
+			backingSession && handler && installedSource && sameBytes(installedSource, input);
+		const notifyLoad = (canvasSize: ViewerState['canvasSize']) =>
+			options.onLoad?.({ slideCount: store.get().slides.length, canvasSize });
+		const clearLoadStatus = (clearError = false) => {
+			const { loading, fontProgress, error } = store.get();
+			if (loading || fontProgress || (clearError && error)) {
+				store.set({ loading: false, fontProgress: null, ...(clearError && { error: null }) });
+			}
+		};
+		const finishRepeat = () => {
+			// The live editor and save handler (which may have package edits) already
+			// have the resources for these bytes. Do not start a new load lifecycle.
+			clearLoadStatus(true);
+			notifyLoad(store.get().canvasSize);
+		};
 		const loadBlobUrls: string[] = [];
+		// The parser delegates media and failure cleanup only if this load opened early.
+		let openedEarly = false;
 		const earlyLoad: NonNullable<LoadPresentationOptions['early']> = {
 			blobUrls: loadBlobUrls,
-			opened: () => progressive !== null,
+			opened: () => openedEarly,
 		};
 		const preview = createProgressiveSlidePreview({
 			getRoot: () => deps.getRoot?.(),
-			isCurrent: () => token === loadToken,
+			isCurrent,
 			translate: deps.getTranslator(),
 			initialSlide: options.initialSlide,
 			source,
 			onPartialLoad: (state) => options.onPartialLoad?.(state),
 			editor: {
 				blobUrls: loadBlobUrls,
-				allowed: () => Boolean(deps.getEditor()) && !deps.isCollaborating?.(),
+				allowed: () => !backingSession && Boolean(deps.getEditor()) && !deps.isCollaborating?.(),
 				isBusy: () =>
 					store.get().interactionActive ||
 					store.get().deckStyleHeld ||
@@ -355,6 +399,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 					releaseLoaded();
 					blobUrls = loadBlobUrls;
 					progressive = opening.controller;
+					openedEarly = true;
 					install(
 						{
 							...opening.settings,
@@ -378,10 +423,22 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 				fill: absorb,
 			},
 		});
-		deps.getEditor()?.reset();
-		store.set({ loading: true, fontProgress: null, error: null });
+		if (!backingSession) {
+			dropProgressive();
+			deps.getEditor()?.reset();
+			store.set({ loading: true, fontProgress: null, error: null });
+		}
 		try {
-			const buffer = await resolveSourceToBuffer(source);
+			const resolved = await resolveSourceToBuffer(source);
+			if (!isCurrent()) return;
+			// The resolver passes a host-owned ArrayBuffer through. Keep an independent
+			// snapshot for the parser and the future identical-package check.
+			const buffer = resolved === source ? resolved.slice(0) : resolved;
+			const input = new Uint8Array(buffer);
+			if (isRepeat(input)) {
+				finishRepeat();
+				return;
+			}
 			// ── The deck's Google Fonts webfonts ─────
 			// Started as soon as core has parsed the slides (`onSlidesParsed`), so the
 			// download runs while the rest of the deck loads and media resolves;
@@ -394,7 +451,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 				slides: readonly PptxSlide[],
 				embeddedFonts: readonly PptxEmbeddedFont[],
 			): void => {
-				if (token !== loadToken || !doc) {
+				if (!isCurrent() || !doc) {
 					return;
 				}
 				webfonts = prepareDeckWebfonts({
@@ -408,7 +465,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 						: resolveGoogleFontsCss2Base(options.googleFonts),
 					hostFonts: deps.getHostFonts?.(),
 					onProgress: (progress) => {
-						if (token === loadToken) {
+						if (isCurrent() && !backingSession) {
 							store.set({ fontProgress: progress });
 						}
 					},
@@ -434,7 +491,8 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 				limits: options.limits,
 				onSlidesParsed: ({ slides, embeddedFonts }) => startWebfonts(slides, embeddedFonts),
 				early: earlyLoad,
-				onSlideLoaded: preview.show,
+				onSlideLoaded: (...args) =>
+					isCurrent() && !backingSession ? preview.show(...args) : undefined,
 			});
 			// A JSON document is imported without the slide hook.
 			if (!webfonts) {
@@ -442,67 +500,90 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			}
 			const partition = partitionTemplateElements(loaded.slides);
 			await webfonts;
-			if (token !== loadToken) {
+			if (!isCurrent()) {
 				revokeBlobUrls(loaded.blobUrls);
 				loaded.handler.dispose();
 				return;
 			}
-			const early = await preview.settle(loaded.slides).catch((error: unknown) => {
-				// Superseded while it waited for a gesture.
-				loaded.handler.dispose();
-				throw error;
-			});
-			if (token !== loadToken) {
+			const early = await preview.settle(loaded.slides);
+			if (!isCurrent()) {
 				revokeBlobUrls(loaded.blobUrls);
 				loaded.handler.dispose();
 				return;
 			}
 			if (early) {
 				handler = loaded.handler;
+				installedSource = input;
 				// The view, selection and undo steps made meanwhile stay as they are.
 				absorb(early.rewrite, early.assets, { ...deckFields(loaded), deckLoading: false });
 				early.controller.finish();
 			} else {
+				if (isRepeat(input)) {
+					// The room joined during parsing. Discard the redundant parse, not the live deck.
+					revokeBlobUrls(loaded.blobUrls);
+					loaded.handler.dispose();
+					finishRepeat();
+					return;
+				}
 				releaseLoaded();
 				handler = loaded.handler;
+				installedSource = input;
 				blobUrls = loaded.blobUrls;
-				install(
-					loaded,
-					{
-						slides: partition.slides,
+				if (backingSession) {
+					// A first or different package hydrates settings without replacing the room's slides.
+					store.set({
+						...deckFields(loaded),
+						...settingsFields(loaded),
 						templateElementsBySlideId: partition.templateElementsBySlideId,
 						mediaDataUrls: loaded.mediaDataUrls,
-						currentSlide: resolveInitialSlideIndex(options.initialSlide, partition.slides.length),
-					},
-					origin,
-					loadOptions,
-				);
+						loading: false,
+						fontProgress: null,
+						error: null,
+					});
+					deps.setEditableForLoad?.(options.editable === true);
+					deps.onContentApplied?.('bootstrap', true);
+				} else {
+					install(
+						loaded,
+						{
+							slides: partition.slides,
+							templateElementsBySlideId: partition.templateElementsBySlideId,
+							mediaDataUrls: loaded.mediaDataUrls,
+							currentSlide: resolveInitialSlideIndex(options.initialSlide, partition.slides.length),
+						},
+						origin,
+						loadOptions,
+					);
+				}
 			}
-			deps.onLoaded?.();
-			options.onLoad?.({
-				slideCount: store.get().slides.length,
-				canvasSize: loaded.canvasSize,
-			});
+			if (!backingSession || early) deps.onLoaded?.();
+			notifyLoad(loaded.canvasSize);
 		} catch (error) {
-			const release = (): void => earlyLoad.handler?.dispose();
+			const release = (): void => {
+				earlyLoad.handler?.dispose();
+				if (openedEarly) revokeBlobUrls(loadBlobUrls);
+			};
 			// An edited deck stays open, unsaveable: `deckLoading` stays set and its controller failed.
 			const kept = await preview.keep(release);
 			if (!kept) {
 				release();
-				if (token !== loadToken) {
-					return;
-				}
-				dropProgressive();
+				if (!isCurrent()) return;
+				if (!backingSession) dropProgressive();
 			}
 			const t = deps.getTranslator();
 			const message =
 				error instanceof EncryptedFileError
 					? t('pptx.security.currentlyProtected')
 					: pptxLoadErrorMessage(error, t);
-			store.set({ loading: false, fontProgress: null, ...(!kept && { error: message }) });
+			store.set({
+				loading: false,
+				fontProgress: null,
+				...(!kept && (!backingSession || !handler) && { error: message }),
+			});
 			options.onError?.(message, error);
 		} finally {
 			preview.dispose();
+			if (token === loadToken && !sessionIsCurrent()) clearLoadStatus();
 		}
 	}
 

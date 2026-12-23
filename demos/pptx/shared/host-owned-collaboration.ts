@@ -42,6 +42,9 @@ export async function createHostOwnedDemo(configuredServer = '') {
 	const source = new Uint8Array(await response.arrayBuffer());
 	const doc = new Y.Doc();
 	const useOverlay = params.get('overlay') === '1';
+	const packageBackedMedia = !useOverlay && params.get('packageBackedMedia') === '1';
+	const shouldCreate =
+		params.get('intent') === 'create' || (sample && params.get('intent') !== 'join');
 	// A joiner restores the provider document before materializing a local editor.
 	if (useOverlay && !sample) {
 		const restore = new WebsocketProvider(relay, roomId, doc, { disableBc: true });
@@ -107,27 +110,74 @@ export async function createHostOwnedDemo(configuredServer = '') {
 			listeners.delete(listener);
 		};
 	};
-	// A host may finish connecting before it mounts its viewer.
-	if (params.get('attachSynced') === '1' && !provider.synced) {
-		await new Promise<void>((resolve) => {
-			const onSync = (synced: boolean): void => {
-				if (synced) {
+	const destroyConnection = (): void => {
+		provider.off('status', onStatus);
+		provider.off('sync', notify);
+		doc.off('update', onUpdate);
+		listeners.clear();
+		provider.destroy();
+		if (overlay) overlay.destroy();
+		else awareness.destroy();
+		doc.destroy();
+	};
+	const seedPackage = packageBackedMedia && shouldCreate && params.get('role') !== 'viewer';
+	// A creator must see the authoritative room before preparing a package-backed seed.
+	async function seedOrWaitForSync(): Promise<void> {
+		if ((seedPackage || params.get('attachSynced') === '1') && !provider.synced) {
+			await new Promise<void>((resolve, reject) => {
+				const onSync = (synced: boolean): void => {
+					if (synced) {
+						clearTimeout(timer);
+						provider.off('sync', onSync);
+						resolve();
+					}
+				};
+				const timer = setTimeout(() => {
 					provider.off('sync', onSync);
-					resolve();
+					reject(new Error('Host room sync timed out.'));
+				}, 30_000);
+				provider.on('sync', onSync);
+			});
+		}
+		if (!seedPackage) return;
+		const [{ PptxHandler }, { YDOC_SLIDES_KEY, preparePackageSlides, writeSlidesToYDoc }] =
+			await Promise.all([
+				import('ooxml-core/pptx'),
+				import('ooxml-core/pptx/editor/render/collaboration-sync'),
+			]);
+		if (doc.getArray(YDOC_SLIDES_KEY).length === 0) {
+			const handler = new PptxHandler();
+			try {
+				const { slides } = await handler.load(source.buffer);
+				const prepared = preparePackageSlides(slides, source, 2 * 1024 * 1024);
+				if (typeof prepared === 'string') {
+					throw new Error(`Could not seed package-backed demo: ${prepared}`);
 				}
-			};
-			provider.on('sync', onSync);
-		});
+				if (doc.getArray(YDOC_SLIDES_KEY).length === 0) {
+					writeSlidesToYDoc(prepared, doc, {
+						createMap: () => new Y.Map(),
+						createArray: () => new Y.Array(),
+						createText: () => new Y.Text(),
+					});
+				}
+			} finally {
+				handler.dispose();
+			}
+		}
+	}
+	try {
+		await seedOrWaitForSync();
+	} catch (error) {
+		destroyConnection();
+		throw error;
 	}
 	const config = {
 		roomId,
 		serverUrl: relay,
 		userName: params.get('name') || 'Host demo',
 		role: params.get('role') === 'viewer' ? ('viewer' as const) : ('collaborator' as const),
-		sessionIntent:
-			!overlay && (params.get('intent') === 'create' || (sample && params.get('intent') !== 'join'))
-				? ('create' as const)
-				: ('join' as const),
+		sessionIntent: !overlay && shouldCreate ? ('create' as const) : ('join' as const),
+		packageBackedMedia,
 		externalSession: overlay?.session({ getSnapshot, subscribe }) ?? {
 			doc,
 			awareness,
@@ -179,7 +229,9 @@ export async function createHostOwnedDemo(configuredServer = '') {
 					: 'Reconnect session';
 				save.disabled = !editorMounted;
 				shellControls?.setMounted(editorMounted);
-				if (overlay) output.dataset.roomBytes = String(Y.encodeStateAsUpdate(doc).byteLength);
+				if (overlay || packageBackedMedia) {
+					output.dataset.roomBytes = String(Y.encodeStateAsUpdate(doc).byteLength);
+				}
 				output.textContent = `Host: ${status}; synced: ${getSnapshot().synced}; client: ${doc.clientID}; updates: ${updates}; host data: ${awareness.getLocalState()?.hostData}; editor: ${editorMounted ? 'mounted' : 'unmounted'}`;
 			};
 			readiness.onclick = () => {
@@ -221,14 +273,7 @@ export async function createHostOwnedDemo(configuredServer = '') {
 		dispose(): void {
 			disposePanel?.();
 			panel?.remove();
-			provider.off('status', onStatus);
-			provider.off('sync', notify);
-			doc.off('update', onUpdate);
-			listeners.clear();
-			provider.destroy();
-			if (overlay) overlay.destroy();
-			else awareness.destroy();
-			doc.destroy();
+			destroyConnection();
 		},
 	};
 }

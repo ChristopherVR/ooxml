@@ -177,7 +177,7 @@
 {#if viewer.isFullscreen && parityUi.allSlidesOpen}
 	<div class="pptx-svelte-show-navigator" style={presenterConsoleStyleAttr()}>
 		<PresenterSlideNavigator
-			slides={editor.renderedSlides}
+			slides={vm.packageDisplaySlides ?? editor.renderedSlides}
 			current={viewer.current}
 			canvasSize={loader.canvasSize}
 			mediaDataUrls={loader.mediaDataUrls}
@@ -226,7 +226,7 @@
 {/if}
 {#if vm.presenterMode && viewport.isMobile}
 	<MobilePresenterView
-		slides={editor.renderedSlides}
+		slides={vm.packageDisplaySlides ?? editor.renderedSlides}
 		current={viewer.current}
 		canvasSize={loader.canvasSize}
 		mediaDataUrls={loader.mediaDataUrls}
@@ -240,7 +240,7 @@
 	/>
 {:else if vm.presenterMode}
 	<PresenterView
-		slides={editor.renderedSlides}
+		slides={vm.packageDisplaySlides ?? editor.renderedSlides}
 		current={viewer.current}
 		canvasSize={loader.canvasSize}
 		mediaDataUrls={loader.mediaDataUrls}

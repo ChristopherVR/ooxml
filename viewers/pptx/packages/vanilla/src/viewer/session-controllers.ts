@@ -16,7 +16,10 @@ import { createAutosaveSession } from './autosave';
 import type { CollabUiController } from './collab/collab-ui';
 import { createCollabUi } from './collab/collab-ui';
 import { createCollaborationController } from './collab/collaboration-controller';
-import type { CollaborationController } from './collab/collaboration-controller-types';
+import type {
+	CollaborationController,
+	PackageBackingSession,
+} from './collab/collaboration-controller-types';
 import { syncPresenceNavigation } from './collab/collaboration-presence-navigation';
 import type { Translator } from './i18n';
 import type { Store, ViewerState } from './state';
@@ -81,6 +84,8 @@ export interface SessionControllers {
 	isCollaborationReadOnly(): boolean;
 	getCollaborationStatus(): ConnectionStatus;
 	getCollaborationState(): CollaborationState;
+	usesPackageBackedMedia(): boolean;
+	getPackageBackingSession(): PackageBackingSession;
 	getCollaborationLivePatcher(): import('ooxml-ui/pptx').CollaborationLivePatcher;
 	/** Publish a cursor move (slide-space px); no-op when no session is active. */
 	setCollaborationCursor(x: number, y: number): void;
@@ -264,6 +269,13 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		isCollaborationReadOnly: () => collaboration.isReadOnly(),
 		getCollaborationStatus: () => collaboration.getStatus(),
 		getCollaborationState: () => collaboration.getState(),
+		usesPackageBackedMedia: () => {
+			const config = collaboration.getConfig();
+			return Boolean(
+				collaboration.isActive() && config?.externalSession && config.packageBackedMedia,
+			);
+		},
+		getPackageBackingSession: () => collaboration.getPackageBackingSession(),
 		getCollaborationLivePatcher: () => collaboration.livePatcher,
 		setCollaborationCursor: (x, y) => collaboration.setCursor(x, y, deps.store.get().currentSlide),
 		publishCollaborationInlineText: (elementId, text) => {

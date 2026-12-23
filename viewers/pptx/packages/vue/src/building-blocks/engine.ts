@@ -143,7 +143,7 @@ function createEngine(c: Context): BuildingBlocksEngine {
 			c.showShortcuts.value = false;
 		},
 		slidesPane: () => ({
-			slides: c.mergedSlides.value,
+			slides: c.mergedDisplaySlides.value,
 			activeSlideIndex: c.activeSlideIndex.value,
 			canvasSize: c.canvasSize.value,
 			mediaDataUrls: c.mediaDataUrls.value,
