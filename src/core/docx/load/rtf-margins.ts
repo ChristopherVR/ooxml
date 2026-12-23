@@ -26,8 +26,9 @@ export function readPadding(
 	if (!match) return false;
 	const cell = match[1] === 'clpad';
 	const side = (cell ? CELL : ROW)[match[3]!]!;
-	if (value !== undefined)
-		padding(cell ? 'cell' : 'row')[match[2] ? 'units' : 'sizes'][side] = value;
+	const part = padding(cell ? 'cell' : 'row');
+	const target = match[2] ? part.units : part.sizes;
+	if (value !== undefined) target[side] = value;
 	return true;
 }
 

@@ -1,6 +1,6 @@
 ---
 title: Formatted equations stay editable
-product: Word
+product: word
 date: 2026-12-23
 ---
 
