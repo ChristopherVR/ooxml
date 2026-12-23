@@ -490,6 +490,8 @@ export const deRibbon: RibbonStrings = {
 	'Scroll bar': 'Bildlaufleiste',
 	'Comment formatting': 'Kommentarformatierung',
 	'Formatted comment': 'Formatierter Kommentar',
+	'Links must start with http://, https://, mailto:, tel: or ftp://.':
+		'Links müssen mit http://, https://, mailto:, tel: oder ftp:// beginnen.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Dieser Kommentar enthält Bilder oder eine Tabelle: Seine Absätze können nicht entfernt oder verbunden werden.',
 	'This comment changed. Copy your draft before cancelling.':

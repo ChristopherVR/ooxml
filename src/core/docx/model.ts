@@ -67,6 +67,8 @@ export interface Comment {
 	 * the complete run properties; a save changes only what differs from this.
 	 */
 	displayRuns?: CommentDisplayRun[];
+	/** Its text was edited with its links: a save gives it those `displayRuns` has. */
+	linksEdited?: true;
 	/** Same-document paste. Copy the loaded comment body with fresh identities. */
 	copiedFromId?: string;
 	/** commentsExtended.xml `w15:done`. */

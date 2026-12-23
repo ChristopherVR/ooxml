@@ -480,6 +480,8 @@ export const enRibbon = {
 	'Scroll bar': 'Scroll bar',
 	'Comment formatting': 'Comment formatting',
 	'Formatted comment': 'Formatted comment',
+	'Links must start with http://, https://, mailto:, tel: or ftp://.':
+		'Links must start with http://, https://, mailto:, tel: or ftp://.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'This comment holds pictures or a table: its paragraphs cannot be removed or joined.',
 	'This comment changed. Copy your draft before cancelling.':

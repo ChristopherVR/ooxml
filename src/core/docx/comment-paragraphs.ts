@@ -1,7 +1,7 @@
 // The paragraphs of a comment that holds pictures or a table: its text can change, its paragraphs
 // cannot be removed or joined, since each stands in a cell or beside a picture.
 import { diffText } from '../text/text-diff';
-import type { CommentBlock, CommentItem } from './comment-content-model';
+import { MAX_COMMENT_SVG, type CommentBlock, type CommentItem } from './comment-content-model';
 import { editedTextRuns } from './edit-text-runs';
 import { commentRunsText, sliceCommentRuns } from './comment-runs';
 import { isWordNavigableHref } from './hyperlink';
@@ -170,7 +170,9 @@ function isCommentContent(value: unknown): value is readonly CommentBlock[] {
 			Number.isFinite(picture.heightPx) &&
 			[picture.partName, picture.contentType, picture.altText].every((own) =>
 				optional(own, 'string'),
-			)
+			) &&
+			(picture.svg === undefined ||
+				(typeof picture.svg === 'string' && picture.svg.length <= MAX_COMMENT_SVG))
 		);
 	};
 	const isList = (blocks: unknown, depth: number): boolean =>

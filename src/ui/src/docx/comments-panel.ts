@@ -1,6 +1,11 @@
 // Word's comments pane: the shared `office-ui-comments-pane` fed from the document's comments.
 import type { Comment, CommentDisplayRun, DocumentModel } from 'ooxml-core/docx';
-import { shownCommentContent, withCommentParagraphs, type CommentBlock } from 'ooxml-core/docx/ui';
+import {
+	isNavigableHref,
+	shownCommentContent,
+	withCommentParagraphs,
+	type CommentBlock,
+} from 'ooxml-core/docx/ui';
 import { defineCommentsPane, type OfficeUiCommentsPane } from '../comments/comments-pane';
 import type {
 	OfficeCommentBlock,
@@ -102,13 +107,26 @@ function paneContent(
 					kind: 'paragraph',
 					items: block.items.map((item) => {
 						if (!('picture' in item)) return item;
-						const { partName, contentType, widthPx, heightPx, altText } = item.picture;
-						const url = partName && contentType ? pictureUrl?.(partName, contentType) : undefined;
+						const { partName, contentType, svg, widthPx, heightPx, altText } = item.picture;
+						const part = partName && contentType ? pictureUrl?.(partName, contentType) : undefined;
+						// In an image element an SVG runs no script and loads nothing.
+						const url = part ?? (svg && `data:image/svg+xml,${encodeURIComponent(svg)}`);
 						const alt = altText || translate(locale, 'Picture');
 						return { picture: { alt, widthPx, heightPx, ...(url && { url }) } };
 					}),
 				},
 	);
+}
+
+/** Where the address typed for a link goes: one without a scheme is a web or mail address. */
+export function commentLinkTarget(address: string): string | undefined {
+	const typed = address.trim();
+	const target = /^[a-z][a-z\d+.-]*:/i.test(typed)
+		? typed
+		: /^[^\s@/]+@[^\s@/]+$/.test(typed)
+			? `mailto:${typed}`
+			: `https://${typed}`;
+	return typed && !/\s/.test(typed) && isNavigableHref(target) ? target : undefined;
 }
 
 function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
@@ -136,6 +154,13 @@ function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
 			underline: t('Underline'),
 			strike: t('Strikethrough'),
 			preview: t('Formatted comment'),
+			link: {
+				button: t('Link'),
+				address: t('Address'),
+				apply: t('Insert link'),
+				remove: t('Remove link'),
+				invalid: t('Links must start with http://, https://, mailto:, tel: or ftp://.'),
+			},
 		},
 	};
 }
@@ -160,6 +185,7 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	// The e2e specs find a comment and its own buttons by `.dve-comment-thread`.
 	panel.classNames = { thread: 'dve-comment-card', comment: 'dve-comment-thread' };
 	panel.labels = labels(locale);
+	panel.checkLink = commentLinkTarget;
 	panel.addEventListener('comment-add', (event) => {
 		options.onAdd(detail(event).text);
 		refresh();

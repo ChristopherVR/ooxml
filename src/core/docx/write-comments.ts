@@ -13,7 +13,11 @@ import {
 	WORD_DATE_UTC_NS,
 	REL_NS,
 } from './xml';
-import { allocatorForPart, writeNewRelationships } from './part-relationships';
+import {
+	allocatorForPart,
+	relationshipsPartFor,
+	writeNewRelationships,
+} from './part-relationships';
 import type { RelationshipAllocator } from './relationship-allocator';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -26,7 +30,9 @@ import {
 	type CommentIdentity,
 } from './write-comment-metadata';
 import { patchCommentFormat } from './write-comment-format';
+import { CommentLinks } from './write-comment-links';
 import { patchCommentText } from './write-comment-text';
+import { storyRelationships } from './package-parts';
 import { declareIgnorableExtension } from './ligatures';
 
 function setAttribute(element: XmlElement, local: string, value: string): void {
@@ -94,8 +100,18 @@ export async function applyComments(
 		if (original) copies.set(copiedFromId, original.cloneNode(true) as XmlElement);
 	}
 	const allocator =
-		copies.size || comments.some((comment) => comment.contentRelationships)
+		copies.size || comments.some((comment) => comment.contentRelationships || comment.linksEdited)
 			? await allocatorForPart(zip, parts.comments.path, doc, docPrIds)
+			: undefined;
+	const links =
+		allocator && comments.some((comment) => comment.linksEdited)
+			? new CommentLinks(
+					storyRelationships(
+						await zip.file(relationshipsPartFor(parts.comments.path))?.async('string'),
+						parts.comments.path,
+					),
+					(href) => allocator.addExternalHyperlink(href),
+				)
 			: undefined;
 	const identities: CommentIdentity[] = [];
 	for (const comment of comments) {
@@ -133,7 +149,7 @@ export async function applyComments(
 		else if (!old || old.text !== comment.text)
 			patchCommentText(element, comment.text, comment.fixedParagraphs);
 		if (comment.displayRuns && !comment.textReadOnly && !comment.contentXml)
-			patchCommentFormat(element, comment.displayRuns);
+			patchCommentFormat(element, comment.displayRuns, comment.linksEdited ? links : undefined);
 		const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));
 		if (!paragraphs.length) {
 			const paragraph = makeW(doc, 'p');

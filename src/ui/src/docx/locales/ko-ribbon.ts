@@ -487,6 +487,8 @@ export const koRibbon: RibbonStrings = {
 	'Scroll bar': '스크롤 막대',
 	'Comment formatting': '메모 서식',
 	'Formatted comment': '서식 있는 메모',
+	'Links must start with http://, https://, mailto:, tel: or ftp://.':
+		'링크는 http://, https://, mailto:, tel: 또는 ftp://로 시작해야 합니다.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'이 메모에는 그림이나 표가 있어 단락을 제거하거나 연결할 수 없습니다.',
 	'This comment changed. Copy your draft before cancelling.':

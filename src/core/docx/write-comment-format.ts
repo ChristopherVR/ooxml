@@ -1,12 +1,14 @@
 // Writes the formatting of a comment's text (`Comment.displayRuns`) into its paragraphs. Only runs
-// that look different from it change; their other properties and the links around them stay.
-import { commentRunFormat } from './comment-text-runs';
+// that look different from it change; their other properties stay, and so do the links around them
+// unless the edit was one of links too.
+import { commentLink, commentRunFormat } from './comment-text-runs';
 import { commentRunsText, sameCommentFormat, sliceCommentRuns } from './comment-runs';
 import type { CommentDisplayRun, TextRun } from './model';
 import { paragraphText, paragraphTextNodes } from './paragraph-text';
 import { parseDirectRunProperties } from './run-properties';
 import { runContentText } from './special-characters';
 import { setRunProperties } from './write-run';
+import type { CommentLinks } from './write-comment-links';
 import { elements, first, named, WORD_NS, type XmlElement } from './xml';
 
 const UNDERLINE = { double: 'double', dotted: 'dotted', dashed: 'dash', wavy: 'wave' } as const;
@@ -55,20 +57,33 @@ function setFormat(run: XmlElement, format: CommentDisplayRun): void {
 /** The text leaves of one run with the formatted text each is to hold. */
 type Leaves = Map<XmlElement, CommentDisplayRun[]>;
 
-/** Splits `run` where the formatting of its text changes. */
-function formatRun(run: XmlElement, leaves: Leaves): void {
-	const now = commentRunFormat(run);
-	if ([...leaves.values()].flat().every((part) => sameCommentFormat(part, now))) return;
+type Format = Omit<CommentDisplayRun, 'text'>;
+
+/** Splits `run` where the formatting of its text, or its link, changes; gives the runs to relink. */
+function formatRun(
+	run: XmlElement,
+	leaves: Leaves,
+	links: CommentLinks | undefined,
+): { run: XmlElement; format: Format }[] {
+	const holder = run.parentNode as XmlElement;
+	const link =
+		links && named(holder, 'hyperlink') ? commentLink(holder, links.relationships) : undefined;
+	const now: Format = { ...commentRunFormat(run), ...(link && { link }) };
+	const same = (left: Format, right: Format) =>
+		sameCommentFormat(left, right) && (!links || left.link === right.link);
+	if ([...leaves.values()].flat().every((part) => same(part, now))) return [];
+	const pieces: { run: XmlElement; format: Format }[] = [];
 	const parent = run.parentNode!;
 	const props = first(run, 'rPr');
-	let current: { run: XmlElement; format: Omit<CommentDisplayRun, 'text'> } | undefined;
-	const into = (format: Omit<CommentDisplayRun, 'text'>): XmlElement => {
-		if (current && sameCommentFormat(current.format, format)) return current.run;
+	let current: { run: XmlElement; format: Format } | undefined;
+	const into = (format: Format): XmlElement => {
+		if (current && same(current.format, format)) return current.run;
 		const copy = run.cloneNode(false) as XmlElement;
 		if (props) copy.appendChild(props.cloneNode(true));
 		if (!sameCommentFormat(format, now)) setFormat(copy, { ...format, text: '' });
 		parent.insertBefore(copy, run);
 		current = { run: copy, format };
+		pieces.push(current);
 		return copy;
 	};
 	for (const node of elements(run)) {
@@ -85,12 +100,17 @@ function formatRun(run: XmlElement, leaves: Leaves): void {
 		else into(parts[0] ?? current?.format ?? now).appendChild(node);
 	}
 	parent.removeChild(run);
+	return links ? pieces.filter(({ format }) => format.link !== link) : [];
 }
 
-/** Gives the text of the comment `element` the formatting of `runs`, when it is their text. */
+/**
+ * Gives the text of the comment `element` the formatting of `runs`, when it is their text, and with
+ * `links` their links too.
+ */
 export function patchCommentFormat(
 	element: XmlElement,
 	formatted: readonly CommentDisplayRun[],
+	links?: CommentLinks,
 ): void {
 	const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p')) as XmlElement[];
 	if (paragraphs.map(paragraphText).join('\n') !== commentRunsText(formatted)) return;
@@ -109,5 +129,6 @@ export function patchCommentFormat(
 			offset = end;
 		}
 	}
-	for (const [run, leaves] of runs) formatRun(run, leaves);
+	const moved = [...runs].flatMap(([run, leaves]) => formatRun(run, leaves, links));
+	for (const { run, format } of moved) links?.relink(run, format.link);
 }

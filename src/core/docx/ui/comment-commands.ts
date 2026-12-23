@@ -203,6 +203,8 @@ export function editCommentText(
 	if (!next) return;
 	const before = formatted ?? comment.displayRuns;
 	if (before) next.displayRuns = editedCommentRuns(before, next.text);
+	if (formatted && [...formatted, ...(comment.displayRuns ?? [])].some((run) => run.link))
+		next.linksEdited = true;
 	return next;
 }
 

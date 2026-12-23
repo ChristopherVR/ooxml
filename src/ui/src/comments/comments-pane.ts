@@ -41,6 +41,8 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  * again. Arrow keys, Home and End move between threads; Enter or Space (or a click) selects one
  * (`thread-select`) so the product can go to its anchor. Escape is left to the host.
  *
+ * `checkLink` gives the target a typed address stands for, or undefined when it may not be one.
+ *
  * Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled),
  * `highlight` (a part of a comment's text to mark; `revealHighlight()` scrolls to it),
  * `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`,
@@ -66,6 +68,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		canResolve: { attribute: false },
 		canDelete: { attribute: false },
 		checkEdit: { attribute: false },
+		checkLink: { attribute: false },
 		labels: { attribute: false },
 		classNames: { attribute: false },
 		locale: { type: String },
@@ -84,6 +87,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	declare canDelete: ((thread: OfficeCommentThread, comment: OfficeComment) => boolean) | null;
 	/** Why `text` cannot replace that of a comment, shown under the draft; omitted, it always can. */
 	declare checkEdit: ((comment: OfficeComment, text: string) => string | undefined) | null;
+	declare checkLink: ((address: string) => string | undefined) | null;
 	declare labels: Partial<OfficeCommentsLabels>;
 	declare classNames: OfficeCommentsClassNames;
 	declare locale: string | null;
@@ -107,6 +111,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		this.canResolve = null;
 		this.canDelete = null;
 		this.checkEdit = null;
+		this.checkLink = null;
 		this.labels = {};
 		this.classNames = {};
 		this.locale = null;
@@ -418,6 +423,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 						// Not to be followed from the draft.
 						({ link, ...run }) =>
 							this.renderRun(link ? { ...run, underline: true } : run, (text) => text),
+						this.checkLink ?? undefined,
 					)
 				: undefined;
 		const moved = () => this.formatEdit && this.requestUpdate();

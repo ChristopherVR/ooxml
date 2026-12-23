@@ -3,6 +3,7 @@
 import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../opc/index';
 import type { CommentBlock, CommentItem, CommentPicture } from './comment-content-model';
+import type { CommentObject } from './comment-drawings';
 import { commentDisplayRuns, commentLink, commentRunFormat } from './comment-text-runs';
 import { parseDrawing, type DrawingContext } from './drawing';
 import type { CommentDisplayRun, DocumentModel } from './model';
@@ -35,6 +36,8 @@ function alternateObject(node: XmlElement): XmlElement | undefined {
 
 class ContentReader {
 	private left = MAX_ITEMS;
+	/** The charts, SmartArt and shapes among the objects. */
+	readonly drawn: CommentObject[] = [];
 
 	constructor(private readonly context: DrawingContext) {}
 
@@ -96,16 +99,17 @@ class ContentReader {
 
 	private picture(node: XmlElement): CommentPicture {
 		try {
-			const { partName, contentType, widthPx, heightPx, altText } = parseDrawing(
-				node,
-				this.context,
-			);
-			return {
+			const image = parseDrawing(node, this.context);
+			const { partName, contentType, widthPx, heightPx, altText } = image;
+			const picture: CommentPicture = {
 				...(partName && contentType && { partName, contentType }),
 				widthPx,
 				heightPx,
 				...(altText && { altText }),
 			};
+			if (!partName && (image.chart || image.diagram || image.shape))
+				this.drawn.push({ image, picture });
+			return picture;
 		} catch {
 			return { widthPx: 96, heightPx: 96 };
 		}
@@ -196,6 +200,8 @@ export async function readCommentContent(
 			break;
 		}
 	}
+	if (reader.drawn.length)
+		await (await import('./comment-drawings')).drawCommentObjects(reader.drawn, model.theme, zip);
 	const collect = (blocks: readonly CommentBlock[]): void => {
 		for (const block of blocks)
 			if (block.kind === 'table') for (const cell of block.rows.flat()) collect(cell);

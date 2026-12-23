@@ -491,6 +491,8 @@ export const esRibbon: RibbonStrings = {
 	'Scroll bar': 'Barra de desplazamiento',
 	'Comment formatting': 'Formato del comentario',
 	'Formatted comment': 'Comentario con formato',
+	'Links must start with http://, https://, mailto:, tel: or ftp://.':
+		'Los vínculos deben empezar por http://, https://, mailto:, tel: o ftp://.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Este comentario contiene imágenes o una tabla: sus párrafos no se pueden quitar ni unir.',
 	'This comment changed. Copy your draft before cancelling.':

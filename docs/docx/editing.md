@@ -69,12 +69,14 @@ still apply when exporting edits around unsupported source content.
 
 **Edit** on your own comment opens its text with buttons for bold, italic, underline and strikethrough
 (Ctrl+B, Ctrl+I and Ctrl+U work too) and shows the formatted text below the box. Text in a link can be
-edited and formatted; the link keeps its target. A link cannot be added or changed here, and a new
-comment or reply is written as plain text first.
+edited and formatted; the link keeps its target. **Link** gives the selected text an address, and with
+the caret in a link it changes or removes that one: web, mail, telephone and FTP addresses are taken. A
+new comment or reply is written as plain text first.
 
 ## Comments with pictures and tables
 
-The Comments pane shows the pictures and tables a comment holds, and marks a Find match in them. **Edit**
+The Comments pane shows the pictures, charts, SmartArt, shapes and tables a comment holds, and marks a
+Find match in them. **Edit**
 on your own comment changes the text around them. A line you delete stays as a blank one, and an edit
 that joins two paragraphs is refused with your draft kept. A comment with fields, tracked changes,
 content controls or text boxes stays read-only.

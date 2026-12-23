@@ -39,6 +39,16 @@ export interface OfficeCommentRun {
 	link?: string;
 }
 
+/** The link button of the edit box and the fields it opens. */
+export interface OfficeCommentLinkLabels {
+	button: string;
+	address: string;
+	apply: string;
+	remove: string;
+	/** Shown when the address is none a link may have. */
+	invalid: string;
+}
+
 /** What the edit box's buttons turn on and off. */
 export type OfficeCommentFormat = 'bold' | 'italic' | 'underline' | 'strike';
 export type OfficeCommentFormatLabels = Record<OfficeCommentFormat, string> & {
@@ -46,6 +56,8 @@ export type OfficeCommentFormatLabels = Record<OfficeCommentFormat, string> & {
 	group: string;
 	/** Accessible name of the formatted text below the box. */
 	preview: string;
+	/** When supplied, and the pane has a `checkLink`, the edit box also makes and changes links. */
+	link?: OfficeCommentLinkLabels;
 };
 
 /** A picture; without a `url` its text stands for it. */

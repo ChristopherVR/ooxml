@@ -925,12 +925,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
       `docx/comment-content.test.ts`). Editing a comment can make its text bold,
       italic, underlined or struck through, and text in links can be edited, the links staying
-      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). All of
+      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). Charts, SmartArt and
+      shapes are drawn (at most 200 in a file, `docx/comment-drawings.test.ts`), and links can be added,
+      changed and removed while a comment is edited (built 2026-12-23, tests not run). All of
       an edited text is saved, also when a co-author's record lacks the place of its paragraphs. A
       comment with fields, tracked changes or content controls shows the same way but stays read
-      only, and one with a text box shows its plain text. Still open: charts, SmartArt and shapes
-      (named, not drawn), pictures and tables in the PDF balloons, authoring them, adding or changing
-      a link, undoing a format button in the edit box with Ctrl+Z (press it again), and formatting
+      only, and one with a text box shows its plain text. Still open: pictures inside a drawn shape or
+      group, SmartArt saved without a drawing (named unless the SmartArt tools are loaded), pictures and tables in the PDF
+      balloons, authoring them, undoing a format or link button in the edit box with Ctrl+Z (press it again), and formatting
       while a new comment or reply is written (it can be edited afterwards).
 
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in

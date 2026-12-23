@@ -487,6 +487,8 @@ export const jaRibbon: RibbonStrings = {
 	'Scroll bar': 'スクロール バー',
 	'Comment formatting': 'コメントの書式',
 	'Formatted comment': '書式付きコメント',
+	'Links must start with http://, https://, mailto:, tel: or ftp://.':
+		'リンクは http://、https://、mailto:、tel:、ftp:// のいずれかで始まる必要があります。',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'このコメントには図または表が含まれているため、段落を削除または結合できません。',
 	'This comment changed. Copy your draft before cancelling.':

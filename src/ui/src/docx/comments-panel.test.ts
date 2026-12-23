@@ -1,7 +1,7 @@
 import type { Comment, DocumentModel } from 'ooxml-core/docx';
 import { expect, it, vi } from 'vitest';
 import type { OfficeUiCommentsPane } from '../comments/comments-pane';
-import { createCommentsPanel } from './comments-panel';
+import { commentLinkTarget, createCommentsPanel } from './comments-panel';
 
 const line = (text: string) => ({ kind: 'paragraph' as const, items: [{ text }] });
 const panelOf = (comments: Comment[], content?: unknown) => {
@@ -70,4 +70,28 @@ it('says why paragraphs cannot be joined', () => {
 	const [comment] = pane.threads[0]!.comments;
 	expect(pane.checkEdit!(comment!, 'x\nb')).toBeUndefined();
 	expect(pane.checkEdit!(comment!, 'ab')).toContain('Absätze');
+});
+
+it('shows a drawn object as an image, which can run nothing', () => {
+	const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>#1 & "2"</text></svg>';
+	const pane = panelOf([{ id: '0', author: 'Ada', text: '' }], {
+		'0': [{ kind: 'paragraph', items: [{ picture: { svg, widthPx: 2, heightPx: 1 } }] }],
+	});
+	const [block] = pane.threads[0]!.comments[0]!.content!;
+	const [item] = (block as { items: readonly unknown[] }).items;
+	const { url } = (item as { picture: { url: string } }).picture;
+	expect(url.startsWith('data:image/svg+xml,')).toBe(true);
+	expect(decodeURIComponent(url.slice('data:image/svg+xml,'.length))).toBe(svg);
+});
+
+it.each([
+	['https://example.com/a', 'https://example.com/a'],
+	[' example.com/a ', 'https://example.com/a'],
+	['ada@example.com', 'mailto:ada@example.com'],
+	['tel:+123', 'tel:+123'],
+	['javascript:alert(1)', undefined],
+	['two words', undefined],
+	['', undefined],
+])('reads the address %j as a link to %j', (typed, target) => {
+	expect(commentLinkTarget(typed)).toBe(target);
 });

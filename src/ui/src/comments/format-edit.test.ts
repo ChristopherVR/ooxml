@@ -87,6 +87,114 @@ async function editing(comment: Partial<OfficeComment> = {}, labels = {}) {
 	return { pane, root, box, saved };
 }
 
+describe('links in an edit box', () => {
+	const link = 'https://example.com';
+	const other = 'https://example.org';
+
+	it('finds the whole link at a caret or around a selection', () => {
+		const edit = new CommentFormatEdit('a link b', [
+			{ text: 'a ' },
+			{ text: 'li', link },
+			{ text: 'nk', link, bold: true },
+			{ text: ' b' },
+		]);
+		const whole = { href: link, from: 2, to: 6 };
+		for (const [from, to] of [
+			[2, 2],
+			[4, 4],
+			[6, 6],
+			[3, 5],
+		] as const)
+			expect(edit.linkAt(from, to)).toEqual(whole);
+		expect(edit.linkAt(1, 1)).toBeUndefined();
+		expect(edit.linkAt(1, 4)).toBeUndefined();
+	});
+
+	it('makes, changes and takes away a link, and keeps the formats', () => {
+		const edit = new CommentFormatEdit('ab cd', [{ text: 'ab', bold: true }, { text: ' cd' }]);
+		edit.setLink(1, 4, link);
+		expect(edit.runs).toEqual([
+			{ text: 'a', bold: true },
+			{ text: 'b', bold: true, link },
+			{ text: ' c', link },
+			{ text: 'd' },
+		]);
+		edit.setLink(1, 4, other);
+		expect(edit.linkAt(2, 2)?.href).toBe(other);
+		edit.setLink(1, 4, undefined);
+		expect(edit.changed).toBe(false);
+	});
+
+	it('are made from the address that is typed, once it is one', async () => {
+		const labels = {
+			formats: {
+				...LABELS.formats,
+				link: {
+					button: 'Link',
+					address: 'Address',
+					apply: 'Apply',
+					remove: 'Remove',
+					invalid: 'No',
+				},
+			},
+		};
+		const { pane, root, box, saved } = await editing({}, labels);
+		await vi.waitFor(() => expect(root.querySelector('[data-format]')).toBeTruthy());
+		expect(root.querySelector('[data-format="link"]')).toBeNull();
+		pane.checkLink = (typed) => (typed.startsWith('https://') ? typed : undefined);
+		await pane.updateComplete;
+		box.setSelectionRange(0, 3);
+		box.dispatchEvent(new Event('select'));
+		await pane.updateComplete;
+		root.querySelector<HTMLButtonElement>('[data-format="link"]')!.click();
+		await pane.updateComplete;
+		const field = root.querySelector<HTMLInputElement>('.link input')!;
+		expect(root.querySelector('[data-link="remove"]')).toBeNull();
+		const type = async (value: string) => {
+			field.value = value;
+			field.dispatchEvent(new Event('input'));
+			field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+			await pane.updateComplete;
+		};
+		await type('nowhere');
+		expect(field.getAttribute('aria-invalid')).toBe('true');
+		expect(root.querySelector('.link [role="alert"]')!.textContent).toBe('No');
+		await type(link);
+		expect(root.querySelector('.link')).toBeNull();
+		root.querySelector<HTMLButtonElement>('[data-action="save"]')!.click();
+		expect(saved).toHaveBeenCalledWith({
+			threadId: 't',
+			commentId: 'c',
+			text: 'one two',
+			runs: [{ text: 'one', link }, { text: ' two' }],
+		});
+	});
+
+	it('closes the address with Escape and goes on with the edit', async () => {
+		const { pane, root, box } = await editing(
+			{ displayRuns: [{ text: 'one', link }, { text: ' two' }] },
+			{
+				formats: {
+					...LABELS.formats,
+					link: { button: 'L', address: 'A', apply: 'P', remove: 'R', invalid: 'N' },
+				},
+			},
+		);
+		pane.checkLink = (typed) => typed;
+		await vi.waitFor(() => expect(root.querySelector('[data-format="link"]')).toBeTruthy());
+		box.setSelectionRange(1, 1);
+		root.querySelector<HTMLButtonElement>('[data-format="link"]')!.click();
+		await pane.updateComplete;
+		expect(root.querySelector<HTMLInputElement>('.link input')!.value).toBe(link);
+		expect(root.querySelector('[data-link="remove"]')).toBeTruthy();
+		const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+		root.querySelector('.link input')!.dispatchEvent(escape);
+		await pane.updateComplete;
+		expect(root.querySelector('.link')).toBeNull();
+		expect(root.querySelector('.edit-box')).toBeTruthy();
+	});
+});
+
 describe('the edit box of the comments pane', () => {
 	it('formats the selection by button and key, and says so', async () => {
 		const { pane, root, box, saved } = await editing({}, LABELS);

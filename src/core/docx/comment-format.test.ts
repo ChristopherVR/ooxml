@@ -179,15 +179,72 @@ describe('links in a comment', () => {
 		expect(xml).not.toContain('w:hyperlink');
 	});
 
-	it('are not made or changed by a record of a co-author', async () => {
-		const { xml } = await edited(body, 'See the page now', [
-			{ text: 'See ', link: 'https://example.com/other' },
-			{ text: 'the page', link: 'https://example.com/other', bold: true },
-			{ text: ' now' },
+	const OTHER = 'https://example.com/other?a=1&b=2';
+
+	it('are made, changed and taken away by an edit of them', async () => {
+		const { next, xml, again } = await edited(body, 'See the page now', [
+			{ text: 'See ', link: OTHER },
+			{ text: 'the ', bold: true },
+			{ text: 'pa', link: LINKS.rId7 },
+			{ text: 'ge', link: OTHER },
+			{ text: ' now', link: OTHER },
 		]);
-		expect(xml).not.toContain('example.com');
+		expect(next.linksEdited).toBe(true);
+		expect(again.model.comments![0]!.displayRuns).toEqual([
+			{ text: 'See ', link: OTHER },
+			{ text: 'the ', bold: true },
+			{ text: 'pa', link: LINKS.rId7 },
+			{ text: 'ge', link: OTHER },
+			{ text: ' now', link: OTHER },
+		]);
+		expect(again.model.comments![0]!.linksEdited).toBeUndefined();
+		expect(xml.match(/r:id="rId7"/g)).toHaveLength(1);
+		// The last two runs share one link.
+		expect(xml.match(/<w:hyperlink /g)).toHaveLength(3);
+	});
+
+	it('keeps the rest of a link whose middle leaves it', async () => {
+		const { xml, again } = await edited(`<w:p>${link('rId7', text('abc'))}</w:p>`, 'abc', [
+			{ text: 'a', link: LINKS.rId7 },
+			{ text: 'b' },
+			{ text: 'c', link: LINKS.rId7 },
+		]);
+		expect(again.model.comments![0]!.displayRuns).toEqual([
+			{ text: 'a', link: LINKS.rId7 },
+			{ text: 'b' },
+			{ text: 'c', link: LINKS.rId7 },
+		]);
+		expect(xml.match(/r:id="rId7"/g)).toHaveLength(2);
+	});
+
+	it('are left alone where no edit was one of links', async () => {
+		const loaded = await loadDocx(await docx(body, LINKS));
+		const displayRuns = [
+			{ text: 'See ', link: OTHER },
+			{ text: 'the page now', bold: true },
+		];
+		const comments = [{ ...loaded.model.comments![0]!, displayRuns }];
+		const saved = await loaded.save({ ...loaded.model, comments });
+		const xml = await (await JSZip.loadAsync(saved)).file('word/comments.xml')!.async('string');
 		expect(xml.match(/<w:hyperlink /g)).toHaveLength(1);
 		expect(xml).toContain('r:id="rId7"');
+	});
+
+	it('never go where a link may not', async () => {
+		const { again } = await edited(body, 'See the page now', [
+			{ text: 'See ', link: 'javascript:alert(1)' },
+			{ text: 'the page', link: LINKS.rId7 },
+			{ text: ' now' },
+		]);
+		expect(again.model.comments![0]!.displayRuns![0]).toEqual({ text: 'See ' });
+		const loaded = await loadDocx(await docx(body, LINKS));
+		const displayRuns = [{ text: 'See the page now', link: 'javascript:alert(1)' }];
+		const comments = [{ ...loaded.model.comments![0]!, displayRuns, linksEdited: true as const }];
+		const saved = await loadDocx(await loaded.save({ ...loaded.model, comments }));
+		expect(saved.model.comments![0]!.displayRuns?.[1]).toEqual({
+			text: 'the page',
+			link: LINKS.rId7,
+		});
 	});
 });
 
