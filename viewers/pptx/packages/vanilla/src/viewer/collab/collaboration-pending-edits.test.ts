@@ -1,8 +1,8 @@
 /** Edits this person made that had not reached the room when a collaborator's change arrived. */
 import { observeYDocSlides, readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
 import type { CollaborationConfig, YjsFactories } from 'ooxml-ui/pptx';
-import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { createGalleryActions } from '../editor/editor-gallery-actions';
@@ -62,6 +62,33 @@ it('keeps an edit made while disconnected when the room changed meanwhile', () =
 	reconcileSlidesInYDoc([slide('s2')], doc, factories, 'peer');
 	expect(kept).toBe(1);
 	expect(store.get().slides).toStrictEqual([slide('s2')]);
+	doc.destroy();
+});
+
+it('reads the pictures of a layout that somebody gave a slide', async () => {
+	const doc = new Y.Doc();
+	const config = { roomId: 'r', serverUrl: '', userName: 'A' } as CollaborationConfig;
+	const store = createStore(createInitialViewerState());
+	const layoutPath = 'ppt/slideLayouts/slideLayout2.xml';
+	const artwork = [{ id: 'layout-pic', type: 'picture' }] as unknown as PptxElement[];
+	const source = {
+		slideLayoutPath: () => undefined,
+		followSlideLayout: vi.fn().mockResolvedValue(artwork),
+	};
+	store.set({ slides: [slide('s1')] });
+	const sync = createSlidesSync(
+		store,
+		() => {},
+		() => {},
+		() => source,
+	);
+	sync.flushLocalSlides(doc, factories, config, false);
+	reconcileSlidesInYDoc([slide('s1'), { ...slide('s2'), layoutPath }], doc, factories, 'peer');
+	sync.applyRemoteSlides(doc, config, true);
+	await vi.waitFor(() =>
+		expect(store.get().templateElementsBySlideId).toStrictEqual({ s2: artwork }),
+	);
+	expect(source.followSlideLayout.mock.calls).toStrictEqual([['s2', layoutPath]]);
 	doc.destroy();
 });
 

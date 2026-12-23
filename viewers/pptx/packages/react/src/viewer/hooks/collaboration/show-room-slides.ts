@@ -1,5 +1,5 @@
 import type { HeldDeck } from 'ooxml-ui/pptx';
-import type { PptxSlide } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { useCallback } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
@@ -37,5 +37,25 @@ export function useRoomSlidesSetter(
 			}
 		},
 		[setSlides, heldDeckRef],
+	);
+}
+
+type TemplateMap = Record<string, PptxElement[]>;
+
+/** The same for the layout and master shapes kept per slide, which `useRoomLayoutArtwork` updates. */
+export function useRoomTemplateSetter(
+	setTemplateElements: Dispatch<SetStateAction<TemplateMap>>,
+	heldDeckRef: RefObject<HeldDeck | undefined>,
+): (update: (map: TemplateMap) => TemplateMap) => void {
+	return useCallback(
+		(update) => {
+			const held = heldDeckRef.current;
+			if (held) {
+				held.adopt({ templateElementsBySlideId: update(held.templateElementsBySlideId) });
+			} else {
+				setTemplateElements(update);
+			}
+		},
+		[setTemplateElements, heldDeckRef],
 	);
 }

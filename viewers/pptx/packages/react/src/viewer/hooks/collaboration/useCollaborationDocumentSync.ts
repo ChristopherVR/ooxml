@@ -16,6 +16,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { collabModules } from './collaboration-modules';
 import type { CollaborationContextValue } from './types';
 import { useCollaborationLivePatch } from './useCollaborationLivePatch';
+import type { RoomLayoutArtworkInput } from './useRoomLayoutArtwork';
+import { useRoomLayoutArtwork } from './useRoomLayoutArtwork';
 import { useYjsDocumentSync } from './useYjsDocumentSync';
 
 export interface CollaborationDocumentSyncInput {
@@ -37,13 +39,18 @@ export interface CollaborationDocumentSyncInput {
 	isPaused?: () => boolean;
 	/** See `UseYjsDocumentSyncInput.mediaDataUrls`. */
 	mediaDataUrls?: ReadonlyMap<string, string>;
+	/** See `RoomLayoutArtworkInput`. */
+	handlerRef?: RoomLayoutArtworkInput['handlerRef'];
+	/** See `RoomLayoutArtworkInput`. */
+	updateTemplateElements?: RoomLayoutArtworkInput['updateTemplateElements'];
 }
 
 /** Shared wiring for the bundled editor and custom toolbar/canvas hosts. */
 export function useCollaborationDocumentSync(input: CollaborationDocumentSyncInput): void {
 	const { collaboration, history, ...state } = input;
-	const latest = useRef(input);
-	latest.current = input;
+	const setSlides = useRoomLayoutArtwork(input);
+	const latest = useRef({ ...input, setSlides });
+	latest.current = { ...input, setSlides };
 	const getSourceBytes = useCallback(() => {
 		const bytes = latest.current.content;
 		return bytes instanceof Uint8Array ? bytes : bytes ? new Uint8Array(bytes) : null;
@@ -90,6 +97,7 @@ export function useCollaborationDocumentSync(input: CollaborationDocumentSyncInp
 	}, [attachCollaboration, doc, historyReady, localOrigin]);
 	useYjsDocumentSync({
 		...state,
+		setSlides,
 		doc: collaboration?.doc ?? null,
 		isConnected,
 		isSynced: collaboration?.synced ?? false,

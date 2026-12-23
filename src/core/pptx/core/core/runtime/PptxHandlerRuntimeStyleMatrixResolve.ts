@@ -5,7 +5,7 @@ import {
 	STYLE_MATRIX_FILL_KEYS,
 	STYLE_MATRIX_LINE_KEYS,
 } from './authored-shape-style';
-import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadPipeline';
+import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSharedSlideLayout';
 
 /**
  * The reference's own `@idx`, INCLUDING 0: the load-path resolvers only record

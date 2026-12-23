@@ -281,6 +281,7 @@ export function useViewerBuildingBlocks(
 	const { collaboration, overlay } = useViewerBuildingBlocksCollaboration({
 		core,
 		config: collaborationConfig,
+		handlerRef,
 		content,
 		loadOrigin,
 		loadVersion,

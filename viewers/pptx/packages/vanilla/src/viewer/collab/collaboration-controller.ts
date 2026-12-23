@@ -151,6 +151,7 @@ export function createCollaborationController(
 					flushLocal();
 				}
 			}),
+		deps.getHandler,
 	);
 
 	function flushLocal(): void {

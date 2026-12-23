@@ -193,6 +193,21 @@ describe('undo of Home > Layout and of New Slide from a layout', () => {
 			expect(elementIds(svc, id)).toStrictEqual(placeholderIds);
 			expect(elementIds(svc, 'remote-new')).toStrictEqual([]);
 		});
+
+		it("reads the layout's pictures for a slide that a collaborator added", async () => {
+			const { svc, handler } = mountDeck();
+			const artwork = [element('layout-pic')];
+			const followSlideLayout = vi.fn().mockResolvedValue(artwork);
+			Object.assign(handler, { slideLayoutPath: () => undefined, followSlideLayout });
+			svc.applyRemoteSlides([
+				...rebuilt(svc.slides()),
+				{ ...slide('remote-new', []), slideNumber: 3, layoutPath: L2 },
+			]);
+			await vi.waitFor(() =>
+				expect(svc.templateElementsBySlideId()['remote-new']).toStrictEqual(artwork),
+			);
+			expect(followSlideLayout.mock.calls).toStrictEqual([['remote-new', L2]]);
+		});
 	});
 
 	it('one Undo takes back a new slide from a layout', async () => {

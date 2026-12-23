@@ -6,8 +6,13 @@ import type {
 	CollaborationInput,
 	CompatibilityWarningToast,
 	HeldDeck,
+	RoomLayoutSource,
 } from 'ooxml-ui/pptx';
-import { buildBroadcastViewerUrl, createRemoteValueNotifier } from 'ooxml-ui/pptx';
+import {
+	buildBroadcastViewerUrl,
+	createRemoteValueNotifier,
+	createRoomLayoutArtwork,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandlerSaveOptions, PptxSlide } from 'pptx-viewer-core';
 import { computed, ref, watch } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
@@ -31,6 +36,10 @@ export interface UseCollaborationWiringInput {
 	/** The room's slides replaced the open deck (a join); a peer's edit never calls it. */
 	onRoomReplacedDeck?: () => void;
 	getTemplateElements: () => Record<string, PptxElement[]>;
+	/** Change the kept layout and master shapes, without an undo step. */
+	setTemplateElements?: (map: Record<string, PptxElement[]>) => void;
+	/** The open deck's handler, which reads a layout a co-author used from the file. */
+	getHandler?: () => RoomLayoutSource | null;
 	/** True while a gallery hover preview shows over the slides. */
 	slidesPaused?: () => boolean;
 	/** See `UseCollaborationOptions.getHeldDeck`. */
@@ -110,6 +119,21 @@ export function useCollaborationWiring(
 		onStopCollaboration,
 	} = input;
 
+	const roomLayouts = createRoomLayoutArtwork({
+		getHandler: () => input.getHandler?.(),
+		getSlides: () => input.getHeldDeck?.()?.slides ?? slides.value,
+		getTemplateElements: () =>
+			input.getHeldDeck?.()?.templateElementsBySlideId ?? getTemplateElements(),
+		updateTemplateElements: (update) => {
+			const held = input.getHeldDeck?.();
+			if (held) {
+				held.adopt({ templateElementsBySlideId: update(held.templateElementsBySlideId) });
+			} else {
+				input.setTemplateElements?.(update(getTemplateElements()));
+			}
+		},
+	});
+	// oxlint-disable-next-line eslint/one-var -- distinct concerns, forcing one statement hurts readability
 	const remoteValueNotice = createRemoteValueNotifier();
 	// oxlint-disable-next-line eslint/one-var -- distinct concerns, forcing one statement hurts readability
 	const collab = useCollaboration({
@@ -121,12 +145,14 @@ export function useCollaborationWiring(
 		onRoomReplacedDeck: input.onRoomReplacedDeck,
 		onRemoteSlides: (remote) => {
 			const held = input.getHeldDeck?.();
+			roomLayouts.roomChanging(held?.slides ?? slides.value);
 			if (held) {
 				held.adopt({ slides: remote });
 			} else {
 				// oxlint-disable-next-line react/immutability -- Vue ref write, not a React prop mutation
 				slides.value = remote;
 			}
+			roomLayouts.roomChanged();
 			const toast = remoteValueNotice(remote);
 			if (toast) {
 				input.onNotice?.(toast);

@@ -1,5 +1,6 @@
 import type { CollabLoadOrigin, CollaborationConfig } from 'ooxml-ui/pptx';
 import { resolveSlideSizeSelection } from 'ooxml-ui/pptx';
+import type { PptxHandler } from 'pptx-viewer-core';
 import React from 'react';
 
 import { CollaborationCursorOverlay } from '../components/collaboration/CollaborationCursorOverlay';
@@ -12,6 +13,8 @@ export interface BuildingBlocksCollaborationInput {
 	core: ViewerBuildingBlocksCore;
 	config?: CollaborationConfig;
 	content: ArrayBuffer | Uint8Array | null;
+	/** The open deck's handler. */
+	handlerRef: { readonly current: PptxHandler | null };
 	loadVersion: number;
 	loadOrigin: CollabLoadOrigin;
 	embedFonts: boolean;
@@ -33,6 +36,8 @@ export function useViewerBuildingBlocksCollaboration(input: BuildingBlocksCollab
 		slides: state.slides,
 		setSlides: state.setSlides,
 		templateElementsBySlideId: state.templateElementsBySlideId,
+		handlerRef: input.handlerRef,
+		updateTemplateElements: state.setTemplateElementsBySlideId,
 		loadVersion: input.loadVersion,
 		loadOrigin: input.loadOrigin,
 		livePatcher: state.livePatcher,

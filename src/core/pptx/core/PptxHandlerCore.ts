@@ -915,6 +915,21 @@ export class PptxHandlerCore {
 		return this.runtime.getTemplateElementsForSlide(slideId);
 	}
 
+	/** The archive path of the layout this package has recorded for a slide, if it knows the slide. */
+	public slideLayoutPath(slideId: string): string | undefined {
+		return this.runtime.slideLayoutPath(slideId);
+	}
+
+	/**
+	 * Follow a layout that somebody else gave a slide in a shared session: this package records it
+	 * for the slide, and the layout's and master's artwork is read as
+	 * {@link getTemplateElementsForSlide} returns it. The slide itself is not changed. A path that is
+	 * not a layout of this package gives an empty array.
+	 */
+	public async followSlideLayout(slideId: string, layoutPath: string): Promise<PptxElement[]> {
+		return this.runtime.followSlideLayout(slideId, layoutPath);
+	}
+
 	/**
 	 * Apply a different layout to an existing slide.
 	 *

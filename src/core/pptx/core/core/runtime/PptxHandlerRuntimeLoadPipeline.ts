@@ -29,6 +29,7 @@ import {
 import { enrichEmptyPlaceholderPrompts } from './layout-switch-placeholder-prompts';
 import type { LoadPartReader } from './load-part-reader';
 import { continueMasterPartBackgrounds } from './master-part-background-cache';
+import { pointSlideAtLayout } from './slide-layout-relationship';
 import { forgetTemplateShapeOrder } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadSession';
 import { maxElementId } from './max-element-id';
@@ -795,19 +796,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			slideRels = new Map();
 			this.slideRelsMap.set(slidePath, slideRels);
 		}
-		const layoutRel = [...slideRels.entries()].find(([, target]) => target.includes('slideLayout'));
-		if (layoutRel) {
-			slideRels.set(layoutRel[0], relationshipTarget);
-		} else {
-			if (!layoutRelId) {
-				let relIndex = 1;
-				while (slideRels.has(`rId${relIndex}`)) {
-					relIndex++;
-				}
-				layoutRelId = `rId${relIndex}`;
-			}
-			slideRels.set(layoutRelId, relationshipTarget);
-		}
+		pointSlideAtLayout(slideRels, relationshipTarget, layoutRelId);
 
 		// ── 2. Invalidate layout element cache for the old layout ───────
 		this.layoutCache.delete(layoutPath);

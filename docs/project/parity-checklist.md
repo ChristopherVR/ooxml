@@ -1712,10 +1712,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       there until the rest of it has come, and a copy of the slide made at that moment lacks it.
 
 - [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a slide that another
-      person adds, or gives another layout, arrives without that layout's pictures and shapes:
-      the canvas and the slide list miss them, or keep those of the old layout. The room carries
-      only the slide's own shapes there (Svelte's carries both), so each page has to read the
-      layout's from its own package when a slide's layout changes.
+      person adds, or gives another layout, gets that layout's pictures and shapes from each page's
+      own package once it arrives (`render/room-layout-artwork.ts`, `followSlideLayout` in the core;
+      built 2026-12-23, tests not run). Open: a page whose own copy of the presentation does not have
+      that layout shows the slide without them, since the room does not carry layouts.
 
 - [ ] **P2** Presentation properties > Theme no longer takes back a collaborator's change that
       arrives while the theme part loads: `applyThemeByPath` reads the slides once the part is

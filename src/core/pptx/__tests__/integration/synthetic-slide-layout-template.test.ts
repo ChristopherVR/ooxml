@@ -61,4 +61,29 @@ describe('layout inheritance for synthetic slides', () => {
 			restoredTemplate.some((element) => 'text' in element && element.text === 'TPL-LAYOUT-ORIG'),
 		).toBeTruthy();
 	});
+
+	it('reads the artwork of a layout a co-author gave a slide, only from this package', async () => {
+		const layouts = data.slideMasters?.flatMap((master) => master.layouts ?? []) ?? [];
+		const drawn = layouts.find((layout) =>
+			layout.elements?.some((element) => 'text' in element && element.text === 'TPL-LAYOUT-ORIG'),
+		)!.path;
+		expect(handler.slideLayoutPath('from-the-room')).toBeUndefined();
+		const artwork = await handler.followSlideLayout('from-the-room', drawn);
+		expect(
+			artwork.some((element) => 'text' in element && element.text === 'TPL-LAYOUT-ORIG'),
+		).toBeTruthy();
+		expect(handler.slideLayoutPath('from-the-room')).toBe(drawn);
+		await expect(handler.getTemplateElementsForSlide('from-the-room')).resolves.toStrictEqual(
+			artwork,
+		);
+
+		for (const path of ['', 'ppt/presentation.xml', '../../secret.xml', '__proto__']) {
+			await expect(handler.followSlideLayout('from-the-room', path)).resolves.toStrictEqual([]);
+		}
+		expect(handler.slideLayoutPath('from-the-room')).toBe(drawn);
+		// An id that names another part does not change what is known about that part.
+		const other = 'ppt/presentation.xml';
+		await handler.followSlideLayout(other, drawn);
+		expect(handler.slideLayoutPath(other)).toBeUndefined();
+	});
 });

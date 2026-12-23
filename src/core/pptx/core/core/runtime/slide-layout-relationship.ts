@@ -23,3 +23,24 @@ export function updateSlideLayoutRelationship(
 	}
 	relationships.push({ '@_Id': `rId${id}`, '@_Type': relationshipType, '@_Target': target });
 }
+
+/**
+ * Point the relationships read for a slide at `target`, a layout: the one it has is changed, else
+ * one is added under `relationshipId` or the next free id.
+ */
+export function pointSlideAtLayout(
+	relationships: Map<string, string>,
+	target: string,
+	relationshipId?: string,
+): void {
+	const existing = [...relationships].find(([, to]) => to.includes('slideLayout'));
+	if (existing) {
+		relationships.set(existing[0], target);
+		return;
+	}
+	let id = 1;
+	while (relationships.has(`rId${id}`)) {
+		id++;
+	}
+	relationships.set(relationshipId || `rId${id}`, target);
+}

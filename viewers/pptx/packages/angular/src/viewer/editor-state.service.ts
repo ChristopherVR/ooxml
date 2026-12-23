@@ -25,6 +25,7 @@ import {
 	cloneElementForPaste,
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
+	createRoomLayoutArtwork,
 	groupSlidesBySection,
 	pendingSlidesIntact,
 	placeInsertedLayout,
@@ -333,13 +334,31 @@ export class EditorStateService {
 	 */
 	applyRemoteSlides(slides: readonly PptxSlide[]): void {
 		const next = slides.map(cloneSlide);
+		this.roomLayouts.roomChanging(this.committedSlides());
 		if (this.heldDeck) {
 			this.heldDeck.adopt({ slides: next });
 		} else {
 			this.slides.set(next);
 		}
 		this.dirty.set(true);
+		this.roomLayouts.roomChanged();
 	}
+
+	/** Reads the pictures of a layout that a co-author gave a slide. */
+	private readonly roomLayouts = createRoomLayoutArtwork({
+		getHandler: () => this.loader?.getHandler(),
+		getSlides: () => this.committedSlides(),
+		getTemplateElements: () =>
+			this.heldDeck?.templateElementsBySlideId ?? this.templateElementsBySlideId(),
+		updateTemplateElements: (update) => {
+			if (this.heldDeck) {
+				const map = update(this.heldDeck.templateElementsBySlideId);
+				this.heldDeck.adopt({ templateElementsBySlideId: map });
+			} else {
+				this.templateElementsBySlideId.set(update(this.templateElementsBySlideId()));
+			}
+		},
+	});
 
 	/** The slides the document really holds: not what a Design gallery hover preview shows. */
 	committedSlides(): readonly PptxSlide[] {

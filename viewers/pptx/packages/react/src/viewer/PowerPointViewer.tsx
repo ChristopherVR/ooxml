@@ -160,11 +160,12 @@ import { ViewerToolbarSection } from './components/ViewerToolbarSection';
 import { useAiBridge } from './hooks/ai/useAiBridge';
 import { useAiPanelController } from './hooks/ai/useAiPanelController';
 import { useBroadcastFollower, useFollowMode } from './hooks/collaboration';
-import { useRoomSlidesSetter } from './hooks/collaboration/show-room-slides';
+import { useRoomSlidesSetter, useRoomTemplateSetter } from './hooks/collaboration/show-room-slides';
 import { useActiveSlidePresence } from './hooks/collaboration/useActiveSlidePresence';
 import { useCollaborationDocumentSync } from './hooks/collaboration/useCollaborationDocumentSync';
 import { useCollaborationStateReport } from './hooks/collaboration/useCollaborationStateReport';
 import { usePackageBackedSlides } from './hooks/collaboration/usePackageBackedSlides';
+import type { RoomLayoutArtworkInput } from './hooks/collaboration/useRoomLayoutArtwork';
 import { useAutosaveCacheMaintenance } from './hooks/useAutosaveCacheMaintenance';
 import { useChartFormatCommands } from './hooks/useChartFormatCommands';
 import {
@@ -1464,6 +1465,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			[state.deckStyleHeldRef],
 		);
 		const setRoomSlides = useRoomSlidesSetter(state.setSlides, state.deckStyleHeldRef);
+		const updateRoomTemplates = useRoomTemplateSetter(
+			state.setTemplateElementsBySlideId,
+			state.deckStyleHeldRef,
+		);
 		const galleryDeckStyle = useDeckStyleHost({
 			slides,
 			templateElementsBySlideId,
@@ -2317,6 +2322,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 																templateElementsBySlideId
 															}
 															setSlides={setRoomSlides}
+															updateTemplateElements={updateRoomTemplates}
+															handlerRef={handlerRef}
 															content={content}
 															loadVersion={loadVersion}
 															loadOrigin={loadOrigin}
@@ -2452,8 +2459,13 @@ function CollaborationDocumentSync({
 	isPaused,
 	history,
 	mediaDataUrls,
+	handlerRef,
+	updateTemplateElements,
 }: {
 	history: CollaborationHistoryTarget;
+	/** Read a co-author's layout from the open file: see `useRoomLayoutArtwork`. */
+	handlerRef: RoomLayoutArtworkInput['handlerRef'];
+	updateTemplateElements: RoomLayoutArtworkInput['updateTemplateElements'];
 	mediaDataUrls: ReadonlyMap<string, string>;
 	slides: PptxSlide[];
 	templateElementsBySlideId: Record<string, PptxElement[]>;
@@ -2490,6 +2502,8 @@ function CollaborationDocumentSync({
 		onRoomReplacedDeck,
 		isPaused,
 		mediaDataUrls,
+		handlerRef,
+		updateTemplateElements,
 	});
 	return null;
 }

@@ -1509,6 +1509,10 @@ const collaboration = useCollaborationWiring({
 		deckReplacements.value += 1;
 	},
 	getTemplateElements: () => templateElementsBySlideId.value,
+	setTemplateElements: (map) => {
+		templateElementsBySlideId.value = map;
+	},
+	getHandler: () => handler.value,
 	// Retain the loaded source bytes for elected-writer (role 'owner') write-back:
 	// the write-back reloads the original file, overlays the live Y.Doc slides,
 	// and re-serializes so template/master content survives the round-trip.

@@ -528,6 +528,10 @@ export interface IPptxHandlerRuntime {
 	 * @param slideId - The slide's archive path (`PptxSlide.id`).
 	 */
 	getTemplateElementsForSlide(slideId: string): Promise<PptxElement[]>;
+	/** The layout recorded for a slide, or undefined for a slide this package does not know. */
+	slideLayoutPath(slideId: string): string | undefined;
+	/** Record a layout a co-author gave a slide and read its artwork (none for an unknown layout). */
+	followSlideLayout(slideId: string, layoutPath: string): Promise<PptxElement[]>;
 	/**
 	 * Scan the loaded PPTX archive for all theme parts.
 	 */

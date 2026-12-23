@@ -1,7 +1,9 @@
 import type { CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import type { RoomLayoutSource } from 'ooxml-ui/pptx';
 import {
 	createCollaborationSlidePublisher,
 	createRoomBaseline,
+	createRoomLayoutArtwork,
 	readSlidesFromYDoc,
 } from 'ooxml-ui/pptx';
 /**
@@ -62,8 +64,23 @@ export function createSlidesSync(
 	store: Store<ViewerState>,
 	scheduleWriteBack: (config: CollaborationConfig) => void,
 	onKeptEdits: () => void,
+	getHandler: () => RoomLayoutSource | null = () => null,
 ): SlidesSync {
 	const baseline = createRoomBaseline();
+	const roomLayouts = createRoomLayoutArtwork({
+		getHandler,
+		getSlides: () => store.get().heldDeck?.slides ?? store.get().slides,
+		getTemplateElements: () =>
+			store.get().heldDeck?.templateElementsBySlideId ?? store.get().templateElementsBySlideId,
+		updateTemplateElements: (update) => {
+			const held = store.get().heldDeck;
+			if (held) {
+				held.adopt({ templateElementsBySlideId: update(held.templateElementsBySlideId) });
+			} else {
+				store.set({ templateElementsBySlideId: update(store.get().templateElementsBySlideId) });
+			}
+		},
+	});
 	let applyingRemote = false;
 	let activeDoc: YDocLike | null = null;
 	let publisher: ReturnType<typeof createCollaborationSlidePublisher> | null = null;
@@ -126,6 +143,7 @@ export function createSlidesSync(
 		const held = store.get().heldDeck;
 		const shown = collaborating ? merge(held?.slides ?? store.get().slides) : remote;
 		publisher?.roomAdopted(shown !== remote);
+		roomLayouts.roomChanging(held?.slides ?? store.get().slides);
 		applyingRemote = true;
 		try {
 			held?.adopt({ slides: shown });
@@ -136,6 +154,7 @@ export function createSlidesSync(
 		} finally {
 			applyingRemote = false;
 		}
+		roomLayouts.roomChanged();
 		scheduleWriteBack(config);
 		if (shown !== remote) {
 			onKeptEdits();
