@@ -213,6 +213,42 @@ describe('Word room bootstrap', () => {
 		expect(a!.synced).toBe(false);
 		expect(a!.doc.getXmlFragment('docx:body').length).toBeGreaterThan(0);
 	});
+	describe('where something throws', () => {
+		const initial = schema.node('doc', null, schema.node('paragraph', null, schema.text('Text')));
+		const fail = () => {
+			throw new Error('no lists');
+		};
+
+		it('leaves the room empty, so that the creator can start it again', () => {
+			const [a, b] = pair() as [CollabSession, CollabSession];
+			const options = {
+				documentId: 'package-id',
+				initializeIfEmpty: true,
+				initialComments: [{ id: 'c', author: 'Ada', text: 'x', resolved: true }],
+				initialMedia: new Map([
+					['word/media/a.png', { contentType: 'image/png', bytes: new Uint8Array([1]) }],
+				]),
+			};
+			const lists = a.doc.getMap('docx:lists');
+			const start = () =>
+				new WordYjsCollaboration(a, initial, options, () => {
+					lists.set('first', true);
+					fail();
+				});
+			expect(start).toThrow('no lists');
+			const names = ['identity', 'attributes', 'comments', 'comments:resolved', 'media', 'assets'];
+			for (const { doc } of [a, b]) {
+				expect(doc.getXmlFragment('docx:body')).toHaveLength(0);
+				for (const name of [...names, 'lists']) expect(doc.getMap(`docx:${name}`).size).toBe(0);
+			}
+			expect(() => bind(b, initial)).toThrow('has not been initialized');
+			expect(bind(a, initial, true).created).toBe(true);
+			const joined = bind(b, initial);
+			expect(joined.created).toBe(false);
+			expect(joined.state(schema).doc.textContent).toBe('Text');
+		});
+	});
+
 	it('creates a shared empty text container without adding initial content to local undo', () => {
 		const [a, b] = pair();
 		const initial = schema.node('doc', null, [schema.node('paragraph')]);

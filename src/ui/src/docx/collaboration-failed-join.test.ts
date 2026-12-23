@@ -11,10 +11,11 @@ import {
 	transportProvider,
 	type CollabSession,
 } from 'ooxml-core/collab';
-import { createDocument, type DocumentModel } from 'ooxml-core/docx';
+import { createDocument, resolveNumberingLevel, type DocumentModel } from 'ooxml-core/docx';
 import type { EditorCore } from './editor-core';
 import type { DocxEditorElement } from './index';
 import './index';
+import { runListAction } from './list-commands';
 
 const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
@@ -101,6 +102,39 @@ describe('joining a room', () => {
 		const { state, dispatch } = viewOf(editor);
 		expect(undo(state, dispatch)).toBe(true);
 		expectUsable(editor, 'one');
+	});
+
+	it.each([
+		['before the document is in the room', 'lists', true],
+		['after the document is in the room', 'drawing', false],
+	])('can be tried again in the same room when it failed %s', (_name, what, again) => {
+		const hub = createMemoryHub();
+		const { editor: ada } = mount('one');
+		runListAction(viewOf(ada), 'number', coreOf(ada).model);
+		const session = sessionIn(hub, 'Ada');
+		const lists = session.doc.getMap('docx:lists');
+		if (what === 'lists')
+			vi.spyOn(lists, 'set').mockImplementationOnce(() => {
+				throw new Error('failed');
+			});
+		else
+			vi.spyOn(coreOf(ada).parts, 'render').mockImplementationOnce(() => {
+				throw new Error('failed');
+			});
+		expect(() => ada.startYjsCollaboration(session, SOURCE)).toThrow('failed');
+		expect(session.doc.getMap('docx:identity').has('documentId')).toBe(!again);
+		// The room never has the text without its lists.
+		expect(lists.size).toBe(again ? 0 : 1);
+		ada.startYjsCollaboration(session, SOURCE);
+		expect(coreOf(ada).collab.yjs!.created).toBe(again);
+		const { editor: bob } = mount('one');
+		bob.startYjsCollaboration(sessionIn(hub, 'Bob'), SOURCE);
+		for (const editor of [ada, bob]) {
+			const { numId } = viewOf(editor).state.doc.firstChild!.attrs;
+			const { numberingCatalog } = coreOf(editor).model;
+			expect(textOf(editor)).toBe('one');
+			expect(resolveNumberingLevel(numberingCatalog!, String(numId), 0)?.lvlText).toBe('%1.');
+		}
 	});
 
 	it('through the property says why it failed, and leaves the session of the host alone', async () => {

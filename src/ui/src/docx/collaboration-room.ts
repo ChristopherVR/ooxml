@@ -242,7 +242,8 @@ export class DocxRoom {
 
 /**
  * Binds the open document to a synchronized session (the body of `startYjsCollaboration`). When
- * anything throws, the editor has the document it had before, with its undo history.
+ * anything throws, the editor has the document it had before, with its undo history. The room is
+ * still empty then, or has all of the document: who tries again starts it or joins it.
  */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
@@ -262,7 +263,7 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 		initialComments: seed.comments ?? [],
 	};
 	const doc = renumbered ? modelToDoc(seed) : state.doc;
-	const takeBack = core.collab.startYjs(session, doc, own, joining, fileLists);
+	const takeBack = core.collab.startYjs(session, doc, own, joining, fileLists, seed);
 	try {
 		if (!core.collab.yjs!.created) core.model = stack.withFileLists(model, fileLists);
 		else if (renumbered) core.model = seed;

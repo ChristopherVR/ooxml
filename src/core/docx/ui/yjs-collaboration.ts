@@ -8,21 +8,17 @@ import { WordYjsMedia } from './yjs-media';
 import type { Comment, PendingMediaPart } from '../model';
 import { WordYjsComments } from './yjs-comments';
 import { wordInlinePropertyCodec } from './inline-run-properties';
-import {
-	independentCommentAnchors,
-	seedEmptyParagraphText,
-	seedNewParagraphText,
-} from './yjs-bootstrap';
+import { seedEmptyParagraphText, seedNewParagraphText } from './yjs-bootstrap';
+import { seedRoom } from './yjs-room-seed';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { jsonFields } from './json-values';
-import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
-import { pageCorrections, usualLayout } from './section-part-data';
+import { wordYjsDocumentAttributes } from './yjs-document-attributes';
+import { pageCorrections } from './section-part-data';
 import { onlyNumbersNotes, ROOM_LISTS, SharedList } from './yjs-shared-list';
 import type { EditorView } from 'prosemirror-view';
 import {
 	initProseMirrorDoc,
-	prosemirrorToYXmlFragment,
 	ySyncPlugin,
 	ySyncPluginKey,
 	defaultDeleteFilter,
@@ -98,6 +94,8 @@ export class WordYjsCollaboration {
 		readonly session: CollabSession,
 		initial: Node,
 		options: WordYjsOptions,
+		/** Writes what others keep of the document in the room, in the transaction that creates it. */
+		alongside?: () => void,
 	) {
 		if (
 			!session.synced &&
@@ -109,7 +107,6 @@ export class WordYjsCollaboration {
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
 		this.attributes = session.doc.getMap('docx:attributes');
-		this.lists = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
 		const identity = session.doc.getMap<string>('docx:identity');
 		this.created = !identity.has('documentId');
 		this.sourceAttributes = initial.attrs;
@@ -126,34 +123,26 @@ export class WordYjsCollaboration {
 		if (this.created) {
 			if (!options.initializeIfEmpty || !session.canWrite() || this.fragment.length)
 				throw new Error('The Word room has not been initialized by its designated creator.');
-			session.doc.transact(() => {
-				for (const [name, part] of options.initialMedia ?? []) this.media.publish(name, part);
-				identity.set('documentId', options.documentId);
-				identity.set('format', format);
-				identity.set(
-					'comments',
-					format === 'word-yjs-v3' ? 'inline-relative-v1' : 'independent-v1',
-				);
-				for (const comment of options.initialComments ?? []) {
-					this.comments.records.set(comment.id, { ...comment });
-					if (comment.resolved !== undefined)
-						this.comments.resolved.set(comment.id, comment.resolved);
-				}
-				for (const [key, value] of Object.entries(initial.attrs))
-					if (!LOCAL_DOCUMENT_ATTRIBUTES.has(key)) this.attributes.set(key, value);
-				const layout = initial.attrs.sections ? undefined : usualLayout(initial);
-				if (layout) this.attributes.set('sections', layout);
-				prosemirrorToYXmlFragment(independentCommentAnchors(initial), this.fragment);
-				seedEmptyParagraphText(this.fragment);
-				if (format === 'word-yjs-v3') {
-					const { doc, mapping } = initProseMirrorDoc(this.fragment, initial.type.schema);
-					this.comments.inlineAnchors.seed(doc, mapping);
-				}
-			}, this);
 		} else if (identity.get('documentId') !== options.documentId) {
 			throw new Error('Load the matching source package before joining this Word room.');
 		} else if (identity.get('format') !== format) {
 			throw new Error('Unsupported Word collaboration room format.');
+		}
+		this.lists = ROOM_LISTS.map((name) => new SharedList(this.attributes, name, this.fragment));
+		if (this.created) {
+			const { fragment, attributes, media, comments } = this;
+			seedRoom(
+				{ session, fragment, attributes, identity, media, comments },
+				{
+					initial,
+					documentId: options.documentId,
+					format,
+					media: options.initialMedia,
+					comments: options.initialComments,
+					alongside,
+				},
+				this,
+			);
 		}
 		this.sharedComments =
 			identity.get('comments') === 'independent-v1' ||

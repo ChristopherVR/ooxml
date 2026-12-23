@@ -90,8 +90,10 @@ export class CollaborationSession {
 		doc: Node,
 		own: readonly (DocumentModel | undefined)[],
 		options: WordYjsOptions,
-		/** The lists of the file that everybody in the room loaded. */
+		/** The file that everybody in the room loaded. */
 		file?: ListSource,
+		/** The document as `doc` has it, whose lists go into a room that starts with it. */
+		seed?: DocumentModel,
 	): () => void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
 		const { shared, ownMarkup, drawings } = this;
@@ -103,8 +105,12 @@ export class CollaborationSession {
 			const stack = this.stack();
 			// Before the first content of a co-author is in the document.
 			this.noteOwn(own);
-			this.yjs = new stack.WordYjsCollaboration(session, doc, options);
-			this.lists = new stack.WordYjsLists(session, file);
+			const lists = new stack.WordYjsLists(session, file);
+			this.lists = lists;
+			// Text whose lists come later would lose them for everybody if this failed in between.
+			this.yjs = new stack.WordYjsCollaboration(session, doc, options, () => {
+				if (seed) lists.publish(seed);
+			});
 			session.awareness.setLocalStateField('user', {
 				name: session.identity.userName,
 				color: session.identity.userColor,
