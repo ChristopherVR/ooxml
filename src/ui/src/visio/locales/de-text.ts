@@ -155,4 +155,10 @@ export const deText: Readonly<Record<string, string>> = {
 		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
 	'Select one shape.': 'Wählen Sie ein Shape aus.',
 	'The shape has no text.': 'Das Shape enthält keinen Text.',
+	'Protect Document protects the masters of this drawing.':
+		'Der Dokumentschutz schützt die Master-Shapes dieser Zeichnung.',
+	'Protect Document protects the background pages of this drawing.':
+		'Der Dokumentschutz schützt die Hintergrundseiten dieser Zeichnung.',
+	'Protect Document keeps this shape from being selected.':
+		'Der Dokumentschutz verhindert, dass dieses Shape markiert wird.',
 };

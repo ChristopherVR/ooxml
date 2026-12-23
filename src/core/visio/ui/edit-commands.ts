@@ -49,8 +49,9 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 		throw new Error('At most 1000 edits are accepted per operation.');
 	let characters = 0;
 	return edits.map((command): VisioEdit => {
-		// Snap & Glue belongs to the drawing, not to a page.
-		if (command?.type === 'set-snap-glue') return snapshotPageSetupEdit(command);
+		// Snap & Glue and Protect Document belong to the drawing, not to a page.
+		if (command?.type === 'set-snap-glue' || command?.type === 'set-document-protection')
+			return snapshotPageSetupEdit(command);
 		// Check Diagram's rule sets and issues belong to the drawing.
 		if (command && isVisioValidationEdit(command)) return snapshotValidationEdit(command);
 		if (

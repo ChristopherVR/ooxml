@@ -2,6 +2,10 @@ import { fail } from './package-common';
 import { metadataText } from './edit-metadata-commands';
 import { snapshotPageLayoutEdit, type VisioPageLayoutEdit } from './edit-page-layout';
 import { snapshotPageCellEdit, type VisioPageCellEdit } from './edit-sheet-cell';
+import {
+	snapshotDocumentProtectionEdit,
+	type VisioDocumentProtectionEdit,
+} from './edit-document-protection';
 import { snapshotSnapGlueEdit, type VisioSnapGlueEdit } from './edit-snap-glue';
 import {
 	VISIO_BACKGROUND_STYLES,
@@ -64,7 +68,8 @@ export type VisioPageSetupEdits =
 	| VisioPageDecorationEdit
 	| VisioPageLayoutEdit
 	| VisioPageCellEdit
-	| VisioSnapGlueEdit;
+	| VisioSnapGlueEdit
+	| VisioDocumentProtectionEdit;
 
 export const isVisioPageSetupEdit = (edit: { type: string }): edit is VisioPageSetupEdits =>
 	edit.type === 'set-page-alt-text' ||
@@ -73,7 +78,8 @@ export const isVisioPageSetupEdit = (edit: { type: string }): edit is VisioPageS
 	edit.type === 'set-page-decoration' ||
 	edit.type === 'set-page-layout' ||
 	edit.type === 'set-page-cell' ||
-	edit.type === 'set-snap-glue';
+	edit.type === 'set-snap-glue' ||
+	edit.type === 'set-document-protection';
 
 const pageId = (value: unknown, label: string): string => {
 	if (typeof value !== 'string' || !value || value.length > 256)
@@ -95,6 +101,7 @@ const positive = (value: unknown): number => {
 export function snapshotPageSetupEdit(edit: VisioPageSetupEdits): VisioPageSetupEdits {
 	if (edit.type === 'set-page-layout') return snapshotPageLayoutEdit(edit);
 	if (edit.type === 'set-snap-glue') return snapshotSnapGlueEdit(edit);
+	if (edit.type === 'set-document-protection') return snapshotDocumentProtectionEdit(edit);
 	if (edit.type === 'set-page-cell') return snapshotPageCellEdit(edit);
 	const id = pageId(edit.pageId, 'page');
 	if (edit.type === 'set-page-alt-text')

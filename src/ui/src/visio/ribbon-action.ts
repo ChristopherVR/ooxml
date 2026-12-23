@@ -95,7 +95,7 @@ export type VisioReviewCommand =
 /** Developer > Show ShapeSheet: whose sheet the window opens on. */
 export type VisioShapeSheetKind = 'shape' | 'page' | 'document';
 /** Developer > Shape Name and Protection. */
-export type VisioShapeDesignKind = 'name' | 'protection';
+export type VisioShapeDesignKind = 'name' | 'protection' | 'document';
 /** Insert > Diagram Parts: a container or callout in one of its styles. */
 export type VisioDiagramPartAction =
 	| { type: 'diagram-part'; part: 'container'; style: VisioContainerStyle }

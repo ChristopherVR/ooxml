@@ -157,4 +157,10 @@ export const frText: Readonly<Record<string, string>> = {
 		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
 	'Select one shape.': 'Sélectionnez une forme.',
 	'The shape has no text.': 'La forme ne contient pas de texte.',
+	'Protect Document protects the masters of this drawing.':
+		'Protéger le document protège les formes de base de ce dessin.',
+	'Protect Document protects the background pages of this drawing.':
+		'Protéger le document protège les pages d’arrière-plan de ce dessin.',
+	'Protect Document keeps this shape from being selected.':
+		'Protéger le document empêche de sélectionner cette forme.',
 };

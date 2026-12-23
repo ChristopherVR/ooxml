@@ -8,6 +8,7 @@ import type {
 	VisioTabStop,
 	VisioUserCell,
 } from './shape-sections-types';
+import type { VisioDocumentProtection } from './document-protection';
 import type { VisioSnapGlue } from './snap-glue';
 import type { ChartViewModel } from '../chart/index';
 import type { VisioForeignVector } from './foreign-vector';
@@ -632,6 +633,8 @@ export interface VisioDocument {
 	dataRecordsets?: VisioDataRecordset[];
 	/** Stored Snap & Glue settings; `visioSnapGlue(document)` adds Visio's defaults. */
 	snapGlue?: Partial<VisioSnapGlue>;
+	/** What Protect Document covers; absent when nothing is protected. */
+	protection?: VisioDocumentProtection;
 	pages: VisioPage[];
 	diagnostics: VisioDiagnostic[];
 	/** Review comments (visio/comments.xml) and read-only Visio 2010 annotations. */

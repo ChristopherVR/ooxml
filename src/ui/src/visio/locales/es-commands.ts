@@ -20,6 +20,7 @@ export const esCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Document': 'ShapeSheet del documento',
 	'Shape Name': 'Nombre de la forma',
 	Protection: 'Protección',
+	'Protect Document': 'Proteger documento',
 	Ribbon: 'Cinta de opciones',
 	Clipboard: 'Portapapeles',
 	Paste: 'Pegar',

@@ -154,4 +154,10 @@ export const jaText: Readonly<Record<string, string>> = {
 		'入力中に選んだ書式を除いてテキストを保存しました。',
 	'Select one shape.': '図形を 1 つ選択してください。',
 	'The shape has no text.': '図形にテキストがありません。',
+	'Protect Document protects the masters of this drawing.':
+		'「ドキュメントの保護」により、この図面のマスター シェイプは保護されています。',
+	'Protect Document protects the background pages of this drawing.':
+		'「ドキュメントの保護」により、この図面の背景ページは保護されています。',
+	'Protect Document keeps this shape from being selected.':
+		'「ドキュメントの保護」により、この図形は選択できません。',
 };

@@ -152,4 +152,10 @@ export const esText: Readonly<Record<string, string>> = {
 		'El texto se guardó sin el formato elegido al escribir.',
 	'Select one shape.': 'Seleccione una forma.',
 	'The shape has no text.': 'La forma no tiene texto.',
+	'Protect Document protects the masters of this drawing.':
+		'Proteger documento protege los patrones de este dibujo.',
+	'Protect Document protects the background pages of this drawing.':
+		'Proteger documento protege las páginas de fondo de este dibujo.',
+	'Protect Document keeps this shape from being selected.':
+		'Proteger documento impide seleccionar esta forma.',
 };

@@ -294,6 +294,8 @@ export { isVisioChangeShapeTarget } from './edit-change-shape-commands';
 export { VISIO_SCALE_UNITS } from './edit-page-setup-commands';
 export type { VisioPageLayoutEdit } from './edit-page-layout';
 export type { VisioEmbellishment } from './edit-page-theme-commands';
+export type { VisioDocumentProtectionEdit } from './edit-document-protection';
+export { VISIO_PROTECTION_PARTS, type VisioDocumentProtection } from './document-protection';
 export type { VisioSnapGlueEdit } from './edit-snap-glue';
 export {
 	VISIO_GLUE,

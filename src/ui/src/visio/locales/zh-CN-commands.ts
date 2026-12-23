@@ -20,6 +20,7 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Document': '文档的 ShapeSheet',
 	'Shape Name': '形状名称',
 	Protection: '保护',
+	'Protect Document': '保护文档',
 	Ribbon: '功能区',
 	Clipboard: '剪贴板',
 	Paste: '粘贴',

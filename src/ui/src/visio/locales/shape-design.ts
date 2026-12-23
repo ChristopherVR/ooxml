@@ -1,4 +1,4 @@
-import type { VisioShapeLock } from 'ooxml-core/visio';
+import type { VisioDocumentProtection, VisioShapeLock } from 'ooxml-core/visio';
 import { interpolate } from 'ooxml-core/i18n';
 import type { VisioLocale } from '../ribbon-locale';
 
@@ -22,6 +22,14 @@ export const VISIO_LOCK_LABELS: Readonly<Record<VisioShapeLock, string>> = {
 	themeConnectors: 'From theme connectors',
 	themeFonts: 'From theme fonts',
 	themeIndex: 'From theme index',
+};
+
+/** The check boxes of the Protect Document dialog. */
+export const VISIO_PROTECTION_LABELS: Readonly<Record<keyof VisioDocumentProtection, string>> = {
+	styles: 'Styles',
+	shapes: 'Shapes',
+	backgrounds: 'Backgrounds',
+	masters: 'Master shapes',
 };
 
 export type ShapeDesignTranslate = (text: string, values?: Record<string, string>) => string;
@@ -51,8 +59,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		foreign: 'Fremdobjekt',
 		'Renamed the shape.': 'Shape umbenannt.',
 		'Protection changed.': 'Schutz geändert.',
-		'From selection takes effect in Visio once Protect Document also covers shapes.':
-			'„Gegen Auswahl“ wirkt in Visio erst, wenn „Dokument schützen“ auch Shapes einschließt.',
+		'From selection takes effect once Protect Document also covers shapes.':
+			'„Gegen Auswahl“ wirkt erst, wenn „Dokument schützen“ auch Shapes einschließt.',
+		'Protect Document': 'Dokument schützen',
+		Styles: 'Formatvorlagen',
+		Shapes: 'Shapes',
+		Backgrounds: 'Hintergründe',
+		'Master shapes': 'Master-Shapes',
+		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
+			'„Shapes“ verhindert, dass gegen Auswahl geschützte Shapes markiert werden. Der Schutz hat kein Kennwort und verschlüsselt die Datei nicht.',
 		'Type a name for the shape.': 'Geben Sie einen Namen für das Shape ein.',
 		'A shape name can have up to 31 characters.':
 			'Ein Shape-Name darf höchstens 31 Zeichen lang sein.',
@@ -104,8 +119,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		foreign: 'Objeto externo',
 		'Renamed the shape.': 'Se cambió el nombre de la forma.',
 		'Protection changed.': 'Se cambió la protección.',
-		'From selection takes effect in Visio once Protect Document also covers shapes.':
-			'«Contra selección» surte efecto en Visio cuando «Proteger documento» también incluye las formas.',
+		'From selection takes effect once Protect Document also covers shapes.':
+			'«Contra selección» surte efecto cuando «Proteger documento» también incluye las formas.',
+		'Protect Document': 'Proteger documento',
+		Styles: 'Estilos',
+		Shapes: 'Formas',
+		Backgrounds: 'Fondos',
+		'Master shapes': 'Patrones',
+		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
+			'«Formas» impide seleccionar las formas protegidas contra selección. La protección no tiene contraseña y no cifra el archivo.',
 		'Type a name for the shape.': 'Escriba un nombre para la forma.',
 		'A shape name can have up to 31 characters.':
 			'El nombre de una forma puede tener hasta 31 caracteres.',
@@ -155,8 +177,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		foreign: 'Objet étranger',
 		'Renamed the shape.': 'Forme renommée.',
 		'Protection changed.': 'Protection modifiée.',
-		'From selection takes effect in Visio once Protect Document also covers shapes.':
-			'« Contre la sélection » prend effet dans Visio lorsque « Protéger le document » couvre aussi les formes.',
+		'From selection takes effect once Protect Document also covers shapes.':
+			'« Contre la sélection » prend effet lorsque « Protéger le document » couvre aussi les formes.',
+		'Protect Document': 'Protéger le document',
+		Styles: 'Styles',
+		Shapes: 'Formes',
+		Backgrounds: 'Arrière-plans',
+		'Master shapes': 'Formes de base',
+		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
+			'« Formes » empêche de sélectionner les formes protégées contre la sélection. La protection n’a pas de mot de passe et ne chiffre pas le fichier.',
 		'Type a name for the shape.': 'Tapez un nom pour la forme.',
 		'A shape name can have up to 31 characters.':
 			'Le nom d’une forme peut comporter jusqu’à 31 caractères.',
@@ -206,8 +235,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		foreign: '外部对象',
 		'Renamed the shape.': '已重命名形状。',
 		'Protection changed.': '已更改保护。',
-		'From selection takes effect in Visio once Protect Document also covers shapes.':
-			'只有“保护文档”也包含形状时，“阻止选取”才在 Visio 中生效。',
+		'From selection takes effect once Protect Document also covers shapes.':
+			'“保护文档”也包括形状后，“阻止选取”才会生效。',
+		'Protect Document': '保护文档',
+		Styles: '样式',
+		Shapes: '形状',
+		Backgrounds: '背景',
+		'Master shapes': '主控形状',
+		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
+			'“形状”会阻止选取已设置阻止选取的形状。此保护没有密码，也不会加密文件。',
 		'Type a name for the shape.': '请键入形状的名称。',
 		'A shape name can have up to 31 characters.': '形状名称最多可包含 31 个字符。',
 		'A shape name cannot start with {.': '形状名称不能以 { 开头。',
@@ -256,8 +292,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		foreign: '外部オブジェクト',
 		'Renamed the shape.': '図形の名前を変更しました。',
 		'Protection changed.': '保護を変更しました。',
-		'From selection takes effect in Visio once Protect Document also covers shapes.':
-			'「選択不可にする」は、[ドキュメントの保護] に図形も含めた場合に Visio で有効になります。',
+		'From selection takes effect once Protect Document also covers shapes.':
+			'「選択不可にする」は、「ドキュメントの保護」で図形も対象にすると有効になります。',
+		'Protect Document': 'ドキュメントの保護',
+		Styles: 'スタイル',
+		Shapes: '図形',
+		Backgrounds: '背景',
+		'Master shapes': 'マスター シェイプ',
+		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
+			'「図形」を選ぶと、選択不可に設定された図形は選択できません。この保護にはパスワードがなく、ファイルは暗号化されません。',
 		'Type a name for the shape.': '図形の名前を入力してください。',
 		'A shape name can have up to 31 characters.': '図形の名前は 31 文字以内で指定してください。',
 		'A shape name cannot start with {.': '図形の名前の先頭に { は使用できません。',
@@ -306,8 +349,15 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		foreign: '외부 개체',
 		'Renamed the shape.': '셰이프 이름을 바꿨습니다.',
 		'Protection changed.': '보호를 변경했습니다.',
-		'From selection takes effect in Visio once Protect Document also covers shapes.':
-			'"선택 금지"는 문서 보호에 셰이프도 포함된 경우 Visio에서 적용됩니다.',
+		'From selection takes effect once Protect Document also covers shapes.':
+			'‘선택 금지’는 ‘문서 보호’에 셰이프도 포함되어야 적용됩니다.',
+		'Protect Document': '문서 보호',
+		Styles: '스타일',
+		Shapes: '셰이프',
+		Backgrounds: '배경',
+		'Master shapes': '마스터 셰이프',
+		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
+			'‘셰이프’는 선택 금지로 보호된 셰이프를 선택할 수 없게 합니다. 이 보호에는 암호가 없으며 파일을 암호화하지 않습니다.',
 		'Type a name for the shape.': '셰이프의 이름을 입력하세요.',
 		'A shape name can have up to 31 characters.': '셰이프 이름은 31자까지 사용할 수 있습니다.',
 		'A shape name cannot start with {.': '셰이프 이름은 {(으)로 시작할 수 없습니다.',

@@ -142,4 +142,8 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'文本已保存，但未应用键入时选择的格式。',
 	'Select one shape.': '请选择一个形状。',
 	'The shape has no text.': '该形状没有文本。',
+	'Protect Document protects the masters of this drawing.': '“保护文档”保护此绘图的主控形状。',
+	'Protect Document protects the background pages of this drawing.':
+		'“保护文档”保护此绘图的背景页。',
+	'Protect Document keeps this shape from being selected.': '“保护文档”阻止选取此形状。',
 };

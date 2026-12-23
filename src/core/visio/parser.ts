@@ -35,6 +35,7 @@ import { normalizeShapes, type ShapeContext } from './shapes';
 import { normalizeVisioPageGeometry, visioPageGeometryScale } from './page-scale';
 import { readVisioPageSetup } from './page-setup';
 import { readVisioPageLayout } from './page-layout';
+import { readVisioDocumentProtection } from './document-protection';
 import { readVisioSnapGlue } from './snap-glue';
 import { styleSheet } from './style-inheritance';
 import {
@@ -523,6 +524,7 @@ export async function parseVsdxWithSheets(
 		{ severity: 'info' },
 	);
 	const snapGlue = readVisioSnapGlue(documentRoot);
+	const protection = readVisioDocumentProtection(children(documentRoot, 'DocumentSettings')[0]);
 	const signatures =
 		!sheetOf &&
 		(signatureRelationship ||
@@ -538,6 +540,7 @@ export async function parseVsdxWithSheets(
 	return {
 		format: 'vsdx',
 		...(snapGlue ? { snapGlue } : {}),
+		...(protection ? { protection } : {}),
 		pages,
 		...(documentMasters.length ? { masters: documentMasters } : {}),
 		...(stencils.length ? { stencils } : {}),

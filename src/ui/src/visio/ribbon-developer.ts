@@ -39,6 +39,13 @@ export function buildDeveloperPanel(doc: Document, panel: HTMLElement): void {
 						size: 'small',
 						action: { type: 'shape-design', dialog: 'protection' },
 					}),
+					command(doc, {
+						id: 'document-protection',
+						label: 'Protect Document',
+						icon: 'shield',
+						size: 'small',
+						action: { type: 'shape-design', dialog: 'document' },
+					}),
 				]),
 			]),
 		]),

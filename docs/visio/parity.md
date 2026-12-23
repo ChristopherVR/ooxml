@@ -74,8 +74,15 @@ a link names the shape. **Developer > Protection** shows the check boxes of
 writes the `Lock` cells of every selected shape in one undo step. A box the shapes do not agree on
 stays undecided and is left alone. A lock its own formula guards or works out is refused with the
 reason. The editing commands here follow the locks on size, position, rotation, text, format and
-deletion. **From selection** is only stored: Visio applies it once Protect Document covers shapes,
-which this editor cannot set (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
+deletion. **From selection** takes effect once **Developer > Protect Document** covers shapes
+(`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
+
+**Protect Document** stores the four settings Visio keeps with the drawing. With **Shapes**, a shape
+protected from selection cannot be selected with the pointer, the keyboard, Select All or the host's
+`selectShape`. With **Backgrounds**, commands that change or delete a background page are refused;
+with **Master shapes**, so is Edit Master. **Styles** is stored for Visio, as there are no commands
+here that change a style. The setting has no password and encrypts nothing: anyone can turn it off,
+and `editVsdx` and the automation tools do not follow it (`edit-document-protection.test.ts`).
 
 ## Edit Master in grouped shapes
 

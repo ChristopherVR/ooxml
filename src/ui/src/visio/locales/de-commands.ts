@@ -20,6 +20,7 @@ export const deCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Document': 'ShapeSheet des Dokuments',
 	'Shape Name': 'Shape-Name',
 	Protection: 'Schutz',
+	'Protect Document': 'Dokument schützen',
 	Ribbon: 'Menüband',
 	Clipboard: 'Zwischenablage',
 	Paste: 'Einfügen',

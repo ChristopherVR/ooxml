@@ -149,4 +149,10 @@ export const koText: Readonly<Record<string, string>> = {
 		'입력 중에 선택한 서식 없이 텍스트를 저장했습니다.',
 	'Select one shape.': '도형을 하나 선택하세요.',
 	'The shape has no text.': '도형에 텍스트가 없습니다.',
+	'Protect Document protects the masters of this drawing.':
+		'문서 보호가 이 드로잉의 마스터 셰이프를 보호합니다.',
+	'Protect Document protects the background pages of this drawing.':
+		'문서 보호가 이 드로잉의 배경 페이지를 보호합니다.',
+	'Protect Document keeps this shape from being selected.':
+		'문서 보호로 인해 이 셰이프를 선택할 수 없습니다.',
 };

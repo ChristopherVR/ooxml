@@ -148,4 +148,10 @@ export const enText: Readonly<Record<string, string>> = {
 		'The text was saved without the format chosen while typing.',
 	'Select one shape.': 'Select one shape.',
 	'The shape has no text.': 'The shape has no text.',
+	'Protect Document protects the masters of this drawing.':
+		'Protect Document protects the masters of this drawing.',
+	'Protect Document protects the background pages of this drawing.':
+		'Protect Document protects the background pages of this drawing.',
+	'Protect Document keeps this shape from being selected.':
+		'Protect Document keeps this shape from being selected.',
 };

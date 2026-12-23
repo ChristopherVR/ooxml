@@ -1,4 +1,10 @@
-import { editErrorMessage, isEditCancellation, visioNudgeCommands } from 'ooxml-core/visio/ui';
+import {
+	editErrorMessage,
+	isEditCancellation,
+	visioNudgeCommands,
+	visioSelectionLocked,
+} from 'ooxml-core/visio/ui';
+import { selectedShape } from './shape-inspector';
 import type { ViewerController, ViewerState } from './controller';
 import { pointerShapeTarget } from './viewer-shape-target';
 import type { ViewerZoomGesture } from './viewer-zoom-gesture';
@@ -65,6 +71,7 @@ function nudge(
 	return true;
 }
 
+export const PROTECTED_SHAPE_MESSAGE = 'Protect Document keeps this shape from being selected.';
 /** Own every DOM listener and abort them together when the surface is disposed. */
 export function wireViewerInputs(
 	controls: Controls,
@@ -143,6 +150,9 @@ export function wireViewerInputs(
 			if (target && (event.key === 'Enter' || event.key === ' ')) {
 				event.preventDefault();
 				activate(target, event.shiftKey || event.ctrlKey || event.metaKey);
+				const { document, pageIndex } = controller.state;
+				const shape = selectedShape(document, selection(target), pageIndex);
+				if (shape && visioSelectionLocked(document, shape)) announce(PROTECTED_SHAPE_MESSAGE);
 				return;
 			}
 			if (event.key === 'Escape') controller.selectShape(null);

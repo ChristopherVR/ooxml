@@ -4,7 +4,7 @@ import { assertLoadSize, createWorkerParser } from './worker-parser';
 import { createWorkerEditor } from './worker-editor';
 import { ViewerController, type ViewerState } from './controller';
 import { selectedShape } from './shape-inspector';
-import { wireViewerInputs } from './viewer-input';
+import { PROTECTED_SHAPE_MESSAGE, wireViewerInputs } from './viewer-input';
 import { viewerStyles } from './styles';
 import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
 import { releaseDetachedStyles } from '../detached-styles';
@@ -122,7 +122,13 @@ import type { ViewerLineEndpoints } from './viewer-line-endpoints';
 import type { ViewerControlHandles } from './viewer-control-handles';
 import type { ViewerRotationHandle } from './viewer-rotation-handle';
 import type { ViewerResizeHandles } from './viewer-resize-handles';
-import { MODULE_LOAD_MESSAGE, editErrorMessage, editSizeLimit } from 'ooxml-core/visio/ui';
+import {
+	MODULE_LOAD_MESSAGE,
+	PROTECTED_BACKGROUNDS,
+	PROTECTED_MASTERS,
+	editErrorMessage,
+	editSizeLimit,
+} from 'ooxml-core/visio/ui';
 import { registerViewerControls } from './office-ui';
 import { exportPageSvg, type SvgExportOptions, type SvgExportResult } from './export-svg';
 import { exportPagePng } from './viewer-export';
@@ -141,6 +147,9 @@ const TRANSLATED_MESSAGES: ReadonlySet<string> = new Set([
 	MODULE_LOAD_MESSAGE,
 	TYPED_FORMAT_MESSAGE,
 	TYPED_FORMAT_REFUSED,
+	PROTECTED_SHAPE_MESSAGE,
+	PROTECTED_BACKGROUNDS,
+	PROTECTED_MASTERS,
 ]);
 const BaseElement = (
 	typeof HTMLElement === 'undefined' ? class {} : HTMLElement

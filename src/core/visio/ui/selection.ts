@@ -1,5 +1,6 @@
 import { getVisioPageLayers } from '../parser';
 import { VISIO_VISIBILITY_LIMITS } from '../visibility';
+import { visioSelectionLocked } from '../document-protection';
 import type { VisioDocument, VisioShape } from '../model';
 import type { VisioShapeSelection } from './contract';
 
@@ -65,6 +66,8 @@ export function snapshotSelection(
 		const pending = source.shapes.map((shape) => ({ shape, ancestors: [] as readonly string[] }));
 		while (pending.length) {
 			const { shape, ancestors } = pending.pop()!;
+			// Protect Document keeps a shape locked against selection, and what is in it, unselected.
+			if (visioSelectionLocked(model, shape)) continue;
 			const key = selectionKey({ id: shape.id, pageId: source.id }, page.id);
 			if (candidates.has(key) && hasVisibleShapeContent(shape, visible, content))
 				accepted.set(key, ancestors);
