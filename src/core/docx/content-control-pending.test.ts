@@ -4,6 +4,7 @@ import {
 	createDocument,
 	loadDocx,
 	rejectAllRevisions,
+	rejectRevision,
 	saveDocx,
 } from './index';
 import type { ContentControl } from './content-control-model';
@@ -31,6 +32,21 @@ describe('a tracked edit of a control', () => {
 	it('gives back its state with its text', () => {
 		expect(first(rejectAllRevisions(ticked())).contentControl).toEqual({ ...box, checked: false });
 		expect(first(acceptAllRevisions(ticked())).contentControl).toEqual(box);
+	});
+
+	it('settles the control of the revision that is resolved, and no other', () => {
+		const model = ticked();
+		const other = structuredClone(first(model));
+		other.id = 'q';
+		other.runs = [{ text: '\u2612', revision: revision('insert', '3') }];
+		other.contentControl = withPending(
+			{ ...box, id: '8' },
+			{ revisions: ['3'], before: { checked: false } },
+		);
+		model.blocks.push(other);
+		const [settled, waiting] = rejectRevision(model, '3').blocks as Paragraph[];
+		expect(settled!.contentControl!.pendingEdit).toBeDefined();
+		expect(waiting!.contentControl).toEqual({ ...box, id: '8', checked: false });
 	});
 
 	it('leaves the control alone when its revisions are not in the document', () => {

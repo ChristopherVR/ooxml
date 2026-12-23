@@ -116,13 +116,21 @@ export function settleModelControls(
 	mode: 'accept' | 'reject',
 ): DocumentModel {
 	// Text can lose its revisions in other ways (a cell pasted into another document).
-	const revised = (ids: ReadonlySet<string>) =>
-		pendingHolders(before).some(({ paragraphs }) => hasRevision(paragraphs, ids));
+	// What the revisions are is read once: there can be as many controls as paragraphs.
+	let known: Set<string> | undefined;
+	const revised = (ids: readonly string[]) => {
+		known ??= new Set(
+			pendingHolders(before).flatMap(({ paragraphs }) =>
+				paragraphs.flatMap(({ runs }) => runs.flatMap(({ revision }) => revision?.id ?? [])),
+			),
+		);
+		return ids.some((id) => known!.has(id));
+	};
 	const settles = ({ holder, paragraphs }: ReturnType<typeof pendingHolders>[number]) => {
 		const pending = pendingEditOf(holder.contentControl);
 		if (!pending) return undefined;
-		const ids = new Set(pending.revisions);
-		return revised(ids) && !hasRevision(paragraphs, ids) ? pending : undefined;
+		const { revisions } = pending;
+		return revised(revisions) && !hasRevision(paragraphs, new Set(revisions)) ? pending : undefined;
 	};
 	if (before === model || !pendingHolders(model).some(settles)) return model;
 	const next = structuredClone(model);
