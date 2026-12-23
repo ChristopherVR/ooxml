@@ -3,6 +3,7 @@ import type { PptxImageProperties, PptxSlideBackgroundPattern, XmlObject } from 
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlAttr, xmlAttrNumber, xmlChild, xmlPath } from '../../utils/xml-access';
+import { visitMarkupRelationships } from './element-relationship-ids';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeThemeBackgroundPicture';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -200,6 +201,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		} catch {
 			return undefined;
 		}
+	}
+
+	/** The targets of the pictures that the picture fill in `props`, read from a slide, names. */
+	protected backgroundPictureTargets(
+		slidePath: string,
+		props: XmlObject,
+	): ReadonlyMap<string, string> | undefined {
+		if (!props['a:blipFill']) return undefined;
+		const targets = new Map<string, string>();
+		const relationships = this.slideRelsMap.get(slidePath);
+		visitMarkupRelationships(props, (node, key) => {
+			const id = node[key] as string;
+			const target = relationships?.get(id);
+			if (target) targets.set(id, target);
+		});
+		return targets;
 	}
 
 	/**

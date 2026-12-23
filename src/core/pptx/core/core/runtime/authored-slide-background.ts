@@ -77,6 +77,20 @@ export interface AuthoredSlideBackground {
 	rawBgRef?: XmlObject | undefined;
 }
 
+/**
+ * The record of a slide that was given another layout, from which it would inherit `inherited`. A
+ * background of its own hides that one, also one that was read but shows nothing here (a linked
+ * picture, no fill): the only thing the layout gives is the colour that is drawn in its place.
+ */
+export function backgroundOnLayout(
+	origin: AuthoredSlideBackground | undefined,
+	inherited: AuthoredSlideBackground,
+): AuthoredSlideBackground {
+	const { layoutPath, color } = inherited;
+	if (origin?.authored) return { ...origin, layoutPath };
+	return origin?.rawBgPr || origin?.rawBgRef ? { ...origin, layoutPath, color } : inherited;
+}
+
 const originsByRuntime = new WeakMap<object, Map<string, AuthoredSlideBackground>>();
 
 /**

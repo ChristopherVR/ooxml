@@ -1,6 +1,13 @@
-import type { PptxElement } from '../../types';
+import { deepEqual } from '../../../../opc/model-equality';
+import type { PptxElement, PptxSlide } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
-import { slideBackgroundOrigin } from './authored-slide-background';
+import { isSharedSlide } from '../../utils/shared-model';
+import {
+	backgroundOnLayout,
+	rememberSlideBackgroundOrigin,
+	slideBackgroundOrigin,
+} from './authored-slide-background';
+import type { AuthoredSlideBackground } from './authored-slide-background';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadPipeline';
 import { resolveTemplateImages } from './resolve-template-images';
 import { pointSlideAtLayout } from './slide-layout-relationship';
@@ -36,12 +43,78 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		// The master, and with it the theme, is found through the layout's own relationships.
 		await this.loadSlideRelationships(layoutPath, partRelsPath(layoutPath));
-		await this.followedBackgroundOrigin(slidePath, slideBackgroundOrigin(this, slidePath));
+		// A slide that was never read here is judged by its own XML, when it is saved.
+		const recorded = slideBackgroundOrigin(this, slidePath);
+		if (recorded) await this.originOnItsLayout(slidePath, recorded);
 		const artwork = await this.withMasterThemeState(
 			this.resolveMasterPathForLayout(layoutPath),
 			() => this.getLayoutElementsByPath(layoutPath),
 		);
 		return resolveTemplateImages(artwork, (path) => this.getImageData(path));
+	}
+
+	/** The record of a slide as it is on the layout it has now. */
+	private async originOnItsLayout(
+		slidePath: string,
+		recorded: AuthoredSlideBackground | undefined,
+	): Promise<AuthoredSlideBackground | undefined> {
+		const layoutPath = this.findLayoutPathForSlide(slidePath);
+		if (!layoutPath || recorded?.layoutPath === layoutPath) return recorded;
+		const origin = backgroundOnLayout(
+			recorded,
+			await this.inheritedSlideBackground(slidePath, layoutPath),
+		);
+		rememberSlideBackgroundOrigin(this, slidePath, origin);
+		return origin;
+	}
+
+	protected override async followedBackgroundOrigin(
+		slide: PptxSlide,
+		recorded: AuthoredSlideBackground | undefined,
+	): Promise<AuthoredSlideBackground | undefined> {
+		if (recorded) return this.originOnItsLayout(slide.id, recorded);
+		const { rawXml, sourceSlideId, backgroundImage } = slide;
+		const rawBgPr = rawXml && this.extractOwnBackgroundNode(rawXml);
+		const rawBgRef = rawXml && this.extractOwnBackgroundRefNode(rawXml);
+		// A copy of a slide of this deck, with the background that one was read with.
+		const source =
+			sourceSlideId === undefined
+				? undefined
+				: slideBackgroundOrigin(this, this.slideParts.partOf(sourceSlideId));
+		if (source && deepEqual(source.rawBgPr, rawBgPr) && deepEqual(source.rawBgRef, rawBgRef)) {
+			// The copy can have a part of its own for the picture. Without its relationships, or with
+			// a picture that is not known to be another one, its own XML is what there is to keep.
+			const pictureTargets = rawBgPr && this.backgroundPictureTargets(slide.id, rawBgPr);
+			const known = !backgroundImage || backgroundImage === source.image;
+			if (pictureTargets?.size === 0 || !(known || backgroundImage.startsWith('data:')))
+				return undefined;
+			const origin = { ...source, pictureTargets };
+			if (pictureTargets) origin.imagePath = slide.backgroundImagePath ?? source.imagePath;
+			rememberSlideBackgroundOrigin(this, slide.id, origin);
+			return this.originOnItsLayout(slide.id, origin);
+		}
+		if (!rawXml || !this.hasOwnBackground(rawXml)) {
+			// Without a record the values of a slide that was built here are what it is to have.
+			return isSharedSlide(slide) ? this.originOnItsLayout(slide.id, undefined) : undefined;
+		}
+		// A picture of another deck is embedded again, see `ownsBackgroundImage` of the builder.
+		if (rawBgPr?.['a:blipFill']) return undefined;
+		const layoutPath = this.findLayoutPathForSlide(slide.id);
+		const origin = await this.withMasterThemeState(
+			layoutPath && this.resolveMasterPathForLayout(layoutPath),
+			async (): Promise<AuthoredSlideBackground> => ({
+				authored: true,
+				layoutPath,
+				color: this.extractBackgroundColor(rawXml),
+				gradient: this.extractBackgroundGradient(rawXml) || undefined,
+				// A reference can name a picture of this deck's theme.
+				image: (await this.extractBackgroundImage(rawXml, slide.id)) || undefined,
+				rawBgPr,
+				rawBgRef,
+			}),
+		);
+		rememberSlideBackgroundOrigin(this, slide.id, origin);
+		return origin;
 	}
 
 	/** Every layout a master lists is known once the deck is loaded; one read later is looked up. */

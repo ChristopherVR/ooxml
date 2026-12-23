@@ -163,6 +163,9 @@ export class PptxHandlerRuntime {
 	 * @see fingerprintSlide in `./slide-fingerprint`
 	 */
 	protected savedSlideFingerprints: Map<string, string> = new Map();
+
+	/** Parts of the slides whose relationships were changed in place for another layout. */
+	protected readonly relaidSlides: Set<string> = new Set();
 	/** Which part holds which slide: a slide made in the editor keeps its own id over a save. */
 	protected readonly slideParts = new SlidePartRegistry();
 	protected get slidePartStore(): SlidePartStore {

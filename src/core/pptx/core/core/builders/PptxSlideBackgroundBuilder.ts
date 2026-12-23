@@ -96,10 +96,21 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		// save, and the themed or picture background it was inheriting was gone
 		// for good. Leave the part exactly as authored instead.
 		if (slideBackgroundIsPurelyInherited(init.authoredBackground, init.slide)) {
-			// The slide can be back at what it inherits after a save wrote a background of its own.
-			// A background that was read but resolved to nothing stays.
+			// The slide can be back at what it shows without a background of its own after a save
+			// wrote one. A background that was read but shows nothing here goes back as it was.
 			const { rawBgPr, rawBgRef } = init.authoredBackground ?? {};
-			if (!rawBgPr && !rawBgRef) delete cSld['p:bg'];
+			const own = structuredClone(rawBgPr ?? rawBgRef);
+			if (!own) {
+				delete cSld['p:bg'];
+			} else if (!rawBgPr || (init.bindBackgroundImages?.(own) ?? true)) {
+				const bg: XmlObject = { ...(cSld['p:bg'] as XmlObject | undefined) };
+				delete bg['p:bgPr'];
+				delete bg['p:bgRef'];
+				bg[rawBgPr ? 'p:bgPr' : 'p:bgRef'] = own;
+				cSld['p:bg'] = bg;
+				this.reorderCSldBgFirst(cSld, bg);
+				init.slideNode['p:cSld'] = cSld;
+			}
 			return;
 		}
 

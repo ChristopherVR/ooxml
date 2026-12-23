@@ -20,7 +20,10 @@ import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { PptxSaveConstants } from '../factories';
 import { keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
-import { slideBackgroundOrigin } from './authored-slide-background';
+import {
+	slideBackgroundIsPurelyInherited,
+	slideBackgroundOrigin,
+} from './authored-slide-background';
 import type { AuthoredSlideBackground } from './authored-slide-background';
 import {
 	originUnderPaint,
@@ -127,6 +130,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!this.slideMap.has(slide.id) || !this.zip.file(slide.id)) {
 			return false;
 		}
+		// The part names the layout that was applied since the last save, also when that was undone.
+		if (this.relaidSlides.has(slide.id)) {
+			return false;
+		}
 		if ((slide.comments?.length ?? 0) > 0 || slide.modernCommentPart !== undefined) {
 			return false;
 		}
@@ -201,12 +208,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * The record to compare the background of a slide from a shared session with. `recorded` is of
-	 * the layout the slide had here; another person may have given it another layout since, or added
-	 * the slide, and it then shows what its layout has now. The reader of layouts overrides this.
+	 * The record to compare the background of a slide with. `recorded` is of the layout the slide had
+	 * here: it can have another one by now, or be a slide that was never read here, and only its own
+	 * XML says what it has then. The reader of layouts overrides this.
 	 */
 	protected async followedBackgroundOrigin(
-		_slidePath: string,
+		_slide: PptxSlide,
 		recorded: AuthoredSlideBackground | undefined,
 	): Promise<AuthoredSlideBackground | undefined> {
 		return recorded;
@@ -284,6 +291,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			slide.layoutPath,
 			constants.slideLayoutRelationshipType,
 		);
+		this.relaidSlides.delete(slide.id);
 		const slideRelationshipRegistry: IPptxSlideRelationshipRegistry =
 			new PptxSlideRelationshipRegistry({
 				relationships: slideRelationships,
@@ -423,9 +431,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const recordedBackground =
 			slideBackgroundOrigin(this, slide.id) ??
 			slideBackgroundOrigin(this, this.slideParts.idOf(slide.id));
-		const loadedBackground = isSharedSlide(slide)
-			? await this.followedBackgroundOrigin(slide.id, recordedBackground)
-			: recordedBackground;
+		const loadedBackground =
+			!isSharedSlide(slide) && slideBackgroundIsPurelyInherited(recordedBackground, slide)
+				? recordedBackground
+				: await this.followedBackgroundOrigin(slide, recordedBackground);
 		const backgroundSlide = await slideWithPackageBackground(slide, loadedBackground, (path) =>
 			this.getImageData(path),
 		);

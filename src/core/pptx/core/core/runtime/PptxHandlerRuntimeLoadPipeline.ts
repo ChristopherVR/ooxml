@@ -31,6 +31,7 @@ import { PptxLoadLimitError } from '../load-limits';
 import type { IPptxHandlerRuntime, PptxDeckSettings, PptxHandlerLoadOptions } from '../types';
 import {
 	rememberSlideBackgroundOrigin,
+	backgroundOnLayout,
 	slideBackgroundIsPurelyInherited,
 	slideBackgroundOrigin,
 } from './authored-slide-background';
@@ -312,6 +313,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.imageDataCache.clear();
 		this.slideMap.clear();
 		this.savedSlideFingerprints.clear();
+		this.relaidSlides.clear();
 		this.slideShapeIds.clear();
 		this.readNotesParts.clear();
 		this.slideParts.clear();
@@ -833,6 +835,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			this.slideRelsMap.set(slidePath, slideRels);
 		}
 		pointSlideAtLayout(slideRels, relationshipTarget, layoutRelId);
+		this.relaidSlides.add(slidePath);
 
 		// ── 2. Invalidate layout element cache for the old layout ───────
 		this.layoutCache.delete(layoutPath);
@@ -891,9 +894,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: slide;
 		const inheritsBackground = origin
 			? slideBackgroundIsPurelyInherited(origin, shown)
-			: !slide.rawXml || !this.extractBackgroundColor(slide.rawXml);
+			: !slide.rawXml || !this.hasOwnBackground(slide.rawXml);
 		if (inheritsBackground) {
-			const inherited = await this.inheritedSlideBackground(slidePath, layoutPath);
+			const inherited = backgroundOnLayout(
+				origin,
+				await this.inheritedSlideBackground(slidePath, layoutPath),
+			);
 			const { imagePath } = inherited;
 			updated.backgroundColor = inherited.color ?? slide.backgroundColor;
 			updated.backgroundGradient = inherited.gradient;
@@ -917,7 +923,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/** What the slide at `slidePath` shows of `layoutPath`, the layout its relationships name now. */
-	private async inheritedSlideBackground(
+	protected async inheritedSlideBackground(
 		slidePath: string,
 		layoutPath: string,
 	): Promise<AuthoredSlideBackground> {
@@ -941,24 +947,5 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				...(imagePath && { imagePath }),
 			};
 		});
-	}
-
-	protected override async followedBackgroundOrigin(
-		slidePath: string,
-		recorded: AuthoredSlideBackground | undefined,
-	): Promise<AuthoredSlideBackground | undefined> {
-		const layoutPath = this.findLayoutPathForSlide(slidePath);
-		if (
-			!layoutPath ||
-			recorded?.layoutPath === layoutPath ||
-			recorded?.authored ||
-			recorded?.rawBgPr ||
-			recorded?.rawBgRef
-		) {
-			return recorded;
-		}
-		const origin = await this.inheritedSlideBackground(slidePath, layoutPath);
-		rememberSlideBackgroundOrigin(this, slidePath, origin);
-		return origin;
 	}
 }

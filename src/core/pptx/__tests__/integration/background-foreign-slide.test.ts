@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
 import { cloneSlide, PptxHandler, type PptxSlide } from 'ooxml-core/pptx';
 import { afterEach, describe, expect, it } from 'vitest';
-import { backgroundDeck, otherPixel, pixel } from '../helpers/package-collaboration';
+import * as Y from 'yjs';
+import { backgroundDeck, joinRoom, otherPixel, pixel } from '../helpers/package-collaboration';
 
 const handlers: PptxHandler[] = [];
 afterEach(() => {
@@ -34,10 +35,23 @@ async function savedBackground(handler: PptxHandler, slides: PptxSlide[]) {
 	return { background, id, picture: target && (await zip.file(`ppt/${target}`)?.async('base64')) };
 }
 
+/** The slides as another person in the room has them. */
+function shared(slides: PptxSlide[]): PptxSlide[] {
+	const doc = new Y.Doc();
+	const join = new Y.Doc();
+	const room = joinRoom(slides, doc, join).slides;
+	doc.destroy();
+	join.destroy();
+	return room;
+}
+
+const alone = (slides: PptxSlide[]) => slides;
+
 describe.each([
-	['blob', false],
-	['data', true],
-])('the picture background of a slide new to the handler (%s URLs)', (_, preferDataUrls) => {
+	['blob URLs', false, alone],
+	['data URLs', true, alone],
+	['data URLs, in a room', true, shared],
+])('the picture background of a slide new to the handler (%s)', (_, preferDataUrls, share) => {
 	it.each([
 		['another deck', otherPixel],
 		['this deck', pixel],
@@ -47,7 +61,10 @@ describe.each([
 		const added = { ...cloneSlide(source.slide), id: 'added', rId: '' };
 		// The second save must find the relationship that the first one wrote.
 		for (let save = 0; save < 2; save++) {
-			const { background, picture } = await savedBackground(deck.handler, [deck.slide, added]);
+			const { background, picture } = await savedBackground(
+				deck.handler,
+				share([deck.slide, added]),
+			);
 			expect(picture).toBe(image.slice(image.indexOf(',') + 1));
 			expect(background).toMatch(/<a:srcRect r="50000"/u);
 		}
@@ -63,7 +80,7 @@ describe.each([
 			backgroundImage: undefined,
 			backgroundColor: '#FF0000',
 		};
-		const { background, id } = await savedBackground(deck.handler, [deck.slide, added]);
+		const { background, id } = await savedBackground(deck.handler, share([deck.slide, added]));
 		expect(id).toBeUndefined();
 		expect(background).toContain('FF0000');
 	});

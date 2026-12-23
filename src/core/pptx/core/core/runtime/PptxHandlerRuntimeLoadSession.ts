@@ -27,7 +27,6 @@ import {
 	slidePartRelsPath,
 } from '../../services/PptxSlideLoaderService';
 import { rememberSlideBackgroundOrigin } from './authored-slide-background';
-import { visitMarkupRelationships } from './element-relationship-ids';
 import { enrichBulletPictureImages } from './bullet-picture-image-enrichment';
 import { forgetTemplateShapeOrder } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeEmbeddedFonts';
@@ -135,6 +134,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.externalRelsMap.clear();
 		this.slideMap.clear();
 		this.savedSlideFingerprints.clear();
+		this.relaidSlides.clear();
 		this.slideShapeIds.clear();
 		this.readNotesParts.clear();
 		this.slideParts.clear();
@@ -613,18 +613,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			getLayoutBackgroundImageProperties: (slidePath) =>
 				this.getLayoutBackgroundImageProperties(slidePath),
 			rememberSlideBackgroundOrigin: (slidePath, origin) => {
-				if (origin.rawBgPr?.['a:blipFill']) {
-					const targets = new Map<string, string>();
-					const rels = this.slideRelsMap.get(slidePath);
-					visitMarkupRelationships(origin.rawBgPr, (node, key) => {
-						const id = node[key] as string;
-						const target = rels?.get(id);
-						if (target) targets.set(id, target);
-					});
-					origin.pictureTargets = targets;
-				}
+				const pictureTargets =
+					origin.rawBgPr && this.backgroundPictureTargets(slidePath, origin.rawBgPr);
 				const layoutPath = this.findLayoutPathForSlide(slidePath);
-				rememberSlideBackgroundOrigin(this, slidePath, { ...origin, layoutPath });
+				rememberSlideBackgroundOrigin(this, slidePath, { ...origin, pictureTargets, layoutPath });
 			},
 			extractSlideNotes: (slidePath) => this.extractSlideNotes(slidePath),
 			extractSlideComments: (slidePath) => this.extractSlideComments(slidePath),
