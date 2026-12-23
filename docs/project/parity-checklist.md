@@ -2445,10 +2445,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** PDF export still needs a host font for text outside WinAnsi to stay selectable.
       OpenType fonts with CFF outlines are embedded whole (`text/truetype/cff.ts`,
-      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke, a glow, soft
-      edges and a blurred, fading reflection are drawn (`pdf-svg-effects.test.ts`). Fonts
+      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke with the opacity of
+      each stop, a glow, soft edges and a blurred, fading reflection are drawn
+      (`pdf-svg-effects.test.ts`). Fonts
       whose licence forbids embedding are refused and reported. Region gradients still require a
-      picture page. A gradient outline has one averaged opacity (reported). In a PDF/A
+      picture page. In a PDF/A
       export a page whose text no supplied font covers is a picture without selectable text, and the
       file has not been run through a PDF/A validator. XPS remains open.
 

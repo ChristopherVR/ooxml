@@ -913,7 +913,7 @@ test saves and reopens the settings.
   with `sh` inside the fill's clip). A matching greyscale shading in a luminosity mask
   preserves per-stop transparency, including the gradient transform (`viewer-pdf.test.ts`).
   A supported blurred shadow is a soft-masked image. Since 2026-12-22 (`pdf-svg-effects.test.ts`) a
-  gradient outline is a shading pattern along the stroke, with one averaged opacity, a glow is a
+  gradient outline is a shading pattern along the stroke, seen through a mask when its stops differ in opacity, a glow is a
   blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
   a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection of a
   shape with a hatch fill is drawn sharp and reported.

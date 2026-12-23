@@ -90,9 +90,6 @@ function imageHref(root: Element, node: Element): string | undefined {
 	return image ? (hrefOf(image) ?? undefined) : undefined;
 }
 
-const meanOpacity = ({ shading }: GradientPaint): number =>
-	shading.stops.reduce((sum, stop) => sum + (stop.a ?? 1), 0) / shading.stops.length;
-
 class Converter {
 	readonly degraded = new Set<PdfSvgNoteCode>();
 	#nodes = 0;
@@ -194,9 +191,9 @@ class Converter {
 		if (!this.allowPatterns || this.#glow !== undefined || !isGradient(target)) return undefined;
 		const paint = gradientPaint(target, bounds);
 		if (!paint) return undefined;
-		if (paint.variableOpacity) this.degraded.add('gradientOpacityAveraged');
 		if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
-		return { ...paint, opacity: meanOpacity(paint) };
+		// Differing stop opacities go into the mask the outline is seen through (see `#path`).
+		return { ...paint, opacity: paint.variableOpacity ? 1 : (paint.shading.stops[0]!.a ?? 1) };
 	}
 	walk(element: Element, alpha: number): void {
 		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
@@ -439,13 +436,25 @@ class Converter {
 		if (along && line) {
 			const asked = alpha * along.opacity * strokeOpacity;
 			const opacity = this.pathPaint?.mapOpacity?.(asked) ?? asked;
-			this.page.save();
-			if (opacity < 1) this.page.alpha(1, opacity);
-			this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices);
-			this.page.lineStyle(line.width, line.cap, line.join, line.dash);
-			for (const operator of pathOperators(segments)) this.page.op(operator);
-			this.page.op('S');
-			this.page.restore();
+			const draw = () => {
+				this.page.save();
+				if (opacity < 1) this.page.alpha(1, opacity);
+				this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices);
+				this.page.lineStyle(line.width, line.cap, line.join, line.dash);
+				for (const operator of pathOperators(segments)) this.page.op(operator);
+				this.page.op('S');
+				this.page.restore();
+			};
+			if (along.variableOpacity && bounds) {
+				// A mitred corner reaches up to 10 half widths out (the PDF default limit), a cap one width.
+				const reach = line.join === 0 ? line.width * 5 : line.width;
+				const [x, y, w, h] = bounds;
+				this.page.maskedGroup(
+					[x - reach, y - reach, w + 2 * reach, h + 2 * reach],
+					{ shading: along.shading, matrices: along.matrices },
+					draw,
+				);
+			} else draw();
 		}
 		if (outline) this.#markers(element, segments, alpha);
 	}

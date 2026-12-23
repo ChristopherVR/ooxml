@@ -121,6 +121,30 @@ describe('shape effects in the SVG converter', () => {
 		expect(data[at(0.75)]).toBeLessThan(data[at(0.75) + 2]!);
 	});
 
+	it('fades an outline with its gradient stops and keeps an even one out of a group', async () => {
+		const outline = (last: number) =>
+			'<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000" stop-opacity="0.5"/>' +
+			`<stop offset="1" stop-color="#0000ff" stop-opacity="${last}"/></linearGradient></defs>` +
+			'<rect width="80" height="40" fill="#ffff00" stroke="url(#g)" stroke-width="4"/></svg>';
+		const { page, notes, content } = await draw(outline(0));
+		expect(notes).toEqual([]);
+		const group = page.groups.get('Gr0')!;
+		expect('shading' in group.mask && group.mask.shading.stops.map((stop) => stop.a)).toEqual([
+			0.5, 0,
+		]);
+		expect(group.box).toEqual([-20, -20, 120, 80]);
+		expect(group.content).toMatch(/SCN[^]*\nS\nQ$/);
+		// The outline still goes over the fill.
+		expect(content.indexOf('\nf\n')).toBeGreaterThan(-1);
+		expect(content.indexOf('/Gr0 Do')).toBeGreaterThan(content.indexOf('\nf\n'));
+		expect(text(buildVectorPdf([page]))).toContain('/SMask << /S /Luminosity');
+
+		const even = await draw(outline(0.5));
+		expect(even.notes).toEqual([]);
+		expect(even.page.groups.size).toBe(0);
+		expect([...even.page.alphas.values()]).toEqual([{ fill: 1, stroke: 0.5 }]);
+	});
+
 	it('reports what it cannot blur and any other filter or mask', async () => {
 		const pattern =
 			'<svg xmlns="http://www.w3.org/2000/svg"><defs><filter id="f"><feGaussianBlur stdDeviation="2"/></filter><filter id="t"><feTurbulence/></filter><mask id="m"><circle r="4"/></mask></defs>';
