@@ -104,6 +104,24 @@ describe('connectorView arrow markers', () => {
 			rendered.querySelector('.pptx-svelte-connector-text span')?.getAttribute('style'),
 		).toContain('font-size: 32px');
 	});
+
+	it('gives a label the font chain of shape text and takes only a colour as colour', () => {
+		const style = { fontFamily: 'Arial', color: 'url([);x:y;z:(])' };
+		const rendered = render({
+			...connector({ strokeColor: '#123456' }),
+			text: 'Label',
+			textStyle: style,
+			textSegments: [{ text: 'Label', style }],
+		} as PptxElement);
+		for (const selector of [
+			'.pptx-svelte-connector-text-block',
+			'.pptx-svelte-connector-text span',
+		]) {
+			const own = rendered.querySelector<HTMLElement>(selector)?.style;
+			expect(own?.fontFamily).toContain('sans-serif');
+			expect(own?.color).toBe('#000000');
+		}
+	});
 });
 
 /**

@@ -47,5 +47,11 @@ export {
 	tokenizeHtml,
 	type HtmlToken,
 } from './html-tokens';
-export { cssDeclarationValue } from './css-declaration';
+export {
+	cssDeclarationValue,
+	cssPropertyName,
+	declarationsText,
+	ownDeclarations,
+	type StyleDeclarations,
+} from './css-declaration';
 export { replaceWordAt, spellingTokens, type SpellingToken } from './spelling-tokens';

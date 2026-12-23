@@ -38,6 +38,18 @@ describe('styleToString', () => {
 		).toBe('background-image: url("data:image/png;base64,AAAA"); font-family: "A; B", serif');
 	});
 
+	it('reads brackets, strings and addresses as the browser does', () => {
+		expect(
+			styleToString({
+				color: 'a(;position:fixed;)',
+				background: 'url([);position:fixed;x:(])',
+				fontFamily: '"a\rb"',
+				top: Number.NaN,
+				filter: 'url(#soft-edge-1) blur(1px)',
+			}),
+		).toBe('filter: url(#soft-edge-1) blur(1px)');
+	});
+
 	it('merges styles with later maps winning', () => {
 		expect(mergeStyles({ color: 'red', left: '1px' }, { color: 'blue' })).toStrictEqual({
 			color: 'blue',

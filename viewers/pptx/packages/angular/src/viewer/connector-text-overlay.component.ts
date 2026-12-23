@@ -13,15 +13,19 @@
  * renders with standard HTML text layout. It is `pointer-events: none` and
  * never intercepts selection or hit-testing on the connector beneath it.
  *
- * ### Pure label-geometry helper
- * All positioning / style math lives in the exported pure functions
- * `buildOverlayContainerStyle`, `buildOverlayBlockStyle`, and `buildSegmentStyle`
- * so they can be unit-tested without TestBed (see
- * `connector-text-overlay.component.test.ts`).
+ * The styles come from the shared `connectorLabel*Style` functions every
+ * binding uses; `buildOverlayContainerStyle`, `buildOverlayBlockStyle` and
+ * `buildSegmentStyle` write them as `style` attribute text, and can be
+ * unit-tested without TestBed (see `connector-text-overlay.component.test.ts`).
  */
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { cssDeclarationValue } from 'ooxml-ui/pptx';
+import {
+	connectorLabelBlockStyle,
+	connectorLabelContainerStyle,
+	connectorLabelSegmentStyle,
+	declarationsText,
+} from 'ooxml-ui/pptx';
 import type { TextSegment, TextStyle } from 'pptx-viewer-core';
 
 // ---------------------------------------------------------------------------
@@ -39,76 +43,32 @@ import type { TextSegment, TextStyle } from 'pptx-viewer-core';
  *   absent → `center` (connector-label convention).
  */
 export function buildOverlayContainerStyle(align: TextStyle['align'] | undefined): string {
-	let textAlign: string;
-	if (align === 'justLow' || align === 'dist' || align === 'thaiDist') {
-		textAlign = 'justify';
-	} else if (align !== undefined) {
-		textAlign = align;
-	} else {
-		textAlign = 'center';
-	}
-
-	return ownDeclarations([
-		'position:absolute',
-		'inset:0',
-		'display:flex',
-		'align-items:center',
-		'justify-content:center',
-		'overflow:hidden',
-		'pointer-events:none',
-		`text-align:${textAlign}`,
-	]);
+	return declarationsText({
+		position: 'absolute',
+		inset: '0',
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'center',
+		overflow: 'hidden',
+		pointerEvents: 'none',
+		...connectorLabelContainerStyle(align),
+	});
 }
 
-/** The declarations whose value stays inside its own property, joined for a `style` attribute. */
-function ownDeclarations(parts: readonly string[]): string {
-	return parts.filter((part) => cssDeclarationValue(part) !== undefined).join(';');
-}
-
-/**
- * Inline style string for the inner text-block `<div>`.
- *
- * Applies paragraph-level defaults: font family, size, colour, weight, style,
- * and decoration from `textStyle`, with sensible fall-backs for connector
- * labels (10pt, black, normal).
- */
+/** Inline style string for the inner text-block `<div>`: the paragraph's font and the layout. */
 export function buildOverlayBlockStyle(textStyle: TextStyle | undefined): string {
-	const ts = textStyle;
-	const parts: string[] = [
-		`font-family:${ts?.fontFamily ?? 'inherit'}`,
-		`font-size:${ts?.fontSize !== undefined ? `${ts.fontSize}px` : '10px'}`,
-		`color:${ts?.color ?? '#000000'}`,
-		`font-weight:${ts?.bold ? 'bold' : 'normal'}`,
-		`font-style:${ts?.italic ? 'italic' : 'normal'}`,
-		`text-decoration:${ts?.underline ? 'underline' : 'none'}`,
-		'padding:0 4px',
-		'white-space:pre-wrap',
-		'line-height:1.2',
-		'max-width:100%',
-	];
-	return ownDeclarations(parts);
+	return declarationsText({
+		...connectorLabelBlockStyle(textStyle),
+		padding: '0 4px',
+		whiteSpace: 'pre-wrap',
+		lineHeight: '1.2',
+		maxWidth: '100%',
+	});
 }
 
-/**
- * Inline style string for a single text-run `<span>`.
- *
- * Run-level properties override paragraph-level properties where both are
- * present. Falls back to `textStyle` (paragraph defaults) for each property.
- */
+/** Inline style string for a single text-run `<span>`, falling back to the paragraph's style. */
 export function buildSegmentStyle(segment: TextSegment, textStyle: TextStyle | undefined): string {
-	const s = segment.style;
-	const ts = textStyle;
-	const parts: string[] = [
-		`font-family:${s?.fontFamily ?? ts?.fontFamily ?? 'inherit'}`,
-		`color:${s?.color ?? ts?.color ?? '#000000'}`,
-		`font-weight:${s?.bold ? 'bold' : ts?.bold ? 'bold' : 'normal'}`,
-		`font-style:${s?.italic ? 'italic' : ts?.italic ? 'italic' : 'normal'}`,
-		`text-decoration:${s?.underline ? 'underline' : 'none'}`,
-	];
-	if (s?.fontSize !== undefined) {
-		parts.push(`font-size:${s.fontSize}px`);
-	}
-	return ownDeclarations(parts);
+	return declarationsText(connectorLabelSegmentStyle(segment, textStyle));
 }
 
 // ---------------------------------------------------------------------------

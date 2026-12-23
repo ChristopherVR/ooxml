@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {
+	connectorLabelBlockStyle,
+	connectorLabelContainerStyle,
+	connectorLabelSegmentStyle,
+} from 'ooxml-ui/pptx';
 import type { TextSegment, TextStyle } from 'pptx-viewer-core';
 import type { CSSProperties } from 'vue';
 import { computed } from 'vue';
@@ -30,47 +35,10 @@ const hasText = computed(
 	() => Boolean(props.text) && Boolean(props.segments) && (props.segments?.length ?? 0) > 0,
 );
 
-/**
- * Map an OOXML paragraph alignment to a CSS `text-align` value. The justify
- * variants (`justLow`/`dist`/`thaiDist`) collapse to `justify`; everything
- * else passes through, defaulting to `center` (connector labels centre by
- * convention).
- */
-const containerStyle = computed<CSSProperties>(() => {
-	const align = props.textStyle?.align;
-	const textAlign: CSSProperties['textAlign'] =
-		align === 'justLow' || align === 'dist' || align === 'thaiDist'
-			? 'justify'
-			: (align ?? 'center');
-	return { textAlign };
-});
-
-/** Paragraph-level inline style applied to the inner text block. */
-const blockStyle = computed<CSSProperties>(() => {
-	const ts = props.textStyle;
-	return {
-		fontFamily: ts?.fontFamily ?? 'inherit',
-		fontSize: ts?.fontSize ? `${ts.fontSize}px` : '10px',
-		color: ts?.color ?? '#000000',
-		fontWeight: ts?.bold ? 'bold' : 'normal',
-		fontStyle: ts?.italic ? 'italic' : 'normal',
-		textDecoration: ts?.underline ? 'underline' : 'none',
-	};
-});
-
-/** Per-segment inline style, falling back to the paragraph-level style. */
-function segStyle(seg: TextSegment): CSSProperties {
-	const s = seg.style;
-	const ts = props.textStyle;
-	return {
-		fontFamily: s?.fontFamily ?? ts?.fontFamily ?? 'inherit',
-		fontSize: s?.fontSize ? `${s.fontSize}px` : undefined,
-		color: s?.color ?? ts?.color ?? '#000000',
-		fontWeight: s?.bold ? 'bold' : ts?.bold ? 'bold' : 'normal',
-		fontStyle: s?.italic ? 'italic' : ts?.italic ? 'italic' : 'normal',
-		textDecoration: s?.underline ? 'underline' : 'none',
-	};
-}
+const containerStyle = computed<CSSProperties>(() =>
+	connectorLabelContainerStyle(props.textStyle?.align),
+);
+const blockStyle = computed<CSSProperties>(() => connectorLabelBlockStyle(props.textStyle));
 </script>
 
 <template>
@@ -80,7 +48,7 @@ function segStyle(seg: TextSegment): CSSProperties {
 				v-for="(seg, idx) in segments"
 				:key="idx"
 				class="pptx-vue-connector-text__run"
-				:style="segStyle(seg)"
+				:style="connectorLabelSegmentStyle(seg, textStyle)"
 				>{{ seg.text }}</span
 			>
 		</div>

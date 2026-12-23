@@ -29,6 +29,7 @@
 
 import type { PptxElement, ShapeStyle } from 'ooxml-core/pptx';
 import { getShapeType, isImageLikeElement } from 'ooxml-core/pptx';
+import { finiteNumberText } from 'ooxml-core/units';
 
 import { chartAreaEffectStyle } from './chart-format/chart-area-outer-effects';
 import { hexToRgbUnit } from './color-units';
@@ -565,7 +566,7 @@ export function getEffectDagCssFilter(
 	}
 
 	if (typeof style.dagTintHue === 'number' || typeof style.dagTintAmount === 'number') {
-		const hue = style.dagTintHue ?? 0;
+		const hue = finiteNumberText(style.dagTintHue);
 		const amt = Math.max(0, Math.min(100, style.dagTintAmount ?? 50));
 		filters.push(`sepia(${amt / 100}) hue-rotate(${hue}deg)`);
 	}

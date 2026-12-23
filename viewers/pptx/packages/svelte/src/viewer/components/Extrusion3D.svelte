@@ -1,12 +1,17 @@
 <script lang="ts">
-	import type { Extrusion3DData, Extrusion3dCss } from 'ooxml-ui/pptx';
+	import { declarationsText, type Extrusion3DData, type Extrusion3dCss } from 'ooxml-ui/pptx';
 
 	const { data }: { data: Extrusion3DData } = $props();
 
 	function css(style: Extrusion3dCss): string {
-		return Object.entries(style)
-			.map(([key, value]) => `${key.replace(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)}:${typeof value === 'number' ? `${value}px` : value}`)
-			.join(';');
+		return declarationsText(
+			Object.fromEntries(
+				Object.entries(style).map(([key, value]) => [
+					key,
+					typeof value === 'number' && Number.isFinite(value) ? `${value}px` : value,
+				]),
+			),
+		);
 	}
 
 	const materialStyle = $derived(

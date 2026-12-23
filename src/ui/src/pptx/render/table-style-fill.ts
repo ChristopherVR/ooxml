@@ -22,8 +22,9 @@ import type {
 } from 'ooxml-core/pptx';
 
 import { buildGradientCss, colorWithOpacity, getPatternSvg, normalizeHexColor } from './fill-style';
-import { linearToSrgb255, srgb255ToLinear } from 'ooxml-core/color';
+import { cssPaint, linearToSrgb255, srgb255ToLinear } from 'ooxml-core/color';
 import { cssPictureUrl } from 'ooxml-core/opc';
+import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import type { TableCellCss } from './table-style';
 import { tableSchemeColor } from './table-style-scheme';
 
@@ -289,12 +290,12 @@ export function applyStyleText(
 		applied = true;
 	}
 	if (text.fontFace) {
-		css.fontFamily = text.fontFace;
+		css.fontFamily = getSubstituteFontFamily(text.fontFace);
 		applied = true;
 	} else {
 		const refFont = resolveFontRefIdx(text.fontRefIdx, fontScheme);
 		if (refFont) {
-			css.fontFamily = refFont;
+			css.fontFamily = getSubstituteFontFamily(refFont);
 			applied = true;
 		}
 	}
@@ -311,9 +312,12 @@ export function applyStyleText(
 			css.color = color;
 			applied = true;
 		}
-	} else if (text.fontColor) {
-		css.color = text.fontColor;
-		applied = true;
+	} else {
+		const color = cssPaint(text.fontColor);
+		if (color) {
+			css.color = color;
+			applied = true;
+		}
 	}
 	return applied;
 }

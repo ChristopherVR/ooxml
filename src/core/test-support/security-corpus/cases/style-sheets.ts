@@ -1,5 +1,6 @@
 import { normalizeWordClipboardHtml } from '../../../docx/clipboard/index';
 import { emailHtmlBlocks } from '../../../email/html-flow';
+import { cssDeclarationValue, declarationsText } from '../../../text/css-declaration';
 import type { SecurityCase } from '../case';
 
 /** What printing a mail body does with its style sheet: how many blocks, and whether it was cut. */
@@ -46,5 +47,28 @@ export const cases: readonly SecurityCase[] = [
 			return printSheet(`<style>${rules.join('')}</style>${body.join('')}`);
 		},
 		expected: { blocks: 20_000, limited: true },
+	},
+	// A value from a document that is written into a `style` attribute stays one value: brackets,
+	// strings and addresses are read as a browser reads them, and once, however many there are.
+	{
+		name: 'a style value that is more than one value is left out of the attribute',
+		limits: { ms: 1_000, heapMb: 64 },
+		run: () =>
+			declarationsText({
+				color: 'a(;top:0;)',
+				width: '(]',
+				background: 'url([);top:0;x:(])',
+				font: '"a\rb"',
+				left: Number.NaN,
+				'font-family': '"A; B(", serif',
+				filter: 'url(#blur-1)',
+			}),
+		expected: 'font-family:"A; B(", serif;filter:url(#blur-1)',
+	},
+	{
+		name: 'a style value of many strings is read once',
+		limits: { ms: 2_000, heapMb: 128 },
+		run: () => cssDeclarationValue('"a" '.repeat(400_000))?.length ?? 0,
+		expected: 1_600_000,
 	},
 ];

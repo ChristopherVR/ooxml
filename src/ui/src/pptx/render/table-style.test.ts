@@ -4,6 +4,7 @@ import type {
 	PptxTableData,
 	PptxThemeColorScheme,
 } from 'ooxml-core/pptx';
+import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import { describe, it, expect } from 'vitest';
 
 import {
@@ -666,7 +667,7 @@ describe('getTableCellBandStyle - section fill types (issue #95)', () => {
 		});
 		const css = getTableCellBandStyle(tableWith({}), 1, 1, 3, 2, { tableStyleMap: map });
 		expect(css?.textDecorationLine).toBe('underline');
-		expect(css?.fontFamily).toBe('Calibri');
+		expect(css?.fontFamily).toBe(getSubstituteFontFamily('Calibri'));
 		expect(css?.color).toBe('#123456');
 	});
 

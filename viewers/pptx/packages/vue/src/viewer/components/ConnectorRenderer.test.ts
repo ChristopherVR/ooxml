@@ -143,6 +143,25 @@ describe('connectorRenderer', () => {
 			'font-size: 32px',
 		);
 	});
+
+	it('gives a label the font chain of shape text and takes only a colour as colour', () => {
+		const style = { fontFamily: 'Arial', color: 'url([);x:y;z:(])' };
+		const wrapper = mount(ConnectorRenderer, {
+			props: {
+				element: connector({
+					text: 'Label',
+					textStyle: style,
+					textSegments: [{ text: 'Label', style }],
+				}),
+				zIndex: 0,
+			},
+		});
+		for (const selector of ['.pptx-vue-connector-text__block', '.pptx-vue-connector-text__run']) {
+			const own = (wrapper.get(selector).element as HTMLElement).style;
+			expect(own.fontFamily).toContain('sans-serif');
+			expect(own.color).toBe('#000000');
+		}
+	});
 });
 
 // ── Bent connector routing ────────────────────────────────────────────────────

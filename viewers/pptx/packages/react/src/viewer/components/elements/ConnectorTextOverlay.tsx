@@ -1,3 +1,8 @@
+import {
+	connectorLabelBlockStyle,
+	connectorLabelContainerStyle,
+	connectorLabelSegmentStyle,
+} from 'ooxml-ui/pptx';
 import type { TextStyle } from 'pptx-viewer-core';
 
 export interface ConnectorTextOverlayProps {
@@ -29,44 +34,20 @@ export function ConnectorTextOverlay({
 			className='absolute inset-0 flex items-center justify-center overflow-hidden'
 			style={{
 				pointerEvents: 'none',
-				textAlign:
-					(connectorTextStyle?.align === 'justLow' ||
-					connectorTextStyle?.align === 'dist' ||
-					connectorTextStyle?.align === 'thaiDist'
-						? 'justify'
-						: connectorTextStyle?.align) ?? 'center',
+				...connectorLabelContainerStyle(connectorTextStyle?.align),
 			}}
 		>
 			<div
 				className='px-1'
 				style={{
-					fontFamily: connectorTextStyle?.fontFamily ?? 'inherit',
-					fontSize: connectorTextStyle?.fontSize ? `${connectorTextStyle.fontSize}px` : '10px',
-					color: connectorTextStyle?.color ?? '#000000',
-					fontWeight: connectorTextStyle?.bold ? 'bold' : 'normal',
-					fontStyle: connectorTextStyle?.italic ? 'italic' : 'normal',
-					textDecoration: connectorTextStyle?.underline ? 'underline' : 'none',
+					...connectorLabelBlockStyle(connectorTextStyle),
 					whiteSpace: 'pre-wrap',
 					lineHeight: 1.2,
 					maxWidth: '100%',
 				}}
 			>
 				{connectorTextSegments.map((seg, idx) => (
-					<span
-						key={idx}
-						style={{
-							fontFamily: seg.style?.fontFamily ?? connectorTextStyle?.fontFamily ?? 'inherit',
-							fontSize: seg.style?.fontSize ? `${seg.style.fontSize}px` : undefined,
-							color: seg.style?.color ?? connectorTextStyle?.color ?? '#000000',
-							fontWeight: seg.style?.bold ? 'bold' : connectorTextStyle?.bold ? 'bold' : 'normal',
-							fontStyle: seg.style?.italic
-								? 'italic'
-								: connectorTextStyle?.italic
-									? 'italic'
-									: 'normal',
-							textDecoration: seg.style?.underline ? 'underline' : 'none',
-						}}
-					>
+					<span key={idx} style={connectorLabelSegmentStyle(seg, connectorTextStyle)}>
 						{seg.text}
 					</span>
 				))}

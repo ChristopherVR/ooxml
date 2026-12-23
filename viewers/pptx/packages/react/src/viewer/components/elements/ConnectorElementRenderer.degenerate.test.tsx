@@ -114,4 +114,16 @@ describe('connector with a zero extent on one axis', () => {
 		expect(markup).toContain('font-size:32px');
 		expect(markup).not.toContain('font-size:64pt');
 	});
+
+	it('keeps an unusual label font and colour inside their own properties', () => {
+		const style = { fontFamily: 'A, B;x:(', color: 'url([);x:y;z:(])' };
+		const markup = render({
+			...verticalConnector(),
+			text: 'Label',
+			textStyle: style,
+			textSegments: [{ text: 'Label', style }],
+		} as PptxElement);
+		expect(markup.split('font-family:&quot;A, B;x:(&quot;, ')).toHaveLength(3);
+		expect(markup).not.toContain('url([');
+	});
 });

@@ -15,6 +15,7 @@
  *
  * @module render/chrome-metrics
  */
+import { declarationsText } from 'ooxml-core/text';
 
 /** Title-bar measurements, in CSS pixels unless the name says otherwise. */
 export const TITLE_BAR_METRICS = {
@@ -156,7 +157,7 @@ export function compatToastStackStyle(
 
 /** {@link compatToastStackStyle} flattened into an inline `style` attribute value. */
 export function compatToastStackStyleAttr(extraRightInset = 0, extraBottomInset = 0): string {
-	return styleRecordToAttr(compatToastStackStyle(extraRightInset, extraBottomInset));
+	return declarationsText(compatToastStackStyle(extraRightInset, extraBottomInset));
 }
 
 /**
@@ -204,17 +205,7 @@ export function runProgramNoticeStackStyle(): Record<string, string> {
 
 /** {@link runProgramNoticeStackStyle} flattened into an inline `style` attribute value. */
 export function runProgramNoticeStackStyleAttr(): string {
-	return styleRecordToAttr(runProgramNoticeStackStyle());
-}
-
-/** camelCase style record -> `name:value;name:value` inline attribute value. */
-function styleRecordToAttr(record: Record<string, string>): string {
-	return Object.entries(record)
-		.map(
-			([name, value]) =>
-				`${name.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}:${value}`,
-		)
-		.join(';');
+	return declarationsText(runProgramNoticeStackStyle());
 }
 
 /**

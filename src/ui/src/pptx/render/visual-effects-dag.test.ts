@@ -1,3 +1,4 @@
+import type { ShapeStyle } from 'ooxml-core/pptx';
 import { describe, it, expect } from 'vitest';
 
 import {
@@ -21,6 +22,16 @@ describe('getEffectDagCssFilter', () => {
 
 	it('returns undefined for empty style', () => {
 		expect(getEffectDagCssFilter({})).toBeUndefined();
+	});
+
+	it('writes the hue of a tint as a number', () => {
+		const tint = (dagTintHue: unknown) =>
+			getEffectDagCssFilter({ dagTintHue, dagTintAmount: 40 } as unknown as ShapeStyle);
+		expect(tint(30)).toBe('sepia(0.4) hue-rotate(30deg)');
+		expect(tint(undefined)).toBe('sepia(0.4) hue-rotate(0deg)');
+		expect(tint('0deg) url("https://pictures.test/a") hue-rotate(0')).toBe(
+			'sepia(0.4) hue-rotate(0deg)',
+		);
 	});
 
 	it('maps dagGrayscale to grayscale(1)', () => {

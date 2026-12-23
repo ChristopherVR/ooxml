@@ -1,4 +1,4 @@
-import type { TextSegment, TextStyle } from 'pptx-viewer-core';
+import { getSubstituteFontFamily, type TextSegment, type TextStyle } from 'pptx-viewer-core';
 /**
  * Unit tests for the pure label-geometry helpers extracted from
  * `connector-text-overlay.component.ts`.
@@ -86,7 +86,7 @@ describe('buildOverlayBlockStyle', () => {
 
 	it('applies font family from textStyle', () => {
 		const style = buildOverlayBlockStyle({ fontFamily: 'Arial' });
-		expect(style).toContain('font-family:Arial');
+		expect(style).toContain(`font-family:${getSubstituteFontFamily('Arial')};`);
 	});
 
 	it('applies font size from textStyle (in points)', () => {
@@ -138,7 +138,7 @@ describe('buildSegmentStyle', () => {
 			underline: false,
 		};
 		const style = buildSegmentStyle(seg('hello'), ts);
-		expect(style).toContain('font-family:Calibri');
+		expect(style).toContain(`font-family:${getSubstituteFontFamily('Calibri')};`);
 		expect(style).toContain('color:#333333');
 		expect(style).toContain('font-weight:bold');
 		expect(style).toContain('font-style:normal');
@@ -161,12 +161,15 @@ describe('buildSegmentStyle', () => {
 		expect(style).toContain('font-size:20px');
 	});
 
-	it('leaves out a font or a colour that would not stay in its own property', () => {
+	it('keeps an unusual font name and colour inside their own properties', () => {
 		const style = buildSegmentStyle(
-			seg('a', { fontFamily: 'Arial;position:fixed', color: 'red}', bold: true }),
+			seg('a', { fontFamily: 'A, B;x:(', color: 'red}', bold: true }),
 			undefined,
 		);
-		expect(style).toBe('font-weight:bold;font-style:normal;text-decoration:none');
+		expect(style.startsWith('font-family:"A, B;x:(", ')).toBe(true);
+		expect(
+			style.endsWith(';color:#000000;font-weight:bold;font-style:normal;text-decoration:none'),
+		).toBe(true);
 	});
 
 	it('omits font-size when neither run nor paragraph has one', () => {

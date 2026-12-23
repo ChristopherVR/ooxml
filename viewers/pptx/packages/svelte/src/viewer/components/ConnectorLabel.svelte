@@ -5,13 +5,13 @@
 	 * positioned flex container above the SVG; `pointer-events: none` so it
 	 * never intercepts hit-testing.
 	 */
-	import type { PptxElementWithText } from 'pptx-viewer-core';
-
 	import {
 		connectorLabelBlockStyle,
 		connectorLabelContainerStyle,
 		connectorLabelSegmentStyle,
-	} from '../style/connector-label';
+	} from 'ooxml-ui/pptx';
+	import type { PptxElementWithText } from 'pptx-viewer-core';
+
 	import { styleToString } from '../style';
 
 	const { element }: { element: PptxElementWithText } = $props();
@@ -23,7 +23,7 @@
 {#if text && segments.length > 0}
 	<div
 		class="pptx-svelte-connector-text"
-		style={styleToString(connectorLabelContainerStyle(element.textStyle))}
+		style={styleToString(connectorLabelContainerStyle(element.textStyle?.align))}
 	>
 		<div
 			class="pptx-svelte-connector-text-block"

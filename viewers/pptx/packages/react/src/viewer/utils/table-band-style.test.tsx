@@ -1,4 +1,5 @@
 import type { PptxElement, ParsedTableStyleMap, PptxTheme } from 'pptx-viewer-core';
+import { getSubstituteFontFamily } from 'pptx-viewer-core';
 import { describe, it, expect } from 'vitest';
 
 import { getTableCellBandStyle } from './table-band-style';
@@ -236,7 +237,7 @@ describe('getTableCellBandStyle', () => {
 			theme: theme as unknown as PptxTheme,
 		});
 		expect(style).toBeDefined();
-		expect(style!.fontFamily).toBe('Calibri');
+		expect(style!.fontFamily).toBe(getSubstituteFontFamily('Calibri'));
 	});
 
 	it('resolves fontRef@idx="major" to the theme heading font', () => {
@@ -254,7 +255,7 @@ describe('getTableCellBandStyle', () => {
 			theme: theme as unknown as PptxTheme,
 		});
 		expect(style).toBeDefined();
-		expect(style!.fontFamily).toBe('Calibri Light');
+		expect(style!.fontFamily).toBe(getSubstituteFontFamily('Calibri Light'));
 	});
 
 	it('lets an explicit fontFace win over fontRef@idx', () => {
@@ -270,7 +271,7 @@ describe('getTableCellBandStyle', () => {
 			theme: theme as unknown as PptxTheme,
 		});
 		expect(style).toBeDefined();
-		expect(style!.fontFamily).toBe('Arial');
+		expect(style!.fontFamily).toBe(getSubstituteFontFamily('Arial'));
 	});
 
 	it('normalises table style ID to upper-case with braces', () => {

@@ -5,6 +5,7 @@ import type {
 	PptxThemeColorScheme,
 	PptxThemeFontScheme,
 } from 'ooxml-core/pptx';
+import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import { describe, it, expect } from 'vitest';
 
 import type { TableCellCss } from './table-style';
@@ -76,19 +77,27 @@ describe('applyStyleText - fontRef idx (issue: tcTxStyle a:fontRef@idx)', () => 
 		const css: TableCellCss = {},
 			text: ParsedTableStyleText = { fontRefIdx: 'minor' };
 		expect(applyStyleText(text, undefined, css, fontScheme)).toBeTruthy();
-		expect(css.fontFamily).toBe('Verdana');
+		expect(css.fontFamily).toBe(getSubstituteFontFamily('Verdana'));
 	});
 
 	it('applies the theme major font from fontRefIdx', () => {
 		const css: TableCellCss = {};
 		applyStyleText({ fontRefIdx: 'major' }, undefined, css, fontScheme);
-		expect(css.fontFamily).toBe('Georgia');
+		expect(css.fontFamily).toBe(getSubstituteFontFamily('Georgia'));
 	});
 
 	it('lets an explicit fontFace win over fontRefIdx', () => {
 		const css: TableCellCss = {};
 		applyStyleText({ fontFace: 'Arial', fontRefIdx: 'minor' }, undefined, css, fontScheme);
-		expect(css.fontFamily).toBe('Arial');
+		expect(css.fontFamily).toBe(getSubstituteFontFamily('Arial'));
+	});
+
+	it('quotes a name with a comma or a separator in it, and takes only a colour as colour', () => {
+		const css: TableCellCss = {};
+		const text = { fontFace: 'A, B;x:(', fontColor: 'url("https://pictures.test/a")' };
+		expect(applyStyleText(text, undefined, css)).toBe(true);
+		expect(String(css.fontFamily).startsWith('"A, B;x:("')).toBe(true);
+		expect(css).not.toHaveProperty('color');
 	});
 
 	it('does not resolve fontRefIdx without a font scheme', () => {
