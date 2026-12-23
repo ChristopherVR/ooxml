@@ -67,7 +67,7 @@ describe.each([
 			'cell',
 			(p, text) => p.edit.setCellInput(0, 0, 3, text),
 			(p) => getCell(sheetOf(p), 0, 3)?.value,
-			'0',
+			0,
 		],
 		[
 			'comment',
