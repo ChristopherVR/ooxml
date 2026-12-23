@@ -36,9 +36,9 @@ import {
 } from './schema';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PrefixStore } from './keyed';
-import { isRange } from './part-specs';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
+import { isRange } from './setting-checks';
 import { writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { writeBook } from './book';

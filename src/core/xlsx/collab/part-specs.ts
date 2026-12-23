@@ -12,7 +12,6 @@
 // chart's neutral `chartSpace`) travels in the entry verbatim; entries are validated on decode.
 import { isStorableHyperlinkHref } from '../../opc/safe-href';
 import { formatAddress, formatRange, parseAddress, parseRange, validNoteAnchor } from '../address';
-import type { CellRange } from '../address';
 import type {
 	ChartObject,
 	Comment,
@@ -25,6 +24,7 @@ import type {
 } from '../model';
 import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/mention-check';
 import { decodePhonetic, decodeRuns } from './codec';
+import { isSort } from './filter-checks';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';
 import { isConditionalRule } from './rule-checks';
@@ -32,25 +32,20 @@ import {
 	type Checks,
 	clone,
 	every,
+	isArea,
 	isBool,
 	isInt,
 	isMarkup,
+	isNum,
+	isRange,
 	isText,
 	optional,
 	pass,
+	shape,
 } from './setting-checks';
 
 type Reply = NonNullable<Comment['replies']>[number];
 
-export function isRange(raw: unknown): raw is CellRange {
-	if (!isRecord(raw) || !isRecord(raw.start) || !isRecord(raw.end)) return false;
-	return (
-		isInt(raw.start.row, 1_048_575) &&
-		isInt(raw.start.col, 16_383) &&
-		isInt(raw.end.row, 1_048_575) &&
-		isInt(raw.end.col, 16_383)
-	);
-}
 const rangeList = (raw: unknown): boolean => every(raw, 4096, isRange);
 
 const isOptionalFlag = (v: unknown): v is boolean | undefined => optional(v, isBool);
@@ -282,19 +277,63 @@ function withoutPart<T extends { partName?: string | undefined }>(item: T): T {
 	return out;
 }
 
+const isAny = (v: unknown): boolean => isNum(v, -1e308, 1e308);
+const isColumn = shape({
+	uid: isText,
+	sourceId: isAny,
+	totalsRowFunction: isText,
+	totalsRowLabel: isText,
+	totalsRowFormula: isText,
+	calculatedColumnFormula: isText,
+	hasOpaqueFilterCriteria: isBool,
+	queryField: isAny,
+	filter: (v) => isRecord(v) && every(v.values, 1_048_576, isText) && optional(v.blank, isBool),
+});
+const TABLE = shape({
+	filterUid: isText,
+	styleName: isText,
+	copiedFrom: isText,
+	headerRow: isBool,
+	totalsRow: isBool,
+	showRowStripes: isBool,
+	showColumnStripes: isBool,
+	showFirstColumn: isBool,
+	showLastColumn: isBool,
+	filterNotModeled: isBool,
+});
+/** Every field that naming, drawing, calculating or saving a table reads is there and has its type. */
+const isTable = (raw: unknown): raw is Record<string, unknown> =>
+	isRecord(raw) &&
+	isAny(raw.id) &&
+	isText(raw.name, 255) &&
+	isText(raw.displayName, 255) &&
+	isArea(raw.range) &&
+	every(
+		raw.columns,
+		16_384,
+		(column) => isRecord(column) && isText(column.name) && isColumn(column),
+	) &&
+	TABLE(raw);
+
 export const tableSpec: PartSpec<Table> = {
 	// The connection of a table added by Get Data is in the local workbook only, and its number may
 	// name another connection in a collaborator's copy.
-	encode: ({ hostQuery: _query, ...table }) => withoutPart(table),
-	decode: (raw) =>
-		isRecord(raw) &&
-		isRange(raw.range) &&
-		isText(raw.name, 255) &&
-		isText(raw.displayName, 255) &&
-		Array.isArray(raw.columns) &&
-		raw.columns.length <= 16_384
-			? (clone(raw) as unknown as Table)
-			: undefined,
+	encode: (item) => {
+		const { hostQuery: _query, ...table } = item;
+		const shared = withoutPart(table);
+		return isTable(shared) ? shared : undefined;
+	},
+	// Criteria of a shown view belong to the view of one user, and parts to one package.
+	decode: (raw, refuse) => {
+		if (!isTable(raw)) return undefined;
+		const { partName: _part, hostQuery: _query, ...table } = clone(raw) as unknown as Table;
+		for (const column of table.columns) delete column.viewCriteria;
+		if (!optional(table.sortState, isSort)) {
+			delete table.sortState;
+			refuse?.('sort');
+		}
+		return table;
+	},
 	natural: (e) => String((e as { displayName?: unknown }).displayName),
 	adopt: (decoded, local) => {
 		keepLocal(decoded, local, ['partName', 'hostQuery']);

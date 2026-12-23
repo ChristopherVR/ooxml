@@ -9,8 +9,9 @@ import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { createWorkbook } from '../workbook';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
-import { conditionalSpec, linkSpec, validationSpec } from './part-specs';
+import { conditionalSpec, linkSpec, tableSpec, validationSpec } from './part-specs';
 import { sharedWorkbook } from './schema';
+import { isCellStyle } from './styles';
 import { peer, sync } from './test-support/peers';
 
 describe('conditionalSpec.decode', () => {
@@ -46,7 +47,8 @@ describe('conditionalSpec.decode', () => {
 	});
 
 	it('refuses a rule of any type without what saving it reads', () => {
-		const style = { fill: { pattern: 'solid', bgColor: { rgb: 'FFFF0000' } } };
+		const fill = { pattern: 'solid', bgColor: { rgb: 'FFFF0000' } };
+		const style = { fill: { type: 'pattern', ...fill } };
 		const bar = (extensionXml: string | null) => ({
 			type: 'dataBar',
 			min: { type: 'min' },
@@ -70,6 +72,8 @@ describe('conditionalSpec.decode', () => {
 			null,
 			{ type: 'expression', formula: 'A1>1' },
 			{ type: 'expression', formula: 'A1>1', style, priority: null },
+			{ type: 'expression', formula: 'A1>1', style: { fill } },
+			{ type: 'expression', formula: 'A1>1', style: { fill: { ...fill, type: 'x' } } },
 			{ type: 'expression', formula: 'A1>1', style: { fill: { type: 'gradient' } } },
 			{ type: 'expression', formula: 'A1>1', style: { numFmt: null } },
 			{ type: 'expression', formula: 'A1>1', style: { font: { color: { rgb: 5 } } } },
@@ -167,6 +171,91 @@ describe('conditionalSpec.decode', () => {
 		expect(conditionalSpec.decode(format({ pivot: 4 }))?.rules[0]).toMatchObject({ pivot: 4 });
 		for (const pivot of ['4', -1, 1.5, 2 ** 31, null, {}, true])
 			expect(conditionalSpec.decode(format({ pivot }))).toBeUndefined();
+	});
+});
+
+describe('tableSpec.decode', () => {
+	const at = (row: number, col: number) => ({ row, col });
+	const column = { name: 'Kind', sourceId: 1 };
+	const table = {
+		id: 1,
+		name: 'Table1',
+		displayName: 'Table1',
+		range: { start: at(0, 0), end: at(2, 0) },
+		columns: [column],
+		headerRow: true,
+		totalsRow: false,
+		styleName: 'TableStyleMedium2',
+		laterField: { of: 'a later build' },
+	};
+
+	it('takes a table as it was written, but for what belongs to one package or user', () => {
+		expect(tableSpec.decode(table)).toEqual(table);
+		const { styleName: _style, ...plain } = table;
+		expect(tableSpec.decode(plain)).toEqual(plain);
+		const foreign = { ...table, partName: 'xl/workbook.xml', hostQuery: { connectionId: 1 } };
+		const viewed = { ...foreign, columns: [{ ...column, viewCriteria: [] }] };
+		expect(tableSpec.decode(viewed)).toEqual(table);
+		const refused: string[] = [];
+		const sorted = { ...table, sortState: { range: null } };
+		expect(tableSpec.decode(sorted, (field) => refused.push(field))).toEqual(table);
+		expect(refused).toEqual(['sort']);
+	});
+
+	it.each<[string, Record<string, unknown>]>([
+		['a column that is null', { columns: [null] }],
+		['a column that is a list', { columns: [[]] }],
+		['a column without a name', { columns: [{ sourceId: 1 }] }],
+		['a column whose name is no text', { columns: [{ name: 5 }] }],
+		['a column left empty', { columns: new Array(1) }],
+		['columns that are no list', { columns: { length: 1 } }],
+		['a formula that is no text', { columns: [{ ...column, calculatedColumnFormula: {} }] }],
+		['a checklist that is no list', { columns: [{ ...column, filter: { values: 'x' } }] }],
+		['a style that is null', { styleName: null }],
+		['a name that is no text', { displayName: 1 }],
+		['no id', { id: undefined }],
+		['a range that ends before it starts', { range: { start: at(2, 0), end: at(0, 0) } }],
+		['no range', { range: 'A1:A3' }],
+	])('refuses one with %s', (_name, bad) => {
+		expect(tableSpec.decode({ ...table, ...bad })).toBeUndefined();
+	});
+});
+
+describe('the formats of a room', () => {
+	const style = {
+		font: { name: 'Calibri', size: 11, color: { theme: 1 } },
+		fill: { type: 'pattern', pattern: 'none' },
+		border: {},
+		numFmt: 'General',
+	};
+
+	it('are read as they were written', () => {
+		const stops = [{ position: 0, color: { rgb: 'FF00FF00' } }];
+		for (const good of [
+			style,
+			...createWorkbook().styles,
+			{ ...style, font: {} },
+			{ ...style, fill: { type: 'gradient', gradient: 'linear', degree: 90, stops } },
+			{ ...style, border: { left: { style: 'thin' }, diagonalUp: true }, laterField: null },
+			{ ...style, alignment: { horizontal: 'center', textRotation: 255 } },
+		])
+			expect(isCellStyle(good)).toBe(true);
+	});
+
+	it.each<[string, unknown]>([
+		['no format', null],
+		['a fill without a type', { ...style, fill: {} }],
+		['a fill of another type', { ...style, fill: { type: 'picture' } }],
+		['a pattern that is not named', { ...style, fill: { type: 'pattern' } }],
+		['a gradient without colours', { ...style, fill: { type: 'gradient', gradient: 'linear' } }],
+		['no fill', { ...style, fill: undefined }],
+		['a colour that is null', { ...style, font: { color: null } }],
+		['a size that is null', { ...style, font: { size: null } }],
+		['a size that is a list', { ...style, font: { size: [11] } }],
+		['an edge that is text', { ...style, border: { left: 'thin' } }],
+		['a number format that is a number', { ...style, numFmt: 14 }],
+	])('are left out with %s', (_name, bad) => {
+		expect(isCellStyle(bad)).toBe(false);
 	});
 });
 

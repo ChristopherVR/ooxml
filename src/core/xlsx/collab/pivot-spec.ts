@@ -12,9 +12,20 @@ import { keepsCache } from '../pivot/cache-data';
 import { pivotOutputMixed } from '../pivot/output-marks';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
 import { nameOf, type PartSpec } from './keyed';
-import { isRange } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
-import { clone, every, isInt, isNum, isText, optional } from './setting-checks';
+import {
+	type Checks,
+	clone,
+	every,
+	isArea,
+	isBool,
+	isInt,
+	isNum,
+	isText,
+	oneOf,
+	optional,
+	shape,
+} from './setting-checks';
 
 const MAX_FIELDS = 16_384;
 const MAX_RECORDS = 1_048_576;
@@ -25,7 +36,7 @@ function isCellValue(value: unknown): value is CellValue {
 	return isRecord(value) && typeof value.error === 'string' && value.error.length <= 16;
 }
 
-const aggregates: readonly string[] = PIVOT_AGGREGATES;
+const isAggregate = oneOf(...PIVOT_AGGREGATES);
 
 /** Room for a field derived from another one (`Months (Date)`). */
 const isField = (raw: unknown): boolean => isText(raw, 1024);
@@ -48,8 +59,8 @@ const areFilters = (raw: Record<string, unknown>): boolean =>
 				isRecord(entry) && isField(entry.field) && every(entry.hidden, MAX_RECORDS, isCellValue),
 		),
 	) &&
-	optional(raw.condition, isRecord) &&
-	optional(raw.moreConditions, (v) => every(v, MAX_FIELDS, isRecord)) &&
+	optional(raw.condition, isCondition) &&
+	optional(raw.moreConditions, listOf(isCondition)) &&
 	optional(raw.slicerCacheId, (v) => isInt(v, 2 ** 32 - 1));
 
 type Drawings = NonNullable<PivotTable['drawn']>;
@@ -60,18 +71,122 @@ const isDrawn = (raw: unknown): boolean =>
 const areDrawings = (raw: unknown): boolean =>
 	isRecord(raw) && isInt(raw.cells, Number.MAX_SAFE_INTEGER) && every(raw.by, MAX_DRAWN, isDrawn);
 
-/** The top-level shape every PivotTable needs; other nested options are checked by the engine's use. */
+const isAny = (raw: unknown): boolean => isNum(raw, -1e308, 1e308);
+/** An object with all of these fields, and with those of `more` that are there of their type. */
+const needs = (checks: Checks, more: Checks = {}): ((raw: unknown) => boolean) => {
+	const isShape = shape({ ...checks, ...more });
+	const names = Object.keys(checks);
+	return (raw) => isShape(raw) && names.every((name) => isRecord(raw) && raw[name] !== undefined);
+};
+const listOf =
+	(check: (raw: unknown) => boolean) =>
+	(raw: unknown): boolean =>
+		every(raw, MAX_FIELDS, check);
+const isTextMap = (raw: unknown): boolean =>
+	isRecord(raw) && Object.values(raw).every((text) => optional(text, isText));
+
+/**
+ * The layout, the axes, the groups and the captions. The engine that lays a report out refuses the
+ * combinations that have no result; what it reads has its type.
+ */
+const LAYOUT: Checks = {
+	layout: oneOf('tabular', 'compact', 'outline'),
+	subtotalPosition: oneOf('top', 'bottom'),
+	valuesAxis: oneOf('columns', 'rows'),
+	valuesPosition: (raw) => isInt(raw, MAX_FIELDS) || oneOf('last', 'between', 'first')(raw),
+	subtotals: isBool,
+	repeatLabels: isBool,
+	date1904: isBool,
+	secondRowField: isField,
+	columnField: isField,
+	moreRowFields: listOf(isField),
+	moreColumnFields: listOf(isField),
+	valueNumberFormat: isText,
+	additionalValues: listOf(
+		needs({ field: isField, aggregate: isAggregate, caption: isText }, { numberFormat: isText }),
+	),
+	pageFilter: needs({ field: isField }, { item: isCellValue }),
+	fieldSubtotals: listOf(needs({ field: isField, functions: listOf(isAggregate) })),
+	fieldGroups: listOf(needs({ field: isField, start: isAny, end: isAny, by: isAny })),
+	dateGroups: listOf(
+		needs(
+			{ field: isField, by: listOf((unit) => isText(unit, 32)) },
+			{
+				start: isAny,
+				end: isAny,
+				days: isAny,
+				localized: (raw) =>
+					isRecord(raw) &&
+					Object.values(raw).every((names) =>
+						optional(
+							names,
+							needs({ name: isText, labels: (labels) => every(labels, MAX_RECORDS, isText) }),
+						),
+					),
+			},
+		),
+	),
+	dateFormats: listOf(needs({ field: isField, numberFormat: isText })),
+	itemNames: (raw) =>
+		every(raw, MAX_RECORDS, needs({ field: isField, item: isCellValue, name: isText })),
+	calculatedField: needs({ name: isText, field: isField, factor: isAny, caption: isText }),
+	formulaFields: listOf(needs({ name: isText, formula: isText })),
+	calculatedItems: listOf(
+		needs(
+			{ field: isField, name: isText, formula: isText },
+			{
+				overrides: listOf(
+					needs({ when: listOf(needs({ field: isField, item: isCellValue })), formula: isText }),
+				),
+			},
+		),
+	),
+	captions: (raw) =>
+		isRecord(raw) &&
+		Object.entries(raw).every(([key, text]) =>
+			optional(text, key === 'functions' || key === 'aggregates' ? isTextMap : isText),
+		),
+	display: shape({
+		rowGrandTotals: isBool,
+		colGrandTotals: isBool,
+		showHeaders: isBool,
+		showDrill: isBool,
+		blankRows: isBool,
+		collapsed: isBool,
+		style: shape({
+			name: isText,
+			showRowHeaders: isBool,
+			showColHeaders: isBool,
+			showRowStripes: isBool,
+			showColStripes: isBool,
+		}),
+	}),
+};
+const hasLayout = shape(LAYOUT);
+const isCondition = needs(
+	{ kind: isText },
+	{
+		field: isField,
+		value: (raw) => isText(raw) || isAny(raw),
+		value2: (raw) => isText(raw) || isAny(raw),
+		measure: (raw) => isInt(raw, MAX_FIELDS),
+		bottom: isBool,
+		wholeDay: isBool,
+	},
+);
+
+/** The shape every PivotTable needs. */
 function isPivot(raw: Record<string, unknown>): boolean {
 	const { fields, records } = raw;
 	return (
 		isText(raw.name, 255) &&
 		isText(raw.source, 1024) &&
+		raw.source !== '' &&
 		isText(raw.rowField, 255) &&
 		isText(raw.valueField, 255) &&
 		isText(raw.valueCaption, 255) &&
-		typeof raw.aggregate === 'string' &&
-		aggregates.includes(raw.aggregate) &&
-		isRange(raw.location) &&
+		isAggregate(raw.aggregate) &&
+		isArea(raw.location) &&
 		Array.isArray(fields) &&
 		fields.length <= MAX_FIELDS &&
 		fields.every((field) => isText(field, 255)) &&
@@ -83,7 +198,8 @@ function isPivot(raw: Record<string, unknown>): boolean {
 		) &&
 		optional(raw.drawn, areDrawings) &&
 		(raw.sourceXml === undefined || isText(raw.sourceXml, 1_048_576)) &&
-		areFilters(raw)
+		areFilters(raw) &&
+		hasLayout(raw)
 	);
 }
 

@@ -1,5 +1,7 @@
 // Checks shared by the settings a room carries, and the shape of one setting.
+import type { CellRange } from '../address';
 import type { Worksheet } from '../model';
+import { isRecord } from './schema';
 
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const isText = (v: unknown, max = 32_767): v is string =>
@@ -13,9 +15,21 @@ export const isInt = (v: unknown, max: number): v is number =>
 	isNum(v, 0, max) && Number.isInteger(v);
 export const optional = (v: unknown, check: (v: unknown) => boolean): boolean =>
 	v === undefined || check(v);
-/** An array of at most `max` items that all pass. */
+/** An array of at most `max` items that all pass; one left empty is an item too. */
 export const every = (raw: unknown, max: number, check: (item: unknown) => boolean): boolean =>
-	Array.isArray(raw) && raw.length <= max && raw.every((item) => check(item));
+	Array.isArray(raw) && raw.length <= max && raw.findIndex((item) => !check(item)) < 0;
+export function isRange(raw: unknown): raw is CellRange {
+	if (!isRecord(raw) || !isRecord(raw.start) || !isRecord(raw.end)) return false;
+	return (
+		isInt(raw.start.row, 1_048_575) &&
+		isInt(raw.start.col, 16_383) &&
+		isInt(raw.end.row, 1_048_575) &&
+		isInt(raw.end.col, 16_383)
+	);
+}
+/** A range that has cells: its end is not before its start. */
+export const isArea = (raw: unknown): raw is CellRange =>
+	isRange(raw) && raw.start.row <= raw.end.row && raw.start.col <= raw.end.col;
 export const oneOf =
 	(...values: readonly string[]) =>
 	(v: unknown): boolean =>
@@ -31,6 +45,12 @@ export const pass = (
 	Object.entries(raw).every(([key, value]) =>
 		Object.hasOwn(checks, key) ? checks[key]!(value) : others === 'any' || others.includes(key),
 	);
+
+/** An object whose fields, those that are there, pass their checks; other fields pass. */
+export const shape =
+	(checks: Checks) =>
+	(raw: unknown): boolean =>
+		isRecord(raw) && Object.entries(checks).every(([key, check]) => optional(raw[key], check));
 
 /** Plain JSON no larger than `max` characters. */
 export const small = (v: unknown, max: number): boolean => JSON.stringify(v).length <= max;

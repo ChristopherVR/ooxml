@@ -3,69 +3,20 @@
 import { areIconChoices, isIconSet } from '../conditional-icons';
 import { TIME_PERIODS } from '../model';
 import { isRecord } from './schema';
+import { isAmount, isColor, isDxf, isShort } from './style-checks';
 import {
 	type Checks,
 	every,
 	isBool,
 	isInt,
 	isMarkup,
-	isNum,
 	isText,
 	oneOf,
 	optional,
 	pass,
 } from './setting-checks';
 
-const shape =
-	(checks: Checks) =>
-	(raw: unknown): boolean =>
-		isRecord(raw) && pass(raw, checks, 'any');
-
-const isAmount = (v: unknown): boolean => isNum(v, -1e9);
-const isShort = (v: unknown): boolean => isText(v, 255);
 const isFormula = (v: unknown): boolean => isText(v, 8192);
-
-const isColor = shape({
-	rgb: isShort,
-	theme: isAmount,
-	tint: isAmount,
-	indexed: isAmount,
-	auto: isBool,
-});
-const isEdge = shape({ style: isShort, color: isColor });
-const isFill = shape({
-	pattern: isShort,
-	fgColor: isColor,
-	bgColor: isColor,
-	stops: (v) => every(v, 256, shape({ position: isAmount, color: isColor })),
-	degree: isAmount,
-	left: isAmount,
-	right: isAmount,
-	top: isAmount,
-	bottom: isAmount,
-});
-const isStyle = shape({
-	font: shape({
-		underline: isShort,
-		vertAlign: isShort,
-		size: isAmount,
-		color: isColor,
-		name: isShort,
-		family: isAmount,
-		scheme: isShort,
-	}),
-	numFmt: isText,
-	fill: (v) => isFill(v) && isRecord(v) && (v.type !== 'gradient' || v.stops !== undefined),
-	border: shape({
-		left: isEdge,
-		right: isEdge,
-		top: isEdge,
-		bottom: isEdge,
-		diagonal: isEdge,
-		diagonalUp: isBool,
-		diagonalDown: isBool,
-	}),
-});
 
 const isThreshold = (v: unknown): boolean =>
 	isRecord(v) &&
@@ -89,7 +40,7 @@ const FIELDS: Checks = {
 	),
 	formulas: (v) => every(v, 3, isFormula),
 	formula: isFormula,
-	style: isStyle,
+	style: isDxf,
 	thresholds: (v) => every(v, 64, isThreshold),
 	colors: (v) => every(v, 64, isColor),
 	min: isThreshold,

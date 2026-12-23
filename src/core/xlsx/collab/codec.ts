@@ -16,6 +16,7 @@ import {
 } from '../model';
 import type { PictureRef } from './cell-pictures';
 import { isRecord } from './schema';
+import { isFont } from './style-checks';
 
 /**
  * A cell: value, type, formula, style key, array range, rich text, formula flags and the in-cell
@@ -113,7 +114,7 @@ export function decodeRuns(raw: unknown, text: string): RichTextRun[] | undefine
 		if (!isRecord(run) || !isText(run.text) || !text.startsWith(run.text, at)) return undefined;
 		at += run.text.length;
 		const out: RichTextRun = { text: run.text };
-		if (isRecord(run.font)) out.font = structuredClone(run.font);
+		if (isRecord(run.font) && isFont(run.font)) out.font = structuredClone(run.font);
 		runs.push(out);
 	}
 	return at === text.length ? runs : undefined;

@@ -23,6 +23,11 @@ const hostOf = (doc: Y.Doc) =>
 		peers: () => [],
 	}) as unknown as WorkbookCollabHost;
 
+/** Where a report of two rows and two columns is. */
+const at = (row: number) => ({ start: { row, col: 0 }, end: { row: row + 2, col: 1 } });
+const orderOf = (sheets: Y.Map<unknown>, key: string): number =>
+	Number((sheets.get(key) as Y.Map<Y.Map<unknown>>).get('props')!.get('order'));
+
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'a sheet view a room peer wrote never stops a save',
@@ -111,6 +116,8 @@ export const cases: readonly SecurityCase[] = [
 				{ type: 'dataBar', color: { rgb: 'FF000000' } },
 				{ type: 'dataBar', min: {}, max: {}, color: {}, extensionId: 'x', extensionXml: '<' },
 				{ type: 'expression', formula: '1', style: { numFmt: null } },
+				{ type: 'expression', formula: '1', style: { fill: {} } },
+				{ type: 'expression', formula: '1', style: { fill: { pattern: 'solid' } } },
 				{ type: 'expression', formula: '1', style: {} },
 				{
 					type: 'dataBar',
@@ -147,7 +154,99 @@ export const cases: readonly SecurityCase[] = [
 				saved: bytes.byteLength > 0,
 			};
 		},
-		expected: { leftOut: 7, rules: 2, validations: 1, comments: 1, saved: true },
+		expected: { leftOut: 9, rules: 2, validations: 1, comments: 1, saved: true },
+	},
+	{
+		name: 'a table, format, setting or report a room peer wrote never stops a load or a save',
+		// Each of these threw while the room was read or the workbook was written.
+		limits: { ms: 10_000, heapMb: 256 },
+		async run() {
+			const doc = new Y.Doc();
+			const edit = createEditSession(createWorkbook({ sheets: ['Data', 'Summary'] }));
+			['Kind', 'Sum', 'Fruit', '3'].forEach((text, n) =>
+				edit.setCellInput(0, Math.floor(n / 2), n % 2, text),
+			);
+			const range = { start: { row: 0, col: 0 }, end: { row: 1, col: 1 } };
+			edit.createTable(0, range, true);
+			const report = edit.createPivotTable(
+				1,
+				{ row: 0, col: 0 },
+				{ source: 'Data!A1:B2', rowField: 'Kind', valueField: 'Sum' },
+			);
+			const errors: unknown[] = [];
+			const leftOut: string[] = [];
+			bindWorkbookSession(hostOf(doc), edit, {
+				onError: (error) => errors.push(error),
+				onLeftOut: (values) => leftOut.push(...values.map(({ part }) => part)),
+			});
+			edit.insertSlicer(1, { kind: 'pivot', pivot: report, field: 'Kind' });
+			const { sheets, styles, parts } = sharedWorkbook(doc);
+			const [data, summary] = [...sheets.keys()].sort((a, b) =>
+				orderOf(sheets, a) < orderOf(sheets, b) ? -1 : 1,
+			) as [string, string];
+			const first = <T>(map: Y.Map<unknown>) => ([...map.values()][0] as { d: T }).d;
+			const table = first<object>(parts.tables);
+			const pivot = first<object>(parts.pivots);
+			const slicer = first<{ cache: object }>(parts.slicers);
+			const format = [...styles.values()][0] as { font: object };
+			const all = (key: string, map: Y.Map<unknown>, from: object, changes: object[]) =>
+				changes.forEach((change, n) =>
+					map.set(`${key}/x${n}`, { i: n + 5, d: { ...from, ...change } }),
+				);
+			doc.transact(() => {
+				all(data, parts.tables, table, [
+					{ columns: [null, null] },
+					{ columns: [[], []] },
+					{ columns: [{ name: 1 }, { name: {} }] },
+					{ styleName: null },
+				]);
+				all(summary, parts.pivots, pivot, [
+					{ name: 'P0', layout: 'wide' },
+					{ name: 'P1', secondRowField: null },
+					{ name: 'P2', dateGroups: [null] },
+					// These have the shape of a report. The first has no source any more, and the second no
+					// layout: it is drawn and not saved.
+					{ name: 'Q0', source: 'Nowhere!A1:B2', location: at(10) },
+					{ name: 'Q1', rowField: 'Nowhere', location: at(20) },
+				]);
+				all(summary, parts.slicers, slicer, [
+					{ name: 'S', cache: { ...slicer.cache, pivots: new Array(1) } },
+				]);
+				[
+					{ ...format, fill: {} },
+					{ ...format, font: { ...format.font, color: null } },
+					{ ...format, font: { ...format.font, size: null } },
+					{ ...format, font: { ...format.font, size: [1] } },
+				].forEach((style, n) => styles.set(`x${n}`, style));
+				const cells = (sheets.get(data) as Y.Map<Y.Map<unknown>>).get('cells')!;
+				for (let n = 0; n < 4; n++) cells.set(`D${n + 1}`, { v: n, s: `x${n}` });
+				const props = (sheets.get(data) as Y.Map<Y.Map<unknown>>).get('props')!;
+				props.set('page', { printArea: 'A1' });
+				props.set('af', { range: { start: { row: 5, col: 0 }, end: { row: 0, col: 0 } } });
+				props.set('tab', { rgb: {} });
+			});
+			const saved = await loadXlsx(await saveXlsx(edit.workbook));
+			return {
+				errors: errors.length,
+				leftOut: [...new Set(leftOut)].sort(),
+				tables: saved.sheets[0]?.tables.length,
+				slicers: saved.slicers?.slicers.length,
+				reports: saved.sheets[1]?.pivotTables?.map(({ name }) => name === report),
+				carried: saved.sheets[1]?.carriedPivots?.length,
+				values: [0, 1, 2, 3].map((row) => getCell(saved.sheets[0]!, row, 3)?.value),
+				warnings: edit.workbook.warnings.length,
+			};
+		},
+		expected: {
+			errors: 0,
+			leftOut: ['pivots', 'settings', 'slicers', 'tables'],
+			tables: 1,
+			slicers: 1,
+			reports: [true],
+			carried: 1,
+			values: [0, 1, 2, 3],
+			warnings: 1,
+		},
 	},
 	{
 		name: 'slicers of one name in a room are bounded for the workbook and named in one pass',

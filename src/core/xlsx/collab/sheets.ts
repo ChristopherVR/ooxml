@@ -7,7 +7,8 @@ import { putCell } from '../cells';
 import type { Color, SheetState, Workbook, Worksheet } from '../model';
 import { moveAddedSheetBinding } from '../vba-source-state';
 import { PartIds } from './keyed';
-import { childMap, isRecord } from './schema';
+import { childMap } from './schema';
+import { isColor } from './style-checks';
 
 export interface SheetEntry {
 	key: string;
@@ -49,7 +50,7 @@ export function sheetEntries(sheets: Y.Map<unknown>): SheetEntry[] {
 			state: STATES.includes(state as SheetState) ? (state as SheetState) : 'visible',
 		};
 		const tab = props.get('tab');
-		if (isRecord(tab)) entry.tabColor = structuredClone(tab) as Color;
+		if (isColor(tab)) entry.tabColor = structuredClone(tab as Color);
 		const rh = props.get('rh');
 		if (isNumber(rh) && rh > 0) entry.defaultRowHeight = rh;
 		const cw = props.get('cw');

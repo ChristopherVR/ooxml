@@ -22,9 +22,9 @@ export class ThreadedCommentsWriter {
 		private readonly persons: PersonRegistry,
 		options: ThreadedCommentOptions = {},
 	) {
-		this.doc = parseXml(
-			options.envelope ?? `${XML_HEADER}<ThreadedComments xmlns="${NS.tc}" xmlns:x="${NS.x}"/>`,
-		);
+		this.doc =
+			keptElement(options.envelope, 'ThreadedComments', NS.tc)?.ownerDocument ??
+			parseXml(`${XML_HEADER}<ThreadedComments xmlns="${NS.tc}" xmlns:x="${NS.x}"/>`);
 		for (const node of children(this.doc.documentElement, 'threadedComment', NS.tc))
 			this.doc.documentElement.removeChild(node);
 		this.ids = options.ids ?? new CommentIds();

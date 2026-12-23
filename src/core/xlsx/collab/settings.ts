@@ -26,17 +26,17 @@ import type {
 	Worksheet,
 } from '../model';
 import { isColumns, isSort } from './filter-checks';
-import { isRange } from './part-specs';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
 import {
 	clone,
+	isArea,
 	isBool,
 	isInt,
 	isNum,
 	isText,
 	optional,
-	small,
 	type Setting,
+	small,
 } from './setting-checks';
 
 /** A copy of the sheet's view with `name` set (absent when undefined); views are replaced. */
@@ -136,9 +136,14 @@ function encodeFilter(filter: AutoFilter): AutoFilter {
 }
 
 function decodeFilter(raw: unknown, local: AutoFilter | undefined): AutoFilter | undefined {
-	if (!isRecord(raw) || !isRange(raw.range) || !optional(raw.sortState, isSort)) return undefined;
-	const columns = raw.columns;
-	if (!optional(columns, isColumns)) return undefined;
+	if (
+		!isRecord(raw) ||
+		!isArea(raw.range) ||
+		!optional(raw.uid, (v) => isText(v, 255)) ||
+		!optional(raw.sortState, isSort) ||
+		!optional(raw.columns, isColumns)
+	)
+		return undefined;
 	const filter = clone(raw) as unknown as AutoFilter;
 	// The writer keeps a column's XML as read only while its criteria still match it.
 	for (const column of filter.columns ?? []) {
@@ -187,7 +192,7 @@ function isPage(raw: unknown): raw is PageSetup {
 					Object.keys(value).length === MARGINS.length &&
 					MARGINS.every((side) => isNum(value[side], 0, 100))
 				: key === 'printArea'
-					? isRange(value)
+					? isArea(value)
 					: PAGE_TEXT.has(key)
 						? isText(value, 8192)
 						: PAGE_FLAGS.has(key)

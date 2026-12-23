@@ -6,7 +6,7 @@
 import type * as Y from 'yjs';
 import type { CellStyle, Workbook } from '../model';
 import { internStyle, styleKey } from '../styles';
-import { isRecord } from './schema';
+import { isFormat } from './style-checks';
 
 /** cyrb53: a fast 53-bit string hash, ample for the few hundred formats a workbook holds. */
 export function hash53(text: string): number {
@@ -34,16 +34,8 @@ export function sharedStyleKey(style: CellStyle): string {
 	return key;
 }
 
-/** Light structural check of a format read from a peer. */
-export function isCellStyle(value: unknown): value is CellStyle {
-	return (
-		isRecord(value) &&
-		isRecord(value.font) &&
-		isRecord(value.fill) &&
-		isRecord(value.border) &&
-		typeof value.numFmt === 'string'
-	);
-}
+/** Whether a format read from a peer is one this build can use. */
+export const isCellStyle = (value: unknown): value is CellStyle => isFormat(value);
 
 /**
  * Translates between local style ids and shared keys. A cell whose format equals the room's
