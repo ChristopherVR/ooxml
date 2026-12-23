@@ -116,7 +116,7 @@ describe('slide zoom package integration', () => {
 		});
 	});
 
-	it('refreshes the native PNG when its target changes, preserving the former image part', async () => {
+	it('refreshes the native PNG when its target changes, and leaves the former image out', async () => {
 		const handler = new PptxHandler();
 		const reopened = new PptxHandler();
 		const updatedPng =
@@ -142,9 +142,7 @@ describe('slide zoom package integration', () => {
 			expect(zoom?.imagePath).toMatch(/^ppt\/media\/image\d+\.png$/u);
 			const zip = await JSZip.loadAsync(bytes);
 			expect(await zip.file(zoom!.imagePath!)?.async('base64')).toBe(updatedPng.split(',')[1]);
-			expect(await zip.file('ppt/media/zoom-preview.png')?.async('base64')).toBe(
-				PNG_DATA.split(',')[1],
-			);
+			expect(zip.file('ppt/media/zoom-preview.png')).toBeNull();
 			const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
 			const slide = parseXml(xml);
 			const envelope = slide.getElementsByTagNameNS(NS.mc, 'AlternateContent')[0];

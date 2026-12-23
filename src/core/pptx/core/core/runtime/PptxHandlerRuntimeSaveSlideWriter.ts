@@ -39,6 +39,7 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import { hasPendingOleEdits } from './PptxHandlerRuntimeSaveOleContent';
 import type { SlideShapeCollectors, SaveSlideContext } from './PptxHandlerRuntimeSaveElementWriter';
 import { inheritedPartContext, type InheritedPartContext } from './inherited-element-parts';
+import { noteShownPictures } from './save-picture-media';
 import { applyShapeIdMapToSlide } from './save-structural-id-gate';
 import { fingerprintSlide, slideMatchesFingerprint } from './slide-fingerprint';
 import type { SlideFingerprintPass } from './slide-fingerprint';
@@ -287,6 +288,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			slideRelsRoot['@_xmlns'] = constants.relationshipsNamespace;
 		}
 		const slideRelationships = this.ensureArray(slideRelsRoot['Relationship']) as XmlObject[];
+		const markupBefore = await this.zip.file(slide.id)?.async('string');
+		noteShownPictures(this.shownPictures, slide.id, markupBefore, slideRelationships);
 		updateSlideLayoutRelationship(
 			slideRelationships,
 			slide.layoutPath,
@@ -787,6 +790,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				relationshipsNamespace: constants.relationshipsNamespace,
 			});
 			contexts.set(part, inherited);
+			const markup = await this.zip.file(part)?.async('string');
+			noteShownPictures(this.shownPictures, part, markup, inherited.context.slideRelationships);
 			// The part can have been given relationships since it was loaded.
 			this.slideRelsMap.set(part, inherited.context.getSlideRelationshipMap());
 		}

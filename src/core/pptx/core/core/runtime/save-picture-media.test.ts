@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 
 import type { PptxSlide } from '../../types';
-import { archiveWithEditedPictures } from './save-picture-media';
+import { archiveWithEditedPictures, noteShownPictures } from './save-picture-media';
 
 const TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
 const rels = (...targets: string[]) =>
@@ -36,3 +36,69 @@ it.each(['gif', 'webp', 'bmp', 'emf', 'png'])(
 		expect(zip.file(`ppt/media/old.${extension}`)).not.toBeNull();
 	},
 );
+
+/** A slide that shows `rId1` of its three pictures; a layout shows the third. */
+function deck(): JSZip {
+	const zip = new JSZip();
+	zip.file(
+		'ppt/slides/slide1.xml',
+		'<p:sld xmlns:p="p" xmlns:r="r"><p:pic r:embed="rId1"/></p:sld>',
+	);
+	zip.file(
+		'ppt/slides/_rels/slide1.xml.rels',
+		rels('../media/a.png', '../media/b.png', '../media/c.png'),
+	);
+	zip.file('ppt/slideLayouts/_rels/slideLayout1.xml.rels', rels('../media/c.png'));
+	for (const name of ['a', 'b', 'c', 'd']) zip.file(`ppt/media/${name}.png`, 'x');
+	return zip;
+}
+
+const media = (zip: JSZip) => Object.keys(zip.files).filter((name) => /media\/./u.test(name));
+
+it('leaves out what a part showed before and shows no more, unless another part names it', async () => {
+	const zip = deck();
+	const shown = new Map([['ppt/slides/slide1.xml', new Set(['rId1', 'rId2', 'rId3'])]]);
+	const output = await archiveWithEditedPictures(zip, [], { shown, removed: new Map() });
+	// `d.png` has no use either, but it was never shown here: the file came with it.
+	expect(media(output)).toEqual(['ppt/media/a.png', 'ppt/media/c.png', 'ppt/media/d.png']);
+	const left = await output.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+	expect([...left.matchAll(/Id="(\w+)"/gu)].map(([, id]) => id)).toEqual(['rId1']);
+	expect(media(zip)).toHaveLength(4);
+});
+
+it('keeps a picture that a part never showed in this session', async () => {
+	const zip = deck();
+	const shown = new Map([['ppt/slides/slide1.xml', new Set(['rId1'])]]);
+	expect(await archiveWithEditedPictures(zip, [], { shown, removed: new Map() })).toBe(zip);
+});
+
+it('leaves out the pictures of a deleted slide that no other part names', async () => {
+	const zip = deck();
+	const removed = new Map([
+		[
+			'ppt/slides/slide2.xml',
+			{ async: async () => rels('../media/a.png', '../media/d.png') } as unknown as Pick<
+				JSZip.JSZipObject,
+				'async'
+			>,
+		],
+	]);
+	const output = await archiveWithEditedPictures(zip, [], { shown: new Map(), removed });
+	expect(media(output)).toEqual(['ppt/media/a.png', 'ppt/media/b.png', 'ppt/media/c.png']);
+});
+
+it('notes only the pictures the markup names', () => {
+	const shown = new Map<string, Set<string>>();
+	const relationship = (id: string, type = TYPE) => ({ '@_Id': id, '@_Type': type });
+	noteShownPictures(shown, 'a.xml', '<p:pic r:embed="rId1"/><p:x id="7"/><p:v r:embed="rId3"/>', [
+		relationship('rId1'),
+		relationship('rId2'),
+		relationship('7'),
+		relationship(
+			'rId3',
+			'http://schemas.openxmlformats.org/officeDocument/2006/relationships/video',
+		),
+	]);
+	noteShownPictures(shown, 'b.xml', undefined, [relationship('rId1')]);
+	expect([...shown]).toEqual([['a.xml', new Set(['rId1'])]]);
+});

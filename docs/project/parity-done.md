@@ -3894,6 +3894,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       relationship. The package test reopens and saves the result again; it does not establish
       revision authoring or interoperability with PowerPoint's revision workflow.
 
+- [x] **P2** A picture that was deleted (also with its slide), or whose insertion or fill was undone
+      after a save, is left out of the next saved file when no other part names it
+      (`save-picture-media.ts`). The open deck keeps the bytes, so an undo after the save brings the
+      picture back. A picture that the file already came with and nothing showed stays
+      (`__tests__/integration/deleted-picture-media.test.ts`, `save-picture-media.test.ts`). The
+      size of the file was not compared with one PowerPoint saves.
+
 ### Editing and slide show
 
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a

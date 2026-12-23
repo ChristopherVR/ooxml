@@ -21,6 +21,7 @@ import JSZip from 'jszip';
 import type { ZipSaveSnapshot } from '../../../../opc/zip-save';
 import type { VbaDescriptor } from '../../../../opc/vba-part';
 import type { PptxVbaState } from './vba-project-state';
+import type { ShownPictures } from './save-picture-media';
 import { SlidePartRegistry, type SlidePartStore } from './slide-part-registry';
 
 import { PptxElementXmlBuilder } from '../../builders/PptxElementXmlBuilder';
@@ -164,6 +165,8 @@ export class PptxHandlerRuntime {
 	 */
 	protected savedSlideFingerprints: Map<string, string> = new Map();
 
+	/** What a deletion or an undo can have left without a use since the file was opened. */
+	protected readonly shownPictures: ShownPictures = new Map();
 	/** Parts of the slides whose relationships were changed in place for another layout. */
 	protected readonly relaidSlides: Set<string> = new Set();
 	/** Which part holds which slide: a slide made in the editor keeps its own id over a save. */

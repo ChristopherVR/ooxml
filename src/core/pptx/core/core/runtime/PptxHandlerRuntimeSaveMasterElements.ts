@@ -20,6 +20,7 @@ import {
 import type { MasterPartRootTag } from './master-part-tags';
 import type { SaveSlideContext, SlideShapeCollectors } from './PptxHandlerRuntimeSaveElementWriter';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveSlideLayout';
+import { noteShownPictures } from './save-picture-media';
 import { SpTreeChildOrderTracker } from './slide-save-xml-order';
 import { orderedTemplatePartXml, rememberTemplateSpTreePositions } from './template-sp-tree-order';
 
@@ -136,6 +137,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const relationshipRegistry: IPptxSlideRelationshipRegistry = new PptxSlideRelationshipRegistry({
 			relationships,
 		});
+		const markupBefore = await this.zip.file(partPath)?.async('string');
+		noteShownPictures(this.shownPictures, partPath, markupBefore, relationships);
 
 		await saveSession.media.prepare(elements, partPath, (data) => this.parseDataUrlToBytes(data));
 		const collectors = this.createMasterCollectors();

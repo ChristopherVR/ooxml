@@ -671,7 +671,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		keepCompressedMedia(archive);
 		// Every ZIP entry gets one date (1980-01-01 by default, as PowerPoint
 		// writes), not the time each part was last written.
-		const output = await archiveWithEditedPictures(archive, slides);
+		const output = await archiveWithEditedPictures(archive, slides, {
+			shown: this.shownPictures,
+			removed: this.slideParts.removedRelationships(),
+		});
 		dateZipEntries(output, saveEnvironmentOf(this.zip).zipDate);
 		const bytes = await generateZipIncremental(output, this.zipSaveSnapshot, {
 			date: saveEnvironmentOf(this.zip).zipDate,
