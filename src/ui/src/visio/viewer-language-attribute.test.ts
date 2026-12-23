@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
-import './viewer-element';
+import { afterEach, beforeAll, expect, it } from 'vitest';
+import { registerVisioViewer } from './viewer-element';
+
+beforeAll(registerVisioViewer);
 
 afterEach(() => {
 	document.body.replaceChildren();
