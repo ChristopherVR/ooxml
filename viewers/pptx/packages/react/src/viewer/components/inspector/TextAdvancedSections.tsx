@@ -24,6 +24,7 @@ import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 import React from 'react';
 
+import { useLiveCharacterStyle } from '../../hooks/useLiveCharacterStyle';
 import { Text3DProperties } from './properties/Text3DProperties';
 import { TextEffectsPanel } from './TextEffectsPanel';
 import { AdvancedTextFormatting } from './TextPropertiesHelpers';
@@ -51,13 +52,12 @@ export function TextAdvancedSections({
 	onUpdateTextStyle,
 	part,
 }: TextAdvancedSectionsProps): React.ReactElement | null {
+	const ts = useLiveCharacterStyle(selectedElement);
 	// Only text-capable elements (text boxes, shapes with a text body, ...)
 	// expose a `textStyle`; everything else renders nothing at all.
 	if (!hasTextProperties(selectedElement)) {
 		return null;
 	}
-
-	const ts = selectedElement.textStyle;
 
 	return (
 		<div data-pptx-text-advanced>

@@ -6,7 +6,7 @@ import {
 	TEXT_BOX_SECTIONS,
 	formatEditPatch,
 	text3dInheritsFromTemplate,
-	textColorOf,
+	textColorAtHeldSelection,
 	textFontSizePtToPx,
 	textFontSizePxToPt,
 	paragraphStyleAtLiveSelection,
@@ -18,6 +18,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
+import { useLiveCharacterStyle } from '../../composables/useLiveCharacterStyle';
 import { useLiveElementColor } from '../../composables/useLiveElementColor';
 import { useLiveParagraphStyle } from '../../composables/useLiveParagraphStyle';
 import { useMixedControls } from '../../composables/useMixedControls';
@@ -61,6 +62,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const characterStyle = useLiveCharacterStyle(() => props.element);
 const paragraphStyle = useLiveParagraphStyle(() => props.element);
 const recentColors = injectRecentColors();
 const mixed = useMixedControls();
@@ -99,12 +101,14 @@ const textStyle = computed<TextStyle | undefined>(() =>
 	hasTextProperties(props.element) ? props.element.textStyle : undefined,
 );
 
-const fontFamily = computed<string>(() => textStyle.value?.fontFamily ?? '');
+const fontFamily = computed<string>(() => characterStyle.value?.fontFamily ?? '');
 const fontSize = computed<number>(() =>
-	textStyle.value?.fontSize !== undefined ? textFontSizePxToPt(textStyle.value.fontSize) : 18,
+	characterStyle.value?.fontSize !== undefined
+		? textFontSizePxToPt(characterStyle.value.fontSize)
+		: 18,
 );
-const color = computed<string>(() => textStyle.value?.color ?? '#000000');
-const colorRef = computed(() => textStyle.value?.colorRef);
+const color = computed<string>(() => characterStyle.value?.color ?? '#000000');
+const colorRef = computed(() => characterStyle.value?.colorRef);
 const align = computed<AlignValue | undefined>(() => textStyle.value?.align);
 
 /** Run properties reach every run, body properties the body (shared `formatEditPatch`). */
@@ -126,7 +130,7 @@ function onFontSize(event: Event): void {
 /** The native picker: live while dragging, one `update` and one recent colour per pick. */
 const colorEvents = useLiveElementColor({
 	element: () => props.element,
-	colorOf: textColorOf,
+	colorOf: textColorAtHeldSelection,
 	patch: (el, hex) => formatEditPatch(el, { textStyle: { color: hex, colorRef: undefined } }),
 	commit: (patch) => emit('update', patch),
 });
@@ -142,11 +146,11 @@ function onColorThemePick(commit: ThemeColorPickerCommit): void {
 }
 
 function toggle(key: 'bold' | 'italic' | 'underline' | 'strikethrough'): void {
-	patchTextStyle({ [key]: !textStyle.value?.[key] });
+	patchTextStyle({ [key]: !characterStyle.value?.[key] });
 }
 
 function isActive(key: 'bold' | 'italic' | 'underline' | 'strikethrough'): boolean {
-	return Boolean(textStyle.value?.[key]);
+	return Boolean(characterStyle.value?.[key]);
 }
 
 function setAlign(value: AlignValue): void {
@@ -258,7 +262,7 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 				<InspectorFields
 					:sections="CHARACTER_SPACING_SECTIONS"
 					:read="textStyleTarget"
-					:target="textStyle"
+					:target="characterStyle"
 					:disabled="!props.canEdit"
 					@patch="patchTextStyle"
 				/>
@@ -309,10 +313,14 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 			<template v-if="props.part !== 'paragraph'">
 				<TextWarpGallery :ts="textStyle" :disabled="!props.canEdit" @select="onWarpSelect" />
 
-				<TextEffectsPanel :ts="textStyle" :disabled="!props.canEdit" @update="patchTextStyle" />
+				<TextEffectsPanel
+					:ts="characterStyle"
+					:disabled="!props.canEdit"
+					@update="patchTextStyle"
+				/>
 
 				<Text3DProperties
-					:ts="textStyle"
+					:ts="characterStyle"
 					:inherits="text3dInheritsFromTemplate(props.element)"
 					:disabled="!props.canEdit"
 					@update="patchTextStyle"

@@ -13,7 +13,12 @@ import type { PptxElement, PptxElementWithText, TextSegment, TextStyle } from 'o
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
-import { areHeldParagraphsLost, heldParagraphs } from './held-paragraphs';
+import {
+	areHeldCharactersLost,
+	areHeldParagraphsLost,
+	heldCharacters,
+	heldParagraphs,
+} from './held-paragraphs';
 import { placeCaretAtTextOffset } from './inline-caret-offset';
 import { getInlineEditorSelectionResult } from './inline-editor-selection';
 import { readListActivationSelection } from './inline-list-activation';
@@ -31,7 +36,7 @@ import { drawLiveText, noteLiveTextDrawn } from './live-text-session';
 import { remapTextToSegments } from './remap-text';
 import { remapParagraphIndents } from './remap-text-indents';
 import { contentSegmentsInSelection } from './selection-format-state';
-import { splitParagraphUpdate } from './text-style-scope';
+import { splitParagraphUpdate, splitTextStyleUpdate } from './text-style-scope';
 import type { ParagraphRange } from './text-style-scope';
 import { applyTextStyleUpdate } from './text-style-update';
 
@@ -133,6 +138,12 @@ export function readLivePlainText(element: PptxElement): LivePlainText | undefin
 	};
 }
 
+/** The characters held for the Format pane, as positions in the runs of `element`; null for none. */
+function heldTextSelection(element: PptxElement & PptxElementWithText): InlineTextSelection | null {
+	const range = heldCharacters(element);
+	return range ? selectionFromTextRange(element.textSegments ?? [], range.start, range.end) : null;
+}
+
 /** Redraw the open editor with the formatted runs, keeping the selection or caret. */
 function showFormattedText(
 	{ surface, text, caret }: LivePlainText,
@@ -181,9 +192,10 @@ export function textChangeOf(
  * text in the model. `snapshot` is the rich draft of an open list editor; the caller shows the
  * returned runs in it. With no editor open, or a patch that brings its own text or no text
  * formatting, `patch` comes back as it is; but a paragraph format reaches only the paragraphs held
- * for the Format pane (`held-paragraphs.ts`). When their text is gone it reaches none: the patch
- * comes back without it, and is empty when nothing else was in it. An empty patch is not to be
- * written, nor are its counterparts for the rest of the selection.
+ * for the Format pane (`held-paragraphs.ts`), and a character format the characters selected in
+ * them. When their text is gone it reaches none: the patch comes back without it, and is empty when
+ * nothing else was in it. An empty patch is not to be written, nor are its counterparts for the
+ * rest of the selection.
  */
 export function liveTextFormatPatch(
 	element: PptxElement,
@@ -209,11 +221,15 @@ export function liveTextFormatPatch(
 	const shown = live?.element ?? element;
 	const paragraphs = snapshot ? undefined : (live?.paragraphs ?? heldParagraphs(shown));
 	const isLost = !snapshot && !paragraphs && areHeldParagraphsLost(shown);
+	const areCharactersLost = !snapshot && !live && areHeldCharactersLost(element);
 	if (isLost) {
 		changes = splitParagraphUpdate(changes).rest;
-		if (Object.keys(changes).length === 0) {
-			return rest as Partial<PptxElement>;
-		}
+	}
+	if (areCharactersLost) {
+		changes = splitTextStyleUpdate(changes).body;
+	}
+	if (Object.keys(changes).length === 0) {
+		return rest as Partial<PptxElement>;
 	}
 	let formatted: Partial<PptxElement> | undefined;
 	if (snapshot) {
@@ -240,7 +256,8 @@ export function liveTextFormatPatch(
 			update.newSelection,
 		);
 	} else if (paragraphs || isLost) {
-		formatted = applyTextStyleUpdate(element, changes, null, undefined, paragraphs).patch;
+		const selection = heldTextSelection(element);
+		formatted = applyTextStyleUpdate(element, changes, selection, undefined, paragraphs).patch;
 	}
 	if (!formatted) {
 		return patch;
@@ -277,8 +294,8 @@ export function formatLiveText(
 
 /**
  * `element` as a formatting control should read it: while characters are selected in its open
- * inline editor, only those runs, with the first one's style as the text style. A toggle or a size
- * step starts from that. For reading only: never write what comes back.
+ * inline editor, or were when the user went to the Format pane, only those runs, with the first
+ * one's style as the text style. A toggle or a size step starts from that. For reading only: never write what comes back.
  */
 export function elementAtLiveSelection<E extends PptxElement>(element: E): E;
 export function elementAtLiveSelection(element: PptxElement): PptxElement {
@@ -297,8 +314,8 @@ export function elementAtLiveSelection(element: PptxElement): PptxElement {
 		selection = selected.kind === 'supported' ? selected.selection : null;
 	} else {
 		const live = readLivePlainText(element);
-		textSegments = live?.element.textSegments;
-		selection = live?.selection ?? null;
+		textSegments = (live?.element ?? element).textSegments;
+		selection = live ? live.selection : heldTextSelection(element);
 	}
 	const selected = selection ? contentSegmentsInSelection(textSegments, selection) : [];
 	return selected[0]

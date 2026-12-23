@@ -8,10 +8,10 @@
 	} from 'ooxml-ui/pptx';
 	import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
 	import type { PptxElement, Text3DStyle, TextStyle } from 'pptx-viewer-core';
-	import { hasTextProperties } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
+	import { liveCharacterStyle } from '../../state/live-paragraphs';
 	import { getMixedControls } from '../../state/mixed-controls';
 	import { strictTranslator } from '../ribbon/galleries/gallery-labels';
 	import InspectorFields from './InspectorFields.svelte';
@@ -20,7 +20,8 @@
 	const { editor, el }: { editor: EditorState; el: PptxElement } = $props();
 	const t = useTranslator();
 	const mixed = getMixedControls();
-	const style = $derived(hasTextProperties(el) ? (el.textStyle ?? {}) : {});
+	const liveCharacters = liveCharacterStyle();
+	const style = $derived(liveCharacters(el) ?? {});
 	// The element translates its tiles outside Svelte's tracking: read the title here so a language
 	// switch hands it a new translator and the tiles are named again.
 	const translateLabel = $derived.by(() => {

@@ -14,6 +14,7 @@
 import type {
 	PptxChartAxisFormatting,
 	PptxChartSeries,
+	PptxElement,
 	PptxTableCellStyle,
 	TextStyle,
 } from 'pptx-viewer-core';
@@ -255,6 +256,7 @@ const CASES: Case[] = [
 		inputs: 3,
 		render: (apply) => (
 			<AdvancedTextFormatting
+				element={{ type: 'text', id: 'a' } as PptxElement}
 				ts={{ textOutlineWidth: 1 } as TextStyle}
 				canEdit
 				onUpdateTextStyle={apply}

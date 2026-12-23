@@ -43,7 +43,7 @@ import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
 import { InspectorFieldsComponent } from './inspector-fields.component';
-import { injectLiveParagraphStyle } from './live-paragraph-style';
+import { injectLiveCharacterStyle, injectLiveParagraphStyle } from './live-paragraph-style';
 import { ALIGN_OPTIONS, textAdvancedStateOf } from './text-advanced-helpers';
 import type { TextAdvancedState } from './text-advanced-helpers';
 
@@ -94,7 +94,7 @@ import type { TextAdvancedState } from './text-advanced-helpers';
 					<pptx-inspector-fields
 						[sections]="characterSpacingSections"
 						[read]="readText"
-						[target]="textStyle()"
+						[target]="characterStyle()"
 						(patch)="onTextBoxPatch($event)"
 					/>
 					<pptx-inspector-fields
@@ -213,6 +213,8 @@ export class TextAdvancedPanelComponent {
 	protected readonly alignOptions = ALIGN_OPTIONS;
 	protected readonly readText = textStyleTarget;
 	protected readonly readParagraphs = paragraphStyleAtLiveSelection;
+	/** The words that were selected when the user came to the pane, or all of the text. */
+	protected readonly characterStyle = injectLiveCharacterStyle(() => this.element());
 	/** The paragraphs being edited, or all of them. */
 	protected readonly paragraphStyle = injectLiveParagraphStyle(() => this.element());
 	protected readonly textBoxSections = TEXT_BOX_SECTIONS;

@@ -2044,6 +2044,8 @@ export {
 export type { LiveParagraphs } from './live-paragraph-state';
 export { newDrawnTable } from './drawn-table';
 export { areHeldParagraphsLost, heldParagraphs } from './held-paragraphs';
+export { createLiveCharacters, textColorAtHeldSelection } from './live-character-state';
+export type { LiveCharacters } from './live-character-state';
 export { createLiveFont, homeFontAtLiveSelection } from './live-font-state';
 export type { HomeFont, HomeFontSubject } from './live-font-state';
 export type { LiveReading } from './live-reading';

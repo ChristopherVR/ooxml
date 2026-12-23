@@ -10,6 +10,7 @@ import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
 import React from 'react';
 
 import { SHAPE_PRESETS } from '../../constants';
+import { useLiveCharacterStyle } from '../../hooks/useLiveCharacterStyle';
 import { useTranslation } from '../../i18n/use-translation';
 import { cn, normalizeHexColor } from '../../utils';
 import { WebSelect } from '../WebControls';
@@ -74,6 +75,7 @@ export function ShapeTextPanels({
 }: ShapeTextPanelsProps): React.ReactElement {
 	const { t } = useTranslation();
 	const mixed = useMixedControls();
+	const ts = useLiveCharacterStyle(selectedElement);
 	const show = (which: ShapeTextPart) => part === undefined || part === which;
 	const strokePart = part === 'fill' || part === 'outline' || part === 'effects' ? part : undefined;
 	const showFillStroke = part === undefined || strokePart !== undefined;
@@ -150,11 +152,7 @@ export function ShapeTextPanels({
 								min={6}
 								max={200}
 								step='any'
-								value={
-									selectedElement.textStyle?.fontSize !== undefined
-										? textFontSizePxToPt(selectedElement.textStyle.fontSize)
-										: 18
-								}
+								value={ts?.fontSize !== undefined ? textFontSizePxToPt(ts.fontSize) : 18}
 								onChange={(e) =>
 									onUpdateTextStyle({ fontSize: textFontSizePtToPx(Number(e.target.value)) })
 								}
@@ -166,7 +164,7 @@ export function ShapeTextPanels({
 								disabled={!canEdit}
 								aria-label='Text Color'
 								{...mixed.look('textColor')}
-								value={normalizeHexColor(selectedElement.textStyle?.color, '#000000')}
+								value={normalizeHexColor(ts?.color, '#000000')}
 								className='w-full h-7 rounded border border-border bg-transparent cursor-pointer'
 								onApply={(hex) => onUpdateTextStyle({ color: hex, colorRef: undefined })}
 								patch={textColorPatch}
@@ -175,10 +173,8 @@ export function ShapeTextPanels({
 						<div className='col-span-2'>
 							<ThemeColorSwatchGrid
 								disabled={!canEdit}
-								selectedRef={
-									mixed.is('textColor') ? undefined : selectedElement.textStyle?.colorRef
-								}
-								selectedHex={mixed.is('textColor') ? undefined : selectedElement.textStyle?.color}
+								selectedRef={mixed.is('textColor') ? undefined : ts?.colorRef}
+								selectedHex={mixed.is('textColor') ? undefined : ts?.color}
 								onPick={(c) => onUpdateTextStyle({ color: c.hex, colorRef: c.ref })}
 							/>
 						</div>
@@ -191,29 +187,29 @@ export function ShapeTextPanels({
 						<div className='flex gap-1 col-span-2'>
 							<TextFormatToggle
 								label='B'
-								active={Boolean(selectedElement.textStyle?.bold)}
+								active={Boolean(ts?.bold)}
 								disabled={!canEdit}
-								onClick={() => onUpdateTextStyle({ bold: !selectedElement.textStyle?.bold })}
+								onClick={() => onUpdateTextStyle({ bold: !ts?.bold })}
 							/>
 							<TextFormatToggle
 								label='I'
-								active={Boolean(selectedElement.textStyle?.italic)}
+								active={Boolean(ts?.italic)}
 								disabled={!canEdit}
 								italic
 								onClick={() =>
 									onUpdateTextStyle({
-										italic: !selectedElement.textStyle?.italic,
+										italic: !ts?.italic,
 									})
 								}
 							/>
 							<TextFormatToggle
 								label='U'
-								active={Boolean(selectedElement.textStyle?.underline)}
+								active={Boolean(ts?.underline)}
 								disabled={!canEdit}
 								underline
 								onClick={() =>
 									onUpdateTextStyle({
-										underline: !selectedElement.textStyle?.underline,
+										underline: !ts?.underline,
 									})
 								}
 							/>

@@ -11,6 +11,7 @@ export type { ShapeStyleChanges, TextStyleChanges } from 'ooxml-ui/pptx';
 export {
 	fillColorOf,
 	strokeColorOf,
+	textColorAtHeldSelection,
 	textColorOf,
 	fontSizeOf,
 	isBold,

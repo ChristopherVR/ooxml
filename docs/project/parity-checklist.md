@@ -2070,9 +2070,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       from (`remap-text.ts`). When a deletion runs from the start of one paragraph to the start of a
       later one, the later paragraph keeps its own format (`inline-list-deletion.ts`; "inline first
       paragraph deletion" in `e2e/pptx/desktop-manipulation.spec.ts`, all five bindings). A click
-      into the Format pane ends the text edit (its paragraph fields keep the edited paragraphs,
-      `held-paragraphs.ts`). Open: its character fields change the whole box then, not the words
-      that were selected. Dragging a whole paragraph to another place in the same box adds a block
+      into the Format pane ends the text edit; its paragraph fields keep the edited paragraphs and
+      its character fields the selected words (`held-paragraphs.ts`, `live-character-state.ts`).
+      Open: dragging the text colour box of the pane shows no shades on those words until the pick
+      settles. Dragging a whole paragraph to another place in the same box adds a block
       the list editor does not know: from reading the code, paragraph formats then stop being drawn
       until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
 

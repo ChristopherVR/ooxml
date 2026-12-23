@@ -16,7 +16,7 @@
 		CHARACTER_SPACING_SECTIONS,
 		PARAGRAPH_SPACING_SECTIONS,
 		TEXT_BOX_SECTIONS,
-		textColorOf,
+		textColorAtHeldSelection,
 		paragraphStyleAtLiveSelection,
 		textStyleTarget,
 	} from 'ooxml-ui/pptx';
@@ -24,7 +24,7 @@
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
-	import { liveParagraphStyle } from '../../state/live-paragraphs';
+	import { liveCharacterStyle, liveParagraphStyle } from '../../state/live-paragraphs';
 	import { getMixedControls } from '../../state/mixed-controls';
 	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
@@ -49,17 +49,19 @@
 	const showParagraph = $derived(part !== 'font');
 	const t = useTranslator();
 	const mixed = getMixedControls();
+	const liveCharacters = liveCharacterStyle();
 	const liveParagraph = liveParagraphStyle();
 
-	const textColor = $derived(textColorOf(el));
-	const textColorRef = $derived('textStyle' in el ? el.textStyle?.colorRef : undefined);
+	const characters = $derived(liveCharacters(el) ?? {});
+	const textColor = $derived(characters.color ?? '#000000');
+	const textColorRef = $derived(characters.colorRef);
 	const textStyle = $derived('textStyle' in el ? (el.textStyle ?? {}) : {});
 
 	/** Native colour input: always clears `colorRef` (theme-grid pick keeps it). */
 	const textColorInput = liveElementColor(
 		() => editor,
 		() => el,
-		textColorOf,
+		textColorAtHeldSelection,
 		(cur, hex) => formatEditPatch(cur, { textStyle: { color: hex, colorRef: undefined } }),
 	);
 
@@ -101,7 +103,7 @@
 
 <InspectorFields
 	sections={CHARACTER_SPACING_SECTIONS}
-	target={textStyle}
+	target={characters}
 	read={textStyleTarget}
 	disabled={!editor.editable}
 	onpatch={patchText}

@@ -8,6 +8,9 @@
  * value typed for them is dropped, never given to the whole box, and the next field one goes to is
  * about the whole box again.
  *
+ * Characters that were selected in them are held as well, for the character fields. Those are lost
+ * as soon as anything in them changes, and then the character fields alone go back to the box.
+ *
  * @module render/held-paragraphs
  */
 import type { PptxElement } from 'ooxml-core/pptx';
@@ -15,7 +18,8 @@ import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { deepActiveElement } from '../../composed';
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
-import { followTextRange } from './held-text-range';
+import { followCharacters, followTextRange } from './held-text-range';
+import type { TextRange } from './held-text-range';
 import { readListActivationSelection } from './inline-list-activation';
 import { inlineListBodyText } from './inline-list-body';
 import { getActiveInlineListSelection } from './inline-list-controller';
@@ -39,7 +43,24 @@ interface HeldText {
 	gesture: number;
 	/** Whether the text last read does not have them any more. */
 	isLost?: boolean;
+	/** The characters that were selected, with the text they were last found in; none for a caret. */
+	characters?: HeldCharacters;
 }
+
+interface HeldCharacters extends TextRange {
+	text: string;
+	isLost?: boolean;
+}
+
+/** The text left as `text` with `range` selected in it, or the caret there. */
+const heldText = (elementId: string | undefined, text: string, range: TextRange): HeldText => ({
+	elementId,
+	text,
+	start: range.start,
+	end: range.end,
+	gesture,
+	...(range.end > range.start ? { characters: { text, start: range.start, end: range.end } } : {}),
+});
 
 /** Counts the keys and presses. */
 let gesture = 0;
@@ -52,7 +73,7 @@ function readOpenEditor(): HeldText | undefined {
 	const list = getActiveInlineListSelection();
 	if (list) {
 		return list.kind === 'supported' && list.bodyRange
-			? { elementId: list.snapshot.elementId, text: list.snapshot.text, ...list.bodyRange, gesture }
+			? heldText(list.snapshot.elementId, list.snapshot.text, list.bodyRange)
 			: undefined;
 	}
 	const surface = document.querySelector<HTMLElement>(INLINE_EDITOR_SELECTOR);
@@ -61,13 +82,27 @@ function readOpenEditor(): HeldText | undefined {
 	}
 	const text = readEditableText(surface);
 	const range = readListActivationSelection(surface, text);
-	return range && { elementId: undefined, text, start: range.start, end: range.end, gesture };
+	return range && heldText(undefined, text, range);
+}
+
+function hold(next: HeldText | undefined): void {
+	held = next;
+	document.dispatchEvent(new Event(HELD_PARAGRAPHS_EVENT));
 }
 
 function letGo(): void {
 	if (held) {
-		held = undefined;
-		document.dispatchEvent(new Event(HELD_PARAGRAPHS_EVENT));
+		hold(undefined);
+	}
+}
+
+/** Let go of what is lost: the characters alone, or the paragraphs with them. */
+function letGoLost(): void {
+	if (held?.isLost) {
+		letGo();
+	} else if (held) {
+		const { characters: _lost, ...paragraphs } = held;
+		hold(paragraphs);
 	}
 }
 
@@ -96,8 +131,9 @@ function returnToSlides(target: Element): void {
 	);
 }
 
-/** Lost paragraphs are let go by the next thing the user turns to, not while the text closes. */
-const isLostBefore = (): boolean => held?.isLost === true && held.gesture !== gesture;
+/** Lost text is let go by the next thing the user turns to, not while the text closes. */
+const isLostBefore = (): boolean =>
+	(held?.isLost === true || held?.characters?.isLost === true) && held.gesture !== gesture;
 
 /** A button can act without taking the focus from a field, whose value is still for the lost ones. */
 function onClick(event: Event): void {
@@ -110,7 +146,7 @@ function onClick(event: Event): void {
 	if (focused instanceof HTMLElement) {
 		focused.blur();
 	}
-	letGo();
+	letGoLost();
 }
 
 function onPointerDown(event: Event): void {
@@ -145,9 +181,11 @@ let lastFocus: WeakRef<Element> | undefined;
 function onFocus(event: Event): void {
 	const isOther = event.target !== lastFocus?.deref();
 	lastFocus = event.target instanceof Element ? new WeakRef(event.target) : undefined;
-	if (
+	if (isOther && isLostBefore()) {
 		// The field left before this one has written its value. The window can also come back to it.
-		(isOther && isLostBefore()) ||
+		letGoLost();
+	}
+	if (
 		isIn(event.target, INLINE_EDITOR_SELECTOR) ||
 		(byKeyboard && isIn(event.target, SLIDES) && !isIn(event.target, PANE))
 	) {
@@ -187,6 +225,11 @@ export function heldParagraphs(element: PptxElement): ParagraphRange | undefined
 	const range = followTextRange(held.text, text, held);
 	// The place that was certain last is kept: the text it was in can come back.
 	held = range ? { ...held, ...range, text, isLost: false } : { ...held, isLost: true };
+	const { characters } = held;
+	if (characters) {
+		const now = followCharacters(characters.text, text, characters);
+		held.characters = now ? { ...now, text } : { ...characters, isLost: true };
+	}
 	return range && paragraphsInTextRange(textSegments, range.start, range.end);
 }
 
@@ -194,3 +237,21 @@ export function heldParagraphs(element: PptxElement): ParagraphRange | undefined
 export function areHeldParagraphsLost(element: PptxElement): boolean {
 	return !heldParagraphs(element) && held?.elementId === element.id && held.isLost === true;
 }
+
+/** The characters of `element` that were selected, as a range of its text; undefined for none. */
+export function heldCharacters(element: PptxElement): TextRange | undefined {
+	const { characters } = (heldParagraphs(element) && held) || {};
+	return characters && !characters.isLost
+		? { start: characters.start, end: characters.end }
+		: undefined;
+}
+
+/** Whether characters of `element` are held that its text does not have any more. */
+export function areHeldCharactersLost(element: PptxElement): boolean {
+	heldParagraphs(element);
+	return held?.elementId === element.id && held.characters?.isLost === true;
+}
+
+/** Whether a character field is about selected characters of the element, found again or not. */
+export const hasHeldCharacters = (elementId: string): boolean =>
+	held?.elementId === elementId && held.characters !== undefined;
