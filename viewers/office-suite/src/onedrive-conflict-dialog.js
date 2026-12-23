@@ -1,9 +1,15 @@
 /** The dialog for edits that OneDrive's newer version overlaps, loaded when a save meets one. */
 import { conflictArchive, conflictDetailsHtml } from './onedrive-conflict.js';
+import { overlapTranslator } from './onedrive-overlap-strings.js';
+import { createOverlapChooser } from './onedrive-overlaps.js';
+import { displayLanguage } from './settings.js';
 import { choose, download, escape, task } from './ui.js';
 
-/** What the user chose: 'copy', 'latest' or 'cancel'. `html` puts the provider's name in a text. */
-export function resolveConflict({ doc, conflict }, { html, canCopy }) {
+/**
+ * What the user chose: 'copy', 'latest', 'cancel', or `{ choices }` with a version for each overlap.
+ * `choices` are those of an earlier attempt. `html` puts the provider's name in a text.
+ */
+export function resolveConflict({ doc, conflict, choices }, { html, canCopy, provider }) {
 	return new Promise((resolve) => {
 		const content = document.createElement('div');
 		content.id = 'onedrive-conflict';
@@ -21,7 +27,52 @@ export function resolveConflict({ doc, conflict }, { html, canCopy }) {
 				'The cloud file changed format. Save your edits as a separate cloud copy before reopening that link.';
 			content.append(note);
 		}
+		const overlaps = conflict.overlaps ?? [];
+		const { lang } = displayLanguage();
+		const t = overlapTranslator(lang, provider);
+		const say = (text) => {
+			const note = document.createElement('p');
+			note.setAttribute('role', 'alert');
+			note.lang = lang;
+			note.textContent = text;
+			return note;
+		};
+		let showOverlaps;
+		if (overlaps.length) {
+			const actions = content.querySelector('.cloud-recovery-actions');
+			const open = document.createElement('button');
+			open.className = 'primary';
+			open.dataset.cloudRecovery = 'overlaps';
+			open.lang = lang;
+			open.textContent = t('open');
+			actions.querySelector('.primary').classList.remove('primary');
+			actions.prepend(open);
+			const parts = [...content.children];
+			const show = (isList) => {
+				for (const part of parts) part.hidden = isList;
+				chooser.hidden = !isList;
+			};
+			const chooser = createOverlapChooser({
+				overlaps,
+				choices,
+				locale: lang,
+				provider,
+				apply: (picked) => finish({ choices: picked }),
+				back: () => {
+					show(false);
+					open.focus();
+				},
+			});
+			content.append(chooser);
+			showOverlaps = () => {
+				show(true);
+				chooser.querySelector('h3').focus();
+			};
+			show(false);
+			if (choices) chooser.prepend(say(t('again')));
+		} else if (choices) content.prepend(say(t('failed')));
 		const dialog = choose('Resolve overlapping edits', content);
+		if (choices) showOverlaps?.();
 		let done = false;
 		const finish = (action) => {
 			if (done) return;
@@ -56,6 +107,7 @@ export function resolveConflict({ doc, conflict }, { html, canCopy }) {
 					name: conflict.remote.file.name.replace(/(\.[^.]+)$/u, ' (OneDrive version)$1'),
 					bytes: conflict.remote.bytes,
 				});
+			else if (action === 'overlaps') showOverlaps();
 			else if (action) finish(action);
 		});
 	});

@@ -257,7 +257,8 @@ Embedded package consumers opt into the same behavior through the session's `mer
 import { mergeDocxSnapshots } from 'ooxml-core/docx';
 
 const session = createOneDriveSession(drive, opened, {
-	merge: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
+	merge: ({ base, local, remote, choices }) =>
+		mergeDocxSnapshots(base.bytes, local, remote.bytes, { choices }),
 	maxMergeAttempts: 3,
 });
 ```
@@ -270,11 +271,11 @@ import type { OneDriveMerger } from 'ooxml-core/embedding/onedrive';
 import { mergeDocxSnapshots } from 'ooxml-core/docx';
 import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
-// A provider merger receives { base, local, remote, kind, signal }; wrap the format function.
-const wordMerge: OneDriveMerger = ({ base, local, remote }) =>
-	mergeDocxSnapshots(base.bytes, local, remote.bytes);
-const slidesMerge: OneDriveMerger = ({ base, local, remote }) =>
-	mergePptxSnapshots(base.bytes, local, remote.bytes);
+// A provider merger receives { base, local, remote, kind, choices, signal }; wrap the format function.
+const wordMerge: OneDriveMerger = ({ base, local, remote, choices }) =>
+	mergeDocxSnapshots(base.bytes, local, remote.bytes, { choices });
+const slidesMerge: OneDriveMerger = ({ base, local, remote, choices }) =>
+	mergePptxSnapshots(base.bytes, local, remote.bytes, { choices });
 
 createOneDriveFileProvider({
 	getAccessToken,
@@ -297,10 +298,11 @@ same way.
 | PowerPoint | `mergePptxSnapshots`     | `ooxml-core/pptx`         |
 | Visio      | `mergeDrawingSnapshots`  | `ooxml-core/visio/collab` |
 
-Each format function takes `(baseBytes, localBytes, remoteBytes)` and returns either
-`{ status: 'merged', bytes }` or `{ status: 'unresolved', issues }`. A `mergers` or `merge` entry
-(an `OneDriveMerger`, also the session's `merge`) receives `{ base, local, remote, kind, signal }`
-instead, so wrap the format function as shown above. The storage client keeps
+Each format function takes `(baseBytes, localBytes, remoteBytes, { choices })` and returns either
+`{ status: 'merged', bytes }` or `{ status: 'unresolved', issues, overlaps }`; `choices` and
+`overlaps` are optional, see [below](#choose-a-version-for-each-overlap). A `mergers` or `merge` entry
+(an `OneDriveMerger`, also the session's `merge`) receives
+`{ base, local, remote, kind, choices, signal }` instead, so wrap the format function as shown above. The storage client keeps
 Office engines out of its own bundle; hosts load the current format's merger as needed.
 See [the suite's format router](../../viewers/office-suite/src/onedrive-merge.js).
 
@@ -371,6 +373,42 @@ try {
 The suite also offers **Download latest OneDrive version**, with a distinct filename, so the
 user can inspect both files before choosing a recovery action. Downloading either version keeps
 the recovery dialog open. Read-only cloud files show that state and disable the suite Save button.
+
+### Choose a version for each overlap
+
+When every overlap is one that the merger can name, the unresolved result lists them as `overlaps`,
+and `error.conflict.overlaps` hands them to the host. Each has a stable `id`, its `part`, a `place`
+to translate and `where` in English ("Paragraph 12", "Sheet1!B4", "Slide 3, Title 1"), and bounded
+plain-text previews in `base`, `mine` and `theirs` (`null` where a version has nothing there). Save
+again with a version for each one:
+
+```ts
+const choices = Object.fromEntries(
+	error.conflict.overlaps.map((overlap) => [overlap.id, askUser(overlap)]), // 'mine' or 'theirs'
+);
+await session.save(local, { choices });
+```
+
+The Office app offers this as **Choose for each change**. Apply stays off until every overlap has
+a version. The merge then runs again with the choices, under the same checks as an automatic one,
+and is written against the latest revision. An `id` depends on what all three versions have at that
+place. If OneDrive changes once more, the merge starts again from the opened file, choices for
+overlaps that stayed the same still count, and the save asks about the others.
+
+A chosen version is taken as a whole there: choosing yours for a paragraph drops the other version's
+edits to that same paragraph. Everything else of both versions is kept.
+
+| Product    | Can be chosen one by one                                                                                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Word       | Paragraphs (also in tables, headers, footers, notes and comments), styles, section, table, row and cell formatting; a table, footnote, endnote or comment that one version removed                 |
+| Excel      | Cells (value, formula and format together), notes, the size and format of rows and columns. Not array formulas, cells hidden in a merged range, or the first and last row of a table               |
+| PowerPoint | Paragraphs and text bodies, a shape's position and size, fill, line and other formatting, table cell formatting; a shape, picture, connector, group, chart or table frame that one version removed |
+| Visio      | The text of a shape, when both versions use the same character and paragraph formatting rows                                                                                                       |
+
+A result has `overlaps` only if a choice for all of them leads to a valid file. One change that
+cannot be named (an item that may have moved, equal items that match in more than one way,
+conflicting pictures or other opaque parts, relationships, ribbons and macros, threaded comments in
+Excel, sheet names, defined names) leaves only the whole-file choices above.
 
 Do not clear dirty state on a failed save, remove `If-Match`, or retry an unmerged local snapshot
 against a newer revision. Unsupported or overlapping edits require explicit recovery; the format
@@ -532,7 +570,7 @@ shows as managed by your organization.
 
 The suite's native Save As downloads a separate copy; explicit cloud-copy recovery is available
 from the conflict dialog. That dialog preserves both versions and offers the recovery choices
-described above. Connected-file Share can copy an existing item URL without granting access or
+described above, including a version for each overlap where the merger can name them. Connected-file Share can copy an existing item URL without granting access or
 request an explicit organization/anonymous view/edit link; for a read-only file only the
 existing link is offered. A named-recipient (`users`) sharing
 flow is not implemented in the suite. The suite's local profile does not replace Microsoft sign-in.
@@ -571,7 +609,7 @@ bun run test:suite:onedrive
 Its network fixtures are test-only. Root `bun run verify` selects checks from the changed paths;
 add `--browser` when verifying editor wiring. The meaningful cases: file identities and MIME
 admission for all four formats; token boundaries on Graph and preauthenticated transfers; serialized
-saves; revision-only conflicts; true concurrent changes; cloud-copy recovery leaving the original
+saves; revision-only conflicts; true concurrent changes; a version chosen for each overlap; cloud-copy recovery leaving the original
 unchanged; pending-cloud persistence; read-only restrictions; auth errors; cancellation; and sharing
 roles and scopes. Failures keep local bytes and never report a successful cloud save.
 

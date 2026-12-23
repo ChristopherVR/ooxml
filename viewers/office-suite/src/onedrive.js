@@ -107,6 +107,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 				return dialog.resolveConflict(request, {
 					html,
 					canCopy: Boolean(options.client?.saveCopy),
+					provider: options.label,
 				});
 			}),
 	});

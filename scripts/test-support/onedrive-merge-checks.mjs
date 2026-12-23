@@ -159,3 +159,76 @@ export async function checkOverlappingText({ page, cloud, openCloud, edit }) {
 		console.log(`${kind}: edits to the same text asked first and kept both versions`);
 	}
 }
+
+/** Two overlaps in Excel and one in Word: a version for each is saved into the same file. */
+export async function checkChoicePerOverlap({ page, cloud, openCloud, edit }) {
+	for (const kind of ['docx', 'xlsx']) {
+		await openCloud(kind);
+		if (kind === 'docx') {
+			// Added text would be combined with the other version's: replace the paragraph.
+			await page
+				.locator('.document-host:not([hidden]) docx-editor [contenteditable=true]')
+				.first()
+				.click();
+			await page.keyboard.press('ControlOrMeta+A');
+			await page.keyboard.type(MINE);
+		} else await edit(kind, MINE);
+		const remote = cloud.files.get(kind);
+		if (kind === 'docx') {
+			const paragraph = (await inspectDocx(remote.bytes)).blocks.findLast(
+				(block) => block.type === 'paragraph',
+			);
+			remote.bytes = Buffer.from(
+				(await setDocxRunText(remote.bytes, paragraph.id, paragraph.runs.length - 1, THEIRS)).bytes,
+			);
+		} else {
+			remote.bytes = Buffer.from(
+				(
+					await setXlsxCells(remote.bytes, 0, [
+						{ address: 'A1', input: THEIRS },
+						{ address: 'C3', input: 'Only theirs' },
+					])
+				).bytes,
+			);
+		}
+		remote.revision++;
+		const writes = cloud.writes.length;
+		await fileCommand(page, 'save');
+		await page.locator('[data-cloud-recovery=overlaps]').click();
+		const list = page.locator('#onedrive-overlaps');
+		await expect(list.getByRole('heading')).toBeFocused();
+		const group = list.getByRole('group');
+		await expect(group).toHaveCount(1);
+		await expect(group).toHaveAccessibleName(kind === 'docx' ? /^Paragraph \d+$/u : 'Sheet1!A1');
+		const apply = list.locator('[data-overlap-apply]');
+		await expect(apply).toBeDisabled();
+		await expect(list.getByRole('status')).toHaveText('0 of 1 chosen');
+		const pick = kind === 'docx' ? 'Mine' : 'Theirs';
+		// By keyboard: Space chooses the focused option, an arrow key the other one.
+		await group.getByRole('radio', { name: /^Mine/u }).focus();
+		await page.keyboard.press('Space');
+		if (pick === 'Theirs') await page.keyboard.press('ArrowDown');
+		await expect(group.getByRole('radio', { name: new RegExp(`^${pick}`, 'u') })).toBeChecked();
+		await expect(list.getByRole('status')).toHaveText('1 of 1 chosen');
+		assert.equal(cloud.writes.length, writes, `${kind}: nothing is written before Apply`);
+		if (process.env.OVERLAPS_SHOT)
+			await page
+				.locator('#dialog')
+				.screenshot({ path: `${process.env.OVERLAPS_SHOT}-${kind}.png` });
+		await apply.press('Enter');
+		await expect.poll(() => cloud.writes.length).toBe(writes + 1);
+		await expect(page.locator('#save-state')).toHaveText('Saved to OneDrive');
+		assert.equal(cloud.writes.at(-1), kind);
+		if (kind === 'docx') {
+			const text = JSON.stringify(await inspectDocx(remote.bytes));
+			assert.match(text, new RegExp(MINE, 'u'));
+			assert.doesNotMatch(text, new RegExp(THEIRS, 'u'));
+		} else {
+			const value = async (address) =>
+				(await readXlsxRange(remote.bytes, 0, address)).cells[0].value;
+			assert.equal(await value('A1'), THEIRS);
+			assert.equal(await value('C3'), 'Only theirs');
+		}
+		console.log(`${kind}: the version chosen for each overlap was saved into the same file`);
+	}
+}

@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { fileCommand } from './suite-check-init.mjs';
 import { interceptOneDrive } from '../test-support/onedrive-http.mjs';
 import {
+	checkChoicePerOverlap,
 	checkConcurrentMerges,
 	checkOverlappingText,
 } from '../test-support/onedrive-merge-checks.mjs';
@@ -265,6 +266,7 @@ try {
 		'Latest-version recovery keeps a local backup; failed saves survive reload and retry',
 	);
 	await checkOverlappingText({ page, cloud, openCloud, edit });
+	await checkChoicePerOverlap({ page, cloud, openCloud, edit });
 	await page.evaluate(() => {
 		globalThis.__oneDriveReadOnly = true;
 	});

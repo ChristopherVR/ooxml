@@ -51,6 +51,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/embedding/onedrive/merge-session.test.ts`, each format's `merge-snapshots.test.ts`
       and `scripts/test-support/onedrive-merge-checks.mjs`.
 
+- [x] **P1** Overlapping edits in a OneDrive save could only be settled for the whole file: the Office
+      app's recovery dialog now offers a version for each overlap (Word paragraphs, styles and
+      formatting; Excel cells, notes, rows and columns; PowerPoint text, shapes and formatting; Visio
+      shape text) and saves the result through the same merge checks and revision rule. Overlaps that
+      cannot be named keep the whole-file choices and stay in the checklist. Evidence:
+      `src/core/{docx,pptx/__tests__,xlsx/collab}/merge-overlaps.test.ts`,
+      `docx/merge-overlaps-random.test.ts`, `visio/collab/merge-snapshots.test.ts`,
+      `embedding/storage-session.test.ts`, `viewers/office-suite/src/onedrive-overlaps.test.js` and
+      `scripts/test-support/onedrive-merge-checks.mjs`. Not compared with Office.
+
 - [x] **P1** Fonts that are neither installed nor embedded were downloaded only in PowerPoint:
       Word, Excel and Visio now share its webfont fallback (`ooxml-core/text` `webfonts/`,
       `src/ui/src/fonts/webfonts.ts`), with metric-compatible stacks wherever they measure and paint

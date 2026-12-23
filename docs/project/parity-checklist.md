@@ -57,11 +57,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Overlaps in OneDrive saves that cannot be decided safely (both versions changed the same
       text or property, one removed what the other changed, both added at one place, or equal
       items match in more than one way) go to the recovery dialog, which keeps both versions: save
-      a copy, keep mine as a file and open the latest, download either or all. A Word or
+      a copy, keep mine as a file and open the latest, download either or all, or choose a version
+      for each overlap where all of them can be named
+      ([which ones](../suite/onedrive-integration.md#choose-a-version-for-each-overlap)). Still
+      whole-file only: every Visio overlap other than a shape's text; Excel tables, array formulas,
+      threaded comments, sheet and defined names, filters and conditional formats; changes inside a
+      SmartArt, chart or other opaque part; and any file that mixes one of these with the rest. The
+      File > Open connection of the standalone editors does not offer the choice yet, and how Office
+      words and orders its own conflict choices is unmeasured. A Word or
       PowerPoint version that edits, adds, removes and moves unidentified paragraphs or runs at
       once now combines with changes elsewhere (`src/core/xml/merge-sequence.ts`,
-      `xml/merge-three-way.test.ts`). Choosing per overlap inside one document
-      is open. The built-in mergers keep custom ribbons, local ribbon
+      `xml/merge-three-way.test.ts`). An automatic merge does not look for references that lead
+      nowhere, such as a copied picture whose relationship the other version removed; a merge with
+      choices does. The built-in mergers keep custom ribbons, local ribbon
       images and VBA changes together. Conflicting changes to these parts still require
       version selection. Cross-application reopen and conflict recovery checks are pending.
       See [concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save).

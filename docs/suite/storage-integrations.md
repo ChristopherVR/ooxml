@@ -72,7 +72,8 @@ const provider: VersionedStorageProvider<File> = {
 };
 
 const merge = createStorageMerger<File>({
-	docx: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
+	docx: ({ base, local, remote, choices }) =>
+		mergeDocxSnapshots(base.bytes, local, remote.bytes, { choices }),
 });
 // Metadata comes from the host's authenticated picker or API, including current permissions.
 const opened: StoredDocument<File> = await provider.read(selectedFile);
@@ -130,7 +131,9 @@ its default is `structuredClone`, and a custom implementation must isolate mutab
 The session serializes writes and retains acknowledged bytes. It also rebases queued
 local snapshots created before a preceding remote merge. A failed merge never retries
 the unmerged bytes against a fresh revision. `StorageConflictError` exposes the three
-versions and diagnostics. A host may offer a comparison, copy, download or manual resolution.
+versions, diagnostics and, when each overlap can be settled on its own, `conflict.overlaps`:
+`session.save(bytes, { choices })` merges again with a version for each
+(see [OneDrive integration](onedrive-integration.md#choose-a-version-for-each-overlap)). A host may offer a comparison, copy, download or manual resolution.
 
 After every save, adopt `session.getSnapshot().baseBytes`: they may include remote
 changes absent from the submitted snapshot. Lock editing through export/save/adoption,
@@ -157,10 +160,13 @@ fetch, timeout and size options plus these host extensions:
 | `maxMergeAttempts` | Bound remote rebases                                                                               |
 | `createSession`    | Supply a compatible custom session implementation                                                  |
 | `sessionOptions`   | Additional session options; top-level merge policy takes precedence                                |
-| `resolveConflict`  | Async host dialog returning `copy`, `latest` or `cancel`                                           |
+| `resolveConflict`  | Async host dialog returning `copy`, `latest`, `cancel` or `{ choices }`                            |
 | `shareChoices`     | Explicit `{ label, options }` entries passed to `client.share`; an empty array disables submission |
 
-The conflict callback receives `{ doc, conflict }`; display it in the host's UI.
+The conflict callback receives `{ doc, conflict, choices }`; display it in the host's UI.
+`conflict.overlaps`, when present, lists what needs a decision: return `{ choices }` with `mine` or
+`theirs` for each overlap `id` to save a combined file. The callback runs again, with those
+`choices`, if the stored file changed meanwhile or the choices could not be combined.
 Returning `latest` preserves a local copy before reloading; `copy` requires provider
 copy support. Returning `cancel` retains pending edits. Sharing choices are explicit
 permission grants, so use understandable labels and enforce them on the backend.

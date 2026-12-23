@@ -421,7 +421,8 @@ What the example does:
 - **Reloading on purpose only.** Change `content` only on first load, after a merge or on "open
   latest". Setting it after every save would reload the editor and lose undo history.
 
-The integrated Office app offers the same choices, plus downloads of both versions:
+The integrated Office app offers the same choices, plus downloads of both versions and, where the
+overlaps can be named, [a version for each of them](onedrive-integration.md#choose-a-version-for-each-overlap):
 
 ![The conflict dialog with save-a-copy, open-latest and download choices](images/onedrive/suite-conflict.png)
 
@@ -484,7 +485,8 @@ It shows the same file browser as the products:
 
 - **Conflicts.** When an upload meets a newer OneDrive version, Save first combines both sets of
   edits. When they cannot be combined, the conflict dialog keeps both versions and offers the
-  recovery choices. Its **Details** section lists why combining stopped and which parts of the file
+  recovery choices. **Choose for each change** lists the overlapping paragraphs, cells or objects,
+  so you can take your version of one and the other version of the next. Its **Details** section lists why combining stopped and which parts of the file
   changed in OneDrive and on this device since you opened it (useful to tell another editor or
   AutoSave apart from your own change).
 

@@ -2,10 +2,10 @@ import { createStorageMerger } from 'ooxml-core/embedding';
 
 const lazy =
 	(load) =>
-	async ({ base, local, remote, signal }) => {
+	async ({ base, local, remote, choices, signal }) => {
 		const merge = await load();
 		signal?.throwIfAborted();
-		return merge(base.bytes, local, remote.bytes);
+		return merge(base.bytes, local, remote.bytes, { choices });
 	};
 
 /** Hosts may replace individual handlers, disable them with undefined, or replace the router. */
