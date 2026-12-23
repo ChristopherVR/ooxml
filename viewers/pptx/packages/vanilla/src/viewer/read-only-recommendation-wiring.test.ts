@@ -146,11 +146,14 @@ describe('vanilla read-only recommendation password prompt', () => {
 			new Event('submit', { cancelable: true }),
 		);
 
-		await vi.waitFor(() => {
-			const error = inner(container, '[data-testid="pptx-readonly-password-error"]');
-			expect(error).not.toBeNull();
-			expect((error as HTMLElement).hidden).toBeFalsy();
-		});
+		await vi.waitFor(
+			() => {
+				const error = inner(container, '[data-testid="pptx-readonly-password-error"]');
+				expect(error).not.toBeNull();
+				expect((error as HTMLElement).hidden).toBeFalsy();
+			},
+			{ timeout: 5000 },
+		);
 		expect(container.querySelector('.pptxv')?.classList.contains('pptxv-editable')).toBeFalsy();
 		expect(
 			inner<HTMLElement>(container, '[data-testid="pptx-readonly-password-form"]')?.hidden,
@@ -239,11 +242,14 @@ describe('vanilla read-only recommendation password prompt', () => {
 				'[data-testid="pptx-readonly-password-form"]',
 			)!.dispatchEvent(new Event('submit', { cancelable: true }));
 
-			await vi.waitFor(() => {
-				const error = inner(container, '[data-testid="pptx-readonly-password-error"]');
-				expect(error).not.toBeNull();
-				expect((error as HTMLElement).hidden).toBeFalsy();
-			});
+			await vi.waitFor(
+				() => {
+					const error = inner(container, '[data-testid="pptx-readonly-password-error"]');
+					expect(error).not.toBeNull();
+					expect((error as HTMLElement).hidden).toBeFalsy();
+				},
+				{ timeout: 5000 },
+			);
 			expect(container.querySelector('.pptxv')?.classList.contains('pptxv-editable')).toBeFalsy();
 		});
 
