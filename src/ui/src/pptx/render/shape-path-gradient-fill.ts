@@ -7,6 +7,7 @@
  * @module shape-path-gradient-fill
  */
 import { buildOutlinePathGradientSvg, closedSubpaths } from 'ooxml-core/diagram';
+import { cssDrawingUrl } from 'ooxml-core/opc';
 import { evaluatePresetShape, getShapeType } from 'ooxml-core/pptx';
 
 import type { RectPathGradientStop } from './path-gradient-rect';
@@ -21,10 +22,6 @@ export interface ShapePathGradientGeometry {
 
 const CACHE_LIMIT = 64;
 const cache = new Map<string, string | null>();
-
-function toCssUrl(svg: string): string {
-	return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()]/gu, (c) => (c === '(' ? '%28' : '%29'))}")`;
-}
 
 /** The outline path of the shape body: the first sub-path that paints the plain fill. */
 function bodyPath(geometry: ShapePathGradientGeometry): string | undefined {
@@ -56,7 +53,7 @@ export function buildOutlineShapePathGradient(
 	const svg = d
 		? buildOutlinePathGradientSvg(stops, d, geometry.width, geometry.height, focus.x, focus.y)
 		: undefined;
-	const result = svg ? toCssUrl(svg) : null;
+	const result = svg ? cssDrawingUrl(svg) : null;
 	if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
 	cache.set(key, result);
 	return result ?? undefined;

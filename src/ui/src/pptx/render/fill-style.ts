@@ -36,6 +36,7 @@ import {
 } from './gradient-svg-image';
 import { shapePathGradientField } from 'ooxml-core/diagram';
 import { getPatternTile } from 'ooxml-core/drawingml';
+import { cssDrawingUrl } from 'ooxml-core/opc';
 import { buildRectPathGradientImage } from './path-gradient-rect';
 import { buildOutlineShapePathGradient } from './shape-path-gradient-fill';
 import { silhouetteFillsLayer } from './silhouette-effects';
@@ -675,12 +676,11 @@ export function buildPatternFill(
 		return undefined;
 	}
 
-	const encoded = encodeURIComponent(svgPattern);
 	// `elementId` is reserved for namespacing future filter-based presets; the
 	// current presets are fully self-contained data-URIs so no defs are emitted.
 	void elementId;
 	return {
-		backgroundImage: `url("data:image/svg+xml,${encoded}")`,
+		backgroundImage: cssDrawingUrl(svgPattern),
 		backgroundColor: bg,
 	};
 }
@@ -711,9 +711,8 @@ export function buildPatternFillCss(
 		return undefined;
 	}
 
-	const encoded = encodeURIComponent(svgPattern);
 	return {
-		backgroundImage: `url("data:image/svg+xml,${encoded}")`,
+		backgroundImage: cssDrawingUrl(svgPattern),
 		backgroundColor: bg,
 	};
 }

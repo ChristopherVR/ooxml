@@ -8,7 +8,7 @@
  * fill to the glyph outlines.
  */
 import { cssPaint } from 'ooxml-core/color';
-import { cssPictureUrl } from 'ooxml-core/opc';
+import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import type { TextStyle } from 'ooxml-core/pptx';
 
 import { getPatternSvg, normalizeHexColor } from './fill-style';
@@ -40,9 +40,8 @@ export function buildTextFillCss(style: TextStyle): TextCssProperties | undefine
 		const bg = normalizeHexColor(style.textFillPatternBackground, '#ffffff');
 		const svgPattern = getPatternSvg(style.textFillPattern, fg, bg);
 		if (svgPattern) {
-			const encoded = encodeURIComponent(svgPattern);
 			return {
-				background: `url("data:image/svg+xml,${encoded}")`,
+				background: cssDrawingUrl(svgPattern),
 				backgroundClip: 'text',
 				WebkitBackgroundClip: 'text',
 				WebkitTextFillColor: 'transparent',

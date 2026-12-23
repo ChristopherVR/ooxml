@@ -2,7 +2,7 @@
 // Layout pages, over the page colour. The pages read it from custom properties on their container.
 import type { DocumentModel } from 'ooxml-core/docx';
 import { pageGradientSvg, pagePatternSvg } from 'ooxml-core/docx/ui';
-import { cssPictureUrl } from 'ooxml-core/opc';
+import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import type { PictureUrl } from './print-picture';
 
 const PROPERTIES = ['--dve-page-image', '--dve-page-image-size', '--dve-page-image-repeat'];
@@ -17,11 +17,10 @@ export function applyPrintPageFill(
 	let image: string | undefined;
 	if (fill?.kind === 'gradient') {
 		// A unit box stretched over each page, as Word stretches the gradient over the page.
-		const svg = pageGradientSvg(fill.gradient, 100, 100);
-		image = cssPictureUrl(`data:image/svg+xml,${encodeURIComponent(svg)}`);
+		image = cssDrawingUrl(pageGradientSvg(fill.gradient, 100, 100));
 	} else if (fill?.kind === 'pattern') {
 		// One tile at a CSS pixel per bitmap pixel, repeated over each page as Word repeats it.
-		image = cssPictureUrl(`data:image/svg+xml,${encodeURIComponent(pagePatternSvg(fill))}`);
+		image = cssDrawingUrl(pagePatternSvg(fill));
 	} else if (fill?.kind === 'picture') {
 		const url = pictureUrl?.(fill.partName, fill.contentType);
 		image = cssPictureUrl(url);

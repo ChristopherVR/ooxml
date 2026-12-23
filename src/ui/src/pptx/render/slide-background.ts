@@ -10,7 +10,7 @@
  * Precedence (highest first): image fill -> gradient -> pattern -> solid colour.
  */
 import { colorWithOpacity, cssPaint } from 'ooxml-core/color';
-import { cssPictureUrl } from 'ooxml-core/opc';
+import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxImageProperties, PptxSlide } from 'ooxml-core/pptx';
 
 import { resolveShadeToTitleBackgroundImage } from './background-shade-to-title';
@@ -163,7 +163,7 @@ export function getSlideBackgroundStyle(
 			pattern.bgColor ?? DEFAULT_SLIDE_BACKGROUND,
 		);
 		if (svg) {
-			style['background-image'] = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+			style['background-image'] = cssDrawingUrl(svg);
 			style['background-repeat'] = 'repeat';
 		}
 	}

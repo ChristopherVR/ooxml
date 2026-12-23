@@ -1371,8 +1371,6 @@ const noUncheckedPartWrite = {
 
 /** Text that ends with a `url(` or the opening quote of its address. */
 const OPENS_CSS_URL = /\burl\(\s*["']?$/iu;
-/** The start of a drawing of our own, which an encoded text may follow: `'` stays in such a text. */
-const DRAWING = /^"data:image\/svg\+xml(?:;[\w=-]+)*,/iu;
 const QUOTE_NAME = /^(?:q|quote|\w+Quote)$/u;
 
 /** A string built from parts, as its static texts and the nodes between them. */
@@ -1402,19 +1400,6 @@ function openAddress(text) {
 	return address.includes(quote ?? ')', quote ? 1 : 0) ? undefined : address;
 }
 
-/** Whether `node` is `encodeURIComponent(...)`, with what a `replace` still changes in it. */
-function isEncoded(node, code) {
-	let at = unwrap(node);
-	while (at?.type === 'CallExpression' && /^replace(?:All)?$/u.test(methodName(at) ?? '')) {
-		at = unwrap(at.callee.object);
-	}
-	if (at?.type === 'Identifier') {
-		const name = at.name.replaceAll('$', '\\$');
-		return new RegExp(`\\bconst ${name}\\s*=\\s*encodeURIComponent\\(`, 'u').test(code);
-	}
-	return at?.type === 'CallExpression' && at.callee.name === 'encodeURIComponent';
-}
-
 const SEARCHES = /^(?:startsWith|endsWith|includes|indexOf|lastIndexOf|split)$/u;
 
 /** Whether the text `node` is only looked for in another one, or measured. */
@@ -1432,12 +1417,11 @@ const noRawCssUrl = {
 		type: 'problem',
 		docs: { description: 'A CSS url() is built by the function that checks its address.' },
 		messages: {
-			raw: 'An address written into url() as it is can end the url() and go on with CSS of its own. Build it with cssPictureUrl (a picture of the document) or quotedCssUrl (an address already checked), both from ooxml-core/opc.',
+			raw: 'An address written into url() as it is can end the url() and go on with CSS of its own. Build it with cssPictureUrl (a picture of the document), quotedCssUrl (an address already checked) or cssDrawingUrl (a drawing of our own), all from ooxml-core/opc.',
 		},
 		schema: [],
 	},
 	create(context) {
-		const { sourceCode } = context;
 		/** Whether `node` is a part of a longer string that is looked at as a whole. */
 		const isPart = (node) => {
 			let { parent } = node;
@@ -1473,11 +1457,7 @@ const noRawCssUrl = {
 					text = `${text.slice(0, -1)}"`;
 					return;
 				}
-				const isDrawing =
-					DRAWING.test(address) &&
-					!address.includes('\u0001') &&
-					isEncoded(part, sourceCode.getText());
-				if (!isDrawing) context.report({ node: part, messageId: 'raw' });
+				context.report({ node: part, messageId: 'raw' });
 			});
 			// The address is put behind it elsewhere, out of sight.
 			if (OPENS_CSS_URL.test(text) && !isSearched(node)) {

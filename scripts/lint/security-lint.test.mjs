@@ -151,7 +151,7 @@ describe('security lint rules', () => {
 		[
 			'no-raw-css-url',
 			'export const f = (x: string) => `url("${x}")`;',
-			'export const f = (x: string, q: string) => `url(${q}#${x}${q}) url("data:image/svg+xml,${encodeURIComponent(x)}")`;',
+			'export const f = (x: string, q: string) => `url(${q}#${x}${q}) ${quotedCssUrl(x)}`;',
 		],
 		[
 			'no-raw-css-url',
@@ -171,8 +171,8 @@ describe('security lint rules', () => {
 		'an address before a fragment': 'export const f = (x: string) => `url(${x}#a)`;',
 		'a drawing that is not encoded':
 			'export const f = (x: string) => `url("data:image/svg+xml,${x}")`;',
-		'an encoded text between the wrong quotes':
-			"export const f = (x: string) => `url('data:image/svg+xml,${encodeURIComponent(x)}')`;",
+		'a drawing whose brackets stay':
+			'export const f = (x: string) => `url("data:image/svg+xml,${encodeURIComponent(x)}")`;',
 		'a second url()': 'export const f = (x: string) => `url(#a) url("${x}")`;',
 		'a cast': "export const f = (x: unknown) => ('url(' as string) + (x as string) + ')';",
 		'an opening text of its own': "export const OPEN = 'url(\"';",
@@ -187,12 +187,12 @@ describe('security lint rules', () => {
 		});
 	}
 
-	it('no-raw-css-url allows a reference, a drawing of our own and a search', () => {
+	it('no-raw-css-url allows a reference, the shared builders and a search', () => {
 		const allowed = [
 			'export const a = (id: string) => `url(#${id})` + `url("#${id}")`;',
 			"export const b = (id: string) => 'url(#' + id + ')';",
-			'export const c = (svg: string) => { const encoded = encodeURIComponent(svg); return `url("data:image/svg+xml,${encoded}")`; };',
-			'export const d = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()]/gu, \'\')}") no-repeat ${svg.length}px`;',
+			'export const c = (svg: string) => `${cssDrawingUrl(svg)} no-repeat ${svg.length}px`;',
+			'export const d = `url("data:image/svg+xml,%3Csvg/%3E")`;',
 			"export const e = (x: string) => x.startsWith('url(') && x.slice('url('.length) !== 'url(';",
 			'export const g = (x: string) => `url("a.png") ${x}`;',
 			'export const h = (x: string) => `new URL(import.meta.${x})`;',

@@ -23,7 +23,7 @@ import type {
 
 import { buildGradientCss, colorWithOpacity, getPatternSvg, normalizeHexColor } from './fill-style';
 import { cssPaint, linearToSrgb255, srgb255ToLinear } from 'ooxml-core/color';
-import { cssPictureUrl } from 'ooxml-core/opc';
+import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import type { TableCellCss } from './table-style';
 import { tableSchemeColor } from './table-style-scheme';
@@ -188,7 +188,7 @@ export function applyStyleFill(
 			svg = getPatternSvg(fill.pattern.preset, fg, bg);
 		clearBackground(css);
 		if (svg) {
-			css.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+			css.backgroundImage = cssDrawingUrl(svg);
 		}
 		css.backgroundColor = bg;
 		return true;

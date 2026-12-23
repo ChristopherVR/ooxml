@@ -21,6 +21,8 @@
  *
  * @module gradient-svg-image
  */
+import { cssDrawingUrl } from 'ooxml-core/opc';
+
 import { escapeSvgAttr } from './visual-effects';
 
 /** A gradient stop on the 0-100 position scale. */
@@ -45,10 +47,6 @@ function stopMarkup(stops: readonly SvgImageGradientStop[]): string {
 		.join('');
 }
 
-function toCssUrl(svg: string): string {
-	return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()]/gu, (c) => (c === '(' ? '%28' : '%29'))}")`;
-}
-
 /**
  * A linear gradient in `objectBoundingBox` space: the angle is measured in the
  * unit square and stretched to the box, with the first and last stops on the
@@ -69,7 +67,7 @@ export function buildScaledLinearGradientImage(
 			0.5 + dx * span,
 		)}" y2="${num(0.5 + dy * span)}">${stopMarkup(stops)}</linearGradient></defs>` +
 		`<rect width="1" height="1" fill="url(#g)"/></svg>`;
-	return toCssUrl(svg);
+	return cssDrawingUrl(svg);
 }
 
 /**
@@ -84,7 +82,7 @@ export function buildFocalCircleGradientImage(
 	width: number,
 	height: number,
 ): string {
-	return toCssUrl(buildFocalCircleGradientSvg(stops, fx, fy, width, height));
+	return cssDrawingUrl(buildFocalCircleGradientSvg(stops, fx, fy, width, height));
 }
 
 /** The markup behind {@link buildFocalCircleGradientImage}, without the CSS `url()` wrapper. */

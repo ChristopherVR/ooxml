@@ -16,6 +16,7 @@
 import type { PptxThemeColorRef, ShapeStyle } from 'ooxml-core/pptx';
 import { gradientStopBrightness, withGradientStopBrightness } from 'ooxml-core/pptx';
 import { normalizeHexColor } from 'ooxml-core/color';
+import { cssDrawingUrl } from 'ooxml-core/opc';
 
 import { getPatternSvg } from '../fill-style';
 import { PATTERN_PRESET_OPTIONS } from '../fill-pattern-label-keys';
@@ -115,7 +116,7 @@ function patternView(style: ShapeFillTarget): NonNullable<ShapeFillView['pattern
 				selected: option.value === preset,
 			};
 			if (svg) {
-				swatch.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+				swatch.backgroundImage = cssDrawingUrl(svg);
 			}
 			return swatch;
 		}),

@@ -21,7 +21,7 @@ import { pictureTileAlignment } from 'ooxml-core/geometry';
  *
  * @module render/image-tiling
  */
-import { cssPictureUrl } from 'ooxml-core/opc';
+import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxElement, PptxImageLayout } from 'ooxml-core/pptx';
 import { isImageLikeElement } from 'ooxml-core/pptx';
 
@@ -148,7 +148,7 @@ export function buildMirrorTiledBackground(
 		: `${scaleX * cols}% ${scaleY * rows}%`;
 
 	return {
-		backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
+		backgroundImage: cssDrawingUrl(svg),
 		backgroundSize,
 	};
 }
