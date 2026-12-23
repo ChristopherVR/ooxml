@@ -443,10 +443,12 @@ export async function excelPackage(
 	// package writer can generate new sheet modules from the loaded project.
 	const live = core.vba.hasProjectChanges;
 	const prepare = !live && addedWorksheetModules(workbook).length > 0;
+	const noted = workbook.warnings.length;
 	const bytes = await saveXlsx(workbook, {
 		...(packageKind && { packageKind }),
 		...(!prepare && { saveVba: (input: Promise<Uint8Array>) => core.vba.save(input, recovery) }),
 	});
+	for (const note of workbook.warnings.slice(noted)) core.shell?.toast(core.ctx.t(note), 'warning');
 	requireCurrent();
 	if (
 		core.workbook !== workbook ||

@@ -1,6 +1,14 @@
 import type { Translations } from './types';
 
 export const PIVOT_CONTEXT_STRINGS: Translations = {
+	'A PivotTable could not be saved because its definition is not valid. Its cells were saved.': [
+		'Un tableau croisé dynamique n’a pas pu être enregistré, car sa définition n’est pas valide. Ses cellules ont été enregistrées.',
+		'Eine PivotTable konnte nicht gespeichert werden, da ihre Definition ungültig ist. Ihre Zellen wurden gespeichert.',
+		'No se pudo guardar una tabla dinámica porque su definición no es válida. Sus celdas se guardaron.',
+		'无法保存某个数据透视表，因为其定义无效。其单元格已保存。',
+		'ピボットテーブルの定義が正しくないため、保存できませんでした。セルは保存されました。',
+		'피벗 테이블의 정의가 올바르지 않아 저장할 수 없습니다. 셀은 저장되었습니다.',
+	],
 	'This PivotTable is too large to share. Stop sharing to edit it.': [
 		'Ce tableau croisé dynamique est trop volumineux pour être partagé. Arrêtez le partage pour le modifier.',
 		'Diese PivotTable ist zu groß zum Freigeben. Beenden Sie die Freigabe, um sie zu bearbeiten.',

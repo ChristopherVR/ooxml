@@ -37,6 +37,7 @@ import { themePart } from './theme';
 import { regeneratesRootRel, writeDocProps } from './doc-props';
 import { workbookXml, type SheetRef } from './workbook-part';
 import { writeWorksheet, type SaveContext } from './worksheet';
+import { PIVOT_LEFT_OUT_MESSAGE, UnwritablePivots, withoutPivots } from '../pivot/unwritable';
 import { PivotWritePlan } from '../pivot/write';
 import { SlicerWritePlan } from '../slicer/write-plan';
 
@@ -144,9 +145,30 @@ export async function saveXlsx(
 	});
 }
 
+/** A report a co-author sent that cannot be laid out is left out; its cells are saved. */
 async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promise<Uint8Array> {
+	for (let from = workbook; ;)
+		try {
+			return await packageOf(from, options, workbook);
+		} catch (error) {
+			if (!(error instanceof UnwritablePivots)) throw error;
+			const { pivots } = error;
+			if (!from.sheets.some((sheet) => sheet.pivotTables?.some((pivot) => pivots.has(pivot))))
+				throw error;
+			from = withoutPivots(from, pivots);
+			if (!workbook.warnings.includes(PIVOT_LEFT_OUT_MESSAGE))
+				workbook.warnings.push(PIVOT_LEFT_OUT_MESSAGE);
+		}
+}
+
+async function packageOf(
+	workbook: Workbook,
+	options: SaveXlsxOptions,
+	/** The workbook itself where `workbook` is a copy: macros are bound to it. */
+	loaded: Workbook,
+): Promise<Uint8Array> {
 	const project = options.vbaProject ? new Uint8Array(options.vbaProject) : options.vbaProject;
-	attachProjectSource(workbook);
+	attachProjectSource(loaded);
 	const xpath = pendingXPath(workbook);
 	if (xpath) await xpath;
 	if (!workbook.sheets.length) throw new Error('A workbook needs at least one sheet');
@@ -163,9 +185,8 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 		const { mapPackageReader } = await import('../../opc/vba-reader');
 		await signatureRemoval(mapPackageReader(source.parts));
 	}
-	let memo = compressedParts.get(workbook);
-	if (!memo) compressedParts.set(workbook, (memo = new CompressedPartMemo(MAX_MEMO_BYTES)));
-	const loaded = workbook;
+	let memo = compressedParts.get(loaded);
+	if (!memo) compressedParts.set(loaded, (memo = new CompressedPartMemo(MAX_MEMO_BYTES)));
 	workbook = identifyViewRegions(defaultViewWorkbook(workbook));
 	let copies: ReturnType<typeof import('./copied-drawings').projectCopiedDrawings> | undefined;
 	if (source && workbook.sheets.some((s) => !s.partName && s.preserved.has('source:copiedSheet'))) {

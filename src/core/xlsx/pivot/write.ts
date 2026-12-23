@@ -12,6 +12,7 @@ import { pivotTableXml } from './table-xml';
 import { pivotChartTable, pivotComboIndices, pivotUsesPlotMapping } from './chart-binding';
 import type { PivotChartFormats } from './chart-formats';
 import { pivotOutputMatches } from './output-match';
+import { UnwritablePivots } from './unwritable';
 import { addCacheSiblings, splitIdentities } from './write-sharing';
 
 const TYPES = {
@@ -104,6 +105,7 @@ export class PivotWritePlan {
 		const written = new Map<string, { definition: string; cacheId: number }>();
 		/** Reports whose cells are not what they define: Excel is told to refresh them on opening. */
 		const outdated = new Set<string | PivotTable>();
+		const failed = new Set<PivotTable>();
 		const plans: {
 			pivot: PivotTable;
 			cache: ReturnType<typeof pivotCacheData>;
@@ -116,15 +118,20 @@ export class PivotWritePlan {
 					this.tableParts.set(pivot, pivot.partName);
 					continue;
 				}
-				const cache = pivotCacheData(pivot);
-				// The records relationship is the cache part's only one, so its id is fixed.
-				plans.push({
-					pivot,
-					cache,
-					recordsXml: pivotCacheRecordsXml(pivot, cache),
-					definitionXml: pivotCacheDefinitionXml(pivot, workbook, cache, 'rId1', numberFormatId),
-				});
+				try {
+					const cache = pivotCacheData(pivot);
+					// The records relationship is the cache part's only one, so its id is fixed.
+					plans.push({
+						pivot,
+						cache,
+						recordsXml: pivotCacheRecordsXml(pivot, cache),
+						definitionXml: pivotCacheDefinitionXml(pivot, workbook, cache, 'rId1', numberFormatId),
+					});
+				} catch {
+					failed.add(pivot);
+				}
 			}
+		if (failed.size) throw new UnwritablePivots(failed);
 		const keyOf = ({ pivot, definitionXml, recordsXml }: (typeof plans)[number]) =>
 			pivot.cacheId === undefined
 				? undefined
@@ -192,11 +199,14 @@ export class PivotWritePlan {
 				entries.push(`<pivotCache cacheId="${shared.cacheId}" r:id="${rid}"/>`);
 				if (key !== undefined) written.set(key, shared);
 			}
-			writer.add(
-				table,
-				pivotTableXml(pivot, shared.cacheId, cache, chartFormats.get(pivot), numberFormatId),
-				TYPES.table,
-			);
+			let xml: string;
+			try {
+				xml = pivotTableXml(pivot, shared.cacheId, cache, chartFormats.get(pivot), numberFormatId);
+			} catch {
+				failed.add(pivot);
+				continue;
+			}
+			writer.add(table, xml, TYPES.table);
 			const tableRels = new RelationshipSet();
 			tableRels.add(
 				RELATIONSHIP_TYPES.pivotCacheDefinition,
@@ -205,6 +215,7 @@ export class PivotWritePlan {
 			writer.rels(table, tableRels);
 			this.tableParts.set(pivot, table);
 		}
+		if (failed.size) throw new UnwritablePivots(failed);
 		this.cachesXml = owns
 			? entries.length
 				? `<pivotCaches>${entries.join('')}</pivotCaches>`

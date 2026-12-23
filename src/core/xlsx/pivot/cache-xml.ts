@@ -1,8 +1,7 @@
 import { NS } from '../../xml/index';
 import type { CellValue, PivotTable, Workbook } from '../model';
 import { isCellError } from '../model';
-import { formatRange } from '../address';
-import { pivotSourceRange } from './source';
+import { pivotSourceReference } from './source';
 import { XML_HEADER, attrs, encodeEscapes, escapeAttr } from '../write/xml-out';
 import { pivotValueKey } from './data';
 import { pivotDateFormatId, serialToIso } from './dates';
@@ -62,7 +61,6 @@ export function pivotCacheDefinitionXml(
 	/** Gives a date field's number format its `numFmtId` in the workbook's styles. */
 	numberFormatId?: (code: string) => number,
 ): string {
-	const source = pivotSourceRange(workbook, 0, pivot.source);
 	const iso = (serial: number) => serialToIso(serial, workbook.date1904);
 	const derived = derivedFields(pivot, workbook.date1904);
 	const fields = pivot.fields
@@ -106,9 +104,7 @@ export function pivotCacheDefinitionXml(
 				`<cacheField${attrs({ name: encodeEscapes(field.name), numFmtId: 0, formula: encodeEscapes(field.formula), databaseField: false })}/>`,
 		)
 		.join('');
-	const reference = source.tableName
-		? { name: source.tableName }
-		: { ref: formatRange(source.range), sheet: workbook.sheets[source.sheet]!.name };
+	const reference = pivotSourceReference(workbook, pivot.source);
 	return `${XML_HEADER}<pivotCacheDefinition xmlns="${NS.x}" xmlns:r="${NS.r}" r:id="${recordRel}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${pivot.records.length}"><cacheSource type="worksheet"><worksheetSource${attrs(reference)}/></cacheSource><cacheFields count="${pivot.fields.length + derived.length + Number(!!calculated) + (pivot.formulaFields?.length ?? 0)}">${fields}${extra}${computed}${formulas}</cacheFields>${calculatedItemsXml(pivot, data)}${slicerExt(pivot)}</pivotCacheDefinition>`;
 }
 
