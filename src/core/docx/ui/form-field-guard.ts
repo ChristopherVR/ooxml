@@ -79,19 +79,21 @@ export function staysInFormFields(
 	if (tr.steps.every((_, index) => exempt(index))) return true;
 	const doc = tr.before;
 	const results = formTextResults(doc);
-	const values: Range[] = results.filter(({ field }) => field.enabled !== false);
+	// An undo or redo puts back what a macro set in a disabled field too.
+	const history = isHistory(tr);
+	const values: Range[] = results.filter(({ field }) => history || field.enabled !== false);
 	const fields: Range[] = [...values, ...controlSpans(doc).map(({ from, to }) => ({ from, to }))];
 	const sections = unprotectedSections(doc);
 	const free = (range: Range) => sections.some((it) => range.from >= it.from && range.to <= it.to);
 	// Disabled text fields outside the unprotected sections, from their begin to their end marker.
 	const fixed: Range[] = results
-		.filter(({ field }) => field.enabled === false)
+		.filter(({ field }) => !history && field.enabled === false)
 		.map(({ begin, to }) => ({ from: begin, to: to + 1 }))
 		.filter((range) => !free(range));
 	// Values that take text, not formatting, as in Word: a mark step there must be the editor's own
 	// (marking typed text as the result, a tracked change), or an undo or redo.
 	const plain = values.filter((range) => !free(range));
-	const internal = isHistory(tr) || Boolean(tr.getMeta(FIELD_RESULT_REPAIR_META));
+	const internal = history || Boolean(tr.getMeta(FIELD_RESULT_REPAIR_META));
 	const tracked = Boolean(tr.getMeta(trackChangesPluginKey));
 	let sectionsAfter: Range[] | undefined;
 	return tr.steps.every((step, index) => {
@@ -111,7 +113,7 @@ export function staysInFormFields(
 			// Operating a field sets its marker's data (its own commands pass with their meta; this is
 			// their undo and redo), but not the marker's formatting, as in Word, where a protected form
 			// takes no formatting. A node in an editable range may change.
-			if (operatesFormField(step, tr.docs[index])) return true;
+			if (operatesFormField(step, tr.docs[index], history)) return true;
 			return within([...fields, ...sections], step.pos, step.pos + 1);
 		}
 		// Typing, and the field guard re-marking typed text as the field's result, stay in range.

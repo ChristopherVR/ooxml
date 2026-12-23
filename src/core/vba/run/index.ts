@@ -31,6 +31,7 @@ export { writerVbaHost } from './writer-host';
 export { impressVbaHost } from './impress-host';
 export { basicVbaModule, basicVbaModule as calcVbaModule, plainBasicModule } from './basic-module';
 export { wordVbaHost } from './office-word';
+export type { WordFormField, WordFormFieldChange, WordStoryPort } from './word-story';
 export {
 	powerPointVbaHost,
 	visioVbaHost,

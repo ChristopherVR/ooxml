@@ -32,6 +32,24 @@ export type WordTableEdit =
 			readonly keepParagraphsInFirstCell?: boolean;
 	  };
 
+/** A legacy form field of the story, from its begin mark to its end mark. */
+export interface WordFormField extends Span {
+	readonly kind: 'text' | 'checkbox' | 'dropDown';
+	readonly name: string;
+	readonly enabled: boolean;
+	/** The text it shows; `1` or `0` for a check box. */
+	readonly result: string;
+	readonly checked?: boolean;
+	readonly entries?: readonly string[];
+	/** Zero-based index of the entry shown. */
+	readonly selected?: number;
+}
+
+export type WordFormFieldChange =
+	| { readonly result: string }
+	| { readonly checked: boolean }
+	| { readonly selected: number };
+
 export interface WordStoryPort {
 	readonly text: () => string;
 	/** Effective text properties. Null marks a property that differs across runs. */
@@ -54,6 +72,9 @@ export interface WordStoryPort {
 	readonly bookmarks?: () => readonly (Span & { name: string })[];
 	readonly setBookmark?: (name: string, span: Span) => void;
 	readonly deleteBookmark?: (name: string) => void;
+	/** In document order. The main story's own fields only. */
+	readonly formFields?: () => readonly WordFormField[];
+	readonly setFormField?: (field: WordFormField, change: WordFormFieldChange) => void;
 	/** Identity of the currently accepted document, including changes with the same text. */
 	readonly revision?: () => object | undefined;
 	readonly replaceText?: (range: Span, value: string, typing?: boolean) => number;
@@ -138,6 +159,30 @@ export class TextSpanHistory {
 		this.#changes[this.#count++ % 1024] = { start: span.start, end: span.end, next, structural };
 	}
 
+	/**
+	 * Accept an edit of `span` that may also change text elsewhere (a calculated form field): live
+	 * ranges follow the first, and those the second could have moved are refused.
+	 */
+	editWithin(span: Span, change: () => void): void {
+		this.#refresh();
+		const before = this.port.text();
+		change();
+		const after = this.port.text();
+		if (before === after) {
+			this.#revision = this.#version();
+			return;
+		}
+		const limit = Math.min(before.length, after.length);
+		let start = 0;
+		while (start < limit && before[start] === after[start]) start++;
+		let tail = 0;
+		while (tail < limit - start && before.at(-1 - tail) === after.at(-1 - tail)) tail++;
+		const end = before.length - tail;
+		const next = after.length - tail;
+		if (start >= span.start && end <= span.end) this.accept({ start, end }, next);
+		else this.accept({ start: 0, end: before.length }, after.length, true);
+	}
+
 	metadata(change: () => void): void {
 		this.#refresh();
 		const before = this.port.text();
@@ -163,6 +208,10 @@ export class WordStory {
 
 	metadata(change: () => void): void {
 		this.history.metadata(change);
+	}
+
+	editWithin(span: Span, change: () => void): void {
+		this.history.editWithin(span, change);
 	}
 
 	editTable(table: Span, edit: WordTableEdit): void {

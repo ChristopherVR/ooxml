@@ -36,12 +36,17 @@ function formattingOf(format: unknown): string | undefined {
 /**
  * Whether `step` gives the begin marker of an enabled form field other field data and nothing
  * else, as operating the field does (an undo or redo of that too): the field stays the same kind
- * and name, and its formatting stays as it was.
+ * and name, and its formatting stays as it was. A field that is not enabled only changes with
+ * `disabled`, for undoing what a macro set.
  */
-export function operatesFormField(step: AttrStep, doc: Node | undefined): boolean {
+export function operatesFormField(
+	step: AttrStep,
+	doc: Node | undefined,
+	disabled = false,
+): boolean {
 	const node = doc?.nodeAt(step.pos);
 	const field = formFieldOfNode(node);
-	if (!field || field.enabled === false || step.attr !== 'format') return false;
+	if (!field || (field.enabled === false && !disabled) || step.attr !== 'format') return false;
 	if (typeof step.value !== 'string') return false;
 	const before = formattingOf(node!.attrs.format);
 	if (before === undefined || before !== formattingOf(step.value)) return false;
@@ -57,7 +62,8 @@ export function formFieldNodeDisplay(node: Node): string | undefined {
 		: undefined;
 }
 
-function withField(state: EditorState, pos: number, field: FormField): Transaction {
+/** Gives the form field whose begin marker is at `pos` other data, enabled or not. */
+export function withFormField(state: EditorState, pos: number, field: FormField): Transaction {
 	const node = state.doc.nodeAt(pos)!;
 	const format = typeof node.attrs.format === 'string' ? JSON.parse(node.attrs.format) : {};
 	return state.tr
@@ -84,7 +90,7 @@ const fillable = (
 export function toggleFormCheckboxAt(state: EditorState, pos: number): Transaction | undefined {
 	const field = formFieldOfNode(state.doc.nodeAt(pos));
 	if (!fillable(state, pos, field) || field.kind !== 'checkbox') return undefined;
-	return withField(state, pos, setFormCheckbox(field, !formCheckboxChecked(field)));
+	return withFormField(state, pos, setFormCheckbox(field, !formCheckboxChecked(field)));
 }
 
 /** Selects entry `index` of the drop-down form field whose begin marker is at `pos`. */
@@ -98,7 +104,7 @@ export function selectFormDropDownAt(
 		fillable(state, pos, field) &&
 		field.kind === 'dropDown' &&
 		selectFormDropDownEntry(field, index);
-	return next ? withField(state, pos, next) : undefined;
+	return next ? withFormField(state, pos, next) : undefined;
 }
 
 /**

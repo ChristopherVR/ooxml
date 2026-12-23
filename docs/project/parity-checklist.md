@@ -836,9 +836,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       macro session: only after macros are enabled, and only procedures of the document's project
       (`ui/src/docx/form-field-macros.ts`). They do not run in a shared session, where a co-author
       can still write a macro name that runs later, outside the room, once macros are enabled.
-      Nested fields, rewriting a result in several formats, `ActiveDocument.FormFields` for macros
-      and native checks (whether Word runs these macros outside a protected form) remain open
-      (`docx/parse-warnings.ts`).
+      `ActiveDocument.FormFields` reads and sets the fields of the body from a macro, in a protected
+      form and in a disabled field too (`vba/run/word-form-fields.ts`,
+      `ui/src/docx/vba-form-fields.ts`). Open: nested fields, rewriting a result in several formats,
+      `FormFields.Add`, `FormField.Select` and the other field settings for macros, the fields of
+      headers, footers and text boxes, and native checks (whether Word runs these macros outside a
+      protected form) (`docx/parse-warnings.ts`).
 
 - [ ] **P2** Check the default DATE padding on a single-digit day and month in Word.
       Current pictures infer it from SAVEDATE. The long date shown by TIME for zh-HK

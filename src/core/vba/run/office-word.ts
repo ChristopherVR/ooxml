@@ -18,6 +18,7 @@ import { wordTyping } from './word-typing';
 import { findConstants, wordFind } from './word-find';
 import { alignmentConstants, wordParagraphFormat } from './word-paragraph-format';
 import { fontConstants, wordFont } from './word-font';
+import { formFieldConstants, wordFormFields } from './word-form-fields';
 
 function position(value: VbaWireValue | undefined, fallback: number): number {
 	return value === undefined || value.t === 'missing' ? fallback : officeIndex(value);
@@ -69,6 +70,7 @@ export function wordStoryHost(
 				{ name: 'Content', get: true },
 				{ name: 'Range', get: true, params: ['Start', 'End'] },
 				...collections,
+				...(input.formFields ? [officeIndexedProperty('FormFields')] : []),
 			],
 		});
 		objects.defineClass({
@@ -233,6 +235,7 @@ export function wordStoryHost(
 				Bookmarks: bookmarks(),
 				...textCollections(whole),
 				Tables: tables.tables,
+				...(input.formFields && { FormFields: wordFormFields(objects, input, story, range) }),
 				Name: () => officeText(input.name()),
 				Content: () => range(0, input.text().length),
 				Range: ([from, to]) => {
@@ -259,6 +262,7 @@ export function wordStoryHost(
 				...fontConstants,
 				...alignmentConstants,
 				...tableConstants,
+				...(input.formFields && formFieldConstants),
 				wdCollapseEnd: 0,
 				wdCollapseStart: 1,
 			}),
