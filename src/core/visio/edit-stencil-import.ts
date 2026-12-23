@@ -64,16 +64,19 @@ export function mapStencilStyles(stencilDocument: Element, document: Element, to
 			done.set(id, attribute(existing, 'ID') ?? '0');
 			return done.get(id)!;
 		}
-		const ids = sheets(document).map((candidate) => Number(attribute(candidate, 'ID')));
-		const created = String(Math.max(0, ...ids.filter(Number.isFinite)) + 1);
-		done.set(id, created);
 		const clone = document.ownerDocument!.importNode(sheet, true) as Element;
-		clone.setAttribute('ID', created);
 		mapFonts(clone);
+		// The styles it is based on are added first: only then is the next free ID its own. Until it
+		// has one, a style that leads back to it ends at style 0.
+		done.set(id, '0');
 		for (const based of STYLE_ATTRIBUTES) {
 			const mapped = map(attribute(sheet, based), depth + 1);
 			if (mapped !== undefined) clone.setAttribute(based, mapped);
 		}
+		const ids = sheets(document).map((candidate) => Number(attribute(candidate, 'ID')));
+		const created = String(Math.max(0, ...ids.filter(Number.isFinite)) + 1);
+		done.set(id, created);
+		clone.setAttribute('ID', created);
 		let container = child(document, 'StyleSheets');
 		if (!container) {
 			container = document.ownerDocument!.createElementNS(document.namespaceURI, 'StyleSheets');

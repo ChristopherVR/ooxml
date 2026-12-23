@@ -36,10 +36,11 @@ const valve = (id: string) =>
 	'</Shape>';
 
 /** A stencil package: a drawing package whose main part has the stencil content type. */
-const stencil = () =>
+const stencil = (
+	styles = '<StyleSheet ID="3" NameU="Thick Line" LineStyle="0"><Cell N="LineWeight" V="0.05"/></StyleSheet>',
+) =>
 	fixture({
-		document:
-			'<StyleSheets><StyleSheet ID="0" NameU="No Style"/><StyleSheet ID="3" NameU="Thick Line" LineStyle="0"><Cell N="LineWeight" V="0.05"/></StyleSheet></StyleSheets>',
+		document: `<StyleSheets><StyleSheet ID="0" NameU="No Style"/>${styles}</StyleSheets>`,
 		masters: [
 			{
 				id: '7',
@@ -112,6 +113,56 @@ describe('dropping a master of an opened stencil', () => {
 		expect(await zip.file('visio/masters/master1.xml')!.async('string')).toMatch(
 			/LineStyle="(?!3")\d+"/,
 		);
+	});
+
+	/** ID and LineStyle of each style of a new drawing the master is dropped into, by name. */
+	async function stylesAfterDrop(styles: string) {
+		const bytes = await stencil(styles);
+		const master = (await readVisioStencil(bytes)).masters[0]!;
+		const blank = await createVsdx();
+		const saved = await editVsdx(blank, [
+			visioFileMasterDropCommand((await parseVsdx(blank)).pages[0]!, master, bytes),
+		]);
+		const zip = await JSZip.loadAsync(saved.bytes);
+		const document = await zip.file('visio/document.xml')!.async('string');
+		const value = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
+		return {
+			saved: saved.bytes,
+			styles: new Map(
+				(document.match(/<StyleSheet [^>]*>/g) ?? []).map((tag) => [
+					value(tag, 'NameU')!,
+					{ id: value(tag, 'ID')!, line: value(tag, 'LineStyle') },
+				]),
+			),
+		};
+	}
+
+	it('gives a style and the ones it is based on an ID each', async () => {
+		const { saved, styles } = await stylesAfterDrop(
+			'<StyleSheet ID="3" NameU="Thick Line" LineStyle="5"/>' +
+				'<StyleSheet ID="5" NameU="Middle" LineStyle="6"/>' +
+				'<StyleSheet ID="6" NameU="Base" LineStyle="0"/>',
+		);
+		expect(new Set([...styles.values()].map((style) => style.id)).size).toBe(4);
+		expect(styles.get('Thick Line')!.line).toBe(styles.get('Middle')!.id);
+		expect(styles.get('Middle')!.line).toBe(styles.get('Base')!.id);
+		expect(styles.get('Base')!.line).toBe('0');
+		// So the dropped shape can be formatted: its styles are not ambiguous.
+		const shape = (await parseVsdx(saved)).pages[0]!.shapes[0]!;
+		const filled = await editVsdx(saved, [
+			{ type: 'format-shape', pageId: '0', shapeId: shape.id, fillColor: '#ff0000' },
+		]);
+		expect((await parseVsdx(filled.bytes)).pages[0]!.shapes[0]!.style.fill).toMatch(/#ff0000/i);
+	});
+
+	it('ends styles that are based on each other at style 0', async () => {
+		const { styles } = await stylesAfterDrop(
+			'<StyleSheet ID="3" NameU="Thick Line" LineStyle="5"/>' +
+				'<StyleSheet ID="5" NameU="Middle" LineStyle="3"/>',
+		);
+		expect(new Set([...styles.values()].map((style) => style.id)).size).toBe(3);
+		expect(styles.get('Thick Line')!.line).toBe(styles.get('Middle')!.id);
+		expect(styles.get('Middle')!.line).toBe('0');
 	});
 
 	it('reuses the master when the same one is dropped again', async () => {
