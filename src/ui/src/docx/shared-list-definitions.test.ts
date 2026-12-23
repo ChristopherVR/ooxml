@@ -12,14 +12,7 @@ import {
 	type Paragraph,
 	type ParagraphStyleDefinition,
 } from 'ooxml-core/docx';
-import {
-	createCollabSession,
-	createMemoryHub,
-	LIST_NOT_RECEIVED_MESSAGE,
-	LIST_NOT_SHARED_MESSAGE,
-	transportProvider,
-	type CollabSession,
-} from 'ooxml-core/collab';
+import { LIST_NOT_RECEIVED_MESSAGE, LIST_NOT_SHARED_MESSAGE } from 'ooxml-core/collab';
 import { MAX_ROOM_LISTS } from 'ooxml-core/docx/shared-lists';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement } from './index';
@@ -27,33 +20,26 @@ import './index';
 import type { EditorCore } from './editor-core';
 import { modelToDoc } from './model-adapter';
 import { runListAction, type ListAction } from './list-commands';
+import { closeRooms, roomHub, sessionIn } from './room.test-util';
 import { LIST_WAIT_MS } from './shared-list-definitions';
 import { withoutUnknownLists } from './word-paste';
 
-const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
 afterEach(() => {
 	for (const editor of editors.splice(0)) {
 		editor.stopCollaboration(true);
 		editor.remove();
 	}
-	for (const session of sessions.splice(0)) session.destroy();
+	closeRooms();
 	vi.useRealTimers();
 });
 const coreOf = (editor: DocxEditorElement) => (editor as unknown as { core: EditorCore }).core;
 const viewOf = (editor: DocxEditorElement): EditorView => coreOf(editor).view!;
 
 function room() {
-	const hub = createMemoryHub();
+	const hub = roomHub();
 	return (name: string, creator = false, before?: (editor: DocxEditorElement) => void) => {
-		const session = createCollabSession({
-			roomId: 'word',
-			provider: transportProvider({ transport: hub.createTransport('word') }),
-			user: { name },
-			heartbeatMs: 0,
-			teardown: false,
-		});
-		sessions.push(session);
+		const session = sessionIn(hub, name);
 		const editor = document.createElement('docx-editor') as DocxEditorElement;
 		document.body.append(editor);
 		editors.push(editor);

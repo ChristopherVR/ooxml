@@ -311,6 +311,12 @@ describe('Word room bootstrap', () => {
 			sessions.push(session);
 			return session;
 		};
+		/** With a server in it: who is alone on a hub is never synchronized. */
+		const servedHub = () => {
+			const hub = createMemoryHub();
+			join(hub, 99);
+			return hub;
+		};
 		const create = (session: CollabSession, text: string, alongside?: () => void) => {
 			session.gate.open();
 			const options = { documentId: 'package-id', initializeIfEmpty: true, seedWithoutSync: true };
@@ -318,7 +324,7 @@ describe('Word room bootstrap', () => {
 		};
 
 		it('destroys nothing when its start fails', () => {
-			const hub = createMemoryHub();
+			const hub = servedHub();
 			const there = join(hub, first);
 			bind(there, saying('First', LAYOUT), true);
 			const other = join(hub, late, false);
@@ -337,7 +343,7 @@ describe('Word room bootstrap', () => {
 		});
 
 		it('leaves a room that can be joined, with the text of both, when it starts', () => {
-			const hub = createMemoryHub();
+			const hub = servedHub();
 			const there = join(hub, first);
 			bind(there, saying('First'), true);
 			const other = join(hub, late, false);

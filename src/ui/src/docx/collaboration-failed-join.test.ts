@@ -5,20 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import type * as Y from 'yjs';
-import {
-	createCollabSession,
-	createMemoryHub,
-	transportProvider,
-	type CollabSession,
-} from 'ooxml-core/collab';
 import { createDocument, resolveNumberingLevel, type DocumentModel } from 'ooxml-core/docx';
 import { WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import type { EditorCore } from './editor-core';
 import type { DocxEditorElement } from './index';
 import './index';
 import { runListAction } from './list-commands';
+import { closeRooms, roomHub, sessionIn } from './room.test-util';
 
-const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -26,7 +20,7 @@ afterEach(() => {
 		editor.stopCollaboration(true);
 		editor.remove();
 	}
-	for (const session of sessions.splice(0)) session.destroy();
+	closeRooms();
 });
 const coreOf = (editor: DocxEditorElement) => (editor as unknown as { core: EditorCore }).core;
 const viewOf = (editor: DocxEditorElement): EditorView => coreOf(editor).view!;
@@ -38,18 +32,6 @@ const saying = (text: string): DocumentModel => ({
 	...createDocument(),
 	blocks: [{ type: 'paragraph', id: 'p1', runs: [{ text }] }],
 });
-function sessionIn(hub: ReturnType<typeof createMemoryHub>, name: string): CollabSession {
-	const session = createCollabSession({
-		roomId: 'word',
-		provider: transportProvider({ transport: hub.createTransport('word') }),
-		user: { name },
-		heartbeatMs: 0,
-		syncGraceMs: 0,
-		teardown: false,
-	});
-	sessions.push(session);
-	return session;
-}
 function mount(text: string) {
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
 	document.body.append(editor);
@@ -72,7 +54,7 @@ function expectUsable(editor: DocxEditorElement, text: string) {
 	expect(textOf(editor)).toBe(`!${text}`);
 	editor.documentModel = saying('two');
 	expect(textOf(editor)).toBe('two');
-	editor.startYjsCollaboration(sessionIn(createMemoryHub(), 'Ada'), SOURCE);
+	editor.startYjsCollaboration(sessionIn(roomHub(), 'Ada'), SOURCE);
 	expect(editor.collaborationState.active).toBe(true);
 	expect(textOf(editor)).toBe('two');
 }
@@ -81,7 +63,7 @@ describe('joining a room', () => {
 	it('is taken back when the lists of the room cannot be read', () => {
 		const { editor } = mount('one');
 		type(editor, 'X');
-		const session = sessionIn(createMemoryHub(), 'Ada');
+		const session = sessionIn(roomHub(), 'Ada');
 		// Something else has the name of the map with the lists: reading it as a map throws.
 		session.doc.getArray('docx:lists');
 		expect(() => editor.startYjsCollaboration(session, SOURCE)).toThrow();
@@ -97,7 +79,7 @@ describe('joining a room', () => {
 		vi.spyOn(coreOf(editor).parts, 'render').mockImplementationOnce(() => {
 			throw new Error('not drawn');
 		});
-		const session = sessionIn(createMemoryHub(), 'Ada');
+		const session = sessionIn(roomHub(), 'Ada');
 		expect(() => editor.startYjsCollaboration(session, SOURCE)).toThrow('not drawn');
 		expect(coreOf(editor).model).toBe(model);
 		const { state, dispatch } = viewOf(editor);
@@ -109,7 +91,7 @@ describe('joining a room', () => {
 		['before the document is in the room', 'lists', true],
 		['after the document is in the room', 'drawing', false],
 	])('can be tried again in the same room when it failed %s', (_name, what, again) => {
-		const hub = createMemoryHub();
+		const hub = roomHub();
 		const { editor: ada } = mount('one');
 		runListAction(viewOf(ada), 'number', coreOf(ada).model);
 		const session = sessionIn(hub, 'Ada');
@@ -141,7 +123,7 @@ describe('joining a room', () => {
 	it('leaves nothing of it when it fails: no name in the room, and dialogs go on', () => {
 		const { editor } = mount('one');
 		const core = coreOf(editor);
-		const session = sessionIn(createMemoryHub(), 'Ada');
+		const session = sessionIn(roomHub(), 'Ada');
 		const before = session.awareness.getLocalState();
 		const { loadGeneration, fileGeneration } = core;
 		vi.spyOn(core.parts, 'render').mockImplementationOnce(() => {
@@ -154,7 +136,7 @@ describe('joining a room', () => {
 
 	it('through the property says why it failed, and leaves the session of the host alone', async () => {
 		const { editor, errors } = mount('one');
-		const session = sessionIn(createMemoryHub(), 'Ada');
+		const session = sessionIn(roomHub(), 'Ada');
 		session.doc.getArray('docx:lists');
 		editor.collaboration = { session, intent: 'create' };
 		await vi.waitFor(() => expect(errors).toHaveLength(1));
@@ -164,7 +146,7 @@ describe('joining a room', () => {
 	});
 
 	it('works where the room has values that JSON cannot hold', () => {
-		const hub = createMemoryHub();
+		const hub = roomHub();
 		const { editor: ada } = mount('one');
 		const session = sessionIn(hub, 'Ada');
 		ada.startYjsCollaboration(session, SOURCE);
@@ -199,7 +181,7 @@ describe('joining a room', () => {
 describe('leaving a room', () => {
 	it('keeps the document that is shown when the room cannot be read any more', () => {
 		const { editor, errors } = mount('one');
-		editor.startYjsCollaboration(sessionIn(createMemoryHub(), 'Ada'), SOURCE);
+		editor.startYjsCollaboration(sessionIn(roomHub(), 'Ada'), SOURCE);
 		type(editor, 'X');
 		vi.spyOn(coreOf(editor).collab.yjs!, 'state').mockImplementation(() => {
 			throw new Error('not read');
