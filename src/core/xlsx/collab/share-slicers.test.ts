@@ -230,4 +230,30 @@ describe('sharing slicers and timelines', () => {
 		expect(b.edit.workbook.slicers!.slicers).toHaveLength(1);
 		expect(b.errors).toEqual([]);
 	});
+
+	it('leaves an entry it does not draw in the room as it is', async () => {
+		const [a, b] = await pair();
+		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Category' });
+		sync(a, b);
+		tamper(a, b, (entry) => Object.assign(entry.view, { laterSetting: 1 }));
+		const map = b.doc.getMap<{ d: Entry }>('xlsx:slicers');
+		const later = [...map.keys()].find((key) => key.endsWith('x'))!;
+		const orphan = `${later}x`;
+		const { i, d } = structuredClone(map.get(later)!) as { i?: number; d: Entry };
+		const source = { ...d, name: 'Orphan', view: {}, cache: { ...d.cache, table: 'no/one' } };
+		b.doc.transact(() => map.set(orphan, { i, d: source } as never), 'other program');
+		sync(a, b);
+		const before = [later, orphan].map((key) => structuredClone(map.get(key)));
+		// Neither another edit nor new slicers, one of them of that very name, take its place.
+		b.edit.updateSlicer('Category', { caption: 'Kind' });
+		b.edit.insertSlicer(0, { kind: 'table', table: tableName(b), column: 'Amount' });
+		b.edit.insertSlicer(0, { kind: 'table', table: tableName(b), column: 'Day' });
+		expect([later, orphan].map((key) => map.get(key))).toEqual(before);
+		b.edit.deleteSlicer('Category');
+		sync(a, b);
+		expect([later, orphan].map((key) => map.get(key))).toEqual(before);
+		expect(map.size).toBe(4);
+		expect(a.edit.workbook.slicers!.slicers).toHaveLength(2);
+		expectAgreed(a, b);
+	});
 });

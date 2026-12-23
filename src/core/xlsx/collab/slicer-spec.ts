@@ -230,11 +230,37 @@ const framesOf = (sheet: Worksheet): SlicerFrameObject[] =>
 		(d): d is SlicerFrameObject => d.kind === 'slicer' || d.kind === 'timeline',
 	);
 
-/** Writes the slicers and timelines of every sheet where they differ from the room's. */
+interface Entries {
+	/** The entries this build reads, in order. */
+	read: { key: string; i: number; raw: SharedFrame }[];
+	/** The keys of the others: written by a later build, malformed or one too many. */
+	unread: Set<string>;
+}
+
+function readEntries(store: PrefixStore): Entries {
+	const read: Entries['read'] = [];
+	const unread = new Set<string>();
+	for (const [key, entry] of store.entries()) {
+		const raw = isRecord(entry) && isNum(entry.i, -1e9) ? entry.d : undefined;
+		if (isSharedFrame(raw)) read.push({ key, i: (entry as { i: number }).i, raw });
+		else unread.add(key);
+	}
+	read.sort((a, b) => a.i - b.i || (a.key < b.key ? -1 : 1));
+	for (const { key } of read.splice(MAX_FRAMES)) unread.add(key);
+	return { read, unread };
+}
+
+/**
+ * Writes the slicers and timelines of every sheet where they differ from the room's. An entry this
+ * peer never drew, because it does not read it or its source is not here, is left as it is.
+ */
 export function writeSlicers(workbook: Workbook, host: SlicerHost): void {
 	workbook.sheets.forEach((sheet, index) => {
 		const key = host.sheetKeys[index];
 		if (key === undefined || sheet.carriedSheet) return;
+		const { read, unread: keep } = readEntries(host.store(key));
+		const known = host.ids(key, 'slicers');
+		for (const entry of read) if (known.read && !known.byKey.has(entry.key)) keep.add(entry.key);
 		const frames = framesOf(sheet).slice(0, MAX_FRAMES);
 		const encoded = new Map(frames.map((frame) => [frame, encodeFrame(workbook, frame, host)]));
 		writeKeyed(
@@ -246,7 +272,7 @@ export function writeSlicers(workbook: Workbook, host: SlicerHost): void {
 				decode: () => undefined,
 				natural: (raw) => (isSharedFrame(raw) ? `${raw.kind}:${raw.name}` : undefined),
 			},
-			host,
+			{ ...host, keep },
 		);
 	});
 }
@@ -326,14 +352,8 @@ function readRoom(workbook: Workbook, host: SlicerHost, unsent?: ReadonlySet<unk
 	workbook.sheets.forEach((sheet, index) => {
 		const sheetKey = host.sheetKeys[index];
 		if (sheetKey === undefined || sheet.carriedSheet) return;
-		const entries: { key: string; i: number; raw: SharedFrame }[] = [];
-		for (const [key, entry] of host.store(sheetKey).entries()) {
-			const raw = isRecord(entry) && isNum(entry.i, -1e9) ? entry.d : undefined;
-			if (isSharedFrame(raw)) entries.push({ key, i: (entry as { i: number }).i, raw });
-			else host.refuse?.('entry');
-		}
-		entries.sort((a, b) => a.i - b.i || (a.key < b.key ? -1 : 1));
-		if (entries.splice(MAX_FRAMES).length) host.refuse?.('count');
+		const { read: entries, unread } = readEntries(host.store(sheetKey));
+		for (const _key of unread) host.refuse?.('entry');
 		const frames = framesOf(sheet);
 		const { byKey } = host.ids(sheetKey, 'slicers');
 		const claimed = new Set<object>();
@@ -559,6 +579,9 @@ export function applySlicers(
 		const sheetKey = host.sheetKeys[index];
 		const frames = framesOf(sheet);
 		const here = items.filter((item) => item.sheet === index);
+		const known = sheetKey === undefined ? undefined : host.ids(sheetKey, 'slicers');
+		known?.byKey.clear();
+		if (known) known.read = true;
 		if (!frames.length && !here.length) return;
 		const replaced = new Map(
 			here.flatMap((item) => (item.local ? [[item.local as object, item] as const] : [])),
@@ -591,10 +614,7 @@ export function applySlicers(
 		});
 		for (const item of here) if (!item.local) next.push(place(item));
 		if (touched.has(index)) sheet.drawings.splice(0, sheet.drawings.length, ...next);
-		if (sheetKey === undefined) return;
-		const known = host.ids(sheetKey, 'slicers');
-		known.byKey.clear();
-		for (const { frame, key } of placed) if (key !== undefined) known.set(frame, key);
+		for (const { frame, key } of placed) if (key !== undefined) known?.set(frame, key);
 	});
 
 	const book: SlicerBook = {

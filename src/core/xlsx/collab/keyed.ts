@@ -117,6 +117,8 @@ export class PrefixStore {
 export class PartIds {
 	readonly byItem = new WeakMap<object, string>();
 	readonly byKey = new Map<string, object>();
+	/** The entries were read: one that is not in `byKey` is left out here, not deleted here. */
+	read = false;
 
 	set(item: object, key: string): void {
 		this.byItem.set(item, key);
@@ -178,7 +180,7 @@ function positions(keys: readonly (string | undefined)[], known: Map<string, num
 
 export interface WriteOptions {
 	mint: () => string;
-	/** Keys of entries that are not deleted. */
+	/** Keys of entries that are not this peer's to say anything about: left as they are. */
 	keep?: ReadonlySet<string>;
 	/**
 	 * Adds what this peer had of its own to a list the room only now shares: no entry is taken for
@@ -208,7 +210,7 @@ export function writeKeyed<T extends object>(
 	const existing = new Map<string, unknown>();
 	const position = new Map<string, number>();
 	for (const [key, raw] of map.entries())
-		if (isEntry(raw)) {
+		if (isEntry(raw) && !keep?.has(key)) {
 			existing.set(key, raw.d);
 			position.set(key, raw.i);
 		}
