@@ -7,9 +7,9 @@ import { NodeSelection, Plugin } from 'prosemirror-state';
 /** How far a copy that would cover its original moves (CSS pixels). */
 const PASTE_OFFSET = 12;
 
-/** Whether `node` is a drawing of its own and not a picture. */
+/** Whether `node` is a drawing of its own and not a picture of the package. */
 const isDrawing = ({ attrs }: ProseMirrorNode): boolean =>
-	Boolean(attrs.ink || attrs.shape || attrs.chart);
+	Boolean(attrs.ink || attrs.shape || attrs.chart || attrs.linkedPicture);
 
 const placementOf = (node: ProseMirrorNode): Record<string, unknown> | undefined => {
 	try {

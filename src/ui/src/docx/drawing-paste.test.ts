@@ -11,6 +11,7 @@ import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
+	externalRel,
 	imageRel,
 	noisePng,
 	openPackage,
@@ -25,6 +26,7 @@ setUpEditors();
 
 const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+const PIC = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 const SIZE = 'cx="1828800" cy="914400"';
 const FLOATING = `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>457200</wp:posOffset></wp:positionV><wp:extent ${SIZE}/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapSquare wrapText="bothSides"/>`;
 
@@ -242,6 +244,41 @@ describe('a drawing that is not pasted', () => {
 		);
 		expect(drawings(opened.view)).toEqual([]);
 		expect(opened.view.state.doc.lastChild!.textContent).toBe('Endab');
+		expect(opened.errors).toHaveLength(1);
+	});
+
+	const LINK = `<pic:pic xmlns:pic="${PIC}"><pic:nvPicPr><pic:cNvPr id="1" name="p"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:link="rId7"/><a:srcRect l="25000"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>${XFRM}<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>${PAINT.slice(PAINT.indexOf('<a:ln'))}</pic:spPr></pic:pic>`;
+	const linked = (target: string) =>
+		packageOf({
+			body: paragraph(textRun('before ') + drawing(PIC, LINK, true)) + paragraph(textRun('End')),
+			bodyRels: externalRel('rId7', 'image', target),
+		});
+	const ADDRESS = 'https://pictures.example/logo.png';
+
+	it.each([false, true])('a linked picture stays that link (cut: %s)', async (cut) => {
+		const opened = await openPackage(await linked(ADDRESS));
+		pasteAtEnd(opened.view, copy(opened.view, cut));
+		const { model } = await opened.save();
+		const images = imagesOf(model.blocks);
+		expect(images).toHaveLength(cut ? 1 : 2);
+		expect(images.at(-1)).toMatchObject({
+			altText: 'described',
+			anchored: true,
+			linkedPicture: { url: ADDRESS, crop: { cropLeft: 0.25 } },
+			geometry: { preset: 'ellipse' },
+			outline: { widthEmu: 19050 },
+		});
+		// A copy does not land exactly on its original.
+		if (!cut) expect(images[1]!.placement!.offsetXPx).toBe(images[0]!.placement!.offsetXPx! + 12);
+		expect(opened.errors).toEqual([]);
+	});
+
+	it('a linked picture of another page is not taken from its markup', async () => {
+		const opened = await openPackage(await linked(ADDRESS));
+		const html = copy(opened.view).replace(/drawing#[\w-]+/, 'drawing#1-1-1');
+		expect(html).not.toContain('pictures.example');
+		pasteAtEnd(opened.view, html);
+		expect(drawings(opened.view)).toHaveLength(1);
 		expect(opened.errors).toHaveLength(1);
 	});
 });

@@ -1,4 +1,4 @@
-// A drawing that is pasted as itself: a shape, group, text box or chart taken from its model alone,
+// A drawing that is pasted as itself: a shape, group, text box, chart or linked picture taken from its model alone,
 // with nothing that names a part, a relationship or an id of where it was copied. The writers build
 // it as a new drawing on save, so what they cannot build without losing some of it is no copy.
 import { chartIssuesLostOnWrite } from '../chart/lost-on-write';
@@ -95,6 +95,10 @@ function chartCopy(chart: DocxChart): DocxChart | undefined {
 	return { ...rest, chartSpace };
 }
 
+/** Whether the frame of a linked picture shows an image of the file it was read from. */
+const framedByImage = ({ effects, frameFill, outline }: InlineImage): boolean =>
+	/\br:(?:embed|link)=|"kind":"picture"/.test(JSON.stringify([effects, frameFill, outline]));
+
 /** The drawing without what names its place in the file; undefined when it is no copy. */
 function own(image: InlineImage): InlineImage | undefined {
 	const { drawingId: _id, relId: _rel, partName: _part, ...rest } = image;
@@ -103,6 +107,7 @@ function own(image: InlineImage): InlineImage | undefined {
 		const chart = chartCopy(image.chart);
 		return chart && { ...base, chart };
 	}
+	if (image.linkedPicture) return framedByImage(image) ? undefined : base;
 	if (image.diagram || image.legacyInk || !isWritableShape(image)) return undefined;
 	const { textBoxContent, ...frame } = base;
 	const content = textBoxContent && story(textBoxContent);
@@ -113,18 +118,17 @@ function own(image: InlineImage): InlineImage | undefined {
 	};
 }
 
-/** Whether `image` is drawn from its model and not from a picture or a link to one. */
+/** Whether `image` is drawn from its model and not from a part: a shape, a chart, a linked picture. */
 export const isModelledDrawing = (image: InlineImage): boolean =>
 	Boolean(image.unsupported) &&
 	!image.partName &&
 	!image.ink &&
-	!image.linkedPicture &&
 	!image.watermark &&
 	!image.pictureWatermark &&
 	!image.signatureLine;
 
 /**
- * A copy of the shape, text box or chart `image`, for a document it may not come from; undefined
+ * A copy of the shape, text box, chart or linked picture `image`, for a document it may not come from; undefined
  * when saving could not write it whole. `prefix` starts the ids of the paragraphs in it.
  */
 export function drawingCopy(

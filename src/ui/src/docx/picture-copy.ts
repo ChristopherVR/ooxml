@@ -1,8 +1,8 @@
 // Pictures through the clipboard: only the part name and relationship id of a picture are copied,
 // and both mean something else in another document. A copied picture also names what its image is,
 // so a paste knows whether this document has that very image; if not, it brings the image along.
-// A copied equation carries its source (`equation-schema.ts`), a shape, text box or chart names what
-// was copied (`drawing-copy.ts`).
+// A copied equation carries its source (`equation-schema.ts`), a shape, text box, chart or linked
+// picture names what was copied (`drawing-copy.ts`).
 import { crc32 } from 'ooxml-core/digest';
 import {
 	withoutPictureImageLayer,
@@ -118,8 +118,8 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	const adoptInside = (image: InlineImage, mark: string | undefined): InlineImage | undefined => {
 		const { sourcePartName: _source, svgPartName: _svg, payload, pictureFill, ...picture } = image;
 		const { partName, contentType } = image;
-		// Ink and linked pictures have no part; the others need the parts they name.
-		if (!partName) return image.ink || image.linkedPicture ? { ...image, relId: '' } : undefined;
+		// Ink has no part; the others need the parts they name.
+		if (!partName) return image.ink ? { ...image, relId: '' } : undefined;
 		if (has(partName, mark)) return { ...image, relId: '' };
 		const next = mark && !payload ? bring(partName, contentType, mark) : undefined;
 		return next === undefined

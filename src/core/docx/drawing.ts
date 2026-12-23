@@ -346,6 +346,11 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			extents && (transform?.rotation || Object.values(extents).some(Boolean))
 				? extents
 				: undefined;
+		const effects = parseDrawingEffects(firstNS(picSpPr, A_NS, 'effectLst'));
+		const look = readPictureLook(picSpPr);
+		// Not drawn around a linked picture, but written where one is moved or pasted. The order is
+		// that of the run adapter, as the markup of an unchanged drawing is kept.
+		const { frameFill, outline, geometry, picture3d } = look;
 		if (!picture)
 			return {
 				relId: '',
@@ -356,13 +361,12 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 				...definedProps({ altText, title, drawingName, decorative, hidden, anchored }),
 				...(transform ? { transform } : {}),
 				...(inlineExtent ? { inlineEffectExtentPx: inlineExtent } : {}),
+				...definedProps({ effects, frameFill, outline, geometry, picture3d }),
 				unsupported: 'Linked picture',
 				linkedPicture: linkedPicture!,
 				...(placement ? { placement } : {}),
 			};
-		const effects = parseDrawingEffects(firstNS(picSpPr, A_NS, 'effectLst'));
 		const webVideo = parseWebVideo(docPr ?? undefined);
-		const look = readPictureLook(picSpPr);
 		return {
 			...picture,
 			...(blip?.parentNode

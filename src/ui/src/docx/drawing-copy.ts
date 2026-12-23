@@ -1,4 +1,4 @@
-// Shapes, text boxes and charts through the clipboard. The clipboard only names a drawing that was
+// Shapes, text boxes, charts and linked pictures through the clipboard. The clipboard only names a drawing that was
 // copied on this page: its model is kept here, so that no markup of another page is ever read as
 // one. A paste builds a new drawing from it (`ooxml-core`'s `drawingCopy`), or says why it cannot.
 import type { DocumentModel, InlineImage } from 'ooxml-core/docx';

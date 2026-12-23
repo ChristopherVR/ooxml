@@ -792,9 +792,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `customization.allowExternalContent: true`, with their size, crop, rotation, flips and place.
       Left out: their outline, frame shape and effects, pictures inside a group, linked pictures of
       older markup (`v:imagedata r:href`), pictures in comments, and the PDF export (it never
-      requests one). Picture Format does not change them, one that moves to another paragraph is
-      saved without its outline and frame shape, and one that is cut or copied is pasted as an empty
-      frame. Word downloads them on open, the Word packages do not by default
+      requests one). Picture Format does not change them, and one copied to an editor on another
+      page is left out, with a message. Word downloads them on open, the Word packages do not by default
       ([external-content.md](../shared/external-content.md), observed 2026-11-19).
 
 - [ ] **P1** Legacy `.doc` writes back only paragraph text edits: `save()` keeps the binary format
