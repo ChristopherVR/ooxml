@@ -34,7 +34,7 @@ export interface SlidesPaneTableStyleContext {
 export interface SlidesPaneProps {
 	/**
 	 * The slides as the canvas renders them, with their layout and master
-	 * elements merged in (`ViewerStateBag.displaySlides`), so each thumbnail
+	 * elements merged in and package-only media resolved for display, so each thumbnail
 	 * draws what the canvas draws.
 	 */
 	slides: PptxSlide[];
@@ -130,7 +130,7 @@ export function createSlidesPaneProps(
 	};
 	return {
 		get slides() {
-			return state.displaySlides;
+			return state.packageDisplaySlides ?? state.displaySlides;
 		},
 		get activeSlideIndex() {
 			return state.viewer.current;

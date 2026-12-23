@@ -56,7 +56,7 @@
 	<div class="pptx-svelte-blocks-viewport" data-pptx-viewport use:viewportClientSize={blocks.canvas.setViewportSize}>
 		{#if vs.loader.error}<p role="alert">{vs.loader.error}</p>{/if}
 		<SlideCanvas
-			slide={vs.activeSlide}
+			slide={vs.packageDisplaySlides?.[vs.viewer.current] ?? vs.activeSlide}
 			canvasSize={vs.loader.canvasSize}
 			mediaDataUrls={vs.loader.mediaDataUrls}
 			scale={vs.scale}

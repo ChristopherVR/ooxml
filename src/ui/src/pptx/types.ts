@@ -267,6 +267,13 @@ export interface CollaborationConfig {
 	 */
 	externalSession?: ExternalCollaborationSession;
 	/**
+	 * Draw path-only pictures from the backing package of a borrowed session. The host
+	 * initializes the empty room with `preparePackageSlides`; the viewer does not seed it.
+	 * All participants must open the same backing package, even after a room is restored.
+	 * Does not store new media or change the shared slide model.
+	 */
+	packageBackedMedia?: boolean;
+	/**
 	 * A provider factory of your own (the shared `CollaborationOptions.provider`). Wins over
 	 * `serverUrl`; the viewer creates and destroys the session around it.
 	 */

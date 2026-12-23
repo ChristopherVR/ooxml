@@ -41,6 +41,12 @@ export interface CollaborationControllerDeps {
 	onStateChange?: (state: CollaborationState) => void;
 }
 
+/** Pending and active joins share a generation; stopping does not forget it. */
+export interface PackageBackingSession {
+	generation: number;
+	active: boolean;
+}
+
 export interface CollaborationController {
 	/** Connect and begin syncing. Stops any prior session first. */
 	start(config: CollaborationInput): Promise<void>;
@@ -66,6 +72,8 @@ export interface CollaborationController {
 	followUser(clientId: number | null): void;
 	/** The last config used to start a session (persists after `stop()`, for retry). */
 	getConfig(): CollaborationConfig | null;
+	/** Identity of the current or most recent package-backed join. */
+	getPackageBackingSession(): PackageBackingSession;
 	/**
 	 * The load pipeline is about to commit a parsed deck to the store: suppress
 	 * local->doc slide publishing until {@link notifyContentLoaded} runs, so a

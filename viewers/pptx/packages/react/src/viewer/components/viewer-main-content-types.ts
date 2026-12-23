@@ -23,6 +23,8 @@ export interface ViewerMainContentProps {
 	mode: ViewerMode;
 	canEdit: boolean;
 	slides: PptxSlide[];
+	/** Paint-only slides for the canvas and thumbnail rail; editor panels use `slides`. */
+	displaySlides?: PptxSlide[];
 	activeSlide: PptxSlide | undefined;
 	masterPseudoSlide: PptxSlide | undefined;
 	activeSlideIndex: number;

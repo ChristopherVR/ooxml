@@ -1,8 +1,10 @@
 import JSZip from 'jszip';
 import * as Y from 'yjs';
-import { PresentationBuilder, type PptxSlide } from 'ooxml-core/pptx';
+import { Awareness } from 'y-protocols/awareness';
+import { PptxHandler, PresentationBuilder, type PptxSlide } from 'ooxml-core/pptx';
 import { buildXml, NS, parseXml } from '../../../xml';
 import {
+	preparePackageSlides,
 	readSlidesFromYDoc,
 	writeSlidesToYDoc,
 	type YDocLike,
@@ -104,6 +106,51 @@ export async function editableDeck(count: number, background = pixel): Promise<U
 	handler.dispose();
 	await moveBackground(zip, 'slideMasters/slideMaster1');
 	return zip.generateAsync({ type: 'uint8array' });
+}
+
+/** A reader restores only slide 2 of a two-slide backing package. */
+export async function restorePackageRoom() {
+	const content = await editableDeck(2);
+	const handler = new PptxHandler();
+	const doc = new Y.Doc();
+	const awareness = new Awareness(doc);
+	const dispose = () => {
+		awareness.destroy();
+		doc.destroy();
+		handler.dispose();
+	};
+	try {
+		const original = await handler.load(content.slice().buffer);
+		const seed = preparePackageSlides(original.slides, content, 0);
+		if (typeof seed === 'string') throw new Error(seed);
+		writeSlidesToYDoc(seed.slice(1), asDoc(doc), factories);
+		const [slide] = readSlidesFromYDoc(asDoc(doc));
+		if (!slide?.backgroundImagePath || slide.backgroundImage) {
+			throw new Error('Expected a restored slide with a path-only background');
+		}
+		return {
+			content,
+			slide,
+			doc,
+			dispose,
+			config: {
+				roomId: 'restored-package-test',
+				serverUrl: '',
+				userName: 'Reader',
+				role: 'viewer' as const,
+				packageBackedMedia: true,
+				externalSession: {
+					doc,
+					awareness,
+					getSnapshot: () => ({ status: 'connected' as const, synced: true }),
+					subscribe: () => () => {},
+				},
+			},
+		};
+	} catch (error) {
+		dispose();
+		throw error;
+	}
 }
 
 /** A `width` by `height` greyscale baseline TIFF of noise, as a data URL. */

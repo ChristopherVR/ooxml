@@ -208,6 +208,7 @@ import { OutlineAuthoringLayerComponent } from './outline-authoring-layer.compon
 import { OutlineAuthoringService } from './outline-authoring.service';
 import { OutlineViewOverlayComponent } from './outline-view-overlay.component';
 import type { OutlineCommit } from './outline-view-overlay.component';
+import { packageSlideDisplay } from './package-slide-display';
 import { PasteOptionsToolbarComponent } from './paste-options-toolbar.component';
 import { PasteSpecialDialogComponent } from './paste-special-dialog.component';
 import { POWER_POINT_VIEWER_PROVIDERS } from './power-point-viewer.providers';
@@ -660,6 +661,7 @@ const noopClose = (): void => undefined;
 						customizationService.panelVisible('slidesPane')
 					) {
 						<pptx-slides-panel
+							[packageDisplaySlides]="packageDisplaySlides()"
 							[canvasSize]="loader.canvasSize()"
 							[mediaDataUrls]="loader.mediaDataUrls()"
 							[activeIndex]="activeSlideIndex()"
@@ -1134,7 +1136,7 @@ const noopClose = (): void => undefined;
 
 			@if (presentationMode.presenting()) {
 				<pptx-presentation-overlay
-					[slides]="customShowsCtl.presentationSlides()"
+					[slides]="presentationDisplaySlides()"
 					[canvasSize]="loader.canvasSize()"
 					[mediaDataUrls]="loader.mediaDataUrls()"
 					[startIndex]="customShowsCtl.presentationStartIndex()"
@@ -1181,7 +1183,7 @@ const noopClose = (): void => undefined;
 				@if (mobile.isMobile()) {
 					<!-- Single-column mobile presenter layout (phones / landscape phones). -->
 					<pptx-mobile-presenter-view
-						[slides]="loader.slides()"
+						[slides]="presenterDisplaySlides()"
 						[currentSlideIndex]="activeSlideIndex()"
 						[activeCustomShow]="customShowsCtl.activeCustomShow()"
 						[authoredRange]="presentationAuthoredRange()"
@@ -1193,7 +1195,7 @@ const noopClose = (): void => undefined;
 					/>
 				} @else {
 					<pptx-presenter-view
-						[slides]="loader.slides()"
+						[slides]="presenterDisplaySlides()"
 						[currentSlideIndex]="activeSlideIndex()"
 						[activeCustomShow]="customShowsCtl.activeCustomShow()"
 						[authoredRange]="presentationAuthoredRange()"
@@ -2331,6 +2333,21 @@ export class PowerPointViewerComponent
 	);
 	/** Mutable copy of the merged display deck for inputs that require a non-readonly array. */
 	protected readonly displaySlidesMut = computed<PptxSlide[]>(() => [...this.mergedSlides()]);
+	private readonly packageDisplay = packageSlideDisplay(
+		this.loader,
+		() => this.collaboration(),
+		this.displaySlides,
+	);
+	protected readonly packageDisplaySlides = this.packageDisplay.slides;
+	protected readonly presentationDisplaySlides = computed(() =>
+		this.packageDisplay.project(this.customShowsCtl.presentationSlides()),
+	);
+	protected readonly presenterDisplaySlides = computed(() => {
+		const packageSlides = this.packageDisplaySlides();
+		return packageSlides
+			? buildSaveSlides(packageSlides, this.editor.templateElementsBySlideId())
+			: this.loader.slides();
+	});
 	protected readonly activeSlide = computed(() => this.displaySlides()[this.activeSlideIndex()]);
 	/** Inherited template elements for the live editor or collaboration slide source. */
 	protected readonly activeTemplateElements = computed<readonly PptxElement[]>(() => {
@@ -2357,7 +2374,9 @@ export class PowerPointViewerComponent
 	 * canvas redraws the active slide when the show ends.
 	 */
 	protected readonly editingCanvasSlide = computed(() =>
-		this.editingCanvasCovered() ? undefined : this.activeSlide(),
+		this.editingCanvasCovered()
+			? undefined
+			: (this.packageDisplaySlides()?.[this.activeSlideIndex()] ?? this.activeSlide()),
 	);
 	/** The editing canvas's template elements: none while it is covered (see above). */
 	protected readonly editingCanvasTemplateElements = computed<readonly PptxElement[]>(() =>

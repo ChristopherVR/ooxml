@@ -40,6 +40,7 @@ import {
 } from 'ooxml-ui/pptx';
 import {
 	applyAutoCorrectToEdit,
+	buildSaveSlides,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
 	mountPowerPointVba,
@@ -159,6 +160,7 @@ import { InspectorPreviewKey } from './composables/inspector-preview-context';
 import { provideLinkedContent } from './composables/linked-content';
 import { MergeCropKey } from './composables/merge-crop-context';
 import { ViewerPresenterSessionKey } from './composables/presenter-session-host';
+import { usePackageBackedSlides } from './composables/usePackageBackedSlides';
 import { RecentColorsKey } from './composables/recent-colors-context';
 import { Rendering3DFlagsKey } from './composables/rendering-3d-flags';
 import { RibbonAddInsKey } from './composables/ribbon-add-ins';
@@ -779,6 +781,20 @@ const {
 	mergedSlides,
 	clearSelection,
 } = selection;
+const displaySlides = usePackageBackedSlides(
+	() => slides.value,
+	() => {
+		const config = resolveCollaborationConfig(props.collaboration);
+		return config?.externalSession && config.packageBackedMedia && !loading.value && !error.value
+			? handler.value
+			: null;
+	},
+);
+const mergedDisplaySlides = computed(() =>
+	displaySlides.value === slides.value
+		? mergedSlides.value
+		: buildSaveSlides(displaySlides.value, templateElementsBySlideId.value),
+);
 // The primary theme part's loaded name (the parsed theme carries none), for an undo back to it.
 const deckThemeName = (): string | undefined =>
 	loadedThemeName(deck.themeOptions.value, slideMasters.value);
@@ -1055,7 +1071,7 @@ const presentation = usePresentationControls({
 // redraws the active slide when the show ends.
 const NO_ELEMENTS: PptxElement[] = [];
 const editingCanvasSlide = computed(() =>
-	presentation.presenting.value ? undefined : activeSlide.value,
+	presentation.presenting.value ? undefined : displaySlides.value[activeSlideIndex.value],
 );
 const editingCanvasTemplateElements = computed(() =>
 	presentation.presenting.value ? NO_ELEMENTS : activeTemplateElements.value,
@@ -2507,7 +2523,7 @@ if (blocksBridge) {
 	useBuildingBlocksEngine(blocksBridge, {
 		t: (key) => t(key),
 		slides,
-		mergedSlides,
+		mergedDisplaySlides,
 		activeSlide,
 		activeSlideIndex,
 		slideCount,
@@ -2865,7 +2881,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 						rootOptions.showThumbnails &&
 						panelVisible('slidesPane')
 					"
-					:slides="slides"
+					:slides="displaySlides"
 					:template-elements-by-slide-id="templateElementsBySlideId"
 					:active-slide-index="activeSlideIndex"
 					:canvas-size="canvasSize"
@@ -3183,7 +3199,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:comments="comments"
 				:deck-actions="deckActions"
 				:edit-template-mode="editTemplateMode"
-				:merged-slides="mergedSlides"
+				:merged-slides="mergedDisplaySlides"
 				:active-slide="activeSlide"
 				:deck-load="shownVersion + deckReplacements"
 				:active-slide-index="activeSlideIndex"
@@ -3266,7 +3282,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 			:go-to="goTo"
 			:on-hyperlink-click="props.onHyperlinkClick"
 			:presentation="presentation"
-			:merged-slides="mergedSlides"
+			:merged-slides="mergedDisplaySlides"
 			:clipboard-templates="templateElementsBySlideId"
 			:slides="slides"
 			:canvas-size="canvasSize"

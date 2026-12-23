@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Component, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import JSZip from 'jszip';
@@ -16,6 +17,7 @@ import { PptxHandler } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { restorePackageRoom } from '../../../../../../src/core/pptx/__tests__/helpers/package-collaboration';
 import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n/translations-en';
 import {
 	buildingBlocksContractDeck,
@@ -29,6 +31,8 @@ import { resolveViewerComponentResources } from '../viewer/component-resources.t
 import { EmbeddedFontsService } from '../viewer/embedded-fonts.service';
 import { ExternalContentBarComponent } from '../viewer/external-content-bar.component';
 import { declareSignalFields } from '../viewer/signal-inputs.test-support';
+import { SlideCanvasComponent } from '../viewer/slide-canvas.component';
+import { SlidesPanelComponent } from '../viewer/slides-panel.component';
 import { ViewerOptionsService } from '../viewer/viewer-options.service';
 import { BuildingBlocksCanvasComponent } from './canvas.component';
 import { BuildingBlocksSlidesPaneComponent } from './slides-pane.component';
@@ -134,6 +138,44 @@ function angularHarness(): ExternalContentContractHarness {
 		destroy: () => fixture?.destroy(),
 	};
 }
+
+it('feeds the stock canvas and rail package media from the restored room only', async () => {
+	const room = await restorePackageRoom();
+	const before = Y.encodeStateAsUpdate(room.doc);
+	try {
+		const created = create({
+			content: room.content,
+			collaboration: room.config,
+			googleFonts: false,
+		});
+		const shell = created.componentInstance.blocks.shell;
+		const canvas = created.debugElement.query(By.directive(BuildingBlocksCanvasComponent));
+		const stage: SlideCanvasComponent = canvas.query(
+			By.directive(SlideCanvasComponent),
+		).componentInstance;
+		const rail: SlidesPanelComponent = created.debugElement.query(
+			By.directive(SlidesPanelComponent),
+		).componentInstance;
+		await vi.waitFor(
+			async () => {
+				await settle();
+				expect(stage.slide()?.backgroundImage).toMatch(/^(?:blob:|data:image\/)/u);
+				expect(stage.slide()?.id).toBe(room.slide.id);
+				expect(rail.deck().map(({ id, backgroundImage }) => ({ id, backgroundImage }))).toEqual([
+					{ id: room.slide.id, backgroundImage: stage.slide()?.backgroundImage },
+				]);
+			},
+			{ timeout: 5000 },
+		);
+		expect(
+			shell.editor.slides().map(({ id, backgroundImage }) => ({ id, backgroundImage })),
+		).toEqual([{ id: room.slide.id, backgroundImage: undefined }]);
+		expect(Y.encodeStateAsUpdate(room.doc)).toEqual(before);
+	} finally {
+		fixture?.destroy();
+		room.dispose();
+	}
+});
 
 async function mounted(extra: Partial<ViewerBuildingBlocksOptions> = {}) {
 	const content = await buildingBlocksContractDeck(PptxHandler);

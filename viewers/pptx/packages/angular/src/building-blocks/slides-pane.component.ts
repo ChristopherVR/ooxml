@@ -22,7 +22,7 @@ import type { ViewerBuildingBlocks } from './viewer-building-blocks';
 	template: `
 		@let shell = blocks().shell;
 		<pptx-slides-panel
-			[slides]="shell.editor.slides()"
+			[slides]="shell.packageDisplaySlides() ?? shell.editor.slides()"
 			[templateElementsBySlideId]="shell.editor.templateElementsBySlideId()"
 			[sections]="shell.editor.sections()"
 			[canvasSize]="shell.loader.canvasSize()"

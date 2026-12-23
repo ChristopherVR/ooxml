@@ -39,10 +39,11 @@ npm install yjs
 
 ## 将原始图片保留在 PPTX 中 {#keeping-original-pictures-in-the-pptx}
 
-如果所有参与者都有对应的 PPTX 文件，可以从 `ooxml-core/pptx/editor/render/collaboration-sync` 导入 `preparePackageSlides` 和 `packagePictureView`。此方式无需不可变基础文档，也不必把原始位图上传到协作房间。
+如果所有参与者都有对应的 PPTX 文件，可以从 `ooxml-core/pptx/editor/render/collaboration-sync` 导入 `createPackageCollaboration`。每次加载后，使用加载这些字节的处理程序调用 `createPackageCollaboration(fileBytes, path => handler.getImageData(path))`。此方式无需不可变基础文档，也不必把原始位图上传到协作房间。
 
-1. 仅在初始化空房间时，对已加载的幻灯片（无论是否已编辑）调用 `preparePackageSlides(slides, fileBytes, budgetBytes)`。将返回的幻灯片交给 `writeSlidesToYDoc`。未编辑的图片和背景（包括许多幻灯片共用的版式或母版图片）按包内路径共享。如果返回 `'unsupported-media'` 或 `'size-limit'`，请勿初始化。预算涵盖准备好的幻灯片中所有内联图片，包括保留的 data URL 和转换后的本地 URL，但不包括文档编码后的其余内容，仍需检查传输上限。
-2. 仅在渲染时调用 `packagePictureView(roomSlides, urls)`。通过当前处理程序的 `getImageData(path)` 加载 `missing` 中的路径，按本次加载缓存结果（包括 `undefined`），然后再次调用并渲染 `display`。编辑和保存时仍使用原始房间数据。
+1. 仅在初始化空房间时，对已加载的幻灯片（无论是否已编辑）调用 `media.prepareSeed(slides, budgetBytes)`。将返回的幻灯片交给 `writeSlidesToYDoc`。未编辑的图片和背景（包括许多幻灯片共用的版式或母版图片）按包内路径共享。如果返回 `'unsupported-media'` 或 `'size-limit'`，请勿初始化。预算涵盖准备好的幻灯片中所有内联图片，包括保留的 data URL 和转换后的本地 URL，但不包括文档编码后的其余内容，仍需检查传输上限。
+2. 在 React、Vue、Svelte、Angular 和 Vanilla 中，将 `packageBackedMedia: true` 与 `externalSession` 一起传入。查看器会等待宿主初始化房间，并在画布和缩略图栏中绘制仅记录路径的图片和背景。创建、加入或恢复房间时，请通过宿主的 `content` 或 `source` 传入同一份基础 PPTX。在 Vanilla 中，可先加载文件再调用 `startCollaboration`，也可等待 `startCollaboration` 完成后再用 `loadFile` 或 `loadUrl` 加载。会话处于活动状态时，这两个方法只加载基础文件，不替换或发布其中的幻灯片。请将基础文件与后续导出分开保存。打开其他演示文稿之前请先退出房间。
+3. 如果在内置界面之外自定义渲染，可调用 `await media.resolveDisplay(roomSlides)`，或为每个渲染区域创建 `media.bindDisplay(render)`。模型变化时调用绑定的 `show(roomSlides)`，重新加载或卸载时调用 `dispose()`；绑定会忽略过时的结果。同一个实例的各渲染区域共享进行中的读取与未命中缓存。`media.project(roomSlides)` 同步返回已缓存的结果，不会发起读取。编辑和保存时仍使用原始房间数据。
 
 仅在所有客户端都支持此约定时使用。加入者的文件中必须在原路径（可位于任意包文件夹）下有对应的媒体。在房间幻灯片中，`backgroundImagePath` 代替背景图片。加载时会在每张幻灯片以及设置了图片路径的每个元素上记录 `packageFingerprint`：它是包内所有图片部件的名称、CRC-32 值和大小的摘要。它是普通数据，编辑、撤销、`structuredClone`、Worker 消息和 JSON 都会保留它。只有旁边的指纹与 `fileBytes` 一致且该部件存在时，路径才可信。保存不会使指纹失效，除非保存添加、删除或重写了图片部件；此后请用当初加载的文件初始化，或重新加载保存后的文件。来自其他演示文稿的图片（例如 `mergePresentation` 添加的幻灯片或粘贴的元素）保留原演示文稿的指纹，因此保留其内联数据；如果此类图片只有路径或仅在当前页面有效的 URL，`preparePackageSlides` 会返回 `'unsupported-media'`。与 ZIP 目录一样，指纹按 CRC-32 和大小区分部件，而不是按字节的加密摘要。匹配的路径会按原样采用，因此编辑时必须清除它。请使用 `ooxml-core/pptx/editor/render/slide-background-patch` 中的 `mergeSlidePatch` 或内置的背景补丁编辑背景，它们会在替换或删除图片时清除该路径。替换图片时请使用 `ooxml-core/pptx` 中的 `replacePicturePatch`，它会清除图片路径并设置 `imageDataEdited`。保存后撤销删除幻灯片时，如果普通幻灯片的位图仍在文件中，写入器可恢复图片关系，但无法恢复已删除的备注部件中的图像或已移除的媒体数据。需要异步上传的本地图片项目符号会返回 `'unsupported-media'`。导出 PDF（包括备注页和背景）时，请传入房间幻灯片和 `loadImage: path => handler.getMediaArrayBuffer(path)`。打印渲染器需要图片字节，而非显示用的 URL。
 
@@ -109,7 +110,7 @@ Vanilla 保留 `onCollaborationStatus` 和 `getCollaborationStatus()`，用于�
 
 已接受的内联文本和手势预览会同步写入借用的文档，因此之后的就绪状态变化不会丢弃已排队的最后一次按键。宿主 provider 仍可对网络流量进行批处理。就绪状态被撤销时，进行中的文本编辑会关闭；恢复时会采用权威房间状态，而不是重放过期的本地草稿。
 
-对被允许为空房间写入初始内容的参与者使用 `sessionIntent: 'create'`，对启动时的演示文稿不得写入初始内容的参与者使用 `'join'`。显式的“文件 > 打开”仍然是有意的替换。房间的创建需由宿主协调；这不是服务器端授权，也不是选举协议。
+对于普通房间，对被允许为空房间写入初始内容的参与者使用 `sessionIntent: 'create'`，对启动时的演示文稿不得写入初始内容的参与者使用 `'join'`。使用基础 PPTX 的房间始终由宿主准备初始内容，不受 `sessionIntent` 影响。“文件 > 打开”用于替换文档，不用于加载协作所需的基础文件。请按[上文](#keeping-original-pictures-in-the-pptx)所述由宿主加载。房间的创建需由宿主协调；这不是服务器端授权，也不是选举协议。
 
 ## 所有权与持久化 {#ownership-and-persistence}
 

@@ -72,8 +72,8 @@ export type ProgressiveRewrite = (slides: readonly PptxSlide[], stored?: boolean
 
 export interface ProgressiveOpenHost {
 	/**
-	 * Whether this load may open early, asked once. A viewer in a collaboration room, or one
-	 * told to join it, answers no: a room must never see part of a deck.
+	 * Whether this load may open early. Check again at installation: a room may have joined
+	 * while the first slide's media was resolving, and must never see part of a deck.
 	 */
 	allowed(): boolean;
 	/** Mount the editor. Its package handler stays unset until the load has finished. */
@@ -190,7 +190,7 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 				}
 				return;
 			}
-			if (index < first) return;
+			if (index < first || !host.allowed()) return;
 			opened = true;
 			const assets = takeAssets();
 			const settings = outline?.settings ?? {};

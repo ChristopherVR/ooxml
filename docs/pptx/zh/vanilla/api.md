@@ -149,8 +149,8 @@ card.replaceChildren(
 
 | 方法                     | 签名                                                         | 说明                                                               |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `loadFile`               | `(file: Blob \| ArrayBuffer \| Uint8Array) => Promise<void>` | 从字节或 Blob/File 加载演示文稿，替换当前内容。                    |
-| `loadUrl`                | `(url: string) => Promise<void>`                             | 从 URL 获取并加载演示文稿。                                        |
+| `loadFile`               | `(file: Blob \| ArrayBuffer \| Uint8Array) => Promise<void>` | 从字节或 Blob/File 加载演示文稿。在使用基础 PPTX 的[协作房间](../guide/host-owned-collaboration.md#keeping-original-pictures-in-the-pptx)处于活动状态时，只加载基础文件，不替换房间的幻灯片。 |
+| `loadUrl`                | `(url: string) => Promise<void>`                             | 从 URL 获取并加载演示文稿，协作行为与 `loadFile` 相同。 |
 | `dismissAllCompatToasts` | `() => void`                                                 | 关闭当前加载的所有兼容性警告提示，与提示堆栈的“全部关闭”按钮相同。 |
 
 两者均在演示文稿渲染完成后解析 Promise，失败通过 `onError` 回调报告。

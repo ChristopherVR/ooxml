@@ -1,4 +1,5 @@
 // Compatibility exports: document operations live in ooxml-core.
+export { createPackageSlideDisplay } from './collaboration-package-display';
 export {
 	YDOC_ASSETS_KEY,
 	ASSET_ELEMENT_FIELDS,

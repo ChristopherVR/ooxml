@@ -10,9 +10,17 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { preparePackageSlides } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+import { readSlidesFromYDoc, writeSlidesToYDoc } from 'ooxml-ui/pptx';
 import { PptxHandler } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { Awareness } from 'y-protocols/awareness';
+import * as Y from 'yjs';
 
+import {
+	editableDeck,
+	factories,
+} from '../../../../../../src/core/pptx/__tests__/helpers/package-collaboration';
 import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n';
 import { resolveViewerComponentResources } from './component-resources.test-support';
 import { PowerPointViewerComponent } from './power-point-viewer.component';
@@ -38,6 +46,55 @@ async function settle(fixture: ComponentFixture<unknown>, done: () => boolean): 
 }
 
 describe('collaboration status (Angular viewer)', () => {
+	it('draws original package media from a restored room without writing the display URLs', async () => {
+		const content = await editableDeck(2);
+		const writer = new Y.Doc();
+		const doc = new Y.Doc();
+		const awareness = new Awareness(doc);
+		const handler = new PptxHandler();
+		try {
+			const { slides } = await handler.load(content.slice().buffer);
+			const seed = preparePackageSlides(slides, content, 0);
+			if (typeof seed === 'string') throw new Error(seed);
+			writeSlidesToYDoc(seed, writer, factories);
+			Y.applyUpdate(doc, Y.encodeStateAsUpdate(writer));
+			const shared = readSlidesFromYDoc(doc)[0]!;
+			const picture = shared.elements.find((element) => element.type === 'picture');
+			expect(picture?.imagePath).toBeDefined();
+			expect(shared.backgroundImagePath).toBeDefined();
+			TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+			const fixture = TestBed.createComponent(PowerPointViewerComponent);
+			fixture.componentRef.setInput('content', content);
+			fixture.componentRef.setInput('collaboration', {
+				roomId: 'original-pictures',
+				serverUrl: '',
+				userName: 'Reader',
+				role: 'viewer',
+				packageBackedMedia: true,
+				externalSession: {
+					doc,
+					awareness,
+					getSnapshot: () => ({ status: 'connected', synced: true }),
+					subscribe: () => () => {},
+				},
+			});
+			const root = fixture.nativeElement as HTMLElement;
+			const stagePicture = () =>
+				root.querySelector(`[data-pptx-viewport] [data-element-id="${picture?.id}"] img`);
+			const isPaintingPackagePicture = () =>
+				/^(?:blob:|data:image\/)/u.test(stagePicture()?.getAttribute('src') ?? '');
+			await settle(fixture, isPaintingPackagePicture);
+			expect(isPaintingPackagePicture()).toBe(true);
+			expect(Y.encodeStateAsUpdate(doc)).toEqual(Y.encodeStateAsUpdate(writer));
+			fixture.destroy();
+		} finally {
+			handler.dispose();
+			awareness.destroy();
+			doc.destroy();
+			writer.destroy();
+		}
+	});
+
 	it('shows a keyless link as a visible error with Retry and the reason', async () => {
 		const { handler, data } = await PptxHandler.create({ initialSlideCount: 1 });
 		const content = await handler.save(data.slides);

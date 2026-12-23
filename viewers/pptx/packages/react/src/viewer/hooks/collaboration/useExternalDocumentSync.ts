@@ -25,6 +25,7 @@ export function useExternalDocumentSync(
 	const session = input.config?.externalSession;
 	const role = input.config?.role;
 	const intent = input.config?.sessionIntent;
+	const packageBackedMedia = input.config?.packageBackedMedia;
 	const { doc, isConnected, livePatcher } = input;
 	useEffect(() => {
 		if (!session || !doc || !isConnected) {
@@ -94,6 +95,7 @@ export function useExternalDocumentSync(
 				livePatcher,
 				role,
 				sessionIntent: intent,
+				hostOwnsSeed: packageBackedMedia,
 				onStatus: () => {},
 				adoptSlides: adopt,
 				onRoomReplacedDeck: () => latest.current.onRoomReplacedDeck?.(),
@@ -119,7 +121,7 @@ export function useExternalDocumentSync(
 			controller.current = null;
 			publish.current = () => {};
 		};
-	}, [session, doc, isConnected, role, intent, livePatcher, scheduleWriteBack]);
+	}, [session, doc, isConnected, role, intent, livePatcher, packageBackedMedia, scheduleWriteBack]);
 
 	useEffect(() => {
 		if (typeof input.isSynced === 'boolean') {

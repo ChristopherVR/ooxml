@@ -237,6 +237,7 @@ export interface ViewerStateBag {
 	/** User-facing zoom percent (rounded, never below 1). */
 	readonly effectivePercent: number;
 	readonly displaySlides: EditorState['renderedSlides'];
+	readonly packageDisplaySlides: EditorState['renderedSlides'] | undefined;
 	readonly activeSlide: EditorState['renderedSlides'][number] | undefined;
 	readonly chromeVisible: boolean;
 	/** True when in-place editing is actually available (editable, not presenting, not read-only). */

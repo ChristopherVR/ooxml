@@ -213,3 +213,88 @@ export function packagePictureView(
 	});
 	return { display, missing };
 }
+
+/**
+ * A package-backed room's seed and display resources, scoped to one loaded package.
+ * `project` reads only already cached results; use `resolveDisplay` or `bindDisplay` to load parts.
+ */
+export function createPackageCollaboration(
+	file: Uint8Array,
+	loadImage: (path: string) => Promise<string | undefined>,
+) {
+	return {
+		/** Prepare an empty room's seed. Check the encoded room size separately. */
+		prepareSeed: (slides: PptxSlide[], budget: number) =>
+			preparePackageSlides(slides, file, budget),
+		...createPackagePictureDisplay(loadImage),
+	};
+}
+
+/**
+ * Display-only projection over one already-opened backing presentation. Keep the
+ * unprojected slides for editing, reconciliation and saving. No transport or raw
+ * package bytes are needed to draw a room that has already been seeded.
+ * Exported for the separately shipped UI's adapter.
+ * @internal
+ */
+export function createPackagePictureDisplay(
+	loadImage: (path: string) => Promise<string | undefined>,
+) {
+	const { project, resolveDisplay } = createPackagePictureView(loadImage);
+	return {
+		/** Draw using parts already available in this package's display cache. */
+		project,
+		resolveDisplay,
+		/** Keep one surface current across overlapping resolves. Dispose it on unmount or reload. */
+		bindDisplay(apply: (slides: PptxSlide[]) => void) {
+			let version = 0;
+			let disposed = false;
+			return {
+				async show(slides: PptxSlide[]): Promise<void> {
+					if (disposed) return;
+					const request = ++version;
+					const display = await resolveDisplay(slides);
+					if (!disposed && request === version) apply(display);
+				},
+				dispose() {
+					disposed = true;
+				},
+			};
+		},
+	};
+}
+
+function createPackagePictureView(loadImage: (path: string) => Promise<string | undefined>) {
+	const urls = new Map<string, string | undefined>();
+	const pending = new Map<string, Promise<void>>();
+	const load = (path: string): Promise<void> => {
+		const existing = pending.get(path);
+		if (existing) return existing;
+		const request = Promise.resolve()
+			.then(() => loadImage(path))
+			.then(
+				(url) => urls.set(path, url),
+				() => urls.set(path, undefined),
+			)
+			.then(() => {
+				pending.delete(path);
+			});
+		pending.set(path, request);
+		return request;
+	};
+	const project = (slides: PptxSlide[]): PptxSlide[] => {
+		const { display } = packagePictureView(slides, urls);
+		return display.some((slide, i) => slide !== slides[i]) ? display : slides;
+	};
+	return {
+		project,
+		async resolveDisplay(slides: PptxSlide[]) {
+			const { display, missing } = packagePictureView(slides, urls);
+			if (missing.size === 0) {
+				return display.some((slide, i) => slide !== slides[i]) ? display : slides;
+			}
+			await Promise.all([...missing].map(load));
+			return project(slides);
+		},
+	};
+}

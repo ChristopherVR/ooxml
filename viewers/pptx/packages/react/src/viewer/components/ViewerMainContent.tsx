@@ -24,6 +24,7 @@ export function ViewerMainContent(props: ViewerMainContentProps) {
 		mode,
 		canEdit,
 		slides,
+		displaySlides = slides,
 		activeSlide,
 		masterPseudoSlide,
 		activeSlideIndex,
@@ -125,7 +126,7 @@ export function ViewerMainContent(props: ViewerMainContentProps) {
 							</div>
 						) : (
 							<SlidesPaneSidebar
-								slides={slides}
+								slides={displaySlides}
 								templateElementsBySlideId={state.templateElementsBySlideId}
 								activeSlideIndex={activeSlideIndex}
 								canvasSize={canvasSize}
@@ -222,8 +223,8 @@ export function ViewerMainContent(props: ViewerMainContentProps) {
 					}
 					mode={mode}
 					canEdit={canEdit}
-					slides={slides}
-					activeSlide={activeSlide}
+					slides={displaySlides}
+					activeSlide={displaySlides[activeSlideIndex] ?? activeSlide}
 					masterPseudoSlide={masterPseudoSlide}
 					templateElements={state.templateElements}
 					canvasSize={state.stageSize}

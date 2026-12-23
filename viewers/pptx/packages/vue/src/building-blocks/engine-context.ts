@@ -40,7 +40,7 @@ import type { CanvasSize } from '../viewer/types';
 export interface BuildingBlocksEngineContext {
 	t: (key: string) => string;
 	slides: Ref<PptxSlide[]>;
-	mergedSlides: ComputedRef<PptxSlide[]>;
+	mergedDisplaySlides: ComputedRef<PptxSlide[]>;
 	activeSlide: ComputedRef<PptxSlide | undefined>;
 	activeSlideIndex: Ref<number>;
 	slideCount: ComputedRef<number>;

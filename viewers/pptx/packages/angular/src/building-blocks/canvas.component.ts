@@ -43,7 +43,7 @@ import type { ViewerBuildingBlocks } from './viewer-building-blocks';
 		@let shell = blocks().shell;
 		<pptx-slide-canvas
 			style="display: block; width: 100%; height: 100%"
-			[slide]="shell.activeSlide()"
+			[slide]="shell.packageDisplaySlides()?.[shell.activeSlideIndex()] ?? shell.activeSlide()"
 			[canvasSize]="shell.loader.canvasSize()"
 			[mediaDataUrls]="shell.loader.mediaDataUrls()"
 			[editable]="shell.canEdit()"
@@ -58,16 +58,16 @@ import type { ViewerBuildingBlocks } from './viewer-building-blocks';
 			(transformStart)="shell.canEdit() && shell.editor.beginTransform($event.label)"
 			(transformUpdate)="
 				shell.canEdit() &&
-				shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, $event.box)
+					shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, $event.box)
 			"
 			(transformEnd)="
 				shell.canEdit() && shell.editor.rerouteConnectors(shell.activeSlideIndex(), $event.ids)
 			"
 			(rotateUpdate)="
 				shell.canEdit() &&
-				shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, {
-					rotation: $event.rotation,
-				})
+					shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, {
+						rotation: $event.rotation,
+					})
 			"
 			(textEditStart)="shell.canvasEditing.onTextEditStart($event.id)"
 			(textInput)="shell.canvasEditing.onTextInput($event)"

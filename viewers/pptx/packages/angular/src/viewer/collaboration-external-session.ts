@@ -56,6 +56,7 @@ export function activateExternalSession(
 			factories,
 			role: config.role,
 			sessionIntent: config.sessionIntent,
+			hostOwnsSeed: config.packageBackedMedia,
 			onStatus: deps.setStatus,
 			onReadOnlyChange: deps.setReadOnly,
 			adoptSlides: (slides, collaborating) => deps.slideSync.adoptSlides(slides, collaborating),

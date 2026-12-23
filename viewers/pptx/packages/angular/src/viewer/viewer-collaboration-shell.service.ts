@@ -10,6 +10,7 @@ import { CollaborationService } from './collaboration.service';
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { LoadNoticesService } from './load-notices.service';
+import { packageSlideDisplay } from './package-slide-display';
 import { buildSaveSlides } from './template-mode';
 import type { CollaborationInput } from './types';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
@@ -48,6 +49,12 @@ export class ViewerCollaborationShellService {
 
 	readonly activeSlideIndex = signal(0);
 	readonly activeSlide = computed(() => this.editor.slides()[this.activeSlideIndex()]);
+	/** @internal Paint source for the stock canvas and slide rail; editing uses editor.slides. */
+	readonly packageDisplaySlides = packageSlideDisplay(
+		this.loader,
+		() => this.options()?.collaboration(),
+		this.editor.slides,
+	).slides;
 	readonly activeTemplateElements = computed(
 		() => this.editor.templateElementsBySlideId()[this.activeSlide()?.id ?? ''] ?? [],
 	);

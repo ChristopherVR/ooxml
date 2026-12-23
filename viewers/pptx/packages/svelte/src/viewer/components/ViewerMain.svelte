@@ -112,7 +112,7 @@
 		chromeVisible={vm.chromeVisible}
 		{showThumbnails}
 		{showNotes}
-		displaySlides={vm.displaySlides}
+		displaySlides={vm.packageDisplaySlides ?? vm.displaySlides}
 		deckLoad={editor.seedNonce + collab.roomJoins}
 		canvasSize={loader.canvasSize}
 		mediaDataUrls={loader.mediaDataUrls}
@@ -122,7 +122,7 @@
 		fontProgress={loader.fontProgress}
 		isEncrypted={loader.isEncrypted}
 		error={loader.error}
-		activeSlide={vm.activeSlide}
+		activeSlide={vm.packageDisplaySlides?.[viewer.current] ?? vm.activeSlide}
 		scale={vm.scale}
 		presenting={viewer.isFullscreen}
 		{gridSpacingPx}

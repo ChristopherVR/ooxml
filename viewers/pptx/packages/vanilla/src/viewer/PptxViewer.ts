@@ -136,7 +136,8 @@ import { glyphOutlineFontCache } from './glyph-outline-cache';
 import { createViewerHostFonts } from './host-fonts';
 import type { Translator } from './i18n';
 import { createTranslator } from './i18n';
-import type { LoadingController } from './loading-controller';
+import type { PptxViewerSource } from './load/source';
+import type { LoadingController, LoadOptions } from './loading-controller';
 import { createLoadingController } from './loading-controller';
 import type { ParityWorkflowHost, ParityWorkflows } from './parity-workflows';
 import { createParityWorkflows } from './parity-workflows';
@@ -460,8 +461,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			// already has content (`this.sessions` is constructed later, hence
 			// the lazy optional access).
 			onContentApplying: (origin) => this.sessions?.beginCollaborationContentLoad(origin),
-			onContentApplied: (origin) => {
-				this.sessions?.notifyCollaborationContentLoaded(origin);
+			getPackageBackingSession: () => this.sessions?.getPackageBackingSession(),
+			onContentApplied: (origin, backingOnly) => {
+				if (!backingOnly) this.sessions?.notifyCollaborationContentLoaded(origin);
 				if (origin !== 'bootstrap') {
 					return;
 				}
@@ -489,6 +491,15 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getChrome: () => this.lifecycle.chrome,
 			getTranslator: () => this.t,
 			getFitOptions: () => this.options,
+			getPackagePictureHandler: () =>
+				!this.destroyed && this.sessions?.usesPackageBackedMedia()
+					? this.loading.getHandler()
+					: null,
+			onPackagePicturesReady: () => {
+				this.stageRedraw.request();
+				this.presenterView?.syncSlide();
+				this.renderLocalPresenterEffects();
+			},
 			getSmartArt3D: () => this.effective3DFlags().smartArt3D,
 			getSurfaceChart3D: () => this.effective3DFlags().surfaceChart3D,
 			getBarChart3D: () => this.effective3DFlags().barChart3D,
@@ -1216,23 +1227,32 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		});
 	}
 
-	/**
-	 * Load another document (the host's, a device file or a recent one): a file opened from a
-	 * cloud place no longer applies.
-	 */
+	/** Load a host file, or attach the original backing package to an active package-backed room. */
 	async loadFile(
 		file: Blob | ArrayBuffer | Uint8Array,
 		options?: { skipProtectedView?: boolean },
 	): Promise<void> {
+		await this.loadHostFile(file, options);
+	}
+
+	private async loadHostFile(
+		source: PptxViewerSource,
+		options?: { skipProtectedView?: boolean },
+	): Promise<void> {
+		if (this.sessions.getPackageBackingSession().active) {
+			await this.loading.load(source, 'bootstrap', options);
+			return;
+		}
+		await this.loadLocalDocument(source, { ...options, hostSource: true });
+	}
+
+	private async loadLocalDocument(source: PptxViewerSource, options?: LoadOptions): Promise<void> {
 		this.clearCloudFile();
-		await this.loadDocument(file, options);
+		await this.loadDocument(source, options);
 	}
 
 	/** The load path itself; a recovery or version restore of the SAME document keeps its origin. */
-	private async loadDocument(
-		file: Blob | ArrayBuffer | Uint8Array,
-		options?: { skipProtectedView?: boolean },
-	): Promise<void> {
+	private async loadDocument(file: PptxViewerSource, options?: LoadOptions): Promise<void> {
 		this.replacement.loadStarted();
 		this.signatureWarningAcknowledged = false;
 		this.lifecycle.chrome.root.querySelector('.pptxv-version-history')?.remove();
@@ -1337,11 +1357,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.options.onOpenFile();
 			return;
 		}
-		void this.replacement.openDevice((buffer) => this.loadFile(buffer));
+		void this.replacement.openDevice((buffer) => this.loadLocalDocument(buffer));
 	}
 
 	openRecentFile(key: string): void {
-		void this.replacement.openRecent(key, this.options.storage, (bytes) => this.loadFile(bytes));
+		void this.replacement.openRecent(key, this.options.storage, (bytes) =>
+			this.loadLocalDocument(bytes),
+		);
 	}
 
 	/** File > New. The host's `onNewFile`, when it has one, is invoked instead. */
@@ -1401,10 +1423,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 
 	async loadUrl(url: string): Promise<void> {
-		this.clearCloudFile();
-		this.replacement.loadStarted();
-		this.signatureWarningAcknowledged = false;
-		await this.loading.load(url);
+		await this.loadHostFile(url);
 	}
 
 	next = (): void => this.controls.next();
@@ -2767,6 +2786,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.parityWorkflows.closeOutlineView();
 		this.parityWorkflows.closeNotesPage();
 		this.presenterSession.dispose();
+		this.renderer.disposePackageDisplay();
 		this.sessions.destroy();
 		this.optionsController.dispose();
 		this.detachSignatureWarning?.();

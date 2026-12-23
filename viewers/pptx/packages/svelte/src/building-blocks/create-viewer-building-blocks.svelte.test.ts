@@ -5,6 +5,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { restorePackageRoom } from '../../../../../../src/core/pptx/__tests__/helpers/package-collaboration';
 import {
 	buildingBlocksContractDeck,
 	runBuildingBlocksContract,
@@ -102,6 +103,44 @@ describe('svelte building blocks', () => {
 			Y,
 		});
 	}, 60000);
+
+	it('paints the restored package room background in the stock canvas and rail', async () => {
+		const room = await restorePackageRoom();
+		const before = Y.encodeStateAsUpdate(room.doc);
+		const target = document.createElement('div');
+		document.body.append(target);
+		try {
+			const { blocks } = mountBlocks(target, {
+				content: room.content,
+				collaboration: room.config,
+				googleFonts: false,
+			});
+			await vi.waitFor(
+				async () => {
+					await settle();
+					for (const surface of ['canvas', 'slides-pane']) {
+						const block = target.querySelector(`[data-pptx-block="${surface}"]`);
+						expect(block?.textContent).toContain('Title 2');
+						expect(block?.textContent).not.toContain('Title 1');
+						expect(
+							block?.querySelector('[style*="background-image"]')?.getAttribute('style'),
+						).toMatch(/url\(["']?(?:blob:|data:image\/)/u);
+					}
+				},
+				{ timeout: 5000 },
+			);
+			expect(
+				blocks().viewerState.editor.slides.map(({ id, backgroundImage }) => ({
+					id,
+					backgroundImage,
+				})),
+			).toEqual([{ id: room.slide.id, backgroundImage: undefined }]);
+			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(before);
+		} finally {
+			for (const cleanup of cleanups.splice(0)) cleanup();
+			room.dispose();
+		}
+	});
 
 	it('passes the shared security bar contract', async () => {
 		await runExternalContentContract({

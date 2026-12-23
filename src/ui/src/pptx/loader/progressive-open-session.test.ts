@@ -39,6 +39,7 @@ function setup(
 	let edited = false;
 	let settings: PptxDeckSettings = {};
 	let current = true;
+	let allowed = options.allowed ?? true;
 	const fill = vi.fn((rewrite: ProgressiveRewrite) => {
 		live = rewrite(live);
 	});
@@ -49,7 +50,7 @@ function setup(
 		initialSlide: options.initialSlide,
 		editor: {
 			blobUrls: [],
-			allowed: () => options.allowed ?? true,
+			allowed: () => allowed,
 			open(next) {
 				opening = next;
 				live = next.slides;
@@ -91,6 +92,7 @@ function setup(
 		changeSettings: (next: PptxDeckSettings) => (settings = { ...settings, ...next }),
 		opening: () => opening,
 		setBusy: (next: boolean) => (busy = next),
+		blockEarlyOpen: () => (allowed = false),
 		supersede: () => (current = false),
 	};
 }
@@ -123,6 +125,16 @@ it('opens at the first slide to show and keeps edits, moves and deletions as sli
 	expect(slides.some(isPendingSlide)).toBe(false);
 	// Batches grow, so the binding compares its deck a handful of times, not once per slide.
 	expect(deck.fill.mock.calls.length).toBeLessThan(6);
+});
+
+it('does not open a partial deck when a room joins while the first slide is arriving', async () => {
+	const deck = setup();
+	const arriving = deck.show(0);
+	deck.blockEarlyOpen();
+	await arriving;
+	expect(deck.opening()).toBeUndefined();
+	await expect(deck.preview.settle([slideAt(0)])).resolves.toBeUndefined();
+	deck.preview.dispose();
 });
 
 it('holds the ribbon groups that need the whole deck until the binding finishes', async () => {

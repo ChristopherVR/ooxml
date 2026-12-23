@@ -27,6 +27,7 @@ import {
 import type {
 	CollaborationController,
 	CollaborationControllerDeps,
+	PackageBackingSession,
 } from './collaboration-controller-types';
 import { createCollaborationEditState } from './collaboration-edit-state';
 import type { ExternalSessionSync } from './collaboration-external-sync';
@@ -63,6 +64,7 @@ export function createCollaborationController(
 	let presence: PresenceController | null = null;
 	const editState = createCollaborationEditState(deps);
 	let lastConfig: CollaborationConfig | null = null;
+	let packageBackingSession: PackageBackingSession = { generation: 0, active: false };
 	let unobserveSlides: (() => void) | null = null;
 	let unsubscribeStore: (() => void) | null = null;
 	let loadApplying = false;
@@ -252,6 +254,9 @@ export function createCollaborationController(
 
 	/** The session is ending: detach everything `attach` set up. */
 	function detach(): void {
+		if (packageBackingSession.active) {
+			packageBackingSession = { ...packageBackingSession, active: false };
+		}
 		releaseHistory?.();
 		releaseHistory = null;
 		externalSync?.dispose();
@@ -278,6 +283,9 @@ export function createCollaborationController(
 		gate: syncGate,
 		onBegin: (config) => {
 			lastConfig = config;
+			if (config.externalSession && config.packageBackedMedia && !packageBackingSession.active) {
+				packageBackingSession = { generation: packageBackingSession.generation + 1, active: true };
+			}
 			editState.setReadOnly(Boolean(config.externalSession) || config.role === 'viewer');
 		},
 		onOpen: attach,
@@ -334,6 +342,7 @@ export function createCollaborationController(
 		setActiveSlide: (index) => presence?.setActiveSlide(index),
 		followUser: (clientId) => presence?.followUser(clientId ?? null),
 		getConfig: () => lastConfig,
+		getPackageBackingSession: () => packageBackingSession,
 		beginContentLoad,
 		notifyContentLoaded,
 		livePatcher,

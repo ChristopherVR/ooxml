@@ -163,6 +163,7 @@ import { useRoomSlidesSetter } from './hooks/collaboration/show-room-slides';
 import { useActiveSlidePresence } from './hooks/collaboration/useActiveSlidePresence';
 import { useCollaborationDocumentSync } from './hooks/collaboration/useCollaborationDocumentSync';
 import { useCollaborationStateReport } from './hooks/collaboration/useCollaborationStateReport';
+import { usePackageBackedSlides } from './hooks/collaboration/usePackageBackedSlides';
 import { useAutosaveCacheMaintenance } from './hooks/useAutosaveCacheMaintenance';
 import { useChartFormatCommands } from './hooks/useChartFormatCommands';
 import {
@@ -1395,6 +1396,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			customizationApi: custom.api,
 			customization: customizationResolved,
 		});
+		const displaySlides = usePackageBackedSlides(
+			slides,
+			collaboration?.externalSession && collaboration.packageBackedMedia && !loading && !error
+				? handlerRef.current
+				: null,
+		);
 		restoreHistoryThemeRef.current = (recorded) =>
 			void themeHandlers.handleRestoreHistoryTheme(recorded);
 		// The ribbon's font pickers offer the host `fonts` first, then this session's custom fonts;
@@ -1904,6 +1911,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 										mode={mode}
 										canEdit={canEdit}
 										slides={slides}
+										displaySlides={displaySlides}
 										activeSlide={activeSlide}
 										onApplyLayout={(path) => void layoutSwitching.applyLayout(path)}
 										loadLayoutPreviews={layoutSwitching.loadLayoutPreviews}
@@ -2235,7 +2243,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 
 				<ViewerPresentationLayer
 					mode={mode}
-					slides={slides}
+					slides={displaySlides}
 					canvasSize={canvasSize}
 					templateElements={state.templateElements}
 					presentation={presentation}

@@ -5,7 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import JSZip from 'jszip';
+import { PptxHandler } from 'pptx-viewer-core';
 
+import {
+	editableDeck,
+	otherPixel,
+} from '../../src/core/pptx/__tests__/helpers/package-collaboration';
 import { savedShapeGeometry, syncedShapeGeometry } from './support/collaboration-snapshot-geometry';
 import { fixture } from './support/deck';
 import {
@@ -146,6 +151,57 @@ async function saveSnapshot(
 	return path!;
 }
 
+async function expectPaintedPackageMedia(surface: Locator): Promise<void> {
+	await expect(surface).toBeVisible();
+	await expect
+		.poll(() =>
+			surface.evaluate(async (root) => {
+				const local = /^(?:blob:|data:image\/)/u;
+				const images = [...root.querySelectorAll('img')].filter((img) => local.test(img.src));
+				const picture = images.some((img) => img.naturalWidth === 1);
+				// The fixture's ordinary picture is a single pixel; its distinct background is larger.
+				let background = images.some((img) => img.naturalWidth > 1);
+				if (!background) {
+					for (const el of [root, ...root.querySelectorAll('[style*="background-image"]')]) {
+						const url = /url\("((?:blob:|data:image\/)[^"]+)"\)/u.exec(
+							getComputedStyle(el).backgroundImage,
+						)?.[1];
+						if (!url) continue;
+						const image = new Image();
+						image.src = url;
+						await image.decode().catch(() => undefined);
+						if ((background = image.naturalWidth > 1)) break;
+					}
+				}
+				return { picture, background };
+			}),
+		)
+		.toEqual({ picture: true, background: true });
+}
+
+/** Read the picture and inherited background through their relationships in the saved PPTX. */
+async function expectSavedPackageMedia(file: string, background: Buffer): Promise<void> {
+	const handler = new PptxHandler();
+	try {
+		const { slides } = await handler.load(Uint8Array.from(await readFile(file)).buffer);
+		expect(slides).toHaveLength(2);
+		for (const slide of slides) {
+			const picture = slide.elements.find((element) => element.type === 'picture');
+			const picturePath = picture?.imagePath;
+			const backgroundPath = slide.backgroundImagePath;
+			expect(picturePath).toBeTruthy();
+			expect(backgroundPath).toBeTruthy();
+			expect(picturePath).not.toBe(backgroundPath);
+			const pictureBytes = await handler.getMediaArrayBuffer(picturePath!);
+			const backgroundBytes = await handler.getMediaArrayBuffer(backgroundPath!);
+			expect(Buffer.from(pictureBytes!)).toEqual(Buffer.from(otherPixel.split(',')[1]!, 'base64'));
+			expect(Buffer.from(backgroundBytes!)).toEqual(background);
+		}
+	} finally {
+		handler.dispose();
+	}
+}
+
 test.use({ viewport: { width: 1440, height: 1000 } });
 
 test.describe('host-owned collaboration', () => {
@@ -202,6 +258,69 @@ test.describe('host-owned collaboration', () => {
 			});
 		} finally {
 			await context.close();
+		}
+	});
+
+	test('draws package-backed pictures and backgrounds on a new reader and saves a standalone deck', async ({
+		page,
+		browser,
+		baseURL,
+	}, info) => {
+		test.skip(
+			Boolean(info.project.metadata.headless),
+			'These headless demos use custom renderers, not the stock building blocks tested by each binding.',
+		);
+		const media = await JSZip.loadAsync(await readFile(fixture('solution-explorer.pptx')));
+		const background = await media.file('ppt/media/image24.png')!.async('nodebuffer');
+		expect(background.length).toBeGreaterThan(256 * 1024);
+		const body = Buffer.from(
+			await editableDeck(2, `data:image/png;base64,${background.toString('base64')}`),
+		);
+		const secondContext = await browser.newContext({ baseURL });
+		const readerContext = await browser.newContext({ baseURL });
+		const second = await secondContext.newPage();
+		const reader = await readerContext.newPage();
+		const room = `package-pictures-${info.project.name}-${Date.now()}`;
+		const mode = { packageBackedMedia: '1' };
+		const thumbnails = (client: Page) => client.getByRole('button', { name: /^Go to slide \d+$/u });
+		try {
+			for (const client of [page, second, reader]) {
+				await client.route('**/sample-deck.pptx', (route) => route.fulfill({ body }));
+			}
+			await Promise.all([
+				open(page, room, { ...mode, intent: 'create', sample: '1' }),
+				open(second, room, { ...mode, intent: 'create', sample: '1', name: 'Second editor' }),
+			]);
+			await open(reader, room, { ...mode, role: 'viewer', name: 'Reader' });
+			for (const client of [page, second, reader]) {
+				await expectPaintedPackageMedia(client.locator('[data-pptx-viewport]').first());
+				await expect(thumbnails(client)).toHaveCount(2);
+				for (const thumb of await thumbnails(client).all()) await expectPaintedPackageMedia(thumb);
+				const size = Number(await state(client).getAttribute('data-room-bytes'));
+				expect(size).toBeGreaterThan(0);
+				expect(size).toBeLessThan(96 * 1024);
+			}
+			await waitForCollaborativeEditing(page);
+			await replaceText(page, 'Title 1', 'Saved package-backed room');
+			await expect(elements(reader).filter({ hasText: 'Saved package-backed room' })).toBeVisible();
+			const saved = await saveSnapshot(page, 'file', info.outputPath('package-backed.pptx'));
+			await expectSavedPackageMedia(saved, background);
+			const standalone = await browser.newContext({ baseURL });
+			try {
+				const reopened = await standalone.newPage();
+				await reopened.route('**/sample-deck.pptx', (route) => route.abort());
+				await reopened.goto('/');
+				await reopened.locator('#file-input').setInputFiles(saved);
+				await expect(
+					elements(reopened).filter({ hasText: 'Saved package-backed room' }),
+				).toBeVisible();
+				await expectPaintedPackageMedia(reopened.locator('[data-pptx-viewport]').first());
+			} finally {
+				await standalone.close();
+			}
+		} finally {
+			await readerContext.close();
+			await secondContext.close();
 		}
 	});
 
