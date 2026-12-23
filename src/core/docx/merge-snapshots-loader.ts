@@ -1,4 +1,4 @@
-import type { SnapshotMergeResult } from '../opc/merge-snapshots';
+import type { SnapshotMergeOptions, SnapshotMergeResult } from '../opc/merge-snapshots';
 
 /**
  * Reconciles independently saved Word files (`./merge-snapshots`, which documents what it merges).
@@ -8,6 +8,7 @@ export async function mergeDocxSnapshots(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
+	options?: SnapshotMergeOptions,
 ): Promise<SnapshotMergeResult> {
-	return (await import('./merge-snapshots')).mergeDocxSnapshots(base, local, remote);
+	return (await import('./merge-snapshots')).mergeDocxSnapshots(base, local, remote, options);
 }

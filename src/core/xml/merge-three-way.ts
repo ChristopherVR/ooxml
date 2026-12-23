@@ -1,11 +1,12 @@
+import type { MergeOverlap } from '../text/merge-overlap';
 import { mergeTextThreeWay } from '../text/merge-three-way';
+import { childrenByKey, orderKeys } from './merge-order';
 import {
 	CONFLICT,
+	MOVED,
 	alignSequence,
-	bump,
 	gather,
 	pick,
-	sameList,
 	tag,
 	type AlignmentGuard,
 } from './merge-sequence';
@@ -33,6 +34,27 @@ export interface ItemGuard extends AlignmentGuard {
 	isDoubled: (root: Element) => boolean;
 }
 
+type ChildMap = ReadonlyMap<string, Element>;
+/** What `nameOverlaps` returns for one merge. */
+export interface OverlapNamer {
+	/** Merges an element with `merge`, or takes the chosen one where that adds issues. */
+	settle: (
+		versions: readonly [Element | undefined, Element | undefined, Element | undefined],
+		path: string,
+		merge: () => Element | undefined,
+	) => Element | undefined;
+	/** The order of a list to which both versions added at one place, by the items to use. */
+	order: (
+		local: ChildMap,
+		remote: ChildMap,
+		isKeyed: (key: string) => boolean,
+		path: string,
+		orderOf: (local: readonly string[], remote: readonly string[]) => string[] | undefined,
+	) => string[] | undefined;
+	/** What the result says about choices. */
+	report: () => { isChosen?: boolean; overlaps?: readonly MergeOverlap[] };
+}
+
 export interface XmlMergeOptions {
 	keyElement?: (element: Element, parent: Element) => string | undefined;
 	/** Singleton child position; equal positions are mutually exclusive alternatives. */
@@ -52,90 +74,26 @@ export interface XmlMergeOptions {
 	 * more than one of them to a list stays unresolved.
 	 */
 	guardItems?: (roots: readonly Element[], options: XmlMergeOptions) => ItemGuard;
+	/** Names overlaps that a choice can settle, and applies the choices (`merge-overlaps.ts`). */
+	nameOverlaps?: (
+		roots: readonly Element[],
+		options: XmlMergeOptions,
+		issues: string[],
+	) => OverlapNamer;
 	/** Settles the merged document before it is checked, such as ids nothing refers to. */
 	settle?: (root: Element) => void;
 }
 export type XmlMergeResult =
-	| { status: 'merged'; xml: string }
-	| { status: 'unresolved'; issues: readonly string[] };
+	| { status: 'merged'; xml: string; isChosen?: boolean }
+	| {
+			status: 'unresolved';
+			issues: readonly string[];
+			/** Every issue as an overlap to choose a version for; absent when one of them is not. */
+			overlaps?: readonly MergeOverlap[];
+	  };
 const xml = (node: Element | undefined) => (node ? buildXml(node) : undefined);
 const anyChild = (nodes: readonly Element[], found: (child: Node) => boolean) =>
 	nodes.some((node) => Array.from(node.childNodes).some(found));
-
-function childrenByKey(
-	parent: Element,
-	options: XmlMergeOptions,
-	repeated: Set<string>,
-	positions: ReadonlyMap<Element, string>,
-): Map<string, Element> {
-	const result = new Map<string, Element>();
-	const counts = new Map<string, number>();
-	for (const child of elements(parent)) {
-		const name = tag(child),
-			explicit = options.keyElement?.(child, parent);
-		const index = counts.get(name) ?? 0;
-		bump(counts, name);
-		const key = explicit ? `${name}@${explicit}` : `${name}#${positions.get(child) ?? index}`;
-		if (result.has(key) || (!explicit && repeated.has(name) && !options.allowPositional?.(parent)))
-			throw new Error('Ambiguous element');
-		result.set(key, child);
-	}
-	return result;
-}
-
-/** Combines peer and schema constraints; only keyed collections admit unconstrained ties. */
-function orderKeys(
-	base: readonly string[],
-	local: readonly string[],
-	remote: readonly string[],
-	isKeyed: (key: string) => boolean,
-	childOrder: (key: string) => number | undefined,
-): string[] | undefined {
-	if (sameList(base, local)) return [...remote];
-	if (sameList(base, remote) || sameList(local, remote)) return [...local];
-	// A topological union preserves both peers' independent inserts while rejecting incompatible moves.
-	const keys = [...new Set([...remote, ...local])].sort();
-	const edges = new Map(keys.map((key) => [key, new Set<string>()]));
-	const degree = new Map(keys.map((key) => [key, 0]));
-	const addSequence = (sequence: readonly string[]) => {
-		for (let i = 1; i < sequence.length; i++) {
-			const previous = sequence[i - 1]!,
-				next = sequence[i]!;
-			if (!edges.get(previous)!.has(next)) {
-				edges.get(previous)!.add(next);
-				bump(degree, next);
-			}
-		}
-	};
-	addSequence(local);
-	addSequence(remote);
-	const ranked = keys.flatMap((key) => {
-		const rank = childOrder(key);
-		return rank === undefined ? [] : [{ key, rank }];
-	});
-	if (
-		ranked.some(({ rank }) => !Number.isFinite(rank)) ||
-		new Set(ranked.map(({ rank }) => rank)).size !== ranked.length
-	)
-		return undefined;
-	addSequence(ranked.sort((a, b) => a.rank - b.rank).map(({ key }) => key));
-	const out: string[] = [];
-	const ready = keys.filter((key) => degree.get(key) === 0);
-	while (ready.length) {
-		// A keyed collection admits deterministic insert order. An unkeyed sequence does not.
-		if (ready.length > 1 && ready.some((key) => !isKeyed(key))) return undefined;
-		const next = ready.shift()!;
-		const freed: string[] = [];
-		out.push(next);
-		for (const key of edges.get(next)!) {
-			degree.set(key, degree.get(key)! - 1);
-			if (degree.get(key) === 0) freed.push(key);
-		}
-		// What follows an item comes first, so that a block one version added stays together.
-		ready.unshift(...freed.sort());
-	}
-	return out.length === keys.length ? out : undefined;
-}
 
 /** Conservative namespace-aware XML merge. Product adapters explicitly admit positional lists. */
 export function mergeXmlThreeWay(
@@ -152,10 +110,9 @@ export function mergeXmlThreeWay(
 			parseXml(source, { warningsAsErrors: true }),
 		) as [Document, Document, Document];
 		const [base, local, remote] = docs;
-		const guard = options.guardItems?.(
-			docs.map((doc) => doc.documentElement),
-			options,
-		);
+		const roots = docs.map((doc) => doc.documentElement);
+		const guard = options.guardItems?.(roots, options);
+		const namer = options.nameOverlaps?.(roots, options, issues);
 		const copy = (node: Element) => remote.importNode(node, true) as Element;
 		const fail = (path: string, problem: string): undefined => {
 			issues.push(`${path}: ${problem}`);
@@ -169,9 +126,7 @@ export function mergeXmlThreeWay(
 			const bx = xml(b),
 				lx = xml(l),
 				rx = xml(r);
-			guard?.checkTaken(b, l, r, lx === rx && lx !== bx, () =>
-				fail(path, 'an item may have moved'),
-			);
+			guard?.checkTaken(b, l, r, lx === rx && lx !== bx, () => fail(path, MOVED));
 			if (lx === rx || bx === rx) return l ? copy(l) : undefined;
 			if (bx === lx) return r ? copy(r) : undefined;
 			if (!b && l && r && tag(l) === tag(r) && !elements(l).length && !elements(r).length) {
@@ -257,35 +212,38 @@ export function mergeXmlThreeWay(
 			} catch {
 				return fail(path, 'ambiguous element identities');
 			}
-			if (guard?.isMisplaced(b, lists, maps)) return fail(path, 'an item may have moved');
+			if (guard?.isMisplaced(b, lists, maps)) return fail(path, MOVED);
 			const merged = new Map<string, Element>();
 			for (const key of new Set(maps.flatMap((map) => [...map.keys()]))) {
 				const [was, left, right] = maps.map((map) => map.get(key));
-				const node = merge(was, left, right, `${path}/${key}`);
+				const place = `${path}/${key}`;
+				const inner = () => merge(was, left, right, place);
+				const node = namer ? namer.settle([was, left, right], place, inner) : inner();
 				if (node) merged.set(key, node);
 			}
-			const [first, second, third] = maps.map((map) =>
-				[...map.keys()].filter((key) => merged.has(key)),
+			const [first, second, third] = maps.map(
+				(map) => new Map([...map].filter(([key]) => merged.has(key))),
 			);
-			const order = orderKeys(
-				first!,
-				second!,
-				third!,
-				(key) => Boolean(options.keyElement?.(merged.get(key)!, out)),
-				(key) => options.childOrder?.(merged.get(key)!, out),
-			);
+			const isKeyed = (key: string) => Boolean(options.keyElement?.(merged.get(key)!, out));
+			// An item that a version removed is here because the other was chosen: an addition.
+			const kept = [...first!.keys()].filter((key) => second!.has(key) && third!.has(key));
+			const orderOf = (left: readonly string[], right: readonly string[]) =>
+				orderKeys(kept, left, right, isKeyed, (key) => options.childOrder?.(merged.get(key)!, out));
+			const order =
+				orderOf([...second!.keys()], [...third!.keys()]) ??
+				namer?.order(second!, third!, isKeyed, path, orderOf);
 			if (!order) return fail(path, 'incompatible element order');
 			for (const key of order) out.appendChild(merged.get(key)!);
 			if (guard?.hasNewWord(parents, out)) return fail(path, 'overlapping text changes');
 			return out;
 		}
 		const root = merge(base.documentElement, local.documentElement, remote.documentElement, 'root');
-		if (!root || issues.length) return { status: 'unresolved', issues };
+		if (!root || issues.length) return { status: 'unresolved', issues, ...namer?.report() };
 		options.settle?.(root);
 		if (guard?.isDoubled(root))
 			return { status: 'unresolved', issues: ['Content would be in the document twice'] };
 		remote.replaceChild(root, remote.documentElement);
-		return { status: 'merged', xml: buildXml(remote) };
+		return { status: 'merged', xml: buildXml(remote), ...namer?.report() };
 	} catch {
 		return { status: 'unresolved', issues: ['Invalid or unsupported XML input'] };
 	}

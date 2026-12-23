@@ -21,6 +21,8 @@ export const sameList = <T>(a: readonly T[], b: readonly T[]) =>
 	a.length === b.length && a.every((item, i) => item === b[i]);
 
 /** What {@link pick} returns when both versions changed a value, each in its own way. */
+/** The problem with an item that may be elsewhere: no choice at one place can settle it. */
+export const MOVED = 'an item may have moved';
 export const CONFLICT = Symbol();
 /** The value of the version that changed it. */
 export const pick = <T>(base: T, local: T, remote: T): T | typeof CONFLICT =>

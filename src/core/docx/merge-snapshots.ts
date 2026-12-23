@@ -1,10 +1,18 @@
-import { mergeOpcSnapshots, type SnapshotMergeResult } from '../opc/merge-snapshots';
+import { chosenPartIssues } from '../opc/merge-references';
+import {
+	mergeOpcSnapshots,
+	type SnapshotMergeOptions,
+	type SnapshotMergeResult,
+} from '../opc/merge-snapshots';
+import { offerChoices, type MergeChoices } from '../text/merge-overlap';
+import { overlapNamer } from '../xml/merge-overlaps';
 import { guardItems } from '../xml/merge-items';
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
 import { decodeXmlPartText } from '../xml/decode';
 import { NS } from '../xml/namespaces';
 import { normalizeNamespaceUri } from '../xml/strict-namespace-map';
 import { RPR_ORDER, SECTPR_ORDER } from './element-order';
+import { wordOverlapRules, wordPartFaults } from './merge-overlap-rules';
 import { PPR_ORDER } from './tab-stops';
 import { CELL_BORDER_ORDER, CELL_ORDER, ROW_ORDER, TABLE_ORDER } from './write-table-properties';
 
@@ -133,14 +141,33 @@ function separateIds(root: Element): void {
  * Three-way merge of independent edits to native DOCX snapshots with a common base. This reads
  * source XML rather than reconstructing a document model, so unsupported one-sided parts survive.
  * Ambiguous structure, overlapping text edits and opaque same-part conflicts remain unresolved.
+ * An unresolved result whose every overlap is in a paragraph, a style or another item that can be
+ * taken whole from one version lists them; pass `choices` for all of them to settle it.
  * This does not synthesize the Yjs operation history absent from independently saved packages.
  */
 export function mergeDocxSnapshots(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
+	options: SnapshotMergeOptions = {},
+): Promise<SnapshotMergeResult> {
+	return offerChoices((choices) => mergeOnce(base, local, remote, choices), options.choices);
+}
+
+function mergeOnce(
+	base: Uint8Array,
+	local: Uint8Array,
+	remote: Uint8Array,
+	choices: MergeChoices | undefined,
 ): Promise<SnapshotMergeResult> {
 	return mergeOpcSnapshots(base, local, remote, {
+		checkChosen: (packages, paths) =>
+			chosenPartIssues(
+				packages,
+				// A note, comment or style left out may still be named by the text.
+				[...new Set([...paths, 'word/document.xml'])],
+				wordPartFaults,
+			),
 		async mergePart(input) {
 			if (!TEXT_PART.test(input.path) || !input.base || !input.local || !input.remote)
 				return {
@@ -162,6 +189,7 @@ export function mergeDocxSnapshots(
 						propertyOrders.has(element.localName),
 					allowPositional: (parent) => word(parent) && POSITIONAL.has(parent.localName),
 					guardItems,
+					nameOverlaps: overlapNamer(input.path, wordOverlapRules(input.path), choices),
 					allowResize: (_parent, child) =>
 						word(child) && (child.localName === 'p' || child.localName === 'r'),
 					allowText: (element) =>
@@ -169,9 +197,11 @@ export function mergeDocxSnapshots(
 						element.localName === 't',
 				},
 			);
-			return result.status === 'merged'
-				? { status: 'merged', bytes: new TextEncoder().encode(result.xml) }
-				: { status: 'unresolved', issues: result.issues.map((issue) => `${input.path}: ${issue}`) };
+			if (result.status === 'merged') {
+				const { xml, ...rest } = result;
+				return { ...rest, bytes: new TextEncoder().encode(xml) };
+			}
+			return { ...result, issues: result.issues.map((issue) => `${input.path}: ${issue}`) };
 		},
 	});
 }

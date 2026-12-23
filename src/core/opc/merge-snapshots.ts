@@ -1,12 +1,26 @@
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
 import { decodeXmlPartText } from '../xml/decode';
+import type { MergeChoices, MergeOverlap } from '../text/merge-overlap';
+import type JSZip from 'jszip';
 import { openZip } from './zip-limits';
 import { isSignaturePart } from './signature/detection';
 import { parseRelationships, resolvePartPath } from './relationships';
 
 export type SnapshotMergeResult =
 	| { status: 'merged'; bytes: Uint8Array }
-	| { status: 'unresolved'; issues: readonly string[] };
+	| {
+			status: 'unresolved';
+			issues: readonly string[];
+			/**
+			 * Every place that needs a decision, when a version can be chosen for each of them. Absent
+			 * when anything else stopped the merge: then only whole files can be chosen.
+			 */
+			overlaps?: readonly MergeOverlap[];
+	  };
+export interface SnapshotMergeOptions {
+	/** The version to take at each overlap an earlier merge of these files reported, by its id. */
+	choices?: MergeChoices | undefined;
+}
 export interface PartMergeInput {
 	path: string;
 	base?: Uint8Array;
@@ -14,10 +28,21 @@ export interface PartMergeInput {
 	remote?: Uint8Array;
 }
 export type PartMergeResult =
-	| { status: 'merged'; bytes: Uint8Array | undefined }
-	| { status: 'unresolved'; issues: readonly string[] };
+	| { status: 'merged'; bytes: Uint8Array | undefined; isChosen?: boolean }
+	| {
+			status: 'unresolved';
+			issues: readonly string[];
+			overlaps?: readonly MergeOverlap[];
+	  };
+/** The three packages a merge read and, last, the combined one. */
+export type MergedPackages = readonly [JSZip, JSZip, JSZip, JSZip];
 export interface OpcMergeOptions {
 	mergePart?: (input: PartMergeInput) => PartMergeResult | Promise<PartMergeResult>;
+	/**
+	 * Checks a package in which a version was chosen in some parts: what that version refers to may
+	 * be gone, because the other one removed it.
+	 */
+	checkChosen?: (packages: MergedPackages, paths: readonly string[]) => Promise<readonly string[]>;
 }
 const equal = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>
 	a === b ||
@@ -118,6 +143,9 @@ export async function mergeOpcSnapshots(
 				issues: ['Signed packages require explicit signature handling before merging'],
 			};
 		const issues: string[] = [];
+		const overlaps: MergeOverlap[] = [];
+		const chosenParts: string[] = [];
+		let isWhole = false;
 		for (const path of paths) {
 			const [b, l, r] = await Promise.all(
 				[base, local, remote].map((zip) => zip.file(path)?.async('uint8array')),
@@ -135,14 +163,17 @@ export async function mergeOpcSnapshots(
 				const result = mergeManifest(input) ?? (await options.mergePart?.(input));
 				if (!result || result.status === 'unresolved') {
 					issues.push(...(result?.issues ?? [`${path}: both versions changed the same part`]));
+					if (result?.overlaps?.length) overlaps.push(...result.overlaps);
+					else isWhole = true;
 					continue;
 				}
+				if (result.isChosen) chosenParts.push(path);
 				chosen = result.bytes;
 			}
 			if (chosen) remote.file(path, chosen);
 			else remote.remove(path);
 		}
-		if (issues.length) return { status: 'unresolved', issues };
+		if (issues.length) return { status: 'unresolved', issues, ...(isWhole ? {} : { overlaps }) };
 		for (const path of Object.keys(remote.files).filter((name) => name.endsWith('.rels'))) {
 			const source =
 				path === '_rels/.rels' ? '' : path.replace(/(^|\/)_rels\/([^/]+)\.rels$/u, '$1$2');
@@ -154,6 +185,11 @@ export async function mergeOpcSnapshots(
 				if (!remote.file(target) && !remote.file(decodeURIComponent(target)))
 					issues.push(`${path}: merged relationship target is missing`);
 			}
+		}
+		if (chosenParts.length && options.checkChosen) {
+			// The merge wrote into the remote package, so read what that version was again.
+			const theirs = await openZip(remoteBytes, { label: 'Merge' });
+			issues.push(...(await options.checkChosen([base, local, theirs, remote], chosenParts)));
 		}
 		if (issues.length) return { status: 'unresolved', issues };
 		const bytes = await remote.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
