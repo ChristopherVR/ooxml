@@ -1,6 +1,5 @@
 import * as Y from 'yjs';
 import type { CollabSession } from '../../../collab';
-import { sha256 } from '../../../digest';
 import { createDocument } from '../../../docx';
 import { WordYjsLists } from '../../../docx/shared-lists/index';
 import type { SecurityCase } from '../case';
@@ -12,11 +11,6 @@ const refused = JSON.stringify({ levels: [level, level], more: Array(15_000).fil
 /** The first id of a list of a room. */
 const FIRST = 2 ** 31;
 const sessionOf = (doc: Y.Doc) => ({ doc, canWrite: () => true }) as unknown as CollabSession;
-/** What the key of a definition ends with. */
-const digestOf = (text: string) =>
-	Array.from(sha256(new TextEncoder().encode(text)).subarray(0, 16), (byte) =>
-		byte.toString(16).padStart(2, '0'),
-	).join('');
 
 export const cases: readonly SecurityCase[] = [
 	{
@@ -28,9 +22,8 @@ export const cases: readonly SecurityCase[] = [
 			const map = doc.getMap('docx:lists');
 			doc.transact(() => {
 				const text = JSON.stringify({ levels: [level] });
-				const [good, bad] = [digestOf(text), digestOf(refused)];
-				for (let id = 1; id <= 1_000; id++) map.set(`${FIRST + id}.${good}`, text);
-				for (let id = 1_001; id <= 1_900; id++) map.set(`${FIRST + id}.${bad}`, refused);
+				for (let id = 1; id <= 1_000; id++) map.set(`${FIRST + id}.${text}`, true);
+				for (let id = 1_001; id <= 1_900; id++) map.set(`${FIRST + id}.${refused}`, true);
 			});
 			const lists = new WordYjsLists(sessionOf(doc));
 			let model = lists.install(createDocument());
@@ -48,13 +41,14 @@ export const cases: readonly SecurityCase[] = [
 			const doc = new Y.Doc();
 			const map = doc.getMap('docx:lists');
 			const text = JSON.stringify({ levels: [level] });
-			const key = `${FIRST}.${digestOf(text)}`;
-			map.set(key, text);
+			const key = `${FIRST}.${text}`;
+			map.set(key, true);
 			const lists = new WordYjsLists(sessionOf(doc));
 			let told = 0;
 			lists.observe(() => told++);
 			for (let index = 0; index < 5_000; index++) {
-				if (index < 500) map.set(`${FIRST}.${index.toString(16).padStart(32, '0')}`, refused);
+				// Before the entry that is known in the order that decides, but no lists.
+				if (index < 500) map.set(`${FIRST}.${' '.repeat(index + 1)}${refused}`, true);
 				map.set(key, index);
 			}
 			map.delete(key);

@@ -1,18 +1,16 @@
 // The lists defined in a room (`definition.ts`). Each has an id that nobody else draws
 // (`newNumId`), which its paragraphs name wherever they are; only a saved model has small numbers
-// (`numbers.ts`). An entry is stored under its id and a digest of its text, so that nobody can
-// change it: whoever has a definition goes on with it whatever becomes of the entry, and undo leaves
-// it, as another person's paragraphs can be in that list by then. For two definitions of one id it
-// takes an editor that is broken or means harm. The one with the lower digest counts then, for those
-// who are in the room and for those who join it, and nobody's text is touched.
+// (`numbers.ts`). The key of an entry is its id and its whole text, so that nobody can change it:
+// whoever has a definition goes on with it even when the entry is deleted, and undo leaves it, as
+// another person's paragraphs can be in that list by then. For two definitions of one id it takes an
+// editor that is broken or means harm. The one whose key sorts first counts then, for those who are
+// in the room and for those who join it, and nobody's text is touched.
 import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/index';
-import { sha256 } from '../../digest/sha256';
 import type { DocumentModel } from '../model';
 import type { NumberingLevelDefinition } from '../numbering-model';
 import {
 	levelsOf,
-	MAX_SHARED_LIST_TEXT,
 	readSharedList,
 	sharedListText,
 	withListDefinitions,
@@ -27,13 +25,6 @@ import { isRoomListId } from './numbers';
 export const MAX_ROOM_LISTS = 2000;
 /** With those that people apart add at once. */
 const MAX_ENTRIES = 2 * MAX_ROOM_LISTS;
-
-/** `id.digest`. */
-const KEY = /^(\d+)\.([\da-f]{32})$/;
-const keyOf = (id: string, text: string): string => {
-	const digest = sha256(new TextEncoder().encode(text)).subarray(0, 16);
-	return `${id}.${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-};
 
 interface RoomList extends SharedListDefinition {
 	readonly key: string;
@@ -64,7 +55,7 @@ export class WordYjsLists {
 		this.entries = session.doc.getMap('docx:lists');
 		this.links = new ListLinks(session.doc, file, (id) => this.lists.get(id)?.levels);
 		// Sorted, so that everybody who joins a room with too many takes the same ones.
-		for (const key of [...this.entries.keys()].sort()) this.take(key, this.entries.get(key));
+		for (const key of [...this.entries.keys()].sort()) this.take(key);
 		this.entries.observe(this.changed);
 		this.links.map.observe(this.relinked);
 	}
@@ -87,9 +78,9 @@ export class WordYjsLists {
 			if (this.inFile(id) || this.placed.has(id)) continue;
 			const full = this.entries.size + added.length >= MAX_ROOM_LISTS;
 			const text = full || this.unfit.has(id) ? undefined : sharedListText(catalog, id);
-			const key = text === undefined ? '' : keyOf(id, text);
+			const key = text === undefined ? '' : `${id}.${text}`;
 			// As the others will read it.
-			if (key) this.take(key, text);
+			if (key) this.take(key);
 			if (!key || !this.lists.has(id)) {
 				all = false;
 				if (!full) this.unfit.add(id);
@@ -99,7 +90,7 @@ export class WordYjsLists {
 			this.made.set(key, levels);
 			if (this.lists.get(id)!.key === key) this.placed.set(id, key);
 			added.push(() => {
-				this.entries.set(key, text);
+				this.entries.set(key, true);
 				this.links.add(model, id, levels);
 			});
 		}
@@ -152,16 +143,15 @@ export class WordYjsLists {
 		return Object.hasOwn(this.file?.numberingCatalog?.nums ?? {}, id);
 	}
 
-	/** Takes in what the room has under `key`; whether that is the definition of its id from now on. */
-	private take(key: string, text: unknown): boolean {
-		const id = KEY.exec(key)?.[1];
-		if (!id || !isRoomListId(id) || this.inFile(id)) return false;
+	/** Takes in the entry `key`; whether that is the definition of its id from now on. */
+	private take(key: string): boolean {
+		const end = key.indexOf('.');
+		const id = key.slice(0, end);
+		if (!isRoomListId(id) || this.inFile(id)) return false;
 		const known = this.lists.get(id);
-		// Nothing is read for one that is known, whatever the entry became.
+		// Nothing is read for one that is known.
 		if (known ? known.key <= key : this.lists.size >= MAX_ENTRIES) return false;
-		if (typeof text !== 'string' || text.length > MAX_SHARED_LIST_TEXT || keyOf(id, text) !== key)
-			return false;
-		const definition = readSharedList(text);
+		const definition = readSharedList(key.slice(end + 1));
 		if (!definition) return false;
 		this.lists.set(id, { ...definition, key });
 		this.version++;
@@ -170,7 +160,7 @@ export class WordYjsLists {
 
 	private readonly changed = ({ keysChanged }: Y.YMapEvent<unknown>): void => {
 		let news = false;
-		for (const key of keysChanged) if (this.take(key, this.entries.get(key))) news = true;
+		for (const key of keysChanged) if (this.entries.has(key) && this.take(key)) news = true;
 		if (news) this.tell();
 	};
 

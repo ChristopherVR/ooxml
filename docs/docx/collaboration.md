@@ -169,12 +169,12 @@ the others. Whoever joins a room takes its lists: a list made before joining tha
 opened document is left out, as is the text it was made for. The person who makes a list that
 cannot be shared, because the room has its most lists or the list is too large, is told so.
 
-A definition does not change once it is in the room. An entry of the shared data that is
-changed, damaged or deleted, which no editor does, changes nothing for those who have the list.
-Whoever joins later takes only an entry that is as it was made: without one, the paragraphs
-show no numbers or bullets there, and are saved as paragraphs that are in no list. An editor
-that is broken or means harm can give a second definition for an id. All editors then use the
-same one of the two, also those that join later, and no paragraph is changed.
+A definition does not change once it is in the room: an entry of the shared data (`docx:lists`)
+has the whole definition in its key. Deleting an entry, which no editor does, changes nothing for
+those who have the list. Whoever joins after that sees no numbers or bullets in those paragraphs,
+and saves them as paragraphs that are in no list. An editor that is broken or means harm can give
+a second definition for an id. All editors then use the one whose key sorts first, also those that
+join later, and no paragraph is changed.
 
 Every heading follows the list that was chosen for it last, for everybody. Headings that a new
 list does not number keep the one they have, so two headings can have two lists. When two people

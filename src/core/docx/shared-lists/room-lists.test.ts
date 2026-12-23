@@ -127,18 +127,26 @@ describe('an entry that is known', () => {
 	};
 
 	it.each([
-		['changed', '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1!"}]}'],
-		['no text', { levels: [] }],
+		['another text', '{"levels":[{"level":0,"start":1,"numFmt":"decimal","lvlText":"%1!"}]}'],
 		['a value JSON does not know', 5n],
-	])('stays as it was when it becomes %s, and is not taken by who joins', (_name, value) => {
+	])('stays as it was when its value becomes %s, also for who joins', (_name, value) => {
 		const { bob, join, lists, entries, key, id } = room();
 		const told = vi.fn();
 		lists.observe(told);
 		entries.set(key, value);
 		expect(markOf(lists, id)).toBe('%1.');
 		expect(told).not.toHaveBeenCalled();
-		// Its text does not belong to its key any more, so a changed list is never shown for it.
-		expect(markOf(join(bob), id)).toBeUndefined();
+		expect(markOf(join(bob), id)).toBe('%1.');
+	});
+
+	it('is not taken when it is gone again at once', () => {
+		const { bob, lists, entries, key } = room();
+		const other = String(2 ** 40);
+		bob.transact(() => {
+			entries.set(`${other}${key.slice(key.indexOf('.'))}`, true);
+			entries.delete(`${other}${key.slice(key.indexOf('.'))}`);
+		});
+		expect(markOf(lists, other)).toBeUndefined();
 	});
 
 	it('stays when it is deleted, and whoever joins then has none', () => {
@@ -167,7 +175,7 @@ describe('an entry that is known', () => {
 it('refuses what is no list once, however often the lists are installed', () => {
 	const [, b] = pair();
 	const map = sessions[1]!.doc.getMap('docx:lists');
-	map.set(`${listed().id}.${'0'.repeat(32)}`, '{"levels":[]}');
+	map.set(`${listed().id}.{"levels":[]}`, true);
 	const parse = vi.spyOn(JSON, 'parse');
 	try {
 		const model = createDocument();
