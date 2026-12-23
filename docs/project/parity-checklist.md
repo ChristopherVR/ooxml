@@ -1194,12 +1194,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       bidirectional algorithm in Print Layout and the PDF export, `w:dir` and `w:bdo` embeddings
       and overrides included (`text/bidi-runs.ts`, `text/bidi.ts`,
       `docx/layout/bidi-run-order.test.ts`). The weak-type and neutral rules are those of
-      Unicode, resolved over the whole paragraph; a word with text of both directions is split
+      Unicode, resolved over the whole paragraph, but in a left-to-right paragraph a number keeps
+      the direction of its run, as in Word; a word with text of both directions is split
       where its direction changes, for Print Layout, PDF, caret, selection and hit test alike, and
       the text between two tabs is ordered on its own (`docx/layout/bidi-order.ts`,
       `text/bidi-levels.test.ts`). Still open: a line that a picture splits, and a
       right-to-left tabbed line whose indents differ or that is justified, keep reading order; the
-      result is not compared with Word; the PDF holds right-to-left text in the order it is drawn,
+      result is compared with Word only for the documents of the PDF corpus; the PDF holds right-to-left text in the order it is drawn,
       without `ActualText`, so copying it in reading order depends on the PDF reader and is unproven; and the Word UI has no right-to-left locale or mirrored
       chrome.
 

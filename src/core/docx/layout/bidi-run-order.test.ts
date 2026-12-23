@@ -66,6 +66,24 @@ describe('bidirectional run order', () => {
 		expect(drawnWords(model).map((word) => word.text)).toEqual(['abc', '34', '12']);
 	});
 
+	it('leaves a number of a left-to-right run in its place between right-to-left runs', async () => {
+		const rtl = (text: string) =>
+			`<w:r><w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`;
+		// "1 of 5" in a right-to-left language, then a phone number typed in runs of both directions.
+		const pages = await open(
+			`<w:p>${run('1 ')}${rtl(hebrew[0])}${run(' 5 ')}${rtl(hebrew[1])}</w:p>`,
+		);
+		expect(drawnWords(pages).map((word) => word.text)).toEqual(['1', hebrew[0], '5', hebrew[1]]);
+		const phone = await open(
+			`<w:p>${run('Tel. 0')}${rtl('5')}${run(' 37 ')}${rtl('5')}${run('7 69 ')}${rtl('04')}</w:p>`,
+		);
+		const drawn = [...firstLine(phone).fragments].sort((a, b) => a.xPx - b.xPx);
+		expect(drawn.map(({ text }) => text).join('')).toBe('Tel. 05 37 57 69 04');
+		// In one run with the words around it, the number is part of the right-to-left text.
+		const single = await open(`<w:p>${run(`one ${hebrew[0]} 5 ${hebrew[1]}`)}</w:p>`);
+		expect(drawnWords(single).map((word) => word.text)).toEqual(['one', hebrew[1], '5', hebrew[0]]);
+	});
+
 	it('splits a word where its direction changes, with the source of each part', async () => {
 		const model = await open(`<w:p>${run(`(${hebrew[0]}) ab${hebrew[1]}, x`)}</w:p>`);
 		const parts = [...firstLine(model).fragments].sort((a, b) => a.xPx - b.xPx);

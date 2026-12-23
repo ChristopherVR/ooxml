@@ -23,6 +23,16 @@ const textOf = (run: LayoutRun): string =>
 	run.hidden ? '' : run.object || run.contentControlTag ? OBJECT : run.text;
 
 /**
+ * The text whose direction Word gives `run` in a left-to-right paragraph. A number between
+ * right-to-left words joins them only from a run that is right-to-left itself: from another one,
+ * such as the page count of "1 of 5", it reads on from left to right as a Latin word would.
+ */
+const directedText = (run: LayoutRun): string =>
+	run.rtl || run.bidiControls?.length || needsBidi(run.text)
+		? textOf(run)
+		: textOf(run).replace(/\d/g, 'a');
+
+/**
  * How the lines of `paragraph` are ordered, or undefined when it holds left-to-right text only.
  * `runOffsets` are where its runs start in the paragraph's source and `widthOf` measures text of a
  * run.
@@ -42,7 +52,7 @@ export function bidiLineOrder(
 	const base = direction === 'rtl' ? 1 : 0;
 	const { levels, starts } = resolveBidiRuns(
 		runs.map((run) => ({
-			text: textOf(run),
+			text: base ? textOf(run) : directedText(run),
 			...(run.bidiControls && { bidiControls: run.bidiControls }),
 			...(run.rtl && { rtl: true }),
 		})),
