@@ -179,6 +179,8 @@ for (const print of [false, true])
 	}) => {
 		const editor = await start(page);
 		await insertControl(editor, 'picture');
+		// Its code loads on first use.
+		await expect(editor.locator('.ProseMirror .dve-picture')).toBeVisible();
 		if (print) await setView(editor, 'print');
 		const empty = await savedDocument(page, 'ui-picture-control-empty.docx');
 		expect(empty.xml).toMatch(/<w:showingPlcHdr\/>\s*<w:picture\/>/);
