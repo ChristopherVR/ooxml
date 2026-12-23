@@ -19,20 +19,39 @@ export function currentModel(core: EditorCore): DocumentModel {
 /** `currentModel` as a file can hold it: every block has an id of its own. */
 export const modelToSave = (core: EditorCore): DocumentModel => withSeparateIds(currentModel(core));
 
-const outgoing = new WeakMap<DocumentModel, { own: OwnMarkup; model: DocumentModel }>();
+type Checked = WeakMap<DocumentModel, { own: OwnMarkup; model: DocumentModel }>;
+const checkedModels: Checked = new WeakMap();
+const outgoing: Checked = new WeakMap();
 
-/**
- * `model` as it may leave the editor: once a document was shared, without the markup that a
- * co-author's editor put in it (`withOwnMarkup`). The same object for the same model.
- */
-export function outgoingModel(core: EditorCore, model: DocumentModel): DocumentModel {
+/** What `make` makes of `model` once the document was shared: the same object for the same model. */
+function onceShared(
+	core: EditorCore,
+	model: DocumentModel,
+	made: Checked,
+	make: (own: OwnMarkup) => DocumentModel,
+): DocumentModel {
 	const own = core.collab.ownMarkup;
 	if (!own) return model;
-	let checked = outgoing.get(model);
-	if (checked?.own !== own) {
-		checked = { own, model: docxCollaborationStack().withOwnMarkup(model, own) };
-		carryMergeRecords(model, checked.model);
-		outgoing.set(model, checked);
+	let result = made.get(model);
+	if (result?.own !== own) {
+		result = { own, model: make(own) };
+		carryMergeRecords(model, result.model);
+		made.set(model, result);
 	}
-	return checked.model;
+	return result.model;
 }
+
+/** `model` without the markup that a co-author's editor put in it (`withOwnMarkup`). */
+export const checkedModel = (core: EditorCore, model: DocumentModel): DocumentModel =>
+	onceShared(core, model, checkedModels, (own) =>
+		docxCollaborationStack().withOwnMarkup(model, own),
+	);
+
+/**
+ * `model` as it may leave the editor: once a document was shared, without the markup of others and
+ * with small numbers for the lists people made in the room (`withSavedNumbers`).
+ */
+export const outgoingModel = (core: EditorCore, model: DocumentModel): DocumentModel =>
+	onceShared(core, model, outgoing, () =>
+		docxCollaborationStack().withSavedNumbers(checkedModel(core, model), core.fileLists),
+	);

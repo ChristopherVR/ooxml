@@ -354,8 +354,11 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	applyDocumentModel(model: DocumentModel): void {
 		const { core } = this;
 		if (core.collab.active) throw new Error('Stop collaboration before applying a document model.');
-		core.collab.addOwnMarkup(model);
-		if (core.view && !core.view.isDestroyed && !core.loading && applyModelEdit(core, model)) return;
+		const back = core.collab.ownMarkup
+			? docxCollaborationStack().withKnownLists(model, core.model.numberingCatalog)
+			: model;
+		core.collab.addOwnMarkup(back);
+		if (core.view && !core.view.isDestroyed && !core.loading && applyModelEdit(core, back)) return;
 		this.documentModel = model;
 	}
 

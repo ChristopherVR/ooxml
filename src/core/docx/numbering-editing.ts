@@ -53,6 +53,8 @@ export function nextId(ids: string[], floor: number): string {
 }
 
 const MAX_RANDOM_NUM_ID = 32_767;
+/** The least id of a list made in a shared document: above every number that a file has. */
+export const MIN_ROOM_LIST_ID = 2 ** 31;
 
 /** The id of a new list: the next free one, or a free one at random in a shared document. */
 export function newNumId(nums: Readonly<Record<string, unknown>>, shared: boolean): string {

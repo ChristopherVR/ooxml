@@ -1,7 +1,7 @@
 import { fieldProperties, glossaryEntryKey, type GlossaryEntry } from 'ooxml-core/docx';
 import { editorFields } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
-import { outgoingModel } from './current-model';
+import { checkedModel } from './current-model';
 import type { EditorCore } from './editor-core';
 import type { InsertPartsHost } from './insert-parts-dialogs';
 import { focusView } from './focus-view';
@@ -84,7 +84,7 @@ export function createInsertPartsHost(core: EditorCore): InsertPartsHost {
 			const target = view();
 			const blocks =
 				core.collab.active || !target ? undefined : selectionBlocks(target, core.model);
-			return blocks && outgoingModel(core, { ...core.model, blocks }).blocks;
+			return blocks && checkedModel(core, { ...core.model, blocks }).blocks;
 		},
 		insertSignatureLine(spec) {
 			const target = view();

@@ -1,6 +1,6 @@
 import { carryMergeRecords, saveDocx, type DocumentModel, type SaveOptions } from 'ooxml-core/docx';
 import { docxCollaborationStack } from './collaboration-loader';
-import { outgoingModel } from './current-model';
+import { checkedModel, outgoingModel } from './current-model';
 import type { EditorCore } from './editor-core';
 import { modifiedStamp } from './editor-attributes';
 import { savedTracking } from './forced-tracking';
@@ -17,7 +17,7 @@ export function saveEditorModel(
 	copy = output !== 'source',
 ): Promise<Uint8Array> {
 	const { customization } = core.viewOptions;
-	const checked = outgoingModel(core, projection);
+	const checked = checkedModel(core, projection);
 	// In a collaboration room forcing never writes the room's settings, so they are saved as is.
 	const model =
 		customization.forceTrackChanges && !core.collab.active
@@ -25,8 +25,10 @@ export function saveEditorModel(
 			: checked;
 	const writer = writerOf(core, output);
 	const write = (next: DocumentModel) => {
-		carryMergeRecords(projection, next);
-		return writer(next);
+		// Last: what is told of the markup of others above goes by the numbers they have here.
+		const saved = outgoingModel(core, next);
+		carryMergeRecords(projection, saved);
+		return writer(saved);
 	};
 	const { drawings, ownMarkup: own } = core.collab;
 	if (!own || !drawings) return write(model);

@@ -27,7 +27,7 @@ export async function editorPdf(
 	options: EditorPdfOptions = {},
 ): Promise<DocxPdfResult> {
 	const { pages, ...rest } = options;
-	let model = outgoingModel(core, currentModel(core));
+	let model = currentModel(core);
 	let range: DocxPdfOptions['pages'];
 	if (pages === 'current') {
 		const status = editorPageStatus(core);
@@ -39,6 +39,8 @@ export async function editorPdf(
 		if (!selected) throw new RangeError('There is no selection to export.');
 		model = selected;
 	} else range = pages;
+	// The selection above goes by the list numbers of the text.
+	model = outgoingModel(core, model);
 	const media = (partName: string) =>
 		core.loaded?.media?.get(partName) ?? core.inserts.pendingMedia.get(partName)?.bytes;
 	// The host's `fonts` (an explicit `options.fonts` wins over them), then the fonts the page

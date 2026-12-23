@@ -106,6 +106,12 @@ export interface NumDefinition {
 	id: string;
 	abstractNumId: string;
 	levelOverrides?: Record<number, NumLevelOverride>;
+	/**
+	 * The id of a list that was made in a shared document, in a model the editor hands out: there it
+	 * has a small number, as in a file. A host that gives the model back keeps it, so that the list
+	 * goes on as the same one. Not written to the file.
+	 */
+	roomId?: string;
 }
 /** Parsed source numbering: additive definitions and supported instance start overrides can be saved. */
 export interface NumberingCatalog {
