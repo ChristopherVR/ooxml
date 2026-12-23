@@ -230,6 +230,27 @@ describe('links in a comment', () => {
 		expect(xml).toContain('r:id="rId7"');
 	});
 
+	it('go into no tracked change, whatever a record of a co-author says', async () => {
+		const tracked = (content: string) =>
+			`<w:ins w:id="5" w:author="Ada" w:date="2026-01-01T00:00:00Z">${content}</w:ins>`;
+		const loaded = await loadDocx(
+			await docx(
+				`<w:p>${tracked(text('new '))}${link('rId7', tracked(text('page')))}</w:p>`,
+				LINKS,
+			),
+		);
+		const [comment] = loaded.model.comments!;
+		expect(comment!.textReadOnly).toBe(true);
+		expect(editCommentText(comment!, 'Ada', comment!.text, comment!.text, [])).toBeUndefined();
+		const { textReadOnly: _readOnly, ...record } = comment!;
+		const displayRuns = [{ text: 'new page', link: OTHER }];
+		const comments = [{ ...record, displayRuns, linksEdited: true as const }];
+		const saved = await loaded.save({ ...loaded.model, comments });
+		const xml = await (await JSZip.loadAsync(saved)).file('word/comments.xml')!.async('string');
+		expect(xml.match(/<w:hyperlink /g)).toHaveLength(1);
+		expect(xml).not.toMatch(/<w:ins [^>]*><w:hyperlink/);
+	});
+
 	it('never go where a link may not', async () => {
 		const { again } = await edited(body, 'See the page now', [
 			{ text: 'See ', link: 'javascript:alert(1)' },

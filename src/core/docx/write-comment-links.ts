@@ -18,7 +18,11 @@ export class CommentLinks {
 	relink(run: XmlElement, href: string | undefined): void {
 		if (href !== undefined && !isWordNavigableHref(href)) return;
 		const holder = run.parentNode as XmlElement;
-		if (named(holder, 'hyperlink')) {
+		const linked = named(holder, 'hyperlink');
+		// A tracked change, a field or a control around the text takes no link. Such a comment is read
+		// only, which the record of a co-author need not say.
+		if (!named((linked ? holder.parentNode : holder) as XmlElement, 'p')) return;
+		if (linked) {
 			const parent = holder.parentNode!;
 			// What follows the run stays in the link it was in.
 			const rest = holder.cloneNode(false) as XmlElement;

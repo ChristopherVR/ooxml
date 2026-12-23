@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
+import { withoutBookmarks } from './bookmark-removal';
 import { loadDocx } from './index';
 import type { DocumentModel, Paragraph } from './model';
 import { expectParagraph } from './test-support/access';
@@ -296,5 +297,37 @@ describe('bookmarks in a text box', () => {
 		expect(xml).toMatch(/One two<\/w:t>.*bookmarkStart w:id="3" w:name="span".*>o<\/w:t>/s);
 		expect(xml).toMatch(/>th<\/w:t>.*bookmarkEnd w:id="3".*>ree four<\/w:t>/s);
 		expect(xml.match(/w:name="around"/g)).toHaveLength(1);
+	});
+
+	it('go from the file when they are removed and the text of the box is edited too', async () => {
+		const loaded = await load(body);
+		const outer = expectParagraph(loaded.model.blocks[0]!);
+		const [first, second] = inBox(outer);
+		const blocks = withoutBookmarks(
+			[
+				edited(first!, 'One twoo', [{ name: 'span', edge: 'start', offset: 7 }]),
+				edited(second!, 'three', [{ name: 'span', edge: 'end', offset: 2 }]),
+			],
+			(name) => name === 'span',
+		);
+		const runs = outer.runs.map((item) => {
+			if (!item.image) return item;
+			// The writer of plain boxes, which puts lines without anything else, is not for this one.
+			expect(item.image.textBoxEditable).toBeUndefined();
+			const textBoxContent = { ...item.image.textBoxContent!, blocks };
+			return {
+				...item,
+				image: { ...item.image, textBoxContent, textBoxText: ['One twoo', 'three'] },
+			};
+		});
+		const xml = await savedBody(loaded, {
+			...loaded.model,
+			blocks: [
+				{ ...outer, runs, bookmarkAnchors: paragraphAnchors(runs, outer.bookmarkAnchors!.anchors) },
+			],
+		});
+		expect(xml).toContain('One twoo');
+		expect(xml).not.toContain('w:name="span"');
+		expect(xml.match(/<w:bookmark(Start|End) /g)).toHaveLength(2);
 	});
 });
