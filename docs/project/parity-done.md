@@ -813,7 +813,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       radians as ODF 1.4 has them and turning counterclockwise, which the standard leaves open and
       applications do. An elbow connector is read from its `svg:d` path and written with one, its
       bends kept (`xlsx/ods/connectors.ts`); without a path its course is up to the application, so
-      it is reported instead. Links to the joined shapes are reported as lost both ways. Not opened
+      it is reported instead. A shape Excel saved near a quarter turn keeps its sides, though its
+      anchor has them swapped. Links to the joined shapes are reported as lost both ways. Not opened
       in Excel or another application. Evidence (not native): `src/core/xlsx/ods/connectors.test.ts`,
       `src/core/xlsx/ods/shapes.test.ts`.
 

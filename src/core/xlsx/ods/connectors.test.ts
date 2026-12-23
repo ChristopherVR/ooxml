@@ -102,9 +102,42 @@ describe('OpenDocument turned shapes', () => {
 		expect(back.shape.rotation).toBeCloseTo(30, 3);
 		near(back.box, { ...box });
 	});
+
+	// Excel's anchor of a shape turned near a quarter has the sides the shape seems to have.
+	it.each([
+		['saved by Excel', { cx: 457_200, cy: 914_400 }, { x: 78, y: 93, w: 72, h: 36 }],
+		['turned here', { cx: 914_400, cy: 457_200 }, { x: 96, y: 75, w: 72, h: 36 }],
+	])('keeps the sides of a quarter-turned shape %s', async (_name, ext, expected) => {
+		const book = createWorkbook();
+		createEditSession(book).addShape(
+			0,
+			{ from: { row: 5, col: 2, colOffset: 0, rowOffset: 0 }, ext },
+			{ kind: 'preset', preset: 'rect', name: 'Turned' },
+		);
+		const { shape } = first(book);
+		shape.rotation = 90;
+		shape.frame = { x: 0, y: 0, width: 914_400, height: 457_200 };
+		const { lost, back } = await saved(book);
+		expect(lost).toEqual([]);
+		expect(back.shape.rotation).toBe(90);
+		near(back.box, expected);
+	});
 });
 
 describe('OpenDocument connectors', () => {
+	it('keeps a level connector level', async () => {
+		const book = await load(
+			'<draw:connector draw:type="line" svg:x1="10pt" svg:y1="5pt" svg:x2="90pt" svg:y2="5pt"/>',
+		);
+		const { drawing } = first(book);
+		drawing.anchor = {
+			from: { row: 2, col: 1, colOffset: 0, rowOffset: 0 },
+			to: { row: 2, col: 3, colOffset: 0, rowOffset: 0 },
+		};
+		const { content } = await saved(book);
+		expect(content).toMatch(/svg:y1="0pt" svg:x2="[\d.]+pt" svg:y2="0pt"/);
+	});
+
 	it('reads and writes a straight connector', async () => {
 		const book = await load(
 			'<draw:connector draw:name="Link" draw:type="line" svg:x1="50pt" svg:y1="5pt" svg:x2="10pt" svg:y2="25pt"/>',

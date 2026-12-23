@@ -10,7 +10,7 @@ import { cellPictureInfo } from '../rich-values';
 import { sheetRef } from './formula-write';
 import { esc } from './odf';
 import { ChartWriter } from './write-chart';
-import { ShapeWriter, isWritableShape } from './write-shapes';
+import { ShapeWriter, isWritableShape, shapeBox } from './write-shapes';
 
 const points = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
 
@@ -85,12 +85,12 @@ export class PictureWriter {
 			const key = cellKey(from.row, from.col);
 			if (shape) {
 				if (shape.shape.hidden) loss.add('Hidden shapes may become visible in .ods.');
-				const place = {
+				const place = shapeBox(shape.shape, {
 					x: from.colOffset,
 					y: from.rowOffset,
 					w: Math.max(0, box.w) * EMU_PER_PIXEL,
 					h: Math.max(0, box.h) * EMU_PER_PIXEL,
-				};
+				});
 				frames.set(
 					key,
 					(frames.get(key) ?? '') + this.shapes.xml(shape, place, end, book.theme, loss),
