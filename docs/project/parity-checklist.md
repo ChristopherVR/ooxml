@@ -442,8 +442,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       While a co-author's refresh has reached only one of two reports, a save writes them as two
       caches, and a slicer or timeline on both is saved with the first one only. The frame written
       for a slicer of a co-author has not been opened in Excel. A room carries at most 1,024 of
-      them. Two tables that two people add at the same moment get an id and a name of their own
-      (`collab/table-ids.ts`), but a formula that already names the later one reads the first.
+      them. Two tables that two people add at the same moment get an id and a name of their own, the
+      same for everybody whatever arrived first, and slicers, sheet views and a PivotTable made of
+      one follow it (`collab/table-ids.ts`). A formula that already names the later one reads the
+      first, and a PivotTable made of one of two such tables with the same columns takes the first
+      of them.
 
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
@@ -500,8 +503,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       outside the extension keeps its `pivot` mark, and the report is given its new priority when
       rules are added, removed or reordered (`write/pivot-rules.ts`); a copy, or a rule given
       another area, is a rule of the sheet. An `x14` rule that stays as read keeps its place in the
-      order when the rules around it change, except when someone else in a room changed them. Open:
-      here No Cell Icon holds back an icon rule below it, which is an assumption: it is not
+      order when the rules around it change, whoever changes or undoes that in a room
+      (`collab/share-rules.test.ts`); an earlier release in the room does not move it. Open: here No Cell Icon holds back an icon rule below it, which is an assumption: it is not
       documented and needs a measurement in Excel; a rule of the older sets that is in the
       extension for another reason (a threshold on another sheet) is kept but not drawn; an `.xlsb`
       file's rules of a PivotTable are not read; an earlier release in a room shows the icons of the
