@@ -937,14 +937,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       lists, and a number that nobody defined is saved as no list; the room's lists win on joining,
       each heading follows the list chosen for it last, a new room gets text and lists at once or
       nothing at all, the maker of a list that cannot be shared and the others are told, and so is who
-      joins with changes that the room does not have (`docx/shared-lists/*.test.ts`,
+      joins with changes to the text, looks, lists, page setup, Track Changes or comments that the room
+      does not have, deletions out of its reach included (`docx/shared-lists/*.test.ts`,
+      `docx/ui/same-writing.test.ts`, `docx/ui/yjs-room-contents.test.ts`,
       `docx/ui/yjs-collaboration.test.ts`, `src/ui/src/docx/shared-list-definitions.test.ts`,
       `src/ui/src/docx/known-lists.test.ts`, `src/ui/src/docx/collaboration-failed-join.test.ts`,
       `src/ui/src/docx/replaced-changes.test.ts`, built 2026-12-23, tests not run). Open: in an
       authority-step session definitions are not shared; a picture bullet arrives as its character;
       the changes that joining replaces are not kept, so the notice cannot offer to save a copy of
-      them; the numbers of a list that could not be shared differ in its maker's file from those of
-      the others; a paragraph of a list that this editor does not know loses the list for its maker too
+      them; it is given too when the room has the same change and others besides, or tracked by
+      somebody else; the numbers of a list that could not be shared differ in its maker's file from
+      those of the others; a paragraph of a list that this editor does not know loses the list for its maker too
       when it is cut and pasted, or dragged between the body and a header, footer or note; a
       definition that replaced another and was deleted stays for those who were there, not for those
       who join later; and Define New Multilevel List stays off while collaborating.

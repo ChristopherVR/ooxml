@@ -79,8 +79,24 @@ When joining throws, for this or any other reason, the editor is in no room and 
 document it had, with its undo history: it can join again or open another document. The room is
 then as it was, or it has the whole document of its creator, whose next try joins that.
 Joining replaces the document that was open. A person who had changed it is [told](#notices)
-at that moment, unless the room has the changes too, but the editor does not keep them: a host that
-wants to offer a copy looks at `dirty` and calls `save()` before it joins.
+at that moment, but the editor does not keep the changes: a host that wants to offer a copy looks at
+`dirty` and calls `save()` before it joins. What counts as a change:
+
+- Compared are the text and its looks, pictures and tables, the page setup and colour, headers,
+  footers and notes, whether Track Changes is on, the comments with their authors and whether they
+  are resolved, and lists by their levels, whatever numbers they have.
+- Not compared is what joining does not replace, such as the document properties, the mail merge
+  and the catalog of styles.
+- Nothing is said when the document is as it was opened or last saved, also after a change that was
+  taken back, or when the room says the same. Content that the host or the assistant puts in with
+  `replaceContent` is a change.
+- For a room that was left, the document counts as it was then, if the room has all that was typed
+  and deleted in it until then. What was typed or deleted out of reach of the room, and never got
+  there, is told, unless the document was saved after the room was left.
+- The documents are compared whole. If the room has the same change and more besides, the notice is
+  given although nothing is lost. So it is when both tracked the same change, as each has its own
+  author and time.
+
 `stopCollaboration()` always leaves the room; if the content of the room cannot be read any
 more, a `document-error` says so and the document that is shown stays.
 An authority session and a Yjs session cannot control one editor simultaneously.
@@ -238,13 +254,13 @@ under the ribbon and fires `document-warning`. The event is cancelable:
 `event.preventDefault()` keeps the bar away, for a host that shows the text itself. These are the
 notices, by the constants that `ooxml-core/collab` exports for their English text:
 
-| Constant                    | Said to                                                                                         | When                                                                                                   |
-| --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `LEFT_OUT_MESSAGE`          | Everybody whose editor left out content of a co-author                                          | Once in a session, and once more when the file is saved without it                                     |
-| `DRAWINGS_AS_TEXT_MESSAGE`  | A person who saves a file that cannot hold a drawing of a co-author                             | Once for a file                                                                                        |
-| `LIST_NOT_SHARED_MESSAGE`   | The person who made a list that cannot be shared                                                | Once in a session                                                                                      |
-| `LIST_NOT_RECEIVED_MESSAGE` | The others, who have paragraphs in a list without its definition                                | Once in a session, after 10 to 20 seconds in a room that is in reach. One that comes late is no notice |
-| `CHANGES_REPLACED_MESSAGE`  | A person who joins with changes, also of the looks, that the document of the room does not have | At once on joining, also when a creator tries again and joins the room of the first try                |
+| Constant                    | Said to                                                                                                        | When                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `LEFT_OUT_MESSAGE`          | Everybody whose editor left out content of a co-author                                                         | Once in a session, and once more when the file is saved without it                                     |
+| `DRAWINGS_AS_TEXT_MESSAGE`  | A person who saves a file that cannot hold a drawing of a co-author                                            | Once for a file                                                                                        |
+| `LIST_NOT_SHARED_MESSAGE`   | The person who made a list that cannot be shared                                                               | Once in a session                                                                                      |
+| `LIST_NOT_RECEIVED_MESSAGE` | The others, who have paragraphs in a list without its definition                                               | Once in a session, after 10 to 20 seconds in a room that is in reach. One that comes late is no notice |
+| `CHANGES_REPLACED_MESSAGE`  | A person who joins with changes that the document of the room does not have; what counts is [above](#yjs-mode) | At once on joining, also when a creator tries again and joins the room of the first try                |
 
 The detail of the event is the text in the language of the editor; a save can say the first two in
 one event. To act on one of them:
