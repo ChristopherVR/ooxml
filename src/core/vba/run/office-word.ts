@@ -4,7 +4,6 @@ import {
 	officeIndex,
 	officeIndexedProperty,
 	officeLong,
-	officeReadClass,
 	officeText,
 	type VbaOfficeHost,
 } from './office';
@@ -16,7 +15,13 @@ import { movementMembers, wordPositions, wordUnits } from './word-units';
 import { wordTables, tableConstants, tableMembers } from './word-tables';
 import { wordTyping } from './word-typing';
 import { findConstants, wordFind } from './word-find';
-import { alignmentConstants, wordParagraphFormat } from './word-paragraph-format';
+import {
+	alignmentConstants,
+	lineSpacingConstants,
+	pointGetters,
+	pointMembers,
+	wordParagraphFormat,
+} from './word-paragraph-format';
 import { fontConstants, wordFont } from './word-font';
 import { formFieldConstants, wordFormFields } from './word-form-fields';
 
@@ -59,7 +64,13 @@ export function wordStoryHost(
 			const point = n === text.length && text.endsWith('\r') ? n - 1 : n;
 			return { start: point, end: Math.max(point, end) };
 		};
-		officeReadClass(objects, 'Application', ['Name', 'ActiveDocument', 'Selection', 'Options']);
+		objects.defineClass({
+			name: 'Application',
+			members: [
+				...['Name', 'ActiveDocument', 'Selection', 'Options'].map((name) => ({ name, get: true })),
+				...pointMembers,
+			],
+		});
 		const collections = ['Bookmarks', 'Characters', 'Paragraphs', 'Tables'].map(
 			officeIndexedProperty,
 		);
@@ -253,6 +264,7 @@ export function wordStoryHost(
 				ActiveDocument: () => document,
 				Selection: () => selection,
 				Options: () => typing.options,
+				...pointGetters,
 			}),
 		});
 		return {
@@ -261,6 +273,7 @@ export function wordStoryHost(
 				...findConstants,
 				...fontConstants,
 				...alignmentConstants,
+				...lineSpacingConstants,
 				...tableConstants,
 				...(input.formFields && formFieldConstants),
 				wdCollapseEnd: 0,
@@ -272,6 +285,8 @@ export function wordStoryHost(
 				{ name: 'Selection', object: selection },
 				{ name: 'Options', object: typing.options },
 			],
+			// Word's functions work without `Application.`; Writer has none of them.
+			...(!shared && { globalObject: application }),
 			documentObject: (_module, cls) => (cls === 'Document' ? document : undefined),
 		};
 	};

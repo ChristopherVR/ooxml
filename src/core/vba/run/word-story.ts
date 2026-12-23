@@ -19,8 +19,25 @@ interface ParagraphProperties {
 	readonly align: 'left' | 'center' | 'right' | 'justify' | 'start' | 'end';
 	readonly beforePt: number;
 	readonly afterPt: number;
+	/** `multiple` is any other distance in lines. */
+	readonly lineRule: 'single' | 'oneAndHalf' | 'double' | 'atLeast' | 'exactly' | 'multiple';
+	/** The line distance in points, 12 for each line when the rule counts lines. */
+	readonly linePt: number;
+	readonly leftPt: number;
+	readonly rightPt: number;
+	/** Negative for a hanging indent. */
+	readonly firstLinePt: number;
+	readonly keepNext: boolean;
+	readonly keepLines: boolean;
+	readonly pageBreakBefore: boolean;
+	readonly widowControl: boolean;
 }
-type ParagraphState = { [K in keyof ParagraphProperties]: ParagraphProperties[K] | null };
+type ParagraphState = {
+	[K in 'align' | 'beforePt' | 'afterPt']: ParagraphProperties[K] | null;
+} & {
+	/** Left out when the host cannot tell, as for an indent that comes from a list. */
+	[K in keyof ParagraphProperties]?: ParagraphProperties[K] | null;
+};
 
 export type WordTableEdit =
 	| { readonly kind: 'merge'; readonly source: number; readonly destination: number }

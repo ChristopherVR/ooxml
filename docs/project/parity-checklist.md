@@ -239,8 +239,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and cursors. ODS preserves automatic and explicit black text colors.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer macros can change font name, size, bold and italic on text.
-      Paragraph alignment and spacing support undo and saving. Automatic and
-      line-based spacing remain open. Word formats runs and paragraphs in plain
+      Paragraph alignment, spacing, line spacing, indents and flow options (keep with next,
+      keep together, page break before, widow control) support undo and saving
+      (`ui/src/docx/vba-font.test.ts`). Automatic spacing, spacing before and after in lines,
+      reading an indent that a list decides, and the indents of right-to-left paragraphs or
+      in characters remain open. Word formats runs and paragraphs in plain
       table, row and partial-cell ranges. End markers alone are unsupported.
       Word supports typing properties at the active insertion point and ignores
       font changes on detached, collapsed ranges. Writer formats word interiors

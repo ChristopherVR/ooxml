@@ -8,8 +8,16 @@ import { channel } from './test-channel';
 
 async function run(body: string, writer = false, writable = true) {
 	type Paragraph = ReturnType<NonNullable<Parameters<typeof wordVbaHost>[0]['paragraphFormat']>>;
-	const first: Paragraph = { align: 'center', beforePt: 12, afterPt: 18 };
-	const second: Paragraph = { align: 'justify', beforePt: 6, afterPt: 18 };
+	const flow = { keepNext: false, keepLines: true, pageBreakBefore: false, widowControl: true };
+	const first: Paragraph = {
+		...{ align: 'center', beforePt: 12, afterPt: 18, lineRule: 'multiple', linePt: 13.8 },
+		...{ leftPt: 36, rightPt: 0, firstLinePt: -18, ...flow },
+	};
+	// The indents of this one come from a list.
+	const second: Paragraph = {
+		...{ align: 'justify', beforePt: 6, afterPt: 18, lineRule: 'multiple', linePt: 15 },
+		...{ rightPt: 0, ...flow, keepNext: true },
+	};
 	let revision = {};
 	const objects = new VbaHostObjects();
 	const host = writer ? writerVbaHost : wordVbaHost;
@@ -21,11 +29,10 @@ async function run(body: string, writer = false, writable = true) {
 		paragraphFormat({ start, end }) {
 			if (start >= 3) return second;
 			if (end < 3) return first;
-			return {
-				align: first.align === second.align ? first.align : null,
-				beforePt: first.beforePt === second.beforePt ? first.beforePt : null,
-				afterPt: first.afterPt === second.afterPt ? first.afterPt : null,
-			};
+			const common: Record<string, unknown> = {};
+			for (const key of Object.keys(first) as (keyof Paragraph)[])
+				if (key in second) common[key] = first[key] === second[key] ? first[key] : null;
+			return common as Paragraph;
 		},
 		...(writable && {
 			formatParagraph({ start, end }, patch) {
@@ -127,4 +134,66 @@ it('requires a writable host', async () => {
 	expect((await run('ActiveDocument.Paragraphs.Alignment = 0', false, false)).result).toMatchObject(
 		{ ok: false, error: { number: 70 } },
 	);
+});
+
+it('reads line spacing, indents and flow options, and wdUndefined where paragraphs differ', async () => {
+	expect(
+		await run(`With ActiveDocument.Paragraphs(1)
+Debug.Print .LineSpacingRule = wdLineSpaceMultiple; .LineSpacing; .LeftIndent; .RightIndent; .FirstLineIndent
+Debug.Print .KeepWithNext; .KeepTogether; .PageBreakBefore; .WidowControl
+End With
+With ActiveDocument.Content.ParagraphFormat
+Debug.Print .LineSpacingRule; .LineSpacing = wdUndefined; .RightIndent; .KeepWithNext = wdUndefined; .KeepTogether
+End With`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['True 13.8  36  0 -18', '0 -1  0 -1', '5 True 0 True-1'],
+	});
+});
+
+it('sets line spacing, indents and flow options in points', async () => {
+	expect(
+		await run(`With ActiveDocument.Paragraphs(1)
+.LineSpacingRule = wdLineSpaceExactly
+.LineSpacing = LinesToPoints(1.5)
+.LeftIndent = InchesToPoints(0.5)
+.RightIndent = Application.CentimetersToPoints(Centimeters:=2.54)
+.FirstLineIndent = -MillimetersToPoints(12.7)
+.KeepWithNext = True
+.KeepTogether = 0
+.PageBreakBefore = wdUndefined
+.WidowControl = False
+End With
+Selection.ParagraphFormat.LineSpacingRule = wdLineSpace1pt5
+Debug.Print Selection.ParagraphFormat.LineSpacing`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['18'],
+		first: {
+			...{ lineRule: 'exactly', linePt: 18, leftPt: 36, rightPt: 72, firstLinePt: -36 },
+			...{ keepNext: true, keepLines: false, pageBreakBefore: false, widowControl: false },
+		},
+		second: { lineRule: 'oneAndHalf', linePt: 18 },
+	});
+});
+
+it.each([
+	['LineSpacing = 0', 5149],
+	['LineSpacing = 1585', 5149],
+	['LeftIndent = -1585', 5149],
+	['FirstLineIndent = 1585', 5149],
+	['LineSpacingRule = 6', 5],
+	['KeepWithNext = "x"', 13],
+])('refuses %s', async (statement, number) => {
+	const { result, second } = await run('Selection.ParagraphFormat.' + statement);
+	expect(result).toMatchObject({ ok: false, error: { number } });
+	expect(second).toMatchObject({ lineRule: 'multiple', linePt: 15, keepNext: true });
+});
+
+it('reports an indent the host cannot tell instead of a number', async () => {
+	for (const member of ['LeftIndent', 'FirstLineIndent'])
+		expect((await run(`Debug.Print Selection.ParagraphFormat.${member}`)).result).toMatchObject({
+			ok: false,
+			error: { number: 4605 },
+		});
 });

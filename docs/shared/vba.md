@@ -490,7 +490,17 @@ Numeric collection indexes start at one.
   A Word range ending at the next paragraph's start excludes that paragraph.
   In a plain Word table, format text and paragraphs across a row, an entire
   table or part of a cell range. Formatting a cell end marker by itself,
-  automatic spacing and line-based spacing remain unsupported.
+  automatic spacing and spacing before or after counted in lines remain unsupported.
+- `ParagraphFormat` and `Paragraph` also read and set `LineSpacingRule`, `LineSpacing`,
+  `LeftIndent`, `RightIndent`, `FirstLineIndent` (negative for a hanging indent), `KeepWithNext`,
+  `KeepTogether`, `PageBreakBefore` and `WidowControl`. `LineSpacing` is in points, 12 for a line.
+  Setting it under `wdLineSpaceSingle`, `wdLineSpace1pt5` or `wdLineSpaceDouble` gives that many
+  lines, and changing only the rule keeps the distance; Microsoft's pages leave both open and they
+  were not compared with Word. An indent that a list decides cannot be read, though it can be set.
+  Indents counted in characters and those of right-to-left paragraphs can be neither. Each case
+  raises error 4605.
+- `InchesToPoints`, `CentimetersToPoints`, `MillimetersToPoints` and `LinesToPoints` work with and
+  without `Application`.
 - Use `ActiveDocument.FormFields("Name").Result` for a legacy text or drop-down form field of the
   body, and `.CheckBox.Value` for a check box. They can be set in a form protected for filling in.
 - Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.

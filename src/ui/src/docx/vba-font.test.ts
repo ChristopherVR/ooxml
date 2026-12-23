@@ -13,7 +13,9 @@ import { documentVbaHost } from './vba-host';
 registerDocxEditor();
 afterEach(() => document.body.replaceChildren());
 
-async function mount(writer = false, properties = '') {
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+/** `properties` go into the first paragraph; `parts` are `styles` and `numbering` markup. */
+async function mount(writer = false, properties = '', parts: Record<string, string> = {}) {
 	const editor = document.createElement('docx-editor');
 	document.body.append(editor);
 	const core = (editor as unknown as { core: EditorCore }).core;
@@ -27,6 +29,14 @@ async function mount(writer = false, properties = '') {
 		<w:r><w:rPr><w:b/><w:rFonts w:ascii="Georgia"/><w:sz w:val="28"/></w:rPr><w:t>ab</w:t></w:r>
 		<w:r><w:rPr><w:i/><w:rFonts w:ascii="Calibri"/><w:sz w:val="24"/></w:rPr><w:t>cd</w:t></w:r>
 		</w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const relations = Object.entries(parts).map(([name, xml]) => {
+			zip.file(`word/${name}.xml`, `<w:${name} ${W}>${xml}</w:${name}>`);
+			return `<Relationship Id="${name}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${name}" Target="${name}.xml"/>`;
+		});
+		zip.file(
+			'word/_rels/document.xml.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relations.join('')}</Relationships>`,
 		);
 		editor.setLoadedDocument(await loadDocx(await zip.generateAsync({ type: 'uint8array' })));
 	}
@@ -363,3 +373,101 @@ it.each([
 	});
 	expect(view.state.doc).toBe(initial);
 });
+
+const styled = {
+	styles: `<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:pPr><w:keepNext/>
+		<w:spacing w:line="276" w:lineRule="auto"/><w:ind w:start="720" w:hanging="360"/></w:pPr></w:style>`,
+};
+
+it('changes line spacing, indents and flow options of a style, saves and undoes them', async () => {
+	const { editor, view, run } = await mount(
+		false,
+		'<w:pPr><w:pStyle w:val="Quote"/></w:pPr>',
+		styled,
+	);
+	const initial = view.state.doc;
+	const show =
+		'Debug.Print .LineSpacingRule; .LineSpacing; .LeftIndent; .RightIndent; .FirstLineIndent; .KeepWithNext; .WidowControl\n';
+	const output = await run(`With Selection.ParagraphFormat
+${show}.LineSpacingRule = wdLineSpaceAtLeast
+Debug.Print .LineSpacing
+.LineSpacing = 20.02
+.LeftIndent = -InchesToPoints(0.25)
+.RightIndent = 9
+.FirstLineIndent = 0
+.KeepWithNext = False
+.WidowControl = False
+${show}End With`);
+	expect(output).toMatchObject({
+		result: { ok: true },
+		lines: ['5  13.8  36  0 -18 -1 -1', '13.8', '3  20 -18  9  0  0  0'],
+	});
+	const { model } = await loadDocx(await editor.saveBytes());
+	expect(model.blocks[0]).toMatchObject({
+		...{ style: 'Quote', lineSpacingRule: 'atLeast', lineSpacingTwips: 400 },
+		...{ indentStartTwips: -360, indentRightTwips: 180, firstLineTwips: 0 },
+		...{ keepNext: false, widowControl: false },
+	});
+	for (let n = 0; n < 7; n++) expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(initial)).toBe(true);
+});
+
+it('writes a hanging indent, and one line rule for paragraphs that differ', async () => {
+	const { editor, run } = await mount(
+		false,
+		'<w:pPr><w:spacing w:line="300" w:lineRule="exact"/></w:pPr>',
+	);
+	expect(
+		await run(`Selection.SetRange 4,4
+Selection.TypeParagraph
+With ActiveDocument.Paragraphs(2)
+.LineSpacingRule = wdLineSpaceDouble
+.FirstLineIndent = -18
+End With
+With ActiveDocument.Content.ParagraphFormat
+Debug.Print .LineSpacingRule = wdUndefined; .LineSpacing = wdUndefined
+.LineSpacingRule = wdLineSpaceMultiple
+Debug.Print .LineSpacingRule = wdUndefined
+Debug.Print ActiveDocument.Paragraphs(1).LineSpacing; ActiveDocument.Paragraphs(2).LineSpacing
+End With`),
+	).toMatchObject({ result: { ok: true }, lines: ['TrueTrue', 'True', '15  24'] });
+	const { model } = await loadDocx(await editor.saveBytes());
+	expect(model.blocks).toMatchObject([
+		{ lineSpacingRule: 'auto', lineSpacingTwips: 300 },
+		{ lineSpacingRule: 'auto', lineSpacingTwips: 480, hangingTwips: 360 },
+	]);
+});
+
+it('refuses to read an indent of a list, and sets it', async () => {
+	const numbering = `<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>
+		<w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>`;
+	const list = '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>';
+	const { run } = await mount(false, list, { numbering });
+	for (const member of ['LeftIndent', 'FirstLineIndent'])
+		expect((await run(`Debug.Print Selection.ParagraphFormat.${member}`)).result).toMatchObject({
+			ok: false,
+			error: { number: 4605 },
+		});
+	expect(
+		await run(`With Selection.ParagraphFormat
+Debug.Print .RightIndent; .LineSpacing
+.LeftIndent = 54
+.FirstLineIndent = -27
+Debug.Print .LeftIndent; .FirstLineIndent
+End With`),
+	).toMatchObject({ result: { ok: true }, lines: ['0  12', '54 -27'] });
+});
+
+it.each(['<w:bidi/>', '<w:ind w:leftChars="200" w:left="480"/>'])(
+	'leaves the indents of %s alone',
+	async (property) => {
+		const { view, run } = await mount(false, `<w:pPr>${property}</w:pPr>`);
+		const initial = view.state.doc;
+		for (const statement of ['.LeftIndent = 10', 'Debug.Print .LeftIndent'])
+			expect(
+				(await run(`With Selection.ParagraphFormat\n${statement}\nEnd With`)).result,
+			).toMatchObject({ ok: false, error: { number: 4605 } });
+		expect(view.state.doc).toBe(initial);
+		expect((await run('Selection.ParagraphFormat.LineSpacing = 18')).result.ok).toBe(true);
+	},
+);
