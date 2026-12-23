@@ -25,7 +25,8 @@
  * @module render/table-data-grid-ops
  */
 import type { PptxTableData, TablePptxElement, TableStructureEdit } from 'ooxml-core/pptx';
-import { rebuildTableStructureInRawXml, updateCellTextInRawXml } from 'ooxml-core/pptx';
+import { updateCellTextInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
+import { rebuildTableStructureInRawXml } from '../../core/core/runtime/table-structure-rawxml';
 
 import { setCellText } from './table-cell-edit';
 import {

@@ -1,5 +1,9 @@
 import type { TextSegment } from 'ooxml-core/pptx';
-import { breakAutoNumberRun, createAutoNumberSequence, nextAutoNumber } from 'ooxml-core/pptx';
+import {
+	breakAutoNumberRun,
+	createAutoNumberSequence,
+	nextAutoNumber,
+} from '../../core/core/runtime/auto-number-sequence';
 
 import { resolveParagraphBullet } from './bullet-list';
 import { isBulletMarkerSegment } from './bullet-toggle';

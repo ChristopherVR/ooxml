@@ -1,6 +1,6 @@
 /** The lines and the margins of table cells. */
 import type { CellBorderEdge } from '../../../index';
-import { CELL_LINE_KEYS } from '../../../index';
+import { CELL_LINE_KEYS } from '../../../core/utils/table-cell-lines';
 import { pixelsToPoints } from '../../tools/point-units';
 import {
 	CELL_MARGIN_KEYS,

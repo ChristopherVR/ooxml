@@ -6,15 +6,17 @@
 import type JSZip from 'jszip';
 
 import {
-	buildRelationshipsXml,
 	ensureContentTypeOverride,
 	ensureRelationship,
+	removeContentTypeOverride,
+} from '../../../opc/package';
+import {
+	buildRelationshipsXml,
 	parseRelationships,
 	relationshipSource,
 	relationshipsPartFor,
-	removeContentTypeOverride,
 	resolvePartPath,
-} from '../../../opc/index';
+} from '../../../opc/relationships';
 import { NS, buildXml, elements, first, parseXml, relAttr } from '../../../xml/index';
 import type { PptxTag } from '../../index';
 import { removeIfEmpty } from '../../core/utils/cust-data-list-dom';

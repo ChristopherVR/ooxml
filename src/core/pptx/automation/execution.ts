@@ -1,4 +1,4 @@
-import { PptxHandler } from '../index';
+import { PptxHandler } from '../core/PptxHandler';
 import type { PptxData, PptxHandlerSaveOptions, PptxTheme } from '../index';
 
 import type { ExecutionContext, ToolContext, ToolResult } from './types';

@@ -4,7 +4,7 @@
  */
 import { openZip } from '../../../../opc/zip-limits';
 import { preservedOfficeExtension } from '../../../../opc/vba-edit-apply';
-import { PptxHandler } from '../../../index';
+import { PptxHandler } from '../../../core/PptxHandler';
 import type { PptxData, PptxElement, PptxSlide } from '../../../index';
 import { arrayBufferOf, saveDeckBytes } from '../../execution';
 import { PRESENTATION_PART, readSlideParts, type SlidePart } from '../../package/part-owner';

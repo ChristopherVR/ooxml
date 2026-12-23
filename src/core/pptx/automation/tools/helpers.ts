@@ -1,4 +1,5 @@
-import { hasTextProperties, resolveDisplayedChartTypeName } from '../../index';
+import { hasTextProperties } from '../../core/types/type-guards';
+import { resolveDisplayedChartTypeName } from '../../core/utils/chart-pareto-detect';
 import type { PptxSlide, PptxElement, TablePptxElement } from '../../index';
 
 export function generateElementId(): string {

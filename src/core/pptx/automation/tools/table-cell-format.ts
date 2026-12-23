@@ -5,7 +5,7 @@ import {
 	type CellBorderEdge,
 	type CellLineKeys,
 	type CellSide,
-} from '../../index';
+} from '../../core/utils/table-cell-lines';
 import type { ToolContext, ToolResult } from '../types';
 import { validateSlideIndex } from './helpers';
 import { pointsToPixels } from './point-units';

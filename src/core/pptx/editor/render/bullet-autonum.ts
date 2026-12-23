@@ -22,4 +22,4 @@ export {
 	alphaLabel,
 	/** Every `ST_TextAutonumberScheme` value, in schema order. */
 	TEXT_AUTONUMBER_SCHEMES,
-} from 'ooxml-core/pptx';
+} from '../../core/utils/auto-number-format';

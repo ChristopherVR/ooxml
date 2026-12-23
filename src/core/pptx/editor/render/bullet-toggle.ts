@@ -6,9 +6,9 @@ import type { BulletInfo, PptxElement, TextSegment, TextStyle } from 'ooxml-core
 import {
 	breakAutoNumberRun,
 	createAutoNumberSequence,
-	hasTextProperties,
 	nextAutoNumber,
-} from 'ooxml-core/pptx';
+} from '../../core/core/runtime/auto-number-sequence';
+import { hasTextProperties } from '../../core/types/type-guards';
 
 import { formatAutoNumber } from './bullet-autonum';
 import { resolveParagraphBullet } from './bullet-list';

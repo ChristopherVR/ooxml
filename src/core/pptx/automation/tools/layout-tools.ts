@@ -1,4 +1,4 @@
-import { findLayoutByName, findLayoutByType } from '../../index';
+import { findLayoutByName, findLayoutByType } from '../../core/builders/sdk/layout-operations';
 import type { PptxData, PptxSlide } from '../../index';
 
 import type { ToolContext, ToolResult } from '../types';

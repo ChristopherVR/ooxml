@@ -1,5 +1,5 @@
 import type { XmlObject } from '../../types';
-import { xmlText } from '../../utils';
+import { xmlText } from '../../utils/xml-access';
 import { ensureArray as toArray } from './table-structural-helpers';
 import { at } from '../../../../geometry/indexed';
 

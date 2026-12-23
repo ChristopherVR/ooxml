@@ -22,7 +22,7 @@ import type {
 	TextStyle,
 	XmlObject,
 } from 'ooxml-core/pptx';
-import { updateCellTextInRawXml } from 'ooxml-core/pptx';
+import { updateCellTextInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
 
 import { tableCellSegmentsText } from '../../core/core/runtime/table-cell-segments-xml';
 import { pairTableCellSource, tableCellSourceXml, withRunStyle } from './table-cell-source';

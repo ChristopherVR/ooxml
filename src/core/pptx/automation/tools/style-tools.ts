@@ -1,4 +1,5 @@
-import { hasTextProperties, resolveThemeColorRef } from '../../index';
+import { resolveThemeColorRef } from '../../core/color/theme-color-ref';
+import { hasTextProperties } from '../../core/types/type-guards';
 import type {
 	ImagePptxElement,
 	PptxElement,

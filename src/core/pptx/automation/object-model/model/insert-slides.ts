@@ -3,7 +3,7 @@ import { decodeBase64 } from '../../../../digest/base64';
 import { openZip } from '../../../../opc/zip-limits';
 import { importSlidePackage } from '../../../core/builders/sdk/import-slide-package';
 import { deleteSlideMaster } from '../../../core/builders/sdk/master-layout-crud-master';
-import { PptxHandler } from '../../../index';
+import { PptxHandler } from '../../../core/PptxHandler';
 import type { PptxData, PptxSlideLayout } from '../../../index';
 import { arrayBufferOf } from '../../execution';
 import { readSlideParts } from '../../package/part-owner';

@@ -6,7 +6,11 @@
  */
 import type JSZip from 'jszip';
 
-import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../../../opc/index';
+import {
+	parseRelationships,
+	relationshipsPartFor,
+	resolvePartPath,
+} from '../../../opc/relationships';
 import {
 	NS,
 	buildXml,

@@ -21,7 +21,7 @@ import type {
 
 import { paragraphContentEntries } from '../../core/core/runtime/paragraph-sibling-order';
 import { ensureArray, getTblFromRawXml } from '../../core/core/runtime/table-structural-helpers';
-import { xmlText } from '../../core/utils';
+import { xmlText } from '../../core/utils/xml-access';
 
 const CELL_CONTENT_TAGS: ReadonlySet<string> = new Set(['a:r', 'a:br', 'a:fld']);
 

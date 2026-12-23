@@ -9,7 +9,7 @@ import type {
 	ShapeStyle,
 	TablePptxElement,
 } from '../../../index';
-import { hasTextProperties } from '../../../index';
+import { hasTextProperties } from '../../../core/types/type-guards';
 import type { DataOwner } from '../runtime/attached-data';
 import { ownElements } from '../runtime/shape-ids';
 import { PowerPointApiError, invalid } from '../errors';

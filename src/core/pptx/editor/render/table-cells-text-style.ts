@@ -21,7 +21,7 @@ import type {
 	TablePptxElement,
 	TextStyle,
 } from 'ooxml-core/pptx';
-import { updateCellTextStyleInRawXml } from 'ooxml-core/pptx';
+import { updateCellTextStyleInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
 
 import {
 	updateCellParagraphsInRawXml,

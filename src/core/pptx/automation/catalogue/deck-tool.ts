@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 import { editTool, readTool } from '../../../automation/tools/define';
 import type { AutomationTool } from '../../../automation/tools/types';
-import { PptxHandler } from '../../index';
+import { PptxHandler } from '../../core/PptxHandler';
 import { arrayBufferOf, saveDeckBytes } from '../execution';
 import type { ToolContext, ToolResult } from '../types';
 
