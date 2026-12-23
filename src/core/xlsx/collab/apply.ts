@@ -28,7 +28,7 @@ import { applySheetParts } from './sheet-parts';
 import { applySettings } from './settings';
 import { applyBook } from './book';
 import { applySlicers } from './slicer-spec';
-import { holdSlicerTables, separateTables } from './table-ids';
+import { holdTables, separateTables, tablesInFormulas } from './table-ids';
 import { applyViews } from './view-spec';
 import { partHost, slicerHost } from './write';
 import type { LeftOutValue } from '../../collab/refusal';
@@ -59,10 +59,22 @@ export function applyShared(
 	let structural = false;
 	const completeList = entries.length === shared.sheets.size;
 	const listBefore = [...workbook.sheets];
-	const followTables = holdSlicerTables(workbook, (sheet) => {
-		const key = keys.find(sheet, entries);
-		return key === undefined ? undefined : keys.ids(key, 'tables');
-	});
+	// Any of these can give a table another name (see `table-ids.ts`).
+	const naming =
+		shares(shared, 'parts') &&
+		(dirty.all ||
+			dirty.list ||
+			dirty.names ||
+			[...dirty.sheets.values()].some(
+				({ full, parts }) => full || parts.has('tables') || parts.has('pivots'),
+			));
+	const tablesBefore = naming ? tablesInFormulas(workbook) : '';
+	const followTables = naming
+		? holdTables(workbook, (sheet) => {
+				const key = keys.find(sheet, entries);
+				return key === undefined ? undefined : keys.ids(key, 'tables');
+			})
+		: undefined;
 	if (dirty.all || dirty.list) {
 		if (!completeList) refuse?.({ part: 'sheets', field: 'entry' });
 		else structural = applyList(workbook, keys, entries);
@@ -78,8 +90,9 @@ export function applyShared(
 	const touched: Touched[] = [];
 	const ranges: CellRange[] = [];
 	const sheetsTouched = new Set<number>();
+	/** The sheets whose views are matched to the tables and the AutoFilter again. */
+	const viewed = new Set<string>();
 	let reports = false;
-	let tables = false;
 	const visit = dirty.all ? entries.map((e) => e.key) : [...dirty.sheets.keys()];
 	for (const key of visit) {
 		const index = indexOf.get(key);
@@ -125,21 +138,11 @@ export function applyShared(
 		const wants = (name: ListPart): boolean =>
 			shares(shared, stampOf(name)) && (full || part.parts.has(name));
 		if (wants('pivots')) reports = true;
-		if (wants('tables')) tables = true;
 		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
 		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);
 		// A view names tables and the AutoFilter, so it is matched to them again when they change.
-		if (
-			(full || part.settings || part.parts.has('views') || part.parts.has('tables')) &&
-			applyViews(
-				sheet,
-				shares(shared, 'views') ? new PrefixStore(shared.parts.views, key) : undefined,
-				keys.ids(key, 'tables'),
-				unsent,
-				(field) => refuse?.({ part: 'views', field }),
-			)
-		)
-			sheetsTouched.add(index);
+		if (full || part.settings || part.parts.has('views') || part.parts.has('tables'))
+			viewed.add(key);
 		const cells = childMap(map, 'cells');
 		if (!cells) continue;
 		const put = (address: string): void => {
@@ -194,9 +197,29 @@ export function applyShared(
 			for (const address of [...cells.keys(), ...stale]) put(address);
 		} else for (const address of part.cells) put(address);
 	}
-	if (tables) {
-		for (const index of separateTables(workbook)) sheetsTouched.add(index);
-		followTables();
+	if (naming) {
+		const named = separateTables(workbook, {
+			shared,
+			ids: (key, part) => keys.ids(key, part),
+		});
+		for (const index of named) sheetsTouched.add(index);
+		for (const [key, index] of indexOf) if (named.has(index)) viewed.add(key);
+		followTables?.();
+		// Formulas read tables by name, and none of the cells that do is among those that changed.
+		if (tablesInFormulas(workbook) !== tablesBefore) structural = true;
+	}
+	for (const key of viewed) {
+		const index = indexOf.get(key)!;
+		if (
+			applyViews(
+				workbook.sheets[index]!,
+				shares(shared, 'views') ? new PrefixStore(shared.parts.views, key) : undefined,
+				keys.ids(key, 'tables'),
+				unsent,
+				(field) => refuse?.({ part: 'views', field }),
+			)
+		)
+			sheetsTouched.add(index);
 	}
 	const slicers =
 		shares(shared, 'slicers') &&

@@ -26,6 +26,7 @@ import {
 	optional,
 	shape,
 } from './setting-checks';
+import { asShared } from './shown-as';
 
 const MAX_FIELDS = 16_384;
 const MAX_RECORDS = 1_048_576;
@@ -204,7 +205,7 @@ function isPivot(raw: Record<string, unknown>): boolean {
 }
 
 export const pivotSpec: PartSpec<PivotTable> = {
-	encode: (pivot) => (pivotShareable(pivot) ? sharedPivotForm(pivot) : undefined),
+	encode: (pivot) => (pivotShareable(pivot) ? asShared(pivot, sharedPivotForm(pivot)) : undefined),
 	decode: (raw) => {
 		if (!isRecord(raw) || !isPivot(raw)) return undefined;
 		if (JSON.stringify(raw).length > MAX_SHARED_PIVOT_CHARS) return undefined;

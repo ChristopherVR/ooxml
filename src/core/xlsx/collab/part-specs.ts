@@ -28,6 +28,7 @@ import { isSort } from './filter-checks';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';
 import { isConditionalRule } from './rule-checks';
+import { asShared } from './shown-as';
 import {
 	type Checks,
 	clone,
@@ -319,7 +320,7 @@ export const tableSpec: PartSpec<Table> = {
 	// The connection of a table added by Get Data is in the local workbook only, and its number may
 	// name another connection in a collaborator's copy.
 	encode: (item) => {
-		const { hostQuery: _query, ...table } = item;
+		const { hostQuery: _query, ...table } = asShared(item, item);
 		const shared = withoutPart(table);
 		return isTable(shared) ? shared : undefined;
 	},

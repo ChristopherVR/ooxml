@@ -43,6 +43,7 @@ import { writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { writeBook } from './book';
 import { StyleBridge, sharedStyleKey } from './styles';
+import { keepTableNames } from './table-ids';
 
 /** Item identity and key minting of one sheet's keyed parts; `refuse` hears values left out. */
 export const partHost = (
@@ -253,6 +254,7 @@ export function writeWorkbook(
 	if (!cellsOnly) writeSlicers(workbook, slicerHost(shared, keys, keyList));
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
+	if (!cellsOnly) keepTableNames({ shared, ids: (key, part) => keys.ids(key, part) });
 }
 
 function writeProps(map: Y.Map<unknown>, sheet: Worksheet): void {

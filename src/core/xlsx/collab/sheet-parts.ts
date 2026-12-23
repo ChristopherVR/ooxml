@@ -164,16 +164,8 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	swap('cf', sheet.conditionalFormats, conditionalSpec, inPlace(sheet.conditionalFormats));
 	swap('dv', sheet.dataValidations, validationSpec, inPlace(sheet.dataValidations));
 	swap('links', sheet.hyperlinks, linkSpec, inPlace(sheet.hyperlinks));
-	swap('tables', sheet.tables, tableSpec, (next) => {
-		const used = new Set<number>();
-		let max = next.reduce((m, t) => Math.max(m, t.id), 0);
-		// Concurrent adds can pick the same id; every peer renumbers the later one the same way.
-		for (const table of next) {
-			if (used.has(table.id)) table.id = ++max;
-			used.add(table.id);
-		}
-		inPlace(sheet.tables)(next);
-	});
+	// Two added at once can have one id or name: `separateTables` tells them apart after this.
+	swap('tables', sheet.tables, tableSpec, inPlace(sheet.tables));
 	// Shared drawings keep their slots among the other drawings, in the shared order; extras go last.
 	const slots =
 		(owned: readonly DrawingObject[]) =>
