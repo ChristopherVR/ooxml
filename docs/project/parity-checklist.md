@@ -1093,11 +1093,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       SVG picture. Open: local picture references without clipboard bytes cannot be recovered, and
       the formats a browser does not expose (OLE objects, metafiles, Paste Link).
 
-- [ ] **P2** A shape, text box, SmartArt graphic or chart that is copied or cut in the Word editor is
-      not pasted as itself: a shape or text box comes back as an empty picture, a chart as the words
-      and numbers of its drawing and without its comment (seen with a script over the editor's
-      clipboard code, SmartArt read from that code only, none in a browser). An equation that holds
-      a tracked change, a field or a link is left out of the paste.
+- [ ] **P2** A shape, group, text box or chart that is copied or cut in the Word editor is pasted as
+      itself, with its text, pictures and comment, here or in another editor on the same page
+      (`docx/drawing-copy.ts`, `src/ui/src/docx/drawing-copy.ts`, `drawing-paste.test.ts`; no
+      browser test and not compared with Word). Open: what saving cannot write anew is left out of
+      the paste with a message (SmartArt, legacy VML shapes, floating WordArt, drawing canvases,
+      groups that hold a picture or a chart, shapes with their own gradient, picture fill or effects,
+      charts with drawn shapes, picture fills or more points than were read); a pasted chart gets a
+      new workbook with its data alone; paste between browser tabs or after a reload. An equation
+      that holds a tracked change, a field or a link is left out of the paste.
 
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
       drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo

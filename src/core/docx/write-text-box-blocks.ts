@@ -4,6 +4,7 @@
 // holds (insets, anchor, `wrap="none"`, autofit) written onto `wps:bodyPr`.
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
+import type { ShapeSpec } from './shape-model';
 import { A_NS, W_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import { applyBlocks } from './write';
@@ -73,7 +74,7 @@ export function blocksArePlainLines(image: InlineImage): boolean {
 
 /**
  * Fills the `wps:txbx` of a new drawing's shape with `image.textBoxContent.blocks`, when the model
- * has any, replacing the plain lines the drawing writers put there. A group or a box without
+ * has any, replacing the plain lines the drawing writers put there. So is each shape of a group. A box without
  * blocks (a later box of a linked chain) is left as written.
  */
 export function writeTextBoxBlocks(
@@ -83,11 +84,30 @@ export function writeTextBoxBlocks(
 	allocator: RelationshipAllocator | undefined,
 	styles?: ParagraphStyleCatalog,
 ): void {
+	// In the order the shapes were written, before any of them holds a box of its own.
+	const shapes = Array.from(drawing.getElementsByTagNameNS(WPS_NS, 'wsp'));
+	const frames = image.shape?.groupChildren ? groupFrames(image.shape) : [image];
+	frames.forEach((frame, index) => writeStory(doc, shapes[index], frame, allocator, styles));
+}
+
+type Frame = Pick<InlineImage, 'widthPx' | 'textBoxContent'>;
+
+/** The shapes of a group and of the groups in it, as `groupElement` writes them. */
+const groupFrames = ({ groupChildren = [] }: ShapeSpec): Frame[] =>
+	groupChildren.flatMap((member) =>
+		member.shape?.groupChildren ? groupFrames(member.shape) : member.shape ? [member] : [],
+	);
+
+function writeStory(
+	doc: XmlDocument,
+	wsp: XmlElement | undefined,
+	image: Frame,
+	allocator: RelationshipAllocator | undefined,
+	styles?: ParagraphStyleCatalog,
+): void {
 	const content = image.textBoxContent;
-	if (!content?.blocks.length || image.shape?.groupChildren) return;
-	const wsp = firstNs(drawing, WPS_NS, 'wsp');
 	const body = wsp && firstNs(wsp, WPS_NS, 'bodyPr');
-	if (!wsp || !body) return;
+	if (!content?.blocks.length || !wsp || !body) return;
 	let box = firstNs(wsp, WPS_NS, 'txbx');
 	if (!box) {
 		box = makeNS(doc, WPS_NS, 'wps:txbx');

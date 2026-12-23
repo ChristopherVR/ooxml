@@ -180,7 +180,8 @@ export function parseShapeElement(
 		: textBox
 			? undefined
 			: shapeParagraphs(wsp);
-	const simple = !drawingShape && !textBox && spPrIsSimple(spPr);
+	const writable = !drawingShape && spPrIsSimple(spPr);
+	const simple = writable && !textBox;
 	const plain = simple ? plainText(wsp) : { plain: false };
 	return {
 		preset: geometry.geometry,
@@ -199,6 +200,7 @@ export function parseShapeElement(
 		...(plain.plain && plain.color ? { textColor: plain.color } : {}),
 		...transform(spPr),
 		editable: simple,
+		...(textBox ? { textBoxFrame: writable } : {}),
 		textEditable: plain.plain,
 	};
 }

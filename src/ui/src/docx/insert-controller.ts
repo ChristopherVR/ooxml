@@ -150,6 +150,8 @@ export class InsertController {
 	readonly bulletInput: HTMLInputElement;
 	/** Bytes for pictures inserted since the document was loaded; passed to save. */
 	readonly pendingMedia = new Map<string, PendingMediaPart>();
+	/** Stands for the open document, for what is copied from it. */
+	private openDocument = {};
 	/** The shape Insert > Shapes armed for the next drag on the page. */
 	readonly shapeTool = new ShapeTool();
 	/** Insert > SmartArt, SmartArt Design and the SmartArt text pane (loaded on first use). */
@@ -449,8 +451,14 @@ export class InsertController {
 	}
 
 	/** Copied pictures carry their image: for the editor and for the read-only views inside it. */
-	pictureCopy(): Plugin {
-		return pictureCopyPlugin(this.pictureLookHost());
+	pictureCopy(imported = false): Plugin {
+		// The lists of imported content are not those of the document around it.
+		const other = {};
+		return pictureCopyPlugin({
+			...this.pictureLookHost(),
+			model: () => this.host.model(),
+			source: () => (imported ? other : this.openDocument),
+		});
 	}
 
 	/** Ctrl+K opens the link dialog; Ctrl/Cmd+Click follows a link like Word. */
@@ -522,6 +530,7 @@ export class InsertController {
 		this.shapeTool.disarm();
 		endCropMode();
 		this.pendingMedia.clear();
+		this.openDocument = {};
 		this.smartArt.reset();
 		this.equations.reset();
 		if (this.linkDialog.isOpen) this.linkDialog.close();

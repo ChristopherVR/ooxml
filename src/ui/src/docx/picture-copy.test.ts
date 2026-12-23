@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PendingMediaPart } from 'ooxml-core/docx';
+import { createDocument, type PendingMediaPart } from 'ooxml-core/docx';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, expect, it } from 'vitest';
@@ -17,6 +17,8 @@ it('gives a picture copied from imported content a part of its own', () => {
 		newMediaPartName: () => 'word/media/new.png',
 		stageMedia: () => {},
 		pendingMedia,
+		source: () => bytes,
+		model: () => createDocument(),
 		locale: () => 'en',
 		reportError: (error) => {
 			throw error;

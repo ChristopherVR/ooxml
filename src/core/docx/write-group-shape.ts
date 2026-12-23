@@ -3,7 +3,7 @@ import { drawingColorXml, drawingFillXml } from '../drawingml/index';
 import { CHART_GRAPHIC_URI } from './chart-model';
 import { WPG_NS } from './group-shape';
 import { writeDrawingTransform } from './drawing-transform';
-import type { DrawingFill } from '../drawingml/index';
+import type { DrawingColor, DrawingFill } from '../drawingml/index';
 import { drawingLineXml } from '../drawingml/write-line';
 import { parseXml } from '../xml/index';
 import type { InlineImage } from './model';
@@ -85,7 +85,16 @@ function textParagraphs(doc: XmlDocument, lines: readonly string[], color?: stri
 	});
 }
 
+/** Whether a shape was read without a `wps:style`: it sets its own fill and outline, or has none. */
+const hasNoStyle = ({ fill, line, fillRef, lineRef, effectRef, fontColor }: ShapeSpec) =>
+	Boolean(fill && line?.fill) && !fillRef && !lineRef && !effectRef && !fontColor;
+
 function shapeStyle(doc: XmlDocument, spec: ShapeSpec): XmlElement {
+	const styled = (name: string, idx: string, color?: DrawingColor) =>
+		add(
+			attrs(el(doc, A_NS, `a:${name}`), { idx }),
+			...(color ? importFragment(doc, drawingColorXml(color)) : []),
+		);
 	const ref = (name: string, idx: string, scheme: string, shade?: string) => {
 		const node = attrs(el(doc, A_NS, `a:${name}`), { idx });
 		const color = attrs(el(doc, A_NS, 'a:schemeClr'), { val: scheme });
@@ -95,19 +104,15 @@ function shapeStyle(doc: XmlDocument, spec: ShapeSpec): XmlElement {
 	return add(
 		el(doc, WPS_NS, 'wps:style'),
 		spec.lineRef
-			? add(
-					attrs(el(doc, A_NS, 'a:lnRef'), { idx: String(spec.lineRef.index) }),
-					...(spec.lineRef.color ? importFragment(doc, drawingColorXml(spec.lineRef.color)) : []),
-				)
+			? styled('lnRef', String(spec.lineRef.index), spec.lineRef.color)
 			: ref('lnRef', '2', 'accent1', '50000'),
-		ref('fillRef', '1', 'accent1'),
+		spec.fillRef
+			? styled('fillRef', String(spec.fillRef.index), spec.fillRef.color)
+			: ref('fillRef', '1', 'accent1'),
 		spec.effectRef?.color
-			? add(
-					attrs(el(doc, A_NS, 'a:effectRef'), { idx: String(spec.effectRef.index) }),
-					...importFragment(doc, drawingColorXml(spec.effectRef.color)),
-				)
+			? styled('effectRef', String(spec.effectRef.index), spec.effectRef.color)
 			: ref('effectRef', String(spec.effectRef?.index ?? 0), 'accent1'),
-		ref('fontRef', 'minor', 'lt1'),
+		spec.fontColor ? styled('fontRef', 'minor', spec.fontColor) : ref('fontRef', 'minor', 'lt1'),
 	);
 }
 
@@ -147,10 +152,12 @@ export function shapeElement(
 	const spPr = add(el(doc, WPS_NS, 'wps:spPr'), xfrm, ...geometry(doc, spec));
 	const wsp = add(
 		el(doc, WPS_NS, 'wps:wsp'),
-		el(doc, WPS_NS, 'wps:cNvSpPr'),
+		attrs(el(doc, WPS_NS, 'wps:cNvSpPr'), spec.textBoxFrame ? { txBox: '1' } : {}),
 		spPr,
-		shapeStyle(doc, spec),
 	);
+	// Rich text keeps the colour it has: black without a style, and never the white of a new shape.
+	if (!hasNoStyle(spec) || !(spec.textBoxFrame || image.textBoxContent?.blocks.length))
+		add(wsp, shapeStyle(doc, spec));
 	if (spec.text?.length) {
 		const content = add(
 			el(doc, W_NS, 'w:txbxContent'),
@@ -238,7 +245,11 @@ export function groupElement(
 			const { shape, xPx, yPx, widthPx, heightPx } = member;
 			// A group holding a picture is never rebuilt: its source XML is kept as read.
 			if (!shape) throw new Error('A grouped picture cannot be written as a new group.');
-			const size = { widthPx, heightPx };
+			const size = {
+				widthPx,
+				heightPx,
+				...(member.textBoxContent && { textBoxContent: member.textBoxContent }),
+			};
 			return shape.groupChildren
 				? groupElement(doc, size, shape, xPx, yPx, 'grpSp')
 				: shapeElement(doc, size, shape, xPx, yPx);
