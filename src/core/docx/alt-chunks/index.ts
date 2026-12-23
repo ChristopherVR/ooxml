@@ -76,7 +76,7 @@ const REASONS: Record<Reason, string> = {
 };
 
 const SHOWN =
-	'Imported content (altChunk) is shown in place, read only, and saved as it was. Its headers, footers and comments are not shown, and its layout can differ from Word.';
+	'Imported content (altChunk) is shown in place, read only, and saved as it was. Its headers and footers are not shown, its comments only in a PDF export, and its layout can differ from Word.';
 
 function countBlocks(blocks: readonly Block[]): number {
 	let count = 0;
@@ -236,7 +236,7 @@ export async function readAltChunks(
 			const { chunk, items } = known;
 			// The blocks of the chunks inside it are counted here with its own.
 			budget.blocks = before;
-			// Word has no notes in headers, footers, notes and text boxes.
+			// Word has no notes or comments in headers and footers, nor notes in notes and text boxes.
 			const withNotes = !found.story && !found.inBox;
 			for (const blocks of [
 				chunk.model.blocks,

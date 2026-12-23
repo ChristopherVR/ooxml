@@ -130,4 +130,15 @@ describe('imported content on the editing surface', () => {
 		expect(view.dom.querySelector('.dve-imported-content')).toBeNull();
 		view.destroy();
 	});
+
+	it('leaves the comment marks of a chunk out, whose comments the pane does not list', () => {
+		const chunk = content('p1', 'noted');
+		(chunk.blocks[0] as Paragraph).runs = [{ text: 'noted', commentIds: ['altChunk1-0'] }];
+		chunk.comments = [{ id: 'altChunk1-0', author: 'Ada', text: 'Look' }];
+		const source = model([chunk]);
+		const view = editor(source);
+		expect(shown(view)).toEqual(['one', '[noted]', 'two']);
+		expect(view.dom.querySelector('[data-comment-ids]')).toBeNull();
+		view.destroy();
+	});
 });

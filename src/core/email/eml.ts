@@ -262,6 +262,8 @@ function walkPart(
 		let text = decodeText(bytes, type.params.get('charset'), warn);
 		if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
 			text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
+		const location = key === 'html' && locationOf(headers);
+		if (location) message.body.htmlLocation ??= location;
 		if (group) group[key] = text;
 		else context.segments.push({ [key]: text });
 		return;
@@ -272,11 +274,13 @@ function walkPart(
 		if (event) message.calendar = event;
 	}
 	const contentId = headerValue(headers, 'content-id')?.trim().replace(/^<|>$/g, '');
+	const contentLocation = locationOf(headers);
 	const attachment: EmailAttachment = {
 		name: filename || attachmentName(message.attachments.length + 1, mime),
 		mimeType: mime,
 		bytes,
 		...(contentId && { contentId }),
+		...(contentLocation && { contentLocation }),
 		inline: false,
 	};
 	if (mime === 'message/rfc822') {
@@ -293,6 +297,17 @@ function walkPart(
 	const smime = smimeType(mime, attachment.name);
 	if (smime === 'body') walkSmime(context, bytes, depth, group);
 	else if (smime && readSmime(bytes).kind === 'encrypted') addNotice(message, 'encrypted');
+}
+
+/** Longer than any address a browser saves; a longer one is not kept. */
+const MAX_LOCATION = 2048;
+
+/** A part's `Content-Location`; a long one is folded, and white space is no part of it (RFC 2557). */
+function locationOf(headers: readonly HeaderField[]): string | undefined {
+	const value = headerValue(headers, 'content-location');
+	if (value === undefined || value.length > 2 * MAX_LOCATION) return undefined;
+	const location = value.replace(/\s/g, '');
+	return location && location.length <= MAX_LOCATION ? location : undefined;
 }
 
 /** The byte ranges of a multipart body's parts, between its boundary delimiter lines. */

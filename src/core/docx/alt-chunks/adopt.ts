@@ -19,7 +19,10 @@ export interface AdoptOptions {
 	numId(): number;
 	/** `w:altChunkPr/w:matchSrc`: the source's own styles, also where the document has the same. */
 	keepSource: boolean;
-	/** Its footnotes and endnotes come with it. Without, neither do the marks that refer to them. */
+	/**
+	 * Its footnotes, endnotes and comments come with it. Without, neither do the marks that refer to
+	 * them.
+	 */
 	notes: boolean;
 }
 
@@ -40,7 +43,7 @@ const BLOCK_MARKS = new Set([
 	'contentControl',
 	'outerContentControls',
 ]);
-const RUN_MARKS = new Set(['commentIds', 'contentControl', 'outerContentControls']);
+const RUN_MARKS = new Set(['contentControl', 'outerContentControls']);
 
 type Plain = Record<string, unknown>;
 /** Model data that is copied; maps, dates and engine objects are shared. */
@@ -118,6 +121,9 @@ export function adoptContent(
 	const idsOf = (own: readonly Note[] | undefined) =>
 		new Set(notes ? own?.map((note) => note.id) : []);
 	const noteIds = { footnote: idsOf(source.footnotes), endnote: idsOf(source.endnotes) };
+	const comments = new Map(
+		(notes ? (source.comments ?? []) : []).map((comment) => [comment.id, prefix + comment.id]),
+	);
 	/** Set while the text of a note is copied: only there does its own mark mean anything. */
 	let inNote = false;
 	/** A copy of model data with the names of the chunk replaced. Shared objects stay shared. */
@@ -168,6 +174,9 @@ export function adoptContent(
 		const next = copy(value) as TextRun;
 		if (reference) next.noteReference = { ...reference, id: prefix + reference.id };
 		for (const key of RUN_MARKS) delete (next as unknown as Plain)[key];
+		const commentIds = value.commentIds?.flatMap((id) => comments.get(id) ?? []);
+		if (commentIds?.length) next.commentIds = commentIds;
+		else delete next.commentIds;
 		if (value.style !== undefined) {
 			if (has(source, value.style)) next.style = styleId(value.style);
 			else delete next.style;
@@ -217,6 +226,16 @@ export function adoptContent(
 		blocks,
 		...(footnotes.length && { footnotes }),
 		...(endnotes.length && { endnotes }),
+		...(comments.size && {
+			comments: source.comments!.map(({ parentId, ...comment }) => {
+				const parent = parentId === undefined ? undefined : comments.get(parentId);
+				return {
+					...comment,
+					id: prefix + comment.id,
+					...(parent !== undefined && { parentId: parent }),
+				};
+			}),
+		}),
 		paragraphStyles,
 		characterStyles,
 		tableStyles: adoptStyles(source.tableStyles?.styles, styleId, (style) => style),

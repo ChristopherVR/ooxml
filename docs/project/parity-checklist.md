@@ -933,9 +933,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       footnotes and endnotes, numbered with the document's in Print Layout (the editor numbers those
       of each chunk on their own). `<style>` rules with simple selectors apply to the HTML for
       colour, font, size, weight, italic, underline and alignment; linked and imported sheets are
-      never fetched. Still open: these chunks on the editing surface outside the body, the headers,
-      sections and comments of a chunk, other CSS, pictures a web archive names by location, and a
-      comparison with Word's own placement. Art page borders are drawn as plain lines (the PDF
+      never fetched. A web archive's pictures are also found by the location they were saved from, in
+      the archive only, and the comments of a chunk in the body are in the PDF export (built
+      2026-12-23, tests not run: `docx/alt-chunks/alt-chunks.test.ts`). Still open: these chunks on
+      the editing surface outside the body, a chunk's comments in the Comments pane, its headers and
+      section breaks (what Word keeps of them needs measuring: users report that a chunk's headers
+      are lost), other CSS, and a comparison with Word's own placement. Art page borders are drawn as plain lines (the PDF
       export says so in its report), not with their art. Embedded fonts are used: the editor
       registers them as the document's faces, Print Layout measures with them
       (`layout/glyph-fallback.ts`) and the PDF export embeds them (`embedded-fonts.ts`).

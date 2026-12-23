@@ -4,7 +4,7 @@
 import { cellSourceBlocks } from './cell-blocks';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
 import type { TextBoxContent } from './inline-model';
-import type { Block, DocumentModel, Note, Paragraph, Table, TableCell } from './model';
+import type { Block, Comment, DocumentModel, Note, Paragraph, Table, TableCell } from './model';
 import type { ParagraphStyleDefinition } from './model-paragraph';
 import type { NumberingCatalog } from './numbering-model';
 import type { CharacterStyleDefinition } from './run-style-model';
@@ -32,6 +32,8 @@ export interface ImportedContent {
 	/** The notes its text refers to, under ids of their own. */
 	footnotes?: Note[];
 	endnotes?: Note[];
+	/** The comments on its text, under ids of their own. */
+	comments?: Comment[];
 	/** The styles the content uses that the document does not define, under ids of their own. */
 	paragraphStyles: Record<string, ParagraphStyleDefinition>;
 	characterStyles: Record<string, CharacterStyleDefinition>;
@@ -367,6 +369,7 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 		...inNotes('endnote', endnotes),
 		...contents.flatMap((content) => content.endnotes ?? []),
 	];
+	const imported = contents.flatMap((content) => content.comments ?? []);
 	const blocks = insertInto(model.blocks, insertions, depth);
 	return {
 		...host,
@@ -381,6 +384,7 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 			}),
 		...(allFootnotes.length && { footnotes: allFootnotes }),
 		...(allEndnotes.length && { endnotes: allEndnotes }),
+		...(imported.length && { comments: [...(model.comments ?? []), ...imported] }),
 		blocks: end.length ? [...blocks, ...end] : blocks,
 	};
 }

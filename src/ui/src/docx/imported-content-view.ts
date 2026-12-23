@@ -21,9 +21,21 @@ import { runStylesPlugin } from './run-styles';
 
 const importedContentKey = new PluginKey<DecorationSet>('docx-imported-content');
 
+function withoutCommentMarks<T>(value: T): T {
+	if (Array.isArray(value)) return value.map(withoutCommentMarks) as T;
+	if (!value || Object.getPrototypeOf(value) !== Object.prototype) return value;
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([key]) => key !== 'commentIds')
+			.map(([key, item]) => [key, withoutCommentMarks(item)]),
+	) as T;
+}
+
 /** A document of just this content, drawn with the styles, lists and theme of the whole one. */
 function contentModel(model: DocumentModel, content: ImportedContent): DocumentModel {
-	const { inCell: _cell, inBox: _box, story: _story, ...shown } = content;
+	const { inCell: _cell, inBox: _box, story: _story, comments, ...shown } = content;
+	// The Comments pane lists the document's own: a mark here would lead nowhere, also in a copy.
+	if (comments) shown.blocks = withoutCommentMarks(shown.blocks);
 	const { sections: _sections, comments: _comments, ...host } = model;
 	return withImportedContent({ ...host, blocks: [], importedContent: [shown] });
 }

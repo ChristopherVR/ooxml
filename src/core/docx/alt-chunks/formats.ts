@@ -13,6 +13,7 @@ import {
 } from '../clipboard/css';
 import { htmlMergeContext } from '../mail-merge/html-values';
 import { readHtmlMergeValue, type HtmlMergeContext } from '../mail-merge/html-content';
+import { dimension } from '../mail-merge/merge-pictures';
 import {
 	createDocument,
 	type DocumentModel,
@@ -126,19 +127,26 @@ export function readHtmlChunk(
 	html: string,
 	maxBlocks: number,
 	attachments: readonly EmailAttachment[] = [],
+	base?: string,
 ): ReadChunk {
 	const model = createDocument();
 	model.blocks = [];
 	const { context, pictures, catalog } = htmlMergeContext(model);
 	const block = blockLimit(maxBlocks);
 	const byId = new Map(attachments.map((item) => [item.contentId, item]));
+	const byLocation = locatedParts(attachments, base);
 	const picture = (attrs: ReadonlyMap<string, string>): InlineImage | undefined => {
 		try {
-			const id = /^cid:(.{1,512})$/i.exec(attrs.get('src') ?? '')?.[1];
-			const attached = id === undefined ? undefined : byId.get(id);
+			const src = attrs.get('src') ?? '';
+			const id = /^cid:(.{1,512})$/i.exec(src)?.[1];
+			const attached = id === undefined ? byLocation(src) : byId.get(id);
 			if (!attached) return pictures.html(attrs);
+			const widthPx = dimension(attrs.get('width'));
+			const heightPx = dimension(attrs.get('height'));
 			return pictures.picture({
 				bytes: attached.bytes,
+				...(widthPx !== undefined && { widthPx }),
+				...(heightPx !== undefined && { heightPx }),
 				...(attrs.has('alt') && { altText: attrs.get('alt')! }),
 			});
 		} catch {
@@ -172,14 +180,49 @@ export function readHtmlChunk(
 	};
 }
 
-/** A web archive (MHTML, RFC 2557): its HTML with the pictures it names by `cid:`. */
+/** The longest address of a picture that is looked up. */
+const MAX_ADDRESS = 2048;
+
+/**
+ * Finds the part of a web archive that an address in its HTML names by `Content-Location`. Both are
+ * made absolute first (RFC 2557, section 5): against the HTML's own location, else a made-up one.
+ * The addresses are only compared, never opened.
+ */
+function locatedParts(
+	attachments: readonly EmailAttachment[],
+	base: string | undefined,
+): (address: string) => EmailAttachment | undefined {
+	const absolute = (address: string, from: string): string | undefined => {
+		if (!address || address.length > MAX_ADDRESS) return undefined;
+		try {
+			const url = new URL(address, from);
+			url.hash = '';
+			return url.href;
+		} catch {
+			return undefined;
+		}
+	};
+	const nowhere = 'thismessage:/';
+	const root = (base && absolute(base, nowhere)) || nowhere;
+	const parts = new Map<string, EmailAttachment>();
+	for (const item of attachments) {
+		const location = absolute(item.contentLocation ?? '', root);
+		if (location !== undefined && !parts.has(location)) parts.set(location, item);
+	}
+	return (address) => (parts.size ? parts.get(absolute(address, root) ?? '') : undefined);
+}
+
+/**
+ * A web archive (MHTML, RFC 2557): its HTML with the pictures it names by `cid:` or by the location
+ * they were saved from.
+ */
 export function readArchiveChunk(bytes: Uint8Array, maxBlocks: number): ReadChunk {
 	const { body, attachments } = parseEml(bytes, {
 		limits: { maxDepth: 4, maxParts: 500, maxDecodedBytes: 2 * bytes.length + 1024 },
 	});
 	return body.html === undefined
 		? readTextChunk(body.text ?? '', maxBlocks)
-		: readHtmlChunk(body.html, maxBlocks, attachments);
+		: readHtmlChunk(body.html, maxBlocks, attachments, body.htmlLocation);
 }
 
 export function readTextChunk(text: string, maxBlocks: number): ReadChunk {

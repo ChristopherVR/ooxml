@@ -23,6 +23,8 @@ export interface EmailAttachment {
 	bytes: Uint8Array;
 	/** The `Content-ID` without its angle brackets, for `cid:` references in the HTML body. */
 	contentId?: string;
+	/** The `Content-Location` the sender gave it (RFC 2557): a name to match, never to fetch. */
+	contentLocation?: string;
 	/** True when the body shows it in place (an inline picture) rather than as a listed file. */
 	inline: boolean;
 	/** An attached message (`message/rfc822`, or an Outlook embedded message), parsed. */
@@ -35,6 +37,8 @@ export interface EmailBody {
 	html?: string;
 	/** Where `html` came from: a MIME or `PidTagHtml` part, or HTML encapsulated in RTF. */
 	htmlSource?: 'html' | 'rtf';
+	/** The `Content-Location` of the first HTML part, which relative addresses in it start from. */
+	htmlLocation?: string;
 	/** Where `text` came from, when it was converted from RTF. */
 	textSource?: 'text' | 'rtf';
 }

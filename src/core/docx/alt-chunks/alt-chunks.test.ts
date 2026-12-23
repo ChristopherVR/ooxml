@@ -11,6 +11,7 @@ import {
 	htmlPart,
 	type ChunkPart,
 } from '../test-support/alt-chunk-fixture';
+import { commentDocx, commentText } from '../test-support/comment-content-fixture';
 import { bodyText, p, texts } from '../test-support/compare-docs';
 
 const shown = (model: DocumentModel) => bodyText(withImportedContent(model));
@@ -173,6 +174,72 @@ describe('altChunk content', () => {
 		expect(pictures).toHaveLength(1);
 		expect(media!.get(pictures[0]!.partName)!.length).toBeGreaterThan(50);
 		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('shows the pictures a web archive names by location, from the archive only', async () => {
+		const fetched = vi.fn(() => Promise.reject(new Error('network')));
+		vi.stubGlobal('fetch', fetched);
+		const png =
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XqkAAAAASUVORK5CYII=';
+		const archive = (page: string, picture: string, src: string) =>
+			[
+				'MIME-Version: 1.0',
+				'Content-Type: multipart/related; boundary="b"',
+				'',
+				'--b',
+				...(page ? [`Content-Location: ${page}`] : []),
+				'Content-Type: text/html; charset="utf-8"',
+				'',
+				`<p>x<img width="20" height="10" src="${src}"><img src="https://tracker.test/p.png"></p>`,
+				'--b',
+				`Content-Location: ${picture}`,
+				'Content-Transfer-Encoding: base64',
+				'Content-Type: image/png',
+				'',
+				png,
+				'--b--',
+				'',
+			].join('\r\n');
+		for (const [page, picture, src] of [
+			['file:///C:/a/page.htm', 'file:///C:/a/page_files/image001.png', 'page_files/image001.png'],
+			['', 'page_files/a%20b.png', 'page_files/a b.png'],
+			['https://site.test/x/', 'https://site.test/p.png', 'https://site.test/p.png'],
+		] as const) {
+			const { model } = await load(chunkElement(1) + p('end'), [
+				{
+					name: 'c1.mht',
+					contentType: 'message/rfc822',
+					content: archive(page, picture, src),
+				},
+			]);
+			const images = (model.importedContent![0]!.blocks[0] as Paragraph).runs.flatMap(
+				(run) => run.image ?? [],
+			);
+			expect(images).toHaveLength(1);
+			expect(images[0]).toMatchObject({ widthPx: 20, heightPx: 10 });
+		}
+		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('brings the comments of a chunk in the body, under ids of their own', async () => {
+		const inner = await commentDocx(`<w:p>${commentText('Look')}</w:p>`);
+		const { model } = await load(chunkElement(1) + p('end'), [docxPart(inner)]);
+		expect(model.comments ?? []).toEqual([]);
+		const display = withImportedContent(model);
+		expect(display.comments).toMatchObject([{ author: 'Ada', text: 'Look' }]);
+		const [first] = display.blocks as Paragraph[];
+		expect(first!.runs.flatMap((run) => run.commentIds ?? [])).toContain(display.comments![0]!.id);
+		expect(display.comments![0]!.id).not.toBe('0');
+
+		const header = await loadDocx(
+			await altChunkDocx(p('end'), [docxPart(inner)], undefined, [
+				{ kind: 'header', content: chunkElement(1) + p('') },
+			]),
+		);
+		const shownHeader = withImportedContent(header.model);
+		expect(shownHeader.comments ?? []).toEqual([]);
+		const [own] = shownHeader.sections![0]!.headers!.default!.blocks as Paragraph[];
+		expect(own!.runs.some((run) => run.commentIds)).toBe(false);
 	});
 
 	it('says which content is not shown', async () => {

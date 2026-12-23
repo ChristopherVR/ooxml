@@ -30,6 +30,42 @@ const summary = async (bytes: Uint8Array) => {
 
 export const cases: readonly SecurityCase[] = [
 	{
+		// Long addresses, each named again and again, that are no part of the archive.
+		name: 'a web archive only compares the locations of its pictures, within a length',
+		limits: { ms: 10_000, heapMb: 512 },
+		async run() {
+			const long = `https://tracker.test/${'a/../'.repeat(20_000)}`;
+			const content = [
+				'MIME-Version: 1.0',
+				'Content-Type: multipart/related; boundary="b"',
+				'',
+				'--b',
+				'Content-Type: text/html',
+				'',
+				`<p>x${`<img src="${long.slice(0, 2_000)}p.png">`.repeat(1_000)}<img src="${long}"></p>`,
+				'--b',
+				`Content-Location: ${long}`,
+				'Content-Type: image/png',
+				'',
+				'no picture',
+				'--b--',
+				'',
+			].join('\r\n');
+			const { model } = await loadDocx(
+				await altChunkDocx(chunkElement(1) + p('end'), [
+					{ name: 'c1.mht', contentType: 'message/rfc822', content },
+				]),
+			);
+			const blocks = model.importedContent?.[0]?.blocks;
+			return blocks?.flatMap((block) =>
+				block.type === 'paragraph'
+					? block.runs.map(({ text, image }) => ({ text, picture: !!image }))
+					: [],
+			);
+		},
+		expected: [{ text: 'x', picture: false }],
+	},
+	{
 		name: 'imported HTML gives text only: no script, no active link and no request',
 		limits: { ms: 5_000, heapMb: 256 },
 		async run() {

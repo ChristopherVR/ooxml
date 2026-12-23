@@ -11,6 +11,7 @@ export function chunkCopySize({ model, media }: ReadChunk, most: number): number
 		model.blocks,
 		model.footnotes,
 		model.endnotes,
+		model.comments,
 		model.paragraphStyles?.styles,
 		model.characterStyles?.styles,
 		model.tableStyles?.styles,

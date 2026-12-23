@@ -14,7 +14,8 @@ export interface MergePicture {
 	readonly altText?: string;
 }
 
-function dimension(raw: string | undefined) {
+/** The pixels a `width` or `height` of HTML gives. */
+export function dimension(raw: string | undefined) {
 	if (!raw || !/^\s*\d+(?:\.\d+)?(?:px)?\s*$/i.test(raw)) return;
 	const size = Number.parseFloat(raw);
 	return size > 0 && size <= 8192 ? size : undefined;
