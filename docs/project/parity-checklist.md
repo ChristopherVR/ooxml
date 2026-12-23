@@ -443,10 +443,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       caches, and a slicer or timeline on both is saved with the first one only. The frame written
       for a slicer of a co-author has not been opened in Excel. A room carries at most 1,024 of
       them. Two tables that two people add at the same moment get an id and a name of their own, the
-      same for everybody whatever arrived first, and slicers, sheet views and a PivotTable made of
-      one follow it (`collab/table-ids.ts`). A formula that already names the later one reads the
-      first, and a PivotTable made of one of two such tables with the same columns takes the first
-      of them.
+      same for everybody whatever arrived first, and keep them when one is renamed, deleted or
+      undone; slicers, sheet views and a PivotTable made of one follow it (`collab/table-ids.ts`). In
+      a room of an earlier release, the first person with slicers decides which ones the room has: a
+      colleague who joins later with others loses those. A formula that already names the later one
+      reads the first, and a PivotTable made of one of two such tables with the same columns takes
+      the first of them.
 
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
@@ -504,9 +506,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rules are added, removed or reordered (`write/pivot-rules.ts`); a copy, or a rule given
       another area, is a rule of the sheet. An `x14` rule that stays as read keeps its place in the
       order when the rules around it change, whoever changes or undoes that in a room
-      (`collab/share-rules.test.ts`); an earlier release in the room does not move it. Open: here No Cell Icon holds back an icon rule below it, which is an assumption: it is not
-      documented and needs a measurement in Excel; a rule of the older sets that is in the
-      extension for another reason (a threshold on another sheet) is kept but not drawn; an `.xlsb`
+      (`collab/share-rules.test.ts`); an earlier release in the room does not move it. Two rules added
+      to a sheet at once have one priority until the rules are edited again, and a new rule cannot be
+      undone once a co-author added another one after it. Open: here No Cell Icon holds back an icon
+      rule below it, which is an assumption: it is not documented and needs a measurement in Excel; a
+      rule of the older sets that is in the extension for another reason (a threshold on another
+      sheet) is kept but not drawn; an `.xlsb`
       file's rules of a PivotTable are not read; an earlier release in a room shows the icons of the
       plain set and would save those. None of what is written has been opened in Excel. In a room
       that an older release started, the list of rules has none of the `x14` rules, and it replaces
