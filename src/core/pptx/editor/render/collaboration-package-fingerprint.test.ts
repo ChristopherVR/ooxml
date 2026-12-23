@@ -159,7 +159,8 @@ describe('package backed collaboration trusts pictures by package fingerprint', 
 
 	it('keeps pictures pasted or replaced after load inline and charges them', async () => {
 		const file = await editableDeck(1);
-		const other = await editableDeck(1, otherPixel);
+		// A background of its own: a picture that is in a deck twice is one part there.
+		const other = await editableDeck(1, greenPixel);
 		const handler = new PptxHandler(),
 			source = new PptxHandler();
 		try {
@@ -170,6 +171,10 @@ describe('package backed collaboration trusts pictures by package fingerprint', 
 			expect(pasted.imagePath).toBe(pictureOf(slides[0]!)!.imagePath);
 			const withPaste = updateSlide(slides, 0, { elements: [...slides[0]!.elements, pasted] });
 			expect(preparePackageSlides(withPaste, file, 0)).toBe('size-limit');
+			// Nothing but the fingerprint tells the two apart: with this deck's it is this deck's part.
+			const claimed = { ...pasted, packageFingerprint: slides[0]!.packageFingerprint };
+			const own = updateSlide(slides, 0, { elements: [...slides[0]!.elements, claimed] });
+			expectSharedByPath(preparePackageSlides(own, file, 0), slides[0]!.backgroundImagePath!);
 			const seed = preparePackageSlides(withPaste, file, 1 << 20);
 			if (typeof seed === 'string') throw Error(seed);
 			expect(seed[0]!.elements.find((el) => el.id === 'pasted')).toMatchObject({

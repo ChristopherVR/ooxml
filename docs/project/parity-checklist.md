@@ -1603,6 +1603,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       after a save can leave an unused chart part in the file;
       a layout or master shape pasted in Slide Master view with a `layout-` / `master-` id.
 
+- [ ] **P2** A picture that was deleted, or whose insertion or fill was undone after a save, is still
+      in the saved file as a media part that nothing shows; PowerPoint leaves it out. Only a slide
+      on which a picture was replaced is cleaned up (`save-picture-media.ts`).
+
 - [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
       an original chart or embedded object cannot reconstruct it from a peer's part name and
       relationship id alone: its save is refused with an error that names the object

@@ -30,9 +30,9 @@ const SLIDE = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${N
 const buffer = (bytes: Uint8Array) =>
 	bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
-async function deck(): Promise<Uint8Array> {
+async function deck(slide = SLIDE): Promise<Uint8Array> {
 	const zip = await JSZip.loadAsync(readFileSync(fixture));
-	zip.file('ppt/slides/slide1.xml', SLIDE);
+	zip.file('ppt/slides/slide1.xml', slide);
 	return zip.generateAsync({ type: 'uint8array' });
 }
 
@@ -144,9 +144,9 @@ describe('table cell picture fills on save', () => {
 	const embeds = (tcPr: string | undefined) => tcPr?.match(/r:embed="([^"]+)"/u)?.[1];
 
 	/** Load the deck and return its first table, to save in more than one step. */
-	async function open() {
+	async function open(slide?: string) {
 		const handler = new PptxHandler();
-		const data = await handler.load(buffer(await deck()));
+		const data = await handler.load(buffer(await deck(slide)));
 		const table = data.slides[0]?.elements.find((element) => element.type === 'table');
 		if (table?.type !== 'table' || !table.tableData) throw new Error('no table');
 		const cells = table.tableData.rows[0]!.cells;
@@ -161,7 +161,7 @@ describe('table cell picture fills on save', () => {
 			const tags = [...xml.matchAll(/<a:tcPr\b[\s\S]*?(?:<\/a:tcPr>|\/>)/g)].map(([tag]) => tag);
 			return { zip, tags };
 		};
-		return { cells, save };
+		return { slides: data.slides, cells, save };
 	}
 
 	it('writes one stretched picture part for all the cells it fills', async () => {
@@ -197,17 +197,30 @@ describe('table cell picture fills on save', () => {
 		}
 	});
 
-	it('keeps the picture over a second save and drops it when it is undone', async () => {
-		const { cells, save } = await open();
+	it.each([
+		['on its own', false],
+		['in a shared session', true],
+	])('drops the picture of a cell without a fill when it is undone %s', async (_name, shared) => {
+		const { slides, cells, save } = await open(
+			SLIDE.replace('<a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>', ''),
+		);
 		const [, b1] = cells;
-		const old = b1!.style;
-		b1!.style = shade(picture)(old);
-		const first = await save();
-		const second = await save();
+		// Every editor keeps a copy of the slide from before the edit, and undoing puts it back.
+		const before = cloneSlide(slides[0]!);
+		b1!.style = shade(picture)(b1!.style);
+		const first = await save(shared);
+		const second = await save(shared);
 		expect(media(second.zip)).toEqual(media(first.zip));
+		expect(embeds(first.tags[1])).toBeTruthy();
 		expect(embeds(second.tags[1])).toBe(embeds(first.tags[1]));
-		delete b1!.style;
-		expect((await save()).tags[1] ?? '').not.toMatch(/blipFill/u);
+		const edited = cloneSlide(slides[0]!);
+		slides[0] = cloneSlide(before);
+		const undone = await save(shared);
+		expect(undone.tags.join()).not.toMatch(/blipFill/u);
+		slides[0] = cloneSlide(edited);
+		const redone = await save(shared);
+		expect(embeds(redone.tags[1])).toBe(embeds(first.tags[1]));
+		expect(media(redone.zip)).toEqual(media(first.zip));
 	});
 
 	it.each([

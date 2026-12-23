@@ -23,6 +23,7 @@ type Harness = {
 	layoutXmlMap: Map<string, XmlObject>;
 	layoutCache: Map<string, unknown>;
 	slideParts: SlidePartRegistry;
+	relaidSlides: Set<string>;
 	loadSlideRelationships: (path: string, rels: string) => Promise<void>;
 	getLayoutBackgroundColor: (slidePath: string) => Promise<string | undefined>;
 	getLayoutBackgroundGradient: (slidePath: string) => Promise<string | undefined>;
@@ -59,6 +60,7 @@ beforeAll(async () => {
 		harness.layoutXmlMap = new Map([[LAYOUT_PATH, LAYOUT_XML]]);
 		harness.layoutCache = new Map();
 		harness.slideParts = new SlidePartRegistry();
+		harness.relaidSlides = new Set();
 		vi.spyOn(harness, 'loadSlideRelationships').mockImplementation(async () => undefined);
 		vi.spyOn(harness, 'getLayoutBackgroundColor').mockImplementation(async () => '#112233');
 		vi.spyOn(harness, 'getLayoutBackgroundGradient').mockImplementation(async () => undefined);
