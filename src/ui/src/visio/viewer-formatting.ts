@@ -15,7 +15,6 @@ import {
 	visioTextBlockFrame,
 	visioTextBlockShape,
 	visioOrderingShape,
-	visioDraftShape,
 	visioFormatRange,
 	visioTextFontStep,
 	visioTextFontStepCommand,
@@ -28,6 +27,7 @@ import {
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioFormattingAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
+import { editedTextPart } from './edited-text-part';
 import { visioFontChoices } from './font-choices';
 import { renderPaintMenus } from './viewer-paint-menu';
 import { pageAccentColor, renderShapeStyleControls } from './viewer-shape-styles';
@@ -255,9 +255,9 @@ export class ViewerFormatting {
 			const stored = page && visioFormattingShape(page, at.shapeId);
 			if (!page || !stored) return;
 			// What was typed and its format are one edit, and one undo step.
-			const typed = text.takeDraft(page);
-			const { start, end } = text.selection ?? at;
-			const shape = typed ? visioDraftShape(stored, typed, text.input.value) : stored;
+			const edited = editedTextPart(text, page, stored, at);
+			if (!edited) return;
+			const { shape, start, end, typed } = edited;
 			const part = visioTextRangeShape(shape, start, end);
 			let patch: TextPatch;
 			if (action.type === 'text-indent') {

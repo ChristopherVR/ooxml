@@ -30,6 +30,9 @@ export const formatsParagraphs = (edit: VisioTextFormatEdit): boolean =>
 	edit.horizontalAlign !== undefined ||
 	hasParagraphExtras(edit);
 
+/** Tab stop rows repeat every stop, so a hostile sheet could ask for millions of cells. */
+const MAX_WRITES = 100_000;
+
 export function textFormattingWrites(
 	shape: Element,
 	document: Element,
@@ -135,7 +138,13 @@ export function textFormattingWrites(
 			add(name('HorzAlign'), ['left', 'center', 'right', 'justify'].indexOf(edit.horizontalAlign));
 		paragraphExtraWrites(edit, name, add);
 	}
-	if (edit.tabStops !== undefined) tabStopWrites(edit.tabStops, rows.get('Tabs')!, add);
+	const tabs = rows.get('Tabs')?.source;
+	for (const index of tabs ? (only?.get('Tabs') ?? new Set(['0', ...tabs.keys()])) : []) {
+		check();
+		tabStopWrites(edit.tabStops!, index, tabs!, add);
+		if (writes.length > MAX_WRITES)
+			fail('UNSUPPORTED_FORMAT_EDIT', 'The text has too many tab stop rows to format.');
+	}
 	if (edit.verticalAlign !== undefined)
 		add('VerticalAlign', ['top', 'middle', 'bottom'].indexOf(edit.verticalAlign));
 	const outline = edit.textOutline;

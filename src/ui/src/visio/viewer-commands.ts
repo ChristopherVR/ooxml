@@ -235,6 +235,7 @@ export class ViewerCommands {
 			host.announce,
 			(run, message) => void this.#edit(run, message),
 			(panel, focus) => host.reveal(panel, focus),
+			() => host.inlineText?.(),
 		);
 		this.#themes = new ViewerThemes(host.root, host.controller, (run, message) => {
 			void this.#edit(run, message);

@@ -178,8 +178,17 @@ const TABS: readonly [TextDialogTab, string, readonly Field[]][] = [
 const NOTES: Partial<Record<TextDialogTab, string>> = {
 	character:
 		'Character scale and position offsets are not supported. Positive spacing expands and negative spacing condenses.',
-	tabs: "List tab stops in points from the text block, each with left, center, right or decimal (left by default), for example 36, 108 center, 180 decimal. The stops replace the shape's Tabs row; with none, tabs step 0.5 in.",
+	tabs: 'List tab stops in points from the text block, each with left, center, right or decimal (left by default), for example 36, 108 center, 180 decimal. The stops replace those the text has; with none, tabs step 0.5 in.',
 	bullets: 'A custom character replaces the style glyph. Bullet fonts and sizes are kept.',
+};
+/** What the dialog's changes reach: whole shapes, or the text or paragraph being edited. */
+export type TextDialogScope = 'shapes' | 'characters' | 'paragraph';
+const SCOPES: Record<TextDialogScope, string> = {
+	shapes: 'Changes apply to the whole text of every selected shape.',
+	characters:
+		'Changes apply to the selected text and the paragraphs it is in. Text Block settings apply to the whole shape.',
+	paragraph:
+		'Paragraph, Tabs and Bullets changes apply to the paragraph at the insertion point, everything else to the whole shape.',
 };
 type Input = HTMLInputElement | HTMLSelectElement;
 
@@ -280,8 +289,6 @@ export function createTextDialog(root: ShadowRoot, press: (button: string) => vo
 	error.setAttribute('role', 'alert');
 	const hint = doc.createElement('p');
 	hint.className = 'text-dialog-note';
-	hint.textContent =
-		'Changes apply to the whole text of every selected shape. Source formulas and protection can refuse an edit.';
 	dialog.append(hint, error);
 	const buttons = new Map<string, Button>();
 	for (const name of ['OK', 'Apply', 'Cancel']) {
@@ -303,7 +310,12 @@ export function createTextDialog(root: ShadowRoot, press: (button: string) => vo
 		buttons,
 		select,
 		/** Show values; fonts fill the Font list and an unknown current font is kept. */
-		write(values: VisioTextDialogValues, fonts: readonly string[]): void {
+		write(
+			values: VisioTextDialogValues,
+			fonts: readonly string[],
+			scope: TextDialogScope = 'shapes',
+		): void {
+			hint.textContent = `${SCOPES[scope]} Source formulas and protection can refuse an edit.`;
 			const family = input('fontFamily') as HTMLSelectElement;
 			family.replaceChildren(
 				...[...new Set([values.fontFamily, ...fonts])].map((font) => {

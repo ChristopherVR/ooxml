@@ -7,8 +7,12 @@ import { fail } from './package-common';
 import { decodeVisioPlainText } from './plain-text';
 import { attribute, children } from './sheet';
 
-type Section = 'Character' | 'Paragraph';
-const MARKER: Record<Section, 'cp' | 'pp'> = { Character: 'cp', Paragraph: 'pp' };
+type Section = 'Character' | 'Paragraph' | 'Tabs';
+const MARKER: Record<Section, 'cp' | 'pp' | 'tp'> = {
+	Character: 'cp',
+	Paragraph: 'pp',
+	Tabs: 'tp',
+};
 const refuse = (message: string): never => fail('UNSUPPORTED_TEXT_RANGE', message);
 const removeAll = (node: Element) => {
 	while (node.firstChild) node.removeChild(node.firstChild);
@@ -73,7 +77,7 @@ function usedOutside(
 
 /**
  * Give the text between two offsets rows of its own: each row in effect there is copied to a new
- * one, and the `cp` or `pp` markers point the range at the copies and what follows back at the
+ * one, and the `cp`, `pp` or `tp` markers point the range at the copies and what follows back at the
  * row it had. Text fields stay whole.
  */
 function splitSection(
@@ -207,17 +211,20 @@ export function splitFormattingRange(
 		fail('INVALID_EDIT', 'The formatted text range is outside the text.');
 	if (
 		tokens.some(
-			(token) => token.marker === 'pp' && token.start > 0 && stored[token.start - 1] !== '\n',
+			(token) =>
+				(token.marker === 'pp' || (token.marker === 'tp' && sections.includes('Tabs'))) &&
+				token.start > 0 &&
+				stored[token.start - 1] !== '\n',
 		)
 	)
-		refuse('Paragraph markers inside a paragraph cannot be edited.');
+		refuse('Paragraph and tab markers inside a paragraph cannot be edited.');
 	const saved = shape.cloneNode(true) as Element;
 	const rows = new Map<Section, ReadonlySet<string>>();
 	const sources = new Map<string, string>();
 	for (const section of sections) {
 		let from = start;
 		let to = end;
-		if (section === 'Paragraph') {
+		if (section !== 'Character') {
 			from = start ? stored.lastIndexOf('\n', start - 1) + 1 : 0;
 			const last = stored.indexOf('\n', end > start ? end - 1 : end);
 			to = last < 0 ? stored.length : last + 1;

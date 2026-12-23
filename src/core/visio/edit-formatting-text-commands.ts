@@ -53,8 +53,9 @@ export interface VisioTextFormatExtras {
 	bulletText?: string;
 	margins?: VisioTextMargins;
 	/**
-	 * The shape's tab stops (Tabs row 0), replacing the existing ones. Positions are points from the
-	 * text block's left edge; at most 64, in ascending order. An empty list clears them.
+	 * The tab stops of the formatted paragraphs (their Tabs rows), replacing the existing ones.
+	 * Positions are points from the text block's left edge; at most 64, in ascending order. An empty
+	 * list clears them.
 	 */
 	tabStops?: { position: number; align: 'left' | 'center' | 'right' | 'decimal' }[];
 	/** TextBkgnd: an opaque colour or `none`. */

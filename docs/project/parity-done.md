@@ -4844,6 +4844,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       rename while a link names the shape, was not measured against Visio
       (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
 
+- [x] **P2** While text is edited on a shape, the Text dialog and Review > Language format the
+      selected characters, and line spacing, the other paragraph fields and tab stops the paragraphs
+      the selection or the insertion point is in, with what was typed as one undo step. The tab stops
+      of a paragraph are a Tabs row of their own behind a `tp` marker, as [MS-VSDX] describes; no
+      drawing with such rows saved by Visio was at hand to compare with
+      (`edit-formatting-range.test.ts`, `viewer-text-dialog-range.test.ts`).
+
 - [x] **P2** Stencil drops take picture masters (the instance inherits the picture, and moves,
       resizes, turns, restacks and deletes) and masters with several top-level shapes of which some
       are turned, flipped, lines or connectors. A turned part is sized by both sides of the group,

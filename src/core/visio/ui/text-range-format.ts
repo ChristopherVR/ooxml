@@ -1,6 +1,12 @@
 import type { VisioEdit } from '../edit-commands';
-import type { VisioFormatRange } from '../edit-formatting-commands';
+import type { VisioFormatRange, VisioTextFormatEdit } from '../edit-formatting-commands';
+import { textExtraCharacterKeys } from '../edit-formatting-text-commands';
 import type { VisioShape } from '../model';
+import {
+	visioTextDialogValues,
+	type VisioTextDialogPatch,
+	type VisioTextDialogValues,
+} from './text-dialog';
 import { visioTextSource } from './text-draft';
 
 /** The offsets with every field they cut into taken whole. */
@@ -38,6 +44,62 @@ export function visioTextRangeShape(shape: VisioShape, start: number, end: numbe
 		...shape,
 		text: { ...shape.text, runs, ...(paragraphs ? { paragraphs } : {}) },
 	};
+}
+
+const CHARACTER_KEYS: ReadonlySet<string> = new Set([
+	'fontSize',
+	'fontFamily',
+	'fontColor',
+	'fontColorTheme',
+	'bold',
+	'italic',
+	'underline',
+	'strikethrough',
+	...textExtraCharacterKeys,
+]);
+
+/**
+ * The Text dialog's values for the text between two offsets: the first selected character and the
+ * first paragraph it is in. An insertion point selects no characters, so those are the shape's.
+ */
+export function visioTextRangeDialogValues(
+	shape: VisioShape,
+	start: number,
+	end: number,
+): VisioTextDialogValues {
+	const part = visioTextRangeShape(shape, start, end);
+	return visioTextDialogValues(
+		start === end ? { ...part, text: { ...part.text, runs: shape.text.runs } } : part,
+	);
+}
+
+/**
+ * The commands that apply a Text dialog's changes while the text between two offsets is selected:
+ * character properties go to those characters, paragraph properties and tab stops to the paragraphs
+ * they are in, and the text block belongs to the whole shape. An insertion point selects no
+ * characters, so character properties go to all of the text then.
+ */
+export function visioTextRangeEdits(
+	pageId: string,
+	shape: VisioShape,
+	start: number,
+	end: number,
+	patch: VisioTextDialogPatch,
+): VisioTextFormatEdit[] {
+	const target = { type: 'format-text' as const, pageId, shapeId: shape.id };
+	if (!shape.text.plainText) return [{ ...target, ...patch }];
+	const range = visioFormatRange(shape, start, end);
+	if (range.end > range.start) return [{ ...target, ...patch, range }];
+	const pick = (character: boolean) =>
+		Object.fromEntries(
+			Object.entries(patch).filter(([key]) => CHARACTER_KEYS.has(key) === character),
+		);
+	const characters = pick(true);
+	const rest = pick(false);
+	return [
+		...(Object.keys(characters).length ? [{ ...target, ...characters }] : []),
+		...(Object.keys(rest).length ? [{ ...target, ...rest, range }] : []),
+	];
 }
 
 /**

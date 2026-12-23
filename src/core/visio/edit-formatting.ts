@@ -148,6 +148,7 @@ async function formatTarget(
 		part = splitFormattingRange(shape, document, edit, [
 			...(formatsCharacters(edit) ? (['Character'] as const) : []),
 			...(formatsParagraphs(edit) ? (['Paragraph'] as const) : []),
+			...(edit.tabStops ? (['Tabs'] as const) : []),
 		]);
 		const plan = textFormattingWrites(shape, document, edit, check, part?.rows);
 		writes = plan.writes;

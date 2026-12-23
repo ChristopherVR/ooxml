@@ -42,14 +42,19 @@ export async function replaceScopedTextRanges(
 			paragraphs = effectiveFormattingRows(shape, document, 'Paragraph');
 		assertFormattingText(shape, characters, paragraphs);
 	}
+	let tabs: ReadonlyMap<string, unknown> | undefined;
+	const missingTabs = (row: string) =>
+		!instance && !(tabs ??= effectiveFormattingRows(shape, document, 'Tabs')).has(row);
 	let preceding = '';
 	for (const node of Array.from(text.childNodes)) {
 		if (node.nodeType === 3 || node.nodeType === 4) preceding += node.nodeValue ?? '';
 		else {
 			const marker = node as Element;
+			const inside = !!preceding && !preceding.endsWith('\n');
+			const row = attribute(marker, 'IX') ?? '';
 			if (
-				(marker.localName === 'pp' && preceding && !preceding.endsWith('\n')) ||
-				(marker.localName === 'tp' && attribute(marker, 'IX') !== '0')
+				(marker.localName === 'pp' && inside) ||
+				(marker.localName === 'tp' && row !== '0' && (inside || missingTabs(row)))
 			)
 				fail(
 					'UNSUPPORTED_TEXT_RANGE',

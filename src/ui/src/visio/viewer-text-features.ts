@@ -1,5 +1,5 @@
 import { canEditDiagram } from './controller';
-import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
+import type { VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	VISIO_TEXT_LANGUAGES,
 	editErrorMessage,
@@ -7,10 +7,12 @@ import {
 	visioFormattingShape,
 	visioSelectionIsOnPage,
 	visioTextDialogPatch,
-	visioTextDialogValues,
+	type VisioTextDialogPatch,
 	type VisioTextDialogValues,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
+import { TextDialogTargets } from './text-dialog-targets';
+import type { ViewerInlineText } from './viewer-inline-text';
 import type { VisioTextFeature } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import { visioFontChoices } from './font-choices';
@@ -33,7 +35,7 @@ export class ViewerTextFeatures {
 	#insert: ViewerTextInsert;
 	readonly textBlock: ViewerTextBlockTool;
 	#initial: VisioTextDialogValues | undefined;
-	#targets: { page: VisioPage; shapes: VisioShape[]; generation: number } | undefined;
+	#targets: TextDialogTargets;
 	#editor: HTMLTextAreaElement | undefined;
 	constructor(
 		private readonly root: ShadowRoot,
@@ -42,7 +44,10 @@ export class ViewerTextFeatures {
 		private readonly announce: (message: string) => void,
 		edit: Edit,
 		private readonly reveal: (panel: 'edit', focus: boolean) => void,
+		/** The on-shape text editor: while it is open the dialogs format what is selected in it. */
+		text: () => ViewerInlineText | undefined = () => undefined,
 	) {
+		this.#targets = new TextDialogTargets(controller, text);
 		this.#dialog = createTextDialog(root, (button) => void this.#applyDialog(button));
 		this.#language = new InsertDialog(
 			root,
@@ -97,11 +102,15 @@ export class ViewerTextFeatures {
 				this.announce('Select shapes with local text to format.');
 				return;
 			}
-			this.#targets = { page, shapes, generation: this.controller.documentGeneration };
-			this.#initial = visioTextDialogValues(shapes.at(-1)!);
+			try {
+				this.#initial = this.#targets.take(page, shapes);
+			} catch (error) {
+				// What was typed cannot be stored, so its format cannot be either.
+				return this.announce(editErrorMessage(error));
+			}
 			if (feature === 'language') return this.#openLanguage(this.#initial.language);
 			this.#dialog.error.textContent = '';
-			this.#dialog.write(this.#initial, visioFontChoices(state.document));
+			this.#dialog.write(this.#initial, visioFontChoices(state.document), this.#targets.scope);
 			this.#dialog.select(feature === 'paragraph-dialog' ? 'paragraph' : 'font');
 			this.#dialog.dialog.show();
 			return;
@@ -137,18 +146,18 @@ export class ViewerTextFeatures {
 		this.#language.dialog.show();
 		select.focus();
 	}
-	#commands(patch: object): VisioEdit[] | undefined {
-		const targets = this.#targets;
-		if (!targets || targets.generation !== this.controller.documentGeneration) return undefined;
-		return targets.shapes.map((shape) => ({
-			type: 'format-text' as const,
-			pageId: targets.page.id,
-			shapeId: shape.id,
-			...patch,
-		}));
-	}
-	async #run(view: { error: HTMLElement }, edits: VisioEdit[], message: string): Promise<boolean> {
+	/** False when the edit was refused, whose reason the dialog shows, or its target is gone. */
+	async #run(
+		view: { error: HTMLElement; dialog: { close(): void } },
+		patch: VisioTextDialogPatch,
+		message: string,
+	): Promise<boolean> {
 		try {
+			const edits = this.#targets.edits(patch);
+			if (!edits) {
+				view.dialog.close();
+				return false;
+			}
 			await this.controller.applyEdits(edits);
 			this.announce(message);
 			return true;
@@ -163,33 +172,25 @@ export class ViewerTextFeatures {
 		if (!initial) return;
 		const next = this.#dialog.read(initial);
 		const patch = visioTextDialogPatch(initial, next);
-		const edits = Object.keys(patch).length ? this.#commands(patch) : [];
-		if (!edits) return this.#dialog.dialog.close();
 		this.#dialog.error.textContent = '';
 		this.#dialog.busy(true);
 		const applied =
-			!edits.length || (await this.#run(this.#dialog, edits, 'Updated text formatting.'));
+			!Object.keys(patch).length ||
+			(await this.#run(this.#dialog, patch, 'Updated text formatting.'));
 		this.#dialog.busy(false);
 		if (!applied) return;
 		const page = this.controller.state.document?.pages[this.controller.state.pageIndex];
 		const shapes = page
-			? this.#targets!.shapes.map((shape) => visioFormattingShape(page, shape.id)).filter(
-					(s) => !!s,
-				)
+			? this.#targets.shapes.map((shape) => visioFormattingShape(page, shape.id)).filter((s) => !!s)
 			: [];
-		if (page && shapes.length) {
-			this.#targets = { page, shapes, generation: this.controller.documentGeneration };
-			this.#initial = visioTextDialogValues(shapes.at(-1)!);
-		}
+		if (page && shapes.length) this.#initial = this.#targets.take(page, shapes);
 		if (button === 'OK') this.#dialog.dialog.close();
 	}
 	async #applyLanguage(button: string): Promise<void> {
 		if (button === 'Cancel') return this.#language.dialog.close();
 		const language = Number(this.#language.value('language'));
-		const edits = this.#commands({ language });
-		if (!edits) return this.#language.dialog.close();
 		const label = VISIO_TEXT_LANGUAGES.find((item) => item.id === language)?.label ?? language;
-		if (await this.#run(this.#language, edits, `Marked the text as ${label}.`))
+		if (await this.#run(this.#language, { language }, `Marked the text as ${label}.`))
 			this.#language.dialog.close();
 	}
 	#spelling(page: VisioPage): void {
@@ -245,11 +246,7 @@ export class ViewerTextFeatures {
 			this.#language.dialog.close();
 		} else this.#insert.render();
 		const { page, editing, formattable, single } = this.#state();
-		if (
-			state.document &&
-			this.#targets &&
-			this.#targets.generation !== this.controller.documentGeneration
-		) {
+		if (state.document && this.#targets.stale) {
 			const stale = !this.#dialog.dialog.open && !this.#language.dialog.open;
 			if (stale || !canEditDiagram(state) || state.loading) {
 				this.#dialog.dialog.close();

@@ -514,8 +514,7 @@ fields are today.
 
 Still open: justified and distributed lines keep one run; right-to-left lines are untouched;
 stops are measured from the text block margin, not from a paragraph's left indent (not checked);
-the editor writes Tabs row 0 for the whole shape, so a text with `tp` markers pointing at other
-Tabs rows keeps those rows; the shortened list zeroes surplus pairs rather than removing cells;
+the shortened list zeroes surplus pairs rather than removing cells;
 the file Visio itself would write for a single stop is unknown.
 
 ## Data graphics as Visio data graphic masters, 2026-10-31 (wave 6)
@@ -2389,11 +2388,12 @@ spacing), Paragraph (alignment, indents, spacing before/after, line spacing as
 a multiple or exact points), Text Block (vertical alignment, margins, text
 background colour and transparency) and Bullets (Visio's seven built-in styles
 or a custom character) tabs. Only changed fields are written, as one undoable
-`format-text` edit over every selected shape's whole text. The Tabs tab is
-informational: tab stops are not written because the Tabs section layout is not
-verified against a Visio-authored file (the renderer does lay out the stops it reads). Character
-scale and position offsets, double underline/strikethrough, per-run dialog
-editing and the bullet font are not offered. The renderer now draws letter
+`format-text` edit over every selected shape's whole text; while text is
+edited on a shape they apply to the selected characters, and the paragraph
+fields and tab stops to the paragraphs the selection or the insertion point is
+in (`viewer-text-dialog-range.test.ts`). The Tabs tab writes the stops (see the
+tab stops section above). Character scale and position offsets, double
+underline/strikethrough and the bullet font are not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (Visio's default 2/3 size
 and 1/3 offset); text backgrounds were already drawn.
 
