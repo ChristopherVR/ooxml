@@ -115,7 +115,7 @@ function patternView(style: ShapeFillTarget): NonNullable<ShapeFillView['pattern
 				selected: option.value === preset,
 			};
 			if (svg) {
-				swatch.backgroundImage = `url('data:image/svg+xml;utf8,${encodeURIComponent(svg)}')`;
+				swatch.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 			}
 			return swatch;
 		}),

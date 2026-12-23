@@ -54,7 +54,7 @@ describe('shape fill view', () => {
 		expect(view.swatches).toHaveLength(56);
 		expect(view.swatches.filter((s) => s.selected).map((s) => s.value)).toStrictEqual(['cross']);
 		expect(view.swatches.every((s) => s.labelKey in translationsEn)).toBe(true);
-		expect(view.swatches[0]!.backgroundImage).toMatch(/^url\('data:image\/svg\+xml;utf8,/);
+		expect(view.swatches[0]!.backgroundImage).toMatch(/^url\("data:image\/svg\+xml,[^"]*"\)$/);
 	});
 
 	it('shows the picture source', () => {
