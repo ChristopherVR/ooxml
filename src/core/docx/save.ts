@@ -9,7 +9,7 @@ import {
 import { captureVbaOptions, editVbaLazily } from '../opc/vba-sign';
 import { setWordPackageKind } from './package-kind';
 import { bindSaveEnvironment, dateZipEntries, saveEnvironment } from '../opc/reproducible';
-import { applyStyleCatalogs } from './style-catalog-save';
+import { applyStyleCatalogs, applyUsedStyle } from './style-catalog-save';
 import { hasDocxCharts } from './chart-model';
 import { applyWordTheme } from './theme-save';
 import { refreshThemeColorCaches } from './theme-cache-refresh';
@@ -391,8 +391,10 @@ export async function saveDocx(
 	] as const)
 		if ((model[key] !== false) !== (binding?.base[key] !== false))
 			await applySettingsFlag(zip, flag, model[key] === false);
-	if (!deepEqual(model.comments ?? [], binding?.base.comments ?? []))
-		await applyComments(zip, model.comments ?? [], docPrIds);
+	if (!deepEqual(model.comments ?? [], binding?.base.comments ?? [])) {
+		const linkStyle = await applyComments(zip, model.comments ?? [], docPrIds, model);
+		if (linkStyle) await applyUsedStyle(zip, model, linkStyle);
+	}
 	await applyPackageInformation(zip, model.packageInformation, binding?.base.packageInformation);
 	// The nodes of a bound repeating section follow its items before the values in them are written.
 	if (binding && /repeatingSection[\s/>]/.test(binding.sourceXml)) {

@@ -87,14 +87,18 @@ export function canBaseStyleOn(
 	return true;
 }
 
-function availableId(catalogs: StyleCatalogs, seed: string): string {
-	const occupied = (id: string) =>
+/** Whether a style of any kind has the id `id`. */
+export const styleIdTaken = (catalogs: StyleCatalogs, id: string): boolean =>
+	Boolean(
 		ownStyle(catalogs.paragraphStyles?.styles ?? {}, id) ||
 		ownStyle(catalogs.characterStyles?.styles ?? {}, id) ||
 		ownStyle(catalogs.tableStyles?.styles ?? {}, id) ||
-		catalogs.characterStyles?.reservedStyleIds?.includes(id);
+		catalogs.characterStyles?.reservedStyleIds?.includes(id),
+	);
+
+function availableId(catalogs: StyleCatalogs, seed: string): string {
 	let id = seed;
-	for (let suffix = 2; occupied(id); suffix++) id = seed + suffix;
+	for (let suffix = 2; styleIdTaken(catalogs, id); suffix++) id = seed + suffix;
 	return id;
 }
 

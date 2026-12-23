@@ -1,5 +1,5 @@
 import type JSZip from 'jszip';
-import { builtinStyleXml } from './builtin-styles';
+import { builtinStyleXml, stylesForApply } from './builtin-styles';
 import { parseRunStyleCatalog } from './character-styles';
 import { DEFAULT_STYLES_XML, defaultStyleCatalogs } from './default-styles';
 import { orderChildren } from './element-order';
@@ -257,6 +257,12 @@ export async function applyStyleCatalogs(
 		documentPartPath(rels, 'stylesWithEffects', 'word/stylesWithEffects.xml'),
 	);
 	if (effects) zip.file(effects.name, patchStyles(await effects.async('string'), next, base ?? {}));
+}
+
+/** Defines built-in style `id`, which the saved package uses, where `model` lacks it. */
+export async function applyUsedStyle(zip: JSZip, model: DocumentModel, id: string): Promise<void> {
+	const styled = stylesForApply(model, model.latentStyles, id);
+	if (styled) await applyStyleCatalogs(zip, styled, model);
 }
 
 /** The `w:style` Word 16 writes for a built-in style, imported for `root`, and its parsed form. */

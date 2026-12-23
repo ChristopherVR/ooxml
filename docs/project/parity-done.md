@@ -2523,9 +2523,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/docx/collaboration-failed-join.test.ts`.
 
 - [x] **P2** Charts, SmartArt and shapes in comments are drawn (at most 200 in a file), and links
-      can be added, changed and removed while a comment is edited. A new link does not get Word's
-      Hyperlink style. Evidence: `src/core/docx/comment-drawings.test.ts`,
-      `src/core/docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`.
+      can be added, changed and removed while a comment is edited. The text of a new link gets
+      Word's Hyperlink character style, which is defined when the file lacks it, and loses it with
+      the link. Text with a character style of its own keeps that one (Word's result is not
+      measured). Evidence: `src/core/docx/comment-drawings.test.ts`,
+      `src/core/docx/comment-format.test.ts`, `src/core/docx/comment-link-style.test.ts`,
+      `src/ui/src/comments/format-edit.test.ts`.
 
 - [x] **P2** `altChunk` web archives find their pictures by the location they were saved from, in
       the archive only, and the comments of a chunk in the body are in the PDF export (not in the

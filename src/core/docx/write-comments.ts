@@ -20,6 +20,7 @@ import {
 } from './part-relationships';
 import type { RelationshipAllocator } from './relationship-allocator';
 import type { DocPrIdAllocator } from './docpr-ids';
+import type { StyleCatalogs } from './edit-styles';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
 import { COMMENT_PARTS, readCommentParts, W14_NS, type CommentPartKind } from './comment-parts';
 import { commentParagraphId, parseComments } from './comments';
@@ -68,12 +69,16 @@ function copyCommentContent(
 	}
 }
 
-/** Edit comment bodies and metadata in their source parts, retaining unchanged formatting and IDs. */
+/**
+ * Edit comment bodies and metadata in their source parts, retaining unchanged formatting and IDs.
+ * Returns the id of the style that new links have, which the document (`styles`) can lack.
+ */
 export async function applyComments(
 	zip: JSZip,
 	comments: Comment[],
 	docPrIds?: DocPrIdAllocator,
-): Promise<void> {
+	styles: StyleCatalogs = {},
+): Promise<string | undefined> {
 	const parts = await readCommentParts(zip);
 	const previous = parts.comments.xml
 		? parseComments(parts.comments.xml, parts.extended.xml, parts.ids.xml, parts.extensible.xml)
@@ -111,6 +116,7 @@ export async function applyComments(
 						parts.comments.path,
 					),
 					(href) => allocator.addExternalHyperlink(href),
+					styles,
 				)
 			: undefined;
 	const identities: CommentIdentity[] = [];
@@ -194,6 +200,7 @@ export async function applyComments(
 			await ensureDocumentRelationship(zip, COMMENT_PARTS[kind].relationship, `/${part.path}`);
 	}
 	await patchCommentAnchors(zip, ids, comments);
+	return links?.usedStyle;
 }
 
 export function commentRangeStartNode(doc: XmlDocument, id: string): XmlElement {

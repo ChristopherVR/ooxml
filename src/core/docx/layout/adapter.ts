@@ -77,6 +77,7 @@ import {
 } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
+import { isHyperlinkStyle } from '../hyperlink-style';
 import { paragraphMarkRun } from '../paragraph-mark';
 import { parseRunProperties } from '../run-properties';
 import { first, parseXml } from '../xml';
@@ -191,18 +192,6 @@ function collectTocHyperlinkRuns(blocks: readonly Block[]): WeakSet<TextRun> {
 	};
 	visitBlocks(blocks);
 	return result;
-}
-
-/** Whether `styleId` names Word's built-in Hyperlink or FollowedHyperlink character style (#601). */
-function isBuiltInHyperlinkStyle(
-	styleId: string | undefined,
-	runCatalog: DocumentModel['characterStyles'] | undefined,
-): boolean {
-	if (!styleId) return false;
-	const def = runCatalog?.styles[styleId];
-	if (def?.customStyle) return false;
-	const name = (def?.name ?? styleId).toLowerCase();
-	return name === 'hyperlink' || name === 'followedhyperlink';
 }
 
 /**
@@ -487,7 +476,7 @@ export function adaptDocumentModel(
 		dropHyperlinkStyle = false,
 	) {
 		const resolvedRun =
-			dropHyperlinkStyle && isBuiltInHyperlinkStyle(run.style, runCatalog)
+			dropHyperlinkStyle && isHyperlinkStyle(run.style, runCatalog)
 				? (({ style: _dropped, ...rest }) => rest)(run)
 				: run;
 		const formatting = resolveRunFormatting(resolvedRun, {
