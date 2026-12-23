@@ -1,0 +1,54 @@
+/**
+ * Equations that reach a rich notes editor by a paste. The maths the editor shows is markup only,
+ * so a piece copied from the notes of another slide, or before the editor was filled again, is
+ * found by the random name it carries. Any other maths, such as that of a web page, becomes text.
+ *
+ * @module render/notes/pasted-equations
+ */
+import type { TextSegment } from 'ooxml-core/pptx';
+import { plainEquation } from 'ooxml-core/pptx';
+
+/** How many shown equations can still be pasted; the oldest are forgotten first. */
+const MAX_REMEMBERED = 64;
+
+const shownEquations = new Map<string, TextSegment>();
+
+/** Remember the equations among the `segments` an editor shows, which it names by `token`. */
+export function rememberEquations(token: string, segments: readonly TextSegment[]): void {
+	for (const [index, segment] of segments.entries()) {
+		if (segment.equationXml) {
+			shownEquations.set(`${token}:${index}`, segment);
+		}
+	}
+	for (const name of shownEquations.keys()) {
+		if (shownEquations.size <= MAX_REMEMBERED) {
+			return;
+		}
+		shownEquations.delete(name);
+	}
+}
+
+/**
+ * The equation a piece named `name` showed, without its format. Its markup goes to other notes,
+ * perhaps those of another file, so it keeps only what is an equation: nothing that names a part.
+ */
+export function rememberedEquation(name: string | undefined): TextSegment | undefined {
+	const shown = shownEquations.get(name ?? '');
+	const equationXml = plainMarkup(shown?.equationXml);
+	const equationSourceXml = plainMarkup(shown?.equationSourceXml);
+	return shown && equationXml
+		? { text: shown.text, style: {}, equationXml, ...(equationSourceXml && { equationSourceXml }) }
+		: undefined;
+}
+
+const plainMarkup = (markup: TextSegment['equationXml']) =>
+	plainEquation(markup) as typeof markup | undefined;
+
+/** What a `<math>` element shows, as text: its numbers, names and operators with spaces between. */
+export function mathText(math: Element): string {
+	return [...math.querySelectorAll('*')]
+		.filter((leaf) => !leaf.childElementCount && !leaf.closest('annotation, annotation-xml'))
+		.map((leaf) => leaf.textContent!.replace(/[\u2061-\u2064]/gu, '').trim())
+		.filter(Boolean)
+		.join(' ');
+}

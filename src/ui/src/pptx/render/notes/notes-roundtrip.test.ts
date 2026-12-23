@@ -303,6 +303,73 @@ describe('an equation in the notes', () => {
 		]);
 	});
 
+	it('is still the equation when it is pasted into the notes of another slide', () => {
+		const from = document.createElement('div');
+		seedNotesEditor(from, [
+			{ text: 'If ', style: {} },
+			{ ...fraction(), style: { hyperlink: 'https://example.com/', hyperlinkRId: 'rId7' } },
+		]);
+		const copied = from.querySelector('[data-equation]')!.outerHTML;
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, [{ text: 'Then ', style: {} }]);
+		editor.firstElementChild!.insertAdjacentHTML('beforeend', `<b>${copied}</b>`);
+		const [text, pasted, ...rest] = parseSegmentsFromRichEditor(editor);
+		expect(text!.text).toBe('Then ');
+		expect(pasted).toMatchObject({
+			text: '[Equation]',
+			equationXml: fraction().equationXml,
+			equationSourceXml: fraction().equationSourceXml,
+			style: { bold: true, hyperlink: 'https://example.com/' },
+		});
+		// The relationship belongs to the notes it was copied from.
+		expect(pasted!.style.hyperlinkRId).toBeUndefined();
+		expect(rest).toEqual([]);
+	});
+
+	it('names no part of the file it was copied from', () => {
+		const click = { '@_r:id': 'rId4', '@_action': 'ppaction://program' };
+		const linked = {
+			'm:oMath': { 'm:r': { 'a:rPr': { '@_i': '1', 'a:hlinkClick': click }, 'm:t': 'a' } },
+		};
+		const from = document.createElement('div');
+		seedNotesEditor(from, [
+			{ ...equation(), equationXml: linked, equationSourceXml: { 'a14:m': linked } },
+		]);
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, []);
+		editor.innerHTML = from.innerHTML;
+		const plain = { 'm:oMath': { 'm:r': { 'a:rPr': { '@_i': '1' }, 'm:t': 'a' } } };
+		const [pasted] = parseSegmentsFromRichEditor(editor);
+		expect(pasted!.equationXml).toEqual(plain);
+		expect(pasted!.equationSourceXml).toEqual({ 'a14:m': plain });
+		// Its own notes keep it as it was read.
+		expect(parseSegmentsFromRichEditor(from)[0]!.equationXml).toEqual(linked);
+	});
+
+	it('becomes text when it comes from a page this editor does not know', () => {
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, [fraction()]);
+		const maths =
+			'<math><semantics><mfrac><mi>a</mi><mrow><mn>2</mn><mo>\u2062</mo><mi>b</mi></mrow></mfrac>' +
+			'<annotation encoding="application/x-tex">\\frac{a}{2b}</annotation></semantics></math>';
+		// A name nobody gave, and one that says it is a run of these notes.
+		editor.innerHTML = `<div>${maths} and <span data-equation data-run="1-2:0" contenteditable="false">${maths}</span></div>`;
+		const read = parseSegmentsFromRichEditor(editor);
+		expect(read.map(({ text }) => text).join('')).toBe('a 2 b and a 2 b');
+		expect(read.some(({ equationXml }) => equationXml)).toBe(false);
+	});
+
+	it('is forgotten after many others were shown, and then pasted as text', () => {
+		const from = document.createElement('div');
+		seedNotesEditor(from, [fraction()]);
+		const copied = from.innerHTML;
+		seedNotesEditor(document.createElement('div'), Array.from({ length: 64 }, fraction));
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, []);
+		editor.innerHTML = copied;
+		expect(parseSegmentsFromRichEditor(editor)).toMatchObject([{ text: 'a b' }]);
+	});
+
 	it('cannot bring markup of its own, or stop the notes from opening', () => {
 		const editor = document.createElement('div');
 		const hostile = fraction();

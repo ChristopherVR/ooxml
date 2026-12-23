@@ -30,6 +30,7 @@ import {
 	withoutEquation,
 	withoutParagraphFields,
 } from './notes-utils';
+import { mathText, rememberEquations, rememberedEquation } from './pasted-equations';
 
 /** What an editor was filled with, by the index its runs and paragraphs carry. */
 interface NotesSeed {
@@ -53,6 +54,7 @@ export function seedNotesEditor(
 	// Random, so a run pasted from another slide's notes is not taken for one of these.
 	const token = crypto.getRandomValues(new Uint32Array(2)).join('-');
 	seeds.set(editor, { token, segments: originals, shown });
+	rememberEquations(token, originals);
 	// Built by the serialiser below: text is escaped, links and CSS values are allow-listed.
 	editor.innerHTML = segmentsToEditorHtml(shown, token);
 }
@@ -151,6 +153,14 @@ function readFormat(element: HTMLElement, inherited: DomFormat): DomFormat {
 		format.fontFamily = family;
 	}
 	return format;
+}
+
+/** The style of a piece no segment was seeded for. A link is shown underlined as it is. */
+function ownStyle({ run: _run, ...style }: DomFormat): TextStyle {
+	if (style.hyperlink) {
+		delete style.underline;
+	}
+	return style;
 }
 
 /** The seeded segment behind `text`, with what the DOM shows differently from how it was shown. */
@@ -268,22 +278,26 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 		current.last = { run, format: key };
 	};
 
+	const addText = (text: string, inherited: DomFormat): void => {
+		if (!text) {
+			return;
+		}
+		const { run } = inherited;
+		add(
+			run === undefined
+				? { text, style: ownStyle(inherited) }
+				: editedRun(seed!.segments[run]!, seed!.shown[run]!, text, inherited),
+			inherited,
+		);
+	};
+
 	const walk = (node: Node, inherited: DomFormat, block: HTMLElement): void => {
 		if (node.nodeType === Node.TEXT_NODE) {
-			const text = node.textContent ?? '';
-			if (!text) {
-				return;
-			}
-			const { run, ...style } = inherited;
-			if (style.hyperlink) {
-				delete style.underline;
-			}
-			add(
-				run === undefined
-					? { text, style }
-					: editedRun(seed!.segments[run]!, seed!.shown[run]!, text, inherited),
-				inherited,
-			);
+			addText(node.textContent ?? '', inherited);
+			return;
+		}
+		if (node instanceof Element && node.localName === 'math') {
+			addText(mathText(node), inherited);
 			return;
 		}
 		if (!(node instanceof HTMLElement) || node.dataset.notesMarker !== undefined) {
@@ -314,6 +328,13 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 			const format = readFormat(node, { ...inherited, run });
 			const original = seed!.segments[run]!;
 			add(editedRun(original, seed!.shown[run]!, original.text, format), format);
+			return;
+		}
+		const pasted =
+			node.dataset.equation === undefined ? undefined : rememberedEquation(node.dataset.run);
+		if (pasted) {
+			const style = ownStyle(readFormat(node, inherited));
+			add({ ...pasted, style }, style);
 			return;
 		}
 		const isBlock = BLOCK.test(node.tagName.toLowerCase());

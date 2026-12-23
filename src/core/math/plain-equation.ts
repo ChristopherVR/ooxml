@@ -1,7 +1,8 @@
 /**
  * Equation markup, in the parser's object form, reduced to a formula: math, the text of its runs
- * and how they look. For markup someone else sent (a collaborator), which is written into a
- * document as it is and must not bring a link that acts or name a part of the package.
+ * and how they look. For markup someone else sent (a collaborator) or that comes from another part
+ * (a paste), which is written into a document as it is and must not bring a link that acts or name
+ * a part of the package.
  *
  * `docx/equation-content` answers the same for WordprocessingML, where a formula can hold more.
  *
