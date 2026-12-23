@@ -355,8 +355,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       in-cell pictures inside the printed range print where the grid shows them (a sparkline
       beyond it is reported as left out), and plain outlines of rectangular
       pictures print too (`src/core/xlsx/pdf-export/cell-decoration.test.ts`), none of them
-      measured against Excel's PDF; other picture frames, shadows and image adjustments, and
-      charts inside a turned or flipped group, are reported as left out.
+      measured against Excel's PDF. Brightness, contrast, grey scale, black and white, duotone, Set
+      Transparent Color and transparency of raster pictures print in the pixels, also inside
+      groups (`pdf-export/paint-picture.test.ts`), and are not measured either; adjustments of SVG
+      pictures, other picture frames and shadows, and charts inside a turned or flipped group, are
+      reported as left out.
       The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.

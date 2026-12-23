@@ -2,6 +2,7 @@
 // The parts of a picture's look PDF export bakes into samples (recolouring, soft edges and the
 // reflection) and paints around the picture (glow and reflection under it, border over it), in the
 // picture's rotated and flipped space.
+import { rawPictureSamples } from '../../pdf/picture-samples';
 import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { PictureLook } from '../picture-look';
 import {
@@ -10,7 +11,6 @@ import {
 	paintPictureInnerShadow,
 	paintPictureOutline,
 	paintPictureReflection,
-	rawPictureSamples,
 	recolorSamples,
 	reflectionSamples,
 	softEdgeSamples,

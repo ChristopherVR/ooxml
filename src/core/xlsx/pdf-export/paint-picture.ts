@@ -1,3 +1,4 @@
+import { pictureEffectBakeSpec } from '../../drawingml/picture-bake';
 import { pngChunks } from '../../drawingml/raster-decode';
 import { rotateDelta } from '../../geometry/element-transform';
 import {
@@ -15,9 +16,11 @@ import {
 	type PdfImageResource,
 	type PdfOptimizeOptions,
 } from '../../pdf/write';
+import { bakePictureSamples, rawPictureSamples } from '../../pdf/picture-samples';
 import type { PixelBox } from '../layout/anchors';
+import { shapeResolvedColor } from '../layout/shape-color';
 import { shapeStroke } from '../layout/shape-paint';
-import type { DrawingObject, ThemePalette } from '../model';
+import type { DrawingObject, ImageObject, ThemePalette } from '../model';
 import { CALC_PRINT_UNIT } from './calc-print';
 import type { WorksheetDrawing } from './paint-drawing';
 
@@ -50,6 +53,36 @@ function pictureOutline(
 	const ink = parseColor(stroke);
 	if (!ink || ink.a < 1 || dash || (compound && compound !== 'sng')) return undefined;
 	return { ink, width };
+}
+
+/**
+ * The picture with its colour adjustments in its pixels and how opaque it is; `left` when some of
+ * them cannot be drawn. The pixels of a cached artistic effect are the picture's own.
+ */
+async function adjustedPicture(
+	image: PdfImageResource | undefined,
+	effects: ImageObject['effects'],
+	theme: ThemePalette | undefined,
+	expand: boolean,
+): Promise<{ image: PdfImageResource | undefined; opacity: number; left: boolean }> {
+	let opacity = 1;
+	let recolors = false;
+	for (const effect of effects ?? []) {
+		if (effect.kind === 'alphaModFix') opacity *= effect.amount;
+		else if (
+			!(effect.kind === 'artistic' && effect.baked) &&
+			!(effect.kind === 'unsupported' && effect.name === 'extLst')
+		)
+			recolors = true;
+	}
+	opacity = Math.min(1, Math.max(0, opacity));
+	if (!recolors) return { image, opacity, left: opacity < 1 && !image };
+	const spec = pictureEffectBakeSpec(effects, (color) => shapeResolvedColor(color, theme)?.hex);
+	const raw = spec && image && (await rawPictureSamples(image));
+	if (!raw) return { image, opacity, left: true };
+	const baked = bakePictureSamples(raw, spec);
+	// Only RGB samples are made smaller when the file is optimised for size.
+	return { image: (expand && (await rawPictureSamples(baked))) || baked, opacity, left: false };
 }
 
 export async function prepareWorksheetPicture(
@@ -90,6 +123,18 @@ export async function prepareWorksheetPicture(
 	// Calc stores PNG crop edges in whole hundredths of a millimetre of the source image.
 	const naturalSize =
 		calcPrint && crop && bytes && image && !svg ? calcPngSize(bytes, image) : undefined;
+	// A vector picture is painted as it is, and the Calc profile leaves the adjustments out.
+	const adjusted =
+		calcPrint || svg
+			? { image, opacity: 1, left: !!drawing.effects?.length }
+			: await adjustedPicture(
+					image,
+					drawing.effects,
+					theme,
+					optimize.optimizeFor === 'minimumSize',
+				);
+	image = adjusted.image;
+	const { opacity } = adjusted;
 	let downsampled = false;
 	if (image && optimize.optimizeFor === 'minimumSize') {
 		const optimized = await optimizePdfPicture(image, box.w, box.h, optimize);
@@ -111,7 +156,7 @@ export async function prepareWorksheetPicture(
 	const shaped = !!drawing.geometry && drawing.geometry !== 'rect';
 	return (page, x, y, warn) => {
 		if (
-			drawing.effects?.length ||
+			adjusted.left ||
 			drawing.shadow ||
 			(drawing.line && drawing.line.fill?.kind !== 'none' && !outline) ||
 			(!calcPrint && (drawing.frameEffects?.length || shaped))
@@ -165,6 +210,7 @@ export async function prepareWorksheetPicture(
 		}
 		if (image) {
 			page.concat([width, 0, 0, -height, x - left * width, y - top * height + height]);
+			if (opacity < 1) page.alpha(opacity);
 			page.drawImage(image);
 			if (downsampled) {
 				onDownsampled?.();
