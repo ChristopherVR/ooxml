@@ -4,7 +4,8 @@ import type { BordersView, EdgeView, FillView, FontView, PatternType } from '../
 
 import { cssFontFamily } from '../../../text/css-font-family';
 import { workbookFontFamily } from '../../layout/font-stack';
-import { PATTERN_TILES, svgUrl } from '../../layout/fill-tiles';
+import { cssDrawingUrl } from '../../../opc/quoted-css-url';
+import { PATTERN_TILES } from '../../layout/fill-tiles';
 export { cssFontFamily, workbookFontFamily };
 
 /** CSS `font` shorthand for a font at a zoom (percent), with the metric-compatible stack. */
@@ -29,7 +30,7 @@ export function patternImage(pattern: PatternType, fg: string): string | undefin
 		for (let x = 0; x < line.length; x++)
 			if (line[x] === '#') rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
 	});
-	return svgUrl(
+	return cssDrawingUrl(
 		`<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" shape-rendering="crispEdges" fill="${fg}">${rects}</svg>`,
 	);
 }

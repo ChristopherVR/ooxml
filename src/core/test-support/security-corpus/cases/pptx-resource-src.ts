@@ -60,13 +60,14 @@ export const cases: readonly SecurityCase[] = [
 					'linear-gradient(red, blue)',
 					'linear-gradient(red, blue), url(https://pictures.test/a.png)',
 					'red;color:blue',
+					'url("data:image/svg+xml,a)b")',
 				].map(cssPaint),
 			};
 		},
 		// One pair of quotes: the address inside them is one address.
 		expected: {
 			pictures: [2, ...HOSTILE.map(() => undefined)],
-			gradients: ['linear-gradient(red, blue)', undefined, undefined],
+			gradients: ['linear-gradient(red, blue)', undefined, undefined, undefined],
 		},
 	},
 	{

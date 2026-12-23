@@ -16,10 +16,10 @@ describe('cssDeclarationValue', () => {
 		for (const value of [
 			'10px',
 			'"A; B", sans-serif',
-			"'it\\'s', serif",
-			'"a\\\\"',
+			`"it's", serif`,
+			'"A (B); C"',
 			'url("data:image/png;base64,AA;}")',
-			"url( 'a)b' )",
+			"url( 'a;b' ), url(#c)",
 			'url(#soft-edge-a.b:1~2) blur(1px)',
 			'drop-shadow(1px 1px rgba(0,0,0,0.5))',
 			'calc((1px + 2px) * var(--a, 3))',
@@ -44,6 +44,38 @@ describe('cssDeclarationValue', () => {
 		]) {
 			expect(cssDeclarationValue(value), value).toBeUndefined();
 		}
+	});
+
+	it('refuses in a string what the readers of the frameworks look for there', () => {
+		for (const value of ['"a/*b*/c"', '"a/*"', `'\\''`, '"a\\"', '"a\\\\"', '"\\41"']) {
+			expect(cssDeclarationValue(value), value).toBeUndefined();
+		}
+	});
+
+	it('refuses an address with a bracket or with anything beside it', () => {
+		for (const value of [
+			"url( 'a)b' )",
+			'url("a(b")',
+			'url("a)b;c")',
+			'url("a" "b)c")',
+			'url("a" x)',
+			'url("a\\")',
+			'url("a"',
+			'linear-gradient(red, blue), url("a)")',
+			'url[#a)',
+		]) {
+			expect(cssDeclarationValue(value), value).toBeUndefined();
+		}
+	});
+
+	it('stops at far more nesting, strings or brackets than a style has', () => {
+		const nested = (depth: number) => 'a('.repeat(depth) + ')'.repeat(depth);
+		expect(cssDeclarationValue(nested(32))).toBe(nested(32));
+		expect(cssDeclarationValue(nested(33))).toBeUndefined();
+		const stops = `linear-gradient(${Array(9_000).fill('rgba(0,0,0,0.5) 1%').join(', ')})`;
+		expect(cssDeclarationValue(stops)).toBe(stops);
+		expect(cssDeclarationValue('a() '.repeat(10_001))).toBeUndefined();
+		expect(cssDeclarationValue('"a" '.repeat(20_001))).toBeUndefined();
 	});
 
 	it('refuses a separator in brackets, and brackets that close as another kind', () => {
@@ -99,10 +131,10 @@ describe('cssDeclarationValue', () => {
 			read += (found < 0 ? this.length : found) - from + 1;
 			return found;
 		});
-		// One read per character searched for: two quotes, the escape and three line ends.
+		// One read per mark searched for: two quotes, the escape, three line ends and a comment.
 		expect(work('"a" '.repeat(5_000))).toBeLessThan(8);
 		expect(work(`'a' "b" `.repeat(5_000))).toBeLessThan(8);
-		expect(work(`"${'\\"'.repeat(5_000)}"`)).toBeLessThan(8);
+		expect(work('url("a") '.repeat(5_000))).toBeLessThan(10);
 	});
 });
 

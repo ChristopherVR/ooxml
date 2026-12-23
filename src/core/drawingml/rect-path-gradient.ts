@@ -42,6 +42,7 @@
  * an import cycle.
  */
 import { hexToRgbChannels, toHex } from '../color/color-primitives';
+import { cssDrawingUrl } from '../opc/quoted-css-url';
 
 /** One colour stop, already sanitised: position 0-100, colour `#RRGGBB`. */
 export interface RectPathGradientStop {
@@ -340,6 +341,5 @@ export function buildRectPathGradientImage(
 	focalPoint?: RectPathGradientFocalPoint,
 	fillToRect?: RectPathGradientFillToRect,
 ): string {
-	const markup = buildRectPathGradientExactSvg(stops, focalPoint, fillToRect);
-	return `url("data:image/svg+xml,${encodeURIComponent(markup).replace(/[()]/gu, (c) => (c === '(' ? '%28' : '%29'))}")`;
+	return cssDrawingUrl(buildRectPathGradientExactSvg(stops, focalPoint, fillToRect));
 }

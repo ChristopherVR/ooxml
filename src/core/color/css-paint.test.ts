@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { cssPaint } from './css-paint';
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe('cssPaint', () => {
 	it('lets colours and gradients through unchanged', () => {
@@ -16,6 +20,7 @@ describe('cssPaint', () => {
 			'radial-gradient(circle at 50% 50%, #fff 0%, #000 100%), linear-gradient(#fff, #000)',
 			'linear-gradient(calc(90deg + 45deg), #fff, #000)',
 			'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22a%22%3E%3C%2Fsvg%3E")',
+			'lightgoldenrodyellow',
 		]) {
 			expect(cssPaint(value), value).toBe(value);
 		}
@@ -41,9 +46,31 @@ describe('cssPaint', () => {
 			'\\72 ed',
 			'url("data:image/svg+xml,%3Csvg%3E"x")',
 			'url("data:image/png;base64,AAAA")',
-			'a'.repeat(41),
+			'url("data:image/svg+xml,a)b")',
+			'url("data:image/svg+xml,a(b")',
 		]) {
 			expect(cssPaint(value), String(value)).toBeUndefined();
 		}
+	});
+
+	it('keeps a long gradient, and stops at far more than a gradient has', () => {
+		const stops = Array.from({ length: 5_000 }, (_, i) => `rgba(0, 0, 0, 0.5) ${i / 50}%`);
+		const long = `linear-gradient(${stops.join(', ')})`;
+		expect(cssPaint(long)).toBe(long);
+		const drawn = `url("data:image/svg+xml,${'%3Cstop%2F%3E'.repeat(30_000)}")`;
+		expect(cssPaint(drawn)).toBe(drawn);
+		expect(cssPaint(`${long}${' '.repeat(500_000)}`)).toBeUndefined();
+		const nested = (depth: number) => 'calc('.repeat(depth) + ')'.repeat(depth);
+		expect(cssPaint(nested(32))).toBe(nested(32));
+		expect(cssPaint(nested(33))).toBeUndefined();
+	});
+
+	it('reads the function names of no more brackets than it allows', () => {
+		const slice = vi.spyOn(String.prototype, 'slice');
+		const kept = cssPaint('('.repeat(500_000));
+		const names = slice.mock.calls.length;
+		slice.mockRestore();
+		expect(kept).toBeUndefined();
+		expect(names).toBeLessThan(40);
 	});
 });

@@ -1,7 +1,7 @@
 import type { Fill, ThemePalette } from '../model';
 import { buildRectPathGradientExactSvg } from '../../drawingml/rect-path-gradient';
+import { cssDrawingUrl } from '../../opc/quoted-css-url';
 import { resolveColor } from './colors';
-import { svgUrl } from './fill-tiles';
 import type { CellGradient, FillView } from './types';
 
 const fraction = (n = 0) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
@@ -12,7 +12,7 @@ function pathImage(stops: CellGradient['stops'], path: NonNullable<CellGradient[
 		undefined,
 		{ l: path.left, t: path.top, r: 1 - path.right, b: 1 - path.bottom },
 	);
-	return svgUrl(svg.replace('<svg ', '<svg width="100%" height="100%" '));
+	return cssDrawingUrl(svg.replace('<svg ', '<svg width="100%" height="100%" '));
 }
 
 export function cellGradient(

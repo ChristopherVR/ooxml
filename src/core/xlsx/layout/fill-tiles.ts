@@ -20,6 +20,3 @@ export const PATTERN_TILES: Partial<Record<PatternType, string[]>> = {
 	darkTrellis: ['##.#', '.###', '#.##', '###.'],
 	lightTrellis: ['#.#.', '.#..', '#.#.', '...#'],
 };
-
-export const svgUrl = (svg: string): string =>
-	`url("data:image/svg+xml,${encodeURIComponent(svg)}")`;

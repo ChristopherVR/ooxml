@@ -1,5 +1,7 @@
 import { normalizeWordClipboardHtml } from '../../../docx/clipboard/index';
+import { cssPaint } from '../../../color/css-paint';
 import { emailHtmlBlocks } from '../../../email/html-flow';
+import { quotedCssUrl } from '../../../opc/quoted-css-url';
 import { cssDeclarationValue, declarationsText } from '../../../text/css-declaration';
 import type { SecurityCase } from '../case';
 
@@ -66,9 +68,25 @@ export const cases: readonly SecurityCase[] = [
 		expected: 'font-family:"A; B(", serif;filter:url(#blur-1)',
 	},
 	{
-		name: 'a style value of many strings is read once',
-		limits: { ms: 2_000, heapMb: 128 },
-		run: () => cssDeclarationValue('"a" '.repeat(400_000))?.length ?? 0,
-		expected: 1_600_000,
+		name: 'a style value that a style reader of a framework would end early is left out',
+		limits: { ms: 1_000, heapMb: 64 },
+		run: () =>
+			declarationsText({
+				'text-align': 'url("a)b;top:0;c")',
+				color: 'url("a" "b);top:0;c")',
+				font: '"a/*b;*/c"',
+				content: '"a\\"',
+				'background-image': quotedCssUrl('https://pictures.test/a(1)/*.png'),
+			}),
+		expected: 'background-image:url("https://pictures.test/a%281%29/%2A.png")',
+	},
+	{
+		name: 'a style value or a paint of many strings or brackets is not read to its end',
+		limits: { ms: 1_000, heapMb: 256 },
+		run: () =>
+			['"a" ', '() ', '(', 'calc(', 'url("a") ']
+				.map((part) => part.repeat(2_000_000))
+				.map((value) => [cssDeclarationValue(value), cssPaint(value)]),
+		expected: Array.from({ length: 5 }, () => [undefined, undefined]),
 	},
 ];

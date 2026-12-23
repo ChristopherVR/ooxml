@@ -29,13 +29,19 @@ const PAINT_FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 const LONGEST_FUNCTION = 28;
 
+/** Many times the longest gradient written here: some 900 stops, drawn once for each side. */
+const MAX_LENGTH = 500_000;
+/** Written here are at most three: a gradient, a colour in it, a sum in that. */
+const MAX_NESTING = 32;
+
 /**
- * A gradient CSS has no function for, drawn as an SVG and percent-encoded (`rect-path-gradient`).
- * A browser draws an SVG background without loading anything it names.
+ * A gradient CSS has no function for, drawn as an SVG and percent-encoded, its brackets too
+ * (`cssDrawingUrl`). A browser draws an SVG background without loading anything it names.
  */
-const DRAWN_GRADIENT = /url\("data:image\/svg\+xml,[\w%.!~*'()-]*"\)/gu;
+const DRAWN_GRADIENT = /url\("data:image\/svg\+xml,[\w%.!~*'-]*"\)/gu;
 const PLAIN = /^[\w\s#%.,()+*/-]*$/u;
-const SIMPLE_COLOR = /^#?[\da-z]{1,40}$/iu;
+/** Most colours are one word, which needs no closer look. */
+const ONE_WORD = /^#?[\da-z]{1,40}$/iu;
 
 /** Whether every bracket closes and belongs to a function in {@link PAINT_FUNCTIONS}. */
 function onlyPaintFunctions(text: string): boolean {
@@ -44,7 +50,7 @@ function onlyPaintFunctions(text: string): boolean {
 		const code = text.charCodeAt(at);
 		if (code === 41 && --depth < 0) return false;
 		if (code !== 40) continue;
-		depth++;
+		if (++depth > MAX_NESTING) return false;
 		const name = /[\w-]*$/u.exec(text.slice(Math.max(0, at - LONGEST_FUNCTION), at))![0];
 		if (!PAINT_FUNCTIONS.has(name.toLowerCase())) return false;
 	}
@@ -57,8 +63,8 @@ function onlyPaintFunctions(text: string): boolean {
  * declaration and stays inside the function it is placed in.
  */
 export function cssPaint(value: unknown): string | undefined {
-	if (typeof value !== 'string' || value === '') return undefined;
-	if (SIMPLE_COLOR.test(value)) return value;
+	if (typeof value !== 'string' || value === '' || value.length > MAX_LENGTH) return undefined;
+	if (ONE_WORD.test(value)) return value;
 	const text = value.replace(DRAWN_GRADIENT, ' ');
 	return PLAIN.test(text) && !text.includes('/*') && onlyPaintFunctions(text) ? value : undefined;
 }
