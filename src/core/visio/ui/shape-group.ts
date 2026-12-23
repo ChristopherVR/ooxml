@@ -1,5 +1,6 @@
 import type { VisioPage, VisioShape } from '../model';
 import type { VisioGroupShapesEdit, VisioUngroupShapeEdit } from '../edit-group-commands';
+import { visioShapePageBounds } from './diagram-parts';
 import { visioStencilShape } from './formatting';
 import { connectorsFromShape, hasLockedLayer, topShapeById } from './page-shape-index';
 import { visioLocalRotationShape } from './shape-rotation';
@@ -53,6 +54,17 @@ export function visioMovableGroup(page: VisioPage, id: string): VisioShape | und
 	return shape?.kind === 'group' && !shape.masterId && shape.children.length ? shape : undefined;
 }
 
+/**
+ * Whether the shapes together cover an area. Lines along one row or column do not, and what box
+ * Visio gives a group of those was not recorded, so they are not offered for grouping.
+ */
+function coverArea(shapes: readonly VisioShape[]): boolean {
+	const boxes = shapes.map(visioShapePageBounds);
+	const span = (low: 'minX' | 'minY', high: 'maxX' | 'maxY') =>
+		Math.max(...boxes.map((box) => box[high])) - Math.min(...boxes.map((box) => box[low]));
+	return span('minX', 'maxX') > 1e-9 && span('minY', 'maxY') > 1e-9;
+}
+
 /** Group two or more selected top-level shapes; members keep page stacking order. */
 export function visioGroupCommand(
 	page: VisioPage,
@@ -69,6 +81,7 @@ export function visioGroupCommand(
 		)
 	)
 		return undefined;
+	if (!coverArea(members)) return undefined;
 	let shapeId: string;
 	try {
 		shapeId = visioNextShapeId(page);

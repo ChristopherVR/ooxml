@@ -83,3 +83,34 @@ it('groups unglued stencil shapes and leaves a stencil group an instance', async
 	page.connectors = [{ fromShapeId: '1', toShapeId: '9', fromCell: 'BeginX', toCell: 'PinX' }];
 	expect(visioGroupCommand(page, ['1', '2'])).toBeUndefined();
 });
+
+it('does not offer Group for lines that together have no height or no width', async () => {
+	const line = (shapeId: string, ends: [number, number, number, number]) => ({
+		type: 'create-line' as const,
+		pageId: '0',
+		shapeId,
+		beginX: ends[0],
+		beginY: ends[1],
+		endX: ends[2],
+		endY: ends[3],
+	});
+	const drawn = await editVsdx(await createVsdx(), [
+		line('1', [1, 2, 3, 2]),
+		line('2', [4, 2, 6, 2]),
+		line('3', [1, 3, 3, 3]),
+		line('4', [8, 1, 8, 2]),
+		line('5', [8, 4, 8, 6]),
+	]);
+	const page = (await parseVsdx(drawn.bytes)).pages[0]!;
+	expect(visioGroupCommand(page, ['1', '2'])).toBeUndefined();
+	expect(visioGroupCommand(page, ['4', '5'])).toBeUndefined();
+	// Two parallel lines cover an area, and so does a row of lines with one across it.
+	for (const ids of [
+		['1', '3'],
+		['1', '2', '4'],
+	]) {
+		const command = visioGroupCommand(page, ids)!;
+		const grouped = (await parseVsdx((await editVsdx(drawn.bytes, [command])).bytes)).pages[0]!;
+		expect(visioMovableGroup(grouped, command.shapeId)).toBeDefined();
+	}
+});

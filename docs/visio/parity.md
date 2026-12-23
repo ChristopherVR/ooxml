@@ -813,7 +813,8 @@ test saves and reopens the settings.
   block edits, a group that holds a line with a free end cannot be resized, as can stencil members with pose formulas other than the group's size and, on
   resize, a part of a stencil member with a fixed size. A connector in a
   selection still needs both ends glued
-  inside the selection.
+  inside the selection. Lines that together have no height or no width are not offered for
+  grouping: what box Visio gives such a group was not recorded.
 
 ## Data connections, keys and graphic placement, 2026-10-30
 

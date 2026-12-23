@@ -2346,7 +2346,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       2026-12-23, tests not run: `edit-group-free-ends.test.ts`).
       Still refused: resizing a group that holds a line with a free end (how Visio scales that end was not
       recorded), grouping a connector glued to a shape outside the group (whether Visio routes it
-      again when the outer shape moves was not recorded), or a line of a stencil that is not the
+      again when the outer shape moves was not recorded), lines that together have no height or no
+      width (the box Visio gives them was not recorded), or a line of a stencil that is not the
       Dynamic connector, and a group holding one; ungrouping a turned or flipped group that holds
       a connector with bends; resizing a group whose
       stencil member has a part with a fixed size of its own;
