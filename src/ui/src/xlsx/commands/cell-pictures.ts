@@ -7,6 +7,7 @@ import {
 	type Command,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
+import { loadDialog } from '../dialogs/on-demand';
 
 type Target = NonNullable<ReturnType<typeof target>>;
 
@@ -116,8 +117,8 @@ export function cellPictureCommands(): Command[] {
 			run: async (ctx) => {
 				const selected = selectedCellPicture(ctx);
 				if (!selected) return;
-				const { editPictureAltText } = await import('../dialogs/rich-values');
-				await editPictureAltText(ctx, selected.current, selected.picture.altText);
+				const loaded = await loadDialog(ctx, () => import('../dialogs/rich-values'));
+				await loaded?.editPictureAltText(ctx, selected.current, selected.picture.altText);
 			},
 		}),
 	];

@@ -22,6 +22,7 @@ import {
 	INSERT_CHART_TYPES,
 } from 'ooxml-core/xlsx/ui';
 import { cellPictureCommands, insertCellPicture } from './cell-pictures';
+import { loadDialog } from '../dialogs/on-demand';
 
 /** Picture types the core stores that a browser can also paint. */
 const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/bmp', 'image/webp'].filter(
@@ -122,10 +123,15 @@ async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 	if (edit && !initial) return;
 	const t = (label: string) => ctx.t(label);
 	const scheme = drawingSchemeColors(current.session.workbook.theme);
-	const { pickWordArt } = await import('../../form/word-art-picker');
-	if (ctx.session() !== current.session || ctx.activeSheet() !== current.sheet || ctx.readOnly())
+	const loaded = await loadDialog(ctx, () => import('../../form/word-art-picker'));
+	if (
+		!loaded ||
+		ctx.session() !== current.session ||
+		ctx.activeSheet() !== current.sheet ||
+		ctx.readOnly()
+	)
 		return;
-	const value = await pickWordArt(
+	const value = await loaded.pickWordArt(
 		ctx.root,
 		{
 			heading: edit ? t('Edit WordArt') : t('WordArt'),
@@ -170,9 +176,9 @@ export function selectedSvg(ctx: EditorContext) {
 async function graphicsFill(ctx: EditorContext): Promise<void> {
 	const selected = selectedSvg(ctx);
 	if (!selected) return;
-	const { pickGraphicsFill } = await import('../../form/graphics-fill');
+	const loaded = await loadDialog(ctx, () => import('../../form/graphics-fill'));
 	const t = (label: string) => ctx.t(label);
-	const patch = await pickGraphicsFill(ctx.root, selected.drawing.effects, {
+	const patch = await loaded?.pickGraphicsFill(ctx.root, selected.drawing.effects, {
 		heading: t('Graphics Fill'),
 		color: t('Color'),
 		reset: t('No Recolor'),

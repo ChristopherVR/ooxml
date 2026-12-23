@@ -54,7 +54,12 @@ async function deploy(boot) {
 			'import "./version-history-helper-1.js"; export const openVersionHistory = () => true;',
 		'suite-assets/version-history-helper-1.js': 'export const helper = true;',
 		// An editor: loaded only when a document opens.
-		'suite-assets/editor-1.js': 'export const editor = true;',
+		'suite-assets/editor-1.js':
+			'import "./editor-part-1.js"; export const sort = () => import("./rule-dialogs-1.js");',
+		'suite-assets/editor-part-1.js': 'export const part = true;',
+		'suite-assets/rule-dialogs-1.js':
+			'import "./editor-part-1.js"; import "./rule-helper-1.js"; export const sortDialog = true;',
+		'suite-assets/rule-helper-1.js': 'export const helper = true;',
 		'suite-assets/xlsx-locale-de-DE123.js': 'export const home = "Start";',
 		'suite-assets/xlsx-locale-fr-FR123.js': 'export const home = "Accueil";',
 	};
@@ -270,6 +275,15 @@ test('workspace file actions and their imports are installed for a first offline
 		[],
 		'first use of either file action can load without the network',
 	);
+});
+
+test('the dialogs Excel loads on demand are installed without the editor they belong to', async () => {
+	const app = await runningA();
+	const installed = (name) => app.fetches.includes(`${ORIGIN}suite-assets/${name}`);
+	for (const name of ['rule-dialogs-1.js', 'rule-helper-1.js'])
+		assert.ok(installed(name), `${name} is installed`);
+	for (const name of ['editor-1.js', 'editor-part-1.js'])
+		assert.ok(!installed(name), `${name} is saved when Excel first opens`);
 });
 
 test('Excel language files remain available on demand and cache only after use', async () => {

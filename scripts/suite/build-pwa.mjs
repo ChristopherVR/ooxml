@@ -72,6 +72,25 @@ export async function staticGraph(out, entries) {
 	return [...seen].map((name) => `suite-assets/${name}`);
 }
 
+/**
+ * The chunk of an editor's lazy dialogs with what only it imports: the rest is the editor's, which
+ * is saved when it first opens.
+ */
+async function dialogChunks(out, files, pattern) {
+	const found = [];
+	for (const file of files.filter((name) => pattern.test(name))) {
+		const name = posix.basename(file);
+		const loaders = [];
+		for (const other of files)
+			if (other !== file && other.startsWith('suite-assets/') && other.endsWith('.js'))
+				if ((await readFile(join(out, other), 'utf8')).includes(`./${name}`))
+					loaders.push(posix.basename(other));
+		const known = new Set(await staticGraph(out, loaders));
+		found.push(...(await staticGraph(out, [name])).filter((chunk) => !known.has(chunk)));
+	}
+	return found;
+}
+
 const preloads = (files) =>
 	files.map((file) => `<link rel="modulepreload" href="${file}" />`).join('\n\t\t');
 
@@ -243,7 +262,13 @@ export async function buildPwa(out) {
 			/^suite-assets\/(?:remove-workspace-file|version-history-dialog)-[\w-]+\.js$/u.test(file),
 		)
 		.map((file) => posix.basename(file));
-	const offlineGraph = new Set([...graph, ...(await staticGraph(out, offlineActionChunks))]);
+	const offlineGraph = new Set([
+		...graph,
+		...(await staticGraph(out, offlineActionChunks)),
+		// Excel's rule, sort and link dialogs were part of its editor too, and an editor that was
+		// opened once has to work offline.
+		...(await dialogChunks(out, files, /^suite-assets\/rule-dialogs-[\w-]+\.js$/u)),
+	]);
 	// Other lazy assets (editors, languages, dialogs) still cache on first use.
 	const precache = files
 		.filter((file) => !file.startsWith('suite-assets/') || offlineGraph.has(file))

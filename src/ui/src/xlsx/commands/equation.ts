@@ -4,6 +4,7 @@ import { createEquationFields } from '../../math/equation-fields';
 import { equationPreview } from '../../math/equation-render';
 import type { InkMathRecognizer } from '../../ink/math-recognizer';
 import { showDialog } from '../dialogs/frame';
+import { loadDialog } from '../dialogs/on-demand';
 
 export async function openEquation(ctx: EditorContext, edit: boolean) {
 	const t = target(ctx);
@@ -125,8 +126,8 @@ export async function openEquation(ctx: EditorContext, edit: boolean) {
 export async function openInkEquation(ctx: EditorContext, recognizer: InkMathRecognizer) {
 	const t = target(ctx);
 	if (!t) return;
-	const { openInkEquationDialog } = await import('../../ink/ink-equation-dialog');
-	openInkEquationDialog({
+	const loaded = await loadDialog(ctx, () => import('../../ink/ink-equation-dialog'));
+	loaded?.openInkEquationDialog({
 		host: ctx.root,
 		recognizer,
 		locale: ctx.locale(),

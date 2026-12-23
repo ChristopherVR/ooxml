@@ -7,13 +7,14 @@ import { type FindReplaceProps, openFindReplace } from './find-replace';
 import { openGoTo, openGoToSpecial } from './go-to';
 import { type InsertFunctionProps, openInsertFunction } from './insert-function';
 import { openNameManager } from './name-manager';
+import { loadDialog } from './on-demand';
 import { openStatistics } from './statistics';
 
 const obj = <T>(props: unknown): T =>
 	props && typeof props === 'object' ? (props as T) : ({} as T);
 
 /** The dialogs that only show text, most of it the feature list, load when one is opened. */
-const helpDialogs = () => import('./help-dialogs');
+const helpDialogs = (ctx: EditorContext) => loadDialog(ctx, () => import('./help-dialogs'));
 
 export function registerNavigationDialogs(ctx: EditorContext): void {
 	const d = ctx.dialogs;
@@ -27,6 +28,6 @@ export function registerNavigationDialogs(ctx: EditorContext): void {
 	d.register('define-name', (c, p) => openDefineName(c, obj<DefineNameProps>(p)));
 	d.register('create-names', (c) => openCreateNames(c));
 	d.register('workbook-statistics', (c) => openStatistics(c));
-	d.register('shortcut-help', async (c) => (await helpDialogs()).openShortcutHelp(c));
-	d.register('feature-status', async (c) => (await helpDialogs()).openFeatureStatus(c));
+	d.register('shortcut-help', async (c) => (await helpDialogs(c))?.openShortcutHelp(c));
+	d.register('feature-status', async (c) => (await helpDialogs(c))?.openFeatureStatus(c));
 }

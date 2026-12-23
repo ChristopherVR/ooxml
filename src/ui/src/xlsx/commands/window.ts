@@ -12,6 +12,7 @@ import {
 import { requestVbaCommand } from '../../vba/product';
 import { selectedDrawings } from '../drawing-selection';
 import { hasWindowHost, openWindows, windowsOf } from '../windows/host';
+import { loadDialog } from '../dialogs/on-demand';
 
 const ONE_WINDOW = 'The workbook has one window. Use New Window to open another one.';
 const NONE_HIDDEN = 'No window of this workbook is hidden.';
@@ -51,7 +52,7 @@ export function windowCommands(): Command[] {
 		glyph: Parameters<typeof icon>[0],
 		more: Pick<Command, 'enabled' | 'unavailable' | 'checked' | 'run'>,
 	): Command => viewing({ id, label, icon: icon(glyph), ...more });
-	const dialogs = () => import('../windows/dialogs');
+	const dialogs = (ctx: EditorContext) => loadDialog(ctx, () => import('../windows/dialogs'));
 	return [
 		window('view.new-window', 'New Window', 'newWindow', {
 			enabled: (ctx) => hasWindowHost(ctx) && (windowsOf(ctx)?.list.length ?? 1) < MOST_WINDOWS,
@@ -61,9 +62,9 @@ export function windowCommands(): Command[] {
 			enabled: several,
 			unavailable: ONE_WINDOW,
 			run: async (ctx) => {
-				const { arrangeDialog } = await dialogs();
+				const loaded = await dialogs(ctx);
 				const windows = windowsOf(ctx);
-				if (windows) await arrangeDialog(ctx, windows);
+				if (windows) await loaded?.arrangeDialog(ctx, windows);
 			},
 		}),
 		window('view.hide-window', 'Hide', 'hideWindow', {
@@ -75,9 +76,9 @@ export function windowCommands(): Command[] {
 			enabled: (ctx) => !!windowsOf(ctx)?.hidden.length,
 			unavailable: NONE_HIDDEN,
 			run: async (ctx) => {
-				const { unhideDialog } = await dialogs();
+				const loaded = await dialogs(ctx);
 				const windows = windowsOf(ctx);
-				if (windows?.hidden.length) await unhideDialog(ctx, windows);
+				if (windows?.hidden.length) await loaded?.unhideDialog(ctx, windows);
 			},
 		}),
 		window('view.side-by-side', 'View Side by Side', 'sideBySide', {
@@ -85,18 +86,18 @@ export function windowCommands(): Command[] {
 			unavailable: ONE_WINDOW,
 			checked: (ctx) => windowsOf(ctx)?.sideBySide === true,
 			run: async (ctx) => {
-				const { toggleSideBySide } = await dialogs();
+				const loaded = await dialogs(ctx);
 				const windows = windowsOf(ctx);
-				if (windows) await toggleSideBySide(ctx, windows);
+				if (windows) await loaded?.toggleSideBySide(ctx, windows);
 			},
 		}),
 		window('view.switch-windows', 'Switch Windows', 'switchWindows', {
 			enabled: several,
 			unavailable: ONE_WINDOW,
 			run: async (ctx) => {
-				const { switchWindows } = await dialogs();
+				const loaded = await dialogs(ctx);
 				const windows = windowsOf(ctx);
-				if (windows) switchWindows(ctx, windows);
+				if (windows) loaded?.switchWindows(ctx, windows);
 			},
 		}),
 		viewing({
@@ -120,13 +121,13 @@ export function windowCommands(): Command[] {
 				const selected = selectedButton(ctx);
 				if (!selected) return;
 				if (selected.kept.length) {
-					const { showKeptMacro } = await import('../dialogs/kept-macro');
-					await showKeptMacro(ctx, selected.t.workbook, selected.kept);
+					const loaded = await loadDialog(ctx, () => import('../dialogs/kept-macro'));
+					await loaded?.showKeptMacro(ctx, selected.t.workbook, selected.kept);
 					return;
 				}
-				const { openButtonMacro } = await import('../dialogs/button-macro');
+				const loaded = await loadDialog(ctx, () => import('../dialogs/button-macro'));
 				if (selectedButton(ctx)?.button === selected.button)
-					await openButtonMacro(
+					await loaded?.openButtonMacro(
 						ctx,
 						selected.t.session,
 						selected.t.sheet,

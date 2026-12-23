@@ -18,6 +18,7 @@ import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { toggleWorkbookProtection, unprotectSheet } from '../dialogs/protect-sheet';
 import { icon } from 'ooxml-core/xlsx/ui';
 import { editing, target, viewing } from 'ooxml-core/xlsx/ui';
+import { loadDialog } from '../dialogs/on-demand';
 
 const commentAt = (ctx: EditorContext): Comment | undefined => {
 	const t = target(ctx);
@@ -274,7 +275,8 @@ export function reviewCommands(): Command[] {
 			lock: 'cells',
 			enabled: (ctx) => !!customizationOf(ctx).proofing.spelling,
 			unavailable: NO_PROVIDER,
-			run: async (ctx) => (await import('../dialogs/spelling')).openSpelling(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/spelling')))?.openSpelling(ctx),
 		}),
 		editing({
 			id: 'review.thesaurus',
@@ -284,7 +286,8 @@ export function reviewCommands(): Command[] {
 			lock: 'cells',
 			enabled: (ctx) => !!customizationOf(ctx).proofing.thesaurus,
 			unavailable: NO_PROVIDER,
-			run: async (ctx) => (await import('../dialogs/proofing-tools')).openThesaurus(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/proofing-tools')))?.openThesaurus(ctx),
 		}),
 		editing({
 			id: 'review.translate',
@@ -293,7 +296,8 @@ export function reviewCommands(): Command[] {
 			lock: 'cells',
 			enabled: (ctx) => !!customizationOf(ctx).proofing.translation?.languages.length,
 			unavailable: NO_PROVIDER,
-			run: async (ctx) => (await import('../dialogs/proofing-tools')).openTranslate(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/proofing-tools')))?.openTranslate(ctx),
 		}),
 		editing({
 			id: 'review.protect-sheet',

@@ -17,6 +17,7 @@ import {
 } from 'ooxml-core/xlsx/ui';
 import { pivotEditing, selectedPivot } from './pivot-availability';
 import { PIVOT_CHART_FIELDS } from '../pivot-chart-fields';
+import { loadDialog } from '../dialogs/on-demand';
 
 export { selectedPivot };
 
@@ -67,7 +68,8 @@ export function pivotCommands(): Command[] {
 			unavailable: 'Select a source range, table or PivotTable in an editable workbook.',
 			enabled: (ctx) =>
 				!!selected(ctx) || (!structureLocked(ctx) && target(ctx)?.ranges.length === 1),
-			run: async (ctx) => (await import('../dialogs/pivot-charts')).insertPivotChart(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/pivot-charts')))?.insertPivotChart(ctx),
 		}),
 		pivotEditing({
 			id: 'insert.recommended-pivot-tables',
@@ -77,7 +79,10 @@ export function pivotCommands(): Command[] {
 			unavailable: 'Select a source range or table in an editable workbook.',
 			enabled: (ctx) =>
 				!structureLocked(ctx) && (!!selected(ctx) || target(ctx)?.ranges.length === 1),
-			run: async (ctx) => (await import('../dialogs/pivot-charts')).openRecommendedPivotTables(ctx),
+			run: async (ctx) =>
+				(
+					await loadDialog(ctx, () => import('../dialogs/pivot-charts'))
+				)?.openRecommendedPivotTables(ctx),
 		}),
 		fieldButtons('chart.pivot-field-buttons', 'Field Buttons'),
 		...PIVOT_CHART_FIELDS.map(({ command, label, role }) => fieldButtons(command, label, role)),

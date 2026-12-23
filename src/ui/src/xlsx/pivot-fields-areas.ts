@@ -7,6 +7,7 @@ import {
 	type PivotAreaItem,
 } from 'ooxml-core/xlsx';
 import { openContextMenu } from './context-menu/menu';
+import { loadDialog } from './dialogs/on-demand';
 import { DRAG } from './pivot-fields-checklist';
 import type { Dragged, PaneHost, PaneState } from './pivot-fields-host';
 import { pivotItemMenu } from './pivot-fields-menu';
@@ -52,8 +53,8 @@ export function areaActions(host: PaneHost) {
 		const current = host.state();
 		if (!current) return;
 		if (item.kind === 'measure')
-			void import('./dialogs/pivots').then(({ openPivotTable }) =>
-				openPivotTable(ctx, {
+			void loadDialog(ctx, () => import('./dialogs/pivots')).then((loaded) =>
+				loaded?.openPivotTable(ctx, {
 					kind: 'settings',
 					binding: { sheet: current.t.sheet, pivot: current.pivot, role: 'value' },
 				}),

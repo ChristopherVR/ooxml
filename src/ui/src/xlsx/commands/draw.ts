@@ -15,6 +15,7 @@ import { DrawState, inkPensLabels } from '../../ink/draw-state';
 import type { InkPenChangeDetail, InkPenSelectDetail, OfficeUiInkPens } from '../../ink/ink-pens';
 import { inkMathRecognizer } from '../../ink/math-recognizer';
 import { registerInkElements } from '../../ink/register';
+import { loadDialog } from '../dialogs/on-demand';
 
 const states = new WeakMap<EditorContext, DrawState>();
 
@@ -175,8 +176,8 @@ export function drawCommands(): Command[] {
 			run: async (ctx) => {
 				const recognizer = inkMathRecognizer();
 				if (!recognizer) return;
-				const { openInkEquation } = await import('./equation');
-				await openInkEquation(ctx, recognizer);
+				const loaded = await loadDialog(ctx, () => import('./equation'));
+				await loaded?.openInkEquation(ctx, recognizer);
 			},
 		}),
 		viewing({

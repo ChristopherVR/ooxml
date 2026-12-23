@@ -14,6 +14,7 @@ import { icon, type Command, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectedPivot } from './pivots';
 import { pivotEditing, skippedPivotsMessage } from './pivot-availability';
 import { pivotFieldsPaneOpen, togglePivotFieldsPane } from '../pivot-fields-pane-slot';
+import { loadDialog } from '../dialogs/on-demand';
 
 const selectedReason = 'Select an editable PivotTable.';
 export const pivotConnection = (ctx: EditorContext) => {
@@ -88,7 +89,8 @@ export function pivotAnalyzeCommands(): Command[] {
 						unavailable: 'Remove connected slicers and timelines before changing the source.',
 					}
 				: {}),
-			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotInput(ctx, id),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/pivot-context')))?.openPivotInput(ctx, id),
 		});
 	return [
 		input('name', 'PivotTable Name'),
@@ -181,7 +183,8 @@ export function pivotAnalyzeCommands(): Command[] {
 			},
 			unavailable:
 				'Label and value filters require an ungrouped PivotTable without report filters, hidden items, slicers or calculated fields.',
-			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotCondition(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/pivot-context')))?.openPivotCondition(ctx),
 		}),
 		pivotEdit({
 			id: 'pivot.connections',
@@ -194,7 +197,10 @@ export function pivotAnalyzeCommands(): Command[] {
 				return pivotFilterConnections(t.workbook, t.sheet, pivot.name).length > 0;
 			},
 			unavailable: 'This PivotTable has no connected slicers or timelines.',
-			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotConnections(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/pivot-context')))?.openPivotConnections(
+					ctx,
+				),
 		}),
 		...(
 			[
@@ -222,7 +228,8 @@ export function pivotAnalyzeCommands(): Command[] {
 			},
 			unavailable:
 				'Calculated fields need a PivotTable without custom subtotals, with space for another value field.',
-			run: async (ctx) => (await import('../dialogs/pivot-context')).openCalculatedField(ctx),
+			run: async (ctx) =>
+				(await loadDialog(ctx, () => import('../dialogs/pivot-context')))?.openCalculatedField(ctx),
 		}),
 		pivotEdit({
 			id: 'pivot.calculated-item',
@@ -240,7 +247,9 @@ export function pivotAnalyzeCommands(): Command[] {
 			},
 			unavailable: 'Choose an ungrouped source field for calculated items.',
 			run: async (ctx) =>
-				(await import('../dialogs/pivot-calculated-item')).openCalculatedItem(ctx),
+				(
+					await loadDialog(ctx, () => import('../dialogs/pivot-calculated-item'))
+				)?.openCalculatedItem(ctx),
 		}),
 	];
 }

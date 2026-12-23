@@ -7,6 +7,7 @@ import {
 	type Command,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
+import { loadDialog } from '../dialogs/on-demand';
 import { downloadBytes } from '../file-commands';
 
 const INSERTIONS = [
@@ -17,8 +18,7 @@ const INSERTIONS = [
 async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Promise<void> {
 	const current = target(ctx);
 	if (!current) return;
-	const { pickLocalModelObject, localObjectIconBytes } =
-		await import('../../form/local-model-object');
+	const loaded = await loadDialog(ctx, () => import('../../form/local-model-object'));
 	const live = () => {
 		const active = target(ctx);
 		return (
@@ -28,14 +28,14 @@ async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Prom
 			!sheetLocked(ctx, 'objects')
 		);
 	};
-	if (!live()) return;
+	if (!loaded || !live()) return;
 	const t = (key: string) => ctx.t(key);
 	const error =
 		kind === 'model3d'
 			? t('Choose a self-contained GLB model.')
 			: t('Choose a valid Word, Excel or PowerPoint file.');
 	try {
-		const item = await pickLocalModelObject(ctx.root, kind, {
+		const item = await loaded.pickLocalModelObject(ctx.root, kind, {
 			heading: t(kind === 'model3d' ? '3D Models' : 'Insert Object'),
 			browse: t('Browse...'),
 			close: t('Close'),
@@ -45,7 +45,7 @@ async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Prom
 		});
 		if (!item || !live()) return;
 		const bytes = new Uint8Array(item.bytes);
-		const preview = localObjectIconBytes(item);
+		const preview = loaded.localObjectIconBytes(item);
 		const size = kind === 'model3d' ? 160 : 96;
 		const anchor = pictureAnchorAt(current.active, size, size);
 		const drawing = current.session.insertLocalObject(current.sheet, {

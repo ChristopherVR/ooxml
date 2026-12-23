@@ -19,6 +19,7 @@ import type {
 	ContextMenuRequest,
 } from '../surface-workflows';
 import { visibleMenuEntries } from './hidden';
+import { loadDialog } from '../dialogs/on-demand';
 
 type Handler = (request: ContextMenuRequest) => boolean | void;
 type ItemsHook = (request: ContextMenuRequest) => ContextMenuCustomization | void;
@@ -121,8 +122,8 @@ export function menuEntries(ctx: EditorContext, input: MenuInputs): MenuEntry[] 
 			id: 'linked-data-card',
 			label: 'Show Data Type Card',
 			action: async () => {
-				const { showLinkedData } = await import('../dialogs/rich-values');
-				await showLinkedData(ctx, card);
+				const loaded = await loadDialog(ctx, () => import('../dialogs/rich-values'));
+				await loaded?.showLinkedData(ctx, card);
 			},
 		});
 	} else if (view.picture) {

@@ -20,6 +20,7 @@ import { enShapes } from '../../ribbon/shape-names-en';
 import { SHAPE_THUMB_VIEW_BOX, shapeThumbnailPathWith } from '../../ribbon/shape-thumbnail-path';
 import { field, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
+import { loadDialog } from '../dialogs/on-demand';
 
 const presets = new Map(
 	SHAPE_PALETTE.flatMap((group) => group.shapes.map((shape) => [shape.preset, shape.name])),
@@ -172,7 +173,7 @@ export function insertShapeCommands() {
 				run: async (ctx) => {
 					const before = target(ctx);
 					const selected = ctx.selection.get().drawing;
-					const { openEquation } = await import('./equation');
+					const loaded = await loadDialog(ctx, () => import('./equation'));
 					const live = target(ctx);
 					if (
 						live?.ws !== before?.ws ||
@@ -181,7 +182,7 @@ export function insertShapeCommands() {
 					)
 						return;
 					if (ctx.commands.isEnabled(edit ? 'drawing.edit-equation' : 'insert.equation'))
-						await openEquation(ctx, edit);
+						await loaded?.openEquation(ctx, edit);
 				},
 			}),
 		),
