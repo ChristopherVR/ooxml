@@ -187,13 +187,19 @@ const signaturesAvailable = computed(() => isDialogAvailable(customization.value
 		@close="selectionPane.showSelectionPane.value = false"
 	/>
 
-	<!-- Collaboration follow-mode -->
-	<FollowModeBar
+	<!-- Collaboration follow-mode: floats at the top as in the other viewers, so it takes no width
+	     from the slide. -->
+	<div
 		v-if="collaboration.collabActive.value"
-		:presences="collaboration.collab.remotePresences.value"
-		:followed-client-id="collaboration.collab.followedClientId.value"
-		@follow="collaboration.collab.followUser"
-	/>
+		class="pointer-events-none fixed inset-x-0 top-2 z-[1100] flex justify-center px-2"
+	>
+		<FollowModeBar
+			class="pointer-events-auto"
+			:presences="collaboration.collab.remotePresences.value"
+			:followed-client-id="collaboration.collab.followedClientId.value"
+			@follow="collaboration.collab.followUser"
+		/>
+	</div>
 
 	<!-- Custom shows -->
 	<CustomShowsDialog

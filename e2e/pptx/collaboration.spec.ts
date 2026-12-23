@@ -591,6 +591,27 @@ test.describe('collaboration sync', () => {
 		await expect(status.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
 	});
 
+	test('the strip for following someone takes no width from the slide', async ({
+		page,
+	}, testInfo) => {
+		const peer = await page.context().newPage();
+		const roomId = `e2e-follow-${testInfo.project.name}-${Date.now()}`;
+		const slideWidth = async () =>
+			(await page.locator('[data-pptx-viewport]').first().boundingBox())?.width ?? 0;
+		try {
+			await openCollaborativeDeck(page, roomId, 'host', true);
+			await expect(collaborationReady(page)).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByText('Follow a collaborator')).toHaveCount(0);
+			const alone = await slideWidth();
+			expect(alone).toBeGreaterThan(0);
+			await openCollaborativeDeck(peer, roomId, 'peer');
+			await expect(page.getByText('Follow a collaborator')).toBeVisible({ timeout: 15_000 });
+			await expect.poll(slideWidth, { timeout: 10_000 }).toBe(alone);
+		} finally {
+			await peer.close();
+		}
+	});
+
 	test('a host drag is observed by the peer', async ({ page }, testInfo) => {
 		const peer = await page.context().newPage();
 		const roomId = `e2e-edit-${testInfo.project.name}-${Date.now()}`;
