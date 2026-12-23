@@ -5,7 +5,8 @@
 // the same object afterwards.
 import { ARTISTIC_PRIMARY_ATTRIBUTE } from '../../drawingml/picture-artistic';
 import { each, isObject, oneOf, text, when, type Reader } from '../data-readers';
-import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES, type GroupShapeChild } from '../shape-model';
+import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES } from '../shape-limits';
+import type { GroupShapeChild } from '../shape-model';
 import type { InlineImage } from '../inline-model';
 import { parseXml } from '../xml';
 import { SCENE_NUMBERS, SHAPE_NUMBERS } from './run-properties-data';

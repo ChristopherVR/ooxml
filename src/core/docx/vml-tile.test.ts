@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DrawingContext } from './drawing';
 import { parseDrawing } from './drawing';
 import { drawingShapeSvg } from './shape-svg';
-import { pictureTile } from './shape-model';
+import { pictureTile } from './shape-limits';
 import { pictureHeaderSize } from './vml-tile';
 import { parseXml } from './xml';
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DrawingContext } from './drawing';
 import { parseDrawing } from './drawing';
 import { drawingShapeSvg } from './shape-svg';
-import { MAX_TEXT_PATH_CHARS } from './shape-model';
+import { MAX_TEXT_PATH_CHARS } from './shape-limits';
 import { parseXml } from './xml';
 
 const context: DrawingContext = {

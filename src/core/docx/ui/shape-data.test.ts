@@ -8,7 +8,7 @@ import { parseDrawing } from '../drawing';
 import { loadDocx } from '../index';
 import { shapePaint } from '../layout/shape-paint';
 import type { Block, InlineImage, Paragraph } from '../model';
-import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES } from '../shape-model';
+import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES } from '../shape-limits';
 import { letterheadFixture } from '../test-support/letterhead-fixture';
 import { parseXml } from '../xml';
 import { shapeOf, textBoxOf } from './drawing-attributes';

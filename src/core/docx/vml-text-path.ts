@@ -6,7 +6,8 @@
 import type { DrawingPath } from '../drawingml/types';
 import { parseCssDeclarations } from '../text/css-values';
 import { first } from '../xml/index';
-import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES, type ShapeTextPath } from './shape-model';
+import { MAX_TEXT_PATH_CHARS, MAX_TEXT_PATH_LINES } from './shape-limits';
+import type { ShapeTextPath } from './shape-model';
 import { VML_NS } from './vml-placement';
 import type { XmlElement } from './xml';
 

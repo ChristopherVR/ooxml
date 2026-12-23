@@ -8,7 +8,8 @@ import { appendSvg, type createSvg } from '../drawingml/svg-elements';
 import { imageRectFromCrop } from '../geometry/picture-crop';
 import { appendPictureBorder, shapePathData } from './picture-frame-svg';
 import { resolvePictureLook } from './picture-look';
-import { pictureTile, type GroupPicture } from './shape-model';
+import { pictureTile } from './shape-limits';
+import type { GroupPicture } from './shape-model';
 import type { ThemeCatalog } from './theme-model';
 
 type SVGNode = ReturnType<typeof createSvg>;
