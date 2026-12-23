@@ -1853,7 +1853,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       East Asian vertical text, phonetic guides, picture text fills, scaled and skewed shadows,
       turned, stretched or skewed reflections, the effects of objects other than shapes, text,
       pictures and lines, table rows that grow for sideways text or by one line in a font without
-      measured widths, and EMF, WMF and TIFF pictures. Glow, soft edges, blur, inner shadows,
+      measured widths, and JPEG XR pictures; EMF and WMF pictures are drawn as pixels, not as
+      vectors. Glow, soft edges, blur, inner shadows,
       upright reflections, shadows of lines and text, compound lines, text columns, picture bullets
       and pattern text fills are drawn (`svg-effects.ts`), and an export stops at a time limit
       (`timeLimitMs`, five minutes by default) that is looked at between objects and inside long

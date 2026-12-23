@@ -1,3 +1,4 @@
+import { rasterOfRgba } from '../../drawingml/legacy-raster';
 import {
 	convertMetafilePicture,
 	stripEmfPngPadding,
@@ -50,19 +51,12 @@ export async function prepareMetafilePicture(
 	});
 	if (!result) return undefined;
 	if ('vector' in result) return { svg: result.vector };
-	const { width, height, rgba } = result.raster;
-	const pixels = width * height;
-	const data = new Uint8Array(pixels * 3);
-	const alpha = new Uint8Array(pixels);
-	let translucent = false;
-	for (let pixel = 0; pixel < pixels; pixel++) {
-		data[pixel * 3] = rgba[pixel * 4]!;
-		data[pixel * 3 + 1] = rgba[pixel * 4 + 1]!;
-		data[pixel * 3 + 2] = rgba[pixel * 4 + 2]!;
-		alpha[pixel] = rgba[pixel * 4 + 3]!;
-		if (alpha[pixel] !== 255) translucent = true;
-	}
-	return { image: { width, height, data, ...(translucent ? { alpha: { data: alpha } } : {}) } };
+	const { width, height, rgb, alpha } = rasterOfRgba(
+		result.raster.width,
+		result.raster.height,
+		result.raster.rgba,
+	);
+	return { image: { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) } };
 }
 
 async function vectorMetafile(
