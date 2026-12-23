@@ -6,20 +6,17 @@ import { present } from '../registry';
  * Shared implementation of the two-state controls (checkbox, switch). `checked`, `disabled` and
  * `value` attributes and properties; Space (and Enter for the switch) toggles; `input` then
  * `change` bubble from the host; form-associated through ElementInternals where supported;
- * setting a property is silent. An `indeterminate` checkbox, like a native one, stands for several
- * values: it shows a dash whatever `checked` says, and a click or Space ends that.
+ * setting a property is silent.
  */
 export abstract class OfficeUiCheckable extends OfficeElement {
 	static formAssociated = true;
 	static override properties = {
 		checked: flag,
 		disabled: flag,
-		indeterminate: flag,
 		value: valueOn,
 	};
 	declare checked: boolean;
 	declare disabled: boolean;
-	declare indeterminate: boolean;
 	declare value: string;
 
 	protected abstract readonly semantics: 'checkbox' | 'switch';
@@ -30,7 +27,6 @@ export abstract class OfficeUiCheckable extends OfficeElement {
 		super();
 		this.checked = false;
 		this.disabled = false;
-		this.indeterminate = false;
 		this.value = 'on';
 		try {
 			this.internals = this.attachInternals();
@@ -56,16 +52,14 @@ export abstract class OfficeUiCheckable extends OfficeElement {
 
 	formResetCallback(): void {
 		this.checked = this.defaultChecked;
-		this.indeterminate = false;
 	}
 
 	formDisabledCallback(disabled: boolean): void {
 		this.disabled = disabled;
 	}
 
-	private toggle(): void {
+	protected toggle(): void {
 		this.checked = !present(this.checked);
-		this.indeterminate = false;
 		this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
 		this.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
 	}
@@ -75,8 +69,7 @@ export abstract class OfficeUiCheckable extends OfficeElement {
 		const checked = present(this.checked);
 		const disabled = present(this.disabled);
 		this.setAttribute('role', this.semantics);
-		const mixed = this.semantics === 'checkbox' && present(this.indeterminate);
-		this.setAttribute('aria-checked', mixed ? 'mixed' : String(checked));
+		this.setAttribute('aria-checked', String(checked));
 		this.setAttribute('aria-disabled', String(disabled));
 		this.setAttribute('tabindex', disabled ? '-1' : '0');
 		this.internals?.setFormValue?.(checked && !disabled ? this.value : null);
