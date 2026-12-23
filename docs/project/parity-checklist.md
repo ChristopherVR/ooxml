@@ -321,7 +321,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer
       control on every browser surface, a recording dock that follows other apps, and in-place
       Photo Album editing are open. Reuse Slides still needs destination-theme formatting and import
-      between different slide sizes or OOXML conformance classes.
+      between different slide sizes.
 
 ### Insert Icons
 
@@ -1560,6 +1560,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** A connector inside a group stays attached to the original's shapes when an application copies
       the group itself and keeps the ids of its members; `duplicateElement` gives the copy ids of its own.
+
+- [ ] **P1** Opening a Strict Open XML deck loses more than it should on screen (its parts are kept
+      on save): the theme's colours and fonts fall back to the Office defaults and charts are not
+      drawn, because the theme and chart readers compare the Transitional namespaces only. Some
+      percentages (`50%`, where Transitional writes `50000`) are also read as thousandths, such as
+      `a:gs/@pos`. Slides of a Strict deck brought into a Transitional one with Reuse Slides or paste
+      are converted first (`match-conformance.ts`) and show both.
 
 - [ ] **P2** Blocked linked content differs from PowerPoint
       ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are

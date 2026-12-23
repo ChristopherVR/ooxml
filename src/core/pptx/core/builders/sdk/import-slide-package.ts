@@ -33,6 +33,7 @@ export interface ImportSlidePackageResult {
  * Import slide OOXML and its complete owned dependency graph into another deck.
  * Source layouts, masters and themes receive independent paths. Destination theme,
  * slide size and existing parts remain unchanged. The input archives are immutable.
+ * Slides of a deck in the other conformance class (Strict or Transitional) take the destination's.
  * Unsupported global dependencies are rejected explicitly before producing a result.
  */
 export async function importSlidePackage(
@@ -47,13 +48,19 @@ export async function importSlidePackage(
 		throw new Error('Insertion point must be a finite integer');
 	const [zip, sourceZip] = await Promise.all([openPptxZip(destination), openPptxZip(source)]);
 	const presentationPath = 'ppt/presentation.xml';
-	const sourceDoc = parseXml(await requiredXml(sourceZip, presentationPath));
+	let sourceDoc = parseXml(await requiredXml(sourceZip, presentationPath));
 	const destinationDoc = parseXml(await requiredXml(zip, presentationPath));
-	const sourceRoot = sourceDoc.documentElement,
-		root = destinationDoc.documentElement;
+	const root = destinationDoc.documentElement;
 	const ns = root.namespaceURI ?? '';
+	if (sourceDoc.documentElement.namespaceURI !== ns) {
+		// The opened source is a private copy: its parts take the conformance class of this deck.
+		const { matchConformance } = await import('./match-conformance');
+		await matchConformance(sourceZip, presentationPath, ns);
+		sourceDoc = parseXml(await requiredXml(sourceZip, presentationPath));
+	}
+	const sourceRoot = sourceDoc.documentElement;
 	if (sourceRoot.namespaceURI !== ns)
-		throw new Error('Cannot import slides between Strict and Transitional packages');
+		throw new Error('The source is not a presentation of a known conformance class');
 	const sourceSize = first(sourceRoot, 'sldSz', ns),
 		size = first(root, 'sldSz', ns);
 	if (

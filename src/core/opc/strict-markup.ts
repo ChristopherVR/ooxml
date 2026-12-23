@@ -13,7 +13,7 @@ const SECTIONS: readonly (readonly [open: string, close: string])[] = [
 	['<?', '?>'],
 ];
 // A value runs to the first quote of its own kind.
-const ATTRIBUTE = /(\s)([^\s=/'"<>]+)(\s*=\s*)(?:"([^"]*)"|'([^']*)')/g;
+export const ATTRIBUTE = /(\s)([^\s=/'"<>]+)(\s*=\s*)(?:"([^"]*)"|'([^']*)')/g;
 
 export function normalizeStrictMarkup(xml: string): string {
 	// A cheap skip on the Strict namespaces' path; normalizeNamespaceUri maps exact URIs only.
@@ -30,7 +30,7 @@ const strictPackageUri = (uri: string): string =>
  * by one character and may find tags inside it. Linear: once the closing text of a section is
  * missing after one position it is missing after every later one, so each is searched for once.
  */
-function mapStartTags(xml: string, map: (tag: string) => string): string {
+export function mapStartTags(xml: string, map: (tag: string) => string): string {
 	const unclosed = new Set<string>();
 	let out = '';
 	let copied = 0;
