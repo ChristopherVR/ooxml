@@ -110,9 +110,7 @@ export interface EditorPasteHost {
 
 @Injectable()
 export class EditorStateService {
-	readonly importSlides = signal<
-		((source: ArrayBuffer, indexes: readonly number[]) => Promise<void>) | undefined
-	>(undefined);
+	readonly importSlides = signal<import('ooxml-ui/pptx').ImportReusedSlides | undefined>(undefined);
 	private readonly loader: LoadContentService | null = (() => {
 		try {
 			return inject(LoadContentService);

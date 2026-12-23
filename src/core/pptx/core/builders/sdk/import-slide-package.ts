@@ -21,6 +21,12 @@ export interface ImportSlidePackageOptions {
 	slideIndices?: readonly number[];
 	/** Destination insertion point, zero based. Defaults to after its last slide. */
 	insertAt?: number;
+	/**
+	 * Give the slides the layouts, and with them the theme, of the destination: the layout of the same
+	 * name, else of the same type, else the first, of the master the slide before them uses. By
+	 * default they keep their own masters.
+	 */
+	useDestinationTheme?: boolean;
 	/** @internal Live slide ids that cannot be reused as new package paths. */
 	reservedSlidePaths?: readonly string[];
 }
@@ -137,6 +143,27 @@ export async function importSlidePackage(
 	});
 	const selectedSet = new Set(selected),
 		copies = new Map<string, string>();
+	const existingSlides = elements(first(root, 'sldIdLst', ns) ?? root).filter(
+		(node) => node.localName === 'sldId',
+	);
+	const insertAt = Math.min(
+		Math.max(0, options.insertAt ?? existingSlides.length),
+		existingSlides.length,
+	);
+	let standIns: ReadonlyMap<string, string> | undefined;
+	if (options.useDestinationTheme) {
+		const { destinationLayouts } = await import('./destination-layouts');
+		const before = existingSlides[insertAt - 1];
+		const neighbour = destinationRels.get(
+			before?.getAttributeNS(relationshipNs, 'id') ?? before?.getAttribute('r:id') ?? '',
+		);
+		standIns = await destinationLayouts(
+			zip,
+			sourceZip,
+			selected,
+			neighbour && resolvePartPath(presentationPath, neighbour.target),
+		);
+	}
 	const reserved = new Set([...Object.keys(zip.files), ...(options.reservedSlidePaths ?? [])]);
 	for (const path of selected) {
 		let index = 1;
@@ -175,14 +202,17 @@ export async function importSlidePackage(
 				if (/comment/iu.test(type)) throw new Error('Cross-deck comments are not supported');
 				if (type === 'slide' && !selectedSet.has(part))
 					throw new Error('An imported slide links to a slide outside the selected set');
-				return (type === 'notesMaster' && notesMasterHere(part)) || true;
+				return (type === 'notesMaster' && notesMasterHere(part)) || standIns?.get(part) || true;
 			},
 		});
 	}
 	if (sourceSize.width !== size.width || sourceSize.height !== size.height) {
 		const { rescaleSlideParts } = await import('./rescale-slide-parts');
 		const fit = fitSlideSize(sourceSize, size, 'ensureFit');
-		await rescaleSlideParts(zip, copies.values(), {
+		// The parts of this deck that stand in for others have its size.
+		const own = new Set(standIns?.values());
+		const copied = [...copies.values()].filter((part) => !own.has(part));
+		await rescaleSlideParts(zip, copied, {
 			fit,
 			fractionX: (sourceSize.width * fit.scale) / size.width,
 			fractionY: (sourceSize.height * fit.scale) / size.height,
@@ -191,11 +221,6 @@ export async function importSlidePackage(
 	}
 	const slideList = first(root, 'sldIdLst', ns) ?? destinationDoc.createElementNS(ns, 'p:sldIdLst');
 	if (!slideList.parentNode) root.insertBefore(slideList, first(root, 'sldSz', ns) ?? null);
-	const existingSlides = elements(slideList);
-	const insertAt = Math.min(
-		Math.max(0, options.insertAt ?? existingSlides.length),
-		existingSlides.length,
-	);
 	const allocateSlideId = nativeIdAllocator(
 		existingSlides.map((node) => node.getAttribute('id')),
 		256,

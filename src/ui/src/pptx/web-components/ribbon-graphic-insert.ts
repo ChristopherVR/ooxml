@@ -138,7 +138,7 @@ async function runInsertWorkflow(
 			const picked = await code?.pickReuseSlides(host, text);
 			const live = current();
 			if (!picked || !live?.importSlides) return undefined;
-			await live.importSlides(picked.source, picked.indexes);
+			await live.importSlides(picked.source, picked.indexes, picked.options);
 			onInserted?.();
 			return undefined;
 		}

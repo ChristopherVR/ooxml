@@ -162,9 +162,7 @@ export interface EditorStateDeps {
 }
 
 export class EditorState {
-	importSlides = $state.raw<
-		((source: ArrayBuffer, indexes: readonly number[]) => Promise<void>) | undefined
-	>(undefined);
+	importSlides = $state.raw<import('ooxml-ui/pptx').ImportReusedSlides | undefined>(undefined);
 	/** Mounted UI reader only; not persisted or included in editor history. */
 	readPendingInlineTextEdit?: () => PendingInlineTextEdit | undefined;
 	/** Whether the deck is open in a shared session; the viewer's collaboration wiring sets it. */

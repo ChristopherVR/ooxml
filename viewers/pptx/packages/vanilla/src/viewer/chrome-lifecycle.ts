@@ -92,7 +92,7 @@ export interface ChromeLifecycle {
 export interface MountChromeDeps extends ChromeCallbackDeps {
 	/** See {@link ChromeHost.advanceShow}. */
 	advanceShow(): ShowSlideArrival | undefined;
-	importSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
+	importSlides?: import('ooxml-ui/pptx').ImportReusedSlides;
 	commitSlides?: ((slides: PptxSlide[]) => void) | undefined;
 	doc: Document;
 	container: HTMLElement;
@@ -870,7 +870,7 @@ export function unmountChrome(
 
 /** The subset of `PptxViewer` needed to build its `MountChromeDeps`. */
 export interface ChromeHost {
-	importSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
+	importSlides?: import('ooxml-ui/pptx').ImportReusedSlides;
 	subtitleOptionsStore?(): ViewerOptionsStore | undefined;
 	doc: Document;
 	container: HTMLElement;

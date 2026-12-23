@@ -128,7 +128,8 @@
 			onselectslide(result.insertAt);
 		},
 	});
-	editor.importSlides = (source, indexes) => slidePackageClipboard.importSlides(editor.currentSlideIndex + 1, source, indexes);
+	editor.importSlides = (source, indexes, options) =>
+		slidePackageClipboard.importSlides(editor.currentSlideIndex + 1, source, indexes, options);
 	onDestroy(() => {
 		editor.importSlides = undefined;
 		slidePackageClipboard.dispose();

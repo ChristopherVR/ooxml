@@ -246,8 +246,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	private readonly loading: LoadingController;
 	private readonly vba: ReturnType<typeof mountPowerPointVba>;
 	private readonly slidePackageClipboard: SlidePackageClipboard;
-	importSlides = (source: ArrayBuffer, indexes: readonly number[]): Promise<void> =>
-		this.slidePackageClipboard.importSlides(this.store.get().currentSlide + 1, source, indexes);
+	importSlides = (
+		source: ArrayBuffer,
+		indexes: readonly number[],
+		options: import('ooxml-ui/pptx').ReuseSlidesOptions = { useDestinationTheme: false },
+	): Promise<void> =>
+		this.slidePackageClipboard.importSlides(
+			this.store.get().currentSlide + 1,
+			source,
+			indexes,
+			options,
+		);
 	private readonly registry: ElementRendererRegistry;
 	private readonly sessions: SessionControllers;
 	private readonly controls: ViewerControls;

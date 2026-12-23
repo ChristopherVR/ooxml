@@ -2968,8 +2968,13 @@ export class PowerPointViewerComponent
 				.catch(() => undefined);
 		});
 
-		this.editor.importSlides.set((source, indexes) =>
-			this.slidePackageClipboard.importSlides(this.activeSlideIndex() + 1, source, indexes),
+		this.editor.importSlides.set((source, indexes, options) =>
+			this.slidePackageClipboard.importSlides(
+				this.activeSlideIndex() + 1,
+				source,
+				indexes,
+				options,
+			),
 		);
 		this.commentsPanel.attach({
 			activeSlideIndex: () => this.activeSlideIndex(),

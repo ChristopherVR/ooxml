@@ -20,6 +20,7 @@ import { recoverySnapshotIntent, saveDeckWithPassword } from './deck-save-encryp
 import { presentationCopies, presentationProjects } from './vba-save';
 import { clearInPageSlidePackage, storeInPageSlidePackage } from './slide-package-page-store';
 import { mergeRoomSlideImport } from './slide-package-room-import';
+import type { ReuseSlidesOptions } from './ribbon-insert-state';
 import { readSlidePackage, writeSystemPreview } from './slide-package-transport';
 import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
 import { buildSaveSlides, partitionTemplateElements } from './template-editing';
@@ -89,6 +90,7 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 		insertAt: number,
 		getSource: () => Promise<ArrayBuffer | Uint8Array>,
 		slideIndices?: readonly number[],
+		useDestinationTheme = false,
 	): Promise<void> {
 		const before = snapshot();
 		if (before.editable === false) throw new Error('Presentation is read-only');
@@ -148,6 +150,7 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 			const imported = await importSlidePackage(destination, source, {
 				insertAt,
 				...(slideIndices ? { slideIndices } : {}),
+				useDestinationTheme,
 				...(destinationSlides && { reservedSlidePaths: destinationSlides.map(({ id }) => id) }),
 			});
 			handler = new PptxHandler();
@@ -314,8 +317,14 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 			insertAt: number,
 			source: ArrayBuffer,
 			slideIndices: readonly number[],
+			options: ReuseSlidesOptions,
 		): Promise<void> {
-			return importSlides(insertAt, () => Promise.resolve(source), slideIndices);
+			return importSlides(
+				insertAt,
+				() => Promise.resolve(source),
+				slideIndices,
+				options.useDestinationTheme,
+			);
 		},
 		dispose(): void {
 			disposed = true;

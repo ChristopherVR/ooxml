@@ -2335,8 +2335,8 @@ const baseRibbonProps = useViewerRibbonProps({
 		insertTextBox: insertion.addText,
 		commitSlides: commitDeck,
 		sections: sections.value,
-		importSlides: (source, indexes) =>
-			slidePackageClipboard.importSlides(activeSlideIndex.value + 1, source, indexes),
+		importSlides: (source, indexes, options) =>
+			slidePackageClipboard.importSlides(activeSlideIndex.value + 1, source, indexes, options),
 		insertSummary: (mutation) => {
 			history.pushHistory();
 			sections.value = mutation.sections;

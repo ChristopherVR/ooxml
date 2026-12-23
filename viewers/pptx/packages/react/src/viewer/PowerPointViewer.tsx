@@ -1835,11 +1835,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											mode={mode}
 											onNewPresentation={beginNewPresentation}
 											onOpenNewPresentation={handleNewPresentation}
-											onImportSlides={(source, indexes) =>
+											onImportSlides={(source, indexes, options) =>
 												slidePackageClipboardRef.current!.importSlides(
 													activeSlideIndex + 1,
 													source,
 													indexes,
+													options,
 												)
 											}
 											canEdit={canEdit}

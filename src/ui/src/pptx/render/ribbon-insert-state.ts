@@ -45,6 +45,18 @@ export function resolveInsertSlideLayout(
 /** The Table grid's size (PowerPoint's picker is 10 columns by 8 rows). */
 export const INSERT_TABLE_MAX = { rows: 8, columns: 10 } as const;
 
+/** What the Reuse Slides dialog asks for beside the slides. */
+export interface ReuseSlidesOptions {
+	/** Give the slides the layouts and theme of the deck instead of bringing their own masters. */
+	readonly useDestinationTheme: boolean;
+}
+/** Inserts slides of another file after the current one. */
+export type ImportReusedSlides = (
+	source: ArrayBuffer,
+	indexes: readonly number[],
+	options: ReuseSlidesOptions,
+) => Promise<void>;
+
 export interface RibbonGraphicTarget {
 	slides: readonly PptxSlide[];
 	slideIndex: number;
@@ -56,7 +68,7 @@ export interface RibbonGraphicTarget {
 	commitSlides?: ((slides: PptxSlide[]) => void) | undefined;
 	sections: readonly PptxSection[];
 	insertSummary?: ((mutation: SummaryZoomMutation) => void) | undefined;
-	importSlides?: ((source: ArrayBuffer, indexes: readonly number[]) => Promise<void>) | undefined;
+	importSlides?: ImportReusedSlides | undefined;
 }
 
 export type RibbonGraphic = 'icons' | 'symbol' | 'wordArt' | 'forms' | 'cameo';

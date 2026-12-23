@@ -320,10 +320,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer
       control on every browser surface, a recording dock that follows other apps, and in-place
-      Photo Album editing are open. Reuse Slides still needs destination-theme formatting. Slides
-      of another size are scaled by one factor and centred, the Ensure Fit rule of Design > Slide
-      Size; PowerPoint's own placement was not compared, lines with a width from the theme and chart
-      text without a size keep theirs, and animation formulas and guides are not converted.
+      Photo Album editing are open. Reuse Slides brings slides of any size and conformance class,
+      with their own masters or (Keep Source Formatting off) with the deck's layouts, matched by
+      name, then type. A slide of another size is scaled by one factor and centred, the Ensure Fit
+      rule of Design > Slide Size. PowerPoint's own placement and its mapping of placeholders were
+      not compared; lines with a width from the theme and chart text without a size keep theirs,
+      and animation formulas and guides are not converted. Decks with embedded fonts, custom table
+      styles or comments on the chosen slides are still refused. Paste between decks always keeps
+      the source formatting.
 
 ### Insert Icons
 
