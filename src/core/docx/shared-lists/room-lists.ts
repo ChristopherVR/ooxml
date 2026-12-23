@@ -91,6 +91,8 @@ export class WordYjsLists {
 			const levels = levelsOf(catalog!, id);
 			this.made.set(key, levels);
 			if (this.lists.get(id)!.key === key) this.placed.set(id, key);
+			// It came with the text that started the room.
+			if (this.entries.has(key)) continue;
 			added.push(() => {
 				this.entries.set(key, true);
 				this.links.add(model, id, levels);

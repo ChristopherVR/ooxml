@@ -12,6 +12,7 @@ import {
 	type CollabSession,
 } from 'ooxml-core/collab';
 import { createDocument, resolveNumberingLevel, type DocumentModel } from 'ooxml-core/docx';
+import { WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import type { EditorCore } from './editor-core';
 import type { DocxEditorElement } from './index';
 import './index';
@@ -114,7 +115,7 @@ describe('joining a room', () => {
 		const session = sessionIn(hub, 'Ada');
 		const lists = session.doc.getMap('docx:lists');
 		if (what === 'lists')
-			vi.spyOn(lists, 'set').mockImplementationOnce(() => {
+			vi.spyOn(WordYjsLists.prototype, 'publish').mockImplementationOnce(() => {
 				throw new Error('failed');
 			});
 		else

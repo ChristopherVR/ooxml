@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
+import * as Y from 'yjs';
 import {
 	createCollabSession,
 	createMemoryHub,
@@ -229,13 +230,14 @@ describe('Word room bootstrap', () => {
 					['word/media/a.png', { contentType: 'image/png', bytes: new Uint8Array([1]) }],
 				]),
 			};
-			const lists = a.doc.getMap('docx:lists');
+			const nothing = Y.encodeStateAsUpdate(a.doc);
 			const start = () =>
-				new WordYjsCollaboration(a, initial, options, () => {
-					lists.set('first', true);
+				new WordYjsCollaboration(a, initial, options, ({ doc }) => {
+					doc.getMap('docx:lists').set('first', true);
 					fail();
 				});
 			expect(start).toThrow('no lists');
+			expect(Y.encodeStateAsUpdate(a.doc)).toEqual(nothing);
 			const names = ['identity', 'attributes', 'comments', 'comments:resolved', 'media', 'assets'];
 			for (const { doc } of [a, b]) {
 				expect(doc.getXmlFragment('docx:body')).toHaveLength(0);
@@ -260,6 +262,89 @@ describe('Word room bootstrap', () => {
 			expect(callbacks()).toBeGreaterThan(before);
 			binding.destroy();
 			expect(callbacks()).toBe(before);
+		});
+
+		it.each([true, false])('or not, a host keeps what it wrote at once (it does: %s)', (throws) => {
+			const [a, b] = pair() as [CollabSession, CollabSession];
+			const { clientID } = a.doc;
+			const options = { documentId: 'package-id', initializeIfEmpty: true };
+			a.doc.transact(() => {
+				a.doc.getMap('host').set('before', 1);
+				const start = () =>
+					new WordYjsCollaboration(a, initial, options, () => {
+						if (throws) fail();
+					});
+				if (throws) expect(start).toThrow('no lists');
+				else bindings.push(start());
+				a.doc.getMap('host').set('after', 2);
+			});
+			expect(a.doc.clientID).toBe(clientID);
+			expect(b.doc.getMap('host').toJSON()).toEqual({ before: 1, after: 2 });
+			expect(b.doc.getXmlFragment('docx:body')).toHaveLength(throws ? 0 : 1);
+		});
+	});
+
+	// The server of the second one did not answer in time, so the room looks empty to it.
+	describe.each([
+		[1, 2],
+		[2, 1],
+	])('in a room of client %i that client %i takes for empty', (first, late) => {
+		const saying = (text: string, sections: string | null = null) =>
+			schema.node('doc', { sections }, schema.node('paragraph', null, schema.text(text)));
+		const LAYOUT = '[{"breakType":"continuous"}]';
+		const join = (
+			hub: ReturnType<typeof createMemoryHub>,
+			clientID: number,
+			autoConnect = true,
+		) => {
+			const doc = new Y.Doc();
+			doc.clientID = clientID;
+			const session = createCollabSession({
+				roomId: 'word',
+				doc,
+				provider: transportProvider({ transport: hub.createTransport('word') }),
+				user: { name: String(clientID) },
+				autoConnect,
+				heartbeatMs: 0,
+				teardown: false,
+			});
+			sessions.push(session);
+			return session;
+		};
+		const create = (session: CollabSession, text: string, alongside?: () => void) => {
+			session.gate.open();
+			const options = { documentId: 'package-id', initializeIfEmpty: true, seedWithoutSync: true };
+			bindings.push(new WordYjsCollaboration(session, saying(text), options, alongside));
+		};
+
+		it('destroys nothing when its start fails', () => {
+			const hub = createMemoryHub();
+			const there = join(hub, first);
+			bind(there, saying('First', LAYOUT), true);
+			const other = join(hub, late, false);
+			expect(() =>
+				create(other, 'Late', () => {
+					throw new Error('no lists');
+				}),
+			).toThrow('no lists');
+			other.connect();
+			for (const session of [there, other, join(hub, 9)]) {
+				const joined = bind(session, saying('Other'));
+				expect(joined.created).toBe(false);
+				expect(joined.state(schema).doc.textContent).toBe('First');
+				expect(joined.state(schema).doc.attrs.sections).toBe(LAYOUT);
+			}
+		});
+
+		it('leaves a room that can be joined, with the text of both, when it starts', () => {
+			const hub = createMemoryHub();
+			const there = join(hub, first);
+			bind(there, saying('First'), true);
+			const other = join(hub, late, false);
+			create(other, 'Late');
+			other.connect();
+			const { textContent } = bind(join(hub, 9), saying('Other')).state(schema).doc;
+			expect([textContent.includes('First'), textContent.includes('Late')]).toEqual([true, true]);
 		});
 	});
 

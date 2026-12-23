@@ -108,8 +108,9 @@ export class CollaborationSession {
 			const lists = new stack.WordYjsLists(session, file);
 			this.lists = lists;
 			// Text whose lists come later would lose them for everybody if this failed in between.
-			this.yjs = new stack.WordYjsCollaboration(session, doc, options, () => {
-				if (seed) lists.publish(seed);
+			this.yjs = new stack.WordYjsCollaboration(session, doc, options, (room) => {
+				const target = room === session ? lists : new stack.WordYjsLists(room, file);
+				if (seed) target.publish(seed);
 			});
 			session.awareness.setLocalStateField('user', {
 				name: session.identity.userName,

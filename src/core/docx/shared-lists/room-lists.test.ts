@@ -98,6 +98,26 @@ it('says when a list is too large, and looks at it once', () => {
 	}
 });
 
+it('has the list as it was made when it came with the text that starts the room', () => {
+	const [doc, copy] = [new Y.Doc(), new Y.Doc()];
+	const file = { numberingCatalog: listed().source };
+	const lists = new WordYjsLists({ doc, canWrite: () => true }, file);
+	const { model, id } = listed();
+	expect(new WordYjsLists({ doc: copy, canWrite: () => true }, file).publish(model)).toBe(true);
+	const entries = doc.getMap('docx:lists');
+	doc.transact(() => {
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(copy));
+		const write = vi.spyOn(entries, 'set');
+		expect(lists.publish(model)).toBe(true);
+		expect(write).not.toHaveBeenCalled();
+		write.mockRestore();
+	});
+	expect(entries.size).toBe(1);
+	expect(numsOf(model)).toContain(id);
+	// Nothing in the place of what this editor made, such as a picture bullet.
+	expect(lists.install(model)).toBe(model);
+});
+
 it('gives no list whose number a file could have', () => {
 	const [a, b] = pair();
 	const own = ensureListDefinition(listed().source, 'multilevel');

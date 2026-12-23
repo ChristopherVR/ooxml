@@ -9,7 +9,7 @@ import type { Comment, PendingMediaPart } from '../model';
 import { WordYjsComments } from './yjs-comments';
 import { wordInlinePropertyCodec } from './inline-run-properties';
 import { seedEmptyParagraphText, seedNewParagraphText } from './yjs-bootstrap';
-import { seedRoom } from './yjs-room-seed';
+import { seedRoom, type WriteAlongside } from './yjs-room-seed';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { jsonFields } from './json-values';
@@ -94,8 +94,11 @@ export class WordYjsCollaboration {
 		readonly session: CollabSession,
 		initial: Node,
 		options: WordYjsOptions,
-		/** Writes what others keep of the document in the room, in the transaction that creates it. */
-		alongside?: () => void,
+		/**
+		 * Writes what others keep of the document in a room that starts with it. Called twice: for a
+		 * copy of the room, which goes to the others, and then for the room, which has all of that.
+		 */
+		alongside?: WriteAlongside,
 	) {
 		if (
 			!session.synced &&
@@ -133,10 +136,9 @@ export class WordYjsCollaboration {
 		try {
 			for (const name of ROOM_LISTS)
 				lists.push(new SharedList(this.attributes, name, this.fragment));
-			if (this.created) {
-				const { fragment, attributes, media, comments } = this;
+			if (this.created)
 				seedRoom(
-					{ session, fragment, attributes, identity, media, comments },
+					session,
 					{
 						initial,
 						documentId: options.documentId,
@@ -147,7 +149,6 @@ export class WordYjsCollaboration {
 					},
 					this,
 				);
-			}
 		} catch (error) {
 			for (const list of lists) list.destroy();
 			throw error;
