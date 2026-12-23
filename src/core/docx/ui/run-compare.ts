@@ -1,17 +1,18 @@
 import type { TextRun } from '../index';
 import { extraRunProperties } from './run-extra-mark';
+import { jsonOf } from './json-values';
 
 export const sameJson = (left: unknown, right: unknown): boolean =>
-	JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+	jsonOf(left ?? null) === jsonOf(right ?? null);
 /** `revision`/`commentIds` are objects/arrays; compare by value rather than by reference. */
 function sameRevisionMeta(left: TextRun, right: TextRun): boolean {
 	return (
-		JSON.stringify(left.revision) === JSON.stringify(right.revision) &&
-		JSON.stringify(left.commentIds) === JSON.stringify(right.commentIds) &&
-		JSON.stringify(extraRunProperties(left)) === JSON.stringify(extraRunProperties(right)) &&
-		JSON.stringify(left.field) === JSON.stringify(right.field) &&
-		JSON.stringify(left.contentControl) === JSON.stringify(right.contentControl) &&
-		JSON.stringify(left.formField) === JSON.stringify(right.formField) &&
+		jsonOf(left.revision) === jsonOf(right.revision) &&
+		jsonOf(left.commentIds) === jsonOf(right.commentIds) &&
+		jsonOf(extraRunProperties(left)) === jsonOf(extraRunProperties(right)) &&
+		jsonOf(left.field) === jsonOf(right.field) &&
+		jsonOf(left.contentControl) === jsonOf(right.contentControl) &&
+		jsonOf(left.formField) === jsonOf(right.formField) &&
 		left.fieldChar === right.fieldChar &&
 		left.fieldCode === right.fieldCode
 	);

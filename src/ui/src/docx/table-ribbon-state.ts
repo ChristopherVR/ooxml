@@ -1,5 +1,5 @@
 import type { EditorView } from 'prosemirror-view';
-import { DEFAULT_TABLE_LOOK, forcesTrackChanges } from 'ooxml-core/docx/ui';
+import { DEFAULT_TABLE_LOOK, forcesTrackChanges, jsonOf } from 'ooxml-core/docx/ui';
 import type { Table } from 'ooxml-core/docx';
 import type { EditorCore } from './editor-core';
 import { translate } from './localization';
@@ -67,41 +67,43 @@ function tableControlSignature(
 ) {
 	const row = context?.node.maybeChild(context.top);
 	const cell = context && row?.maybeChild(context.firstColumn);
-	return JSON.stringify([
-		core.locale,
-		core.shell.toolbar?.dataset.tablePanels,
-		view.editable,
-		core.view?.editable,
-		view === core.view,
-		core.canEditBody(),
-		core.collab.active,
-		core.model.protection?.enforced,
-		core.recordsChanges(),
-		forcesTrackChanges(core.model.protection),
-		core.shell.canvas?.hasAttribute('data-table-gridlines'),
-		core.shell.canvas?.dataset.tableDraw,
-		core.pages.viewMode,
-		context && [
-			context.node.attrs.id,
-			context.pos,
-			context.plain,
-			context.top,
-			context.bottom,
-			context.firstColumn,
-			context.lastColumn,
-			view.state.selection.ranges.length,
-			look,
-			canRepeatAt(context),
-			repeat,
-			row?.attrs.properties,
-			context.node.attrs.grid,
-			context.node.attrs.tableLayout,
-			context.node.attrs.widthPercent,
-			context.node.attrs.widthTwips,
-			cell?.attrs.widthTwips,
-			cell?.attrs.widthPercent,
-		],
-	]);
+	return (
+		jsonOf([
+			core.locale,
+			core.shell.toolbar?.dataset.tablePanels,
+			view.editable,
+			core.view?.editable,
+			view === core.view,
+			core.canEditBody(),
+			core.collab.active,
+			core.model.protection?.enforced,
+			core.recordsChanges(),
+			forcesTrackChanges(core.model.protection),
+			core.shell.canvas?.hasAttribute('data-table-gridlines'),
+			core.shell.canvas?.dataset.tableDraw,
+			core.pages.viewMode,
+			context && [
+				context.node.attrs.id,
+				context.pos,
+				context.plain,
+				context.top,
+				context.bottom,
+				context.firstColumn,
+				context.lastColumn,
+				view.state.selection.ranges.length,
+				look,
+				canRepeatAt(context),
+				repeat,
+				row?.attrs.properties,
+				context.node.attrs.grid,
+				context.node.attrs.tableLayout,
+				context.node.attrs.widthPercent,
+				context.node.attrs.widthTwips,
+				cell?.attrs.widthTwips,
+				cell?.attrs.widthPercent,
+			],
+		]) ?? ''
+	);
 }
 
 export function syncTableControls(

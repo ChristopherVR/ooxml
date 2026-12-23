@@ -29,6 +29,7 @@ import { stripPastedFormatting } from './formatting-restriction';
 import { HEADER_FOOTER_INPUT } from './header-footer-history';
 import { storyChangeAllowed } from './story-exceptions';
 import { separatesDuplicates } from './collaboration-identity';
+import { jsonOf } from './json-values';
 
 export type EditRestriction = 'readOnly' | 'comments' | 'trackedChanges';
 
@@ -233,7 +234,7 @@ function keepsRanges(tr: Transaction, all: readonly EditableRange[]): boolean {
 	if (tr.steps.every((step) => step instanceof AttrStep && step.attr === 'permissions'))
 		return false;
 	const terms = ({ id, group, user }: EditableRange) =>
-		JSON.stringify([id, group?.toLowerCase(), user?.toLowerCase()]);
+		jsonOf([id, group?.toLowerCase(), user?.toLowerCase()]);
 	const after = new Set(permissionRanges(tr.doc).map(terms));
 	return all.every(
 		(range) =>
@@ -415,7 +416,7 @@ export function editRestrictionPlugin(
 			});
 			for (const [pos, list] of byParagraph) {
 				const node = state.doc.nodeAt(pos);
-				if (node && JSON.stringify(node.attrs.permissions) !== JSON.stringify(list))
+				if (node && jsonOf(node.attrs.permissions) !== jsonOf(list))
 					tr.setNodeAttribute(pos, 'permissions', list.length ? list : null);
 			}
 			// In the history with the edit, so that undoing it says where the ranges were.
@@ -560,7 +561,7 @@ export function setEditableRegions(
 			}
 		}
 		kept = [...kept].sort((x, y) => x.from - y.from);
-		if (JSON.stringify(kept) !== JSON.stringify(node.attrs.permissions ?? []))
+		if (jsonOf(kept) !== jsonOf(node.attrs.permissions ?? []))
 			tr.setNodeAttribute(pos, 'permissions', kept.length ? kept : null);
 		return false;
 	});

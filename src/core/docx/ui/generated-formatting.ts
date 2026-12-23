@@ -5,6 +5,7 @@
 import { Fragment, Mark, type Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { paragraphFormatting } from './formatting-restriction';
+import { jsonOf } from './json-values';
 
 interface Generated {
 	/** The marks of the generated text, by the text. */
@@ -14,7 +15,7 @@ interface Generated {
 }
 const generatedBy = new WeakMap<Transaction, Generated>();
 
-const paragraphKey = (node: Node) => JSON.stringify([node.textContent, paragraphFormatting(node)]);
+const paragraphKey = (node: Node) => jsonOf([node.textContent, paragraphFormatting(node)]) ?? '';
 
 /**
  * Says that `tr` inserts `content` as the editor generated it, so that its formatting is not judged

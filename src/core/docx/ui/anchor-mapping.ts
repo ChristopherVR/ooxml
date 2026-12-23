@@ -21,6 +21,7 @@ import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
 import { fromRoom } from './pasted-ranges';
 import { rangesInReplacedBlocks } from './replaced-blocks';
 import { anchorsAfterRoomUndo, rebasedAnchors, receivedSteps } from './shared-anchors';
+import { jsonOf } from './json-values';
 
 /** An anchor at an absolute document position. */
 export interface PlacedAnchor extends TextAnchor {
@@ -199,9 +200,7 @@ export function storeAnchors(
 		const derived = derive?.(anchors) ?? {};
 		if (
 			!sameAnchorList(node.attrs[attr] as TextAnchor[] | null, anchors) ||
-			Object.entries(derived).some(
-				([name, value]) => JSON.stringify(node.attrs[name]) !== JSON.stringify(value),
-			)
+			Object.entries(derived).some(([name, value]) => jsonOf(node.attrs[name]) !== jsonOf(value))
 		)
 			updates.push({ at: pos, anchors, derived });
 		return false;

@@ -3,7 +3,13 @@
 // there, with the rules that hold for notes, headers and footers (`checkedBlocks`). Loaded with the
 // collaboration code only.
 import { isStNumberFormat, type Block } from 'ooxml-core/docx';
-import { anchorsCurrentIn, checkedBlocks, leftOut, markAnchorsCurrent } from 'ooxml-core/docx/ui';
+import {
+	anchorsCurrentIn,
+	checkedBlocks,
+	isJson,
+	leftOut,
+	markAnchorsCurrent,
+} from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 
@@ -124,7 +130,7 @@ export const soundAttributes = (type: string, attrs: Fields): Fields =>
 	once(attrs, () => {
 		const wrong = Object.keys(attrs).filter((name) => {
 			const value = attrs[name] ?? '';
-			return value !== '' && !formOf(type, name)(value);
+			return value !== '' && !(isJson(value) && formOf(type, name)(value));
 		});
 		leftOut.count += wrong.length;
 		if (type === 'table' && isObject(attrs.propertyRevision)) {

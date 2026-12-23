@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { parseLayout } from './section-part-data';
+import { jsonOf } from './json-values';
 
 interface MarkAuthor {
 	author: string;
@@ -88,10 +89,10 @@ export function trackInsertedParagraphMarks(
 ): void {
 	const doc = transform.doc;
 	// A pasted paragraph keeps a mark revision it carries; the split paragraph's copy is replaced.
-	const originalMark = JSON.stringify(original?.attrs.markRevision ?? null);
+	const originalMark = jsonOf(original?.attrs.markRevision ?? null);
 	const inserted = paragraphMarksWithin(doc, from, to).filter((pos) => {
 		const mark = doc.nodeAt(pos)?.attrs.markRevision;
-		return !mark || JSON.stringify(mark) === originalMark;
+		return !mark || jsonOf(mark) === originalMark;
 	});
 	if (!inserted.length) return;
 	const $to = doc.resolve(to);

@@ -4,6 +4,7 @@ import { ligatureStyle } from './ligature-style';
 import { textEffectStyle, typographyStyle } from './text-effect-style';
 import { characterBorderStyle } from './character-border';
 import { runPropertiesFromData } from './run-properties-data';
+import { jsonOf } from './json-values';
 
 /**
  * Run properties modeled by docx-core that have no dedicated editor control yet. They travel
@@ -164,7 +165,7 @@ export const runPropertiesMark: MarkSpec = {
 		return [
 			'span',
 			{
-				'data-run-props': JSON.stringify(props),
+				'data-run-props': jsonOf(props),
 				...(props.vanish || revision
 					? {
 							class: [props.vanish ? 'dve-hidden-text' : '', revision ? 'dve-revision-format' : '']

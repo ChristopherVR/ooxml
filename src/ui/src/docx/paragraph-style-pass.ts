@@ -18,6 +18,7 @@ import {
 	type ParagraphFormatting,
 	type ParagraphListLabel,
 } from 'ooxml-core/docx';
+import { jsonOf } from 'ooxml-core/docx/ui';
 import type { ReviewDisplayMode } from './review-display';
 import { displayParagraph } from './review-paragraph-display';
 import { AttributeCache } from './decoration-cache';
@@ -51,7 +52,7 @@ interface PassState extends ParagraphStylePass {
 
 const idOf = (node: ProseMirrorNode) => String(node.attrs.id);
 const sameLabel = (a: ParagraphListLabel | undefined, b: ParagraphListLabel | undefined) =>
-	a === b || JSON.stringify(a) === JSON.stringify(b);
+	a === b || jsonOf(a) === jsonOf(b);
 
 export class ParagraphStyleRenderer {
 	/** Paragraphs whose display reads their content: a list label (its first run) or a section break. */
@@ -150,7 +151,7 @@ export class ParagraphStyleRenderer {
 				model.theme,
 				mode,
 				inputs.measurer,
-				JSON.stringify(label),
+				jsonOf(label),
 				inputs.pictureUrl,
 				label ? node.firstChild : undefined,
 				contextual.beforeTwips,

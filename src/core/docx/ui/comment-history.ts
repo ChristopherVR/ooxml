@@ -4,6 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { checkedCommentRuns } from '../comment-runs';
 import type { Comment } from '../model';
+import { jsonFields } from './json-values';
 import { ListAttrStep } from './list-step';
 import { parseJson } from './note-data';
 
@@ -17,7 +18,7 @@ const OPTIONAL = ['initials', 'date', 'parentId', 'contentXml', 'copiedFromId'] 
 export function checkedComments(value: unknown): Comment[] {
 	const comment = value as Record<string, unknown> | null;
 	if (!REQUIRED.every((key) => typeof comment?.[key] === 'string')) return [];
-	const checked = { ...comment };
+	const checked = jsonFields(comment!);
 	for (const key of OPTIONAL)
 		if (key in checked && typeof checked[key] !== 'string') delete checked[key];
 	const lengths = checked.fixedParagraphs;

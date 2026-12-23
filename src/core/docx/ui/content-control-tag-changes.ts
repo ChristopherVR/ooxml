@@ -12,6 +12,7 @@ import {
 import { nodeControlOf } from './content-control-paste';
 import type { ContentControl } from '../content-control-model';
 import { controlsOf, controlsOfMark } from './content-control-spans';
+import { jsonOf } from './json-values';
 
 const isTagged = (value: unknown): boolean =>
 	!!value && typeof value === 'object' && 'appearance' in value && value.appearance === 'tags';
@@ -22,7 +23,7 @@ function holdsControl(node: ProseMirrorNode, tagsOnly: boolean): boolean {
 }
 
 const sameChain = (left: readonly ContentControl[], right: readonly ContentControl[]): boolean =>
-	left === right || JSON.stringify(left) === JSON.stringify(right);
+	left === right || jsonOf(left) === jsonOf(right);
 
 /** A plain paragraph can separate two parts of one block control, even across a table. */
 function besideBlockControl($pos: ResolvedPos, dir: -1 | 1): boolean {

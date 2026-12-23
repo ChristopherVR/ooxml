@@ -1,7 +1,7 @@
 import type { DocumentModel, Table, TableStyleCatalog } from 'ooxml-core/docx';
 import { dispatchTableEdit } from './table-edit-transaction';
 import { resolveTableCellMargins } from 'ooxml-core/docx';
-import { paragraphAttrs, tableCellViews, tableViewAttrs } from 'ooxml-core/docx/ui';
+import { jsonOf, paragraphAttrs, tableCellViews, tableViewAttrs } from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
 import { Selection, SelectionRange, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -30,8 +30,7 @@ export function patchTableNode(
 ): Transaction {
 	const assign = (at: number, previous: Node, attrs: Record<string, unknown>) => {
 		for (const [key, value] of Object.entries(attrs))
-			if (JSON.stringify(previous.attrs[key]) !== JSON.stringify(value))
-				tr.setNodeAttribute(at, key, value);
+			if (jsonOf(previous.attrs[key]) !== jsonOf(value)) tr.setNodeAttribute(at, key, value);
 	};
 	assign(pos, node, {
 		...tableViewAttrs(table, styles),

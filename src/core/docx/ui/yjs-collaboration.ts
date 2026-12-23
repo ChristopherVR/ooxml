@@ -15,6 +15,7 @@ import {
 } from './yjs-bootstrap';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
+import { jsonFields } from './json-values';
 import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
 import { pageCorrections, usualLayout } from './section-part-data';
 import { onlyNumbersNotes, ROOM_LISTS, SharedList } from './yjs-shared-list';
@@ -200,8 +201,10 @@ export class WordYjsCollaboration {
 		const lists = this.lists.map((list) => [list.attribute, list.value()] as const);
 		const attributes: Node['attrs'] = {
 			...this.sourceAttributes,
-			...this.attributes.toJSON(),
-			...Object.fromEntries(lists.filter(([, value]) => value !== undefined)),
+			...jsonFields({
+				...this.attributes.toJSON(),
+				...Object.fromEntries(lists.filter(([, value]) => value !== undefined)),
+			}),
 		};
 		return {
 			doc: schema.topNodeType.create(

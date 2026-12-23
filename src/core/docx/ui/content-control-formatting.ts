@@ -4,6 +4,7 @@ import { AddMarkStep, AttrStep, RemoveMarkStep, type Step } from 'prosemirror-tr
 import { DIRECT_RUN_PROPERTY_KEYS } from '../run-formatting';
 import { RUN_FORMAT_MARKS } from './inline-formatting';
 import { inlineRunProperties, RUN_PROPERTY_ATTRIBUTES } from './inline-run-properties';
+import { jsonOf } from './json-values';
 
 const FORMAT_KEYS = new Set<string>(DIRECT_RUN_PROPERTY_KEYS);
 
@@ -14,7 +15,7 @@ function hiddenOf(node: ProseMirrorNode | null | undefined): string {
 		| { vanish?: unknown }
 		| null
 		| undefined;
-	return JSON.stringify(inlineRunProperties(node).vanish ?? props?.vanish ?? null);
+	return jsonOf(inlineRunProperties(node).vanish ?? props?.vanish ?? null) ?? '';
 }
 
 /** Whether every inline node of `from`..`to` in `doc` is as hidden as the text at its start in `other`. */
@@ -43,7 +44,7 @@ function formatKeysOnly(node: ProseMirrorNode, value: unknown): boolean {
 	return [...new Set([...Object.keys(old), ...Object.keys(next)])].every(
 		(key) =>
 			FORMAT_KEYS.has(key) ||
-			JSON.stringify(old[key]) === JSON.stringify(next[key]) ||
+			jsonOf(old[key]) === jsonOf(next[key]) ||
 			(FORMAT_REVISION_KEYS.has(key) &&
 				formatChangeOrNone(old[key]) &&
 				formatChangeOrNone(next[key])),

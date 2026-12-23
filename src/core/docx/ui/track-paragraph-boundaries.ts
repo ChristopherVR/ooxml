@@ -4,6 +4,7 @@ import { ReplaceStep, type Step } from 'prosemirror-transform';
 import { parsePropertiesSnapshot, propertiesSignature } from '../revision-properties';
 import { children, first } from '../xml';
 import { parseLayout } from './section-part-data';
+import { jsonOf } from './json-values';
 
 function sourceProperties(value: unknown): unknown {
 	if (typeof value !== 'string' || !value) return value;
@@ -50,7 +51,7 @@ function sameProperties(first: Node, second: Node): boolean {
 			key === 'markInsertion' ||
 			(key === 'sourceParagraphPropertiesXml'
 				? sourceProperties(first.attrs[key]) === sourceProperties(second.attrs[key])
-				: JSON.stringify(first.attrs[key]) === JSON.stringify(second.attrs[key])),
+				: jsonOf(first.attrs[key]) === jsonOf(second.attrs[key])),
 	);
 }
 

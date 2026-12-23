@@ -10,6 +10,7 @@ import { inlineRunProperties } from './inline-run-properties';
 import { commentIdsFromNode } from './comment-anchors';
 
 import { SOFT_HYPHEN } from '../special-characters';
+import { jsonOf } from './json-values';
 
 /** A note reference's number in document order and its label in the document's number format. */
 export type NoteNumberLookup = (
@@ -307,12 +308,11 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 		'color',
 		'style',
 	];
-	const sameRevision = JSON.stringify(previous?.revision) === JSON.stringify(run.revision);
-	const sameComments = JSON.stringify(previous?.commentIds) === JSON.stringify(run.commentIds);
-	const sameLink = JSON.stringify(previous?.link ?? null) === JSON.stringify(run.link ?? null);
+	const sameRevision = jsonOf(previous?.revision) === jsonOf(run.revision);
+	const sameComments = jsonOf(previous?.commentIds) === jsonOf(run.commentIds);
+	const sameLink = jsonOf(previous?.link ?? null) === jsonOf(run.link ?? null);
 	const sameExtra =
-		JSON.stringify(previous && extraRunProperties(previous)) ===
-		JSON.stringify(extraRunProperties(run));
+		jsonOf(previous && extraRunProperties(previous)) === jsonOf(extraRunProperties(run));
 	if (
 		previous?.text &&
 		!previous.break &&
@@ -324,9 +324,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 		!previous.noteReference &&
 		!previous.fieldChar &&
 		previous.fieldCode === undefined &&
-		JSON.stringify(previous.field) === JSON.stringify(run.field) &&
-		JSON.stringify(previous.contentControl) === JSON.stringify(run.contentControl) &&
-		JSON.stringify(previous.outerContentControls) === JSON.stringify(run.outerContentControls) &&
+		jsonOf(previous.field) === jsonOf(run.field) &&
+		jsonOf(previous.contentControl) === jsonOf(run.contentControl) &&
+		jsonOf(previous.outerContentControls) === jsonOf(run.outerContentControls) &&
 		sameRevision &&
 		sameComments &&
 		sameExtra &&

@@ -11,6 +11,7 @@ import {
 	deletesLocked,
 	forcesTrackChanges,
 	isSharedDocument,
+	jsonOf,
 	loadRepeatingSections,
 	placeForControl,
 	RESTRUCTURE_TABLE_META,
@@ -121,7 +122,7 @@ function setAttributes(
 		same &&= node.type === next.type;
 		if (!same || node === next) return;
 		for (const [name, value] of Object.entries(next.attrs))
-			if (JSON.stringify(node.attrs[name]) !== JSON.stringify(value))
+			if (jsonOf(node.attrs[name]) !== jsonOf(value))
 				tr.setNodeAttribute(start + offset, name, value);
 		same = setAttributes(tr, node, next, start + offset + 1);
 	});

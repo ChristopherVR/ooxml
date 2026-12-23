@@ -8,6 +8,7 @@ import { newParagraphProperties } from '../write-paragraph-mark';
 import { buildXml, children, parseXml, WORD_NS, type XmlElement } from '../xml';
 import { paragraphFromAttrs } from './paragraph-attributes';
 import { paragraphFormattingRevision } from './review-paragraph-formatting';
+import { jsonOf } from './json-values';
 
 const FORMAT_ATTRS = new Set<string>([...PARAGRAPH_FORMAT_KEYS, 'numId', 'ilvl']);
 
@@ -21,8 +22,8 @@ function sameContent(before: ProseMirrorNode, after: ProseMirrorNode): boolean {
 	)
 		return false;
 	if (
-		JSON.stringify(before.marks.map((mark) => mark.toJSON())) !==
-		JSON.stringify(after.marks.map((mark) => mark.toJSON()))
+		jsonOf(before.marks.map((mark) => mark.toJSON())) !==
+		jsonOf(after.marks.map((mark) => mark.toJSON()))
 	)
 		return false;
 	for (const key of new Set([...Object.keys(before.attrs), ...Object.keys(after.attrs)])) {
@@ -30,7 +31,7 @@ function sameContent(before: ProseMirrorNode, after: ProseMirrorNode): boolean {
 		// A style a paragraph change applies may be defined in the same step (Outline promotes a
 		// paragraph to a Heading style the document lacks); Word does not track style definitions.
 		if (before.type === before.type.schema.topNodeType && key === 'styleCatalogs') continue;
-		if (JSON.stringify(before.attrs[key]) !== JSON.stringify(after.attrs[key])) return false;
+		if (jsonOf(before.attrs[key]) !== jsonOf(after.attrs[key])) return false;
 	}
 	for (let index = 0; index < before.childCount; index++)
 		if (!sameContent(before.child(index), after.child(index))) return false;

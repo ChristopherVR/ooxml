@@ -16,7 +16,7 @@ import {
 	type ParagraphBoxGroup,
 } from 'ooxml-core/docx/ui';
 import { imageNodeSpec } from 'ooxml-core/docx/ui';
-import { controlFromData, markSpecs } from 'ooxml-core/docx/ui';
+import { controlFromData, jsonOf, markSpecs } from 'ooxml-core/docx/ui';
 import { nestedPreviewDom } from './nested-preview-dom';
 import { equationNodeSpec } from './equation-schema';
 import type { ContentControl } from 'ooxml-core/docx';
@@ -85,7 +85,7 @@ export function paragraphStyle(attrs: Record<string, unknown>): string {
 /** The attributes a cell's content control draws with: its outline, title tab and arrow. */
 function cellControlAttributes(control: ContentControl): Record<string, string> {
 	return {
-		'data-sdt': JSON.stringify(control),
+		'data-sdt': jsonOf(control) ?? '',
 		'data-sdt-cell': String(control.id ?? ''),
 		'data-sdt-kind': String(control.kind ?? 'richText'),
 		...(control.alias && control.appearance !== 'tags'

@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import type * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
+import { isJson, jsonOf } from './json-values';
 import { pageCorrections } from './section-part-data';
 import type { SharedList } from './yjs-shared-list';
 
@@ -66,7 +67,8 @@ export function wordYjsDocumentAttributes(
 				!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 				key in (state.doc.type.spec.attrs ?? {}) &&
 				state.doc.attrs[key] !== value &&
-				JSON.stringify(state.doc.attrs[key]) !== JSON.stringify(value)
+				isJson(value) &&
+				jsonOf(state.doc.attrs[key]) !== jsonOf(value)
 			)
 				tr.setDocAttribute(key, value);
 		}
@@ -113,7 +115,7 @@ export function wordYjsDocumentAttributes(
 							!listOf(key) &&
 							!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 							attrs.get(key) !== value &&
-							JSON.stringify(attrs.get(key)) !== JSON.stringify(value)
+							jsonOf(attrs.get(key)) !== jsonOf(value)
 						)
 							attrs.set(key, value);
 				};

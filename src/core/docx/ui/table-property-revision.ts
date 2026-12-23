@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { AttrStep, type Step } from 'prosemirror-transform';
 import type { Revision } from '../model';
+import { jsonOf } from './json-values';
 
 /**
  * A table's tracked property change in the editor: Word's one "Formatted Table" revision covers
@@ -79,7 +80,7 @@ export function tablePriorAttributes(table: Node): TablePriorAttributes {
 	return { table: structuredClone(propertiesOf(table)), rows, cells };
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: unknown, b: unknown) => jsonOf(a ?? null) === jsonOf(b ?? null);
 
 /** `table`'s node with its rows and cells carrying `prior`'s attributes, for a model conversion. */
 export function withPriorAttributes(table: Node, prior: TablePriorAttributes): Node {

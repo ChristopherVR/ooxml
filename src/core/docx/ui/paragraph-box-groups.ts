@@ -2,6 +2,7 @@ import type { ParagraphFormatting } from '../model-paragraph';
 import type { ParagraphListLabel } from '../numbering-model';
 import { paragraphBorderJoins } from '../paragraph-border-groups';
 import type { ParagraphBoxGroup } from './table-render';
+import { jsonOf } from './json-values';
 
 /** One paragraph of the editor's flow, as the border grouping compares it. */
 export interface ParagraphBoxInput {
@@ -43,7 +44,7 @@ function groupKey({ formatting, label }: ParagraphBoxInput): string | undefined 
 	const end = formatting.indentEndTwips ?? formatting.indentRightTwips;
 	// A hanging first line pulls the box's start edge out with it (#584).
 	const hanging = formatting.hangingTwips ?? label?.hangingTwips ?? 0;
-	return JSON.stringify([borders, (start ?? 0) - hanging, end ?? 0, formatting.frame ?? null]);
+	return jsonOf([borders, (start ?? 0) - hanging, end ?? 0, formatting.frame ?? null]);
 }
 
 const twipsPx = (twips: number) => twips / 15;
