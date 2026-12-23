@@ -1,7 +1,7 @@
 // JSON entries of the shared workbook and their conversion to and from the model. Everything a
 // peer sends is validated on decode: a malformed entry decodes to undefined and is ignored.
 import { formatRange, parseRange } from '../address';
-import { isSpilledCell } from '../formula/spill';
+import { isSpilledCell } from '../formula/spilled-cell';
 import {
 	type Cell,
 	type ColumnInfo,

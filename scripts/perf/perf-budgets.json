@@ -69,7 +69,7 @@
 		"package/ooxml-core/visio/load": 236544,
 		"package/ooxml-core/visio/ui": 638976,
 		"package/ooxml-core/xlsx": 1084416,
-		"package/ooxml-core/xlsx/collab": 108544,
+		"package/ooxml-core/xlsx/collab": 74752,
 		"package/ooxml-core/xlsx/links": 297984,
 		"package/ooxml-core/xlsx/load": 453632,
 		"package/ooxml-core/xlsx/ods": 761856,

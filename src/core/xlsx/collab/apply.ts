@@ -5,7 +5,7 @@ import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, putCell } from '../cells';
 import { moveAddedSheetBinding } from '../document-modules';
 import type { ExternalChange } from '../edit/external';
-import { isSpilledCell } from '../formula/spill';
+import { isSpilledCell } from '../formula/spilled-cell';
 import type { DefinedName, Workbook, Worksheet } from '../model';
 import { followSharedReports } from '../slicer/follow';
 import { createWorksheet } from '../workbook';

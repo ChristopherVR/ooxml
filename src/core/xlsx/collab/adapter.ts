@@ -6,7 +6,7 @@ import type { DocumentAdapter } from '../../collab/binding';
 import { LEFT_OUT_MESSAGE } from '../../collab/refusal';
 import type { Workbook, Worksheet } from '../model';
 import { copyProjectBindings } from '../document-modules';
-import { copyProjectSource } from '../vba-source';
+import { copyProjectSource } from '../vba-source-state';
 import { defaultViewWorkbook } from '../named-view-default';
 import { DeferredPartMap } from '../read/deferred-parts';
 import { createWorkbook } from '../workbook';

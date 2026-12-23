@@ -1,34 +1,9 @@
 // Inserting pictures: a new media part in the workbook's package and the image drawing object.
-import type { DrawingAnchor, ImageObject, Workbook } from '../model';
+import type { DrawingAnchor, ImageObject } from '../model';
+import { newMediaPart } from '../media-part';
 import { type EditContext, sheetAt } from './context';
 
-/** File extensions for the picture types Excel accepts. */
-export const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
-	'image/png': 'png',
-	'image/jpeg': 'jpeg',
-	'image/gif': 'gif',
-	'image/bmp': 'bmp',
-	'image/tiff': 'tiff',
-	'image/webp': 'webp',
-	'image/svg+xml': 'svg',
-	'image/x-emf': 'emf',
-	'image/x-wmf': 'wmf',
-};
-
-/** A media part name not used by the workbook's package yet (`xl/media/imageN.ext`). */
-export function newMediaPart(workbook: Workbook, contentType: string): string {
-	const ext =
-		contentType === 'image/svg+xml'
-			? 'svg'
-			: (IMAGE_EXTENSIONS[contentType] ?? contentType.split('/').pop() ?? 'bin');
-	const taken = new Set([...(workbook.source?.parts.keys() ?? [])].map((p) => p.toLowerCase()));
-	for (const sheet of workbook.sheets)
-		for (const d of sheet.drawings) if (d.kind === 'image') taken.add(d.partName.toLowerCase());
-	for (let n = 1; ; n++) {
-		const name = `xl/media/image${n}.${ext}`;
-		if (!taken.has(name)) return name;
-	}
-}
+export { IMAGE_EXTENSIONS, newMediaPart } from '../media-part';
 
 /**
  * Inserts a picture. Its bytes are stored in the workbook's package (created when the workbook

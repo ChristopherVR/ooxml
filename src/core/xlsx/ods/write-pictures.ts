@@ -2,7 +2,7 @@ import type JSZip from 'jszip';
 import { encodeBase64 } from '../../digest/base64';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import { cellKey, formatAddress } from '../address';
-import { IMAGE_EXTENSIONS } from '../edit/images';
+import { IMAGE_EXTENSIONS } from '../media-part';
 import { anchorToPixelBox } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
 import type { ImageObject, Workbook, Worksheet } from '../model';

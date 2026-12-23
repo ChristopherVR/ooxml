@@ -6,7 +6,7 @@ import { RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { declaredEntrySize } from '../../opc/zip-limits';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import type { CellAddress } from '../address';
-import { IMAGE_EXTENSIONS } from '../edit/images';
+import { IMAGE_EXTENSIONS } from '../media-part';
 import { pixelBoxToAnchor } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
 import type {

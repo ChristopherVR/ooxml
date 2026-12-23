@@ -11,7 +11,7 @@ import { PIVOT_AGGREGATES } from '../pivot/aggregates';
 import { keepsCache } from '../pivot/cache-data';
 import { pivotOutputMixed } from '../pivot/output-marks';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
-import type { PartSpec } from './keyed';
+import { nameOf, type PartSpec } from './keyed';
 import { isRange, isText } from './part-specs';
 import { isRecord, jsonEqual } from './schema';
 import { clone, every, isInt, isNum, optional } from './setting-checks';
@@ -94,10 +94,7 @@ export const pivotSpec: PartSpec<PivotTable> = {
 		if (JSON.stringify(raw).length > MAX_SHARED_PIVOT_CHARS) return undefined;
 		return clone(raw) as unknown as PivotTable;
 	},
-	natural: (encoded) => {
-		const name = isRecord(encoded) ? encoded.name : undefined;
-		return typeof name === 'string' ? name : undefined;
-	},
+	natural: nameOf,
 	follow: (pivot, encoded, raw) => {
 		if (!isRecord(encoded) || !isRecord(raw)) return false;
 		const { drawn: _own, ...form } = encoded;

@@ -3,16 +3,10 @@ import { sameBytes } from '../opc/diff-packages';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import { relationshipsPartFor } from '../opc/relationships';
 import { RIBBONS } from '../opc/ribbon-types';
-import { sharedWeakMap } from '../opc/shared-state';
 import type { Workbook } from './model';
 import { SourceIndex } from './read/source-index';
+import { projectSourceOf, type RibbonSource, setProjectSource } from './vba-source-state';
 import type { PackageWriter, RelationshipSet } from './write/package-writer';
-
-interface RibbonSource {
-	links: string[];
-	parts: Map<string, { type: string | undefined; digest: Uint8Array }>;
-	withoutRelationships: Set<string>;
-}
 
 /** A missing icon or relationship part can leave a valid VBA project unreachable.
  * Only follow RibbonX's own image links, never arbitrary document relationships. */
@@ -43,21 +37,6 @@ function ribbonSource(source: SourceIndex): RibbonSource | undefined {
 		}
 	}
 	return ribbon.links.length ? ribbon : undefined;
-}
-
-interface ProjectSource {
-	readonly ribbon: RibbonSource | undefined;
-	readonly project: string | undefined;
-	readonly digests: ReadonlyMap<string, Uint8Array>;
-	readonly sheets: ReadonlyMap<string, { id: number; digest: Uint8Array; rels?: Uint8Array }>;
-}
-
-// A load, a collaborative clone and a save can run in three different bundles.
-// The public source map and its typed arrays are mutable, even with a frozen descriptor.
-const originals = sharedWeakMap<object, ProjectSource>('xlsx.projectSource.v3');
-
-function original(book: Workbook): ProjectSource | undefined {
-	return originals.get(book) ?? (book.source && originals.get(book.source.parts));
 }
 
 /** Called on a fresh load or after the merge has selected its source package. */
@@ -95,9 +74,7 @@ export function rememberProjectSource(book: Workbook, source: SourceIndex): void
 		const bytes = source.bytes(name);
 		if (bytes) digests.set(source.actual(name), sha256(bytes));
 	}
-	const baseline = { project, digests, sheets, ribbon };
-	originals.set(book, baseline);
-	originals.set(book.source.parts, baseline);
+	setProjectSource(book, { project, digests, sheets, ribbon });
 }
 
 /** A workbook transferred from a loader worker arrives without weak-map state. */
@@ -105,17 +82,10 @@ export function attachProjectSource(book: Workbook): void {
 	if (
 		(!book.vba?.trusted && !book.vba?.macroSheets && !book.hasCustomRibbon) ||
 		!book.source ||
-		original(book)
+		projectSourceOf(book)
 	)
 		return;
 	rememberProjectSource(book, new SourceIndex(book.source.parts));
-}
-
-export function copyProjectSource(base: Workbook, copy: Workbook): void {
-	const baseline = original(base);
-	if (!baseline) return;
-	originals.set(copy, baseline);
-	if (copy.source) originals.set(copy.source.parts, baseline);
 }
 
 // The archive and the inflated map can have separate backing buffers. Write the
@@ -135,7 +105,7 @@ function sealOriginal(
 
 /** Removing or replacing a project does not authorize losing its ribbon customizations. */
 export function requireRibbonSource(book: Workbook, writer: PackageWriter, root: RelationshipSet) {
-	const ribbon = original(book)?.ribbon;
+	const ribbon = projectSourceOf(book)?.ribbon;
 	const refuse = () =>
 		new Error('The Excel custom ribbon or its images changed. Keep the original workbook.');
 	if (!ribbon) {
@@ -161,7 +131,7 @@ export function requireMacroSheetSources(
 	writer: PackageWriter,
 	carried: ReadonlyMap<string, number>,
 ): void {
-	const baseline = original(book);
+	const baseline = projectSourceOf(book);
 	if (!baseline?.sheets.size) return;
 	const refuse = () =>
 		new Error('The loaded Excel macro sheet changed or lost its binding. Keep the original file.');
@@ -183,7 +153,7 @@ export function requireMacroSheetSources(
 /** A project edit is a separate save option. Mutating the loaded bytes in place
  * would bypass signature handling, or pair the wrong project with the sheets. */
 export function requireProjectSource(book: Workbook, writer: PackageWriter): void {
-	const baseline = original(book);
+	const baseline = projectSourceOf(book);
 	if (!baseline?.project) return;
 	const refuse = () =>
 		new Error(

@@ -51,6 +51,23 @@ export interface PartSpec<T extends object> {
 	adopt?: (decoded: T, local: T | undefined) => void;
 }
 
+/** The name of an encoded item, as its natural key. */
+export const nameOf = (encoded: unknown): string | undefined =>
+	isRecord(encoded) && typeof encoded.name === 'string' ? encoded.name : undefined;
+
+/** An entry of a drawing of this kind, with a place on the sheet. */
+export const isDrawing = (raw: unknown, kind: string): raw is Record<string, unknown> =>
+	isRecord(raw) && raw.kind === kind && isRecord(raw.anchor) && isRecord(raw.anchor.from);
+
+/** Puts what only the local package knows of an item onto the decoded one. */
+export function keepLocal<T extends object>(
+	decoded: T,
+	local: T | undefined,
+	keys: readonly (keyof T)[],
+): void {
+	for (const key of keys) if (local?.[key] !== undefined) decoded[key] = local[key];
+}
+
 /** The entries of one sheet inside a part map shared by every sheet (keys `${sheetKey}/${item}`). */
 export class PrefixStore {
 	private readonly prefix: string;

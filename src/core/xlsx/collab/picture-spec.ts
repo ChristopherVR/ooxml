@@ -6,10 +6,9 @@
 // original's raster fallback is shared, the SVG is not; EMF, BMP, larger files) stays with its peer.
 // The part names and the anchor XML as read belong to the package of the peer that holds them.
 import type { ImageObject } from '../model';
-import type { PartSpec } from './keyed';
+import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isText } from './part-specs';
 import { clone } from './setting-checks';
-import { isRecord } from './schema';
 
 /** What the picture entries need from the workbook's media (a `PictureBridge`). */
 export interface PictureMedia {
@@ -35,10 +34,7 @@ export function pictureSpec(media: PictureMedia): PartSpec<ImageObject> {
 		},
 		decode: (raw) => {
 			if (
-				!isRecord(raw) ||
-				raw.kind !== 'image' ||
-				!isRecord(raw.anchor) ||
-				!isRecord(raw.anchor.from) ||
+				!isDrawing(raw, 'image') ||
 				LOCAL.some((key) => raw[key] !== undefined) ||
 				(raw.name !== undefined && !isText(raw.name, 255)) ||
 				(raw.description !== undefined && !isText(raw.description)) ||
@@ -51,18 +47,11 @@ export function pictureSpec(media: PictureMedia): PartSpec<ImageObject> {
 			const { h: _hash, ...rest } = clone(raw);
 			return { ...rest, ...part } as unknown as ImageObject;
 		},
-		natural: (e) => {
-			const name = (e as { name?: unknown }).name;
-			return typeof name === 'string' ? name : undefined;
-		},
+		natural: nameOf,
 		adopt: (decoded, local) => {
 			// The anchor XML as read keeps extensions; the writer applies the model over it.
-			if (local?.sourceXml !== undefined && local.partName === decoded.partName)
-				decoded.sourceXml = local.sourceXml;
-			if (local?.localMacro !== undefined && local.partName === decoded.partName)
-				decoded.localMacro = local.localMacro;
-			if (local?.svgPartName !== undefined && local.partName === decoded.partName)
-				decoded.svgPartName = local.svgPartName;
+			if (local?.partName === decoded.partName)
+				keepLocal(decoded, local, ['sourceXml', 'localMacro', 'svgPartName']);
 		},
 	};
 }

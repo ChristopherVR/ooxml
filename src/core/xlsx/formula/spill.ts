@@ -4,25 +4,10 @@ import { type CellAddress, type CellRange, MAX_COL, MAX_ROW, rangesIntersect } f
 import { deleteCell, getCell, putCell } from '../cells';
 import type { Cell, CellValue, Worksheet } from '../model';
 import { pick } from './operators';
+import { isSpilledCell, type SpilledCell } from './spilled-cell';
 import type { Matrix } from './values';
 
-/** A cell whose value was written by a spilling formula anchored at `spillAnchor`. */
-export interface SpilledCell extends Cell {
-	/** The formula cell that owns this value (same sheet). */
-	spillAnchor: CellAddress;
-}
-
-/**
- * Whether a cell's value is a dynamic-array spill result rather than user data. Writers should
- * not persist such values as constants (the anchor's formula recreates them); a spilled cell may
- * still carry its own style.
- */
-export const isSpilledCell = (cell: Cell | undefined): cell is SpilledCell =>
-	cell !== undefined && 'spillAnchor' in cell;
-
-/** The anchor of a spilled cell, if it is one. */
-export const spillAnchorOf = (cell: Cell | undefined): CellAddress | undefined =>
-	isSpilledCell(cell) ? { ...cell.spillAnchor } : undefined;
+export { isSpilledCell, spillAnchorOf, type SpilledCell } from './spilled-cell';
 
 /** Removes the spill marker and value from a cell (deleting it when nothing else remains). */
 export function releaseSpilledCell(sheet: Worksheet, row: number, col: number): void {

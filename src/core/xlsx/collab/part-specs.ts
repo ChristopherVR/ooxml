@@ -24,10 +24,10 @@ import type {
 	Table,
 } from '../model';
 import { areIconChoices } from '../conditional-icons';
-import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/comment-mentions';
+import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/mention-check';
 import { validNoteAnchor } from '../read/note-box';
 import { decodePhonetic, decodeRuns } from './codec';
-import type { PartSpec } from './keyed';
+import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';
 import { clone, every, isBool, isInt, optional } from './setting-checks';
 
@@ -281,8 +281,7 @@ export const tableSpec: PartSpec<Table> = {
 			: undefined,
 	natural: (e) => String((e as { displayName?: unknown }).displayName),
 	adopt: (decoded, local) => {
-		if (local?.partName !== undefined) decoded.partName = local.partName;
-		if (local?.hostQuery !== undefined) decoded.hostQuery = local.hostQuery;
+		keepLocal(decoded, local, ['partName', 'hostQuery']);
 	},
 };
 
@@ -302,18 +301,10 @@ function sharedChart(chart: ChartObject): ChartObject {
 export const chartSpec: PartSpec<ChartObject> = {
 	encode: sharedChart,
 	decode: (raw) =>
-		isRecord(raw) && raw.kind === 'chart' && isRecord(raw.anchor) && isRecord(raw.anchor.from)
-			? sharedChart(raw as unknown as ChartObject)
-			: undefined,
-	natural: (e) => {
-		const name = (e as { name?: unknown }).name;
-		return typeof name === 'string' ? name : undefined;
-	},
+		isDrawing(raw, 'chart') ? sharedChart(raw as unknown as ChartObject) : undefined,
+	natural: nameOf,
 	adopt: (decoded, local) => {
-		if (local?.partName !== undefined) decoded.partName = local.partName;
-		if (local?.copiedFrom !== undefined) decoded.copiedFrom = local.copiedFrom;
-		if (local?.localMacro !== undefined) decoded.localMacro = local.localMacro;
-		if (local?.sourceXml !== undefined) decoded.sourceXml = local.sourceXml;
+		keepLocal(decoded, local, ['partName', 'copiedFrom', 'localMacro', 'sourceXml']);
 	},
 };
 
@@ -350,10 +341,7 @@ export const inkSpec: PartSpec<InkObject> = {
 		return clone(rest);
 	},
 	decode: (raw) =>
-		isRecord(raw) &&
-		raw.kind === 'ink' &&
-		isRecord(raw.anchor) &&
-		isRecord(raw.anchor.from) &&
+		isDrawing(raw, 'ink') &&
 		isSize(raw.width, 1_000_000) &&
 		isSize(raw.height, 1_000_000) &&
 		every(raw.strokes, MAX_SHARED_STROKES, isStroke) &&
@@ -364,12 +352,8 @@ export const inkSpec: PartSpec<InkObject> = {
 		(raw.description === undefined || isText(raw.description))
 			? (clone(raw) as unknown as InkObject)
 			: undefined,
-	natural: (e) => {
-		const name = (e as { name?: unknown }).name;
-		return typeof name === 'string' ? name : undefined;
-	},
+	natural: nameOf,
 	adopt: (decoded, local) => {
-		if (local?.partName !== undefined) decoded.partName = local.partName;
-		if (local?.sourceXml !== undefined) decoded.sourceXml = local.sourceXml;
+		keepLocal(decoded, local, ['partName', 'sourceXml']);
 	},
 };
