@@ -1,7 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, present } from '../registry';
 import css from './comments-pane.css?raw';
@@ -27,6 +26,10 @@ function lineEnd(next: MarkText): typeof nothing {
 	next('\n');
 	return nothing;
 }
+
+/** The style of an avatar: its colour, when that is one value and ends nothing in the text. */
+const avatarStyle = (color = ''): string | typeof nothing =>
+	/^[\w\s#%.,()/+-]+$/u.test(color) ? `background-color:${color}` : nothing;
 
 const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
 
@@ -458,10 +461,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 			data-comment-id=${comment.id}
 			data-resolved=${String(thread.resolved)}
 			><div class="meta"
-				><span
-					class="avatar"
-					aria-hidden="true"
-					style=${comment.color ? styleMap({ 'background-color': comment.color }) : nothing}
+				><span class="avatar" aria-hidden="true" style=${avatarStyle(comment.color)}
 					>${comment.initials || commentInitials(comment.author)}</span
 				><span class="author">${comment.author}</span
 				>${time ? html`<time datetime=${ifDefined(comment.created)}>${time}</time>` : nothing}${comment.edited ? html`<span class="edited">${l.edited}</span>` : nothing}</div

@@ -96,6 +96,24 @@ describe('office-ui-comments-pane rendering', () => {
 		expect(button(first!, 'Resolve')).toBeTruthy();
 	});
 
+	it('gives an avatar the colour of its author, and only a colour', () => {
+		const colors = ['#123456', 'rgb(1 2 3 / 0.5)', 'red;display:none', undefined];
+		const comments = colors.map((color, index) => ({
+			id: `c${index}`,
+			author: 'Ada',
+			text: 'Text',
+			...(color && { color }),
+		}));
+		const el = pane((p) => (p.threads = [{ id: 't', resolved: false, comments }]));
+		const avatars = [...root(el).querySelectorAll('.avatar')];
+		expect(avatars.map((avatar) => avatar.getAttribute('style'))).toEqual([
+			'background-color:#123456',
+			'background-color:rgb(1 2 3 / 0.5)',
+			null,
+			null,
+		]);
+	});
+
 	it('keeps a displayed non-single underline without changing the comment text', () => {
 		const el = pane((p) => {
 			p.threads = [

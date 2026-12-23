@@ -138,6 +138,17 @@ describe('office-ui-color-grid', () => {
 		expect(host).toHaveBeenCalledTimes(2);
 	});
 
+	it('paints a swatch with a hex colour only', () => {
+		const grid = make((el) => {
+			el.extraColors = [
+				{ hex: '#12AB56', label: 'Own' },
+				{ hex: 'red;display:none', label: 'Other' },
+			];
+		});
+		const styles = buttons(grid, '[data-source="extra"]').map((b) => b.getAttribute('style'));
+		expect(styles).toEqual(['--swatch:#12ab56', '--swatch:transparent']);
+	});
+
 	it('takes product column names and an extra row, and reports where a swatch came from', () => {
 		const grid = make((el) => {
 			el.themeNames = ['White', 'Black', 'Light', 'Dark'];
