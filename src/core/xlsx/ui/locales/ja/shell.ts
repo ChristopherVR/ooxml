@@ -9,7 +9,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': 'リボンのタブ',
 	'Collapse the ribbon': 'リボンを折りたたむ',
 	'{label} options': '{label} のオプション',
-	'More {label}': 'その他の{label}',
 	'Spreadsheet editor': 'スプレッドシート エディター',
 	'Open a workbook or create a new one from the File tab.':
 		'[ファイル] タブからブックを開くか、新しいブックを作成します。',
@@ -152,12 +151,8 @@ export const shell: Record<string, string> = {
 		'このブックは Excel バイナリ ブック (.xlsb) から開かれました。保存すると Excel ブック (.xlsx) が書き込まれます。元の .xlsb ファイルは変更されません。',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'このブックは、値のみを保持する CSV ファイルから開かれました。保存すると Excel ブック (.xlsx) が書き込まれます。CSV を書き出すにはエクスポートを使用してください。',
-	'Macros are kept in the file but do not run in this editor.':
-		'マクロはファイルに保持されますが、このエディターでは実行されません。',
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		'ActiveX コントロールは保存された画像を使って描画され、ファイルに保持されますが、このエディターでは動作しません。',
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		'このブックには名前付きのシート ビューがあります。ファイルに保持され、このエディターでは既定のビューを表示します。',
 	Properties: 'プロパティ',
 	Title: 'タイトル',
 	Subject: '件名',
@@ -217,8 +212,6 @@ export const shell: Record<string, string> = {
 	'Print area': '印刷範囲',
 	'Used range': '使用範囲',
 	'Empty sheet': '空のシート',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		'印刷にはブラウザーの印刷ダイアログ ボックスを使用し、アクティブ シートを表として印刷します。改ページ、ヘッダー、フッター、拡大縮小は近似です。',
 	'Create a PDF': 'PDF の作成',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		'印刷ダイアログ ボックスを開きます。送信先として [PDF に保存] を選択してください。',
@@ -231,7 +224,6 @@ export const shell: Record<string, string> = {
 	Light: '淡色',
 	Dark: '濃色',
 	Manual: '手動',
-	'R1C1 reference style (not available)': 'R1C1 参照形式 (使用できません)',
 	'Enable iterative calculation': '反復計算を行う',
 	'Maximum iterations': '最大反復回数',
 	'Maximum change': '変化の最大値',
@@ -282,8 +274,6 @@ export const shell: Record<string, string> = {
 	'Save a separate copy and keep the original open?':
 		'別のコピーを保存して、元のファイルは開いたままにしますか?',
 	'Copy of {name}': '{name} のコピー',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		'.ods として保存しました。この形式で保持できない機能 (グラフ、データの入力規則、条件付き書式など) は省かれました。',
 	'Only the current sheet was saved as CSV.': '現在のシートのみを CSV として保存しました。',
 	Budget: '予算',
 	Category: '分類',

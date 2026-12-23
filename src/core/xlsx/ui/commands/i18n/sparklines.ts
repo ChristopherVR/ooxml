@@ -46,15 +46,6 @@ export const SPARKLINE_STRINGS: Translations = {
 		'スパークライン (作成、書式設定、クリア)',
 		'스파크라인(만들기, 서식 지정, 지우기)',
 	],
-	'Charts and sparklines support editing; pivot tables, macros and other unsupported parts are kept in the file but not shown.':
-		[
-			'Les graphiques et graphiques sparkline peuvent être modifiés ; les tableaux croisés dynamiques, macros et autres éléments non pris en charge sont conservés dans le fichier mais ne sont pas affichés.',
-			'Diagramme und Sparklines können bearbeitet werden; Pivot-Tabellen, Makros und andere nicht unterstützte Teile bleiben in der Datei erhalten, werden aber nicht angezeigt.',
-			'Los gráficos y minigráficos se pueden editar; las tablas dinámicas, macros y otras partes no compatibles se conservan en el archivo pero no se muestran.',
-			'图表和迷你图支持编辑；数据透视表、宏和其他不支持的部分保存在文件中，但不显示。',
-			'グラフとスパークラインは編集できます。ピボットテーブル、マクロ、その他のサポートされていない要素はファイルに保持されますが、表示されません。',
-			'차트와 스파크라인은 편집할 수 있습니다. 피벗 테이블, 매크로 및 기타 지원되지 않는 부분은 파일에 유지되지만 표시되지 않습니다.',
-		],
 	Sparklines: [
 		'Graphiques sparkline',
 		'Sparklines',

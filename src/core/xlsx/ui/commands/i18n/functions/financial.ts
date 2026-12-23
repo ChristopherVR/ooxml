@@ -153,15 +153,6 @@ export const FUNCTION_FINANCIAL_STRINGS: Translations = {
 		'実効年利率を返します。',
 		'연간 실효 이율을 반환합니다.',
 	],
-	'Converts a number to euros, converts from euros to a euro member currency, or converts from one euro member currency to another by using the euro as an intermediate (triangulation).':
-		[
-			"Convertit un nombre en euros, convertit des euros dans une devise membre de la zone euro ou convertit une devise membre en une autre en utilisant l'euro comme intermédiaire (triangulation).",
-			'Konvertiert eine Zahl in Euro, aus Euro in eine Währung eines Euro-Mitgliedsstaats oder von einer Mitgliedswährung in eine andere unter Verwendung des Euro als Zwischenschritt (Triangulation).',
-			'Convierte un número a euros, convierte de euros a una moneda de un estado miembro del euro o convierte de una moneda miembro a otra utilizando el euro como intermediario (triangulación).',
-			'将数字转换为欧元，将欧元转换为欧元成员国货币，或利用欧元作为中间货币在两种欧元成员国货币之间进行转换(三角转换)。',
-			'数値をユーロに、ユーロをユーロ加盟国の通貨に、またはユーロを仲介して (三角換算) ユーロ加盟国の通貨間で変換します。',
-			'숫자를 유로화로, 유로화에서 유로 회원국 통화로, 또는 유로화를 매개(삼각 환산)로 하여 한 유로 회원국 통화에서 다른 유로 회원국 통화로 변환합니다.',
-		],
 	'The future value of an investment.': [
 		"La valeur future d'un investissement.",
 		'Der zukünftige Wert einer Investition.',

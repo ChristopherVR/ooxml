@@ -488,14 +488,6 @@ export const TOOLS_STRINGS: Translations = {
 	Footer: ['Pied de page', 'Fußzeile', 'Pie de página', '页脚', 'フッター', '바닥글'],
 	'Header:': ['En-tête :', 'Kopfzeile:', 'Encabezado:', '页眉:', 'ヘッダー:', '머리글:'],
 	'Footer:': ['Pied de page :', 'Fußzeile:', 'Pie de página:', '页脚:', 'フッター:', '바닥글:'],
-	'The text is centered; left and right sections, fields and fonts are not supported yet.': [
-		'Le texte est centré ; les sections gauche et droite, les champs et les polices ne sont pas encore pris en charge.',
-		'Der Text wird zentriert; linker und rechter Abschnitt, Felder und Schriftarten werden noch nicht unterstützt.',
-		'El texto se centra; las secciones izquierda y derecha, los campos y las fuentes aún no se admiten.',
-		'文本居中；尚不支持左右部分、域和字体。',
-		'テキストは中央揃えになります。左右の区分、フィールド、フォントはまだサポートされていません。',
-		'텍스트는 가운데에 맞춰집니다. 왼쪽 및 오른쪽 구역, 필드, 글꼴은 아직 지원되지 않습니다.',
-	],
 	'Print area': [
 		'Zone d’impression',
 		'Druckbereich',

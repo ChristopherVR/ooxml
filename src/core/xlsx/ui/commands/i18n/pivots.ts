@@ -397,14 +397,6 @@ export const PIVOT_STRINGS: Translations = {
 		'2 番目の行フィールド:',
 		'두 번째 행 필드:',
 	],
-	'Show subtotals below each group': [
-		'Afficher les sous-totaux sous chaque groupe',
-		'Teilergebnisse unter jeder Gruppe anzeigen',
-		'Mostrar subtotales debajo de cada grupo',
-		'在每组下方显示分类汇总',
-		'各グループの下に小計を表示する',
-		'각 그룹 아래에 부분합 표시',
-	],
 	'Repeat row labels': [
 		'Répéter les étiquettes de ligne',
 		'Zeilenbeschriftungen wiederholen',
@@ -578,14 +570,6 @@ export const PIVOT_STRINGS: Translations = {
 		'有効なピボットテーブルの列フィールドを選択してください。',
 		'올바른 피벗 테이블 열 필드를 선택하세요.',
 	],
-	'Report filters support one column field.': [
-		'Les filtres de rapport prennent en charge un seul champ de colonne.',
-		'Berichtsfilter unterstützen nur ein Spaltenfeld.',
-		'Los filtros de informe admiten un solo campo de columna.',
-		'报表筛选器仅支持一个列字段。',
-		'レポート フィルターは 1 つの列フィールドのみサポートします。',
-		'보고서 필터는 열 필드 하나만 지원합니다.',
-	],
 	'Additional Row Field': [
 		'Champ de ligne supplémentaire',
 		'Weiteres Zeilenfeld',
@@ -708,14 +692,6 @@ export const PIVOT_STRINGS: Translations = {
 		'已组合的日期字段在轴上由其组合字段替代。',
 		'グループ化された日付フィールドは、軸上ではグループ フィールドに置き換えられます。',
 		'그룹화된 날짜 필드는 축에서 그룹 필드로 바뀝니다.',
-	],
-	'A date field grouped by several units can only be used as a row field.': [
-		'Un champ de date groupé par plusieurs unités ne peut être utilisé que comme champ de ligne.',
-		'Ein nach mehreren Einheiten gruppiertes Datumsfeld kann nur als Zeilenfeld verwendet werden.',
-		'Un campo de fecha agrupado por varias unidades solo se puede usar como campo de fila.',
-		'按多个单位组合的日期字段只能用作行字段。',
-		'複数の単位でグループ化された日付フィールドは、行フィールドとしてのみ使用できます。',
-		'여러 단위로 그룹화한 날짜 필드는 행 필드로만 사용할 수 있습니다.',
 	],
 	'Choose valid PivotTable row fields.': [
 		'Choisissez des champs de ligne de tableau croisé dynamique valides.',

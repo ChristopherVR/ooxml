@@ -9,7 +9,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': 'Ribbon tabs',
 	'Collapse the ribbon': 'Collapse the ribbon',
 	'{label} options': '{label} options',
-	'More {label}': 'More {label}',
 	'Spreadsheet editor': 'Spreadsheet editor',
 	'Open a workbook or create a new one from the File tab.':
 		'Open a workbook or create a new one from the File tab.',
@@ -153,12 +152,8 @@ export const shell: Record<string, string> = {
 		'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.',
-	'Macros are kept in the file but do not run in this editor.':
-		'Macros are kept in the file but do not run in this editor.',
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.',
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.',
 	Properties: 'Properties',
 	Title: 'Title',
 	Subject: 'Subject',
@@ -218,8 +213,6 @@ export const shell: Record<string, string> = {
 	'Print area': 'Print area',
 	'Used range': 'Used range',
 	'Empty sheet': 'Empty sheet',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.',
 	'Create a PDF': 'Create a PDF',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		'Opens the print dialog; choose Save as PDF as the destination.',
@@ -231,7 +224,6 @@ export const shell: Record<string, string> = {
 	Light: 'Light',
 	Dark: 'Dark',
 	Manual: 'Manual',
-	'R1C1 reference style (not available)': 'R1C1 reference style (not available)',
 	'Enable iterative calculation': 'Enable iterative calculation',
 	'Maximum iterations': 'Maximum iterations',
 	'Maximum change': 'Maximum change',
@@ -282,8 +274,6 @@ export const shell: Record<string, string> = {
 	'Save a separate copy and keep the original open?':
 		'Save a separate copy and keep the original open?',
 	'Copy of {name}': 'Copy of {name}',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.',
 	'Only the current sheet was saved as CSV.': 'Only the current sheet was saved as CSV.',
 	Budget: 'Budget',
 	Category: 'Category',

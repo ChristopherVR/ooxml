@@ -470,13 +470,4 @@ export const SLICER_STRINGS: Translations = {
 		'スライサーを接続する前に、ピボットテーブルの条件をクリアしてください。',
 		'슬라이서를 연결하기 전에 피벗 테이블 조건을 지우세요.',
 	],
-	'Disconnect the slicers shared with other PivotTables before changing calculated fields or groups.':
-		[
-			'Déconnectez les segments partagés avec d’autres tableaux croisés dynamiques avant de modifier les champs calculés ou les groupes.',
-			'Trennen Sie die mit anderen PivotTables geteilten Datenschnitte, bevor Sie berechnete Felder oder Gruppen ändern.',
-			'Desconecte las segmentaciones de datos compartidas con otras tablas dinámicas antes de cambiar los campos calculados o los grupos.',
-			'更改计算字段或分组之前，请断开与其他数据透视表共享的切片器。',
-			'集計フィールドやグループを変更する前に、他のピボットテーブルと共有しているスライサーを切断してください。',
-			'계산 필드나 그룹을 변경하기 전에 다른 피벗 테이블과 공유하는 슬라이서의 연결을 해제하세요.',
-		],
 };

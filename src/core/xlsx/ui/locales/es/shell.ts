@@ -10,7 +10,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': 'Pestañas de la cinta',
 	'Collapse the ribbon': 'Contraer la cinta',
 	'{label} options': 'Opciones de {label}',
-	'More {label}': 'Más {label}',
 	'Spreadsheet editor': 'Editor de hojas de cálculo',
 	'Open a workbook or create a new one from the File tab.':
 		'Abra un libro o cree uno nuevo desde la pestaña Archivo.',
@@ -154,12 +153,8 @@ export const shell: Record<string, string> = {
 		'Este libro se abrió desde un libro binario de Excel (.xlsb). Al guardar se escribe un libro de Excel (.xlsx); el archivo .xlsb original no se modifica.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'Este libro se abrió desde un archivo CSV, que solo conserva valores. Al guardar se escribe un libro de Excel (.xlsx); use Exportar para escribir CSV.',
-	'Macros are kept in the file but do not run in this editor.':
-		'Las macros se conservan en el archivo pero no se ejecutan en este editor.',
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		'Los controles ActiveX se muestran a partir de su imagen guardada y se conservan en el archivo, pero no se ejecutan en este editor.',
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		'Este libro tiene vistas de hoja con nombre. Se conservan en el archivo y este editor muestra la vista Predeterminada.',
 	Properties: 'Propiedades',
 	Title: 'Título',
 	Subject: 'Asunto',
@@ -221,8 +216,6 @@ export const shell: Record<string, string> = {
 	'Print area': 'Área de impresión',
 	'Used range': 'Rango usado',
 	'Empty sheet': 'Hoja vacía',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		'La impresión usa el cuadro de diálogo del navegador e imprime la hoja activa como una tabla. Los saltos de página, encabezados, pies de página y el escalado son aproximados.',
 	'Create a PDF': 'Crear un PDF',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		'Abre el cuadro de diálogo de impresión; elija Guardar como PDF como destino.',
@@ -235,7 +228,6 @@ export const shell: Record<string, string> = {
 	Light: 'Claro',
 	Dark: 'Oscuro',
 	Manual: 'Manual',
-	'R1C1 reference style (not available)': 'Estilo de referencia F1C1 (no disponible)',
 	'Enable iterative calculation': 'Habilitar cálculo iterativo',
 	'Maximum iterations': 'Iteraciones máximas',
 	'Maximum change': 'Cambio máximo',
@@ -286,8 +278,6 @@ export const shell: Record<string, string> = {
 	'Save a separate copy and keep the original open?':
 		'¿Guardar una copia aparte y mantener abierto el original?',
 	'Copy of {name}': 'Copia de {name}',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		'Guardado como .ods. Se omitieron las características que no admite (por ejemplo, gráficos, validación de datos o formato condicional).',
 	'Only the current sheet was saved as CSV.': 'Solo se guardó la hoja actual como CSV.',
 	Budget: 'Presupuesto',
 	Category: 'Categoría',

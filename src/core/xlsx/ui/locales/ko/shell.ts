@@ -9,7 +9,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': '리본 메뉴 탭',
 	'Collapse the ribbon': '리본 메뉴 축소',
 	'{label} options': '{label} 옵션',
-	'More {label}': '{label} 더 보기',
 	'Spreadsheet editor': '스프레드시트 편집기',
 	'Open a workbook or create a new one from the File tab.':
 		'파일 탭에서 통합 문서를 열거나 새로 만드세요.',
@@ -153,12 +152,8 @@ export const shell: Record<string, string> = {
 		'이 통합 문서는 Excel 바이너리 통합 문서(.xlsb)에서 열었습니다. 저장하면 Excel 통합 문서(.xlsx)가 기록되며 원본 .xlsb 파일은 변경되지 않습니다.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'이 통합 문서는 값만 유지하는 CSV 파일에서 열었습니다. 저장하면 Excel 통합 문서(.xlsx)가 기록됩니다. CSV를 작성하려면 내보내기를 사용하세요.',
-	'Macros are kept in the file but do not run in this editor.':
-		'매크로는 파일에 유지되지만 이 편집기에서는 실행되지 않습니다.',
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		'ActiveX 컨트롤은 저장된 그림으로 표시되고 파일에 유지되지만 이 편집기에서는 실행되지 않습니다.',
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		'이 통합 문서에는 이름이 지정된 시트 보기가 있습니다. 파일에 유지되며 이 편집기에는 기본 보기가 표시됩니다.',
 	Properties: '속성',
 	Title: '제목',
 	Subject: '제목',
@@ -218,8 +213,6 @@ export const shell: Record<string, string> = {
 	'Print area': '인쇄 영역',
 	'Used range': '사용 범위',
 	'Empty sheet': '빈 시트',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		'인쇄는 브라우저의 인쇄 대화 상자를 사용하며 활성 시트를 표로 인쇄합니다. 페이지 나누기, 머리글, 바닥글, 배율은 근사치입니다.',
 	'Create a PDF': 'PDF 만들기',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		'인쇄 대화 상자를 엽니다. 대상으로 PDF로 저장을 선택하세요.',
@@ -231,7 +224,6 @@ export const shell: Record<string, string> = {
 	Light: '밝게',
 	Dark: '어둡게',
 	Manual: '수동',
-	'R1C1 reference style (not available)': 'R1C1 참조 스타일(사용할 수 없음)',
 	'Enable iterative calculation': '반복 계산 사용',
 	'Maximum iterations': '최대 반복 횟수',
 	'Maximum change': '변화 한도값',
@@ -282,8 +274,6 @@ export const shell: Record<string, string> = {
 	'Save a separate copy and keep the original open?':
 		'별도의 복사본을 저장하고 원본은 열어 두시겠습니까?',
 	'Copy of {name}': '{name}의 복사본',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		'.ods로 저장했습니다. 이 형식에 담을 수 없는 기능(예: 차트, 데이터 유효성 검사, 조건부 서식)은 제외되었습니다.',
 	'Only the current sheet was saved as CSV.': '현재 시트만 CSV로 저장했습니다.',
 	Budget: '예산',
 	Category: '범주',

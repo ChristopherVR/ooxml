@@ -137,14 +137,6 @@ export const FUNCTION_TEXT_STRINGS: Translations = {
 		'指定した区切り記号を使用して、文字列を数値に変換します。',
 		'지정한 구분 기호를 사용하여 텍스트를 숫자로 변환합니다.',
 	],
-	'Extracts the phonetic (furigana) characters from a text string.': [
-		"Extrait les caractères phonétiques (furigana) d'une chaîne de texte.",
-		'Extrahiert phonetische Zeichen (Furigana) aus einer Zeichenfolge.',
-		'Extrae los caracteres fonéticos (furigana) de una cadena de texto.',
-		'从文本字符串中提取拼音(日语假名)字符。',
-		'文字列からふりがなを抽出します。',
-		'텍스트 문자열에서 윗주(후리가나) 문자를 추출합니다.',
-	],
 	'Capitalizes the first letter of each word.': [
 		'Met en majuscule la première lettre de chaque mot.',
 		'Schreibt den ersten Buchstaben jedes Worts groß.',

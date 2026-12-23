@@ -295,7 +295,6 @@ describe('translations of the new text', () => {
 		'Choose valid PivotTable column fields.',
 		'After {field}',
 		'Values are listed after {field}.',
-		'Report filters support one column field.',
 		'Subtotals',
 		'Select one or more functions:',
 		'Product',
@@ -314,7 +313,6 @@ describe('translations of the new text', () => {
 		'A source field already has the name of a date group field.',
 		'The date group has too many items.',
 		'A date field with groups is replaced on the axes by its group fields.',
-		'A date field grouped by several units can only be used as a row field.',
 		'Choose valid PivotTable row fields.',
 		'Choose valid field subtotals.',
 	];

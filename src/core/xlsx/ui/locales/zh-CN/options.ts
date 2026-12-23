@@ -9,7 +9,6 @@ export const options: Record<string, string> = {
 	'Calculation options': '计算选项',
 	'Working with formulas': '使用公式',
 	'R1C1 reference style': 'R1C1 引用样式',
-	'Not available yet. Only A1 references are supported.': '暂不可用。仅支持 A1 引用。',
 	'Choose how Excel reads text and CSV files.': '选择 Excel 读取文本和 CSV 文件的方式。',
 	'Automatic data conversion': '自动数据转换',
 	'Turn off a conversion to keep matching values as text.': '关闭某项转换可将匹配的值保留为文本。',

@@ -9,8 +9,6 @@ export const options: Record<string, string> = {
 	'Calculation options': '計算方法の設定',
 	'Working with formulas': '数式の処理',
 	'R1C1 reference style': 'R1C1 参照形式',
-	'Not available yet. Only A1 references are supported.':
-		'まだ使用できません。A1 参照のみサポートされています。',
 	'Choose how Excel reads text and CSV files.':
 		'Excel がテキスト ファイルと CSV ファイルを読み取る方法を選択します。',
 	'Automatic data conversion': '自動データ変換',

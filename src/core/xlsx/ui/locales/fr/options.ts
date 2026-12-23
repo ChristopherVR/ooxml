@@ -9,8 +9,6 @@ export const options: Record<string, string> = {
 	'Calculation options': 'Options de calcul',
 	'Working with formulas': 'Utilisation des formules',
 	'R1C1 reference style': 'Style de référence L1C1',
-	'Not available yet. Only A1 references are supported.':
-		'Pas encore disponible. Seules les références A1 sont prises en charge.',
 	'Choose how Excel reads text and CSV files.':
 		'Choisissez comment Excel lit les fichiers texte et CSV.',
 	'Automatic data conversion': 'Conversion automatique des données',

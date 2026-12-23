@@ -177,14 +177,6 @@ export const FUNCTION_LOGICAL_INFO_STRINGS: Translations = {
 		'エラー値に対応する番号を返します。',
 		'오류 값에 해당하는 번호를 반환합니다.',
 	],
-	'Information about the current operating environment.': [
-		"Informations relatives à l'environnement d'exploitation actuel.",
-		'Informationen über die aktuelle Betriebsumgebung.',
-		'Información sobre el entorno operativo actual.',
-		'有关当前操作环境的信息。',
-		'現在の操作環境に関する情報を返します。',
-		'현재 운영 환경에 대한 정보를 반환합니다.',
-	],
 	'TRUE when a cell is empty.': [
 		'VRAI si la cellule est vide.',
 		'WAHR, wenn die Zelle leer ist.',

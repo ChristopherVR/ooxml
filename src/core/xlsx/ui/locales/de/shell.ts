@@ -10,7 +10,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': 'Menübandregisterkarten',
 	'Collapse the ribbon': 'Menüband reduzieren',
 	'{label} options': 'Optionen für {label}',
-	'More {label}': 'Weitere {label}',
 	'Spreadsheet editor': 'Tabellenkalkulations-Editor',
 	'Open a workbook or create a new one from the File tab.':
 		'Öffnen Sie eine Arbeitsmappe oder erstellen Sie eine neue über die Registerkarte Datei.',
@@ -155,12 +154,8 @@ export const shell: Record<string, string> = {
 		'Diese Arbeitsmappe wurde aus einer Excel-Binärarbeitsmappe (.xlsb) geöffnet. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); die ursprüngliche .xlsb-Datei bleibt unverändert.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'Diese Arbeitsmappe wurde aus einer CSV-Datei geöffnet, die nur Werte enthält. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); verwenden Sie Exportieren, um CSV zu schreiben.',
-	'Macros are kept in the file but do not run in this editor.':
-		'Makros bleiben in der Datei erhalten, werden in diesem Editor aber nicht ausgeführt.',
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		'ActiveX-Steuerelemente werden anhand ihres gespeicherten Bildes angezeigt und bleiben in der Datei erhalten, werden in diesem Editor aber nicht ausgeführt.',
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		'Diese Arbeitsmappe enthält benannte Blattansichten. Sie bleiben in der Datei erhalten, und dieser Editor zeigt die Standardansicht.',
 	Properties: 'Eigenschaften',
 	Title: 'Titel',
 	Subject: 'Thema',
@@ -222,8 +217,6 @@ export const shell: Record<string, string> = {
 	'Print area': 'Druckbereich',
 	'Used range': 'Verwendeter Bereich',
 	'Empty sheet': 'Leeres Blatt',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		'Beim Drucken wird das Druckdialogfeld des Browsers verwendet und das aktive Blatt als Tabelle gedruckt. Seitenumbrüche, Kopf- und Fußzeilen sowie die Skalierung sind Näherungen.',
 	'Create a PDF': 'PDF erstellen',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		'Öffnet das Druckdialogfeld; wählen Sie „Als PDF speichern“ als Ziel.',
@@ -236,7 +229,6 @@ export const shell: Record<string, string> = {
 	Light: 'Hell',
 	Dark: 'Dunkel',
 	Manual: 'Manuell',
-	'R1C1 reference style (not available)': 'Z1S1-Bezugsart (nicht verfügbar)',
 	'Enable iterative calculation': 'Iterative Berechnung aktivieren',
 	'Maximum iterations': 'Maximale Iterationen',
 	'Maximum change': 'Maximale Änderung',
@@ -289,8 +281,6 @@ export const shell: Record<string, string> = {
 	'Save a separate copy and keep the original open?':
 		'Eine separate Kopie speichern und das Original geöffnet lassen?',
 	'Copy of {name}': 'Kopie von {name}',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		'Als .ods gespeichert. Funktionen, die dieses Format nicht enthalten kann (zum Beispiel Diagramme, Datenüberprüfung oder bedingte Formatierung), wurden weggelassen.',
 	'Only the current sheet was saved as CSV.': 'Nur das aktuelle Blatt wurde als CSV gespeichert.',
 	Budget: 'Budget',
 	Category: 'Kategorie',

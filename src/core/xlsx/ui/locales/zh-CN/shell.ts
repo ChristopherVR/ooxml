@@ -9,7 +9,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': '功能区选项卡',
 	'Collapse the ribbon': '折叠功能区',
 	'{label} options': '{label} 选项',
-	'More {label}': '更多{label}',
 	'Spreadsheet editor': '电子表格编辑器',
 	'Open a workbook or create a new one from the File tab.':
 		'从“文件”选项卡打开工作簿或新建工作簿。',
@@ -152,12 +151,8 @@ export const shell: Record<string, string> = {
 		'此工作簿是从 Excel 二进制工作簿 (.xlsb) 打开的。保存时会写入 Excel 工作簿 (.xlsx)；原始 .xlsb 文件不会更改。',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'此工作簿是从仅保留值的 CSV 文件打开的。保存时会写入 Excel 工作簿 (.xlsx)；使用“导出”写入 CSV。',
-	'Macros are kept in the file but do not run in this editor.':
-		'宏会保留在文件中，但不会在此编辑器中运行。',
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		'ActiveX 控件按其保存的图片显示并保留在文件中，但不会在此编辑器中运行。',
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		'此工作簿包含命名工作表视图。它们保留在文件中，此编辑器显示默认视图。',
 	Properties: '属性',
 	Title: '标题',
 	Subject: '主题',
@@ -217,8 +212,6 @@ export const shell: Record<string, string> = {
 	'Print area': '打印区域',
 	'Used range': '已用区域',
 	'Empty sheet': '空工作表',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		'打印使用浏览器的打印对话框，并将活动工作表打印为表格。分页符、页眉、页脚和缩放均为近似效果。',
 	'Create a PDF': '创建 PDF',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		'打开打印对话框；选择“另存为 PDF”作为目标。',
@@ -230,7 +223,6 @@ export const shell: Record<string, string> = {
 	Light: '浅色',
 	Dark: '深色',
 	Manual: '手动',
-	'R1C1 reference style (not available)': 'R1C1 引用样式（不可用）',
 	'Enable iterative calculation': '启用迭代计算',
 	'Maximum iterations': '最多迭代次数',
 	'Maximum change': '最大误差',
@@ -278,8 +270,6 @@ export const shell: Record<string, string> = {
 		'部分宏内容无法安全保存。请保留原始文件。',
 	'Save a separate copy and keep the original open?': '是否另存一份副本并保持原文件打开？',
 	'Copy of {name}': '{name} 的副本',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		'已保存为 .ods。该格式无法容纳的功能（例如图表、数据验证或条件格式）已被省略。',
 	'Only the current sheet was saved as CSV.': '仅当前工作表已保存为 CSV。',
 	Budget: '预算',
 	Category: '类别',

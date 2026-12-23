@@ -352,14 +352,6 @@ export const CORE_FEATURE_STRINGS: Translations = {
 		'結合されたセルを含む範囲からは、重複を削除できません。',
 		'병합된 셀이 포함된 범위에서는 중복된 항목을 제거할 수 없습니다.',
 	],
-	'Cannot shift cells: a merged range would be split.': [
-		'Impossible de décaler les cellules : une plage fusionnée serait scindée.',
-		'Zellen können nicht verschoben werden: Ein verbundener Bereich würde geteilt.',
-		'No se pueden desplazar las celdas: se dividiría un rango combinado.',
-		'无法移动单元格: 合并区域将被拆分。',
-		'セルをシフトできません: 結合された範囲が分割されます。',
-		'셀을 이동할 수 없습니다. 병합된 범위가 분할됩니다.',
-	],
 	'Cannot shift cells: a table would be split.': [
 		'Impossible de décaler les cellules : un tableau serait scindé.',
 		'Zellen können nicht verschoben werden: Eine Tabelle würde geteilt.',

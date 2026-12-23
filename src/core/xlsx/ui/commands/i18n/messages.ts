@@ -523,14 +523,6 @@ export const MESSAGE_STRINGS: Translations = {
 		'ブックには、表示されているシートが少なくとも 1 枚必要です。',
 		'통합 문서에는 표시된 시트가 하나 이상 있어야 합니다.',
 	],
-	'Cannot shift cells: a merged range would be split.': [
-		'Impossible de décaler les cellules : une plage fusionnée serait scindée.',
-		'Zellen können nicht verschoben werden: Ein verbundener Bereich würde geteilt.',
-		'No se pueden desplazar las celdas: se dividiría un rango combinado.',
-		'无法移动单元格: 会拆分合并区域。',
-		'セルをシフトできません: 結合された範囲が分割されます。',
-		'셀을 이동할 수 없습니다. 병합된 범위가 분할됩니다.',
-	],
 	'Cannot shift cells: a table would be split.': [
 		'Impossible de décaler les cellules : un tableau serait scindé.',
 		'Zellen können nicht verschoben werden: Eine Tabelle würde geteilt.',

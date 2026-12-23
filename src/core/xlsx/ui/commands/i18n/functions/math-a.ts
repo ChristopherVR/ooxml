@@ -25,14 +25,6 @@ export const FUNCTION_MATH_A_STRINGS: Translations = {
 		'双曲線逆余弦を返します。',
 		'역 하이퍼볼릭 코사인을 반환합니다.',
 	],
-	'The arccotangent in radians.': [
-		"L'arccotangente en radians.",
-		'Der Arkuskotangens im Bogenmaß.',
-		'La arcocotangente en radianes.',
-		'以弧度表示的反余切值。',
-		'逆余接をラジアンで返します。',
-		'아크코탄젠트를 라디안으로 반환합니다.',
-	],
 	'The inverse hyperbolic cotangent.': [
 		'La cotangente hyperbolique inverse.',
 		'Der inverse hyperbolische Kotangens.',
@@ -65,14 +57,6 @@ export const FUNCTION_MATH_A_STRINGS: Translations = {
 		'逆正接をラジアンで返します。',
 		'아크탄젠트를 라디안으로 반환합니다.',
 	],
-	'The arctangent from x- and y-coordinates.': [
-		"L'arctangente à partir des coordonnées x et y.",
-		'Der Arkustangens aus den x- und y-Koordinaten.',
-		'La arcotangente a partir de las coordenadas x e y.',
-		'根据 x 和 y 坐标计算的反正切值。',
-		'指定した x 座標と y 座標の逆正接を返します。',
-		'x, y 좌표의 아크탄젠트를 반환합니다.',
-	],
 	'The inverse hyperbolic tangent.': [
 		'La tangente hyperbolique inverse.',
 		'Der inverse hyperbolische Tangens.',
@@ -80,14 +64,6 @@ export const FUNCTION_MATH_A_STRINGS: Translations = {
 		'反双曲正切值。',
 		'双曲線逆正接を返します。',
 		'역 하이퍼볼릭 탄젠트를 반환합니다.',
-	],
-	'The base-n representation of a number as text.': [
-		"La représentation d'un nombre dans une base sous forme de texte.",
-		'Die Textdarstellung einer Zahl zur angegebenen Basis.',
-		'La representación de un número en una base como texto.',
-		'将数字转换为指定基数的文本表示。',
-		'数値を指定した基数の文字列表現で返します。',
-		'숫자를 지정한 기수의 텍스트 표현으로 반환합니다.',
 	],
 	'Rounds a number up to a multiple of significance.': [
 		'Arrondit un nombre au multiple supérieur le plus proche.',

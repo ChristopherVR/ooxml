@@ -10,7 +10,6 @@ export const shell: Record<string, string> = {
 	'Ribbon tabs': 'Onglets du ruban',
 	'Collapse the ribbon': 'Réduire le ruban',
 	'{label} options': 'Options de {label}',
-	'More {label}': 'Plus de {label}',
 	'Spreadsheet editor': 'Éditeur de classeur',
 	'Open a workbook or create a new one from the File tab.':
 		"Ouvrez un classeur ou créez-en un depuis l'onglet Fichier.",
@@ -154,12 +153,8 @@ export const shell: Record<string, string> = {
 		"Ce classeur a été ouvert à partir d'un classeur binaire Excel (.xlsb). L'enregistrement crée un classeur Excel (.xlsx) ; le fichier .xlsb d'origine n'est pas modifié.",
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		"Ce classeur a été ouvert à partir d'un fichier CSV, qui ne conserve que les valeurs. L'enregistrement crée un classeur Excel (.xlsx) ; utilisez Exporter pour écrire un CSV.",
-	'Macros are kept in the file but do not run in this editor.':
-		"Les macros sont conservées dans le fichier mais ne s'exécutent pas dans cet éditeur.",
 	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
 		"Les contrôles ActiveX sont affichés à partir de leur image enregistrée et conservés dans le fichier, mais ils ne s'exécutent pas dans cet éditeur.",
-	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
-		"Ce classeur contient des affichages de feuille nommés. Ils sont conservés dans le fichier, et cet éditeur montre l'affichage par défaut.",
 	Properties: 'Propriétés',
 	Title: 'Titre',
 	Subject: 'Objet',
@@ -221,8 +216,6 @@ export const shell: Record<string, string> = {
 	'Print area': "Zone d'impression",
 	'Used range': 'Plage utilisée',
 	'Empty sheet': 'Feuille vide',
-	'Printing uses the browser print dialog and prints the active sheet as a table. Page breaks, headers, footers and scaling are approximate.':
-		"L'impression utilise la boîte de dialogue du navigateur et imprime la feuille active sous forme de tableau. Les sauts de page, en-têtes, pieds de page et mises à l'échelle sont approximatifs.",
 	'Create a PDF': 'Créer un PDF',
 	'Opens the print dialog; choose Save as PDF as the destination.':
 		"Ouvre la boîte de dialogue d'impression ; choisissez Enregistrer au format PDF comme destination.",
@@ -235,7 +228,6 @@ export const shell: Record<string, string> = {
 	Light: 'Clair',
 	Dark: 'Sombre',
 	Manual: 'Manuel',
-	'R1C1 reference style (not available)': 'Style de référence L1C1 (non disponible)',
 	'Enable iterative calculation': 'Activer le calcul itératif',
 	'Maximum iterations': "Nombre maximal d'itérations",
 	'Maximum change': 'Variation maximale',
@@ -286,8 +278,6 @@ export const shell: Record<string, string> = {
 	'Save a separate copy and keep the original open?':
 		'Enregistrer une copie distincte et garder l’original ouvert ?',
 	'Copy of {name}': 'Copie de {name}',
-	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
-		"Enregistré au format .ods. Les fonctionnalités qu'il ne peut pas contenir (par exemple graphiques, validation des données ou mise en forme conditionnelle) ont été omises.",
 	'Only the current sheet was saved as CSV.':
 		'Seule la feuille active a été enregistrée au format CSV.',
 	Budget: 'Budget',
