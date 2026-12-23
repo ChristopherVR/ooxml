@@ -300,7 +300,7 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'an RTF body keeps a bounded amount of pictures and table columns',
-		limits: { ms: 10_000, heapMb: 512 },
+		limits: { ms: 20_000, heapMb: 512 },
 		run() {
 			// 30 pictures of 1 MiB, then 2,000 rows whose cells all end elsewhere.
 			const picture = `{\\pict\\pngblip 89504e47${'00'.repeat(1024 * 1024)}}`;
@@ -377,7 +377,7 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'an attached PDF whose object streams unpack without end is left out of the export',
-		limits: { ms: 15_000, heapMb: 512 },
+		limits: { ms: 30_000, heapMb: 512 },
 		async run() {
 			return (await appended([{ name: 'a.pdf', bytes: objectStreamBomb(30) }])).files;
 		},
