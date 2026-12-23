@@ -30,6 +30,10 @@ function overlap(a: Box, b: Box): { width: number; height: number } {
 	};
 }
 
+/** Whether `box` reaches past the diagram's frame by more than rounding and an outline do. */
+const reachesOut = ({ x, y, width, height }: Box, frame: { width: number; height: number }) =>
+	x < -3 || y < -3 || x + width > frame.width + 3 || y + height > frame.height + 3;
+
 /** The part of `shape` its geometry surely paints: a round or pointed one leaves its corners. */
 function painted(shape: PptxSmartArtDrawingShape): Box | undefined {
 	// The wedges of a pie share one box; only their angles tell them apart.
@@ -60,16 +64,17 @@ export function diagramFaults(
 	const faults: string[] = [];
 	const labels: Array<{ text: string; box: Box }> = [];
 	shapes.forEach((shape, index) => {
-		const { x, y, width, height } = outline(shape);
-		if (x < -3 || y < -3 || x + width > frame.width + 3 || y + height > frame.height + 3)
-			faults.push('outside the frame');
+		if (reachesOut(outline(shape), frame)) faults.push('outside the frame');
 		const text = shape.text?.trim();
 		if (!text) return;
 		const box = labelBox(shape);
 		const size = shape.fontSize ?? 0;
 		const lines = text.split('\n');
 		const longest = Math.max(...text.split(/\s+/u).map((word) => word.length));
-		labels.push({ text, box: turnedBounds(box, shape.textFrameRotation) });
+		const place = turnedBounds(box, shape.textFrameRotation);
+		labels.push({ text, box: place });
+		// A text box of its own can leave the diagram while its shape stays inside.
+		if (box !== shape && reachesOut(place, frame)) faults.push(`words outside the frame: ${text}`);
 		if (size < MIN_FONT_PX) faults.push(`tiny words: ${text}`);
 		if (box.width < 20 || box.height < 8) faults.push(`sliver: ${text}`);
 		if (longest * size * 0.42 > box.width + 2 || lines.length * size * 1.05 > box.height + 2)
