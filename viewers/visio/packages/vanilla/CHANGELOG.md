@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.5.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vanilla-viewer@2.5.1) - 2026-12-23
+
+### Bug Fixes
+
+- **drawingml:** Keep a chart when the EMF converter loads slowly ([327cd48](https://github.com/ChristopherVR/ooxml/commit/327cd4875a5aa55b6c48af6422f8551e0a91820b))
+
 ## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vanilla-viewer@2.5.0) - 2026-12-23
 
 ### Features

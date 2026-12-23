@@ -6,6 +6,127 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.21.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.21.0) - 2026-12-23
+
+### Features
+
+- **pptx:** Render package-backed collaboration media ([ec97dc9](https://github.com/ChristopherVR/ooxml/commit/ec97dc9a344c40f0447f021b9850b098970dcbd2))
+- **pptx:** Publish collaboration media after host storage ([4bf45a2](https://github.com/ChristopherVR/ooxml/commit/4bf45a2fcb070c160d78ebd8abf86bf45e964a51))
+- **docx:** Draw VML tiles, corner sizes and plain legacy WordArt ([b0ab1cc](https://github.com/ChristopherVR/ooxml/commit/b0ab1ccfc5a915d59c258821dae8d71ca278ba31))
+- **math:** Edit equations with formatted signs and script letters ([5334b58](https://github.com/ChristopherVR/ooxml/commit/5334b58e5411cad33c57b2cfbbd8e7716607804c))
+- **diagram:** Turn SmartArt labels the way Office does ([31ea83d](https://github.com/ChristopherVR/ooxml/commit/31ea83daf9fb540fc6c5659b8e8dfe33f84aaa9a))
+- **diagram:** Fill SmartArt shapes by their style label ([696221c](https://github.com/ChristopherVR/ooxml/commit/696221c2193dd02b3a0897ee0a50da3c1c9c496a))
+- **pptx:** Show mixed values on every format control ([2358ff4](https://github.com/ChristopherVR/ooxml/commit/2358ff49ffc49e1831ab2fea3f532e349030d6e7))
+- **pptx:** Keep the edited paragraphs for the Format pane ([2f87c80](https://github.com/ChristopherVR/ooxml/commit/2f87c807a79bedfa0f4b5432a935714dad26df6c))
+- **pptx:** Draw a new table as a rectangle ([fa8d12b](https://github.com/ChristopherVR/ooxml/commit/fa8d12b423965ab9c36f40db799edfd261e99ec4))
+- **pptx:** Fill table cells with a picture and add Table Background ([4c80d04](https://github.com/ChristopherVR/ooxml/commit/4c80d04978d8f96268da566f28850e03392ed867))
+- **ui:** Paste PowerPoint elements between files and windows ([abe71b5](https://github.com/ChristopherVR/ooxml/commit/abe71b5e2866f63aa464659bf027cbdd876b8a3d))
+- **docx:** Draw normal text in equations in its own font ([ad81e76](https://github.com/ChristopherVR/ooxml/commit/ad81e7644728a8c71677010c2c8bddc87cd980b6))
+- **docx:** Draw several switches in one legacy EQ field ([031b2a9](https://github.com/ChristopherVR/ooxml/commit/031b2a9526e0077d2e75fab6a171d8a4cbcf9450))
+- **opc:** Sign and verify with ECDSA keys ([25634c7](https://github.com/ChristopherVR/ooxml/commit/25634c7527b6b00b179d7059ebb8cdcde96533d9))
+- **docx:** Draw linked pictures where the host allows it ([4d11692](https://github.com/ChristopherVR/ooxml/commit/4d11692f5edae39c1e67ce5e703b56bb8b032b89))
+- **pptx:** Draw equations in the headless PDF export ([217a407](https://github.com/ChristopherVR/ooxml/commit/217a407960e8ac29ed3b8660c065d614915db418))
+- **pptx:** Merge and split table cells in the object model ([9b3460d](https://github.com/ChristopherVR/ooxml/commit/9b3460d4b7f708bb43cdd185791775ee913cc921))
+- **pptx:** Group and ungroup shapes in the object model ([ca4c33b](https://github.com/ChristopherVR/ooxml/commit/ca4c33babb98b80ac1cadc60905cde3ec757690a))
+- **pptx:** Add hyperlinks to the object model and a tool for words ([2345225](https://github.com/ChristopherVR/ooxml/commit/23452258fa6846ec180ed7b5ed5ee0b1b6c4b516))
+- **pptx:** Duplicate the whole selection with its connectors ([9006434](https://github.com/ChristopherVR/ooxml/commit/900643474cced711230002f38db5e4acbc8b2871))
+- **pptx:** Add theme steps to table background and sample everywhere ([52e92ef](https://github.com/ChristopherVR/ooxml/commit/52e92ef5407e5277f203f0cef69d6122b336e081))
+- **pptx:** Draw equations in presenter and printed notes ([f272b80](https://github.com/ChristopherVR/ooxml/commit/f272b807d9cfed66b5ba2a18c5ab6a864ea95450))
+- **pptx:** Edit how a picture tiles or stretches in its frame ([beb8492](https://github.com/ChristopherVR/ooxml/commit/beb849281c5e7e77383afa3df1575fd206868ea3))
+- **pptx:** Set table paragraph spacing and indents in the pane ([93f4b74](https://github.com/ChristopherVR/ooxml/commit/93f4b74d926490a69153463bb44d2acfbc1864d5))
+
+### Bug Fixes
+
+- **drawingml:** Keep a chart when the EMF converter loads slowly ([327cd48](https://github.com/ChristopherVR/ooxml/commit/327cd4875a5aa55b6c48af6422f8551e0a91820b))
+- **pptx:** Keep an edit whose media is still uploading ([7865b53](https://github.com/ChristopherVR/ooxml/commit/7865b53e202dbd70bc3cc2a42549a338e85818e1))
+- **pptx:** Keep undo working in a room the viewer opened itself ([f6bfdbb](https://github.com/ChristopherVR/ooxml/commit/f6bfdbba74182b4381ef9f75c18d61476c70d1ac))
+- **ui:** Check a picture address and a gradient before css paints them ([7396538](https://github.com/ChristopherVR/ooxml/commit/73965388975bc6fef291dc6ae0c2b2bcf27a7b60))
+- **ui:** Keep each style value inside its own declaration ([5c248f9](https://github.com/ChristopherVR/ooxml/commit/5c248f9dfaff72ebbdbfde0886d1c734d2c2b697))
+- **collab:** Take only plain values from a shared document ([b8caea5](https://github.com/ChristopherVR/ooxml/commit/b8caea5934418f30a47dd5ca184841be23489636))
+- **ui:** Write only numbers into the size and turn of an element ([96575ef](https://github.com/ChristopherVR/ooxml/commit/96575ef2e6e1bef7148dcafee40be4e3869a335f))
+- **color:** Read a vml colour that has a palette index behind it ([c192270](https://github.com/ChristopherVR/ooxml/commit/c192270259a61dd7182d568c3941bdba06ac5e5c))
+- **opc:** Accept a space before the encoding of a data url ([92fda1b](https://github.com/ChristopherVR/ooxml/commit/92fda1b0b69bb7a060c39e1a6db6b03609cf8dd6))
+- **collab:** Keep what a reader left out of a shared value in the room ([45564d2](https://github.com/ChristopherVR/ooxml/commit/45564d29c0d7f67d107e429a3bedbefee6587f47))
+- **units:** Export the number check that the style writers use ([ef75412](https://github.com/ChristopherVR/ooxml/commit/ef75412d6cff6c2deec8e006cb118418e8e51f03))
+- **color:** Write and read a css address without brackets ([9e20843](https://github.com/ChristopherVR/ooxml/commit/9e208432b49830700f9b4e06a9c30b82192e9de4))
+- **chart:** Paint only the pictures that a chart model holds ([cb0cab8](https://github.com/ChristopherVR/ooxml/commit/cb0cab8cd8a51fbd69b7c637fbf169a88f0ebc28))
+- **collab:** Read a room in which one text cannot be followed ([ccb6135](https://github.com/ChristopherVR/ooxml/commit/ccb6135f2aea8c6b872a6a3567821fe1328caf44))
+- **pptx:** Check each picture address of a diagram ([fd8674d](https://github.com/ChristopherVR/ooxml/commit/fd8674d966ff9d8c5fb3304de867c4d504691338))
+- **ui:** Align a label or a cell only by an alignment that a file has ([89d5b73](https://github.com/ChristopherVR/ooxml/commit/89d5b73f49ed6caafcb85f4559a2e0627a7637f9))
+- **pptx:** Save an object and its copy as two objects ([c55b486](https://github.com/ChristopherVR/ooxml/commit/c55b4866f996fdbdffc37663e3b7028f8ea10494))
+- **diagram:** Keep SmartArt runs and compositions inside the frame ([75f4b9a](https://github.com/ChristopherVR/ooxml/commit/75f4b9a896ac768445d35475333f89dbb5ddf37c))
+- **diagram:** Give way only where a SmartArt rule says so ([a262dfe](https://github.com/ChristopherVR/ooxml/commit/a262dfe93d15c1cdbf91b0a8f695c6c3e2cf083c))
+- **pptx:** Show the layout of a slide a co-author adds or changes ([3add6c0](https://github.com/ChristopherVR/ooxml/commit/3add6c0b0b7638c51ed5a4f01516b9d88c278321))
+- **docx:** Check a co-author's shape before it is drawn ([d67ae0d](https://github.com/ChristopherVR/ooxml/commit/d67ae0dd3cd360e95c17651f8ca5f6d7c90ec2ff))
+- **ui:** Draw marks on a highlight fill visibly in contrast themes ([da7ed76](https://github.com/ChristopherVR/ooxml/commit/da7ed76a638930f8115ad623778058cec6b524dc))
+- **diagram:** Measure turned SmartArt labels where they stand ([1e1a4d7](https://github.com/ChristopherVR/ooxml/commit/1e1a4d753a0380a1c032db26c73242eead812526))
+- **diagram:** Save the own frame of a SmartArt label in Word and Excel ([4f96017](https://github.com/ChristopherVR/ooxml/commit/4f960173881a11efaef2454e2ff2c2b3542209bb))
+- **pptx:** Keep SmartArt labels in place when converting to shapes ([c75777a](https://github.com/ChristopherVR/ooxml/commit/c75777ad02d88362af3cd03dc22e3ff5ab6d4c89))
+- **diagram:** Bound the constraint work of one SmartArt layout node ([d874916](https://github.com/ChristopherVR/ooxml/commit/d874916e16a677b71c774a5093570c75ef61bc7d))
+- **diagram:** Colour SmartArt panels from the diagram and its theme ([3a2eb61](https://github.com/ChristopherVR/ooxml/commit/3a2eb61ee07a540cd81ee1486a23730c56668cb3))
+- **pptx:** Leave a shared slide's background to its layout ([f6cf0f2](https://github.com/ChristopherVR/ooxml/commit/f6cf0f22e1fc2841a66f2bb1e09925945916a4b8))
+- **pptx:** Write a new picture once, however often a deck is saved ([ae69d26](https://github.com/ChristopherVR/ooxml/commit/ae69d266ac404859994a53c75a8c22acd06b5119))
+- **pptx:** Give a table its own markup back after an undone edit ([44d5449](https://github.com/ChristopherVR/ooxml/commit/44d5449810039c204143a60ff7ee020c2284a26a))
+- **pptx:** Let a mixed choice be made and read out as mixed ([dd0cb07](https://github.com/ChristopherVR/ooxml/commit/dd0cb07a3e868199f8ff8d5fd7887fd590fd5bf8))
+- **pptx:** Keep an equation pasted into the speaker notes ([c3fff0e](https://github.com/ChristopherVR/ooxml/commit/c3fff0ec5af8df8e88fc7423a2a1b018eb72c064))
+- **pptx:** Carry the parts of elements pasted from another file ([2f41972](https://github.com/ChristopherVR/ooxml/commit/2f41972dccd5baff811c26ebb874de660e19a00e))
+- **pptx:** Check elements that come over the system clipboard ([089e0a4](https://github.com/ChristopherVR/ooxml/commit/089e0a42c1af573760857f0859613a22ed461415))
+- **pptx:** Never paste the ids of another file in any binding ([eff3d29](https://github.com/ChristopherVR/ooxml/commit/eff3d293a950931ac1844be92fe18027ccfbc867))
+- **pptx:** Save an object and its copy as two objects ([7abb923](https://github.com/ChristopherVR/ooxml/commit/7abb923d1c44bf12a2da709e8bd7072d390d00b4))
+- **pptx:** Keep the background a slide was read or copied with ([6aa5c76](https://github.com/ChristopherVR/ooxml/commit/6aa5c76f285fe1cdd764d4ea61172859a8725ca8))
+- **pptx:** Read a fill picture once per save and relate it once ([cff69e0](https://github.com/ChristopherVR/ooxml/commit/cff69e07d9d1b351eea865947bb286906e9d9d37))
+- **pptx:** Keep a pane value to the paragraphs it was typed for ([8de1df3](https://github.com/ChristopherVR/ooxml/commit/8de1df3c17d8ea2e3bb6647a06377c1e1cc71252))
+- **diagram:** Settle three SmartArt engine tests ([43efc22](https://github.com/ChristopherVR/ooxml/commit/43efc22c9782df772151088dac2992524194744a))
+- **pptx:** Offer 16 more SmartArt layouts for text ([2a1bbb9](https://github.com/ChristopherVR/ooxml/commit/2a1bbb911eff67260b2fb27add6955334af065d1))
+- **pptx:** Keep the formats of a chart in a shared session ([32b8db6](https://github.com/ChristopherVR/ooxml/commit/32b8db61779a0f9cb7ff864c671d61460c0131d4))
+- **pptx:** Bound what a paste from another file brings along ([0984097](https://github.com/ChristopherVR/ooxml/commit/098409753e8d8a481adcf4f06ed979a13d0aabce))
+- **text:** Keep the markup of a very long tag out of the text ([e3991c0](https://github.com/ChristopherVR/ooxml/commit/e3991c01728c2101ff12f75e6d0bdc75f859bc0d))
+- **pptx:** Tell which package a slide's background picture is from ([3199433](https://github.com/ChristopherVR/ooxml/commit/3199433a5ac8efa563896d6a15880c53dd583ea6))
+- **math:** Keep the last row of a matrix inside its drawing ([4ee121f](https://github.com/ChristopherVR/ooxml/commit/4ee121f51e9cd53927836b1273f4ff49d1beb860))
+- **pptx:** Turn text inside its shape in SVG and PDF exports ([dacd05a](https://github.com/ChristopherVR/ooxml/commit/dacd05acd3681283aef5caf38f86a4c37c879ce7))
+- **pptx:** Save a colour chosen over a linked background picture ([8e40872](https://github.com/ChristopherVR/ooxml/commit/8e40872d454b9e7883653290743e5192f4886b81))
+- **pptx:** Hold a shared room's numbers and svg colours to ranges ([884b847](https://github.com/ChristopherVR/ooxml/commit/884b847bebaa4e1e820d1480e620e35715676f5b))
+- **pptx:** Leave pictures nothing shows any more out of the file ([79067ae](https://github.com/ChristopherVR/ooxml/commit/79067aee3488aadd9df1d00028b40205770d541e))
+- **pptx:** Keep the shapes of a turned group in place when ungrouping ([94d7006](https://github.com/ChristopherVR/ooxml/commit/94d7006fb929fc658fe1d65f00db8fa53e77db25))
+- **pptx:** Save links of groups and keep files with new links valid ([055efc8](https://github.com/ChristopherVR/ooxml/commit/055efc81d975b869a84e60240e0561328ce3d9c6))
+- **pptx:** Keep a linked background picture when the theme changes ([01cad25](https://github.com/ChristopherVR/ooxml/commit/01cad25abe1e281d9b6baf38387bd2d31ee43392))
+- **pptx:** Keep a deleted picture for undo when the deck is reopened ([43faa33](https://github.com/ChristopherVR/ooxml/commit/43faa3316b9d8bc66f24f653e932acc26a46f124))
+- **pptx:** Keep redo on a refused edit and resume a waiting show ([fad1c1c](https://github.com/ChristopherVR/ooxml/commit/fad1c1c6aac5201ac9ccce72c72bc4aa947d5836))
+- **pptx:** Keep deleted pictures in files saved from a shared deck ([a0af1bb](https://github.com/ChristopherVR/ooxml/commit/a0af1bba62cb72496349f7ae49f1d726c3fca024))
+- **pptx:** Refuse to clear a setting of a slide that has not loaded ([d40c3e2](https://github.com/ChristopherVR/ooxml/commit/d40c3e2a754227242f5f8c6a95874167de13f2da))
+- **pptx:** Use one German word for the offsets of a picture fill ([8a6dabd](https://github.com/ChristopherVR/ooxml/commit/8a6dabdb02833f5cb379dddb1182a2127e578762))
+
+### Performance
+
+- **core:** Keep the paint and address checks out of new workbooks ([aebab7e](https://github.com/ChristopherVR/ooxml/commit/aebab7e1bb05f201507a56528ad8f99e95a296aa))
+- **chart:** Keep the chart writer out of a workbook's part list ([275045b](https://github.com/ChristopherVR/ooxml/commit/275045bfa87e06efe0643721f7bc6d46d1d1b2fe))
+- **math:** Write equation markup without the LaTeX reader ([da84c34](https://github.com/ChristopherVR/ooxml/commit/da84c345d6a9568f336a4978d618009761fc1709))
+- **docx:** Open a protected package from a module of its own ([9b71fc3](https://github.com/ChristopherVR/ooxml/commit/9b71fc33e79b00d8f34716d6a1428f446923aeaf))
+- **xlsx:** Keep small shared modules with the code they belong to ([db34e01](https://github.com/ChristopherVR/ooxml/commit/db34e01bb76035daaac609035c2ef84ef0b725ec))
+- **pptx:** Keep long notes out of the shipped object literals ([8cebb14](https://github.com/ChristopherVR/ooxml/commit/8cebb14d93845245383b0783f612a62d2753903d))
+- **core:** Keep the SmartArt engine out of blank documents ([a03db9d](https://github.com/ChristopherVR/ooxml/commit/a03db9dc3cc1c872269fa6ba92f5f04bd359d025))
+- **pptx:** Load only what the object model uses ([4952fa8](https://github.com/ChristopherVR/ooxml/commit/4952fa8cf00cc201d96651cf5c6ef478028d61b1))
+
+### Refactor
+
+- **text:** Read a css address without a repeated pattern ([1238455](https://github.com/ChristopherVR/ooxml/commit/123845519cbed94a7e29c4814eb72a612dfb0336))
+- **pptx:** Name the fields that hold markup in one place ([e0b2ce1](https://github.com/ChristopherVR/ooxml/commit/e0b2ce1729c16fb1200d30610835c8e6b0f3c7ea))
+
+### Testing
+
+- **pptx:** Load the package room helper as each binding can ([296d093](https://github.com/ChristopherVR/ooxml/commit/296d093cff983e4c005d0addfc57920aa9ce25b6))
+- **diagram:** Report SmartArt words that stand outside the diagram ([69463bb](https://github.com/ChristopherVR/ooxml/commit/69463bb45234b9459f5ac7b9e0ee11a4136179da))
+- **pptx:** Compare the linked picture's address exactly ([aa4c1d2](https://github.com/ChristopherVR/ooxml/commit/aa4c1d24e48ff63c1ee0cd1b4973745df95513e7))
+- **pptx:** Expect one part for a picture that a slide uses often ([6f51857](https://github.com/ChristopherVR/ooxml/commit/6f51857b6228fc8852a601ffeb90afb913bf422a))
+- **pptx:** Compare a pasted diagram by its content ([f3b3db0](https://github.com/ChristopherVR/ooxml/commit/f3b3db0530ea1c75e93bbe1254af7b33f8bc56ea))
+- **pptx:** Undo a cell picture as the editors do ([6c354ed](https://github.com/ChristopherVR/ooxml/commit/6c354ed40e3e1b719fc9cec1ec7a2a2619b1873f))
+- **pptx:** Give the held paragraph tests fresh modules ([4ccc19b](https://github.com/ChristopherVR/ooxml/commit/4ccc19b99f839d618163367e4a2d78d99f619a95))
+- **pptx:** Make stand-ins behave like the real editor ([d8809f8](https://github.com/ChristopherVR/ooxml/commit/d8809f878f8336afc177eb28329cdb0373c77756))
+
+### Styling
+
+- **pptx:** Format the files of package-backed media ([31578a8](https://github.com/ChristopherVR/ooxml/commit/31578a8516c8c84f7124e2a2241372a801d50bb2))
+
 ## [5.20.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.20.0) - 2026-12-23
 
 ### Features

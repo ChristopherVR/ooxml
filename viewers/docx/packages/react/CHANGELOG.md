@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-react-viewer@2.12.0) - 2026-12-23
+
+### Features
+
+- **docx:** Draw linked pictures where the host allows it ([4d11692](https://github.com/ChristopherVR/ooxml/commit/4d11692f5edae39c1e67ce5e703b56bb8b032b89))
+
 ## [2.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-react-viewer@2.11.0) - 2026-12-23
 
 ### Features

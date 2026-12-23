@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.4.0) - 2026-12-23
+
+### Features
+
+- **docx:** Delete empty comment parts, let personal data be saved ([1d1fcd0](https://github.com/ChristopherVR/ooxml/commit/1d1fcd0652abec4a5001407329421ab3a471e39d))
+
 ## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.3.1) - 2026-12-23
 
 ## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.3.0) - 2026-12-19

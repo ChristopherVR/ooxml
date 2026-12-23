@@ -9,11 +9,15 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-23
 
-_Releases: visio-viewer-mcp@2.2.2, visio-core@2.2.1, visio-react-viewer@2.5.0, visio-vue-viewer@2.5.0, visio-angular-viewer@2.5.0, visio-svelte-viewer@2.5.0, visio-solid-viewer@2.5.0, visio-vanilla-viewer@2.5.0_
+_Releases: visio-viewer-mcp@2.2.2, visio-core@2.2.1, visio-react-viewer@2.5.1, visio-react-viewer@2.5.0, visio-vue-viewer@2.5.1, visio-vue-viewer@2.5.0, visio-angular-viewer@2.5.1, visio-angular-viewer@2.5.0, visio-svelte-viewer@2.5.1, visio-svelte-viewer@2.5.0, visio-solid-viewer@2.5.1, visio-solid-viewer@2.5.0, visio-vanilla-viewer@2.5.1, visio-vanilla-viewer@2.5.0_
 
 ### Features
 
 - **visio:** Add japanese and korean ([eef7265](https://github.com/ChristopherVR/ooxml/commit/eef7265bfa80435dda17e4183283730de297530c))
+
+### Bug Fixes
+
+- **drawingml:** Keep a chart when the EMF converter loads slowly ([327cd48](https://github.com/ChristopherVR/ooxml/commit/327cd4875a5aa55b6c48af6422f8551e0a91820b))
 
 ## 2026-12-21
 

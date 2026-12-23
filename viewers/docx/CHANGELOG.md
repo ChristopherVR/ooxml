@@ -9,10 +9,12 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-23
 
-_Releases: docx-viewer-mcp@2.4.2, docx-core@2.3.1, docx-react-viewer@2.11.0, docx-vue-viewer@2.11.0, docx-angular-viewer@2.11.0, docx-svelte-viewer@2.11.0, docx-solid-viewer@2.11.0, docx-vanilla-viewer@2.11.0_
+_Releases: docx-viewer-mcp@2.4.2, docx-core@2.4.0, docx-core@2.3.1, docx-react-viewer@2.12.0, docx-react-viewer@2.11.0, docx-vue-viewer@2.12.0, docx-vue-viewer@2.11.0, docx-angular-viewer@2.12.0, docx-angular-viewer@2.11.0, docx-svelte-viewer@2.12.0, docx-svelte-viewer@2.11.0, docx-solid-viewer@2.12.0, docx-solid-viewer@2.11.0, docx-vanilla-viewer@2.12.0, docx-vanilla-viewer@2.11.0_
 
 ### Features
 
+- **docx:** Delete empty comment parts, let personal data be saved ([1d1fcd0](https://github.com/ChristopherVR/ooxml/commit/1d1fcd0652abec4a5001407329421ab3a471e39d))
+- **docx:** Draw linked pictures where the host allows it ([4d11692](https://github.com/ChristopherVR/ooxml/commit/4d11692f5edae39c1e67ce5e703b56bb8b032b89))
 - **docx:** Update included text and pictures from host files ([da736c9](https://github.com/ChristopherVR/ooxml/commit/da736c9fa0694536af2c4a9b820ad5f1d1ee6fe4))
 - **docx:** Add japanese and korean ([a5e2876](https://github.com/ChristopherVR/ooxml/commit/a5e2876266610a8a20f654ba4c4d6214e62bc327))
 
@@ -25,6 +27,7 @@ _Releases: docx-viewer-mcp@2.4.2, docx-core@2.3.1, docx-react-viewer@2.11.0, doc
 ### Documentation
 
 - **docx:** Name protectionUser in the Word package readmes ([0ddb2a2](https://github.com/ChristopherVR/ooxml/commit/0ddb2a2d20f7927637995e6672e4d140c1621c69))
+- **docx:** Describe the notices of a shared document ([89d51ea](https://github.com/ChristopherVR/ooxml/commit/89d51ea92ff14cba95b72234643a1e0b599162f5))
 
 ### Testing
 
