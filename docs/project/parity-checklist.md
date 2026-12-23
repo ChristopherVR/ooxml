@@ -515,7 +515,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       once a co-author added another one after it. Open: here No Cell Icon holds back an icon rule
       below it, which is an assumption: it is not documented and needs a measurement in Excel; a
       rule of the older sets that is in the extension for another reason (a threshold on another
-      sheet) is kept but not drawn; an `.xlsb` file's rules of a PivotTable are not read; an earlier
+      sheet) is drawn, printed, sorted and filtered by, but stays as read too: it is not listed,
+      edited, cleared or seen by others in a room; an `.xlsb` file's rules of a PivotTable are not read; an earlier
       release in a room shows the icons of the plain set and would save those. None of what is
       written has been opened in Excel. In a room that an older release started, the list of rules
       has none of the `x14` rules, and it replaces the one of a newcomer.

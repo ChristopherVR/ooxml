@@ -163,7 +163,7 @@ function readIconRule(node: XmlElement): IconRule | undefined {
 }
 
 const NO_FORMATS: readonly ConditionalFormat[] = [];
-const pivotFormats = new WeakMap<
+const keptFormats = new WeakMap<
 	Worksheet,
 	{
 		xml: readonly string[];
@@ -173,15 +173,15 @@ const pivotFormats = new WeakMap<
 >();
 
 /**
- * The icon rules of the sheet's PivotTables. They are drawn, but stay in the extension as read: the
- * report names each one by its priority, so editing them here would take them from their report.
+ * The icon rules that stay in the extension as read, which are drawn all the same. Those of a
+ * PivotTable stay because the report names each one by its priority, so editing them here would
+ * take them from their report; those of an older set because the plain rules of the sheet could not
+ * hold them (a threshold on another sheet).
  */
-function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
-	const xml = (sheet.preserved.get('extLst') ?? []).filter(
-		(text) => text.includes('pivot=') && text.includes('iconSet'),
-	);
+function keptIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
+	const xml = (sheet.preserved.get('extLst') ?? []).filter((text) => text.includes('iconSet'));
 	if (!xml.length) return NO_FORMATS;
-	const known = pivotFormats.get(sheet);
+	const known = keptFormats.get(sheet);
 	if (
 		known?.xml.length === xml.length &&
 		known.numbers === sheet.keptRules &&
@@ -196,7 +196,6 @@ function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 			'conditionalFormatting',
 			NS.x14,
 		)) {
-			if (!boolAttr(group, 'pivot')) continue;
 			const ranges = parseSqref(first(group, 'sqref', NS.xm)?.textContent ?? undefined);
 			const rules = children(group, 'cfRule', NS.x14)
 				.flatMap((node) =>
@@ -205,14 +204,14 @@ function pivotIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 				.map((rule) => keptNow(numbers, rule));
 			if (ranges.length && rules.length) formats.push({ ranges, rules });
 		}
-	pivotFormats.set(sheet, { xml, numbers: sheet.keptRules, formats });
+	keptFormats.set(sheet, { xml, numbers: sheet.keptRules, formats });
 	return formats;
 }
 
-/** Every conditional format the sheet shows: those of the model and the icons of its PivotTables. */
+/** Every conditional format the sheet shows: those of the model and the icons kept as read. */
 export function shownConditionalFormats(sheet: Worksheet): readonly ConditionalFormat[] {
-	const own = pivotIconFormats(sheet);
-	return own.length ? [...sheet.conditionalFormats, ...own] : sheet.conditionalFormats;
+	const kept = keptIconFormats(sheet);
+	return kept.length ? [...sheet.conditionalFormats, ...kept] : sheet.conditionalFormats;
 }
 
 const iconRuleXml = (rule: IconRule): string =>
@@ -275,7 +274,8 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 			const parent = node.parentNode;
 			const type = node.getAttribute('type');
 			const read = type === 'iconSet' && !ofPivot(node) ? readIconRule(node) : undefined;
-			// A plain rule of an older set is here for a reason (a threshold on another sheet): it stays.
+			// A plain rule of an older set is here for a reason (a threshold on another sheet): it stays,
+			// and `keptIconFormats` draws it.
 			const icons = read && isX14IconRule(read) ? read : undefined;
 			const rule = rules.get(node.getAttribute('id') ?? '');
 			if (icons) {
