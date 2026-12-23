@@ -53,6 +53,19 @@ export async function originWithInlineBackground(
 }
 
 /**
+ * The record with the colour of the slide where the layout has none under its picture or gradient.
+ * A slide keeps the colour it had before it was given such a layout, and nothing of it shows.
+ */
+export function originUnderPaint(
+	origin: AuthoredSlideBackground | undefined,
+	color: string | undefined,
+): AuthoredSlideBackground | undefined {
+	return origin && !origin.authored && !origin.color && (origin.image || origin.gradient)
+		? { ...origin, color }
+		: origin;
+}
+
+/**
  * Whether the picture a background fill embeds or links is one of `relationships`. The id alone
  * does not say so: in a slide copied without its relationships, it can name the layout.
  */

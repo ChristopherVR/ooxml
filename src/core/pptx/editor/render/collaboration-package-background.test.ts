@@ -230,6 +230,86 @@ describe('package backed collaboration backgrounds', () => {
 		},
 	);
 
+	// Another person's page applied the layout; this page has only its own file and the room.
+	it.each([
+		['a slide another person gave another layout', false],
+		['a slide another person added', true],
+	])('leaves the background of %s to the layout', async (_name, added) => {
+		const zip = await backgroundDeck(2);
+		const pictured = await moveBackground(zip, 'slideLayouts/slideLayout1');
+		const file = await zip.generateAsync({ type: 'uint8array' });
+		const author = new PptxHandler(),
+			peer = new PptxHandler();
+		const doc = new Y.Doc(),
+			join = new Y.Doc();
+		try {
+			const data = await author.load(file.slice().buffer);
+			await peer.load(file.slice().buffer);
+			const plain = data.layoutOptions?.find((option) => option.path !== pictured);
+			if (!plain) throw Error('Missing a second layout');
+			const slides = added
+				? [...data.slides, { id: 'slide-new', rId: '', slideNumber: 3, elements: [] } as PptxSlide]
+				: [...data.slides];
+			const index = added ? 2 : 0;
+			await author.applyLayoutToSlide(index, added ? pictured : plain.path, slides);
+			const seed = preparePackageSlides(slides, file, 0);
+			if (typeof seed === 'string') throw Error(seed);
+			const room = joinRoom(seed, doc, join).slides.map((item) => ({ ...item, isDirty: true }));
+
+			const part = `ppt/slides/slide${index + 1}.xml`;
+			const saved = await JSZip.loadAsync(await peer.save(room));
+			expect(await saved.file(part)!.async('string')).not.toContain('<p:bg>');
+
+			// A background somebody chose is written, and taking it back leaves nothing behind.
+			const chosen = updateSlide(room, index, solidBackgroundPatch('#336699'));
+			const edited = await JSZip.loadAsync(await peer.save(chosen));
+			expect(await edited.file(part)!.async('string')).toContain('336699');
+			const undone = await JSZip.loadAsync(await peer.save(room));
+			expect(await undone.file(part)!.async('string')).not.toContain('<p:bg>');
+		} finally {
+			author.dispose();
+			peer.dispose();
+			doc.destroy();
+			join.destroy();
+		}
+	});
+
+	it('writes the colour of the old layout when somebody chose it under the new one', async () => {
+		const file = await (await backgroundDeck(2)).generateAsync({ type: 'uint8array' });
+		const peer = new PptxHandler();
+		const doc = new Y.Doc(),
+			join = new Y.Doc();
+		try {
+			const data = await peer.load(file.slice().buffer);
+			const old = data.slides[1]!.backgroundColor!;
+			const other = data.layoutOptions!.find(
+				(option) => option.path !== peer.slideLayoutPath(data.slides[1]!.id),
+			)!;
+			// The other layout shows a colour of its own.
+			type LayoutXml = { 'p:sldLayout': { 'p:cSld': Record<string, unknown> } };
+			const { runtime } = peer as unknown as {
+				runtime: { layoutXmlMap: Map<string, LayoutXml> };
+			};
+			runtime.layoutXmlMap.get(other.path)!['p:sldLayout']['p:cSld']['p:bg'] = {
+				'p:bgPr': { 'a:solidFill': { 'a:srgbClr': { '@_val': '112233' } }, 'a:effectLst': {} },
+			};
+			const seed = preparePackageSlides(data.slides, file, 0);
+			if (typeof seed === 'string') throw Error(seed);
+			const room = joinRoom(seed, doc, join).slides;
+			const moved = { ...room[1]!, layoutPath: other.path, isDirty: true };
+			const save = async (slide: PptxSlide) => {
+				const saved = await JSZip.loadAsync(await peer.save([room[0]!, slide]));
+				return saved.file('ppt/slides/slide2.xml')!.async('string');
+			};
+			expect(await save({ ...moved, backgroundColor: old })).toContain('<p:bg>');
+			expect(await save({ ...moved, backgroundColor: '#112233' })).not.toContain('<p:bg>');
+		} finally {
+			peer.dispose();
+			doc.destroy();
+			join.destroy();
+		}
+	});
+
 	it('drops the picture path when a background style replaces the picture', async () => {
 		const file = await (await backgroundDeck(2)).generateAsync({ type: 'uint8array' });
 		const handler = new PptxHandler();

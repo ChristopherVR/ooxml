@@ -99,8 +99,10 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		// save, and the themed or picture background it was inheriting was gone
 		// for good. Leave the part exactly as authored instead.
 		if (slideBackgroundIsPurelyInherited(init.authoredBackground, init.slide)) {
-			// Undo can return to an inherited picture after a previous save added an override.
-			if (init.authoredBackground?.image) delete cSld['p:bg'];
+			// The slide can be back at what it inherits after a save wrote a background of its own.
+			// A background that was read but resolved to nothing stays.
+			const { rawBgPr, rawBgRef } = init.authoredBackground ?? {};
+			if (!rawBgPr && !rawBgRef) delete cSld['p:bg'];
 			return;
 		}
 

@@ -105,6 +105,7 @@ describe('applyLayoutToSlide background cascade', () => {
 		// The baseline follows, so a save still defers to the layout.
 		expect(slideBackgroundOrigin(harness, slide.id)).toStrictEqual({
 			authored: false,
+			layoutPath: LAYOUT_PATH,
 			color: '#112233',
 			gradient: undefined,
 			image: 'data:image/png;base64,NEW',

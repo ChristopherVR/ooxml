@@ -42,6 +42,8 @@ import type { XmlObject } from '../../types';
 export interface AuthoredSlideBackground {
 	/** True when the slide's own `p:sld/p:cSld/p:bg` produced any of these. */
 	authored: boolean;
+	/** The layout the slide had then: the inherited values below are of that one. */
+	layoutPath?: string | undefined;
 	/** The inherited (or authored) values the loader put on the model. */
 	color?: string | undefined;
 	gradient?: string | undefined;

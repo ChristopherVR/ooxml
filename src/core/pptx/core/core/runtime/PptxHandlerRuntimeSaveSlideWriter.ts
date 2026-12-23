@@ -15,12 +15,15 @@ import { MODERN_COMMENT_RELATIONSHIP } from '../../utils/modern-comment-xml';
 import { slideBackgroundGradientToWrite } from '../../utils/slide-background-gradient';
 import { saveSlideSynchronization } from '../../utils/slide-synchronization';
 import { buildClrMapOverrideXml } from '../../utils/theme-override-utils';
+import { isSharedSlide } from '../../utils/shared-model';
 import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { PptxSaveConstants } from '../factories';
 import { keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
 import { slideBackgroundOrigin } from './authored-slide-background';
+import type { AuthoredSlideBackground } from './authored-slide-background';
 import {
+	originUnderPaint,
 	originWithInlineBackground,
 	ownsBlipPicture,
 	slideWithPackageBackground,
@@ -195,6 +198,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const source = path && extension ? this.zip.file(path) : undefined;
 		if (!source || !extension) return undefined;
 		return { bytes: await source.async('uint8array'), extension };
+	}
+
+	/**
+	 * The record to compare the background of a slide from a shared session with. `recorded` is of
+	 * the layout the slide had here; another person may have given it another layout since, or added
+	 * the slide, and it then shows what its layout has now. The reader of layouts overrides this.
+	 */
+	protected async followedBackgroundOrigin(
+		_slidePath: string,
+		recorded: AuthoredSlideBackground | undefined,
+	): Promise<AuthoredSlideBackground | undefined> {
+		return recorded;
 	}
 
 	/**
@@ -405,16 +420,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// instead of this handler's object URL. Preserve the original XML or inheritance only
 		// when it is still the same part, or the inline data holds exactly its bytes.
 		// A slide that came back in a shared session is in a part of another name than it was read from.
-		const loadedBackground =
+		const recordedBackground =
 			slideBackgroundOrigin(this, slide.id) ??
 			slideBackgroundOrigin(this, this.slideParts.idOf(slide.id));
+		const loadedBackground = isSharedSlide(slide)
+			? await this.followedBackgroundOrigin(slide.id, recordedBackground)
+			: recordedBackground;
 		const backgroundSlide = await slideWithPackageBackground(slide, loadedBackground, (path) =>
 			this.getImageData(path),
 		);
-		const authoredBackground = await originWithInlineBackground(
-			this.zip,
-			loadedBackground,
-			backgroundSlide.backgroundImage,
+		const authoredBackground = originUnderPaint(
+			await originWithInlineBackground(this.zip, loadedBackground, backgroundSlide.backgroundImage),
+			backgroundSlide.backgroundColor,
 		);
 
 		await this.slideBackgroundBuilder.applyBackground({

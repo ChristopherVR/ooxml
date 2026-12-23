@@ -1,5 +1,6 @@
 import type { PptxElement } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
+import { slideBackgroundOrigin } from './authored-slide-background';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadPipeline';
 import { resolveTemplateImages } from './resolve-template-images';
 import { pointSlideAtLayout } from './slide-layout-relationship';
@@ -35,6 +36,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		// The master, and with it the theme, is found through the layout's own relationships.
 		await this.loadSlideRelationships(layoutPath, partRelsPath(layoutPath));
+		await this.followedBackgroundOrigin(slidePath, slideBackgroundOrigin(this, slidePath));
 		const artwork = await this.withMasterThemeState(
 			this.resolveMasterPathForLayout(layoutPath),
 			() => this.getLayoutElementsByPath(layoutPath),

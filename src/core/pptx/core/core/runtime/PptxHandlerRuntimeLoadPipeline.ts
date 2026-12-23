@@ -26,6 +26,7 @@ import {
 	slideBackgroundIsPurelyInherited,
 	slideBackgroundOrigin,
 } from './authored-slide-background';
+import type { AuthoredSlideBackground } from './authored-slide-background';
 import { enrichEmptyPlaceholderPrompts } from './layout-switch-placeholder-prompts';
 import type { LoadPartReader } from './load-part-reader';
 import { continueMasterPartBackgrounds } from './master-part-background-cache';
@@ -857,20 +858,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			? slideBackgroundIsPurelyInherited(origin, shown)
 			: !slide.rawXml || !this.extractBackgroundColor(slide.rawXml);
 		if (inheritsBackground) {
-			// The colour and gradient getters fall back to the master through the
-			// LAYOUT's rels, which are only loaded for layouts a parsed slide has
-			// already used.
-			await this.loadSlideRelationships(layoutPath, partRelsPath(layoutPath));
-			const [color, gradient, image] = await Promise.all([
-				this.getLayoutBackgroundColor(slidePath),
-				this.getLayoutBackgroundGradient(slidePath),
-				this.getLayoutBackgroundImage(slidePath),
-			]);
-			updated.backgroundColor = color ?? slide.backgroundColor;
-			updated.backgroundGradient = gradient;
-			updated.backgroundImage = image;
+			const inherited = await this.inheritedSlideBackground(slidePath, layoutPath);
+			const { imagePath } = inherited;
+			updated.backgroundColor = inherited.color ?? slide.backgroundColor;
+			updated.backgroundGradient = inherited.gradient;
+			updated.backgroundImage = inherited.image;
 			// The old layout's picture path no longer describes the background.
-			const imagePath = image ? this.backgroundImagePartPath(image) : undefined;
 			if (imagePath) {
 				updated.backgroundImagePath = imagePath;
 				// Keep a room's form: the path in place of this handler's URL.
@@ -879,15 +872,58 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// Re-baseline what "inherited" now means, so a save keeps deferring
 			// to the layout instead of freezing these values into a slide `p:bg`.
 			rememberSlideBackgroundOrigin(this, slidePath, {
-				authored: false,
+				...inherited,
 				color: updated.backgroundColor,
-				gradient,
-				image,
-				...(imagePath && { imagePath }),
 			});
 		}
 
 		slides[slideIndex] = updated;
 		return updated;
+	}
+
+	/** What the slide at `slidePath` shows of `layoutPath`, the layout its relationships name now. */
+	private async inheritedSlideBackground(
+		slidePath: string,
+		layoutPath: string,
+	): Promise<AuthoredSlideBackground> {
+		// The colour and gradient getters fall back to the master through the
+		// LAYOUT's rels, which are only loaded for layouts a parsed slide has
+		// already used.
+		await this.loadSlideRelationships(layoutPath, partRelsPath(layoutPath));
+		return this.withMasterThemeState(this.resolveMasterPathForLayout(layoutPath), async () => {
+			const [color, gradient, image] = await Promise.all([
+				this.getLayoutBackgroundColor(slidePath),
+				this.getLayoutBackgroundGradient(slidePath),
+				this.getLayoutBackgroundImage(slidePath),
+			]);
+			const imagePath = image ? this.backgroundImagePartPath(image) : undefined;
+			return {
+				authored: false,
+				layoutPath,
+				color,
+				gradient,
+				image,
+				...(imagePath && { imagePath }),
+			};
+		});
+	}
+
+	protected override async followedBackgroundOrigin(
+		slidePath: string,
+		recorded: AuthoredSlideBackground | undefined,
+	): Promise<AuthoredSlideBackground | undefined> {
+		const layoutPath = this.findLayoutPathForSlide(slidePath);
+		if (
+			!layoutPath ||
+			recorded?.layoutPath === layoutPath ||
+			recorded?.authored ||
+			recorded?.rawBgPr ||
+			recorded?.rawBgRef
+		) {
+			return recorded;
+		}
+		const origin = await this.inheritedSlideBackground(slidePath, layoutPath);
+		rememberSlideBackgroundOrigin(this, slidePath, origin);
+		return origin;
 	}
 }

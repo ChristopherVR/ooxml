@@ -623,7 +623,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					});
 					origin.pictureTargets = targets;
 				}
-				rememberSlideBackgroundOrigin(this, slidePath, origin);
+				const layoutPath = this.findLayoutPathForSlide(slidePath);
+				rememberSlideBackgroundOrigin(this, slidePath, { ...origin, layoutPath });
 			},
 			extractSlideNotes: (slidePath) => this.extractSlideNotes(slidePath),
 			extractSlideComments: (slidePath) => this.extractSlideComments(slidePath),
