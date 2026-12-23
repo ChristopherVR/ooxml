@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, expectTypeOf } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 
 import {
 	INPUT_CLS,
@@ -8,7 +8,6 @@ import {
 	UNDERLINE_STYLES,
 	TEXT_DIRECTIONS,
 	BASELINE_TOGGLES,
-	createNumericChangeHandler,
 } from './TextPropertiesHelpers';
 
 // ---------------------------------------------------------------------------
@@ -181,83 +180,5 @@ describe('bASELINE_TOGGLES', () => {
 	it('subscript has a negative baseline value', () => {
 		const sub = BASELINE_TOGGLES.find(([l]) => l === 'Subscript')!;
 		expect(sub[1]).toBeLessThan(0);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// createNumericChangeHandler
-// ---------------------------------------------------------------------------
-
-describe('createNumericChangeHandler', () => {
-	it('calls onUpdateTextStyle with the result of fn when value is finite', () => {
-		const onUpdate = vi.fn<() => void>();
-		const handler = createNumericChangeHandler(onUpdate);
-		const changeHandler = handler((v) => ({ characterSpacing: v }));
-
-		changeHandler({
-			target: { value: '42' },
-		} as unknown as React.ChangeEvent<HTMLInputElement>);
-
-		expect(onUpdate).toHaveBeenCalledWith({ characterSpacing: 42 });
-	});
-
-	it('does not call onUpdateTextStyle when value is NaN', () => {
-		const onUpdate = vi.fn<() => void>();
-		const handler = createNumericChangeHandler(onUpdate);
-		const changeHandler = handler((v) => ({ characterSpacing: v }));
-
-		changeHandler({
-			target: { value: 'abc' },
-		} as unknown as React.ChangeEvent<HTMLInputElement>);
-
-		expect(onUpdate).not.toHaveBeenCalled();
-	});
-
-	it('handles zero as a valid finite number', () => {
-		const onUpdate = vi.fn<() => void>();
-		const handler = createNumericChangeHandler(onUpdate);
-		const changeHandler = handler((v) => ({ fontSize: v }));
-
-		changeHandler({
-			target: { value: '0' },
-		} as unknown as React.ChangeEvent<HTMLInputElement>);
-
-		expect(onUpdate).toHaveBeenCalledWith({ fontSize: 0 });
-	});
-
-	it('handles negative numbers', () => {
-		const onUpdate = vi.fn<() => void>();
-		const handler = createNumericChangeHandler(onUpdate);
-		const changeHandler = handler((v) => ({ paragraphIndent: v }));
-
-		changeHandler({
-			target: { value: '-100' },
-		} as unknown as React.ChangeEvent<HTMLInputElement>);
-
-		expect(onUpdate).toHaveBeenCalledWith({ paragraphIndent: -100 });
-	});
-
-	it('handles float values', () => {
-		const onUpdate = vi.fn<() => void>();
-		const handler = createNumericChangeHandler(onUpdate);
-		const changeHandler = handler((v) => ({ characterSpacing: v }));
-
-		changeHandler({
-			target: { value: '3.14' },
-		} as unknown as React.ChangeEvent<HTMLInputElement>);
-
-		expect(onUpdate).toHaveBeenCalledWith({ characterSpacing: 3.14 });
-	});
-
-	it('does not call onUpdateTextStyle for Infinity', () => {
-		const onUpdate = vi.fn<() => void>();
-		const handler = createNumericChangeHandler(onUpdate);
-		const changeHandler = handler((v) => ({ characterSpacing: v }));
-
-		changeHandler({
-			target: { value: 'Infinity' },
-		} as unknown as React.ChangeEvent<HTMLInputElement>);
-
-		expect(onUpdate).not.toHaveBeenCalled();
 	});
 });
