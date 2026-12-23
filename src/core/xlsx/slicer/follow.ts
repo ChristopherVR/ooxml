@@ -24,6 +24,16 @@ const compatible = (a: PivotTable, b: PivotTable): boolean =>
 	a.source === b.source &&
 	(a.cacheId === undefined || b.cacheId === undefined || a.cacheId === b.cacheId);
 
+/** The text two reports on one cache have in common, made once per report. */
+function dataTexts(): (pivot: PivotTable) => string {
+	const texts = new Map<PivotTable, string>();
+	return (pivot) => {
+		const text = texts.get(pivot) ?? cacheData(pivot);
+		texts.set(pivot, text);
+		return text;
+	};
+}
+
 const pivotsOf = (workbook: Workbook): PivotTable[] =>
 	workbook.sheets.flatMap((sheet) => sheet.pivotTables ?? []);
 
@@ -34,7 +44,12 @@ const pivotsOf = (workbook: Workbook): PivotTable[] =>
  * deleted one can have another source. Reports that had both stay connected while their data
  * differs (one was refreshed before the other); a save then keeps the first ones together.
  */
-function reconnect(workbook: Workbook, cache: SlicerCache | TimelineCache, id: number) {
+function reconnect(
+	workbook: Workbook,
+	cache: SlicerCache | TimelineCache,
+	id: number,
+	dataOf: (pivot: PivotTable) => string,
+) {
 	const targets = slicerPivotTargets(workbook, cache);
 	const usable = targets.filter(({ pivot }) => pivot.fields.includes(cache.sourceName));
 	const holder = (
@@ -51,13 +66,14 @@ function reconnect(workbook: Workbook, cache: SlicerCache | TimelineCache, id: n
 				pivot.slicerCacheId === holder.slicerCacheId &&
 				pivot.cacheId !== undefined &&
 				pivot.cacheId === holder.cacheId) ||
-				cacheData(pivot) === cacheData(holder)));
+				dataOf(pivot) === dataOf(holder)));
 	if (
 		holder.slicerCacheId === undefined &&
 		pivotsOf(workbook).some((other) => other.slicerCacheId === shared && !joins(other))
 	)
 		return undefined;
 	const joined = targets.filter(({ pivot }) => joins(pivot));
+	const together = new Set(joined);
 	if (joined.some(({ pivot }) => (pivot.slicerCacheId ?? shared) !== shared)) return undefined;
 	const known = joined.find(({ pivot }) => pivot.cacheId !== undefined)?.pivot.cacheId;
 	const cacheId =
@@ -69,7 +85,7 @@ function reconnect(workbook: Workbook, cache: SlicerCache | TimelineCache, id: n
 		pivot.slicerCacheId = shared;
 		if (cacheId !== undefined) pivot.cacheId = cacheId;
 	}
-	const apart = targets.filter((target) => !joined.includes(target));
+	const apart = targets.filter((target) => !together.has(target));
 	for (const { pivot } of apart) if (pivot.slicerCacheId === shared) delete pivot.slicerCacheId;
 	return shared === id && !apart.length ? undefined : { id: shared, apart };
 }
@@ -77,11 +93,10 @@ function reconnect(workbook: Workbook, cache: SlicerCache | TimelineCache, id: n
 type Connection = NonNullable<ReturnType<typeof reconnect>>;
 
 /** The connections without the reports that no longer share the cache. */
-const without = (refs: TimelineCache['pivots'], { apart }: Connection) =>
-	refs.filter(
-		(ref) =>
-			!apart.some(({ sheet, pivot }) => sheet.sheetId === ref.tabId && pivot.name === ref.name),
-	);
+function without(refs: TimelineCache['pivots'], { apart }: Connection): TimelineCache['pivots'] {
+	const gone = new Set(apart.map(({ sheet, pivot }) => `${sheet.sheetId}:${pivot.name}`));
+	return refs.filter((ref) => !gone.has(`${ref.tabId}:${ref.name}`));
+}
 
 /**
  * Sets the range and bounds of every timeline to what its reports agree on, and keeps slicers and
@@ -93,10 +108,11 @@ export function followSharedReports(workbook: Workbook): void {
 	if (!book) return;
 	const { date1904 } = workbook;
 	let next: SlicerBook | undefined;
+	const dataOf = dataTexts();
 	const edit = (): SlicerBook => (next ??= cloneBook(workbook));
 	book.caches.forEach((cache, i) => {
 		if (cache.source.kind !== 'pivot') return;
-		const change = reconnect(workbook, cache, cache.source.pivotCacheId);
+		const change = reconnect(workbook, cache, cache.source.pivotCacheId, dataOf);
 		const own = change && edit().caches[i]?.source;
 		if (change && own?.kind === 'pivot') {
 			own.pivotCacheId = change.id;
@@ -106,7 +122,7 @@ export function followSharedReports(workbook: Workbook): void {
 		if (!book.dirty && slicerPivotTargets(workbook, cache).some(({ pivot }) => pivot.dirty)) edit();
 	});
 	book.timelineCaches.forEach((original, i) => {
-		const change = reconnect(workbook, original, original.pivotCacheId);
+		const change = reconnect(workbook, original, original.pivotCacheId, dataOf);
 		if (change) {
 			const own = edit().timelineCaches[i]!;
 			own.pivotCacheId = change.id;

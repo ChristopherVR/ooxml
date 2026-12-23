@@ -15,7 +15,7 @@ import { readSharedCell } from './cached-cell';
 import type { Dirty } from './dirty';
 import { PrefixStore } from './keyed';
 import { applyColumns, applyMerges, applyRows } from './lines';
-import { readNames } from './names';
+import { ownNames, readNames } from './names';
 import {
 	type ListPart,
 	type SharedWorkbook,
@@ -58,6 +58,7 @@ export function applyShared(
 	const entries = sheetEntries(shared.sheets);
 	let structural = false;
 	const completeList = entries.length === shared.sheets.size;
+	const listBefore = [...workbook.sheets];
 	if (dirty.all || dirty.list) {
 		if (!completeList) refuse?.({ part: 'sheets', field: 'entry' });
 		else structural = applyList(workbook, keys, entries);
@@ -203,7 +204,12 @@ export function applyShared(
 	if (reports || slicers) followSharedReports(workbook);
 	let namesChanged = false;
 	if (completeList && (dirty.all || dirty.list || dirty.names || slicers)) {
-		const names = readNames(shared.names, (key) => indexOf.get(key));
+		const names = readNames(
+			shared.names,
+			(key) => indexOf.get(key),
+			() => refuse?.({ part: 'names', field: 'entry' }),
+		);
+		names.push(...ownNames(workbook, listBefore, names));
 		if (slicers) nameSlicerCaches(workbook, names);
 		namesChanged = !jsonEqual(names, workbook.definedNames);
 		if (namesChanged) workbook.definedNames = names;

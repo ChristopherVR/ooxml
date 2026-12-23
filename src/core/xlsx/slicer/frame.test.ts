@@ -23,4 +23,9 @@ describe('slicer frame fallback', () => {
 			expect(ids(second).map((match) => match[1])).toEqual(['4', '4']);
 		},
 	);
+
+	it('writes a name with characters XML cannot carry, or that it would change, as text', () => {
+		const xml = slicerFrameXml('slicer', 'a\ufffeb\ud800\nc>', 3, anchor, box);
+		expect(ids(xml).map((match) => match[2])).toEqual(['ab&#10;c&gt;', 'ab&#10;c&gt;']);
+	});
 });

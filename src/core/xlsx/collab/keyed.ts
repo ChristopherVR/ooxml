@@ -138,7 +138,7 @@ const isEntry = (raw: unknown): raw is Entry =>
 const naturalOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string | undefined =>
 	isRecord(encoded) ? (spec.natural ?? spec.fixedKey)?.(encoded) : undefined;
 
-function push<K, V>(index: Map<K, V[]>, key: K, value: V): void {
+export function push<K, V>(index: Map<K, V[]>, key: K, value: V): void {
 	const list = index.get(key);
 	if (list) list.push(value);
 	else index.set(key, [value]);

@@ -11,25 +11,11 @@ import type {
 	SheetState,
 	WorkbookProperties,
 } from '../model';
+import { NAME_EXTRA_ATTRIBUTES } from '../name-text';
 import { readCustomWorkbookViews } from './custom-views';
 import { readFormulaText } from './formula-text';
 import { readModernHash } from './password-hash';
 import { att, xAtt, boolAttr, numAttr, xChildren, xFirst } from './xml-util';
-
-/** Defined name attributes the model keeps without interpreting them. */
-export const NAME_EXTRA_ATTRIBUTES = [
-	'function',
-	'vbProcedure',
-	'xlm',
-	'customMenu',
-	'description',
-	'help',
-	'statusBar',
-	'shortcutKey',
-	'functionGroupId',
-	'publishToServer',
-	'workbookParameter',
-] as const;
 
 export interface SheetEntry {
 	name: string;

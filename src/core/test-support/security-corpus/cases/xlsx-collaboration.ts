@@ -4,6 +4,7 @@ import { getCell } from '../../../xlsx/cells';
 import { bindWorkbookSession, type WorkbookCollabHost } from '../../../xlsx/collab/bind';
 import { sharedWorkbook } from '../../../xlsx/collab/schema';
 import { createEditSession } from '../../../xlsx/edit/session';
+import { loadXlsx } from '../../../xlsx/read/index';
 import { createWorkbook } from '../../../xlsx/workbook';
 import { saveXlsx } from '../../../xlsx/write/index';
 import type { SecurityCase } from '../case';
@@ -127,6 +128,71 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { leftOut: 6, rules: 1, saved: true },
+	},
+	{
+		name: 'slicers of one name in a room are bounded for the workbook and named in one pass',
+		// Each was numbered from 1 again, after a look at the markup of all before it.
+		limits: { ms: 5_000, heapMb: 256 },
+		run() {
+			const doc = new Y.Doc();
+			const edit = createEditSession(createWorkbook({ sheets: ['Data', 'Other'] }));
+			['Kind', 'Sum', 'Fruit', '3'].forEach((text, n) =>
+				edit.setCellInput(0, Math.floor(n / 2), n % 2, text),
+			);
+			const range = { start: { row: 0, col: 0 }, end: { row: 1, col: 1 } };
+			const { name: table } = edit.createTable(0, range, true);
+			const errors: unknown[] = [];
+			bindWorkbookSession(hostOf(doc), edit, { onError: (error) => errors.push(error) });
+			for (const column of ['Kind', 'Sum']) edit.insertSlicer(0, { kind: 'table', table, column });
+			const { sheets, parts } = sharedWorkbook(doc);
+			const keys = [...sheets.keys()];
+			const known = [...parts.slicers.values()] as { d: { cache: object } }[];
+			doc.transact(() => {
+				for (let n = 0; n < 20_000; n++) {
+					const { d } = known[n % 2]!;
+					const entry = { ...d, name: 'S', cache: { ...d.cache, name: 'A' } };
+					parts.slicers.set(`${keys[n % keys.length]}/x${n}`, { i: n + 10, d: entry });
+				}
+			});
+			const { slicers = [], caches = [] } = edit.workbook.slicers ?? {};
+			return {
+				errors: errors.length,
+				slicers: new Set(slicers.map(({ name }) => name)).size,
+				caches: caches.map(({ name }) => name).sort(),
+			};
+		},
+		expected: {
+			errors: 0,
+			slicers: 1024,
+			caches: ['A', 'A_1', 'Slicer_Kind', 'Slicer_Sum'],
+		},
+	},
+	{
+		name: 'a defined name a room peer wrote stays one element of the saved workbook part',
+		// The attributes of a name were written with the names a peer gave them.
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const doc = new Y.Doc();
+			const edit = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
+			const leftOut: string[] = [];
+			bindWorkbookSession(hostOf(doc), edit, {
+				onLeftOut: (values) => leftOut.push(...values.map(({ part }) => part)),
+			});
+			const { names } = sharedWorkbook(doc);
+			doc.transact(() => {
+				names.set('!fine', { n: 'Fine', f: '1', x: { 'help="" hidden="1"><x a': '', help: 'T' } });
+				names.set('!a1', { n: 'A1', f: '1' });
+				names.set('!r1c1', { n: 'R1C1', f: '1' });
+				names.set('!b\uffff', { n: 'b\uffff', f: '1' });
+				names.set('!other', { n: 'Fine', f: '2' });
+			});
+			const saved = await loadXlsx(await saveXlsx(edit.workbook));
+			return { leftOut, names: saved.definedNames };
+		},
+		expected: {
+			leftOut: ['names', 'names', 'names', 'names'],
+			names: [{ name: 'Fine', formula: '1', extra: { help: 'T' } }],
+		},
 	},
 	{
 		name: 'a report location as large as the sheet is never walked after a merge',

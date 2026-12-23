@@ -1,5 +1,6 @@
-import { parseAddress, type CellAddress } from '../address';
+import type { CellAddress } from '../address';
 import type { DefinedName, FreezePane, IgnoredError, SheetView, SplitPane } from '../model';
+import { looksLikeReference } from '../name-text';
 import type { ViewStatePatch } from '../view-zoom';
 import { type EditContext, sheetAt } from './context';
 import {
@@ -102,8 +103,7 @@ export function validateDefinedName(name: string): string | undefined {
 	if (!name || name.length > 255) return 'A name must have 1 to 255 characters.';
 	if (!NAME_PATTERN.test(name))
 		return 'A name must start with a letter, underscore or backslash and contain no spaces.';
-	if (parseAddress(name) || /^[RrCc]$/.test(name) || /^R\d*C\d*$/i.test(name))
-		return 'A name cannot look like a cell reference.';
+	if (looksLikeReference(name)) return 'A name cannot look like a cell reference.';
 	return undefined;
 }
 

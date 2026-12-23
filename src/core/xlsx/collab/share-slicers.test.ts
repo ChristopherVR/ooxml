@@ -199,10 +199,15 @@ describe('sharing slicers and timelines', () => {
 
 	it.each<[string, (entry: Entry) => unknown]>([
 		['a name with a control character', (e) => (e.name = 'a\u0001')],
+		['a name with a character XML cannot carry', (e) => (e.name = 'a\ufffe')],
+		['a name with half of a character', (e) => (e.name = 'a\ud83d')],
 		['a name that is too long', (e) => (e.name = 'a'.repeat(256))],
 		['an anchor outside the sheet', (e) => (e.anchor.from.row = 2 ** 40)],
 		['an anchor offset that is no number', (e) => (e.anchor.from.colOffset = '1')],
 		['a cache name that is no defined name', (e) => (e.cache.name = 'x"/><y')],
+		['a cache name that reads as a cell', (e) => (e.cache.name = 'A1')],
+		['a cache name that reads as a cell of the other style', (e) => (e.cache.name = 'r1c1')],
+		['a cache name XML cannot carry', (e) => (e.cache.name = 'a\uffff')],
 		['markup of its own', (e) => (e.view.extLstXml = '<extLst/>')],
 		['a part name', (e) => (e.cache.partName = 'xl/workbook.xml')],
 		['a setting named like a prototype member', (e) => Object.assign(e.view, { constructor: 1 })],
@@ -229,6 +234,66 @@ describe('sharing slicers and timelines', () => {
 		});
 		expect(b.edit.workbook.slicers!.slicers).toHaveLength(1);
 		expect(b.errors).toEqual([]);
+	});
+
+	it('draws as many as a workbook can share, each with its own name and id', async () => {
+		const [a, b] = await pair();
+		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Category' });
+		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Amount' });
+		sync(a, b);
+		const map = a.doc.getMap<{ i: number; d: Entry }>('xlsx:slicers');
+		const entries = [...map.entries()];
+		const sheets = [...a.doc.getMap('xlsx:sheets').keys()];
+		const long = `${'n'.repeat(239)}\u{1f600}`;
+		a.doc.transact(() => {
+			for (let n = 0; n < 1500; n++) {
+				const [, { d }] = entries[n % 2]!;
+				const name = n < 4 ? long : 'S';
+				map.set(`${sheets[n % 3 ? 0 : 1]}/copy${n}`, {
+					i: n + 10,
+					d: { ...d, name, cache: { ...d.cache, name: 'A' } },
+				});
+			}
+		}, 'other program');
+		sync(a, b);
+		const { slicers, caches } = b.edit.workbook.slicers!;
+		expect(slicers).toHaveLength(1024);
+		expect(new Set(slicers.map(({ name }) => name.toLowerCase())).size).toBe(1024);
+		expect(slicers.map(({ name }) => name)).toContain(`${'n'.repeat(239)} 1`);
+		// Two sources, so two caches: the number would make the second one the cell A1.
+		expect(caches.map(({ name }) => name).sort()).toEqual([
+			'A',
+			'A_1',
+			'Slicer_Amount',
+			'Slicer_Category',
+		]);
+		for (const list of frames(b.edit.workbook)) {
+			const ids = list.map((frame) => /cNvPr id="(\d+)"/.exec(frame.sourceXml ?? '')?.[1]);
+			expect(new Set(ids).size).toBe(list.length);
+		}
+		expect(b.leftOut).toContain('slicers.entry');
+		// What this peer does not draw stays in the room when it changes something.
+		b.edit.updateSlicer('Category', { caption: 'Kind' });
+		expect(b.doc.getMap('xlsx:slicers').size).toBe(1502);
+		expect([...a.errors, ...b.errors]).toEqual([]);
+	});
+
+	it('leaves the slicers a full room has no place for with their peer', async () => {
+		const [a, b] = await pair();
+		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Category' });
+		const map = a.doc.getMap<{ i: number; d: Entry }>('xlsx:slicers');
+		const [key, { d }] = [...map.entries()][0]!;
+		a.doc.transact(() => {
+			for (let n = 1; n < 1024; n++) map.set(`${key}${n}`, { i: n, d: { ...d, name: `S${n}` } });
+		}, 'other program');
+		a.edit.insertSlicer(0, { kind: 'table', table: tableName(a), column: 'Day' });
+		expect(map.size).toBe(1024);
+		sync(a, b);
+		b.edit.updateSlicer('S5', { caption: 'Five' });
+		sync(a, b);
+		expect(a.edit.workbook.slicers!.slicers).toHaveLength(1025);
+		expect(b.edit.workbook.slicers!.slicers).toHaveLength(1024);
+		expect([...a.errors, ...b.errors]).toEqual([]);
 	});
 
 	it('leaves an entry it does not draw in the room as it is', async () => {

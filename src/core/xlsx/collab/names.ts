@@ -1,8 +1,10 @@
 // Defined names in a shared workbook: keyed by scope (the sheet key, empty for workbook scope)
 // and the lower-case name, so the same name added twice converges to one entry.
 import type * as Y from 'yjs';
-import type { DefinedName } from '../model';
+import type { DefinedName, Workbook, Worksheet } from '../model';
+import { isNameText, NAME_EXTRA_ATTRIBUTES } from '../name-text';
 import { isRecord, setIfChanged } from './schema';
+import { isText, optional } from './setting-checks';
 
 export interface NameEntry {
 	n: string;
@@ -18,7 +20,36 @@ export interface NameEntry {
 export const nameKey = (name: string, sheetKey: string | undefined): string =>
 	`${sheetKey ?? ''}!${name.toLowerCase()}`;
 
-/** Writes every defined name; names whose sheet is not shared are skipped. */
+/**
+ * The entry of a name if a file can hold it: a name that reads as a cell, or has characters XML
+ * cannot carry, would have Excel repair every file saved from the room.
+ */
+function checked(raw: unknown, key: string): NameEntry | undefined {
+	return isRecord(raw) &&
+		isNameText(raw.n) &&
+		isText(raw.f, 8192) &&
+		optional(raw.k, isText) &&
+		optional(raw.c, isText) &&
+		key === nameKey(raw.n, raw.k as string | undefined)
+		? (raw as unknown as NameEntry)
+		: undefined;
+}
+
+/** The entry of a name with the key it has; undefined when the name has to stay with this peer. */
+function entryOf(name: DefinedName, scope: string | undefined): [string, NameEntry] | undefined {
+	const entry: NameEntry = { n: name.name, f: name.formula };
+	if (scope !== undefined) entry.k = scope;
+	if (name.hidden) entry.h = 1;
+	if (name.comment !== undefined) entry.c = name.comment;
+	if (name.extra) entry.x = { ...name.extra };
+	const key = nameKey(name.name, scope);
+	return checked(entry, key) && [key, entry];
+}
+
+/**
+ * Writes every defined name; names whose sheet is not shared are skipped, and an entry this build
+ * does not read is left as it is.
+ */
 export function writeNames(
 	names: Y.Map<unknown>,
 	list: readonly DefinedName[],
@@ -28,43 +59,64 @@ export function writeNames(
 	for (const name of list) {
 		const scope = name.localSheet === undefined ? undefined : sheetKeyAt(name.localSheet);
 		if (name.localSheet !== undefined && scope === undefined) continue;
-		const entry: NameEntry = { n: name.name, f: name.formula };
-		if (scope !== undefined) entry.k = scope;
-		if (name.hidden) entry.h = 1;
-		if (name.comment !== undefined) entry.c = name.comment;
-		if (name.extra) entry.x = { ...name.extra };
-		const key = nameKey(name.name, scope);
+		const [key, entry] = entryOf(name, scope) ?? [];
+		if (key === undefined) continue;
 		keys.add(key);
 		setIfChanged(names, key, entry);
 	}
-	for (const key of [...names.keys()]) if (!keys.has(key)) names.delete(key);
+	for (const key of [...names.keys()])
+		if (!keys.has(key) && checked(names.get(key), key)) names.delete(key);
 }
 
 /** Reads the defined names; names scoped to a sheet that no longer exists are dropped. */
 export function readNames(
 	names: Y.Map<unknown>,
 	sheetIndexOf: (key: string) => number | undefined,
+	refuse?: () => void,
 ): DefinedName[] {
 	const out: DefinedName[] = [];
 	for (const key of [...names.keys()].sort()) {
-		const raw = names.get(key);
-		if (!isRecord(raw) || typeof raw.n !== 'string' || typeof raw.f !== 'string') continue;
-		if (!raw.n || raw.n.length > 255 || raw.f.length > 8192) continue;
+		const raw = checked(names.get(key), key);
+		if (!raw) {
+			refuse?.();
+			continue;
+		}
 		const name: DefinedName = { name: raw.n, formula: raw.f };
-		if (typeof raw.k === 'string') {
+		if (raw.k !== undefined) {
 			const index = sheetIndexOf(raw.k);
 			if (index === undefined) continue;
 			name.localSheet = index;
 		}
 		if (raw.h === 1) name.hidden = true;
-		if (typeof raw.c === 'string') name.comment = raw.c;
-		if (isRecord(raw.x)) {
-			const extra = Object.fromEntries(
-				Object.entries(raw.x).filter((e): e is [string, string] => typeof e[1] === 'string'),
-			);
-			if (Object.keys(extra).length) name.extra = extra;
+		if (raw.c !== undefined) name.comment = raw.c;
+		const extra: Record<string, string> = {};
+		// Each of them becomes an attribute of that name in the file.
+		for (const attribute of isRecord(raw.x) ? NAME_EXTRA_ATTRIBUTES : []) {
+			const value = raw.x?.[attribute];
+			if (isText(value)) extra[attribute] = value;
 		}
+		if (Object.keys(extra).length) name.extra = extra;
 		out.push(name);
 	}
 	return out;
+}
+
+/**
+ * The names of this peer that the room cannot carry, for the sheets as they are now; `before` is
+ * the list their sheet indexes are from. A name of the room goes before one of these.
+ */
+export function ownNames(
+	{ definedNames, sheets }: Workbook,
+	before: readonly Worksheet[],
+	shared: readonly DefinedName[],
+): DefinedName[] {
+	const id = (name: DefinedName) => nameKey(name.name, name.localSheet?.toString());
+	const taken = new Set(shared.map(id));
+	return definedNames.flatMap((name) => {
+		if (entryOf(name, undefined)) return [];
+		if (name.localSheet === undefined) return taken.has(id(name)) ? [] : [name];
+		const sheet = before[name.localSheet];
+		const own = { ...name, localSheet: sheet ? sheets.indexOf(sheet) : -1 };
+		return own.localSheet < 0 || taken.has(id(own)) ? [] : [own];
+	});
 }

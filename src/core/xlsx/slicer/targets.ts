@@ -19,6 +19,21 @@ export function pivotByRef(
 	return sheet && pivot ? { sheet, sheetIndex, pivot } : undefined;
 }
 
+/** Finds what {@link pivotByRef} does, for many references. */
+function pivotIndex(
+	workbook: Workbook,
+): (ref: { tabId: number; name: string }) => SlicerPivotTarget | undefined {
+	const known = new Map<number, Map<string, SlicerPivotTarget>>();
+	workbook.sheets.forEach((sheet, sheetIndex) => {
+		if (known.has(sheet.sheetId)) return;
+		const names = new Map<string, SlicerPivotTarget>();
+		for (const pivot of sheet.pivotTables ?? [])
+			if (!names.has(pivot.name)) names.set(pivot.name, { sheet, sheetIndex, pivot });
+		known.set(sheet.sheetId, names);
+	});
+	return (ref) => known.get(ref.tabId)?.get(ref.name);
+}
+
 /**
  * Every PivotTable a pivot slicer is connected to (Report Connections), in the cache's order.
  * Connections whose PivotTable is gone are left out.
@@ -27,7 +42,8 @@ export function slicerPivotTargets(
 	workbook: Workbook,
 	cache: SlicerCache | TimelineCache,
 ): SlicerPivotTarget[] {
-	if (!('source' in cache)) return cache.pivots.flatMap((ref) => pivotByRef(workbook, ref) ?? []);
-	if (cache.source.kind !== 'pivot') return [];
-	return cache.source.pivots.flatMap((ref) => pivotByRef(workbook, ref) ?? []);
+	const { pivots } =
+		'source' in cache ? (cache.source.kind === 'pivot' ? cache.source : { pivots: [] }) : cache;
+	const find = pivots.length > 8 ? pivotIndex(workbook) : pivotByRef.bind(undefined, workbook);
+	return pivots.flatMap((ref) => find(ref) ?? []);
 }
