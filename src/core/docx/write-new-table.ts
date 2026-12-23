@@ -26,10 +26,12 @@ export function createTable(
 	const grid = newTableGridWidths(table, contentWidthTwips);
 	const rows = table.rows.map((row, rowIndex) => {
 		const tr = makeW(doc, 'tr');
-		const spanned = row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0);
-		const trPr = buildRowProperties(doc, table.rowProperties?.[rowIndex], columns - spanned);
+		const properties = table.rowProperties?.[rowIndex];
+		const before = properties?.gridBefore ?? 0;
+		const spanned = row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), before);
+		const trPr = buildRowProperties(doc, properties, columns - spanned);
 		if (trPr) tr.appendChild(trPr);
-		let start = 0;
+		let start = before;
 		for (const cell of row) {
 			const tc = makeW(doc, 'tc');
 			// Word sizes an AutoFit table without cell widths from its content, ignoring the grid:

@@ -8,6 +8,7 @@ import { isRowWord } from './rtf-cell';
 import { COMMENT_GROUPS, RtfComments } from './rtf-comments';
 import { RtfFormatting, rtfLabel, subgroups } from './rtf-format';
 import { rtfField } from './rtf-fields';
+import { RtfFormatChanges } from './rtf-format-changes';
 import { RtfRevisions } from './rtf-revisions';
 import { RtfStory, rtfPicture, type RtfState } from './rtf-story';
 import {
@@ -115,8 +116,14 @@ export async function readRtf(
 	imported.palette = formatting.colors;
 	const revisions = new RtfRevisions(root, decode);
 	if (!clipboard) imported.revisions = revisions;
-	const bookmarks = clipboard ? undefined : new RtfBookmarks();
-	const body = new RtfStory(imported, undefined, bookmarks);
+	const formatChanges = clipboard
+		? undefined
+		: new RtfFormatChanges(formatting, { ...styles, lists }, revisions);
+	// Bookmark names are the document's, so its stories share them.
+	const bookmarkNames = new Set<string>();
+	const bookmarksOf = () => (clipboard ? undefined : new RtfBookmarks(bookmarkNames));
+	const bookmarks = bookmarksOf();
+	const body = new RtfStory(imported, undefined, bookmarks, formatChanges);
 	const comments = clipboard ? undefined : new RtfComments(imported.model);
 	const sections: SectionProperties[] = [];
 	let headers: HeaderFooterSlots = {};
@@ -157,12 +164,15 @@ export async function readRtf(
 		const emit = (text: string) => {
 			text = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '\ufffd');
 			if (text) {
+				const formatted =
+					story.noteKind === 'comment' || dropped() ? undefined : formatChanges?.run(current);
 				append({
 					...current.run,
 					text,
 					...(current.characterStyle && { style: current.characterStyle }),
 					...(current.field && { field: current.field, fieldInstanceId: current.fieldInstanceId! }),
 					...(current.link && { link: current.link }),
+					...(formatted && { formatRevision: formatted }),
 				});
 			}
 		};
@@ -198,6 +208,8 @@ export async function readRtf(
 					} else if (!clipboard && dest === 'annotation') {
 						imported.model.warnings.push('An RTF comment outside the main text was skipped.');
 					}
+				} else if (dest === 'oldcprops' || dest === 'oldpprops') {
+					if (story.noteKind !== 'comment') formatChanges?.previous(dest, item, current);
 				} else if (dest === 'bkmkstart' || dest === 'bkmkend') {
 					const name = rtfLabel(item, decode, current.uc).trim();
 					story.bookmarks?.add(dest === 'bkmkstart' ? 'start' : 'end', name, story.runs.length);
@@ -240,21 +252,24 @@ export async function readRtf(
 					)
 						? 'endnote'
 						: 'footnote';
-					const note = new RtfStory(imported, kind);
+					const note = new RtfStory(imported, kind, bookmarksOf(), formatChanges);
 					const noteState = { ...child, para: {}, inTable: false };
 					delete noteState.numId;
+					delete noteState.paraChange;
 					walk(item, noteState, note);
 					note.finish(noteState);
 					append(imported.note(kind, note.blocks));
+					note.bookmarks?.finish();
 				} else if (dest === 'object' || dest === 'shp' || dest === 'footnote') {
 					imported.model.warnings.push('Some RTF objects or annotations were skipped.');
 				} else if (story === body && /^(header|footer)[lrf]?$/.test(dest ?? '')) {
 					const kind = dest!.startsWith('header') ? 'header' : 'footer';
 					const target = kind === 'header' ? headers : footers;
 					const slot = dest!.endsWith('l') ? 'even' : dest!.endsWith('f') ? 'first' : 'default';
-					const part = new RtfStory(imported);
+					const part = new RtfStory(imported, undefined, bookmarksOf(), formatChanges);
 					walk(item, child, part);
 					part.finish(child);
+					part.bookmarks?.finish();
 					target[slot] = imported.story(kind, part.blocks);
 					if (slot === 'even') imported.model.evenAndOddHeaders = true;
 				} else if (dest === 'upr') {
@@ -320,6 +335,7 @@ export async function readRtf(
 					current.run = {};
 					delete current.revision;
 					delete current.characterStyle;
+					delete current.runChange;
 					break;
 				case 'pard':
 					current.para = {};
@@ -328,6 +344,7 @@ export async function readRtf(
 					current.level = 0;
 					current.inTable = false;
 					delete current.tableDepth;
+					delete current.paraChange;
 					break;
 				case 's': {
 					const id = styles.paragraph.get(value ?? -1);
@@ -409,6 +426,7 @@ export async function readRtf(
 						story.property(item);
 						break;
 					}
+					if (formatChanges?.read(item, current)) break;
 					const revision = revisions.read(item, current.revision);
 					if (revision) current.revision = revision;
 					else formatting.apply(item, current.run, current.para);
@@ -420,6 +438,10 @@ export async function readRtf(
 
 	walk(root, state, body);
 	body.finish(state);
+	if (formatChanges?.limited)
+		imported.model.warnings.push(
+			'This RTF document has more tracked formatting changes than are imported; the rest were left out.',
+		);
 	comments?.finish();
 	bookmarks?.finish();
 	section();

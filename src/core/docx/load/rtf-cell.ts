@@ -8,7 +8,7 @@ import type { RtfControl } from './rtf-syntax';
 
 /** Whether a control describes a table row, one of its cells, or a border. */
 export const isRowWord = (word: string): boolean =>
-	/^(?:tr[a-z]|cl[a-z]|brdr|brsp$|cellx$|chbrdr$|box$)/.test(word);
+	/^(?:tr[a-z]|cl[a-z]|brdr|brsp$|cellx$|chbrdr$|box$|taprtl$)/.test(word);
 
 const STYLES = new Map<string, StBorder>([
 	['brdrs', 'single'],

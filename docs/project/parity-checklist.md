@@ -603,9 +603,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       floating text frames and advanced style and list options. RTF import reads tracked
       insertions, deletions and moves with their authors and dates, bookmarks of the main text,
       and the borders, shading, height, header and keep-together of table rows, nested ones
-      included (`docx/load/rtf-revisions.ts`, `rtf-bookmarks.ts`, `rtf-cell.ts`). Still open:
-      comment replies (`\atnparent`), tracked formatting, cell margins and row indents, and
-      bookmarks in notes, headers and footers.
+      included (`docx/load/rtf-revisions.ts`, `rtf-bookmarks.ts`, `rtf-cell.ts`). It also reads comment
+      replies, tracked formatting of text and paragraphs (up to 20,000 changes), cell margins, rows
+      that start or end at other places than the table's, and bookmarks in notes, headers and
+      footers (`rtf-format-changes.ts`, `rtf-margins.ts`, `rtf-table-shape.ts`; built 2026-12-23,
+      tests not run). Still open: tracked formatting of tables and sections
+      (`\oldtprops`, `\oldsprops`), the row starts of right-to-left tables, tables of more than 256
+      different cell edges, and a check in Word of a cell's left and top margins, which are read
+      the way Word is reported to write them (`\clpadt` is the left one).
 
 - [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
       text when a tab separates them, as in `n758883.docx`.

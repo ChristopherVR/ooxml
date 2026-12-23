@@ -4,6 +4,7 @@
 import { fractionToThemeByte } from './theme-color';
 import type { Table } from './model';
 import type { StJcTable } from './generated/wml-simple-types';
+import { rowColumnCount } from './table-grid';
 import type { TableBorderSide, TableBorders, TableCellMargins, TableLook } from './table-model';
 import { eighthPoints } from './units';
 import { children, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
@@ -136,12 +137,9 @@ export function buildTableLook(doc: XmlDocument, look: TableLook): XmlElement {
 	return element;
 }
 
-/** Number of grid columns a table spans (the widest row, counting horizontal merges). */
+/** Number of grid columns a table spans: its widest row, with merges and the columns left empty. */
 export function tableColumnCount(table: Table): number {
-	return Math.max(
-		1,
-		...table.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)),
-	);
+	return Math.max(1, ...table.rows.map((_, index) => rowColumnCount(table, index)));
 }
 
 /** Grid column widths for a table the editor created: its grid, else the content width shared. */

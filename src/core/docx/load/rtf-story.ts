@@ -1,9 +1,18 @@
-import type { Block, Paragraph, ParagraphFormatting, RunFormatting, TextRun } from '../model';
+import type {
+	Block,
+	Paragraph,
+	ParagraphFormatting,
+	RunFormatting,
+	Table,
+	TextRun,
+} from '../model';
 import type { ImportedDocument } from './import-document';
 import type { RtfBookmarks } from './rtf-bookmarks';
+import type { RtfFormatChange, RtfFormatChanges } from './rtf-format-changes';
 import type { RtfRevisionState } from './rtf-revisions';
 import { RtfRow } from './rtf-row';
 import { control, rtfBinaryData, type RtfControl, type RtfGroup } from './rtf-syntax';
+import { shapeRtfTable, type RtfRowShape } from './rtf-table-shape';
 
 /** Scoped formatting and parser flags. Output buffers are shared across groups in one story. */
 export interface RtfState {
@@ -20,6 +29,9 @@ export interface RtfState {
 	fieldInstanceId?: string;
 	link?: TextRun['link'];
 	revision?: RtfRevisionState;
+	/** Tracked changes of the formatting of the text and of the paragraph. */
+	runChange?: RtfFormatChange;
+	paraChange?: RtfFormatChange;
 }
 
 export class RtfStory {
@@ -28,11 +40,14 @@ export class RtfStory {
 	fallback = 0;
 	private readonly levels: RtfRow[] = [];
 	private sectionStart = 0;
+	/** The rows of each table that can still get more. */
+	private readonly shapes = new Map<Table, RtfRowShape[]>();
 
 	constructor(
 		private readonly document: ImportedDocument,
 		readonly noteKind?: 'footnote' | 'endnote' | 'comment',
 		readonly bookmarks?: RtfBookmarks,
+		private readonly formatChanges?: RtfFormatChanges,
 	) {}
 
 	private row(depth: number): RtfRow {
@@ -66,6 +81,8 @@ export class RtfStory {
 			const change = this.document.revisions?.of(state.revision);
 			if (change) paragraph.markRevision = change;
 		}
+		const formatted = this.formatChanges?.paragraph(state);
+		if (formatted) paragraph.formatRevision = formatted;
 		this.bookmarks?.paragraph(paragraph);
 		this.runs = [];
 		this.closeTo(depth);
@@ -91,9 +108,10 @@ export class RtfStory {
 			if (last?.type === 'table' && (parent || blocks.length > this.sectionStart)) {
 				last.rows.push(row);
 				last.rowProperties!.push(level.properties);
+				this.shapes.get(last)?.push(level.shape);
 			} else {
 				const { tableBorders: borders, alignment } = level;
-				blocks.push({
+				const table: Table = {
 					type: 'table',
 					id: this.document.id(),
 					rows: [row],
@@ -101,7 +119,9 @@ export class RtfStory {
 					structureEditable: true,
 					...(borders && { borders }),
 					...(alignment && { alignment }),
-				});
+				};
+				blocks.push(table);
+				this.shapes.set(table, [level.shape]);
 			}
 		}
 	}
@@ -116,6 +136,9 @@ export class RtfStory {
 	finish(state: RtfState): void {
 		if (this.runs.length) this.paragraph(state);
 		this.closeTo(0);
+		// No row is added to a table before a section break.
+		for (const [table, rows] of this.shapes) shapeRtfTable(table, rows);
+		this.shapes.clear();
 		this.sectionStart = this.blocks.length;
 	}
 }

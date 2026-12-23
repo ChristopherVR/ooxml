@@ -3,7 +3,9 @@ import type { TableBorders, TableRowProperties } from '../table-model';
 import { twips } from '../units';
 import type { ImportedDocument } from './import-document';
 import { RtfBorders, givenBorders, rowProperty, shadeCell, type RtfShading } from './rtf-cell';
+import { readPadding, statedMargins, type RtfPadding } from './rtf-margins';
 import type { RtfControl } from './rtf-syntax';
+import type { RtfRowShape } from './rtf-table-shape';
 
 interface CellDefinition {
 	right?: number;
@@ -12,7 +14,10 @@ interface CellDefinition {
 	align?: TableCell['verticalAlign'];
 	borders?: TableBorders;
 	shading?: RtfShading;
+	padding?: RtfPadding;
 }
+
+const noPadding = (): RtfPadding => ({ sizes: {}, units: {} });
 
 /** Word can put the cell definitions after the cell contents, particularly
  * inside nesttableprops. Attach properties only when the whole row is known. */
@@ -24,6 +29,10 @@ export class RtfRow {
 	private next: CellDefinition = {};
 	private borders: TableBorders | undefined;
 	private readonly lines: RtfBorders;
+	private gap: number | undefined;
+	private padding: RtfPadding | undefined;
+	private rightToLeft = false;
+	private ends: (number | undefined)[] = [];
 	/** What the row says of itself, and of the table it belongs to. */
 	properties: TableRowProperties = {};
 	alignment: Table['alignment'];
@@ -36,6 +45,12 @@ export class RtfRow {
 		return givenBorders(this.borders);
 	}
 
+	/** Where the finished row and its cells stand, and their margins. */
+	get shape(): RtfRowShape {
+		const { left, ends, rightToLeft } = this;
+		return { left, ends, rightToLeft, margins: statedMargins(this.padding, this.gap) };
+	}
+
 	get pending(): boolean {
 		return !!(this.cells.length || this.cell.length);
 	}
@@ -46,7 +61,10 @@ export class RtfRow {
 			this.lines.read(item, (part) =>
 				part === 'cell' ? (this.next.borders ??= {}) : (this.borders ??= {}),
 			) ||
-			rowProperty(this.properties, item)
+			rowProperty(this.properties, item) ||
+			readPadding(item, (part) =>
+				part === 'cell' ? (this.next.padding ??= noPadding()) : (this.padding ??= noPadding()),
+			)
 		)
 			return;
 		switch (word) {
@@ -57,6 +75,15 @@ export class RtfRow {
 				this.borders = undefined;
 				this.properties = {};
 				this.alignment = undefined;
+				this.gap = undefined;
+				this.padding = undefined;
+				this.rightToLeft = false;
+				break;
+			case 'trgaph':
+				this.gap = value;
+				break;
+			case 'taprtl':
+				this.rightToLeft = value !== 0;
 				break;
 			case 'trql':
 				this.alignment = 'left';
@@ -115,6 +142,7 @@ export class RtfRow {
 	finish(document: ImportedDocument): TableCell[] {
 		if (this.cell.length || !this.cells.length) this.endCell();
 		const row: TableCell[] = [];
+		this.ends = [];
 		for (let i = 0; i < this.cells.length; i++) {
 			const start = i;
 			const blocks = this.cells[i]!;
@@ -130,11 +158,14 @@ export class RtfRow {
 			const right = this.definitions[i]?.right;
 			if (right !== undefined && left !== undefined && right > left)
 				cell.widthTwips = twips(right - left);
+			this.ends.push(right);
 			if (i > start) cell.gridSpan = i - start + 1;
 			if (definition?.vertical) cell.verticalMerge = definition.vertical;
 			if (definition?.align) cell.verticalAlign = definition.align;
 			const borders = givenBorders(definition?.borders);
 			if (borders) cell.borders = borders;
+			const margins = statedMargins(definition?.padding);
+			if (Object.keys(margins).length) cell.margins = margins;
 			if (definition?.shading) shadeCell(cell, definition.shading, this.palette);
 			row.push(cell);
 		}

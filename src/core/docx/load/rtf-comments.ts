@@ -1,5 +1,5 @@
 import { decodeDttm } from '@christophervr/ole2/doc-notes';
-import type { DocumentModel, TextRun } from '../model';
+import type { Comment, DocumentModel, TextRun } from '../model';
 import { groupText, subgroups } from './rtf-format';
 import { control, destination, type RtfGroup } from './rtf-syntax';
 
@@ -74,12 +74,12 @@ export class RtfComments {
 			const id = String(comments.length);
 			let ref: number | undefined;
 			let date = this.date;
+			let parentId: string | undefined;
 			for (const part of subgroups(group)) {
 				const name = destination(part);
 				if (name === 'atnref') ref = number(part, name);
 				if (name === 'atndate') date ??= decodeDttm(number(part, name) ?? 0);
-				if (name === 'atnparent')
-					this.model.warnings.push('RTF comment replies are imported as separate comments.');
+				if (name === 'atnparent') parentId = this.parent(comments, number(part, name));
 			}
 			comments.push({
 				id,
@@ -87,6 +87,7 @@ export class RtfComments {
 				text: read(),
 				...(this.initials && { initials: this.initials }),
 				...(date && { date }),
+				...(parentId && { parentId }),
 			});
 			this.initials = this.author = '';
 			this.date = undefined;
@@ -95,6 +96,20 @@ export class RtfComments {
 			if (ref === undefined) anchor.commentIds = [id];
 			else this.pending.push({ id, ref, anchor });
 		}
+	}
+
+	/**
+	 * The comment a reply belongs to. The files Word writes count back from the reply (-1 is the
+	 * comment just before it), as `diatrdParent` does in its binary format; a reply to a reply is
+	 * one more in the same thread.
+	 */
+	private parent(comments: readonly Comment[], offset: number | undefined): string | undefined {
+		const comment = offset !== undefined && offset < 0 && comments[comments.length + offset];
+		if (comment) return comment.parentId ?? comment.id;
+		this.model.warnings.push(
+			'An RTF comment reply whose comment was not found is imported as a separate comment.',
+		);
+		return undefined;
 	}
 
 	finish(): void {

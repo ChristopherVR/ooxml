@@ -51,16 +51,25 @@ export class RtfRevisions {
 		return value === undefined ? state : { ...state, [`${side}${part}`]: value };
 	}
 
+	/** The identity, author and date of a formatting change. */
+	by({ author, date }: { author?: number; date?: number }) {
+		const time = decodeDttm(date ?? 0);
+		return {
+			id: String(++this.count),
+			author: this.authors[author ?? 0] || 'Unknown',
+			...(time && { date: time }),
+		};
+	}
+
 	/** The change of text in `state`. Deleted text that was itself inserted is a deletion. */
 	of(state: RtfRevisionState | undefined): NonNullable<TextRun['revision']> | undefined {
 		if (!state?.inserted && !state?.deleted) return undefined;
 		const side = state.deleted ? 'delete' : 'insert';
-		const date = decodeDttm(state[`${side}Date`] ?? 0);
+		const author = state[`${side}Author`];
+		const date = state[`${side}Date`];
 		return {
 			kind: side,
-			id: String(++this.count),
-			author: this.authors[state[`${side}Author`] ?? 0] || 'Unknown',
-			...(date && { date }),
+			...this.by({ ...(author !== undefined && { author }), ...(date !== undefined && { date }) }),
 		};
 	}
 }
