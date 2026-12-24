@@ -1,7 +1,13 @@
 // Writes the parts of a merged package that a merge does not look into, with names that are free,
 // and the relationships and content types of the whole package.
 import type { Version } from './merge-read';
-import { type PartStore, type StoredPart, type Target, replaceTokens } from './merge-parts';
+import {
+	type PartStore,
+	type StoredPart,
+	type Target,
+	replaceTokens,
+	trailingNumber,
+} from './merge-parts';
 import {
 	CONTENT_TYPES,
 	type DeclaredType,
@@ -85,9 +91,9 @@ export class PartWriter {
 	/** A free part name like `path`. */
 	reserve(path: string): string {
 		const end = /\.[^./]*$/.exec(path)?.[0] ?? '';
-		const bare = path.slice(0, path.length - end.length);
-		const number = /(?<!\d)\d+$/.exec(bare)?.[0] ?? '';
-		const stem = bare.slice(0, bare.length - number.length);
+		const body = path.slice(0, path.length - end.length);
+		const number = trailingNumber(body);
+		const stem = body.slice(0, body.length - number.length);
 		let name = path;
 		for (let n = number ? Number(number) + 1 : 2; this.#taken.has(name.toLowerCase()); n++)
 			name = `${stem}${n}${end}`;

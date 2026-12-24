@@ -13,7 +13,7 @@ import {
 	refTo,
 	valueIn,
 } from './merge-model';
-import { type Links, NO_LINKS, type PartReader, relToken } from './merge-parts';
+import { type Links, NO_LINKS, type PartReader, relToken, trailingNumber } from './merge-parts';
 import type { Version } from './merge-read';
 import { MASTER_TYPE } from './package';
 import { type Piece, splitShape } from './pieces';
@@ -95,15 +95,14 @@ export class VersionReader {
 		const name = attrOf(open, 'Name') ?? attrOf(open, 'NameU');
 		if (name === undefined) return;
 		const isNew = this.base && !this.base.entries.has(presenceOf(node));
-		const names = new Map(this.other?.names);
 		const kind = kindOf(node);
 		const isTaken = (wanted: string) =>
-			[...names, ...this.names].some(
+			[...(this.other?.names ?? []), ...this.names].some(
 				([by, given]) => by !== node && kindOf(by) === kind && given === wanted,
 			);
 		let next = name;
 		if (isNew && this.other && isTaken(name)) {
-			const number = /(?<!\d)\d+$/.exec(name)?.[0];
+			const number = trailingNumber(name);
 			let n = number ? Number(number) : 1;
 			const start = number ? name.slice(0, -number.length) : `${name}.`;
 			do next = `${start}${++n}`;

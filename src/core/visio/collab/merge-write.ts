@@ -48,8 +48,10 @@ export function withNamespaces(xml: string, others: readonly (string | undefined
 		for (const [declaration, name] of openOf(other!.slice(from)).matchAll(
 			/\s(xmlns:[\w.-]+)\s*=\s*(?:"[^"]*"|'[^']*')/g,
 		))
-			if (!new RegExp(String.raw`\s${name}\s*=`).test(open))
-				open = open.replace(/(?<!\s)\s*\/?>$/, (end) => declaration + end.trimStart());
+			if (!new RegExp(String.raw`\s${name}\s*=`).test(open)) {
+				const end = open.endsWith('/>') ? '/>' : '>';
+				open = open.slice(0, -end.length).trimEnd() + declaration + end;
+			}
 	}
 	return xml.slice(0, start) + open + xml.slice(start + length);
 }

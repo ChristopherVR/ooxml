@@ -36,6 +36,9 @@ export const NO_LINKS: Links = { rels: [], used: new Set() };
 /** Every part of the three versions, by key. */
 export type PartStore = Map<string, StoredPart>;
 
+/** The number at the end of a name; '' for one too long to count on from. */
+export const trailingNumber = (name: string): string => /(?<!\d)\d{1,9}$/.exec(name)?.[0] ?? '';
+
 const MARK = '@rel:';
 const TOKEN = /@rel:([^"'<>\s]+)/g;
 /** A relationship as text that can stand in an attribute. */
