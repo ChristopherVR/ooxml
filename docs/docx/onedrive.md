@@ -44,7 +44,8 @@ editor.fileProviders = [
 		signIn, // opens your sign-in UI and resolves with the account
 		canWrite: async (file) => file.driveId === (await myDriveId()),
 		mergers: {
-			docx: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
+			docx: ({ base, local, remote, choices }) =>
+				mergeDocxSnapshots(base.bytes, local, remote.bytes, { choices }),
 		},
 	}),
 ];
@@ -75,8 +76,9 @@ contains the package matrix, auth setup, sharing scopes and actionable conflict 
 test-local transports from live Microsoft acceptance. No simulation UI or service is shipped.
 
 Register `mergeDocxSnapshots` from `ooxml-core/docx` as the session's `merge` callback to combine
-independent text and property edits during Save. The suite enables this automatically. Ambiguous
-structure or incompatible replacements retain both versions for recovery. This does not connect
+independent text and property edits during Save. The suite enables this automatically. Changes to
+the same thing are listed in `error.conflict.overlaps`, from a paragraph up to the whole document,
+to choose a version for each. This does not connect
 Word collaboration rooms to Microsoft Office coauthoring. Existing [preservation limits](/preservation) still apply.
 
 ## Account > Connected services

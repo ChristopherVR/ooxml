@@ -316,25 +316,30 @@ hosts using native Save must wrap its save callback to adopt the acknowledged by
 Word and PowerPoint combine independent source text/property edits and stable identified nodes;
 same-position text insertions retain both strings in a deterministic order. One version may also
 have edited, added, removed and moved paragraphs or runs without an ID while the other changed
-different ones. Only paragraphs and runs that a version left as they were count as the same, so the
-merge asks instead of guessing when both versions changed, moved or removed the same item, when both
-added something at the same place, when one added something beside an item the other moved or
-changed, when equal items (empty paragraphs, for example) can be matched in more than one way, and
-when the result would hold a paragraph, a bookmark name or a comment's place twice. When
+different ones. The merge asks instead of guessing when both versions changed, moved or removed the
+same item, when both added something at the same place, when one added something beside an item the
+other moved or changed, when equal items (empty paragraphs, for example) can be matched in more than
+one way, and when the result would hold a paragraph, a bookmark name or a comment's place twice. When
 one version rewrote several items without an ID in a row, an addition between them or any change to
 one of them asks too, since such edits can hide a shift; formatting many items does not. When both
 removed an item without an ID and either has a paragraph (or, for a run, a run) with new text
-anywhere in the part, it asks, since the item may have been edited and moved. An item without an ID that one version edited and moved in
-place of another one counts as an edit of that one: text the other version added beside its old
-place stays there. Tracked
-changes, bookmarks and other ranges both versions numbered alike get ids of their own. A long
-document with many equal paragraphs, or with thousands of changed ones, therefore often asks. Incompatible replacements, colliding new relationship
-IDs and conflicting opaque parts stay unresolved too.
+anywhere in the part, it asks, since the item may have been edited and moved. An item without an ID
+that one version edited and moved in place of another one counts as an edit of that one: text the
+other version added beside its old place stays there. Tracked changes, bookmarks and other ranges
+both versions numbered alike get ids of their own.
+
+Office numbers relationships and names parts anew when it saves, so the merge pairs the parts of a
+Word file or a presentation by what they are: slides, layouts and masters by their ids, headers and
+footers by their content and the sections that use them, everything else by what leads to it. Notes,
+comments, lists, slides, layouts and masters that both versions added are all kept, with ids of their
+own. A footnote, comment, list or style that the merged text names stays, even if one version removed
+it, and a note or comment goes with the last text that refers to it. Every merge, also one without a
+choice, checks that nothing in the result leads nowhere.
+
 Excel compares the workbook entry by
 entry: cells, notes, tables, rules, names and settings, and each drawing layer, PivotTable, slicer or
 other group of parts with everything it relates to. Part names, relationship ids, and sheet, table and
-format numbers may differ between the versions, as they do when Excel saved one of them. These files
-contain snapshots, so this process does not reconstruct a missing real-time CRDT operation history.
+format numbers may differ between the versions, as they do when Excel saved one of them.
 
 Visio drawings are compared cell by cell. A shape keeps its ID in both versions; shapes, pages,
 masters, styles and layers that both added get numbers and names of their own, and one that both
@@ -344,6 +349,8 @@ ID that one version freed and gave to another shape is recognised by its name, k
 shape that has all of these in common with the deleted one counts as an edit of it. After the merge,
 connectors are laid out again when the two versions moved different shapes they are glued to; one
 that the editor cannot lay out keeps the path of one version until a shape of it is moved.
+
+These files are snapshots, so no merge reconstructs a missing real-time CRDT operation history.
 
 Excel cells are matched by address. When one version inserted, deleted or sorted rows or columns, or
 replaced most of a row, and the other changed something there (a value, format, note, row height or
@@ -360,9 +367,9 @@ Excel calculates all formulas again when it opens the workbook.
 The built-in mergers treat a custom ribbon, its local images and the workbook or
 document's macro project as a unit. For example, a ribbon update can accompany
 an independent cell edit. If one revision changes a button's callback and the
-other changes VBA, recovery keeps both versions available for review. Removing a
-ribbon, its image relationships or a project also requires recovery. The merge
-does not execute callbacks or fetch linked images.
+other changes VBA, or one removes a ribbon or a project, the merge asks
+which version of the unit to take, with its signatures. The merge does not execute callbacks or fetch linked
+images, and never makes a file runnable that was not.
 
 Remote changes during a merge trigger a fresh rebase, bounded by `maxMergeAttempts` (default 3).
 If the content cannot be combined, the session retains the baseline, local bytes and latest
@@ -425,10 +432,16 @@ edits to that same paragraph. Everything else of both versions is kept.
 
 | Product    | Can be chosen one by one                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Word       | Paragraphs (also in tables, headers, footers, notes and comments), styles, section, table, row and cell formatting; a table, footnote, endnote or comment that one version removed                                                                                                                                                                                                                                                       |
+| Word       | Paragraphs (also in tables, headers, footers, notes and comments) and runs of them that one version split, joined or moved; styles, lists, section, table, row and cell formatting; a table, header, footer, note or comment that one version removed; a chart with its workbook, a SmartArt, a picture or another object; the theme, settings and other parts; the macros and the ribbon                                                |
 | Excel      | Cells, notes, comment threads, rows and columns (also moved ones, as a block); tables, array formulas, merged ranges, filters, rules, validation, names and links; drawings, PivotTables and slicers of a sheet; settings, styles, connections and other parts; a sheet, its name and the order of sheets                                                                                                                                |
-| PowerPoint | Paragraphs and text bodies, a shape's position and size, fill, line and other formatting, table cell formatting; a shape, picture, connector, group, chart or table frame that one version removed                                                                                                                                                                                                                                       |
+| PowerPoint | Paragraphs and text bodies, a shape's position and size, fill, line and other formatting; table rows and cell formatting; a shape, chart, SmartArt, picture, media or table that both changed or one removed; a slide with its notes, its animations, transition and background; layouts, masters, themes, comments, sections, the presentation's settings; the macros and the ribbon                                                    |
 | Visio      | Everything in a drawing: a shape's text with its formatting, position and size, fill, line, other formatting, picture, shape data, links, layers and protection; a connector's ends and path; the order of shapes and pages; page names, settings and backgrounds; masters, styles, comments, data recordsets, theme, properties and document settings; a shape, group, page or master that one version removed, with what depends on it |
+
+A result has `overlaps` only if a choice for them leads to a valid file. Where the smallest units do
+not fit together, Word and PowerPoint offer larger ones: a run of paragraphs, a whole table or shape,
+a slide or header, and in the end the whole document. So choosing can lead to one more question, for
+example about the slide when a removed shape has a new animation; pass the earlier choices along.
+More than 500 overlaps are shown as groups of neighbours ("Paragraph 11 to 16"), each one choice.
 
 In Excel, content that only makes sense together is one choice: a table with the cells of its names and
 totals, an array formula with the range it fills, a filter with the rows it hides, a slicer with its
@@ -441,18 +454,12 @@ Macros, their signatures and a custom ribbon are one choice in Excel, also when 
 them. They come from one version as they are, with the sheets that were added or removed together with
 their modules. A merge never trusts a project that its version did not trust.
 
-For Word, PowerPoint and Visio, a result has `overlaps` only if a choice for all of them leads to a valid file. One change that
-cannot be named (an item that may have moved, a paragraph that one version split or joined, a cell
-whose content one version moved, as inserting, deleting or sorting rows does, equal items that match
-in more than one way,
-conflicting pictures or other opaque parts, relationships, ribbons and macros) leaves only the
-whole-file choices above. So do more than 500 overlaps. In Excel this remains for signed packages, a
-project that kept the signature of other code, a file whose format changed and a file that cannot be read.
-
-Visio always has a choice for each change, except for signed drawings, a file whose format changed and
-packages that cannot be read. What cannot be separated is one choice: a removed group with its
+In Visio, what cannot be separated is one choice: a removed group with its
 members and connectors, for example, or two groups that share a shape. With more than 500 overlaps
 it offers whole shapes, then whole pages, masters and the document's settings.
+
+Only the whole-file choices above remain for a signed package, a file whose format changed, a file that
+cannot be read, and an edited macro project that still carries the signature of other code.
 
 Do not clear dirty state on a failed save, remove `If-Match`, or retry an unmerged local snapshot
 against a newer revision. Unsupported or overlapping edits require explicit recovery; the format
