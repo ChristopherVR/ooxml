@@ -49,7 +49,7 @@ export function withNamespaces(xml: string, others: readonly (string | undefined
 			/\s(xmlns:[\w.-]+)\s*=\s*(?:"[^"]*"|'[^']*')/g,
 		))
 			if (!new RegExp(String.raw`\s${name}\s*=`).test(open))
-				open = open.replace(/\s*\/?>$/, (end) => declaration + end.trimStart());
+				open = open.replace(/(?<!\s)\s*\/?>$/, (end) => declaration + end.trimStart());
 	}
 	return xml.slice(0, start) + open + xml.slice(start + length);
 }

@@ -84,10 +84,13 @@ export class PartWriter {
 
 	/** A free part name like `path`. */
 	reserve(path: string): string {
-		const [, stem, number, end] = /^(.*?)(\d*)(\.[^./]*)?$/.exec(path)!;
+		const end = /\.[^./]*$/.exec(path)?.[0] ?? '';
+		const bare = path.slice(0, path.length - end.length);
+		const number = /(?<!\d)\d+$/.exec(bare)?.[0] ?? '';
+		const stem = bare.slice(0, bare.length - number.length);
 		let name = path;
 		for (let n = number ? Number(number) + 1 : 2; this.#taken.has(name.toLowerCase()); n++)
-			name = `${stem}${n}${end ?? ''}`;
+			name = `${stem}${n}${end}`;
 		this.#taken.add(name.toLowerCase());
 		return name;
 	}

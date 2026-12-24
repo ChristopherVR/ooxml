@@ -95,9 +95,9 @@ export class VersionReader {
 			);
 		let next = name;
 		if (isNew && this.other && isTaken(name)) {
-			const [, stem, number] = /^(.*?)(\d*)$/s.exec(name)!;
+			const number = /(?<!\d)\d+$/.exec(name)?.[0];
 			let n = number ? Number(number) : 1;
-			const start = number ? stem! : `${name}.`;
+			const start = number ? name.slice(0, -number.length) : `${name}.`;
 			do next = `${start}${++n}`;
 			while (isTaken(next));
 			this.#renamed.set(name, next);
