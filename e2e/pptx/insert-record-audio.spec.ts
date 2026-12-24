@@ -17,6 +17,10 @@ test('records the microphone into an audio object, one Undo step', async ({ page
 				const out = context.createMediaStreamDestination();
 				tone.connect(out);
 				tone.start();
+				// The sound plays from here on. On a busy machine its clock falls behind the wall clock.
+				while (context.currentTime < 0.1) await new Promise((done) => setTimeout(done, 20));
+				const from = context.currentTime;
+				Object.assign(window, { __heard: () => context.currentTime - from });
 				return out.stream;
 			},
 		});
@@ -34,7 +38,14 @@ test('records the microphone into an audio object, one Undo step', async ({ page
 	await expect(dialog.getByRole('heading', { name: 'Record Audio', exact: true })).toBeVisible();
 	await dialog.getByRole('button', { name: 'Record', exact: true }).click();
 	await expect(dialog.getByText('0:01', { exact: true })).toBeVisible();
-	await dialog.getByRole('button', { name: 'Stop and insert' }).click();
+	const stop = dialog.getByRole('button', { name: 'Stop and insert' });
+	await expect(stop).toBeEnabled();
+	await page.waitForFunction(
+		() => (window as unknown as { __heard(): number }).__heard() > 1.5,
+		undefined,
+		{ timeout: 30_000 },
+	);
+	await stop.click();
 	await expect(dialog).toHaveCount(0);
 	await expect(slideElements(page)).toHaveCount(before + 1);
 
@@ -50,7 +61,7 @@ test('records the microphone into an audio object, one Undo step', async ({ page
 		return { type: element.mediaMimeType, seconds: audio.duration, loudest };
 	});
 	expect(sound?.type).toBe('audio/wav');
-	expect(sound!.seconds).toBeGreaterThan(0.2);
+	expect(sound!.seconds).toBeGreaterThan(1);
 	expect(sound!.seconds).toBeLessThan(20);
 	expect(sound!.loudest).toBeGreaterThan(0.1);
 
