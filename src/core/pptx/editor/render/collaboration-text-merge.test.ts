@@ -1707,6 +1707,51 @@ describe('mergeDeltaIntoYText', () => {
 		expect(second.toDelta()).toStrictEqual(first.toDelta());
 	});
 
+	it.each([
+		['The quick brown fox jumps', 'A slow green turtle crawls', 'quick brown '],
+		['Rising in the northern region', 'Falling in the southern market', 'northern '],
+		['We review all open requests', 'They reject some late proposals', 'review all '],
+	])(
+		'keeps a rewrite of "%s" whole when a peer deletes from the old text',
+		(before, after, gone) => {
+			const a = new Y.Doc();
+			const first = makeYText(a, 't', segs({ text: before, style: {} }));
+			const b = new Y.Doc();
+			Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+			const second = b.getMap('m').get('t') as Y.Text;
+			a.transact(() => {
+				expect(
+					mergeDeltaIntoYText(asEditable(first), segs({ text: after, style: {} })),
+				).toBeTruthy();
+			});
+			second.delete(before.indexOf(gone), gone.length);
+			Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+			Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+			expect(first.toString()).toBe(after);
+			expect(second.toString()).toBe(after);
+		},
+	);
+
+	it('changes several words of a later paragraph and keeps its formats', () => {
+		const doc = new Y.Doc();
+		const pb = { text: '\n', style: {}, isParagraphBreak: true };
+		const ytext = makeYText(
+			doc,
+			't',
+			segs({ text: 'Title', style: {} }, pb, { text: 'one two \u{1F600} four five', style: {} }),
+		);
+		const desired = segs(
+			{ text: 'Title', style: {} },
+			pb,
+			{ text: 'ones two ', style: { bold: true } },
+			{ text: '\u{1F601} four 5', style: {} },
+		);
+		doc.transact(() => {
+			expect(mergeDeltaIntoYText(asEditable(ytext), desired)).toBeTruthy();
+		});
+		expect(decodeDelta(ytext.toDelta())).toStrictEqual(decodeDelta(desired));
+	});
+
 	it('merges concurrent edits to the same text at character level', () => {
 		const docA = new Y.Doc();
 		const ytextA = makeYText(docA, 't', segs({ text: 'Beta', style: {} }));

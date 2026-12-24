@@ -7,7 +7,7 @@
  * collide at element granularity (last writer wins). This module instead
  * applies a minimal edit script to the existing Y.Text:
  *
- *  - separate edits inside a paragraph keep the intervening Y.Text items,
+ *  - edits to separate words of a paragraph keep the intervening Y.Text items,
  *    including the identities a peer may have edited. A change that
  *    crosses a paragraph break is found paragraph by paragraph instead
  *    (collaboration-paragraphs.ts), so that it takes out or puts in whole
@@ -24,7 +24,7 @@ import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { isYTextLike } from './collaboration-text-codec';
 import { matchParagraphs, MAX_MERGED_LENGTH } from './collaboration-paragraphs';
 import { at } from '../../../geometry/indexed';
-import { diffText } from '../../../text/text-diff';
+import { diffWords, wordsOf } from '../../../text/words';
 
 /** Y.Text surface needed for in-place edits (delete/format on top of insert). */
 export interface YTextEditableLike extends YTextLike {
@@ -130,25 +130,42 @@ function changedSpans(from: string[], to: string[]): Span[] {
 	const spans: Span[] = [];
 	// Bound the extra Y.Text operations across the entire shape, not per paragraph.
 	let remaining = 200;
-	const addChanges = (span: Span): void => {
-		const { at, end, toAt, toEnd } = span;
-		if (remaining < 2 || end === at || toEnd === toAt) {
+	/** `span` is all that differs between the paragraphs at the two indexes. */
+	const addChanges = (span: Span, index: number, toIndex: number): void => {
+		if (remaining < 2 || span.end === span.at || span.toEnd === span.toAt) {
 			spans.push(span);
 			return;
 		}
-		const edits = diffText(before.slice(at, end), after.slice(toAt, toEnd), remaining);
-		remaining -= edits.length;
-		for (const edit of edits) {
-			spans.push({
-				at: at + edit.fromStart,
-				end: at + edit.fromEnd,
-				toAt: toAt + edit.toStart,
-				toEnd: toAt + edit.toEnd,
-			});
+		const [start, toStart] = [starts[index]!, toStarts[toIndex]!];
+		const [old, next] = [from[index]!, to[toIndex]!];
+		// Whole words: a letter that two different words share is not text that stayed, and a peer
+		// deleting the old word would take it out of the new one. Nor is the space between two words
+		// that were both replaced.
+		const changes: Span[] = [];
+		for (const edit of diffWords(old, next, remaining)) {
+			const last = changes.at(-1);
+			const toEnd = edit.toStart + edit.text.length;
+			if (last && wordsOf(old.slice(last.end, edit.start)).length === 0) {
+				[last.end, last.toEnd] = [edit.end, toEnd];
+			} else {
+				changes.push({ at: edit.start, end: edit.end, toAt: edit.toStart, toEnd });
+			}
+		}
+		if (changes.length < 2) {
+			spans.push(span);
+			return;
+		}
+		remaining -= changes.length;
+		for (const { at, end, toAt, toEnd } of changes) {
+			spans.push(
+				changedSpan(old.slice(at, end), next.slice(toAt, toEnd), start + at, toStart + toAt),
+			);
 		}
 	};
 	if (inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd)) {
-		addChanges(whole);
+		const holding = (offsets: readonly number[], place: number): number =>
+			offsets.filter((offset) => offset <= place).length - 1;
+		addChanges(whole, holding(starts, whole.at), holding(toStarts, whole.toAt));
 		return spans;
 	}
 	let [place, toPlace] = [0, 0];
@@ -167,7 +184,7 @@ function changedSpans(from: string[], to: string[]): Span[] {
 			toStarts[match.to],
 		);
 		if (match.fromEnd === match.from + 1 && match.toEnd === match.to + 1) {
-			addChanges(span);
+			addChanges(span, match.from, match.to);
 		} else {
 			spans.push(span);
 		}
