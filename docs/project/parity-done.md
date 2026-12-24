@@ -8,6 +8,23 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P1** OneDrive collaboration with Microsoft Office is live: with `live` on, Word, Excel, PowerPoint
+      and Visio follow the open file, show each version that others store as operations on the open
+      document (selection, scroll position and undo stay, and undo never takes back what others wrote),
+      and store the user's own edits by themselves, combined with theirs. OneDrive announces a change
+      over a notification socket (`GET .../subscriptions/socketIo`), and regular checks cover it where
+      that fails. Edits of the same place pause the saving and are asked, edits wait while the file is
+      locked or the service is unreachable, and AutoSave switches it all off. It is off unless the host
+      asks for it. Limits: the unit is a stored version, not a keystroke, and people in Office are not
+      shown (the open item under Cloud storage integration); a file that is encrypted, converted or in a
+      collaboration room is not followed, and one that may only be saved as a copy is never stored by
+      itself; a change that cannot be shown as operations opens the new version in place, with a new undo
+      history; it was tested against a stand-in for the service, never against OneDrive itself or a file
+      open in Microsoft Office. Evidence: `src/core/embedding/onedrive/live.test.ts`,
+      `src/ui/src/files/live-document.test.ts`, `src/ui/src/docx/live/`,
+      `src/ui/src/xlsx/live-changes.test.ts`, `src/ui/src/pptx/live/`, `e2e/*/live-changes.spec.ts` and
+      `scripts/suite/suite-live-check.mjs` for the Office app.
+
 - [x] **P2** A PowerPoint slide keeps its colours in a forced colours mode (a Windows contrast theme),
       while the editor around it follows the theme, in all five bindings. That covers the background,
       fills, text and its highlight, tables, charts and SmartArt on the canvas, in the thumbnails,

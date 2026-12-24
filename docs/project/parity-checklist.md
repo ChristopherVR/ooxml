@@ -32,10 +32,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
-- [ ] **P1** OneDrive collaboration with Microsoft Office lacks a live operation stream.
-      [Concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save)
-      combines compatible saved snapshots.
-
 | Capability    | Word                            | Excel                           | PowerPoint                      | Visio                           |
 | ------------- | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
 | Chart render  | 2-D and 3-D                     | 2-D and 3-D                     | yes, own renderer with 3-D      | 2-D and 3-D, embedded           |
@@ -1533,8 +1529,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The adapter requires host authentication and an item-specific permission resolver; unknown
       access is read-only. Mock tests do not close this acceptance gap.
 
-- [ ] **P1** Microsoft Office live coauthoring and locks are not provided by the OneDrive storage
-      adapter. Revision checking at upload-session creation is not a lock through final commit.
+- [ ] **P1** Microsoft Office's own coauthoring session is not joined: Microsoft publishes no interface
+      for its operations, presence or paragraph and cell locks to other applications.
+      [Live changes](../suite/onedrive-integration.md#live-changes) follow the stored versions of the
+      file instead, so a change by somebody in Office arrives when Office stores it, their cursor is
+      not shown, and our edits wait while Office locks the file. Revision checking at upload-session
+      creation is not a lock through final commit.
 
 ### File format and preservation
 

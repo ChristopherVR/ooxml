@@ -677,6 +677,7 @@ The suite uses the editors above, so their sections apply. In addition:
   The AutoSave switch in the editor stops all of this for the open document. Offline, the editor
   keeps the edits and tries again. The suite's library on this device then also keeps the versions
   that arrive, at most one in ten minutes in Version history.
+  The product demos on the project site turn it on for a file you open there after signing in to OneDrive.
 
 - **Shared AI chats:** sync over the configured collaboration or Teams server, otherwise stay in
   this browser. The room, and so the sync server, receives each request's text, each reply's
