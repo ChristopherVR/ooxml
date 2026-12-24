@@ -48,7 +48,7 @@ function isBound(sheet: Worksheet | undefined, row: number, col: number): boolea
 }
 
 /** What a cell holds without its format, or the text of a note, to look for it elsewhere. */
-function contentOf(entry: unknown): string | undefined {
+export function contentOf(entry: unknown): string | undefined {
 	if (!isRecord(entry)) return undefined;
 	if (typeof entry.f === 'string') return `=${entry.f}`;
 	const value = entry.v ?? entry.text;

@@ -18,6 +18,7 @@ import { loadXlsx } from '../read/load';
 import { readZipPackage, SourceIndex } from '../read/package';
 import { saveXlsx } from '../write/save';
 import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
+import { movedChanges } from './merge-moves';
 import { workbookOverlaps } from './merge-overlaps';
 import {
 	applyWorkbookResidual,
@@ -70,6 +71,8 @@ function mergeWorkbookPart(part: PartMergeInput): PartMergeResult {
 /**
  * Reconciles saved XLSX files by logical sheet/cell/style identity using a common Yjs baseline.
  * This is a three-way merge of snapshots, not recovery of missing collaboration operations.
+ * Cells are matched by address, so a change to content that the other version moved (inserted, deleted
+ * or sorted rows or columns) is unresolved, never applied to what is at that address now.
  * Arrays outside the stable mapping and changes to the same field remain unresolved. When cells,
  * notes, rows and columns are all that overlaps, the result lists them; pass `choices` for all of
  * them to settle it.
@@ -127,6 +130,7 @@ async function mergeOnce(
 			notes,
 		) as ReturnType<typeof workbookResidual>;
 		const formulas = [seed, localDoc, remoteDoc].map(stripFormulaCaches).some(Boolean);
+		issues.push(...movedChanges(versions));
 		// Workbook settings are reconciled with the residual, where save stamps are not edits.
 		const maps = [...seed.share.keys()].filter((key) => key !== BOOK);
 		const merged = mergeSnapshotMaps(seed, localDoc, remoteDoc, maps, cells);

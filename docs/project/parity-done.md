@@ -61,6 +61,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `embedding/storage-session.test.ts`, `viewers/office-suite/src/onedrive-overlaps.test.js` and
       `scripts/test-support/onedrive-merge-checks.mjs`. Not compared with Office.
 
+- [x] **P1** An automatic Excel merge could put an edit beside the wrong item: it goes by cell address,
+      so a note for Eve landed beside Dee when the other version had inserted a row above both. The
+      merge now looks for rows and columns that a version inserted, deleted, sorted or replaced, and
+      asks for a version of the whole file when the other version changed a value, format, note, size,
+      link, merge, rule or drawing there, or a formula or defined name that refers there. Edits that
+      no move reaches still combine. It asks and does not carry the edit along. A saved file has no
+      record of a move, so it is read from the content: a row with a single cell that was deleted and
+      replaced in place looks like an edited cell. Evidence:
+      `src/core/xlsx/collab/merge-moves.test.ts` (rows and columns, each kind of edit, and random
+      moves and edits). Not compared with Office.
+
 - [x] **P1** Fonts that are neither installed nor embedded were downloaded only in PowerPoint:
       Word, Excel and Visio now share its webfont fallback (`ooxml-core/text` `webfonts/`,
       `src/ui/src/fonts/webfonts.ts`), with metric-compatible stacks wherever they measure and paint

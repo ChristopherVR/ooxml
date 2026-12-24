@@ -333,6 +333,14 @@ IDs and conflicting opaque parts stay unresolved too. Excel and Visio reuse thei
 three-way checks for overlapping fields and unsupported content. These files contain snapshots,
 so this process does not reconstruct a missing real-time CRDT operation history.
 
+Excel cells are matched by address. When one version inserted, deleted or sorted rows or columns, or
+replaced most of a row, and the other changed something there (a value, format, note, row height or
+column width, link, rule or drawing, or a formula elsewhere that refers there), the merge asks for a
+version of the whole file, since the change would land beside another item. Edits above or left of an
+insertion, rows appended at the end and separate cell edits still combine. A saved file does not
+record a move, so the merge recognises it by content that is at another place now. It may therefore
+also ask when someone typed values that look like a move, such as two swapped names.
+
 The built-in mergers treat a custom ribbon, its local images and the workbook or
 document's macro project as a unit. For example, a ribbon update can accompany
 an independent cell edit. If one revision changes a button's callback and the
