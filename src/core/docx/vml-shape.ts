@@ -165,12 +165,18 @@ export function vmlShapeSpec(
 	};
 }
 
+const isHidden = (shape: XmlElement): boolean =>
+	parseCssDeclarations(shape.getAttribute('style') ?? '')
+		.get('visibility')
+		?.trim()
+		.toLowerCase() === 'hidden';
+
 /** Legacy WordArt in a line of text. */
 function parseVmlInlineWordArt(shape: XmlElement, pict: XmlElement): InlineImage | undefined {
 	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
 	const widthPx = vmlLengthPx(style.get('width'));
 	const heightPx = vmlLengthPx(style.get('height'));
-	if (!(widthPx > 0 && heightPx > 0)) return undefined;
+	if (!(widthPx > 0 && heightPx > 0) || isHidden(shape)) return undefined;
 	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
 	if (!artwork?.textPath) return undefined;
 	return {
@@ -190,12 +196,15 @@ export function parseVmlAbsoluteShape(pict: XmlElement): InlineImage | undefined
 	const floating = vmlFloat(shape);
 	if (!floating) return parseVmlInlineWordArt(shape, pict);
 	if (floating.widthPx <= 0 || floating.heightPx <= 0) return undefined;
-	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
+	// Word draws nothing for a hidden shape, such as a watermark that a macro switches off.
+	const hidden = isHidden(shape);
+	const artwork = hidden ? undefined : vmlShapeSpec(shape, vmlShapeTypes(pict));
 	return {
 		relId: '',
 		partName: '',
 		contentType: 'application/octet-stream',
 		...floating,
+		...(hidden && { hidden: true as const }),
 		...(artwork ? { shape: artwork } : { unsupported: 'Legacy VML drawing' }),
 	};
 }

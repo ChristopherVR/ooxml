@@ -59,6 +59,16 @@ describe('legacy WordArt', () => {
 		}
 	});
 
+	it('draws nothing for a hidden shape', () => {
+		const size = 'width:150pt;height:36pt;visibility:hidden';
+		const floating = wordArt('string="Draft"', { style: `position:absolute;${size}` });
+		expect(floating).toMatchObject({ anchored: true, hidden: true });
+		for (const image of [floating, wordArt('string="Draft"', { style: size })]) {
+			expect(image.shape).toBeUndefined();
+			expect(drawingShapeSvg(image)).toBeUndefined();
+		}
+	});
+
 	it('takes a text path that is off for a plain shape', () => {
 		const image = wordArt('on="f" string="Off"', {
 			style: 'position:absolute;width:150pt;height:36pt',

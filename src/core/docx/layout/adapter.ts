@@ -626,7 +626,8 @@ export function adaptDocumentModel(
 		const image = run.image;
 		// A text box is drawn through its frame; one whose geometry cannot be drawn is not.
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
-		if (image?.vmlFloat && image.unsupported === 'Legacy VML drawing') reportOnce(VML_SHAPE_NOTE);
+		if (image?.vmlFloat && !image.hidden && image.unsupported === 'Legacy VML drawing')
+			reportOnce(VML_SHAPE_NOTE);
 		const rule = image?.horizontalRule;
 		const pictureFrame = image && !image.anchored ? inlinePictureFrame(image) : undefined;
 		const object =
