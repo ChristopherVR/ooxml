@@ -7,6 +7,7 @@ import type {
 	CloudOpenedFile,
 	DocumentSaveProgress,
 	DocumentStorage,
+	DocumentStoredVersion,
 	VisioFileCommand,
 } from 'ooxml-core/embedding';
 import { CloudPlaces } from './viewer-cloud-places';
@@ -15,7 +16,8 @@ import { isVisioTemplateId, type VisioTemplateId, type VsdxSource } from 'ooxml-
 import { backstageItems, type BackstagePage } from './backstage';
 import { questionBeforeChoosing } from '../files/replace-question';
 import { saveProgressLabel, saveProgressStepChanged } from '../controls-chrome';
-import { openFromStorage, saveDrawingResult, savedDrawingExtension } from './viewer-file-commands';
+import { saveResolvingConflicts } from '../files/save-conflicts';
+import { drawingSaveMeta, openFromStorage, savedDrawingExtension } from './viewer-file-commands';
 import { fillTemplateThumbnails } from './template-thumbnails';
 import { localizeWording } from './ribbon-localize';
 import type { OfficeUiSignatureStatus } from '../notices/signature-status';
@@ -87,6 +89,12 @@ export interface BackstageHost {
 	sourceGeneration?(): number;
 	/** The drawing (as it was at `revision`) was saved to host storage under `fileName`. */
 	savedToStorage?(fileName: string, revision: unknown): void;
+	/** Shows the stored version of the open file, which has edits of others, in its place. */
+	showStored(version: DocumentStoredVersion): Promise<void>;
+	/** Opens the open file again from the storage it came from. */
+	reopen(version: DocumentStoredVersion): Promise<void>;
+	/** The element under which to tell what a save did. */
+	noticeAfter?(): Element;
 	/** The progress of a host save as status text (undefined when it ends); `announce` for a live region. */
 	saveProgress?(label: string | undefined, announce: boolean): void;
 	/** A save or export failed. Return false if the embedding already reports the error. */
@@ -570,16 +578,16 @@ export class ViewerBackstage {
 		const save = this.#beginSave();
 		try {
 			const source = this.host.sourceGeneration?.();
-			const revision = this.host.revision?.();
+			let revision = this.host.revision?.();
 			const { bytes, dirty, keepOriginal } = await this.host.exportVsdx();
 			if (source !== this.host.sourceGeneration?.()) return;
 			this.hide();
 			let last: DocumentSaveProgress | undefined;
-			const result = await saveDrawingResult(
-				storage,
-				bytes,
-				this.host.fileName(),
-				(progress) => {
+			const startedNew = this.host.startedNew?.();
+			const meta = await drawingSaveMeta(bytes, this.host.fileName(), {
+				keepOriginal,
+				startedNew,
+				onProgress: (progress) => {
 					if (source !== this.host.sourceGeneration?.()) return;
 					const announce = saveProgressStepChanged(last, progress);
 					last = progress;
@@ -588,9 +596,22 @@ export class ViewerBackstage {
 						announce,
 					);
 				},
-				keepOriginal,
-				this.host.startedNew?.(),
-			);
+			});
+			const result = await saveResolvingConflicts({
+				storage,
+				bytes,
+				meta,
+				host: this.host.root,
+				locale: () => this.host.locale(),
+				isEdited: () =>
+					source !== this.host.sourceGeneration?.() || revision !== this.host.revision?.(),
+				showCombined: async (version) => {
+					await this.host.showStored(version);
+					revision = this.host.revision?.();
+				},
+				openLatest: (version) => this.host.reopen(version),
+				noticeAfter: () => this.host.noticeAfter?.(),
+			});
 			if (source !== this.host.sourceGeneration?.() || keepOriginal || result.keepOriginal) return;
 			if (dirty) this.#savedEdits = source;
 			this.host.savedToStorage?.(result.fileName, revision);

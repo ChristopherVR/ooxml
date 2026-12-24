@@ -36,6 +36,7 @@ import { commandRow } from './ribbon-parts';
 import { applyKeyTips } from './ribbon-keytips';
 import { attachKeyTips } from '../controls-chrome';
 import { createPageTabs, createStatusBar, statusLanguage } from './status-bar';
+import { clearSaveNotice } from '../files/save-conflicts';
 import { clearNoticeBar, showNoticeBar } from '../notices/notice-bar';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, renderTitleBar } from './title-bar';
@@ -793,6 +794,14 @@ export class VisioViewerElement extends BaseElement {
 				this.#fileName = name;
 				this.#render(this.controller.state);
 			},
+			showStored: ({ bytes }) => this.#replaceContent(bytes, true),
+			reopen: async ({ bytes, fileName }) => {
+				assertReplaceable({ open: this.isConnected, shared: !!this.collaboration });
+				const storage = this.#openedStorage;
+				if (storage) return this.#openStored({ bytes, fileName, storage, canEdit: true });
+				await this.load(bytes, fileName);
+			},
+			noticeAfter: () => this.#shareNotices,
 			saveProgress: (label, announce) => {
 				if (this.#disposed) return;
 				this.#saveLabel = label;
@@ -998,25 +1007,31 @@ export class VisioViewerElement extends BaseElement {
 	 * drawing with macros, whose history starts afresh. A shared room merges it.
 	 */
 	async replaceContent(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+		return this.#replaceContent(bytes);
+	}
+	/** `stored`: the content is a stored version with edits of others, which Undo must not take out. */
+	async #replaceContent(bytes: Uint8Array | ArrayBuffer, stored = false): Promise<void> {
 		this.#assertAlive();
 		const project = this.#vbaRevision;
 		const check = () =>
 			assertReplaceable({
 				open: !this.#disposed && this.isConnected && !!this.document,
 				readOnly: !this.canEdit,
-				changed: this.#vbaRevision !== project,
+				changed: this.#vbaRevision !== project || (stored && this.#edit.editing),
+				shared: stored && !!this.collaboration,
 			});
 		check();
 		const signed = this.#signedSource;
 		const protect = this.requiresMacroCopy;
 		const hadProject = !!this.document?.vba?.hasProject;
 		const source = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-		await this.controller.replaceSource(source, () => {
+		const mayReplace = () => {
 			check();
 			// Before the change is announced: a host may save it at once.
 			this.#recoveredCopy ||= protect;
 			return true;
-		});
+		};
+		await this.controller.replaceSource(source, mayReplace, stored);
 		if (this.#disposed) return;
 		const vba = this.document?.vba;
 		if (hadProject || vba?.hasProject || vba?.suspicious) this.#loadProject(source);
@@ -1058,6 +1073,7 @@ export class VisioViewerElement extends BaseElement {
 	#forgetOpenedFile(): void {
 		this.#openedStorage = undefined;
 		clearNoticeBar(this.#shareNotices);
+		clearSaveNotice(this.#shareNotices);
 		this.controller.setFileReadOnly(false);
 	}
 	/**
@@ -1067,6 +1083,9 @@ export class VisioViewerElement extends BaseElement {
 	 * File > Open it does not ask about unsaved changes: a host that wants that asks first.
 	 */
 	async openCloudFile(file: CloudOpenedFile): Promise<void> {
+		return this.#openStored(file);
+	}
+	async #openStored(file: Omit<CloudOpenedFile, 'entry' | 'kind'>): Promise<void> {
 		this.#assertAlive();
 		const FileType = this.ownerDocument.defaultView?.File ?? File;
 		const expected = this.#loadToken + 1;

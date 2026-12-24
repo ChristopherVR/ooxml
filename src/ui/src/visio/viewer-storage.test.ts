@@ -61,6 +61,7 @@ describe('<visio-viewer> file-command and host-owned storage', () => {
 			fileName: 'New drawing.vsdx',
 			mimeType: 'application/vnd.ms-visio.drawing',
 			reason: 'save',
+			merge: expect.any(Function),
 			onProgress: expect.any(Function),
 		});
 		viewer.destroy();

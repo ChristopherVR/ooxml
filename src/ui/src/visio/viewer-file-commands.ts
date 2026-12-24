@@ -1,9 +1,9 @@
 import {
+	createLazyMerger,
 	FILE_COMMAND_EVENT,
 	documentSaveMeta,
 	documentSaveReason,
 	fileCommandDetail,
-	saveToStorageResult,
 	type DocumentSaveMeta,
 	type DocumentStorage,
 	type VisioFileCommand,
@@ -58,26 +58,25 @@ export function storageFileName(
 	return `${base}.${extension}`;
 }
 
-/** Saves the drawing's bytes to the host's storage; resolves with the name it now has. */
-export async function saveDrawingToStorage(
-	storage: DocumentStorage,
-	bytes: Uint8Array,
-	fileName: string,
-	onProgress?: DocumentSaveMeta['onProgress'],
-): Promise<string> {
-	return (await saveDrawingResult(storage, bytes, fileName, onProgress)).fileName;
-}
+/** Combines the drawing with a newer stored version of it; the engine loads on first use. */
+const mergeVisioFiles = createLazyMerger(async () => {
+	const { mergeDrawingSnapshots } = await import('ooxml-core/visio/collab');
+	return mergeDrawingSnapshots;
+});
 
-/** A provider can deliver a separate file without switching the editor to that copy. */
-export async function saveDrawingResult(
-	storage: DocumentStorage,
+/** What the storage is told about a save of the drawing opened under `fileName`. */
+export async function drawingSaveMeta(
 	bytes: Uint8Array,
 	fileName: string,
-	onProgress?: DocumentSaveMeta['onProgress'],
-	keepOriginal = false,
-	/** The drawing has no file yet: its first save is a Save As under its own name. */
-	startedNew = false,
-) {
+	options: {
+		onProgress?: DocumentSaveMeta['onProgress'];
+		/** Deliver a separate file without switching the editor to that copy. */
+		keepOriginal?: boolean | undefined;
+		/** The drawing has no file yet: its first save is a Save As under its own name. */
+		startedNew?: boolean | undefined;
+	} = {},
+): Promise<DocumentSaveMeta> {
+	const { onProgress, keepOriginal, startedNew } = options;
 	const extension = await savedDrawingExtension(fileName, bytes);
 	const name = storageFileName(fileName, extension);
 	const target = keepOriginal ? name.replace(/\.[^.]+$/, `-copy.${extension}`) : name;
@@ -85,11 +84,12 @@ export async function saveDrawingResult(
 		target,
 		keepOriginal || startedNew ? 'saveAs' : documentSaveReason(fileName, target),
 	);
-	return saveToStorageResult(storage, bytes, {
+	return {
 		...meta,
+		merge: mergeVisioFiles,
 		...(keepOriginal && { keepOriginal: true }),
 		...(onProgress && { onProgress }),
-	});
+	};
 }
 
 /** File > Open through the host's storage: the chosen drawing as a named File, or undefined. */

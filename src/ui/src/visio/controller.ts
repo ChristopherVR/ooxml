@@ -1167,10 +1167,12 @@ export class ViewerController {
 	/**
 	 * Shows an edited copy of the drawing as one undoable edit of it: the page, layers and zoom
 	 * stay, and a shared room gets it as it gets any edit. `current` is asked once more just before.
+	 * With `fresh` it cannot be undone and the history starts there.
 	 */
-	async replaceSource(bytes: Uint8Array, current: () => boolean): Promise<void> {
+	async replaceSource(bytes: Uint8Array, current: () => boolean, fresh = false): Promise<void> {
 		if (!this.canEdit) throw new Error('The drawing is read-only.');
-		return this.#mutate({ kind: 'remote', mayCommit: current, local: true }, undefined, bytes);
+		const operation = { kind: 'remote' as const, mayCommit: current, local: true, fresh };
+		return this.#mutate(operation, undefined, bytes);
 	}
 	/**
 	 * Reads a shared package. With `change` (only the content of these pages differs from the open
@@ -1423,7 +1425,7 @@ export class ViewerController {
 			| 'undo'
 			| 'redo'
 			| 'remote'
-			| { kind: 'edit' | 'remote'; mayCommit: () => boolean; local?: boolean },
+			| { kind: 'edit' | 'remote'; mayCommit: () => boolean; local?: boolean; fresh?: boolean },
 		commands?: readonly VisioEdit[],
 		remote?: Uint8Array,
 		postSelection?: PostEditSelection,
@@ -1604,7 +1606,8 @@ export class ViewerController {
 				history.append(remote!, []);
 				if (
 					typeof operation !== 'string' &&
-					(document.vba?.hasProject ||
+					(operation.fresh ||
+						document.vba?.hasProject ||
 						document.vba?.suspicious ||
 						this.#state.document?.vba?.hasProject ||
 						this.#state.document?.vba?.suspicious)
