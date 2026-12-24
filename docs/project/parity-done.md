@@ -8,6 +8,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P2** Word's ruler (`src/ui/src/docx/ruler-sync.ts`, `styles/chrome-document.css`,
+      `styles/print.css`) tracks the active section's page width and margins and centres inside the
+      widest-page track in Print Layout so it stays aligned when a document has a landscape section
+      wider than the canvas. Evidence: `src/ui/src/docx/ruler.test.ts`.
+
+- [x] **P2** PowerPoint slide stages preserve authored shape fills in forced colours mode
+      (`forced-color-adjust: none` on the slide stage in all five bindings: React, Vue, Svelte,
+      Angular and Vanilla). Evidence: `viewers/pptx/packages/{react,vue,angular}/src/styles/forced-colors.test.ts`,
+      `viewers/pptx/packages/svelte/src/viewer/components/ViewerGlobalStyles.test.ts` and
+      `viewers/pptx/packages/vanilla/src/viewer/styles/forced-states.test.ts`.
+
 - [x] **P1** Every overlap in a OneDrive save can be settled by choosing a version for it, in the Office
       app and in the standalone Word, Excel, PowerPoint (all five bindings) and Visio editors. That
       covers what used to leave only whole files: paragraphs one version split, joined or moved;

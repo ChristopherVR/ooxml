@@ -124,6 +124,10 @@
 			outline: 2px solid Highlight !important;
 			outline-offset: -2px;
 		}
+		/* Slide artwork keeps its authored fills in contrast themes instead of being flattened to Canvas. */
+		:global(.pptx-svelte-viewer :is([aria-roledescription='slide'], [data-pptx-slide-frame], .pptx-svelte-stage)) {
+			forced-color-adjust: none;
+		}
 	}
 
 	@media (max-width: 767px), (max-width: 1023px) and (max-height: 520px) {

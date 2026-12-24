@@ -107,6 +107,8 @@ const CHROME_CSS = `
 		color: HighlightText !important;
 	}
 	.pptxv [aria-current]:not([aria-current='false']) { outline: 2px solid Highlight !important; outline-offset: -2px; }
+	/* Slide artwork keeps its authored fills in contrast themes instead of being flattened to Canvas. */
+	.pptxv :is([aria-roledescription='slide'], .pptxv-stage) { forced-color-adjust: none; }
 }
 
 /* Ribbon shell layout (primary row + nav row + tab bar + groups) lives in

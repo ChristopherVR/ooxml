@@ -27,4 +27,13 @@ describe('svelte viewer styles in forced colours', () => {
 		expect(body).toContain('background: Highlight !important;');
 		expect(body).toContain('color: HighlightText !important;');
 	});
+
+	it('preserves authored shape fills on the slide stage in forced colours', () => {
+		const forced = source.slice(source.indexOf('@media (forced-colors: active)'));
+		const rule =
+			/:global\(\.pptx-svelte-viewer :is\(\[aria-roledescription='slide'\], \[data-pptx-slide-frame\], \.pptx-svelte-stage\)\) \{([^}]*)\}/u.exec(
+				forced,
+			)?.[1];
+		expect(rule).toContain('forced-color-adjust: none;');
+	});
 });

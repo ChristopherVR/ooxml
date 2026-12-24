@@ -32,11 +32,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
-- [ ] **P2** Word's ruler (`src/ui/src/docx`) is out of line with the page when a document has a
-      landscape section wider than the canvas.
-
-- [ ] **P2** In a forced colours mode the shapes on a PowerPoint slide lose their fill.
-
 - [ ] **P3** Rare cases of a combined OneDrive save (`src/core/{pptx,visio,docx,xlsx}`). Two are settled
       without a question: when both versions move neighbouring slides across one PowerPoint section
       boundary in opposite directions, one of the section changes is dropped (the slides and their order

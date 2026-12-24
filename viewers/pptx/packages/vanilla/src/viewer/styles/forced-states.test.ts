@@ -79,4 +79,12 @@ describe('selected states in forced colours', () => {
 		}
 		expect(forcedPaint(idlePick!).join()).not.toContain('Highlight !important');
 	});
+
+	it('preserves authored shape fills on the slide stage in forced colours', () => {
+		const stage = document.createElement('div');
+		stage.className = 'pptxv-stage';
+		stage.setAttribute('aria-roledescription', 'slide');
+		root.append(stage);
+		expect(forcedPaint(stage)).toContain('forced-color-adjust: none');
+	});
 });

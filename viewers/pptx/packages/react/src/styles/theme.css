@@ -222,4 +222,8 @@
 		outline: 2px solid Highlight !important;
 		outline-offset: -2px;
 	}
+	/* Slide artwork keeps its authored fills in contrast themes instead of being flattened to Canvas. */
+	:where([data-pptx-viewer]) :is([aria-roledescription='slide'], [data-pptx-slide-frame]) {
+		forced-color-adjust: none;
+	}
 }
