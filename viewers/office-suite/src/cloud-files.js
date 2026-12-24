@@ -1,7 +1,7 @@
 /** One cloud connection for every Office format. Authentication stays with the embedding host. */
 export function cloudIdentity(file) {
 	return Object.fromEntries(
-		['driveId', 'itemId', 'parentId', 'name', 'eTag', 'kind', 'access']
+		['driveId', 'itemId', 'parentId', 'name', 'eTag', 'cTag', 'kind', 'access']
 			.filter((key) => file[key] !== undefined)
 			.map((key) => [key, file[key]]),
 	);
@@ -9,14 +9,24 @@ export function cloudIdentity(file) {
 
 export const cloudReadOnly = (doc) => Boolean(doc.cloud && doc.cloud.file.access !== 'write');
 export const cloudProviderLabel = (doc) => doc?.cloud?.providerLabel ?? 'OneDrive';
-export const cloudSaveLabel = (doc, edited = false) =>
-	edited
-		? 'Unsaved changes'
-		: doc?.cloud?.pending
-			? `Saved on this device; ${cloudProviderLabel(doc)} save pending`
-			: doc?.cloud
-				? `Saved to ${cloudProviderLabel(doc)}`
-				: 'Saved to this device';
+/** What live changes are doing, where that is more than being saved or not. */
+const LIVE_LABELS = {
+	receiving: (label) => `Getting changes from ${label}…`,
+	saving: (label) => `Saving to ${label}…`,
+	locked: (label) => `Kept on this device; waiting to save to ${label} while the file is in use`,
+	conflict: () => 'You and someone else changed the same place. Save to choose a version',
+	offline: (label) => `${label} cannot be reached; trying again`,
+};
+export const cloudSaveLabel = (doc, edited = false, live = undefined) =>
+	doc?.cloud && LIVE_LABELS[live?.state]
+		? LIVE_LABELS[live.state](cloudProviderLabel(doc))
+		: edited
+			? 'Unsaved changes'
+			: doc?.cloud?.pending
+				? `Saved on this device; ${cloudProviderLabel(doc)} save pending`
+				: doc?.cloud
+					? `Saved to ${cloudProviderLabel(doc)}`
+					: 'Saved to this device';
 
 export class SuiteCloudStorage {
 	constructor({
@@ -37,6 +47,7 @@ export class SuiteCloudStorage {
 		serializeFile = cloudIdentity,
 		keyOf = (file) => JSON.stringify([file.driveId, file.itemId]),
 		sessionOptions = {},
+		live = false,
 	}) {
 		Object.assign(this, {
 			store,
@@ -56,19 +67,20 @@ export class SuiteCloudStorage {
 			serializeFile,
 			keyOf,
 			sessionOptions,
+			live,
 		});
 	}
 	configured() {
 		return Boolean(this.client);
 	}
-	connection(doc) {
+	connection(doc, options = {}) {
 		this.checkProvider(doc);
 		if (!this.client)
 			throw this.error('OneDrive sign-in is not configured. Your local copy is kept.');
 		return this.createSession(
 			this.client,
 			{ file: doc.cloud.file, bytes: doc.cloud.baseline },
-			{ ...this.sessionOptions, merge: this.merge },
+			{ ...this.sessionOptions, merge: this.merge, ...options },
 		);
 	}
 	/** The library document already connected to this cloud file, without reading every document. */

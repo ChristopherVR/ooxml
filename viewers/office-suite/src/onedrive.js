@@ -1,4 +1,5 @@
 import { SuiteOneDrive } from './cloud-files.js';
+import { liveStorage } from './cloud-live.js';
 import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
@@ -101,11 +102,12 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 					() => 'cancel',
 				)),
 	});
+	cloud.liveStorage = (sessions, session) => liveStorage(cloud, sessions, session);
 	cloud.showOpen = ({ link = '' } = {}) => {
 		const content = document.createElement('form');
 		content.id = 'onedrive-open-form';
 		content.innerHTML = cloud.configured()
-			? '<p>Open a Word, Excel, PowerPoint or Visio file using your Microsoft access. Save updates the connected file. Live Microsoft coauthoring is not enabled.</p><label>OneDrive sharing link<input id="onedrive-link" name="link" type="url" required autocomplete="off" spellcheck="false" /></label><button id="onedrive-open-submit" class="primary">Open from OneDrive</button>'
+			? `<p>Open a Word, Excel, PowerPoint or Visio file using your Microsoft access. ${options.live ? 'Your edits are saved to it as you work, and changes by others appear while it is open.' : 'Save updates the connected file. Live changes are not enabled.'}</p><label>OneDrive sharing link<input id="onedrive-link" name="link" type="url" required autocomplete="off" spellcheck="false" /></label><button id="onedrive-open-submit" class="primary">Open from OneDrive</button>`
 			: '<p>Microsoft sign-in has not been connected by your host or administrator. Ask them to enable OneDrive access. You can continue opening files from this device.</p>';
 		if (options.id !== 'onedrive' && cloud.configured())
 			content.innerHTML =

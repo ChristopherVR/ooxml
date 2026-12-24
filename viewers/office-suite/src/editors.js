@@ -197,7 +197,9 @@ export async function mountEditor(
 			// suite has already reported a failure.
 			onNewFile: (templateId) => void command('new', { templateId }).catch(() => {}),
 			storage: {
+				...(recovery?.live ? { live: recovery.live, label: recovery.label } : {}),
 				async save(bytes, meta) {
+					if (meta.isAutomatic) return recovery.saveLive(bytes, meta);
 					if (meta.reason !== 'saveAs') return command('save');
 					if (held) throw previewRefusal(doc.name);
 					download({ bytes, name: meta.fileName });
@@ -206,6 +208,7 @@ export async function mountEditor(
 			},
 			onChange: changed,
 			onSlideChange: () => moved(),
+			onLiveStatus: (status) => recovery?.liveStatus?.(status),
 			// The suite remembers PowerPoint's Ribbon Display Options for every deck. Full-screen
 			// mode is the exception: in the suite that is Simple view, which has the command bar.
 			onRibbonDisplayChange: (mode) => {
@@ -337,6 +340,7 @@ export async function mountEditor(
 		element.storage = {
 			...recovery,
 			async save(bytes, meta) {
+				if (meta.isAutomatic) return recovery.saveLive(bytes, meta);
 				if (meta.reason !== 'saveAs') return command('save');
 				if (host.hasAttribute('data-preview')) throw previewRefusal(doc.name);
 				download({ bytes, name: meta.fileName });
@@ -388,6 +392,7 @@ export async function mountEditor(
 		});
 	});
 	fit();
+	element.addEventListener('live-status', (event) => recovery?.liveStatus?.(event.detail));
 	for (const name of ['document-change', 'workbook-change'])
 		element.addEventListener(name, (event) => {
 			// Visio reports its own save (`markClean`, called after the suite saves) as a change.

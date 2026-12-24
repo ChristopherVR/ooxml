@@ -83,7 +83,8 @@ export function createLiveSource<F extends VersionedFile>(
 			hasUnsaved: !equal(combined, remote.bytes),
 			shown: () =>
 				void enqueue(async () => {
-					// A save that finished meanwhile knows more than this version.
+					// A save that finished meanwhile knows more than this version. It stored the same edits:
+					// an editor never shows a version after an edit that is not in it.
 					if (session.state().base === base) session.adopt(remote);
 				}),
 		};

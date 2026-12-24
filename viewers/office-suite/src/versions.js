@@ -7,6 +7,12 @@ import { VersionHistorySaveError } from './errors.js';
 import { currentProfile } from './profile-state.js';
 
 const LIMIT = 30;
+/**
+ * Live changes write every few seconds. One version of such writes in this time is kept, or they
+ * would soon push out every version the user saved.
+ */
+const LIVE_INTERVAL = 10 * 60_000;
+export const LIVE_REASONS = Object.freeze({ saved: 'AutoSaved', received: 'Changes by others' });
 const databases = new Map();
 
 function database() {
@@ -49,6 +55,10 @@ export const versions = {
 	get: (id) => run('readonly', (s) => s.get(id)),
 	/** Keeps `doc` as it is now, labelled with what is about to replace it. */
 	async keep(doc, reason) {
+		if (Object.values(LIVE_REASONS).includes(reason)) {
+			const [newest] = await this.list(doc.id);
+			if (newest && Date.now() - newest.created < LIVE_INTERVAL) return newest.id;
+		}
 		const id = crypto.randomUUID();
 		await run('readwrite', (s) =>
 			s.put({

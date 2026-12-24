@@ -182,6 +182,8 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			if (isReceiving) {
 				if ((await receive()) === LATER) least = BUSY_MS;
 				receiving.reset();
+				// Still locked for saving, if that was refused.
+				isLocked &&= saving.isFailing;
 			} else {
 				await store();
 				saving.reset();
@@ -239,7 +241,7 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			backOff.reset();
 			return;
 		}
-		isLocked = backOff === saving && isStorageLocked(error);
+		isLocked = isStorageLocked(error);
 		backOff.failed();
 	}
 

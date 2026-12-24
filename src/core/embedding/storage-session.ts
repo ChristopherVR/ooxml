@@ -226,6 +226,7 @@ export function createStorageSession<F extends VersionedFile>(
 				})
 			: undefined;
 	const session: StorageSession<F> = {
+		idle: () => enqueue(async () => {}),
 		getSnapshot: () => ({
 			file: cloneFile(base.file),
 			baseBytes: base.bytes.slice(),

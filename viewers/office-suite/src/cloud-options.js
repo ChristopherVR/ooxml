@@ -107,6 +107,8 @@ export function resolveCloudOptions(host = globalThis) {
 		serializeFile: custom?.serializeFile ?? cloudIdentity,
 		keyOf: custom?.keyOf ?? ((file) => JSON.stringify([file.driveId, file.itemId])),
 		merge,
+		/** Live changes of open files: `true` or `OneDriveLiveOptions`. Off unless the host asks. */
+		live: options?.live || false,
 		sessionOptions: {
 			...options?.sessionOptions,
 			...(options?.maxMergeAttempts === undefined

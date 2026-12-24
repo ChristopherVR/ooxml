@@ -139,4 +139,6 @@ export interface StorageSession<F extends VersionedFile> {
 		options?: StorageRequestOptions,
 	): Promise<StoredDocument<F>>;
 	storage: DocumentStorage;
+	/** Resolves once everything asked for so far is done, a version just `shown` included. */
+	idle(): Promise<void>;
 }

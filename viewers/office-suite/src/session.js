@@ -114,6 +114,7 @@ export class SuiteSessions {
 						replaceRecovery: async (key, expected, next) =>
 							!session.preview && recovery.replaceRecovery(key, expected, next),
 					}),
+					...this.remote?.liveStorage?.(this, session),
 				},
 				editable,
 			);
@@ -332,6 +333,24 @@ export class SuiteSessions {
 		} finally {
 			unlock();
 		}
+	}
+	/** Runs `work` on an open document after the saves before it, and before those after it. */
+	queue(session, work) {
+		const result = session.pending.then(work);
+		session.pending = result.catch(() => {});
+		return result;
+	}
+	/** The name for bytes the editor wrote; throws when only a copy of the file may be saved. */
+	nameToSave(session, bytes) {
+		requireWritableOriginal(session, bytes);
+		return savedName(session, bytes);
+	}
+	/** Live changes of a document moved on (see cloud-live.js). */
+	liveChanged(session, status) {
+		session.live = status;
+		// The editor has nothing that is not stored; any edit since would have made it `pending`.
+		if (status.state === 'live') session.saved = session.version;
+		this.update();
 	}
 	isEdited(id) {
 		const s = this.sessions.get(id);

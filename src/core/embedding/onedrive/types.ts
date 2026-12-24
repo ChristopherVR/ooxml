@@ -202,4 +202,6 @@ export interface OneDriveSession {
 		options?: OneDriveRequestOptions,
 	): Promise<OneDriveOpened>;
 	storage: DocumentStorage;
+	/** Resolves once everything asked for so far is done, a version just `shown` included. */
+	idle(): Promise<void>;
 }
