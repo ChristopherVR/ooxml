@@ -33,8 +33,28 @@ export interface MergeOverlapStep {
 		| 'note'
 		| 'text'
 		| 'position'
-		| 'format';
+		| 'format'
+		| 'cells'
+		| 'rows'
+		| 'columns'
+		| 'filter'
+		| 'validation'
+		| 'conditionalFormatting'
+		| 'definedName'
+		| 'thread'
+		| 'connection'
+		| 'data'
+		| 'chart'
+		| 'smartArt'
+		| 'picture'
+		| 'object'
+		| 'macros'
+		| 'ribbon'
+		| 'settings'
+		| 'document';
 	number?: number;
+	/** The last one of a run of paragraphs, slides or rows that starts at `number`. */
+	to?: number;
 	name?: string;
 }
 
@@ -80,16 +100,23 @@ const NAMES: Partial<Record<MergeOverlapStep['kind'], string>> = {
 	notes: 'Notes of slide',
 	row: 'row',
 	column: 'column',
+	conditionalFormatting: 'conditional formatting',
+	definedName: 'name',
+	thread: 'comment thread',
+	smartArt: 'SmartArt',
+	document: 'whole document',
 };
 
 /** The place of an overlap in English. */
 export function describePlace(place: readonly MergeOverlapStep[]): string {
 	const text = place
-		.map(({ kind, number, name }) => {
-			if (kind === 'cell' && name) return name;
+		.map(({ kind, number, to, name }) => {
+			if ((kind === 'cell' || kind === 'cells') && name) return name;
 			if (name && (kind === 'shape' || kind === 'sheet')) return name;
 			const label = NAMES[kind] ?? kind;
-			return [label, number, name].filter((part) => part !== undefined).join(' ');
+			const isRun = number !== undefined && to !== undefined && to > number;
+			const count = isRun ? `${number} to ${to}` : number;
+			return [label, count, name].filter((part) => part !== undefined).join(' ');
 		})
 		.join(', ');
 	return text.charAt(0).toUpperCase() + text.slice(1);
@@ -217,10 +244,33 @@ interface ChoiceResult {
 }
 
 /**
+ * How large the units are that a merger offers: `fine` for the smallest it can name at each place,
+ * `block` for what surrounds them (a run of paragraphs, a shape, a sheet) and `part` for a whole
+ * story, slide, page or sheet with everything that belongs to it.
+ */
+export type OverlapLevel = 'fine' | 'block' | 'part';
+
+/**
  * Runs a merge and offers its overlaps for a choice only where choosing leads somewhere: taking
- * one version at all of them has to pass every check of the merge, or show further overlaps.
+ * one version at all of them has to pass every check of the merge, or show further overlaps. Where
+ * it does not, or there are too many, the next of `levels` offers larger units. An id belongs to one
+ * level, so a host passes the choices back without knowing about levels.
  */
 export async function offerChoices<T extends ChoiceResult>(
+	run: (choices: MergeChoices | undefined, level: OverlapLevel) => Promise<T>,
+	choices: MergeChoices | undefined,
+	levels: readonly OverlapLevel[] = ['fine'],
+): Promise<T> {
+	let first: T | undefined;
+	for (const level of levels) {
+		const result = await offerAt((own) => run(own, level), choices);
+		if (result.status === 'merged' || result.overlaps?.length) return result;
+		first ??= result;
+	}
+	return first!;
+}
+
+async function offerAt<T extends ChoiceResult>(
 	run: (choices: MergeChoices | undefined) => Promise<T>,
 	choices: MergeChoices | undefined,
 ): Promise<T> {
