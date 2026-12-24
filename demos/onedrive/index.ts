@@ -44,7 +44,10 @@ export function completeDemoSignInPopup(): boolean {
  * their own merger; pass `mergers` or `merge` to replace it, or `merge: false` to always ask.
  */
 export function createDemoOneDriveProvider(
-	options: Pick<OneDriveFileProviderOptions, 'mergers' | 'merge' | 'maxMergeAttempts'> = {},
+	options: Pick<
+		OneDriveFileProviderOptions,
+		'mergers' | 'merge' | 'maxMergeAttempts' | 'live'
+	> = {},
 ): CloudFileProvider {
 	const { account, ...signIn } = createDemoOneDriveSignIn();
 	return createOneDriveFileProvider({ ...options, ...signIn, account: account() });

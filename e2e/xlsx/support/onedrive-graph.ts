@@ -1,6 +1,12 @@
 import type { Page, Route } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { createWorkbook, createEditSession, saveXlsx } from 'ooxml-core/xlsx';
+import {
+	createWorkbook,
+	createEditSession,
+	loadXlsx,
+	saveXlsx,
+	type EditSession,
+} from 'ooxml-core/xlsx';
 import { editor } from '../helpers';
 
 /**
@@ -54,11 +60,22 @@ export async function graphDouble(page: Page) {
 			eTag: '"s1"',
 		},
 	];
+	let remoteChanges = 0;
 	const state = {
 		items,
 		failUploads: false,
+		/** Another program has the file open: storing it answers 423. */
+		isLocked: false,
 		uploads: [] as Array<{ drive: string; id: string; bytes: Uint8Array }>,
 		requests: [] as string[],
+		/** Somebody else opens the stored file, edits it and stores it. */
+		async changeRemotely(id: string, edit: (session: EditSession) => void) {
+			const item = items.find((candidate) => candidate.id === id)!;
+			const book = await loadXlsx(item.bytes!);
+			edit(createEditSession(book));
+			item.bytes = await saveXlsx(book);
+			item.eTag = `"r${++remoteChanges}"`;
+		},
 	};
 	const cors = {
 		'access-control-allow-origin': '*',
@@ -114,6 +131,7 @@ export async function graphDouble(page: Page) {
 			const target = find(session[1]!, session[2]!);
 			const match = request.headers()['if-match'];
 			if (!target) return json(route, {}, 404);
+			if (state.isLocked) return json(route, { error: { code: 'resourceLocked' } }, 423);
 			if (match && match !== target.eTag) return json(route, {}, 412);
 			return json(route, { uploadUrl: `https://upload.test/${target.drive}/${target.id}` });
 		}
