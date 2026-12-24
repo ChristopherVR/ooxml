@@ -40,8 +40,8 @@ export function completeDemoSignInPopup(): boolean {
 }
 
 /**
- * The demo's OneDrive place for File > Open. Pass format `mergers` to combine concurrent edits,
- * your own `merge`, or `merge: false` to always ask.
+ * The demo's OneDrive place for File > Open. The editors combine concurrent edits with
+ * their own merger; pass `mergers` or `merge` to replace it, or `merge: false` to always ask.
  */
 export function createDemoOneDriveProvider(
 	options: Pick<OneDriveFileProviderOptions, 'mergers' | 'merge' | 'maxMergeAttempts'> = {},

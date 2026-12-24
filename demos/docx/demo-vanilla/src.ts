@@ -3,7 +3,6 @@ import { demoAddInPreferences } from '../../add-in-preferences';
 import { initTheme } from './theme';
 import './style.css';
 import { createDocument } from 'docx-core';
-import { mergeDocxSnapshots } from 'ooxml-core/docx';
 import { createDemoOneDriveProvider, pickCloudFile } from 'ooxml-demo-onedrive';
 import { normalizeEditorLocale, type DocxEditorElement } from 'docx-web-component';
 import type { EditorHandle } from '../../../viewers/docx/packages/bindings/src/index';
@@ -43,11 +42,7 @@ localeSelect.addEventListener('change', () => {
 });
 
 /** The demo's OneDrive place in File > Open: sign in through the demo dialog or an app registration. */
-const oneDrive = createDemoOneDriveProvider({
-	mergers: {
-		docx: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
-	},
-});
+const oneDrive = createDemoOneDriveProvider();
 
 let editor: EditorHandle | undefined;
 const maxInputBytes = Number(new URLSearchParams(location.search).get('maxInputBytes'));
