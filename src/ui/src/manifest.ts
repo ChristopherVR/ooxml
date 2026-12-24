@@ -57,12 +57,13 @@ function describeClass(text: string, name: string): string {
 
 /**
  * Tags registered separately so the first paint does not load their modules: the add-ins dialog,
- * the Customize Ribbon page, the proofing dialogs and the VBA elements of the `ooxml-ui/vba` entry (`registerVbaElements`).
+ * the Customize Ribbon page, the proofing dialogs, the save conflict dialog and the VBA elements of the `ooxml-ui/vba` entry (`registerVbaElements`).
  */
 export const LAZY_TAGS = [
 	'office-ui-add-ins-dialog',
 	'office-ui-proofing-dialog',
 	'office-ui-ribbon-customizer',
+	'office-ui-save-conflict',
 	'office-ui-vba-code-pane',
 	'office-ui-vba-editor',
 	'office-ui-vba-inputbox',

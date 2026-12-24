@@ -6,6 +6,7 @@ import {
 	defineOfficeAddInsDialog,
 	defineOfficeProofingDialog,
 	defineOfficeRibbonCustomizer,
+	defineOfficeSaveConflict,
 	registerOfficeUi,
 } from './index';
 import { buildManifest, LAZY_TAGS } from './manifest';
@@ -19,6 +20,7 @@ beforeAll(async () => {
 	await defineOfficeAddInsDialog();
 	await defineOfficeProofingDialog();
 	await defineOfficeRibbonCustomizer();
+	await defineOfficeSaveConflict();
 	registerVbaElements();
 	manifest = buildManifest();
 });

@@ -5,6 +5,7 @@
  */
 import { documentMimeType, fileCommandDetail, type FileCommandDetail } from 'ooxml-core/embedding';
 import { xlsxSaveExtension, type SaveXlsxOptions, type Workbook } from 'ooxml-core/xlsx';
+import { startDownload } from '../files/download';
 import { emit, type FileCommand } from './events';
 
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -160,20 +161,11 @@ export function downloadBytes(
 ): void {
 	if (typeof URL.createObjectURL !== 'function')
 		throw new Error('This browser cannot start the download. The workbook is still open.');
-	const url = URL.createObjectURL(
+	startDownload(
+		doc,
 		mime ? new Blob([new Uint8Array(bytes)], { type: mime }) : blobFor(bytes, fileName),
+		fileName,
 	);
-	const anchor = doc.createElement('a');
-	anchor.href = url;
-	anchor.download = fileName;
-	anchor.style.display = 'none';
-	doc.body.append(anchor);
-	try {
-		anchor.click();
-	} finally {
-		anchor.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
-	}
 }
 
 /** Opens the browser file picker; resolves with the chosen file's bytes and name. */

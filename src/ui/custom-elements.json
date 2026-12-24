@@ -4506,6 +4506,165 @@
 		},
 		{
 			"kind": "javascript-module",
+			"path": "files/conflict-dialog.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiSaveConflict",
+					"tagName": "office-ui-save-conflict",
+					"customElement": true,
+					"description": "`<office-ui-save-conflict>`: what to do when a save meets a newer version that cannot be combined with the user's edits. Built on `<office-ui-message-dialog>` (the same top-layer modal, focus trap and focus return). It offers a version for every overlap, a copy, the latest version, every version as a download, and to keep editing; only downloads happen here, the rest is the answer in `office-save-conflict-result`. Escape goes back from the list of changes, then keeps editing; Enter outside a button and the backdrop do nothing. Use `askSaveConflict` rather than creating it by hand.",
+					"attributes": [
+						{
+							"name": "cancel-label"
+						},
+						{
+							"name": "confirm-label"
+						},
+						{
+							"name": "heading"
+						},
+						{
+							"name": "input-label"
+						},
+						{
+							"name": "kind"
+						},
+						{
+							"name": "message"
+						},
+						{
+							"name": "placeholder"
+						},
+						{
+							"name": "tone"
+						},
+						{
+							"name": "value"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "cancelLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "cancel-label"
+						},
+						{
+							"kind": "field",
+							"name": "choices"
+						},
+						{
+							"kind": "field",
+							"name": "choosing"
+						},
+						{
+							"kind": "field",
+							"name": "comparison"
+						},
+						{
+							"kind": "field",
+							"name": "confirmLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "confirm-label"
+						},
+						{
+							"kind": "field",
+							"name": "heading",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "inputLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "input-label"
+						},
+						{
+							"kind": "field",
+							"name": "isExpanded"
+						},
+						{
+							"kind": "field",
+							"name": "kind",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "message",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "passwordPrompt",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "placeholder",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "problem"
+						},
+						{
+							"kind": "field",
+							"name": "request"
+						},
+						{
+							"kind": "field",
+							"name": "text"
+						},
+						{
+							"kind": "field",
+							"name": "tone",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "value",
+							"type": {
+								"text": "string"
+							}
+						}
+					],
+					"events": [
+						{
+							"name": "office-save-conflict-result"
+						}
+					]
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-save-conflict",
+					"declaration": {
+						"name": "OfficeUiSaveConflict"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "form/search-field.ts",
 			"declarations": [
 				{

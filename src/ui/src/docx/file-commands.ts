@@ -11,6 +11,7 @@ import {
 	type FileCommandDetail as SharedFileCommandDetail,
 	type WordFileCommand,
 } from 'ooxml-core/embedding';
+import { startDownload } from '../files/download';
 import { emit } from './events';
 import { protectedExtension } from './protected-copies';
 
@@ -57,28 +58,12 @@ export function wordBlob(bytes: Uint8Array, fileName: string): Blob {
 
 /** Starts a browser download of `bytes` named `fileName`. */
 export function downloadBytes(bytes: Uint8Array, fileName: string): void {
-	const url = URL.createObjectURL(wordBlob(bytes, fileName));
-	const anchor = document.createElement('a');
-	anchor.href = url;
-	anchor.download = fileName;
-	anchor.style.display = 'none';
-	document.body.append(anchor);
-	anchor.click();
-	anchor.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	startDownload(document, wordBlob(bytes, fileName), fileName);
 }
 
 /** Starts a browser download of `text` as a UTF-8 plain-text file. */
 export function downloadText(text: string, fileName: string): void {
-	const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-	const anchor = document.createElement('a');
-	anchor.href = url;
-	anchor.download = fileName;
-	anchor.style.display = 'none';
-	document.body.append(anchor);
-	anchor.click();
-	anchor.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	startDownload(document, new Blob([text], { type: 'text/plain;charset=utf-8' }), fileName);
 }
 
 /** Whether `bytes` are a PDF (`%PDF-` within the first kilobyte), which the editor converts. */

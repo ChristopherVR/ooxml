@@ -29,6 +29,7 @@ export const ENTRIES: readonly { module: string; register: readonly string[] }[]
 			'defineOfficeAddInsDialog',
 			'defineOfficeRibbonCustomizer',
 			'defineOfficeProofingDialog',
+			'defineOfficeSaveConflict',
 			'registerInkElements',
 		],
 	},
