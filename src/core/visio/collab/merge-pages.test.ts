@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createVsdx, parseVsdx } from '../index';
 import { mergeDrawingSnapshots } from './merge-snapshots';
-import { type Step, apply } from './test-support/merge-cases';
+import { type Step, apply, unnamed } from './test-support/merge-cases';
 import { faultsIn } from './test-support/sound';
 import { patchPart } from './test-support/wide-edits';
 
@@ -20,15 +20,6 @@ const draw = (text: string, x = 2, shapeId = '1'): readonly Step[] => [
 	{ type: 'create-rectangle', pageId: '1', shapeId, x, y: 2, width: 1, height: 1 },
 	{ type: 'replace-plain-text', pageId: '1', shapeId, text },
 ];
-/** Takes the marks off a page that say that a person named it, as on a page that Visio just added. */
-const unnamed = (name: string): Step =>
-	((bytes: Uint8Array) =>
-		patchPart(bytes, PAGES, (xml) =>
-			xml.replace(/<Page\b[^>]*>/g, (tag) =>
-				tag.includes(`"${name}"`) ? tag.replace(/ IsCustomNameU?="1"/g, '') : tag,
-			),
-		)) as Step;
-
 const start = async (...steps: Step[]) => apply(await createVsdx(), steps);
 /** The pages with the texts on them, such as `Page-1: | New: a, b`. */
 async function pagesOf(bytes: Uint8Array): Promise<string> {

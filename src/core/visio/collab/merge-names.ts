@@ -175,6 +175,14 @@ export const plainNames = (value: Value, { nameOf }: ScopeNames): Value =>
 		? { ...value, xml: fillNames(value.xml, nameOf) }
 		: value;
 
+/** What the names that `name` gets when it is taken begin with, and the number they go on from. */
+export function countedFrom(name: string): { start: string; number: number } {
+	const number = trailingNumber(name);
+	return number
+		? { start: name.slice(0, -number.length), number: Number(number) }
+		: { start: `${name}.`, number: 1 };
+}
+
 type Names = [attribute: string, name: string][];
 interface Source {
 	entries: ReadonlyMap<string, Value>;
@@ -241,9 +249,8 @@ export function separateNames(
 			if (!isName(key) || !isTaken(key, name)) continue;
 			let next = given.get(name);
 			if (next === undefined) {
-				const number = trailingNumber(name);
-				const start = number ? name.slice(0, -number.length) : `${name}.`;
-				let n = number ? Number(number) : 1;
+				const { start, number } = countedFrom(name);
+				let n = number;
 				do next = `${start}${++n}`;
 				while (KEYS.some((other) => wanted.has(spaceOf(node, other, next!))));
 				given.set(name, next);

@@ -2,8 +2,20 @@
 // the shapes, or a choice took a shape from one version and its connector from the other. They are
 // glued again to the same shapes, which lays them out as the editor does after a move.
 import type { VisioGlueConnectorEdit } from '../edit-connector-commands';
-import { type Value, isMaster, keyOf, pathOf, refIn, sameValue, scopeOf } from './merge-model';
+import {
+	type Value,
+	isMaster,
+	isShapeNode,
+	keyOf,
+	nodeOf,
+	pathOf,
+	presenceOf,
+	refIn,
+	sameValue,
+	scopeOf,
+} from './merge-model';
 import type { Version } from './merge-read';
+import { formula, isSilent, type Versions } from './merge-units';
 import type { DrawingWriter } from './merge-write';
 import type { ConnectEntry } from './schema';
 
@@ -20,6 +32,58 @@ function samePlace(node: string, a: Read, b: Read): boolean {
 		at = refIn(a(keyOf(at, '#parent')));
 	}
 	return true;
+}
+
+/** The path a program gives a connector, and where that puts its text. */
+const ROUTE = /^(?:s\/(?:Geometry|Control)(?:$|[/:])|c\/Txt\w+$)/;
+
+/**
+ * A connector that one version removed, while in the other it only followed a shape it is glued to,
+ * was changed by nobody there: it is gone, as when the shape had stayed. Otherwise the undo of an own
+ * connector would leave it standing once somebody moved one of its shapes.
+ */
+export function forgetReroutes([base, mine, theirs]: Versions): void {
+	const then: Read = (key) => base.entries.get(key);
+	const isIn = ({ entries }: Version, node: string) => entries.has(presenceOf(node));
+	/** The removed connectors, with the shapes they are glued to. */
+	const connectors = new Map<string, string[]>();
+	for (const key of base.entries.keys()) {
+		const node = pathOf(key) === 'c/BeginX' ? nodeOf(key) : '';
+		if (isShapeNode(node) && isIn(mine, node) !== isIn(theirs, node)) connectors.set(node, []);
+	}
+	if (!connectors.size) return;
+	for (const [key, value] of base.entries) {
+		if (!pathOf(key).startsWith('glue/')) continue;
+		const { tk } = JSON.parse(String(value)) as ConnectEntry;
+		if (tk) connectors.get(nodeOf(key))?.push(`${scopeOf(nodeOf(key))}/${tk}`);
+	}
+	for (const side of [mine, theirs]) {
+		const { entries } = side;
+		const now: Read = (key) => entries.get(key);
+		const changed = new Map<string, string[]>();
+		for (const key of new Set([...base.entries.keys(), ...entries.keys()])) {
+			const node = nodeOf(key);
+			if (!connectors.has(node) || !isIn(side, node) || isSilent(key)) continue;
+			if (sameValue(then(key), now(key))) continue;
+			const keys = changed.get(node);
+			if (keys) keys.push(key);
+			else changed.set(node, [key]);
+		}
+		for (const [node, keys] of changed) {
+			const isRoute = (key: string): boolean => {
+				if (ROUTE.test(pathOf(key))) return true;
+				const f = formula(then(key));
+				return f !== undefined && f === formula(now(key));
+			};
+			const hasMoved = connectors.get(node)!.some((shape) => !samePlace(shape, then, now));
+			if (!hasMoved || !keys.every(isRoute)) continue;
+			for (const key of keys) {
+				const value = then(key);
+				if (value === undefined) entries.delete(key);
+				else entries.set(key, value);
+			}
+		}
+	}
 }
 
 /** The glue that has to be laid out again: no version has the end where the drawing has it now. */

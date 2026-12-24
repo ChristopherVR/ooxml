@@ -2,6 +2,7 @@ import type { RibbonAddInCommandDetail, RibbonAddInTab } from '../../ribbon/inde
 import type { CollaborationState } from '../../collab/index';
 import type {
 	CloudFileProvider,
+	DocumentLiveConnection,
 	DocumentStorage,
 	FileCommandDetail,
 	VisioFileCommand,
@@ -63,6 +64,26 @@ export interface VisioShapeSelection {
 	readonly name: string;
 	readonly pageId?: string;
 }
+/** `LiveStatus` of `ooxml-ui`: the state of live changes, the same for every editor. */
+export interface ViewerLiveStatus {
+	/**
+	 * `live`: everything is stored and shown; `pending`: edits wait for a pause; `locked`: the file is
+	 * in use elsewhere, as in Office; `conflict`: File > Save asks which version to take; `offline`: it
+	 * is tried again; `off`: AutoSave is off for this drawing.
+	 */
+	readonly state:
+		| 'live'
+		| 'pending'
+		| 'receiving'
+		| 'saving'
+		| 'locked'
+		| 'conflict'
+		| 'offline'
+		| 'off';
+	readonly connection: DocumentLiveConnection;
+	/** How many versions by others were shown since the drawing was opened. */
+	readonly received: number;
+}
 export interface ViewerEvents {
 	'document-load': VisioDocument;
 	'document-change': {
@@ -87,6 +108,11 @@ export interface ViewerEvents {
 	'office-ribbon-add-in': RibbonAddInCommandDetail;
 	/** Sharing started, stopped or its status, sync or people changed. */
 	'collaboration-change': CollaborationState;
+	/**
+	 * The changes others store are shown while the drawing is open and its own are saved by
+	 * themselves: how that goes, after every change of it. Only for a storage that offers it (`live`).
+	 */
+	'live-status': ViewerLiveStatus;
 	/**
 	 * Cancelable: New, Open and Save announce themselves first. Call `preventDefault()` on the
 	 * event (or return `false` from the binding callback) to handle the command yourself.
@@ -128,6 +154,7 @@ export const eventKeys = [
 	'selection-change',
 	'office-ribbon-add-in',
 	'collaboration-change',
+	'live-status',
 	'file-command',
 ] as const satisfies readonly (keyof ViewerEvents)[];
 // Adding a contract member must also update the inventories used by every adapter.

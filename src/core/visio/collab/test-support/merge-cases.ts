@@ -360,6 +360,15 @@ export async function apply(bytes: Uint8Array, steps: readonly Step[]): Promise<
 	return next;
 }
 
+/** Takes the marks off a page that say that a person named it, as on a page that Visio just added. */
+export const unnamed = (name: string): Step =>
+	((bytes: Uint8Array) =>
+		patchPart(bytes, 'visio/pages/pages.xml', (xml) =>
+			xml.replace(/<Page\b[^>]*>/g, (tag) =>
+				tag.includes(`"${name}"`) ? tag.replace(/ IsCustomNameU?="1"/g, '') : tag,
+			),
+		)) as Step;
+
 /** The three versions of a case. */
 export async function versionsOf(item: MergeCase): Promise<[Uint8Array, Uint8Array, Uint8Array]> {
 	const native = readFileSync(new URL(`../../__fixtures__/${item.file}.vsdx`, import.meta.url));

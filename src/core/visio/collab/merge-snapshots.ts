@@ -12,11 +12,14 @@ import {
 	type MergeOverlap,
 	type OverlapLevel,
 } from '../../text/merge-overlap';
+import type { DrawingLink } from './drawing-link';
 import { DrawingKeys } from './keys';
-import { layOutGlue, staleGlue } from './merge-connectors';
+import { forgetReroutes, layOutGlue, staleGlue } from './merge-connectors';
 import { describeUnit } from './merge-describe';
-import { snapshotBranches } from './merge-identity';
-import type { Entries } from './merge-model';
+import { forgetGivenNames } from './merge-given-names';
+import { type KnownLink, snapshotBranches } from './merge-identity';
+import { linkFrom } from './merge-links';
+import { type Entries, isMaster } from './merge-model';
 import type { PartStore } from './merge-parts';
 import { type MergeUnit, planMerge } from './merge-plan';
 import { readVersion } from './merge-read';
@@ -26,6 +29,23 @@ import { snapshotDrawing } from './snapshot';
 
 const LEVELS = ['fine', 'block', 'part'] as const;
 const UNREADABLE = 'The VSDX snapshots could not be safely parsed or combined.';
+
+/** What is known about where the things of the common version are in the other two. */
+export interface KnownLinks {
+	mine?: KnownLink;
+	theirs?: KnownLink;
+}
+/** Where everything of the two versions is in the drawing that combines them. */
+export interface CarriedLinks {
+	mine: DrawingLink | undefined;
+	theirs: DrawingLink | undefined;
+}
+export type DrawingMergeResult =
+	| (Extract<SnapshotMergeResult, { status: 'merged' }> & {
+			/** Missing when one version was taken as it is. */
+			carried?: CarriedLinks;
+	  })
+	| Extract<SnapshotMergeResult, { status: 'unresolved' }>;
 
 /**
  * Combines independent saved edits of one drawing, matched by page, shape and cell. Saved files hold
@@ -39,8 +59,21 @@ export async function mergeDrawingSnapshots(
 	remote: Uint8Array,
 	options: SnapshotMergeOptions = {},
 ): Promise<SnapshotMergeResult> {
+	const result = await combineDrawings(base, local, remote, options);
+	return result.status === 'merged' ? { status: 'merged', bytes: result.bytes } : result;
+}
+
+/** `mergeDrawingSnapshots` that also tells what became of the pages and shapes of each version. */
+export async function combineDrawings(
+	base: Uint8Array,
+	local: Uint8Array,
+	remote: Uint8Array,
+	options: SnapshotMergeOptions & { links?: KnownLinks } = {},
+): Promise<DrawingMergeResult> {
 	try {
-		const merge = await prepareMerge(base, local, remote);
+		const existing = await unchangedBranch(base, local, remote);
+		if (existing?.status === 'merged') return existing;
+		const merge = await prepareMerge(base, local, remote, options.links);
 		if ('status' in merge) return merge;
 		return await offerChoices(
 			(choices, level) => mergeOnce(merge, choices, level),
@@ -50,6 +83,32 @@ export async function mergeDrawingSnapshots(
 	} catch {
 		return { status: 'unresolved', issues: [UNREADABLE] };
 	}
+}
+
+/**
+ * Makes the changes between two versions of a drawing again in a third one, for undo and redo after
+ * others changed it. What they changed as well stays as they left it.
+ */
+export async function replayChanges(
+	from: Uint8Array,
+	to: Uint8Array,
+	current: Uint8Array,
+	link: DrawingLink | undefined,
+): Promise<{ bytes: Uint8Array; carried: CarriedLinks }> {
+	const merge = await prepareMerge(from, to, current, { mine: 'step', theirs: link ?? 'same' });
+	if ('status' in merge) throw new Error(merge.issues.join(' '));
+	// Taking whole shapes or pages of theirs works where single cells of both do not fit together.
+	for (const level of LEVELS) {
+		const { settled, units } = planMerge(merge.versions, level);
+		const result = await writeMerge(
+			merge,
+			settled,
+			units,
+			units.map(() => 'theirs'),
+		);
+		if (result.status === 'merged') return result;
+	}
+	throw new Error(UNREADABLE);
 }
 
 interface Prepared {
@@ -67,13 +126,12 @@ async function prepareMerge(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
-): Promise<SnapshotMergeResult | Prepared> {
-	const existing = await unchangedBranch(base, local, remote);
-	if (existing?.status === 'merged') return existing;
+	links: KnownLinks = {},
+): Promise<Extract<SnapshotMergeResult, { status: 'unresolved' }> | Prepared> {
 	const seed = new DrawingKeys('base');
 	seed.seeding = true;
 	const opened = await snapshotDrawing(base, seed);
-	const { mine, theirs } = await snapshotBranches(opened, local, remote);
+	const { mine, theirs } = await snapshotBranches(opened, local, remote, links);
 	const snapshots = [opened, mine.snapshot, theirs.snapshot];
 	if (snapshots.some(({ parts }) => [...parts.keys()].some(isSignaturePart)))
 		return {
@@ -88,6 +146,8 @@ async function prepareMerge(
 	const formats = versions.map(({ parts, layout }) => parts.typeOf(layout.documentPath));
 	if (new Set(formats).size > 1)
 		return { status: 'unresolved', issues: ['The Office file format changed during editing.'] };
+	forgetGivenNames(versions);
+	forgetReroutes(versions);
 	return { versions, store, files: [base, local, remote], plans: new Map() };
 }
 
@@ -95,8 +155,8 @@ async function mergeOnce(
 	merge: Prepared,
 	choices: MergeChoices | undefined,
 	level: OverlapLevel,
-): Promise<SnapshotMergeResult> {
-	const { versions, store, plans } = merge;
+): Promise<DrawingMergeResult> {
+	const { versions, plans } = merge;
 	let plan = plans.get(level);
 	if (!plan) {
 		const { settled, units } = planMerge(versions, level);
@@ -126,8 +186,26 @@ async function mergeOnce(
 				.map(({ overlap }) => `Concurrent changes overlap at ${overlap.where}.`),
 			overlaps: units.map(({ overlap }) => overlap),
 		};
-	const entries: Entries = new Map(plan.settled);
-	for (const [i, { unit }] of units.entries()) {
+	return writeMerge(
+		merge,
+		plan.settled,
+		units.map(({ unit }) => unit),
+		sides,
+	);
+}
+
+async function writeMerge(
+	merge: Prepared,
+	settled: Entries,
+	units: readonly MergeUnit[],
+	sides: readonly ('mine' | 'theirs' | undefined)[],
+): Promise<
+	| { status: 'merged'; bytes: Uint8Array; carried: CarriedLinks }
+	| { status: 'unresolved'; issues: string[] }
+> {
+	const { versions, store } = merge;
+	const entries: Entries = new Map(settled);
+	for (const [i, unit] of units.entries()) {
 		const { entries: chosen } = versions[sides[i] === 'mine' ? 1 : 2];
 		for (const key of unit.keys) {
 			const value = chosen.get(key);
@@ -140,14 +218,26 @@ async function mergeOnce(
 		const bytes = await layOutGlue(await writer.bytes(), staleGlue(writer, versions));
 		const issue = await macroIssue(
 			merge,
-			units.findIndex(({ unit }) => unit.elements.includes('macros')),
+			units.findIndex(({ elements }) => elements.includes('macros')),
 			sides,
 			bytes,
 		);
-		return issue ? { status: 'unresolved', issues: [issue] } : { status: 'merged', bytes };
+		if (issue) return { status: 'unresolved', issues: [issue] };
+		return { status: 'merged', bytes, carried: carriedBy(writer, versions) };
 	} catch {
 		return { status: 'unresolved', issues: [UNREADABLE] };
 	}
+}
+
+function carriedBy({ ids }: DrawingWriter, [, mine, theirs]: Versions): CarriedLinks {
+	const now = (node: string): string | undefined => {
+		const id = ids.get(node);
+		const slash = node.indexOf('/');
+		if (id === undefined) return undefined;
+		const kind = isMaster(node) ? 'm' : 'p';
+		return slash < 0 ? `${kind}/${id}` : `${kind}/${ids.get(node.slice(0, slash))}/${id}`;
+	};
+	return { mine: linkFrom(mine.snapshot, now), theirs: linkFrom(theirs.snapshot, now) };
 }
 
 /**

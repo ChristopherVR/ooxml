@@ -1,7 +1,9 @@
 // Which pages, masters and shapes of a saved drawing are those of the file that was opened. A saved
 // file only has numbers, and a number that was freed by deleting something can be given out again.
 import { masterScope } from './baseline';
+import { type DrawingLink, follow } from './drawing-link';
 import { DrawingKeys } from './keys';
+import { eachRef } from './merge-links';
 import { openOf, attrOf } from './scan';
 import { type DrawingSnapshot, type ShapeSnapshot, snapshotDrawing } from './snapshot';
 
@@ -98,12 +100,13 @@ interface Replaced {
 	/** Those that may as well have been renamed, with the new name. */
 	unsure: Map<string, string>;
 }
-function replacedIn(opened: DrawingSnapshot, after: DrawingSnapshot): Replaced {
+/** With `isStep` the pages are known to be the same, but not their shapes. */
+function replacedIn(opened: DrawingSnapshot, after: DrawingSnapshot, isStep: boolean): Replaced {
 	const gone = new Set<string>();
 	const unsure = new Map<string, string>();
 	const pages = new Map(after.pages.map((page) => [page.id, page]));
 	// A drawing keeps one page, and the number after the highest is the next to be given out.
-	let isLast = opened.pages.length > 1;
+	let isLast = !isStep && opened.pages.length > 1;
 	for (const page of [...opened.pages].sort((a, b) => Number(b.id) - Number(a.id))) {
 		const now = pages.get(page.id);
 		if (!now) continue;
@@ -132,45 +135,100 @@ export interface Branch {
 	snapshot: DrawingSnapshot;
 	keys: DrawingKeys;
 }
+interface Numbers {
+	pages: Map<string, string>;
+	masters: Map<string, string>;
+	shapes: Map<string, Map<string, string>>;
+}
 
-/**
- * Reads a version whose pages, masters and shapes keep the keys they have in the opened file, except
- * for `gone`; the masters in `same` have those of the other version.
- */
-async function readBranch(
-	bytes: Uint8Array,
-	side: 'mine' | 'theirs',
-	opened: DrawingSnapshot,
-	gone: ReadonlySet<string> = new Set(),
-	same: Masters = new Map(),
-): Promise<Branch> {
-	const keys = new DrawingKeys(side);
-	const pages = new Map(opened.pages.map(({ id, key }) => [id, key]));
-	const masters = new Map(opened.masters.map(({ id, key }) => [id, key]));
-	const shapes = new Map(
-		[
-			...opened.pages.map((page) => ({ scope: page.key, page })),
-			...opened.masters.map((page) => ({ scope: masterScope(page.key), page })),
-		].map(({ scope, page }) => [
-			scope,
-			new Map(
-				page.shapes
-					.filter(({ key }) => !gone.has(`${scope}/${key}`))
-					.map(({ id, key }) => [id, key]),
-			),
-		]),
-	);
-	for (const { id, key } of opened.pages) if (gone.has(key)) pages.delete(id);
-	for (const { id, key } of opened.masters) if (gone.has(masterScope(key))) masters.delete(id);
-	for (const [id, master] of same) {
-		masters.set(id, master.key);
-		shapes.set(
-			masterScope(master.key),
-			new Map(master.shapes.map((shape) => [shape.id, shape.key])),
-		);
+/** The keys of the opened file by the numbers that `link` says its things have in a version. */
+function numbersBy(link: DrawingLink | undefined, opened: DrawingSnapshot): Numbers {
+	const numbers: Numbers = { pages: new Map(), masters: new Map(), shapes: new Map() };
+	eachRef(opened, (node, ref) => {
+		const now = follow(link, ref)?.split('/');
+		if (!now) return;
+		const [kind, id, shape] = now;
+		if (shape === undefined) {
+			const isPage = kind === 'p';
+			(isPage ? numbers.pages : numbers.masters).set(id!, isPage ? node : node.slice(2));
+			numbers.shapes.set(node, new Map());
+			return;
+		}
+		const slash = node.lastIndexOf('/');
+		numbers.shapes.get(node.slice(0, slash))?.set(shape, node.slice(slash + 1));
+	});
+	return numbers;
+}
+
+/** The keys of the opened file by number, without what `gone` lists. */
+function numbersWithout(gone: ReadonlySet<string>, opened: DrawingSnapshot): Numbers {
+	const numbers = numbersBy(undefined, opened);
+	for (const [scope, shapes] of numbers.shapes)
+		for (const [id, key] of shapes) if (gone.has(`${scope}/${key}`)) shapes.delete(id);
+	for (const [id, key] of numbers.pages) if (gone.has(key)) numbers.pages.delete(id);
+	for (const [id, key] of numbers.masters)
+		if (gone.has(masterScope(key))) numbers.masters.delete(id);
+	return numbers;
+}
+
+/** What is known about where the things of the opened file are in a version. */
+export type KnownLink = DrawingLink | 'same' | 'step';
+
+/** Reads one version whose pages, masters and shapes keep the keys they have in the opened file. */
+class BranchReader {
+	#gone: ReadonlySet<string> = new Set();
+	constructor(
+		readonly bytes: Uint8Array,
+		readonly side: 'mine' | 'theirs',
+		readonly opened: DrawingSnapshot,
+		/**
+		 * With a link it is known what became of everything. A `step` is a version that one edit made:
+		 * its pages are those with their numbers, whatever they are called. Otherwise the numbers and
+		 * what things look like have to tell.
+		 */
+		readonly link: KnownLink | undefined,
+	) {}
+
+	/** Everything has the keys of the opened file but what `gone` lists; `same` has other ones. */
+	async read(gone?: ReadonlySet<string>, same: Masters = new Map()): Promise<Branch> {
+		const { link, opened } = this;
+		if (gone) this.#gone = gone;
+		const keys = new DrawingKeys(this.side);
+		const isLinked = link !== undefined && link !== 'step';
+		const { pages, masters, shapes } = isLinked
+			? numbersBy(link === 'same' ? undefined : link, opened)
+			: numbersWithout(this.#gone, opened);
+		for (const [id, master] of same) {
+			masters.set(id, master.key);
+			shapes.set(
+				masterScope(master.key),
+				new Map(master.shapes.map((shape) => [shape.id, shape.key])),
+			);
+		}
+		keys.reset(pages, shapes, masters);
+		return { snapshot: await snapshotDrawing(this.bytes, keys), keys };
 	}
-	keys.reset(pages, shapes, masters);
-	return { snapshot: await snapshotDrawing(bytes, keys), keys };
+
+	/** What `branch`, read by number, has something else for. */
+	replaced({ snapshot }: Branch): Replaced {
+		const { link, opened } = this;
+		if (link === undefined || link === 'step') return replacedIn(opened, snapshot, !!link);
+		const names = snapshot.pages.map((page) => [page.key, universalName(page) ?? ''] as const);
+		return { gone: new Set(), unsure: new Map(names) };
+	}
+}
+
+/** Reads a later version of the opened file alone. A page that may have been renamed was. */
+export async function snapshotBranch(
+	bytes: Uint8Array,
+	opened: DrawingSnapshot,
+	link?: KnownLink,
+): Promise<Branch> {
+	const reader = new BranchReader(bytes, 'theirs', opened, link);
+	const first = await reader.read();
+	const { gone, unsure } = reader.replaced(first);
+	for (const key of unsure.keys()) gone.delete(key);
+	return gone.size ? reader.read(gone) : first;
 }
 
 /** Reads both versions with the keys of the opened file, and one key for what both added alike. */
@@ -178,11 +236,14 @@ export async function snapshotBranches(
 	opened: DrawingSnapshot,
 	local: Uint8Array,
 	remote: Uint8Array,
+	links: { mine?: KnownLink | undefined; theirs?: KnownLink | undefined } = {},
 ): Promise<{ mine: Branch; theirs: Branch }> {
-	let mine = await readBranch(local, 'mine', opened);
-	let theirs = await readBranch(remote, 'theirs', opened);
-	const own = replacedIn(opened, mine.snapshot);
-	const other = replacedIn(opened, theirs.snapshot);
+	const ownReader = new BranchReader(local, 'mine', opened, links.mine);
+	const otherReader = new BranchReader(remote, 'theirs', opened, links.theirs);
+	let mine = await ownReader.read();
+	let theirs = await otherReader.read();
+	const own = ownReader.replaced(mine);
+	const other = otherReader.replaced(theirs);
 	// Where it matters whether a page was renamed or replaced, that is because both drew on it: then
 	// it counts as another page, and the merge asks. One new name in both is a name of the old page.
 	const isDrawn = ({ snapshot }: Branch, key: string) =>
@@ -193,26 +254,20 @@ export async function snapshotBranches(
 	] as const)
 		for (const [key, name] of found.unsure)
 			if (!isDrawn(away, key) || name === there.unsure.get(key)) found.gone.delete(key);
-	if (own.gone.size) mine = await readBranch(local, 'mine', opened, own.gone);
-	if (other.gone.size) theirs = await readBranch(remote, 'theirs', opened, other.gone);
+	if (own.gone.size) mine = await ownReader.read(own.gone);
+	if (other.gone.size) theirs = await otherReader.read(other.gone);
 
 	// A stencil shape that both dropped for the first time brings one master, not two.
-	const added = ({ snapshot }: Branch, gone: ReadonlySet<string>) => {
-		const known = new Set(
-			opened.masters.filter(({ key }) => !gone.has(masterScope(key))).map(({ id }) => id),
-		);
-		return snapshot.masters.filter(({ id }) => !known.has(id));
-	};
-	const stored = new Map(
-		added(theirs, other.gone).map((master) => [signatureOf(master), master] as const),
-	);
+	const known = new Set(opened.masters.map(({ key }) => key));
+	const added = ({ snapshot }: Branch) => snapshot.masters.filter(({ key }) => !known.has(key));
+	const stored = new Map(added(theirs).map((master) => [signatureOf(master), master] as const));
 	const same = new Map(
-		added(mine, own.gone).flatMap((master) => {
+		added(mine).flatMap((master) => {
 			const twin = stored.get(signatureOf(master));
 			return twin ? [[master.id, twin] as const] : [];
 		}),
 	);
-	if (same.size) mine = await readBranch(local, 'mine', opened, own.gone, same);
+	if (same.size) mine = await ownReader.read(undefined, same);
 	return { mine, theirs };
 }
 

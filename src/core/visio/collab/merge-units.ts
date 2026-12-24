@@ -119,7 +119,8 @@ export interface ShapeFacts {
 	derived: ReadonlySet<string>;
 }
 
-const formula = (value: Value | undefined): string | undefined => {
+/** The formula of a cell, if it has one of its own. */
+export const formula = (value: Value | undefined): string | undefined => {
 	const f = valueIn(value, 'F');
 	return f && f !== 'Inh' && f !== 'No Formula' ? f : undefined;
 };
