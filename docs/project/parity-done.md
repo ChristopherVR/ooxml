@@ -3878,6 +3878,21 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and preservation
 
+- [x] **P1** Opening a Strict Open XML deck now reads custom theme colours and fonts, classic
+      charts and Strict percentage attributes (`50%` as well as `50000`) by normalizing Strict
+      namespaces and percentages in `PptxHandlerRuntimeState`, `PptxHandlerRuntimeThemePartModel`,
+      `chart-part-repair.ts` and `PptxGraphicFrameParser`. Evidence:
+      `src/core/pptx/__tests__/integration/strict-conformance-roundtrip.test.ts`.
+
+- [x] **P3** Copying a group directly while keeping member ids now renews duplicated member ids
+      and rebinds internal connectors to the copied group's shapes during save
+      (`src/core/pptx/core/core/runtime/element-save-source.ts`). Evidence:
+      `src/core/pptx/__tests__/integration/duplicate-element-save.test.ts`.
+
+- [x] **P3** Explicit box-level `textStyle` edits on uniform runs now save even when a run was
+      formatted by hand (`src/core/pptx/core/core/runtime/uniform-segment-overrides.ts`). Evidence:
+      `src/core/pptx/core/core/runtime/PptxHandlerRuntimeSaveParagraphHelpers.test.ts`.
+
 - [x] **P1** Linked pictures and media follow PowerPoint's default: nothing linked is downloaded
       when a deck opens, and a translated security bar offers Enable Content for that
       presentation (all five bindings and the suite; host `allowExternalContent` changes it).

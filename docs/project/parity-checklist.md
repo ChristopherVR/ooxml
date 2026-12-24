@@ -1542,20 +1542,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
-- [ ] **P3** A text box whose runs look alike, where some were formatted by hand, does not save a format
-      that a host gives to the box alone (`textStyle`, without its runs). Read in the code, not
-      reproduced (`authored-run-style.ts`).
-
-- [ ] **P3** A connector inside a group stays attached to the original's shapes when an application copies
-      the group itself and keeps the ids of its members; `duplicateElement` gives the copy ids of its own.
-
-- [ ] **P1** Opening a Strict Open XML deck loses more than it should on screen (its parts are kept
-      on save): the theme's colours and fonts fall back to the Office defaults and charts are not
-      drawn, because the theme and chart readers compare the Transitional namespaces only. Some
-      percentages (`50%`, where Transitional writes `50000`) are also read as thousandths, such as
-      `a:gs/@pos`. Slides of a Strict deck brought into a Transitional one with Reuse Slides or paste
-      are converted first (`match-conformance.ts`) and show both.
-
 - [ ] **P2** Blocked linked content differs from PowerPoint
       ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame

@@ -807,6 +807,25 @@ describe('computeUniformSegmentOverrides', () => {
 		expect(computeUniformSegmentOverrides(style, segments)).toStrictEqual({});
 	});
 
+	it('applies an explicit box-level textStyle edit to uniform runs even when a run was formatted by hand', () => {
+		const style: TextStyle = {
+			bold: true,
+			inheritedRunStyle: { bold: false },
+			authoredRunStyle: {},
+		};
+		const segments: TextSegment[] = [
+			{
+				text: 'A',
+				style: { bold: false, authoredRunStyle: { bold: false }, inheritedRunStyle: {} },
+			},
+			{
+				text: 'B',
+				style: { bold: false, authoredRunStyle: { bold: true }, inheritedRunStyle: {} },
+			},
+		];
+		expect(computeUniformSegmentOverrides(style, segments)).toStrictEqual({ bold: true });
+	});
+
 	it('should return empty object when textStyle is undefined', () => {
 		const segments: TextSegment[] = [
 			{ text: 'a', style: loaded({ bold: true }) },
