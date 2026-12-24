@@ -22,15 +22,8 @@ const write = (shapeId: string, text: string) => ({
 	text,
 });
 const texts = async (bytes: Uint8Array) => shown((await parseVsdx(bytes)) as never);
-const shown = (
-	document: { pages: { shapes: { text?: { plainText: string } }[] }[] } | null,
-) =>
-	document!.pages[0]!.shapes.map(({ text }) =>
-		text?.runs
-			.map((run) => run.text)
-			.join('')
-			.trim(),
-	);
+const shown = (document: { pages: { shapes: { text?: { plainText: string } }[] }[] } | null) =>
+	document!.pages[0]!.shapes.map(({ text }) => text?.plainText);
 
 async function open() {
 	const base = (
