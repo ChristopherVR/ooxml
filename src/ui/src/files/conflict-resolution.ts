@@ -161,11 +161,12 @@ export async function settleStored(
 		}
 	const anchor = save.noticeAfter?.();
 	if (anchor) {
-		clearSaveNotice(anchor);
 		const slot = anchor.ownerDocument.createElement('div');
 		slot.setAttribute(SAVE_NOTICE, '');
 		slot.lang = lang;
+		// The anchor may itself be the notice of an earlier save.
 		anchor.after(slot);
+		clearSaveNotice(anchor, slot);
 		showNoticeBar(slot, t(isCombined ? 'shown' : 'notShown'), t('close'));
 	}
 	return { ...done, isCombined };

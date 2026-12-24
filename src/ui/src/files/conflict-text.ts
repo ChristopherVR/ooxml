@@ -49,7 +49,7 @@ export function conflictText(
 	return {
 		lang,
 		t: (key, values = {}) => fill(ui[key], { provider: provider || ui.storage, ...values }),
-		place: (steps) => steps.map(step).join(ui.separator),
+		place: (steps = []) => steps.map(step).join(ui.separator),
 	};
 }
 

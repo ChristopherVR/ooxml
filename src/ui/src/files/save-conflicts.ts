@@ -61,9 +61,9 @@ export interface ConflictAwareSave {
 
 export const SAVE_NOTICE = 'data-save-notice';
 /** Takes away what the last save said, with the next one or with the document it was about. */
-export function clearSaveNotice(anchor: Element | null | undefined): void {
-	for (const sibling of anchor?.parentNode?.children ?? [])
-		if (sibling.hasAttribute(SAVE_NOTICE)) sibling.remove();
+export function clearSaveNotice(anchor: Element | null | undefined, kept?: Element): void {
+	for (const sibling of [...(anchor?.parentNode?.children ?? [])])
+		if (sibling !== kept && sibling.hasAttribute(SAVE_NOTICE)) sibling.remove();
 }
 
 export interface ConflictAwareResult extends Omit<StoredSaveResult, 'stored'> {
