@@ -18,6 +18,17 @@ function names(xml: string, id: string): boolean {
 	return xml.includes(`"${id}"`) || xml.includes(`'${id}'`);
 }
 
+/** The relationships of a part, or `undefined` when they cannot be read. */
+export function readRelationships(
+	xml: string | undefined,
+): ReturnType<typeof parseRelationships> | undefined {
+	try {
+		return parseRelationships(xml);
+	} catch {
+		return undefined;
+	}
+}
+
 export async function pruneReleasedMedia(zip: JSZip, released: ReadonlySet<string>): Promise<void> {
 	if (!released.size) return;
 	const keys = new Map([...released].map((name) => [name.toLowerCase(), name]));
@@ -27,7 +38,9 @@ export async function pruneReleasedMedia(zip: JSZip, released: ReadonlySet<strin
 		const owner = relationshipSource(relsName);
 		if (owner === undefined) continue;
 		const text = await zip.file(relsName)!.async('string');
-		const relationships = parseRelationships(text);
+		const relationships = readRelationships(text);
+		// It may name any of them, and tidying up must not stop a save: everything stays.
+		if (!relationships) return;
 		let ownerXml: string | undefined;
 		let changed = false;
 		for (const [id, relationship] of [...relationships]) {

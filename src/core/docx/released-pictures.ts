@@ -2,11 +2,12 @@
 // header. Their images would stay in the file, where whoever gets it can still read them. This
 // only names them: `prune-media.ts` drops a part once nothing in the package refers to it.
 import type JSZip from 'jszip';
-import { parseRelationships, relationshipSource, resolvePartPath } from '../opc/index';
+import { relationshipSource, resolvePartPath } from '../opc/index';
 import { deepEqual } from './deep-equal';
 import { documentBlockLists } from './document-paragraphs';
 import type { InlineImage } from './inline-model';
 import type { Block, DocumentModel } from './model';
+import { readRelationships } from './prune-media';
 import { describeRelationship } from './relationship-allocator';
 import type { ShapeSpec } from './shape-model';
 
@@ -81,9 +82,9 @@ export async function releaseDeletedPictures(
 		const owner = /\.rels$/i.test(relsName) ? relationshipSource(relsName) : undefined;
 		const part = owner && source.file(owner);
 		if (!part) continue;
-		const images = [...parseRelationships(await source.file(relsName)?.async('string'))].filter(
-			([, { type }]) => type.endsWith('/image'),
-		);
+		const images = [
+			...(readRelationships(await source.file(relsName)?.async('string')) ?? []),
+		].filter(([, { type }]) => type.endsWith('/image'));
 		if (!images.length) continue;
 		const before = await part.async('string');
 		const after = (await zip.file(owner)?.async('string')) ?? '';

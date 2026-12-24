@@ -41,6 +41,7 @@ async function open(
 	bodies: string[],
 	relationships: Record<string, string>,
 	header?: { body: string; relationships: Record<string, string> },
+	extra: Record<string, string> = {},
 ) {
 	const zip = new JSZip();
 	zip.file(
@@ -60,6 +61,7 @@ async function open(
 		zip.file('word/header1.xml', `<w:hdr ${NS}><w:p>${header.body}</w:p></w:hdr>`);
 		zip.file('word/_rels/header1.xml.rels', rels(header.relationships));
 	}
+	for (const [name, text] of Object.entries(extra)) zip.file(name, text);
 	const targets = { ...relationships, ...header?.relationships };
 	for (const target of [...Object.values(targets), 'media/unused.png'])
 		if (target.startsWith('media/')) zip.file(`word/${target}`, new TextEncoder().encode(target));
@@ -108,6 +110,14 @@ describe('the image of a deleted picture', () => {
 		const header = { body: picture(3, 'rId7'), relationships: { rId7: 'media/one.png' } };
 		const shared = await open([picture(1, 'rId1')], { rId1: 'media/one.png' }, header);
 		expect((await saved(shared, without(shared.model, 0))).media).toContain('one.png');
+	});
+
+	it('stays, and the file is saved, when relationships elsewhere cannot be read', async () => {
+		const loaded = await open([picture(1, 'rId1')], { rId1: 'media/one.png' }, undefined, {
+			'customXml/item1.xml': '<a/>',
+			'customXml/_rels/item1.xml.rels': '<Relationships><broken',
+		});
+		expect((await saved(loaded, without(loaded.model, 0))).media).toContain('one.png');
 	});
 
 	it('goes from a header', async () => {

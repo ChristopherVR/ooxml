@@ -177,10 +177,17 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				},
 				// Pasted at once after the first copy: when the code for it is there.
 				paste: (view, event) => {
+					if (!view.editable) return false;
 					const html = event.clipboardData?.getData('text/html') ?? '';
 					if (drawingPaste() || !html.includes(`data-rel-id="${DRAWING}#`)) return false;
 					event.preventDefault();
-					void loadDrawingPaste().then(() => view.isDestroyed || view.pasteHTML(html, event));
+					const { doc, selection } = view.state;
+					// Only where it was asked for: the document may have changed or been locked since.
+					void loadDrawingPaste().then(() => {
+						if (view.isDestroyed || !view.editable) return;
+						if (view.state.doc === doc && selection.eq(view.state.selection))
+							view.pasteHTML(html, event);
+					});
 					return true;
 				},
 			},
