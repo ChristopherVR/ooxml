@@ -71,7 +71,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       once now combines with changes elsewhere (`src/core/xml/merge-sequence.ts`,
       `xml/merge-three-way.test.ts`). An automatic merge does not look for references that lead
       nowhere, such as a copied picture whose relationship the other version removed; a merge with
-      choices does. The built-in mergers keep custom ribbons, local ribbon
+      choices does. An automatic Excel merge goes by cell address: when one version inserted, deleted
+      or sorted rows or columns and the other changed a cell below or beside them, without an
+      overlap, the change lands beside the wrong item (reproduced with one inserted row). The
+      built-in mergers keep custom ribbons, local ribbon
       images and VBA changes together. Conflicting changes to these parts still require
       version selection. Cross-application reopen and conflict recovery checks are pending.
       See [concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save).
