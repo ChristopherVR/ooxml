@@ -109,4 +109,40 @@ describe('what the text of a Word file names by an id', () => {
 		expect(notes.sort()).toEqual(used.sort());
 		expect(used).toHaveLength(5);
 	});
+
+	it('merges files that already had a reference to a missing note', async () => {
+		const faulty = await editFile(base, (file) => {
+			setAttr(named(file.doc(DOC), 'footnoteReference')[0]!, 'id', '987');
+		});
+		const edit = (start: string, text: string) =>
+			editFile(faulty, (file) => {
+				texts(paragraph(file, start)).at(-1)!.textContent += text;
+			});
+		const result = await mergeDocxSnapshots(
+			faulty,
+			await edit('The Greywharf tidal', ' My end.'),
+			await edit('Six environmental', ' Their end.'),
+		);
+		if (result.status !== 'merged') throw new Error(result.issues.join('\n'));
+		const file = await EditedFile.open(result.bytes);
+		expect(paragraph(file, 'The Greywharf tidal').textContent).toContain('My end.');
+		expect(paragraph(file, 'Six environmental').textContent).toContain('Their end.');
+		expect(attr(named(file.doc(DOC), 'footnoteReference')[0]!, 'id')).toBe('987');
+	});
+
+	it('keeps a note that one version removed and the other refers to once more', async () => {
+		const second = (file: EditedFile) => named(file.doc(DOC), 'footnoteReference')[1]!;
+		const mine = await editFile(base, (file) => {
+			const id = attr(second(file), 'id');
+			remove(second(file).parentNode as Element);
+			for (const node of named(file.doc('word/footnotes.xml'), 'footnote'))
+				if (attr(node, 'id') === id) remove(node);
+		});
+		const theirs = await editFile(base, (file) => {
+			paragraph(file, 'Six environmental').appendChild(second(file).parentNode!.cloneNode(true));
+		});
+		const result = await mergeDocxSnapshots(base, mine, theirs);
+		const file = await merged(result);
+		expect(entryOf(file, 'footnote', 'Six environmental')).not.toBe('');
+	});
 });
