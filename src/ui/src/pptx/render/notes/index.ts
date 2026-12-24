@@ -38,6 +38,7 @@ export type { NotesEditState, NotesParagraphCommand } from './notes-editor';
 export {
 	resolveNotesSegments,
 	defaultRichEnabled,
+	notesFieldPlaceholderKey,
 	readEditorSegments,
 	applyParagraphCommand,
 	applyInlineCommand,

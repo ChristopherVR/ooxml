@@ -18,7 +18,7 @@
 
 	@if (!collapsed()) {
 		<div id="slide-notes-content" class="pptx-ng-notes-body">
-			@if (slide()) {
+			@if (slide() && editable()) {
 				<pptx-notes-toolbar
 					[isRichEnabled]="isRichEnabled()"
 					(inline)="inlineCommand($event)"
@@ -33,7 +33,8 @@
 				#richEditor
 				class="pptx-ng-notes-rich"
 				[hidden]="!showRich()"
-				[attr.contenteditable]="showRich() ? 'true' : 'false'"
+				[attr.contenteditable]="showRich() && editable() ? 'true' : 'false'"
+				[attr.aria-readonly]="editable() ? null : 'true'"
 				role="textbox"
 				aria-multiline="true"
 				[attr.aria-label]="'pptx.notes.speakerNotes' | translate"
@@ -49,9 +50,8 @@
 				class="pptx-ng-notes-textarea"
 				[hidden]="showRich()"
 				[disabled]="!slide()"
-				[attr.placeholder]="
-					(slide() ? 'pptx.notes.addSpeakerNotes' : 'pptx.notes.noSlide') | translate
-				"
+				[readOnly]="!editable()"
+				[attr.placeholder]="placeholderKey() | translate"
 				[attr.aria-label]="'pptx.notes.speakerNotes' | translate"
 				spellcheck="true"
 				(input)="onPlainInput($event)"

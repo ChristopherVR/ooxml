@@ -1537,6 +1537,7 @@ const noopClose = (): void => undefined;
 								[slide]="activeSlide()"
 								[deckLoad]="loader.deckLoad()"
 								[expanded]="true"
+								[editable]="canEdit()"
 								[notesStyle]="loader.notesMaster()?.notesStyle"
 								(notesCommit)="
 									canvasEditing.onNotesUpdate($event.notes, $event.segments, $event.slideId)

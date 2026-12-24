@@ -79,6 +79,17 @@ export function defaultRichEnabled(): boolean {
 	return !isMobileViewport(width, height, isTouch);
 }
 
+/**
+ * The i18n key an empty speaker-notes field shows: an invitation to type only where the notes can
+ * be changed, "No notes" where they can only be read.
+ */
+export function notesFieldPlaceholderKey(hasSlide: boolean, editable: boolean): string {
+	if (!hasSlide) {
+		return 'pptx.notes.noSlide';
+	}
+	return editable ? 'pptx.notes.addSpeakerNotes' : 'pptx.notes.noNotes';
+}
+
 /** Read the live contentEditable DOM back into a segment + plain-text snapshot. */
 export function readEditorSegments(editorEl: HTMLElement): NotesEditState {
 	const segments = parseSegmentsFromRichEditor(editorEl);

@@ -27,6 +27,7 @@
 		handleEditorAnchorClick,
 		handleNotesFieldKey,
 		insertHyperlinkAtSelection,
+		notesFieldPlaceholderKey,
 		observeElementHeight,
 	} from 'ooxml-ui/pptx';
 
@@ -172,7 +173,7 @@
 		{#if rich && !readonly}
 			<div class="pptx-svelte-notes-rich" bind:this={editorEl} contenteditable={hasSlide} role="textbox" tabindex="0" aria-multiline="true" aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={commitRich} onblur={commitRich} onclick={(event) => handleEditorAnchorClick(event.target, event.ctrlKey || event.metaKey)} onkeydown={(event) => handleNotesFieldKey(event, commitRich)}></div>
 		{:else}
-			<textarea class="pptx-svelte-notes-textarea" name="slide-notes" bind:this={textareaEl} disabled={!hasSlide} {readonly} placeholder={hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide')} aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={keep} onchange={commit} onblur={commit} onkeydown={(event) => handleNotesFieldKey(event)}></textarea>
+			<textarea class="pptx-svelte-notes-textarea" name="slide-notes" bind:this={textareaEl} disabled={!hasSlide} {readonly} placeholder={t(notesFieldPlaceholderKey(hasSlide, !readonly))} aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={keep} onchange={commit} onblur={commit} onkeydown={(event) => handleNotesFieldKey(event)}></textarea>
 		{/if}
 	</div>
 </section>

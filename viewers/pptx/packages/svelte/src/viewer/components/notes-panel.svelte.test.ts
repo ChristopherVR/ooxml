@@ -108,6 +108,7 @@ describe('notesPanel', () => {
 		const { textarea } = mountPanel({ slide: slide(), expanded: true });
 		expect(textarea.readOnly).toBeTruthy();
 		expect(textarea.disabled).toBeFalsy();
+		expect(textarea.placeholder).toBe(translate('en', 'pptx.notes.noNotes'));
 	});
 
 	it('is disabled when there is no slide', () => {

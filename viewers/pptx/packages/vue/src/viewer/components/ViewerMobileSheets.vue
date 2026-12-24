@@ -139,6 +139,7 @@ function panelVisible(panel: ViewerPanelId): boolean {
 			:slide="activeSlide"
 			:deck-load="deckLoad"
 			:expanded="true"
+			:readonly="!canEdit"
 			:notes-style="notesMaster?.notesStyle"
 			@update="onNotesUpdate"
 		/>

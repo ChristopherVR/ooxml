@@ -127,3 +127,21 @@ describe('notes panel commit wiring', () => {
 		}
 	});
 });
+
+describe('notes panel on a read-only deck', () => {
+	const read = (name: string) => readFileSync(join(HERE, name), 'utf-8');
+
+	it('offers no editing: no toolbar, no editable field, no edit reported', () => {
+		const template = read('notes-panel.component.html');
+		expect(template).toContain('@if (slide() && editable())');
+		expect(template).toContain('showRich() && editable()');
+		expect(template).toContain('[readOnly]="!editable()"');
+		expect(template).toContain('placeholderKey() | translate');
+		expect(read('notes-panel.component.ts')).toContain('if (edit && this.editable())');
+	});
+
+	it('is told so by the phone sheet, the only panel a read-only deck shows', () => {
+		const phoneSheet = read('power-point-viewer.component.ts').split('<pptx-notes-panel').at(-1);
+		expect(phoneSheet?.split('/>')[0]).toContain('[editable]="canEdit()"');
+	});
+});

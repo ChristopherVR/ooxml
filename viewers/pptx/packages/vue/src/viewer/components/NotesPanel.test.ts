@@ -72,6 +72,22 @@ describe('notesPanel', () => {
 		expect(emitted?.at(-1)?.[1]).toStrictEqual([{ text: 'new notes text', style: {} }]);
 	});
 
+	it('shows the notes of a read-only deck without letting them be changed', async () => {
+		const wrapper = mount(NotesPanel, {
+			props: { slide: makeSlide({ notes: '' }), readonly: true },
+		});
+		await nextTick();
+		expect(wrapper.find('pptx-ui-notes-toolbar').exists()).toBeFalsy();
+		const textarea = wrapper.get('textarea');
+		expect(textarea.element.readOnly).toBeTruthy();
+		expect(textarea.element.placeholder).toBe('No notes');
+		const rich = wrapper.get('.pptx-vue-notes-rich');
+		expect(rich.attributes('contenteditable')).toBe('false');
+		rich.element.textContent = 'typed';
+		await rich.trigger('blur');
+		expect(wrapper.emitted('update')).toBeUndefined();
+	});
+
 	it('re-seeds the rich editor when the active slide changes', async () => {
 		const wrapper = mount(NotesPanel, {
 			props: { slide: makeSlide({ id: 'a', notes: 'first' }) },

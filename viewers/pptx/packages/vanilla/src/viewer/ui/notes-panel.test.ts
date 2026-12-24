@@ -62,9 +62,11 @@ describe('createNotesPanel', () => {
 
 		panel.update({ slide, editable: false });
 		expect(textarea(panel.el).readOnly).toBeTruthy();
+		expect(textarea(panel.el).placeholder).toBe(t('pptx.notes.noNotes'));
 
 		panel.update({ slide, editable: true });
 		expect(textarea(panel.el).readOnly).toBeFalsy();
+		expect(textarea(panel.el).placeholder).toBe(t('pptx.notes.addSpeakerNotes'));
 	});
 
 	it('reseeds the textarea only when the slide id changes', () => {

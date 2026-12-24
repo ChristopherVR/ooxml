@@ -131,7 +131,10 @@ interface LayerRow {
 												rows="4"
 												class="icard__input"
 												[disabled]="!canEdit()"
-												[attr.placeholder]="'pptx.viewer.speakerNotesPlaceholder' | translate"
+												[attr.placeholder]="
+													(canEdit() ? 'pptx.viewer.speakerNotesPlaceholder' : 'pptx.notes.noNotes')
+														| translate
+												"
 												(change)="canvasEditing.onSlideNotes($event)"
 												(blur)="canvasEditing.onSlideNotes($event)"
 												>{{ sl.notes || '' }}</textarea>

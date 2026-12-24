@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight } from '@lucide/vue';
-import { handleNotesFieldKey } from 'ooxml-ui/pptx';
+import { handleNotesFieldKey, notesFieldPlaceholderKey } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -68,6 +68,8 @@ const props = defineProps<{
 	 * editor and the printed notes pages instead of a hardcoded look.
 	 */
 	notesStyle?: PptxTextStyleLevels;
+	/** Shows the notes without letting them be changed. */
+	readonly?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -104,7 +106,11 @@ const {
 	printNotes,
 } = useNotesEditor(
 	() => props.slide,
-	(notes, segments, slideId) => emit('update', notes, segments, slideId),
+	(notes, segments, slideId) => {
+		if (!props.readonly) {
+			emit('update', notes, segments, slideId);
+		}
+	},
 	() => props.notesStyle,
 	() => props.deckLoad,
 );
@@ -158,7 +164,7 @@ function toggle(): void {
 			class="pptx-vue-notes-body px-3 pb-3"
 		>
 			<NotesToolbar
-				v-if="hasSlide"
+				v-if="hasSlide && !readonly"
 				:is-rich-enabled="isRichEnabled"
 				@inline="inlineCommand"
 				@paragraph="paragraphCommand"
@@ -172,7 +178,8 @@ function toggle(): void {
 			<div
 				v-show="showRich"
 				ref="richEditorRef"
-				:contenteditable="showRich"
+				:contenteditable="showRich && !readonly"
+				:aria-readonly="readonly || undefined"
 				role="textbox"
 				aria-multiline="true"
 				:aria-label="t('pptx.presenter.speakerNotes')"
@@ -190,7 +197,8 @@ function toggle(): void {
 				name="slide-notes"
 				class="pptx-vue-notes-textarea box-border min-h-20 w-full resize-y rounded-md border border-border/50 bg-muted/60 p-2 text-[0.8125rem] leading-relaxed text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60"
 				:disabled="!hasSlide"
-				:placeholder="hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide')"
+				:readonly="readonly"
+				:placeholder="t(notesFieldPlaceholderKey(hasSlide, !readonly))"
 				:aria-label="t('pptx.presenter.speakerNotes')"
 				spellcheck="true"
 				@input="onPlainInput"

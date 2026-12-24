@@ -6,6 +6,7 @@ import {
 	defaultRichEnabled,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
+	notesFieldPlaceholderKey,
 	registerPptxWebControls,
 } from 'ooxml-ui/pptx';
 import type { NotesToolbarRequestEvent } from 'ooxml-ui/pptx';
@@ -220,7 +221,7 @@ export function createNotesPanel(
 			textarea.disabled = !hasSlide;
 			textarea.readOnly = !editable;
 			richEditor.contentEditable = String(editable && hasSlide);
-			textarea.placeholder = hasSlide ? t('pptx.notes.addSpeakerNotes') : t('pptx.notes.noSlide');
+			textarea.placeholder = t(notesFieldPlaceholderKey(hasSlide, editable));
 
 			if (session.sync(slide)) {
 				session.fill(textarea);

@@ -53,6 +53,7 @@ import {
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
 	normalizeNotesLinkUrl,
+	notesFieldPlaceholderKey,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 
@@ -91,6 +92,9 @@ export class NotesPanelComponent {
 	/** The presentation load the slide comes from: notes still typed are not carried into another. */
 	readonly deckLoad = input<number>(0);
 
+	/** Whether the notes can be changed; false shows them without the toolbar. */
+	readonly editable = input<boolean>(true);
+
 	/** Emits the new plain-text notes on commit. */
 	readonly update = output<string>();
 
@@ -110,6 +114,10 @@ export class NotesPanelComponent {
 
 	private readonly richEditor = viewChild<ElementRef<HTMLDivElement>>('richEditor');
 	private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('textarea');
+
+	protected readonly placeholderKey = computed(() =>
+		notesFieldPlaceholderKey(this.slide() !== undefined, this.editable()),
+	);
 
 	/** Show the rich surface only when a slide is selected. */
 	protected showRich(): boolean {
@@ -151,7 +159,7 @@ export class NotesPanelComponent {
 			clearTimeout(this.debounceId);
 			this.debounceId = null;
 		}
-		if (edit) {
+		if (edit && this.editable()) {
 			this.update.emit(edit.text);
 			this.notesCommit.emit({
 				notes: edit.text,
