@@ -10,7 +10,8 @@ const CORE = 'http://schemas.openxmlformats.org/package/2006/metadata/core-prope
 const SESSION = new Set(['modified', 'lastModifiedBy', 'revision', 'lastPrinted']);
 
 const step = (name: string): MergeOverlapStep[] => [{ kind: 'settings', name }];
-const rules: OverlapRules = {
+/** How overlaps of the core properties are named; apart, since `ooxml-core/opc` does not need it. */
+export const coreRules: OverlapRules = {
 	hasSeparateValues: true,
 	unit: () => true,
 	isList: () => false,
@@ -32,7 +33,7 @@ const options: XmlMergeOptions = {
 		SESSION.has(remote.localName) ? (remote.textContent ?? '') : undefined,
 };
 
-export const coreProperties = { path: 'docProps/core.xml', options, rules };
+export const coreProperties = { path: 'docProps/core.xml', options };
 
 /** What a person can write in the extended properties; Office counts the rest on every save. */
 const WRITTEN = new Set(['Company', 'Manager', 'HyperlinkBase', 'Template']);

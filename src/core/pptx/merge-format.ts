@@ -1,5 +1,5 @@
 // How the parts of a presentation are merged (`opc/merge-graph.ts`).
-import { coreProperties, settleProperties } from '../opc/merge-core-properties';
+import { coreProperties, coreRules, settleProperties } from '../opc/merge-core-properties';
 import type { MergeFormat } from '../opc/merge-formats';
 import type { PartGraph } from '../opc/merge-refs';
 import { mergeState } from '../xml/merge-overlap-content';
@@ -127,7 +127,7 @@ export const presentationFormat: MergeFormat = {
 	options: (logical) => (logical === coreProperties.path ? coreProperties.options : options),
 	rules: (logical, run) =>
 		logical === coreProperties.path
-			? coreProperties.rules
+			? coreRules
 			: slideOverlapRules(run.shownPath(logical), run, logical, numbersOf(run.graph).get(logical)),
 	place: (path, owner, run) =>
 		presentationPlace(path, owner && run.shownPath(owner), numbersOf(run.graph).get(owner)),

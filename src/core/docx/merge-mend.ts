@@ -54,8 +54,7 @@ export function mendText(root: Element): void {
 			({ localName }) => !/^bookmark|^comment|Pr$/u.test(localName),
 		);
 		if (blocks.length && (node.localName !== 'tc' || blocks.at(-1)!.localName !== 'tbl')) continue;
-		node.appendChild(
-			root.ownerDocument.createElementNS(node.namespaceURI, node.tagName.replace(/[^:]+$/u, 'p')),
-		);
+		const prefix = node.tagName.slice(0, node.tagName.lastIndexOf(':') + 1);
+		node.appendChild(root.ownerDocument.createElementNS(node.namespaceURI, `${prefix}p`));
 	}
 }

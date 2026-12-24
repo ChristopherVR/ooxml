@@ -124,8 +124,8 @@ export function mergeXmlThreeWay(
 		const docs = [baseXml, localXml, remoteXml].map((source) =>
 			parseXml(source, { warningsAsErrors: true }),
 		) as [Document, Document, Document];
-		const [base, local, remote] = docs;
-		const roots = docs.map((doc) => doc.documentElement);
+		const [base, , remote] = docs;
+		const roots = docs.map((doc): Element => doc.documentElement) as [Element, Element, Element];
 		const guard = options.guardItems?.(roots, options);
 		const namer = options.nameOverlaps?.(roots, options, issues);
 		const copy = (node: Element) => remote.importNode(node, true) as Element;
@@ -163,23 +163,16 @@ export function mergeXmlThreeWay(
 			const owned = parents.map(attrs);
 			for (const key of new Set(owned.flatMap((map) => [...map.keys()]))) {
 				const [old, left, right] = owned.map((map) => map.get(key));
-				let value = pick(old?.value, left?.value, right?.value);
-				if (value === CONFLICT)
-					value =
-						options.resolveAttribute?.(key.slice(key.indexOf('|') + 1), [
-							old?.value,
-							left?.value,
-							right?.value,
-						]) ?? value;
 				const source = (right ?? left ?? old)!;
+				const values = [old?.value, left?.value, right?.value] as const;
+				let value = pick(...values);
+				if (value === CONFLICT)
+					value = options.resolveAttribute?.(source.localName, values) ?? value;
 				if (value === CONFLICT) fail(path, `overlapping attribute ${key}`);
 				else if (value !== undefined) out.setAttributeNS(source.namespaceURI, source.name, value);
 			}
 			const full = parents.map(elements);
-			const hidden = namer?.hidden;
-			const lists = hidden?.size
-				? full.map((list) => list.filter((child) => !hidden.has(child)))
-				: full;
+			const lists = full.map((list) => list.filter((child) => !namer?.hidden.has(child)));
 			if (full.every((list) => list.length === 0)) {
 				if (anyChild(parents, (child) => child.nodeType !== 3 && child.nodeType !== 4))
 					return fail(path, 'non-text leaf content requires explicit preservation');
@@ -261,10 +254,7 @@ export function mergeXmlThreeWay(
 		}
 		const settle = (versions: ElementVersions, path: string) =>
 			namer ? namer.settle(versions, path, merge) : merge(versions, path);
-		const root = settle(
-			[base.documentElement, local.documentElement, remote.documentElement],
-			'root',
-		);
+		const root = settle(roots, 'root');
 		if (!root || issues.length) return { status: 'unresolved', issues, ...namer?.report() };
 		options.settle?.(root);
 		if (guard?.isDoubled(root))

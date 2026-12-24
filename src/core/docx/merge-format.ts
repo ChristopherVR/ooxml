@@ -1,5 +1,5 @@
 // How the parts of a Word file are merged (`opc/merge-graph.ts`).
-import { coreProperties, settleProperties } from '../opc/merge-core-properties';
+import { coreProperties, coreRules, settleProperties } from '../opc/merge-core-properties';
 import type { MergeFormat } from '../opc/merge-formats';
 import { allElements, relationIds, type PartGraph, type Version } from '../opc/merge-refs';
 import type { MergeOverlapStep } from '../text/merge-overlap';
@@ -111,7 +111,7 @@ export const wordFormat: MergeFormat = {
 		logical === coreProperties.path ? coreProperties.options : wordMergeOptions,
 	rules: (logical, run) =>
 		logical === coreProperties.path
-			? coreProperties.rules
+			? coreRules
 			: wordOverlapRules(run.shownPath(logical), run, logical),
 	place: (path): MergeOverlapStep[] => [partStep(path)],
 	order: (kind) => LAST.indexOf(kind),

@@ -47,17 +47,15 @@ const equal = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>
 	Boolean(a && b && a.length === b.length && a.every((value, index) => value === b[index]));
 const encoder = new TextEncoder();
 
-function manifestKey(element: Element): string | undefined {
-	const attribute =
-		element.localName === 'Relationship'
-			? 'Id'
-			: element.localName === 'Override'
-				? 'PartName'
-				: element.localName === 'Default'
-					? 'Extension'
-					: undefined;
-	return attribute ? (element.getAttribute(attribute) ?? undefined) : undefined;
-}
+const MANIFEST_KEYS = new Map([
+	['Relationship', 'Id'],
+	['Override', 'PartName'],
+	['Default', 'Extension'],
+]);
+const manifest = {
+	keyElement: (element: Element) =>
+		element.getAttribute(MANIFEST_KEYS.get(element.localName) ?? '') ?? undefined,
+};
 
 function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
 	const { path, base, local, remote } = input;
@@ -69,9 +67,7 @@ function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
 			decodeXmlPartText(base, true),
 			decodeXmlPartText(local, true),
 			decodeXmlPartText(remote, true),
-			{
-				...(path === coreProperties.path ? coreProperties.options : { keyElement: manifestKey }),
-			},
+			path === coreProperties.path ? coreProperties.options : manifest,
 		);
 		return result.status === 'merged'
 			? { status: 'merged', bytes: encoder.encode(result.xml) }
