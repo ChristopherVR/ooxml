@@ -178,8 +178,8 @@ export interface LayoutParagraphBox {
 	floating?: LayoutParagraphFloating;
 	/**
 	 * Turned text of a cell in a nested table. This box then stands for the whole cell: it spans the
-	 * cell's area, its one empty line keeps a page cut out of the cell, and `boxes` are the cell's
-	 * paragraphs in the turned flow.
+	 * cell's first row, whose height its one empty line keeps on one page, `rotation.cellHeightPx` is
+	 * the height with the rows merged below, and `boxes` are the cell's paragraphs in the turned flow.
 	 */
 	turnedText?: LayoutTurnedText;
 	/** A note paragraph under widow and orphan control: a page break leaves two lines on each side. */

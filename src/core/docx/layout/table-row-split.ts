@@ -1,6 +1,7 @@
 import { cellContentBottom } from './table-content';
 import { clipTableFrames } from './table-frames';
 import type { LayoutParagraphBox } from './result';
+import { fitTurnedBox } from './rotated-table-cell-layout';
 import type { RowLayout } from './table-layout';
 import { expectDefined } from '../expect-defined';
 import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
@@ -132,7 +133,11 @@ export function splitRowAtHeight(
 	);
 	const before: RowLayout = {
 		heightPx: beforeHeightPx,
-		cells: splits.map((split) => split.before),
+		cells: splits.map((split, index) =>
+			split.before.map((box) =>
+				fitTurnedBox(box, split.beforeHeightPx - (row.cellPadding?.[index]?.bottom ?? 0)),
+			),
+		),
 		...(row.rotatedCells ? { rotatedCells: row.rotatedCells } : {}),
 		...(row.cellTables
 			? {

@@ -65,10 +65,23 @@ function cellHeight(
 	return last.yPx + last.heightPx - row.yPx;
 }
 
+/** Lays turned text out again for another height of its cell. Results are plain data, so kept here. */
+const refits = new WeakMap<LayoutTurnedText, (cellHeightPx: number) => LayoutTurnedText>();
+
+/** Fits the turned text of a merged cell into the part of the cell that a page cut leaves it. */
+export function fitTurnedBox(box: LayoutParagraphBox, bottomPx: number): LayoutParagraphBox {
+	const turned = box.turnedText;
+	const heightPx = bottomPx - box.yPx;
+	if (!turned || heightPx <= 0 || turned.rotation.cellHeightPx <= heightPx) return box;
+	const fitted = refits.get(turned)?.(heightPx);
+	return fitted ? { ...box, turnedText: fitted } : box;
+}
+
 /**
  * The turned cells of a nested table, one box for each. The text of a nested table is laid with the
  * paragraphs of the cell around it, where page cuts fall between lines: a turned cell goes in as
- * one line as tall as the cell, so it stays whole.
+ * one line as tall as its first row, so that row stays whole. A page may end between the rows of a
+ * merged cell (`fitTurnedBox`).
  */
 export function nestedTurnedCells(
 	rows: readonly LayoutTableRowBox[],
@@ -87,7 +100,12 @@ export function nestedTurnedCells(
 			const geometry = row?.geometry?.[cellIndex];
 			const first = rotated.cell.paragraphs[0];
 			if (!row || !geometry || !first || (starts && !starts.has(first.id))) continue;
-			const heightPx = cellHeight(rows, index, geometry);
+			const heightPx = row.heightPx;
+			const turn = (cellHeightPx: number): LayoutTurnedText => {
+				const turned = turnCellText(rotated, geometry.widthPx, cellHeightPx, measurer, note);
+				refits.set(turned, turn);
+				return turned;
+			};
 			boxes.push({
 				kind: 'paragraph',
 				blockId: first.id,
@@ -97,7 +115,7 @@ export function nestedTurnedCells(
 				heightPx,
 				nested: true,
 				lines: [{ yPx: 0, heightPx, fragments: [], sourceStart: 0, sourceEnd: 0 }],
-				turnedText: turnCellText(rotated, geometry.widthPx, heightPx, measurer, note),
+				turnedText: turn(cellHeight(rows, index, geometry)),
 			});
 		}
 	return boxes;

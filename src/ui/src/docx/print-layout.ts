@@ -398,6 +398,7 @@ function renderBlock(
 		if (box.turnedText) {
 			const { rotation, boxes } = box.turnedText;
 			el.style.overflow = 'hidden';
+			el.style.height = `${rotation.cellHeightPx}px`;
 			const turned = document.createElement('div');
 			Object.assign(turned.style, {
 				position: 'absolute',

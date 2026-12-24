@@ -81,6 +81,48 @@ it('moves a turned cell whole to the next page and places it once', async () => 
 	expect(ids.map((id) => pageOf(id))).toEqual([1, 1]);
 });
 
+it('breaks a page between the rows a turned cell is merged over', async () => {
+	const zip = new JSZip();
+	const rows = Array.from({ length: 6 }, (_, index) =>
+		row(
+			1500,
+			cell(
+				600,
+				index ? '<w:p/>' : paragraph('Up'),
+				`<w:vMerge${index ? '' : ' w:val="restart"'}/>${index ? '' : '<w:textDirection w:val="btLr"/>'}`,
+			) + cell(3000, paragraph(`R${index}`)),
+		),
+	).join('');
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${table(
+			[5000],
+			`<w:tr>${cell(5000, table([600, 3000], rows) + paragraph('After'))}</w:tr>`,
+		)}<w:sectPr><w:pgSz w:w="12240" w:h="6000"/><w:pgMar w:top="720" w:bottom="720" w:left="720" w:right="720"/></w:sectPr></w:body></w:document>`,
+	);
+	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	const pages = layoutDocumentModel(model, createFakeMeasurer()).pages.map((page) => {
+		const block = page.columns[0]?.blocks[0];
+		const boxes = outerCells(block);
+		const frame = block?.kind === 'table' ? block.rows[0]!.cellTables?.[0]?.[0] : undefined;
+		const turned = boxes.filter((box) => box.turnedText);
+		// The text keeps to the part of its cell on this page.
+		for (const box of turned)
+			expect(box.turnedText!.rotation.cellHeightPx).toBeCloseTo(frame!.heightPx);
+		return {
+			rows: textOf(boxes.filter((box) => !box.turnedText)).filter(Boolean),
+			turned: turned.flatMap((box) => textOf(box.turnedText!.boxes)),
+			frameRows: frame?.rows.length ?? 0,
+		};
+	});
+	// No row is drawn twice.
+	expect(pages).toEqual([
+		{ rows: ['R0', 'R1', 'R2'], turned: ['Up'], frameRows: 3 },
+		{ rows: ['R3', 'R4', 'R5'], turned: [], frameRows: 3 },
+		{ rows: ['After'], turned: [], frameRows: 0 },
+	]);
+});
+
 it('draws the turned text of a nested table in the PDF', async () => {
 	const { bytes } = await exportDocxPdf(await nested('btLr'));
 	const page = await (await openPdf(bytes)).page(0);
