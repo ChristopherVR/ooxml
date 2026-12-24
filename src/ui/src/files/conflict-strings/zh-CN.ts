@@ -1,4 +1,4 @@
-import type { ConflictUiStrings, PlaceStrings } from './en';
+import type { ConflictUiStrings, PlaceStrings, TermStrings } from './en';
 
 export const ui: ConflictUiStrings = {
 	storage: '云存储',
@@ -113,4 +113,39 @@ export const places: PlaceStrings = {
 	ribbon: '自定义功能区',
 	settings: '设置',
 	document: '整个文档',
+};
+
+export const terms: TermStrings = {
+	'page setup': '页面设置',
+	'page breaks': '分页符',
+	protection: '保护',
+	visibility: '可见性',
+	'tab color': '工作表标签颜色',
+	'default size': '默认行高和列宽',
+	view: '视图',
+	'custom views': '自定义视图',
+	scenarios: '方案',
+	'data tables': '模拟运算表',
+	calculation: '计算',
+	'date system': '日期系统',
+	'sheet order': '工作表顺序',
+	theme: '主题',
+	colors: '颜色',
+	Slicers: '切片器',
+	PivotTables: '数据透视表',
+	Sparklines: '迷你图',
+	link: '超链接',
+	title: '标题',
+	subject: '主题',
+	creator: '作者',
+	keywords: '标记',
+	description: '备注',
+	category: '类别',
+	contentStatus: '状态',
+	lastModifiedBy: '上次修改者',
+	created: '创建时间',
+	modified: '上次修改时间',
+	company: '公司',
+	manager: '经理',
+	custom: '自定义属性',
 };

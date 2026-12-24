@@ -1,4 +1,4 @@
-import type { ConflictUiStrings, PlaceStrings } from './en';
+import type { ConflictUiStrings, PlaceStrings, TermStrings } from './en';
 
 export const ui: ConflictUiStrings = {
 	storage: 'dem Cloudspeicher',
@@ -125,4 +125,39 @@ export const places: PlaceStrings = {
 	ribbon: 'Benutzerdefiniertes Menüband',
 	settings: 'Einstellungen',
 	document: 'Gesamtes Dokument',
+};
+
+export const terms: TermStrings = {
+	'page setup': 'Seite einrichten',
+	'page breaks': 'Seitenumbrüche',
+	protection: 'Schutz',
+	visibility: 'Sichtbarkeit',
+	'tab color': 'Registerfarbe',
+	'default size': 'Standardzeilenhöhe und -spaltenbreite',
+	view: 'Ansicht',
+	'custom views': 'Benutzerdefinierte Ansichten',
+	scenarios: 'Szenarien',
+	'data tables': 'Datentabellen',
+	calculation: 'Berechnung',
+	'date system': 'Datumssystem',
+	'sheet order': 'Blattreihenfolge',
+	theme: 'Design',
+	colors: 'Farben',
+	Slicers: 'Datenschnitte',
+	PivotTables: 'PivotTables',
+	Sparklines: 'Sparklines',
+	link: 'Link',
+	title: 'Titel',
+	subject: 'Betreff',
+	creator: 'Autor',
+	keywords: 'Markierungen',
+	description: 'Kommentare',
+	category: 'Kategorien',
+	contentStatus: 'Status',
+	lastModifiedBy: 'Zuletzt geändert von',
+	created: 'Erstellt',
+	modified: 'Zuletzt geändert',
+	company: 'Firma',
+	manager: 'Manager',
+	custom: 'Benutzerdefinierte Eigenschaften',
 };

@@ -24,17 +24,26 @@ export interface ConflictText {
 	place(steps: readonly MergeOverlapStep[]): string;
 }
 
+/** The kinds of object that a merger names itself; other names of objects are their own. */
+const OBJECT_TERMS: readonly string[] = ['Slicers', 'PivotTables', 'Sparklines', 'link'];
+/** A name that says which setting or object it is, and is not text of the document. */
+const isTerm = (kind: MergeOverlapStep['kind'], name: string) =>
+	OBJECT_TERMS.includes(name) ? kind === 'object' || kind === 'chart' : kind === 'settings';
+
 const fill = (text: string, values: Values) =>
 	text.replace(/\{(\w+)\}/gu, (hole, name: string) => String(values[name] ?? hole));
 
 export function conflictText(
 	lang: OfficeLocale,
-	{ ui, places }: ConflictStrings,
+	{ ui, places, terms }: ConflictStrings,
 	provider?: string,
 ): ConflictText {
 	const step = ({ kind, number, to, name }: MergeOverlapStep) => {
 		// These are known by their name alone, as they are in the application.
 		if (name && ['shape', 'sheet', 'cell', 'cells'].includes(kind)) return name;
+		// `hasOwn`: a name comes from the file, so it can be any text.
+		if (name && isTerm(kind, name) && Object.hasOwn(terms, name))
+			return terms[name as keyof typeof terms];
 		const forms = places[kind];
 		const [bare, one, run] =
 			typeof forms === 'string' ? [forms, `${forms} {n}`, `${forms} {n}-{to}`] : forms;

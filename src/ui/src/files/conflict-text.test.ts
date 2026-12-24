@@ -16,9 +16,11 @@ const holes = (text: string) => [...new Set(text.match(/\{\w+\}/gu))].sort();
 describe('conflict dialog texts', () => {
 	it.each([...SUPPORTED_OFFICE_LOCALES])('has every text and place in %s', async (locale) => {
 		const english = await strings.en!();
-		const { ui, places } = await strings[locale]!();
+		const { ui, places, terms } = await strings[locale]!();
 		expect(Object.keys(ui).sort()).toEqual(Object.keys(english.ui).sort());
 		expect(Object.keys(places).sort()).toEqual(Object.keys(english.places).sort());
+		expect(Object.keys(terms)).toEqual(Object.keys(english.terms));
+		expect(Object.values(terms).filter((term) => !term.trim())).toEqual([]);
 		for (const [key, text] of Object.entries(ui)) {
 			expect(text.trim() || key, key).not.toBe('');
 			expect(holes(text), key).toEqual(holes(english.ui[key as keyof typeof english.ui]));
@@ -65,6 +67,35 @@ describe('conflict dialog texts', () => {
 		expect(place([{ kind: 'sheet', name: 'Data' }, { kind: 'filter' }])).toBe('Data, Filter');
 		expect(place([{ kind: 'rows', number: 5, to: 5 }])).toBe('Row 5');
 		expect(place([{ kind: 'table', number: 2 }, { kind: 'format' }])).toBe('Table 2, Formatting');
+	});
+
+	it('translates the names a merger gives to settings and kinds of object', async () => {
+		const sheet = { kind: 'sheet', name: 'page setup' } as const;
+		const { place } = await loadConflictText('de');
+		expect(place([sheet, { kind: 'settings', name: 'page setup' }])).toBe(
+			'page setup, Seite einrichten',
+		);
+		expect(place([{ kind: 'settings', name: 'creator' }])).toBe('Autor');
+		expect(place([sheet, { kind: 'object', name: 'Slicers' }])).toBe('page setup, Datenschnitte');
+		expect(place([sheet, { kind: 'chart', name: 'Sparklines' }])).toBe('page setup, Sparklines');
+	});
+
+	it('leaves the names of the document alone', async () => {
+		const { place } = await loadConflictText('de');
+		const names = [
+			{ kind: 'style', name: 'title' },
+			{ kind: 'table', name: 'Slicers' },
+			{ kind: 'definedName', name: 'theme' },
+			{ kind: 'object', name: 'title' },
+			{ kind: 'settings', name: 'constructor' },
+		] as const;
+		expect(names.map((step) => place([step]))).toEqual([
+			'Formatvorlage title',
+			'Tabelle Slicers',
+			'Name theme',
+			'Objekt title',
+			'Einstellungen constructor',
+		]);
 	});
 
 	it('uses the storage name, or a neutral one, and falls back to English', async () => {

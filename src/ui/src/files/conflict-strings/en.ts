@@ -131,8 +131,50 @@ export const places: PlaceStrings = {
 	document: 'Whole document',
 };
 
+/**
+ * The names a place can have that are terms of the application, not text of the document: what a
+ * merger calls a workbook setting, a kind of object, or a document property. Any other name is
+ * shown as it is.
+ */
+export const terms = {
+	'page setup': 'Page setup',
+	'page breaks': 'Page breaks',
+	protection: 'Protection',
+	visibility: 'Visibility',
+	'tab color': 'Tab color',
+	'default size': 'Default row height and column width',
+	view: 'View',
+	'custom views': 'Custom views',
+	scenarios: 'Scenarios',
+	'data tables': 'Data tables',
+	calculation: 'Calculation',
+	'date system': 'Date system',
+	'sheet order': 'Sheet order',
+	theme: 'Theme',
+	colors: 'Colors',
+	Slicers: 'Slicers',
+	PivotTables: 'PivotTables',
+	Sparklines: 'Sparklines',
+	link: 'Hyperlink',
+	title: 'Title',
+	subject: 'Subject',
+	creator: 'Author',
+	keywords: 'Tags',
+	description: 'Comments',
+	category: 'Categories',
+	contentStatus: 'Status',
+	lastModifiedBy: 'Last modified by',
+	created: 'Created',
+	modified: 'Last modified',
+	company: 'Company',
+	manager: 'Manager',
+	custom: 'Custom properties',
+} as const;
+
+export type TermStrings = Readonly<Record<keyof typeof terms, string>>;
 export type ConflictUiStrings = Readonly<Record<keyof typeof ui, string>>;
 export interface ConflictStrings {
 	readonly ui: ConflictUiStrings;
 	readonly places: PlaceStrings;
+	readonly terms: TermStrings;
 }

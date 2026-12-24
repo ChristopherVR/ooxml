@@ -1,4 +1,4 @@
-import type { ConflictUiStrings, PlaceStrings } from './en';
+import type { ConflictUiStrings, PlaceStrings, TermStrings } from './en';
 
 export const ui: ConflictUiStrings = {
 	storage: '클라우드 저장소',
@@ -118,4 +118,39 @@ export const places: PlaceStrings = {
 	ribbon: '사용자 지정 리본 메뉴',
 	settings: '설정',
 	document: '문서 전체',
+};
+
+export const terms: TermStrings = {
+	'page setup': '페이지 설정',
+	'page breaks': '페이지 나누기',
+	protection: '보호',
+	visibility: '표시 여부',
+	'tab color': '탭 색',
+	'default size': '기본 행 높이 및 열 너비',
+	view: '보기',
+	'custom views': '사용자 지정 보기',
+	scenarios: '시나리오',
+	'data tables': '데이터 표',
+	calculation: '계산',
+	'date system': '날짜 체계',
+	'sheet order': '시트 순서',
+	theme: '테마',
+	colors: '색',
+	Slicers: '슬라이서',
+	PivotTables: '피벗 테이블',
+	Sparklines: '스파크라인',
+	link: '하이퍼링크',
+	title: '제목',
+	subject: '주제',
+	creator: '만든 이',
+	keywords: '태그',
+	description: '메모',
+	category: '범주',
+	contentStatus: '상태',
+	lastModifiedBy: '마지막으로 수정한 사람',
+	created: '만든 날짜',
+	modified: '마지막으로 수정한 날짜',
+	company: '회사',
+	manager: '관리자',
+	custom: '사용자 지정 속성',
 };

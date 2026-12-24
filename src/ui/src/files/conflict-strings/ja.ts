@@ -1,4 +1,4 @@
-import type { ConflictUiStrings, PlaceStrings } from './en';
+import type { ConflictUiStrings, PlaceStrings, TermStrings } from './en';
 
 export const ui: ConflictUiStrings = {
 	storage: 'クラウド ストレージ',
@@ -125,4 +125,39 @@ export const places: PlaceStrings = {
 	ribbon: 'ユーザー設定のリボン',
 	settings: '設定',
 	document: 'ドキュメント全体',
+};
+
+export const terms: TermStrings = {
+	'page setup': 'ページ設定',
+	'page breaks': '改ページ',
+	protection: '保護',
+	visibility: '表示/非表示',
+	'tab color': 'シート見出しの色',
+	'default size': '既定の行の高さと列の幅',
+	view: '表示',
+	'custom views': 'ユーザー設定のビュー',
+	scenarios: 'シナリオ',
+	'data tables': 'データ テーブル',
+	calculation: '計算方法',
+	'date system': '日付システム',
+	'sheet order': 'シートの順序',
+	theme: 'テーマ',
+	colors: '色',
+	Slicers: 'スライサー',
+	PivotTables: 'ピボットテーブル',
+	Sparklines: 'スパークライン',
+	link: 'ハイパーリンク',
+	title: 'タイトル',
+	subject: '件名',
+	creator: '作成者',
+	keywords: 'タグ',
+	description: 'コメント',
+	category: '分類',
+	contentStatus: '状態',
+	lastModifiedBy: '最終更新者',
+	created: '作成日時',
+	modified: '最終更新日時',
+	company: '会社',
+	manager: '管理者',
+	custom: 'ユーザー設定のプロパティ',
 };
