@@ -7,7 +7,6 @@ import { loadDrawTab } from './draw-loader';
 import { attachRibbonHistoryKeys } from './ribbon-history-keys';
 import { refitRibbon } from './ribbon-overflow';
 import { applyShellLabels } from './shell-labels';
-import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import type { CollaborativeEditor } from 'ooxml-core/collab';
 import { SHARED, type CollaborationMarks } from '../bindings/collaboration/marks';
 import type { DocumentModel } from 'ooxml-core/docx';
@@ -29,7 +28,8 @@ import { attachPrintFloatSelection } from './print-float-selection';
 import { attachPrintStoryEditing } from './print-story-editing';
 import { moveCursorToBlock } from './print-layout-cursor';
 import { ReviewController } from './review-controller';
-import { EditorChrome } from './editor-chrome';
+import { assertReplaceable } from '../files/content-replacement';
+import { EditorChrome, type OpenedCloudFile } from './editor-chrome';
 import { dispatchDocumentError } from './editor-host';
 import { routeRibbonAction } from './ribbon-router';
 import { syncTableTab } from './table-tab-context';
@@ -53,7 +53,8 @@ import { showWordCount } from './word-count-panel';
 export interface ShellApi {
 	setReadOnly(readOnly: boolean): void;
 	setDocumentModel(model: DocumentModel | null): void;
-	load(bytes: Uint8Array | ArrayBuffer, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
+	load(bytes: Uint8Array | ArrayBuffer, fileName: string, cloud?: OpenedCloudFile): Promise<void>;
+	replaceContent(bytes: Uint8Array): Promise<void>;
 	saveBytes(kind?: 'document' | 'template' | 'doc' | 'copy'): Promise<Uint8Array>;
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 }
@@ -100,6 +101,14 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			api.setDocumentModel(null);
 		},
 		load: (bytes, name, cloud) => api.load(bytes, name, cloud),
+		replaceContent: (bytes) => api.replaceContent(bytes),
+		reopen: async (bytes, name) => {
+			assertReplaceable({
+				open: true,
+				shared: core.collab.active || core.room.busy || !!core.room.wanted,
+			});
+			await api.load(bytes, name, core.cloudFile);
+		},
 		...(core.recovery ? { recovery: core.recovery } : {}),
 		save: (kind) => api.saveBytes(kind),
 		saveFailed: () => core.collab.drawings?.notSaved(),

@@ -6,7 +6,7 @@ import {
 	type CloudOpenedFile,
 	documentSaveMeta,
 	documentSaveReason,
-	saveToStorageResult,
+	createLazyMerger,
 	type DocumentSaveReason,
 	type DocumentStorage,
 } from 'ooxml-core/embedding';
@@ -24,7 +24,7 @@ import {
 	withExtension,
 	type FileCommand,
 } from './file-commands';
-import { documentStats, plainText } from 'ooxml-core/docx';
+import { documentStats, mergeDocxSnapshots, plainText } from 'ooxml-core/docx';
 import { localizeElement, translate, translateUiText, type EditorLocale } from './localization';
 import { createRibbonActions, type RibbonActions } from './ribbon-actions';
 import { createStatusBar, type StatusBar } from './status-bar';
@@ -35,6 +35,7 @@ import {
 	type ShareDialogController,
 	type ShareDialogHost,
 } from '../dialog/share-controller';
+import { isSaveCancelled, saveResolvingConflicts } from '../files/save-conflicts';
 import { questionBeforeChoosing } from '../files/replace-question';
 import { saveProgressLabel } from '../controls-chrome';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
@@ -65,7 +66,11 @@ export interface ChromeHost {
 	readOnly(): boolean;
 	setReadOnly(readOnly: boolean): void;
 	newDocument(): void;
-	load(bytes: Uint8Array, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
+	load(bytes: Uint8Array, fileName: string, cloud?: OpenedCloudFile): Promise<void>;
+	/** Shows the stored version of the open file in place of its content (see `replaceContent`). */
+	replaceContent?(bytes: Uint8Array): Promise<void>;
+	/** Opens the open file again from the storage it came from. */
+	reopen?(bytes: Uint8Array, fileName: string): Promise<void>;
 	save(kind?: 'document' | 'template' | 'doc' | 'copy'): Promise<Uint8Array>;
 	/** The document as a PDF (File > Export > Create a PDF), with the Options step's choices. */
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
@@ -109,7 +114,13 @@ export interface ChromeHost {
 	personalInformation?: BackstageHandlers['personalInformation'];
 }
 
+/** What a file from a cloud place leaves behind in the editor. */
+export type OpenedCloudFile = Pick<CloudOpenedFile, 'storage' | 'canEdit'>;
+
 export const DEFAULT_FILE_NAME = 'Document1.docx';
+
+/** Combines this document with a newer stored version of it; the engine loads on first use. */
+const mergeWordFiles = createLazyMerger(async () => mergeDocxSnapshots);
 
 type DiscardQuestion =
 	| 'Discard unsaved changes and open another document?'
@@ -383,6 +394,7 @@ export class EditorChrome {
 					downloadBytes(bytes, copyOnly ? wordCopyName(name, source) : name);
 			}
 		} catch (cause) {
+			if (isSaveCancelled(cause)) return;
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
 		}
 	}
@@ -467,19 +479,33 @@ export class EditorChrome {
 			if (!current()) return;
 			if (copyOnly) name = wordCopyName(name, source);
 			if (storage) {
-				const result = await saveToStorageResult(storage, bytes, {
-					...documentSaveMeta(
-						name,
-						copyOnly || this.startedNew ? 'saveAs' : documentSaveReason(source, name, reason),
-					),
-					...(copyOnly ? { keepOriginal: true } : {}),
-					onProgress: (progress) => {
-						if (!current()) return;
-						this.titleBar.setSaveState(
-							'saving',
-							saveProgressLabel(progress, (text) => translateUiText(this.titleBar.element, text)),
-						);
+				const result = await saveResolvingConflicts({
+					storage,
+					bytes,
+					meta: {
+						...documentSaveMeta(
+							name,
+							copyOnly || this.startedNew ? 'saveAs' : documentSaveReason(source, name, reason),
+						),
+						...(copyOnly ? { keepOriginal: true } : {}),
+						merge: mergeWordFiles,
+						onProgress: (progress) => {
+							if (!current()) return;
+							this.titleBar.setSaveState(
+								'saving',
+								saveProgressLabel(progress, (text) => translateUiText(this.titleBar.element, text)),
+							);
+						},
 					},
+					host: element,
+					locale: () => this.host.locale(),
+					isEdited: () => !current() || edited(),
+					showCombined: async (version) => {
+						await this.host.replaceContent!(version.bytes);
+						changes = false;
+					},
+					openLatest: (version) => this.host.reopen!(version.bytes, version.fileName),
+					noticeAfter: () => this.signatures.notice,
 				});
 				if (copyOnly || result.keepOriginal) {
 					if (current()) this.setSaveState(edited() ? 'dirty' : previous);

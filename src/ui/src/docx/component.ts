@@ -32,7 +32,8 @@ import { releaseStateCaches } from './state-caches';
 import type { CollaborationConfig, ClientReceiveResult, StepBatch } from 'ooxml-core/docx/ui';
 import { watchWordAddIns } from './add-in-mount';
 import { normalizeEditorLocale } from './localization';
-import type { CloudOpenedFile } from 'ooxml-core/embedding';
+import { clearSaveNotice } from '../files/save-conflicts';
+import type { OpenedCloudFile } from './editor-chrome';
 import { FileRecovery } from '../files/file-recovery';
 import type { RecoveryEntry } from '../files/recovery-store';
 import type { ContentReplacement } from './replace-content';
@@ -217,6 +218,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			this.documentModel = model;
 		},
 		load: (bytes, name, cloud) => this.openBytes(bytes, name, cloud),
+		replaceContent: (bytes) => this.replaceContent(bytes),
 		saveBytes: (kind) => (kind ? this.serializeDocument(false, kind) : this.saveBytes()),
 		exportPdf: (options) => this.exportPdf(options),
 	};
@@ -504,7 +506,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	private async openBytes(
 		input: Uint8Array | ArrayBuffer,
 		fileName?: string,
-		cloud?: CloudOpenedFile,
+		cloud?: OpenedCloudFile,
 		restored?: RecoveryEntry,
 		replacement?: ContentReplacement,
 		signed = false,
@@ -732,6 +734,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			const signed = model.signatures?.state;
 			core.signatureLocked = signed === 'verified' || signed === 'verified-untrusted';
 			core.endCloudFile();
+			clearSaveNotice(core.shell.chrome?.signatures.notice);
 			if (session && core.shell.chrome) core.shell.chrome.startedNew = false;
 		}
 		core.inserts.reset();

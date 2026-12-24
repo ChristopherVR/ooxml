@@ -48,6 +48,7 @@ describe('<docx-editor> host-owned storage', () => {
 			fileName: 'Report.docx',
 			mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 			reason: 'save',
+			merge: expect.any(Function),
 			onProgress: expect.any(Function),
 		});
 		expect(download).not.toHaveBeenCalled();
