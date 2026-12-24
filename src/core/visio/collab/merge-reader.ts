@@ -82,12 +82,23 @@ export class VersionReader {
 	/** Notes a style: the file's own, one that both added alike, or a new one. */
 	addStyle(id: string, text: string): string {
 		const own = `style:s${id}`;
-		let node = !this.base || this.base.entries.has(presenceOf(own)) ? own : undefined;
+		const isKnown = !this.base || this.base.entries.has(presenceOf(own));
+		let node = isKnown && !this.#isOtherStyle(own, text) ? own : undefined;
 		node ??= [...(this.other?.styles ?? [])].find(([, added]) => added === text)?.[0];
 		node ??= `style:${this.side}.${id}`;
 		if (node !== own) this.styles.set(node, text);
 		this.#styleNodes.set(id, node);
 		return node;
+	}
+
+	/** Whether a style has the number that the style at `node` had: a given universal name stays. */
+	#isOtherStyle(node: string, text: string): boolean {
+		const known = this.base?.entries.get(keyOf(node, '@Name'));
+		if (typeof known !== 'string') return false;
+		const was = new Map(JSON.parse(known) as [string, string][]);
+		if (!['1', 'true'].includes(was.get('IsCustomNameU') ?? '')) return false;
+		const name = attributesOf(openOf(text)).find(([key]) => key === 'NameU')?.[1];
+		return name !== undefined && was.has('NameU') && name !== was.get('NameU');
 	}
 
 	/** Reads names first: a formula or a link can name a page that is renamed here. */

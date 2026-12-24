@@ -15,7 +15,7 @@ import {
 import { DrawingKeys } from './keys';
 import { layOutGlue, staleGlue } from './merge-connectors';
 import { describeUnit } from './merge-describe';
-import { snapshotBranch } from './merge-identity';
+import { snapshotBranches } from './merge-identity';
 import type { Entries } from './merge-model';
 import type { PartStore } from './merge-parts';
 import { type MergeUnit, planMerge } from './merge-plan';
@@ -73,8 +73,7 @@ async function prepareMerge(
 	const seed = new DrawingKeys('base');
 	seed.seeding = true;
 	const opened = await snapshotDrawing(base, seed);
-	const theirs = await snapshotBranch(remote, 'theirs', opened);
-	const mine = await snapshotBranch(local, 'mine', opened, theirs.snapshot);
+	const { mine, theirs } = await snapshotBranches(opened, local, remote);
 	const snapshots = [opened, mine.snapshot, theirs.snapshot];
 	if (snapshots.some(({ parts }) => [...parts.keys()].some(isSignaturePart)))
 		return {
