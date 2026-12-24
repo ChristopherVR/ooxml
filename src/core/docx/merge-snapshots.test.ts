@@ -356,4 +356,52 @@ describe('mergeDocxSnapshots', () => {
 			);
 		}
 	});
+
+	it('does not leave duplicate separator notes when both versions add the first footnote', async () => {
+		const base = await docx(paragraph('Alpha', '1') + paragraph('Beta', '2'));
+		const withFirstFootnote = (
+			bodyXml: string,
+			sepParaId: string,
+			contParaId: string,
+			noteParaId: string,
+			noteText: string,
+		) =>
+			docx(bodyXml, {
+				'word/footnotes.xml':
+					`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+					`<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">` +
+					`<w:footnote w:type="separator" w:id="-1"><w:p w14:paraId="${sepParaId}"><w:r><w:separator/></w:r></w:p></w:footnote>` +
+					`<w:footnote w:type="continuationSeparator" w:id="0"><w:p w14:paraId="${contParaId}"><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>` +
+					`<w:footnote w:id="1"><w:p w14:paraId="${noteParaId}"><w:r><w:t>${noteText}</w:t></w:r></w:p></w:footnote>` +
+					`</w:footnotes>`,
+				'word/_rels/document.xml.rels':
+					`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+					`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+					`<Relationship Id="rIdFn" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>` +
+					`</Relationships>`,
+			});
+		const local = await withFirstFootnote(
+			'<w:p w14:paraId="1"><w:r><w:t>Alpha</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>' +
+				paragraph('Beta', '2'),
+			'AAAA0001',
+			'AAAA0002',
+			'AAAA0003',
+			'Local note',
+		);
+		const remote = await withFirstFootnote(
+			paragraph('Alpha', '1') +
+				'<w:p w14:paraId="2"><w:r><w:t>Beta</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
+			'BBBB0001',
+			'BBBB0002',
+			'BBBB0003',
+			'Remote note',
+		);
+		const result = await mergeDocxSnapshots(base, local, remote);
+		const zip = await mergedZip(result);
+		const footnotesXml = await zip.file('word/footnotes.xml')!.async('string');
+		expect(footnotesXml.match(/w:type="separator"/gu)).toHaveLength(1);
+		expect(footnotesXml.match(/w:type="continuationSeparator"/gu)).toHaveLength(1);
+		expect(footnotesXml).toContain('Local note');
+		expect(footnotesXml).toContain('Remote note');
+	});
 });
