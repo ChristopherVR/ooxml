@@ -49,6 +49,7 @@ All bindings, including `mountEditorSurface`, accept `limits?: XlsxLoadLimits`. 
 | `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                                 |
 | `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                                |
 | `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                          |
+| `onLiveStatus`                   | `live-status`          | `liveStatus`          | `onlivestatus`          | `LiveStatus`                                      |
 | `onError`                        | `error`                | `error`               | `onerror`               | `Error` (the standard name for `onWorkbookError`) |
 | `onReady`                        | `ready`                | `ready`               | `onready`               | the `<xlsx-editor>` element                       |
 
@@ -105,25 +106,26 @@ Excel, PowerPoint and Visio editors. No add-in tab ships with the editor.
 
 Every adapter exposes the same handle: React through `ref`, Vue through the template ref, Angular through the component instance, Solid through `editorRef`, Svelte through the component's exports and vanilla as the return value of `mountEditor`.
 
-| Member                          | Effect                                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `element`                       | The mounted `<xlsx-editor>`.                                                                                            |
-| `load(bytes, fileName?)`        | Opens `.xlsx`, `.xlsm`, `.xls` or `.csv` bytes; rejects on failure.                                                     |
-| `newWorkbook()`                 | Replaces the workbook with a blank one.                                                                                 |
-| `save()`                        | Resolves to an `.xlsx` Blob. Does not clear `dirty`.                                                                    |
-| `saveBytes(format?)`            | `'xlsx'` (default), `'csv'` (active sheet) or `'ods'` bytes.                                                            |
-| `download(fileName?)`           | Saves, downloads in the browser and marks the workbook clean.                                                           |
-| `markClean()`                   | Clears `dirty` after you persisted a saved Blob yourself.                                                               |
-| `select(ref)`, `getSelection()` | Selection as an A1 reference (`'B2:D8'`).                                                                               |
-| `setActiveSheet(index)`         | Switches sheet.                                                                                                         |
-| `getActiveSheet()`              | The index of the sheet shown.                                                                                           |
-| `undo()`, `redo()`              | Undo or redo the last edit; while shared, only this window's edits.                                                     |
-| `canUndo()`, `canRedo()`        | Whether undo or redo would do something now.                                                                            |
-| `getZoom()`, `setZoom(percent)` | The shown sheet's zoom in percent; `setZoom` clamps to 10 to 400 and is not an undo step.                               |
-| `getMode()`, `setMode(mode)`    | `'edit'` or `'view'`. `setMode` sets the host's read-only switch and reports it through `onReadOnlyChange`.             |
-| `share()`                       | Opens the Share dialog. Unmounting the editor leaves any shared room.                                                   |
-| `openCloudFile(file)`           | Opens a file from a `CloudFileProvider` as File > Open > OneDrive does: its name, read-only state and storage for Save. |
-| `dirty`                         | Unsaved edits. Svelte's `isDirty()` is deprecated; read `dirty`.                                                        |
+| Member                          | Effect                                                                                                                      |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `element`                       | The mounted `<xlsx-editor>`.                                                                                                |
+| `load(bytes, fileName?)`        | Opens `.xlsx`, `.xlsm`, `.xls` or `.csv` bytes; rejects on failure.                                                         |
+| `newWorkbook()`                 | Replaces the workbook with a blank one.                                                                                     |
+| `save()`                        | Resolves to an `.xlsx` Blob. Does not clear `dirty`.                                                                        |
+| `saveBytes(format?)`            | `'xlsx'` (default), `'csv'` (active sheet) or `'ods'` bytes.                                                                |
+| `download(fileName?)`           | Saves, downloads in the browser and marks the workbook clean.                                                               |
+| `markClean()`                   | Clears `dirty` after you persisted a saved Blob yourself.                                                                   |
+| `select(ref)`, `getSelection()` | Selection as an A1 reference (`'B2:D8'`).                                                                                   |
+| `setActiveSheet(index)`         | Switches sheet.                                                                                                             |
+| `getActiveSheet()`              | The index of the sheet shown.                                                                                               |
+| `undo()`, `redo()`              | Undo or redo the last edit; while shared, only this window's edits.                                                         |
+| `canUndo()`, `canRedo()`        | Whether undo or redo would do something now.                                                                                |
+| `setLiveEnabled(isEnabled)`     | Turns live changes on or off for the open workbook, as the AutoSave switch does. Does nothing for a storage without `live`. |
+| `getZoom()`, `setZoom(percent)` | The shown sheet's zoom in percent; `setZoom` clamps to 10 to 400 and is not an undo step.                                   |
+| `getMode()`, `setMode(mode)`    | `'edit'` or `'view'`. `setMode` sets the host's read-only switch and reports it through `onReadOnlyChange`.                 |
+| `share()`                       | Opens the Share dialog. Unmounting the editor leaves any shared room.                                                       |
+| `openCloudFile(file)`           | Opens a file from a `CloudFileProvider` as File > Open > OneDrive does: its name, read-only state and storage for Save.     |
+| `dirty`                         | Unsaved edits. Svelte's `isDirty()` is deprecated; read `dirty`.                                                            |
 
 Calling a handle method before the editor is mounted throws `Editor is not mounted`. The
 framework pages show the handle in each framework: [React](/frameworks/react#handle),

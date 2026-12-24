@@ -45,24 +45,25 @@ todas.
 
 Todos los eventos son `CustomEvent` que se propagan (bubble) y son `composed`.
 
-| Evento                 | `detail`                                        | Cuándo                                                           |
-| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
-| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un archivo terminó de abrirse (no `newWorkbook()` ni un modelo). |
-| `workbook-change`      | `Workbook`                                      | Tras una edición, una carga o un libro nuevo.                    |
-| `workbook-error`       | `Error`                                         | Falló una carga, una descarga, un guardado o un comando.         |
-| `workbook-warning`     | `string[]`                                      | Contenido que el cargador leyó pero no pudo modelar.             |
-| `dirty-change`         | `boolean`                                       | Cambió el estado de cambios sin guardar.                         |
-| `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Refleje `hostReadOnly`, nunca `readOnly`.                        |
-| `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Cambió el modo efectivo.                                         |
-| `zoom-change`          | porcentaje, `{ zoom, sheet }`                   | Cambió el zoom de la hoja mostrada.                              |
-| `selection-change`     | `{ sheet, ref, active }`                        | Texto A1 de la selección y de la celda activa.                   |
-| `sheet-change`         | `{ index, name }`                               | Cambió la hoja activa.                                           |
-| `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` toma el control del comando.      |
-| `ribbon-action`        | `{ id }`                                        | Se ejecutó un comando.                                           |
-| `ribbon-customize`     | `string[]`                                      | Personalizar la cinta cambió los comandos ocultos.               |
-| `office-ribbon-add-in` | `{ tab, command }`                              | Se eligió un comando de una pestaña del host.                    |
-| `collaboration-change` | `XlsxCollaborationState`                        | Cambió el uso compartido, la conexión o las personas.            |
-| `validation-error`     | `{ message, title?, ref, style? }`              | Una edición de celda en curso no superó la validación.           |
+| Evento                 | `detail`                                        | Cuándo                                                                                                                                 |
+| ---------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un archivo terminó de abrirse (no `newWorkbook()` ni un modelo).                                                                       |
+| `workbook-change`      | `Workbook`                                      | Tras una edición, una carga o un libro nuevo.                                                                                          |
+| `workbook-error`       | `Error`                                         | Falló una carga, una descarga, un guardado o un comando.                                                                               |
+| `workbook-warning`     | `string[]`                                      | Contenido que el cargador leyó pero no pudo modelar.                                                                                   |
+| `dirty-change`         | `boolean`                                       | Cambió el estado de cambios sin guardar.                                                                                               |
+| `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Refleje `hostReadOnly`, nunca `readOnly`.                                                                                              |
+| `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Cambió el modo efectivo.                                                                                                               |
+| `zoom-change`          | porcentaje, `{ zoom, sheet }`                   | Cambió el zoom de la hoja mostrada.                                                                                                    |
+| `selection-change`     | `{ sheet, ref, active }`                        | Texto A1 de la selección y de la celda activa.                                                                                         |
+| `sheet-change`         | `{ index, name }`                               | Cambió la hoja activa.                                                                                                                 |
+| `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` toma el control del comando.                                                                            |
+| `ribbon-action`        | `{ id }`                                        | Se ejecutó un comando.                                                                                                                 |
+| `ribbon-customize`     | `string[]`                                      | Personalizar la cinta cambió los comandos ocultos.                                                                                     |
+| `office-ribbon-add-in` | `{ tab, command }`                              | Se eligió un comando de una pestaña del host.                                                                                          |
+| `collaboration-change` | `XlsxCollaborationState`                        | Cambió el uso compartido, la conexión o las personas.                                                                                  |
+| `live-status`          | `LiveStatus`                                    | Cambios en vivo (Autoguardado): cambió el estado, por ejemplo guardado, guardando, a la espera de un archivo bloqueado o en conflicto. |
+| `validation-error`     | `{ message, title?, ref, style? }`              | Una edición de celda en curso no superó la validación.                                                                                 |
 
 ## Métodos {#methods}
 

@@ -106,15 +106,36 @@ export class DrawingLayer {
 		return selection.sheet === this.#view.sheetIndex() ? selection.drawing : undefined;
 	}
 
+	#media: ReadonlyMap<string, Uint8Array> | undefined;
+
 	/** Charts depend on cell values: bump after model changes so they redraw. */
 	invalidate(): void {
 		this.#cancelDrag?.();
+		this.#dropStale();
 		this.#generation++;
 	}
 
 	/** Redraws every drawing on the next paint (text measured again) without ending a drag. */
 	redraw(): void {
 		this.#generation++;
+	}
+
+	/** Another version of the file can have another picture in the same part. */
+	#dropStale(): void {
+		const parts = this.#view.workbook()?.source?.parts;
+		const before = this.#media;
+		if (parts === before) return;
+		this.#media = parts;
+		if (!before) return;
+		for (const cache of [this.#urls, this.#previews])
+			for (const [name, url] of cache) {
+				const [old, now] = [before.get(name), parts?.get(name)];
+				if (old === now) continue;
+				if (old && now && old.length === now.length && old.every((byte, i) => byte === now[i]))
+					continue;
+				cache.delete(name);
+				if (cache === this.#urls) viewOf(this.#view.root)?.URL.revokeObjectURL?.(url);
+			}
 	}
 
 	#url(partName: string, contentType: string): string | undefined {

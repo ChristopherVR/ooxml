@@ -77,25 +77,26 @@ export class EditorComponent {
 
 每个输出都会发出对应回调的第一个参数。
 
-| 输出                    | 元素事件               | 参数                                            | 触发时机                                               |
-| ----------------------- | ---------------------- | ----------------------------------------------- | ------------------------------------------------------ |
-| `(ready)`               | （绑定）               | `<xlsx-editor>` 元素                            | 元素挂接之后触发一次。                                 |
-| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | 文件打开完成（不包括 `newWorkbook()` 或模型）。        |
-| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | 编辑、加载或新建工作簿之后。                           |
-| `(workbookError)`       | `workbook-error`       | `Error`                                         | 加载、获取、保存或命令失败。                           |
-| `(error)`               | `workbook-error`       | `Error`                                         | 同一回调的标准名称：相同的 `Error`，每次失败触发一次。 |
-| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | 加载器读取到但无法建模的内容。                         |
-| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | 未保存更改状态发生切换。                               |
-| `(readOnlyChange)`      | `readonly-change`      | `boolean`，`{ readOnly, locked, hostReadOnly }` | 镜像 `hostReadOnly`，而不是 `readOnly`。               |
-| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`，`{ mode, locked }`          | 实际生效的模式发生切换。                               |
-| `(zoomChange)`          | `zoom-change`          | 百分比，`{ zoom, sheet }`                       | 当前显示工作表的缩放比例发生变化。                     |
-| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | 选区和活动单元格的 A1 文本。                           |
-| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | 活动工作表发生变化。                                   |
-| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | 可取消：调用 `preventDefault()` 即可接管该命令。       |
-| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | 某个命令已执行。                                       |
-| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | “自定义功能区”更改了隐藏的命令。                       |
-| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | 选择了宿主选项卡的一个命令。                           |
-| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | 共享、连接或人员发生变化。                             |
+| 输出                    | 元素事件               | 参数                                            | 触发时机                                                                               |
+| ----------------------- | ---------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `(ready)`               | （绑定）               | `<xlsx-editor>` 元素                            | 元素挂接之后触发一次。                                                                 |
+| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | 文件打开完成（不包括 `newWorkbook()` 或模型）。                                        |
+| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | 编辑、加载或新建工作簿之后。                                                           |
+| `(workbookError)`       | `workbook-error`       | `Error`                                         | 加载、获取、保存或命令失败。                                                           |
+| `(error)`               | `workbook-error`       | `Error`                                         | 同一回调的标准名称：相同的 `Error`，每次失败触发一次。                                 |
+| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | 加载器读取到但无法建模的内容。                                                         |
+| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | 未保存更改状态发生切换。                                                               |
+| `(readOnlyChange)`      | `readonly-change`      | `boolean`，`{ readOnly, locked, hostReadOnly }` | 镜像 `hostReadOnly`，而不是 `readOnly`。                                               |
+| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`，`{ mode, locked }`          | 实际生效的模式发生切换。                                                               |
+| `(zoomChange)`          | `zoom-change`          | 百分比，`{ zoom, sheet }`                       | 当前显示工作表的缩放比例发生变化。                                                     |
+| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | 选区和活动单元格的 A1 文本。                                                           |
+| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | 活动工作表发生变化。                                                                   |
+| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | 可取消：调用 `preventDefault()` 即可接管该命令。                                       |
+| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | 某个命令已执行。                                                                       |
+| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | “自定义功能区”更改了隐藏的命令。                                                       |
+| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | 选择了宿主选项卡的一个命令。                                                           |
+| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | 共享、连接或人员发生变化。                                                             |
+| `(liveStatus)`          | `live-status`          | `LiveStatus`                                    | 实时更改（自动保存）的状态发生变化，例如已保存、正在保存、等待被锁定的文件或存在冲突。 |
 
 `(readOnlyChange)` 与 `[readOnly]` 配对用于 `[(readOnly)]`：它携带宿主自身的开关，并且只有在该值与输入项不同时才触发，因此 `viewer` 角色的锁定永远不会被回写。`(fileCommand)` 发出的是可取消的事件本身。`(workbookLoad)` 相当于其他绑定中的 `onLoad` 回调；`load` 在此类上是句柄的一个方法。
 
@@ -103,31 +104,32 @@ export class EditorComponent {
 
 组件实例即为句柄：通过 `viewChild`（或模板引用）获取它，然后调用其成员。在视图初始化之前 `element` 为 `undefined`；在此之前调用方法会抛出 `Editor is not mounted`。
 
-| 成员                     | 作用                                                                             |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `element`                | `<xlsx-editor>` 元素                                                             |
-| `load(bytes, fileName?)` | 打开 `.xlsx`、`.xlsm`、`.xls`、`.csv` 字节；失败时 reject。                      |
-| `newWorkbook()`          | 空白的 `Book1.xlsx`。                                                            |
-| `save()`                 | 解析为 `.xlsx` Blob；不清除 `dirty`。                                            |
-| `saveBytes(format?)`     | `'xlsx'`（默认）、`'csv'`（活动工作表）或 `'ods'` 字节。                         |
-| `download(fileName?)`    | 保存、下载并标记为已保存。                                                       |
-| `markClean()`            | 在你持久化字节之后清除 `dirty`。                                                 |
-| `openCloudFile(file)`    | 以其名称、只读状态和存储打开 `CloudFileProvider` 中的文件。                      |
-| `select(ref)`            | 选中 `'B2:D8'` 或 `'Sheet2!A1'` 并滚动到该位置。                                 |
-| `getSelection()`         | 以 A1 文本表示的选区。                                                           |
-| `setActiveSheet(index)`  | 切换工作表。                                                                     |
-| `getActiveSheet()`       | 当前显示工作表的索引。                                                           |
-| `share()`                | 打开“共享”对话框（或表面的 `onOpenShareDialog`）。                               |
-| `undo()`                 | 撤销上一次编辑；共享期间只撤销本窗口的编辑。                                     |
-| `redo()`                 | 重做上一次撤销的编辑。                                                           |
-| `canUndo()`              | `undo()` 此刻是否会生效。                                                        |
-| `canRedo()`              | `redo()` 此刻是否会生效。                                                        |
-| `getZoom()`              | 当前显示工作表的缩放比例（百分比）。                                             |
-| `setZoom(percent)`       | 设置缩放比例，限定在 10 到 400 之间；随工作表保存，且不计入撤销步骤。            |
-| `getMode()`              | `'edit'` 或 `'view'`。                                                           |
-| `setMode(mode)`          | 设置宿主的只读开关；通过只读回调报告。                                           |
-| `dirty`                  | 未保存的编辑（挂载前为 `false`）。                                               |
-| `state`                  | 编辑器状态的信号（参见[响应式状态](#reactive-state)）；视图初始化之前为 `null`。 |
+| 成员                        | 作用                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------- |
+| `element`                   | `<xlsx-editor>` 元素                                                                   |
+| `load(bytes, fileName?)`    | 打开 `.xlsx`、`.xlsm`、`.xls`、`.csv` 字节；失败时 reject。                            |
+| `newWorkbook()`             | 空白的 `Book1.xlsx`。                                                                  |
+| `save()`                    | 解析为 `.xlsx` Blob；不清除 `dirty`。                                                  |
+| `saveBytes(format?)`        | `'xlsx'`（默认）、`'csv'`（活动工作表）或 `'ods'` 字节。                               |
+| `download(fileName?)`       | 保存、下载并标记为已保存。                                                             |
+| `markClean()`               | 在你持久化字节之后清除 `dirty`。                                                       |
+| `openCloudFile(file)`       | 以其名称、只读状态和存储打开 `CloudFileProvider` 中的文件。                            |
+| `select(ref)`               | 选中 `'B2:D8'` 或 `'Sheet2!A1'` 并滚动到该位置。                                       |
+| `getSelection()`            | 以 A1 文本表示的选区。                                                                 |
+| `setActiveSheet(index)`     | 切换工作表。                                                                           |
+| `getActiveSheet()`          | 当前显示工作表的索引。                                                                 |
+| `share()`                   | 打开“共享”对话框（或表面的 `onOpenShareDialog`）。                                     |
+| `undo()`                    | 撤销上一次编辑；共享期间只撤销本窗口的编辑。                                           |
+| `redo()`                    | 重做上一次撤销的编辑。                                                                 |
+| `canUndo()`                 | `undo()` 此刻是否会生效。                                                              |
+| `canRedo()`                 | `redo()` 此刻是否会生效。                                                              |
+| `setLiveEnabled(isEnabled)` | 为打开的工作簿打开或关闭实时更改，与“自动保存”开关相同。对没有 `live` 的存储不起作用。 |
+| `getZoom()`                 | 当前显示工作表的缩放比例（百分比）。                                                   |
+| `setZoom(percent)`          | 设置缩放比例，限定在 10 到 400 之间；随工作表保存，且不计入撤销步骤。                  |
+| `getMode()`                 | `'edit'` 或 `'view'`。                                                                 |
+| `setMode(mode)`             | 设置宿主的只读开关；通过只读回调报告。                                                 |
+| `dirty`                     | 未保存的编辑（挂载前为 `false`）。                                                     |
+| `state`                     | 编辑器状态的信号（参见[响应式状态](#reactive-state)）；视图初始化之前为 `null`。       |
 
 ## 响应式状态 {#reactive-state}
 

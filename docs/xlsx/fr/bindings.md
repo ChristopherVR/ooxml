@@ -49,6 +49,7 @@ Toutes les liaisons, y compris `mountEditorSurface`, acceptent `limits?: XlsxLoa
 | `onSheetChange`                | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                           |
 | `onRibbonAddIn`                | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                          |
 | `onCollaborationChange`        | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                    |
+| `onLiveStatus`                 | `live-status`          | `liveStatus`          | `onlivestatus`          | `LiveStatus`                                |
 | `onError`                      | `error`                | `error`               | `onerror`               | `Error` (nom standard de `onWorkbookError`) |
 | `onReady`                      | `ready`                | `ready`               | `onready`               | l’élément `<xlsx-editor>`                   |
 
@@ -101,25 +102,26 @@ Word, Excel, PowerPoint et Visio. Aucun onglet complémentaire n’est fourni av
 
 Chaque adaptateur expose la même poignée : React par `ref`, Vue par la référence de gabarit, Angular par l’instance du composant, Solid par `editorRef`, Svelte par les exports du composant et vanilla comme valeur de retour de `mountEditor`.
 
-| Membre                          | Effet                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `element`                       | Le `<xlsx-editor>` monté.                                                                                                                               |
-| `load(bytes, fileName?)`        | Ouvre des octets `.xlsx`, `.xlsm`, `.xls` ou `.csv` ; rejette la promesse en cas d’échec.                                                               |
-| `newWorkbook()`                 | Remplace le classeur par un classeur vierge.                                                                                                            |
-| `save()`                        | Se résout en un Blob `.xlsx`. Ne réinitialise pas `dirty`.                                                                                              |
-| `saveBytes(format?)`            | Octets `'xlsx'` (par défaut), `'csv'` (feuille active) ou `'ods'`.                                                                                      |
-| `download(fileName?)`           | Enregistre, télécharge dans le navigateur et marque le classeur comme enregistré.                                                                       |
-| `markClean()`                   | Réinitialise `dirty` après que vous avez vous-même conservé un Blob enregistré.                                                                         |
-| `select(ref)`, `getSelection()` | Sélection sous forme de référence A1 (`'B2:D8'`).                                                                                                       |
-| `setActiveSheet(index)`         | Change de feuille.                                                                                                                                      |
-| `getActiveSheet()`              | L’index de la feuille affichée.                                                                                                                         |
-| `undo()`, `redo()`              | Annule ou rétablit la dernière modification ; pendant un partage, seulement les modifications de cette fenêtre.                                         |
-| `canUndo()`, `canRedo()`        | Indique si annuler ou rétablir aurait un effet maintenant.                                                                                              |
-| `getZoom()`, `setZoom(percent)` | Zoom de la feuille affichée en pourcentage ; `setZoom` le ramène entre 10 et 400 et ce n’est pas une étape d’annulation.                                |
-| `getMode()`, `setMode(mode)`    | `'edit'` ou `'view'`. `setMode` règle le commutateur de lecture seule de l’hôte et le signale par `onReadOnlyChange`.                                   |
-| `share()`                       | Ouvre la boîte de dialogue Partager. Le démontage de l’éditeur quitte toute salle partagée.                                                             |
-| `openCloudFile(file)`           | Ouvre un fichier d’un `CloudFileProvider` comme le fait Fichier > Ouvrir > OneDrive : son nom, son état lecture seule et son stockage pour Enregistrer. |
-| `dirty`                         | Modifications non enregistrées. `isDirty()` de Svelte est déprécié ; lisez `dirty`.                                                                     |
+| Membre                          | Effet                                                                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `element`                       | Le `<xlsx-editor>` monté.                                                                                                                                |
+| `load(bytes, fileName?)`        | Ouvre des octets `.xlsx`, `.xlsm`, `.xls` ou `.csv` ; rejette la promesse en cas d’échec.                                                                |
+| `newWorkbook()`                 | Remplace le classeur par un classeur vierge.                                                                                                             |
+| `save()`                        | Se résout en un Blob `.xlsx`. Ne réinitialise pas `dirty`.                                                                                               |
+| `saveBytes(format?)`            | Octets `'xlsx'` (par défaut), `'csv'` (feuille active) ou `'ods'`.                                                                                       |
+| `download(fileName?)`           | Enregistre, télécharge dans le navigateur et marque le classeur comme enregistré.                                                                        |
+| `markClean()`                   | Réinitialise `dirty` après que vous avez vous-même conservé un Blob enregistré.                                                                          |
+| `select(ref)`, `getSelection()` | Sélection sous forme de référence A1 (`'B2:D8'`).                                                                                                        |
+| `setActiveSheet(index)`         | Change de feuille.                                                                                                                                       |
+| `getActiveSheet()`              | L’index de la feuille affichée.                                                                                                                          |
+| `undo()`, `redo()`              | Annule ou rétablit la dernière modification ; pendant un partage, seulement les modifications de cette fenêtre.                                          |
+| `canUndo()`, `canRedo()`        | Indique si annuler ou rétablir aurait un effet maintenant.                                                                                               |
+| `setLiveEnabled(isEnabled)`     | Active ou désactive les modifications en direct du classeur ouvert, comme le bouton Enregistrement automatique. Sans effet pour un stockage sans `live`. |
+| `getZoom()`, `setZoom(percent)` | Zoom de la feuille affichée en pourcentage ; `setZoom` le ramène entre 10 et 400 et ce n’est pas une étape d’annulation.                                 |
+| `getMode()`, `setMode(mode)`    | `'edit'` ou `'view'`. `setMode` règle le commutateur de lecture seule de l’hôte et le signale par `onReadOnlyChange`.                                    |
+| `share()`                       | Ouvre la boîte de dialogue Partager. Le démontage de l’éditeur quitte toute salle partagée.                                                              |
+| `openCloudFile(file)`           | Ouvre un fichier d’un `CloudFileProvider` comme le fait Fichier > Ouvrir > OneDrive : son nom, son état lecture seule et son stockage pour Enregistrer.  |
+| `dirty`                         | Modifications non enregistrées. `isDirty()` de Svelte est déprécié ; lisez `dirty`.                                                                      |
 
 Appeler une méthode de la poignée avant que l’éditeur soit monté lève l’erreur `Editor is not mounted`. Les pages par framework montrent la poignée dans chacun : [React](/fr/frameworks/react#handle), [Vue](/fr/frameworks/vue#handle), [Angular](/fr/frameworks/angular#handle), [Svelte](/fr/frameworks/svelte#handle), [Solid](/fr/frameworks/solid#handle), [vanilla](/fr/frameworks/vanilla#handle) et le [composant web](/fr/frameworks/web-component).
 

@@ -37,6 +37,7 @@ import {
 import type {
 	EditorContext,
 	GridController,
+	Selection,
 	SelectionModel,
 	WindowPlace,
 	WindowViews,
@@ -72,6 +73,7 @@ import { savedErrorRules } from './error-rules';
 import { XlsxWebfonts } from './webfonts';
 import { XlsxHostFonts } from './host-fonts';
 import { collaborationFor, type XlsxCollaboration } from './collaboration';
+import { XlsxLiveChanges } from './live-changes';
 import type { EditorThemeMode, XlsxTheme } from './theme';
 import type { ExcelCustomization } from 'ooxml-core/xlsx/ui';
 import { provideContextMenuHost } from './context-menu/host-api';
@@ -168,6 +170,10 @@ export class EditorCore {
 	readonly ctx: EditorContext;
 	/** Co-editing over `ooxml-core/collab`; undo and redo go through it while shared. */
 	readonly collab: XlsxCollaboration;
+	/** Shows what others store while the workbook is open (`DocumentStorage.live`). */
+	readonly live = new XlsxLiveChanges(this);
+	/** Whether the version of the file being shown has unsaved edits. */
+	#versionDirty: boolean | undefined;
 	/** Builds the formula graph in idle time after a workbook opens. */
 	readonly calcPreparation: CalcPreparation;
 	/** Continues a recalculation that outlasted the edit that started it. */
@@ -393,6 +399,7 @@ export class EditorCore {
 		this.renderQueued = true;
 		queueMicrotask(() => {
 			this.renderQueued = false;
+			this.live.sync();
 			this.shell?.render();
 			this.#reportZoom();
 			this.host.dispatchEvent(new CustomEvent('editor-state-change'));
@@ -518,7 +525,7 @@ export class EditorCore {
 		this.selectionSheet = this.shownSheet;
 		this.selectionAddress = selectionRef(this.selection.get());
 		if (sameFile) this.revision++;
-		this.dirty.set(sameFile);
+		this.dirty.set(this.#versionDirty ?? sameFile);
 		this.notifyModel({ kind: 'load', keepScroll: sameFile });
 		this.webfonts.shown(workbook);
 		this.collab.resume();
@@ -602,10 +609,39 @@ export class EditorCore {
 			}
 		}
 		this.revision++;
-		this.dirty.set(true);
+		this.dirty.set(this.#versionDirty ?? true);
 		if (workbook) emit(this.host, 'workbook-change', { workbook });
 		this.notifyModel(change);
 		if (workbook) this.webfonts.refresh(workbook);
+	}
+
+	/** Shows a version of the open file with `show`; the workbook then is unsaved as told. */
+	takeVersion(isDirty: boolean, show: () => void): void {
+		this.#versionDirty = isDirty;
+		try {
+			show();
+		} finally {
+			this.#versionDirty = undefined;
+		}
+		this.dirty.set(isDirty);
+	}
+
+	/** Others moved cells of `sheets`: the selections go with them, which is no SelectionChange. */
+	followCells(
+		sheets: readonly Worksheet[],
+		move: (selection: Selection, sheet: Worksheet) => Selection,
+	): void {
+		for (const sheet of sheets)
+			this.sheetSelections.follow(sheet, (selection) => move(selection, sheet));
+		for (const { place } of this.windows?.list ?? [])
+			if (place.sheet && place.selection)
+				Object.assign(place, { selection: move(place.selection, place.sheet) });
+		const { shownSheet } = this;
+		if (!shownSheet) return;
+		this.selectionSheet = undefined;
+		this.selection.set(move(this.selection.get(), shownSheet));
+		this.selectionSheet = shownSheet;
+		this.selectionAddress = selectionRef(this.selection.get());
 	}
 
 	setActiveSheet(index: number, force = false): void {
@@ -778,6 +814,10 @@ export class EditorCore {
 	}
 
 	/** Set while the open file is read-only (a cloud file the user cannot edit); the stricter wins. */
+	get isFileReadOnly(): boolean {
+		return this.#fileReadOnly;
+	}
+
 	setFileReadOnly(locked: boolean): boolean {
 		this.#fileReadOnly = locked;
 		return this.#applyReadOnly();

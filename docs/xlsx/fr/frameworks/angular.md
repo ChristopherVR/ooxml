@@ -79,25 +79,26 @@ export class EditorComponent {
 
 Chaque sortie émet le premier argument du rappel correspondant.
 
-| Sortie                  | Événement de l’élément | Arguments                                       | Quand                                                                        |
-| ----------------------- | ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
-| `(ready)`               | (liaison)              | l’élément `<xlsx-editor>`                       | Une fois, après que l’élément est attaché.                                   |
-| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un fichier a fini de s’ouvrir (pas `newWorkbook()` ni un modèle).            |
-| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | Après une modification, un chargement ou un nouveau classeur.                |
-| `(workbookError)`       | `workbook-error`       | `Error`                                         | Un chargement, une récupération, un enregistrement ou une commande a échoué. |
-| `(error)`               | `workbook-error`       | `Error`                                         | Nom standard du même rappel : la même `Error`, une fois par échec.           |
-| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Contenu que le chargeur a lu mais n’a pas pu modéliser.                      |
-| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Les modifications non enregistrées ont changé d’état.                        |
-| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Recopie `hostReadOnly`, jamais `readOnly`.                                   |
-| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Le mode effectif a changé.                                                   |
-| `(zoomChange)`          | `zoom-change`          | pourcentage, `{ zoom, sheet }`                  | Le zoom de la feuille affichée a changé.                                     |
-| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | Texte A1 de la sélection et de la cellule active.                            |
-| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | La feuille active a changé.                                                  |
-| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Annulable : `preventDefault()` prend la commande en charge.                  |
-| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | Une commande s’est exécutée.                                                 |
-| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Personnaliser le ruban a modifié les commandes masquées.                     |
-| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | Une commande d’onglet de l’hôte a été choisie.                               |
-| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Le partage, la connexion ou les participants ont changé.                     |
+| Sortie                  | Événement de l’élément | Arguments                                       | Quand                                                                                                                                                                        |
+| ----------------------- | ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `(ready)`               | (liaison)              | l’élément `<xlsx-editor>`                       | Une fois, après que l’élément est attaché.                                                                                                                                   |
+| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un fichier a fini de s’ouvrir (pas `newWorkbook()` ni un modèle).                                                                                                            |
+| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | Après une modification, un chargement ou un nouveau classeur.                                                                                                                |
+| `(workbookError)`       | `workbook-error`       | `Error`                                         | Un chargement, une récupération, un enregistrement ou une commande a échoué.                                                                                                 |
+| `(error)`               | `workbook-error`       | `Error`                                         | Nom standard du même rappel : la même `Error`, une fois par échec.                                                                                                           |
+| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Contenu que le chargeur a lu mais n’a pas pu modéliser.                                                                                                                      |
+| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Les modifications non enregistrées ont changé d’état.                                                                                                                        |
+| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Recopie `hostReadOnly`, jamais `readOnly`.                                                                                                                                   |
+| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Le mode effectif a changé.                                                                                                                                                   |
+| `(zoomChange)`          | `zoom-change`          | pourcentage, `{ zoom, sheet }`                  | Le zoom de la feuille affichée a changé.                                                                                                                                     |
+| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | Texte A1 de la sélection et de la cellule active.                                                                                                                            |
+| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | La feuille active a changé.                                                                                                                                                  |
+| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Annulable : `preventDefault()` prend la commande en charge.                                                                                                                  |
+| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | Une commande s’est exécutée.                                                                                                                                                 |
+| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Personnaliser le ruban a modifié les commandes masquées.                                                                                                                     |
+| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | Une commande d’onglet de l’hôte a été choisie.                                                                                                                               |
+| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Le partage, la connexion ou les participants ont changé.                                                                                                                     |
+| `(liveStatus)`          | `live-status`          | `LiveStatus`                                    | Modifications en direct (Enregistrement automatique) : l’état a changé, par exemple enregistré, en cours d’enregistrement, en attente d’un fichier verrouillé ou en conflit. |
 
 `(readOnlyChange)` va de pair avec `[readOnly]` pour `[(readOnly)]` : il transporte le commutateur propre à l’hôte et
 ne se déclenche que lorsqu’il diffère de l’entrée, si bien qu’un verrou du rôle `viewer` n’est jamais renvoyé.
@@ -110,31 +111,32 @@ L’instance du composant est la poignée : obtenez-la avec `viewChild` (ou une 
 ses membres. `element` vaut `undefined` avant l’initialisation de la vue ; les méthodes lèvent l’erreur `Editor is
 not mounted` jusque-là.
 
-| Membre                   | Effet                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `element`                | l’élément `<xlsx-editor>`                                                                                          |
-| `load(bytes, fileName?)` | Ouvre des octets `.xlsx`, `.xlsm`, `.xls`, `.csv` ; rejette la promesse en cas d’échec.                            |
-| `newWorkbook()`          | Un `Book1.xlsx` vierge.                                                                                            |
-| `save()`                 | Se résout en un Blob `.xlsx` ; n’efface pas `dirty`.                                                               |
-| `saveBytes(format?)`     | Octets `'xlsx'` (par défaut), `'csv'` (feuille active) ou `'ods'`.                                                 |
-| `download(fileName?)`    | Enregistre, télécharge et marque le classeur comme enregistré.                                                     |
-| `markClean()`            | Réinitialise `dirty` après que vous avez conservé les octets.                                                      |
-| `openCloudFile(file)`    | Ouvre un fichier d’un `CloudFileProvider` avec son nom, son état lecture seule et son stockage.                    |
-| `select(ref)`            | Sélectionne `'B2:D8'` ou `'Sheet2!A1'` et fait défiler jusqu’à elle.                                               |
-| `getSelection()`         | La sélection sous forme de texte A1.                                                                               |
-| `setActiveSheet(index)`  | Change de feuille.                                                                                                 |
-| `getActiveSheet()`       | L’index de la feuille affichée.                                                                                    |
-| `share()`                | Ouvre la boîte de dialogue Partager (ou `onOpenShareDialog` de la surface).                                        |
-| `undo()`                 | Annule la dernière modification ; pendant un partage, seulement celles de cette fenêtre.                           |
-| `redo()`                 | Rétablit la dernière modification annulée.                                                                         |
-| `canUndo()`              | Indique si `undo()` aurait un effet maintenant.                                                                    |
-| `canRedo()`              | Indique si `redo()` aurait un effet maintenant.                                                                    |
-| `getZoom()`              | Le zoom de la feuille affichée, en pourcentage.                                                                    |
-| `setZoom(percent)`       | Le définit, ramené entre 10 et 400 ; enregistré avec la feuille, pas une étape d’annulation.                       |
-| `getMode()`              | `'edit'` ou `'view'`.                                                                                              |
-| `setMode(mode)`          | Règle le commutateur de lecture seule de l’hôte ; signalé par le rappel de lecture seule.                          |
-| `dirty`                  | Modifications non enregistrées (`false` avant le montage).                                                         |
-| `state`                  | Un signal de l’état de l’éditeur (voir [État réactif](#reactive-state)) ; `null` avant l’initialisation de la vue. |
+| Membre                      | Effet                                                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `element`                   | l’élément `<xlsx-editor>`                                                                                                                                |
+| `load(bytes, fileName?)`    | Ouvre des octets `.xlsx`, `.xlsm`, `.xls`, `.csv` ; rejette la promesse en cas d’échec.                                                                  |
+| `newWorkbook()`             | Un `Book1.xlsx` vierge.                                                                                                                                  |
+| `save()`                    | Se résout en un Blob `.xlsx` ; n’efface pas `dirty`.                                                                                                     |
+| `saveBytes(format?)`        | Octets `'xlsx'` (par défaut), `'csv'` (feuille active) ou `'ods'`.                                                                                       |
+| `download(fileName?)`       | Enregistre, télécharge et marque le classeur comme enregistré.                                                                                           |
+| `markClean()`               | Réinitialise `dirty` après que vous avez conservé les octets.                                                                                            |
+| `openCloudFile(file)`       | Ouvre un fichier d’un `CloudFileProvider` avec son nom, son état lecture seule et son stockage.                                                          |
+| `select(ref)`               | Sélectionne `'B2:D8'` ou `'Sheet2!A1'` et fait défiler jusqu’à elle.                                                                                     |
+| `getSelection()`            | La sélection sous forme de texte A1.                                                                                                                     |
+| `setActiveSheet(index)`     | Change de feuille.                                                                                                                                       |
+| `getActiveSheet()`          | L’index de la feuille affichée.                                                                                                                          |
+| `share()`                   | Ouvre la boîte de dialogue Partager (ou `onOpenShareDialog` de la surface).                                                                              |
+| `undo()`                    | Annule la dernière modification ; pendant un partage, seulement celles de cette fenêtre.                                                                 |
+| `redo()`                    | Rétablit la dernière modification annulée.                                                                                                               |
+| `canUndo()`                 | Indique si `undo()` aurait un effet maintenant.                                                                                                          |
+| `canRedo()`                 | Indique si `redo()` aurait un effet maintenant.                                                                                                          |
+| `setLiveEnabled(isEnabled)` | Active ou désactive les modifications en direct du classeur ouvert, comme le bouton Enregistrement automatique. Sans effet pour un stockage sans `live`. |
+| `getZoom()`                 | Le zoom de la feuille affichée, en pourcentage.                                                                                                          |
+| `setZoom(percent)`          | Le définit, ramené entre 10 et 400 ; enregistré avec la feuille, pas une étape d’annulation.                                                             |
+| `getMode()`                 | `'edit'` ou `'view'`.                                                                                                                                    |
+| `setMode(mode)`             | Règle le commutateur de lecture seule de l’hôte ; signalé par le rappel de lecture seule.                                                                |
+| `dirty`                     | Modifications non enregistrées (`false` avant le montage).                                                                                               |
+| `state`                     | Un signal de l’état de l’éditeur (voir [État réactif](#reactive-state)) ; `null` avant l’initialisation de la vue.                                       |
 
 ## État réactif {#reactive-state}
 

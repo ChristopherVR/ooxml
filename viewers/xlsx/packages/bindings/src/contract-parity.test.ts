@@ -75,6 +75,7 @@ describe('EDITOR_CONTRACT', () => {
 				'setActiveSheet',
 				'getActiveSheet',
 				'share',
+				'setLiveEnabled',
 				'undo',
 				'redo',
 				'canUndo',

@@ -88,6 +88,7 @@ export function mountEditor(
 		setActiveSheet: (index) => element.setActiveSheet(index),
 		getActiveSheet: () => element.activeSheet,
 		share: () => element.share(),
+		setLiveEnabled: (isEnabled) => element.setLiveEnabled(isEnabled),
 		undo: () => element.undo(),
 		redo: () => element.redo(),
 		canUndo: () => element.canUndo(),

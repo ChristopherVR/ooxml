@@ -40,24 +40,25 @@ sheet.mode = 'view';
 
 所有事件都是会冒泡且可组合（composed）的 `CustomEvent`。
 
-| 事件                   | `detail`                                        | 触发时机                                         |
-| ---------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | 文件打开完成（不包括 `newWorkbook()` 或模型）。  |
-| `workbook-change`      | `Workbook`                                      | 编辑、加载或新建工作簿之后。                     |
-| `workbook-error`       | `Error`                                         | 加载、获取、保存或命令失败。                     |
-| `workbook-warning`     | `string[]`                                      | 加载器读取到但无法建模的内容。                   |
-| `dirty-change`         | `boolean`                                       | 未保存更改状态发生切换。                         |
-| `readonly-change`      | `boolean`，`{ readOnly, locked, hostReadOnly }` | 镜像 `hostReadOnly`，而不是 `readOnly`。         |
-| `mode-change`          | `'edit' \| 'view'`，`{ mode, locked }`          | 实际生效的模式发生切换。                         |
-| `zoom-change`          | 百分比，`{ zoom, sheet }`                       | 当前显示工作表的缩放比例发生变化。               |
-| `selection-change`     | `{ sheet, ref, active }`                        | 选区和活动单元格的 A1 文本。                     |
-| `sheet-change`         | `{ index, name }`                               | 活动工作表发生变化。                             |
-| `file-command`         | `CustomEvent<FileCommandDetail>`                | 可取消：调用 `preventDefault()` 即可接管该命令。 |
-| `ribbon-action`        | `{ id }`                                        | 某个命令已执行。                                 |
-| `ribbon-customize`     | `string[]`                                      | “自定义功能区”更改了隐藏的命令。                 |
-| `office-ribbon-add-in` | `{ tab, command }`                              | 选择了宿主选项卡的一个命令。                     |
-| `collaboration-change` | `XlsxCollaborationState`                        | 共享、连接或人员发生变化。                       |
-| `validation-error`     | `{ message, title?, ref, style? }`              | 正在进行的单元格编辑未通过验证。                 |
+| 事件                   | `detail`                                        | 触发时机                                                                               |
+| ---------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | 文件打开完成（不包括 `newWorkbook()` 或模型）。                                        |
+| `workbook-change`      | `Workbook`                                      | 编辑、加载或新建工作簿之后。                                                           |
+| `workbook-error`       | `Error`                                         | 加载、获取、保存或命令失败。                                                           |
+| `workbook-warning`     | `string[]`                                      | 加载器读取到但无法建模的内容。                                                         |
+| `dirty-change`         | `boolean`                                       | 未保存更改状态发生切换。                                                               |
+| `readonly-change`      | `boolean`，`{ readOnly, locked, hostReadOnly }` | 镜像 `hostReadOnly`，而不是 `readOnly`。                                               |
+| `mode-change`          | `'edit' \| 'view'`，`{ mode, locked }`          | 实际生效的模式发生切换。                                                               |
+| `zoom-change`          | 百分比，`{ zoom, sheet }`                       | 当前显示工作表的缩放比例发生变化。                                                     |
+| `selection-change`     | `{ sheet, ref, active }`                        | 选区和活动单元格的 A1 文本。                                                           |
+| `sheet-change`         | `{ index, name }`                               | 活动工作表发生变化。                                                                   |
+| `file-command`         | `CustomEvent<FileCommandDetail>`                | 可取消：调用 `preventDefault()` 即可接管该命令。                                       |
+| `ribbon-action`        | `{ id }`                                        | 某个命令已执行。                                                                       |
+| `ribbon-customize`     | `string[]`                                      | “自定义功能区”更改了隐藏的命令。                                                       |
+| `office-ribbon-add-in` | `{ tab, command }`                              | 选择了宿主选项卡的一个命令。                                                           |
+| `collaboration-change` | `XlsxCollaborationState`                        | 共享、连接或人员发生变化。                                                             |
+| `live-status`          | `LiveStatus`                                    | 实时更改（自动保存）的状态发生变化，例如已保存、正在保存、等待被锁定的文件或存在冲突。 |
+| `validation-error`     | `{ message, title?, ref, style? }`              | 正在进行的单元格编辑未通过验证。                                                       |
 
 ## 方法 {#methods}
 

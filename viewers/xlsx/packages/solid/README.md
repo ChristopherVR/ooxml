@@ -65,7 +65,7 @@ Give the host a height in your CSS (for example `.sheet { height: 80vh }`): the 
 
 Props are forwarded only when their value changes, so a re-render never undoes what the user changed inside the editor (Editing or Viewing, theme, language, Customize Ribbon). Keep `customization`, `fileProviders` and `ribbonAddIns` stable between renders.
 
-`editorRef` receives the editor handle. The Solid owner destroys the editor and its listeners on unmount. The handle has `load(bytes, fileName?)`, `newWorkbook()`, `save()`, `saveBytes('xlsx' | 'csv' | 'ods')`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, `select(ref)`, `getSelection()`, `setActiveSheet(index)`, `getActiveSheet()`, `share()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `getZoom()`, `setZoom(percent)`, `getMode()`, `setMode('edit' | 'view')`, and the `dirty` and `element` properties. A method called before the editor has mounted throws `Editor is not mounted`.
+`editorRef` receives the editor handle. The Solid owner destroys the editor and its listeners on unmount. The handle has `load(bytes, fileName?)`, `newWorkbook()`, `save()`, `saveBytes('xlsx' | 'csv' | 'ods')`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, `select(ref)`, `getSelection()`, `setActiveSheet(index)`, `getActiveSheet()`, `share()`, `setLiveEnabled(isEnabled)`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `getZoom()`, `setZoom(percent)`, `getMode()`, `setMode('edit' | 'view')`, and the `dirty` and `element` properties. A method called before the editor has mounted throws `Editor is not mounted`.
 
 Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/bindings) and the [element API](https://christophervr.github.io/ooxml/xlsx/api).
 
@@ -88,6 +88,7 @@ Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/
 | `onRibbonCustomize`     | The new hidden-action list after Customize Ribbon.                                                                      |
 | `onRibbonAddIn`         | `{ tab, command }` of a host tab command.                                                                               |
 | `onCollaborationChange` | The sharing state.                                                                                                      |
+| `onLiveStatus`          | Live changes (AutoSave): the state changed, such as saved, saving, waiting for a locked file or in conflict.            |
 | `onReady`               | The `<xlsx-editor>` element, once mounted.                                                                              |
 
 See [callbacks and events](https://christophervr.github.io/ooxml/xlsx/bindings#callbacks-and-events).

@@ -94,6 +94,7 @@ editor.customization = {
 | `calculateNow()`                 | `void`                    | Recalculates the whole workbook, for example after a host image provider finishes loading.                                                                                                                                        |
 | `undo()`, `redo()`               | `void`                    | While shared, only this window's edits are undone.                                                                                                                                                                                |
 | `canUndo()`, `canRedo()`         | `boolean`                 | Whether `undo()` or `redo()` would do something now (false while read-only or loading).                                                                                                                                           |
+| `setLiveEnabled(isEnabled)`      | `void`                    | Turns live changes on or off for the open workbook, as the AutoSave switch does. Does nothing for a storage without `live`.                                                                                                       |
 | `startCollaboration(options)`    | `Promise<void>`           | Joins a room; rejects when already sharing or no workbook is open.                                                                                                                                                                |
 | `stopCollaboration()`            | `void`                    | Leaves the room and clears `collaboration`; the workbook stays as it is.                                                                                                                                                          |
 | `reconnectCollaboration()`       | `void`                    | Restarts the connection, keeping changes made offline.                                                                                                                                                                            |
@@ -125,6 +126,7 @@ All events are `CustomEvent`s that bubble and cross the shadow boundary (`compos
 | `dirty-change`         | `{ dirty }`                                                                                                      |                                                                                                                                     |
 | `office-ribbon-add-in` | `{ tab, command }`                                                                                               | A command of a host tab (`ribbonAddIns`) was chosen.                                                                                |
 | `collaboration-change` | `{ active, roomId, status, synced, people }`                                                                     | Sharing started or stopped, the connection changed, or someone joined or left.                                                      |
+| `live-status`          | `{ state, connection, received }`                                                                                | Live changes (AutoSave): the state changed, such as saved, saving, waiting for a locked file or in conflict.                        |
 | `validation-error`     | `{ message, title?, ref, style? }`                                                                               | A cell edit in progress failed validation and stays open until corrected or canceled.                                               |
 
 The framework bindings forward every event but `validation-error` (which `mountEditorSurface` reports as `onValidationError`), including `workbook-load` (`onLoad`), `mode-change` (`onModeChange`) and `zoom-change` (`onZoomChange`) (for example `onFileCommand`, `fileCommand` and `onfilecommand`); see [framework bindings](/bindings#callbacks-and-events).
@@ -165,10 +167,29 @@ editor.addEventListener('file-command', (event) => {
   that event, handle the `new` `file-command` and switch to a new file there.
   A template raises the same event, with `detail.document()` to build its `{ fileName, bytes }`.
   A workbook you start yourself (`newWorkbook()`) saves as before.
-- One save runs at a time: Save while a save is pending is ignored, not queued. An edit made while
+- One save runs at a time: Save while a save is pending is ignored, not queued (while live changes
+  save by themselves, it waits for that save and then runs). An edit made while
   the host save runs keeps the workbook dirty, since the saved bytes do not contain it.
 - `file-command` still fires first; a host that calls `preventDefault()` handles the command
   itself and `storage` is not called.
+
+### Live changes
+
+A storage, or an opened cloud file, with a `live` source (the OneDrive provider with `live: true`)
+keeps the open workbook and the stored file together while the workbook is open:
+
+- What others store appears as a change of the open workbook. Only what differs is written; the
+  selection, the cells on screen and the undo steps move with their rows and columns. Undo never
+  takes back what others wrote. An undo step that cannot follow such a change safely is dropped.
+- When a version cannot be applied like that (another default cell style, file format or date
+  system, changed macros or signatures), it opens in place of the workbook: sheet, selection and
+  zoom stay, and the undo history starts again.
+- Edits are saved without being asked. `storage.save` then gets `isAutomatic: true` in its `meta`,
+  and no `file-command` fires. Workbooks for which File > Save would ask something, run a macro or
+  make a copy are not saved like this: read-only, new, converted, `.csv` and macro-event workbooks.
+- The title bar gets an AutoSave switch; `setLiveEnabled(isEnabled)` does the same from a host's own
+  chrome. `live-status` reports each change of `{ state, connection, received }`.
+- Encrypted workbooks and workbooks in a shared room (`collaboration`) have no live changes.
 
 Export, Save as CSV and Print still download or print in the browser. File > Options > Save enables
 AutoRecover for named workbooks. Supply `readRecovery`, `writeRecovery`, and `clearRecovery` to keep

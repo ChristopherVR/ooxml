@@ -66,7 +66,7 @@ export interface FileChrome {
 }
 
 /** Combines this workbook with a newer stored version of it; the engine loads on first use. */
-const mergeExcelFiles = createLazyMerger(async () => {
+export const mergeExcelFiles = createLazyMerger(async () => {
 	const { mergeWorkbookSnapshots } = await import('ooxml-core/xlsx/collab');
 	return mergeWorkbookSnapshots;
 });
@@ -76,7 +76,8 @@ const toError = (cause: unknown) => (cause instanceof Error ? cause : new Error(
 let sharedOpener: WorkbookOpener | undefined;
 /** One opener for every editor on the page, so they share its worker. */
 const sharedWorkbookOpener = (): WorkbookOpener => (sharedOpener ??= createWorkbookOpener());
-const openWorkbook: WorkbookOpener = (bytes, options) => sharedWorkbookOpener()(bytes, options);
+export const openWorkbook: WorkbookOpener = (bytes, options) =>
+	sharedWorkbookOpener()(bytes, options);
 
 export function reportError(core: EditorCore, cause: unknown): Error {
 	const error = toError(cause);
@@ -305,7 +306,7 @@ async function reopenStored(
 	assertReplaceable({ open: core.fileGeneration !== fileGeneration });
 }
 
-function showReplacement(
+export function showReplacement(
 	core: EditorCore,
 	before: Workbook,
 	workbook: Workbook,
@@ -450,6 +451,14 @@ export async function saveBytes(
 	return serializeWorkbook(core, commitDraft(core), format, packageKind, onOdsLoss);
 }
 
+export function tellPivotsLeftOut(core: EditorCore, names: readonly string[]): void {
+	const message = core.ctx.t(
+		'PivotTables left out of the file because their definition is not valid: {names}. Their cells were saved.',
+		{ names: names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '') },
+	);
+	core.shell?.toast(message, 'warning');
+}
+
 /** Sheet XML and the VBA storage must describe the same workbook, even for recovery
  * snapshots and when the user changes the sheet list during the async package write. */
 export async function excelPackage(
@@ -457,6 +466,10 @@ export async function excelPackage(
 	workbook: Workbook,
 	packageKind?: SaveXlsxOptions['packageKind'],
 	recovery = false,
+	// The recovery copy is no save the person asked for.
+	onPivotsLeftOut = (names: readonly string[]): void => {
+		if (!recovery) tellPivotsLeftOut(core, names);
+	},
 ): Promise<Uint8Array> {
 	const before = worksheetBindingKey(workbook);
 	const requireCurrent = core.vba.saveCheckpoint();
@@ -472,15 +485,7 @@ export async function excelPackage(
 	const prepare = !live && addedWorksheetModules(workbook).length > 0;
 	const bytes = await saveXlsx(workbook, {
 		...(packageKind && { packageKind }),
-		// The recovery copy is no save the person asked for.
-		onPivotsLeftOut: (names) => {
-			if (recovery) return;
-			const message = core.ctx.t(
-				'PivotTables left out of the file because their definition is not valid: {names}. Their cells were saved.',
-				{ names: names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '') },
-			);
-			core.shell?.toast(message, 'warning');
-		},
+		onPivotsLeftOut,
 		...(!prepare && { saveVba: (input: Promise<Uint8Array>) => core.vba.save(input, recovery) }),
 	});
 	requireCurrent();
@@ -615,7 +620,7 @@ export const isSaving = (core: EditorCore): boolean =>
 	saving.get(core)?.file === core.fileGeneration;
 
 /** Marks the file `core` shows as being saved until the returned function runs. */
-function beginSave(core: EditorCore): () => void {
+export function beginSave(core: EditorCore): () => void {
 	const save = { file: core.fileGeneration };
 	saving.set(core, save);
 	return () => {
@@ -645,7 +650,7 @@ type OutputFormat = 'xlsx' | 'ods' | 'csv';
 
 /** Re-evaluate after asynchronous writes. Approval to lose one feature does not cover
  * a signature, password or VBA edit that appeared while the package was being written. */
-function copyWarnings(core: EditorCore, format: OutputFormat): string[] {
+export function copyWarnings(core: EditorCore, format: OutputFormat): string[] {
 	const warnings: string[] = [];
 	const t = core.ctx.t;
 	if (core.recovery?.requiresCopy)
@@ -945,7 +950,9 @@ async function saveDownload(
 					finishSave = undefined;
 					await finish?.(true);
 					assertReplaceable({ open: sameFile(), changed: edited });
-					await replaceInto(core, version.bytes, chrome);
+					// With edits of the VBA project the workbook is replaced: those belong to its session.
+					const live = core.vba.hasProjectChanges ? undefined : core.live.session;
+					await (live?.show(version) ?? replaceInto(core, version.bytes, chrome));
 					edited = false;
 				},
 				openLatest: (version) => reopenStored(core, version, chrome),
@@ -956,6 +963,7 @@ async function saveDownload(
 			copyOnly ||= result.keepOriginal;
 		} else downloadBytes(core.host.ownerDocument, bytes, name);
 		persisted = true;
+		if (storage && sameFile() && !copyOnly) core.live.saved(writeReason === 'saveAs');
 		const shown = sameFile() && !copyOnly ? core.workbook : undefined;
 		if (shown && storage) core.startedNew = false;
 		if (shown && !directDownload) rememberSaveFormat(shown, format);
@@ -1043,7 +1051,12 @@ export async function runFileCommand(
 	// A command a host capability removed (`save: false` and so on) never runs from any entry
 	// point: no `file-command`, no `storage` call.
 	if (core.customization.commands.has(FILE_COMMAND_IDS[command])) return;
-	if ((command === 'save' || command === 'saveAs') && isSaving(core)) return;
+	if (command === 'save' || command === 'saveAs') {
+		// The editor's own save is no answer to the command: it may lack the last edits.
+		const saving = core.live.session?.saving;
+		if (saving) await saving;
+		if (isSaving(core)) return;
+	}
 	const { chrome } = options;
 	if (command !== 'new' && !announceFileCommand(core.host, command, fileName)) return;
 	try {

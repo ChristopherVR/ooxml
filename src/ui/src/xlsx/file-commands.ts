@@ -95,6 +95,10 @@ export function rememberSaveFormat(workbook: Workbook, format: 'xlsx' | 'ods'): 
 	activeFormats.set(workbook, format);
 }
 
+/** A workbook that no file holds yet. */
+export const isUnsavedNew = (workbook: Workbook): boolean =>
+	!activeFormats.has(workbook) && openedFormat(workbook) === 'new';
+
 export function currentExtension(fileName: string, workbook: Workbook | undefined) {
 	if (!workbook) return saveExtension(fileName, undefined);
 	const format = activeFormats.get(workbook) ?? openedFormat(workbook);

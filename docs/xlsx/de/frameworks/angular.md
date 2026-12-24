@@ -77,25 +77,26 @@ export class EditorComponent {
 
 Jeder Output gibt das erste Argument des passenden Callbacks aus.
 
-| Output                  | Element-Ereignis       | Argumente                                       | Wann                                                                          |
-| ----------------------- | ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
-| `(ready)`               | (Binding)              | das Element `<xlsx-editor>`                     | Einmal, nachdem das Element angehängt wurde.                                  |
-| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Eine Datei ist fertig geöffnet (nicht bei `newWorkbook()` oder einem Modell). |
-| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | Nach einer Bearbeitung, einem Laden oder einer neuen Arbeitsmappe.            |
-| `(workbookError)`       | `workbook-error`       | `Error`                                         | Ein Laden, Abrufen, Speichern oder ein Befehl ist fehlgeschlagen.             |
-| `(error)`               | `workbook-error`       | `Error`                                         | Der Standardname für denselben Callback: derselbe `Error`, einmal pro Fehler. |
-| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Inhalt, den der Loader gelesen, aber nicht abbilden konnte.                   |
-| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Ungespeicherte Änderungen haben gewechselt.                                   |
-| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Spiegelt `hostReadOnly`, nie `readOnly`.                                      |
-| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Der wirksame Modus hat gewechselt.                                            |
-| `(zoomChange)`          | `zoom-change`          | Prozentwert, `{ zoom, sheet }`                  | Der Zoom des sichtbaren Blatts hat sich geändert.                             |
-| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | A1-Text der Auswahl und der aktiven Zelle.                                    |
-| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | Das aktive Blatt hat sich geändert.                                           |
-| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Abbrechbar: `preventDefault()` übernimmt den Befehl.                          |
-| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | Ein Befehl wurde ausgeführt.                                                  |
-| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Menüband anpassen hat die ausgeblendeten Befehle geändert.                    |
-| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | Ein Befehl einer Host-Registerkarte wurde gewählt.                            |
-| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Freigabe, Verbindung oder Personen haben sich geändert.                       |
+| Output                  | Element-Ereignis       | Argumente                                       | Wann                                                                                                                                                            |
+| ----------------------- | ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `(ready)`               | (Binding)              | das Element `<xlsx-editor>`                     | Einmal, nachdem das Element angehängt wurde.                                                                                                                    |
+| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Eine Datei ist fertig geöffnet (nicht bei `newWorkbook()` oder einem Modell).                                                                                   |
+| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | Nach einer Bearbeitung, einem Laden oder einer neuen Arbeitsmappe.                                                                                              |
+| `(workbookError)`       | `workbook-error`       | `Error`                                         | Ein Laden, Abrufen, Speichern oder ein Befehl ist fehlgeschlagen.                                                                                               |
+| `(error)`               | `workbook-error`       | `Error`                                         | Der Standardname für denselben Callback: derselbe `Error`, einmal pro Fehler.                                                                                   |
+| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Inhalt, den der Loader gelesen, aber nicht abbilden konnte.                                                                                                     |
+| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Ungespeicherte Änderungen haben gewechselt.                                                                                                                     |
+| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Spiegelt `hostReadOnly`, nie `readOnly`.                                                                                                                        |
+| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Der wirksame Modus hat gewechselt.                                                                                                                              |
+| `(zoomChange)`          | `zoom-change`          | Prozentwert, `{ zoom, sheet }`                  | Der Zoom des sichtbaren Blatts hat sich geändert.                                                                                                               |
+| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | A1-Text der Auswahl und der aktiven Zelle.                                                                                                                      |
+| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | Das aktive Blatt hat sich geändert.                                                                                                                             |
+| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Abbrechbar: `preventDefault()` übernimmt den Befehl.                                                                                                            |
+| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | Ein Befehl wurde ausgeführt.                                                                                                                                    |
+| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Menüband anpassen hat die ausgeblendeten Befehle geändert.                                                                                                      |
+| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | Ein Befehl einer Host-Registerkarte wurde gewählt.                                                                                                              |
+| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Freigabe, Verbindung oder Personen haben sich geändert.                                                                                                         |
+| `(liveStatus)`          | `live-status`          | `LiveStatus`                                    | Live-Änderungen (Automatisches Speichern): Der Zustand hat sich geändert, etwa gespeichert, wird gespeichert, wartet auf eine gesperrte Datei oder in Konflikt. |
 
 `(readOnlyChange)` ergänzt `[readOnly]` zu `[(readOnly)]`: Er trägt den eigenen Schalter des Hosts und feuert nur, wenn sich dieser vom Input unterscheidet, sodass eine Sperre durch die Rolle `viewer` nie zurückgeschrieben wird. `(fileCommand)` gibt das abbrechbare Ereignis selbst aus. `(workbookLoad)` ist der Callback `onLoad` der übrigen Bindings: `load` ist in dieser Klasse eine Methode des Handles.
 
@@ -103,31 +104,32 @@ Jeder Output gibt das erste Argument des passenden Callbacks aus.
 
 Die Komponenteninstanz ist das Handle: Holen Sie es sich über `viewChild` (oder eine Template-Referenz) und rufen Sie seine Mitglieder auf. `element` ist vor der Initialisierung der View `undefined`; Methoden lösen bis dahin `Editor is not mounted` aus.
 
-| Mitglied                 | Wirkung                                                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `element`                | das Element `<xlsx-editor>`                                                                                                |
-| `load(bytes, fileName?)` | Öffnet `.xlsx`-, `.xlsm`-, `.xls`- und `.csv`-Bytes; lehnt bei einem Fehler ab.                                            |
-| `newWorkbook()`          | Eine leere `Book1.xlsx`.                                                                                                   |
-| `save()`                 | Liefert einen `.xlsx`-Blob; setzt `dirty` nicht zurück.                                                                    |
-| `saveBytes(format?)`     | Bytes als `'xlsx'` (Standard), `'csv'` (aktives Blatt) oder `'ods'`.                                                       |
-| `download(fileName?)`    | Speichert, lädt herunter und markiert als unverändert.                                                                     |
-| `markClean()`            | Setzt `dirty` zurück, nachdem Sie die Bytes gespeichert haben.                                                             |
-| `openCloudFile(file)`    | Öffnet eine Datei aus einem `CloudFileProvider` mit ihrem Namen, Schreibschutz und Speicher.                               |
-| `select(ref)`            | Wählt `'B2:D8'` oder `'Sheet2!A1'` aus und scrollt dorthin.                                                                |
-| `getSelection()`         | Die Auswahl als A1-Text.                                                                                                   |
-| `setActiveSheet(index)`  | Wechselt das Blatt.                                                                                                        |
-| `getActiveSheet()`       | Der Index des angezeigten Blatts.                                                                                          |
-| `share()`                | Öffnet den Dialog Freigeben (oder `onOpenShareDialog` der Oberfläche).                                                     |
-| `undo()`                 | Macht die letzte Änderung rückgängig; bei Freigabe nur die dieses Fensters.                                                |
-| `redo()`                 | Stellt die zuletzt rückgängig gemachte Änderung wieder her.                                                                |
-| `canUndo()`              | Ob `undo()` jetzt etwas bewirken würde.                                                                                    |
-| `canRedo()`              | Ob `redo()` jetzt etwas bewirken würde.                                                                                    |
-| `getZoom()`              | Der Zoom des angezeigten Blatts in Prozent.                                                                                |
-| `setZoom(percent)`       | Setzt ihn, begrenzt auf 10 bis 400; wird mit dem Blatt gespeichert und ist kein Rückgängig-Schritt.                        |
-| `getMode()`              | `'edit'` oder `'view'`.                                                                                                    |
-| `setMode(mode)`          | Setzt den Schreibschutz-Schalter des Hosts; wird über den Schreibschutz-Callback gemeldet.                                 |
-| `dirty`                  | Ungespeicherte Änderungen (`false` vor dem Einbinden).                                                                     |
-| `state`                  | Ein Signal des Zustands des Editors (siehe [Reaktiver Zustand](#reactive-state)); `null` vor der Initialisierung der View. |
+| Mitglied                    | Wirkung                                                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `element`                   | das Element `<xlsx-editor>`                                                                                                                                  |
+| `load(bytes, fileName?)`    | Öffnet `.xlsx`-, `.xlsm`-, `.xls`- und `.csv`-Bytes; lehnt bei einem Fehler ab.                                                                              |
+| `newWorkbook()`             | Eine leere `Book1.xlsx`.                                                                                                                                     |
+| `save()`                    | Liefert einen `.xlsx`-Blob; setzt `dirty` nicht zurück.                                                                                                      |
+| `saveBytes(format?)`        | Bytes als `'xlsx'` (Standard), `'csv'` (aktives Blatt) oder `'ods'`.                                                                                         |
+| `download(fileName?)`       | Speichert, lädt herunter und markiert als unverändert.                                                                                                       |
+| `markClean()`               | Setzt `dirty` zurück, nachdem Sie die Bytes gespeichert haben.                                                                                               |
+| `openCloudFile(file)`       | Öffnet eine Datei aus einem `CloudFileProvider` mit ihrem Namen, Schreibschutz und Speicher.                                                                 |
+| `select(ref)`               | Wählt `'B2:D8'` oder `'Sheet2!A1'` aus und scrollt dorthin.                                                                                                  |
+| `getSelection()`            | Die Auswahl als A1-Text.                                                                                                                                     |
+| `setActiveSheet(index)`     | Wechselt das Blatt.                                                                                                                                          |
+| `getActiveSheet()`          | Der Index des angezeigten Blatts.                                                                                                                            |
+| `share()`                   | Öffnet den Dialog Freigeben (oder `onOpenShareDialog` der Oberfläche).                                                                                       |
+| `undo()`                    | Macht die letzte Änderung rückgängig; bei Freigabe nur die dieses Fensters.                                                                                  |
+| `redo()`                    | Stellt die zuletzt rückgängig gemachte Änderung wieder her.                                                                                                  |
+| `canUndo()`                 | Ob `undo()` jetzt etwas bewirken würde.                                                                                                                      |
+| `canRedo()`                 | Ob `redo()` jetzt etwas bewirken würde.                                                                                                                      |
+| `setLiveEnabled(isEnabled)` | Schaltet Live-Änderungen für die geöffnete Arbeitsmappe ein oder aus, wie der Schalter Automatisches Speichern. Ohne Wirkung bei einem Speicher ohne `live`. |
+| `getZoom()`                 | Der Zoom des angezeigten Blatts in Prozent.                                                                                                                  |
+| `setZoom(percent)`          | Setzt ihn, begrenzt auf 10 bis 400; wird mit dem Blatt gespeichert und ist kein Rückgängig-Schritt.                                                          |
+| `getMode()`                 | `'edit'` oder `'view'`.                                                                                                                                      |
+| `setMode(mode)`             | Setzt den Schreibschutz-Schalter des Hosts; wird über den Schreibschutz-Callback gemeldet.                                                                   |
+| `dirty`                     | Ungespeicherte Änderungen (`false` vor dem Einbinden).                                                                                                       |
+| `state`                     | Ein Signal des Zustands des Editors (siehe [Reaktiver Zustand](#reactive-state)); `null` vor der Initialisierung der View.                                   |
 
 ## Reaktiver Zustand {#reactive-state}
 

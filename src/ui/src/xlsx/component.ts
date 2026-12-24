@@ -90,6 +90,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		installOfficeUiThemeFor(this);
 		this.core.webfonts.connect();
 		this.core.hostFonts.resume();
+		this.core.live.sync();
 		if (this.surfaceOnly) {
 			this.disposeSurface ??= buildSurface(this.core);
 			this.core.requestRender();
@@ -136,6 +137,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 			this.leaving = undefined;
 			if (this.isConnected) return;
 			this.core.vba.dispose();
+			this.core.live.sync();
 			this.core.collab.park();
 			this.core.hostFonts.park();
 		});

@@ -77,25 +77,26 @@ export class EditorComponent {
 
 Cada salida emite el primer argumento del callback correspondiente.
 
-| Salida                  | Evento del elemento    | Argumentos                                      | Cuándo                                                                      |
-| ----------------------- | ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
-| `(ready)`               | (binding)              | el elemento `<xlsx-editor>`                     | Una vez, después de adjuntar el elemento.                                   |
-| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un archivo terminó de abrirse (no `newWorkbook()` ni un modelo).            |
-| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | Tras una edición, una carga o un libro nuevo.                               |
-| `(workbookError)`       | `workbook-error`       | `Error`                                         | Falló una carga, una descarga, un guardado o un comando.                    |
-| `(error)`               | `workbook-error`       | `Error`                                         | El nombre estándar del mismo callback: el mismo `Error`, una vez por fallo. |
-| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Contenido que el cargador leyó pero no pudo modelar.                        |
-| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Cambió el estado de cambios sin guardar.                                    |
-| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Refleje `hostReadOnly`, nunca `readOnly`.                                   |
-| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Cambió el modo efectivo.                                                    |
-| `(zoomChange)`          | `zoom-change`          | porcentaje, `{ zoom, sheet }`                   | Cambió el zoom de la hoja mostrada.                                         |
-| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | Texto A1 de la selección y de la celda activa.                              |
-| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | Cambió la hoja activa.                                                      |
-| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` toma el control del comando.                 |
-| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | Se ejecutó un comando.                                                      |
-| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Personalizar la cinta cambió los comandos ocultos.                          |
-| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | Se eligió un comando de una pestaña del host.                               |
-| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Cambió el uso compartido, la conexión o las personas.                       |
+| Salida                  | Evento del elemento    | Argumentos                                      | Cuándo                                                                                                                                 |
+| ----------------------- | ---------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `(ready)`               | (binding)              | el elemento `<xlsx-editor>`                     | Una vez, después de adjuntar el elemento.                                                                                              |
+| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un archivo terminó de abrirse (no `newWorkbook()` ni un modelo).                                                                       |
+| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | Tras una edición, una carga o un libro nuevo.                                                                                          |
+| `(workbookError)`       | `workbook-error`       | `Error`                                         | Falló una carga, una descarga, un guardado o un comando.                                                                               |
+| `(error)`               | `workbook-error`       | `Error`                                         | El nombre estándar del mismo callback: el mismo `Error`, una vez por fallo.                                                            |
+| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Contenido que el cargador leyó pero no pudo modelar.                                                                                   |
+| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Cambió el estado de cambios sin guardar.                                                                                               |
+| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Refleje `hostReadOnly`, nunca `readOnly`.                                                                                              |
+| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Cambió el modo efectivo.                                                                                                               |
+| `(zoomChange)`          | `zoom-change`          | porcentaje, `{ zoom, sheet }`                   | Cambió el zoom de la hoja mostrada.                                                                                                    |
+| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | Texto A1 de la selección y de la celda activa.                                                                                         |
+| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | Cambió la hoja activa.                                                                                                                 |
+| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` toma el control del comando.                                                                            |
+| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | Se ejecutó un comando.                                                                                                                 |
+| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Personalizar la cinta cambió los comandos ocultos.                                                                                     |
+| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | Se eligió un comando de una pestaña del host.                                                                                          |
+| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Cambió el uso compartido, la conexión o las personas.                                                                                  |
+| `(liveStatus)`          | `live-status`          | `LiveStatus`                                    | Cambios en vivo (Autoguardado): cambió el estado, por ejemplo guardado, guardando, a la espera de un archivo bloqueado o en conflicto. |
 
 `(readOnlyChange)` se empareja con `[readOnly]` para `[(readOnly)]`: lleva el interruptor propio del host y se dispara solo cuando difiere de la input, así que un bloqueo del rol `viewer` nunca se escribe de vuelta.
 `(fileCommand)` emite el propio evento cancelable. `(workbookLoad)` es el callback `onLoad` de los demás bindings: `load` es el método del handle en esta clase.
@@ -104,31 +105,32 @@ Cada salida emite el primer argumento del callback correspondiente.
 
 La instancia del componente es el handle: obténgala con `viewChild` (o una referencia de plantilla) y llame a sus miembros. `element` es `undefined` antes de que se inicialice la vista; los métodos lanzan `Editor is not mounted` hasta entonces.
 
-| Miembro                  | Efecto                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `element`                | el elemento `<xlsx-editor>`                                                                                               |
-| `load(bytes, fileName?)` | Abre bytes `.xlsx`, `.xlsm`, `.xls`, `.csv`; rechaza si falla.                                                            |
-| `newWorkbook()`          | Un `Book1.xlsx` en blanco.                                                                                                |
-| `save()`                 | Se resuelve con un Blob `.xlsx`; no borra `dirty`.                                                                        |
-| `saveBytes(format?)`     | Bytes `'xlsx'` (por defecto), `'csv'` (hoja activa) u `'ods'`.                                                            |
-| `download(fileName?)`    | Guarda, descarga y marca como limpio.                                                                                     |
-| `markClean()`            | Borra `dirty` después de que usted haya guardado los bytes.                                                               |
-| `openCloudFile(file)`    | Abre un archivo de `CloudFileProvider` con su nombre, su estado de solo lectura y su almacenamiento.                      |
-| `select(ref)`            | Selecciona `'B2:D8'` o `'Sheet2!A1'` y se desplaza hasta él.                                                              |
-| `getSelection()`         | La selección como texto A1.                                                                                               |
-| `setActiveSheet(index)`  | Cambia de hoja.                                                                                                           |
-| `getActiveSheet()`       | El índice de la hoja mostrada.                                                                                            |
-| `share()`                | Abre el diálogo Compartir (o el `onOpenShareDialog` de la superficie).                                                    |
-| `undo()`                 | Deshace la última edición; mientras está compartido, solo las de esta ventana.                                            |
-| `redo()`                 | Rehace la última edición deshecha.                                                                                        |
-| `canUndo()`              | Indica si `undo()` haría algo ahora.                                                                                      |
-| `canRedo()`              | Indica si `redo()` haría algo ahora.                                                                                      |
-| `getZoom()`              | El zoom de la hoja mostrada en porcentaje.                                                                                |
-| `setZoom(percent)`       | Lo establece, limitado a 10 y 400; se guarda con la hoja y no es un paso de deshacer.                                     |
-| `getMode()`              | `'edit'` o `'view'`.                                                                                                      |
-| `setMode(mode)`          | Establece el interruptor de solo lectura del host; se notifica a través del callback de solo lectura.                     |
-| `dirty`                  | Ediciones sin guardar (`false` antes del montaje).                                                                        |
-| `state`                  | Una signal con el estado del editor (vea [Estado reactivo](#reactive-state)); `null` antes de que se inicialice la vista. |
+| Miembro                     | Efecto                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `element`                   | el elemento `<xlsx-editor>`                                                                                                                |
+| `load(bytes, fileName?)`    | Abre bytes `.xlsx`, `.xlsm`, `.xls`, `.csv`; rechaza si falla.                                                                             |
+| `newWorkbook()`             | Un `Book1.xlsx` en blanco.                                                                                                                 |
+| `save()`                    | Se resuelve con un Blob `.xlsx`; no borra `dirty`.                                                                                         |
+| `saveBytes(format?)`        | Bytes `'xlsx'` (por defecto), `'csv'` (hoja activa) u `'ods'`.                                                                             |
+| `download(fileName?)`       | Guarda, descarga y marca como limpio.                                                                                                      |
+| `markClean()`               | Borra `dirty` después de que usted haya guardado los bytes.                                                                                |
+| `openCloudFile(file)`       | Abre un archivo de `CloudFileProvider` con su nombre, su estado de solo lectura y su almacenamiento.                                       |
+| `select(ref)`               | Selecciona `'B2:D8'` o `'Sheet2!A1'` y se desplaza hasta él.                                                                               |
+| `getSelection()`            | La selección como texto A1.                                                                                                                |
+| `setActiveSheet(index)`     | Cambia de hoja.                                                                                                                            |
+| `getActiveSheet()`          | El índice de la hoja mostrada.                                                                                                             |
+| `share()`                   | Abre el diálogo Compartir (o el `onOpenShareDialog` de la superficie).                                                                     |
+| `undo()`                    | Deshace la última edición; mientras está compartido, solo las de esta ventana.                                                             |
+| `redo()`                    | Rehace la última edición deshecha.                                                                                                         |
+| `canUndo()`                 | Indica si `undo()` haría algo ahora.                                                                                                       |
+| `canRedo()`                 | Indica si `redo()` haría algo ahora.                                                                                                       |
+| `setLiveEnabled(isEnabled)` | Activa o desactiva los cambios en vivo del libro abierto, como el interruptor Autoguardado. No hace nada con un almacenamiento sin `live`. |
+| `getZoom()`                 | El zoom de la hoja mostrada en porcentaje.                                                                                                 |
+| `setZoom(percent)`          | Lo establece, limitado a 10 y 400; se guarda con la hoja y no es un paso de deshacer.                                                      |
+| `getMode()`                 | `'edit'` o `'view'`.                                                                                                                       |
+| `setMode(mode)`             | Establece el interruptor de solo lectura del host; se notifica a través del callback de solo lectura.                                      |
+| `dirty`                     | Ediciones sin guardar (`false` antes del montaje).                                                                                         |
+| `state`                     | Una signal con el estado del editor (vea [Estado reactivo](#reactive-state)); `null` antes de que se inicialice la vista.                  |
 
 ## Estado reactivo {#reactive-state}
 

@@ -46,24 +46,25 @@ toutes.
 
 Tous les événements sont des `CustomEvent` qui remontent et sont `composed`.
 
-| Événement              | `detail`                                        | Quand                                                                        |
-| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
-| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un fichier a fini de s’ouvrir (pas `newWorkbook()` ni un modèle).            |
-| `workbook-change`      | `Workbook`                                      | Après une modification, un chargement ou un nouveau classeur.                |
-| `workbook-error`       | `Error`                                         | Un chargement, une récupération, un enregistrement ou une commande a échoué. |
-| `workbook-warning`     | `string[]`                                      | Contenu que le chargeur a lu mais n’a pas pu modéliser.                      |
-| `dirty-change`         | `boolean`                                       | Les modifications non enregistrées ont changé d’état.                        |
-| `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Recopie `hostReadOnly`, jamais `readOnly`.                                   |
-| `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Le mode effectif a changé.                                                   |
-| `zoom-change`          | pourcentage, `{ zoom, sheet }`                  | Le zoom de la feuille affichée a changé.                                     |
-| `selection-change`     | `{ sheet, ref, active }`                        | Texte A1 de la sélection et de la cellule active.                            |
-| `sheet-change`         | `{ index, name }`                               | La feuille active a changé.                                                  |
-| `file-command`         | `CustomEvent<FileCommandDetail>`                | Annulable : `preventDefault()` prend la commande en charge.                  |
-| `ribbon-action`        | `{ id }`                                        | Une commande s’est exécutée.                                                 |
-| `ribbon-customize`     | `string[]`                                      | Personnaliser le ruban a modifié les commandes masquées.                     |
-| `office-ribbon-add-in` | `{ tab, command }`                              | Une commande d’onglet de l’hôte a été choisie.                               |
-| `collaboration-change` | `XlsxCollaborationState`                        | Le partage, la connexion ou les participants ont changé.                     |
-| `validation-error`     | `{ message, title?, ref, style? }`              | Une modification de cellule en cours n’a pas passé la validation.            |
+| Événement              | `detail`                                        | Quand                                                                                                                                                                        |
+| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | Un fichier a fini de s’ouvrir (pas `newWorkbook()` ni un modèle).                                                                                                            |
+| `workbook-change`      | `Workbook`                                      | Après une modification, un chargement ou un nouveau classeur.                                                                                                                |
+| `workbook-error`       | `Error`                                         | Un chargement, une récupération, un enregistrement ou une commande a échoué.                                                                                                 |
+| `workbook-warning`     | `string[]`                                      | Contenu que le chargeur a lu mais n’a pas pu modéliser.                                                                                                                      |
+| `dirty-change`         | `boolean`                                       | Les modifications non enregistrées ont changé d’état.                                                                                                                        |
+| `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Recopie `hostReadOnly`, jamais `readOnly`.                                                                                                                                   |
+| `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | Le mode effectif a changé.                                                                                                                                                   |
+| `zoom-change`          | pourcentage, `{ zoom, sheet }`                  | Le zoom de la feuille affichée a changé.                                                                                                                                     |
+| `selection-change`     | `{ sheet, ref, active }`                        | Texte A1 de la sélection et de la cellule active.                                                                                                                            |
+| `sheet-change`         | `{ index, name }`                               | La feuille active a changé.                                                                                                                                                  |
+| `file-command`         | `CustomEvent<FileCommandDetail>`                | Annulable : `preventDefault()` prend la commande en charge.                                                                                                                  |
+| `ribbon-action`        | `{ id }`                                        | Une commande s’est exécutée.                                                                                                                                                 |
+| `ribbon-customize`     | `string[]`                                      | Personnaliser le ruban a modifié les commandes masquées.                                                                                                                     |
+| `office-ribbon-add-in` | `{ tab, command }`                              | Une commande d’onglet de l’hôte a été choisie.                                                                                                                               |
+| `collaboration-change` | `XlsxCollaborationState`                        | Le partage, la connexion ou les participants ont changé.                                                                                                                     |
+| `live-status`          | `LiveStatus`                                    | Modifications en direct (Enregistrement automatique) : l’état a changé, par exemple enregistré, en cours d’enregistrement, en attente d’un fichier verrouillé ou en conflit. |
+| `validation-error`     | `{ message, title?, ref, style? }`              | Une modification de cellule en cours n’a pas passé la validation.                                                                                                            |
 
 ## Méthodes {#methods}
 

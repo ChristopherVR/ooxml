@@ -23,12 +23,13 @@
     onsheetchange?: EditorEventHandlers['sheet-change'];
     onribbonaddin?: EditorEventHandlers['office-ribbon-add-in'];
     oncollaborationchange?: EditorEventHandlers['collaboration-change'];
+    onlivestatus?: EditorEventHandlers['live-status'];
     onready?: EditorEventHandlers['ready'];
     /** Class and inline style of the host `<div>`, as `className`/`class` on the other bindings. */
     class?: string;
     style?: string;
   };
-  let { workbook, bytes, src, fileName, readOnly = false, locale, theme, authorName = 'Author', validateReplace = false, showToolbar = true, showFormulaBar = true, hiddenActions = [], ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready, class: className, style }: Props = $props();
+  let { workbook, bytes, src, fileName, readOnly = false, locale, theme, authorName = 'Author', validateReplace = false, showToolbar = true, showFormulaBar = true, hiddenActions = [], ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onlivestatus, onready, class: className, style }: Props = $props();
   // `setOfficeDefaults` of a component above fills `locale`, `theme` and `themeColors` left unset.
   const defaults = getOfficeDefaults();
   let binding: EditorBinding | undefined;
@@ -67,6 +68,7 @@
   export function setActiveSheet(index: number) { handle.setActiveSheet(index); }
   export function getActiveSheet() { return handle.getActiveSheet(); }
   export function share() { handle.share(); }
+  export function setLiveEnabled(isEnabled: boolean) { handle.setLiveEnabled(isEnabled); }
   export function undo() { handle.undo(); }
   export function redo() { handle.redo(); }
   export function canUndo() { return handle.canUndo(); }
@@ -81,4 +83,4 @@
   export function getElement() { return binding?.element; }
   export { element, dirty, editorState };
 </script>
-<div class={className} {style} use:attach={resolveDefaults({ workbook, bytes, src, fileName, readOnly, locale, theme, authorName, validateReplace, showToolbar, showFormulaBar, hiddenActions, ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready }, defaults())}></div>
+<div class={className} {style} use:attach={resolveDefaults({ workbook, bytes, src, fileName, readOnly, locale, theme, authorName, validateReplace, showToolbar, showFormulaBar, hiddenActions, ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onlivestatus, onready }, defaults())}></div>

@@ -49,6 +49,7 @@ Todos los bindings, incluido `mountEditorSurface`, aceptan `limits?: XlsxLoadLim
 | `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                                 |
 | `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                                |
 | `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                          |
+| `onLiveStatus`                   | `live-status`          | `liveStatus`          | `onlivestatus`          | `LiveStatus`                                      |
 | `onError`                        | `error`                | `error`               | `onerror`               | `Error` (el nombre estándar de `onWorkbookError`) |
 | `onReady`                        | `ready`                | `ready`               | `onready`               | el elemento `<xlsx-editor>`                       |
 
@@ -115,6 +116,7 @@ Cada adaptador expone el mismo handle: React a través de `ref`, Vue a través d
 | `getActiveSheet()`              | El índice de la hoja mostrada.                                                                                                                            |
 | `undo()`, `redo()`              | Deshace o rehace la última edición; mientras está compartido, solo las ediciones de esta ventana.                                                         |
 | `canUndo()`, `canRedo()`        | Indica si deshacer o rehacer haría algo ahora.                                                                                                            |
+| `setLiveEnabled(isEnabled)`     | Activa o desactiva los cambios en vivo del libro abierto, como el interruptor Autoguardado. No hace nada con un almacenamiento sin `live`.                |
 | `getZoom()`, `setZoom(percent)` | El zoom de la hoja mostrada en porcentaje; `setZoom` lo limita a 10 y 400 y no es un paso de deshacer.                                                    |
 | `getMode()`, `setMode(mode)`    | `'edit'` o `'view'`. `setMode` establece el interruptor de solo lectura del host y lo notifica a través de `onReadOnlyChange`.                            |
 | `share()`                       | Abre el diálogo Compartir. Desmontar el editor abandona cualquier sala compartida.                                                                        |

@@ -5,6 +5,7 @@ import type {
 	EditorLocaleInput,
 	EditorThemeMode,
 	FileCommandDetail,
+	LiveStatus,
 	RibbonAddInCommandDetail,
 	RibbonAddInTab,
 	SelectionChangeDetail,
@@ -166,6 +167,11 @@ export interface EditorEventOptions {
 	onRibbonAddIn?: ((detail: RibbonAddInCommandDetail) => void) | undefined;
 	/** Sharing started or stopped, the connection changed, or someone joined or left. */
 	onCollaborationChange?: ((state: XlsxCollaborationState) => void) | undefined;
+	/**
+	 * The state of live changes changed (a `storage` or cloud file with `live`): saved, saving, waiting
+	 * for a locked file, in conflict and so on.
+	 */
+	onLiveStatus?: ((status: LiveStatus) => void) | undefined;
 	/** Called once, after the element is created and attached. */
 	onReady?: ((element: XlsxEditorElement) => void) | undefined;
 }
@@ -219,6 +225,7 @@ export const EDITOR_EVENT_NAMES = [
 	'sheet-change',
 	'office-ribbon-add-in',
 	'collaboration-change',
+	'live-status',
 ] as const satisfies readonly XlsxEditorEventName[];
 export type EditorEventName = (typeof EDITOR_EVENT_NAMES)[number];
 /** One handler per bound event (unwrapped payload); a missing key is a compile error in every adapter. */
@@ -238,6 +245,7 @@ export interface EditorEventHandlers {
 	'sheet-change': EditorEventOptions['onSheetChange'];
 	'office-ribbon-add-in': EditorEventOptions['onRibbonAddIn'];
 	'collaboration-change': EditorEventOptions['onCollaborationChange'];
+	'live-status': EditorEventOptions['onLiveStatus'];
 	ready?: EditorEventOptions['onReady'];
 }
 
@@ -263,6 +271,11 @@ export interface EditorHandle {
 	getActiveSheet(): number;
 	/** Opens File > Share, where the user starts or stops sharing the workbook. */
 	share(): void;
+	/**
+	 * Turns live changes on or off for the open workbook, as the AutoSave switch in the title bar does.
+	 * Does nothing for a storage without `live`.
+	 */
+	setLiveEnabled(isEnabled: boolean): void;
 	/** Undoes the last edit; while shared, only this window's edits. */
 	undo(): void;
 	redo(): void;
@@ -393,6 +406,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		'sheet-change': { option: 'onSheetChange' },
 		'office-ribbon-add-in': { option: 'onRibbonAddIn' },
 		'collaboration-change': { option: 'onCollaborationChange' },
+		'live-status': { option: 'onLiveStatus' },
 	},
 	handle: {
 		element: 'get',
@@ -408,6 +422,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		setActiveSheet: 'call',
 		getActiveSheet: 'call',
 		share: 'call',
+		setLiveEnabled: 'call',
 		undo: 'call',
 		redo: 'call',
 		canUndo: 'call',
@@ -505,6 +520,7 @@ export const EDITOR_HANDLE_KEYS = [
 	'setActiveSheet',
 	'getActiveSheet',
 	'share',
+	'setLiveEnabled',
 	'undo',
 	'redo',
 	'canUndo',

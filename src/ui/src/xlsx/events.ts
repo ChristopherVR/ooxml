@@ -4,6 +4,7 @@ import type {
 } from 'ooxml-core/embedding';
 import type { RibbonAddInCommandDetail } from 'ooxml-core/ribbon';
 import type { Workbook } from 'ooxml-core/xlsx';
+import type { LiveStatus } from '../files/live-document';
 import type { XlsxCollaborationState } from './collaboration-types';
 
 /** The File commands this editor announces (the shared `ooxml-core/embedding` type). */
@@ -80,6 +81,11 @@ export interface XlsxEditorEventMap {
 	'dirty-change': { dirty: boolean };
 	/** Sharing started or stopped, the connection changed, or someone joined, left or synced. */
 	'collaboration-change': XlsxCollaborationState;
+	/**
+	 * The state of live changes changed (`DocumentStorage.live`): saved, saving, waiting for a locked
+	 * file, in conflict and so on. `off` when they were turned off or the workbook is no longer open.
+	 */
+	'live-status': LiveStatus;
 	/** A command of a host tab (`ribbonAddIns`) was chosen. */
 	'office-ribbon-add-in': RibbonAddInCommandDetail;
 	/** An in-progress cell edit failed validation; it stays open until corrected or canceled. */
@@ -104,6 +110,7 @@ export const XLSX_EDITOR_EVENTS = [
 	'sheet-change',
 	'dirty-change',
 	'collaboration-change',
+	'live-status',
 	'office-ribbon-add-in',
 	'validation-error',
 ] as const satisfies readonly XlsxEditorEventName[];

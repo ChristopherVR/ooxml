@@ -9,6 +9,7 @@ import { defineTitleBar } from '../controls-chrome';
 import type { OfficeUiTitleBar } from '../chrome/title-bar';
 import { createQuickAccessPreferences, createQuickAccessToolbar } from '../chrome/quick-access';
 import type { FileCommand } from './events';
+import type { LiveView } from './live-changes';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { historyOf, searchCommands, type TellMeHandlers } from 'ooxml-core/xlsx/ui';
 import { definePresence, type PresenceParticipant } from '../presence';
@@ -21,6 +22,9 @@ export interface TitleBarHandlers extends TellMeHandlers {
 	fileCommand(command: FileCommand): void;
 	/** Commands Tell me leaves out because their only ribbon tab is one the host removed. */
 	searchHidden?(): ReadonlySet<string>;
+	/** AutoSave and the save state while the workbook is live; undefined at any other time. */
+	live?(): LiveView | undefined;
+	setLiveEnabled?(isEnabled: boolean): void;
 	/** Sharing state for the presence stack; absent hides it. */
 	collaboration?(): XlsxCollaborationState;
 }
@@ -82,11 +86,15 @@ export function createTitleBar(
 	let saveDetail: string | undefined;
 
 	const render = () => {
+		const live = handlers.live?.();
+		// A save the user asked for shows its own progress.
+		const isSaving = saveState === 'saving';
 		element.state = {
 			appMark: 'X',
 			fileName,
-			status: saveDetail ?? ctx.t(SAVE_STATE_TEXT[saveState]),
-			tone: saveState === 'saving' ? 'saving' : 'idle',
+			status: saveDetail ?? ((!isSaving && live?.status) || ctx.t(SAVE_STATE_TEXT[saveState])),
+			tone: isSaving ? 'saving' : (live?.tone ?? 'idle'),
+			autosave: live?.autosave,
 			quickAccess: toolbar.render(ctx.t, (command) => {
 				if (command.kind === 'history') {
 					const undoLabel = command.id === 'undo' ? historyOf(ctx)?.undoLabel() : undefined;
@@ -138,6 +146,10 @@ export function createTitleBar(
 		ctx.grid()?.focus();
 		void ctx.commands.run(command.id);
 	});
+
+	element.addEventListener('office-autosave-toggle', () =>
+		handlers.setLiveEnabled?.(!element.state.autosave?.enabled),
+	);
 
 	const relocalize = () => {
 		people.setAttribute('label', ctx.t('People in this session'));

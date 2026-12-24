@@ -14,6 +14,7 @@ export {
 	type XlsxEditorEventName,
 	type XlsxEditorMode,
 } from './events';
+export type { LiveState, LiveStatus } from '../files/live-document';
 export type {
 	XlsxCollaborationOptions,
 	XlsxCollaborationState,

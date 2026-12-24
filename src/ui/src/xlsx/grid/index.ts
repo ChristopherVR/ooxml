@@ -33,6 +33,8 @@ export { editBridge, type EditBridge, type EditMode, type EditState } from 'ooxm
 export interface GridControllerExt extends GridController {
 	/** The grid's clipboard, which the Page Layout view reuses (events, marching ants). */
 	clipboard: GridClipboard;
+	/** What is on screen, for changes made by others (`live-show.ts`). */
+	view: GridView;
 	/** Excel's mode indicator: 'ready' | 'enter' | 'edit' | 'point'. */
 	mode(): string;
 }
@@ -277,6 +279,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			drawings.redraw();
 		},
 		clipboard,
+		view,
 		zoom: () => view.zoom(),
 		setZoom: (percent) => view.setZoom(percent),
 		firstVisible: () => {

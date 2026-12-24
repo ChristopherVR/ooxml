@@ -63,30 +63,31 @@ Give the container a height: the editor fills it and scrolls inside it. To use t
 
 Options are forwarded on `update()` only when their value changes, so an update never undoes what the user changed inside the editor (Editing or Viewing, theme, language, Customize Ribbon).
 
-`mountEditor(container, options)` returns the editor handle plus `update(options)` and `destroy()`. `mountEditorSurface(host, options)` mounts only the grid, without title bar, ribbon or backstage. Set `surfaceOnly` on a bare element before it is attached. The handle has `load(bytes, fileName?)`, `newWorkbook()`, `save()`, `saveBytes('xlsx' | 'csv' | 'ods')`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, `select(ref)`, `getSelection()`, `setActiveSheet(index)`, `getActiveSheet()`, `share()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `getZoom()`, `setZoom(percent)`, `getMode()`, `setMode('edit' | 'view')`, and the `dirty` and `element` properties. A method called before the editor has mounted throws `Editor is not mounted`.
+`mountEditor(container, options)` returns the editor handle plus `update(options)` and `destroy()`. `mountEditorSurface(host, options)` mounts only the grid, without title bar, ribbon or backstage. Set `surfaceOnly` on a bare element before it is attached. The handle has `load(bytes, fileName?)`, `newWorkbook()`, `save()`, `saveBytes('xlsx' | 'csv' | 'ods')`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, `select(ref)`, `getSelection()`, `setActiveSheet(index)`, `getActiveSheet()`, `share()`, `setLiveEnabled(isEnabled)`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `getZoom()`, `setZoom(percent)`, `getMode()`, `setMode('edit' | 'view')`, and the `dirty` and `element` properties. A method called before the editor has mounted throws `Editor is not mounted`.
 
 Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/bindings) and the [element API](https://christophervr.github.io/ooxml/xlsx/api).
 
 ## Events
 
-| Option                  | Element event                   | Receives                                                                                                 |
-| ----------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `onWorkbookChange`      | `workbook-change`               | The edited `Workbook`.                                                                                   |
-| `onDirtyChange`         | `dirty-change`                  | `true` while there are unsaved edits.                                                                    |
-| `onLoad`                | `workbook-load`                 | `{ workbook, fileName, sheetCount }` each time a file finishes opening (not for `newWorkbook()`).        |
-| `onModeChange`          | `mode-change`                   | The effective mode, `'edit'` or `'view'` (then `{ mode, locked }`).                                      |
-| `onZoomChange`          | `zoom-change`                   | The shown sheet's zoom in percent (then `{ zoom, sheet }`).                                              |
-| `onWorkbookError`       | `workbook-error`                | An `Error` when a file or a `src` fetch fails to open.                                                   |
-| `onFileCommand`         | `file-command`                  | The cancelable event: call `event.preventDefault()` to run New, Open, Save, Print and the rest yourself. |
-| `onSelectionChange`     | `selection-change`              | `{ sheet, ref, active }`.                                                                                |
-| `onSheetChange`         | `sheet-change`                  | `{ index, name }` of the new active sheet.                                                               |
-| `onReadOnlyChange`      | `readonly-change`               | `(readOnly, { readOnly, locked, hostReadOnly })`.                                                        |
-| `onWorkbookWarning`     | `workbook-warning`              | The loader's notes about content it could not read.                                                      |
-| `onRibbonAction`        | `ribbon-action`                 | `{ id }` of a command that ran.                                                                          |
-| `onRibbonCustomize`     | `ribbon-customize`              | The new hidden-action list after Customize Ribbon.                                                       |
-| `onRibbonAddIn`         | `office-ribbon-add-in`          | `{ tab, command }` of a host tab command.                                                                |
-| `onCollaborationChange` | `collaboration-change`          | The sharing state.                                                                                       |
-| `onReady`               | none (a `mountEditor` callback) | The `<xlsx-editor>` element, once mounted.                                                               |
+| Option                  | Element event                   | Receives                                                                                                     |
+| ----------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `onWorkbookChange`      | `workbook-change`               | The edited `Workbook`.                                                                                       |
+| `onDirtyChange`         | `dirty-change`                  | `true` while there are unsaved edits.                                                                        |
+| `onLoad`                | `workbook-load`                 | `{ workbook, fileName, sheetCount }` each time a file finishes opening (not for `newWorkbook()`).            |
+| `onModeChange`          | `mode-change`                   | The effective mode, `'edit'` or `'view'` (then `{ mode, locked }`).                                          |
+| `onZoomChange`          | `zoom-change`                   | The shown sheet's zoom in percent (then `{ zoom, sheet }`).                                                  |
+| `onWorkbookError`       | `workbook-error`                | An `Error` when a file or a `src` fetch fails to open.                                                       |
+| `onFileCommand`         | `file-command`                  | The cancelable event: call `event.preventDefault()` to run New, Open, Save, Print and the rest yourself.     |
+| `onSelectionChange`     | `selection-change`              | `{ sheet, ref, active }`.                                                                                    |
+| `onSheetChange`         | `sheet-change`                  | `{ index, name }` of the new active sheet.                                                                   |
+| `onReadOnlyChange`      | `readonly-change`               | `(readOnly, { readOnly, locked, hostReadOnly })`.                                                            |
+| `onWorkbookWarning`     | `workbook-warning`              | The loader's notes about content it could not read.                                                          |
+| `onRibbonAction`        | `ribbon-action`                 | `{ id }` of a command that ran.                                                                              |
+| `onRibbonCustomize`     | `ribbon-customize`              | The new hidden-action list after Customize Ribbon.                                                           |
+| `onRibbonAddIn`         | `office-ribbon-add-in`          | `{ tab, command }` of a host tab command.                                                                    |
+| `onCollaborationChange` | `collaboration-change`          | The sharing state.                                                                                           |
+| `onLiveStatus`          | `live-status`                   | Live changes (AutoSave): the state changed, such as saved, saving, waiting for a locked file or in conflict. |
+| `onReady`               | none (a `mountEditor` callback) | The `<xlsx-editor>` element, once mounted.                                                                   |
 
 On a bare `<xlsx-editor>`, listen with `addEventListener`; the payload is in `event.detail` (for example `event.detail.workbook`).
 

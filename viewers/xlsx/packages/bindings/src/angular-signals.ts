@@ -24,6 +24,7 @@ import type {
 	EditorThemeMode,
 	ExcelCustomization,
 	FileCommandDetail,
+	LiveStatus,
 	HostFontsOption,
 	RibbonAddInCommandDetail,
 	RibbonAddInTab,
@@ -108,6 +109,7 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 	@SignalOutput() readonly sheetChange = output<{ index: number; name: string }>();
 	@SignalOutput() readonly ribbonAddIn = output<RibbonAddInCommandDetail>();
 	@SignalOutput() readonly collaborationChange = output<XlsxCollaborationState>();
+	@SignalOutput() readonly liveStatus = output<LiveStatus>();
 	@SignalOutput() readonly ready = output<XlsxEditorElement>();
 
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

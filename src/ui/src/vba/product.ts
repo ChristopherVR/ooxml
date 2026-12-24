@@ -197,6 +197,11 @@ export class ProductVba {
 
 	/** Only an editor's explicit Save or Save As can raise workbook save events.
 	 * A delayed storage result may never enter another session or revision. */
+	/** Macros of the workbook may answer a save, with questions or by refusing it. */
+	get handlesWorkbookEvents(): boolean {
+		return this.enabled && this.#active?.workbookEventsEnabled === true;
+	}
+
 	async beginWorkbookSave(
 		saveAsUI: boolean,
 	): Promise<false | undefined | ((success: boolean) => Promise<void>)> {

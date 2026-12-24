@@ -93,6 +93,7 @@ editor.customization = {
 | `calculateNow()`                 | `void`                    | 重新计算整个工作簿，例如宿主图像提供程序加载完成之后。                                                                                                                           |
 | `undo()`, `redo()`               | `void`                    | 共享期间，只撤销本窗口的编辑。                                                                                                                                                   |
 | `canUndo()`, `canRedo()`         | `boolean`                 | `undo()` 或 `redo()` 此刻是否会生效（只读或加载期间为 false）。                                                                                                                  |
+| `setLiveEnabled(isEnabled)`      | `void`                    | 为打开的工作簿打开或关闭实时更改，与“自动保存”开关相同。对没有 `live` 的存储不起作用。                                                                                           |
 | `startCollaboration(options)`    | `Promise<void>`           | 加入房间；如果已在共享或没有打开的工作簿，则 reject。                                                                                                                            |
 | `stopCollaboration()`            | `void`                    | 离开房间并清除 `collaboration`；工作簿保持原样。                                                                                                                                 |
 | `reconnectCollaboration()`       | `void`                    | 重新启动连接，并保留离线时所做的更改。                                                                                                                                           |
@@ -124,6 +125,7 @@ editor.customization = {
 | `dirty-change`         | `{ dirty }`                                                                                                      |                                                                                                                   |
 | `office-ribbon-add-in` | `{ tab, command }`                                                                                               | 选择了宿主选项卡（`ribbonAddIns`）的一个命令。                                                                    |
 | `collaboration-change` | `{ active, roomId, status, synced, people }`                                                                     | 共享开始或停止、连接变化，或有人加入或离开。                                                                      |
+| `live-status`          | `{ state, connection, received }`                                                                                | 实时更改（自动保存）的状态发生变化，例如已保存、正在保存、等待被锁定的文件或存在冲突。                            |
 | `validation-error`     | `{ message, title?, ref, style? }`                                                                               | 单元格编辑未通过校验，保持打开状态，直到更正或取消。                                                              |
 
 框架绑定会转发除 `validation-error` 之外的每个事件（`mountEditorSurface` 会将其报告为 `onValidationError`），包括 `workbook-load`（`onLoad`）、`mode-change`（`onModeChange`）和 `zoom-change`（`onZoomChange`），以及 `file-command`、`workbook-warning`、`ribbon-action` 和 `sheet-change`（例如 `onFileCommand`、`fileCommand` 和 `onfilecommand`）；参见[框架绑定](/zh/bindings#callbacks-and-events)。

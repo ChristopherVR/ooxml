@@ -80,6 +80,7 @@ export class XlsxEditorApi extends HTMLElementBase {
 	}
 	set storage(value: DocumentStorage | null | undefined) {
 		this.core.storage = value ?? undefined;
+		this.core.requestRender();
 	}
 	/**
 	 * Webfont fallback for workbook fonts the reader has neither installed nor embedded. Unset (the
@@ -300,6 +301,16 @@ export class XlsxEditorApi extends HTMLElementBase {
 	share(): void {
 		if (this.surfaceOnly) void this.getToolbarProps().onOpenShareDialog();
 		else this.openShare?.();
+	}
+
+	/**
+	 * Turns live changes on or off for the open workbook, as the AutoSave switch in the title bar
+	 * does: while on, versions others store are shown as they arrive and edits are saved without
+	 * being asked. On by default for a storage that has `live`; without one this does nothing. Each
+	 * change of the state fires `live-status`.
+	 */
+	setLiveEnabled(isEnabled: boolean): void {
+		this.core.live.setEnabled(isEnabled);
 	}
 
 	/** Undo the last edit; while shared, only this window's edits are undone. */

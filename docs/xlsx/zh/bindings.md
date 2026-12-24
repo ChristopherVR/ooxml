@@ -49,6 +49,7 @@
 | `onSheetChange`               | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                             |
 | `onRibbonAddIn`               | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                            |
 | `onCollaborationChange`       | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                      |
+| `onLiveStatus`                | `live-status`          | `liveStatus`          | `onlivestatus`          | `LiveStatus`                                  |
 | `onError`                     | `error`                | `error`               | `onerror`               | `Error`（`onWorkbookError` 的标准名称）       |
 | `onReady`                     | `ready`                | `ready`               | `onready`               | `<xlsx-editor>` 元素                          |
 
@@ -107,6 +108,7 @@ const tabs = [
 | `getActiveSheet()`              | 当前显示的工作表的索引。                                                                                        |
 | `undo()`, `redo()`              | 撤销或重做上一次编辑；共享期间，只撤销或重做本窗口的编辑。                                                      |
 | `canUndo()`, `canRedo()`        | 撤销或重做此刻是否会生效。                                                                                      |
+| `setLiveEnabled(isEnabled)`     | 为打开的工作簿打开或关闭实时更改，与“自动保存”开关相同。对没有 `live` 的存储不起作用。                          |
 | `getZoom()`, `setZoom(percent)` | 当前显示工作表的缩放比例（百分比）；`setZoom` 会限定在 10 到 400 之间，且不计入撤销步骤。                       |
 | `getMode()`, `setMode(mode)`    | `'edit'` 或 `'view'`。`setMode` 设置宿主的只读开关，并通过 `onReadOnlyChange` 报告。                            |
 | `share()`                       | 打开“共享”对话框。卸载编辑器会离开任何已共享的房间。                                                            |

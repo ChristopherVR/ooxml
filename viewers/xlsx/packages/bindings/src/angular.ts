@@ -20,6 +20,7 @@ import type { GoogleFontsOption } from 'ooxml-core/text';
 import type {
 	EditorThemeMode,
 	FileCommandDetail,
+	LiveStatus,
 	RibbonAddInCommandDetail,
 	RibbonAddInTab,
 	SelectionChangeDetail,
@@ -125,6 +126,8 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Output() sheetChange = new EventEmitter<{ index: number; name: string }>();
 	@Output() ribbonAddIn = new EventEmitter<RibbonAddInCommandDetail>();
 	@Output() collaborationChange = new EventEmitter<XlsxCollaborationState>();
+	/** The state of live changes changed (saved, saving, waiting for a locked file, in conflict). */
+	@Output() liveStatus = new EventEmitter<LiveStatus>();
 	@Output() ready = new EventEmitter<XlsxEditorElement>();
 	/**
 	 * The editor's state (`dirty`, `mode`, `zoom`, `activeSheet`, `selection`, `canUndo`, ...) as a

@@ -157,6 +157,7 @@ describe('shared option keys', () => {
 			'sheet-change': undefined,
 			'office-ribbon-add-in': undefined,
 			'collaboration-change': undefined,
+			'live-status': undefined,
 		});
 		options.onWorkbookChange?.(workbook);
 		expect(change).toHaveBeenCalledWith(workbook);

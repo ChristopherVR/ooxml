@@ -46,24 +46,25 @@ them all.
 
 All events are `CustomEvent`s that bubble and are composed.
 
-| Event                  | `detail`                                        | When                                                      |
-| ---------------------- | ----------------------------------------------- | --------------------------------------------------------- |
-| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | A file finished opening (not `newWorkbook()` or a model). |
-| `workbook-change`      | `Workbook`                                      | After an edit, a load or a new workbook.                  |
-| `workbook-error`       | `Error`                                         | A load, fetch, save or command failed.                    |
-| `workbook-warning`     | `string[]`                                      | Content the loader read but could not model.              |
-| `dirty-change`         | `boolean`                                       | Unsaved changes flipped.                                  |
-| `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Mirror `hostReadOnly`, never `readOnly`.                  |
-| `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | The effective mode flipped.                               |
-| `zoom-change`          | percent, `{ zoom, sheet }`                      | The shown sheet's zoom changed.                           |
-| `selection-change`     | `{ sheet, ref, active }`                        | A1 text of the selection and active cell.                 |
-| `sheet-change`         | `{ index, name }`                               | The active sheet changed.                                 |
-| `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` takes the command over.    |
-| `ribbon-action`        | `{ id }`                                        | A command ran.                                            |
-| `ribbon-customize`     | `string[]`                                      | Customize Ribbon changed the hidden commands.             |
-| `office-ribbon-add-in` | `{ tab, command }`                              | A host tab command was chosen.                            |
-| `collaboration-change` | `XlsxCollaborationState`                        | Sharing, connection or people changed.                    |
-| `validation-error`     | `{ message, title?, ref, style? }`              | A cell edit in progress failed validation.                |
+| Event                  | `detail`                                        | When                                                                                                         |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `workbook-load`        | `{ workbook, fileName, sheetCount }`            | A file finished opening (not `newWorkbook()` or a model).                                                    |
+| `workbook-change`      | `Workbook`                                      | After an edit, a load or a new workbook.                                                                     |
+| `workbook-error`       | `Error`                                         | A load, fetch, save or command failed.                                                                       |
+| `workbook-warning`     | `string[]`                                      | Content the loader read but could not model.                                                                 |
+| `dirty-change`         | `boolean`                                       | Unsaved changes flipped.                                                                                     |
+| `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Mirror `hostReadOnly`, never `readOnly`.                                                                     |
+| `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | The effective mode flipped.                                                                                  |
+| `zoom-change`          | percent, `{ zoom, sheet }`                      | The shown sheet's zoom changed.                                                                              |
+| `selection-change`     | `{ sheet, ref, active }`                        | A1 text of the selection and active cell.                                                                    |
+| `sheet-change`         | `{ index, name }`                               | The active sheet changed.                                                                                    |
+| `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` takes the command over.                                                       |
+| `ribbon-action`        | `{ id }`                                        | A command ran.                                                                                               |
+| `ribbon-customize`     | `string[]`                                      | Customize Ribbon changed the hidden commands.                                                                |
+| `office-ribbon-add-in` | `{ tab, command }`                              | A host tab command was chosen.                                                                               |
+| `collaboration-change` | `XlsxCollaborationState`                        | Sharing, connection or people changed.                                                                       |
+| `live-status`          | `LiveStatus`                                    | Live changes (AutoSave): the state changed, such as saved, saving, waiting for a locked file or in conflict. |
+| `validation-error`     | `{ message, title?, ref, style? }`              | A cell edit in progress failed validation.                                                                   |
 
 ## Methods
 

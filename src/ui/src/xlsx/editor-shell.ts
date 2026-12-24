@@ -238,6 +238,8 @@ export function buildShell(core: EditorCore): Shell {
 			isHidden,
 			searchHidden: () => commandsOnlyInTabs(ribbonTabs(), core.customization.hiddenTabs),
 			fileCommand: (command) => void fileCommand(command),
+			live: () => core.live.session?.view,
+			setLiveEnabled: (isEnabled) => core.live.setEnabled(isEnabled),
 			collaboration: () => core.collab.state(),
 			revealControl(id) {
 				const control = ribbon.element.querySelector<HTMLElement>(

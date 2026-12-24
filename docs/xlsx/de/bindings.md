@@ -49,6 +49,7 @@ Alle Bindings, einschließlich `mountEditorSurface`, akzeptieren `limits?: XlsxL
 | `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                                |
 | `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                               |
 | `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                         |
+| `onLiveStatus`                   | `live-status`          | `liveStatus`          | `onlivestatus`          | `LiveStatus`                                     |
 | `onError`                        | `error`                | `error`               | `onerror`               | `Error` (der Standardname für `onWorkbookError`) |
 | `onReady`                        | `ready`                | `ready`               | `onready`               | das Element `<xlsx-editor>`                      |
 
@@ -110,6 +111,7 @@ Jeder Adapter stellt dasselbe Handle bereit: React über `ref`, Vue über die Te
 | `getActiveSheet()`              | Der Index des angezeigten Blatts.                                                                                                                                |
 | `undo()`, `redo()`              | Macht die letzte Änderung rückgängig bzw. stellt sie wieder her; bei gemeinsamer Bearbeitung nur die Änderungen dieses Fensters.                                 |
 | `canUndo()`, `canRedo()`        | Ob Rückgängig bzw. Wiederherstellen jetzt etwas bewirken würde.                                                                                                  |
+| `setLiveEnabled(isEnabled)`     | Schaltet Live-Änderungen für die geöffnete Arbeitsmappe ein oder aus, wie der Schalter Automatisches Speichern. Ohne Wirkung bei einem Speicher ohne `live`.     |
 | `getZoom()`, `setZoom(percent)` | Zoom des angezeigten Blatts in Prozent; `setZoom` begrenzt auf 10 bis 400 und ist kein Rückgängig-Schritt.                                                       |
 | `getMode()`, `setMode(mode)`    | `'edit'` oder `'view'`. `setMode` setzt den Schreibschutz-Schalter des Hosts und meldet ihn über `onReadOnlyChange`.                                             |
 | `share()`                       | Öffnet den Dialog Freigeben. Das Entfernen des Editors verlässt jeden freigegebenen Raum.                                                                        |
