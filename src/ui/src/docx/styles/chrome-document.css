@@ -410,6 +410,7 @@
 
 /* View > Ruler: placement only; the shared office-ui-ruler draws ticks, margins and markers. */
 .dve-canvas > .dve-ruler {
+	box-sizing: border-box;
 	position: sticky;
 	top: -30px;
 	z-index: 6;
@@ -418,6 +419,15 @@
 	margin: -30px auto 8px;
 	border: 1px solid var(--line);
 	pointer-events: none;
+}
+/* In Print Layout a landscape section can be wider than the canvas; centre the ruler inside the
+ * same widest-page track as `.dve-print-pages` so it stays aligned with every page. */
+.dve-canvas[data-print-view] > .dve-ruler {
+	margin-left: max(
+		0px,
+		calc((max(100%, var(--dve-max-page-width, 0px)) - var(--dve-ruler-width, 100%)) / 2)
+	);
+	margin-right: 0;
 }
 
 /* Forced colours: selected, current and pressed states keep a system highlight. */

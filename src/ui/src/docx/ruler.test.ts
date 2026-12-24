@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createDocument } from 'ooxml-core/docx';
-import { EditorState } from 'prosemirror-state';
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createRibbon } from './ribbon';
@@ -91,6 +91,65 @@ describe('ruler sync', () => {
 		frame.append(ruler);
 		syncRuler(ribbon, view, createDocument());
 		expect(marker(ruler, 'left').style.left).toBe('144px');
+	});
+
+	it('uses the current section page width and margins and tracks the widest section in Print Layout', () => {
+		const doc = schema.node('doc', { pageWidth: 816, marginLeft: 96, marginRight: 96 }, [
+			schema.nodes.paragraph!.create({ id: 'p1' }, schema.text('portrait')),
+			schema.nodes.paragraph!.create({ id: 'p2' }, schema.text('landscape')),
+		]);
+		const model = createDocument();
+		model.blocks = [
+			{ id: 'p1', type: 'paragraph', runs: [{ text: 'portrait' }] },
+			{ id: 'p2', type: 'paragraph', runs: [{ text: 'landscape' }] },
+		];
+		model.sections = [
+			{
+				type: 'nextPage',
+				pageWidthTwips: 12240,
+				pageHeightTwips: 15840,
+				margins: { topTwips: 1440, rightTwips: 1440, bottomTwips: 1440, leftTwips: 1440 },
+				endsAtBlockId: 'p1',
+			},
+			{
+				type: 'nextPage',
+				pageWidthTwips: 15840,
+				pageHeightTwips: 12240,
+				orientation: 'landscape',
+				margins: { topTwips: 1440, rightTwips: 720, bottomTwips: 1440, leftTwips: 720 },
+			},
+		];
+		const state = EditorState.create({ doc, schema });
+		const view = new EditorView(document.createElement('div'), { state });
+
+		const frame = document.createElement('div');
+		const ribbon = createRibbon();
+		const canvas = document.createElement('main');
+		canvas.setAttribute('data-print-view', '');
+		const ruler = createRuler();
+		canvas.append(ruler);
+		frame.append(ribbon, canvas);
+		document.body.append(frame);
+
+		try {
+			// Caret in portrait section 0: ruler is 816px wide, widest section is 1056px.
+			syncRuler(ribbon, view, model);
+			expect(ruler.style.width).toBe('816px');
+			expect(ruler.style.getPropertyValue('--dve-ruler-width')).toBe('816px');
+			expect(ruler.style.getPropertyValue('--dve-max-page-width')).toBe('1056px');
+
+			// Move caret into landscape section 1: ruler widens to 1056px with 48px margins.
+			const secondPos = doc.child(0).nodeSize + 1;
+			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, secondPos)));
+			syncRuler(ribbon, view, model);
+			expect(ruler.style.width).toBe('1056px');
+			expect(ruler.style.getPropertyValue('--dve-ruler-width')).toBe('1056px');
+			expect(ruler.style.getPropertyValue('--dve-max-page-width')).toBe('1056px');
+			expect(marker(ruler, 'left').style.left).toBe('48px');
+			expect(marker(ruler, 'right').style.left).toBe('1008px');
+		} finally {
+			frame.remove();
+		}
 	});
 
 	it('has a View button that emits the toggle', () => {
