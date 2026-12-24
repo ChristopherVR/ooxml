@@ -183,7 +183,7 @@ export class SuiteCloudStorage {
 			this.progress?.(doc, null);
 		}
 	}
-	async upload(doc, choices) {
+	async upload(doc, choices, previous) {
 		// The versioned provider writes by item ID and cannot rename the
 		// original to match a new package type during an in-place update.
 		const original = doc.cloud.file.name;
@@ -224,10 +224,11 @@ export class SuiteCloudStorage {
 						'OneDrive save failed. Your changes are saved on this device; check the connection and try again.',
 				);
 			}
-			const action = await this.conflict?.({ doc, conflict: error.conflict, choices });
+			const action = await this.conflict?.({ doc, conflict: error.conflict, choices, previous });
 			// A version for each overlap: merge again, against what the provider has by now.
 			// Earlier choices stay: a merge in two steps asks for those of one step at a time.
-			if (action?.choices) return this.upload(doc, { ...choices, ...action.choices });
+			if (action?.choices)
+				return this.upload(doc, { ...choices, ...action.choices }, error.conflict);
 			if (action === 'copy') return this.persist(doc, await connection.saveCopy(doc.bytes));
 			if (action === 'latest') {
 				if (error.conflict.remote.file.kind !== doc.kind)

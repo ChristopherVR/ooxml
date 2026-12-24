@@ -7,7 +7,7 @@ import {
 	type MergeOverlap,
 	type StorageConflict,
 } from 'ooxml-core/embedding';
-import { isSaveCancelled, saveResolvingConflicts } from './save-conflicts';
+import { askOfficeSaveConflict, isSaveCancelled, saveResolvingConflicts } from './save-conflicts';
 import type { ConflictAwareSave } from './save-conflicts';
 
 const bytes = (value: string) => new TextEncoder().encode(value);
@@ -147,6 +147,32 @@ describe('saving with conflicts', () => {
 		click(second, '.cancel');
 		click(second, '.cancel');
 		await expect(result).rejects.toThrow('cancelled');
+	});
+
+	it('tells a host with its own session why its user is asked again', async () => {
+		const choices = { one: 'mine' } as const;
+		const next = conflict(['two']).conflict;
+		const answer = askOfficeSaveConflict(
+			{
+				conflict: next,
+				fileName: 'Report.docx',
+				mine: bytes('mine'),
+				choices,
+				canCopy: true,
+				canReload: true,
+			},
+			{ previous: conflict(['one'], 'older').conflict },
+		);
+		const dialog = await vi.waitFor(() => {
+			const found = document.querySelector('office-ui-save-conflict');
+			expect(found?.shadowRoot?.querySelector('[role="alert"]')?.textContent).toContain(
+				'changed again',
+			);
+			return found!;
+		});
+		expect(dialog.shadowRoot?.querySelectorAll('[data-overlap]')).toHaveLength(1);
+		dialog.remove();
+		void answer;
 	});
 
 	it('stops asking for choices a storage does not use', async () => {

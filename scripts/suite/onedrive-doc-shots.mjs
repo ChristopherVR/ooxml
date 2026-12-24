@@ -133,8 +133,10 @@ try {
 		remote.bytes = Buffer.from(await createDocx(['Plan, version saved by a colleague.']));
 		remote.revision++;
 		await fileCommand(page, 'save');
-		await expect(page.locator('#onedrive-conflict')).toBeVisible();
-		await page.locator('#dialog').screenshot({ path: out('suite-conflict.png') });
+		await expect(page.locator('office-ui-save-conflict dialog')).toBeVisible();
+		await page
+			.locator('office-ui-save-conflict dialog')
+			.screenshot({ path: out('suite-conflict.png') });
 		await context.close();
 
 		const plain = await newPage({ configured: false });

@@ -12,7 +12,7 @@
 		"test:regressions": "node ../../scripts/suite/suite-regression-check.mjs",
 		"test:files": "node ../../scripts/suite/suite-files-check.mjs",
 		"test:ai": "node --test src/ai-operations.test.js src/ai/*.test.js",
-		"test:onedrive": "node --test src/font-downloads.test.js src/settings.test.js src/document-bar.test.js src/cloud-files.test.js src/cloud-options.test.js src/launch-link.test.js src/onedrive-conflict.test.js src/onedrive-overlaps.test.js src/profile.test.js src/session-open.test.js src/presentation-loads.test.js"
+		"test:onedrive": "node --test src/font-downloads.test.js src/settings.test.js src/document-bar.test.js src/cloud-files.test.js src/cloud-options.test.js src/launch-link.test.js src/profile.test.js src/session-open.test.js src/presentation-loads.test.js"
 	},
 	"dependencies": {
 		"@tauri-apps/api": "^2.13.0",

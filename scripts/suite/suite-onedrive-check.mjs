@@ -178,10 +178,10 @@ try {
 	remote.bytes = Buffer.from(await createDocx(['Remote version retained.']));
 	remote.revision++;
 	await fileCommand(page, 'save');
-	await expect(page.locator('#onedrive-conflict')).toBeVisible();
+	await expect(page.locator('office-ui-save-conflict dialog')).toBeVisible();
 	assert.match(JSON.stringify(await inspectDocx(remote.bytes)), /Remote version retained/u);
-	await page.locator('[data-cloud-recovery=copy]').click();
-	await expect(page.locator('#onedrive-conflict')).toBeHidden();
+	await page.locator('office-ui-save-conflict [data-action=copy]').click();
+	await expect(page.locator('office-ui-save-conflict')).toHaveCount(0);
 	await expect.poll(() => cloud.writes.some((id) => id.startsWith('copy-'))).toBe(true);
 	await expect(page.locator('#save-state')).toHaveText('Saved to OneDrive');
 	const copied = [...cloud.files.values()].find((file) => file.id.startsWith('copy-'));
@@ -202,20 +202,20 @@ try {
 	remoteExcel.revision++;
 	const excelWrites = cloud.writes.length;
 	await fileCommand(page, 'save');
-	await expect(page.locator('#onedrive-conflict')).toBeVisible();
+	await expect(page.locator('office-ui-save-conflict dialog')).toBeVisible();
 	assert.equal(cloud.writes.length, excelWrites, 'nothing is written before the choice');
 	assert.equal(
 		(await readXlsxRange(remoteExcel.bytes, 0, 'A1')).cells[0].value,
 		'Remote Excel retained',
 	);
 	const downloaded = page.waitForEvent('download');
-	await page.locator('[data-cloud-recovery=download-latest]').click();
+	await page.locator('office-ui-save-conflict [data-download=latest]').click();
 	assert.equal(
 		(await readXlsxRange(await readFile(await (await downloaded).path()), 0, 'A1')).cells[0].value,
 		'Remote Excel retained',
 	);
-	await expect(page.locator('#onedrive-conflict')).toBeVisible();
-	await page.locator('[data-cloud-recovery=latest]').click();
+	await expect(page.locator('office-ui-save-conflict dialog')).toBeVisible();
+	await page.locator('office-ui-save-conflict [data-action=latest]').click();
 	await expect(page.locator('#save-state')).toHaveText('Saved to OneDrive');
 	const library = await page.evaluate(async () => {
 		const db = await new Promise((resolve, reject) => {

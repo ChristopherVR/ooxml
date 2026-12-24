@@ -56,7 +56,7 @@ export async function checkConcurrentMerges({ page, cloud, openCloud, edit }) {
 		await fileCommand(page, 'save');
 		await expect.poll(() => cloud.writes.length).toBe(writes + 1);
 		await expect(page.locator('#save-state')).toHaveText('Saved to OneDrive');
-		await expect(page.locator('#onedrive-conflict')).toHaveCount(0);
+		await expect(page.locator('office-ui-save-conflict')).toHaveCount(0);
 		if (kind === 'docx') {
 			const text = JSON.stringify(await inspectDocx(remote.bytes));
 			assert.match(text, /Local collaboration/u);
@@ -142,9 +142,9 @@ export async function checkOverlappingText({ page, cloud, openCloud, edit }) {
 		const theirs = Buffer.from(remote.bytes);
 		const writes = cloud.writes.length;
 		await fileCommand(page, 'save');
-		await expect(page.locator('#onedrive-conflict')).toBeVisible();
+		await expect(page.locator('office-ui-save-conflict dialog')).toBeVisible();
 		assert.equal(cloud.writes.length, writes, `${kind}: nothing is written before the choice`);
-		await page.locator('[data-cloud-recovery=copy]').click();
+		await page.locator('office-ui-save-conflict [data-action=copy]').click();
 		await expect.poll(() => cloud.writes.length).toBe(writes + 1);
 		await expect(page.locator('#save-state')).toHaveText('Saved to OneDrive');
 		const text = async (bytes) =>
@@ -194,26 +194,26 @@ export async function checkChoicePerOverlap({ page, cloud, openCloud, edit }) {
 		remote.revision++;
 		const writes = cloud.writes.length;
 		await fileCommand(page, 'save');
-		await page.locator('[data-cloud-recovery=overlaps]').click();
-		const list = page.locator('#onedrive-overlaps');
+		await page.locator('office-ui-save-conflict [data-action=choose]').click();
+		const list = page.locator('office-ui-save-conflict');
 		await expect(list.getByRole('heading')).toBeFocused();
 		const group = list.getByRole('group');
 		await expect(group).toHaveCount(1);
 		await expect(group).toHaveAccessibleName(kind === 'docx' ? /^Paragraph \d+$/u : 'Sheet1!A1');
-		const apply = list.locator('[data-overlap-apply]');
+		const apply = list.locator('[data-apply]');
 		await expect(apply).toBeDisabled();
-		await expect(list.getByRole('status')).toHaveText('0 of 1 chosen');
-		const pick = kind === 'docx' ? 'Mine' : 'Theirs';
+		await expect(list.getByRole('status')).toHaveText('0 of 1 resolved');
+		const pick = kind === 'docx' ? 'My changes' : 'Changes by others';
 		// By keyboard: Space chooses the focused option, an arrow key the other one.
-		await group.getByRole('radio', { name: /^Mine/u }).focus();
+		await group.getByRole('radio', { name: /^My changes/u }).focus();
 		await page.keyboard.press('Space');
-		if (pick === 'Theirs') await page.keyboard.press('ArrowDown');
+		if (pick === 'Changes by others') await page.keyboard.press('ArrowDown');
 		await expect(group.getByRole('radio', { name: new RegExp(`^${pick}`, 'u') })).toBeChecked();
-		await expect(list.getByRole('status')).toHaveText('1 of 1 chosen');
+		await expect(list.getByRole('status')).toHaveText('1 of 1 resolved');
 		assert.equal(cloud.writes.length, writes, `${kind}: nothing is written before Apply`);
 		if (process.env.OVERLAPS_SHOT)
 			await page
-				.locator('#dialog')
+				.locator('office-ui-save-conflict dialog')
 				.screenshot({ path: `${process.env.OVERLAPS_SHOT}-${kind}.png` });
 		await apply.press('Enter');
 		await expect.poll(() => cloud.writes.length).toBe(writes + 1);

@@ -6,6 +6,7 @@ import {
 	type DocumentSaveMeta,
 	type DocumentStorage,
 	type DocumentStoredVersion,
+	type StorageConflict,
 	type StoredSaveResult,
 } from 'ooxml-core/embedding';
 
@@ -23,18 +24,26 @@ export interface OfficeSaveConflictOptions {
 	locale?: string;
 	/** The storage's name in the texts, such as `OneDrive`. */
 	provider?: string;
+	/** The conflict that `request.choices` answered, to say why the user is asked again. */
+	previous?: StorageConflict;
 }
 
 /** The conflict dialog alone, for a host that runs its own storage session. */
 export async function askOfficeSaveConflict(
 	request: SaveConflictRequest,
-	{ host, locale, provider }: OfficeSaveConflictOptions = {},
+	{ host, locale, provider, previous }: OfficeSaveConflictOptions = {},
 ): Promise<SaveConflictAnswer> {
-	const [{ askSaveConflict }, { loadConflictText }] = await Promise.all([
+	const [{ askSaveConflict, problemAfterChoices }, { loadConflictText }] = await Promise.all([
 		import('./conflict-resolution'),
 		import('./conflict-text'),
 	]);
-	return askSaveConflict(request, await loadConflictText(locale, provider), host);
+	const { choices, conflict } = request;
+	const problem = previous && choices && { key: problemAfterChoices(previous, conflict, choices) };
+	return askSaveConflict(
+		{ ...(problem ? { problem } : {}), ...request },
+		await loadConflictText(locale, provider),
+		host,
+	);
 }
 
 export interface ConflictAwareSave {

@@ -3,6 +3,8 @@ import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
 import { reportSuiteError } from './errors.js';
+import { displayLanguage } from './settings.js';
+import { $, choose, escape, notify, task } from './ui.js';
 
 let labels;
 /**
@@ -11,7 +13,35 @@ let labels;
  */
 const saveProgressText = async (step) =>
 	(await (labels ??= import('ooxml-ui/files'))).saveProgressLabel(step);
-import { $, choose, escape, notify, task } from './ui.js';
+
+/**
+ * The shared save conflict dialog. Resolves with 'copy', 'latest', 'cancel', or `{ choices }` with
+ * a version for each overlap, as a host's own `resolveConflict` does.
+ */
+async function askConflict({ doc, conflict, choices, previous }, { canCopy, provider }) {
+	try {
+		const { askOfficeSaveConflict } = await (labels ??= import('ooxml-ui/files'));
+		const { cloud } = doc;
+		const answer = await askOfficeSaveConflict(
+			{
+				conflict,
+				fileName: doc.name,
+				mine: doc.bytes,
+				opened: { file: cloud.file, bytes: cloud.baseline },
+				canCopy,
+				canReload: true,
+				keeps: 'library',
+				...(choices ? { choices } : {}),
+			},
+			{ locale: displayLanguage().lang, provider, previous },
+		);
+		return answer.action === 'choose' ? { choices: answer.choices } : answer.action;
+	} catch {
+		// The save then reports that the edits are kept here and pending, and can be repeated.
+		labels = undefined;
+		return 'cancel';
+	}
+}
 
 /** Keep feedback in the top-layer dialog where a keyboard or screen reader user can reach it. */
 function cloudFormFeedback(form) {
@@ -96,20 +126,11 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 			}),
 		conflict:
 			options.resolveConflict ??
-			(async (request) => {
-				let dialog;
-				try {
-					dialog = await import('./onedrive-conflict-dialog.js');
-				} catch {
-					// The save then reports that the edits are kept here and pending, and can be repeated.
-					return 'cancel';
-				}
-				return dialog.resolveConflict(request, {
-					html,
+			((request) =>
+				askConflict(request, {
 					canCopy: Boolean(options.client?.saveCopy),
 					provider: options.label,
-				});
-			}),
+				})),
 	});
 	cloud.showOpen = ({ link = '' } = {}) => {
 		const content = document.createElement('form');

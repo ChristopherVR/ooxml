@@ -1,5 +1,6 @@
 /**
- * The cloud file browser, the connected-services list and the save progress text, without the
+ * The cloud file browser, the connected-services list, the save progress text and the save conflict
+ * dialog, without the
  * rest of `ooxml-ui/controls` (the chart format pane, the share dialog and what they load). The
  * Office suite, which compiles this package from source (scripts/suite/suite-source.mjs), imports
  * it as `ooxml-ui/files`: as a module graph of its own it keeps those out of the chunks every suite
@@ -25,3 +26,4 @@ export {
 	saveProgressLabel,
 	saveProgressStepChanged,
 } from './files/save-progress-label';
+export { askOfficeSaveConflict } from './files/save-conflicts';

@@ -238,8 +238,9 @@ test('a version for each overlap is saved through the merge, and asked again whe
 	const asked = [];
 	const answers = [{ choices: { one: 'mine' } }, { choices: { two: 'theirs' } }];
 	const { cloud, library } = harness('docx', {
-		conflict: async ({ conflict, choices }) => {
-			asked.push([conflict.overlaps.map(({ id }) => id), choices]);
+		conflict: async ({ conflict, choices, previous }) => {
+			const ids = (met) => met?.overlaps.map(({ id }) => id);
+			asked.push([ids(conflict), choices, ids(previous)]);
 			return answers.shift();
 		},
 		createSession: () => ({
@@ -260,8 +261,8 @@ test('a version for each overlap is saved through the merge, and asked again whe
 	const saved = await cloud.save(doc);
 	assert.deepEqual(saves, [undefined, { one: 'mine' }, { one: 'mine', two: 'theirs' }]);
 	assert.deepEqual(asked, [
-		[['one'], undefined],
-		[['two'], { one: 'mine' }],
+		[['one'], undefined, undefined],
+		[['two'], { one: 'mine' }, ['one']],
 	]);
 	assert.equal(saved.cloud.pending, false);
 	assert.deepEqual(saved.bytes, bytes('merged'));

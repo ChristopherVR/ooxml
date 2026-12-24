@@ -1,12 +1,6 @@
-import { createStorageMerger } from 'ooxml-core/embedding';
+import { createLazyMerger, createStorageMerger } from 'ooxml-core/embedding';
 
-const lazy =
-	(name) =>
-	async ({ base, local, remote, choices, signal }) => {
-		const { [name]: merge } = await import('./merge-engines.js');
-		signal?.throwIfAborted();
-		return merge(base.bytes, local, remote.bytes, { choices });
-	};
+const lazy = (name) => createLazyMerger(async () => (await import('./merge-engines.js'))[name]);
 
 /** Hosts may replace individual handlers, disable them with undefined, or replace the router. */
 export const officeMergeHandlers = {
