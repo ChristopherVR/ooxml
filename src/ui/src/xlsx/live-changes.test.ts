@@ -9,6 +9,7 @@ import { conflictDialog, sharedFile } from '../files/__fixtures__/shared-file';
 import type { DocumentSaveMeta } from 'ooxml-core/embedding';
 import { defineXlsxEditor, type XlsxEditorElement } from './component';
 import type { EditorCore } from './editor-core';
+import { runFileCommand } from './editor-files';
 import { shellFixture } from './test-support/shell';
 
 type Cells = Record<string, string>;
@@ -289,6 +290,22 @@ describe('<xlsx-editor> live changes', () => {
 		second.core.requestRender();
 		await vi.waitFor(() => expect(second.file.followers()).toBe(0));
 	});
+
+	it('follows the copy after Save As', async () => {
+		const { core, element, file, state, theirs } = await open();
+		write(core.session!, { C5: 'mine' });
+		const before = core.live.session;
+		await runFileCommand(core, 'saveAs', 'Copy.xlsx');
+		expect(file.copies.map(({ name }) => name)).toEqual(['Copy.xlsx']);
+		expect(element.fileName).toBe('Copy.xlsx');
+		await vi.waitFor(() => expect(core.live.session).toBeDefined());
+		expect(core.live.session).not.toBe(before);
+		await vi.waitFor(() => expect(file.followers()).toBe(1));
+		await theirs((session) => write(session, { A2: 'theirs' }));
+		await vi.waitFor(() => expect(valueOf(core, 'A2')).toBe('theirs'), SLOW);
+		expect(valueOf(core, 'C5')).toBe('mine');
+		expect(state()).toBe('live');
+	}, 40_000);
 
 	it('changes nothing for a storage without live changes', async () => {
 		const { statuses, bar, core, metas } = await open({ isLive: false });
