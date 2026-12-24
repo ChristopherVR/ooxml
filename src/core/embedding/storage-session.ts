@@ -175,7 +175,7 @@ export function createStorageSession<F extends VersionedFile>(
 		if (
 			!result ||
 			result.status !== 'merged' ||
-			!(result.bytes instanceof Uint8Array) ||
+			!ArrayBuffer.isView(result.bytes) ||
 			!result.bytes.length
 		) {
 			value.issues =
