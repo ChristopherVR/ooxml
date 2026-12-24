@@ -54,6 +54,7 @@ const API_MEMBERS = [
 	'getSaveRevision',
 	'getSaveSnapshot',
 	'acknowledgeSave',
+	'setLiveEnabled',
 	'getSlides',
 	'getSlide',
 	'getActiveSlide',

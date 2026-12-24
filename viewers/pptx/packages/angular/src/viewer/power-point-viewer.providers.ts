@@ -41,6 +41,7 @@ import { FieldContextService } from './field-context.service';
 import { GoogleWebfontsService } from './google-webfonts.service';
 import { IsMobileService } from './is-mobile';
 import { ListConversionScopeService } from './list-conversion-scope.service';
+import { LiveDocumentService } from './live-document.service';
 import { LoadContentService } from './load-content.service';
 import { LoadNoticesService } from './load-notices.service';
 import { OutlineAuthoringService } from './outline-authoring.service';
@@ -92,6 +93,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	LINKED_CONTENT_ALLOWED_PROVIDER,
 	ExportService,
 	EditorStateService,
+	LiveDocumentService,
 	ChartPartSelectionService,
 	ChartFormatPaneService,
 	TableSelectionService,

@@ -31,6 +31,7 @@ import {
 import type {
 	TitleBarCommandSearchEvent,
 	TitleBarEvent,
+	TitleBarLiveView,
 	TitleBarPlacement,
 	TitleBarViewState,
 	ToolbarActionId,
@@ -108,6 +109,8 @@ export class TitleBarComponent {
 	readonly autosaveEnabled = input<boolean>(true);
 	/** False when the host forbade autosave: the switch renders inert. */
 	readonly autosaveToggleAvailable = input<boolean>(true);
+	/** The live changes of the open file, which the switch governs too. */
+	readonly live = input<TitleBarLiveView | undefined>(undefined);
 	readonly canUndo = input<boolean>(false);
 	readonly canRedo = input<boolean>(false);
 	readonly undoLabel = input<string | undefined>(undefined);
@@ -153,6 +156,7 @@ export class TitleBarComponent {
 			autosaveReason: status?.state === 'disabled' ? status.reason : undefined,
 			autosaveEnabled: this.autosaveEnabled(),
 			autosaveToggleAvailable: this.autosaveToggleAvailable(),
+			live: this.live(),
 			canUndo: this.canUndo(),
 			canRedo: this.canRedo(),
 			undoLabel: this.undoLabel(),

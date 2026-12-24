@@ -28,6 +28,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	CollaborationOutputTracker,
+	LiveDeckUpdate,
 	TemplateElementMap,
 	CanvasSize,
 	DeckSaveIntent,
@@ -53,6 +54,7 @@ import type {
 	PptxDeckSettings,
 	PptxEmbeddedFont,
 	PptxHeaderFooter,
+	PptxHandlerLoadOptions,
 	PptxHandlerSaveOptions,
 	PptxHandoutMaster,
 	PptxModernCommentAuthor,
@@ -899,6 +901,90 @@ export class LoadContentService {
 		this.notesMaster.set(data.notesMaster);
 		this.handoutMaster.set(data.handoutMaster);
 		this.parsedData.set(data);
+	}
+
+	private readonly adoptedVersions = signal(0);
+	/** Changes when {@link adoptVersion} replaced the handler of the open deck. */
+	readonly packageVersion = this.adoptedVersions.asReadonly();
+
+	/** What this deck was loaded with. */
+	getLoadOptions(): Pick<PptxHandlerLoadOptions, 'allowExternalImages' | 'limits'> {
+		// The model keeps linked web content; what is fetched is decided where it is drawn.
+		return { allowExternalImages: true, limits: untracked(() => this.hostLimitsReader?.()) };
+	}
+
+	/**
+	 * Take over the package of a newer version of the open file, and what this loader keeps of its
+	 * deck; `slides` still have the shapes of their layouts and masters. The handler that was open
+	 * is freed by the live changes, and its Blob URLs stay valid for undo until the deck closes.
+	 */
+	adoptVersion(update: LiveDeckUpdate, slides: PptxSlide[]): void {
+		const { fields } = update;
+		this.handler = update.handler;
+		this.activeBlobUrls.push(...update.blobUrls);
+		if (update.mediaUrls.size > 0) {
+			this.mediaDataUrls.update((urls) => new Map([...urls, ...update.mediaUrls]));
+		}
+		this.slides.set(slides);
+		this.canvasSize.set(fields.canvasSize);
+		this.slideSizeEmu.set(fields.slideSize as SlideSizeEmu | undefined);
+		this.notesCanvasSize.set(fields.notesCanvasSize);
+		this.customShows.set(fields.customShows);
+		this.sections.set(fields.sections);
+		this.firstSlideNumber.set(fields.firstSlideNumber);
+		this.theme.set(fields.theme);
+		this.themeColorMap.set(fields.themeColorMap);
+		this.themeOptions.set(fields.themeOptions);
+		this.slideMasters.set(fields.slideMasters);
+		this.notesMaster.set(fields.notesMaster);
+		this.handoutMaster.set(fields.handoutMaster);
+		this.headerFooter.set(fields.headerFooter);
+		this.presentationProperties.set(fields.presentationProperties);
+		this.viewProperties.set(fields.viewProperties);
+		this.coreProperties.set(fields.coreProperties);
+		this.appProperties.set(fields.appProperties);
+		this.customProperties.set(fields.customProperties);
+		this.tagCollections.set(fields.tagCollections);
+		this.tableStyleMap.set(fields.tableStyleMap);
+		this.tableStylesDefaultId.set(fields.tableStylesDefaultId);
+		if (fields.embeddedFonts !== this.embeddedFonts()) {
+			this.embeddedFonts.set(fields.embeddedFonts);
+			this.embedFonts.set(this.fontEmbedding().initialEnabled);
+		}
+		this.hasMacros.set(fields.hasMacros);
+		this.signatureSummary.set(fields.signatures);
+		this.modernCommentAuthors.set(fields.modernCommentAuthors);
+		this.parsedData.update(
+			(data) =>
+				data && {
+					...data,
+					slides,
+					width: fields.canvasSize.width,
+					height: fields.canvasSize.height,
+					widthEmu: fields.slideSize?.widthEmu,
+					heightEmu: fields.slideSize?.heightEmu,
+					slideSizeType: fields.slideSize?.type as PptxData['slideSizeType'],
+					theme: fields.theme,
+					themeColorMap: fields.themeColorMap,
+					themeOptions: fields.themeOptions,
+					layoutOptions: fields.layoutOptions,
+					slideMasters: fields.slideMasters,
+					notesMaster: fields.notesMaster,
+					handoutMaster: fields.handoutMaster,
+					sections: fields.sections,
+					customShows: fields.customShows,
+					headerFooter: fields.headerFooter,
+					presentationProperties: fields.presentationProperties,
+					viewProperties: fields.viewProperties,
+					coreProperties: fields.coreProperties,
+					appProperties: fields.appProperties,
+					customProperties: fields.customProperties,
+					tags: fields.tagCollections,
+					tableStyleMap: fields.tableStyleMap,
+					embeddedFonts: fields.embeddedFonts,
+				},
+		);
+		this.adoptedVersions.update((version) => version + 1);
 	}
 
 	private disposeHandler(): void {

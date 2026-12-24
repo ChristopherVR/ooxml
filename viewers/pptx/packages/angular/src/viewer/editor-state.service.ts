@@ -49,6 +49,8 @@ import {
 import type {
 	CollaborationHistory,
 	CompatibilityWarningToast,
+	LiveDeckStep,
+	LiveDeckUpdate,
 	PastedElement,
 	PasteSpecialFormat,
 	ProgressiveAssets,
@@ -286,6 +288,38 @@ export class EditorStateService {
 		}));
 		this.slides.set(rewrite(this.slides()));
 		this.templateElementsBySlideId.update((templates) => ({ ...templates, ...assets.templates }));
+	}
+
+	/** Bring every undo and redo state to another state of the file; no undo step of its own. */
+	rewriteHistory(map: (step: LiveDeckStep) => LiveDeckStep): void {
+		this.history.rewrite((snapshot) => {
+			const { templateElementsBySlideId, ...parts } = snapshot;
+			const step = { ...parts, templates: templateElementsBySlideId } as LiveDeckStep;
+			const next = map(step);
+			if (next === step) {
+				return snapshot;
+			}
+			const { templates, ...rewritten } = next;
+			return { ...rewritten, templateElementsBySlideId: templates } as EditorSnapshot;
+		});
+	}
+
+	/**
+	 * Others changed the open file: show it, with this person's own edits. No undo step, and the
+	 * undo steps come along, so none of them takes back what others wrote.
+	 */
+	adoptVersion(update: LiveDeckUpdate): void {
+		const { fields } = update;
+		this.rewriteHistory(update.step);
+		this.slides.set(fields.slides);
+		this.templateElementsBySlideId.set(fields.templates);
+		this.sections.set(fields.sections);
+		this.headerFooter.set(fields.headerFooter);
+		const selected = this.selectedIds();
+		const kept = selected.filter(update.hasElement);
+		if (kept.length < selected.length) {
+			this.selectedIds.set(kept);
+		}
 	}
 
 	/** Current editable (template-free) slides as a fresh (cloned) array. */

@@ -21,6 +21,7 @@ import type {
 	CompatibilityWarningToast,
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
+	CloudDocumentController,
 	CloudDocumentHostValues,
 	CloudDocumentView,
 	CloudFileProvider,
@@ -49,6 +50,7 @@ import {
 import type { PptxSaveFormat, PptxSection, PptxSlide } from 'pptx-viewer-core';
 
 import { ExportService } from './export.service';
+import { LiveDocumentService } from './live-document.service';
 import { LoadContentService } from './load-content.service';
 import { buildSaveSlides } from './template-mode';
 import type { TemplateElementsBySlideId } from './template-mode';
@@ -133,9 +135,11 @@ export class ViewerFileIOService {
 	readonly contentOverride = signal<Uint8Array | ArrayBuffer | null>(null);
 
 	private host: FileIOHost | null = null;
+	private readonly live = inject(LiveDocumentService, { optional: true });
 
 	/** File > New, Open, Recent and the cloud places: whether to ask, and what still applies. */
 	readonly replacement = createDeckReplacement({
+		...(this.live ? { live: this.live.controller } : {}),
 		isDirty: () => this.host?.isDirty?.() ?? false,
 		saves: {
 			unsettled: () => this.host?.saves?.unsettled() ?? false,
@@ -184,8 +188,10 @@ export class ViewerFileIOService {
 	 */
 	private readonly cloudDocument = createCloudDocumentController();
 	readonly cloudFile = signal<CloudOpenedFile | null>(null);
+	/** Keeps the file of the open document while its own bytes are written. */
+	readonly documents: Pick<CloudDocumentController, 'savedAs' | 'track'> = this.cloudDocument;
 	/** Set while the open document was started with File > New and has no file of its own. */
-	private readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
+	readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
 
 	constructor() {
 		this.loader.trackOutput = trackCollaborationSave(this.cloudDocument.track, () =>

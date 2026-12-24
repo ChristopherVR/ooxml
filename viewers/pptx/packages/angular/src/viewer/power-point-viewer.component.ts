@@ -102,6 +102,7 @@ import type {
 	CollaborationState,
 	CloudFileProvider,
 	DocumentStorage,
+	LiveStatus,
 	ConnectionStatus,
 	ElementUpdate,
 	ElementUpdateOptions,
@@ -186,6 +187,7 @@ import { HyperlinkDialogComponent } from './hyperlink-dialog.component';
 import { InsertDialogsHostComponent } from './insert-dialogs-host.component';
 import { IsMobileService } from './is-mobile';
 import { ListConversionScopeService } from './list-conversion-scope.service';
+import { LiveDocumentService } from './live-document.service';
 import { LoadContentService } from './load-content.service';
 import { LoadNoticesService } from './load-notices.service';
 import { createLoadNotifier } from './load-notifier';
@@ -212,6 +214,7 @@ import type { OutlineCommit } from './outline-view-overlay.component';
 import { packageSlideDisplay } from './package-slide-display';
 import { PasteOptionsToolbarComponent } from './paste-options-toolbar.component';
 import { PasteSpecialDialogComponent } from './paste-special-dialog.component';
+import { PictureCropService } from './picture-crop.service';
 import { POWER_POINT_VIEWER_PROVIDERS } from './power-point-viewer.providers';
 import { PresentationOverlayComponent } from './presentation-overlay.component';
 import { PresenterViewComponent } from './presenter-view.component';
@@ -475,6 +478,7 @@ const noopClose = (): void => undefined;
 							[autosaveStatus]="autosave.status()"
 							[autosaveEnabled]="autosaveActivation().active"
 							[autosaveToggleAvailable]="autosaveActivation().toggleAvailable"
+							[live]="live.view()"
 							[canUndo]="editor.canUndo()"
 							[canRedo]="editor.canRedo()"
 							[undoLabel]="editor.undoLabel()"
@@ -2032,6 +2036,13 @@ export class PowerPointViewerComponent
 	 * built-in recovery prompt is shown as well.
 	 */
 	readonly autosaveRecovery = output<AutosaveRecord>();
+	/**
+	 * Fired when the state of live changes changes: whether the open file is followed (`idle`,
+	 * `connecting`, `live`, `saving`, `offline`, `blocked`), whether there are unsaved edits, and
+	 * how many people have the file open where the storage tells. Only a storage with `live` starts
+	 * them; see {@link setLiveEnabled}.
+	 */
+	readonly liveStatus = output<LiveStatus>();
 	/** Fired on every collaboration connection-status transition. */
 	readonly collaborationStatus = output<ConnectionStatus>();
 	/** Fired when the zoom level changes. */
@@ -2180,6 +2191,8 @@ export class PowerPointViewerComponent
 	private readonly reviewNav = inject(ReviewCommentsNavigationService);
 	private readonly commentsPanel = inject(CommentsPanelStateService);
 	protected readonly fileIO = inject(ViewerFileIOService);
+	protected readonly live = inject(LiveDocumentService);
+	private readonly pictureCrop = inject(PictureCropService);
 	protected readonly themeGallery = inject(ViewerThemeGalleryService);
 	private readonly deckStyle = inject(ViewerDeckStyleService);
 	protected readonly canvasEditing = inject(ViewerCanvasEditingService);
@@ -2523,7 +2536,8 @@ export class PowerPointViewerComponent
 
 	/** Flip the AutoSave preference, unless the host forbade autosave outright. */
 	protected toggleAutosave(): void {
-		if (this.autosaveActivation().toggleAvailable) {
+		// The host's `autosave` rules recovery copies; live changes have the switch to themselves.
+		if (this.autosaveActivation().toggleAvailable || this.live.controller.isLive()) {
 			this.autosaveEnabled.update((v) => !v);
 		}
 	}
@@ -2913,6 +2927,7 @@ export class PowerPointViewerComponent
 				this.loader.loading() || this.loader.deckLoading() || this.loader.error()
 					? null
 					: this.loader.getHandler();
+			this.loader.packageVersion();
 			this.vbaSession()?.document(handler);
 		});
 
@@ -3644,6 +3659,43 @@ export class PowerPointViewerComponent
 			activeSlide: () => this.activeSlide(),
 		});
 
+		// What others store in the open file is shown as it arrives, when its storage has `live`.
+		this.live.bind({
+			root: () => this.viewerRoot()?.nativeElement ?? null,
+			view: () => ({
+				storage: this.documentView().storage,
+				fileName: this.fileName(),
+				isNew: this.fileIO.createdDocument() !== undefined,
+				isShared: Boolean(this.collaboration()) || this.collab.active(),
+				isProtected: this.dialogs.isPasswordProtected(),
+				canEdit: this.canEdit(),
+				isEnabled: this.autosaveEnabled(),
+			}),
+			saveIntent: () => ({
+				password: this.dialogs.presentationPassword(),
+				passwordProtected: this.dialogs.isPasswordProtected(),
+			}),
+			activeSlide: () => this.activeSlideIndex(),
+			showSlide: (index) => this.activeSlideIndex.set(index),
+			editorHolds: (slides) => {
+				this.editorSeed = slides as readonly PptxSlide[];
+			},
+			saved: () => {
+				this.editor.dirty.set(false);
+				this.discardRecoveryCopy();
+			},
+			isBusy: () =>
+				(this.editorCanvas()?.hasActivePointerInteraction() ?? false) ||
+				this.editor.deckStyleHeld() ||
+				this.canvasEditing.editingId() !== null ||
+				this.pictureCrop.activeElementId() !== null ||
+				this.presentationMode.presenting(),
+			documents: this.fileIO.documents,
+			notify: (toast) => this.loadNotices.notify(toast),
+			translate: (key) => this.translateService.instant(key),
+			onStatus: (status) => this.liveStatus.emit(status),
+		});
+
 		// Hand the file-IO controller the accessors it alone needs from the
 		// component (canEdit, the host `content` input, the File ▸ Open override,
 		// the editor's slides + template elements, and the contentChange emitter).
@@ -3687,21 +3739,11 @@ export class PowerPointViewerComponent
 			activeSlide: () => this.activeSlideIndex(),
 			goToSlide: (index) => this.goTo(index),
 			isShared: () => this.collab.active(),
-			discardRecovery: () => {
-				const filePath = this.filePath();
-				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
-					void deleteAutosaveSnapshot(filePath, this.storage(), 'owned').catch(() => {
-						// The host save succeeded; recovery cleanup is best-effort here.
-					});
-				}
-			},
+			discardRecovery: () => this.discardRecoveryCopy(),
 			afterSuccessfulSave: (format) => {
 				this.viewerOpts.playFeedback();
-				const filePath = this.filePath();
-				if (format === 'pptx' && filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
-					void deleteAutosaveSnapshot(filePath, this.storage(), 'owned').catch(() => {
-						// Saving succeeded; recovery cleanup is best-effort here.
-					});
+				if (format === 'pptx') {
+					this.discardRecoveryCopy();
 				}
 			},
 		});
@@ -4168,6 +4210,16 @@ export class PowerPointViewerComponent
 		}
 	}
 
+	/** The file has the work now: drop its crash-recovery copy, unless the user keeps those. */
+	private discardRecoveryCopy(): void {
+		const filePath = this.filePath();
+		if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
+			void deleteAutosaveSnapshot(filePath, this.storage(), 'owned').catch(() => {
+				// Saving succeeded; recovery cleanup is best-effort here.
+			});
+		}
+	}
+
 	/** Shape-tree edits made on the Slide Master view's Slides tab. */
 	protected updateSlideMasters(masters: PptxSlideMaster[]): void {
 		this.loader.slideMasters.set(masters);
@@ -4425,6 +4477,13 @@ export class PowerPointViewerComponent
 	/** The host persisted `revision`: the document is clean only if it is still current. */
 	acknowledgeSave(revision: number): PptxSaveAcknowledgement {
 		return this.fileIO.acknowledgeSave(revision);
+	}
+
+	/** Turns the live changes of the open file on or off, as the AutoSave switch does. */
+	setLiveEnabled(isEnabled: boolean): void {
+		if (this.live.controller.isLive()) {
+			this.autosaveEnabled.set(isEnabled);
+		}
 	}
 
 	/**

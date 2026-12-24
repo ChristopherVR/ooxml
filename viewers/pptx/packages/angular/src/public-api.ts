@@ -64,6 +64,8 @@ export {
 	savedPresentationFileName,
 } from 'ooxml-ui/pptx';
 export type { SavedPresentationFormat } from 'ooxml-ui/pptx';
+// What the `liveStatus` output reports about the live changes of the open file.
+export type { LiveState, LiveStatus } from 'ooxml-ui/pptx';
 export type { ViewportFitOptions, ViewportFitPadding } from 'ooxml-ui/pptx';
 export type { ListConversionScope } from 'ooxml-ui/pptx';
 export { createImageElementFromFile } from 'ooxml-ui/pptx';
