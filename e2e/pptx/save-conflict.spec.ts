@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 import JSZip from 'jszip';
 import type { PowerPointViewerAPI } from 'pptx-viewer-shared';
 
-import { combinedNotice, saveConflict } from '../save-conflict';
+import { combinedNotice, saveConflict } from '../docx/save-conflict';
 import { loadDeck } from './support/deck';
 import { ONEDRIVE_TEST_TOKEN, routeOneDriveGraph } from './support/onedrive-graph';
 import type { OneDriveGraphDouble } from './support/onedrive-graph';

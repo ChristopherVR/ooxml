@@ -4,7 +4,7 @@
  * the cell under it, and switching the look off gives back the default chrome.
  */
 import { expect, test } from '@playwright/test';
-import { chromeStyles, setLook, style } from '../cards-look';
+import { chromeStyles, setLook, style } from '../docx/cards-look';
 import { editor, formulaBarValue, goToCell, nameBoxValue, newWorkbook, ribbon } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });

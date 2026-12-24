@@ -1,6 +1,6 @@
 /**
  * The dialog of a save that met somebody else's changes, the same in every editor. Shared by the
- * `save-conflict.spec.ts` of each product. It imports only types, so any product folder can load it.
+ * `save-conflict.spec.ts` of each product. It imports only types, and stands here since this package declares Playwright, so any product can load it.
  */
 import type { Locator, Page } from '@playwright/test';
 

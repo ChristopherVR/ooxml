@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFile } from 'node:fs/promises';
-import { combinedNotice, saveConflict } from '../save-conflict';
+import { combinedNotice, saveConflict } from './save-conflict';
 import { clickInEditor, fileNameLabel, openSample, saveButton, saveStateLabel } from './helpers';
 import { savedDocument } from './saved-document';
 import {

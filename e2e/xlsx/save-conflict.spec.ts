@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createEditSession, getCell, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
-import { combinedNotice, saveConflict } from '../save-conflict';
+import { combinedNotice, saveConflict } from '../docx/save-conflict';
 import {
 	editor,
 	editorProperty,

@@ -4,7 +4,7 @@
  * shape under it, and switching the look off gives back the default chrome.
  */
 import { expect, test } from '@playwright/test';
-import { chromeStyles, setLook, style } from '../cards-look';
+import { chromeStyles, setLook, style } from '../docx/cards-look';
 import { openDemo } from './demo-page';
 import { taskPane } from './ribbon';
 

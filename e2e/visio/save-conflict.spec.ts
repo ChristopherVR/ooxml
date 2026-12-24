@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { combinedNotice, saveConflict } from '../save-conflict';
+import { combinedNotice, saveConflict } from '../docx/save-conflict';
 import { openDemo } from './demo-page';
 import { createVsdxFixture } from './fixture.mjs';
 import { downloadCopy, fileBackstage } from './ribbon';

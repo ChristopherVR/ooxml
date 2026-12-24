@@ -4,7 +4,7 @@
  * switching the look off gives back every computed style of the default chrome.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { chromeStyles, setLook, style } from '../cards-look';
+import { chromeStyles, setLook, style } from './cards-look';
 import { openSample } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
