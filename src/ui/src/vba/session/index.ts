@@ -624,15 +624,25 @@ export class VbaDocumentSession {
 			({ text }) => void this.#execute(() => this.#runner.immediate(text)),
 		);
 		on(VBA_EDITOR_EVENTS.reset, () => {
-			if (this.#busy) this.#runner.cancel();
-			else if (this.#enabled)
-				void this.#runner.reset().catch((error: unknown) => this.#notifyError(error));
+			void this.#reset().catch((error: unknown) => this.#notifyError(error));
 		});
 		on(VBA_EDITOR_EVENTS.close, () => {
 			if (editor.debug.running) this.#runner.cancel();
 			editor.remove();
 		});
 		return editor;
+	}
+
+	/** Reset stops the macro that runs, then closes the forms and clears the module variables. */
+	async #reset(): Promise<void> {
+		const revision = this.#revision;
+		if (this.#busy) {
+			this.#clearActions();
+			this.#runner.cancel();
+			await this.#idle;
+		}
+		if (this.#enabled && !this.#busy && !this.#disposed && revision === this.#revision)
+			await this.#runner.reset();
 	}
 
 	#runFromEditor(name: string, breakOnEntry: boolean) {

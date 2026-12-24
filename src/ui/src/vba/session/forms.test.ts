@@ -245,6 +245,33 @@ End Sub`,
 		},
 	);
 
+	it.each([true, false])(
+		'closes a form on a Reset before its macro has ended (modal: %s)',
+		async (modal) => {
+			const { session, find } = await open({ modal, streams: choiceStreams, code: '' });
+			session.openEditor('Module1');
+			const editor = document.querySelector('office-ui-vba-editor')!;
+			const reset = () => editor.dispatchEvent(new CustomEvent(VBA_EDITOR_EVENTS.reset));
+			reset();
+			await expect.poll(find).toBeNull();
+			// The form appears while the Worker still runs the macro that shows it.
+			const shown = new Promise<void>((resolve) => {
+				const observer = new MutationObserver(() => {
+					if (!find()) return;
+					observer.disconnect();
+					reset();
+					resolve();
+				});
+				observer.observe(document.body, { childList: true });
+			});
+			await expect.poll(() => session.runAssignedMacro('ShowForm')).toBe(true);
+			await shown;
+			await expect.poll(find).toBeNull();
+			await expect.poll(() => session.runAssignedMacro('ShowForm')).toBe(true);
+			await expect.poll(find).not.toBeNull();
+		},
+	);
+
 	it.each([true, false])('closes a form with its document (modal: %s)', async (modal) => {
 		const design = { streams: choiceStreams, modal, code: '' };
 		const replaced = await open(design);
