@@ -88,16 +88,16 @@ export class StorageConflictError<F extends VersionedFile = VersionedFile> exten
 	}
 }
 /**
- * The conflict of a rejected save, or undefined for any other failure. It is recognised by shape,
- * so a host's own error class (or another copy of this library) works too.
+ * The conflict of a rejected save, or undefined for any other failure. It is recognised by shape, so
+ * a host's own error class, another copy of this library and another window's bytes work too.
  */
 export function storageConflictOf(error: unknown): StorageConflict | undefined {
 	const conflict = (error as { conflict?: Partial<StorageConflict> } | null | undefined)?.conflict;
 	const isStored = (value?: Partial<StoredDocument>) =>
-		value?.bytes instanceof Uint8Array && typeof value.file?.name === 'string';
+		ArrayBuffer.isView(value?.bytes) && typeof value?.file?.name === 'string';
 	return isStored(conflict?.base) &&
 		isStored(conflict?.remote) &&
-		conflict?.local instanceof Uint8Array
+		ArrayBuffer.isView(conflict?.local)
 		? (conflict as StorageConflict)
 		: undefined;
 }

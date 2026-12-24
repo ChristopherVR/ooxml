@@ -51,6 +51,7 @@ export function createOneDriveFileProvider(
 	options: OneDriveFileProviderOptions,
 ): CloudFileProvider {
 	const client = createOneDriveClient(options);
+	const label = options.label ?? 'OneDrive';
 	const listeners = new Set<() => void>();
 	let current: CloudAccount | null = options.account ?? null;
 	const set = (account: CloudAccount | null) => {
@@ -83,7 +84,7 @@ export function createOneDriveFileProvider(
 			fileName: opened.file.name,
 			bytes: opened.bytes,
 			canEdit: opened.file.access === 'write',
-			storage: session.storage,
+			storage: { ...session.storage, label },
 		};
 	};
 	const request = (o?: CloudListOptions) => ({
@@ -96,7 +97,7 @@ export function createOneDriveFileProvider(
 	});
 	return {
 		id: 'onedrive',
-		label: options.label ?? 'OneDrive',
+		label,
 		account: () => current,
 		async signIn() {
 			const account = await options.signIn();

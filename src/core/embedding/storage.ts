@@ -162,6 +162,8 @@ export interface DocumentRecoveryInfo {
  * recovery read or write as "no copy kept".
  */
 export interface DocumentStorage {
+	/** The place's display name, such as `OneDrive`, for messages about it. */
+	readonly label?: string;
 	/**
 	 * Store the saved document. Resolve once it is stored; reject to report the save as failed or
 	 * canceled. Return `keepOriginal` for a separate copy. Any other success makes the document the
