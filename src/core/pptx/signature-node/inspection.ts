@@ -31,13 +31,20 @@ async function evaluateSigner(
 	const trust = validateCertificateChain(chain, trustRootsPem);
 	const [leafCert, issuerCert] = chain;
 	const leafCertPem = leafCert !== undefined ? certPemFromBase64(leafCert) : undefined;
-	const issuerCertPem = issuerCert !== undefined ? certPemFromBase64(issuerCert) : leafCertPem;
+	// Without the issuer's certificate no request can name its key; one that signed itself is its own.
+	const leaf = leafCert !== undefined ? certificateInfoFromBase64(leafCert) : undefined;
+	const issuerCertPem =
+		issuerCert !== undefined
+			? certPemFromBase64(issuerCert)
+			: leaf?.subject !== undefined && leaf.subject === leaf.issuer
+				? leafCertPem
+				: undefined;
 	const revocation =
 		leafCertPem && (checkRevocation ?? hasRsaKeys(leafCertPem, issuerCertPem))
 			? await evaluateCertificateRevocation(leafCertPem, issuerCertPem)
 			: { status: 'not-checked' as const, error: undefined };
 	return {
-		certificate: leafCert !== undefined ? certificateInfoFromBase64(leafCert) : undefined,
+		certificate: leaf,
 		certificateTrustStatus: trust.status,
 		certificateTrustError: trust.error,
 		certificateRevocationStatus: revocation.status,

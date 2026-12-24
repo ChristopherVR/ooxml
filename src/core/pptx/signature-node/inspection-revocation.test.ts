@@ -22,9 +22,8 @@ vi.mock('./ocsp', async (original) => ({
 }));
 
 /** A deck whose signature value verifies, so inspection goes on to the revocation check. */
-async function signedDeck(): Promise<Uint8Array> {
+async function signedDeck(signer = createTestParty({ name: 'Signer' })): Promise<Uint8Array> {
 	const zip = createTestPackage();
-	const signer = createTestParty({ name: 'Signer' });
 	await withSignature(
 		zip,
 		createOfficeSignatureXml({ signer, manifestReferences: await createManifestReferences(zip) }),
@@ -50,6 +49,16 @@ describe('revocation checking during signature inspection', () => {
 		const asked = await inspectPptxDigitalSignatures(signed, { checkRevocation: true });
 		expect(evaluateCertificateRevocation).toHaveBeenCalledTimes(1);
 		expect(asked.details?.[0]?.certificateRevocationStatus).toBe('good');
+	});
+
+	it('asks nothing when the signature lacks the certificate of the issuer', async () => {
+		const issuer = createTestParty({ name: 'Issuer', ca: true });
+		const deck = await signedDeck(createTestParty({ name: 'Signer', issuer }));
+		await inspectPptxDigitalSignatures(deck);
+		expect(evaluateCertificateRevocation).not.toHaveBeenCalled();
+		// Told to ask, it has no issuer to name, and makes no request.
+		await inspectPptxDigitalSignatures(deck, { checkRevocation: true });
+		expect(vi.mocked(evaluateCertificateRevocation).mock.calls[0]?.[1]).toBeUndefined();
 	});
 
 	it('makes no request with checkRevocation false', async () => {
