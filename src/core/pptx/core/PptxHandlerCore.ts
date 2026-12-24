@@ -197,6 +197,33 @@ export class PptxHandlerCore {
 	}
 
 	/**
+	 * Call before loading another version of the file that is open in `previous`: a picture both
+	 * have keeps its URL, which goes on belonging to `previous` until {@link continueInVersion}.
+	 */
+	public sharePictures(previous: PptxHandlerCore): void {
+		this.runtime.sharePictures?.(previous.runtime);
+	}
+
+	/**
+	 * The editor goes on in this version of the file that was open in `previous`, with its own
+	 * `slides`: they show what this file holds, and `parts` has the part of each id. Unlike for {@link continueFrom} the bytes can
+	 * come from another application, so nothing here is taken to have the name it had. The picture
+	 * URLs of `previous` belong to this handler from now on.
+	 */
+	public continueInVersion(
+		previous: PptxHandlerCore,
+		parts: ReadonlyMap<string, string>,
+		slides: readonly PptxSlide[],
+	): void {
+		this.runtime.continueInVersion?.(previous.runtime, parts, slides);
+	}
+
+	/** The part a slide of the editor is saved in; its id itself for one that has no other. */
+	public slidePart(slideId: string): string {
+		return this.runtime.slidePart?.(slideId) ?? slideId;
+	}
+
+	/**
 	 * Which deck elements copied now belong to. Keep it next to the copied elements: they name parts
 	 * of this package, which another file does not have.
 	 */

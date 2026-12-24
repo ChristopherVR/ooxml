@@ -80,6 +80,16 @@ export class SlidePartRegistry {
 		this.#deckIds = previous.#deckIds;
 	}
 
+	/** The editor goes on with a deck it had open before: `parts` holds the part of each slide id. */
+	nameSlides(parts: ReadonlyMap<string, string>): void {
+		this.clear();
+		for (const [id, part] of parts) {
+			this.#parts.set(id, [part]);
+			this.#owners.set(part, id);
+		}
+		this.#deckIds = new Set(parts.keys());
+	}
+
 	/** The part of the slide with this id: the id itself for a loaded slide or an unsaved one. */
 	partOf(id: string): string {
 		return this.#parts.get(id)?.at(-1) ?? id;

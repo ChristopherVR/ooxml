@@ -436,6 +436,16 @@ export interface IPptxHandlerRuntime {
 	 * has which slide of the editor, and save warnings that nobody was told yet.
 	 */
 	continueFrom?(previous: IPptxHandlerRuntime): void;
+	/** See `PptxHandlerCore.sharePictures`. */
+	sharePictures?(previous: IPptxHandlerRuntime): void;
+	/** See `PptxHandlerCore.continueInVersion`. */
+	continueInVersion?(
+		previous: IPptxHandlerRuntime,
+		parts: ReadonlyMap<string, string>,
+		slides: readonly PptxSlide[],
+	): void;
+	/** See `PptxHandlerCore.slidePart`. */
+	slidePart?(slideId: string): string;
 	/** See `PptxHandlerCore.copySource`. */
 	copySource?(): ElementCopySource | undefined;
 	/** See `PptxHandlerCore.ownsCopySource`. */

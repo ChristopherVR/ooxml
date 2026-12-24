@@ -48,6 +48,7 @@ import { refusedPartWarning } from './refused-parts';
 import { resolveTemplateImages } from './resolve-template-images';
 import { SharedPresentationSave } from './shared-presentation-save';
 import { slideIdEntries } from '../../services/PptxSlideLoaderService';
+import { createPictureLookup } from './shared-pictures';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { packageFingerprint, stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
@@ -292,9 +293,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	revokeBlobUrls(): void {
 		if (typeof globalThis.URL?.revokeObjectURL === 'function' && this.blobUrlCache.size > 0) {
 			for (const url of this.blobUrlCache) {
-				URL.revokeObjectURL(url);
+				if (!this.borrowedUrls.has(url)) URL.revokeObjectURL(url);
 			}
 			this.blobUrlCache.clear();
+			this.borrowedUrls.clear();
 		}
 	}
 
@@ -537,6 +539,43 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		for (const [part, lost] of previous.reportedLostTriggers)
 			this.reportedLostTriggers.set(part, lost);
 		for (const [part, lost] of previous.unreadLostTriggers) this.unreadLostTriggers.set(part, lost);
+	}
+
+	sharePictures(previous: IPptxHandlerRuntime): void {
+		if (!(previous instanceof PptxHandlerRuntime) || !(previous.zip as unknown)) return;
+		this.sharedPictureUrl = createPictureLookup({
+			zip: previous.zip,
+			urls: previous.imageDataCache,
+		});
+	}
+
+	continueInVersion(
+		previous: IPptxHandlerRuntime,
+		parts: ReadonlyMap<string, string>,
+		slides: readonly PptxSlide[],
+	): void {
+		this.slideParts.nameSlides(parts);
+		// The editor's slides are not the objects that were read, but they show the same.
+		this.savedSlideFingerprints.clear();
+		recordSlideFingerprints(
+			this.savedSlideFingerprints,
+			slides.flatMap((slide) => {
+				const part = parts.get(slide.id);
+				return part === undefined ? [] : { ...slide, id: part };
+			}),
+		);
+		this.sharedPictureUrl = undefined;
+		if (!(previous instanceof PptxHandlerRuntime)) return;
+		this.compatibilityService.continueFrom(previous.compatibilityService);
+		// Undo steps still show pictures that only the version before has.
+		for (const url of previous.blobUrlCache) this.blobUrlCache.add(url);
+		this.borrowedUrls = previous.borrowedUrls;
+		previous.blobUrlCache = new Set();
+		previous.borrowedUrls = new Set();
+	}
+
+	slidePart(slideId: string): string {
+		return this.slideParts.partOf(slideId);
 	}
 
 	copySource(): ElementCopySource | undefined {

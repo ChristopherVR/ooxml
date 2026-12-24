@@ -162,9 +162,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Revoke any Blob URLs from a previous load before clearing cache
 		if (typeof globalThis.URL?.revokeObjectURL === 'function' && this.blobUrlCache.size > 0) {
 			for (const url of this.blobUrlCache) {
-				URL.revokeObjectURL(url);
+				if (!this.borrowedUrls.has(url)) URL.revokeObjectURL(url);
 			}
 			this.blobUrlCache.clear();
+			this.borrowedUrls.clear();
 		}
 		this.imageDataCache.clear();
 		this.themeColorMap = {};

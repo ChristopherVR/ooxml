@@ -95,6 +95,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			console.warn(`[pptx] Image file not found in archive: ${imagePath}`);
 			return undefined;
 		}
+		const shared = this.sharedPictureUrl?.(this.zip, imagePath);
+		if (shared) {
+			if (shared.startsWith('blob:')) {
+				this.blobUrlCache.add(shared);
+				this.borrowedUrls.add(shared);
+			}
+			this.imageDataCache.set(imagePath, shared);
+			return shared;
+		}
 
 		try {
 			if (ext === 'emf' || ext === 'wmf') {

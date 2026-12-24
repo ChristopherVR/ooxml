@@ -280,6 +280,12 @@ export class PptxHandlerRuntime {
 	 */
 	protected blobUrlCache: Set<string> = new Set();
 
+	/** The ones of {@link blobUrlCache} that belong to another handler, which revokes them. */
+	protected borrowedUrls: Set<string> = new Set();
+
+	/** The URL by which another version of this file shows the same picture (`sharePictures`). */
+	protected sharedPictureUrl: ((zip: JSZip, part: string) => string | undefined) | undefined;
+
 	/**
 	 * When true, images are decoded eagerly during load (slower initial
 	 * load but images are immediately available).  When false (default),

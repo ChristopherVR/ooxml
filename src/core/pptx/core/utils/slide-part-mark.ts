@@ -19,6 +19,12 @@ export function markSlidePart<T extends PptxSlide>(slide: T, part: string | unde
 	return slide;
 }
 
+/** `slide`, a copy, is no longer the slide of any part. */
+export function unmarkSlidePart<T extends PptxSlide>(slide: T): T {
+	delete (slide as MarkedSlide)[PART];
+	return slide;
+}
+
 const ORIGIN: unique symbol = Symbol.for('ooxml-core.pptx.slideOrigin') as never;
 
 /**
