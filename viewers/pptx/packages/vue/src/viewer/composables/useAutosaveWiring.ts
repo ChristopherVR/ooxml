@@ -38,6 +38,8 @@ export interface UseAutosaveWiringOptions {
 	 * autosave; only an explicit `false` vetoes it.
 	 */
 	autosaveEnabledByHost: () => boolean | undefined;
+	/** The open file has live changes: the switch governs them too, whatever the host's policy. */
+	isLive?: () => boolean;
 	/** The host's `autosaveIntervalMs` prop, if any. */
 	intervalMs: () => number | undefined;
 	/**
@@ -94,7 +96,7 @@ export function useAutosaveWiring(options: UseAutosaveWiringOptions): UseAutosav
 	function toggleAutosave(): void {
 		// Inert when the host passed `autosave={false}`: a preference cannot
 		// exceed the policy, so the switch must not move.
-		if (activation.value.toggleAvailable) {
+		if (options.isLive?.() || activation.value.toggleAvailable) {
 			autosaveEnabled.value = !autosaveEnabled.value;
 		}
 	}

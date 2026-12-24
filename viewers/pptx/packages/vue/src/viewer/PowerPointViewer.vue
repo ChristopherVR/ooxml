@@ -57,6 +57,8 @@ import {
 	createDeckReplacement,
 	createCloudDocumentController,
 	clearAutosaveSnapshots,
+	deleteAutosaveSnapshot,
+	shouldDiscardAutosaveOnSuccessfulSave,
 	clearClosedAutosaveSnapshot,
 	INSPECTOR_PANEL_DEFAULT_WIDTH,
 	pruneExpiredAutosaveSnapshots,
@@ -212,6 +214,7 @@ import { useInspectorDeckActions } from './composables/useInspectorDeckActions';
 import { useInspectorWiring } from './composables/useInspectorWiring';
 import { useIsMobile } from './composables/useIsMobile';
 import { useKeyboardInsets } from './composables/useKeyboardInsets';
+import { useLiveDocument } from './composables/useLiveDocument';
 import { useLoadContent } from './composables/useLoadContent';
 import { useMarqueeSelection } from './composables/useMarqueeSelection';
 import { useMasterViewCrud } from './composables/useMasterViewCrud';
@@ -326,8 +329,8 @@ const cloudState = useController(cloudDocument);
 // Saves to the host's storage report their steps (upload, merge) to the status bar.
 const saveProgress = createSaveProgressController();
 const saveProgressState = useController(saveProgress);
-const cloudView = computed(() => {
-	const view = resolveCloudDocumentView(
+const documentView = computed(() =>
+	resolveCloudDocumentView(
 		cloudState.value.file,
 		{
 			storage: props.storage,
@@ -337,7 +340,10 @@ const cloudView = computed(() => {
 			filePath: props.filePath,
 		},
 		cloudState.value.created,
-	);
+	),
+);
+const cloudView = computed(() => {
+	const view = documentView.value;
 	return view.storage ? { ...view, storage: saveProgress.wrap(view.storage) } : view;
 });
 const documentPath = () =>
@@ -348,7 +354,39 @@ const documentPath = () =>
 
 // -- Load + parse content ----------------------------------------------
 // File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
+const liveDocument = useLiveDocument(() => ({
+	root: () => viewerRootRef.value,
+	view: () => ({
+		storage: documentView.value.storage,
+		fileName: documentView.value.fileName,
+		isNew: cloudState.value.created !== undefined,
+		isShared: Boolean(props.collaboration) || collaboration.collabActive.value,
+		isProtected: password.isPasswordProtected.value,
+		canEdit: canEditEffective.value,
+		isEnabled: autosaveEnabled.value,
+	}),
+	deck,
+	isDirty: autosave.isDirty,
+	activeSlideIndex,
+	selectedElementIds: selection.selectedElementIds,
+	showSlideSelection: slideSelection.showSlideSelection,
+	history,
+	saved: () => {
+		autosave.isDirty.value = false;
+		if (shouldDiscardAutosaveOnSuccessfulSave(viewerOptions.value)) {
+			void deleteAutosaveSnapshot(documentPath(), cloudView.value.storage, 'owned').catch(() => {
+				// Saving succeeded; recovery cleanup is best-effort here.
+			});
+		}
+	},
+	isBusy: () => presentation.presenting.value || isHoldingEdit(),
+	documents: cloudDocument,
+	translate: (key) => t(key),
+	notify: (toast) => compatToasts.notify(toast),
+	onStatus: (status) => emit('live-status', status),
+}));
 const replacement = createDeckReplacement({
+	live: liveDocument.controller,
 	isDirty: () => autosave.isDirty.value || Boolean(inlineEdit.inlineEditingElementId.value),
 	saves: saveProgress,
 	dialog: () => ({ t, host: viewerRootRef.value }),
@@ -490,7 +528,7 @@ const deck = useLoadContent(() => activeContent.value, {
 	},
 	earlyOpen: {
 		allowed: () => !props.collaboration && !collaboration.collabActive.value,
-		isBusy: () => hasActivePointerInteraction() || deckStyleHeld.value,
+		isBusy: () => isHoldingEdit(),
 		isEdited: () =>
 			autosave.isDirty.value ||
 			Boolean(inlineEdit.inlineEditingElementId.value) ||
@@ -1438,6 +1476,7 @@ const {
 	// Undefined (the host said nothing) permits autosave; only an explicit
 	// `false` vetoes it. See `resolveAutosaveActivation` in the shared package.
 	autosaveEnabledByHost: () => props.autosave,
+	isLive: () => liveDocument.view.value !== undefined,
 	intervalMs: () => props.autosaveIntervalMs,
 	// File > Options > Save > "Save AutoRecover information every N minutes",
 	// used whenever the host did not state a cadence of its own.
@@ -2484,6 +2523,10 @@ function hasActivePointerInteraction(): boolean {
 	);
 }
 
+function isHoldingEdit(): boolean {
+	return hasActivePointerInteraction() || deckStyleHeld.value;
+}
+
 // Host-persisted Save: revision token + acknowledgement (shared controller).
 const saveRevision = useSaveRevision({
 	changeSources: () => [
@@ -2508,6 +2551,9 @@ const saveRevision = useSaveRevision({
 const exposedHandle: PowerPointViewerExpose = {
 	...useViewerApi({
 		saveRevision,
+		setLiveEnabled: (isEnabled) => {
+			if (liveDocument.controller.isLive()) autosaveEnabled.value = isEnabled;
+		},
 		slides,
 		activeSlide,
 		activeSlideIndex,
@@ -2543,6 +2589,7 @@ const exposedHandle: PowerPointViewerExpose = {
 	...customization.api,
 };
 defineExpose<PowerPointViewerExpose>(exposedHandle);
+liveDocument.start();
 // Inside a building-blocks canvas the viewer's dialogs become host requests (see `building-blocks`).
 const blocksBridge = inject(BuildingBlocksBridgeKey, null);
 if (blocksBridge) {
@@ -2776,6 +2823,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 					:autosave-enabled="autosaveActive"
 					:autosave-disabled-reason="autosaveDisabledReason"
 					:autosave-toggle-available="autosaveToggleAvailable"
+					:live="liveDocument.view.value"
 					:on-toggle-autosave="toggleAutosave"
 					:can-undo="history.canUndo.value"
 					:undo-label="history.undoLabel.value"

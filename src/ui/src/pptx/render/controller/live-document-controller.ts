@@ -27,6 +27,7 @@ import {
 } from '../autosave-tick';
 import type { CloudDocumentController } from '../cloud-open';
 import type { DeckReplacement } from '../deck-replacement';
+import { presentationVbaRevision } from '../vba-save';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
 
@@ -110,7 +111,15 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 
 	/** A number for the deck as it is now: every edit replaces one of these values. */
 	const getRevision = (): number => {
-		const sources = [host.handler(), ...Object.values(host.fields()), ...host.sources()];
+		const handler = host.handler();
+		const vba = presentationVbaRevision(handler);
+		const sources = [
+			handler,
+			// Once the macros of a package are known, it stands for them until they are edited.
+			vba === handler ? undefined : vba,
+			...Object.values(host.fields()),
+			...host.sources(),
+		];
 		if (!mark || autosaveSourcesChanged(mark, sources)) {
 			revision += 1;
 			mark = autosaveSnapshotMark('', sources);

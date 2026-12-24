@@ -5,6 +5,7 @@ import type {
 	DeckWebfontProgress,
 	GoogleFontsOption,
 	InlineTextDraft,
+	LiveDeckUpdate,
 	LoadLimitTranslate,
 	PendingInlineTextEdit,
 	PptxLoadLimits,
@@ -52,6 +53,7 @@ import type {
 	PptxSaveFormat,
 	PptxSection,
 	PptxElement,
+	PptxHandlerLoadOptions,
 	PptxSlide,
 	PptxSlideMaster,
 	PptxTagCollection,
@@ -92,6 +94,16 @@ import type { EarlyOpenOptions } from './useProgressiveDeck';
  * signatures, etc.) were added alongside the corresponding features.
  */
 export interface UseLoadContentResult {
+	/**
+	 * The open deck goes on with a newer version of its file. `install` puts the values of that
+	 * version in place, which is no edit.
+	 */
+	adoptVersion: (
+		version: Pick<LiveDeckUpdate, 'handler' | 'mediaUrls' | 'blobUrls'>,
+		install: () => void,
+	) => void;
+	/** What this deck was loaded with. */
+	getLoadOptions: () => Pick<PptxHandlerLoadOptions, 'allowExternalImages' | 'limits'>;
 	/** Parsed slides (with image Blob URLs patched in), template elements removed. */
 	slides: ShallowRef<PptxSlide[]>;
 	/**
@@ -452,6 +464,25 @@ export function useLoadContent(
 		return err instanceof Error ? err.message : String(err);
 	};
 
+	const getLoadOptions = () => ({
+		allowExternalImages: options?.getAllowExternalImages?.(),
+		limits: options?.getLimits?.(),
+	});
+
+	const adoptVersion: UseLoadContentResult['adoptVersion'] = (version, install) => {
+		progressive.installing.value = true;
+		try {
+			handler.value = version.handler;
+			activeBlobUrls.push(...version.blobUrls);
+			if (version.mediaUrls.size > 0) {
+				mediaDataUrls.value = new Map([...mediaDataUrls.value, ...version.mediaUrls]);
+			}
+			install();
+		} finally {
+			progressive.installing.value = false;
+		}
+	};
+
 	const load = async (raw: Uint8Array | ArrayBuffer) => {
 		const token = ++renderToken;
 		progressive.reset(options?.earlyOpen);
@@ -564,8 +595,7 @@ export function useLoadContent(
 			}
 			const parsed = await newHandler.load(buffer as ArrayBuffer, {
 				recoveryCopy: isRecoveredPresentation(raw),
-				allowExternalImages: options?.getAllowExternalImages?.(),
-				limits: options?.getLimits?.(),
+				...getLoadOptions(),
 				onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),
 				editableSlides: Boolean(earlyOpen),
 				...(preview && { onSlideLoaded: (progress) => preview.show(newHandler, progress) }),
@@ -824,6 +854,8 @@ export function useLoadContent(
 	});
 
 	return {
+		adoptVersion,
+		getLoadOptions,
 		slides,
 		templateElementsBySlideId,
 		layoutOptions,

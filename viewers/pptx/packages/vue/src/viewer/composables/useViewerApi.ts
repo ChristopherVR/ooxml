@@ -26,6 +26,8 @@ import { commitSlides } from './commit-slides';
 export interface UseViewerApiOptions {
 	/** Revision tracker behind `getSaveRevision`, `getSaveSnapshot` and `acknowledgeSave`. */
 	saveRevision: SaveRevisionController;
+	/** What the AutoSave switch does to the live changes of the open file. */
+	setLiveEnabled: (isEnabled: boolean) => void;
 	slides: ShallowRef<PptxSlide[]>;
 	activeSlide: ComputedRef<PptxSlide | undefined>;
 	activeSlideIndex: Ref<number>;
@@ -142,6 +144,7 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 			getSaveRevision: () => options.saveRevision.getRevision(),
 			getSaveSnapshot: () => options.saveRevision.snapshot(),
 			acknowledgeSave: (revision: number) => options.saveRevision.acknowledge(revision),
+			setLiveEnabled: options.setLiveEnabled,
 			// -- Slide access --
 			getSlides: () => slides.value,
 			getSlide: (index: number) => slides.value[index],

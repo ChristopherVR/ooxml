@@ -11,6 +11,7 @@ import { buildTitleBarState } from 'ooxml-ui/pptx';
 import type {
 	TitleBarCommandSearchEvent,
 	TitleBarEvent,
+	TitleBarLiveView,
 	TitleBarPlacement,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
@@ -31,6 +32,8 @@ interface Props {
 	autosaveDisabledReason?: string;
 	/** False when the host's `autosave: false` policy makes the switch inert. */
 	autosaveToggleAvailable?: boolean;
+	/** The live changes of the open file, which take over the switch and the saved state. */
+	live?: TitleBarLiveView;
 	onToggleAutosave?: () => void;
 	canUndo?: boolean;
 	canRedo?: boolean;
@@ -64,6 +67,7 @@ const state = computed(() =>
 		autosaveReason: props.autosaveDisabledReason,
 		autosaveEnabled: props.autosaveEnabled,
 		autosaveToggleAvailable: props.autosaveToggleAvailable,
+		live: props.live,
 		canUndo: props.canUndo ?? false,
 		canRedo: props.canRedo ?? false,
 		undoLabel: props.undoLabel,

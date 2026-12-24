@@ -1,6 +1,5 @@
 import {
 	createLiveDocumentController,
-	presentationVbaRevision,
 	titleBarLiveView,
 	cloneTemplateElementsBySlideId,
 } from 'ooxml-ui/pptx';
@@ -180,12 +179,7 @@ export function useLiveDocument(input: UseLiveDocumentInput): TitleBarLiveView |
 			root: () => state.containerRef.current,
 			handler: () => handlerRef.current,
 			fields: () => openFields(state),
-			sources: () => [
-				...input.getChangeSources(),
-				presentationVbaRevision(handlerRef.current),
-				state.slideSizeEmu,
-				history.getEditNonce(),
-			],
+			sources: () => [...input.getChangeSources(), state.slideSizeEmu, history.getEditNonce()],
 			mediaUrls: () => state.mediaDataUrls,
 			rewriteHistory: (map) =>
 				history.rewriteHistory((snapshot) => {
