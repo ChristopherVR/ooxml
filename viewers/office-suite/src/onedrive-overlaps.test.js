@@ -55,14 +55,15 @@ test('document content is escaped, and what cannot be shown is said', () => {
 		[
 			overlap({
 				place: [{ kind: 'shape', name: '<img src=x>' }],
-				mine: { text: '<script>1</script>\uFFFC', details: ['a: "<b>"'], truncated: true },
+				mine: { text: '<SCRIPT>1</SCRIPT>\uFFFC', details: ['a: "<b>"'], truncated: true },
 				theirs: null,
 				kind: 'removed',
 			}),
 		],
 		t,
 	);
-	assert.doesNotMatch(html, /<script|<img|<b>/u);
+	assert.doesNotMatch(html, /<(?:script|img|b)\b/iu);
+	assert.match(html, /&#60;SCRIPT&#62;1&#60;\/SCRIPT&#62;/u);
 	assert.match(html, /\[object\]/u);
 	assert.match(html, /Not everything is shown/u);
 	assert.match(html, /Not there/u);
