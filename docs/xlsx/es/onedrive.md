@@ -16,7 +16,8 @@ editor.fileProviders = [
 		signIn,
 		canWrite: async (file) => file.driveId === (await myDriveId()),
 		mergers: {
-			xlsx: ({ base, local, remote }) => mergeWorkbookSnapshots(base.bytes, local, remote.bytes),
+			xlsx: ({ base, local, remote, choices }) =>
+				mergeWorkbookSnapshots(base.bytes, local, remote.bytes, { choices }),
 		},
 	}),
 ];

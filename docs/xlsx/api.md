@@ -208,7 +208,8 @@ editor.fileProviders = [
 		getAccessToken,
 		signIn,
 		mergers: {
-			xlsx: ({ base, local, remote }) => mergeWorkbookSnapshots(base.bytes, local, remote.bytes),
+			xlsx: ({ base, local, remote, choices }) =>
+				mergeWorkbookSnapshots(base.bytes, local, remote.bytes, { choices }),
 		},
 	}),
 ];

@@ -17,7 +17,8 @@ editor.fileProviders = [
 		signIn,
 		canWrite: async (file) => file.driveId === (await myDriveId()),
 		mergers: {
-			xlsx: ({ base, local, remote }) => mergeWorkbookSnapshots(base.bytes, local, remote.bytes),
+			xlsx: ({ base, local, remote, choices }) =>
+				mergeWorkbookSnapshots(base.bytes, local, remote.bytes, { choices }),
 		},
 	}),
 ];
@@ -65,7 +66,7 @@ credential-free test fixtures and live account acceptance; no simulation UI or s
 
 Register `mergeWorkbookSnapshots` from `ooxml-core/xlsx/collab` as the session's `merge` callback
 to combine supported independent workbook edits during Save. The suite enables it automatically;
-overlapping cell edits and unsupported changes still require recovery. This does not connect
+where edits overlap, it asks which version to keep there. This does not connect
 workbook collaboration sessions to Microsoft Excel coauthoring, refresh external data or change
 the [feature limitations](/features).
 

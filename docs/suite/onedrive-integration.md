@@ -329,9 +329,12 @@ place of another one counts as an edit of that one: text the other version added
 place stays there. Tracked
 changes, bookmarks and other ranges both versions numbered alike get ids of their own. A long
 document with many equal paragraphs, or with thousands of changed ones, therefore often asks. Incompatible replacements, colliding new relationship
-IDs and conflicting opaque parts stay unresolved too. Excel reuses its collaboration mapping, with additional
-three-way checks for overlapping fields and unsupported content. These files contain snapshots,
-so this process does not reconstruct a missing real-time CRDT operation history.
+IDs and conflicting opaque parts stay unresolved too.
+Excel compares the workbook entry by
+entry: cells, notes, tables, rules, names and settings, and each drawing layer, PivotTable, slicer or
+other group of parts with everything it relates to. Part names, relationship ids, and sheet, table and
+format numbers may differ between the versions, as they do when Excel saved one of them. These files
+contain snapshots, so this process does not reconstruct a missing real-time CRDT operation history.
 
 Visio drawings are compared cell by cell. A shape keeps its ID in both versions; shapes, pages,
 masters, styles and layers that both added get numbers and names of their own, and one that both
@@ -345,10 +348,14 @@ that the editor cannot lay out keeps the path of one version until a shape of it
 Excel cells are matched by address. When one version inserted, deleted or sorted rows or columns, or
 replaced most of a row, and the other changed something there (a value, format, note, row height or
 column width, link, rule or drawing, or a formula elsewhere that refers there), the merge asks for a
-version of the whole file, since the change would land beside another item. Edits above or left of an
+version of those rows or columns, since the change would land beside another item. The choice includes
+the tables, rules and drawings over them and every formula and name that refers to the sheet and that a
+version changed. When rows and columns both moved, it is about the whole sheet. Edits above or left of an
 insertion, rows appended at the end and separate cell edits still combine. A saved file does not
 record a move, so the merge recognises it by content that is at another place now. It may therefore
-also ask when someone typed values that look like a move, such as two swapped names.
+also ask when someone typed values that look like a move, such as two swapped names. Sheets or tables
+that both versions added under one name are both kept, the second under another name. After a merge
+Excel calculates all formulas again when it opens the workbook.
 
 The built-in mergers treat a custom ribbon, its local images and the workbook or
 document's macro project as a unit. For example, a ribbon update can accompany
@@ -419,17 +426,25 @@ edits to that same paragraph. Everything else of both versions is kept.
 | Product    | Can be chosen one by one                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Word       | Paragraphs (also in tables, headers, footers, notes and comments), styles, section, table, row and cell formatting; a table, footnote, endnote or comment that one version removed                                                                                                                                                                                                                                                       |
-| Excel      | Cells (value, formula and format together), notes, the size and format of rows and columns. Not array formulas, cells hidden in a merged range, or the first and last row of a table                                                                                                                                                                                                                                                     |
+| Excel      | Cells, notes, comment threads, rows and columns (also moved ones, as a block); tables, array formulas, merged ranges, filters, rules, validation, names and links; drawings, PivotTables and slicers of a sheet; settings, styles, connections and other parts; a sheet, its name and the order of sheets                                                                                                                                |
 | PowerPoint | Paragraphs and text bodies, a shape's position and size, fill, line and other formatting, table cell formatting; a shape, picture, connector, group, chart or table frame that one version removed                                                                                                                                                                                                                                       |
 | Visio      | Everything in a drawing: a shape's text with its formatting, position and size, fill, line, other formatting, picture, shape data, links, layers and protection; a connector's ends and path; the order of shapes and pages; page names, settings and backgrounds; masters, styles, comments, data recordsets, theme, properties and document settings; a shape, group, page or master that one version removed, with what depends on it |
 
-A result has `overlaps` only if a choice for all of them leads to a valid file. One change that
+In Excel, content that only makes sense together is one choice: a table with the cells of its names and
+totals, an array formula with the range it fills, a filter with the rows it hides, a slicer with its
+cache. The drawings of one sheet are chosen together. If a combination of choices would leave a formula
+without its sheet or name, ranges over each other or a slicer without its table, the merge offers larger
+units instead: whole sheets, one choice for the settings of the workbook, and at last the whole document.
+More than 500 overlaps are offered as ranges, then as sheets.
+
+For Word, PowerPoint and Visio, a result has `overlaps` only if a choice for all of them leads to a valid file. One change that
 cannot be named (an item that may have moved, a paragraph that one version split or joined, a cell
 whose content one version moved, as inserting, deleting or sorting rows does, equal items that match
 in more than one way,
-conflicting pictures or other opaque parts, relationships, ribbons and macros, threaded comments in
-Excel, sheet names, defined names) leaves only the whole-file choices above. So do more than 500
-overlaps.
+conflicting pictures or other opaque parts, relationships, ribbons and macros) leaves only the
+whole-file choices above. So do more than 500 overlaps. In Excel this remains for macros or a custom
+ribbon that both versions changed or that a choice would detach from their sheet, signed packages, a
+file whose format changed and a file that cannot be read.
 
 Visio always has a choice for each change, except for signed drawings, a file whose format changed and
 packages that cannot be read. What cannot be separated is one choice: a removed group with its

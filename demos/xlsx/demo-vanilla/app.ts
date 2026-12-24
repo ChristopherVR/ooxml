@@ -41,7 +41,8 @@ localeSelect.addEventListener('change', () => {
 /** File > Open > OneDrive. Concurrent edits to a file are combined by the workbook three-way merge. */
 const oneDrive = createDemoOneDriveProvider({
 	mergers: {
-		xlsx: ({ base, local, remote }) => mergeWorkbookSnapshots(base.bytes, local, remote.bytes),
+		xlsx: ({ base, local, remote, choices }) =>
+			mergeWorkbookSnapshots(base.bytes, local, remote.bytes, { choices }),
 	},
 });
 
