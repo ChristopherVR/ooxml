@@ -102,6 +102,8 @@ export async function interceptOneDrive(context, fixtures) {
 			});
 		}
 		if (action === '/createUploadSession') {
+			// As while Microsoft Office has the file open.
+			if (file.locked) return json({ error: { code: 'resourceLocked' } }, 423);
 			if (request.headers()['if-match'] !== metadata(file).eTag) return json({}, 412);
 			// Like Graph: `fail` on an existing item is rejected even when If-Match matches.
 			if (request.postData()?.includes('"fail"'))

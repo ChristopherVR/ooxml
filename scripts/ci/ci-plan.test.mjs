@@ -994,6 +994,8 @@ test('the OneDrive save check runs for the mergers, the storage sessions and the
 		'src/core/embedding/storage-session.ts',
 		'viewers/office-suite/src/cloud-files.js',
 		'scripts/suite/suite-onedrive-check.mjs',
+		'scripts/suite/suite-live-check.mjs',
+		'src/core/xlsx/collab/live-adopt.ts',
 		'scripts/test-support/onedrive-merge-checks.mjs',
 	]) {
 		const { a11y, build, ui } = plan([file]);

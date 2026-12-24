@@ -9,49 +9,54 @@ const { inspectPresentationText, setPresentationRunText } =
 	await import('../../src/core/dist/pptx/index.mjs');
 const { editVsdx, parseVsdx } = await import('../../src/core/dist/visio/index.mjs');
 
+/** What somebody else does to the stored file: a change next to the ones these checks make. */
+export async function changeRemotely(remote, kind) {
+	if (kind === 'docx') {
+		const paragraph = (await inspectDocx(remote.bytes)).blocks.find(
+			(block) => block.type === 'paragraph',
+		);
+		remote.bytes = Buffer.from(
+			(
+				await setDocxRunText(
+					remote.bytes,
+					paragraph.id,
+					0,
+					`Remote collaboration: ${paragraph.runs[0].text}`,
+				)
+			).bytes,
+		);
+	} else if (kind === 'xlsx') {
+		remote.bytes = Buffer.from(
+			(await setXlsxCells(remote.bytes, 0, [{ address: 'B1', input: 'Remote collaboration' }]))
+				.bytes,
+		);
+	} else if (kind === 'pptx') {
+		const element = (await inspectPresentationText(remote.bytes)).slides[0].elements.find(
+			(shape) => shape.text,
+		);
+		assert.ok(element);
+		remote.bytes = Buffer.from(
+			await setPresentationRunText(remote.bytes, 0, element.id, 0, 'Remote collaboration'),
+		);
+	} else {
+		remote.bytes = Buffer.from(
+			(
+				await editVsdx(remote.bytes, [
+					{ type: 'format-shape', pageId: '0', shapeId: '1', fillColor: '#00FF00' },
+				])
+			).bytes,
+		);
+	}
+	remote.revision++;
+}
+
 /** Two independently changed saved files must become one cloud item, without recovery UI. */
 export async function checkConcurrentMerges({ page, cloud, openCloud, edit }) {
 	for (const kind of ['docx', 'xlsx', 'pptx', 'vsdx']) {
 		await openCloud(kind);
 		await edit(kind, 'Local collaboration');
 		const remote = cloud.files.get(kind);
-		if (kind === 'docx') {
-			const paragraph = (await inspectDocx(remote.bytes)).blocks.find(
-				(block) => block.type === 'paragraph',
-			);
-			remote.bytes = Buffer.from(
-				(
-					await setDocxRunText(
-						remote.bytes,
-						paragraph.id,
-						0,
-						`Remote collaboration: ${paragraph.runs[0].text}`,
-					)
-				).bytes,
-			);
-		} else if (kind === 'xlsx') {
-			remote.bytes = Buffer.from(
-				(await setXlsxCells(remote.bytes, 0, [{ address: 'B1', input: 'Remote collaboration' }]))
-					.bytes,
-			);
-		} else if (kind === 'pptx') {
-			const element = (await inspectPresentationText(remote.bytes)).slides[0].elements.find(
-				(shape) => shape.text,
-			);
-			assert.ok(element);
-			remote.bytes = Buffer.from(
-				await setPresentationRunText(remote.bytes, 0, element.id, 0, 'Remote collaboration'),
-			);
-		} else {
-			remote.bytes = Buffer.from(
-				(
-					await editVsdx(remote.bytes, [
-						{ type: 'format-shape', pageId: '0', shapeId: '1', fillColor: '#00FF00' },
-					])
-				).bytes,
-			);
-		}
-		remote.revision++;
+		await changeRemotely(remote, kind);
 		const writes = cloud.writes.length;
 		await fileCommand(page, 'save');
 		await expect.poll(() => cloud.writes.length).toBe(writes + 1);

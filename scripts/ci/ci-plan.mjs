@@ -451,18 +451,18 @@ const BUDGET_REACH =
 const CORE_WRITER = /^src\/core\/.*(writ|serializ|save)/i;
 
 /**
- * What decides whether a OneDrive save keeps both sides' edits: the mergers and the storage
- * sessions in the core, and the check itself. The suite's own code is in A11Y_REACH.
+ * What decides whether a OneDrive save keeps both sides' edits: the mergers, the storage sessions
+ * and live changes in the core, and the checks themselves. The suite's own code is in A11Y_REACH.
  */
 const ONEDRIVE_REACH =
-	/^(src\/core\/(embedding\/|(?:.*\/)?merge-)|scripts\/(suite\/suite-(onedrive-check|check-init)|test-support\/(onedrive-|custom-storage-).*)\.mjs$)/;
+	/^(src\/core\/(embedding\/|(?:.*\/)?(?:merge|live)-)|scripts\/(suite\/suite-(onedrive-check|live-check|check-init)|test-support\/(onedrive-|custom-storage-).*)\.mjs$)/;
 
 /**
  * Whether the gates run, with which Playwright projects, spec files (none: all of them) and on
  * how many shards. A change to the suite, the shared UI, a viewer or the gates themselves runs the
  * suite project; the five PowerPoint demo projects join when the change also reaches PowerPoint.
  * A change to a core writer alone runs the export round trip. `onedrive` adds the suite's OneDrive
- * save check (scripts/suite/suite-onedrive-check.mjs, under a minute) to the first shard, which
+ * save and live checks (scripts/suite/suite-{onedrive,live}-check.mjs, some four minutes) to the first shard, which
  * already has the built suite and Chromium.
  */
 export function a11yPlan(files, { everything, pptxReached }) {

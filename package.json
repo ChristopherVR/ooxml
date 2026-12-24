@@ -45,7 +45,7 @@
 		"preview:suite:onedrive": "bun scripts/suite/preview-suite-onedrive.mjs",
 		"readme:gifs": "node scripts/suite/readme-gifs.mjs",
 		"test:suite": "node scripts/suite/suite-browser-check.mjs",
-		"test:suite:onedrive": "bun scripts/suite/suite-onedrive-check.mjs",
+		"test:suite:onedrive": "bun scripts/suite/suite-onedrive-check.mjs && bun scripts/suite/suite-live-check.mjs",
 		"test:onedrive:speed": "node scripts/suite/onedrive-speed-check.mjs --mock",
 		"test:demos": "node scripts/suite/demo-browser-check.mjs",
 		"test:suite:profile": "node scripts/suite/suite-profile-check.mjs",

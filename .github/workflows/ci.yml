@@ -667,10 +667,11 @@ jobs:
           # shellcheck disable=SC2086 # spec names have no spaces
           bun run test -- "${args[@]}" $SPECS --shard="$SHARD"
       # A save over a newer cloud version, against a mocked drive: independent edits combine and edits
-      # to the same content ask first, so neither side's work is lost.
+      # to the same content ask first, so neither side's work is lost. Then live changes: theirs appear
+      # in the open file, and edits are saved by themselves, also after the file was locked.
       - name: Check OneDrive saves in the suite
         if: ${{ !cancelled() && matrix.shard == 1 && fromJSON(needs.plan.outputs.plan).a11y.onedrive }}
-        timeout-minutes: 5
+        timeout-minutes: 9
         env:
           SUITE_URL: http://localhost:8146
         run: |
