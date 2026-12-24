@@ -326,8 +326,8 @@ export const extendedMailingsTranslations = {
 		es: 'A quien corresponda:',
 		fr: 'Madame, Monsieur,',
 		'zh-CN': '敬启者：',
-		ja: '拝啓',
-		ko: '관계자 귀하,',
+		ja: 'ご担当者様',
+		ko: '담당자님께',
 	},
 	Punctuation: {
 		de: 'Satzzeichen',

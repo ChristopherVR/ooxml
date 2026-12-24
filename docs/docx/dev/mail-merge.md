@@ -22,7 +22,9 @@ Finish & Merge still holds the merged document in memory, so its separate work l
 (`mailMergeWithinWorkLimit`) can ask for a smaller selection when a large template meets a long
 list.
 
-Address Block and Greeting Line insert native fields using the selected matches. Finish & Merge
+Address Block and Greeting Line insert native fields using the selected matches. With the editor in
+Japanese or Korean they put the family name first with 様 or 님 after the name, and write the
+address from the largest part to the smallest. Finish & Merge
 asks for ASK and FILL-IN answers and can cancel the entire merge from a prompt. Preview and
 Check for Errors use the saved defaults. Field insertion targets a paragraph in the document
 body, and the Mailings controls require an editable, unshared document.

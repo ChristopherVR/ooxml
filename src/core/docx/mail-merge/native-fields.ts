@@ -36,6 +36,34 @@ const addressName = '<<_TITLE0_ >><<_FIRST0_>><< _LAST0_>><< _SUFFIX0_>>';
 const firstLast = '<<_FIRST0_>><< _LAST0_>><< _SUFFIX0_>>';
 const titleLast = '<<_TITLE0_>><< _LAST0_>>';
 export const defaultGreetingFallback = 'Dear Sir or Madam,';
+/**
+ * Japanese and Korean put the family name first with an honorific after the name, and write an
+ * address from the largest part to the smallest.
+ */
+const eastAsian = {
+	1041: {
+		full: '<<_LAST0_ >><<_FIRST0_ 様>>',
+		last: '<<_LAST0_ 様>>',
+		first: '<<_FIRST0_ 様>>',
+		greeting: ['', ''],
+		postal: '<<〒_POSTAL_\r>>',
+		street: '<<_STATE_>><<_CITY_>><<_STREET1_>><<\r_STREET2_>><<\r_COUNTRY_>>\r',
+		postalEnd: '',
+	},
+	1042: {
+		full: '<<_LAST0_>><<_FIRST0_ 님>>',
+		last: '<<_LAST0_ 님>>',
+		first: '<<_FIRST0_ 님>>',
+		greeting: ['안녕하세요,', ''],
+		postal: '',
+		street: '<<_STATE_ >><<_CITY_ >><<_STREET1_>><<\r_STREET2_>><<\r_COUNTRY_>>\r',
+		postalEnd: '<<\r_POSTAL_>>',
+	},
+} as const;
+const eastAsianOf = (language?: string) =>
+	(eastAsian as Partial<Record<number, (typeof eastAsian)[1041 | 1042]>>)[
+		mailingLanguageId(language)
+	];
 const internationalLocality = '<<_POSTAL_ >><<_CITY_>><< _STATE_>>';
 const domesticLocality = '<<_CITY_>><<, _STATE_>><< _POSTAL_>>';
 const postalCountry =
@@ -77,6 +105,16 @@ export interface AddressBlockOptions {
 }
 
 export function addressTemplate(options: AddressBlockOptions = {}): string {
+	const regional = eastAsianOf(options.language);
+	if (regional) {
+		const street = options.street !== false;
+		return [
+			street ? `${regional.postal}${regional.street}` : '',
+			options.company !== false ? '<<_COMPANY_\r>>' : '',
+			options.name === 'none' ? '' : regional[options.name ?? 'full'],
+			street ? regional.postalEnd : '',
+		].join('');
+	}
 	const name = {
 		full: addressName,
 		first: '<<_FIRST0_>>',
@@ -102,9 +140,11 @@ export interface GreetingLineOptions {
 }
 
 export function greetingTemplate(options: GreetingLineOptions = {}): string {
-	const name = { full: firstLast, first: '<<_FIRST0_>>', last: titleLast };
-	const before = (options.before ?? 'Dear').replace(/[<>]/g, '').trimEnd();
-	const after = (options.after ?? ',').replace(/[<>]/g, '');
+	const regional = eastAsianOf(options.language);
+	const name = regional ?? { full: firstLast, first: '<<_FIRST0_>>', last: titleLast };
+	const [opening, closing] = regional?.greeting ?? ['Dear', ','];
+	const before = (options.before ?? opening).replace(/[<>]/g, '').trimEnd();
+	const after = (options.after ?? closing).replace(/[<>]/g, '');
 	return `<<_BEFORE_ ${before ? `${before} ` : ''}>>${name[options.name ?? 'last']}\n<<_AFTER_ ${after}>>`;
 }
 

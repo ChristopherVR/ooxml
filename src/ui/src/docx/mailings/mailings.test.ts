@@ -240,6 +240,23 @@ it('inserts mapped address and greeting fields and authors IF through the Rules 
 	expect(ribbon('Preview Results').disabled).toBe(true);
 });
 
+it('offers a Japanese greeting without an English opening', async () => {
+	const { editor, dialog, ribbon } = await mount();
+	editor.locale = 'ja';
+	editor.mailMergeDataSource = { read: () => ({ records: [{ LastName: '山田' }] }) };
+	await vi.waitFor(() => expect(ribbon('Select Recipients').disabled).toBe(false));
+	ribbon('Select Recipients').click();
+	must(
+		[...(await dialog()).querySelectorAll('button')].find((item) =>
+			/ホスト/.test(item.textContent ?? ''),
+		),
+	).click();
+	await vi.waitFor(() => expect(ribbon('Greeting Line').disabled).toBe(false));
+	ribbon('Greeting Line').click();
+	const values = [...(await dialog()).querySelectorAll('input')].map((input) => input.value);
+	expect(values).toEqual(['', '', 'ご担当者様']);
+});
+
 it('persists and propagates the label layout through ribbon edits', async () => {
 	const { editor, ribbon, dialog, button } = await mount();
 	expect(ribbon('Update Labels').disabled).toBe(true);

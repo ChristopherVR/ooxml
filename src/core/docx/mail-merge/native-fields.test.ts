@@ -125,3 +125,53 @@ it('maps partner nicknames and suffixes separately and preserves literal slashes
 	expect(result.issues).toEqual([]);
 	expect(plainText(result.document)).toBe('c/o Al, Attn/Dept Jr. Al /q');
 });
+
+it.each([
+	[
+		'ja',
+		{
+			LastName: '山田',
+			FirstName: '太郎',
+			Company: '見本株式会社',
+			PostalCode: '100-0001',
+			State: '東京都',
+			City: '千代田区',
+			Address1: '千代田1-1',
+		},
+		'〒100-0001\n東京都千代田区千代田1-1\n見本株式会社\n山田 太郎 様\n山田 様',
+		'ご担当者様',
+	],
+	[
+		'ko-KR',
+		{
+			LastName: '홍',
+			FirstName: '길동',
+			Company: '견본 회사',
+			PostalCode: '03154',
+			State: '서울특별시',
+			City: '종로구',
+			Address1: '세종대로 1',
+		},
+		'서울특별시 종로구 세종대로 1\n견본 회사\n홍길동 님\n03154\n안녕하세요, 홍길동 님',
+		'담당자님께',
+	],
+] as const)(
+	'writes the %s address and greeting in its own order',
+	(language, record, text, fallback) => {
+		const model = createDocument();
+		const name = language === 'ja' ? 'last' : 'full';
+		model.blocks = [
+			{ type: 'paragraph', id: 'address', runs: mailMergeAddressBlock({ language }) },
+			{
+				type: 'paragraph',
+				id: 'greeting',
+				runs: mailMergeGreetingLine({ language, name, fallback }),
+			},
+		];
+		const data = { records: [record, {}] };
+		const preview = previewMailMerge(model, data, 1);
+		expect(preview.issues).toEqual([]);
+		expect(plainText(preview.document)).toBe(text);
+		expect(plainText(previewMailMerge(model, data, 2).document).trim()).toBe(fallback);
+	},
+);

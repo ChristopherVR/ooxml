@@ -90,11 +90,12 @@ export function nativeFieldDialog(
 	const name = selectOf([
 		['full', t('First and last name')],
 		['first', t('First name')],
-		['last', t('Title and last name')],
+		// Japanese and Korean have no title before the name: 様 and 님 follow it.
+		['last', t(locale === 'ja' || locale === 'ko' ? 'Last name' : 'Title and last name')],
 		...(kind === 'address' ? ([['none', t('Omit name')]] as const) : []),
 	]);
 	if (!matchMailMergeField('LastName', fields, mappings)) name.value = 'first';
-	else if (kind === 'greeting') name.value = 'last';
+	else if (kind === 'greeting') name.value = locale === 'ko' ? 'full' : 'last';
 	dialog.content.append(labelled(t('Recipient name'), name));
 	const nameValue = () => (name.value === 'first' || name.value === 'last' ? name.value : 'full');
 	let runs: () => TextRun[];
@@ -104,8 +105,9 @@ export function nativeFieldDialog(
 		const fallback = textInput();
 		greeting.maxLength = fallback.maxLength = 128;
 		punctuation.maxLength = 8;
-		greeting.value = t('Dear');
-		punctuation.value = ',';
+		// A Japanese letter opens with the name and 様 alone, and a Korean greeting ends with 님.
+		greeting.value = locale === 'ja' ? '' : t('Dear');
+		punctuation.value = locale === 'ja' || locale === 'ko' ? '' : ',';
 		fallback.value = t('Dear Sir or Madam,');
 		dialog.content.append(
 			labelled(t('Greeting'), greeting),

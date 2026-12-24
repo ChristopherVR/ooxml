@@ -160,7 +160,7 @@ export const labelDetailsTranslations = {
 		fr: 'Légal US',
 		'zh-CN': 'Legal',
 		ja: 'リーガル',
-		ko: '리갈',
+		ko: '리걸',
 	},
 	A4: { de: 'A4', es: 'A4', fr: 'A4', 'zh-CN': 'A4', ja: 'A4', ko: 'A4' },
 	A5: { de: 'A5', es: 'A5', fr: 'A5', 'zh-CN': 'A5', ja: 'A5', ko: 'A5' },
@@ -211,7 +211,7 @@ export const labelDetailsTranslations = {
 		es: 'Ya existe una etiqueta personalizada con este nombre.',
 		fr: 'Une étiquette personnalisée portant ce nom existe déjà.',
 		'zh-CN': '已存在同名的自定义标签。',
-		ja: '同じ名前のユーザー設定のラベルがすでにあります。',
+		ja: '同じ名前のユーザー設定のラベルが既にあります。',
 		ko: '같은 이름의 사용자 지정 레이블이 이미 있습니다.',
 	},
 	'Type a number of zero or more for every measurement.': {
