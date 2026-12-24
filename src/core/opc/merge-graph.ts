@@ -28,7 +28,6 @@ import {
 	type PartRef,
 	type Version,
 } from './merge-refs';
-import { nextRelationshipId } from './relationships';
 import {
 	MACRO_LINKS,
 	PACKAGE,
@@ -399,13 +398,20 @@ export class MergeRun {
 		const { graph } = this;
 		// A version without the part says nothing about what the part needs.
 		const from = VERSIONS.map((at) => (graph.path(at, logical) === undefined ? 0 : at));
+		const many = new Set<string>();
+		for (const version of VERSIONS) {
+			const kinds = new Set<string>();
+			for (const { type } of graph.uncited(version, logical))
+				(kinds.has(linkKind(type)) ? many : kinds).add(linkKind(type));
+		}
 		const lists = from.map((version) => {
 			const seen = new Map<string, PartLink>();
 			for (const link of graph.uncited(version, logical))
-				if (!MACRO_LINKS.has(link.type)) seen.set(this.#linkKey(version, logical, link), link);
+				if (!MACRO_LINKS.has(link.type)) seen.set(this.#linkKey(version, many, link), link);
 			return seen;
 		});
 		const keys = [...new Set([2, 1, 0].flatMap((at) => [...lists[at]!.keys()]))];
+		let free = 1;
 		const rank = (key: string) => this.#format.order(key.slice(0, key.indexOf(' ')));
 		for (const key of keys.sort((a, b) => rank(a) - rank(b))) {
 			const links = lists.map((list) => list.get(key));
@@ -440,19 +446,16 @@ export class MergeRun {
 				link = was ? mine && theirs : (theirs ?? mine);
 			}
 			if (!link) continue;
-			const id = part.links.has(link.id) ? nextRelationshipId(new Set(part.links.keys())) : link.id;
+			let { id } = link;
+			while (part.links.has(id)) id = `rId${free++}`;
 			part.links.set(id, linkTo(part.path, link, target));
 		}
 	}
-	/** One key for the relationships of the versions that mean the same. */
-	#linkKey(version: Version, logical: string, link: PartLink): string {
+	/** One key for the relationships of the versions that mean the same; `many` can be there twice. */
+	#linkKey(version: Version, many: ReadonlySet<string>, link: PartLink): string {
 		const kind = linkKind(link.type);
 		if (link.path === undefined) return `${kind} ${link.target}`;
-		const isSingle = VERSIONS.every(
-			(at) =>
-				this.graph.uncited(at, logical).filter(({ type }) => linkKind(type) === kind).length < 2,
-		);
-		return isSingle ? `${kind} ` : `${kind} ${this.graph.logical(version, link.path)}`;
+		return many.has(kind) ? `${kind} ${this.graph.logical(version, link.path)}` : `${kind} `;
 	}
 
 	/** The merged package. */

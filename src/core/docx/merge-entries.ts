@@ -106,12 +106,13 @@ function newIds(
 		left.delete(to);
 	};
 	for (const [id, key] of own) if (base.get(id) === key) pair(id, id);
-	for (const [id, key] of own)
-		if (!ids.has(id))
-			pair(
-				id,
-				[...left].find((other) => base.get(other) === key),
-			);
+	const byKey = new Map<string, string[]>();
+	for (const id of [...left].reverse()) {
+		const list = byKey.get(base.get(id)!);
+		if (list) list.push(id);
+		else byKey.set(base.get(id)!, [id]);
+	}
+	for (const [id, key] of own) if (!ids.has(id)) pair(id, byKey.get(key)?.pop());
 	// The same id with other content: edited, unless it says that it is something else.
 	for (const [id, key] of own)
 		if (!ids.has(id) && !(kind.isText && key.startsWith('paragraph '))) pair(id, id);
@@ -214,14 +215,29 @@ const versionRoots = (graph: PartGraph, versions: readonly Version[]) =>
 			.map((path) => graph.versions[version].doc(path).documentElement),
 	);
 
+/** The entries of a list by id: the first one, where an id is there twice. */
+function indexOf(root: Element, kind: Pick<EntryKind, 'entry' | 'id'>): Map<string, Element> {
+	const index = new Map<string, Element>();
+	for (const node of elements(root)) {
+		const id = node.localName === kind.entry ? get(node, kind.id) : undefined;
+		if (id !== undefined && !index.has(id)) index.set(id, node);
+	}
+	return index;
+}
+
 /** Puts an entry that a version lacks at the place it has in another one. */
-function insert(root: Element, entry: Element, isSame: (a: Element, b: Element) => boolean): void {
+function insert(root: Element, index: Map<string, Element>, entry: Element, idName: string): void {
+	const idOf = (node: Node) =>
+		(node as Element).localName === entry.localName ? get(node as Element, idName) : undefined;
 	let after: Element | undefined;
 	for (let node = entry.previousSibling; node && !after; node = node.previousSibling)
-		if (node.nodeType === 1) after = elements(root).find((child) => isSame(child, node as Element));
-	const alike = elements(root).filter((child) => child.localName === entry.localName);
-	const before = after ? after.nextSibling : (alike[0] ?? null);
-	root.insertBefore(root.ownerDocument.importNode(entry, true), before);
+		after = index.get(idOf(node) ?? '');
+	const before = after
+		? after.nextSibling
+		: (elements(root).find((child) => child.localName === entry.localName) ?? null);
+	const copy = root.ownerDocument.importNode(entry, true);
+	root.insertBefore(copy, before);
+	index.set(idOf(entry)!, copy);
 }
 
 /** Gives every version the entries of `kind` that `needed` names, from the version that has them. */
@@ -229,28 +245,20 @@ function keepNeeded(
 	kind: Pick<EntryKind, 'entry' | 'id'>,
 	needed: Iterable<string>,
 	roots: readonly (Element | undefined)[],
-	namespace?: string,
 ): void {
-	const find = (root: Element, id: string) =>
-		elements(root).find((node) => node.localName === kind.entry && get(node, kind.id) === id);
-	const present = roots.filter((root) => root !== undefined);
-	for (const id of needed) {
+	const indexes = roots.map((root) => root && indexOf(root, kind));
+	const wanted = new Set(needed);
+	// In the order of the lists, so that the entry before one is there already.
+	const ids = new Set(indexes.flatMap((index) => [...(index?.keys() ?? [])]));
+	for (const id of ids) {
+		if (!wanted.has(id)) continue;
 		// What a version changed is seen as its change; what both lost comes from the base.
-		const [base, ...others] = roots.map((root) => root && find(root, id));
+		const [base, ...others] = indexes.map((index) => index?.get(id));
 		// Both added one: they may differ, so the base must not get either of them.
 		if (!base && others.every((entry) => entry)) continue;
-		const source = base ?? others.find((entry) => entry);
-		if (!source || (namespace && source.namespaceURI !== namespace)) continue;
-		for (const root of present)
-			if (!find(root, id))
-				insert(
-					root,
-					source,
-					(a, b) =>
-						a.localName === b.localName &&
-						get(a, kind.id) === get(b, kind.id) &&
-						get(a, kind.id) !== undefined,
-				);
+		const source = (base ?? others.find((entry) => entry))!;
+		for (const [at, root] of roots.entries())
+			if (root && !indexes[at]!.has(id)) insert(root, indexes[at]!, source, kind.id);
 	}
 }
 
@@ -274,11 +282,12 @@ export function settleEntries(
 	} else if (logical === pathOf('styles')) {
 		const needed = neededIds(STYLE, run);
 		// The styles that these are based on, and so on.
+		const styles = roots.map((root) => root && indexOf(root, STYLE));
 		for (const id of needed)
-			for (const root of roots)
-				for (const entry of root ? entriesOf(root, STYLE) : [])
-					if (get(entry, STYLE.id) === id)
-						for (const other of idsIn(STYLE, [entry])) needed.add(other);
+			for (const index of styles) {
+				const entry = index?.get(id);
+				if (entry) for (const other of idsIn(STYLE, [entry])) needed.add(other);
+			}
 		keepNeeded(STYLE, needed, roots);
 	} else if (logical === pathOf('numbering')) {
 		const needed = neededIds(NUM, run);
