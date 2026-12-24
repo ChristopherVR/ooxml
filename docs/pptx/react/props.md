@@ -91,6 +91,7 @@ These match the Svelte and vanilla bindings; the defaults and clamping are share
 | `onAutosaveToggle`      | `(enabled: boolean) => void`                                 | -       | Called when the user enables or disables autosave (title bar or File > Options).                                                                                                                             |
 | `onAutosaveStatus`      | `(status: 'idle' \| 'saving' \| 'saved' \| 'error') => void` | -       | Called on every autosave lifecycle transition.                                                                                                                                                               |
 | `onAutosaveRecovery`    | `(record: AutosaveRecord) => void`                           | -       | Called when a recovery snapshot left by a previous session is found. The built-in recovery prompt is shown as well.                                                                                          |
+| `onLiveStatus`          | `(status: LiveStatus) => void`                               | -       | The state of the live changes of the open file changed; see [Live changes](/guide/host-owned-storage#live-changes).                                                                                          |
 | `onPropertiesChange`    | `(updates: Partial<PptxCoreProperties>) => void`             | -       | Called when the user (or the AI assistant) changes the document properties.                                                                                                                                  |
 | `onNotesUpdate`         | `(notes: string) => void`                                    | -       | Called with the new speaker-notes text after a notes edit.                                                                                                                                                   |
 | `onPresentationChange`  | `(presenting: boolean) => void`                              | -       | Called when presentation (slide show) mode is entered or left.                                                                                                                                               |
@@ -226,6 +227,7 @@ interface PowerPointViewerProps {
 	onAutosaveToggle?: (enabled: boolean) => void;
 	onAutosaveStatus?: (status: 'idle' | 'saving' | 'saved' | 'error') => void;
 	onAutosaveRecovery?: (record: AutosaveRecord) => void;
+	onLiveStatus?: (status: LiveStatus) => void;
 	onPropertiesChange?: (updates: Partial<PptxCoreProperties>) => void;
 	onNotesUpdate?: (notes: string) => void;
 	onPresentationChange?: (presenting: boolean) => void;

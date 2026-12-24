@@ -303,6 +303,12 @@ These methods are the programmatic entry points around that interaction:
 | `getSelectedElementId` | `() => string \| null`        | Id of the selected element, or `null`.                                                     |
 | `isDirty`              | `() => boolean`               | Whether the document has unsaved changes.                                                  |
 
+### Live changes
+
+| Method           | Signature                      | Description                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setLiveEnabled` | `(isEnabled: boolean) => void` | Turn the [live changes](/guide/host-owned-storage#live-changes) of the open file on or off, as the AutoSave switch of the title bar does. Remembered while they are still loading. No effect where the storage has no `live`. |
+
 ### Host-persisted Save
 
 When the host serialises the deck and stores it itself (possibly slowly), use a revision token so

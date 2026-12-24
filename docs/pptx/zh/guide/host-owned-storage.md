@@ -41,6 +41,17 @@ const storage: DocumentStorage = {
 
 列表功能（最近使用、账户用量和版本历史）需要 `listRecovery`，没有它这些列表为空。选项 > 保存中的清理功能（“删除缓存文件”、“关闭时清除缓存”以及“缓存保留”清扫）只有在宿主提供 `listRecovery` 时才会清除宿主的副本。没有它，查看器不会处理宿主的副本，保留策略由宿主负责。
 
+## 实时更改 {#live-changes}
+
+带有 `live` 的存储会在其他人保存所打开的文件时通知查看器。OneDrive 提供程序通过
+`createOneDriveFileProvider({ live: true })` 启用；您自己的存储可以实现 `DocumentStorage.live`。没有它时，本页的其他内容不变。
+
+- 其他人保存的内容以更改的形式出现在幻灯片上：选择、当前幻灯片、缩放和撤消步骤都会保留，撤消不会收回其他人的内容。正在编辑文本框、裁剪图片、拖动、打开菜单或对话框以及放映幻灯片时，不会有任何变化。
+- 在查看器中所做的编辑会自动通过 `storage.save()` 保存，并带有 `meta.isAutomatic: true`。这样的保存不会询问用户。如果您和其他人更改了同一内容，功能区下方的提示栏会说明，用户可通过“文件 > 保存”进行选择。文件被锁定时，编辑保留在查看器中，稍后再保存。
+- 只读、已签名或会以其他格式保存（`.ppt`）的演示文稿会显示其他人的更改，但不会自动保存。新建、受密码保护或处于协作会话中的演示文稿没有实时更改。
+- 标题栏的“自动保存”开关同时控制实时更改和恢复副本。它是用户的一项首选项，默认打开。`autosave: false` 只禁止恢复副本：实时更改仍会运行，开关仍可使用。查看器的 `setLiveEnabled(isEnabled)` 与该开关作用相同。
+- 状态每次改变时，实时状态事件（`onLiveStatus`、`@live-status`、`(liveStatus)`、`onlivestatus`）都会收到 `LiveStatus`。每个包都导出该类型。
+
 ## 没有 `file-command` 事件 {#no-file-command-event}
 
 Word、Excel 和 Visio 元素会在保存、打开和新建之前触发可取消的 `file-command` 事件。PowerPoint 绑定没有此事件：若要接管保存，请传入 `storage`；若要接管文件 > 打开，请使用 `onOpenFile`（Vue 和 Angular 为 `onOpenFile` 输入属性）。

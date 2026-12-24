@@ -99,6 +99,7 @@ Angular 没有 `forwardRef` 句柄。`PowerPointViewerComponent` 的公开方法
 | `autosaveToggle`              | `boolean`                                                    | 用户启用或禁用自动保存时触发（标题栏或“文件 > 选项”）。                                                                                                                                                                                                      |
 | `autosaveStatus`              | `'idle' \| 'saving' \| 'saved' \| 'error'`                   | 每次自动保存生命周期状态转换时触发。                                                                                                                                                                                                                         |
 | `autosaveRecovery`            | `AutosaveRecord`                                             | 发现上一次会话留下的恢复快照时触发。内置恢复提示同时显示。                                                                                                                                                                                                   |
+| `liveStatus`                  | `LiveStatus`                                                 | 打开的文件的实时更改状态改变时触发，见[实时更改](/zh/guide/host-owned-storage#live-changes)。                                                                                                                                                                |
 | `notesUpdate`                 | `string`                                                     | 备注编辑后，以新的演讲者备注文本触发。                                                                                                                                                                                                                       |
 | `presentationChange`          | `boolean`                                                    | 进入或退出演示（幻灯片放映）模式时触发。                                                                                                                                                                                                                     |
 | `pdfExportReport`             | `VectorPdfExportResult`                                      | 矢量 PDF 导出（文件 > 导出 > PDF）近似了某些内容后触发（为某些元素绘制的图片、替换的字体及其余内容）。用户也会看到一条提示。                                                                                                                                 |
@@ -236,6 +237,7 @@ class PowerPointViewerComponent {
 	readonly autosaveToggle = output<boolean>();
 	readonly autosaveStatus = output<'idle' | 'saving' | 'saved' | 'error'>();
 	readonly autosaveRecovery = output<AutosaveRecord>();
+	readonly liveStatus = output<LiveStatus>();
 	readonly notesUpdate = output<string>();
 	readonly presentationChange = output<boolean>();
 	readonly collaborationStatus = output<ConnectionStatus>();

@@ -87,6 +87,29 @@ empty. The housekeeping of Options > Save ("Delete cached files", "clear cache o
 "cache retention" sweep) clears the host's copies only when it provides `listRecovery`. Without it
 the viewer leaves the host's copies alone, and retention is the host's job.
 
+## Live changes
+
+A storage with `live` tells the viewer when somebody else stored the open file. The OneDrive provider
+has it with `createOneDriveFileProvider({ live: true })`; your own storage can implement
+`DocumentStorage.live`. Without it nothing on this page changes.
+
+- What others store appears on the slides as changes: the selection, the slide on screen, the zoom and
+  the undo steps stay, and undo never takes back what others wrote. Nothing changes while a text box is
+  edited, a picture is cropped, something is dragged, a menu or dialog is open or a slide show runs.
+- The edits made in the viewer are stored by themselves through `storage.save()`, with
+  `meta.isAutomatic: true`. Such a save never asks. When you and somebody else changed the same thing, a
+  bar under the ribbon says so and File > Save lets the user choose. When the file is locked, the edits
+  stay in the viewer, unsaved, and are stored later.
+- A read-only presentation, a signed one and one that would be saved in another format (`.ppt`) show the
+  changes of others but are not stored by themselves. A new, a password-protected or a shared
+  presentation (a collaboration session) has no live changes.
+- The AutoSave switch of the title bar turns them on and off together with recovery copies. It is one
+  preference of the user, on by default. `autosave: false` only forbids recovery copies: live changes
+  still run and the switch still works. `setLiveEnabled(isEnabled)` on the viewer does the same as the
+  switch.
+- The live status event (`onLiveStatus`, `@live-status`, `(liveStatus)`, `onlivestatus`) receives a
+  `LiveStatus` each time the state changes. The type is exported by every package.
+
 ## No `file-command` event
 
 The Word, Excel and Visio elements announce a cancelable `file-command` event before Save, Open

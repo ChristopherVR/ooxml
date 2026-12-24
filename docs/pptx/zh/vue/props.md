@@ -78,6 +78,7 @@ import type { PowerPointViewerProps } from 'pptx-vue-viewer';
 | `@autosave-toggle`       | `enabled: boolean`                                           | 用户启用或禁用自动保存时触发（标题栏或“文件 > 选项”）。                                                                                                                                                                                               |
 | `@autosave-status`       | `'idle' \| 'saving' \| 'saved' \| 'error'`                   | 每次自动保存生命周期状态转换时触发。                                                                                                                                                                                                                  |
 | `@autosave-recovery`     | `record: AutosaveRecord`                                     | 发现上一次会话留下的恢复快照时触发。                                                                                                                                                                                                                  |
+| `@live-status`           | `status: LiveStatus`                                         | 打开的文件的实时更改状态改变时触发，见[实时更改](/zh/guide/host-owned-storage#live-changes)。                                                                                                                                                         |
 | `@properties-change`     | `updates: Partial<PptxCoreProperties>`                       | 用户（或 AI 助手）更改文档属性时触发。                                                                                                                                                                                                                |
 | `@notes-update`          | `notes: string`                                              | 备注编辑后，以新的演讲者备注文本触发。                                                                                                                                                                                                                |
 | `@presentation-change`   | `presenting: boolean`                                        | 进入或退出演示（幻灯片放映）模式时触发。                                                                                                                                                                                                              |
@@ -221,6 +222,7 @@ interface PowerPointViewerEmits {
 	(e: 'autosave-toggle', enabled: boolean): void;
 	(e: 'autosave-status', status: 'idle' | 'saving' | 'saved' | 'error'): void;
 	(e: 'autosave-recovery', record: AutosaveRecord): void;
+	(e: 'live-status', status: LiveStatus): void;
 	(e: 'properties-change', updates: Partial<PptxCoreProperties>): void;
 	(e: 'notes-update', notes: string): void;
 	(e: 'presentation-change', presenting: boolean): void;

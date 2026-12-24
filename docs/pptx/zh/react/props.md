@@ -84,6 +84,7 @@ import type { PowerPointViewerProps } from 'pptx-react-viewer';
 | `onAutosaveToggle`      | `(enabled: boolean) => void`                                 | -      | 用户启用或禁用自动保存时调用（标题栏或“文件 > 选项”）。                                                                                        |
 | `onAutosaveStatus`      | `(status: 'idle' \| 'saving' \| 'saved' \| 'error') => void` | -      | 每次自动保存生命周期状态转换时调用。                                                                                                           |
 | `onAutosaveRecovery`    | `(record: AutosaveRecord) => void`                           | -      | 发现上一次会话留下的恢复快照时调用。内置恢复提示同时显示。                                                                                     |
+| `onLiveStatus`          | `(status: LiveStatus) => void`                               | -      | 打开的文件的实时更改状态改变时触发，见[实时更改](/zh/guide/host-owned-storage#live-changes)。                                                  |
 | `onPropertiesChange`    | `(updates: Partial<PptxCoreProperties>) => void`             | -      | 用户（或 AI 助手）更改文档属性时调用。                                                                                                         |
 | `onNotesUpdate`         | `(notes: string) => void`                                    | -      | 演讲者备注编辑后，以新的备注文本调用。                                                                                                         |
 | `onPresentationChange`  | `(presenting: boolean) => void`                              | -      | 进入或退出演示（幻灯片放映）模式时调用。                                                                                                       |
@@ -205,6 +206,7 @@ interface PowerPointViewerProps {
 	onAutosaveToggle?: (enabled: boolean) => void;
 	onAutosaveStatus?: (status: 'idle' | 'saving' | 'saved' | 'error') => void;
 	onAutosaveRecovery?: (record: AutosaveRecord) => void;
+	onLiveStatus?: (status: LiveStatus) => void;
 	onPropertiesChange?: (updates: Partial<PptxCoreProperties>) => void;
 	onNotesUpdate?: (notes: string) => void;
 	onPresentationChange?: (presenting: boolean) => void;

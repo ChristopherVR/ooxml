@@ -235,6 +235,7 @@ createPptxViewer(el, { collaboration: { roomId: 'deck-review', user: { name: 'Ad
 | `onNotesUpdate`         | `(notes: string) => void`                                        | 编辑演讲者备注后触发，参数为新的备注文本。                                                                                                                                                                                                                       |
 | `onAutosaveStatus`      | `(status: AutosaveStatus) => void`                               | 自动保存生命周期每次变化时触发（`'idle' \| 'saving' \| 'saved' \| 'error'`）。                                                                                                                                                                                   |
 | `onAutosaveRecovery`    | `(record: AutosaveRecord) => void`                               | 提供启动时发现的恢复快照，由宿主决定是否恢复，见下文。                                                                                                                                                                                                           |
+| `onLiveStatus`          | `(status: LiveStatus) => void`                                   | 打开的文件的实时更改状态改变时触发，见[实时更改](/zh/guide/host-owned-storage#live-changes)。                                                                                                                                                                    |
 | `onCollaborationStatus` | `(status: ConnectionStatus) => void`                             | 协作连接状态每次变化时触发（`'disconnected' \| 'connecting' \| 'connected' \| 'error'`）。                                                                                                                                                                       |
 | `onPdfExportReport`     | `(result: VectorPdfExportResult) => void`                        | 矢量 PDF 导出（文件 > 导出 > PDF）近似了某些内容后调用（为某些元素绘制的图片、替换的字体及其余内容）。用户也会看到一条提示。                                                                                                                                     |
 | `onCollaborationChange` | `(state: CollaborationState) => void`                            | 会话启动或停止（关闭状态）时，以及状态、同步或人员变化时触发（也适用于宿主自管的会话），携带共享状态（`active`、`roomId`、`status`、`synced`、`people`）。`getCollaborationState()` 可按需返回它。                                                               |
@@ -270,6 +271,7 @@ interface PptxViewerCallbacks {
 	onNotesUpdate?: (notes: string) => void;
 	onAutosaveStatus?: (status: AutosaveStatus) => void;
 	onAutosaveRecovery?: (record: AutosaveRecord) => void;
+	onLiveStatus?: (status: LiveStatus) => void;
 	onCollaborationStatus?: (status: ConnectionStatus) => void;
 	onCollaborationChange?: (state: CollaborationState) => void;
 	onContentChange?: (content: Uint8Array) => void;
