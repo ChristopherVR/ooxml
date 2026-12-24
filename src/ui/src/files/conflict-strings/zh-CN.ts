@@ -149,4 +149,11 @@ export const terms: TermStrings = {
 	PivotTables: '数据透视表',
 	Sparklines: '迷你图',
 	properties: '属性',
+	fonts: '字体',
+	lists: '列表',
+	'table styles': '表格样式',
+	'slide size and order': '幻灯片大小和顺序',
+	animations: '动画',
+	transition: '切换',
+	background: '背景',
 };

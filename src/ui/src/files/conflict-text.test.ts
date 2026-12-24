@@ -1,3 +1,5 @@
+import { WORKBOOK_PLACE_NAMES } from 'ooxml-core/xlsx/collab';
+import { terms } from './conflict-strings/en';
 import { SUPPORTED_OFFICE_LOCALES } from 'ooxml-core/i18n';
 import type { ConflictStrings } from './conflict-strings/en';
 import { loadConflictText } from './conflict-text';
@@ -78,6 +80,23 @@ describe('conflict dialog texts', () => {
 		expect(place([{ kind: 'settings', name: 'author' }])).toBe('Autor');
 		expect(place([sheet, { kind: 'object', name: 'Slicers' }])).toBe('page setup, Datenschnitte');
 		expect(place([sheet, { kind: 'chart', name: 'Sparklines' }])).toBe('page setup, Sparklines');
+	});
+
+	it('knows every setting name of a workbook merge', () => {
+		expect(WORKBOOK_PLACE_NAMES.filter((name) => !Object.hasOwn(terms, name))).toEqual([]);
+	});
+
+	it('puts a term for the name that a part or a property has in the file', async () => {
+		const { place } = await loadConflictText('de');
+		const names = ['fontTable', 'numbering', 'timing', 'creator', 'presentation'];
+		expect(names.map((name) => place([{ kind: 'settings', name }]))).toEqual([
+			'Schriftarten',
+			'Listen',
+			'Animationen',
+			'Autor',
+			'Foliengröße und -reihenfolge',
+		]);
+		expect(place([{ kind: 'style', name: 'timing' }])).toBe('Formatvorlage timing');
 	});
 
 	it('leaves the names of the document alone', async () => {

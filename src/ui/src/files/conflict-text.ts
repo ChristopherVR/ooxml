@@ -24,6 +24,26 @@ export interface ConflictText {
 	place(steps: readonly MergeOverlapStep[]): string;
 }
 
+/** What the mergers call a part or a property after its name in the file, and the term for it. */
+const FILE_NAMES: ReadonlyMap<string, keyof typeof en.terms> = new Map([
+	['app', 'properties'],
+	['bg', 'background'],
+	['clrMap', 'colors'],
+	['contentStatus', 'status'],
+	['core properties', 'properties'],
+	['creator', 'author'],
+	['custom', 'custom properties'],
+	['description', 'comments'],
+	['fontTable', 'fonts'],
+	['keywords', 'tags'],
+	['numbering', 'lists'],
+	['presentation', 'slide size and order'],
+	['presProps', 'properties'],
+	['tableStyles', 'table styles'],
+	['timing', 'animations'],
+	['viewProps', 'view'],
+]);
+
 /** The kinds of object that a merger names itself; other names of objects are their own. */
 const OBJECT_TERMS: readonly string[] = ['Slicers', 'PivotTables', 'Sparklines', 'link'];
 /** A name that says which setting or object it is, and is not text of the document. */
@@ -42,8 +62,9 @@ export function conflictText(
 		// These are known by their name alone, as they are in the application.
 		if (name && ['shape', 'sheet', 'cell', 'cells'].includes(kind)) return name;
 		// `hasOwn`: a name comes from the file, so it can be any text.
-		if (name && isTerm(kind, name) && Object.hasOwn(terms, name))
-			return terms[name as keyof typeof terms];
+		const term = name && ((kind === 'settings' && FILE_NAMES.get(name)) || name);
+		if (term && isTerm(kind, term) && Object.hasOwn(terms, term))
+			return terms[term as keyof typeof terms];
 		const forms = places[kind];
 		const [bare, one, run] =
 			typeof forms === 'string' ? [forms, `${forms} {n}`, `${forms} {n}-{to}`] : forms;

@@ -134,7 +134,7 @@ export const places: PlaceStrings = {
 /**
  * The names a place can have that are terms of the application, not text of the document: what a
  * merger calls a workbook setting, a kind of object, or a document property. Any other name is
- * shown as it is. The keys are the `WORKBOOK_PLACE_NAMES` of `ooxml-core/xlsx/collab`.
+ * shown as it is. The keys include the `WORKBOOK_PLACE_NAMES` of `ooxml-core/xlsx/collab`.
  */
 export const terms = {
 	'page setup': 'Page setup',
@@ -170,6 +170,13 @@ export const terms = {
 	PivotTables: 'PivotTables',
 	Sparklines: 'Sparklines',
 	properties: 'Properties',
+	fonts: 'Fonts',
+	lists: 'Lists',
+	'table styles': 'Table styles',
+	'slide size and order': 'Slide size and order',
+	animations: 'Animations',
+	transition: 'Transition',
+	background: 'Background',
 } as const;
 
 export type TermStrings = Readonly<Record<keyof typeof terms, string>>;

@@ -154,4 +154,11 @@ export const terms: TermStrings = {
 	PivotTables: '피벗 테이블',
 	Sparklines: '스파크라인',
 	properties: '속성',
+	fonts: '글꼴',
+	lists: '목록',
+	'table styles': '표 스타일',
+	'slide size and order': '슬라이드 크기 및 순서',
+	animations: '애니메이션',
+	transition: '전환',
+	background: '배경',
 };

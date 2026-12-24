@@ -167,4 +167,11 @@ export const terms: TermStrings = {
 	PivotTables: 'Tablas dinámicas',
 	Sparklines: 'Minigráficos',
 	properties: 'Propiedades',
+	fonts: 'Fuentes',
+	lists: 'Listas',
+	'table styles': 'Estilos de tabla',
+	'slide size and order': 'Tamaño y orden de las diapositivas',
+	animations: 'Animaciones',
+	transition: 'Transición',
+	background: 'Fondo',
 };

@@ -161,4 +161,11 @@ export const terms: TermStrings = {
 	PivotTables: 'ピボットテーブル',
 	Sparklines: 'スパークライン',
 	properties: 'プロパティ',
+	fonts: 'フォント',
+	lists: 'リスト',
+	'table styles': '表のスタイル',
+	'slide size and order': 'スライドのサイズと順序',
+	animations: 'アニメーション',
+	transition: '画面切り替え',
+	background: '背景',
 };

@@ -170,4 +170,11 @@ export const terms: TermStrings = {
 	PivotTables: 'Tableaux croisés dynamiques',
 	Sparklines: 'Graphiques sparkline',
 	properties: 'Propriétés',
+	fonts: 'Polices',
+	lists: 'Listes',
+	'table styles': 'Styles de tableau',
+	'slide size and order': 'Taille et ordre des diapositives',
+	animations: 'Animations',
+	transition: 'Transition',
+	background: 'Arrière-plan',
 };
