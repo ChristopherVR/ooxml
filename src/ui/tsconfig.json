@@ -14,6 +14,7 @@
 		"types": ["vitest/globals"],
 		"paths": {
 			"ooxml-core/pptx": ["../core/dist/pptx/index.d.ts"],
+			"ooxml-core/pptx/editor/live": ["../core/dist/pptx/editor/live.d.ts"],
 			"ooxml-ui/pptx/dom": ["./.types-pptx/pptx/dom/index.d.ts"],
 			"ooxml-core/opc/vba": ["../core/opc/vba.ts"],
 			"ooxml-core/opc/compress-pictures": ["../core/opc/compress-pictures.ts"],

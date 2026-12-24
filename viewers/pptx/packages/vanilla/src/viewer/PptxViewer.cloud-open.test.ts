@@ -111,6 +111,19 @@ function answer(button: 'cancel' | 'confirm'): void {
 }
 
 describe('PptxViewer opening from a cloud place', () => {
+	it('takes no edit of the presentation that goes into the one that is opened', async () => {
+		const { viewer, root } = await mount({ save: vi.fn() });
+		const file = await cloudFile({ save: vi.fn() }, true, 3);
+		const opened = openFromCloud(viewer, root, file, 3);
+		const element = viewer.getElements(0)[0]!;
+		viewer.updateElement(element.id, { x: 111 });
+		expect(viewer.isDirty()).toBe(true);
+		await opened;
+		expect(viewer.isDirty()).toBe(false);
+		expect(viewer.canUndo()).toBe(false);
+		expect(viewer.getElements(0)[0]!.x).toBe(67);
+	});
+
 	it('loads the file and saves it to its own storage, not the host storage', async () => {
 		const hostSave = vi.fn(async () => undefined);
 		const cloudSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);

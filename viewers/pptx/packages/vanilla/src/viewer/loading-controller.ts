@@ -279,6 +279,9 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		loadOptions: LoadOptions | undefined,
 	): void {
 		deps.onContentApplying?.(origin);
+		// An edit made to the outgoing deck while this one loaded goes with it, and so do its undo steps.
+		const editor = deps.getEditor();
+		if (editor && (store.get().dirty || editor.canUndo() || editor.canRedo())) editor.reset();
 		// Trust Center > "Open documents in Protected View": a freshly-opened
 		// deck (not the host's own bootstrap content, and not a same-document
 		// restore) starts read-only until "Enable Editing" is clicked, but only

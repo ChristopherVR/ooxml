@@ -81,6 +81,13 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	isLive(): boolean;
 	/** The one that takes over when a version cannot be shown as changes. */
 	attach(replacement: Pick<DeckReplacement, 'showStored' | 'noticeAfter'>): void;
+	/**
+	 * Another presentation is about to take the place of the open one. Its file may apply before its
+	 * slides are there, and what is still open must never be stored in it.
+	 */
+	loading(): void;
+	/** The whole presentation is there. */
+	loaded(): void;
 	/** A save the user asked for succeeded. */
 	saved(): void;
 	/** Shows the version as changes; `false` when it has to be opened instead. */
@@ -97,6 +104,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 	let revision = 0;
 	let mark: AutosaveSnapshotMark | undefined;
 	let isDisposed = false;
+	let isLoading = false;
 	/** What the session runs for, or is loading for. */
 	let current:
 		| {
@@ -186,10 +194,15 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		sync() {
 			if (isDisposed) return;
 			const view = host.view();
+			const live = view.storage?.live;
+			if (!live) return stop();
+			// Read before anything ends this: a reactive scope must also run again for the first edit.
 			const at = getRevision();
 			const isDirty = host.isDirty();
-			const live = view.storage?.live;
-			const canRun = !!live && view.isLoaded && !view.isNew && !view.isShared && !view.isProtected;
+			// In a room, a load may only bring the package of the slides that are open.
+			if (view.isShared) isLoading = false;
+			const canRun =
+				!isLoading && view.isLoaded && !view.isNew && !view.isShared && !view.isProtected;
 			if (!canRun) return stop();
 			if (current?.renamed !== undefined && current.renamed === view.fileName)
 				current.fileName = view.fileName;
@@ -215,10 +228,20 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		attach(next) {
 			replacement = next;
 		},
+		loading() {
+			isLoading = true;
+			stop();
+		},
+		loaded() {
+			isLoading = false;
+			// Not in this task: a viewer may tell it from a reactive scope, which must not depend on the deck.
+			void Promise.resolve().then(controller.sync);
+		},
 		saved: () => current?.session?.saved(),
 		async show(version) {
 			const session = current?.session;
-			if (!session) return false;
+			// Switched off, a save shows what it combined as with any other storage.
+			if (!session || !current?.isEnabled) return false;
 			await session.show(version);
 			return true;
 		},

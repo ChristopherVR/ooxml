@@ -4,7 +4,7 @@ import { createPresentationFromOutline } from 'ooxml-core/pptx';
 import type { PptxElement } from 'ooxml-core/pptx';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { conflictDialog } from '../../files/__fixtures__/shared-file';
+import { conflictDialog, sharedFile } from '../../files/__fixtures__/shared-file';
 import { titleBarLiveView } from '../render/controller/live-document-controller';
 import {
 	edit,
@@ -240,6 +240,17 @@ describe('saving', () => {
 		expect(texts(editor.slides).map(([title]) => title)).toEqual(['One', 'Theirs', 'Three']);
 	});
 
+	it('opens what File > Save combined afresh while it is switched off', async () => {
+		const editor = await start();
+		editor.set({ enabled: false });
+		editor.edit(write(0, 0, 'Mine'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		vi.useRealTimers();
+		await editor.save();
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		expect(editor.state).toMatchObject({ dirty: false, loads: 2 });
+	});
+
 	it('never writes a file that File > Save would convert', async () => {
 		const editor = await start(await deck(), { name: 'Deck.ppt' });
 		editor.edit(write(0, 0, 'Mine'));
@@ -291,6 +302,27 @@ describe('start and stop', () => {
 		expect(editor.live.getSnapshot()).toEqual({});
 		editor.set({ shared: false, protected: false });
 		await until(() => editor.file.followers() === 1);
+	});
+
+	it('never stores the presentation that goes in the file that is opened', async () => {
+		const editor = await start();
+		const bytes = await remotely(await deck(), write(0, 0, 'Other'));
+		const other = sharedFile('Other.pptx', 'pptx', bytes, { isLive: true });
+		await editor.replacement.open({
+			read: () => other.opened,
+			async load(file) {
+				editor.cloud.open(file);
+				editor.edit(write(0, 0, 'Mine'));
+				await pass(10_000);
+				await editor.load(file.bytes);
+			},
+		});
+		expect(other.saves()).toBe(0);
+		await until(() => editor.live.getSnapshot().status !== undefined);
+		editor.edit(write(1, 0, 'Mine'));
+		await until(() => !editor.state.dirty);
+		const stored = texts(await readSlides(other.stored()));
+		expect(stored.map(([title]) => title)).toEqual(['Other', 'Mine', 'Three']);
 	});
 
 	it('stops for File > New and when the viewer goes', async () => {

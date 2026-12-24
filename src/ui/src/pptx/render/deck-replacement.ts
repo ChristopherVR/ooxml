@@ -34,7 +34,7 @@ export interface DeckReplacementOptions {
 	/** How the open presentation takes the version its storage holds; none in a view that never saves. */
 	stored?: StoredDeckHost;
 	/** With live changes, what a save combined is shown as changes of the open presentation. */
-	live?: Pick<LiveDocumentController, 'attach' | 'saved' | 'show'>;
+	live?: Pick<LiveDocumentController, 'attach' | 'loaded' | 'loading' | 'saved' | 'show'>;
 }
 
 export interface StoredDeckHost {
@@ -162,6 +162,7 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			if (file && loads === before) {
 				loads += 1;
 				opened = true;
+				options.live?.loading();
 				requested =
 					remember &&
 					(() => {
@@ -177,6 +178,7 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 	const replacement: DeckReplacement = {
 		loadStarted() {
 			loads += 1;
+			options.live?.loading();
 			loading = requested;
 			requested = undefined;
 			options.saves.documentChanged();
@@ -187,6 +189,7 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 		loaded() {
 			loading?.();
 			loading = undefined;
+			options.live?.loaded();
 		},
 		open,
 		openDevice: (load) =>
