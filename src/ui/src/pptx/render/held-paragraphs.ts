@@ -15,11 +15,11 @@
  */
 import type { PptxElement } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
+import { followCharacters, followTextRange } from 'ooxml-core/pptx/editor/render/held-text-range';
+import type { TextRange } from 'ooxml-core/pptx/editor/render/held-text-range';
 
 import { deepActiveElement } from '../../composed';
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
-import { followCharacters, followTextRange } from './held-text-range';
-import type { TextRange } from './held-text-range';
 import { readListActivationSelection } from './inline-list-activation';
 import { inlineListBodyText } from './inline-list-body';
 import { getActiveInlineListSelection } from './inline-list-controller';

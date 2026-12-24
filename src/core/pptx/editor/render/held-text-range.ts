@@ -7,7 +7,7 @@
  *
  * Selected characters are stricter: they are the same ones only while nothing in them changed.
  *
- * @module render/held-text-range
+ * @module editor/render/held-text-range
  */
 
 export interface TextRange {

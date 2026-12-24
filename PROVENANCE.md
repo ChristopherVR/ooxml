@@ -3466,3 +3466,13 @@ each old module re-exports the new one:
 - `src/core/drawingml/word-art-gradient.ts` and `word-art-write.ts`, the fill reader and writer of
   `word-art.ts` there, extended to several stops and theme colours;
   `warp-adjustments.ts`, from `warpAdjustments` in `src/core/docx/pdf-export/pdf-text-warp.ts`.
+
+### Text edits: following a selection and keeping indents (2026-12-24)
+
+- `src/core/pptx/editor/render/held-text-range.ts` and its tests, from
+  `src/ui/src/pptx/render/held-text-range.ts` of this repository after `cb235a1c14`, verbatim. It
+  compares plain text only; what the Format pane holds, and when it lets go, stays in
+  `held-paragraphs.ts` there.
+- `remap-text-indents.ts` and `remap-text-paragraph-match.ts` there, with their tests, from the files
+  of those names in `src/ui/src/pptx/render/`, verbatim: which paragraph of an edited text each
+  indent belongs to. The UI module re-exports the first.

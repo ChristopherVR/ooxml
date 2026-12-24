@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // @vitest-fresh-modules: see held-paragraphs.test.ts
 import type { PptxElement, PptxElementWithText, TextSegment, TextStyle } from 'ooxml-core/pptx';
+import { followCharacters } from 'ooxml-core/pptx/editor/render/held-text-range';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { heldCharacters } from './held-paragraphs';
-import { followCharacters } from './held-text-range';
 import { attachInlineListController } from './inline-list-controller';
 import { initializeInlineListDom } from './inline-list-dom';
 import { createInlineListSeed } from './inline-list-seed';
