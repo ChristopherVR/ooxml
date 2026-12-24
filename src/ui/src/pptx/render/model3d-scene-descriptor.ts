@@ -4,7 +4,7 @@
  *
  * `resolveModel3DSceneDescriptor` reads the camera, model transform and lights
  * parsed by core (`Model3DSceneData`) and returns plain numbers/strings. All
- * lengths in the descriptor are METRES (EMU / 914400); the three.js applier
+ * lengths in the descriptor are METRES (EMU / 36,000,000); the three.js applier
  * ({@link ./model3d-scene-apply}) converts metres into fitted scene units once
  * the model's size is known. When nothing is authored the descriptor reproduces
  * the viewer's long-standing default framing and lights.
@@ -15,7 +15,8 @@
 
 import type { Model3DLightData, Model3DSceneData, Model3DVec3 } from 'ooxml-core/pptx';
 
-const EMU_PER_METER = 914400;
+/** 914,400 EMU to the inch of 0.0254 metres. */
+const EMU_PER_METER = 36_000_000;
 
 /** Default vertical field of view (degrees) used when none is authored. */
 export const DEFAULT_MODEL3D_FOV_DEG = 50;

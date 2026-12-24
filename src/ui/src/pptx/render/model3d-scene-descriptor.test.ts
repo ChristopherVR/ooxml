@@ -9,7 +9,8 @@ import {
 	resolveModel3DSceneDescriptor,
 } from './model3d-scene-descriptor';
 
-const EMU = 914400;
+/** One metre. */
+const EMU = 36_000_000;
 
 const fixture: Model3DSceneData = {
 	camera: {
