@@ -17,6 +17,7 @@
  *   position is `above`); `belowRibbon` renders just the extras row.
  */
 import type { CommandSearchEntry } from './command-search';
+import type { TitleBarLiveView } from './controller/live-document-controller';
 import { QUICK_ACCESS_COMMAND_CATALOG } from './options/quick-access';
 import type { QuickAccessCommandDefinition } from './options/quick-access';
 import type { QuickAccessPosition } from './options/viewer-options';
@@ -40,6 +41,8 @@ export interface TitleBarAutosaveView {
 	statusKey: string;
 	/** Colour of the status text; only meaningful while `enabled`. */
 	tone?: TitleBarTone;
+	/** Live changes run: the switch and the status are about those. */
+	live?: TitleBarLiveView | undefined;
 }
 
 export interface TitleBarHistoryState {
@@ -179,6 +182,8 @@ export interface TitleBarHostInput {
 	autosaveEnabled: boolean;
 	/** Default true; false when the host passed autosave: false. */
 	autosaveToggleAvailable?: boolean;
+	/** From `titleBarLiveView`: with live changes the switch is theirs, whatever `autosave` says. */
+	live?: TitleBarLiveView | undefined;
 	canUndo: boolean;
 	canRedo: boolean;
 	undoLabel?: string | null;
@@ -204,15 +209,16 @@ export function buildTitleBarState(input: TitleBarHostInput): TitleBarViewState 
 		searchCollapsed: input.searchCollapsed,
 		fileName: input.fileName,
 		autosave: {
-			enabled: input.autosaveEnabled,
-			toggleAvailable: input.autosaveToggleAvailable,
+			enabled: input.live?.isEnabled ?? input.autosaveEnabled,
+			toggleAvailable: input.live ? true : input.autosaveToggleAvailable,
 			statusKey: resolveTitleBarStatusKey({
 				autosaveState: state,
 				isDirty: input.isDirty,
 				autosaveEnabled: input.autosaveEnabled,
 				disabledReason: state === 'disabled' ? input.autosaveReason : undefined,
 			}),
-			tone: titleBarTone(input.autosaveEnabled, state),
+			tone: input.live?.tone ?? titleBarTone(input.autosaveEnabled, state),
+			...(input.live && { live: input.live }),
 		},
 		history: {
 			canUndo: input.canUndo,

@@ -55,6 +55,7 @@ export function officeTitleBarState(
 	const t = state.translate ?? identity;
 	const tip = state.screenTip ?? ((label: string) => label);
 	const available = state.autosave.toggleAvailable !== false;
+	const { live } = state.autosave;
 	const items = resolveTitleBarStrip(state, placement).map((item) => {
 		const label = t(item.id === 'save' ? 'pptx.titleBar.save' : item.labelKey);
 		const pending =
@@ -83,18 +84,20 @@ export function officeTitleBarState(
 	return {
 		appMark: 'P',
 		fileName: state.fileName || t(TITLE_BAR_DEFAULT_FILE_KEY),
-		status: state.editing ? t(state.autosave.statusKey) : undefined,
+		status: state.editing ? (live?.status ?? t(state.autosave.statusKey)) : undefined,
 		tone: state.autosave.enabled ? state.autosave.tone : 'idle',
 		autosave: state.editing
 			? {
 					enabled: state.autosave.enabled,
 					available,
-					label: t('pptx.titleBar.autoSave'),
-					stateLabel: t(
-						state.autosave.enabled ? 'pptx.titleBar.autoSaveOn' : 'pptx.titleBar.autoSaveOff',
-					),
+					label: live?.label ?? t('pptx.titleBar.autoSave'),
+					stateLabel:
+						live?.stateLabel ??
+						t(state.autosave.enabled ? 'pptx.titleBar.autoSaveOn' : 'pptx.titleBar.autoSaveOff'),
 					toggleLabel: t('pptx.titleBar.toggleAutoSave'),
-					title: available ? t('pptx.titleBar.toggleAutoSave') : t('pptx.autosave.disabledByHost'),
+					title:
+						live?.hint ??
+						t(available ? 'pptx.titleBar.toggleAutoSave' : 'pptx.autosave.disabledByHost'),
 				}
 			: undefined,
 		quickAccess: {

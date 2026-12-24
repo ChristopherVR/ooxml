@@ -5,6 +5,7 @@ import { clearSaveNotice } from '../../files/save-conflicts';
 import { forgetFailedRecovery } from './autosave-recovery';
 import { backstagePresentationBytes, readBackstageRecentFile } from './backstage';
 import type { CloudDocumentController } from './cloud-open';
+import type { LiveDocumentController } from './controller/live-document-controller';
 import type { SaveProgressController } from './controller/save-progress-controller';
 import { isThenable } from './is-thenable';
 import { openPptxFile } from './open-file-picker';
@@ -32,6 +33,8 @@ export interface DeckReplacementOptions {
 	onError: (message: string, error: unknown) => void;
 	/** How the open presentation takes the version its storage holds; none in a view that never saves. */
 	stored?: StoredDeckHost;
+	/** With live changes, what a save combined is shown as changes of the open presentation. */
+	live?: Pick<LiveDocumentController, 'attach' | 'saved' | 'show'>;
 }
 
 export interface StoredDeckHost {
@@ -83,8 +86,8 @@ export interface DeckReplacement {
 	/** Version History: a version that is not loaded after all stays on offer. */
 	restoreVersion: (bytes: Uint8Array, load: (bytes: Uint8Array) => unknown) => Promise<void>;
 	/**
-	 * Shows the version its storage holds in place of the open presentation. `adopt` runs just
-	 * before. Rejects, with the presentation as it was, when it may not be replaced. Resolves once
+	 * Shows the version its storage holds in place of the open presentation. `adopt` tells that it
+	 * includes every edit made here, and runs when it takes over. Rejects, with the presentation as it was, when it may not be replaced. Resolves once
 	 * the version is on screen, so never when its load fails or another one takes over.
 	 */
 	showStored: (version: DocumentStoredVersion, adopt?: () => void) => Promise<void>;
@@ -171,7 +174,7 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 		return opened;
 	};
 
-	return {
+	const replacement: DeckReplacement = {
 		loadStarted() {
 			loads += 1;
 			loading = requested;
@@ -205,10 +208,16 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 		},
 		dialog: options.dialog,
 		noticeAfter,
-		savedAs: (fileName) => options.stored?.documents.savedAs(fileName),
-		async showStored({ bytes, fileName }, adopt) {
+		savedAs(fileName) {
+			options.stored?.documents.savedAs(fileName);
+			options.live?.saved();
+		},
+		async showStored(version, adopt) {
+			const { bytes, fileName } = version;
 			const { stored } = options;
 			assertReplaceable({ open: !!stored, shared: stored?.isShared() });
+			// Without `adopt` the user gave up their edits, and the undo steps of these with them.
+			if (adopt && (await options.live?.show(version))) return adopt();
 			const slide = stored!.slide();
 			// The host may hand these bytes back as its content: they are this presentation.
 			await stored!.documents.track(async () => bytes);
@@ -252,4 +261,6 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 				}
 			}),
 	};
+	options.live?.attach(replacement);
+	return replacement;
 }

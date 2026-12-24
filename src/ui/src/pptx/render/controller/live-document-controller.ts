@@ -1,0 +1,256 @@
+/**
+ * Live changes of a stored presentation, shared by all five bindings.
+ *
+ * When the storage of the open presentation has `live` (`ooxml-core/embedding`), the viewer shows
+ * what others store while it is open and saves the user's own edits by itself. This controller
+ * decides when that runs; the work is in `live/live-session`, which loads only then. A binding
+ * creates one controller, passes it to its `createDeckReplacement`, calls
+ * {@link LiveDocumentController.sync} whenever anything of the presentation changed, and maps
+ * {@link titleBarLiveView} onto its title bar.
+ *
+ * The AutoSave switch of the title bar is one preference of the viewer. It governs the recovery
+ * copies as before, and with live changes those too: off stops receiving as well as saving. A host
+ * that passes `autosave: false` keeps its own recovery copies; live changes still run, and the
+ * switch is then theirs alone.
+ *
+ * @module render/controller/live-document-controller
+ */
+import type { DocumentStorage, DocumentStoredVersion } from 'ooxml-core/embedding';
+
+import type { LiveStatus } from '../../../files/live-document';
+import type { LiveText } from '../../../files/live-text';
+import type { LiveDeckHost, LiveSession, LiveSessionOptions } from '../../live/live-session';
+import {
+	autosaveSnapshotMark,
+	autosaveSourcesChanged,
+	type AutosaveSnapshotMark,
+} from '../autosave-tick';
+import type { CloudDocumentController } from '../cloud-open';
+import type { DeckReplacement } from '../deck-replacement';
+import type { PptxController } from './controller';
+import { createControllerStore } from './controller';
+
+export type { LiveState, LiveStatus } from '../../../files/live-document';
+export type {
+	LiveDeckFields,
+	LiveDeckStep,
+	OpenDeckFields,
+	RewrittenStep,
+} from '../../live/deck-fields';
+export type { LiveDeckHost, LiveDeckUpdate } from '../../live/live-session';
+
+/** What the viewer around the presentation says about it now. */
+export interface LiveDocumentView {
+	/** The storage of the open file, not one that reports save progress. */
+	storage: DocumentStorage | undefined;
+	fileName: string | undefined;
+	/** Started with File > New, and not saved yet. */
+	isNew: boolean;
+	/** The whole presentation is there: nothing loads, nothing failed. */
+	isLoaded: boolean;
+	/** A room owns the slides. */
+	isShared: boolean;
+	/** A password protects the file, so what is stored cannot be read. */
+	isProtected: boolean;
+	canEdit: boolean;
+	/** The AutoSave switch. */
+	isEnabled: boolean;
+}
+
+export interface LiveDocumentHost extends LiveDeckHost {
+	view(): LiveDocumentView;
+	documents: Pick<CloudDocumentController, 'savedAs' | 'track'>;
+	/** The host's `onLiveStatus`. */
+	onStatus(status: LiveStatus): void;
+}
+
+export interface LiveDocumentState {
+	/** Undefined while the open presentation has no live changes. */
+	readonly status?: LiveStatus;
+	readonly text?: LiveText;
+}
+
+export interface LiveDocumentController extends PptxController<LiveDocumentState> {
+	/**
+	 * Call after anything of the presentation changed. It reads all of `host` in the same task, so
+	 * a reactive scope that calls it runs again for whatever it depends on.
+	 */
+	sync(): void;
+	/** Whether the storage of the open presentation has live changes, running or not yet. */
+	isLive(): boolean;
+	/** The one that takes over when a version cannot be shown as changes. */
+	attach(replacement: Pick<DeckReplacement, 'showStored' | 'noticeAfter'>): void;
+	/** A save the user asked for succeeded. */
+	saved(): void;
+	/** Shows the version as changes; `false` when it has to be opened instead. */
+	show(version: DocumentStoredVersion): Promise<boolean>;
+	/** Stops what runs, until the next {@link sync}. */
+	stop(): void;
+	/** The viewer is gone. */
+	dispose(): void;
+}
+
+export function createLiveDocumentController(host: LiveDocumentHost): LiveDocumentController {
+	const store = createControllerStore<LiveDocumentState>({});
+	let replacement: Pick<DeckReplacement, 'showStored' | 'noticeAfter'> | undefined;
+	let revision = 0;
+	let mark: AutosaveSnapshotMark | undefined;
+	let isDisposed = false;
+	/** What the session runs for, or is loading for. */
+	let current:
+		| {
+				live: object;
+				fileName: string | undefined;
+				/** The name others gave the file, until the viewer has it too. */
+				renamed?: string;
+				isEnabled: boolean;
+				session?: LiveSession;
+		  }
+		| undefined;
+
+	/** A number for the deck as it is now: every edit replaces one of these values. */
+	const getRevision = (): number => {
+		const sources = [host.handler(), ...Object.values(host.fields()), ...host.sources()];
+		if (!mark || autosaveSourcesChanged(mark, sources)) {
+			revision += 1;
+			mark = autosaveSnapshotMark('', sources);
+		}
+		return revision;
+	};
+
+	const stop = (): void => {
+		if (!current) return;
+		current.session?.stop();
+		current = undefined;
+		store.set({});
+	};
+
+	const start = (view: LiveDocumentView, storage: LiveSessionOptions['storage']): void => {
+		const own: NonNullable<typeof current> = {
+			live: storage.live,
+			fileName: view.fileName,
+			isEnabled: true,
+		};
+		current = own;
+		import('../../live/live-session').then(
+			({ startLiveSession }) => {
+				if (current !== own || !replacement) return;
+				const session = startLiveSession({
+					host,
+					storage,
+					replacement,
+					fileName: () => host.view().fileName,
+					canSave: () => {
+						const { canEdit, isNew } = host.view();
+						return canEdit && !isNew && host.fields().signatures === undefined;
+					},
+					adopt: async (version) => {
+						// The host may hand these bytes back as its content: they are this presentation.
+						await host.documents.track(async () => version.bytes);
+						if (current !== own) return;
+						// Renamed by others: still the same file, so nothing starts over.
+						own.renamed = version.fileName;
+						host.documents.savedAs(version.fileName);
+					},
+					revision: getRevision,
+					changed: (status) => {
+						if (current !== own) return;
+						store.update((state) => ({ ...state, status }));
+						host.onStatus(status);
+					},
+				});
+				own.session = session;
+				store.set({ status: session.status, text: session.text });
+				host.onStatus(session.status);
+				controller.sync();
+			},
+			// Without the module the presentation is saved as with any other storage.
+			() => undefined,
+		);
+	};
+
+	let seen = 0;
+	const controller: LiveDocumentController = {
+		getSnapshot: store.getSnapshot,
+		subscribe: store.subscribe,
+		sync() {
+			if (isDisposed) return;
+			const view = host.view();
+			const at = getRevision();
+			const isDirty = host.isDirty();
+			const live = view.storage?.live;
+			const canRun = !!live && view.isLoaded && !view.isNew && !view.isShared && !view.isProtected;
+			if (!canRun) return stop();
+			if (current?.renamed !== undefined && current.renamed === view.fileName)
+				current.fileName = view.fileName;
+			if (current && (current.live !== live || current.fileName !== view.fileName)) stop();
+			if (!current) {
+				seen = at;
+				return start(view, view.storage as LiveSessionOptions['storage']);
+			}
+			const { session } = current;
+			if (!session) return;
+			if (view.isEnabled !== current.isEnabled) {
+				current.isEnabled = view.isEnabled;
+				session.setEnabled(view.isEnabled);
+			}
+			if (at !== seen) {
+				seen = at;
+				if (isDirty) session.edited();
+			}
+		},
+		isLive: () => !!host.view().storage?.live,
+		attach(next) {
+			replacement = next;
+		},
+		saved: () => current?.session?.saved(),
+		async show(version) {
+			const session = current?.session;
+			if (!session) return false;
+			await session.show(version);
+			return true;
+		},
+		stop,
+		dispose() {
+			isDisposed = true;
+			stop();
+		},
+	};
+	return controller;
+}
+
+/** The part of a title bar that live changes take over. */
+export interface TitleBarLiveView {
+	readonly isEnabled: boolean;
+	/** The texts, in the language of the viewer. */
+	readonly label: string;
+	readonly stateLabel: string;
+	readonly hint: string;
+	/** In the place that otherwise says whether the presentation is saved. */
+	readonly status: string;
+	readonly tone: 'idle' | 'saving' | 'error';
+}
+
+/** What the title bar shows for {@link LiveDocumentState}; undefined without live changes. */
+export function titleBarLiveView(
+	{ status, text }: LiveDocumentState,
+	isDirty: boolean,
+): TitleBarLiveView | undefined {
+	if (!status || !text) return undefined;
+	const { state } = status;
+	const isEnabled = state !== 'off';
+	return {
+		isEnabled,
+		label: text.t('autosave'),
+		stateLabel: text.t(isEnabled ? 'on' : 'off'),
+		hint: text.t('hint'),
+		// Edits that are not saved by themselves, as in a signed file, are not "saved".
+		status: state === 'live' && isDirty ? text.t('pending') : text.state(status),
+		tone:
+			state === 'saving' || state === 'receiving'
+				? 'saving'
+				: state === 'conflict' || state === 'offline'
+					? 'error'
+					: 'idle',
+	};
+}

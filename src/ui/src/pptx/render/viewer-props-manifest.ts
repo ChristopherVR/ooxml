@@ -191,6 +191,8 @@ export const VIEWER_EVENTS: readonly ViewerSurfaceEntry[] = [
 	{ id: 'presentationChange' },
 	{ id: 'autosaveStatus' },
 	{ id: 'autosaveRecovery' },
+	// Live changes of a storage that has `live`: see render/controller/live-document-controller.ts.
+	{ id: 'liveStatus' },
 	// Raw connection status only; `collaborationChange` carries the full shared state everywhere.
 	{ id: 'collaborationStatus' },
 	// What a vector PDF export approximated (`VectorPdfExportResult`), for File > Export > PDF and

@@ -84,6 +84,22 @@ export type {
 	SaveProgressState,
 	SaveProgressStatus,
 } from './save-progress-controller';
+export { createLiveDocumentController, titleBarLiveView } from './live-document-controller';
+export type {
+	LiveDeckFields,
+	LiveDeckHost,
+	LiveDeckStep,
+	LiveDeckUpdate,
+	LiveDocumentController,
+	LiveDocumentHost,
+	LiveDocumentState,
+	LiveDocumentView,
+	LiveState,
+	LiveStatus,
+	OpenDeckFields,
+	RewrittenStep,
+	TitleBarLiveView,
+} from './live-document-controller';
 export { createSaveRevisionController } from './save-revision';
 export type {
 	PptxSaveAcknowledgement,

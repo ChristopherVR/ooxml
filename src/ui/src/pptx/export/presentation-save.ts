@@ -92,7 +92,7 @@ export interface SavedOpenPresentation {
 }
 
 /** Combines the presentation with a newer stored version of it. */
-const mergePowerPointFiles = createLazyMerger(async () => mergePptxSnapshots);
+export const mergePowerPointFiles = createLazyMerger(async () => mergePptxSnapshots);
 
 /**
  * Hands the saved bytes to `storage.save()` when the viewer has a storage, else starts a browser
@@ -117,8 +117,14 @@ export async function deliverPresentationResult(input: DeliverSavedPresentationI
 	return result;
 }
 
-async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAwareResult> {
-	const { storage, bytes, open } = input;
+/** The name, the format and the reason that `bytes` are saved with. */
+function saveTarget(
+	input: Pick<
+		DeliverSavedPresentationInput,
+		'bytes' | 'format' | 'fileName' | 'sourceName' | 'reason'
+	>,
+) {
+	const { bytes } = input;
 	const format = presentationSavedFormat(bytes, input.format);
 	let fileName =
 		format === input.format ? input.fileName : savedPresentationFileName(input.fileName, format);
@@ -127,12 +133,48 @@ async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAw
 	if (keepOriginal && (!source || fileName.toLowerCase() === source.toLowerCase()))
 		fileName = fileName.replace(/(\.[^./\\]+)$/, '-copy$1');
 	const mimeType = presentationSaveMimeType(format);
+	const reason = keepOriginal ? 'saveAs' : documentSaveReason(source, fileName, input.reason);
+	const meta = {
+		...documentSaveMeta(fileName, reason, mimeType),
+		...(keepOriginal ? { keepOriginal: true } : {}),
+	};
+	return { format, fileName, keepOriginal, mimeType, meta };
+}
+
+/**
+ * File > Save without a question, for live changes: the storage gets the bytes, or this gives
+ * `undefined` when File > Save would write a separate copy or another file. Rejects with the
+ * storage's error, a conflict included.
+ */
+export async function deliverAutomaticSave(input: {
+	storage: DocumentStorage;
+	bytes: Uint8Array;
+	fileName: string | undefined;
+}) {
+	const { storage, bytes } = input;
+	const { keepOriginal, meta } = saveTarget({
+		bytes,
+		format: 'pptx',
+		fileName: savedPresentationFileName(input.fileName, 'pptx'),
+		sourceName: input.fileName,
+		reason: 'save',
+	});
+	if (keepOriginal || meta.reason !== 'save') return undefined;
+	const result = await saveToStorageResult(storage, bytes, {
+		...meta,
+		merge: mergePowerPointFiles,
+		isAutomatic: true,
+	});
+	return result.keepOriginal
+		? undefined
+		: { ...result, warnings: () => takeSaveWarningToasts(bytes) };
+}
+
+async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAwareResult> {
+	const { storage, bytes, open } = input;
+	const target = saveTarget(input);
+	const { format, fileName, keepOriginal, meta } = target;
 	if (storage) {
-		const reason = keepOriginal ? 'saveAs' : documentSaveReason(source, fileName, input.reason);
-		const meta = {
-			...documentSaveMeta(fileName, reason, mimeType),
-			...(keepOriginal ? { keepOriginal: true } : {}),
-		};
 		if (!open?.deck) {
 			const { stored: _, ...done } = await saveToStorageResult(storage, bytes, meta);
 			return done;
@@ -154,7 +196,7 @@ async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAw
 		});
 	}
 	if (input.download) input.download(fileName, format);
-	else downloadBlob(new Blob([bytes as BlobPart], { type: mimeType }), fileName);
+	else downloadBlob(new Blob([bytes as BlobPart], { type: target.mimeType }), fileName);
 	return { fileName, keepOriginal };
 }
 

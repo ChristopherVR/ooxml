@@ -9,14 +9,19 @@
 import type JSZip from 'jszip';
 import { declaredEntrySize } from '../../../../opc/zip-limits';
 
+/** The parts of a package. */
+export interface PartArchive {
+	file(part: string): JSZip.JSZipObject | null;
+}
+
 /** The pictures of an open package, by part. */
 export interface PictureStore {
-	readonly zip: JSZip;
+	readonly zip: PartArchive;
 	readonly urls: ReadonlyMap<string, string>;
 }
 
 /** `undefined` for a part that was written here, whose content the archive does not declare. */
-function contentKey(zip: JSZip, part: string): string | undefined {
+function contentKey(zip: PartArchive, part: string): string | undefined {
 	const entry = zip.file(part);
 	if (!entry) return undefined;
 	const crc = (entry as unknown as { _data?: { crc32?: unknown } })._data?.crc32;
@@ -28,7 +33,7 @@ function contentKey(zip: JSZip, part: string): string | undefined {
 /** Finds the URL under which `from` shows the picture that is `part` in `zip`. */
 export function createPictureLookup(
 	from: PictureStore,
-): (zip: JSZip, part: string) => string | undefined {
+): (zip: PartArchive, part: string) => string | undefined {
 	const known = new Map<string, string>();
 	for (const [part, url] of from.urls) {
 		const key = contentKey(from.zip, part);

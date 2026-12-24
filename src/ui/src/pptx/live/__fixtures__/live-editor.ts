@@ -1,0 +1,251 @@
+// Test-only: the smallest binding there can be, on the shared controllers, with a file that others
+// can change.
+import { PptxHandler } from 'ooxml-core/pptx';
+import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import { cloneSlide, cloneTemplateElementsBySlideId } from 'ooxml-core/pptx/editor/render/clone';
+import {
+	buildSaveSlides,
+	partitionTemplateElements,
+} from 'ooxml-core/pptx/editor/render/template-editing';
+
+import { sharedFile } from '../../../files/__fixtures__/shared-file';
+import { deliverPresentationResult } from '../../export/presentation-save';
+import { createCloudDocumentController, resolveCloudDocumentView } from '../../render/cloud-open';
+import { createEditorHistoryController } from '../../render/controller/history-controller';
+import {
+	createLiveDocumentController,
+	type LiveDeckStep,
+	type LiveStatus,
+	type OpenDeckFields,
+} from '../../render/controller/live-document-controller';
+import { createSaveProgressController } from '../../render/controller/save-progress-controller';
+import { createDeckReplacement } from '../../render/deck-replacement';
+import { deckFieldsOf } from '../deck-fields';
+
+export const shapeText = (element: PptxElement | undefined): string | undefined =>
+	(element as { text?: string } | undefined)?.text;
+export const texts = (slides: readonly PptxSlide[]) =>
+	slides.map(({ elements }) => elements.map(shapeText));
+export const withText = (element: PptxElement, text: string): PptxElement =>
+	({
+		...element,
+		text,
+		textSegments: [{ ...(element as { textSegments?: object[] }).textSegments?.[0], text }],
+	}) as PptxElement;
+
+/** Changes a shape by its place on the slide. */
+export const edit =
+	(slide: number, shape: number, change: (element: PptxElement) => PptxElement) =>
+	(slides: PptxSlide[]): PptxSlide[] =>
+		slides.map((item, index) =>
+			index === slide
+				? {
+						...item,
+						elements: item.elements.map((element, at) => (at === shape ? change(element) : element)),
+					}
+				: item,
+		);
+export const write = (slide: number, shape: number, text: string) =>
+	edit(slide, shape, (element) => withText(element, text));
+
+export async function readSlides(bytes: Uint8Array): Promise<PptxSlide[]> {
+	const { slides } = await new PptxHandler().load(bytes.slice().buffer);
+	return partitionTemplateElements(slides).slides;
+}
+
+/** The bytes after somebody else changed the presentation. */
+export async function remotely(
+	bytes: Uint8Array,
+	change: (slides: PptxSlide[]) => PptxSlide[],
+): Promise<Uint8Array> {
+	const handler = new PptxHandler();
+	const { slides } = await handler.load(bytes.slice().buffer);
+	const { slides: own, templateElementsBySlideId } = partitionTemplateElements(slides);
+	return handler.save(buildSaveSlides(change(own), templateElementsBySlideId));
+}
+
+export interface LiveEditorOptions {
+	canEdit?: boolean;
+	isLive?: boolean;
+	name?: string;
+}
+
+export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions = {}) {
+	const { canEdit = true, isLive = true, name = 'Deck.pptx' } = options;
+	const file = sharedFile(name, 'pptx', bytes, { isLive });
+	const root = document.createElement('div');
+	root.innerHTML = '<div data-pptx-chrome="ribbon"></div><div data-pptx-chrome="body"></div>';
+	document.body.append(root);
+
+	const cloud = createCloudDocumentController();
+	const progress = createSaveProgressController();
+	const history = createEditorHistoryController<LiveDeckStep>();
+	const statuses: LiveStatus[] = [];
+	let handler: PptxHandler | null = null;
+	let fields = {} as OpenDeckFields;
+	let media = new Map<string, string>();
+	const state = {
+		dirty: false,
+		busy: false,
+		loading: true,
+		shared: false,
+		protected: false,
+		enabled: true,
+		loads: 0,
+		installs: 0,
+	};
+	const view = () => {
+		const { file: open, created } = cloud.getSnapshot();
+		const host = { storage: undefined, canEdit, fileName: undefined, filePath: undefined };
+		return resolveCloudDocumentView(open, host, created);
+	};
+	const serialize = () =>
+		handler!.save(buildSaveSlides(fields.slides, fields.templates as Record<string, PptxElement[]>));
+	const saved = () => void (state.dirty = false);
+
+	const live = createLiveDocumentController({
+		root: () => root,
+		handler: () => handler,
+		fields: () => fields,
+		sources: () => [],
+		mediaUrls: () => media,
+		rewriteHistory: (map) => history.rewrite(map),
+		install(update) {
+			state.installs += 1;
+			history.rewrite(update.step);
+			fields = update.fields;
+			media = new Map([...media, ...update.mediaUrls]);
+			handler = update.handler;
+		},
+		isDirty: () => state.dirty,
+		markDirty: () => void (state.dirty = true),
+		saved,
+		isBusy: () => state.busy,
+		serialize,
+		load: () => ({}),
+		translate: (key) => (key === 'pptx.common.languageTag' ? 'en' : key),
+		view: () => ({
+			storage: view().storage,
+			fileName: view().fileName,
+			isNew: view().newDocument !== undefined,
+			isLoaded: !state.loading,
+			isShared: state.shared,
+			isProtected: state.protected,
+			canEdit: view().canEdit,
+			isEnabled: state.enabled,
+		}),
+		documents: cloud,
+		onStatus: (status) => statuses.push(status),
+	});
+	const load = async (content: Uint8Array): Promise<void> => {
+		state.loading = true;
+		state.loads += 1;
+		replacement.loadStarted();
+		live.sync();
+		const next = new PptxHandler();
+		const data = await next.load(content.slice().buffer);
+		const partition = partitionTemplateElements(data.slides);
+		handler?.dispose();
+		handler = next;
+		fields = {
+			...deckFieldsOf(data, data.tableStyleMap),
+			slides: partition.slides,
+			templates: partition.templateElementsBySlideId,
+		};
+		history.clear();
+		state.dirty = false;
+		state.loading = false;
+		live.sync();
+		replacement.loaded();
+	};
+	const replacement = createDeckReplacement({
+		isDirty: () => state.dirty,
+		saves: progress,
+		dialog: () => ({ t: (key: string) => key, host: root }) as never,
+		onError: () => undefined,
+		stored: {
+			load,
+			slide: () => 0,
+			goTo: () => undefined,
+			isShared: () => state.shared,
+			documents: cloud,
+		},
+		live,
+	});
+	cloud.subscribe(live.sync);
+	cloud.open(file.opened);
+	await load(bytes);
+
+	const step = (): LiveDeckStep => ({
+		slides: fields.slides.map(cloneSlide),
+		templates: cloneTemplateElementsBySlideId(fields.templates as Record<string, PptxElement[]>),
+		sections: fields.sections,
+		theme: undefined,
+	});
+	const put = ({ slides, templates, sections }: LiveDeckStep) => {
+		fields = {
+			...fields,
+			slides: slides.map(cloneSlide),
+			templates: templates as Record<string, PptxElement[]>,
+			...(sections && { sections }),
+		};
+		state.dirty = true;
+		live.sync();
+	};
+	return {
+		file,
+		root,
+		live,
+		cloud,
+		state,
+		statuses,
+		replacement,
+		load,
+		get slides() {
+			return fields.slides;
+		},
+		get fields() {
+			return fields;
+		},
+		get media() {
+			return media;
+		},
+		edit(change: (slides: PptxSlide[]) => PptxSlide[]) {
+			history.record(step(), 'edit');
+			fields = { ...fields, slides: change(fields.slides) };
+			state.dirty = true;
+			live.sync();
+		},
+		undo() {
+			const result = history.undo(step());
+			if (result) put(result.snapshot);
+		},
+		redo() {
+			const result = history.redo(step());
+			if (result) put(result.snapshot);
+		},
+		set(next: Partial<typeof state>) {
+			Object.assign(state, next);
+			live.sync();
+		},
+		/** File > Save. */
+		async save() {
+			const { storage, fileName } = view();
+			const saving = fields;
+			return deliverPresentationResult({
+				storage,
+				bytes: await serialize(),
+				format: 'pptx',
+				fileName: fileName!,
+				sourceName: fileName,
+				reason: 'save',
+				open: { deck: replacement, isEdited: () => fields !== saving, saved },
+			});
+		},
+		close() {
+			live.dispose();
+			handler?.dispose();
+			root.remove();
+		},
+	};
+}

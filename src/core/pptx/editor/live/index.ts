@@ -13,3 +13,4 @@ export {
 	type VersionRewrite,
 	type VersionRewriteInput,
 } from './version-rewrite';
+export { createPartLookup } from './shared-parts';

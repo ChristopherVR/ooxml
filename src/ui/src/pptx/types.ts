@@ -108,6 +108,12 @@ export interface PowerPointViewerAPI {
 	 * failed save is simply not acknowledged. Returns what happened.
 	 */
 	acknowledgeSave: (revision: number) => PptxSaveAcknowledgement;
+	/**
+	 * Turns the live changes of the open presentation on or off, as the AutoSave switch in the title
+	 * bar does: off stops showing what others store as well as saving by itself. Does nothing for a
+	 * storage without `live`. The choice also holds when the live changes are still loading.
+	 */
+	setLiveEnabled: (isEnabled: boolean) => void;
 
 	// -- Slide access --
 	/**

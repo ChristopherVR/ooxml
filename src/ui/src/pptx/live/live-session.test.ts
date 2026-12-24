@@ -1,0 +1,348 @@
+// @vitest-environment jsdom
+/** What others store arrives in the open presentation, and the edits made here are stored. */
+import { createPresentationFromOutline } from 'ooxml-core/pptx';
+import type { PptxElement } from 'ooxml-core/pptx';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { conflictDialog } from '../../files/__fixtures__/shared-file';
+import { titleBarLiveView } from '../render/controller/live-document-controller';
+import {
+	edit,
+	liveEditor,
+	readSlides,
+	remotely,
+	shapeText,
+	texts,
+	withText,
+	write,
+} from './__fixtures__/live-editor';
+
+type Editor = Awaited<ReturnType<typeof liveEditor>>;
+let open: Editor[] = [];
+
+// It loads on demand, which takes real time.
+beforeAll(() => import('./live-session'));
+beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
+afterEach(() => {
+	for (const editor of open) editor.close();
+	open = [];
+	vi.useRealTimers();
+});
+
+const deck = () =>
+	createPresentationFromOutline([
+		{ title: 'One', bullets: ['First point'] },
+		{ title: 'Two', bullets: ['Second point'] },
+		{ title: 'Three', bullets: ['Third point'] },
+	] as never);
+
+/** Lets time pass, and the work that is not on a timer. */
+async function pass(ms: number): Promise<void> {
+	for (let left = ms; left > 0; left -= 100) {
+		await vi.advanceTimersByTimeAsync(100);
+		await new Promise((resume) => setImmediate(resume));
+	}
+}
+async function until(isTrue: () => boolean, what = 'the condition'): Promise<void> {
+	for (let tries = 0; tries < 600; tries += 1) {
+		if (isTrue()) return;
+		await pass(100);
+	}
+	throw new Error(`${what} was not met`);
+}
+async function start(...input: Parameters<typeof liveEditor> | []): Promise<Editor> {
+	const editor = await liveEditor(input[0] ?? (await deck()), input[1]);
+	open.push(editor);
+	if (input[1]?.isLive !== false)
+		await until(() => editor.live.getSnapshot().status !== undefined, 'the start');
+	return editor;
+}
+const stateOf = (editor: Editor) => editor.live.getSnapshot().status?.state;
+const received = (editor: Editor) => editor.live.getSnapshot().status?.received ?? 0;
+
+describe('receiving', () => {
+	it('shows a change by others and leaves everything else as it was', async () => {
+		const editor = await start();
+		const [first, second, third] = editor.slides;
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await until(() => received(editor) === 1);
+		expect(texts(editor.slides)[1]![0]).toBe('Theirs');
+		expect(editor.slides[0]).toBe(first);
+		expect(editor.slides[2]).toBe(third);
+		expect(editor.slides[1]!.id).toBe(second!.id);
+		expect(editor.slides[1]!.elements[0]!.id).toBe(second!.elements[0]!.id);
+		expect(editor.slides[1]!.elements[1]).toBe(second!.elements[1]);
+		expect(editor.state).toMatchObject({ dirty: false, loads: 1 });
+		expect(editor.file.saves()).toBe(0);
+	});
+
+	it('keeps unsaved edits, and stores both together', async () => {
+		const editor = await start();
+		editor.edit(write(0, 0, 'Mine'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await until(() => received(editor) === 1);
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		expect(editor.state.dirty).toBe(true);
+		await until(() => !editor.state.dirty, 'the save');
+		const stored = texts(await readSlides(editor.file.stored()));
+		expect(stored.map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		expect(editor.state.loads).toBe(1);
+	});
+
+	it('undo and redo take back the own edit and never what others wrote', async () => {
+		const editor = await start();
+		editor.edit(write(0, 0, 'Mine'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await until(() => received(editor) === 1);
+		editor.undo();
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['One', 'Theirs', 'Three']);
+		editor.redo();
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		editor.undo();
+		await until(() => !editor.state.dirty && stateOf(editor) === 'live', 'the save');
+		expect(texts(await readSlides(editor.file.stored())).map(([title]) => title)).toEqual([
+			'One',
+			'Theirs',
+			'Three',
+		]);
+	});
+
+	it('shows one version after another, without writing the open deck in between', async () => {
+		const editor = await start();
+		for (const [index, text] of ['A', 'B', 'C'].entries()) {
+			editor.file.changeRemotely(await remotely(editor.file.stored(), write(index, 0, text)));
+			await until(() => received(editor) === index + 1);
+		}
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['A', 'B', 'C']);
+	});
+
+	it('reaches a presentation that may not be edited, which is never saved', async () => {
+		const editor = await start(await deck(), { canEdit: false });
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(0, 0, 'Theirs')));
+		await until(() => received(editor) === 1);
+		expect(texts(editor.slides)[0]![0]).toBe('Theirs');
+		await pass(20_000);
+		expect(editor.file.saves()).toBe(0);
+	});
+
+	it('waits while something is dragged, typed or asked', async () => {
+		const editor = await start();
+		const typing = document.createElement('div');
+		typing.setAttribute('data-inline-editor', '');
+		editor.root.append(typing);
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(0, 0, 'Theirs')));
+		await pass(5_000);
+		expect(received(editor)).toBe(0);
+		typing.remove();
+		const dialog = document.createElement('div');
+		dialog.setAttribute('aria-modal', 'true');
+		document.body.append(dialog);
+		await pass(5_000);
+		expect(received(editor)).toBe(0);
+		dialog.remove();
+		editor.root.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		await pass(5_000);
+		expect(received(editor)).toBe(0);
+		document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+		await until(() => received(editor) === 1);
+	});
+
+	it('does not lose an edit made while a version is read', async () => {
+		const editor = await start();
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await until(() => stateOf(editor) === 'receiving');
+		editor.edit(write(0, 0, 'Mine'));
+		await until(() => received(editor) >= 1 && !editor.state.dirty);
+		for (const slides of [editor.slides, await readSlides(editor.file.stored())])
+			expect(texts(slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+	});
+
+	it('opens the version afresh when it cannot be compared', async () => {
+		const editor = await start();
+		editor.edit(write(0, 0, 'Mine'));
+		const { PptxHandler } = await import('ooxml-core/pptx');
+		vi.spyOn(PptxHandler.prototype, 'copySource').mockReturnValue(undefined as never);
+		try {
+			editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+			await until(() => editor.state.loads === 2, 'the load');
+		} finally {
+			vi.restoreAllMocks();
+		}
+		await until(() => editor.live.getSnapshot().status !== undefined);
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		// The edit is still not stored, and is saved as any other.
+		await until(() => editor.file.saves() === 1 && !editor.state.dirty);
+	});
+});
+
+describe('saving', () => {
+	it('stores edits by itself, quietly', async () => {
+		const editor = await start();
+		editor.edit(write(0, 0, 'Mine'));
+		expect(stateOf(editor)).toBe('pending');
+		await until(() => editor.file.saves() === 1);
+		await until(() => !editor.state.dirty);
+		expect(stateOf(editor)).toBe('live');
+		expect(texts(await readSlides(editor.file.stored()))[0]![0]).toBe('Mine');
+		expect(editor.root.querySelector('[data-save-notice]')).toBeNull();
+		await pass(20_000);
+		expect(editor.file.saves()).toBe(1);
+	});
+
+	it('keeps edits of a locked file, says so, and stores them later', async () => {
+		const editor = await start();
+		editor.file.lock(true);
+		editor.edit(write(0, 0, 'Mine'));
+		await until(() => stateOf(editor) === 'locked');
+		expect(editor.state.dirty).toBe(true);
+		const notice = () => editor.root.querySelector('[data-live-notice]');
+		expect(notice()?.previousElementSibling?.getAttribute('data-pptx-chrome')).toBe('ribbon');
+		editor.file.lock(false);
+		await until(() => editor.file.saves() === 1 && !editor.state.dirty);
+		expect(notice()).toBeNull();
+	});
+
+	it('leaves a conflict to File > Save', async () => {
+		const editor = await start();
+		editor.edit(write(0, 0, 'Mine'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(0, 0, 'Theirs')));
+		await until(() => stateOf(editor) === 'conflict');
+		expect(shapeText(editor.slides[0]!.elements[0])).toBe('Mine');
+		expect(document.querySelector('office-ui-save-conflict')).toBeNull();
+		expect(editor.root.querySelector('[data-live-notice]')).not.toBeNull();
+		vi.useRealTimers();
+		const saving = editor.save();
+		(await conflictDialog(document)).choose('mine');
+		await saving;
+		await vi.waitFor(() => expect(stateOf(editor)).toBe('live'));
+		expect(texts(await readSlides(editor.file.stored()))[0]![0]).toBe('Mine');
+	});
+
+	it('shows what File > Save combined as changes, and keeps the undo steps', async () => {
+		const editor = await start();
+		editor.edit(write(0, 0, 'Mine'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		vi.useRealTimers();
+		await editor.save();
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		expect(editor.state).toMatchObject({ dirty: false, loads: 1 });
+		editor.undo();
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['One', 'Theirs', 'Three']);
+	});
+
+	it('never writes a file that File > Save would convert', async () => {
+		const editor = await start(await deck(), { name: 'Deck.ppt' });
+		editor.edit(write(0, 0, 'Mine'));
+		await pass(20_000);
+		expect(editor.file.saves()).toBe(0);
+		expect(titleBarLiveView(editor.live.getSnapshot(), true)?.status).toBe('Unsaved changes');
+	});
+});
+
+describe('start and stop', () => {
+	it('does nothing for a storage without live changes', async () => {
+		const editor = await start(await deck(), { isLive: false });
+		await pass(1_000);
+		expect(editor.live.getSnapshot()).toEqual({});
+		expect(editor.live.isLive()).toBe(false);
+		expect(titleBarLiveView(editor.live.getSnapshot(), false)).toBeUndefined();
+	});
+
+	it('stops with the switch, and catches up when it is on again', async () => {
+		const editor = await start();
+		editor.set({ enabled: false });
+		expect(stateOf(editor)).toBe('off');
+		expect(editor.file.followers()).toBe(0);
+		editor.edit(write(0, 0, 'Mine'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await pass(20_000);
+		expect(received(editor)).toBe(0);
+		expect(editor.file.saves()).toBe(0);
+		editor.set({ enabled: true });
+		await until(() => received(editor) === 1 && !editor.state.dirty);
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+	});
+
+	it('starts switched off when that was asked before it was there', async () => {
+		const editor = await liveEditor(await deck());
+		open.push(editor);
+		editor.set({ enabled: false });
+		await until(() => stateOf(editor) === 'off');
+		expect(editor.file.followers()).toBe(0);
+	});
+
+	it.each([
+		['a room', { shared: true }],
+		['a password', { protected: true }],
+	])('stops for %s and starts again after it', async (_name, change) => {
+		const editor = await start();
+		editor.set(change);
+		expect(editor.file.followers()).toBe(0);
+		expect(editor.live.getSnapshot()).toEqual({});
+		editor.set({ shared: false, protected: false });
+		await until(() => editor.file.followers() === 1);
+	});
+
+	it('stops for File > New and when the viewer goes', async () => {
+		const editor = await start();
+		editor.cloud.startNew({ fileName: undefined, filePath: undefined });
+		expect(editor.file.followers()).toBe(0);
+		const other = await start();
+		other.live.dispose();
+		expect(other.file.followers()).toBe(0);
+		expect(other.root.querySelector('[data-live-changes]')).toBeNull();
+		await pass(1_000);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
+it('tells screen readers at most once in five seconds', async () => {
+	const editor = await start();
+	const region = editor.root.querySelector('[data-live-changes]')!;
+	expect(region.getAttribute('aria-live')).toBe('polite');
+	expect(region.textContent).toBe('');
+	const spoken: number[] = [];
+	const observer = new MutationObserver(() => {
+		if (region.textContent) spoken.push(Date.now());
+	});
+	observer.observe(region, { childList: true });
+	for (const text of ['A', 'B', 'C']) {
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(0, 0, text)));
+		const before = received(editor);
+		await until(() => received(editor) > before);
+	}
+	await pass(6_000);
+	observer.disconnect();
+	expect(spoken.length).toBeGreaterThan(0);
+	for (const [index, time] of spoken.entries())
+		if (index) expect(time - spoken[index - 1]!).toBeGreaterThanOrEqual(5_000);
+});
+
+it('keeps a picture inserted here when another version arrives', async () => {
+	const editor = await start();
+	const picture = {
+		id: 'mine',
+		type: 'picture',
+		x: 10,
+		y: 10,
+		width: 50,
+		height: 50,
+		imageData:
+			'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+	} as PptxElement;
+	editor.edit((slides) =>
+		slides.map((slide, index) =>
+			index ? slide : { ...slide, elements: [...slide.elements, picture] },
+		),
+	);
+	editor.edit(edit(0, 1, (element) => withText(element, 'Mine')));
+	editor.file.changeRemotely(await remotely(editor.file.stored(), write(0, 0, 'Theirs')));
+	await until(() => received(editor) === 1 && !editor.state.dirty);
+	const [slide] = await readSlides(editor.file.stored());
+	expect(slide!.elements.map(({ type }) => type)).toContain('picture');
+	expect(texts([slide!])[0]!.slice(0, 2)).toEqual(['Theirs', '• Mine']);
+	editor.undo();
+	editor.undo();
+	expect(editor.slides[0]!.elements).toHaveLength(slide!.elements.length - 1);
+	expect(shapeText(editor.slides[0]!.elements[0])).toBe('Theirs');
+});

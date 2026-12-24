@@ -14,12 +14,14 @@ import { type MediaArrayBufferSource, resolveMediaElementSource } from './media-
  * Linked sounds get no entry: `collectAnimationSoundPaths` leaves them out,
  * and `playDeckSound` plays their URL only once linked content is allowed.
  * Media elements with no playable source are marked `mediaMissing`. Each Blob
- * URL created is pushed onto `blobUrls`, which the caller revokes.
+ * URL created is pushed onto `blobUrls`, which the caller revokes. A part that `known` has a URL
+ * for keeps it.
  */
 export async function resolveMediaUrls(
 	handler: MediaArrayBufferSource,
 	slides: readonly PptxSlide[],
 	blobUrls: string[],
+	known?: (path: string) => string | undefined,
 ): Promise<Map<string, string>> {
 	const mediaElements: MediaPptxElement[] = [];
 	for (const slide of slides) {
@@ -32,6 +34,11 @@ export async function resolveMediaUrls(
 			const path = mediaElement.mediaPath;
 			if (!path) {
 				mediaElement.mediaMissing = true;
+				return;
+			}
+			const shared = known?.(path);
+			if (shared) {
+				urls.set(path, shared);
 				return;
 			}
 			const mime =
@@ -58,6 +65,11 @@ export async function resolveMediaUrls(
 	const soundPaths = collectAnimationSoundPaths(slides).filter((path) => !urls.has(path));
 	await Promise.all(
 		soundPaths.map(async (soundPath) => {
+			const shared = known?.(soundPath);
+			if (shared) {
+				urls.set(soundPath, shared);
+				return;
+			}
 			try {
 				const arrayBuffer = await handler.getMediaArrayBuffer(soundPath);
 				if (arrayBuffer) {
