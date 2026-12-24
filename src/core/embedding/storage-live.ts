@@ -9,7 +9,7 @@ import type {
 } from './versioned-storage';
 
 /** What the live source needs of the session it belongs to. */
-interface LiveSession<F extends VersionedFile> {
+export interface LiveSession<F extends VersionedFile> {
 	client: VersionedStorageProvider<F>;
 	/** Runs after the session's earlier requests, so no save is under way. */
 	enqueue<T>(run: () => Promise<T>): Promise<T>;
@@ -29,7 +29,10 @@ interface LiveSession<F extends VersionedFile> {
 	conflictError(value: StorageConflict<F>): Error;
 }
 
-/** The changes others make to the file of a session. Reading them never writes the file. */
+/**
+ * The changes others make to the file of a session. Reading them never writes the file. The caller
+ * runs `pull` in turn with the session's other requests (see `lazyLiveSource`).
+ */
 export function createLiveSource<F extends VersionedFile>(
 	session: LiveSession<F>,
 ): DocumentLiveSource {
@@ -118,9 +121,6 @@ export function createLiveSource<F extends VersionedFile>(
 				stop();
 			};
 		},
-		pull: (bytes, options) => {
-			const snapshot = bytes?.slice();
-			return enqueue(() => pull(snapshot, options));
-		},
+		pull,
 	};
 }

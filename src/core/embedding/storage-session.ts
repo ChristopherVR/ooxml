@@ -1,4 +1,4 @@
-import { createLiveSource } from './storage-live';
+import { lazyLiveSource } from './storage-live-lazy';
 import { runStorageMerge } from './storage-merge';
 import { documentSaveReason } from './storage';
 import type { DocumentStoredVersion } from './storage';
@@ -209,7 +209,7 @@ export function createStorageSession<F extends VersionedFile>(
 	});
 	const live =
 		settings.live && client.watch && client.latest && client.sameContent
-			? createLiveSource<F>({
+			? lazyLiveSource<F>({
 					client,
 					enqueue,
 					clone,
