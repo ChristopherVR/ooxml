@@ -45,7 +45,7 @@ export class MergePackage {
 	readonly zip: JSZip;
 	readonly names: readonly string[];
 	readonly types: ContentTypes;
-	readonly #bytes: ReadonlyMap<string, Uint8Array>;
+	readonly #bytes: Map<string, Uint8Array>;
 	readonly #digests: PartDigests;
 	readonly #links = new Map<string, readonly PartLink[]>();
 	readonly #texts = new Map<string, string>();
@@ -54,7 +54,7 @@ export class MergePackage {
 	/** The items whose XML the merge has changed, to give an id of its own to each thing. */
 	readonly changed = new Set<string>();
 
-	private constructor(zip: JSZip, bytes: ReadonlyMap<string, Uint8Array>, digests: PartDigests) {
+	private constructor(zip: JSZip, bytes: Map<string, Uint8Array>, digests: PartDigests) {
 		this.zip = zip;
 		this.#bytes = bytes;
 		this.#digests = digests;
@@ -78,6 +78,11 @@ export class MergePackage {
 	}
 	bytes(path: string): Uint8Array {
 		return this.#bytes.get(path)!;
+	}
+	/** Changes a part that is taken as it is, before the merge has compared it. */
+	replace(path: string, bytes: Uint8Array): void {
+		this.#bytes.set(path, bytes);
+		this.zip.file(path, bytes);
 	}
 	type(path: string): string | undefined {
 		return contentTypeForPart(this.types, path);

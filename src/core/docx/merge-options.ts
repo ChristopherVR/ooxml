@@ -149,7 +149,7 @@ function separateIds(root: Element): void {
 }
 
 /** Attributes that say which editing session wrote something; the version stored last wins. */
-const SESSION = /^(?:rsid\w*|textId)$/u;
+export const SESSION = /^(?:rsid\w*|textId)$/u;
 
 export const wordMergeOptions: XmlMergeOptions = {
 	keyElement,

@@ -8,6 +8,7 @@ import type { MergeRun } from '../opc/merge-graph';
 import { MERGED, STATE } from '../xml/merge-overlap-content';
 import { buildXml, elements } from '../xml/xml';
 import { word } from './merge-options';
+import { alignEntries, separatorIds, separatorType, settleSettings } from './merge-separators';
 
 const WORD_2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
 
@@ -82,27 +83,17 @@ const named = (root: Element, names: readonly string[]) =>
 const entriesOf = (root: Element, kind: EntryKind) =>
 	elements(root).filter((node) => word(node) && node.localName === kind.entry);
 
+/** Starts the identity of a separator: a part has one of each type, whatever its id. */
+const SEPARATOR = 'separator ';
+
 /** What tells that two entries are one although their ids differ. */
 function identity(entry: Element, kind: EntryKind): string {
-	// Footnote/endnote separator entries (separator, continuationSeparator, continuationNotice)
-	// are identified by their fixed type, never by a generated paragraph id, so two versions that
-	// both create the first footnote share one separator instead of renumbering duplicates.
-	const noteType = kind.isText ? get(entry, 'type') : undefined;
-	if (noteType && noteType !== 'normal') return `type ${noteType}`;
+	const type = kind.isText && separatorType(entry);
+	if (type) return `${SEPARATOR}${type}`;
 	const paragraph = kind.isText && named(entry, ['p']).at(-1)?.getAttributeNS(WORD_2010, 'paraId');
 	if (paragraph) return `paragraph ${paragraph}`;
 	const copy = entry.cloneNode(true) as Element;
 	copy.removeAttributeNS(entry.namespaceURI, kind.id);
-	return buildXml(copy);
-}
-
-/** Canonical XML of a separator note ignoring generated w14:paraId/w14:textId attributes. */
-function separatorFingerprint(entry: Element): string {
-	const copy = entry.cloneNode(true) as Element;
-	for (const p of named(copy, ['p'])) {
-		p.removeAttributeNS(WORD_2010, 'paraId');
-		p.removeAttributeNS(WORD_2010, 'textId');
-	}
 	return buildXml(copy);
 }
 
@@ -129,8 +120,19 @@ function newIds(
 	}
 	for (const [id, key] of own) if (!ids.has(id)) pair(id, byKey.get(key)?.pop());
 	// The same id with other content: edited, unless it says that it is something else.
+	const isKnown = (key: string) =>
+		kind.isText && (key.startsWith('paragraph ') || key.startsWith(SEPARATOR));
 	for (const [id, key] of own)
-		if (!ids.has(id) && !(kind.isText && key.startsWith('paragraph '))) pair(id, id);
+		if (!ids.has(id) && !isKnown(key) && !base.get(id)?.startsWith(SEPARATOR)) pair(id, id);
+	// A separator that the other version added too.
+	const given = new Set(ids.values());
+	const added = new Map([...taken].filter(([id]) => !base.has(id)).map(([id, key]) => [key, id]));
+	for (const [id, key] of own) {
+		const other = !ids.has(id) && key.startsWith(SEPARATOR) ? added.get(key) : undefined;
+		if (other === undefined || given.has(other)) continue;
+		ids.set(id, other);
+		given.add(other);
+	}
 	let next = Math.max(0, ...[...taken.keys(), ...own.keys()].map(Number).filter(Number.isFinite));
 	for (const [id, key] of own) {
 		if (ids.has(id)) continue;
@@ -149,6 +151,7 @@ const docsOf = (graph: PartGraph, version: Version) =>
 
 /** Gives equal notes, comments and lists one id in all versions, and different ones never one. */
 export function settleEntryIds(graph: PartGraph): void {
+	const changes = new Map<string, ReadonlyMap<string, string>>();
 	for (const kind of [...NOTES, ABSTRACT, NUM]) {
 		const lists = VERSIONS.map((version) => {
 			const path = graph.path(version, pathOf(kind.part));
@@ -161,39 +164,10 @@ export function settleEntryIds(graph: PartGraph): void {
 			);
 		});
 		const taken = new Map(lists[0]);
-		const firstSeparators = new Map<string, Element>();
 		for (const version of [1, 2] as const) {
 			const ids = newIds(kind, lists[0]!, lists[version]!, taken);
-			const partPath = graph.path(version, pathOf(kind.part));
-			if (kind.isText && partPath) {
-				const root = graph.versions[version].doc(partPath).documentElement;
-				for (const entry of entriesOf(root, kind)) {
-					const noteType = get(entry, 'type');
-					if (!noteType || noteType === 'normal') continue;
-					const id = get(entry, kind.id) ?? '';
-					if (lists[0]!.has(id)) continue;
-					const prior = firstSeparators.get(noteType);
-					if (!prior) {
-						firstSeparators.set(noteType, entry);
-					} else if (separatorFingerprint(prior) === separatorFingerprint(entry)) {
-						// Both versions generated the same default separator with different paraIds;
-						// align the paraId so the XML merge sees one identical separator addition.
-						const priorPs = named(prior, ['p']);
-						const ownPs = named(entry, ['p']);
-						if (priorPs.length === ownPs.length) {
-							for (let i = 0; i < ownPs.length; i += 1) {
-								for (const attr of ['paraId', 'textId']) {
-									const val = priorPs[i]!.getAttributeNS(WORD_2010, attr);
-									if (val !== null) ownPs[i]!.setAttributeNS(WORD_2010, `w14:${attr}`, val);
-									else ownPs[i]!.removeAttributeNS(WORD_2010, attr);
-								}
-							}
-							graph.versions[version].changed.add(partPath);
-						}
-					}
-				}
-			}
 			if ([...ids].every(([from, to]) => from === to)) continue;
+			changes.set(`${kind.entry} ${version}`, ids);
 			for (const path of docsOf(graph, version)) {
 				const root = graph.versions[version].doc(path).documentElement;
 				for (const node of allElements(root)) {
@@ -213,6 +187,8 @@ export function settleEntryIds(graph: PartGraph): void {
 			}
 		}
 	}
+	alignEntries(graph);
+	settleSettings(graph, (version, note) => changes.get(`${note} ${version}`));
 }
 
 /** Lets a reference to a note or comment change with its text, so that removing one is noticed. */
@@ -317,7 +293,9 @@ export function settleEntries(
 	const text = NOTES.find((kind) => pathOf(kind.part) === logical);
 	if (text) {
 		const needed = neededIds(text, run);
-		keepNeeded(text, needed, roots);
+		// The settings name the separators, whichever version has them.
+		const separators = roots.flatMap((root) => (root ? separatorIds(root, text.entry) : []));
+		keepNeeded(text, [...needed, ...separators], roots);
 		const known = idsIn(text, versionRoots(graph, VERSIONS));
 		for (const root of roots)
 			for (const entry of root ? entriesOf(root, text) : []) {
