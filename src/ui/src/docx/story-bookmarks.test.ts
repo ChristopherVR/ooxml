@@ -21,11 +21,25 @@ import { createBookmarkDialog } from './bookmark-dialog';
 import { bookmarkStories } from './story-bookmarks';
 
 // ProseMirror asks where the selection is with execCommand, which jsdom does not have, as it takes
-// jsdom for Safari.
+// jsdom for Safari. Scrolling to it asks a range for its rectangles, which jsdom has no layout for.
+const NO_LAYOUT = {
+	getClientRects: () => ({ length: 0 }),
+	getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+};
+const rangeBefore = Object.keys(NO_LAYOUT).map(
+	(name) => [name, Object.getOwnPropertyDescriptor(Range.prototype, name)] as const,
+);
 beforeAll(() => {
 	Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+	for (const [name, value] of Object.entries(NO_LAYOUT))
+		Object.defineProperty(Range.prototype, name, { configurable: true, writable: true, value });
 });
-afterAll(() => void Reflect.deleteProperty(document, 'execCommand'));
+afterAll(() => {
+	Reflect.deleteProperty(document, 'execCommand');
+	for (const [name, before] of rangeBefore)
+		if (before) Object.defineProperty(Range.prototype, name, before);
+		else Reflect.deleteProperty(Range.prototype, name);
+});
 
 let editor: DocxEditorElement | undefined;
 afterEach(() => {
