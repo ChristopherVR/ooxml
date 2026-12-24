@@ -83,6 +83,7 @@ Give the viewer a height. `load()` takes a `File`, `Blob`, `Uint8Array` or `Arra
 The handle passed to `viewerRef`:
 
 - `load(source)`, `createBlankDrawing(options?)`, `openCloudFile(file)`: open bytes, start a blank drawing, open a cloud file.
+- `setLiveEnabled(isEnabled)`: turn AutoSave on or off for a drawing whose storage offers live changes.
 - `exportVsdx()`: returns `{ bytes, dirty, diagnostics }`; after saving the bytes, call `controller.markClean()`.
 - `exportSvg(options?)`, `createPrintSnapshot(options?)`: static SVG of the current page and frozen print-ready pages.
 - `applyEdits(edits)`, `replacePlainText(pageId, shapeId, text)`, `undo()`, `redo()`, `cancelEdit()`: core-validated edits, one undo step each.
@@ -119,6 +120,7 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 | `zoom-change`          | The new zoom, once per zoom gesture.                                                 |
 | `file-command`         | New, Open, Save or Share is about to run; cancelable.                                |
 | `collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                     |
+| `live-status`          | What AutoSave does with a drawing whose storage offers live changes.                 |
 | `office-ribbon-add-in` | A command of one of your `ribbonAddIns` tabs was chosen.                             |
 
 The standard lifecycle callbacks `onReady(handle)`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange` and `onSelectionChange` are also props, under the same names as the Word, Excel and PowerPoint bindings; each runs once per event, after the matching `events` callback.

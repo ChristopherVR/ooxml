@@ -93,6 +93,7 @@ Ereignisse kommen über die Prop `events` an, nach Ereignisname geordnet. Geben 
 | `selection-change`     | Jede ausgewählte Form, in Reihenfolge.                                                                                                                                         |
 | `office-ribbon-add-in` | Ein Befehl einer Ihrer `ribbonAddIns`-Registerkarten wurde gewählt.                                                                                                            |
 | `collaboration-change` | Die Freigabe wurde gestartet oder beendet, oder ihr Status, ihre Synchronisierung oder ihre Teilnehmer haben sich geändert.                                                    |
+| `live-status`          | Was das automatische Speichern mit einer Zeichnung tut, deren Speicher Live-Änderungen anbietet.                                                                               |
 | `file-command`         | Neu, Öffnen, Speichern oder Freigeben steht bevor; über `events` abbrechbar.                                                                                                   |
 
 ## Lebenszyklus-Callbacks {#lifecycle-callbacks}

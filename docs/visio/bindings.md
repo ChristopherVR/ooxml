@@ -41,7 +41,7 @@ All adapters accept the same properties:
 - `themeColors`: `--vv-*` colour overrides as an object (`{ accent: '#0f6cbd' }`); removing the prop clears them
 - `events`: typed callback map using literal event names
 
-The event map currently contains `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` and `file-command`. It is derived from the canonical contract. All adapters pass every event; none parse documents or own another renderer.
+The event map currently contains `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `live-status` and `file-command`. It is derived from the canonical contract. All adapters pass every event; none parse documents or own another renderer.
 
 Property updates are partial. Native framework snapshots are diffed so unrelated rerenders do not undo an imperative load or a user-changed viewport. Omitted or `undefined` properties preserve current viewer state, except that removing the `limits` prop in a framework binding (or setting it to `undefined` in a vanilla update) restores the default package limits. `null` explicitly clears the document. Removing the `events` prop clears callback-map handlers. Supply a new document object for an external replacement; in-place mutation is not a supported reactivity mechanism. Page and zoom interactions may update internal viewer state; the props request changes when their framework updates them.
 
@@ -70,7 +70,7 @@ Angular exposes native inputs and outputs. Add the standalone component to the a
 <visio-viewer-host [document]="diagram" (documentError)="reportError($event)" />
 ```
 
-Angular outputs are `documentLoad`, `documentChange`, `documentError`, `dirtyChange`, `modeChange`, `pageChange`, `zoomChange`, `shapeSelect`, `selectionChange`, `ribbonAddIn`, `collaborationChange` and `fileCommand`. `fileCommand` only reports the command; to cancel one, an Angular host returns `false` from the `events['file-command']` callback. The complete `events` callback map is also accepted as an input. Vue and Angular invoke the callback-map handler and then emit their native output; use either API unless both notifications are intended.
+Angular outputs are `documentLoad`, `documentChange`, `documentError`, `dirtyChange`, `modeChange`, `pageChange`, `zoomChange`, `shapeSelect`, `selectionChange`, `ribbonAddIn`, `collaborationChange`, `liveStatus` and `fileCommand`. `fileCommand` only reports the command; to cancel one, an Angular host returns `false` from the `events['file-command']` callback. The complete `events` callback map is also accepted as an input. Vue and Angular invoke the callback-map handler and then emit their native output; use either API unless both notifications are intended.
 
 For large immutable document models, use Vue `shallowRef`/`markRaw` and Svelte `$state.raw` rather than deeply proxying a newly constructed options object on every update. Rewrapping a document in a new reactive proxy changes its identity and requests an external replacement. In-place mutation is not supported.
 

@@ -51,6 +51,7 @@ export type ViewerHandle = Pick<
 	| 'load'
 	| 'createBlankDrawing'
 	| 'openCloudFile'
+	| 'setLiveEnabled'
 	| 'applyEdits'
 	| 'selectShapes'
 	| 'selectAll'
@@ -113,6 +114,7 @@ export const VIEWER_CONTRACT: BindingContract<
 		load: 'async',
 		createBlankDrawing: 'async',
 		openCloudFile: 'async',
+		setLiveEnabled: 'call',
 		applyEdits: 'async',
 		selectShapes: 'call',
 		selectAll: 'call',

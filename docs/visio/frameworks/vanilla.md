@@ -90,6 +90,7 @@ order. Return `false` from `events['file-command']` to cancel a File command.
 | `selection-change`     | Every selected shape, in order.                                                                                                   |
 | `office-ribbon-add-in` | A command of one of your `ribbonAddIns` tabs was chosen.                                                                          |
 | `collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                                                                  |
+| `live-status`          | What AutoSave does with a drawing whose storage offers live changes.                                                              |
 | `file-command`         | New, Open, Save or Share is about to run; cancelable through `events`.                                                            |
 
 ## Controller

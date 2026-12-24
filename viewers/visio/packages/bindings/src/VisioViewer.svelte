@@ -37,6 +37,7 @@ import { handlersWithin, readableState } from 'ooxml-ui/bindings/element-state';
   export function load(source: VsdxSource, fileName?: string) { return handle.load(source, fileName); }
   export function createBlankDrawing(blankOptions?: CreateVsdxOptions) { return handle.createBlankDrawing(blankOptions); }
   export function openCloudFile(file: CloudOpenedFile) { return handle.openCloudFile(file); }
+  export function setLiveEnabled(isEnabled: boolean) { return handle.setLiveEnabled(isEnabled); }
   export function applyEdits(edits: readonly VisioEdit[]) { return handle.applyEdits(edits); }
   export function selectShapes(shapes: readonly VisioShapeSelection[]) { handle.selectShapes(shapes); }
   export function selectAll() { handle.selectAll(); }

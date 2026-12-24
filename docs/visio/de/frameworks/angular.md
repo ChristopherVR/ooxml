@@ -89,6 +89,7 @@ Jeder Output wird nach dem passenden Callback aus `events` ausgelöst. `fileComm
 | `selectionChange`     | Jede ausgewählte Form, in Reihenfolge.                                                                                                                                         |
 | `ribbonAddIn`         | Ein Befehl einer Ihrer `ribbonAddIns`-Registerkarten wurde gewählt.                                                                                                            |
 | `collaborationChange` | Die Freigabe wurde gestartet oder beendet, oder ihr Status, ihre Synchronisierung oder ihre Teilnehmer haben sich geändert.                                                    |
+| `liveStatus`          | Was das automatische Speichern mit einer Zeichnung tut, deren Speicher Live-Änderungen anbietet.                                                                               |
 | `fileCommand`         | Neu, Öffnen, Speichern oder Freigeben steht bevor; über `events` abbrechbar.                                                                                                   |
 
 ## Lebenszyklus-Callbacks {#lifecycle-callbacks}

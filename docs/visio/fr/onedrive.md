@@ -62,6 +62,19 @@ Enregistrez `mergeDrawingSnapshots` de `ooxml-core/visio/collab` comme rappel `m
 
 Fichier > Ouvrir n'est accessible qu'une fois un document ouvert. Pour ouvrir un fichier depuis une page d'accueil ou votre propre sélecteur, obtenez un `CloudOpenedFile` depuis n'importe quel `CloudFileProvider` (le navigateur partagé `<office-ui-cloud-files>` l'émet dans `office-cloud-file-open`) et transmettez-le à `viewer.openCloudFile(file)` sur `<visio-viewer>` (le handle de chaque liaison l'expose aussi). Cela suit le même chemin que Fichier > Ouvrir > OneDrive : le nom du fichier, la lecture seule lorsque `canEdit` vaut false, et l'enregistrement routé vers le stockage propre au fichier jusqu'au chargement d'un autre document. Contrairement à Fichier > Ouvrir, l'appel ne demande rien au sujet des modifications non enregistrées du dessin ouvert : posez donc la question avant.
 
+## Modifications en direct quand le dessin est ouvert {#live-changes}
+
+Passez `live: true` à `createOneDriveFileProvider` (ou à la session) pour tenir à jour un dessin ouvert. La barre de titre affiche alors l'interrupteur **Enregistrement automatique**, activé au départ pour chaque dessin :
+
+- Ce que d'autres enregistrent apparaît comme une modification du dessin ouvert. La page, le zoom, le défilement, le focus, les formes sélectionnées et vos étapes d'annulation sont conservés. Annuler ne retire jamais ce que d'autres ont écrit.
+- Vos modifications sont enregistrées peu après la fin de la saisie, combinées au besoin avec une version plus récente. Ces enregistrements n'émettent pas `file-command` ; `meta.isAutomatic` les distingue.
+- Rien ne change pendant que vous saisissez du texte dans une forme, faites glisser, présentez, ou qu'une boîte de dialogue ou un menu est ouvert.
+- Si les deux côtés ont modifié la même chose, ou si une autre application verrouille le fichier, le dessin reste non enregistré et une barre le signale. Dans le premier cas, **Fichier > Enregistrer** pose la question comme décrit ci-dessous.
+- Un dessin en lecture seule reçoit aussi les modifications et n'enregistre jamais.
+- L'historique d'annulation repart de zéro si l'une des versions est signée, si d'autres ont modifié les macros ou si les versions ne peuvent pas être comparées. Des modifications de macros non enregistrées suspendent les modifications en direct jusqu'à leur enregistrement.
+
+Cela porte sur des versions enregistrées entières, pas sur chaque frappe. Pour cela, partagez le dessin dans une [salle](/fr/collaboration) ; les modifications en direct sont suspendues tant qu'elle est active. L'événement `live-status` indique l'état, et `setLiveEnabled(false)` les désactive pour le dessin ouvert.
+
 ## Lorsqu'une autre personne a modifié le fichier {#save-conflicts}
 
 À l'enregistrement, l'éditeur lit la version la plus récente et combine les deux séries de modifications avec le fusionneur propre à Visio ; il n'est pas nécessaire d'en enregistrer un pour un fichier ouvert depuis un emplacement ni pour `session.storage`. L'éditeur affiche ensuite le fichier combiné, avec un nouvel historique d'annulation, et le signale. Si les deux versions ont modifié la même chose, rien n'est encore enregistré et une boîte de dialogue propose : **Choisir pour chaque modification**, **Enregistrer une copie**, **Ignorer mes modifications et ouvrir la dernière version** (votre version est d'abord téléchargée), le téléchargement des versions entières ou **Continuer les modifications**, qui laisse le fichier non enregistré.

@@ -89,6 +89,7 @@ Cada salida se dispara después del callback `events` correspondiente. `fileComm
 | `selectionChange`     | Todas las formas seleccionadas, en orden.                                                                                               |
 | `ribbonAddIn`         | Se eligió un comando de una de sus pestañas de `ribbonAddIns`.                                                                          |
 | `collaborationChange` | Empezó o terminó el uso compartido, o cambiaron su estado, su sincronización o las personas.                                            |
+| `liveStatus`          | Qué hace Autoguardado con un dibujo cuyo almacenamiento ofrece cambios en directo.                                                      |
 | `fileCommand`         | Nuevo, Abrir, Guardar o Compartir está a punto de ejecutarse; se puede cancelar a través de `events`.                                   |
 
 ## Callbacks del ciclo de vida

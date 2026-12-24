@@ -90,6 +90,8 @@ export class VisioViewerSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalOutput() readonly selectionChange = output<ViewerEvents['selection-change']>();
 	@SignalOutput() readonly ribbonAddIn = output<ViewerEvents['office-ribbon-add-in']>();
 	@SignalOutput() readonly collaborationChange = output<ViewerEvents['collaboration-change']>();
+	/** What AutoSave does with the open drawing, when its storage offers live changes. */
+	@SignalOutput() readonly liveStatus = output<ViewerEvents['live-status']>();
 	/** Notification only: to cancel a File command, return false from `events['file-command']`. */
 	@SignalOutput() readonly fileCommand = output<ViewerEvents['file-command']>();
 	/** The viewer is mounted; carries the handle (also this component's own members). */
@@ -136,6 +138,7 @@ export class VisioViewerSignalsComponent implements AfterViewInit, OnDestroy {
 		'selection-change': this.selectionChange,
 		'office-ribbon-add-in': this.ribbonAddIn,
 		'collaboration-change': this.collaborationChange,
+		'live-status': this.liveStatus,
 		'file-command': this.fileCommand,
 	};
 	constructor() {

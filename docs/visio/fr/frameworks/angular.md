@@ -89,6 +89,7 @@ Chaque sortie se déclenche après le rappel `events` correspondant. `fileComman
 | `selectionChange`     | Chaque forme sélectionnée, dans l'ordre.                                                                                                                  |
 | `ribbonAddIn`         | Une commande d'un de vos onglets `ribbonAddIns` a été choisie.                                                                                            |
 | `collaborationChange` | Le partage a démarré, s'est arrêté, ou son état, sa synchronisation ou ses personnes ont changé.                                                          |
+| `liveStatus`          | Ce que fait l'enregistrement automatique d'un dessin dont le stockage offre les modifications en direct.                                                  |
 | `fileCommand`         | Nouveau, Ouvrir, Enregistrer ou Partager est sur le point de s'exécuter ; annulable par `events`.                                                         |
 
 ## Rappels de cycle de vie {#lifecycle-callbacks}

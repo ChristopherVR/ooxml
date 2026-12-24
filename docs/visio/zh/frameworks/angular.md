@@ -89,6 +89,7 @@ export class Diagram {
 | `selectionChange`     | 所有选中的形状，按顺序排列。                                                                  |
 | `ribbonAddIn`         | 你的某个 `ribbonAddIns` 选项卡中的命令被选中。                                                |
 | `collaborationChange` | 共享已开始、已停止，或其状态、同步或参与者发生变化。                                          |
+| `liveStatus`          | 存储提供实时更改时，自动保存对绘图的处理状态。                                                |
 | `fileCommand`         | 即将执行“新建”“打开”“保存”或“共享”；可通过 `events` 取消。                                    |
 
 ## 生命周期回调 {#lifecycle-callbacks}

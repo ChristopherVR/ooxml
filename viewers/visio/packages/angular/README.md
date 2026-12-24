@@ -78,6 +78,7 @@ Give the host `display: block` and a height. `load()` takes a `File`, `Blob`, `U
 The component instance is the handle; get it with a template variable or `@ViewChild(VisioViewerComponent)`:
 
 - `load(source)`, `createBlankDrawing(options?)`, `openCloudFile(file)`: open bytes, start a blank drawing, open a cloud file.
+- `setLiveEnabled(isEnabled)`: turn AutoSave on or off for a drawing whose storage offers live changes.
 - `exportVsdx()`: returns `{ bytes, dirty, diagnostics }`; after saving the bytes, call `controller.markClean()`.
 - `exportSvg(options?)`, `createPrintSnapshot(options?)`: static SVG of the current page and frozen print-ready pages.
 - `applyEdits(edits)`, `replacePlainText(pageId, shapeId, text)`, `undo()`, `redo()`, `cancelEdit()`: core-validated edits, one undo step each.
@@ -111,6 +112,7 @@ Each event is an `@Output()` in camel case, and the `events` input takes the who
 | `(zoomChange)`          | The new zoom, once per zoom gesture.                                                 |
 | `(fileCommand)`         | New, Open, Save or Share is about to run (cancel through `events`).                  |
 | `(collaborationChange)` | Sharing started, stopped, or its status, sync or people changed.                     |
+| `(liveStatus)`          | What AutoSave does with a drawing whose storage offers live changes.                 |
 | `(ribbonAddIn)`         | A command of one of your `ribbonAddIns` tabs was chosen.                             |
 
 Outputs are `EventEmitter`s on `VisioViewerComponent` and `output()`s on `VisioViewerSignalsComponent`. `(ready)` emits the handle once the view has initialised; with `documentLoad`, `documentError`, `dirtyChange`, `modeChange`, `zoomChange` and `selectionChange` these are the standard lifecycle callbacks every OOXML viewer binding offers.

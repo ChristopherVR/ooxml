@@ -97,6 +97,7 @@ to cancel one, return `false` from the `events['file-command']` callback.
 | `selectionChange`     | Every selected shape, in order.                                                                                                   |
 | `ribbonAddIn`         | A command of one of your `ribbonAddIns` tabs was chosen.                                                                          |
 | `collaborationChange` | Sharing started, stopped, or its status, sync or people changed.                                                                  |
+| `liveStatus`          | What AutoSave does with a drawing whose storage offers live changes.                                                              |
 | `fileCommand`         | New, Open, Save or Share is about to run; cancelable through `events`.                                                            |
 
 ## Lifecycle callbacks

@@ -78,6 +78,7 @@ Give the viewer a height. `load()` takes a `File`, `Blob`, `Uint8Array` or `Arra
 The template ref exposes the handle:
 
 - `load(source)`, `createBlankDrawing(options?)`, `openCloudFile(file)`: open bytes, start a blank drawing, open a cloud file.
+- `setLiveEnabled(isEnabled)`: turn AutoSave on or off for a drawing whose storage offers live changes.
 - `exportVsdx()`: returns `{ bytes, dirty, diagnostics }`; after saving the bytes, call `controller.markClean()`.
 - `exportSvg(options?)`, `createPrintSnapshot(options?)`: static SVG of the current page and frozen print-ready pages.
 - `applyEdits(edits)`, `replacePlainText(pageId, shapeId, text)`, `undo()`, `redo()`, `cancelEdit()`: core-validated edits, one undo step each.
@@ -112,6 +113,7 @@ Each event is emitted under its own name, and the `events` callback map is accep
 | `@zoom-change`          | The new zoom, once per zoom gesture.                                                 |
 | `@file-command`         | New, Open, Save or Share is about to run (cancel through `events`).                  |
 | `@collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                     |
+| `@live-status`          | What AutoSave does with a drawing whose storage offers live changes.                 |
 | `@office-ribbon-add-in` | A command of one of your `ribbonAddIns` tabs was chosen.                             |
 
 `@ready` emits the handle once the viewer is mounted; with `@document-load`, `@document-error`, `@dirty-change`, `@mode-change`, `@zoom-change` and `@selection-change` these are the standard lifecycle callbacks every OOXML viewer binding offers.

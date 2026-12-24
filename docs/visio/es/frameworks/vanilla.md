@@ -84,6 +84,7 @@ Cada evento llega al mapa `events`, al slot anterior y a cualquier listener `on(
 | `selection-change`     | Todas las formas seleccionadas, en orden.                                                                                               |
 | `office-ribbon-add-in` | Se eligió un comando de una de sus pestañas de `ribbonAddIns`.                                                                          |
 | `collaboration-change` | Empezó o terminó el uso compartido, o cambiaron su estado, su sincronización o las personas.                                            |
+| `live-status`          | Qué hace Autoguardado con un dibujo cuyo almacenamiento ofrece cambios en directo.                                                      |
 | `file-command`         | Nuevo, Abrir, Guardar o Compartir está a punto de ejecutarse; se puede cancelar a través de `events`.                                   |
 
 ## Controlador

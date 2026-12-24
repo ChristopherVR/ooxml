@@ -38,7 +38,7 @@
 - `themeColors`：以对象形式给出的 `--vv-*` 颜色覆盖项（`{ accent: '#0f6cbd' }`）；删除该属性会清除它们
 - `events`：使用字面事件名称的类型化回调映射
 
-事件映射目前包含 `document-load`、`document-change`、`document-error`、`dirty-change`、`mode-change`、`page-change`、`zoom-change`、`shape-select`、`selection-change`、`office-ribbon-add-in`、`collaboration-change` 和 `file-command`。它派生自规范的约定。所有适配器都会传递每个事件；它们都不解析文档，也不拥有其他渲染器。
+事件映射目前包含 `document-load`、`document-change`、`document-error`、`dirty-change`、`mode-change`、`page-change`、`zoom-change`、`shape-select`、`selection-change`、`office-ribbon-add-in`、`collaboration-change`、`live-status` 和 `file-command`。它派生自规范的约定。所有适配器都会传递每个事件；它们都不解析文档，也不拥有其他渲染器。
 
 属性更新是局部的。原生框架的快照会进行差异比较，因此无关的重新渲染不会撤销命令式加载或用户更改的视口。省略或为 `undefined` 的属性会保留当前的查看器状态，但在框架绑定中移除 `limits` 属性（或在 vanilla 更新中将其设为 `undefined`）会恢复默认的软件包限制。`null` 则会明确清除文档。移除 `events` 属性会清除回调映射中的处理程序。若要进行外部替换，请提供新的文档对象；原地修改不是受支持的响应式机制。页面和缩放的交互可能会更新内部的查看器状态；当框架更新这些属性时，属性会请求相应的更改。
 
@@ -67,7 +67,7 @@ Angular 暴露原生的输入和输出。将独立组件添加到应用的 impor
 <visio-viewer-host [document]="diagram" (documentError)="reportError($event)" />
 ```
 
-Angular 的输出包括 `documentLoad`、`documentChange`、`documentError`、`dirtyChange`、`modeChange`、`pageChange`、`zoomChange`、`shapeSelect`、`selectionChange`、`ribbonAddIn`、`collaborationChange` 和 `fileCommand`。`fileCommand` 只报告该命令；若要取消，Angular 宿主需从 `events['file-command']` 回调中返回 `false`。完整的 `events` 回调映射同样可作为输入接受。Vue 和 Angular 会先调用回调映射中的处理程序，然后再发出其原生输出；除非两种通知都需要，否则请只使用其中一种 API。
+Angular 的输出包括 `documentLoad`、`documentChange`、`documentError`、`dirtyChange`、`modeChange`、`pageChange`、`zoomChange`、`shapeSelect`、`selectionChange`、`ribbonAddIn`、`collaborationChange`、`liveStatus` 和 `fileCommand`。`fileCommand` 只报告该命令；若要取消，Angular 宿主需从 `events['file-command']` 回调中返回 `false`。完整的 `events` 回调映射同样可作为输入接受。Vue 和 Angular 会先调用回调映射中的处理程序，然后再发出其原生输出；除非两种通知都需要，否则请只使用其中一种 API。
 
 对于大型不可变的文档模型，请在 Vue 中使用 `shallowRef`/`markRaw`，在 Svelte 中使用 `$state.raw`，而不要在每次更新时对新构造的选项对象进行深层代理。将文档重新包裹在新的响应式代理中会改变其标识，并请求外部替换。不支持原地修改。
 

@@ -63,6 +63,19 @@ Registre `mergeDrawingSnapshots` de `ooxml-core/visio/collab` como callback `mer
 
 Archivo > Abrir solo es accesible cuando ya hay un documento abierto. Para abrir un archivo desde una página de inicio o desde su propio selector, obtenga un `CloudOpenedFile` de cualquier `CloudFileProvider` (el explorador `<office-ui-cloud-files>` compartido lo emite en `office-cloud-file-open`) y páselo a `viewer.openCloudFile(file)` en `<visio-viewer>` (el handle de cada enlace también lo expone). Sigue la misma ruta que Archivo > Abrir > OneDrive: el nombre del archivo, solo lectura cuando `canEdit` es false, y Guardar dirigido al almacenamiento propio del archivo hasta que se cargue otro documento. A diferencia de Archivo > Abrir, la llamada no pregunta por los cambios sin guardar del dibujo abierto, así que pregunte antes de hacerla.
 
+## Cambios en directo con el dibujo abierto {#live-changes}
+
+Pase `live: true` a `createOneDriveFileProvider` (o a la sesión) para mantener al día un dibujo abierto. La barra de título muestra entonces el interruptor **Autoguardado**, activado al principio en cada dibujo:
+
+- Lo que guardan otras personas aparece como un cambio del dibujo abierto. Se conservan la página, el zoom, el desplazamiento, el foco, las formas seleccionadas y sus pasos de deshacer. Deshacer nunca retira lo que escribieron otras personas.
+- Sus ediciones se guardan poco después de dejar de editar y, si hace falta, se combinan con una versión más reciente. Estos guardados no emiten `file-command`; `meta.isAutomatic` los distingue.
+- Nada cambia mientras escribe en una forma, arrastra, presenta o tiene abierto un cuadro de diálogo o un menú.
+- Si ambos cambiaron lo mismo, o si otra aplicación bloquea el archivo, el dibujo queda sin guardar y una barra lo indica. En el primer caso, **Archivo > Guardar** pregunta como se describe más abajo.
+- Un dibujo de solo lectura también recibe cambios y nunca guarda.
+- El historial de deshacer empieza de nuevo si una de las versiones está firmada, si otras personas cambiaron las macros o si las versiones no se pueden comparar. Las ediciones de macros sin guardar detienen los cambios en directo hasta que las guarde.
+
+Funciona con versiones guardadas completas, no con cada pulsación. Para eso, comparta el dibujo en una [sala](/es/collaboration); mientras esté activa, los cambios en directo se detienen. El evento `live-status` informa del estado y `setLiveEnabled(false)` los desactiva para el dibujo abierto.
+
 ## Cuando otra persona ha cambiado el archivo {#save-conflicts}
 
 Al guardar, el editor lee la versión más reciente y combina ambos conjuntos de cambios con el fusionador propio de Visio; no hace falta registrar uno para un archivo abierto desde una ubicación ni para `session.storage`. Después muestra el archivo combinado, con un nuevo historial de deshacer, y lo indica. Si ambas versiones cambiaron lo mismo, todavía no se guarda nada y un cuadro de diálogo ofrece: **Elegir para cada cambio**, **Guardar una copia**, **Descartar mis cambios y abrir la versión más reciente** (antes se descarga su versión), descargas de las versiones completas o **Seguir editando**, que deja el archivo sin guardar.

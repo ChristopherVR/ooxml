@@ -74,6 +74,8 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 	@Output() selectionChange = new EventEmitter<ViewerEvents['selection-change']>();
 	@Output() ribbonAddIn = new EventEmitter<ViewerEvents['office-ribbon-add-in']>();
 	@Output() collaborationChange = new EventEmitter<ViewerEvents['collaboration-change']>();
+	/** What AutoSave does with the open drawing, when its storage offers live changes. */
+	@Output() liveStatus = new EventEmitter<ViewerEvents['live-status']>();
 	/** Notification only: to cancel a File command, return false from `events['file-command']`. */
 	@Output() fileCommand = new EventEmitter<ViewerEvents['file-command']>();
 	/** The viewer is mounted; carries the handle (also this component's own members). */
@@ -120,6 +122,7 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 		'selection-change': this.selectionChange,
 		'office-ribbon-add-in': this.ribbonAddIn,
 		'collaboration-change': this.collaborationChange,
+		'live-status': this.liveStatus,
 		'file-command': this.fileCommand,
 	};
 	constructor() {

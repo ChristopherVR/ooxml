@@ -84,6 +84,7 @@ Chaque événement atteint la table `events`, l'emplacement ci-dessus et tout é
 | `selection-change`     | Chaque forme sélectionnée, dans l'ordre.                                                                                                                  |
 | `office-ribbon-add-in` | Une commande d'un de vos onglets `ribbonAddIns` a été choisie.                                                                                            |
 | `collaboration-change` | Le partage a démarré, s'est arrêté, ou son état, sa synchronisation ou ses personnes ont changé.                                                          |
+| `live-status`          | Ce que fait l'enregistrement automatique d'un dessin dont le stockage offre les modifications en direct.                                                  |
 | `file-command`         | Nouveau, Ouvrir, Enregistrer ou Partager est sur le point de s'exécuter ; annulable par `events`.                                                         |
 
 ## Contrôleur {#controller}

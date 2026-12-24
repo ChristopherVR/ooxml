@@ -208,6 +208,7 @@ const payloads: ViewerEvents = {
 		synced: false,
 		people: [],
 	},
+	'live-status': { state: 'live', connection: 'push', received: 0 },
 	'file-command': { command: 'save' },
 };
 /** The region the keyboard is in now, across shadow roots and slots. */

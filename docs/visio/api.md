@@ -37,10 +37,10 @@ Every binding accepts the same properties and reports the same events (the contr
 `ViewerProperties` and `ViewerEvents` in `ooxml-ui/visio`; [bindings](bindings.md) lists the native
 forms).
 
-| Surface    | Contract                                                                                                                                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `theme`, `themeColors`, `fonts`                        |
-| Events     | `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
+| Surface    | Contract                                                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `theme`, `themeColors`, `fonts`                                       |
+| Events     | `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `live-status`, `file-command` |
 
 - `canEdit` (boolean) is the editing permission. The full viewer is editable by default and
   `canEdit: false` makes it read-only; the [building blocks](building-blocks.md) are read-only until
@@ -74,6 +74,10 @@ forms).
   its status, sync or people change. On the element (`viewer.element` of a handle),
   `collaborationState` reads the current state, and `reconnectCollaboration()` and
   `stopCollaboration()` act on it. See [collaboration](collaboration.md).
+- `live-status` tells what AutoSave does with the open drawing when its storage offers live changes: a
+  `LiveStatus` with `state` (`off`, `live`, `pending`, `receiving`, `saving`, `locked`, `conflict` or
+  `offline`), `connection` and `received`. `setLiveEnabled(isEnabled)` does what the AutoSave
+  switch in the title bar does. See [live changes](onedrive.md#live-changes).
 - `fonts` (`HostFontsOption`) hands the viewer font files the host holds, for a drawing set in a
   licensed face the device may not have: `{ family, data, bold?, italic? }` TrueType bytes,
   `{ family, src }` URLs the host serves (`blob:`, `data:` or `http(s):`), or ready `FontFace`s.

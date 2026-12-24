@@ -61,6 +61,19 @@ Registrieren Sie `mergeDrawingSnapshots` aus `ooxml-core/visio/collab` als Callb
 
 Datei > Öffnen ist erst erreichbar, wenn ein Dokument geöffnet ist. Um eine Datei aus einer Startseite oder einer eigenen Auswahl zu öffnen, erhalten Sie ein `CloudOpenedFile` von einem beliebigen `CloudFileProvider` (der gemeinsame Browser `<office-ui-cloud-files>` sendet es als `office-cloud-file-open`) und übergeben es an `viewer.openCloudFile(file)` auf `<visio-viewer>` (das Handle jedes Bindings stellt es ebenfalls bereit). Dies läuft denselben Pfad wie Datei > Öffnen > OneDrive: der Name der Datei, Schreibschutz, wenn `canEdit` false ist, und Speichern über den eigenen Speicher der Datei, bis ein anderes Dokument geladen wird. Anders als Datei > Öffnen fragt der Aufruf nicht nach ungespeicherten Änderungen der offenen Zeichnung; fragen Sie also vorher selbst.
 
+## Live-Änderungen, während die Zeichnung geöffnet ist {#live-changes}
+
+Übergeben Sie `live: true` an `createOneDriveFileProvider` (oder an die Sitzung), um eine geöffnete Zeichnung aktuell zu halten. Die Titelleiste enthält dann den Schalter **Automatisches Speichern**, der für jede Zeichnung zunächst eingeschaltet ist:
+
+- Was andere speichern, erscheint als Änderung in der geöffneten Zeichnung. Seite, Zoom, Bildlaufposition, Fokus und ausgewählte Shapes bleiben erhalten, ebenso Ihre Rückgängig-Schritte. Rückgängig nimmt nie zurück, was andere geschrieben haben.
+- Ihre eigenen Änderungen werden kurz nach dem Bearbeiten gespeichert und bei Bedarf mit einer neueren Version zusammengeführt. Dabei wird kein `file-command` ausgelöst; `meta.isAutomatic` kennzeichnet diese Speichervorgänge.
+- Während Sie Text in ein Shape eingeben, ziehen, präsentieren oder ein Dialog oder Menü geöffnet ist, ändert sich nichts.
+- Haben beide dasselbe geändert oder sperrt eine andere App die Datei, bleibt die Zeichnung ungespeichert, und eine Leiste weist darauf hin. Im ersten Fall fragt **Datei > Speichern** wie unten beschrieben.
+- Auch eine schreibgeschützte Zeichnung empfängt Änderungen; sie speichert nie.
+- Der Rückgängig-Verlauf beginnt neu, wenn eine der Versionen signiert ist, andere die Makros geändert haben oder sich die Versionen nicht vergleichen lassen. Nicht gespeicherte Makroänderungen halten Live-Änderungen an, bis Sie sie speichern.
+
+Es geht um ganze gespeicherte Versionen, nicht um einzelne Tastenanschläge. Teilen Sie die Zeichnung dafür in einem [Raum](/de/collaboration); solange dieser aktiv ist, pausieren Live-Änderungen. Das Ereignis `live-status` meldet den Zustand, und `setLiveEnabled(false)` schaltet die Funktion für die geöffnete Zeichnung aus.
+
 ## Wenn jemand anderes die Datei geändert hat {#save-conflicts}
 
 Beim Speichern liest der Editor die neuere Version und führt beide Änderungen mit dem eigenen Merger von Visio zusammen; für eine Datei aus einem Speicherort oder für `session.storage` müssen Sie keinen registrieren. Danach zeigt der Editor die zusammengeführte Datei mit einem neuen Rückgängig-Verlauf an und weist darauf hin. Haben beide Versionen dieselbe Stelle geändert, wird noch nichts gespeichert, und ein Dialogfeld bietet an: **Für jede Änderung auswählen**, **Kopie speichern**, **Meine Änderungen verwerfen und neueste Version öffnen** (Ihre Version wird vorher heruntergeladen), Downloads der ganzen Versionen oder **Weiter bearbeiten**; dann bleibt die Datei ungespeichert.

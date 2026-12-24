@@ -105,6 +105,27 @@ same path as File > Open > OneDrive: the file's name, read-only when `canEdit` i
 to the file's own storage until another document loads. Unlike File > Open, the call does not ask
 about unsaved changes in the open drawing, so ask before you make it.
 
+## Live changes while the drawing is open {#live-changes}
+
+Pass `live: true` to `createOneDriveFileProvider` (or to the session) to keep an open drawing up to date.
+The title bar then has an **AutoSave** switch, on by default for each drawing:
+
+- What others store appears in the open drawing as a change of it. The page, zoom, scroll position, focus and
+  the selected shapes stay, also when a shape got another number. Your undo steps stay, and undoing never takes
+  back what others wrote.
+- Your own edits are saved a moment after you stop editing, combined with a newer version if there is one. These
+  saves raise no `file-command` event; `meta.isAutomatic` tells a storage of its own about them.
+- Nothing changes while you type in a shape, drag, have a dialog or menu open, or present.
+- When both changed the same thing, or the file is locked by another app, the drawing stays unsaved and a bar
+  says so. For the first, **File > Save** asks as described below.
+- A read-only drawing receives changes too and never saves.
+- A version is shown with a new undo history when one of the two is signed, when others changed its macros, or
+  when the versions cannot be compared. Unsaved macro edits hold live changes until you save them.
+
+This works on whole stored versions, not on single keystrokes. For those, share the drawing in a
+[room](collaboration.md); live changes pause while one is active. The `live-status` event reports the state, and
+`setLiveEnabled(false)` turns it off for the open drawing.
+
 ## When someone else changed the file {#save-conflicts}
 
 Save reads the newer version and combines both sets of changes with Visio's own merger; you do not have to

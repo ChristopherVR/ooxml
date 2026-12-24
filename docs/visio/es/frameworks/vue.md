@@ -79,6 +79,7 @@ Cada evento se emite con su nombre en kebab-case (`@dirty-change`), después de 
 | `@selection-change`     | Todas las formas seleccionadas, en orden.                                                                                               |
 | `@office-ribbon-add-in` | Se eligió un comando de una de sus pestañas de `ribbonAddIns`.                                                                          |
 | `@collaboration-change` | Empezó o terminó el uso compartido, o cambiaron su estado, su sincronización o las personas.                                            |
+| `@live-status`          | Qué hace Autoguardado con un dibujo cuyo almacenamiento ofrece cambios en directo.                                                      |
 | `@file-command`         | Nuevo, Abrir, Guardar o Compartir está a punto de ejecutarse; se puede cancelar a través de `events`.                                   |
 
 ## Callbacks del ciclo de vida
