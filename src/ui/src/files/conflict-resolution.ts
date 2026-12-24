@@ -20,8 +20,12 @@ import {
 import { loadConflictText, type ConflictText } from './conflict-text';
 import { nameWithNote } from './conflict-versions';
 import { downloadFile } from './download';
-// Types only: with its code this chunk would split the message bar from the editors' controls.
-import type { ConflictAwareSave, ConflictOutcome } from './save-conflicts';
+import {
+	clearSaveNotice,
+	SAVE_NOTICE,
+	type ConflictAwareResult,
+	type ConflictAwareSave,
+} from './save-conflicts';
 
 /** Shows `<office-ui-save-conflict>` and resolves with the user's answer. */
 export function askSaveConflict(
@@ -37,6 +41,30 @@ export function askSaveConflict(
 		result: (detail: OfficeMessageDialogResult) => (detail as SaveConflictResultDetail).answer,
 		fallback: { action: 'cancel' },
 	});
+}
+
+export interface OfficeSaveConflictOptions {
+	/** An element of the app the dialog belongs to; it opens there, in its theme. */
+	host?: Node;
+	locale?: string;
+	/** The storage's name in the texts, such as `OneDrive`. */
+	provider?: string;
+	/** The conflict that `request.choices` answered, to say why the user is asked again. */
+	previous?: StorageConflict;
+}
+
+/** What `askOfficeSaveConflict` loads. */
+export async function askHostConflict(
+	request: SaveConflictRequest,
+	{ host, locale, provider, previous }: OfficeSaveConflictOptions,
+): Promise<SaveConflictAnswer> {
+	const { choices, conflict } = request;
+	const problem = previous && choices && { key: problemAfterChoices(previous, conflict, choices) };
+	return askSaveConflict(
+		{ ...(problem ? { problem } : {}), ...request },
+		await loadConflictText(locale, provider),
+		host,
+	);
 }
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
@@ -60,7 +88,7 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : u
 export async function resolveSaveConflict(
 	save: ConflictAwareSave,
 	failure: unknown,
-): Promise<ConflictOutcome | undefined> {
+): Promise<ConflictAwareResult | undefined> {
 	const { storage, bytes, meta, host } = save;
 	const text = await loadConflictText(save.locale(), storage.label);
 	let conflict = storageConflictOf(failure)!;
@@ -143,7 +171,7 @@ export async function settleStored(
 	done: Omit<StoredSaveResult, 'stored'>,
 	stored: DocumentStoredVersion,
 	text?: ConflictText,
-): Promise<ConflictOutcome> {
+): Promise<ConflictAwareResult> {
 	const { t, lang } = text ?? (await loadConflictText(save.locale(), save.storage.label));
 	let isCombined = false;
 	if (!save.isEdited())
@@ -154,6 +182,18 @@ export async function settleStored(
 		} catch {
 			// Read-only, shared in a room, or edited while it was read: the document stays as it is.
 		}
-	const message = t(isCombined ? 'shown' : 'notShown');
-	return { ...done, isCombined, notice: { lang, message, closeLabel: t('close') } };
+	const { showNoticeBar } = await import('../notices/notice-bar').catch(() => ({
+		showNoticeBar: undefined,
+	}));
+	const anchor = save.noticeAfter?.();
+	if (anchor && showNoticeBar) {
+		const slot = anchor.ownerDocument.createElement('div');
+		slot.setAttribute(SAVE_NOTICE, '');
+		slot.lang = lang;
+		// The anchor may itself be the notice of an earlier save.
+		anchor.after(slot);
+		clearSaveNotice(anchor, slot);
+		showNoticeBar(slot, t(isCombined ? 'shown' : 'notShown'), t('close'));
+	}
+	return { ...done, isCombined };
 }

@@ -1,12 +1,10 @@
-import { createLazyMerger, createStorageMerger } from 'ooxml-core/embedding';
-
-const lazy = (name) => createLazyMerger(async () => (await import('./merge-engines.js'))[name]);
+import { createStorageMerger } from 'ooxml-core/embedding';
 
 /** Hosts may replace individual handlers, disable them with undefined, or replace the router. */
-export const officeMergeHandlers = {
-	docx: lazy('mergeDocx'),
-	xlsx: lazy('mergeXlsx'),
-	pptx: lazy('mergePptx'),
-	vsdx: lazy('mergeVisio'),
-};
+export const officeMergeHandlers = Object.fromEntries(
+	['docx', 'xlsx', 'pptx', 'vsdx'].map((kind) => [
+		kind,
+		async (input) => (await import('./merge-engines.js'))[kind](input),
+	]),
+);
 export const mergeOneDriveChanges = createStorageMerger(officeMergeHandlers);

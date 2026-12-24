@@ -1,5 +1,4 @@
 import type {
-	MergeChoices,
 	StorageMergeInput,
 	StorageMergeResult,
 	StorageMerger,
@@ -21,23 +20,6 @@ export function createStorageMerger<F extends VersionedFile = VersionedFile>(
 					status: 'unresolved',
 					issues: [`unsupported-merge-kind:${input.kind}`],
 				};
-	};
-}
-
-/** A format's three-way merger of whole files, such as `mergeDocxSnapshots`. */
-export type SnapshotMerger = (
-	base: Uint8Array,
-	local: Uint8Array,
-	remote: Uint8Array,
-	options: { choices?: MergeChoices },
-) => StorageMergeResult | Promise<StorageMergeResult>;
-
-/** A storage merger over a format's, which `load` imports when two versions first need it. */
-export function createLazyMerger(load: () => Promise<SnapshotMerger>): StorageMerger {
-	return async ({ base, local, remote, choices, signal }) => {
-		const merge = await load();
-		signal?.throwIfAborted();
-		return merge(base.bytes, local, remote.bytes, choices ? { choices } : {});
 	};
 }
 

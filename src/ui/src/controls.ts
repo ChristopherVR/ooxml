@@ -282,6 +282,8 @@ export type {
 	OfficeReadOnlyBannerIntent,
 	OfficeReadOnlyBannerState,
 } from './notices/read-only-banner';
+// `noticeBarFromControls` in tsup.config.ts takes it from here.
+export { showNoticeBar } from './notices/notice-bar';
 export type { OfficeMessageBarIntent, OfficeMessageBarState } from './notices/message-bar';
 export {
 	OfficeUiSignatureStatus,

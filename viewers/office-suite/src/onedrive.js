@@ -5,13 +5,11 @@ import { takeLaunchLink } from './launch-link.js';
 import { reportSuiteError } from './errors.js';
 import { $, choose, escape, notify, task } from './ui.js';
 
-let labels;
 /**
  * The shared save progress text (the same as in every product), loaded with the file browser.
  * `ooxml-ui/files` is the file browser's part of `ooxml-ui/controls` (src/ui/src/files.ts).
  */
-const saveProgressText = async (step) =>
-	(await (labels ??= import('ooxml-ui/files'))).saveProgressLabel(step);
+const saveProgressText = async (step) => (await import('ooxml-ui/files')).saveProgressLabel(step);
 
 /** Keep feedback in the top-layer dialog where a keyboard or screen reader user can reach it. */
 function cloudFormFeedback(form) {
@@ -96,19 +94,12 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 			}),
 		conflict:
 			options.resolveConflict ??
-			(async (request) => {
-				let dialog;
-				try {
-					dialog = await import('./onedrive-conflict.js');
-				} catch {
-					// The save then reports that the edits are kept here and pending, and can be repeated.
-					return 'cancel';
-				}
-				return dialog.askConflict(request, {
-					canCopy: Boolean(options.client?.saveCopy),
-					provider: options.label,
-				});
-			}),
+			((request) =>
+				import('./onedrive-conflict.js').then(
+					({ askConflict }) => askConflict(request, options),
+					// The save then reports that the edits are kept here, pending, and can be repeated.
+					() => 'cancel',
+				)),
 	});
 	cloud.showOpen = ({ link = '' } = {}) => {
 		const content = document.createElement('form');

@@ -37,9 +37,10 @@ export function createStorageSession<F extends VersionedFile>(
 		...(value.overlaps ? { overlaps: structuredClone(value.overlaps) } : {}),
 	});
 
-	const conflictError = (value: StorageConflict<F>) =>
-		settings.conflictError?.(cloneConflict(value)) ??
-		new StorageConflictError(cloneConflict(value));
+	const conflictError = (value: StorageConflict<F>) => {
+		const copy = cloneConflict(value);
+		return settings.conflictError?.(copy) ?? new StorageConflictError(copy);
+	};
 
 	const attempts = settings.maxMergeAttempts ?? 1;
 	if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10)

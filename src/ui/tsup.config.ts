@@ -53,6 +53,23 @@ export const chartFormatStringsStatic = {
 };
 
 /**
+ * A save tells of combined edits in a message bar it loads on demand. The controls entry has that
+ * bar anyway; as a chunk of its own it would be split out of the chunk every product starts with.
+ */
+export const noticeBarFromControls = {
+	name: 'notice-bar-from-controls',
+	setup(build: { onResolve: Function }) {
+		build.onResolve(
+			{ filter: /^\.\.\/notices\/notice-bar$/ },
+			(args: { resolveDir: string; kind: string }) =>
+				args.kind === 'dynamic-import'
+					? { path: resolve(args.resolveDir, '../controls.ts') }
+					: undefined,
+		);
+	},
+};
+
+/**
  * The VBA entry (`ooxml-ui/vba`) builds on the controls: its sources import everything from outside
  * `src/vba` through `src/controls` (a test holds them to that), and here that module stays external
  * as `ooxml-ui/controls`. So the VBA bundle shares the controls' modules (one element base, one
@@ -140,7 +157,7 @@ export default defineConfig([
 		tsconfig: 'tsconfig.build.json',
 		format: ['esm'],
 		dts: false,
-		esbuildPlugins: [rawCss, chartFormatStringsStatic],
+		esbuildPlugins: [rawCss, chartFormatStringsStatic, noticeBarFromControls],
 		// Shared helpers (registry, styles, icons) would otherwise be duplicated per entry, which
 		// would break the idempotent registration across entries.
 		splitting: true,

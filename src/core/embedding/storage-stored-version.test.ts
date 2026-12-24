@@ -3,9 +3,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { documentSaveMeta } from './storage';
 import type { DocumentSaveMeta, DocumentSaveResult } from './storage';
-import { createLazyMerger } from './storage-merge';
+import { createLazyMerger, storageConflictOf } from './editor-merge';
 import { createStorageSession } from './storage-session';
-import { storageConflictOf, StorageConflictError } from './versioned-storage';
+import { StorageConflictError } from './versioned-storage';
 import type { MergeChoices, StorageMerger, VersionedStorageProvider } from './versioned-storage';
 
 const bytes = (value: string) => new TextEncoder().encode(value);
