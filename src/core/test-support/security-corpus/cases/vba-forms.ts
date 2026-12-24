@@ -25,7 +25,7 @@ Sub Loop_()
 Panel.Rows.ListIndex = 0
 End Sub`;
 
-/** What a macro reads from a form whose module is `form`. */
+/** What a macro reads from a form whose module is `form`, or why the project does not compile. */
 async function readRows(form: string) {
 	const objects = new VbaHostObjects();
 	const runner = new VbaRunner({ start: channel, objects });
@@ -45,7 +45,7 @@ async function readRows(form: string) {
 	await runner.run('Main.Work');
 	const rows = binding.snapshot().controls[0]!.list;
 	runner.dispose();
-	return rows;
+	return loaded.diagnostics.length ? loaded.diagnostics.map((d) => d.message) : rows;
 }
 
 const initialize = (header: string) =>
@@ -56,13 +56,13 @@ export const cases: readonly SecurityCase[] = [
 		name: 'a long run of spaces in the header of UserForm_Initialize is read once',
 		limits: { ms: 3_000, heapMb: 256 },
 		run: () => readRows(initialize(' '.repeat(80_000) + '( _\n)')),
-		expected: ['a', 'b'],
+		expected: ['Line too long'],
 	},
 	{
 		name: 'a form module cannot slow down the choice of a name it does not use',
 		limits: { ms: 3_000, heapMb: 256 },
 		run: () => readRows(`' FormInitialize_${'1'.repeat(120_000)}\n${initialize('()')}`),
-		expected: ['a', 'b'],
+		expected: ['Line too long'],
 	},
 	{
 		name: 'a form keeps bounded list text and ends a Change handler that changes its own list',

@@ -157,9 +157,9 @@ export class FrameEvaluator {
 		const parameters = Array.from(passed, ([local, type]) => `ByVal [${local}] As ${type}`);
 		const source = [
 			module.source,
-			`Public Function ${name}(${parameters.join(', ')}) As Variant`,
+			`Public Function ${name}(${wrapped(parameters)}) As Variant`,
 			constants,
-			...(mode === 'print' ? immediateLines(code) : [`${name} = ${code}`]),
+			...(mode === 'print' ? immediateLines(code) : [`${name} = _`, code]),
 			// The line break above ends a comment in the expression.
 			...(mode === 'condition' ? [`If ${name} Then ${name} = True Else ${name} = False`] : []),
 			'End Function',
@@ -206,6 +206,19 @@ export class FrameEvaluator {
 			? failed('name', { name: problem.message.split(': ').at(-1)!.slice(0, 255) })
 			: syntax(problem.message);
 	}
+}
+
+/** A parameter list over several lines: VBA takes at most 1023 characters in one. */
+function wrapped(parameters: readonly string[]): string {
+	let list = '';
+	let column = 0;
+	for (const parameter of parameters) {
+		if (list) list += column + parameter.length > 700 ? ', _\r\n' : ', ';
+		if (list.endsWith('\n')) column = 0;
+		list += parameter;
+		column += parameter.length + 2;
+	}
+	return list;
 }
 
 type Parsed = { readonly names: readonly Path[] } | Failure;

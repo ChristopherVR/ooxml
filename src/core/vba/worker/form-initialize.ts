@@ -11,6 +11,9 @@
  * line of the module stands in as the event. Neither the name nor that procedure is ever reported.
  * The interpreter finds a form's procedures by the form's name alone, so a call in a `With` of a form
  * gets that name too. A form held in a variable is still not followed.
+ *
+ * VBA takes at most 1023 characters in a line. A form whose lines have no room for the calls runs
+ * as it is, and a call that has no room for the new name keeps the old one.
  */
 import { parseModule, tokenize } from 'vba-interpreter/lang';
 import { noMember, EMPTY, type VbaObject } from 'vba-interpreter/runtime';
@@ -97,6 +100,30 @@ function handlerCalls(module: string, tokens: readonly Token[]): HandlerCall[] {
 	return calls;
 }
 
+/** The most characters the interpreter, like VBA, takes in a line. */
+const MAX_LINE = 1023;
+
+/** What the lines of a source can still take. */
+class LineRoom {
+	readonly #left: number[];
+
+	constructor(source: string) {
+		this.#left = source.split(/\r\n|\r|\n/).map((line) => MAX_LINE - line.length);
+	}
+
+	/** Makes all the edits fit, or none of them. */
+	take(edits: readonly Edit[]): boolean {
+		const grow = (sign: number) => {
+			for (const { line, text, at, end } of edits)
+				this.#left[line - 1]! -= sign * (text.length - (end - at));
+		};
+		grow(1);
+		if (edits.every(({ line }) => this.#left[line - 1]! >= 0)) return true;
+		grow(-1);
+		return false;
+	}
+}
+
 /** A name no module contains. */
 function unusedName(modules: readonly VbaRunModule[]): string {
 	const used = new Set<string>();
@@ -153,13 +180,19 @@ export class FormInitialize {
 			const own = edits.get(m.name);
 			const key = m.name.toLowerCase();
 			const changes = [...(own?.edits ?? [])];
-			for (const { token, form, subject } of calls.get(m.name) ?? []) {
-				if (!this.#renamed.has(form) || (form !== key && !open.has(form))) continue;
+			const renamed = (calls.get(m.name) ?? []).filter(
+				({ form }) => this.#renamed.has(form) && (form === key || open.has(form)),
+			);
+			const room = renamed.length ? new LineRoom(m.source) : undefined;
+			room?.take(changes);
+			for (const { token, subject } of renamed) {
+				const call: Edit[] = [];
 				const change = ({ span }: Token, text: string) =>
-					changes.push({ ...span.start, at: span.start.offset, end: span.end.offset, text });
+					call.push({ ...span.start, at: span.start.offset, end: span.end.offset, text });
 				// The dot is replaced, not added to: the statement still starts where it did.
 				if (subject) change(subject.dot, subject.text + '.');
 				change(token, this.#body);
+				if (room!.take(call)) changes.push(...call);
 			}
 			if (!changes.length) return m;
 			return { ...m, source: this.#edit(m, changes) + (own?.event ?? '') };
@@ -269,10 +302,12 @@ export class FormInitialize {
 				const { start, end } = proc.name.span;
 				const { line, column } = start;
 				const lines = source.split(/\r\n|\r|\n/).length;
+				const edit = { at: start.offset, end: end.offset, line, column, text: this.#body };
+				if (!new LineRoom(source).take([edit])) return undefined;
 				this.#renamed.set(module.toLowerCase(), { lines, line, column });
 				const scope = proc.scope ?? 'Public';
 				return {
-					edits: [{ at: start.offset, end: end.offset, line, column, text: this.#body }],
+					edits: [edit],
 					// The empty line ends a continuation the module may stop in.
 					event: `\n\n${scope} Sub ${HANDLER}(): ${name}.s${index}: ${this.#body}: ${name}.f${index}: End Sub`,
 					open: scope !== 'Private',
@@ -295,7 +330,8 @@ export class FormInitialize {
 			if (!proc.endSpan) return undefined;
 			finish(proc.endSpan);
 		}
-		return inserts.length ? { edits: inserts, event: '', open: false } : undefined;
+		if (!inserts.length || !new LineRoom(source).take(inserts)) return undefined;
+		return { edits: inserts, event: '', open: false };
 	}
 
 	/** The source of `module` with `edits`, and how to map positions in it back. */

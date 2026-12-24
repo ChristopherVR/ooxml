@@ -525,7 +525,7 @@
 		"tsup": "^9.0.0",
 		"typescript": "^7.0.2",
 		"unrun": "^0.3.1",
-		"vba-interpreter": "0.2.104",
+		"vba-interpreter": "0.2.131",
 		"vitest": "^5.1.2",
 		"xml-crypto": "^6.4.0",
 		"zod": "^4.6.7"
