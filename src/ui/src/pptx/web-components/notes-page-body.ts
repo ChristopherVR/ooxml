@@ -183,7 +183,7 @@ export class NotesPageBody {
 								aria-label=${this.#text('pptx.notes.speakerNotes')}
 								aria-readonly=${String(!state?.canEdit)}
 								contenteditable=${String(Boolean(state?.canEdit))}
-								data-placeholder=${this.#text('pptx.notes.clickToAddNotes')}
+								data-placeholder=${state?.canEdit ? this.#text('pptx.notes.clickToAddNotes') : nothing}
 								@input=${this.#edited}
 								@focusout=${this.commit}
 							></div>

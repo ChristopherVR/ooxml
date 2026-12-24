@@ -138,6 +138,28 @@ describe('pptx-ui-notes-page', () => {
 		expect(changes).toEqual([]);
 	});
 
+	it('shows the editing placeholder only when the deck is editable', async () => {
+		const editable = mount({ ...base, slideIndex: 1, canEdit: true });
+		expect(editable.$('.notes').hasAttribute('data-empty')).toBe(true);
+		expect(editable.$('.notes').getAttribute('data-placeholder')).toBe('Click to add notes');
+
+		const translate = (key: string) =>
+			key === 'pptx.notes.clickToAddNotes' ? 'Add slide notes' : key;
+		const readOnly = mount({ ...base, slideIndex: 1, canEdit: false, translate });
+		expect(readOnly.$('.notes').hasAttribute('data-empty')).toBe(true);
+		expect(readOnly.$('.notes').getAttribute('aria-readonly')).toBe('true');
+		expect(readOnly.$('.notes').getAttribute('contenteditable')).toBe('false');
+		expect(readOnly.$('.notes').hasAttribute('data-placeholder')).toBe(false);
+
+		readOnly.view.state = { ...readOnly.view.state!, canEdit: true };
+		await readOnly.view.updateComplete;
+		expect(readOnly.$('.notes').getAttribute('data-placeholder')).toBe('Add slide notes');
+
+		readOnly.view.state = { ...readOnly.view.state!, canEdit: false };
+		await readOnly.view.updateComplete;
+		expect(readOnly.$('.notes').hasAttribute('data-placeholder')).toBe(false);
+	});
+
 	it('keeps keys away from the canvas but turns pages', () => {
 		const { $, view } = mount();
 		const seen = vi.fn();
