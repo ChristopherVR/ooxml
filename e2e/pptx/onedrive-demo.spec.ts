@@ -3,7 +3,8 @@
  * OneDrive under File > Open in every binding, against a test-only Graph stand-in: sign in from the
  * OneDrive place, open a deck from the listing, edit, and the viewer's own File > Save uploads to the
  * same item. The status bar reads "All saved" only once the upload has landed; a failed upload leaves
- * it unsaved; a file on another drive opens read-only.
+ * it unsaved; a file on another drive opens read-only. AutoSave is off, so that only File > Save
+ * stores anything; `live-changes.spec.ts` has it on.
  */
 import { readFile } from 'node:fs/promises';
 
@@ -61,6 +62,7 @@ async function openInBackstage(page: Page, name: string): Promise<void> {
 	await expect(page.locator('[data-pptx-viewport] [data-pptx-element="true"]').first()).toBeVisible(
 		{ timeout: 30_000 },
 	);
+	await page.evaluate(() => window.__pptxViewer.setLiveEnabled(false));
 }
 
 /** Load a device deck, then File > Open > OneDrive > `name`. */

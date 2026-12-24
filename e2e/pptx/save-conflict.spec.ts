@@ -2,78 +2,30 @@
 /**
  * Somebody else saves the OneDrive deck that is open in the viewer. Separate changes are combined and
  * shown at the same slide; both moving one shape opens the conflict dialog, and nothing is written
- * before the user chose. The same in every binding. Graph is a test-only stand-in.
+ * before the user chose. The same in every binding. AutoSave is off, so that nothing is shown or
+ * stored before Save; `live-changes.spec.ts` has it on. Graph is a test-only stand-in.
  */
-import { readFile } from 'node:fs/promises';
-
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import JSZip from 'jszip';
 import type { PowerPointViewerAPI } from 'pptx-viewer-shared';
 
 import { combinedNotice, saveConflict } from '../docx/save-conflict';
-import { loadDeck } from './support/deck';
-import { ONEDRIVE_TEST_TOKEN, routeOneDriveGraph } from './support/onedrive-graph';
-import type { OneDriveGraphDouble } from './support/onedrive-graph';
+import {
+	changeRemotely,
+	LAST_SLIDE,
+	lastSlideText,
+	moveTo,
+	openReview,
+	thankYou,
+	TITLE_SLIDE,
+} from './support/onedrive-review';
 
 declare global {
 	interface Window {
 		/** Public component handle exposed by each development demo. */
 		__pptxViewer: PowerPointViewerAPI;
 	}
-}
-
-const EMU = 9525;
-const TITLE_SLIDE = 'ppt/slides/slide1.xml';
-const LAST_SLIDE = 'ppt/slides/slide7.xml';
-
-async function changeRemotely(
-	cloud: OneDriveGraphDouble,
-	changes: Record<string, (xml: string) => string>,
-) {
-	const file = cloud.files.get('mine')!;
-	const zip = await JSZip.loadAsync(file.bytes);
-	for (const [part, change] of Object.entries(changes)) {
-		const before = await zip.file(part)!.async('string');
-		const after = change(before);
-		expect(after).not.toBe(before);
-		zip.file(part, after);
-	}
-	file.bytes = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-	file.revision += 1;
-}
-const thankYou = (xml: string) => xml.replace('Thank you', 'Many thanks');
-/** Moves the shape with `text` so that its left edge is at `x` pixels. */
-const moveTo = (text: string, x: number) => (xml: string) =>
-	xml.replace(/<p:sp>.*?<\/p:sp>/gsu, (shape) =>
-		shape.includes(`>${text}<`) ? shape.replace(/<a:off x="\d+"/u, `<a:off x="${x * EMU}"`) : shape,
-	);
-
-async function openReview(page: Page): Promise<OneDriveGraphDouble> {
-	const cloud = await routeOneDriveGraph(page, {
-		mine: {
-			name: 'Quarterly review.pptx',
-			bytes: await readFile(new URL('./fixtures/sample-deck.pptx', import.meta.url)),
-		},
-	});
-	await loadDeck(page);
-	await page
-		.getByRole('toolbar', { name: 'Presentation toolbar' })
-		.getByRole('tab', { name: 'File', exact: true })
-		.click();
-	const backstage = page.getByRole('dialog', { name: 'File' });
-	await backstage.locator('[data-pptx-backstage-nav-item]', { hasText: /^\s*Open\s*$/u }).click();
-	await backstage.getByRole('tab', { name: 'OneDrive', exact: true }).click();
-	await backstage.getByRole('button', { name: 'Sign in', exact: true }).click();
-	const signIn = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-	await signIn.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
-	await signIn.getByRole('button', { name: 'Continue', exact: true }).click();
-	await backstage.getByRole('option', { name: /Quarterly review/iu }).click();
-	await expect(backstage).toBeHidden({ timeout: 30_000 });
-	await expect
-		.poll(() => page.evaluate(() => window.__pptxViewer?.getSlideCount()), { timeout: 30_000 })
-		.toBe(7);
-	return cloud;
 }
 
 /** Where the title slide's shape with `text` is, whichever slide is showing. */
@@ -102,19 +54,12 @@ async function move(page: Page, text: string, x: number) {
 const save = (page: Page) =>
 	page.getByRole('button', { name: 'Save', exact: true }).first().click();
 const isDirty = (page: Page) => page.evaluate(() => window.__pptxViewer.isDirty());
-const lastSlideText = (page: Page) =>
-	page.evaluate(() =>
-		window.__pptxViewer
-			.getSlide(6)!
-			.elements.map((element) => ('text' in element ? element.text : ''))
-			.join(' '),
-	);
 
 test.describe('saving a OneDrive deck that others changed too', () => {
 	test('a version is chosen for a shape both moved, and the viewer shows the result', async ({
 		page,
 	}) => {
-		const cloud = await openReview(page);
+		const cloud = await openReview(page, { isLive: false });
 		await move(page, 'Product Overview', 40);
 		await changeRemotely(cloud, {
 			[TITLE_SLIDE]: moveTo('Product Overview', 90),
@@ -156,7 +101,7 @@ test.describe('saving a OneDrive deck that others changed too', () => {
 	test('separate changes are combined and shown at the same slide, without a question', async ({
 		page,
 	}) => {
-		const cloud = await openReview(page);
+		const cloud = await openReview(page, { isLive: false });
 		await move(page, 'Product Overview', 40);
 		await page.evaluate(() => window.__pptxViewer.setActiveSlideIndex(2));
 		await changeRemotely(cloud, { [LAST_SLIDE]: thankYou });

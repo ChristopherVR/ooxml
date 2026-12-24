@@ -3,7 +3,7 @@
  * the production `ooxml-core/embedding/onedrive` client; only the network is replaced. Mirrors
  * `scripts/test-support/onedrive-http.mjs`, which the Office app's browser check uses.
  */
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test';
 
 export const ONEDRIVE_TEST_TOKEN = 'test-only-token';
 const OWN_DRIVE = 'own-drive';
@@ -20,6 +20,8 @@ export interface OneDriveGraphDouble {
 	readonly files: Map<string, CloudFile>;
 	/** Ids of the items every completed upload replaced, in order. */
 	readonly writes: string[];
+	/** Somebody else stores the file, and Graph tells whoever listens. */
+	storeRemotely(id: string, bytes: Buffer): void;
 	/** Make every upload fail with this HTTP status (0 restores normal uploads). */
 	failUploads(status: number): void;
 }
@@ -40,6 +42,23 @@ export async function routeOneDriveGraph(
 	const writes: string[] = [];
 	const uploads = new Map<string, { file: CloudFile; chunks: Buffer[] }>();
 	let failStatus = 0;
+	/** The change notifications of a drive: just enough Engine.IO 4 and Socket.IO 5. */
+	const listeners = new Set<WebSocketRoute>();
+	const notify = () => {
+		for (const socket of listeners) {
+			socket.send('42/callback,["notification",{}]');
+		}
+	};
+	await target.routeWebSocket('wss://notifications.onedrive-test.invalid/**', (socket) => {
+		socket.onMessage((message) => {
+			if (message === '40/callback,') {
+				listeners.add(socket);
+				socket.send('40/callback,{"sid":"test"}');
+			}
+		});
+		socket.onClose(() => void listeners.delete(socket));
+		socket.send('0{"sid":"test","pingInterval":25000,"pingTimeout":20000}');
+	});
 	const metadata = (file: CloudFile) => ({
 		id: file.id,
 		name: file.name,
@@ -55,6 +74,10 @@ export async function routeOneDriveGraph(
 			return route.fulfill({ status: 401, json: {} });
 		}
 		const path = new URL(request.url()).pathname.slice('/v1.0'.length);
+		if (/^\/drives\/[^/]+\/root\/subscriptions\/socketIo$/u.test(path)) {
+			const notificationUrl = 'https://notifications.onedrive-test.invalid/callback?id=test';
+			return route.fulfill({ json: { notificationUrl } });
+		}
 		if (path === '/me/drive') {
 			return route.fulfill({ json: { id: OWN_DRIVE } });
 		}
@@ -128,11 +151,18 @@ export async function routeOneDriveGraph(
 		upload.file.bytes = Buffer.concat(upload.chunks);
 		upload.file.revision += 1;
 		writes.push(upload.file.id);
+		notify();
 		return route.fulfill({ json: metadata(upload.file) });
 	});
 	return {
 		files,
 		writes,
+		storeRemotely(id, bytes) {
+			const file = files.get(id)!;
+			file.bytes = bytes;
+			file.revision += 1;
+			notify();
+		},
 		failUploads(status) {
 			failStatus = status;
 		},
