@@ -7,7 +7,7 @@ import { inspectVbaPackage } from './vba-part';
 import { inspectSignatureParts } from './signature/package';
 
 /** A project, its signatures and host data are one change, even when edited in separate parts. */
-async function macroSnapshot(bytes: Uint8Array) {
+export async function macroSnapshot(bytes: Uint8Array) {
 	const source = await bytesReader(bytes, {});
 	const info = await inspectVbaPackage(source.reader);
 	if (info.suspicious) throw new Error('Ambiguous macro relationships');
@@ -27,6 +27,8 @@ async function macroSnapshot(bytes: Uint8Array) {
 		digests.push([name, hash]);
 	}
 	return {
+		main: info.mainPart,
+		parts,
 		packageSigned: (await inspectSignatureParts(source.reader)).hasSignatures,
 		enabled: info.macroEnabled,
 		customizationParts,
@@ -49,17 +51,21 @@ async function macroSnapshot(bytes: Uint8Array) {
 	};
 }
 
+export type MacroSnapshot = Awaited<ReturnType<typeof macroSnapshot>>;
+
 /** Never splice signatures from one branch onto code from another. A one-sided project
- * edit can travel together with an independent document edit. Removal requires recovery. */
+ * edit can travel together with an independent document edit. Removal requires recovery, or `chosen`:
+ * the version whose macros and ribbon were chosen, which the merged package must have as they are. */
 export async function macroMergeIssue(
 	base: Uint8Array,
 	local: Uint8Array,
 	remote: Uint8Array,
 	merged: Uint8Array,
 	checkBindings?: (base: Uint8Array, merged: Uint8Array) => Promise<string | undefined>,
+	chosen?: Uint8Array,
 ): Promise<string | undefined> {
 	try {
-		const snapshots = new Map<Uint8Array, Awaited<ReturnType<typeof macroSnapshot>>>();
+		const snapshots = new Map<Uint8Array, MacroSnapshot>();
 		const read = async (bytes: Uint8Array) => {
 			const snapshot = snapshots.get(bytes) ?? (await macroSnapshot(bytes));
 			snapshots.set(bytes, snapshot);
@@ -79,7 +85,9 @@ export async function macroMergeIssue(
 		if (versions.some((v) => v.extension !== original.extension))
 			return 'The Office file format changed during editing.';
 		if (!versions.some((v) => v.enabled || v.customizationParts.size)) return;
-		for (const version of versions) {
+		// What another version has and the chosen one does not was given up by the choice.
+		const kept = chosen ? [await read(chosen), result] : versions;
+		for (const version of kept) {
 			for (const binding of version.customizationBindings)
 				if (!result.customizationBindings.has(binding))
 					return 'Combining the edits would disconnect a custom ribbon, shortcut or toolbar relationship.';
@@ -96,7 +104,7 @@ export async function macroMergeIssue(
 		const sheets = new Set(result.sheets);
 		const related = new Set(result.related);
 		if (
-			versions.some(
+			kept.some(
 				(v) =>
 					(v.project && !result.project) ||
 					(v.signed && !result.signed) ||
@@ -105,9 +113,14 @@ export async function macroMergeIssue(
 			)
 		)
 			return 'Combining the edits would remove a project, host data, signature or macro sheet.';
-		const expected = left.content === original.content ? right.content : left.content;
+		const expected = chosen
+			? kept[0]!.content
+			: left.content === original.content
+				? right.content
+				: left.content;
 		if (
-			(left.content !== original.content &&
+			(!chosen &&
+				left.content !== original.content &&
 				right.content !== original.content &&
 				left.content !== right.content) ||
 			result.content !== expected
